@@ -1,5 +1,5 @@
 // Games the newest beta supports that the release doesn't yet. The site deploys with a release (its compat.json is that
-// release's), and the build reads the newest pre-release's compat.json from GitHub (releases.js' getBeta): what it has
+// release's), and the build reads the newest pre-release's compat.json beside its files (betaRelease.js' getBeta): what it has
 // on top goes into the games table, the compatibility list and the ROM check, each entry marked with the beta's version
 // so the page can say "in the beta" and show how to get it. Pure functions: the ROM check runs them in the browser too.
 
@@ -28,7 +28,8 @@ export function compareVersions(a, b) {
 }
 
 /**
- * The newest pre-release newer than the newest release, from GitHub's releases list (drafts skipped), or null: once
+ * The newest pre-release newer than the newest release, from the releases list in GitHub's shape (releases.js'
+ * rawReleases; drafts skipped), or null: once
  * its version is out, the site has nothing to call a beta.
  */
 export function pickBeta(list) {

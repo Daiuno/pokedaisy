@@ -150,6 +150,23 @@ Without step 2-4's function, submissions still land in Firestore (rules deployed
 Rotate the token by setting the secret again and redeploying the function. Test the rules locally with
 `npx firebase-tools emulators:exec --only firestore "<script>"` (no project needed).
 
+## Known issues and roadmap
+
+`/known-issues/` and `/roadmap/` show the entries the maintainer publishes from the project hub, read from its public
+board (`https://lidor-project-hub.web.app/api/public/v1/pokedaisy/board.json`: public titles and notes only, never names,
+descriptions or contacts). `src/lib/board.js` places them (by each entry's `page` and `column`; bugs on the known issues
+and features, games and requests on the roadmap when a board has no such fields) and draws them; the build fetches the
+board for the static pages and each page fetches it again in the browser, redrawing when it changed, so a publish shows
+up without a rebuild. A failed fetch or the board turned off (404) is the empty state, never a failed build. The
+feedback form's bug report lists the known issues its text matches (`matchIssues`).
+
+To look at the pages with entries, build or run the dev server from the fixture (every type and column, invented
+entries; `node test/fixtures/make-board.mjs` writes it again):
+
+```
+PD_BOARD_FIXTURE=test/fixtures/board.json npm run dev
+```
+
 ## Bug reports
 
 The app's SEND A BUG REPORT (docs/plans/bug-reports.md, phase 2) zips its logs and sends them here; the player gets a
