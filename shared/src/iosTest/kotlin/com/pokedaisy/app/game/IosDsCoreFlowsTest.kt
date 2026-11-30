@@ -70,7 +70,7 @@ class IosDsCoreFlowsTest {
         gvc.ndsGameCode = "IREO"
         assertEquals(NdsBattleTaps.GEN5, gvc.ndsTaps.layout)
         gvc.ndsGameCode = "IPKE"
-        assertEquals(NdsBattleTaps.GEN4, gvc.ndsTaps.layout)
+        assertEquals(NdsBattleTaps.HEARTGOLD, gvc.ndsTaps.layout)
         gvc.ndsGameCode = "CPUE"
         assertEquals(NdsBattleTaps.GEN4, gvc.ndsTaps.layout)
 

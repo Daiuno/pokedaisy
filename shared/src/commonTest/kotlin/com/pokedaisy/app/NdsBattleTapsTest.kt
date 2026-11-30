@@ -1,6 +1,7 @@
 package com.pokedaisy.app
 
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_BUSY
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
@@ -82,7 +83,51 @@ class NdsBattleTapsTest {
         assertEquals(NdsBattleTaps.GEN5, NdsBattleTaps.layoutFor("IRAO"))
         assertEquals(NdsBattleTaps.GEN5, NdsBattleTaps.layoutFor("IREO"))
         assertEquals(NdsBattleTaps.GEN4, NdsBattleTaps.layoutFor("CPUE"))
-        assertEquals(NdsBattleTaps.GEN4, NdsBattleTaps.layoutFor("IPKE"))
+        assertEquals(NdsBattleTaps.HEARTGOLD, NdsBattleTaps.layoutFor("IPKE"))
+    }
+
+    // The companion's BACK on HeartGold's bag or party: an arrow tapped while the screen fades in is dropped.
+    @Test
+    fun backClosesHeartGoldsBagAndPartyOnceTheyTakeATouch() {
+        taps.layout = NdsBattleTaps.layoutFor("IPKE")
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        taps.back()
+        run(59)
+        // The screen still fading in: no touch yet.
+        assertEquals(emptyList<Pair<Int, Int>>(), presses())
+        run(10)
+        assertEquals(listOf(236 to 172), presses())
+        // Up long enough already: at once.
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        taps.onState(BATTLE_INPUT_PARTY_OPEN)
+        run(80)
+        taps.back(); run(6)
+        assertEquals(listOf(236 to 172, 236 to 172), presses())
+        assertEquals(NdsBattleTaps.HEARTGOLD, NdsBattleTaps.layoutFor("IPKJ"))
+        assertEquals(NdsBattleTaps.HEARTGOLD, NdsBattleTaps.layoutFor("IPGE"))
+    }
+
+    // The arrow is where the command panel has POKéMON: a BACK still waiting when the bag closes (B on the device) would
+    // open the party.
+    @Test
+    fun backWaitingForTheBagLeavesTheCommandPanelAlone() {
+        taps.layout = NdsBattleTaps.HEARTGOLD
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        taps.back()
+        run(20)
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        run(60)
+        assertEquals(emptyList<Pair<Int, Int>>(), presses())
+        assertFalse(taps.busy)
+    }
+
+    // Platinum's arrow isn't checked, so its BACK stays the move panel's alone.
+    @Test
+    fun platinumsBackLeavesTheBag() {
+        taps.layout = NdsBattleTaps.layoutFor("CPUE")
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        taps.back(); run(100)
+        assertEquals(emptyList<Pair<Int, Int>>(), presses())
     }
 
     @Test
