@@ -2818,7 +2818,7 @@ ZOOM's steps are whole Game Boy pixels: 7.5 -> 6 / 5 / 4 / 3 on 1080 rows). Addr
 
 ## AREA maps (`AreaMap.kt`, `AreaMapView.kt`)
 
-A cave or building's own map on the MAP tab and the HUD's minimap, with its floors: every GBA ROM with a row in
+A cave or building's own map on the MAP tab and the HUD's minimap, with its floors, and a town's or route's own map outdoors: every GBA ROM with a row in
 `gamedata/gen3/area_maps.toml` (retail in every language and most hacks; docs/ROM_FEATURES.md's Area map column). Nothing
 bundled, nothing coded per game: the map is drawn from the ROM the way the game builds it, from a row per ROM by its CRC32
 (the activity sets `activeAreaMapCrc` to the CRC EXPAND looks up by, so a randomized retail cart uses retail's row). A row
@@ -2840,15 +2840,49 @@ one per ROM, smol included, to `app/build/area-maps/all/`). Its `LATER` list kee
 wrong (Team Rocket Edition 2026) or is blocked; the file ends with every ROM left out and why. Then
 `python3 scripts/gen_area_maps.py` (`make gamedata`) writes `AreaMapTablesGen.kt`; `make check` / CI fail while it's stale.
 
+Three marker numbers per ROM sit in the same rows, written by `python3 scripts/gen_area_maps.py --markers <folder of GBA ROMs>`
+(run it on each folder; it merges into `area_maps.toml` and touches only these keys, so rows of ROMs not on hand stay as they
+are): `itemBallScript` (the script pointer shared by the item balls, found as the one script that at least 8 objects use,
+nearly all with a distinct nonzero flag and differing +0xE items, and that isn't the classic `1A 00 80 ii ii ...` ball
+script; none or several close ones write nothing; every +0xE value on it must also be an item id below the ROM's item
+count, which the generator takes from the repo's configs (`itemDescs.count`, joined to the ROM by its `mapGroups`), and a ROM
+with no such count gets no `itemBallScript`), `hiddenFlagBase` (1000
+for FireRed's engine, 500 for Emerald's, EXPAND's and Monomyth's) and `hiddenIdWide` (the id is a u16 at +10 rather than a u8;
+Emerald-style engines). The engine comes from the ROM's EXPAND row, never from its game code: a ROM with no such row, a ROM
+whose hidden flags would reach its flag count, a Ruby / Sapphire ROM (no evidence), a ROM with two kinds of layout and the
+names in `NO_HIDDEN_FLAGS` (Recharged Yellow) get no hidden fields. The run logs why. `python3 scripts/test_gen_area_maps.py` tests it.
+
 What it reads, in every Gen 3 engine (the recipe for the 3DS / Linux C companion):
 
+- Outdoors: a start map whose type is outdoors (mapType +0x17 of 1, 2, 3, 5, 6, or 0 for the hacks that use it) is one floor,
+  the map itself with no label (`Area.outdoor`), whatever its size. `AreaMap.OUTDOOR_AREAS` is the one switch: set it to
+  false and a town or a route keeps the region map alone. Like a Game Boy town or route it opens on the region map under
+  SETTINGS > MAP OPENS ON's AUTO (`opensOn`), on the AREA map under AREA MAP.
+- Markers (`AreaMarkers.kt`): the item balls and hidden items of a map, drawn on top of it while SETTINGS > MAP ITEMS is
+  on (off by default: `AreaMapChoice.items`, `Prefs.mapItems`; off, `rememberAreaMarkers` reads nothing) and read from
+  the map's events
+  (MapHeader +4: +0 object count, +4 list of 24-byte objects, +3 background event count, +0x10 list of 12-byte events).
+  A ball is an object whose script (+0x10) is the row's `itemBallScript`, the item being the u16 at +0xE, or whose script
+  is the classic one (`1A 00 80 ii ii 1A 01 80 qq qq 09 01`, a variable set to the item, one to the count, then the shared
+  pick-up routine), the item then being in the script; either way x and y are the s16s at +4 and +6 and the flag the u16 at
+  +0x14. A hidden item is a background event of type 7 (+5): x, y the s16s at +0 and +2, the item the u16 at +8 (0 is a
+  coin pile, skipped), the id a u8 or u16 at +10 (`hiddenIdWide`), and its flag `hiddenFlagBase + id`, wrapped to 16 bits as
+  the game's pick-up code does. Anything that doesn't read as sane is left out: a pointer outside the ROM, a cell outside
+  the map, a berry tree (no flag) or any other script; at most 64 objects and 64 events are read. A marker is greyed when the
+  save's flag is set (`AreaMarkers.collected`; no save, or a hidden item whose base is unknown, never greys), the player
+  taps one to see its name in the title bar (`AreaMarkers.hit`, nearest within 0.75 tile), and each map is read once, off
+  the UI thread, into `AreaMaps.markers`' cache. A ROM whose row has no marker numbers shows its classic balls only.
 - The area: from the player's map (SaveBlock1's location, which the companion has anyway), breadth first over MapEvents'
   warps (+1 count, +8 list of 8-byte `{x, y, elevation, warpId, mapNum, mapGroup}`; group 0x7F = dynamic, skipped), keeping
   maps that share the start's map section (MapHeader +0x14) and aren't outdoors (mapType +0x17 not 1, 2, 3, 5, 6). An elevator
   leads nowhere (dynamic warps), so from one the floors are found the other way: the group's maps whose warps lead in.
 - The floors: numbered ones (floor byte != 0) lowest first, 127 = `RF`; unnumbered ones by map id (the decomps list a place's
   maps in the game's order), numbered 1, 2, 3; in a numbered building an unnumbered room only when the player is in it.
-  Shown when there's more than one map or it's bigger than 15 x 10 metatiles.
+  Every area has one, a Pokémon Center, a mart or a house too (`Area.worthShowing`). Under SETTINGS > MAP OPENS ON's AUTO
+  a floor bigger than the screen opens on it (`opensOn`); a room of a screen or less opens on the region map, or indoors
+  on its AREA map while one of its markers' flags isn't set (`AreaMarkers.anyLeft`, in `rememberShowsArea`; held until
+  the player leaves the floor, so picking up the last item doesn't swap the map away). AREA MAP and REGION MAP, and the
+  player's REGION MAP / AREA MAP pick, win over both. With MAP ITEMS off a small room just follows MAP OPENS ON.
 - The picture: MapLayout (+0 width, +4 height, +0xC grid of u16 - raw, or LZ77 when its header says so with exactly
   width x height x 2 bytes: Monomyth's indoor maps - +0x10 / +0x14 tilesets); Tileset (+0 compressed, +4 tiles
   raw, LZ77 or smol - pokeemerald-expansion's, `Smol.kt` / the 3DS core's `pd_smol.h` - +8 palettes, +0xC metatiles of 8
@@ -2856,9 +2890,14 @@ What it reads, in every Gen 3 engine (the recipe for the 3DS / Linux C companion
   list, the rest to 13 from the secondary's; colour 0 of palette 0 under everything; grid ids & the mask, the mask itself =
   undefined (see-through).
 
-It's the ROM's map, not RAM's: what changes as you play (a boulder pushed, a door opened, items picked up, people) isn't
-drawn. `AreaMapTest` checks FireRed's, Emerald's and Unbound's floors and labels and every row against its ROM; ui-preview
-`-Ponly=area-map -Prom=<ROM>` draws the tab (`areaMapSpot`), Paparazzi `FieldHudScreenshotTest.cornersAreaMap` the
+It's the ROM's map, not RAM's: what changes as you play (a boulder pushed, a door opened, people) isn't drawn. Whether an
+item ball or hidden item is still there comes from the save's flags instead, so a taken one is greyed. `AreaMapTest`
+checks FireRed's, Emerald's and Unbound's floors and labels and every row against its ROM; `AreaMarkersRomTest` checks
+every marker of retail FireRed, LeafGreen and Emerald against the guide's HERE rows for the same area (a multiset of
+kind, item and flag per map section; its `KNOWN` list holds any explained difference). A hack's maps can be compared the
+same way by adding its ROM and guide to the test's cases, but expect to need `KNOWN` entries or a relaxed compare: flags
+shared across maps, guide rows merged for an item on two tiles, a second ball script. ui-preview `-Ponly=area-map -Prom=<ROM>` draws the tab (`areaMapSpot`; Monomyth 1.2's spot is picked by its
+CRC, a map with item balls), Paparazzi `FieldHudScreenshotTest.cornersAreaMap` the
 minimap. A new ROM: put it in the folder and rerun the scan (an EXPAND row first makes it surer), then look at its picture.
 
 ### Gold, Silver and Crystal (`Gen2AreaMap.kt`)
@@ -2870,7 +2909,7 @@ Tilesets table is found in its bank by shape (37 records of 15 bytes at 0x13:559
 0x05:56BE in Gold). A tile id under 0x60 is the tileset graphics' tile, 0x80 and up the second half (VRAM bank 1), the palette
 map gives each its palette, and the colours are wBGPals1 (WRAM bank 5) as the game loaded them. An area is the maps joined by
 warps with the same landmark whose environment isn't a town or route. The games number no floors, so the floors are numbered
-in the maps' order; floor sizes and the screen (10 x 9) are in steps, so `Floor.large` / `opensOn` take the screen with them and
+in the maps' order; floor sizes and the screen (10 x 9) are in steps, so `opensOn` takes the screen with them and
 the picture is 16 pixels a step, like a GBA metatile. `make test-quick T='*Gen2AreaMapTest'` (the carts in `gbc/`, pictures in
 `app/build/gen2-area/`).
 

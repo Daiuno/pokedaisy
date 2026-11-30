@@ -365,6 +365,8 @@ object NewFeatures {
     const val HOME_TAB = "home_tab"
     /** SETTINGS > MAP OPENS ON (AreaMapChoice.mode): AREA map, region map or each place's own default. */
     const val MAP_OPENS_ON = "map_opens_on"
+    /** SETTINGS > MAP ITEMS (AreaMapChoice.items): item balls and hidden items on the AREA map and the minimap, off by default. */
+    const val MAP_ITEMS = "map_items"
     /** TAB BAR > SHOW AS: the companion's tabs as icons. */
     const val TAB_ICONS = "tab_icons"
     /** TAB BAR > POSITION / SIZE and the library's MENU BAR / MENU BAR SIZE. */
@@ -482,7 +484,7 @@ object NewFeatures {
         THEME_EDITOR, CUSTOMIZE, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
-        CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, QUICK_SOFT_RESET, HUNT_STEP,
+        CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP,
     )
 
     private const val DAYS = 7

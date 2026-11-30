@@ -1389,6 +1389,8 @@ private fun homeRows(
             val modes = MapOpensOn.entries
             select(Selector(tk("MAP OPENS ON"), modes.map { it.label }, AreaMapChoice.mode.label) { l -> AreaMapChoice.pick(modes.first { it.label == l }) })
         },
+        // Item balls and hidden items on the AREA map and the minimap (AreaMapChoice.items, kept by the app; OFF by default).
+        mapItemsRow { changed() },
         // HOME's cards and shortcuts (docs/plans/companion-home.md).
         SettingRow(
             tk("HOME TAB"), tr("{0} CARDS", com.pokedaisy.app.companion.HomeTab.cards(s.homeCards).size), opensPage = true,

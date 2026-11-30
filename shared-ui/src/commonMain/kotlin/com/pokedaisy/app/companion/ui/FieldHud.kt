@@ -1581,7 +1581,7 @@ private object HudSquare : androidx.compose.ui.layout.LayoutModifier {
 
 // ---- Minimap ------------------------------------------------------------------------------------
 
-/** What a minimap needs, read once: the game's region map and its picture where the player is, their head, a cave's own map. */
+/** What a minimap needs, read once: the game's region map and its picture where the player is, their head, an area's own map (a town, a route, a cave). */
 internal class MiniMap(
     val model: com.pokedaisy.app.companion.data.RegionMapModel?,
     val bitmap: androidx.compose.ui.graphics.ImageBitmap?,
@@ -1604,13 +1604,14 @@ internal fun rememberMiniMap(snapshot: SnapshotView): MiniMap {
     // Black's and White's Town Map: the player's figure, on their place's point (the reader's cell, [blackTownMap]'s points).
     val black = snapshot.game.isGen5
     val head = regionMapBitmap(if (black) com.pokedaisy.app.companion.data.NdsArt.gen5Player(snapshot.game) else labelStyle.headAsset(snapshot.playerGender, snapshot.game))
-    // In a cave / building with its own map (AreaMapView.kt), that map unless the player chose the region's.
-    val area = rememberPlayerArea(snapshot)?.takeIf { AreaMapChoice.showsArea(it, com.pokedaisy.app.companion.data.AreaMap.MapId(snapshot.mapGroup, snapshot.mapNum)) }
+    // In a town, a route, a cave or a building with its own map (AreaMapView.kt), that map unless the player chose the region's.
+    val near = rememberPlayerArea(snapshot)
+    val area = if (rememberShowsArea(near, snapshot)) near else null
     return MiniMap(model, bitmap, head, labelStyle.cursorColor, black, area)
 }
 
 /**
- * The minimap's picture, [mapW] x [mapH] GBA pixels ([u] each), one map pixel per GBA pixel: the cave's own map, or the
+ * The minimap's picture, [mapW] x [mapH] GBA pixels ([u] each), one map pixel per GBA pixel: the area's own map, or the
  * region map round the player with their head in the middle (kept inside the map), and the expand mark (a tap opens the
  * whole MAP). Nothing when [mm] has no map. The HUD's minimap and HOME's MAP card.
  */

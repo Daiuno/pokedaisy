@@ -316,6 +316,9 @@ internal val trCompanion: Map<String, Tr> = mapOf(
     "AREA MAP" to Tr(ja = "このばしょ", fr = "CARTE ZONE", de = "ORTSKARTE", it = "MAPPA ZONA", es = "MAPA ZONA", br = "MAPA LOCAL", pt = "MAPA LOCAL", ko = "구역 지도"),
     "REGION MAP" to Tr(ja = "タウンマップ", fr = "CARTE RÉGION", de = "REGIONSKARTE", it = "MAPPA REGIONE", es = "MAPA REGIÓN", br = "MAPA REGIÃO", pt = "MAPA REGIÃO", ko = "지방 지도"),
     "PLACES" to Tr(ja = "ばしょ", fr = "LIEUX", de = "ORTE", it = "LUOGHI", es = "LUGARES", br = "LUGARES", pt = "LUGARES", ko = "장소"),
+    // AREA map markers (AreaMapView.kt): the title bar names the item a tap hit.
+    "(hidden)" to Tr(ja = "(かくれている)", fr = "(cache)", de = "(versteckt)", it = "(nascosto)", es = "(oculto)", br = "(escondido)", pt = "(escondido)", ko = "(숨겨진)"),
+    "picked up" to Tr(ja = "とった", fr = "ramassé", de = "aufgehoben", it = "raccolto", es = "recogido", br = "pego", pt = "apanhado", ko = "주웠음"),
     // FLY on the MAP tab (Fly.kt): the localized games' own word for the move.
     "FLY" to Tr(ja = "そらをとぶ", fr = "VOL", de = "FLIEGEN", it = "VOLO", es = "VUELO", br = "VOAR", pt = "VOAR", ko = "공중날기"),
     "No town to fly to yet." to Tr(ja = "とんでいける まちが まだ ない。", fr = "Aucune ville où voler pour l'instant.", de = "Noch keine Stadt zum Hinfliegen.", it = "Ancora nessuna città dove volare.", es = "Aún no hay ciudades a las que volar.", br = "Ainda não há cidades para onde voar.", pt = "Ainda não há cidades para onde voar.", ko = "아직 날아갈 마을이 없어요."),

@@ -278,6 +278,11 @@ class Prefs(
         get() = p.getInt("map_opens_on", 0)
         set(v) = p.edit().putInt("map_opens_on", v).apply()
 
+    /** SETTINGS > MAP ITEMS (both screens, AreaMapChoice.items): item balls and hidden items on the AREA map; off by default. */
+    var mapItems: Boolean
+        get() = p.getBoolean("map_items", false)
+        set(v) = p.edit().putBoolean("map_items", v).apply()
+
     /** The MAP tab's AREA map zoom (AreaMapChoice.zoom): the game's pixels times this, 0 = fitted to the tab. */
     var areaMapZoom: Float
         get() = p.getFloat("area_map_zoom", 0f)

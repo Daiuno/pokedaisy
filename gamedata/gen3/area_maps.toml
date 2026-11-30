@@ -7,6 +7,12 @@
 # metatileMask: a map cell's metatile id bits (also its undefined square). mapSecWide: MapHeader's map section is a
 # u16 at +0x14, its map type at +0x18 (SoulGold). altTiles / altMetatiles / altPalettes: the numbers for a layout whose
 # byte +0x18 isn't 0 (Heart and Soul's FireRed-style layouts; the others above).
+#
+# itemBallScript: the script every newer-style item ball runs (its item in the object's u16 at +0xE); absent = only
+# classic balls.
+# hiddenFlagBase: a hidden item's flag is this base + its id; absent = unknown, the items show but never grey.
+# hiddenIdWide: that id is a u16 at +10 of the hidden item's event (true), else a u8.
+# Written by --scan or --markers <folder> (the rules are in the script's docstring), never typed.
 
 [rom.ded2bb0b]
 name = "Moemon Quetzal (Alpha 0.8.4 Hotfix) (English).gba"
@@ -227,6 +233,8 @@ primaryPalettes = 6
 floorNumOff = -1
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 500
+hiddenIdWide = true
 
 [rom.1a81eedf]
 name = "Pokemon - Feuerrote Edition (Germany).gba"
@@ -249,6 +257,8 @@ primaryPalettes = 7
 floorNumOff = 26
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 1000
+hiddenIdWide = false
 
 [rom.84ee4776]
 name = "Pokemon - FireRed Version (USA, Europe) (Rev 1).gba"
@@ -260,6 +270,8 @@ primaryPalettes = 7
 floorNumOff = 26
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 1000
+hiddenIdWide = false
 
 [rom.d69c96cc]
 name = "Pokemon - LeafGreen Version (USA).gba"
@@ -282,6 +294,8 @@ primaryPalettes = 7
 floorNumOff = 26
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 1000
+hiddenIdWide = false
 
 [rom.cae89464]
 name = "Pokemon - Rubin-Edition (Germany) (Rev 1).gba"
@@ -568,6 +582,8 @@ primaryPalettes = 7
 floorNumOff = 26
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 1000
+hiddenIdWide = false
 
 [rom.a969986d]
 name = "Pokemon Amethyst (v1.4.1).gba"
@@ -623,6 +639,8 @@ primaryPalettes = 7
 floorNumOff = 26
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 1000
+hiddenIdWide = false
 
 [rom.30b86512]
 name = "Pokemon Ceruleum (v1.1.1) (Alt 1).gba"
@@ -1000,6 +1018,9 @@ primaryPalettes = 6
 floorNumOff = -1
 metatileSize = 24
 metatileMask = 0x3FF
+itemBallScript = 0x082AA544
+hiddenFlagBase = 500
+hiddenIdWide = true
 
 [rom.6c5ee1b2]
 name = "Pokemon Odyssey (v4.1.1).gba"
@@ -1011,6 +1032,8 @@ primaryPalettes = 7
 floorNumOff = 26
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 1000
+hiddenIdWide = false
 
 [rom.04014673]
 name = "Pokemon Oops All Eevees (v1.3.2).gba"
@@ -1089,6 +1112,8 @@ primaryPalettes = 7
 floorNumOff = 26
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 1000
+hiddenIdWide = false
 
 [rom.22fa2e36]
 name = "Pokemon Recharged Emerald (v2.2.5).gba"
@@ -1260,6 +1285,8 @@ floorNumOff = -1
 metatileSize = 24
 metatileMask = 0x7FF
 mapSecWide = true
+hiddenFlagBase = 500
+hiddenIdWide = true
 
 [rom.601664c3]
 name = "Pokemon SoulGold (v1.2.1).gba"
@@ -1317,6 +1344,8 @@ primaryPalettes = 7
 floorNumOff = 26
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 1000
+hiddenIdWide = false
 
 [rom.d25fbccc]
 name = "Pokemon Too Many Types 2 (v1.5.2).gba"
@@ -1328,6 +1357,8 @@ primaryPalettes = 6
 floorNumOff = -1
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 500
+hiddenIdWide = true
 
 [rom.ee742896]
 name = "Pokemon Ultra Violet (v1.22).gba"
@@ -1387,6 +1418,8 @@ primaryPalettes = 7
 floorNumOff = 26
 metatileSize = 16
 metatileMask = 0x3FF
+hiddenFlagBase = 1000
+hiddenIdWide = false
 
 [rom.f1eeea17]
 name = "Pokemon Wishes of Tomorrow (v1.2.6).gba"
@@ -1453,6 +1486,9 @@ primaryPalettes = 6
 floorNumOff = -1
 metatileSize = 16
 metatileMask = 0x3FF
+itemBallScript = 0x0830E210
+hiddenFlagBase = 500
+hiddenIdWide = true
 
 # Not yet (scripts/gen_area_maps.py --scan says why):
 #   Pokemon Epsilon Emerald (v1.0.0).gba: its tilesets are compressed some other way (not LZ77 or smol)

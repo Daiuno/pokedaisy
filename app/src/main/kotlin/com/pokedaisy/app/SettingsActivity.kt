@@ -1467,6 +1467,8 @@ class SettingsActivity : ComponentActivity() {
                 val choice = com.pokedaisy.app.companion.ui.AreaMapChoice
                 selector = Selector(tk("MAP OPENS ON"), modes.map { it.label }, choice.mode.label) { l -> choice.pick(modes.first { it.label == l }) }
             },
+            // Item balls and hidden items on the AREA map and the minimap (AreaMapChoice.items; OFF by default).
+            com.pokedaisy.app.companion.ui.mapItemsRow { revision++ },
             groupTitle(tk("CONTROLS")),
             SettingRow(tk("GAME BUTTONS"), null, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { screen = Screen.CONTROLS },
             SettingRow(tk("HOTKEYS"), onOff(prefs.hotkeysEnabled), opensPage = true, subtitle = "Button combos for states, FF and more") { screen = Screen.HOTKEYS },

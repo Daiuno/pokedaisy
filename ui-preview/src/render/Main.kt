@@ -1786,12 +1786,19 @@ fun wearing(game: GameKind, content: () -> (@Composable () -> Unit)): () -> (@Co
 }
 
 /** The game's home town, which its own region map shows (Emerald has no Pallet Town rect). */
-/** Where the AREA map shots stand ([areaMapSpot]): a map, a square on it, a floor chip to tap. */
+/** Where the AREA map shots stand ([areaMapSpot]): a map, a square on it, a floor chip to tap ("" = a one-floor map, no
+ * floor shot). */
 class AreaSpot(val group: Int, val num: Int, val x: Int, val y: Int, val otherFloor: String, val name: String = "MT.MOON")
+
+/** The CRC32 of the -Prom ROM, read once (only call it when -Prom is set). */
+private val romCrc: Long by lazy { java.util.zip.CRC32().apply { update(File(System.getProperty("rom")).readBytes()) }.value }
 
 /** The AREA map shots' spot for [game], with -Prom; null otherwise. */
 fun areaMapSpot(game: GameKind): AreaSpot? {
     if (System.getProperty("rom").isNullOrBlank()) return null
+    // Monomyth 1.2 (CRC 0xc17b3cf0) is built on Emerald's engine, so it may load as either game: pick its spot by the ROM,
+    // so retail Emerald keeps its own. Map 0.17, with three item balls close by.
+    if ((game == GameKind.EMERALD || game == GameKind.MONOMYTH) && romCrc == 0xc17b3cf0L) return AreaSpot(0, 17, 15, 38, "")
     return when (game) {
         GameKind.FIRERED -> AreaSpot(1, 2, 34, 35, "3")
         GameKind.EMERALD -> AreaSpot(24, 8, 16, 13, "3")
@@ -1821,7 +1828,7 @@ fun areaSnapshot(spot: AreaSpot, pickArea: Boolean = false): SnapshotView {
         activeGame == GameKind.CRYSTAL || activeGame == GameKind.GOLD || activeGame == GameKind.SILVER
     if (gen1) com.pokedaisy.app.companion.data.Gen1Dex.rom = bytes
     com.pokedaisy.app.companion.data.AreaMaps.romChanged()
-    com.pokedaisy.app.companion.data.activeAreaMapCrc = java.util.zip.CRC32().apply { update(bytes) }.value
+    com.pokedaisy.app.companion.data.activeAreaMapCrc = romCrc
     val id = com.pokedaisy.app.companion.data.AreaMap.MapId(spot.group, spot.num)
     val area = com.pokedaisy.app.companion.data.AreaMaps.area(id)
     area?.floors?.forEach { com.pokedaisy.app.companion.data.AreaMaps.image(it.id) }
@@ -2397,9 +2404,11 @@ fun main(args: Array<String>) {
             arrayOf(
                 Shot("$g-area-map", bw, bh, bd, companion("MAP") { areaSnapshot(spot) }),
                 Shot("$g-area-map-region", bw, bh, bd, companion("MAP") { areaSnapshot(spot) }) { onNodeWithText("REGION MAP").performClick() },
-                Shot("$g-area-map-floor", bw, bh, bd, companion("MAP") { areaSnapshot(spot) }) {
-                    onNodeWithText(spot.otherFloor).performClick()
-                },
+                *(if (spot.otherFloor.isEmpty()) emptyArray() else arrayOf(
+                    Shot("$g-area-map-floor", bw, bh, bd, companion("MAP") { areaSnapshot(spot) }) {
+                        onNodeWithText(spot.otherFloor).performClick()
+                    },
+                )),
                 Shot("$g-area-map-zoom", bw, bh, bd, companion("MAP") { areaSnapshot(spot) }) { onNodeWithContentDescription("ZOOM").performClick() },
             )
         } ?: emptyArray()),
