@@ -1348,7 +1348,7 @@ class EmulatorEngine(
                     camera.flightZoom = scenicAirborne
                     camera.flying = flightState != MgbaCore.FLIGHT_IDLE
                     wideScene = MgbaCore.pkWideScene()
-                    val win = camera.frame(wideScene)
+                    val win = camera.frame(wideScene, inBattle = MgbaCore.pkWideInBattle(), inMenu = MgbaCore.pkWideInMenu())
                     if (win != null) MgbaCore.pkWideSetView(win.x, win.y, win.w, win.h)
                     else MgbaCore.pkWideSetView(0, 0, 0, 0)
                 } catch (t: Throwable) {

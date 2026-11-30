@@ -14,6 +14,10 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->aspect = PD_ASPECT_ORIGINAL;
     s->zoom = 0;
     s->autoZoom = true;
+    s->autoZoomText = PD_AUTO_ZOOM_1X;
+    s->autoZoomMenu = PD_AUTO_ZOOM_1X;
+    s->autoZoomBattle = PD_AUTO_ZOOM_1X;
+    s->autoZoomOther = PD_AUTO_ZOOM_1X;
     s->wildOff = false;
     s->tabBar = PD_TAB_BAR_DEFAULT;
     s->hud = true;
@@ -74,6 +78,7 @@ static bool int_in(const char* v, int lo, int hi, int* out) {
 bool pd_settings_load(struct pd_settings* s, const char* path) {
     pd_settings_defaults(s);
     bool quickBtnCurrent = false;
+    bool hasAzText = false;
     FILE* f = fopen(path, "r");
     if (!f) {
         // A save cut off between its remove and its rename (the 3DS's, pd_settings_save) left the new file as .tmp.
@@ -114,7 +119,12 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
         else if (!strcmp(key, "autozoom")) {
             int on;
             if (int_in(value, 0, 1, &on)) s->autoZoom = on;
-        } else if (!strcmp(key, "perf")) {
+        } else if (!strcmp(key, "aztext")) {
+            if (int_in(value, 0, PD_AUTO_ZOOM_SCENES - 1, &s->autoZoomText)) hasAzText = true;
+        } else if (!strcmp(key, "azmenu")) int_in(value, 0, PD_AUTO_ZOOM_SCENES - 1, &s->autoZoomMenu);
+        else if (!strcmp(key, "azbattle")) int_in(value, 0, PD_AUTO_ZOOM_SCENES - 1, &s->autoZoomBattle);
+        else if (!strcmp(key, "azother")) int_in(value, 0, PD_AUTO_ZOOM_SCENES - 1, &s->autoZoomOther);
+        else if (!strcmp(key, "perf")) {
             int on;
             if (int_in(value, 0, 1, &on)) s->showPerf = on;
         } else if (!strcmp(key, "wildoff")) {
@@ -173,6 +183,8 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
         s->screenMode = PD_SCREEN_SHARP;
     else if (s->aspect != PD_ASPECT_ORIGINAL && s->screenMode == PD_SCREEN_PIXEL)
         s->screenMode = PD_SCREEN_SHARP_125;
+    // A file from before the per-screen rows: TEXT BOXES keeps what AUTO ZOOM IN said (ON = 1x, OFF = KEEP).
+    if (!hasAzText) s->autoZoomText = s->autoZoom ? PD_AUTO_ZOOM_1X : PD_AUTO_ZOOM_KEEP;
     fclose(f);
     return true;
 }
@@ -183,8 +195,9 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
     FILE* f = fopen(tmp, "w");
     if (!f) return false;
-    fprintf(f, "screen=%d\nff=%d\nguide=%d\naspect=%d\nzoom=%d\nautozoom=%d\nwildoff=%d\ntabs=%d\nhud=%d\nhudhide=%d\nquickgrid=%d\nlcd=%d\n",
-            s->screenMode, s->ffSpeed, s->guideNotice, s->aspect, s->zoom, s->autoZoom ? 1 : 0, s->wildOff ? 1 : 0, s->tabBar,
+    fprintf(f, "screen=%d\nff=%d\nguide=%d\naspect=%d\nzoom=%d\nautozoom=%d\naztext=%d\nazmenu=%d\nazbattle=%d\nazother=%d\nwildoff=%d\ntabs=%d\nhud=%d\nhudhide=%d\nquickgrid=%d\nlcd=%d\n",
+            s->screenMode, s->ffSpeed, s->guideNotice, s->aspect, s->zoom, s->autoZoom ? 1 : 0,
+            s->autoZoomText, s->autoZoomMenu, s->autoZoomBattle, s->autoZoomOther, s->wildOff ? 1 : 0, s->tabBar,
             s->hud ? 1 : 0, s->hudHidden, s->quickGrid ? 1 : 0, s->lcdFilter ? 1 : 0);
     fprintf(f, "hudlayout=%d\nhudlook=%d\nhudsize=%d\n", s->hudLayout, s->hudLook, s->hudSize);
     fprintf(f, "scaling=%d\nffaudio=%d\nrewind=%d\nrunindoors=%d\n", s->scaling, s->ffAudio ? 1 : 0,

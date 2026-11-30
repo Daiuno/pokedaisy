@@ -437,6 +437,16 @@ Java_com_pokedaisy_app_MgbaCore_pkWideScene(JNIEnv* env, jobject thiz) {
     return pk_api_wide_scene();
 }
 
+// AUTO ZOOM IN: whether that scene is a battle or a menu (a battle's party / bag is a menu). Emu thread.
+JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkWideInBattle(JNIEnv* env, jobject thiz) {
+    return pk_api_wide_in_battle() ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkWideInMenu(JNIEnv* env, jobject thiz) {
+    return pk_api_wide_in_menu() ? JNI_TRUE : JNI_FALSE;
+}
+
 // REWIND: keep [entries] states (0 = off, the buffer freed). Emu thread, like pkRunFrame.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSetRewind(JNIEnv* env, jobject thiz, jint entries) {

@@ -19,7 +19,7 @@ object PerGameSettings {
         SharedSetting.SCENE_SPEEDS to listOf("scene_speed_battle", "scene_speed_text", "scene_speed_menu", "scene_speed_bike", "scene_speed_surf"),
         SharedSetting.REWIND to listOf("rewind"),
         SharedSetting.ASPECT to listOf("game_aspect", "stretch_game"),
-        SharedSetting.AUTO_ZOOM_IN to listOf("expand_zoom_on_text"),
+        SharedSetting.AUTO_ZOOM_IN to listOf("expand_zoom_on_text", "expand_zoom_text", "expand_zoom_menu", "expand_zoom_battle", "expand_zoom_other"),
         SharedSetting.LOOK_AROUND to listOf("look_around"),
         SharedSetting.OVERLAY to listOf("overlay"),
         SharedSetting.FILTER to listOf("screen_filter"),

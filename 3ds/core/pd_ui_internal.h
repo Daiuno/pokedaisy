@@ -125,6 +125,10 @@ enum setting_row {
     SETTING_LEAVE,
     SETTING_ASPECT,    // hosts with hasExpand
     SETTING_AUTO_ZOOM,
+    SETTING_AUTO_ZOOM_TEXT,   // hosts with hasZoomScenes: AUTO ZOOM IN's per-screen choices
+    SETTING_AUTO_ZOOM_MENU,
+    SETTING_AUTO_ZOOM_BATTLE,
+    SETTING_AUTO_ZOOM_OTHER,
     SETTING_TAB_BAR,   // opens its page
     SETTING_HUD,       // hosts with hasHud: opens its page
     SETTING_FILTER, // optional host LCD display mask

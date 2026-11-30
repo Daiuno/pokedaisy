@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
+import com.pokedaisy.app.AutoZoomMode
 import com.pokedaisy.app.companion.data.isGameBoyGame
 import com.pokedaisy.app.companion.SharedSetting
 import com.pokedaisy.app.companion.PerGameSettings
@@ -683,6 +684,37 @@ private fun setTabs(s: CompanionSettings, tabs: List<String>, changed: (List<Str
 private fun wideOffOnDsperate(s: CompanionSettings): Boolean = s.dsCore != null && !DsCore.hasExpand(s.dsCoreRunning)
 
 /** WIDE on a game it doesn't know yet (it shows as ORIGINAL there). */
+private fun autoZoomLabel(m: AutoZoomMode): String = when (m) {
+    AutoZoomMode.PULL_IN -> tk("1x")
+    AutoZoomMode.KEEP -> tk("KEEP ZOOM")
+    AutoZoomMode.NO_EXPAND -> tk("NO EXPAND")
+}
+
+/** EXPAND's AUTO ZOOM IN per kind of screen. KEEP ZOOM is left out at 1x, where it and 1x are the same. */
+private fun autoZoomRows(
+    s: CompanionSettings,
+    changed: () -> Unit,
+    select: (Selector) -> Unit,
+): List<SettingRow> {
+    if (s.gameAspect != GameAspect.WIDE) return emptyList()
+    val modes = AutoZoomMode.entries.filter { it != AutoZoomMode.KEEP || s.zoomLevel > 0 }
+    fun row(label: String, mode: AutoZoomMode, set: (AutoZoomMode) -> Unit): SettingRow {
+        val shown = if (mode == AutoZoomMode.KEEP && s.zoomLevel <= 0) AutoZoomMode.PULL_IN else mode
+        return SettingRow(tk(label), autoZoomLabel(shown), setting = SharedSetting.AUTO_ZOOM_IN) {
+            select(Selector(tk(label), modes.map(::autoZoomLabel), autoZoomLabel(shown)) { l ->
+                modes.firstOrNull { autoZoomLabel(it) == l }?.let(set)
+                changed()
+            })
+        }
+    }
+    return listOf(
+        row("TEXT / SIGNS", s.autoZoomText, s::setAutoZoomText),
+        row("FULL MENUS", s.autoZoomMenu, s::setAutoZoomMenu),
+        row("BATTLES", s.autoZoomBattle, s::setAutoZoomBattle),
+        row("TITLE / OTHER", s.autoZoomOther, s::setAutoZoomOther),
+    )
+}
+
 private fun wideBadge(s: CompanionSettings, aspect: GameAspect): String? = when {
     aspect != GameAspect.WIDE -> null
     wideOffOnDsperate(s) -> null
@@ -1138,9 +1170,8 @@ private fun homeRows(
                 })
             }
         },
-        // EXPAND only: whether a conversation, sign, menu or picture over the field pulls the zoom in (battles always do).
-        SettingRow(tk("AUTO ZOOM IN"), onOff(s.expandZoomOnText), setting = SharedSetting.AUTO_ZOOM_IN, labelBadge = s.pictureBadge) { s.setExpandZoomOnText(!s.expandZoomOnText); changed() }
-            .takeIf { s.gameAspect == GameAspect.WIDE },
+        // EXPAND only: what text boxes, menus, battles and other screens do with the player's ZOOM step.
+        *autoZoomRows(s, changed, select).toTypedArray(),
         // EXPAND only: the right stick moves the view.
         SettingRow(
             tk("LOOK AROUND"), onOff(s.lookAround), setting = SharedSetting.LOOK_AROUND, subtitle = "The right stick moves the view",

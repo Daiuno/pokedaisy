@@ -206,6 +206,9 @@ object MgbaCore {
     /** ZOOM: what the last frame is ([WideCamera.SCENE_FIELD] ... [WideCamera.SCENE_OFF]), known a frame early so the
      * pull-in starts before anything shows (a battle's flashes, a text box). Emu thread. */
     external fun pkWideScene(): Int
+    /** AUTO ZOOM IN: that scene's battle / menu kind (a battle's party / bag counts as a menu). Emu thread. */
+    external fun pkWideInBattle(): Boolean
+    external fun pkWideInMenu(): Boolean
 
     /** REWIND: keep [entries] states, one every 2 frames (0 = off, its memory freed). Emu thread. */
     external fun pkSetRewind(entries: Int)

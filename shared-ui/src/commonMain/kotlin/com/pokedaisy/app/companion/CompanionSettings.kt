@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion
 
+import com.pokedaisy.app.AutoZoomMode
 import com.pokedaisy.app.companion.data.fixed
 import com.pokedaisy.app.GbaControls
 import com.pokedaisy.app.Hotkeys
@@ -435,6 +436,16 @@ interface CompanionSettings : StoredCompanionSettings {
     /** EXPAND's AUTO ZOOM IN - see [com.pokedaisy.app.Prefs.expandZoomOnText]. */
     val expandZoomOnText: Boolean get() = true
     fun setExpandZoomOnText(on: Boolean) {}
+
+    /** EXPAND's AUTO ZOOM IN per kind of screen (text boxes / signs, full menus, battles, other screens). */
+    val autoZoomText: AutoZoomMode get() = if (expandZoomOnText) AutoZoomMode.PULL_IN else AutoZoomMode.KEEP
+    val autoZoomMenu: AutoZoomMode get() = AutoZoomMode.PULL_IN
+    val autoZoomBattle: AutoZoomMode get() = AutoZoomMode.PULL_IN
+    val autoZoomOther: AutoZoomMode get() = AutoZoomMode.PULL_IN
+    fun setAutoZoomText(v: AutoZoomMode) {}
+    fun setAutoZoomMenu(v: AutoZoomMode) {}
+    fun setAutoZoomBattle(v: AutoZoomMode) {}
+    fun setAutoZoomOther(v: AutoZoomMode) {}
 
     /** EXPAND's one-time offer in a game it knows, while EXPAND is off ([com.pokedaisy.app.Prefs.expandGameOfferSeen]):
      * true while it's up (Compose state). Shown once ever - the setting is global. */

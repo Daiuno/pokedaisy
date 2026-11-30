@@ -349,6 +349,8 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     val wideFault: Int get() = pk_api_wide_fault()
     val wideWantsClose: Boolean get() = pk_api_wide_wants_close()
     val wideScene: Int get() = pk_api_wide_scene()
+    val wideInBattle: Boolean get() = pk_api_wide_in_battle()
+    val wideInMenu: Boolean get() = pk_api_wide_in_menu()
 
     /** The existing diff ring, with battery data excluded. Main/game thread only. */
     fun setRewind(entries: Int) = pk_api_set_rewind(entries)

@@ -5,6 +5,7 @@ import com.pokedaisy.app.companion.SharedSetting
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.pokedaisy.app.AutoZoomMode
 import com.pokedaisy.app.GbaControls
 import com.pokedaisy.app.Hotkeys
 import com.pokedaisy.app.companion.CompanionSettings
@@ -576,6 +577,14 @@ internal class IosCompanionSettings(
     override fun setLookAround(on: Boolean) { prefs.lookAround = on; gameScreen()?.refreshPicture() }
     override val expandZoomOnText get() = prefs.expandZoomOnText
     override fun setExpandZoomOnText(on: Boolean) { prefs.expandZoomOnText = on; gameScreen()?.refreshPicture() }
+    override val autoZoomText get() = prefs.expandZoomText
+    override val autoZoomMenu get() = prefs.expandZoomMenu
+    override val autoZoomBattle get() = prefs.expandZoomBattle
+    override val autoZoomOther get() = prefs.expandZoomOther
+    override fun setAutoZoomText(v: AutoZoomMode) { prefs.expandZoomText = v; gameScreen()?.refreshPicture() }
+    override fun setAutoZoomMenu(v: AutoZoomMode) { prefs.expandZoomMenu = v; gameScreen()?.refreshPicture() }
+    override fun setAutoZoomBattle(v: AutoZoomMode) { prefs.expandZoomBattle = v; gameScreen()?.refreshPicture() }
+    override fun setAutoZoomOther(v: AutoZoomMode) { prefs.expandZoomOther = v; gameScreen()?.refreshPicture() }
     override val overlayChoices get() = IosOverlays.choices.map { (choice, label) -> choice.key to label }
     override val overlay get() = prefs.overlay
     override val overlayRevision get() = IosOverlays.revision

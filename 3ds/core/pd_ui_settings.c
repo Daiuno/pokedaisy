@@ -125,6 +125,24 @@ static void setting(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int w,
     *y += ROW_H;
 }
 
+static const char* auto_zoom_scene_value(int v, bool zoomed) {
+    // At 1x, KEEP ZOOM and 1x are the same: show 1x, and the row cycles between 1x and NO EXPAND only.
+    if (v == PD_AUTO_ZOOM_KEEP && !zoomed) return "1x";
+    return v == PD_AUTO_ZOOM_KEEP ? "KEEP ZOOM" : v == PD_AUTO_ZOOM_ORIGINAL ? "NO EXPAND" : "1x";
+}
+
+// AUTO ZOOM IN's per-screen choices: what a menu, a battle or any other screen off the field shows at. Hosts with
+// hasZoomScenes (the GBA core for now).
+static void auto_zoom_scene_rows(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int w,
+                                 const struct pd_settings* st, const struct pd_host_info* host) {
+    if (!host || !host->hasZoomScenes) return;
+    const bool zoomed = st->zoom > 0;
+    setting(ui, c, x, y, w, SETTING_AUTO_ZOOM_TEXT, "TEXT / SIGNS", auto_zoom_scene_value(st->autoZoomText, zoomed));
+    setting(ui, c, x, y, w, SETTING_AUTO_ZOOM_MENU, "FULL MENUS", auto_zoom_scene_value(st->autoZoomMenu, zoomed));
+    setting(ui, c, x, y, w, SETTING_AUTO_ZOOM_BATTLE, "BATTLES", auto_zoom_scene_value(st->autoZoomBattle, zoomed));
+    setting(ui, c, x, y, w, SETTING_AUTO_ZOOM_OTHER, "TITLE / OTHER", auto_zoom_scene_value(st->autoZoomOther, zoomed));
+}
+
 // A row shown, not tappable (LOAD STATE with none yet, ASPECT N/A).
 static void muted_row(struct pd_canvas* c, int x, int* y, int w, const char* label, const char* value) {
     flush_group(c, x, y);
@@ -326,8 +344,10 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
                 int z = st->zoom < 0 ? 0 : st->zoom >= host->zoomCount ? host->zoomCount - 1 : st->zoom;
                 setting(ui, c, ix, yp, iw, SETTING_ZOOM, "ZOOM", host->zoomLabels[z]);
             }
-            if (expanded && (st->aspect == PD_ASPECT_ZOOM_OUT || zoomRow))
+            if (expanded && !host->hasZoomScenes && (st->aspect == PD_ASPECT_ZOOM_OUT || zoomRow))
                 setting(ui, c, ix, yp, iw, SETTING_AUTO_ZOOM, "AUTO ZOOM IN", st->autoZoom ? "ON" : "OFF");
+            if (expanded)
+                auto_zoom_scene_rows(ui, c, ix, yp, iw, st, host);
         } else {
             muted_row(c, ix, yp, iw, "ASPECT", "N/A"); // this game's overworld can't be rebuilt: shown, not tappable
         }
@@ -581,9 +601,12 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         if (full && host && !host->hideScreenMode) {
             // One VIEW row for SCREEN and ASPECT (the user's call): how big the picture is and whether EXPAND fills past it.
             const bool expand = host->hasExpand && host->expandGame;
+            const bool expanded = st->aspect != PD_ASPECT_ORIGINAL;
             setting(ui, c, ix, &y, iw, SETTING_VIEW, "VIEW", pd_view_name(pd_view_of(st, expand)));
-            if (expand && st->aspect == PD_ASPECT_ZOOM_OUT)
+            if (expand && expanded && !host->hasZoomScenes && (st->aspect == PD_ASPECT_ZOOM_OUT || (host->zoomCount > 1 && host->zoomLabels)))
                 setting(ui, c, ix, &y, iw, SETTING_AUTO_ZOOM, "AUTO ZOOM IN", st->autoZoom ? "ON" : "OFF");
+            if (expand && expanded)
+                auto_zoom_scene_rows(ui, c, ix, &y, iw, st, host);
         } else {
         if (!host || !host->hideScreenMode)
             setting(ui, c, ix, &y, iw, SETTING_SCREEN, "SCREEN",

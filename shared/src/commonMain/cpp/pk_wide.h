@@ -239,6 +239,11 @@ int pk_wide_wants_close(void);
 enum { PK_WIDE_SCENE_FIELD, PK_WIDE_SCENE_TEXT, PK_WIDE_SCENE_OVERLAY, PK_WIDE_SCENE_BATTLE_START, PK_WIDE_SCENE_OFF,
        PK_WIDE_SCENE_FADE, PK_WIDE_SCENE_MENU };
 int pk_wide_scene(void);
+/** Whether the last frame was a battle (its transition, the battle, or a screen it owns: a level-up, its text), and
+ * whether it was a menu screen (a battle's party / bag too: MENUS wins there). For AUTO ZOOM IN's per-screen choices on
+ * a GBA or a Game Boy. */
+int pk_wide_in_battle(void);
+int pk_wide_in_menu(void);
 
 /** DAY AND NIGHT: tints the map's BG palettes (0-12) and the sprites' by r / g / b (256 = as is) from the next frame
  * drawn on, in the renderer only (palette RAM untouched). GBA only; emu thread. */
@@ -357,6 +362,8 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
 /** pk_wide_glow's twin for a Game Boy game: the frame over its menus' bars. */
 int pk_wide_gb_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, struct PkWideView view);
 int pk_wide_gb_scene(void);
+int pk_wide_gb_in_battle(void);
+int pk_wide_gb_in_menu(void);
 int pk_wide_gb_wants_close(void);
 int pk_wide_gb_last_mode(void);
 int pk_wide_gb_last_score(void);

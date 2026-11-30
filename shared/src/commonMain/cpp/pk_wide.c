@@ -2641,6 +2641,8 @@ static int lastTorn;
 static int lastMode;                // PK_WIDE_MODE_*
 static int lastClose;               // pk_wide_wants_close
 static int lastScene = PK_WIDE_SCENE_OFF;   // pk_wide_scene
+static int lastBattle;              // pk_wide_in_battle: a battle, its transition, or a screen the battle owns
+static int lastMenu;                // pk_wide_in_menu: a menu screen, a battle's party / bag screens too
 static int overlayDim;              // 0..256: how far the map around a BG0 picture is dimmed (ramps in and out)
 static struct PkWideView rawView;   // the window raw[] was last drawn for (w 0 = nothing yet)
 static uint32_t raw[BUF_H][BUF_W];  // the last scene drawn (map or battle) that checked out, frame pixels unused
@@ -4203,6 +4205,7 @@ void pk_wide_reset(void) {
     lastScore = -1;
     lastClose = 1;
     lastScene = PK_WIDE_SCENE_OFF;
+    lastBattle = lastMenu = 0;
     overlayDim = 0;
     edgeAccOk = false;
     mixSnap = false;
@@ -4409,6 +4412,8 @@ static inline uint32_t dimmed(uint32_t c, int dim) {
 
 int pk_wide_wants_close(void) { return gbGame ? pk_wide_gb_wants_close() : lastClose; }
 int pk_wide_scene(void) { return gbGame ? pk_wide_gb_scene() : lastScene; }
+int pk_wide_in_battle(void) { return gbGame ? pk_wide_gb_in_battle() : lastBattle; }
+int pk_wide_in_menu(void) { return gbGame ? pk_wide_gb_in_menu() : lastMenu; }
 
 int pk_wide_frame(struct mCore* core, const uint32_t* frame, uint32_t* out, int margin, uint32_t* centre) {
     if (margin < 0) margin = 0;
@@ -5132,6 +5137,10 @@ static int viewInner(struct mCore* core, const uint32_t* frame, uint32_t* out, s
     lastScene = replay ? PK_WIDE_SCENE_OFF : fade || flyHold ? PK_WIDE_SCENE_FADE : menu && !inBattle ? PK_WIDE_SCENE_MENU : !valid ? PK_WIDE_SCENE_OFF
               : transition ? PK_WIDE_SCENE_BATTLE_START : overlay ? PK_WIDE_SCENE_OVERLAY
               : lastClose ? PK_WIDE_SCENE_TEXT : PK_WIDE_SCENE_FIELD;
+    // AUTO ZOOM IN's per-screen rows: a battle (its transition, the battle itself, a level-up / text in it) or a menu
+    // screen (a battle's party / bag too: menu wins, so those follow MENUS).
+    lastMenu = menu;
+    lastBattle = transition || battle || (inBattle && !menu);
     int dimTarget = overlay ? overlayStrength() : 0;
     if (overlayDim < dimTarget) overlayDim = overlayDim + OVERLAY_STEP > dimTarget ? dimTarget : overlayDim + OVERLAY_STEP;
     else if (overlayDim > dimTarget) overlayDim = overlayDim - OVERLAY_STEP < dimTarget ? dimTarget : overlayDim - OVERLAY_STEP;

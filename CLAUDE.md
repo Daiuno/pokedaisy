@@ -1761,9 +1761,8 @@ reached the same way by every build: `pk_wide_gb_knows` / `_configure` answer fo
 Its battle transition is `hVBlank` 3 (Crystal's 1). docs/DEVELOPMENT.md's "WIDE on the Game Boy".
 **Transitions (2026-10-12, FireRed first)**: FireRed's map preview (a BG0 picture over the field on entering a forest /
 cave) dims the map around it, frame and margins (`overlayDim`; mGBA's output pixels carry their layer in the top byte,
-`fromBg`, so BG0's own pixels are left alone). **AUTO ZOOM IN** (SETTINGS on either screen, under ASPECT, shown only on EXPAND; `Prefs.expandZoomOnText`, ON):
-OFF leaves text boxes zoomed out; menu screens (SCENE_MENU: the user's call, a zoomed-out one sat small) and battles always pull in, their POKéMON / BAG screens with
-them (gMain.inBattle set = the battle's scene, not SCENE_MENU: they used to zoom out mid-battle); a picture over the field (the
+`fromBg`, so BG0's own pixels are left alone). **AUTO ZOOM IN** (SETTINGS on either screen, under ASPECT, shown only on EXPAND; `Prefs.expandZoomText/Menu/Battle/Other`):
+one row per kind of screen - TEXT / SIGNS, FULL MENUS, BATTLES, TITLE / OTHER - each 1x (pull in), KEEP ZOOM (leave the player's step) or NO EXPAND (the game's own frame, no margins; `WideCamera`, `pd_libretro.c`'s `want_original`). KEEP ZOOM is hidden at 1x, where it and 1x are the same; the old `expand_zoom_on_text` boolean is the migration source for TEXT (OFF = KEEP). A battle's POKéMON / BAG screens follow FULL MENUS (gMain.inBattle set, `pk_wide_in_menu` wins); a picture over the field (the
 map preview) never moves the camera, and its dim follows the card's alpha blend out (`overlayStrength`). A fade between maps (black / white frame: `fadedFrame`) is SCENE_FADE, which the camera holds through; FireRed's
 quest-log replay ("Previously on your quest", `PK_WIDE_QUEST_LOG`) is OFF (1x) until the field is the player's. Other games get no early battle pull-in until their `TRANSITION_PTR` is
 added to gen_wide_tables.py's REFERENCES (Emerald's / Ruby's are 0). **Replacing the battle background with the

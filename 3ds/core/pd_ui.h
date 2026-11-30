@@ -71,6 +71,10 @@ int pd_ff_index(int speed);
 // plorpOS: how ORIGINAL's picture fills the screen - whole pixels, the largest 3:2, or all of it.
 enum pd_scaling { PD_SCALE_INTEGER, PD_SCALE_FIT, PD_SCALE_STRETCH, PD_SCALINGS };
 
+// AUTO ZOOM IN's choice for one kind of screen (EXPAND): pull in to 1x, keep the player's step, or show the game's own
+// picture with no wide margins at all.
+enum pd_auto_zoom_scene { PD_AUTO_ZOOM_1X, PD_AUTO_ZOOM_KEEP, PD_AUTO_ZOOM_ORIGINAL, PD_AUTO_ZOOM_SCENES };
+
 // What the player set; the host loads and saves it (pd_settings.h).
 struct pd_settings {
     int screenMode; // enum pd_screen_mode
@@ -79,6 +83,8 @@ struct pd_settings {
     int aspect;      // enum pd_aspect (hosts with hasExpand only)
     int zoom;        // ZOOM: EXPAND's step, 0 = 1x (hosts with zoomCount > 1)
     bool autoZoom;   // AUTO ZOOM IN: ZOOM OUT steps back in off the plain overworld
+    // AUTO ZOOM IN's per-scene choice (enum pd_auto_zoom_scene), for hosts with hasZoomScenes (the GBA core for now).
+    int autoZoomText, autoZoomMenu, autoZoomBattle, autoZoomOther;
     bool wildOff;    // WILD ENCOUNTERS off (hosts that can: the Linux host's quick menu)
     int tabBar;      // TAB BAR: a bit per enum pd_tab on the bar (PARTY .. DEX, CARD); the rest open from MORE
     bool showPerf;   // FPS / CPU in the corner of the game (hosts with hasPerf)
@@ -210,6 +216,7 @@ struct pd_host_info {
     bool hideScreenMode; // Optional: host owns display scaling. Zero keeps the 3DS row.
     bool hasExpand;      // Optional: the host can EXPAND (ASPECT / AUTO ZOOM IN rows) ...
     bool expandGame;     // ... and does for this game (else ASPECT reads N/A)
+    bool hasZoomScenes;  // Optional: AUTO ZOOM IN's per-screen rows (MENUS / BATTLES / OTHER SCREENS)
     // Optional: ZOOM's steps for this game and screen (1 = only 1x, so no ZOOM row); zoomLabels[0] is "1x".
     int zoomCount;
     const char* const* zoomLabels;

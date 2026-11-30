@@ -1473,17 +1473,35 @@ static int zoom_steps(void) {
   zoomStepCount = n;
   return n;
 }
+/* AUTO ZOOM IN's per-screen choice for this frame (enum pd_auto_zoom_scene), -1 where nothing decides: the field
+ * keeps the player's step, and a fade or a picture over the field holds whatever the camera was doing. A battle's
+ * own text and level-ups are the battle; a battle's party / bag screens are menus. */
+static int zoom_scene_policy(void) {
+  if (settings.aspect == PD_ASPECT_ORIGINAL || !wideSupported)
+    return PD_AUTO_ZOOM_1X;
+  const int scene = pk_wide_scene();
+  if (scene == PK_WIDE_SCENE_FIELD || scene == PK_WIDE_SCENE_FADE || scene == PK_WIDE_SCENE_OVERLAY)
+    return -1;
+  if (pk_wide_in_menu())
+    return settings.autoZoomMenu;
+  if (pk_wide_in_battle() || scene == PK_WIDE_SCENE_BATTLE_START)
+    return settings.autoZoomBattle;
+  if (scene == PK_WIDE_SCENE_TEXT)
+    return settings.autoZoomText;
+  return settings.autoZoomOther;
+}
+/* ORIGINAL for this screen: the game's own frame (240x160) with no wide margins, its own whole-scale picture. */
+static bool want_original(void) {
+  return settings.aspect != PD_ASPECT_ORIGINAL && wideSupported &&
+         zoom_scene_policy() == PD_AUTO_ZOOM_ORIGINAL;
+}
 static int want_zoom(void) {
   if (settings.aspect == PD_ASPECT_ORIGINAL || !wideSupported)
     return 0;
   int level = settings.zoom + (settings.aspect == PD_ASPECT_ZOOM_OUT ? 1 : 0); // a file from before the list: its one step
-  // AUTO ZOOM IN pulls a field text box (a conversation, a sign) in to 1x, so the words are never tiny. Off, the
-  // player's step stays through it. Battles, the title and menu screens always pull in, whatever the setting: a zoomed
-  // out menu would sit small in the middle of the window. A fade or a picture over the field holds the step.
-  const int scene = pk_wide_scene();
-  const bool close = scene == PK_WIDE_SCENE_BATTLE_START || scene == PK_WIDE_SCENE_OFF ||
-                     scene == PK_WIDE_SCENE_MENU || (scene == PK_WIDE_SCENE_TEXT && settings.autoZoom);
-  if (!rewinding && close)
+  const int policy = zoom_scene_policy();
+  // 1x pulls in, ORIGINAL shows the game's own frame (canvas_update), KEEP leaves the player's step, -1 decides nothing.
+  if (!rewinding && (policy == PD_AUTO_ZOOM_1X || policy == PD_AUTO_ZOOM_ORIGINAL))
     level = 0;
   int n = zoom_steps();
   if (level >= n)
@@ -1501,7 +1519,8 @@ static void zoom_host_update(void) {
 static void canvas_update(bool notify) {
   int w = menuW, h = menuH, scale = 1;
   unsigned fw = gameW ? gameW : (unsigned)baseGW, fh = gameH ? gameH : (unsigned)baseGH;
-  if (PD_BE_IS_GBA() && !companion && settings.aspect == PD_ASPECT_ORIGINAL && fw && fh) {
+  if (!companion && (settings.aspect == PD_ASPECT_ORIGINAL || want_original()) && fw && fh) {
+    // ORIGINAL, or a screen whose AUTO ZOOM IN row says ORIGINAL: the game's own frame, no wide margins.
     w = (int)fw;
     h = (int)fh;
   } else if (panelW) {
@@ -1820,6 +1839,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // The Game Boy games get the HUD where the field scene is known (English Yellow, Crystal: pk_wide_gb), as in the app.
   host.hasHud = PD_BE_IS_GBA() || wideSupported;
   host.hasExpand = true;
+  host.hasZoomScenes = wideSupported; // AUTO ZOOM IN's per-screen rows (GBA and Game Boy)
   host.fieldSupported = fieldKnown; // AUTO-RUN and RUN INDOORS (the field read tells walking from scripts, battles and bikes)
   host.wildSupported = wildSwitch || gbf || polishedActions; // WILD ENCOUNTERS, as the quick menu's WILD
   host.hasCoreRows = true; // AUTO-RUN, RUN INDOORS, the game patches, the battle rows, DARK MODE, RESET SETTINGS

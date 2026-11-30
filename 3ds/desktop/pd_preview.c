@@ -338,6 +338,7 @@ int main(int argc, char** argv) {
         host.hasCoreRows = true;
         host.hasExpand = true;
         host.expandGame = true;
+        host.hasZoomScenes = true;
         host.fieldSupported = true;
         host.hasPerf = true;
         ui.shoulderTabs = true; // the D-pad's own cursor over the list, as in the core

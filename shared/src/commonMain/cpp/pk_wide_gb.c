@@ -1433,6 +1433,7 @@ static bool gbFaded(const uint32_t* frame) {
 static int gbSinceField = 1000;   // frames since the field (or a whole black / white frame) last showed
 static bool gbMixSnap; // pk_wide_gb_snap
 static int gbMix, gbLastScore = -1, gbLastMode = PK_WIDE_MODE_NONE, gbLastClose = 1, gbLastScene = PK_WIDE_SCENE_OFF;
+static int gbLastBattle, gbLastMenu;   // AUTO ZOOM IN's per-screen rows
 
 int pk_wide_gb_knows(uint32_t crc) {
   if (crc && crc == PC_WIDE_CRC)
@@ -1490,6 +1491,7 @@ void pk_wide_gb_reset(void) {
     gbLastMode = PK_WIDE_MODE_NONE;
     gbLastClose = 1;
     gbLastScene = PK_WIDE_SCENE_OFF;
+    gbLastBattle = gbLastMenu = 0;
     gbSinceField = 1000;
     gbFromStart = false;
     gbEdgeAccOk = false;
@@ -1499,6 +1501,8 @@ void pk_wide_gb_reset(void) {
 }
 
 int pk_wide_gb_scene(void) { return gbLastScene; }
+int pk_wide_gb_in_battle(void) { return gbLastBattle; }
+int pk_wide_gb_in_menu(void) { return gbLastMenu; }
 int pk_wide_gb_wants_close(void) { return gbLastClose; }
 int pk_wide_gb_last_mode(void) { return gbLastMode; }
 int pk_wide_gb_last_score(void) { return gbLastScore; }
@@ -2457,6 +2461,8 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     }
     // A wild battle's flashes and wipe run on the field with wIsInBattle already set: the pull-in starts with them.
     const struct GbSnap* match = !valid ? NULL : bestSnap == 2 ? &gbGood : &gbSnaps[bestSnap];
+    gbLastBattle = battle;
+    gbLastMenu = !battle && !valid;   // a menu screen or the title (the START menu over the field is TEXT, its box up)
     gbLastScene = fade ? PK_WIDE_SCENE_FADE
                 : battle ? (valid ? PK_WIDE_SCENE_BATTLE_START : PK_WIDE_SCENE_OFF)
                 : !valid ? PK_WIDE_SCENE_MENU

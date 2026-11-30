@@ -2003,6 +2003,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).expandZoomOnText = on
             view.camera.zoomOnText = on
         }
+        override val autoZoomText get() = Prefs(this@PokeDaisyActivity).expandZoomText
+        override val autoZoomMenu get() = Prefs(this@PokeDaisyActivity).expandZoomMenu
+        override val autoZoomBattle get() = Prefs(this@PokeDaisyActivity).expandZoomBattle
+        override val autoZoomOther get() = Prefs(this@PokeDaisyActivity).expandZoomOther
+        override fun setAutoZoomText(v: AutoZoomMode) { Prefs(this@PokeDaisyActivity).expandZoomText = v; view.camera.autoZoomText = v }
+        override fun setAutoZoomMenu(v: AutoZoomMode) { Prefs(this@PokeDaisyActivity).expandZoomMenu = v; view.camera.autoZoomMenu = v }
+        override fun setAutoZoomBattle(v: AutoZoomMode) { Prefs(this@PokeDaisyActivity).expandZoomBattle = v; view.camera.autoZoomBattle = v }
+        override fun setAutoZoomOther(v: AutoZoomMode) { Prefs(this@PokeDaisyActivity).expandZoomOther = v; view.camera.autoZoomOther = v }
         override val expandOffer get() = expandOfferUp.value
         override fun answerExpandOffer(turnOn: Boolean) {
             val prefs = Prefs(this@PokeDaisyActivity)
@@ -2563,8 +2571,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             this.nds = nds
             ndsGameCode = ndsCode
             wideCamera = view.camera.also {
-                it.zoomOnText = Prefs(this@PokeDaisyActivity).expandZoomOnText
-                it.lookAround = Prefs(this@PokeDaisyActivity).lookAround
+                val p = Prefs(this@PokeDaisyActivity)
+                it.autoZoomText = p.expandZoomText
+                it.autoZoomMenu = p.expandZoomMenu
+                it.autoZoomBattle = p.expandZoomBattle
+                it.autoZoomOther = p.expandZoomOther
+                it.lookAround = p.lookAround
             }
             onWideOff = { runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("EXPAND hit a problem and is off for this game")) } }
             // WILD PIN: out by itself (its wild battle, a ROM that didn't match, a new core): the PINs follow.
@@ -2818,6 +2830,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             engine.ffMode = p.ffMode
             engine.rewindEntries = rewindEntries(p.rewind)
             applyFieldPrefs(engine)
+            view.camera.let {
+                it.autoZoomText = p.expandZoomText
+                it.autoZoomMenu = p.expandZoomMenu
+                it.autoZoomBattle = p.expandZoomBattle
+                it.autoZoomOther = p.expandZoomOther
+            }
         }
         syncGameScreen()
     }

@@ -2404,11 +2404,15 @@ only keeps a 256x256 ring of tiles in VRAM (`field_camera.c`), so the rest would
   check made of it (one black frame mid-warp passed as a menu screen): the camera changes nothing on it - neither the
   pull-in nor the way back out starts on a black screen (the boot's long black screens would have zoomed out unseen
   and pulled in on the title).
-- **AUTO ZOOM IN** (SETTINGS, under ASPECT, only while ASPECT is EXPAND; `Prefs.expandZoomOnText`, ON by default;
-  `WideCamera.zoomOnText`): OFF keeps the chosen zoom through conversations, signs, the START menu and menu screens (`PK_WIDE_SCENE_MENU`, a menu screen's own scene value so the option can leave it alone -
-  its margins are the menu's back layer); a battle's start, a battle and the title still pull in - and so does a menu
-  screen opened from a battle (POKéMON / BAG: `gMain.inBattle` stays set, so pk_wide.c reports it as the battle,
-  `PK_WIDE_SCENE_OFF`, not `_MENU` - the party screen used to zoom out mid-battle and the battle zoom back in after it).
+- **AUTO ZOOM IN** (SETTINGS, under ASPECT, only while ASPECT is EXPAND; `Prefs.expandZoomText/Menu/Battle/Other`,
+  `WideCamera.autoZoomText/Menu/Battle/Other`): one row per kind of screen, each `1x` (pull in), `KEEP ZOOM` (leave
+  the player's step) or `NO EXPAND` (the game's own frame, no margins: `pk_api_wide_set_view` gets the frame itself,
+  as `pd_libretro.c`'s `want_original` does with the canvas). A battle's start, a battle, a menu and a menu screen
+  opened from a battle use their own rows: `pk_wide_in_menu()` wins for a battle's POKéMON / BAG (`gMain.inBattle`
+  stays set), so those follow `FULL MENUS`; a title follows `TITLE / OTHER`. `KEEP ZOOM` is skipped while `ZOOM` is
+  `1x`, where it and `1x` are the same. Fades and a picture over the field hold the camera. The old
+  `expand_zoom_on_text` boolean is the migration source for `expand_zoom_text` (OFF = `KEEP ZOOM`). Game Boy reports
+  its battle / menu too (pk_wide_gb.c); DS uses its field bits.
 - **Leaving a building holds the zoom** (`textUp`, `POPUP_ROWS` / `POPUP_COLS`): the game locks the controls for the
   walk out of the door while the map-name popup is up (even Pallet Town's after the player's house), which read as a
   text box for ~80 frames - a pull-in and a zoom back out at every door. The popup's corner of BG0 (the top-left 14 x

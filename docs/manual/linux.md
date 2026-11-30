@@ -188,6 +188,17 @@ pixels at every step, not resampled with the picture, so it stays as sharp at `1
 sits right under it, `ON` by default: battles, conversations, text boxes and menus ease back in to `1x`, and the
 field eases back out to your step. Each game keeps its own, and a window too small for a step doesn't offer it.
 
+On the GBA and Game Boy cores, `AUTO ZOOM IN` has a row for each kind of screen under it: `TEXT / SIGNS`,
+`FULL MENUS`, `BATTLES` and `TITLE / OTHER`. Each is `1x` (pull in to the closest EXPAND step), `KEEP ZOOM` (leave the view exactly where it
+is) or `NO EXPAND` (the game's own screen with no map past its edges, like `ASPECT > ORIGINAL`, while the field goes
+back to `EXPAND` and your step).
+
+`KEEP ZOOM` and `NO EXPAND` look almost the same at `ZOOM 1x`: the game is the same size, with map margins instead of
+bars. At `2x` the difference is wide: `KEEP ZOOM` leaves the screen at 2x, while `NO EXPAND` shows the game's own
+picture. That's why `KEEP ZOOM` is only offered once a `ZOOM` step above `1x` is chosen; at `1x` the rows are `1x` and
+`NO EXPAND`. Some games draw their START menu over the field, which makes it count as `TEXT / SIGNS`; a full-screen
+party or bag screen counts as `FULL MENUS`.
+
 DS games get the same on the Windows build, drawn by the app's own melonDS engine: the screen sits in the middle of the
 window and the overworld is drawn out to the edges. Battles stay wide too. `ZOOM` steps the whole wide picture out by
 `1.25x`, `1.5x` and `2x` there, so both screens, the HUD and the touch window keep their places. The HUD is drawn after

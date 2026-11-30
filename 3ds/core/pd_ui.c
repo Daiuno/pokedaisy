@@ -729,6 +729,16 @@ static void act(struct pd_ui* ui, int id) {
     } else if (id == HIT_SETTING + SETTING_AUTO_ZOOM) {
         ui->settings->autoZoom = !ui->settings->autoZoom;
         ui->action = PD_ACTION_SETTINGS_CHANGED;
+    } else if (id == HIT_SETTING + SETTING_AUTO_ZOOM_TEXT || id == HIT_SETTING + SETTING_AUTO_ZOOM_MENU ||
+               id == HIT_SETTING + SETTING_AUTO_ZOOM_BATTLE || id == HIT_SETTING + SETTING_AUTO_ZOOM_OTHER) {
+        int* v = id == HIT_SETTING + SETTING_AUTO_ZOOM_TEXT ? &ui->settings->autoZoomText
+               : id == HIT_SETTING + SETTING_AUTO_ZOOM_MENU ? &ui->settings->autoZoomMenu
+               : id == HIT_SETTING + SETTING_AUTO_ZOOM_BATTLE ? &ui->settings->autoZoomBattle : &ui->settings->autoZoomOther;
+        // At 1x there is no step to keep: leave KEEP ZOOM out of the cycle until a step is chosen.
+        do {
+            *v = (*v + 1) % PD_AUTO_ZOOM_SCENES;
+        } while (ui->settings->zoom <= 0 && *v == PD_AUTO_ZOOM_KEEP);
+        ui->action = PD_ACTION_SETTINGS_CHANGED;
     } else if (id >= HIT_SETTING + SETTING_FRONT && id < HIT_SETTING + SETTING_FRONT_END) {
         ui->frontRow = id - (HIT_SETTING + SETTING_FRONT);
         ui->action = PD_ACTION_FRONT_ROW;
