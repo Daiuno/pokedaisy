@@ -269,6 +269,8 @@ fun docsShots(all: List<Shot>, bw: Int, bh: Int, bd: Float, tw: Int, th: Int, td
         "overlay-bezel" to "overlay-bezel",
         "settings-touch-phone" to "settings-touch-phone", "settings-touch-edit" to "settings-touch-edit",
         "settings-folders-backups" to "settings-folders-backups",
+        // PC fan games: PC GAME BUTTONS, and ADD A PC GAME putting a game in place.
+        "settings-pc-buttons" to "settings-pc-buttons", "library-pc-import" to "library-pc-import",
         // CUSTOMIZE: the wizard (two screens: its preview on the other one), the preview, the one-screen split, setup's step.
         "customize-colors" to "customize-wizard", "customize-bottom-tabbar" to "customize-preview",
         "customize-side-tabbar" to "customize-one-screen", "setup-look" to "setup-look",

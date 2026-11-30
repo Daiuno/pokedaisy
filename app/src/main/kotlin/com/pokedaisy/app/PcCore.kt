@@ -68,15 +68,10 @@ object PcCore {
 }
 
 /**
- * The pad's buttons as the games get them. The core turns the RetroPad into a PC keyboard (A Enter, B X + Escape,
- * START Alt, L Q...), where START is Reborn / Rejuvenation's turbo and SELECT nothing at all: here START opens the
- * game's menu as on a console (B's keys) and SELECT is the speed-up (Alt; the companion preload's hook_speedup makes
- * it Infinite Fusion's too). [mask] has a bit per button (1 shl [PcCore.B]...). A top-level
- * function: [PcCore] loads the native library when first touched.
+ * The pad's buttons as the games get them: PC GAME BUTTONS ([buttons], [com.pokedaisy.app.Prefs.pcButtons]) turns each
+ * held controller button into the RetroPad bit of the PC key it's set to (the core sends A Enter, B X + Escape, START
+ * Alt...); the D-pad as it is, the app's actions (QUICK MENU, ZOOM, COMPANION) nothing. [mask] has a bit per button
+ * (1 shl [PcCore.B]...). A top-level function: [PcCore] loads the native library when first touched.
  */
-fun pcGameMask(mask: Int): Int {
-    var m = mask and ((1 shl PcCore.START) or (1 shl PcCore.SELECT)).inv()
-    if (mask and (1 shl PcCore.START) != 0) m = m or (1 shl PcCore.B)
-    if (mask and (1 shl PcCore.SELECT) != 0) m = m or (1 shl PcCore.START)
-    return m
-}
+fun pcGameMask(mask: Int, buttons: com.pokedaisy.app.companion.PcButtons = com.pokedaisy.app.companion.PcButtons()): Int =
+    buttons.coreMask(mask)

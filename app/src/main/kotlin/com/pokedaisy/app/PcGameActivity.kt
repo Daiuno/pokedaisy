@@ -136,8 +136,10 @@ class PcGameActivity : ComponentActivity() {
     // ---- ZOOM (R3) and the QUICK MENU (L3) ----
     /** ZOOM's level (R3 steps it: off, then the next whole-number scales); shown on the field only ([applyZoom]). */
     private var zoomLevel = 0
-    /** A button the QUICK MENU presses for a moment (FF: the game's speed-up). */
+    /** A key the QUICK MENU presses for a moment, as the core's RetroPad bits (FF: the game's speed-up, Alt). */
     private var pulseMask = 0
+    /** PC GAME BUTTONS: what each controller button does here ([refreshPrefs] reads it again as SETTINGS changes it). */
+    @Volatile private var pcButtons = com.pokedaisy.app.companion.PcButtons()
     private val quickMenu = com.pokedaisy.app.companion.ui.QuickMenuState().also { q ->
         q.onRun = { action -> runQuick(action) }
     }
@@ -364,7 +366,7 @@ class PcGameActivity : ComponentActivity() {
      * The companion's SETTINGS in a PC game: the app's own settings (Prefs, as the GBA games' companion keeps them),
      * only the rows that do something here ([PC_SETTINGS]); HUD and TOUCH CONTROLS show at once ([refreshPrefs]), ASPECT
      * (EXPAND) from the game's next start. No game buttons or hotkeys to rebind: the pad goes to the game as a PC
-     * keyboard ([pcGameMask]).
+     * keyboard, each button as PC GAME BUTTONS sets it ([pcGameMask], [com.pokedaisy.app.companion.PcButtons]).
      */
     private val pcSettings: com.pokedaisy.app.companion.CompanionSettings by lazy {
         val stored = com.pokedaisy.app.companion.PrefsCompanionSettings(Prefs(this))
@@ -373,6 +375,12 @@ class PcGameActivity : ComponentActivity() {
             override val gameName get() = ini?.let { PcGames.displayTitle(PcGames.titleOf(it) ?: it.parentFile?.name.orEmpty()) }.orEmpty()
             override val romFileName get() = ini?.parentFile?.name.orEmpty()
             override val wideSupported get() = true
+            override val pcButtons get() = Prefs(this@PcGameActivity).pcButtons
+            override fun setPcButtons(buttons: com.pokedaisy.app.companion.PcButtons) {
+                Prefs(this@PcGameActivity).pcButtons = buttons
+                this@PcGameActivity.pcButtons = buttons
+                sendInput()
+            }
             override fun gbaControlBindings(): Map<GbaControls.Btn, List<String>> = emptyMap()
             override fun setGbaControlBinding(btn: GbaControls.Btn, keyName: String) {}
             override fun hotkeyBindings(): Map<Hotkeys.Action, List<String>> = emptyMap()
@@ -394,6 +402,7 @@ class PcGameActivity : ComponentActivity() {
         quickMenu.ring = p.quickMenuStyle == com.pokedaisy.app.companion.QuickMenuStyle.RING
         quickMenu.labels = p.quickMenuLabels
         p.quickMenuActions.let { if (it != quickShown) quickShown = it }
+        p.pcButtons.let { if (it != pcButtons) { pcButtons = it; sendInput() } }
         applyZoom()
     }
 
@@ -415,7 +424,7 @@ class PcGameActivity : ComponentActivity() {
             com.pokedaisy.app.companion.QuickAction.COMPANION -> openWindow()
             // The game's own speed-up, as SELECT: pressed for a few frames.
             com.pokedaisy.app.companion.QuickAction.FF -> {
-                pulseMask = 1 shl PcCore.SELECT
+                pulseMask = 1 shl PcCore.START
                 sendInput()
                 window.decorView.postDelayed({ pulseMask = 0; sendInput() }, 150)
             }
@@ -587,16 +596,11 @@ class PcGameActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN) menuKeyFor(event.keyCode)?.let { menuKey(it, event.repeatCount > 0) }
             return bitFor(event.keyCode) >= 0 || super.dispatchKeyEvent(event)
         }
-        // L3 opens and closes the QUICK MENU, R3 steps ZOOM: the app's, not the game's (none of these games used them).
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !hudPanelOpen) {
-                if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) stepZoom()
-                else {
-                    if (!quickMenu.open) { keyMask = 0; stickMask = 0; sendInput() }
-                    quickMenu.trigger(true)
-                    applyZoom()
-                }
-            }
+        // A button set to one of the app's actions in PC GAME BUTTONS (L3 the QUICK MENU and R3 ZOOM at first): the app's,
+        // never the game's. The QUICK MENU's button closes it again.
+        val appAction = pcButtons.actionForBit(bitFor(event.keyCode))?.takeIf { it.app }
+        if (appAction != null) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !hudPanelOpen) appAction(appAction)
             return true
         }
         if (quickMenu.open) {
@@ -649,6 +653,23 @@ class PcGameActivity : ComponentActivity() {
         return true
     }
 
+    /** PC GAME BUTTONS' QUICK MENU, ZOOM and COMPANION. */
+    private fun appAction(action: com.pokedaisy.app.companion.PcAction) {
+        when (action) {
+            com.pokedaisy.app.companion.PcAction.ZOOM -> if (!quickMenu.open) stepZoom()
+            com.pokedaisy.app.companion.PcAction.QUICK_MENU -> {
+                if (!quickMenu.open) { keyMask = 0; stickMask = 0; sendInput() }
+                quickMenu.trigger(true)
+                applyZoom()
+            }
+            com.pokedaisy.app.companion.PcAction.COMPANION -> if (!secondScreen && !quickMenu.open) {
+                keyMask = 0; stickMask = 0; sendInput()
+                openWindow()
+            }
+            else -> {}
+        }
+    }
+
     /** A game button as the window reads it. */
     private fun menuKeyFor(code: Int): MenuKey? = when (bitFor(code)) {
         PcCore.UP -> MenuKey.UP
@@ -675,7 +696,7 @@ class PcGameActivity : ComponentActivity() {
         }
     }
 
-    private fun sendInput() = PcCore.pcInput(pcGameMask(keyMask or stickMask or touchMask or pulseMask))
+    private fun sendInput() = PcCore.pcInput(pcGameMask(keyMask or stickMask or touchMask, pcButtons) or pulseMask)
 
     /** The on-screen controls' GBA / DS buttons ([com.pokedaisy.app.companion.data.CoreKey]) as the core's RetroPad bits. */
     private fun touchBits(gba: Int): Int {
@@ -741,6 +762,7 @@ class PcGameActivity : ComponentActivity() {
             com.pokedaisy.app.companion.SharedSetting.BATTLE_HINTS, com.pokedaisy.app.companion.SharedSetting.BATTLE_STYLE,
             com.pokedaisy.app.companion.SharedSetting.RESUME_GAMES, com.pokedaisy.app.companion.SharedSetting.CLICK_SOUND,
             com.pokedaisy.app.companion.SharedSetting.LANGUAGE, com.pokedaisy.app.companion.SharedSetting.HELP,
+            com.pokedaisy.app.companion.SharedSetting.PC_BUTTONS,
         )
 
     private val PC_UNAVAILABLE = com.pokedaisy.app.companion.TouchButton.entries.filter { it.extra }.toSet()

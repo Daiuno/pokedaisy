@@ -132,6 +132,8 @@ object CategoryLooks {
     // 3DS lime, Wii light blue (the user's call, 2026-11-29), each as light as white letters still read on.
     private val N3DS = CategoryLook(c(0x56A81E), c(0x4A9618), c(0xFFFFFF), c(0x1E4206), shadowAlpha = 0.6f)
     private val WII = CategoryLook(c(0x2E9BDF), c(0x268BCB), c(0xFFFFFF), c(0x0A3A5E), shadowAlpha = 0.6f)
+    // PC fan games: orange, the colour of none of the consoles'.
+    private val PC = CategoryLook(c(0xE0782A), c(0xCC6A20), c(0xFFFFFF), c(0x5C2A06), shadowAlpha = 0.6f)
     private val HACK = CategoryLook(c(0xD9302E), c(0xC22422), c(0xFFFFFF), c(0x5C0A0A))
 
     fun of(category: RomCategory): CategoryLook = when (category) {
@@ -142,6 +144,7 @@ object CategoryLooks {
         RomCategory.N3DS -> N3DS
         RomCategory.WII -> WII
         RomCategory.HACK -> HACK
+        RomCategory.PC -> PC
     }
 }
 
@@ -160,6 +163,7 @@ private object PixelFont {
         'I' to listOf("111", "010", "010", "010", "111"),
         'K' to listOf("101", "101", "110", "101", "101"),
         'N' to listOf("1001", "1101", "1011", "1001", "1001"),
+        'P' to listOf("110", "101", "110", "100", "100"),
         'S' to listOf("011", "100", "010", "001", "110"),
         'W' to listOf("10001", "10001", "10101", "10101", "01010"),
     )

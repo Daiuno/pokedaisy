@@ -29,8 +29,9 @@ object BuildConfig {
     /** Off as in a default build: 3DS games (the n3ds module) aren't in the preview's build. */
     const val FEATURE_N3DS = false
     const val FEATURE_WII = false
-    /** Off as in a default build: PC fan games are a prototype. */
-    const val FEATURE_PC_GAMES = false
+    /** Off as in a default build (not launched yet); the PC GAME BUTTONS / ADD A PC GAME shots turn it on (no games in the
+     *  preview: PcGames / PcLibrary's stand-ins list none). */
+    @JvmField var FEATURE_PC_GAMES = false
     const val COOP_RELAY_URL = ""
     /** On in the preview: the CLOUD SYNC shots draw over a fake cloud (FakeCloudApi), never the real one. */
     @JvmField var FEATURE_CLOUDSYNC = true

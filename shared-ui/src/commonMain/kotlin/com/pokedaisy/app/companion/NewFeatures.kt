@@ -121,8 +121,14 @@ object NewFeatures {
     /** The BAG's PC button on Crystal / Gold / Silver and Red / Blue / Yellow: the PC's items, WITHDRAW / DEPOSIT (GbPcItems.kt). */
     const val PC_ITEMS = "pc_items"
 
-    /** PC fan games (PcGameActivity): a card per game under the library's TOOLS, the companion and the HUD over them. */
+    /** PC fan games (PcGameActivity): the companion and the HUD over them (in the library since 2026-11-30, [PC_LIBRARY]). */
     const val PC_GAMES = "pc_games"
+
+    /** PC GAME BUTTONS (SETTINGS > CONTROLS, PcButtons): what each controller button does in a PC fan game. */
+    const val PC_BUTTONS = "pc_buttons"
+
+    /** PC fan games in the library (a PC game is one of its games, with ADD A PC GAME in its + menu; LibraryActivity). */
+    const val PC_LIBRARY = "pc_library"
 
     /** MOVE on a box Pokémon's summary (BOXES): from one box to another, Gold / Silver / Crystal. */
     const val BOX_TO_BOX = "box_to_box"
@@ -531,7 +537,7 @@ object NewFeatures {
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, CLOUD_COVERS, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
         SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HUD_WINGS, RANDOMIZER,
-        N3DS_FOLDER, GAME_CLOCK,
+        N3DS_FOLDER, GAME_CLOCK, PC_BUTTONS, PC_LIBRARY,
     )
 
     private const val DAYS = 7

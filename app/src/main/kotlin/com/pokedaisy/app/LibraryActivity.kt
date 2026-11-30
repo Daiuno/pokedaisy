@@ -552,6 +552,8 @@ class LibraryActivity : ComponentActivity() {
         com.pokedaisy.app.achievements.RetroAchievements.init(this)
         romsDir = File(AppStorage.root(this), "roms").apply { mkdirs() }
         coversDir = File(AppStorage.root(this), "covers").apply { mkdirs() }
+        // A PC game's title picture copied in as its cover (PcLibrary.sync): redraw.
+        PcLibrary.onCovers = { runOnUiThread { bump() } }
         // Next to roms/ (same volume, so accepting an import is a rename).
         importDir = File(AppStorage.root(this), "import").apply { mkdirs() }
 
@@ -769,7 +771,7 @@ class LibraryActivity : ComponentActivity() {
             com.pokedaisy.app.companion.ui.LibraryTool("COLLECTION", "COLLECTION", "Every Pokémon in all your saves, in one list", nf.badge(nf.SAVE_COLLECTION)) {
                 startActivity(Intent(this, SaveEditorActivity::class.java).putExtra(SaveEditorActivity.EXTRA_COLLECTION, true))
             },
-        ) + kitTools() + pcGameTools()
+        ) + kitTools()
     }
 
     /** GAME KITS (FeatureFlags.gameKits): the official kits to GET and the player's own, on Settings' GAME KITS page alone. */
@@ -793,18 +795,23 @@ class LibraryActivity : ComponentActivity() {
         )
     }
 
-    /** PC fan games (FeatureFlags.pcGames): a card per game in `pc/games` ([PcGames]), NEW for a week like a tool. */
-    private fun pcGameTools(): List<com.pokedaisy.app.companion.ui.LibraryTool> {
-        if (!FeatureFlags.pcGames(this)) return emptyList()
-        return PcGames.list(this).map { game ->
-            com.pokedaisy.app.companion.ui.LibraryTool("PC", game.title.uppercase(), "A PC fan game", com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.PC_GAMES)) {
-                val start = { holdLookThen { startActivity(Intent(this, PcGameActivity::class.java).putExtra(PcGameActivity.EXTRA_GAME, game.ini.path)) } }
-                // No core of the player's own: the hosted one, downloaded once (NativePacks.PC_CORE).
-                val core = NativePacks.pack(this, NativePacks.PC_CORE)
-                if (!PcGames.hasOwnCore(this) && core != null && !NativePacks.ready(this, core)) askPack(core, tr("PC GAMES"), start)
-                else start()
-            }
+    /** A PC fan game from the library ([PcLibrary]'s marker): its own game screen, the core downloaded first if needed. */
+    private fun playPc(marker: File) {
+        val ini = PcLibrary.iniOf(marker) ?: run {
+            Toast.makeText(this, tr("NO GAME FOUND"), Toast.LENGTH_LONG).show()
+            bump()
+            return
         }
+        val start = {
+            secondScreen.dismiss()
+            launcher.menu = null
+            libraryPreferences.recordPlay(marker.absolutePath)
+            holdLookThen { startActivity(Intent(this, PcGameActivity::class.java).putExtra(PcGameActivity.EXTRA_GAME, ini.path)) }
+        }
+        // No core of the player's own: the hosted one, downloaded once (NativePacks.PC_CORE).
+        val core = NativePacks.pack(this, NativePacks.PC_CORE)
+        if (!PcGames.hasOwnCore(this) && core != null && !NativePacks.ready(this, core)) askPack(core, tr("PC GAMES"), start)
+        else start()
     }
 
     /** Main thread: host metadata is cached once per game for the common projection. */
@@ -883,6 +890,8 @@ class LibraryActivity : ComponentActivity() {
         FILE(tk("ADD A ROM FILE")), FOLDER(tk("ADD A ROMS FOLDER")), MANAGE(tk("MANAGE ROMS FOLDERS")), PATCH(tk("PATCH A ROM")),
         /** Game kits (FeatureFlags.gameKits): GAME KITS' page, adding one. */
         KIT(tk("ADD A GAME KIT")),
+        /** PC fan games (FeatureFlags.pcGames): a game's .zip / .7z unpacked into place (PcLibrary.import). */
+        PC_GAME(tk("ADD A PC GAME")),
     }
 
     /** The + menu is up (internal for ui-preview). */
@@ -900,7 +909,48 @@ class LibraryActivity : ComponentActivity() {
             AddChoice.KIT -> startActivity(
                 Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_GAME_KITS),
             )
+            AddChoice.PC_GAME -> pickPcGame.launch(arrayOf("*/*"))
         }
+    }
+
+    /** ADD A PC GAME: the game's archive picked ([pcImport] unpacks it). */
+    private val pickPcGame = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { startPcImport(it) }
+    }
+
+    /** ADD A PC GAME's window (internal for ui-preview): working, done or failed. */
+    internal var pcImport by mutableStateOf<com.pokedaisy.app.companion.ui.PcImportView?>(null)
+    @Volatile private var pcImportStop = false
+    private var pcImported: File? = null
+
+    private fun startPcImport(uri: android.net.Uri) {
+        pcImportStop = false
+        pcImported = null
+        pcImport = com.pokedaisy.app.companion.ui.PcImportView(working = 0f)
+        kotlin.concurrent.thread(name = "pokedaisy-pc-import") {
+            var last = -1
+            val r = PcLibrary.import(this, uri, progress = { f ->
+                val pct = (f * 100).toInt()
+                if (pct != last) { last = pct; runOnUiThread { if (pcImport?.working != null) pcImport = com.pokedaisy.app.companion.ui.PcImportView(working = f) } }
+            }, cancelled = { pcImportStop })
+            runOnUiThread {
+                pcImport = when (r) {
+                    is PcLibrary.Imported.Done -> {
+                        pcImported = r.ini
+                        com.pokedaisy.app.companion.ui.PcImportView(title = r.title)
+                    }
+                    is PcLibrary.Imported.Failed -> if (pcImportStop) null else com.pokedaisy.app.companion.ui.PcImportView(error = r.message)
+                }
+                bump()
+            }
+        }
+    }
+
+    /** PLAY on ADD A PC GAME's window: the game it just put in place. */
+    private fun playImportedPc() {
+        val ini = pcImported ?: return
+        pcImport = null
+        PcLibrary.sync(this, prefs).firstOrNull { PcLibrary.iniOf(it)?.path == ini.path }?.let { playPc(it) }
     }
 
     /** ADD A ROMS FOLDER: folders are opened by raw path, so All files access comes first (onResume picks up from there). */
@@ -995,7 +1045,9 @@ class LibraryActivity : ComponentActivity() {
             }
             if (addMenu) {
                 OptionSelector(
-                    tr("ADD GAMES"), AddChoice.entries.filter { it != AddChoice.KIT || FeatureFlags.gameKits(this@LibraryActivity) },
+                    tr("ADD GAMES"), AddChoice.entries.filter {
+                        (it != AddChoice.KIT || FeatureFlags.gameKits(this@LibraryActivity)) && (it != AddChoice.PC_GAME || FeatureFlags.pcGames(this@LibraryActivity))
+                    },
                     AddChoice.FILE, { tr(it.label) }, m,
                     onPick = ::pickAdd,
                     onDismiss = { addMenu = false },
@@ -1003,10 +1055,16 @@ class LibraryActivity : ComponentActivity() {
                         when (it) {
                             AddChoice.PATCH -> com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.ROM_PATCH)
                             AddChoice.KIT -> com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_KITS)
+                            AddChoice.PC_GAME -> com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.PC_LIBRARY)
                             else -> null
                         }
                     },
                 )
+            }
+            pcImport?.let { view ->
+                com.pokedaisy.app.companion.ui.PcImportWindow(view, m, small,
+                    onPlay = ::playImportedPc,
+                    onClose = { if (view.working != null) pcImportStop = true; pcImport = null })
             }
             saveToolsFor?.let { (rom, tools) ->
                 OptionSelector(
@@ -1265,7 +1323,31 @@ class LibraryActivity : ComponentActivity() {
                 )
             }
 
-            deleting?.let { rom ->
+            deleting?.takeIf { PcLibrary.isMarker(it) }?.let { rom ->
+                OptionConfirm(
+                    title = tr("DELETE GAME?"),
+                    message = tr("{0}: removes the game's folder. Its saves are kept.", romLabel(rom)),
+                    confirmLabel = tr("DELETE"),
+                    m = m,
+                    onDismiss = { deleting = null },
+                    onConfirm = {
+                        deleting = null
+                        kotlin.concurrent.thread(name = "pokedaisy-pc-delete") {
+                            val ok = PcLibrary.delete(this@LibraryActivity, rom)
+                            runOnUiThread {
+                                if (ok) {
+                                    libraryPreferences.forget(rom.absolutePath)
+                                    prefs.setRomDisplayName(rom, null)
+                                    prefs.setRomCoverManual(rom, false)
+                                    coverFile(rom).delete()
+                                } else Toast.makeText(this@LibraryActivity, tr("The game couldn't be deleted"), Toast.LENGTH_LONG).show()
+                                bump()
+                            }
+                        }
+                    },
+                )
+            }
+            deleting?.takeIf { !PcLibrary.isMarker(it) }?.let { rom ->
                 OptionConfirm(
                     title = tr("DELETE ROM?"),
                     message = tr(
@@ -1556,6 +1638,7 @@ class LibraryActivity : ComponentActivity() {
     }
 
     private fun romMenuItems(rom: File, onRename: () -> Unit, onDelete: () -> Unit): List<RomMenuItem> {
+        if (PcLibrary.isMarker(rom)) return pcMenuItems(rom, onRename, onDelete)
         return buildList {
             if (rom.absolutePath in prefs.favoriteRoms) {
                 add(RomMenuItem(tr("UNFAVORITE"), LibraryIcons.StarBorder, pixel = com.pokedaisy.app.companion.ui.PixelIcons.starOutline) { setFavorite(rom, false) })
@@ -1633,6 +1716,23 @@ class LibraryActivity : ComponentActivity() {
                     prefs.madeRoms, rom.absolutePath, rom.name, GameTitles.isRandomized(this@LibraryActivity, rom))) {
                 add(RomMenuItem(tr("DELETE"), Icons.Filled.Delete, danger = true, opens = true, onClick = onDelete))
             }
+        }
+    }
+
+    /** A PC fan game's menu: what applies to a game folder (no saves to load, cheats or link cable). */
+    private fun pcMenuItems(rom: File, onRename: () -> Unit, onDelete: () -> Unit): List<RomMenuItem> = buildList {
+        if (rom.absolutePath in prefs.favoriteRoms) {
+            add(RomMenuItem(tr("UNFAVORITE"), LibraryIcons.StarBorder, pixel = com.pokedaisy.app.companion.ui.PixelIcons.starOutline) { setFavorite(rom, false) })
+        } else {
+            add(RomMenuItem(tr("FAVORITE"), Icons.Filled.Star, pixel = com.pokedaisy.app.companion.ui.PixelIcons.star) { setFavorite(rom, true) })
+        }
+        add(RomMenuItem(tr("RENAME"), Icons.Filled.Edit, opens = true, onClick = onRename))
+        add(RomMenuItem(tr("SET COVER"), LibraryIcons.Image, opens = true) { pendingCoverTarget = rom; pickCoverImage.launch("image/*") })
+        if (prefs.romCoverManual(rom)) add(RomMenuItem(tr("RESET COVER"), Icons.Filled.Refresh) { resetCover(rom) })
+        add(RomMenuItem(tr("HIDE"), LibraryIcons.VisibilityOff) { hideRom(rom) })
+        // Only a game ADD A PC GAME put in place (pc/games): a linked folder's is the player's own.
+        if (PcLibrary.deletable(this@LibraryActivity, rom)) {
+            add(RomMenuItem(tr("DELETE"), Icons.Filled.Delete, danger = true, opens = true, onClick = onDelete))
         }
     }
 
@@ -1783,6 +1883,10 @@ class LibraryActivity : ComponentActivity() {
 
     private fun play(rom: File) {
         if (preparing != null || saveImports.importing != null) return
+        if (PcLibrary.isMarker(rom)) {
+            playPc(rom)
+            return
+        }
         // A blocked game with a kit (docs/plans/game-kits.md): its developer's message once, before it plays with the kit.
         if (rom.absolutePath in kitRoms && rom.absolutePath !in prefs.gameKitsBlockSeen && kitBlockChecked != rom.absolutePath) {
             preparing = rom

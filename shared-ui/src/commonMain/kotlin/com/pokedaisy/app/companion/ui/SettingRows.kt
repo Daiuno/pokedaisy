@@ -117,6 +117,8 @@ fun filterRows(rows: List<SettingRow>, query: String): List<SettingRow> {
  * flag goes and document it.
  */
 val FLAGGED_SETTING_KEYWORDS: Map<String, String> = mapOf(
+    // PC GAME BUTTONS (FeatureFlags.pcGames): moves to SETTING_KEYWORDS, with the PC games manual page, when the flag goes.
+    "PC GAME BUTTONS" to "pc games fan games reborn rejuvenation insurgence infinite fusion essentials keyboard keys key bindings rebind remap mapping controller buttons enter escape esc alt shift ctrl run turbo quick save",
     // CO-OP (FeatureFlags.coop): moves to SETTING_KEYWORDS, with its manual page, when the flag goes.
     "LINK" to "co-op coop connection connected status partner online",
     "PAIR" to "co-op coop multiplayer multi player two player online friend partner link invite qr code join netplay play together",

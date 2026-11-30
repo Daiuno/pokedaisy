@@ -1510,6 +1510,8 @@ fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIn
     val prefs = Prefs(ctx)
     // ScreenScraper on, as players get it since 2026-11-23 (FeatureFlags): signed out, so it shows no media.
     com.pokedaisy.app.BuildConfig.FEATURE_SCREENSCRAPER = true
+    // PC fan games off, as in a default build: only their own shots turn them on.
+    com.pokedaisy.app.BuildConfig.FEATURE_PC_GAMES = false
     com.pokedaisy.app.ScreenScraperClient.enabled = true
     // EXPAND's one-time introduction covers the Library: only its own shot shows it.
     prefs.expandIntroSeen = !expandIntro
@@ -3854,6 +3856,15 @@ fun main(args: Array<String>) {
         Shot("settings-touch", tw, th, td, activity { SettingsActivity() }) {
             onNodeWithText("TOUCH CONTROLS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },
+        // PC GAME BUTTONS: what each controller button does in a PC fan game, and one rebound (Y to the D key).
+        Shot("settings-pc-buttons", tw, th, td, activity {
+            com.pokedaisy.app.BuildConfig.FEATURE_PC_GAMES = true
+            Prefs(android.content.Context()).pcButtons = com.pokedaisy.app.companion.PcButtons()
+                .with(com.pokedaisy.app.companion.PcPadButton.Y, com.pokedaisy.app.companion.PcAction.KEY_D)
+            SettingsActivity()
+        }) {
+            onNodeWithText("PC GAME BUTTONS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        },
         // TOUCH CONTROLS: VIBRATION on, its STRENGTH row under it.
         Shot("settings-touch-vibration", tw, th, td, activity {
             Prefs(android.content.Context()).touchControlsStyle = com.pokedaisy.app.companion.TouchControlsStyle(vibrate = true)
@@ -3998,6 +4009,13 @@ fun main(args: Array<String>) {
         Shot("library-search", tw, th, td, activity { LibraryActivity().also { datedLibrary() } }) {
             onNodeWithContentDescription("SEARCH").performClick()
         },
+        // ADD A PC GAME's window: unpacking, then done.
+        Shot("library-pc-import", tw, th, td, activity {
+            LibraryActivity().also { it.pcImport = com.pokedaisy.app.companion.ui.PcImportView(working = 0.42f) }
+        }) {},
+        Shot("library-pc-import-done", tw, th, td, activity {
+            LibraryActivity().also { it.pcImport = com.pokedaisy.app.companion.ui.PcImportView(title = "Pokemon Reborn") }
+        }) {},
         // The header's +: ADD A ROM FILE / ADD A ROMS FOLDER / MANAGE ROMS FOLDERS.
         Shot("library-add-menu", tw, th, td, activity { LibraryActivity() }) {
             onNodeWithContentDescription("Add games").performClick()

@@ -702,6 +702,11 @@ class Prefs(
         get() = p.getBoolean("quick_menu_labels", true)
         set(v) = p.edit().putBoolean("quick_menu_labels", v).apply()
 
+    /** PC GAME BUTTONS: what each controller button does in a PC fan game ([com.pokedaisy.app.companion.PcButtons]). */
+    var pcButtons: com.pokedaisy.app.companion.PcButtons
+        get() = com.pokedaisy.app.companion.PcButtons.decode(p.getString("pc_buttons", null))
+        set(v) = p.edit().putString("pc_buttons", v.encode()).apply()
+
     /** WILD ENCOUNTERS as it was before the QUICK MENU turned it OFF, to put back. */
     var wildEncountersBeforeOff: Int
         get() = p.getInt("wild_encounters_before_off", 100)

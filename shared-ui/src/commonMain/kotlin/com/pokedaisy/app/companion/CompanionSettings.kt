@@ -384,6 +384,10 @@ interface CompanionSettings : StoredCompanionSettings {
      * rewind, shaders, overlay, cheats or FF music). Unlike a greyed-out N/A row, there's no way to make these work. */
     val notInThisGame: Set<SharedSetting> get() = emptySet()
 
+    /** PC GAME BUTTONS ([PcButtons]): non-null only in a PC fan game, whose SETTINGS then has the page. */
+    val pcButtons: PcButtons? get() = null
+    fun setPcButtons(buttons: PcButtons) {}
+
     /** Per-game settings (SETTINGS FOR: ALL GAMES / THIS GAME, GameSettings.kt); null = no game, or a host without them. */
     val gameSettings: GameSettingsControl? get() = null
 

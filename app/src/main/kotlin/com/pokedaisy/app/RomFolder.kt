@@ -90,7 +90,9 @@ object RomFolder {
         // Only a listed copy stands in for the linked file: a hidden one used to hide that file too.
         val names = imported.mapTo(HashSet()) { it.name }
         val linked = found(context, prefs).filter { it.name !in names }
-        return (imported + linked).sortedByLabel(context, prefs)
+        // PC fan games: a marker file each (PcLibrary).
+        val pc = runCatching { PcLibrary.sync(context, prefs) }.getOrDefault(emptyList()).filter { it.absolutePath !in hidden }
+        return (imported + linked + pc).sortedByLabel(context, prefs)
     }
 
     /** The hidden ROMs that are still there to show again (imported or in a linked folder). */
@@ -181,15 +183,25 @@ object RomFolder {
         val (roots, unreadable) = folders.map(::File).partition { it.listFiles() != null }
         val unread = unreadable.map { it.path }
         if (roots.isEmpty()) return ScanResult(emptyList(), 0, 0, unread)
+        // PC fan games (FeatureFlags.pcGames) in the same walk: a folder with a Game.ini is one (PcLibrary), noted down for it.
+        val pcGames = FeatureFlags.pcGames(context)
+        val pcInis = ArrayList<File>()
         val candidates = roots.flatMap { root ->
             root.walkTopDown().maxDepth(MAX_DEPTH)
                 .onEnter { it == root || !it.name.startsWith(".") }
                 .filter { f ->
+                    if (pcGames && f.isFile && f.name.equals("Game.ini", ignoreCase = true)) pcInis += f
                     f.isFile && listsName(f.name) &&
                         f.length() in 0x200L..maxBytes(f)
                 }
                 .toList()
         }.distinctBy { canonical(it.path) }   // one file reached through two linked names: listed once
+        if (pcGames) runCatching {
+            // An unreadable folder's games stay as the last scan had them.
+            val kept = runCatching { PcLibrary.linkedFile(context).readLines() }.getOrDefault(emptyList())
+                .filter { line -> unreadable.any { line.startsWith(it.path + "/") } }
+            PcLibrary.linkedFile(context).writeText((kept + pcInis.distinctBy { canonical(it.path) }.map { it.absolutePath }).joinToString("\n"))
+        }
         val old = load(context)
         val fresh = LinkedHashMap<String, Entry>()
         var savedAt = System.nanoTime()

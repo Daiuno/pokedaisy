@@ -93,6 +93,8 @@ enum class SharedSetting {
     HIDE_BATTLE_MENU,
     QUICK_HATCH,
     UNDO_TURN,
+    /** PC GAME BUTTONS: a PC fan game's (PcButtons); only the Android app runs those. */
+    PC_BUTTONS,
     /** SETTINGS FOR: ALL GAMES / THIS GAME. */
     SETTINGS_FOR,
     CUSTOMIZE,
@@ -110,7 +112,7 @@ enum class SharedSetting {
 
     companion object {
         /** Rows only the Android companion draws: an iPad's SETTINGS (its shownRows) leaves them out as before. */
-        val ANDROID_ONLY = setOf(DS_CORE, HIDE_BATTLE_MENU)
+        val ANDROID_ONLY = setOf(DS_CORE, HIDE_BATTLE_MENU, PC_BUTTONS)
 
         fun available(running: Boolean, cheats: Boolean, gba: Boolean): Set<SharedSetting> =
             entries.filterTo(mutableSetOf()) {

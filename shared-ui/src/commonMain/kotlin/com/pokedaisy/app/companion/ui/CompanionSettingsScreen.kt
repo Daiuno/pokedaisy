@@ -67,7 +67,7 @@ val STATUS_BAR_PLACES = listOf(tk("OFF"), tk("GAME"), tk("COMPANION"))
 
 fun statusBarLabel(on: Boolean, onCompanion: Boolean) = STATUS_BAR_PLACES[if (!on) 0 else if (onCompanion) 2 else 1]
 
-internal enum class Page(val title: String) { HOME(tk("SETTINGS")), TABS(tk("TAB BAR")), HOME_TAB(tk("HOME TAB")), BUTTONS(tk("GAME BUTTONS")), HOTKEYS(tk("HOTKEYS")), SHADERS(tk("SHADERS")), FIELD_HUD(tk("HUD")), QUICK_MENU(tk("QUICK MENU")), TOUCH(tk("TOUCH CONTROLS")), SPEED(tk("SPEED OPTIONS")), DISPLAY(tk("DISPLAY OPTIONS")), BATTLE(tk("BATTLE")), QOL(tk("QUALITY OF LIFE")), OVERLAYS(tk("OVERLAY")), CHEATS(tk("CHEATS")), CHEAT_ADD(tk("ADD CODE")), TWEAKS(tk("TWEAKS")), COOP_PARTNERS(tk("PARTNERS")), HELP(tk("HELP")), BUG_REPORT(tk("SEND A BUG REPORT")) }
+internal enum class Page(val title: String) { HOME(tk("SETTINGS")), TABS(tk("TAB BAR")), HOME_TAB(tk("HOME TAB")), BUTTONS(tk("GAME BUTTONS")), HOTKEYS(tk("HOTKEYS")), SHADERS(tk("SHADERS")), FIELD_HUD(tk("HUD")), QUICK_MENU(tk("QUICK MENU")), TOUCH(tk("TOUCH CONTROLS")), PC_BUTTONS(tk("PC GAME BUTTONS")), SPEED(tk("SPEED OPTIONS")), DISPLAY(tk("DISPLAY OPTIONS")), BATTLE(tk("BATTLE")), QOL(tk("QUALITY OF LIFE")), OVERLAYS(tk("OVERLAY")), CHEATS(tk("CHEATS")), CHEAT_ADD(tk("ADD CODE")), TWEAKS(tk("TWEAKS")), COOP_PARTNERS(tk("PARTNERS")), HELP(tk("HELP")), BUG_REPORT(tk("SEND A BUG REPORT")) }
 
 /** Where BACK from a page goes: SHADERS opens from DISPLAY OPTIONS, the rest from HOME. */
 internal val Page.parent: Page get() = when (this) {
@@ -362,6 +362,16 @@ fun CompanionSettingsScreen(
                         onEdit = settings.editHudLayout,
                         notHere = settings.fieldHudNotHere,
                     ) + SettingRow(tk("CANCEL"), null) { page = Page.HOME }
+                    Page.PC_BUTTONS -> settings.pcButtons?.let { buttons ->
+                        pcButtonRows(buttons,
+                            pick = { b ->
+                                selector = Selector(b.label, pcActionLabels(), buttons.action(b).label) { l ->
+                                    settings.setPcButtons(pcButtonsPicked(buttons, b, l)); tick++
+                                }
+                            },
+                            reset = { settings.setPcButtons(com.pokedaisy.app.companion.PcButtons()); tick++ },
+                        )
+                    }.orEmpty() + SettingRow(tk("CANCEL"), null) { page = Page.HOME }
                     Page.QUICK_MENU -> quickMenuRows(
                         settings.quickMenuActions, KeyCapture.labels(settings.hotkeyBindings()[Hotkeys.Action.QUICK_MENU]), settings.quickMenuStyle,
                         settings.quickMenuLabels,
@@ -1588,6 +1598,11 @@ private fun homeRows(
         // PC, FLY, a Repel, the bike, a rod, states, FF... on a held button (L3 by default): its own page.
         SettingRow(tk("QUICK MENU"), null, setting = SharedSetting.QUICK_MENU, subtitle = "Actions on a held button", labelBadge = s.quickMenuBadge ?: quickMenuBadge(), opensPage = true) { navigate(Page.QUICK_MENU) },
         // The on-screen buttons: when they show, layouts, size, extras, EDIT LAYOUT - its own page, with a preview.
+        // A PC fan game's: what each button does there (PcButtons); only while one runs.
+        s.pcButtons?.let {
+            SettingRow(tk("PC GAME BUTTONS"), null, setting = SharedSetting.PC_BUTTONS, labelBadge = pcButtonsBadge(), opensPage = true,
+                subtitle = "What each button does in a PC game") { navigate(Page.PC_BUTTONS) }
+        },
         SettingRow(tk("TOUCH CONTROLS"), s.touchStyle.show.label, setting = SharedSetting.TOUCH_CONTROLS, labelBadge = s.touchBadge, opensPage = true, subtitle = "The on-screen buttons: layout, look, skins") { navigate(Page.TOUCH) },
         groupTitle(tk("APP")),
         SettingRow(tk("RESUME GAMES"), onOff(s.autoResume), setting = SharedSetting.RESUME_GAMES, labelBadge = s.resumeBadge) {

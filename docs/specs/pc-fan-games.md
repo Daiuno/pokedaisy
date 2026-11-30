@@ -285,7 +285,7 @@ thread, input, audio, a game folder in the library) and a memory budget for weak
 Behind `FeatureFlags.pcGames` (off). `PcGameActivity` hosts the core itself (`cpp/pk_pc.c`), not through EmulatorEngine: the core
 draws into our FBO on the activity's GLSurfaceView thread (GLES 3.2, `preserveEGLContextOnPause`), blitted to the screen at the
 largest 4:3 size; frames by the clock (the core's 60 fps, at most two a refresh); sound through a non-blocking AudioTrack fed from a
-ring; the buttons and left stick as a RetroPad; BACK twice closes. A TOOLS card per game in `pc/games/`; the core loads from
+ring; the buttons and left stick as a RetroPad; BACK twice closes. A TOOLS card per game in `pc/games/` (since 2026-11-30 library games, see "In the library"); the core loads from
 `pc/cores/` (copied into private files first: Android won't load code from shared storage). With a second screen, a small panel
 (party, map, money) from the mailbox, read once a second on a background thread. The games' save folders are backed up first.
 Infinite Fusion booted in it on the Thor: ~5.5 s to load the game from shared storage, then the intro and the title, A taking.
@@ -650,3 +650,20 @@ the core, drops the resume state and starts the activity again once the core is 
   screen or the spriteset made at the full width changed nothing: the column count is a constant.
 - Resume states hold the preload's code (the whole Ruby heap): one made before a preload change brings the old
   behaviour back until it's left behind.
+
+## In the library, ADD A PC GAME and PC GAME BUTTONS (2026-11-30)
+
+- **Library**: a PC game is one of the library's games, not a TOOLS card. The library keys names, covers, favorites, hides and
+  NEW dates by file, and every game's own file is `Game.ini`, so each game gets a marker the app keeps (`PcLibrary`:
+  `files/pc-library/<title>.pcgame`, its text the Game.ini path; `sync` adds / drops them as games come and go, the same name
+  coming back with a game). Platform and quick view `PC` (`RomCategory.PC`, `LibraryView.PC`), named by Game.ini's title in
+  `GameTitles.identify`, cover = the game's own title picture (`Graphics/Titles`: title / start / a `*Logo_Main*`, else the largest
+  one that isn't credits or an intro), copied at sync time and by the cover passes (`CoverArtSync.fetchOne`), never fetched. Its
+  menu: FAVORITE, RENAME, SET / RESET COVER, HIDE, DELETE (only a game in `pc/games`: the folder, its saves kept).
+- **Where games come from**: `pc/games` as before, and any folder with a Game.ini in a linked ROMs folder (the folder scan notes
+  them in `pc-folder-scan.txt`, played in place).
+- **ADD A PC GAME** (the + menu): the game's `.zip` / `.7z` from its website, unpacked from the content URI into
+  `pc/games/.importing-*`, the folder holding Game.ini moved to `pc/games/<title>`; entries leaving the folder are refused
+  (`PcLibrary.target`), nothing left behind when it fails or is cancelled. `.rar` isn't read.
+- **PC GAME BUTTONS** (`PcButtons`): a controller button -> a key the core can send (its RetroPad bit) or the app's QUICK MENU,
+  ZOOM, COMPANION; the D-pad always the arrows. One set for every PC game, `Prefs.pcButtons` (`a=enter,b=esc,...`).

@@ -138,7 +138,7 @@ import okio.source
  */
 class SettingsActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, N3DS_FOLDER, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, GAME_KITS, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY, CLOUD, BUG_REPORT }
+    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, PC_BUTTONS, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, N3DS_FOLDER, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, GAME_KITS, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY, CLOUD, BUG_REPORT }
 
     private lateinit var prefs: Prefs
     private var screen by mutableStateOf(Screen.HOME)
@@ -415,6 +415,7 @@ class SettingsActivity : ComponentActivity() {
                         Screen.FIELD_HUD -> tk("HUD")
                         Screen.QUICK_MENU -> tk("QUICK MENU")
                         Screen.TOUCH -> tk("TOUCH CONTROLS")
+                        Screen.PC_BUTTONS -> tk("PC GAME BUTTONS")
                         Screen.OVERLAYS -> tk("OVERLAY")
                         Screen.FOLDERS -> tk("FOLDERS")
                         Screen.ROMS_FOLDERS -> tk("ROMS FOLDERS")
@@ -461,6 +462,7 @@ class SettingsActivity : ComponentActivity() {
                     Screen.FIELD_HUD -> FieldHudScreen(m)
                     Screen.QUICK_MENU -> QuickMenuScreen(m)
                     Screen.TOUCH -> TouchScreen(m)
+                    Screen.PC_BUTTONS -> PcButtonsScreen(m)
                     Screen.OVERLAYS -> OverlaysScreen(m, small)
                     Screen.FOLDERS -> SubRowsScreen(m) { folderRows() }
                     Screen.ROMS_FOLDERS -> RomsFoldersScreen(m, small)
@@ -1311,6 +1313,9 @@ class SettingsActivity : ComponentActivity() {
             SettingRow(tk("QUICK MENU"), null, subtitle = "Actions on a held button", labelBadge = com.pokedaisy.app.companion.ui.quickMenuBadge(), opensPage = true) { screen = Screen.QUICK_MENU },
             // The on-screen buttons: when they show, layouts, size, extras, EDIT LAYOUT; the game picks it up on resume.
             SettingRow(tk("TOUCH CONTROLS"), prefs.touchControlsStyle.show.label, labelBadge = com.pokedaisy.app.companion.ui.touchControlsBadge(), opensPage = true, subtitle = "The on-screen buttons: layout, look, skins") { screen = Screen.TOUCH },
+            // What each button does in a PC fan game (PcButtons), the same page as in one's companion.
+            SettingRow(tk("PC GAME BUTTONS"), null, labelBadge = com.pokedaisy.app.companion.ui.pcButtonsBadge(), opensPage = true, subtitle = "What each button does in a PC game") { screen = Screen.PC_BUTTONS }
+                .takeIf { FeatureFlags.pcGames(this) },
             groupTitle(tk("APP")),
             // Tap: look for a newer release on the website now.
             SettingRow(tk("VERSION"), if (updates.checking) tk("CHECKING…") else BuildConfig.VERSION_NAME) { updates.check(manual = true) },
@@ -1517,6 +1522,26 @@ class SettingsActivity : ComponentActivity() {
             portraitRatio = prefs.portraitCompanionRatio, underGame = prefs.portraitCompanionUnderGame,
             expand = expand, padStrip = strip,
         )
+    }
+
+    /** PC GAME BUTTONS: what each controller button does in a PC fan game, like the page in one's companion. */
+    @Composable
+    private fun PcButtonsScreen(m: GbaTextMetrics) {
+        @Suppress("UNUSED_EXPRESSION") revision
+        val buttons = remember(revision) { prefs.pcButtons }
+        val rows = com.pokedaisy.app.companion.ui.pcButtonRows(buttons,
+            pick = { b ->
+                selector = Selector(b.label, com.pokedaisy.app.companion.ui.pcActionLabels(), buttons.action(b).label) { l ->
+                    prefs.pcButtons = com.pokedaisy.app.companion.ui.pcButtonsPicked(prefs.pcButtons, b, l); revision++
+                }
+            },
+            reset = { prefs.pcButtons = com.pokedaisy.app.companion.PcButtons(); revision++ },
+        )
+        Column(Modifier.fillMaxWidth()) {
+            OptionListWindow(m, Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                GroupedRows(rows, m, cursor = -1, onClick = { rows[it].onClick() })
+            }
+        }
     }
 
     /** QUICK MENU: which actions it shows, like the companion's page; its button is HOTKEYS' QUICK MENU. */

@@ -54,6 +54,13 @@ object CoverArtSync {
         mediaRoot: File = File(coverFile.parentFile?.parentFile, "media"),
         label: String = GameTitles.tidy(rom.nameWithoutExtension),
     ): Status {
+        // A PC fan game (PcLibrary): the title picture from its own files, nothing fetched.
+        if (PcLibrary.isMarker(rom)) {
+            val has = coverFile.isFile && coverFile.length() > 0
+            if (has && prefs.romCoverManual(rom)) return Status.MANUAL_COVER
+            if (has && !replace) return Status.ALREADY_CACHED
+            return if (PcLibrary.cover(rom, coverFile, prefs)) (if (has) Status.REPLACED else Status.FETCHED) else if (has) Status.KEPT else Status.UNKNOWN_GAME
+        }
         var hasCover = coverFile.isFile && coverFile.length() > 0
         // A manual cover whose file is gone (GitHub #272: a player's picked covers went missing) protects nothing: the
         // game used to keep the placeholder for good, never fetched again. Its flag goes once an automatic one lands.

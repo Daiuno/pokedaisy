@@ -108,6 +108,7 @@ object GameTitles {
 
     /** [rom]'s console from its header: [categoryOf] without the hack check. */
     internal fun platformOf(rom: File, sha1: () -> String?): RomCategory = when {
+        PcLibrary.isMarker(rom) -> RomCategory.PC
         is3ds(rom) -> RomCategory.N3DS
         isWii(rom) -> RomCategory.WII
         RomIdentity.isNds(rom) -> RomCategory.NDS
@@ -146,6 +147,7 @@ object GameTitles {
     /** [rom]'s [RomCategory] (reads its header; [sha1] when [identify] hashed it). A Pokémon cart hashed but known as
      * neither retail nor a hack is a hack too (an unsupported one); a cart nobody hashes is its platform's. */
     internal fun categoryOf(rom: File, sha1: String?, hashed: Boolean, randomized: Boolean = false): RomCategory = when {
+        PcLibrary.isMarker(rom) -> RomCategory.PC
         is3ds(rom) -> RomCategory.N3DS
         isWii(rom) -> RomCategory.WII
         RomIdentity.isNds(rom) -> RomCategory.NDS
@@ -176,6 +178,9 @@ object GameTitles {
             // Named before platforms were kept: only the header to read, no hash.
             val entry = if (known != null) {
                 Entry(known.size, known.modified, known.title, known.category, platformOf(rom) { RomIdentity.sha1(rom) })
+            } else if (PcLibrary.isMarker(rom)) {
+                // A PC fan game's marker (PcLibrary): named by its Game.ini, never hashed.
+                Entry(rom.length(), rom.lastModified(), PcLibrary.title(rom), RomCategory.PC, RomCategory.PC)
             } else if (isWii(rom)) {
                 // A Wii disc: named by its game id, never hashed.
                 val title = com.pokedaisy.app.wii.WiiDisc.gameId(rom)?.let { com.pokedaisy.app.wii.WiiDisc.TITLES[it] }
