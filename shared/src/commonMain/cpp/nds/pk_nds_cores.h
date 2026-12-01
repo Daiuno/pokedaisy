@@ -105,6 +105,8 @@ PK_NDS_CORE_CALLS(PK_NDS_DECLARE)
 bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate);
 void pk_ndsm_deinit(void);
 bool pk_ndsm_active(void);
+// GAME CLOCK: melonDS's alone (pk_nds_set_clock_offset); DSperate and BananaDS keep the device's time.
+void pk_ndsm_set_clock_offset(int64_t seconds);
 // melonDS's main RAM and its mask: the DS companion reads the game's save out of it.
 const uint8_t* pk_ndsm_main_ram(void);
 uint32_t pk_ndsm_main_ram_size(void);

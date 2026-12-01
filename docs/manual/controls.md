@@ -315,6 +315,12 @@ On the DS it works in Platinum (the US release), HeartGold and SoulSilver (the U
 
 On the Game Boy it works in Gold, Silver and Crystal (the English and German releases). There a Pokémon's shininess comes from its hidden strength values, so a shiny made this way gets new ones: its stats come out a little different, as any shiny's would, and it keeps its gender. It counts for wild Pokémon in grass, caves, water, from a rod or a shaken tree, in the Bug-Catching Contest and the special ones the story puts in your path. The roaming ones and the letter-shaped Pokémon of the ruins stay as they are, and so does a female of a kind that's nearly always male, since the game can't make one of those shiny. Red, Blue and Yellow have no shinies, so they show `N/A`.
 
+## GAME CLOCK
+
+Some Pokémon only come out at night, some evolve only by day, and Black and White change with the seasons. If you can't play at the right time, set `GAME CLOCK` in the companion's `GAMEPLAY` > `QUALITY OF LIFE`: `MORNING`, `DAY` or `NIGHT` starts this game at that time of day, and its clock keeps running from there. `REAL` gives it your device's time again. In Black, White, Black 2 and White 2, `SEASON` picks the season the same way.
+
+Each game keeps its own pick, and it's set again each time the game starts. A save you make in the game keeps the time it was made at, the way changing the clock on a real console would. It works for the Game Boy, Game Boy Advance and DS games with a clock. On a DS game it needs the melonDS core (`DS CORE` in Settings); on the other DS cores the row says so.
+
 ## LOW HP BEEP and FIELD POISON
 
 Two of the games' old habits, each a switch in the companion's `GAMEPLAY` > `QUALITY OF LIFE`. Both are `ON` (the game's own way) until you turn them off.

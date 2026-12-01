@@ -444,6 +444,9 @@ object NewFeatures {
     /** Library menu > EXPORT SAVE (and iOS TOOLS > EXPORT SAVE): copy a game's battery save out to Files / storage. */
     const val EXPORT_SAVE = "export_save"
 
+    /** GAMEPLAY > GAME CLOCK / SEASON: the game's clock moved to a time of day and a season (companion.data.GameClock). */
+    const val GAME_CLOCK = "game_clock"
+
     /** The iPad game loop now supports fast-forward and per-game speed. */
     const val IPAD_PLAYBACK = "ipad_playback"
 
@@ -528,7 +531,7 @@ object NewFeatures {
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, CLOUD_COVERS, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
         SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HUD_WINGS, RANDOMIZER,
-        N3DS_FOLDER,
+        N3DS_FOLDER, GAME_CLOCK,
     )
 
     private const val DAYS = 7

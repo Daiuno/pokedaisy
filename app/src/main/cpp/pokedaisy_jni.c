@@ -318,6 +318,14 @@ Java_com_pokedaisy_app_MgbaCore_pkPartnerPlace(JNIEnv* env, jobject thiz, jboole
     pk_api_partner_place(visible, fineX, fineY, frame, hflip, blobFrame, bob);
 }
 
+// GAME CLOCK (companion.data.GameClock): the game's clock [seconds] off the device's, mGBA's and melonDS's alike. Before
+// the game starts (kept for its reset), or the emu thread while it runs.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkSetClockOffset(JNIEnv* env, jobject thiz, jlong seconds) {
+    pk_api_set_clock_offset((int64_t) seconds);
+    pk_nds_set_clock_offset((int64_t) seconds);
+}
+
 // DAY AND NIGHT: the map's and sprites' palettes tinted (256 = as is). Emu thread.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSetTint(JNIEnv* env, jobject thiz, jint r, jint gr, jint b) {

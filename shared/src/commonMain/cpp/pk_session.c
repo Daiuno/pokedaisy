@@ -620,6 +620,11 @@ int pk_api_field_step(bool runIndoors, int wildKeep) {
     return state;
 }
 
+void pk_api_set_clock_offset(int64_t seconds) {
+    pk_clock_offset_seconds = seconds;
+    if (g.core) pk_apply_clock_offset(g.core);
+}
+
 void pk_api_set_tint(int red, int green, int blue) {
     pthread_rwlock_wrlock(&pk_coreLock);
     if (g.core && pk_is_gba(g.core)) pk_tint_set(g.core, red, green, blue);

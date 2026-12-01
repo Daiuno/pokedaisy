@@ -199,9 +199,13 @@ void convert(const u32* src, u32* dst)
 
 u32 saveCrc(const u8* data, size_t len) { return (u32) crc32(0, data, (uInt) len); }
 
+// GAME CLOCK (pk_nds_set_clock_offset): seconds added to the device's time when the DS clock is set (at boot, after a
+// state load, and as it changes). File-wide, so it's there before the core starts.
+int64_t clockOffset = 0;
+
 void setClock()
 {
-    time_t now = time(nullptr);
+    time_t now = time(nullptr) + (time_t) clockOffset;
     struct tm t {};
     localtime_r(&now, &t);
     ds->nds->RTC.SetDateTime(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
@@ -936,6 +940,12 @@ static void levelCapTick(void)
 void pk_ndsm_set_level_cap(int level)
 {
     if (ds) ds->levelCap = level;
+}
+
+void pk_ndsm_set_clock_offset(int64_t seconds)
+{
+    clockOffset = seconds;
+    if (ds) setClock();
 }
 
 void pk_ndsm_set_cpu_boost(bool on)

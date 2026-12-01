@@ -400,6 +400,12 @@ class Prefs(
     fun lastBallFor(romKey: String): Int? = p.getInt("last_ball_$romKey", 0).takeIf { it != 0 }
     fun setLastBallFor(romKey: String, itemId: Int) = p.edit().putInt("last_ball_$romKey", itemId).apply()
 
+    /** GAME CLOCK / SEASON per ROM (companion.data.GameClock's Time / Season ids, 0 = REAL). */
+    fun gameClockFor(romKey: String): Int = p.getInt("game_clock_$romKey", 0)
+    fun setGameClockFor(romKey: String, id: Int) = p.edit().putInt("game_clock_$romKey", id).apply()
+    fun gameSeasonFor(romKey: String): Int = p.getInt("game_season_$romKey", 0)
+    fun setGameSeasonFor(romKey: String, id: Int) = p.edit().putInt("game_season_$romKey", id).apply()
+
     fun speedIndexFor(romKey: String): Int = p.getInt("speed_$romKey", 0)
     fun setSpeedIndexFor(romKey: String, index: Int) = p.edit().putInt("speed_$romKey", index).apply()
 

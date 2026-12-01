@@ -173,7 +173,7 @@ class Gen5World(wildRaw: List<String>, bossesRaw: List<String>, private val code
 
     /** The season for [progress]'s month ([GEN5_VAR_MONTH]), else the device's: 0 spring, 1 summer, 2 autumn, 3 winter. */
     fun season(progress: SaveProgress?): Int {
-        val month = progress?.variable(GEN5_VAR_MONTH)?.takeIf { it in 1..12 } ?: localNow().month.number
+        val month = progress?.variable(GEN5_VAR_MONTH)?.takeIf { it in 1..12 } ?: gameNow().month.number
         return (month - 1) % 4
     }
 

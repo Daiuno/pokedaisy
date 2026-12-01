@@ -1159,6 +1159,32 @@ private fun homeRows(
         ) {
             if (s.fieldPoisonSupported) { s.setFieldPoison(!s.fieldPoison); changed() }
         },
+        // GAME CLOCK: the game's clock moved to a time of day (and Gen 5's season), kept per game (GameClock.kt).
+        s.takeIf { it.hasGameClock }?.let {
+            val off = s.gameClockOff
+            val times = com.pokedaisy.app.companion.data.GameClock.Time.entries
+            val current = tk(com.pokedaisy.app.companion.data.GameClock.Time.of(s.gameClock).label)
+            SettingRow(
+                tk("GAME CLOCK"), if (off == null) current else tk("N/A"), enabled = off == null,
+                labelBadge = NewFeatures.badge(NewFeatures.GAME_CLOCK), subtitle = off ?: "The game's time of day, for this game",
+                alwaysSubtitle = off != null,
+            ) {
+                if (off == null) select(Selector(tk("GAME CLOCK"), times.map { tk(it.label) }, current) { l ->
+                    times.firstOrNull { tk(it.label) == l }?.let { s.setGameClock(it.id) }
+                    changed()
+                })
+            }
+        },
+        s.takeIf { it.hasGameClock && it.gameSeasons && it.gameClockOff == null }?.let {
+            val seasons = com.pokedaisy.app.companion.data.GameClock.Season.entries
+            val current = tk(com.pokedaisy.app.companion.data.GameClock.Season.of(s.gameSeason).label)
+            SettingRow(tk("SEASON"), current, labelBadge = NewFeatures.badge(NewFeatures.GAME_CLOCK), subtitle = "The game's season, for this game") {
+                select(Selector(tk("SEASON"), seasons.map { tk(it.label) }, current) { l ->
+                    seasons.firstOrNull { tk(it.label) == l }?.let { s.setGameSeason(it.id) }
+                    changed()
+                })
+            }
+        },
         // A state as each trainer battle starts; after a loss the card asks to go back to it (BattleRetryAsk).
         SettingRow(
             tk("BOSS RETRY"), onOff(s.battleRetry), setting = SharedSetting.BOSS_RETRY,

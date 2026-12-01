@@ -179,7 +179,7 @@ class Gen4World(
     }
 
     private fun timeOfDay(progress: SaveProgress?): Int {
-        val hour = progress?.variable(GEN4_VAR_HOUR) ?: localNow().hour
+        val hour = progress?.variable(GEN4_VAR_HOUR) ?: gameNow().hour
         return when (hour) {
             in 4..9 -> MORNING
             in 10..19 -> DAY
