@@ -639,6 +639,7 @@ static void dim(int alpha) {
 // Only a gameplay frame at the current geometry may be repeated.
 static bool canDupe, haveGameFrame, repeatedFrame;
 static bool companion; // over the game, or alone: its notices go at the top, clear of the buttons below
+static bool companionClosing; // closed and its button still held: the game stays paused, so the press never reaches it
 static void present(void) {
   if (messageFrames > 0) {
     int ny = companion ? 2 : CH - 50;
@@ -708,12 +709,25 @@ static bool quick_key(void) {
   return down(quickBtn) || (quickBtn == L3 && companionBtn != Y && hudBtn != Y && down(Y));
 }
 
+/* The core's own buttons never reach the game: armGBA maps X / Y to Turbo A / B, so the companion button (X by default)
+ * used to press A as it closed the companion - a battle's action menu opened by it. L3 / L2 / R2 never reach a GBA game
+ * anyway; X, Y and any other shortcut button that does are kept out here. */
+static unsigned shortcut_mask(void) {
+  unsigned m = 0;
+  if (companionBtn >= 0) m |= 1u << companionBtn;
+  if (quickBtn >= 0) m |= 1u << quickBtn;
+  if (hudBtn >= 0) m |= 1u << hudBtn;
+  // Y is the quick menu's key on a pad without an L3 click, under the same rule as quick_key().
+  if (quickBtn == L3 && companionBtn != Y && hudBtn != Y) m |= 1u << Y;
+  return m;
+}
+
 /* What mGBA reads while its frame runs. */
 static int16_t masked_input(unsigned port, unsigned device, unsigned index, unsigned id) {
   if (port != 0 || device != RETRO_DEVICE_JOYPAD)
     return 0;
   const unsigned keys = shortcutExclusive ? shortcutKeys :
-      (((maskGame ? 0 : held & ~shortcutBlocked) | (gameKeyFrames > 0 ? gameKeys : 0)) ^ autoRunFlip);
+      (((maskGame ? 0 : held & ~(shortcutBlocked | shortcut_mask())) | (gameKeyFrames > 0 ? gameKeys : 0)) ^ autoRunFlip);
   if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {
     int16_t m = 0;
     for (int k = A; k <= L; k++)
@@ -1857,6 +1871,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   focusId = -1;
   focus_new_screen();
   companion = hudFocus = false;
+  companionClosing = false;
   haveGame = true;
   return true;
 }
@@ -1931,6 +1946,7 @@ RETRO_API void retro_unload_game(void) {
   CALL_TEST_REPORT();
   wideSupported = wideReady = false;
   quickOpen = flyList = repelList = false;
+  companionClosing = false;
   PD_BE_BEFORE_UNLOAD();
   if (hudHost && realEnv) { // the picture goes with hudPixels
     struct pd_hud off;
@@ -2294,6 +2310,11 @@ RETRO_API void retro_run(void) {
     companion = !companion;
     quickOpen = flyList = repelList = false;
     flyAsk = 0;
+    // The frame the companion closes, none of the keys held for it reach the game: a frontend may report the close
+    // button as a game button too (armGBA's X is Turbo A), and the game has been paused, so an edge is not expected.
+    // Stay paused until the button is let go: a frontend that maps X to A can otherwise make the game read the A.
+    if (wasCompanion && !companion)
+      companionClosing = true, shortcutBlocked |= held;
   }
   // The HUD button: the cursor goes onto the HUD, the D-pad moves it, A presses what it is on, B / the button leave.
   if (hudFocus && (companion || !hudShown)) {
@@ -2788,7 +2809,10 @@ RETRO_API void retro_run(void) {
     companion = false; // The native battle / Bag / party resumes with the selected action.
   // The companion as a window keeps the game running under it, as the app's does (its keys stay the companion's).
   const bool companionRuns = companion && companion_window();
-  bool paused = (companion && !companionRuns) || hudFocus || (quickOpen && !flyAsk);
+  // A closed companion's button still held: no game frame runs until it's let go.
+  if (companionClosing && (companionBtn < 0 || !(held & 1u << companionBtn)))
+    companionClosing = false;
+  bool paused = (companion && !companionRuns) || hudFocus || (quickOpen && !flyAsk) || companionClosing;
   const bool expanded = wideSupported && settings.aspect != PD_ASPECT_ORIGINAL;
   const bool repeat = late && canDupe && haveGameFrame && !paused && !quickOpen &&
                       (!ff || (expanded && !repeatedFrame));
