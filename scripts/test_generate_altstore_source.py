@@ -42,9 +42,16 @@ class GenerateAltStoreSourceTest(unittest.TestCase):
 
         self.assertEqual(source["sourceURL"], "https://pokedaisy.com/downloads/latest/source.json")
         self.assertEqual(source["iconURL"], "https://pokedaisy.com/app-icon.png")
+        self.assertEqual(source["news"], [])
+        self.assertEqual(source["tintColor"], "#3d6fe0")
         app = source["apps"][0]
         self.assertEqual(app["bundleIdentifier"], "com.pokedaisy.app")
         self.assertEqual(app["iconURL"], "https://pokedaisy.com/app-icon.png")
+        self.assertEqual(app["screenshotURLs"], [])
+        self.assertEqual(app["version"], "1.7.0")
+        self.assertEqual(app["versionDate"], "2026-11-29T20:00:00Z")
+        self.assertEqual(app["downloadURL"], "https://pokedaisy.com/dl/v1.7.0/PokeDaisy.ipa")
+        self.assertEqual(app["size"], len(raw))
         self.assertEqual(
             app["appPermissions"]["privacy"],
             {"NSLocalNetworkUsageDescription": "Find nearby co-op partners."},

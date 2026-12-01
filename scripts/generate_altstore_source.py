@@ -74,33 +74,50 @@ def build_source(
         if resolved_commit
         else f"Release {tag}."
     )
+    download_url = f"{origin}/dl/{tag}/{ipa.name}"
+    size = ipa.stat().st_size
+    version_entry = {
+        "version": info["CFBundleShortVersionString"],
+        "buildVersion": info["CFBundleVersion"],
+        "minOSVersion": info["MinimumOSVersion"],
+        "date": timestamp,
+        "localizedDescription": version_desc,
+        "downloadURL": download_url,
+        "size": size,
+        "sha256": checksum.hexdigest(),
+    }
 
     return {
         "name": "PokeDaisy Builds",
         "identifier": "com.pokedaisy.altstore",
+        "subtitle": "PokeDaisy for iPhone and iPad.",
+        "description": "Official PokeDaisy builds for iPhone and iPad.",
         "sourceURL": resolved_source_url,
         "iconURL": icon_url,
+        "tintColor": "#3d6fe0",
         "apps": [{
             "name": info["CFBundleDisplayName"],
             "bundleIdentifier": info["CFBundleIdentifier"],
             "developerName": "PokeDaisy contributors",
+            "subtitle": "Game Boy, GBA and DS emulator with a live companion.",
             "localizedDescription": (
                 "PokeDaisy for iPhone and iPad, from the latest release."
             ),
             "iconURL": icon_url,
+            "tintColor": "#3d6fe0",
             "category": "games",
+            "screenshotURLs": [],
+            # Top-level v1 fields alongside versions[] for SideStore and older AltStore parsers.
+            "version": version_entry["version"],
+            "versionDate": timestamp,
+            "versionDescription": version_desc,
+            "downloadURL": download_url,
+            "size": size,
             "appPermissions": {"entitlements": [], "privacy": privacy},
-            "versions": [{
-                "version": info["CFBundleShortVersionString"],
-                "buildVersion": info["CFBundleVersion"],
-                "minOSVersion": info["MinimumOSVersion"],
-                "date": timestamp,
-                "localizedDescription": version_desc,
-                "downloadURL": f"{origin}/dl/{tag}/{ipa.name}",
-                "size": ipa.stat().st_size,
-                "sha256": checksum.hexdigest(),
-            }],
+            "versions": [version_entry],
         }],
+        # Required top-level key in AltStore Classic and SideStore's Source decoder.
+        "news": [],
     }
 
 
