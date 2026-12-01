@@ -69,6 +69,11 @@ The app shows every license below in full under Settings > LICENSES.
   whose glue calls it, the cross toolchain having none, and its inflate
   in the Linux and Windows host: contrib/puff for the game list's cover art,
   the library's own for zipped ROMs; never the APK).
+- Zstandard (third_party/zstd, v1.5.7: its decoder alone, lib/common and
+  lib/decompress), Copyright (c) Meta Platforms, Inc. and affiliates, BSD
+  License (zstd is dual BSD / GPL 2.0; used under BSD) -
+  https://github.com/facebook/zstd (libpokedaisy: a compressed 3DS game's
+  cart header, .zcci).
 - DSperate (third_party/dsperate), Copyright (C) 2026 DSperate contributors,
   GNU GPL 3.0 or later - https://github.com/beebono/DSperate (source: the
   submodule's pinned commit). The app's second DS core (its core library only,
