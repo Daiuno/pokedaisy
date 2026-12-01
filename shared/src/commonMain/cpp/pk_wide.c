@@ -3621,15 +3621,21 @@ static void menuHideEnd(struct GBAVideoRenderer* r) {
     menuHideRow = -1;
 }
 
+static bool menuHideGb;   // the last pk_battle_menu_hide was for a Game Boy game (pk_wide_gb.c's)
+
 int pk_battle_menu_hidden(void) {
+    if (menuHideGb) return pk_battle_menu_gb_hidden();
     return menuHideMode ? menuHidden : 0;
 }
 
 int pk_battle_menu_sign_why(void) {
+    if (menuHideGb) return pk_battle_menu_gb_sign_why();
     return menuHideMode && menuHidden ? menuSignWhy : 0;
 }
 
 void pk_battle_menu_hide(struct mCore* core, int mode, uint32_t battleTypeFlags) {
+    menuHideGb = core && core->platform(core) == mPLATFORM_GB;
+    if (menuHideGb) { pk_battle_menu_gb_hide(core, mode); return; }
     if (!core || core->platform(core) != mPLATFORM_GBA) return;
     menuHideMode = mode == 1 || mode == 2 ? mode : 0;
     if (!menuHideMode) menuHidden = 0;

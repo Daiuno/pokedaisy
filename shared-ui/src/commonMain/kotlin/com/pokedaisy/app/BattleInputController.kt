@@ -159,8 +159,8 @@ class BattleInputController(
     /** Whether [steerAction] can move the action menu's cursor now: the menu is up, its cursor known and writable, no pick
      * of ours steering it. */
     val canSteerAction: Boolean
-        get() = gameState == BATTLE_INPUT_ACTION_SELECT && writer != null && cursorAddrs?.menus == MenuCells.GEN3 &&
-            menuCursor in 0..3 && pickCell < 0
+        get() = gameState == BATTLE_INPUT_ACTION_SELECT && menuCursor in 0..3 && pickCell < 0 && gbPickCell < 0 &&
+            (writer != null && cursorAddrs?.menus == MenuCells.GEN3 || gen1 && switchAddrs?.gb != null)
 
     /** A D-pad press ([CoreKey] bits) for the action menu's cursor, applied on the next frame ([tick]). */
     fun steerAction(key: Int) {
@@ -172,6 +172,7 @@ class BattleInputController(
         if (key == 0) return
         steerKey = 0
         if (lastKnownState != BATTLE_INPUT_ACTION_SELECT || pickCell >= 0 || queue.isNotEmpty() || framesLeft > 0) return
+        if (gen1) return steerGbLocked(key)
         val addrs = cursorAddrs?.takeIf { it.menus == MenuCells.GEN3 } ?: return
         val write = writer ?: return
         val addr = addrs.action + lastBattler
@@ -180,12 +181,39 @@ class BattleInputController(
         if (next != cur && !runCatching { write(addr, byteArrayOf(next.toByte())) }.getOrDefault(false)) log("steer to $next didn't write")
     }
 
+    /** A Game Boy game (Crystal): no cursor byte to write, so the press steers its 2 x 2 to the cell the companion's
+     * layout puts next ([driveGbPickLocked] without the A). */
+    private fun steerGbLocked(key: Int) {
+        val gb = switchAddrs?.gb ?: return
+        if (gbPickCell >= 0) return
+        val (state, cur) = runCatching { gb.battleMenu(reader) }.getOrNull() ?: return
+        if (state != BATTLE_INPUT_ACTION_SELECT) return
+        val action = gbAction(gb, cur).takeIf { it >= 0 } ?: return
+        val next = HiddenMenuSteer.next(action, key)
+        if (next != action) gbPickLocked(BATTLE_INPUT_ACTION_SELECT, gb.actionCell(next), confirm = false)
+    }
+
+    /** The action (Gen 3's numbering: 0 FIGHT, 1 BAG, 2 POKéMON, 3 RUN) on a Game Boy menu's [cell], -1 = none. */
+    private fun gbAction(gb: GbPartySwitch, cell: Int): Int = (0..3).firstOrNull { gb.actionCell(it) == cell } ?: -1
+
     /** The open menu's cursor, read each frame ([BattleInput.menuCursor]); -1 = no such menu, or a game whose cursor isn't known. */
     @Volatile
     var menuCursor = -1
         private set
 
     private fun readMenuCursorLocked() {
+        val gb = switchAddrs?.gb
+        if (gen1 && gb != null) {
+            menuCursor = if (lastKnownState != BATTLE_INPUT_ACTION_SELECT && lastKnownState != BATTLE_INPUT_MOVE_SELECT) -1 else
+                runCatching { gb.battleMenu(reader) }.getOrNull()?.let { (state, cur) ->
+                    when (state) {
+                        BATTLE_INPUT_ACTION_SELECT -> gbAction(gb, cur)
+                        BATTLE_INPUT_MOVE_SELECT -> cur.takeIf { it in 0..3 } ?: -1
+                        else -> -1
+                    }
+                } ?: -1
+            return
+        }
         val addrs = cursorAddrs?.takeIf { it.menus == MenuCells.GEN3 }
         val at = when (lastKnownState) {
             BATTLE_INPUT_ACTION_SELECT -> addrs?.action
@@ -226,6 +254,7 @@ class BattleInputController(
     private var gbPickPresses = 0
     private var gbPickFrames = 0
     private var gbPickA = -1
+    private var gbPickConfirm = true   // false: HIDE BATTLE MENU's steering, which only moves the cursor
 
     /** The game's battle input state as last polled (BATTLE_INPUT_NONE outside battles), for SMART fast-forward. */
     @Volatile
@@ -976,8 +1005,9 @@ class BattleInputController(
      * index), steered by [driveGbPickLocked] on the menu read straight from RAM ([GbPartySwitch.battleMenu]). False (and
      * the blind walk from the last poll's cursor instead) when the game has no reader for it.
      */
-    private fun gbPickLocked(menu: Int, cell: Int): Boolean {
+    private fun gbPickLocked(menu: Int, cell: Int, confirm: Boolean = true): Boolean {
         if (switchAddrs?.gb == null) return false
+        gbPickConfirm = confirm
         gbPickMenu = menu
         gbPickCell = cell
         gbPickPresses = 0
@@ -1012,6 +1042,7 @@ class BattleInputController(
             return
         }
         if (cur == gbPickCell) {
+            if (!gbPickConfirm) return endGbPickLocked(null)
             pressLocked(CoreKey.A)
             gbPickA = gbPickFrames
             return

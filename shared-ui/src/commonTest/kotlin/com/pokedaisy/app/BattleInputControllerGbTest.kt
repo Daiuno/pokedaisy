@@ -311,6 +311,30 @@ class BattleInputControllerGbTest {
         assertFalse(c.isBusy)
     }
 
+    @Test fun crystalHiddenMenuSteersRoundTheCompanionsButtonsWithoutPicking() {
+        // HIDE BATTLE MENU: the D-pad walks the companion's FIGHT over BAG / RUN / POKéMON, the game's 2 x 2 (FIGHT PKMN
+        // over PACK RUN) following it, and nothing is picked: A stays the player's.
+        val game = Game(gen = 2, count = 2)
+        val c = controller(game)
+        run(c, game, 8)
+        assertTrue(c.canSteerAction)
+        assertEquals(0, c.menuCursor)
+        fun steer(key: Int, action: Int, cell: Int) {
+            c.steerAction(key)
+            run(c, game, 40)
+            assertEquals(Mode.ACTION, game.mode)
+            assertEquals(cell, game.actionCell)
+            assertEquals(action, c.menuCursor)
+            assertFalse(c.isBusy)
+        }
+        steer(CoreKey.DOWN, action = 3, cell = 3)    // FIGHT -> RUN: right and down in the game
+        steer(CoreKey.LEFT, action = 1, cell = 2)    // RUN -> BAG (PACK, bottom left)
+        steer(CoreKey.RIGHT, action = 3, cell = 3)   // BAG -> RUN
+        steer(CoreKey.RIGHT, action = 2, cell = 1)   // RUN -> POKéMON (PKMN, top right)
+        steer(CoreKey.UP, action = 0, cell = 0)      // -> FIGHT
+        assertFalse("A" in game.presses, game.presses.toString())
+    }
+
     private companion object {
         val KEYS = listOf(
             CoreKey.A to "A", CoreKey.B to "B", CoreKey.LEFT to "LEFT",

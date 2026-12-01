@@ -328,19 +328,19 @@ Java_com_pokedaisy_app_MgbaCore_pkSetTint(JNIEnv* env, jobject thiz, jint r, jin
 // [battleTypeFlags] gBattleTypeFlags' address, 0 = unknown. Emu thread.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkBattleMenuHide(JNIEnv* env, jobject thiz, jint mode, jint battleTypeFlags) {
-    if (g.core && pk_is_gba(g.core)) pk_battle_menu_hide(g.core, mode, (uint32_t) battleTypeFlags);
+    if (g.core) pk_battle_menu_hide(g.core, mode, (uint32_t) battleTypeFlags);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkBattleMenuHidden(JNIEnv* env, jobject thiz) {
     (void) env; (void) thiz;
-    return g.core && pk_is_gba(g.core) ? pk_battle_menu_hidden() : 0;
+    return g.core ? pk_battle_menu_hidden() : 0;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkBattleMenuSignWhy(JNIEnv* env, jobject thiz) {
     (void) env; (void) thiz;
-    return g.core && pk_is_gba(g.core) ? pk_battle_menu_sign_why() : 0;
+    return g.core ? pk_battle_menu_sign_why() : 0;
 }
 
 // SCENE SPEEDS' TEXT / AUTO-RUN / RUN INDOORS / WILD ENCOUNTERS: whether the field reads know the ROM with this CRC32.

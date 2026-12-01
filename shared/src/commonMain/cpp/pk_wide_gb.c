@@ -1623,6 +1623,8 @@ static int gbBoxTileRow(int Y) {
     return y < 0 ? -1 : y / GB_TILE;
 }
 
+static int gbmHidden;   // HIDE BATTLE MENU (below): 320 = the move list's frame replaced by the kept action menu's
+
 static void gbFindBoxes(bool offField) {
     memset(gbBoxRow, 0, sizeof(gbBoxRow));
     gbHudFoe = false;
@@ -1668,6 +1670,9 @@ static void gbFindBoxes(bool offField) {
         rowBits[j] = (uint8_t) ((l == 0x79 || l == 0x7C || l == 0x7D) | (r == 0x7B || r == 0x7C || r == 0x7E) << 1
                                 | (l == 0x79 || l == 0x7D) << 2 | (r == 0x7B || r == 0x7E) << 3);
     }
+    // HIDE BATTLE MENU over the move list: the frame shows the kept action menu, whose rows 8-11 have no TYPE box.
+    bool keptFrame = gbmHidden == 320;
+    if (keptFrame) for (int j = 8; j <= 11; j++) rowBits[j] = 0;
     for (int Y = 0; Y < GBH; Y++) {
         int j = gbBoxTileRow(Y);
         gbBoxRow[Y] = j >= 0 && j < 18 ? rowBits[j] : 0;
@@ -1687,7 +1692,7 @@ static void gbFindBoxes(bool offField) {
         // The move list's TYPE box covers its left part (tile rows 8-12 up to column 10): only what is right of it moves.
         for (int j = 0; j < 5; j++) {
             int from = 9;
-            for (int i = 9; i < 20; i++) if (gbBorderTile(gbBoxTile(7 + j, i))) from = i + 1;
+            for (int i = 9; i < 20 && !keptFrame; i++) if (gbBorderTile(gbBoxTile(7 + j, i))) from = i + 1;
             gbHudMine[j] = (int8_t) (from < 20 ? from : -1);
         }
     }
@@ -2536,3 +2541,160 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     return gbMix;
 }
 
+
+// --- HIDE BATTLE MENU on the Game Boy (Crystal) --------------------------------------------------------------------
+//
+// The GBA's way (pk_wide.c's menuHideBegin) swaps BG0's map cells for the frame. Here the finished frame is painted
+// over instead (the renderer's finishFrame wrapped): the action menu's box (cols 8-18 of rows 12-17, BattleMenuHeader)
+// becomes the empty text box round it, copied from that box's own cells in the same frame, so its colours are the
+// game's. The move menu (its box over rows 12-17, the TYPE box over rows 8-12) gets the rows 8-17 the last action
+// menu left, kept as it was hidden. Then the two-screens sign at the box's right. VRAM, the game and states never see it.
+
+#define GBM_W 160
+static void (*gbmOrigFinish)(struct GBVideoRenderer*);
+static struct GBVideoRenderer* gbmHooked;
+static struct GB* gbmGb;
+static int gbmMode, gbmWhy, gbmSince = 1 << 20;   // gbmSince: frames since a menu was last hidden
+static color_t gbmKept[10 * 8 * GBM_W];   // rows 8-17 of the last hidden action menu
+static bool gbmHaveKept;
+
+static inline uint8_t gbmCell(const uint8_t* map, int c, int r) { return map[r * 32 + c]; }
+
+static inline color_t* gbmPx(struct GBVideoSoftwareRenderer* r, int x, int y) {
+    return &r->outputBuffer[y * r->outputBufferStride + x];
+}
+
+/** Whether two 8 x 8 cells of the finished frame are the same picture. */
+static bool gbmSameCell(struct GBVideoSoftwareRenderer* r, int c0, int r0, int c1, int r1) {
+    for (int y = 0; y < 8; y++)
+        if (memcmp(gbmPx(r, c0 * 8, r0 * 8 + y), gbmPx(r, c1 * 8, r1 * 8 + y), 8 * sizeof(color_t))) return false;
+    return true;
+}
+
+static void gbmCopyCell(struct GBVideoSoftwareRenderer* r, int dc, int dr, int sc, int sr) {
+    for (int y = 0; y < 8; y++) memcpy(gbmPx(r, dc * 8, dr * 8 + y), gbmPx(r, sc * 8, sr * 8 + y), 8 * sizeof(color_t));
+}
+
+#ifdef COLOR_16_BIT
+static inline int gbmCh(color_t c, int k) { return k == 0 ? (c >> 11) & 31 : k == 1 ? ((c >> 5) & 63) >> 1 : c & 31; }
+static inline color_t gbmMake(int a, int b, int c) { return (color_t) ((a << 11) | ((b << 1 | b >> 4) << 5) | c); }
+#else
+static inline int gbmCh(color_t c, int k) { return (c >> (k * 8)) & 0xFF; }
+static inline color_t gbmMake(int a, int b, int c) { return (color_t) (0xFF000000u | (uint32_t) c << 16 | (uint32_t) b << 8 | (uint32_t) a); }
+#endif
+
+/** [a] toward [b] by [t] / 256. */
+static color_t gbmMix(color_t a, color_t b, int t) {
+    int v[3];
+    for (int k = 0; k < 3; k++) v[k] = gbmCh(a, k) + (gbmCh(b, k) - gbmCh(a, k)) * t / 256;
+#ifdef COLOR_16_BIT
+    return gbmMake(v[0], v[1], v[2]);
+#else
+    return (gbmMake(v[0], v[1], v[2]) & 0x00FFFFFFu) | (a & 0xFF000000u);
+#endif
+}
+
+static int gbmLuma(color_t c) { return gbmCh(c, 0) * 3 + gbmCh(c, 1) * 6 + gbmCh(c, 2); }
+
+/** The sign (pk_wide.c's SIGN_* shapes) at the right of the empty box, in its ink and paper; the screen with the
+ * buttons ([up]: the top one) lit in a colour between them, nearer the paper. */
+static void gbmSign(struct GBVideoSoftwareRenderer* r, bool up) {
+    color_t paper = *gbmPx(r, 2 * 8 + 4, 14 * 8 + 4), ink = paper;
+    for (int y = 0; y < 8; y++)
+        for (int x = 0; x < 8; x++) {
+            color_t c = *gbmPx(r, 2 * 8 + x, 12 * 8 + y);
+            if (gbmLuma(c) < gbmLuma(ink)) ink = c;
+        }
+    if (ink == paper) { gbmWhy = 3; return; }
+    color_t soft = gbmMix(ink, paper, 128), lit = gbmMix(ink, paper, 176), softLit = gbmMix(ink, lit, 128);
+    static const char CORNER[3][4] = { ".ao", "aob", "obi" };
+    const int w = 18, h = 11, gap = 3;
+    int x0 = 19 * 8 - 3 - w, y0 = 13 * 8 + (32 - (2 * h + gap)) / 2;
+    for (int s = 0; s < 2; s++) {
+        bool on = (s == 0) == up;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int cx = x < w - 1 - x ? x : w - 1 - x, cy = y < h - 1 - y ? y : h - 1 - y;
+                char k = cx < 3 && cy < 3 ? CORNER[cy][cx] : cx == 0 || cy == 0 ? 'o' : 'i';
+                color_t* p = gbmPx(r, x0 + x, y0 + s * (h + gap) + y);
+                if (k == 'o') *p = ink;
+                else if (k == 'a') *p = soft;
+                else if (k == 'b') *p = on ? softLit : soft;
+                else if (k == 'i' && on) *p = lit;
+            }
+    }
+}
+
+static void gbmFinish(struct GBVideoRenderer* renderer) {
+    gbmOrigFinish(renderer);
+    gbmHidden = 0;
+    struct GB* gb = gbmGb;
+    struct GBVideoSoftwareRenderer* r = (struct GBVideoSoftwareRenderer*) renderer;
+    if (!gbmMode || !gb || gb->model < GB_MODEL_CGB || r->sgbBorders || !r->outputBuffer) return;
+    const uint8_t* io = gb->memory.io;
+    uint8_t lcdc = io[GB_REG_LCDC];
+    if (!(lcdc & 0x80) || io[GB_REG_SCX] || io[GB_REG_SCY]) { gbmWhy = 1; return; }
+    if ((lcdc & 0x20) && io[GB_REG_WY] < 144 && io[GB_REG_WX] < 167) { gbmWhy = 1; return; }
+    const uint8_t* map = (const uint8_t*) gb->video.vram + ((lcdc & 0x08) ? 0x1C00 : 0x1800);
+    gbmWhy = 0;
+    // The action menu's box: its left side's column is the language's (English / Italian 8, French / Spanish 6, German 4:
+    // the words' lengths), found as the column whose ┌ │ │ │ │ └ stand inside the text box's row 12-17.
+    int menuLeft = 0;
+    if (gbmCell(map, 0, 12) == 0x79 && gbmCell(map, 19, 12) == 0x7B && gbmCell(map, 0, 17) == 0x7D && gbmCell(map, 19, 17) == 0x7E)
+        for (int c = 18; c >= 2 && !menuLeft; c--)
+            if (gbmCell(map, c, 12) == 0x79 && gbmCell(map, c, 17) == 0x7D && gbmCell(map, c, 13) == 0x7C && gbmCell(map, c, 14) == 0x7C
+                && gbmCell(map, c, 15) == 0x7C && gbmCell(map, c, 16) == 0x7C) menuLeft = c;
+    bool action = menuLeft > 0;
+    // The move menu's TYPE box over the player's picture, by its top rows alone: Crystal copies its screen into VRAM a
+    // third at a time, so for a frame or two going in or out the rows below are still the other menu's.
+    // The frame can also show it before the map has it at the frame's end, or after the map has dropped it (the copy
+    // lands while the frame is drawn): its corners drawn as the text box's ┌ ┐ (row 12, the action menu's or empty box's).
+    bool moves = gbmCell(map, 19, 12) == 0x7B && gbmCell(map, 19, 17) == 0x7E && (
+        (gbmCell(map, 0, 8) == 0x79 && gbmCell(map, 10, 8) == 0x7B && gbmCell(map, 0, 9) == 0x7C && gbmCell(map, 10, 9) == 0x7C)
+        || (gbmCell(map, 0, 12) == 0x79 && gbmSameCell(r, 0, 8, 0, 12) && gbmSameCell(r, 10, 8, 19, 12)));
+    if (action && !moves) {
+        for (int c = menuLeft; c <= 18; c++) {
+            gbmCopyCell(r, c, 12, 2, 12);
+            for (int row = 13; row <= 16; row++) gbmCopyCell(r, c, row, 2, 14);
+            gbmCopyCell(r, c, 17, 2, 17);
+        }
+        // Kept for the move menu - not from a frame the move menu is being drawn into (Crystal copies its screen in over
+        // several frames: the TYPE box can be up above a box still the action menu's).
+        bool typeBox = false;
+        for (int row = 8; row <= 11 && !typeBox; row++) typeBox = gbmCell(map, 0, row) == 0x79 || gbmCell(map, 0, row) == 0x7C;
+        if (!typeBox) {
+            for (int y = 0; y < 80; y++) memcpy(&gbmKept[y * GBM_W], gbmPx(r, 0, 64 + y), GBM_W * sizeof(color_t));
+            gbmHaveKept = true;
+        }
+        gbmHidden = 160;
+    } else if (moves) {
+        if (!gbmHaveKept) { gbmWhy = 2; return; }
+        for (int y = 0; y < 80; y++) memcpy(gbmPx(r, 0, 64 + y), &gbmKept[y * GBM_W], GBM_W * sizeof(color_t));
+        gbmHidden = 320;
+    } else {
+        // Between the two menus (going back from the moves) the game shows the empty box for a few frames: the sign stays.
+        bool empty = ++gbmSince < 30 && gbmCell(map, 0, 12) == 0x79 && gbmCell(map, 19, 12) == 0x7B && gbmCell(map, 0, 17) == 0x7D
+            && gbmCell(map, 19, 17) == 0x7E;
+        for (int row = 13; row <= 16 && empty; row++)
+            for (int c = 1; c <= 18 && empty; c++) empty = gbmCell(map, c, row) == 0x7F;
+        if (empty) gbmSign(r, gbmMode == 2);
+        return;
+    }
+    gbmSince = 0;
+    gbmSign(r, gbmMode == 2);
+}
+
+void pk_battle_menu_gb_hide(struct mCore* core, int mode) {
+    gbmMode = mode == 1 || mode == 2 ? mode : 0;
+    if (!gbmMode) { gbmHidden = 0; gbmHaveKept = false; }
+    if (!core || core->platform(core) != mPLATFORM_GB) return;
+    gbmGb = (struct GB*) core->board;
+    struct GBVideoRenderer* r = gbmGb->video.renderer;
+    if (!r || r == gbmHooked || r->finishFrame == gbmFinish) return;
+    gbmOrigFinish = r->finishFrame;
+    r->finishFrame = gbmFinish;
+    gbmHooked = r;
+}
+
+int pk_battle_menu_gb_hidden(void) { return gbmMode ? gbmHidden : 0; }
+int pk_battle_menu_gb_sign_why(void) { return gbmMode && gbmHidden ? gbmWhy : 0; }

@@ -259,6 +259,11 @@ int pk_battle_menu_hidden(void);
  * free tiles, 3 the tiles in use on screen, 4 the text's colours not found. For logs. */
 int pk_battle_menu_sign_why(void);
 
+/** The Game Boy's HIDE BATTLE MENU (pk_wide_gb.c; Crystal's battle menus), which pk_battle_menu_hide hands a GB core to. */
+void pk_battle_menu_gb_hide(struct mCore* core, int mode);
+int pk_battle_menu_gb_hidden(void);
+int pk_battle_menu_gb_sign_why(void);
+
 /** PLAYER LOOK: the player's sprite set up again from its graphics record (after the ROM's look changed), and [pal]
  * (32 bytes; NULL = leave the colours) put over its palette slot (the game's two palette buffers and palette RAM, only
  * while they agree: never mid-fade). 1 = done, 0 = not now (ask again on a later frame). */

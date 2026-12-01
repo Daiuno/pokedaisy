@@ -596,7 +596,7 @@ class EmulatorEngine(
     private var battleMenuHideFrames = 0
 
     /** Which battle menu the core left off the last frame ([MgbaCore.pkBattleMenuHidden]: 160 the action menu, 320 the moves,
-     * 0 none); read after every GBA frame while HIDE BATTLE MENU is on. */
+     * 0 none); read after every GBA and Game Boy frame while HIDE BATTLE MENU is on. */
     @Volatile var battleMenuHidden = 0
         private set
     private var battleMenuSignLogged = -1
@@ -1640,7 +1640,7 @@ class EmulatorEngine(
             if (gba) coopLock?.onFrame()
             if (gba) coopPresence?.onFrame(fieldScreen && !mapOpen && !FfMenuWatch.battling &&
                 battleInput.gameState == com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE)
-            if (gba) stepBattleMenuHide()
+            if (!nds) stepBattleMenuHide()
             playback.stepTint()
             logField(effectiveSpeed())
         }

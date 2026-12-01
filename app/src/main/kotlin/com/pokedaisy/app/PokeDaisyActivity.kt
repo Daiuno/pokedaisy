@@ -1561,7 +1561,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** HIDE BATTLE MENU works in this game: FireRed, LeafGreen, Emerald, Ruby or Sapphire's engine (their text box, pk_wide.c's
      * menuHideBegin; Ruby / Sapphire's cursor sprites hidden with it, the sign drawn in the hidden menu's own tiles) whose
      * battles the companion's buttons can steer (the battle input read). */
-    private fun battleMenuHideSupported() = !romIsGameBoy && !romIsNds && romBlocked == null && ::engine.isInitialized &&
+    private fun battleMenuHideSupported() = gbBattleMenuHideSupported() || !romIsGameBoy && !romIsNds && romBlocked == null && ::engine.isInitialized &&
         // Ultra Violet (PUVV) is FireRed rev 0 under a code of its own: checked headless, both menus hidden, the sign drawn.
         (listOf("BPR", "BPG", "BPE", "AXV", "AXP").any { romCode.startsWith(it) } ||
             romCode.startsWith(com.pokedaisy.app.companion.data.TelemetrySampler.ULTRA_VIOLET_CODE)) &&
@@ -1571,6 +1571,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // The D-pad steers the hidden menu by its cursor (battleSteerTakes): without the cursor's address it would move an
         // unseen 2 x 2 under the companion's differently shaped buttons.
         engine.battleCursorAddrs?.menus == BattleInputController.MenuCells.GEN3
+
+    /** HIDE BATTLE MENU on the Game Boy: Gold, Silver and Crystal in English, German, French, Italian and Spanish (each
+     * checked headless), their menus found by their tiles in the finished frame (pk_wide_gb.c's gbmFinish, the action
+     * box's column the language's) and their 2 x 2 steered by its menu read (GbPartySwitch). */
+    private fun gbBattleMenuHideSupported() = romIsGameBoy && romBlocked == null && ::engine.isInitialized &&
+        com.pokedaisy.app.companion.data.activeGame.let {
+            it == com.pokedaisy.app.companion.data.GameKind.CRYSTAL || it == com.pokedaisy.app.companion.data.GameKind.GOLD ||
+                it == com.pokedaisy.app.companion.data.GameKind.SILVER
+        } &&
+        com.pokedaisy.app.companion.data.romLanguage in "EDFIS" &&
+        engine.battleSwitchAddrs?.gb != null
 
     /** HIDE BATTLE MENU to the engine: only with the companion on the other screen, where its battle buttons are. The sign
      * lights the bottom screen: SWAP SCREENS is there to put the game on top (a device whose main display is its bottom one). */
