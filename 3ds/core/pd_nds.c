@@ -1,0 +1,172 @@
+#include "pd_nds.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#include "pd_save_ds.h"
+
+static uint32_t u16(const uint8_t* b, size_t o) { return (uint32_t) b[o] | ((uint32_t) b[o + 1] << 8); }
+static uint32_t u32(const uint8_t* b, size_t o) { return u16(b, o) | (u16(b, o + 2) << 16); }
+
+bool pd_nds_open(struct pd_nds* n, pd_nds_read_fn read, void* ctx) {
+    memset(n, 0, sizeof *n);
+    n->read = read;
+    n->ctx = ctx;
+    uint8_t h[0x50];
+    if (read(ctx, 0, h, sizeof h) != sizeof h) return false;
+    memcpy(n->header, h, sizeof n->header);
+    n->fntOff = u32(h, 0x40);
+    n->fntLen = u32(h, 0x44);
+    n->fatOff = u32(h, 0x48);
+    return n->fntLen >= 8 && n->fntLen < (1u << 24);
+}
+
+bool pd_nds_find(const struct pd_nds* n, const char* path, uint32_t* off, uint32_t* len) {
+    uint8_t* fnt = malloc(n->fntLen);
+    if (!fnt) return false;
+    bool ok = false;
+    if (n->read(n->ctx, n->fntOff, fnt, n->fntLen) != n->fntLen) goto done;
+    uint32_t id = 0xF000;
+    while (*path == '/') path++;
+    while (*path) {
+        const char* end = strchr(path, '/');
+        size_t nl = end ? (size_t) (end - path) : strlen(path);
+        uint32_t entry = (id & 0xFFF) * 8;
+        if (entry + 8 > n->fntLen) goto done;
+        uint32_t p = u32(fnt, entry);
+        uint32_t fileId = u16(fnt, entry + 4);
+        int found = -1;
+        for (;;) {
+            if (p >= n->fntLen) goto done;
+            uint32_t l = fnt[p++];
+            if (l == 0) break;
+            bool isDir = (l & 0x80) != 0;
+            uint32_t sl = l & 0x7F;
+            if (p + sl + (isDir ? 2 : 0) > n->fntLen) goto done;
+            bool same = sl == nl && !memcmp(fnt + p, path, nl);
+            p += sl;
+            if (isDir) {
+                uint32_t sub = u16(fnt, p);
+                p += 2;
+                if (same) { found = (int) sub; break; }
+            } else {
+                if (same) { found = (int) fileId; break; }
+                fileId++;
+            }
+        }
+        if (found < 0) goto done;
+        id = (uint32_t) found;
+        path += nl;
+        while (*path == '/') path++;
+    }
+    uint8_t fat[8];
+    if (n->read(n->ctx, n->fatOff + id * 8, fat, 8) != 8) goto done;
+    uint32_t s = u32(fat, 0), e = u32(fat, 4);
+    if (e <= s) goto done;
+    *off = s;
+    *len = e - s;
+    ok = true;
+done:
+    free(fnt);
+    return ok;
+}
+
+bool pd_narc_open(struct pd_narc* a, const struct pd_nds* n, const char* path) {
+    uint32_t off, len;
+    memset(a, 0, sizeof *a);
+    if (!pd_nds_find(n, path, &off, &len)) return false;
+    uint8_t h[0x20];
+    if (len < sizeof h || n->read(n->ctx, off, h, sizeof h) != sizeof h || memcmp(h, "NARC", 4)) return false;
+    uint32_t o = u16(h, 0x0C);
+    if (memcmp(h + o, "BTAF", 4)) return false;
+    a->nds = n;
+    a->fatOff = off + o + 12;
+    a->count = u16(h, o + 8);
+    uint32_t btaf = u32(h, o + 4);
+    uint8_t b[8];
+    if (n->read(n->ctx, off + o + btaf, b, 8) != 8 || memcmp(b, "BTNF", 4)) return false;
+    a->dataOff = off + o + btaf + u32(b, 4) + 8;
+    return true;
+}
+
+bool pd_narc_member(const struct pd_narc* a, uint32_t i, uint32_t* off, uint32_t* len) {
+    uint8_t e[8];
+    if (i >= a->count || a->nds->read(a->nds->ctx, a->fatOff + i * 8, e, 8) != 8) return false;
+    uint32_t s = u32(e, 0), t = u32(e, 4);
+    if (t < s) return false;
+    *off = a->dataOff + s;
+    *len = t - s;
+    return true;
+}
+
+uint32_t pd_narc_read(const struct pd_narc* a, uint32_t i, void* buf, size_t cap) {
+    uint32_t off, len;
+    if (!pd_narc_member(a, i, &off, &len) || len > cap) return 0;
+    return a->nds->read(a->nds->ctx, off, buf, len) == len ? len : 0;
+}
+
+bool pd_msg_load(struct pd_msg* m, const struct pd_narc* a, uint32_t i) {
+    memset(m, 0, sizeof *m);
+    uint32_t off, len;
+    if (!pd_narc_member(a, i, &off, &len) || len < 4 || len > (1u << 20)) return false;
+    uint8_t* f = malloc(len);
+    if (!f) return false;
+    bool ok = false;
+    uint32_t* offs = NULL;
+    char* pool = NULL;
+    if (a->nds->read(a->nds->ctx, off, f, len) != len) goto done;
+    uint32_t count = u16(f, 0), key = u16(f, 2);
+    if (4 + count * 8 > len) goto done;
+    offs = malloc((count + 1) * sizeof *offs);
+    size_t cap = len * 2 + 8, used = 0; // a code is 2 bytes and at most 4 bytes of UTF-8 (usually 1-3)
+    pool = malloc(cap);
+    if (!offs || !pool) goto done;
+    for (uint32_t k = 0; k < count; k++) {
+        uint32_t n = k + 1;
+        uint32_t x = (765u * n * key) & 0xFFFF;
+        x |= x << 16;
+        uint32_t lo = u32(f, 4 + k * 8) ^ x, ln = u32(f, 8 + k * 8) ^ x;
+        offs[k] = (uint32_t) used;
+        if (lo > len || ln > len || lo + ln * 2 > len) { pool[used++] = 0; continue; }
+        uint32_t seed = (n * 596947u) & 0xFFFF;
+        uint32_t codes = ln;
+        for (uint32_t j = 0; j < codes; j++) {
+            uint32_t c = u16(f, lo + j * 2) ^ ((seed + 18749u * j) & 0xFFFF);
+            if (c == 0xFFFF) break;
+            if (c == 0xFFFE) {
+                if (j + 2 >= codes) break;
+                uint32_t args = u16(f, lo + (j + 2) * 2) ^ ((seed + 18749u * (j + 2)) & 0xFFFF);
+                j += 2 + args;
+                continue;
+            }
+            const char* s = pd_ds_char_utf8(c);
+            size_t l = strlen(s);
+            if (used + l + 1 > cap) break;
+            memcpy(pool + used, s, l);
+            used += l;
+        }
+        pool[used++] = 0;
+    }
+    offs[count] = (uint32_t) used;
+    char* shrunk = realloc(pool, used ? used : 1);
+    m->count = count;
+    m->off = offs;
+    m->pool = shrunk ? shrunk : pool;
+    m->poolBytes = (uint32_t) used;
+    offs = NULL;
+    pool = NULL;
+    ok = true;
+done:
+    free(f);
+    free(offs);
+    free(pool);
+    return ok;
+}
+
+void pd_msg_free(struct pd_msg* m) {
+    free(m->off);
+    free(m->pool);
+    memset(m, 0, sizeof *m);
+}
+
+const char* pd_msg_line(const struct pd_msg* m, uint32_t n) { return n < m->count ? m->pool + m->off[n] : ""; }

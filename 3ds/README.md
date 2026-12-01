@@ -504,6 +504,28 @@ make tables        # regenerate core/*_gen.c and ctr/icon.png from the app
   console. **`make azahar-battle-test`** does BATTLE the same way on the
   trainer battle: INFO with the FOE TEAM, SUGGESTIONS, foes tapped.
 
+## DS games (experiment)
+
+DS games are listed in the library (`.nds` in `sdmc:/pokedaisy/roms/` or in TWiLight Menu++'s `sdmc:/roms/nds/`, which the
+library keys as `@nds/<file>`) but never run in the port: **PLAY** hands the cart to TWiLight Menu++ and the app exits.
+
+- **Launch** (`ctr/twl.c`, `core/pd_twl.c`, `test/twl_test.c`): `twl_launch` edits `sdmc:/_nds/TWiLightMenu/settings.ini`
+  (`AUTORUNGAME`, `ROM_PATH`, `LAUNCH_TYPE`: one section, every other line kept as it was), remembers the old
+  `AUTORUNGAME` in `sdmc:/pokedaisy/twl_autorun_restore.txt`, then jumps to TWiLight Menu++'s title
+  (`APT_DoApplicationJump`, else `NS_RebootToTitle`). `twl_restore` puts the setting back when PokeDaisy next starts. A
+  failure is a notice on the library's top screen (translated through `pd_tr`, lines in `tools/tr_3ds.txt`).
+- **The page** (`core/pd_library_ds.c`, A on a DS game): PLAY / PARTY / TRAINER / BOXES, opened and freed with the page.
+  The **save** is read by `core/pd_save_ds.c` (HeartGold / SoulSilver, Platinum, Diamond / Pearl: the two copies and
+  their footers, CRC16, the shuffled and XOR-ed 136-byte records, the party's extra 100 bytes, trainer block with badges
+  and play time at +0x22 / +0x24 / +0x25 as in PKHeX's `SAV4`), found at `<rom folder>/saves/<name>.sav` or beside the ROM
+  (`lib_read_ds_save`, read only). The **cart** is read in place by `core/pd_nds.c` (file system, NARC, message files) and
+  `core/pd_ds_art.c` (species / move / item names, the party icons, each species' growth rate from the personal data, which
+  with the Gen 3 experience tables gives a box Pokemon's level): a few small reads per game, nothing bundled. The top
+  screen of a highlighted DS game reads the same save and cart lazily once the cursor rests (`read_ds_info`).
+- **Tests**: `make test-ds-save test-ds-art test-twl` (env `PD_DS_SAVE`, `PD_DS_ROM`, `PD_DS_GAME`,
+  `PD_DS_PLAYTIME`; the ROM and save tests skip without them), and `build/pd_library_preview` with `PD_DS_ROM`,
+  `PD_DS_SAVE` and `PD_DS_OUT` draws the page's PNGs (keep them outside the repo: they hold the cart's art).
+
 ## Layout
 
 | Path | What |
