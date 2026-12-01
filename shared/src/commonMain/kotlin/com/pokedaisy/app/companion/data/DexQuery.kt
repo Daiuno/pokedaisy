@@ -61,7 +61,7 @@ private fun ownTypes(type1: Int, type2: Int) = listOf(type1, type2).filter { it 
 /** Whether a Pokémon of [type1] / [type2] is in [relation] to [type] (the running game's type ids and chart). */
 fun matchesType(type1: Int, type2: Int, type: Int, relation: TypeRelation): Boolean = when (relation) {
     TypeRelation.IS -> type in ownTypes(type1, type2)
-    TypeRelation.HITS -> ownTypes(type1, type2).any { singleTypeMultiplierPct(it, type) > 100 }
+    TypeRelation.HITS -> ownTypes(type1, type2).any { typeMultiplierPct(it, type, TYPE_NONE) > 100 }
     TypeRelation.RESISTS -> typeMultiplierPct(type, type1, type2) < 100
 }
 

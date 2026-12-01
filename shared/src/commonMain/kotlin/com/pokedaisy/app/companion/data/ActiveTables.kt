@@ -647,6 +647,9 @@ private val speciesTypeDataEmeraldLegacy: Map<Int, SpeciesTypes> by lazy {
     speciesTypeData + speciesTypeData.getValue(SPECIES_DEOXYS).let { d -> (412..414).associateWith { d } }
 }
 private const val SPECIES_DEOXYS = 410
+/** The running game's type that turns every matchup against it the other way (Too Many Types 2's REVERSE), or TYPE_NONE. */
+val activeReverseType: Int get() = if (tmt2) TMT2_REVERSE_TYPE else TYPE_NONE
+
 val activeTypeEffectiveness: Map<Int, Int> get() = when {
     mercury -> emptyMap() // The cartridge's active matchup table has not been mapped.
     // A PC fan game: the chart its own data sends.

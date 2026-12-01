@@ -30,10 +30,28 @@ internal fun defendingTypes(defType1: Int, defType2: Int, defType3: Int = TYPE_N
     return out
 }
 
-/** Combined effectiveness of an attacking type against a (possibly dual- or, in Too Many Types 2, triple-typed) defender. */
+/** Whether [defs] hold the running game's REVERSE type ([activeReverseType]), so every matchup against them turns around. */
+internal fun reversed(defs: List<Int>): Boolean = activeReverseType.let { it != TYPE_NONE && it in defs }
+
+/** One single-type matchup against a REVERSE defender, as Too Many Types 2 takes it: 2x -> ½x, ½x or 0x -> 2x, else 1x. */
+internal fun reversedPct(pct: Int): Int = when (pct) {
+    200 -> 50
+    50, 0 -> 200
+    else -> 100
+}
+
+/**
+ * Combined effectiveness of an attacking type against a (possibly dual- or, in Too Many Types 2, triple-typed) defender:
+ * each defending type's matchup multiplied, turned around first against a REVERSE-type defender ([reversedPct]).
+ */
 fun typeMultiplierPct(atkType: Int, defType1: Int, defType2: Int, defType3: Int = TYPE_NONE): Int {
+    val defs = defendingTypes(defType1, defType2, defType3)
+    val reverse = reversed(defs)
     var pct = 100
-    for (def in defendingTypes(defType1, defType2, defType3)) pct = pct * singleTypeMultiplierPct(atkType, def) / 100
+    for (def in defs) {
+        val single = singleTypeMultiplierPct(atkType, def)
+        pct = pct * (if (reverse) reversedPct(single) else single) / 100
+    }
     return pct
 }
 
@@ -77,8 +95,14 @@ fun moveMultiplierPct(moveName: String, atkType: Int, defType1: Int, defType2: I
     return when (key) {
         in FREEZE_DRY -> {
             val water = typeIdIgnoringCase("Water")
-            fun vs(def: Int) = if (water != TYPE_NONE && def == water) 200 else singleTypeMultiplierPct(atkType, def)
-            defendingTypes(defType1, defType2, defType3).fold(100) { pct, def -> pct * vs(def) / 100 }
+            val defs = defendingTypes(defType1, defType2, defType3)
+            val reverse = reversed(defs)
+            fun vs(def: Int): Int {
+                if (water != TYPE_NONE && def == water) return 200
+                val single = singleTypeMultiplierPct(atkType, def)
+                return if (reverse) reversedPct(single) else single
+            }
+            defs.fold(100) { pct, def -> pct * vs(def) / 100 }
         }
         in FLYING_PRESS -> {
             val fighting = typeIdIgnoringCase("Fighting")

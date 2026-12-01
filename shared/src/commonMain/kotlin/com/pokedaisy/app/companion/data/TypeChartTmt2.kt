@@ -95,6 +95,13 @@ val typeNamesTmt2: Map<Int, String> = mapOf(
     81 to "Every",
 )
 
+/**
+ * REVERSE (76) turns the chart the other way against a Pokémon that has it: the type-effectiveness routine (0x080C3BAC)
+ * reads the defender's three types and, with REVERSE among them, takes each single matchup as 2x -> ½x, ½x or 0x -> 2x,
+ * anything else 1x before multiplying ([reversedPct]). Its "Let Me Ball" makes a foe REVERSE-type.
+ */
+const val TMT2_REVERSE_TYPE = 76
+
 // gTypeEffectivenessTable[82][82] of 32-bit uq4_12 values (0x1000 = 1x) at
 // ROM 0x084EAC18, [attacker][defender]. Verified on known pairs: Fire>Grass
 // 2x, Water>Fire 2x, Electric>Ground 0x, Dragon>Fairy 0x, Normal>Ghost 0x.
