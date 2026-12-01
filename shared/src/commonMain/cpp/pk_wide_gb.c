@@ -829,6 +829,7 @@ static void (*gbOrigWriteVRAM)(struct GBVideoRenderer*, uint16_t);
 static struct GBVideoRenderer* gbHooked;
 static struct GB* gbHookGb;
 static bool gbPalTorn, gbLastPalTorn;
+static int gbMapWriteLy = GBH, gbLastMapWriteLy = GBH;   // the first line the BG map / attributes were written on; GBH none
 
 static inline void gbMarkTorn(void) {
     if (gbHookGb && gbHookGb->video.ly < GBH && (gbHookGb->memory.io[GB_REG_LCDC] & 0x80)) gbPalTorn = true;
@@ -841,6 +842,9 @@ static void gbHookWritePalette(struct GBVideoRenderer* r, int index, uint16_t va
 
 static void gbHookWriteVRAM(struct GBVideoRenderer* r, uint16_t address) {
     gbMarkTorn();
+    if ((address & 0x1FFF) >= 0x1800 && gbHookGb && gbHookGb->video.ly < gbMapWriteLy &&
+        (gbHookGb->memory.io[GB_REG_LCDC] & 0x80))
+        gbMapWriteLy = gbHookGb->video.ly;
     gbOrigWriteVRAM(r, address);
 }
 
@@ -1780,6 +1784,10 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
 static int gbStartBl, gbStartRows;   // the START menu's box on the field this frame: its left column, its tile rows; 0 none
 static bool gbStartDesc;             // ... and Crystal's item description beside it
 static bool gbStartFramed;           // ... framed: the START box's '└' '┘' on screen and the description's row 17 blank
+static int gbPrevStartBl, gbPrevStartRows;   // last frame's START box
+static bool gbPrevStartDesc;
+static int gbEraseBl, gbEraseRows;   // the START box closed while this frame was drawn: its place, to cover with the field
+static bool gbEraseDesc;
 static int8_t gbMoveCol[18];         // per tile row: the column from which it moves right, the box there; 0 none
 
 /** Gen 1's menus on the field stack their boxes (ITEM over START, USE / TOSS over ITEM, SAVE's over START, a YES / NO over a
@@ -1876,11 +1884,27 @@ static bool gbFindStartBox(void) {
     return true;
 }
 
+static void gbEraseClosedStart(uint32_t* out, struct PkWideView v) {
+    if (gbRawView.x != v.x || gbRawView.y != v.y || gbRawView.w != v.w || gbRawView.h != v.h) return;
+    for (int Y = 0; Y < GBH; Y++) {
+        int x0 = Y < gbEraseRows * GB_TILE ? gbEraseBl * GB_TILE : GBW;
+        if (gbEraseDesc && Y >= (GB_DESC_ROW - 1) * GB_TILE) x0 = 0;
+        int j = Y - v.y;
+        if (x0 >= GBW || j < 0 || j >= v.h) continue;
+        for (int X = x0; X < GBW; X++) {
+            int i = X - v.x;
+            if (i >= 0 && i < v.w) out[j * v.w + i] = gbRaw[j * v.w + i];
+        }
+    }
+}
+
 static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
     bool anyRow = false;
     for (int j = 0; j < 18; j++) if (gbMoveCol[j]) anyRow = true;
     if (!anyRow) return;
-    if (gbMix < 256 || gbRawView.x != v.x || gbRawView.y != v.y || gbRawView.w != v.w || gbRawView.h != v.h) return;
+    // Also while the field fades in again (back from the party screen, say): the box at the edge from the first frame,
+    // the field under its old place fading in like the margins. Waiting for the fade moved the box a moment later.
+    if (gbRawView.x != v.x || gbRawView.y != v.y || gbRawView.w != v.w || gbRawView.h != v.h) return;
     int bl = gbStartBl, rows = gbStartRows;
     int right = v.x + v.w - GBW, inset = v.w * 11 / 128, shift = right - inset;
     if (shift < GB_TILE) return;
@@ -1891,40 +1915,51 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
         const uint32_t* f = frame + Y * GBW;
         const uint32_t* raw = gbRaw + j * v.w;
         uint32_t* row = out + j * v.w;
-        if (gbMoveCol[Y / GB_TILE]) {
+        uint32_t fill = gbFillRow[Y] | (frame[0] & 0xFF000000u);
+        #define GB_UNDER(i) (gbMix >= 256 ? raw[i] : gbLerp(fill, raw[i], gbMix))
+        bool moved = gbMoveCol[Y / GB_TILE] != 0;
+        if (moved) {
             int a = gbMoveCol[Y / GB_TILE] * GB_TILE;
-            for (int X = a; X < a + shift && X < GBW; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = raw[X - v.x];
-            for (int X = GBW - 1; X >= a; X--) if (X + shift - v.x >= 0 && X + shift - v.x < v.w) row[X + shift - v.x] = f[X];
+            for (int X = a; X < a + shift && X < GBW; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = GB_UNDER(X - v.x);
         }
-        if (desc && gbStartFramed && Y >= (GB_DESC_ROW - 1) * GB_TILE) {
-            // The box: left line, a tile of white, the description's 10 columns, a tile of white, then the START box:
-            // no line of its own on the right, its top and bottom lines run on to the START box's (the user's call).
+        bool framedRow = desc && gbStartFramed && Y >= (GB_DESC_ROW - 1) * GB_TILE;
+        if (framedRow) {
+            // The box: left line, a tile of white, the description's 10 columns, then white on to the START box's right
+            // edge, closed there by a line of its own; the START box is drawn over it (the user's call, 2026-12-01). A START
+            // box down to the bottom (a POKéDEX entry: 8 rows) covers its right part, one that stops higher (no POKéDEX
+            // yet) leaves it running on under the START box to the right edge.
             int ty = Y / GB_TILE, yy = Y % GB_TILE, last = rows - 1;
-            int c0 = shift - GB_TILE, lb = c0 - 2 * GB_TILE, rb = c0 + GB_DESC_COLS * GB_TILE;
+            int c0 = shift - GB_TILE, lb = c0 - 2 * GB_TILE, rb = c0 + GB_DESC_COLS * GB_TILE, sr = GBW + shift;
             uint32_t paper = frame[GB_DESC_ROW * GB_TILE * GBW];
             #define GB_BOXPX(tx, tyy, xx) frame[((tyy) * GB_TILE + yy) * GBW + (tx) * GB_TILE + (xx)]
             if (ty > GB_DESC_ROW - 1)
-                for (int X = 0; X < lb && X < GBW; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = raw[X - v.x];
-            for (int X = lb; X < rb + GB_TILE; X++) {
+                for (int X = 0; X < lb && X < GBW; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = GB_UNDER(X - v.x);
+            for (int X = lb; X < sr; X++) {
                 if (X - v.x < 0 || X - v.x >= v.w) continue;
                 int xx = (X - lb) % GB_TILE;
-                bool L = X < lb + GB_TILE, R = X >= rb;
+                bool L = X < lb + GB_TILE, R = X >= sr - GB_TILE;
+                int tx = L ? bl : R ? 19 : bl + 1;
                 uint32_t px;
-                if (ty == GB_DESC_ROW - 1) px = L ? GB_BOXPX(bl, 0, xx) : GB_BOXPX(bl + 1, 0, xx);
-                else if (ty == 17) px = L ? GB_BOXPX(bl, last, xx) : GB_BOXPX(bl + 1, last, xx);
-                else if (L) px = GB_BOXPX(bl, 1, xx);
-                else if (R || X < c0) px = paper;
-                else px = f[X - c0];
+                if (ty == GB_DESC_ROW - 1) px = GB_BOXPX(tx, 0, xx);
+                else if (ty == 17) px = GB_BOXPX(tx, last, xx);
+                else if (L || R) px = GB_BOXPX(tx, 1, xx);
+                else if (X >= c0 && X < rb) px = f[X - c0];
+                else px = paper;
                 row[X - v.x] = px;
             }
             #undef GB_BOXPX
-        } else if (desc && Y >= GB_DESC_ROW * GB_TILE) {
+        }
+        if (moved)
+            for (int X = GBW - 1; X >= gbMoveCol[Y / GB_TILE] * GB_TILE; X--)
+                if (X + shift - v.x >= 0 && X + shift - v.x < v.w) row[X + shift - v.x] = f[X];
+        if (!framedRow && desc && Y >= GB_DESC_ROW * GB_TILE) {
             int w = GB_DESC_COLS * GB_TILE;
             uint32_t paper = frame[GB_DESC_ROW * GB_TILE * GBW];
-            for (int X = 0; X < shift - GB_TILE; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = raw[X - v.x];
+            for (int X = 0; X < shift - GB_TILE; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = GB_UNDER(X - v.x);
             for (int X = w - 1; X >= 0; X--) if (X + shift - v.x >= 0 && X + shift - v.x < v.w) row[X + shift - v.x] = f[X];
             for (int X = shift - GB_TILE; X < shift; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = paper;
         }
+        #undef GB_UNDER
     }
 }
 
@@ -2295,6 +2330,8 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     gbHookPalettes(gbB);
     gbLastPalTorn = gbPalTorn;   // written while the frame just finished was drawn
     gbPalTorn = false;
+    gbLastMapWriteLy = gbMapWriteLy;
+    gbMapWriteLy = GBH;
     int cur = gbPrev == 0 ? 1 : 0;
     gbTake(&gbSnaps[cur]);
     gbCopyLive();
@@ -2481,6 +2518,19 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         else gbObjsOffScreen(s, ox, oy);
         gbNOver = 0;
         gbDrawWhole = gbGen == 2 ? gbFindStartBox() : gbFindRightBoxesGen1();
+        // Closing the START menu, Crystal writes the field back while the frame is drawn (the colours first, then the
+        // tiles): the lines above the write still show the box, which flashed at its old place for a frame. That frame
+        // gets the field over the box's place; below the write it is the field already.
+        gbEraseRows = 0;
+        if (gbGen == 2 && !gbDrawWhole && gbPrevStartRows && gbLastMapWriteLy < GBH) {
+            gbEraseBl = gbPrevStartBl;
+            gbEraseRows = gbPrevStartRows;
+            gbEraseDesc = gbPrevStartDesc;
+            gbDrawWhole = true;
+        }
+        gbPrevStartBl = gbStartBl;
+        gbPrevStartRows = gbStartRows;
+        gbPrevStartDesc = gbStartDesc;
         if (gbTrKind == GB_TR_WAVE) gbDrawWhole = true;   // the wave's lines show the field past the screen's edges too
         gbBgPal7 = gbTrTrainer;
         gbDraw(s, ox, oy, v.x, v.y, v.w, v.h, gbRaw, v.w, alpha, false);
@@ -2497,6 +2547,7 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         gbMixSnap = false;
     } else {
         gbMix = gbMix - GB_MIX_STEP < 0 ? 0 : gbMix - GB_MIX_STEP;   // the last scene, frozen, dissolves into the glow
+        gbPrevStartRows = 0;
         gbMixSnap = false; // pk_wide_jump's cut is the frame after it, as pk_wide.c's mixSnap
     }
     if (valid) gbTrBlackout = false;
@@ -2507,6 +2558,7 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     else gbEdgeAccOk = false;   // the glow starts from the edges as they are when it is next needed
     gbCompose(frame, out, v, alpha, valid && gbLastScene == PK_WIDE_SCENE_FIELD);
     if (valid) gbFieldMenuLayout(frame, out, v);
+    if (valid && gbEraseRows) gbEraseClosedStart(out, v);
     if (!valid && gbMtFound()) {
         gbMagnetTrain(frame, out, v, alpha);
         gbPrev = cur;
