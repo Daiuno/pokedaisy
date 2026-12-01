@@ -358,7 +358,7 @@ The `DISPLAY OPTIONS` page:
 | `ONE-TAP MOVES` | `ON`, **`OFF`** | Puts your moves on the battle's first menu, so one tap picks FIGHT and the move. | [Battle](battle.md#one-tap-moves) |
 | `BATTLE COACH` | `ON`, **`OFF`** | A line of advice on your turn's screen, and over your moves the foe's HP and Speed, who moves first, its hardest hit and how the turn ends with each move. | [Battle](battle.md#battle-coach) |
 | `LAST BALL` | **`ON`**, `OFF` | A button on your turn's screen in a wild battle that throws the ball you threw last, without the bag. | [Battle](battle.md#last-ball) |
-| `FOE IVS` | `ON`, **`OFF`** | A STATS page in battle with the foe's IVs, EVs and nature. | [Battle](battle.md) |
+| `FOE IVS` | `ON`, **`OFF`** | A STATS page in battle with the foe's IVs, EVs and nature, and the foe's nature and IVs beside its stats on its own page (`BATTLE FOCUS` too). | [Battle](battle.md) |
 | `BATTLE FOCUS` | `ON`, **`OFF`** | Battle `INFO` as one page with no scrolling: one Pokémon's ability, item, stats, moves and matchups, a button to turn from the foe to yours, the foe's team down the side. No `SUGGESTIONS` or `STATS` there. | [Battle](battle.md) |
 
 ### Achievements

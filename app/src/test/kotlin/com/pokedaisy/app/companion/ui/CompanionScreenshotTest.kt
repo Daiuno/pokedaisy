@@ -848,6 +848,12 @@ open class CompanionScreenshotTest {
     @Test
     fun battleFocus() = trainerBattle(foeDetails = false, focus = true)
 
+    /** BATTLE FOCUS and FOE DETAILS with SETTINGS > FOE IVS on: the nature and each stat's IV beside the foe's stats. */
+    @Test
+    fun battleFocusFoeIvs() = trainerBattle(foeDetails = false, focus = true, ivs = true)
+    @Test
+    fun battleInfoFoeDetailsIvs() = trainerBattle(foeDetails = true, ivs = true)
+
     /** FOE DETAILS in a double battle: two sprites / HP bars on the player's strip, two foe cards. */
     @Test
     fun battleInfoFoeDetailsDouble() = snapshot {
@@ -864,8 +870,8 @@ open class CompanionScreenshotTest {
         }
     }
 
-    private fun trainerBattle(foeDetails: Boolean, focus: Boolean = false) = snapshot {
-        AppTheme {
+    private fun trainerBattle(foeDetails: Boolean, focus: Boolean = false, ivs: Boolean = false) = snapshot {
+        AppTheme { androidx.compose.runtime.CompositionLocalProvider(LocalFoeIvs provides ivs) {
             fun foe(species: Int, level: Int, hp: Int, maxHp: Int): MonView {
                 val mu = com.pokedaisy.app.companion.data.typeMatchups(
                     com.pokedaisy.app.companion.data.typeIdOf("Rock"),
@@ -882,6 +888,8 @@ open class CompanionScreenshotTest {
                     // Brock's Onix after a Harden: Defense +1.
                     abilityName = "STURDY", heldItem = "",
                     battleStats = listOf(18, 41, 21, 13, 16), statStages = listOf(0, 1, 0, 0, 0, 0, 0),
+                    // Its IVs (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def) and a Bold nature.
+                    stats = com.pokedaisy.app.companion.data.MonStats(listOf(12, 7, 31, 20, 3, 25), List(6) { 0 }, 5, listOf(40, 18, 41, 21, 13, 16)),
                 )
             }
             val team = listOf(foe(74, 12, 0, 33), foe(95, 14, 21, 40), foe(74, 12, 33, 33))
@@ -897,7 +905,7 @@ open class CompanionScreenshotTest {
                 foeTeam = team, seenFoes = setOf(0, 1), shownFoe = 1,
                 foeDetails = foeDetails, onToggleFoeDetails = {},
             )
-        }
+        } }
     }
 
     @Test
