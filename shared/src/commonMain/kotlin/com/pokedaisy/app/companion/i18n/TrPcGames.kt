@@ -5,7 +5,7 @@ package com.pokedaisy.app.companion.i18n
  * while it loads or when it can't start. LOADING..., EGG and Lv{0} are other tables'.
  */
 internal val trPcGames: Map<String, Tr> = mapOf(
-    "A PC fan game" to Tr(ja = "パソコンの ファンゲーム", fr = "Un jeu de fan sur PC", de = "Ein Fan-Spiel für PC", it = "Un gioco amatoriale per PC", es = "Un juego de fans de PC", br = "Um jogo de fã de PC", pt = "Um jogo de fã de PC", ko = "PC 팬 게임"),
+    "A PC fan game" to Tr(ja = "パソコンの ファンゲーム", fr = "Un jeu de fan sur PC", de = "Ein Fanspiel für PC", it = "Un gioco amatoriale per PC", es = "Un juego de fans de PC", br = "Um jogo de fã de PC", pt = "Um jogo de fã de PC", ko = "PC 팬 게임"),
     "RESUMING..." to Tr(ja = "つづきから...", fr = "REPRISE...", de = "FORTSETZEN...", it = "RIPRESA...", es = "REANUDANDO...", br = "RETOMANDO...", pt = "A RETOMAR...", ko = "이어서 하는 중..."),
     "NO GAME FOUND" to Tr(ja = "ゲームが みつかりません", fr = "AUCUN JEU TROUVÉ", de = "KEIN SPIEL GEFUNDEN", it = "NESSUN GIOCO TROVATO", es = "NO SE ENCONTRÓ EL JUEGO", br = "NENHUM JOGO ENCONTRADO", pt = "NENHUM JOGO ENCONTRADO", ko = "게임을 찾을 수 없어요"),
     "NO CORE: put {0} in {1}" to Tr(ja = "コアが ありません: {0}を {1}に いれて ください", fr = "PAS DE CŒUR : mets {0} dans {1}", de = "KEIN CORE: lege {0} in {1}", it = "NESSUN CORE: metti {0} in {1}", es = "NO HAY NÚCLEO: pon {0} en {1}", br = "SEM NÚCLEO: coloque {0} em {1}", pt = "SEM NÚCLEO: põe {0} em {1}", ko = "코어 없음: {0} 파일을 {1} 폴더에 넣어 주세요"),
