@@ -89,7 +89,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Amethyst | 1.4.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — ³³ | ✅ ³³ | ✅ | — |
 | Ash Gray | 4.5.3, Fork Bug Fix 1.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | — ³³ | ✅ | — |
 | Celia's Stupid Romhack | 1.1.4 | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ | ✅ | ✅ | — | ✅ ¹⁵ | — | — | — | — | ✅ | — |
-| Dreamstone Mysteries | the one release | — | ✅ | ✅ | ✅ | — | — | — | — | — | — ²² | — | — | — | — | — | — | ✅ | — |
+| Dreamstone Mysteries | the one release | ✅ ²² | ✅ | ✅ | ✅ | — | ✅ ²² | — | ✅ ²² | ✅ ²² | ✅ ²² | ✅ ²² | — | — | ✅ ²² | — | — | ✅ | — |
 | Elite Redux | 2.65.3b, 2.65.4.1b | ✅ | ✅ ¹⁰ | ✅ ¹⁰ | ✅ | — | — | — | ✅ ¹⁰ | ✅ ¹⁰ | ✅ ¹⁰ | — ¹⁰ | n/a ¹⁵ | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Emerald Imperium | 1.3.1 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Emerald Kaizo | 2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ⁴ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
@@ -419,11 +419,25 @@ change to any of the places listed under "Where it's decided" updates its rows h
     switch (0x0203788C, where an expansion 1.15.3 build's sits plus the 0xAC every global around it moved), but without
     field reads (no WIDE rows: EXPAND isn't mapped) the app never rolls it, so the row stays —. Its JOKAIM TOWN MAP is
     on the MAP tab (rebuilt from the ROM), but with no field item functions mapped there is no FLY button on it yet.
-22. Dreamstone Mysteries: its WILD ENCOUNTERS switch is found (`WildEncounters.find`: 0x02037F88) and was checked
-    headless - set, 160 steps in ROUTE 1's grass met nothing; left alone, a PIDOVE came - but the field read that rolls it
-    (`pk_field_state`) doesn't know the game: on its pokeemerald-expansion 1.11.2 the field-controls lock is a bit among the
-    special flags (FLAG 0x4005 at 0x0200179C), not the byte the field read tests. No EXPAND, field reads, field items, FLY
-    or PC yet for the same reason (no WIDE / field row, no field item functions mapped).
+22. Dreamstone Mysteries (2026-12-01, read off its ROM against Lazarus's verified tables; on a Thor: EXPAND, AUTO-RUN, RUN
+    INDOORS, WILD ENCOUNTERS, PC and SHINY ODDS worked, FLY and the bike not tried yet). EXPAND and the field reads: a full
+    EX row in `pk_wide_games.h`, mapped from the ROM and the fixtures (`gen_wide_tables.py`'s comment has how each address
+    was found: the camera from FieldUpdateBgTilemapScroll, PAN_OFF -4) but **not yet through `verify_wide.py`**, so its
+    middle isn't proven exact. Its controls lock is sLockFieldControls 0x030015C0 (Lock / Unlock /
+    ArePlayerFieldControlsLocked at 0x081EAC88 / 94 / A0; free on every field fixture, set in the scripted battles); special
+    flag 0x4005, which ScriptContext_SetupScript sets beside it, is FLAG_SAFE_FOLLOWER_MOVEMENT, not the lock. Its map-name
+    sign is expansion's Black / White style (a band across the top and one across the bottom): `textUp` doesn't count BG0
+    only in those bands as a text box in this game (`bannerSign`, by CRC: it stopped AUTO-RUN while it showed). Known
+    leftover: walking out of a door, EXPAND's camera still pulls in and back out (the sign's see-through bands change
+    registers line by line, which reads as a screen effect while the controls are locked). A battle's transition is told by
+    sTransitionData (0x02000928, `TRANSITION_PTR`), so EXPAND treats it as the start of a battle, as on FireRed: without
+    it, the Poke Balls of its transition were drawn in the margins where the GBA frame's edge is. gPlayerAvatar is 0x28 before
+    gObjectEvents (0x02001814, probed for this game only: pk_wide.c's `playerAvatar`), so bike / surf read. WILD ENCOUNTERS
+    rolls its switch (0x02037F88). PC anywhere and FLY: `FIELD_ITEMS_DREAMSTONE` (FieldItems.kt's comment has every
+    address: special 71, FLAG_BADGE06_GET 0x86C, its Cormoria towns from section 0xD5), no bag `USE` / `GIVE` / `TAKE`, no
+    FREE FLIGHT. SHINY ODDS / SHINY ALERT: its own 1 in 256 (`HACK_SHINY_BELOW` 256, GetBoxMonData's IS_SHINY), on
+    National Dex ids. `DreamstoneDecodeTest` checks the code CRCs against the ROM, the lock / avatar bytes and EXPAND's RAM
+    addresses in the fixtures.
 23. Monomyth (its own pokeemerald build, game code MONE, `NATIVE_MONOMYTH`), checked headless on the user's save: the five
     controller handlers read live, a written POKéMON cell + A opened its party grid (DOWN slot 0 -> 2, SHIFT sent slot 2 in),
     a written move cell + A used that move (its PP 19 -> 18). EXPAND and field reads: its own WIDE family

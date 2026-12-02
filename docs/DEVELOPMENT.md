@@ -2469,7 +2469,9 @@ only keeps a 256x256 ring of tiles in VRAM (`field_camera.c`), so the rest would
     Pikachu / Eevee with a new game's - its object graphics table repointed) and *binary Emerald hacks* (Glazed, Emerald Kaizo - booted with retail Emerald's save -, Super Mariomon, whose RAM sits 0x80 lower from the
     sprites on: `sSpriteOrder` from find_wide_addrs.py) map through the literal pools the same way, `gMapGroups` from the
     app's GuideTables. Super Mariomon 1.3 / 1.2.x boot the 1.5.1 save cut to their SaveBlock1 (`trim_save_block1.py`).
-  - *pokeemerald-expansion* (Lazarus, SoulGold's six builds, Seaglass, Imperium, Rogue, Heart and Soul, Too Many Types 2, and
+  - *pokeemerald-expansion* (Lazarus, SoulGold's six builds, Seaglass, Imperium, Rogue, Heart and Soul, Too Many Types 2,
+    Dreamstone Mysteries - read off its ROM and fixtures, its camera from FieldUpdateBgTilemapScroll's code, not yet through
+    verify_wide.py - and
     Elite Redux - its own gcc pokeemerald, on this family with R.O.W.E.'s 12-bit metatiles / 2048 primaries, object gfx ids
     271+ from vars and no sprite palette tag list; `PK_WIDE_FAMILY_EX`) and *Recharged Yellow* (a gcc pokefirered: FireRed's map and triple-layer metatiles with
     expansion's objects, `PK_WIDE_FAMILY_FR_EX`): gcc builds share no code with retail,

@@ -32,8 +32,9 @@ EXPANSION VERSION gave 1.11.2). Templates by version:
 5. **Gotchas already met**:
    - BoxPokemon packs `species:11|teraType:5`: mask before a "plausible species" filter.
    - Item icons may be smol-compressed (`Smol.kt`).
-   - 1.11+ locks field controls with special flag 0x4005 (a bit), which `pk_field_state` can't read yet. No field reads /
-     EXPAND / WILD there until it can.
+   - 1.11+ still locks field controls with a byte (sLockFieldControls; Dreamstone 0x030015C0): find it through
+     Lock / Unlock / ArePlayerFieldControlsLocked, which sit together. Special flag 0x4005, which ScriptContext_SetupScript
+     sets beside it, is FLAG_SAFE_FOLLOWER_MOVEMENT, not the lock.
    - gTrainers can be [3][N] by difficulty (`altTrainers`).
    - The RTC seeds the RNG: pace in grass and dump every step.
    - A Mega Evolution can be its own species id.

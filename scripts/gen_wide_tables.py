@@ -399,6 +399,25 @@ HACKS = [
                   OBJ_FACING=0x084FC2EC, ELEVATION_PRIO=0x084FC75C, **SG_OBJECTS))
       for n, sha, save in [("", "32988f918ca09923466ae3bc5bbfe5f2a771c728", "soulgold_v121"),
                            (" (second build)", "dacb6e40e7f572ddefd2dfa10e99c0da6835b062", "soulgold_v121b")]],
+    # Dreamstone Mysteries (pokeemerald-expansion 1.11.2, gcc, no source; 2026-12-01). Read off the ROM and the dreamstone /
+    # dreamstone_route fixtures, NOT yet run through verify_wide.py (no Docker on the machine it was mapped on): run it before
+    # trusting the row. VMap the only {w + 15, h + 14, ptr} in both fixtures; sSpriteOrder the only permutation of 0..63;
+    # gSprites (1203 literals) and gSpriteCoordOffsetX sit from it as on Too Many Types 2 (+0x4C8, +0x42). The camera from
+    # FieldUpdateBgTilemapScroll (0x08124470): xPixelOffset = anchor 0x030011CC + 8, the pans at + 4 / + 6 (PAN_OFF -4);
+    # ResetFieldCamera just before it zeroes the same word. The objects from find_wide_objects.py (10 of 13 live objects
+    # agree; CONTROLS_LOCKED as found by code: sLockFieldControls, Lock / Unlock / ArePlayerFieldControlsLocked at
+    # 0x081EAC88 / 94 / A0). SaveBlock1: templates 0xE8C, flags 0x148C, vars 0x15B8 (gamedata's hacks/dreamstone.toml).
+    # 16-byte metatiles, 512 primaries (its primary tileset's 0x400 bytes of attributes). gPlayerAvatar 0x02001814 (0x28
+    # before gObjectEvents, pk_wide.c's playerAvatar). sTransitionData 0x02000928: a transition's init clears 0x3C bytes there
+    # and puts GetCameraOffsetWithPan's x / y at +0x14 / +0x16 (struct TransitionData), 69 uses; NULL on every fixture.
+    dict(name="Dreamstone Mysteries", sha1="20e91aecb3243eea7cd610659846f37062f5d709", family="EX", save="dreamstone",
+         script=0x081EAD35, script_ram=0x0203F000, a=dict(
+             VMAP=0x03003D60, MAP_HEADER=0x02001D4C, MAP_GROUPS=0x09186E6C, SAVE_BLOCK1_PTR=0x030069E8,
+             CAMERA_OFFSET=0x030011D4, OBJECT_EVENTS=0x0200183C, SPRITES=0x02035CAC, COORD_OFFSET=0x02035826,
+             COORD_OFFSET_Y=0x02035828, SPRITE_ORDER=0x020357E4, GMAIN=0x0300373C, CONTROLS_LOCKED=0x030015C0, PAN_OFF=-4,
+             OBJ_GFX_INFO=0x085D7D88, OBJ_PALETTES=0x085D20C0, OBJ_FACING=0x085CEC54, ELEVATION_PRIO=0x085CF06C,
+             SPRITE_PAL_TAGS=0x03001728, OBJ_GFX_VAR_FROM=0x114, SB1_OFFSETS=0xE8C | 0x15B8 << 16,
+             TRANSITION_PTR=0x02000928)),
     # Elite Redux: its own gcc pokeemerald (not expansion) with expansion-like objects (a u16 graphicsId at +4,
     # spriteId +0x23; templates' graphicsId a u16 at +2, byte 1 padding - no clones) and R.O.W.E.'s maps (12-bit metatile
     # ids, 2048 primary metatiles). Its GetObjectEventGraphicsInfo (inlined): ids 271.. from VAR_OBJ_GFX_ID_* (vars at

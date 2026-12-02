@@ -511,6 +511,50 @@ val FIELD_ITEMS_LAZARUS = FieldItemFns(
 )
 
 /**
+ * Dreamstone Mysteries (pokeemerald-expansion 1.11.2, gcc, no source): read off its ROM against Lazarus's verified
+ * table (2026-12-01; PC anywhere tried on a Thor, FLY not yet). FlagGet / GetMonData / SetMonData match Lazarus's by
+ * masked code; VarGet / VarSet byte for byte but their pools; the field-lock trio (Lock / Unlock /
+ * ArePlayerFieldControlsLocked, 0x081EAC88 / 94 / A0) on one byte, sLockFieldControls 0x030015C0 (EXPAND's
+ * CONTROLS_LOCKED). PC anywhere: ShowPokemonStorageSystemPC is special 71 in its gSpecials (0x0826D39C:
+ * CreateTask(Task_PCMainMenu, 80) and the lock, Lazarus's shape), run by ScriptContext_SetupScript (0x081EAD34; its
+ * free EWRAM end checked first). FLY: SetUpFieldMove_Fly is entry 5 of its field move table (0x08786B10, Lazarus's
+ * order) and its party menu asks FLAG_BADGE01_GET + the field move (0x867 + 5 = 0x86C) for every field move up to
+ * WATERFALL; GetMapsecType (0x081DADD4) says CITY_CANFLY (2) for a visited Cormoria town (sections 0xD5 on, each its
+ * own visited flag), the Fly map's exit (0x081DC928) is Emerald's CB_ExitFlyMap - Emerald's special sections, then
+ * sMapFlyDestinations (0x08E8284C, 252 sections, its towns 0xD5-0xDF with heal locations 23-39) through
+ * SetWarpDestinationToHealLocation / ToMapWarp (0x0817D508 / 0x0817D484) and ReturnToFieldFromFlyMapSelect (0x0812A7A0,
+ * its FieldCallback_UseFly Lazarus's). FadeScreen 0x08138ED4 (its weather check). GetBoxMonData's switch is Lazarus's
+ * case for case: MON_DATA_MOVE1 20, IS_EGG 52. gPartyMenu.slotId 0x02031E0D (GetCursorSelectionMonId's). No bag
+ * functions (0 = not checked); REPEL STEPS not mapped. No FREE FLIGHT yet.
+ */
+val FIELD_ITEMS_DREAMSTONE = FieldItemFns(
+    varGet = 0x0810E6A4L, varSet = 0x0810E738L, checkBagHasItem = 0, removeBagItem = 0,
+    fieldControlsLocked = 0x081EACA0L, repelVar = 0, items = 0,
+    codeCrcs = listOf(0xAEDB0050L, 0xC6FC58DDL, 0xDEDCA89AL),
+    party = PartyItemFns(
+        getMonData = 0x081A474CL, setMonData = 0x081A55B0L, itemNoEffect = null, itemEffect = 0, addBagItem = 0,
+        party = 0x02032314L, partyCount = 0x020320B5L, scratch = 0x0203FFF0L, itemCount = 0, unholdablePockets = emptySet(),
+        codeCrcs = listOf(0xAB0D8D88L, 0x45EB3296L),
+    ),
+    bagActions = false,
+    pc = PcFns(0x081EAD34L, 71, 0x0826D39CL, 0x081C070DL, listOf(0xDAF2FA47L, 0xB4AFC97CL), requireFreeScratch = true),
+    fly = FlyFns(
+        flagGet = 0x0810E900L, badgeFlag = 0x86C, setUpFieldMoveFly = 0x08183760L, getMapsecType = 0x081DADD4L,
+        fadeScreen = 0x08138ED4L, lockControls = 0x081EAC88L, unlockControls = 0x081EAC94L, setFlyWarpDestination = 0,
+        partyMenuSlotId = 0x02031E0DL, destinations = 0x08E8284CL, firstMapsec = 0, count = 0xFC,
+        codeCrcs = listOf(0x6DE8DF3FL, 0xE6D3F1C1L, 0xA2F54528L, 0x39B5D390L, 0x14596F07L, 0x9AA7147EL, 0xEE771338L, 0x4D3A9BB4L, 0x18F114EEL),
+        flyTypes = setOf(2, 4), extraMapsecs = listOf(), monMoveField = 20, monEggField = 52,
+        healWarp = HealWarp(
+            toHealLocation = 0x0817D508L, toMapWarp = 0x0817D484L, returnToField = 0x0812A7A0L,
+            // CB_ExitFlyMap's own cases: Littleroot by gender, Ever Grande, the Battle Frontier, Southern Island (Hoenn's
+            // leftovers: its GetMapsecType never calls them flyable, so they're never offered).
+            saveBlock2Ptr = 0x030069E4L, special = mapOf(15 to 11, 58 to 22, 73 to 21),
+            genderMapsec = 0, maleHeal = 12, femaleHeal = 13,
+        ),
+    ),
+)
+
+/**
  * Emerald Seaglass v3.0 (pokeemerald-expansion, no source, Lazarus's build of it: its RAM a few bytes off Lazarus's): every
  * function ported from Lazarus's verified table by masked code, else through its callers' BLs (votes), the 1.10 reference
  * agreeing; RAM and ROM data by the matched functions' pool words. Hoenn's 50-row sMapHealLocations, so Emerald's FLY rules
@@ -996,6 +1040,7 @@ private fun fieldItemsByKind(kind: GameKind?, gameCode: String, revision: Int): 
     }
     GameKind.IMPERIUM -> FIELD_ITEMS_IMPERIUM.takeIf { gameCode == "BPEE" }
     GameKind.LAZARUS -> FIELD_ITEMS_LAZARUS.takeIf { gameCode == "BPEE" }
+    GameKind.DREAMSTONE -> FIELD_ITEMS_DREAMSTONE.takeIf { gameCode == "BPEE" }
     GameKind.EMERALD_SEAGLASS -> FIELD_ITEMS_SEAGLASS.takeIf { gameCode == "BPEE" }
     GameKind.TMT2 -> FIELD_ITEMS_TMT2.takeIf { gameCode == "BPEE" }
     GameKind.ROWE -> FIELD_ITEMS_ROWE.takeIf { gameCode == "BPEE" }
