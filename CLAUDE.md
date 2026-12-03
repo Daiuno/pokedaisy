@@ -53,7 +53,7 @@ hacks in general. Tools and challenges that aren't a hack team's own (a save too
 our own WebSocket relay (`server/coop-relay/`, a separate Kotlin / JVM program on Java-WebSocket, never in the APK; its README covers deploying it) plus direct
 TCP and Android NSD on the same Wi-Fi, every path carrying a Noise IK channel (`CoopChannel`, `Noise_IK_25519_AESGCM_SHA256`, Bouncy
 Castle's X25519), poll-based (`poll()`); nothing from the network reaches game memory (`CoopSafetyTest`); pairs per save
-(`CoopSaveId`), English Emerald only, refused with cheats loaded; the relay URL (`COOP_RELAY_URL`) is a build secret, never committed,
+(`CoopSaveId`), English Emerald (German, BPED: seeing each other only), refused with cheats loaded; the relay URL (`COOP_RELAY_URL`) is a build secret, never committed,
 and with none the link is the same Wi-Fi and BY IP only. **Behind `FeatureFlags.coop`** (off; `-Ppokedaisy.coop=true` /
 local.properties / marker `files/features/coop`): its rows' keywords sit in `FLAGGED_SETTING_KEYWORDS` and the manual page is a draft
 in `docs/manual-drafts/coop.md` (move it into `docs/manual/` with the settings-reference / synonyms entries when the flag goes).
@@ -129,7 +129,7 @@ The Gen 3 `NativeConfig`s are TOML in `gamedata/gen3/` (one file per game family
 every platform: `make gamedata` (`scripts/gen_gamedata.py`) writes the app's `NativeConfigsGen.kt` from them, and
 `make check` / CI fail while it's stale. **A new config or a changed address goes in the TOML, never in Kotlin**;
 a new field goes in `NativeConfig` *and* `gamedata/schema/gen3_config.toml` (the generator checks they agree).
-`gamedata/README.md` has the format. AREA maps (a cave's / building's own map with its floors, `AreaMap.kt`) have a row per GBA ROM by CRC32 in
+`gamedata/README.md` has the format. AREA maps (a cave's / building's own map with its floors, a town's / route's own map outdoors, `AreaMap.kt`) have a row per GBA ROM by CRC32 in
 `gamedata/gen3/area_maps.toml`, written by `scripts/gen_area_maps.py --scan <ROM folder>` (never by hand; the file ends
 with the ROMs left out and why) - rerun it after adding a ROM, then `make test-quick T='*AreaMapTest'` draws every row. The language ports are there too (`gamedata/gen3/ports/`, written by
 `port_retail.py`), with their dex / guide tables spelled out as sub-tables over a named Kotlin val
@@ -1776,9 +1776,8 @@ reached the same way by every build: `pk_wide_gb_knows` / `_configure` answer fo
 Its battle transition is `hVBlank` 3 (Crystal's 1). docs/DEVELOPMENT.md's "WIDE on the Game Boy".
 **Transitions (2026-10-12, FireRed first)**: FireRed's map preview (a BG0 picture over the field on entering a forest /
 cave) dims the map around it, frame and margins (`overlayDim`; mGBA's output pixels carry their layer in the top byte,
-`fromBg`, so BG0's own pixels are left alone). **AUTO ZOOM IN** (SETTINGS on either screen, under ASPECT, shown only on EXPAND; `Prefs.expandZoomOnText`, ON):
-OFF leaves text boxes zoomed out; menu screens (SCENE_MENU: the user's call, a zoomed-out one sat small) and battles always pull in, their POKéMON / BAG screens with
-them (gMain.inBattle set = the battle's scene, not SCENE_MENU: they used to zoom out mid-battle); a picture over the field (the
+`fromBg`, so BG0's own pixels are left alone). **AUTO ZOOM IN** (SETTINGS on either screen, under ASPECT, shown only on EXPAND; `Prefs.expandZoomText/Menu/Battle/Other`):
+one row per kind of screen - TEXT / SIGNS, FULL MENUS, BATTLES, TITLE / OTHER - each 1x (pull in), KEEP ZOOM (leave the player's step) or NO EXPAND (the game's own frame, no margins; `WideCamera`, `pd_libretro.c`'s `want_original`). Labelled `AUTO ZOOM: TEXT / SIGNS` ... in the app (NEW tag `AUTO_ZOOM_SCREENS`; a DS game on Android keeps the one ON / OFF row, `autoZoomScreens`). KEEP ZOOM is hidden at 1x in a game (the top-screen Settings lists it), where it and 1x are the same; a Game Boy title counts as a menu; the old `expand_zoom_on_text` boolean is the migration source for TEXT (OFF = KEEP). A battle's POKéMON / BAG screens follow FULL MENUS (gMain.inBattle set, `pk_wide_in_menu` wins); a picture over the field (the
 map preview) never moves the camera, and its dim follows the card's alpha blend out (`overlayStrength`). A fade between maps (black / white frame: `fadedFrame`) is SCENE_FADE, which the camera holds through; FireRed's
 quest-log replay ("Previously on your quest", `PK_WIDE_QUEST_LOG`) is OFF (1x) until the field is the player's. Other games get no early battle pull-in until their `TRANSITION_PTR` is
 added to gen_wide_tables.py's REFERENCES (Emerald's / Ruby's are 0). **Replacing the battle background with the
@@ -2165,9 +2164,9 @@ build's, then checked in dumps, and struct offsets came from `offsetof` compiled
 game was played headless and given five Pokémon through its own `callnative ScrCmd_createmon` (0x0A1EDA35: side, slot 6,
 species, level, a u32 of optional-field bits) - `~/Documents/RetroArch/saves/mGBA/Pokemon Dreamstone Mysteries.sav`, the
 `dreamstone` README. Gotchas: its script commands run through the ROM's 0x0A000000 mirror (a ROM scan for 0x08 code
-pointers misses gScriptCmdTable, 0x0826CF9C; find it in the script context in RAM instead); the field-controls lock is
-expansion's special flag 0x4005 (a bit at 0x0200179C), not a byte, so `pk_field_state` can't read it - no field reads, WILD
-ENCOUNTERS (its switch 0x02037F88 checked headless anyway), EXPAND, field items or FLY; gTrainers is [3][855] by difficulty
+pointers misses gScriptCmdTable, 0x0826CF9C; find it in the script context in RAM instead); the field-controls lock is the
+byte 0x030015C0 (its ScriptContext_SetupScript also sets special flag 0x4005, which is not the lock); no field items or FLY;
+its player always runs (`find_wide_addrs.py` takes two-tile steps); gTrainers is [3][855] by difficulty
 (var 0x40A8; 0 reads the first table where it has a team: `altTrainers`); the clock seeds the RNG, so a fair fight replays
 differently each run (`dreamstone_trainer_next` pokes the foe's HP). Imperium's gSpeciesInfo DEX (`POKEDEX_DREAMSTONE`: its
 own 315-entry Cormoria list, which the game titles HOENN), party palette and backdrop; Emerald's bag; its TOWN MAP is a

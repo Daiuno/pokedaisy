@@ -78,7 +78,7 @@ const inBeta = (entry) => (entry.beta ? { beta: entry.beta } : {});
  * `size` is the ROM's own size (not an archive's); `retailOf` the retail dump it is ([retailDumpOf]); `randomizedOf` the
  * retail cart it's a randomized copy of ([randomizedRetailOf]).
  */
-export function verdict(data, { platform, code, rev, size, sha1, retailOf, randomizedOf, dsHack }) {
+export function verdict(data, { platform, code, rev, size, sha1, retailOf, randomizedOf, dsHack, tableHack }) {
   if (platform === 'gb') {
     const hit = data.gameBoy.find((g) => g.sha1 === sha1);
     return hit
@@ -110,6 +110,8 @@ export function verdict(data, { platform, code, rev, size, sha1, retailOf, rando
   const ownCode = data.hackCodes?.[code];
   const base = data.baseCodes[code] ?? ownCode;
   if (!base) return { status: 'unsupported', reason: 'other-game' };
+  // A hack that carries its own table of addresses (Hasep: [tableHackOf]), every build of it, whatever its hash.
+  if (tableHack) return { status: 'supported', title: tableHack.title, version: tableHack.version, base, ...inBeta(tableHack) };
   const hack = data.hacks.find((h) => h.sha1 === sha1);
   if (hack) return { status: 'supported', title: hack.title, version: hack.version, base, ...inBeta(hack) };
   // Detected by the app, but its companion isn't ready yet: the game plays, the companion doesn't read it.
@@ -191,6 +193,26 @@ export function dsHackOf(data, header, bytes) {
   });
 }
 
+/**
+ * The hack [bytes] is when it carries a table of its own addresses instead of being known by its hash (Hasep's HASEPSYM
+ * table, the app's HasepSymbols.parse): the `tableHacks` entry with its game code, past `minSize`, whose magic sits in
+ * the first `search` bytes at a 4-byte step with the format and layout the app reads, else undefined.
+ */
+export function tableHackOf(data, header, bytes) {
+  if (header.platform !== 'gba') return undefined;
+  return (data.tableHacks ?? []).find((h) => {
+    if (h.code !== header.code || bytes.length <= h.minSize) return false;
+    const magic = [...h.magic].map((c) => c.charCodeAt(0));
+    const end = Math.min(h.search, bytes.length) - 20;
+    for (let i = 0; i <= end; i += 4) {
+      if (!magic.every((b, k) => bytes[i + k] === b)) continue;
+      const u16 = (o) => bytes[i + o] | (bytes[i + o + 1] << 8);
+      return u16(8) === h.format && u16(10) === h.layout && u16(12) >= 8;
+    }
+    return false;
+  });
+}
+
 /** Everything the page shows for one dropped file: header, hash, size and the verdict. */
 export async function checkFile(data, name, bytes) {
   const lower = name.toLowerCase();
@@ -205,6 +227,8 @@ export async function checkFile(data, name, bytes) {
   const info = { ...header, size: bytes.length, sha1 };
   const dsHack = dsHackOf(data, header, bytes);
   if (dsHack) info.dsHack = dsHack;
+  const tableHack = tableHackOf(data, header, bytes);
+  if (tableHack) info.tableHack = tableHack;
   if (header.platform === 'gba' && !data.titles[sha1]) {
     const retailOf = await retailDumpOf(data, header, bytes);
     if (retailOf) info.retailOf = retailOf;

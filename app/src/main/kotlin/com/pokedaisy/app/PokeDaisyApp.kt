@@ -80,6 +80,8 @@ class PokeDaisyApp : Application() {
             com.pokedaisy.app.companion.ui.AreaMapChoice.onChange = { p.mapOpensOn = it.id }
             com.pokedaisy.app.companion.ui.AreaMapChoice.loadZoom(p.areaMapZoom.takeIf { it > 0f })
             com.pokedaisy.app.companion.ui.AreaMapChoice.onZoomChange = { p.areaMapZoom = it ?: 0f }
+            com.pokedaisy.app.companion.ui.AreaMapChoice.loadItems(p.mapItems)
+            com.pokedaisy.app.companion.ui.AreaMapChoice.onItemsChange = { p.mapItems = it }
         }
         // No L3 / R3 on the device's controller: QUICK MENU on Y, COMPANION on X (read before any hotkeys file is).
         Hotkeys.noStickClicks = noStickClicks()

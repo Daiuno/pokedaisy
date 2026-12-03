@@ -89,6 +89,8 @@ bool pk_nds_code_write(uint32_t addr, const uint8_t* src, int len);
 void pk_nds_set_keep_start_menu(bool on);
 /** EXP SHARE (Gen 4, melonDS): 0 off, 1 SPLIT, 2 FULL EXP; [mask] the party slots that aren't eggs. Emu thread. */
 void pk_nds_set_exp_share(int mode, uint32_t mask);
+/** LEVEL CAP (Platinum, HG / SS, Black / White / Black 2 / White 2 US; melonDS): 1..99, 0 = none. Emu thread. */
+void pk_nds_set_level_cap(int level);
 
 /** NO HMS NEEDED (Platinum / HG / SS, Black / White / Black 2 / White 2; melonDS): the party move checks' hooks in or out, after every frame. */
 void pk_nds_set_hm_free(bool on);

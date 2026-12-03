@@ -495,6 +495,9 @@ struct pd_game {
 // The ROMs whose shiny check is known (pd_shiny_gen.c, from ShinyOdds.kt), NULL-terminated.
 struct pd_shiny_rom { const char* sha1; int below; };
 extern const struct pd_shiny_rom pd_shiny_roms[];
+// Whether this game's battle records carry a shiny check the snapshot can read (a known shiny value or the party layout's
+// own rule). False for a game whose records the core can decode but whose shininess isn't known.
+bool pd_shiny_supported(const struct pd_game* g);
 
 // Which ROM the tabs' caches were built from: 0 = none, else new for every
 // game loaded. Not the ROM pointer - mGBA's 3DS build loads every game into

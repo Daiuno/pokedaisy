@@ -373,6 +373,7 @@ port = 'BPRS0'
 language = 'S'
 gameCode = 'BPRS'
 trainerCard = 'TRAINER_CARD_FIRERED_ES'
+summaryScreen = 0
 actionCursor = 0x02023FF8
 bagPockets = 0x0203988C
 battleMons = 0x02023BE4

@@ -213,6 +213,8 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Yellow Legacy (GB)             | 1.0.10                     |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
 | Red Gen II Graphics (GB)       | 2.0                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
 | Yellow Gen II Graphics (GB)    | 1.1                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
+| Shin Pokémon Red (GB)          | 1.25.0                     |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Shin Pokémon Blue (GB)         | 1.25.0                     |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Brown (GB)                     | 6.0.1, 6.1.2               |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Green (Translated) (GB)        | JP v1.0, LandaR            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Gold / Silver (GBC)            | USA/Europe                 |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
@@ -253,6 +255,8 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Sacred Gold (DS)               | 1.05 (+ Classic)           |  ✅   | ✅  |   —    | ✅  |   ✅    |   —   |
 | Storm Silver (DS)              | 1.05                       |  ✅   | ✅  |   —    | ✅  |   ✅    |   —   |
 | Renegade Platinum (DS)         | 1.2.0, 1.3.0 (+ patches)   |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Following Renegade Platinum (DS) | 1.2.0                    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Following Platinum (DS)        | 1.1.3                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Blaze Black 2 Redux (DS)       | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Volt White 2 Redux (DS)        | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Boundless Black 2 (DS)         | 1.0, 1.0.8                 |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
@@ -269,7 +273,8 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Odyssey                        | 4.1.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Heart and Soul                 | 2.0.6                      |  ✅   | ✅  |   ✅   | ✅  |   ✅    |  ✅   |
 | Heart and Soul                 | German patch (CRC32 DCC4406E) |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
-| Heart and Soul Legends         | M9.16                      |  ✅   | ✅  |   —    | ✅  |   —     |   —   |
+| Hasep (Heart and Soul fork)    | 2.0.6.PLUS.11 and later    |  ✅   | ✅  |   ✅   | ✅  |   ✅    |  ✅   |
+| Heart and Soul Legends         | M9.16, M9.17f              |  ✅   | ✅  |   —    | ✅  |   —     |   —   |
 | Heart and Soul Legends         | M8.1b                      |  ✅   | ✅  |   —    |  ◐  |   —     |   —   |
 | Amethyst                       | 1.3.0, 1.4.1, 1.4.3        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Celia's Stupid Romhack         | 1.1.4                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
@@ -286,6 +291,11 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | GS Chronicles                  | 2.7.6                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Rhythm                         | 1.4.0, 1.6.0               |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | Oops All Eevees!               | 1.3.2                      |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
+| Super Dark Worship             | 2.0.3 (English)            |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
+| Azoth                          | Beta 33 (English)          |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
+| FireRed & LeafGreen+           | 1.5.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
+| Pisces                         | 1.5.4                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
+| Platinum Emerald               | 0.52.1                     |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Ceruleum                       | 1.1.1 (2 builds)           |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | RecordKeepers                  | 1.2.1                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Generation 3 Evolved           | 1.0.17, 1.0.22, 1.0.26     |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
@@ -304,7 +314,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Moemon Quetzal                 | Alpha 0.8.4 Hotfix (EN/ES) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Super Mariomon                 | 1.2.1-1.3, 1.5.1, 1.5.2    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Modern Emerald                 | 3.6                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   —   |
-| Epsilon Emerald                | 1.0.0, 1.0.3               |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |   ◐   |
+| Epsilon Emerald                | 1.0.0, 1.0.3, 1.0.4        |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |   ◐   |
 | Elite Redux                    | 2.65.3b, 2.65.4.1b         |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Team Rocket Dragonsden         | 1.5                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   ◐   |
 | Team Rocket Dragonsden         | 2026 3.0.9, 3.1 (Spanish)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |

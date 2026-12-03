@@ -136,6 +136,12 @@ const struct pd_party_layout pd_party_layout_rowe = {
 };
 #include "pd_configs_gen.h"
 
+bool pd_shiny_supported(const struct pd_game* g) {
+    if (!g || !g->cfg) return false;
+    const struct pd_party_layout* l = g->cfg->partyLayout;
+    return g->shinyBelow > 0 || (l && (l->shinyBelow > 0 || l->shinyBitsMask));
+}
+
 const uint8_t* pd_rom_at(const struct pd_game* g, uint32_t addr, size_t len) {
     if (!g->rom || addr < 0x08000000) return NULL;
     size_t off = addr - 0x08000000;

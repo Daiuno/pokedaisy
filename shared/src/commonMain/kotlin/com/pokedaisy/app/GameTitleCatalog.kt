@@ -8,6 +8,9 @@ import com.pokedaisy.app.companion.i18n.tr
 
 /** Game names from known ROM identities and the labels shown when the host has only a filename. */
 object GameTitleCatalog {
+    /** Following Platinum v1.1.3: US Platinum rev 1 edited in place, its header saying rev 0 (docs/ROM_FEATURES.md note 76). */
+    const val FOLLOWING_PLATINUM_V1_1_3_SHA1 = "dd58ec690676f3eb9b4ac8cf3bc40d1285f0f3c0"
+
     val BY_SHA1: Map<String, String> by lazy { RETAIL + HACKS + RETAIL_PORT_TITLES + NDS_PORT_TITLES }
 
     /** The DS language ports' own titles ([com.pokedaisy.app.companion.data.NDS_PORTS]). */
@@ -29,6 +32,8 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1,
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_SHA1,
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_2_0_SHA1,
+        com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1,
+        FOLLOWING_PLATINUM_V1_1_3_SHA1,
         com.pokedaisy.app.companion.data.PmdSky.SHA1,
         com.pokedaisy.app.companion.data.PmdTd.TIME_SHA1,
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1,
@@ -70,6 +75,9 @@ object GameTitleCatalog {
         // Renegade Platinum v1.3.0, retail Platinum (USA rev 1) edited in place (RenegadePlatinum).
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_SHA1 to "Pokémon Renegade Platinum",
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_2_0_SHA1 to "Pokémon Renegade Platinum",
+        com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1 to "Pokémon Following Renegade Platinum",
+        // Following Platinum v1.1.3 (Mikelan98 and AdAstra's), US Platinum rev 1 edited in place: it reads as Platinum.
+        FOLLOWING_PLATINUM_V1_1_3_SHA1 to "Pokémon Following Platinum",
     ) + com.pokedaisy.app.companion.data.RETAIL_LOOK_TITLES + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S.associateWith { "Pokémon Renegade Platinum" } +
         // Heartfelt Gold v1.0.15 (and its Zoomed In patch): hg-engine over the US HeartGold (HeartfeltGold).
         com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S.associateWith { "Pokémon Heartfelt Gold" } +
@@ -182,6 +190,13 @@ object GameTitleCatalog {
         "b0d6b91356ee4d4c8f8c70020fe0352c391a12e2" to "Pokémon Rhythm",
         "6df2b5dcf6bcea936c643929146b336246c4a210" to "Pokémon Rhythm",
         "4234507f92101a322aa5c0518a6aa1f1fe807832" to "Pokémon Oops All Eevees!",
+        TelemetrySampler.SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1 to "Pokémon Super Dark Worship",
+        TelemetrySampler.AZOTH_BETA_33_EN_SHA1 to "Pokémon Azoth",
+        TelemetrySampler.FRLG_PLUS_V1_5_1_SHA1 to "Pokémon FireRed & LeafGreen+",
+        TelemetrySampler.PISCES_V1_5_4_SHA1 to "Pokémon Pisces",
+        TelemetrySampler.PLATINUM_EMERALD_V0_52_1_SHA1 to "Pokémon Platinum Emerald",
+        TelemetrySampler.SHIN_RED_V1_25_0_SHA1 to "Shin Pokémon Red",
+        TelemetrySampler.SHIN_BLUE_V1_25_0_SHA1 to "Shin Pokémon Blue",
         "8bac897de515f88e6ce92d0712ce2c018a394b37" to "Pokémon Orange Islands",
         "d2e3800e69e44c9649c3d9a15dc1cd12c1d90501" to "Pokémon Orange Islands",
         "3b6c51d8fb6b513bdd01b7bda3ed8965bc985d58" to "Pokémon Ultra Violet",
@@ -191,6 +206,7 @@ object GameTitleCatalog {
         "ab3bc012598d73dce965450df79893aeff97c834" to "Pokémon Modern Emerald",
         "8decf0571ba3f17d31c76168346e240a14e248ce" to "Pokémon Epsilon Emerald",
         "fec5d3190cf396fa21d4bed815f088289501a78d" to "Pokémon Epsilon Emerald",
+        "879133929202eb7adf6bd130e0dcf233c89c85f9" to "Pokémon Epsilon Emerald",
         "5b38a681b6924ef3e0bb9f6cfbf22426c4c4e523" to "Pokémon Elite Redux",
         "2f3e17e55c6afe23da97ec0f96a067eeb142ad15" to "Pokémon Elite Redux",
         "40780347d0b4df6bf491eaf12603e5422caee677" to "Pokémon Team Rocket Edition: Dragonsden Version",
@@ -205,6 +221,7 @@ object GameTitleCatalog {
         "60182b934d2e8eb3eef226a9bbc25e5df6becd4f" to "Pokémon Wishes of Tomorrow",
         "18624b59e398eb1406d236150bfac2c685e84c45" to "Pokémon Heart and Soul Legends",
         TelemetrySampler.HNS_LEGENDS_M8_1B_SHA1 to "Pokémon Heart and Soul Legends (M8.1b)",
+        TelemetrySampler.HNS_LEGENDS_M9_17F_SHA1 to "Pokémon Heart and Soul Legends (M9.17f)",
         "2b0b608666cc2d553ce08d88fa76dce1fa577e51" to "Pokémon Ceruleum",
         "1e27af00f8969375428a4393faccc87eebb93dca" to "Pokémon Ceruleum",
         TelemetrySampler.GEN3_EVOLVED_V1_0_0_SHA1 to "Pokémon Generation 3 Evolved (v1.0.0)",

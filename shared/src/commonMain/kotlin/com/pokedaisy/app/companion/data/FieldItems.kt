@@ -478,6 +478,28 @@ val FIELD_ITEMS_EPSILON_EMERALD_V1_0_3 = FIELD_ITEMS_EPSILON_EMERALD.copy(
 )
 
 /**
+ * Epsilon Emerald v1.0.4: v1.0.3's functions moved +0x440..+0x914 (found by their code, BLs and pools masked; the ones whose
+ * first 32 bytes hold a moved pool word got new CRCs), gSpecials by the PC entry it holds, sMapHealLocations +0x5244,
+ * gPartyMenu +4 (its RAM moved there).
+ */
+val FIELD_ITEMS_EPSILON_EMERALD_V1_0_4 = FIELD_ITEMS_EPSILON_EMERALD.copy(
+    varGet = 0x088CC318L, varSet = 0x088CC350L, fieldControlsLocked = 0x088C6B58L,
+    party = FIELD_ITEMS_EPSILON_EMERALD.party!!.copy(
+        getMonData = 0x0888CDD4L, setMonData = 0x0888D8A8L, codeCrcs = listOf(0x9FCF2F8EL, 0x5009353CL),
+    ),
+    pc = PcFns(0x088C6BE4L, 63, 0x08A4A5F8L, 0x089004D1L, listOf(0x794EBC3DL, 0x3CAA3515L)),
+    fly = FIELD_ITEMS_EPSILON_EMERALD.fly!!.copy(
+        flagGet = 0x088CC464L, setUpFieldMoveFly = 0x08A13848L, getMapsecType = 0x0896B428L,
+        fadeScreen = 0x088DC5A4L, lockControls = 0x088C6B40L, unlockControls = 0x088C6B4CL, destinations = 0x09022E20L,
+        partyMenuSlotId = 0x0203DE49L,
+        codeCrcs = listOf(0xC3EAF912L, 0x4A10385EL, 0xF274F448L, 0xCE0E8C28L, 0xB9FB85A7L, 0xB037C8AFL, 0xE488A90DL, 0x2F1D18CAL, 0xA4353EC6L),
+        healWarp = FIELD_ITEMS_EPSILON_EMERALD.fly!!.healWarp!!.copy(
+            toHealLocation = 0x088AC3C8L, toMapWarp = 0x088AC324L, returnToField = 0x088E8A9CL,
+        ),
+    ),
+)
+
+/**
  * Lazarus 2.0 (pokeemerald-expansion, no source): mapped like Imperium from expansion 1.10.0's build - FlagGet,
  * GetMapsecType and FadeScreen through their callers' BLs, the field-lock trio by its byte (0x03003B38), RAM from
  * NATIVE_LAZARUS / the battle switch. Its sMapHealLocations is retail's 50 Hoenn rows grown to 122: its own towns are

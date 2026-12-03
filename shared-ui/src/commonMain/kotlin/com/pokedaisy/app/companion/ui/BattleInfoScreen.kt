@@ -672,12 +672,14 @@ internal fun MoveCell(
     }
 }
 
-/** A move's damage range ("40-47%"; "KO" in the value colour when even the lowest roll finishes the foe), beside its verdict. */
+/** A move's damage range ("40-47%"; "KO" in the value colour when even the lowest roll finishes the foe, "KO?" when
+ *  only a high roll does), beside its verdict. */
 @Composable
 internal fun DamageLabel(d: com.pokedaisy.app.companion.data.DamageRange, small: GbaTextMetrics) {
     Spacer(Modifier.width(small.u * 4))
-    GbaText(d.label, if (d.knocksOut) OptionColors.value else OptionColors.muted,
-        if (d.knocksOut) OptionColors.valueShadow else OptionColors.mutedShadow, small, maxLines = 1)
+    val ko = d.knocksOut || d.mayKnockOut
+    GbaText(d.label, if (ko) OptionColors.value else OptionColors.muted,
+        if (ko) OptionColors.valueShadow else OptionColors.mutedShadow, small, maxLines = 1)
 }
 
 /** How [mv] fares: one plain-words pill against a single foe, a "NAME 2x"

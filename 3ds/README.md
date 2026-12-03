@@ -115,9 +115,11 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
     whether the tab opens on the buttons or INFO; after RUN the buttons stay up until the battle ends. English FireRed and
     Emerald draw their own type tags, read from the ROM (`pd_type_tags`). **INFO**: you and the foe side by side (side, icon, type tags, level, HP), your moves with
     the app's verdict pills (SUPER 2x / NEUTRAL 1x / RESISTED 1/2x / IMMUNE 0x / STATUS) on the left and what the
-    foe is WEAK TO / RESISTS / IMMUNE TO on the right. Its corner button opens **FOE DETAILS**: your side shrinks to a
-    strip (icon, HP standing up) and the foe gets the page - its ability (named from the ROM), held item, live stats with
-    stage pills, and its moves with what each does to you. **SUGGESTIONS**: your party's three best picks against
+    foe is WEAK TO / RESISTS / IMMUNE TO on the right (the lists run on under the card, at 320x240 too). Its corner button
+    opens **FOE DETAILS**: your side shrinks to a strip (icon, HP standing up) and the foe gets the page - its ability (named
+    from the ROM), held item, live stats with stage pills, its IVs when FOE IVS is on (the DS companion's battle read has no
+    ability, item or stats, so there its page is the card, the IVs, the moves and the lists), and its moves with what each
+    does to you, then the lists under them. **SUGGESTIONS**: your party's three best picks against
     the foe, each with its best move and verdict (OUT on the one already in
     battle) - the app's ranking. In a trainer battle the bar under both carries
     the **FOE TEAM**: the trainer's party in order, Poké Balls until sent out
@@ -504,6 +506,36 @@ make tables        # regenerate core/*_gen.c and ctr/icon.png from the app
   Azahar shows that it works, not how fast: speed has to be measured on a
   console. **`make azahar-battle-test`** does BATTLE the same way on the
   trainer battle: INFO with the FOE TEAM, SUGGESTIONS, foes tapped.
+
+## DS games (experiment)
+
+DS games are listed in the library (`.nds` in `sdmc:/pokedaisy/roms/` or in TWiLight Menu++'s `sdmc:/roms/nds/`, which the
+library keys as `@nds/<file>`) but never run in the port: **PLAY** hands the cart to TWiLight Menu++ and the app exits.
+
+- **Launch** (`ctr/twl.c`, `core/pd_twl.c`, `test/twl_test.c`): `twl_launch` edits `sdmc:/_nds/TWiLightMenu/settings.ini`
+  (`[SRLOADER]`'s `AUTORUNGAME`, `ROM_PATH`, `PREVIOUS_USED_DEVICE`, `LAUNCH_TYPE`: every other line kept as it was),
+  keeps the player's file once as `settings.ini.pokedaisy-backup`, writes the four keys' old values (or that a key wasn't
+  there) to `sdmc:/pokedaisy/twl_autorun_restore.txt` before the ini changes (an earlier launch's file is kept), writes the
+  ini as `settings.ini.new`, reads it back and renames it over, then jumps to TWiLight Menu++'s title
+  (`APT_DoApplicationJump`, else `NS_RebootToTitle`). `twl_restore` puts all four back (a key PLAY added is taken out)
+  when PokeDaisy next starts. A failure is a notice on the library's top screen (translated through `pd_tr`, lines in
+  `tools/tr_3ds.txt`).
+- **Languages**: the page reads English, French, German, Italian and Spanish carts. Japanese and Korean ones
+  (`pd_ds_code_readable`) show and PLAY, but their page says the save can't be read: their names need kana and Hangul,
+  which neither the Western charmap here nor the port's font has, and their HG / SS text banks are numbered apart
+  (NdsArt.kt's `NAMES_HEARTGOLD_JA` / `_KO`).
+- **The page** (`core/pd_library_ds.c`, A on a DS game): PLAY / PARTY / TRAINER / BOXES, opened and freed with the page.
+  The **save** is read by `core/pd_save_ds.c` (HeartGold / SoulSilver, Platinum, Diamond / Pearl: the two copies and
+  their footers, CRC16, the shuffled and XOR-ed 136-byte records, the party's extra 100 bytes, trainer block with badges
+  and play time at +0x22 / +0x24 / +0x25 as in PKHeX's `SAV4`), and Black / White, Black 2 / White 2 (`SAV5`'s layout: a 0x24000 / 0x26000 save in two equal copies, a CRC16 per block, the 24 PC boxes at
+  0x400 and a 220-byte party record; play time is hours and minutes, the Unova badges one byte beside the money), found at `<rom folder>/saves/<name>.sav` or beside the ROM
+  (`lib_read_ds_save`, read only). The **cart** is read in place by `core/pd_nds.c` (file system, NARC, message files) and
+  `core/pd_ds_art.c` (species / move / item names (Gen 5: species 1..649), the party icons, each species' growth rate from the personal data, which
+  with the Gen 3 experience tables gives a box Pokemon's level): a few small reads per game, nothing bundled. The top
+  screen of a highlighted DS game reads the same save and cart lazily once the cursor rests (`read_ds_info`).
+- **Tests**: `make test-ds-save test-ds-art test-twl` (env `PD_DS_SAVE`, `PD_DS_ROM`, `PD_DS_GAME`,
+  `PD_DS_PLAYTIME`; the ROM and save tests skip without them), and `build/pd_library_preview` with `PD_DS_ROM`,
+  `PD_DS_SAVE` and `PD_DS_OUT` draws the page's PNGs (keep them outside the repo: they hold the cart's art).
 
 ## Layout
 

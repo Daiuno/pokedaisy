@@ -3,8 +3,9 @@
 `pokedaisy-linux` is an SDL2 frontend for the PokeDaisy libretro cores. It links no emulator: it loads the core for
 the ROM from its own folder. It uses `pokedaisy_gba_libretro.so` for `.gba` (armGBA, `libretro/armgba/`),
 `pokedaisy_gbc_libretro.so` for `.gb` / `.gbc` (mGBA, `libretro/`), or `pokedaisy_ds_libretro.so` for `.nds`
-(DSperate, `linux/libretro-ds/`, in the releases; `linux/ds-core/` builds the app's melonDS engine with EXPAND instead,
-on x86_64, for a build of your own), and shows what the core draws. So the companion,
+(the app's melonDS engine, `linux/ds-core/`, on x86_64; DSperate, `linux/libretro-ds/`, on aarch64), and shows what the
+core draws. A package can put a second DS core beside it, `pokedaisy_ds_melonds_libretro.so`: the host's `DS CORE` row
+then picks between the two, and the plain one is the package's default (DSperate in the aarch64 packages). So the companion,
 the HUD, the quick menu (PC, FLY, TAKE OFF, FLASH, REPEL, BIKE, WILD ENCOUNTERS), EXPAND, ZOOM and every companion setting are the cores'
 own, the same as on any other frontend, and a change to them reaches this executable with the next core build.
 
@@ -28,8 +29,9 @@ git submodule update --init third_party/mgba third_party/armgba third_party/zlib
 git submodule update --init --recursive third_party/dsperate-lr
 cmake -S libretro -B build/gbc -DCMAKE_BUILD_TYPE=Release && cmake --build build/gbc --target pokedaisy_gbc_libretro
 cmake -S libretro/armgba -B build/gba -DCMAKE_BUILD_TYPE=Release && cmake --build build/gba --target pokedaisy_gba_libretro
-# The releases' DS core (DSperate); on x86_64, linux/ds-core builds the app's melonDS engine with EXPAND instead.
-cmake -S linux/libretro-ds -B build/ds -DCMAKE_BUILD_TYPE=Release && cmake --build build/ds --target pokedaisy_ds_libretro
+# The app's DS engine, with EXPAND, is the x86_64 DS core; aarch64 builds linux/libretro-ds as its default, and this one
+# as the second DS core it can pick (see below).
+cmake -S linux/ds-core -B build/ds -DCMAKE_BUILD_TYPE=Release && cmake --build build/ds --target pokedaisy_ds_libretro
 mkdir -p build/cores
 cp build/gbc/pokedaisy_gbc_libretro.so build/gba/pokedaisy_gba_libretro.so build/ds/pokedaisy_ds_libretro.so build/cores/
 cmake -S linux -B linux/build -DCMAKE_BUILD_TYPE=Release -DPOCKET_TEST_CORES=$PWD/build/cores
@@ -48,7 +50,7 @@ the firmware's emulators' (`shared_save.h`), the raw battery
 save, read into the core when the game
 opens and written back (to a temporary file, then renamed) within two seconds of the game changing it and on quit.
 States are DATA/states/ROM.ss on the GB/GBC and DS cores and ROM.armgba.ss on the armGBA core: the two can't read each
-other's. The companion's STATES tab (the shared UI, on the GB and GBA cores) reads slot 0 from that file and slots 1-9
+other's. A DS game played on the second DS core keeps ROM.melon.ss instead, since neither DS core reads the other's. The companion's STATES tab (the shared UI, on the GB and GBA cores) reads slot 0 from that file and slots 1-9
 from ROM[.armgba].N.ss beside it, and writes a 120x80 `<state>.thumb` picture from the game's own frame for each save from the tab;
 UNDO SAVE and UNDO LOAD keep `<slot 0 state>.undosave` / `.undoload`, as the 3DS port does. The host's hotkeys and
 menu use slot 0 only. The companion's settings are the core's, in DATA/saves/pokedaisy/settings.ini (an older DATA/settings.ini is
@@ -135,6 +137,18 @@ The package carries the port's art for the firmware's game list (`cover.png`, `s
 draws the cover and marquee; the screenshot is the game list (the library) over made-up games with no covers, taken
 headless with `POCKET_WINDOW=640x480` and `--shot` (no real game's name or art).
 
+The package follows PortMaster's packaging rules (portmaster.games/contribute/porting/packaging/ and PortMaster-New's
+`AGENTS.md`): its wiki README is `linux/portmaster/README.md` (`pokedaisy/pokedaisy.md` once installed), every license
+sits flat in `pokedaisy/licenses/` as `LICENSE.<component>.txt`, and `PokeDaisy.sh` keeps to PortMaster's usual launcher
+(`pm_platform_helper`, `pm_finish`, the binary's run bit set again at start). `--portmaster-source` writes the same port
+the way PortMaster-New's repository keeps it, for a pull request there: a `pokedaisy/` folder holding `port.json`,
+`README.md`, `gameinfo.xml`, the pictures and `PokeDaisy.sh` (not executable, their convention) beside the port's own
+`pokedaisy/` folder, no zip.
+Copy it to `ports/pokedaisy/` in a PortMaster-New checkout and run their `python3 tools/build_release.py --do-check`
+(it needs `releases/manifest.json`, `ports.json` and `ports_status.json` from their latest release). They review a pull
+request only once the port has been tested in a thread of its own in their Discord's #testing-n-dev on AmberELEC,
+dArkOS, muOS, ROCKNIX (Libmali and Panfrost) and Knulli, at 640x480.
+
 ### dArkOS / ArkOS without the device
 
 `python3 linux/handheld/check.py --package pokedaisy-portmaster-aarch64.zip` runs a PortMaster package in arm64 Docker
@@ -170,13 +184,28 @@ cmake -S libretro/armgba -B build/gba-arm -DCMAKE_TOOLCHAIN_FILE=$PWD/libretro/a
 cmake --build build/gba-arm --target pokedaisy_gba_libretro
 cmake -S linux/libretro-ds -B build/ds-arm -DCMAKE_TOOLCHAIN_FILE=$PWD/linux/trimui-toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build build/ds-arm --target pokedaisy_ds_libretro
+# The second DS core: the same melonDS engine, for the host's DS CORE row (real EXPAND). C++20, so a newer GCC than the
+# TrimUI SDK's 8.3, and its zlib built for aarch64 here: the cross sysroot has none.
+cmake -S third_party/zlib -B build/zlib-arm -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+  -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+  -DCMAKE_INSTALL_PREFIX=$PWD/build/zlib-arm/prefix
+cmake --build build/zlib-arm -j2 && cmake --install build/zlib-arm
+cmake -S linux/ds-core -B build/ds-melon-arm -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++ \
+  -DZLIB_LIBRARY_RELEASE=$PWD/build/zlib-arm/prefix/lib/libz.a -DZLIB_INCLUDE_DIR=$PWD/build/zlib-arm/prefix/include \
+  "-DCMAKE_MODULE_LINKER_FLAGS=-static-libstdc++ -static-libgcc"
+cmake --build build/ds-melon-arm --target pokedaisy_ds_libretro
+cp build/ds-melon-arm/pokedaisy_ds_libretro.so build/ds-melon-arm/pokedaisy_ds_melonds_libretro.so
 python3 linux/package.py linux/build-arm/pokedaisy-linux /new/package-output --ds-engine dsperate \
-  --core build/gba-arm/pokedaisy_gba_libretro.so --core build/gbc-arm/pokedaisy_gbc_libretro.so --core build/ds-arm/pokedaisy_ds_libretro.so
+  --core build/gba-arm/pokedaisy_gba_libretro.so --core build/gbc-arm/pokedaisy_gbc_libretro.so --core build/ds-arm/pokedaisy_ds_libretro.so \
+  --core build/ds-melon-arm/pokedaisy_ds_melonds_libretro.so
 ```
 
 The aarch64 cores target glibc 2.33 (the Brick) and newer; the armGBA one on any aarch64 glibc from 2.17
-(`libretro/armgba/glibc_compat.*`). CI fails an aarch64 core that needs more than 2.33. The x86_64 program and its
-cores need glibc 2.35. Both packages' DS core is DSperate (`linux/ds-core` is the x86_64 melonDS one, not shipped yet).
+(`libretro/armgba/glibc_compat.*`). CI fails an aarch64 core that needs more than 2.33, the melonDS one aside: glibc 2.34
+folded libpthread into libc, it can't be built for 2.33, and a firmware without it plays on DSperate (the host falls back
+and says so). The x86_64 program and its cores need glibc 2.35; its DS core is the app's melonDS engine with EXPAND,
+while the aarch64 package's default is DSperate and its second core is melonDS.
 
 The package uses firmware-provided SDL2 and C libraries, with no replacement
 system libraries or root operations. The optional launch.sh sets fullscreen
@@ -199,8 +228,8 @@ the game list, saves a state, and checks that L2 opens the Companion. Unsupporte
 and EXPAND are the cores' and are tested there (`libretro/test/`, `libretro/armgba/README.md`).
 
 The workflow builds and tests x86_64 (Ubuntu 22.04, so the package needs glibc 2.35 at most) and AArch64 (the host
-under QEMU). Neither package carries Dolphin's GameCube core (players add it; `linux/fetch-dolphin.sh`
-fetches the pinned build for a package of your own: `package.py --core .../dolphin_libretro.so`). It uploads the packages with the cores, license notices and source revisions. No private ROM, save, capture or extracted artwork is included in commits or install artifacts.
+under QEMU). The x86_64 DS core is the app's melonDS engine and its package also gets Dolphin's pinned core; aarch64
+carries DSperate as its default and melonDS beside it. It uploads the packages with the cores, license notices and source revisions. No private ROM, save, capture or extracted artwork is included in commits or install artifacts.
 
 GPL-3.0, preserving Lidor Itzhari's attribution. Existing dependency/font notices
 are in NOTICE and the packaged licenses (mGBA, and armGBA and zlib for the GBA core). DS builds additionally use DSperate.
@@ -215,6 +244,10 @@ page (on or off, LOOK, SIZE and each part), as on the GB and GBA cores. MINIMAL 
 
 To bring over an existing DS battery save, copy its raw save data to `DATA/saves/<game>.nds.sav`, or to
 `DATA/saves/<game>.sav` (a save named without the ROM extension is found too), or pass its path with `--save`.
+
+A package that carries both DS cores shows `DS CORE` in a DS game's menu (`DSPERATE` or `MELONDS`): the choice is kept
+in `host.ini` (`ds_core=`) and the next DS game opens on it. Save states don't cross cores (melonDS's are
+`DATA/states/ROM.melon.ss`), and where the melonDS core can't load, the game opens on DSperate with a notice.
 
 The older opt-in DSperate experiment is still available with `-DPOCKET_DSPERATE=ON`. See
 [dsperate/README.md](dsperate/README.md) for that backend's build and save paths.

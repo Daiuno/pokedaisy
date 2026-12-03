@@ -179,6 +179,8 @@ enum class GuideId {
     MONOMYTH_V1_2,
     // Let's Go Pikachu and Eevee share their text and maps, not their wild Pokémon.
     LETS_GO,
+    // Pokémon FireRed & LeafGreen+: FireRed's bosses, its own maps.
+    FRLG_PLUS,
     // Quetzal Alpha 0.8.4: Hoenn alone (Alpha 9 added Johto and Kanto).
     QUETZAL_V084,
     GS_CHRONICLES,
@@ -206,8 +208,9 @@ fun guideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when
     // A Game Boy game: no GBA tables; its guide carries its own (GameGuide.world).
     GameKind.POLISHED_CRYSTAL -> GuideId.POLISHED_CRYSTAL
     GameKind.YELLOW -> GuideId.YELLOW
-    GameKind.RED -> GuideId.RED
-    GameKind.BLUE -> GuideId.BLUE
+    // Shin Pokémon Red runs as RED, but its trainers and wild Pokémon weren't checked against Red's: no guide.
+    GameKind.RED -> if (gen1Shin) null else GuideId.RED
+    GameKind.BLUE -> if (gen1Shin) null else GuideId.BLUE
     GameKind.GREEN_JP -> GuideId.GREEN
     GameKind.CRYSTAL -> GuideId.CRYSTAL
     GameKind.YELLOW_LEGACY -> GuideId.YELLOW_LEGACY
@@ -271,6 +274,7 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
     GuideId.TEAM_ROCKET -> GUIDE_TEAM_ROCKET
     GuideId.WISHES -> GUIDE_WISHES
     GuideId.CLOVER -> GUIDE_CLOVER
+    GuideId.FRLG_PLUS -> GUIDE_FRLG_PLUS
     GuideId.ELYSIUM -> GUIDE_ELYSIUM
     GuideId.DREAMSTONE -> GUIDE_DREAMSTONE
     GuideId.MONOMYTH, GuideId.MONOMYTH_V1_2 -> GUIDE_MONOMYTH

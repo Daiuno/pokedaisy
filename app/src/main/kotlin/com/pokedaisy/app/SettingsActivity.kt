@@ -760,6 +760,31 @@ class SettingsActivity : ComponentActivity() {
             .filter { it.isFile && it.name.matches(Regex("ss\\d+\\.png")) }
             .maxByOrNull { it.lastModified() }
 
+    private fun autoZoomLabel(m: AutoZoomMode): String = when (m) {
+        AutoZoomMode.PULL_IN -> tk("1x")
+        AutoZoomMode.KEEP -> tk("KEEP ZOOM")
+        AutoZoomMode.NO_EXPAND -> tk("NO EXPAND")
+    }
+
+    /** EXPAND's AUTO ZOOM IN for every game (the companion's SETTINGS FOR > THIS GAME overrides it). No game here, so
+     * KEEP ZOOM is always offered: at ZOOM 1x it does what 1x does (the companion leaves it out there). */
+    private fun companionAutoZoomRows(): List<SettingRow> {
+        if (prefs.gameAspect != com.pokedaisy.app.companion.GameAspect.WIDE) return emptyList()
+        val badge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.AUTO_ZOOM_SCREENS)
+        fun row(label: String, now: AutoZoomMode, set: (AutoZoomMode) -> Unit) = SettingRow(label, autoZoomLabel(now), labelBadge = badge) {
+            selector = Selector(label, AutoZoomMode.entries.map(::autoZoomLabel), autoZoomLabel(now)) { l ->
+                AutoZoomMode.entries.firstOrNull { autoZoomLabel(it) == l }?.let(set)
+                revision++
+            }
+        }
+        return listOf(
+            row(tk("AUTO ZOOM: TEXT / SIGNS"), prefs.expandZoomText) { prefs.expandZoomText = it },
+            row(tk("AUTO ZOOM: FULL MENUS"), prefs.expandZoomMenu) { prefs.expandZoomMenu = it },
+            row(tk("AUTO ZOOM: BATTLES"), prefs.expandZoomBattle) { prefs.expandZoomBattle = it },
+            row(tk("AUTO ZOOM: TITLE / OTHER"), prefs.expandZoomOther) { prefs.expandZoomOther = it },
+        )
+    }
+
     /** A pick-one list for a multi-choice setting; [options] are display labels. */
     private class Selector(
         val title: String,
@@ -1192,11 +1217,8 @@ class SettingsActivity : ComponentActivity() {
             SettingRow(tk("ASPECT"), aspectLabel(prefs.gameAspect),
                        badge = tk("BETA").takeIf { prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE }, subtitle = "Original shape, stretched, or more of the map") { aspectPicker = true },
             sideBarsRow(),
-            // EXPAND only: whether a conversation, sign, menu or picture over the field pulls the zoom in (battles always do).
-            SettingRow(tk("AUTO ZOOM IN"), onOff(prefs.expandZoomOnText)) {
-                prefs.expandZoomOnText = !prefs.expandZoomOnText
-                revision++
-            }.takeIf { prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE },
+            // EXPAND only: what text boxes, menus, battles and other screens do with the ZOOM step.
+            *companionAutoZoomRows().toTypedArray(),
             // EXPAND only: the game's menu screens wide too, or (off, the default) plain bars beside them.
             SettingRow(tk("EXPAND MENUS"), onOff(prefs.expandMenus), subtitle = "Off: plain bars beside the game's menus",
                        labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.EXPAND_MENUS)) {
@@ -1487,6 +1509,8 @@ class SettingsActivity : ComponentActivity() {
                 val choice = com.pokedaisy.app.companion.ui.AreaMapChoice
                 selector = Selector(tk("MAP OPENS ON"), modes.map { it.label }, choice.mode.label) { l -> choice.pick(modes.first { it.label == l }) }
             },
+            // Item balls and hidden items on the AREA map and the minimap (AreaMapChoice.items; OFF by default).
+            com.pokedaisy.app.companion.ui.mapItemsRow { revision++ },
             groupTitle(tk("CONTROLS")),
             SettingRow(tk("GAME BUTTONS"), null, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { screen = Screen.CONTROLS },
             SettingRow(tk("HOTKEYS"), onOff(prefs.hotkeysEnabled), opensPage = true, subtitle = "Button combos for states, FF and more") { screen = Screen.HOTKEYS },

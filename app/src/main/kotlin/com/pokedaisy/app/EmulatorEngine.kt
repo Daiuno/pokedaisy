@@ -1377,7 +1377,7 @@ class EmulatorEngine(
                     camera.flightZoom = scenicAirborne
                     camera.flying = flightState != MgbaCore.FLIGHT_IDLE
                     wideScene = MgbaCore.pkWideScene()
-                    val win = camera.frame(wideScene)
+                    val win = camera.frame(wideScene, inBattle = MgbaCore.pkWideInBattle(), inMenu = MgbaCore.pkWideInMenu())
                     if (win != null) MgbaCore.pkWideSetView(win.x, win.y, win.w, win.h)
                     else MgbaCore.pkWideSetView(0, 0, 0, 0)
                 } catch (t: Throwable) {
@@ -1597,6 +1597,8 @@ class EmulatorEngine(
                 MgbaCore.pkNdsCpuBoost(ndsCpuBoost)
                 // EXP SHARE (Gen 4 / 5): the native side marks the battle's party and patches FULL EXP's division.
                 MgbaCore.pkNdsExpShare(gameOptions.dsExpShareMode, gameOptions.expSharePartyMask)
+                // LEVEL CAP: the battle's EXP checks, patched natively while its code is loaded.
+                MgbaCore.pkNdsLevelCap(gameOptions.dsLevelCap)
                 // NO HMS NEEDED's hooks: pk_nds_call_hm_free_frame puts them in or takes them out after each frame.
                 MgbaCore.pkNdsHmFree(dsHmFree)
             }

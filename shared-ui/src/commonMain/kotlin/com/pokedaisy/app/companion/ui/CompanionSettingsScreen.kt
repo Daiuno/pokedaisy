@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
+import com.pokedaisy.app.AutoZoomMode
 import com.pokedaisy.app.companion.data.isGameBoyGame
 import com.pokedaisy.app.companion.SharedSetting
 import com.pokedaisy.app.companion.PerGameSettings
@@ -683,6 +684,44 @@ private fun setTabs(s: CompanionSettings, tabs: List<String>, changed: (List<Str
 // (BananaDS has EXPAND: only a core without it, DSperate, turns it off.)
 private fun wideOffOnDsperate(s: CompanionSettings): Boolean = s.dsCore != null && !DsCore.hasExpand(s.dsCoreRunning)
 
+private fun autoZoomLabel(m: AutoZoomMode): String = when (m) {
+    AutoZoomMode.PULL_IN -> tk("1x")
+    AutoZoomMode.KEEP -> tk("KEEP ZOOM")
+    AutoZoomMode.NO_EXPAND -> tk("NO EXPAND")
+}
+
+/** EXPAND's AUTO ZOOM IN per kind of screen. KEEP ZOOM is left out at 1x, where it and 1x are the same. A host without
+ * them ([CompanionSettings.autoZoomScreens] false: a DS game on Android) keeps the one ON / OFF row for text boxes. */
+private fun autoZoomRows(
+    s: CompanionSettings,
+    changed: () -> Unit,
+    select: (Selector) -> Unit,
+): List<SettingRow> {
+    if (s.gameAspect != GameAspect.WIDE) return emptyList()
+    if (!s.autoZoomScreens) return listOf(
+        SettingRow(tk("AUTO ZOOM IN"), if (s.expandZoomOnText) tk("ON") else tk("OFF"), setting = SharedSetting.AUTO_ZOOM_IN, labelBadge = s.pictureBadge) {
+            s.setExpandZoomOnText(!s.expandZoomOnText); changed()
+        },
+    )
+    val modes = AutoZoomMode.entries.filter { it != AutoZoomMode.KEEP || s.zoomLevel > 0 }
+    val badge = s.pictureBadge ?: NewFeatures.badge(NewFeatures.AUTO_ZOOM_SCREENS)
+    fun row(label: String, mode: AutoZoomMode, set: (AutoZoomMode) -> Unit): SettingRow {
+        val shown = if (mode == AutoZoomMode.KEEP && s.zoomLevel <= 0) AutoZoomMode.PULL_IN else mode
+        return SettingRow(label, autoZoomLabel(shown), setting = SharedSetting.AUTO_ZOOM_IN, labelBadge = badge) {
+            select(Selector(label, modes.map(::autoZoomLabel), autoZoomLabel(shown)) { l ->
+                modes.firstOrNull { autoZoomLabel(it) == l }?.let(set)
+                changed()
+            })
+        }
+    }
+    return listOf(
+        row(tk("AUTO ZOOM: TEXT / SIGNS"), s.autoZoomText, s::setAutoZoomText),
+        row(tk("AUTO ZOOM: FULL MENUS"), s.autoZoomMenu, s::setAutoZoomMenu),
+        row(tk("AUTO ZOOM: BATTLES"), s.autoZoomBattle, s::setAutoZoomBattle),
+        row(tk("AUTO ZOOM: TITLE / OTHER"), s.autoZoomOther, s::setAutoZoomOther),
+    )
+}
+
 /** WIDE on a game it doesn't know yet (it shows as ORIGINAL there). */
 private fun wideBadge(s: CompanionSettings, aspect: GameAspect): String? = when {
     aspect != GameAspect.WIDE -> null
@@ -998,7 +1037,8 @@ private fun homeRows(
                 else -> s.levelCapLevel?.let { tr("LV {0}", it) } ?: tk("ON")
             }, setting = SharedSetting.LEVEL_CAP,
             enabled = s.levelCapSupported, labelBadge = s.gameplayModifiersBadge ?: NewFeatures.badge(NewFeatures.LEVEL_CAP),
-            subtitle = "Stops at the next boss's top level",
+            subtitle = melonDsOnly(s, SharedSetting.LEVEL_CAP, "Stops at the next boss's top level"),
+            alwaysSubtitle = SharedSetting.LEVEL_CAP in s.dsMelonDsOnly,
         ) {
             if (s.levelCapSupported) { s.setLevelCap(!s.levelCap); changed() }
         },
@@ -1150,9 +1190,8 @@ private fun homeRows(
                 })
             }
         },
-        // EXPAND only: whether a conversation, sign, menu or picture over the field pulls the zoom in (battles always do).
-        SettingRow(tk("AUTO ZOOM IN"), onOff(s.expandZoomOnText), setting = SharedSetting.AUTO_ZOOM_IN, labelBadge = s.pictureBadge) { s.setExpandZoomOnText(!s.expandZoomOnText); changed() }
-            .takeIf { s.gameAspect == GameAspect.WIDE },
+        // EXPAND only: what text boxes, menus, battles and other screens do with the player's ZOOM step.
+        *autoZoomRows(s, changed, select).toTypedArray(),
         // EXPAND only: the game's menu screens wide too, or (off, the default) plain bars beside them.
         SettingRow(tk("EXPAND MENUS"), onOff(s.expandMenus), subtitle = "Off: plain bars beside the game's menus",
             labelBadge = NewFeatures.badge(NewFeatures.EXPAND_MENUS)) { s.setExpandMenus(!s.expandMenus); changed() }
@@ -1405,6 +1444,8 @@ private fun homeRows(
             val modes = MapOpensOn.entries
             select(Selector(tk("MAP OPENS ON"), modes.map { it.label }, AreaMapChoice.mode.label) { l -> AreaMapChoice.pick(modes.first { it.label == l }) })
         },
+        // Item balls and hidden items on the AREA map and the minimap (AreaMapChoice.items, kept by the app; OFF by default).
+        mapItemsRow { changed() },
         // HOME's cards and shortcuts (docs/plans/companion-home.md).
         SettingRow(
             tk("HOME TAB"), tr("{0} CARDS", com.pokedaisy.app.companion.HomeTab.cards(s.homeCards).size), opensPage = true,
@@ -1499,7 +1540,7 @@ internal fun coopRows(
             com.pokedaisy.app.companion.coop.CoopOffReason.NOT_PAIRED ->
                 if (s.coopSettingsInLibrary) setup else "Pair it on the top screen: CO-OP"
             com.pokedaisy.app.companion.coop.CoopOffReason.CHEATS_ON -> "Turn cheats off to play together"
-            com.pokedaisy.app.companion.coop.CoopOffReason.NOT_EMERALD -> "Co-op needs English Pokémon Emerald."
+            com.pokedaisy.app.companion.coop.CoopOffReason.NOT_EMERALD -> "Co-op needs Pokémon Emerald in English or German."
             else -> null
         }
         is com.pokedaisy.app.companion.coop.CoopState.Disconnected -> when (state.reason) {

@@ -340,6 +340,14 @@ kotlin = 'Long'
 type = 'long'
 default = 0
 
+# WILD ENCOUNTERS where the game has no switch byte: its StandardWildEncounter, whose first
+# instructions the app patches to `movs r0, #0; bx lr` (no encounter) while encounters are OFF,
+# only where the ROM holds WildEncounters.Gate.EXPECT; 0 = none known.
+[field.wildGate]
+kotlin = 'Long'
+type = 'long'
+default = 0
+
 # sMonSummaryScreen (pokemon_summary_screen.c): the pointer to the summary screen's state; its mode / newMove tell the
 # game's SELECT_MOVE (learn a move, forget one) screen apart. 0 = not mapped for this game.
 [field.summaryScreen]
@@ -383,6 +391,14 @@ default = 3
 kotlin = 'Long'
 type = 'long'
 default = 0
+
+# sMonSummaryScreen is FireRed / LeafGreen's struct PokemonSummaryScreenData (pokefirered's own layout, not Emerald's):
+# mode 2 on page 3 is the select-move page, the move being learned is its moveIds[4], sLastViewedMonIndex sits 0x2C past
+# the pointer (NativeReader's FRLG_SUMMARY_*). The summaryModeOff / CurMonOff / NewMoveOff / SelectMode above are unused then.
+[field.summaryFireRed]
+kotlin = 'Boolean'
+type = 'bool'
+default = false
 
 # Where SaveBlock1 keeps a PARTY MENU option that changes the battle party menu's shape (SoulGold's byte: 0 = its
 # own one-column list, 1 = BW, 2 = HGSS, both a two-column grid - BattleInputController.SwitchAddrs.gridOption);

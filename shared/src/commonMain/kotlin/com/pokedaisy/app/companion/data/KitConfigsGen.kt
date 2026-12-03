@@ -149,6 +149,7 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         itemDescs = t.itemDescsOrNull("itemDescs", b.itemDescs, null),
         eggSpecies = t.int("eggSpecies", b.eggSpecies, ::kitRefNativeConfigEggSpecies),
         partyMenu = t.long("partyMenu", b.partyMenu, null),
+        wildGate = t.long("wildGate", b.wildGate, null),
         summaryScreen = t.long("summaryScreen", b.summaryScreen, null),
         moveToLearn = t.long("moveToLearn", b.moveToLearn, null),
         summaryModeOff = t.long("summaryModeOff", b.summaryModeOff, null),
@@ -156,6 +157,7 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         summaryNewMoveOff = t.long("summaryNewMoveOff", b.summaryNewMoveOff, null),
         summarySelectMode = t.int("summarySelectMode", b.summarySelectMode, null),
         summaryMainCb = t.long("summaryMainCb", b.summaryMainCb, null),
+        summaryFireRed = t.bool("summaryFireRed", b.summaryFireRed, null),
         partyMenuStyleOff = t.int("partyMenuStyleOff", b.partyMenuStyleOff, null),
         fieldItems = t.ref("fieldItems", b.fieldItems, true, ::kitRefNativeConfigFieldItems),
         levelUpAll = t.ref("levelUpAll", b.levelUpAll, true, ::kitRefNativeConfigLevelUpAll),
@@ -250,6 +252,8 @@ internal fun kitBuildGuideTables(t: KitNode, base: GuideTables?): GuideTables {
         trainerMon = t.record("trainerMon", b.trainerMon, true, null) { node, base, current -> kitBuildTrainerMonLayout(node, base?.let { kitBaseTrainerMonLayout(it) } ?: current) },
         trainerMonStrides = t.ref("trainerMonStrides", b.trainerMonStrides, true, ::kitRefGuideTablesTrainerMonStrides),
         trainerMonHeader = t.int("trainerMonHeader", b.trainerMonHeader, null),
+        trainerItemMovesOff = t.int("trainerItemMovesOff", b.trainerItemMovesOff, null),
+        trainerUnreadFlags = t.int("trainerUnreadFlags", b.trainerUnreadFlags, null),
         wildSets = t.int("wildSets", b.wildSets, null),
         wildSet = t.int("wildSet", b.wildSet, null),
         landSlots = t.int("landSlots", b.landSlots, null),
@@ -493,12 +497,14 @@ private fun kitRefNativeConfigBagPocketOrder(name: String): List<Int> = when (na
     "DREAMSTONE_BAG_POCKET_ORDER" -> DREAMSTONE_BAG_POCKET_ORDER
     "EMERALD_BAG_POCKET_ORDER" -> EMERALD_BAG_POCKET_ORDER
     "FIRERED_BAG_POCKET_ORDER" -> FIRERED_BAG_POCKET_ORDER
+    "FRLG_PLUS_BAG_POCKET_ORDER" -> FRLG_PLUS_BAG_POCKET_ORDER
     "GEN3_EVOLVED_BAG_POCKET_ORDER" -> GEN3_EVOLVED_BAG_POCKET_ORDER
     "HNS_BAG_POCKET_ORDER" -> HNS_BAG_POCKET_ORDER
     "IMPERIUM_BAG_POCKET_ORDER" -> IMPERIUM_BAG_POCKET_ORDER
     "LAZARUS_BAG_POCKET_ORDER" -> LAZARUS_BAG_POCKET_ORDER
     "MARIOMON_BAG_POCKET_ORDER" -> MARIOMON_BAG_POCKET_ORDER
     "MONOMYTH_BAG_POCKET_ORDER" -> MONOMYTH_BAG_POCKET_ORDER
+    "PISCES_BAG_POCKET_ORDER" -> PISCES_BAG_POCKET_ORDER
     "QUETZAL_V084_BAG_POCKET_ORDER" -> QUETZAL_V084_BAG_POCKET_ORDER
     "ROGUE_BAG_POCKET_ORDER" -> ROGUE_BAG_POCKET_ORDER
     "ROWE_BAG_POCKET_ORDER" -> ROWE_BAG_POCKET_ORDER
@@ -566,8 +572,10 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_EMERALD_SEAGLASS" -> POKEDEX_EMERALD_SEAGLASS
     "POKEDEX_EPSILON_EMERALD" -> POKEDEX_EPSILON_EMERALD
     "POKEDEX_EPSILON_EMERALD_V1_0_3" -> POKEDEX_EPSILON_EMERALD_V1_0_3
+    "POKEDEX_EPSILON_EMERALD_V1_0_4" -> POKEDEX_EPSILON_EMERALD_V1_0_4
     "POKEDEX_FIRERED_REV0" -> POKEDEX_FIRERED_REV0
     "POKEDEX_FIRERED_REV1" -> POKEDEX_FIRERED_REV1
+    "POKEDEX_FRLG_PLUS" -> POKEDEX_FRLG_PLUS
     "POKEDEX_GAIA" -> POKEDEX_GAIA
     "POKEDEX_GS_CHRONICLES" -> POKEDEX_GS_CHRONICLES
     "POKEDEX_HEART_AND_SOUL" -> POKEDEX_HEART_AND_SOUL
@@ -639,8 +647,10 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
     "GUIDE_TABLES_EMERALD_LEGACY" -> GUIDE_TABLES_EMERALD_LEGACY
     "GUIDE_TABLES_EPSILON_EMERALD" -> GUIDE_TABLES_EPSILON_EMERALD
     "GUIDE_TABLES_EPSILON_EMERALD_V1_0_3" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_3
+    "GUIDE_TABLES_EPSILON_EMERALD_V1_0_4" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_4
     "GUIDE_TABLES_FIRERED_REV0" -> GUIDE_TABLES_FIRERED_REV0
     "GUIDE_TABLES_FIRERED_REV1" -> GUIDE_TABLES_FIRERED_REV1
+    "GUIDE_TABLES_FRLG_PLUS" -> GUIDE_TABLES_FRLG_PLUS
     "GUIDE_TABLES_GAIA" -> GUIDE_TABLES_GAIA
     "GUIDE_TABLES_GLAZED" -> GUIDE_TABLES_GLAZED
     "GUIDE_TABLES_GS_CHRONICLES" -> GUIDE_TABLES_GS_CHRONICLES
@@ -701,6 +711,7 @@ private fun kitRefNativeConfigFieldItems(name: String): FieldItemFns? = when (na
     "FIELD_ITEMS_EMERALD" -> FIELD_ITEMS_EMERALD
     "FIELD_ITEMS_EPSILON_EMERALD" -> FIELD_ITEMS_EPSILON_EMERALD
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_3" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_3
+    "FIELD_ITEMS_EPSILON_EMERALD_V1_0_4" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_4
     "FIELD_ITEMS_FIRERED_REV1" -> FIELD_ITEMS_FIRERED_REV1
     "FIELD_ITEMS_LEAFGREEN_REV0" -> FIELD_ITEMS_LEAFGREEN_REV0
     "FIELD_ITEMS_LEAFGREEN_REV1" -> FIELD_ITEMS_LEAFGREEN_REV1
@@ -889,6 +900,7 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "itemDescs" -> c.itemDescs
     "eggSpecies" -> c.eggSpecies
     "partyMenu" -> c.partyMenu
+    "wildGate" -> c.wildGate
     "summaryScreen" -> c.summaryScreen
     "moveToLearn" -> c.moveToLearn
     "summaryModeOff" -> c.summaryModeOff
@@ -896,6 +908,7 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "summaryNewMoveOff" -> c.summaryNewMoveOff
     "summarySelectMode" -> c.summarySelectMode
     "summaryMainCb" -> c.summaryMainCb
+    "summaryFireRed" -> c.summaryFireRed
     "partyMenuStyleOff" -> c.partyMenuStyleOff
     "fieldItems" -> c.fieldItems
     "levelUpAll" -> c.levelUpAll

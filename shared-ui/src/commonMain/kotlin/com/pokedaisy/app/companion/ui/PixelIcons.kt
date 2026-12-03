@@ -103,6 +103,26 @@ object PixelIcons {
         "0000011111100000",
     )
 
+    /** A house: HOME, the first chip on the companion's tab bar (back to PARTY). */
+    val home = listOf(
+        "................",
+        ".......11.......",
+        "......1111......",
+        ".....111111.....",
+        "....11111111....",
+        "...1111111111...",
+        "..111111111111..",
+        ".11111111111111.",
+        "1111111111111111",
+        "...1111111111...",
+        "...1110000111...",
+        "...1110000111...",
+        "...1110000111...",
+        "...1110000111...",
+        "...1111111111...",
+        "................",
+    )
+
     val arrowDown = arrowUp.reversed()
 
     /** The DS-style "return" U-turn arrow. */
@@ -251,6 +271,28 @@ object PixelIcons {
         "..111..",
         "...1...",
         "...1...",
+    )
+
+    /** The AREA map's item ball marker: a round disc. 'K' outline, 'F' fill, 'H' glint (drawn by AreaMapView, not [PixelIcon]). */
+    val itemBall = listOf(
+        "..KKK..",
+        ".KFFFK.",
+        "KFHFFFK",
+        "KFFFFFK",
+        "KFFFFFK",
+        ".KFFFK.",
+        "..KKK..",
+    )
+
+    /** The AREA map's hidden item marker: a diamond, same letters as [itemBall]. */
+    val hiddenItem = listOf(
+        "...K...",
+        "..KFK..",
+        ".KFHFK.",
+        "KFFFFFK",
+        ".KFFFK.",
+        "..KFK..",
+        "...K...",
     )
 
     /** A clock face at ten past: the library's RECENT view. [star]'s size. */

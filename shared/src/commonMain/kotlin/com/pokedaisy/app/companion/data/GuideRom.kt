@@ -47,6 +47,11 @@ data class GuideTables(
      * Null = vanilla's 8 / 16. */
     val trainerMonStrides: List<Int>? = null,
     val trainerMonHeader: Int = 0,
+    /** Where a held-item, custom-moves struct's moves start: vanilla's +8; FireRed & LeafGreen+'s +10 (an ability byte
+     * after the item). */
+    val trainerItemMovesOff: Int = 8,
+    /** Party-flag bits whose structs aren't read (FireRed & LeafGreen+'s EV parties, bit 2): such a team reads empty. */
+    val trainerUnreadFlags: Int = 0,
     /** WildPokemonHeader: expansion keeps one set of four tables per time of day. */
     val wildSets: Int = 1,
     /** Which set HERE shows (expansion's TIME_DAY); a missing table falls back to the others. */
@@ -503,6 +508,7 @@ object GuideRomSource {
                     )
                 }
             }
+            if (flags and t.trainerUnreadFlags != 0) return@runCatching emptyList()
             val custom = flags and TRAINER_PARTY_CUSTOM_MOVESET != 0
             val item = flags and TRAINER_PARTY_HELD_ITEM != 0
             // {u16 iv, u8 lvl, pad, u16 species, [u16 item], [u16 moves[4]]}, padded to 8 / 16 bytes.
@@ -512,7 +518,7 @@ object GuideRomSource {
                 val o = i * stride + t.trainerMonHeader
                 val species = u16le(raw, o + 4)
                 val level = raw[o + 2].toInt() and 0xFF
-                val movesOff = if (item) o + 8 else o + 6
+                val movesOff = if (item) o + t.trainerItemMovesOff else o + 6
                 TrainerMon(
                     species, level,
                     heldItem = if (item) u16le(raw, o + 6) else 0,
@@ -1063,6 +1069,21 @@ val GUIDE_TABLES_CLOVER = GUIDE_TABLES_ULTRA_VIOLET.copy(
     probeName = "Terry",
 )
 
+/** Pokémon FireRed & LeafGreen+ v1.5.1: rev 0's tables moved (gTrainers found by BROCK's and MISTY's records, 25 code sites
+ * point at it; learnsets, gWildMonHeaders and gMapGroups by their code sites). Its held-item, custom-moves party struct has an
+ * ability byte before the moves (20 bytes, moves at +10: LORELEI's ICE BEAM / SURF / HAIL / SAFEGUARD read so); its EV
+ * parties (flag 4, the gym leaders' Challenge rematches) aren't read. */
+val GUIDE_TABLES_FRLG_PLUS = GUIDE_TABLES_FIRERED_REV0.copy(
+    trainers = 0x08264C1CL,
+    trainerMonStrides = listOf(8, 16, 8, 20),
+    trainerItemMovesOff = 10,
+    trainerUnreadFlags = 4,
+    learnsets = 0x08288C50L,
+    wildHeaders = 0x08452548L,
+    guide = GuideId.FRLG_PLUS,
+    mapGroups = 0x083A716CL,
+)
+
 /** Pokémon Ash Gray: rev 0's gTrainers / learnsets, its own gWildMonHeaders and gMapGroups (all their literal-pool words). */
 val GUIDE_TABLES_ASH_GRAY = GUIDE_TABLES_ULTRA_VIOLET.copy(
     wildHeaders = 0x088CD1F8L,
@@ -1123,6 +1144,14 @@ val GUIDE_TABLES_EPSILON_EMERALD_V1_0_3 = GUIDE_TABLES_EPSILON_EMERALD.copy(
     trainers = 0x08BFACA4L,
     wildHeaders = 0x08FB4284L,
     mapGroups = 0x08E2A1E4L,
+)
+
+/** Epsilon Emerald v1.0.4: v1.0.3's, moved (gTrainers +0x1DA8, gWildMonHeaders +0x5288, gMapGroups +0x1DE0: found through the
+ * live gMapHeader's record and its group's table). */
+val GUIDE_TABLES_EPSILON_EMERALD_V1_0_4 = GUIDE_TABLES_EPSILON_EMERALD.copy(
+    trainers = 0x08BFCA4CL,
+    wildHeaders = 0x08FB950CL,
+    mapGroups = 0x08E2BFC4L,
 )
 
 /**

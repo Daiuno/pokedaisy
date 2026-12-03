@@ -19,7 +19,8 @@ together. You pair first, the link between your devices stays alive, and then th
 
 ## What you need
 
-- Pokémon Emerald (English) on both devices, and the same ROM on both.
+- Pokémon Emerald on both devices, the same ROM on both: English, or German (Pokémon Smaragd-Edition). With the German
+  game you see each other, but battling together and `PLAY TOGETHER ONLY` need the English game for now.
 - A save you have saved in the game at least once.
 - Both devices on the internet. The same Wi-Fi is not required.
 - No cheats loaded. The link stays off while any cheat is on. Once the link is on, switching a cheat on is refused with a notice.
@@ -105,7 +106,7 @@ The companion's SETTINGS has a `LINK` row that tells you where the link stands.
 | `NOT PAIRED` | This save has no partner. Pair it first. |
 | `NOT RECOGNISED` | Your partner's device didn't accept you, for example after they unpaired. Pair again. |
 | `CHEATS ON` | Turn every cheat off to use the link. |
-| `NOT EMERALD` | The game running isn't English Emerald. |
+| `NOT EMERALD` | The game running isn't English or German Emerald. |
 
 ## When pairing fails
 

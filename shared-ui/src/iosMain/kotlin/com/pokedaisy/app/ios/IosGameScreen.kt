@@ -386,7 +386,13 @@ internal class IosGameScreen(
         game?.stretch = if (nds) (dsStageOn && dsFill && pictureAspect == GameAspect.STRETCH && dsEffectiveLayout.floats) else stretched
         game?.pictureEffects = com.pokedaisy.app.companion.MetalScreenEffects.picture(prefs.screenFilter, prefs.gridStrength, prefs.gbaColors, prefs.unlitScreen)
             .copy(smoothing = IosSmoothing.program(prefs.smoothing))
-        game?.camera?.let { it.lookAround = prefs.lookAround; it.zoomOnText = prefs.expandZoomOnText }
+        game?.camera?.let {
+            it.lookAround = prefs.lookAround
+            it.autoZoomText = prefs.expandZoomText
+            it.autoZoomMenu = prefs.expandZoomMenu
+            it.autoZoomBattle = prefs.expandZoomBattle
+            it.autoZoomOther = prefs.expandZoomOther
+        }
     }
     private val aspect = if (nds) DsLayouts.ASPECT else if (gameBoy) 160f / 144 else 1.5f
     private var frames by mutableStateOf<GameScreenFrames?>(null)

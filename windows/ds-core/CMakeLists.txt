@@ -13,12 +13,20 @@ get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 get_filename_component(MELONDS_DIR "${ROOT}/third_party/melonds" ABSOLUTE)
 set(APP ${ROOT}/shared/src/commonMain/cpp/nds)
 
-# melonDS's core library alone: no Qt frontend, no OpenGL, no GDB stub.
+# melonDS's core library alone: no Qt frontend, no GDB stub. Its OpenGL renderer is in (DS RESOLUTION): the context is
+# our own WGL one (pk_nds_gl_win.cpp), not a frontend's.
 set(BUILD_QT_SDL OFF CACHE BOOL "" FORCE)
-set(ENABLE_OGLRENDERER OFF CACHE BOOL "" FORCE)
+set(ENABLE_OGLRENDERER ON CACHE BOOL "" FORCE)
 set(ENABLE_GDBSTUB OFF CACHE BOOL "" FORCE)
+# No LTO across melonDS's core: with the GL renderer in, one LTO partition's assembly ran the toolchain out of memory
+# (a silent as.exe failure), and the DLL is loaded once.
+set(ENABLE_LTO_RELEASE OFF CACHE BOOL "" FORCE)
 include("${ROOT}/third_party/patches/apply_melonds_patch.cmake")
 add_subdirectory("${MELONDS_DIR}" melonds EXCLUDE_FROM_ALL)
+# melonDS's GL sources include "frontend/glad/glad.h" relative to src/ (its Qt frontend normally sets this up): with no
+# frontend here, core gets the path and the header itself.
+target_include_directories(core PUBLIC "${MELONDS_DIR}/src")
+target_compile_definitions(core PUBLIC MELONDS_GL_HEADER=\"frontend/glad/glad.h\")
 
 find_package(ZLIB REQUIRED)
 
@@ -56,6 +64,8 @@ file(GLOB PD_APP_CORE CONFIGURE_DEPENDS ${ROOT}/3ds/core/*.c)
 add_library(pd_ds_presentation STATIC
     ${ROOT}/linux/libretro-ds/companion_ui.cpp
     ${ROOT}/linux/libretro-ds/layout.cpp
+    ${ROOT}/linux/libretro-ds/battle_strip.cpp
+    ${ROOT}/linux/libretro-ds/battle_style.cpp
     ${PD_APP_CORE}
     ${ROOT}/linux/hud.c
     ${ROOT}/linux/quick_menu.c
@@ -74,10 +84,18 @@ target_include_directories(pd_ds_presentation PUBLIC
     ${ROOT}/third_party/armgba/libretro/deps/libretro-common/include)
 set_target_properties(pd_ds_presentation PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+set(PD_DS_GL_SOURCES ${MELONDS_DIR}/src/frontend/glad/glad.c)
+if(WIN32)
+    list(APPEND PD_DS_GL_SOURCES pk_nds_gl_win.cpp)
+else()
+    # The Windows WGL context has no meaning here; the Linux host uses the software renderer.
+    list(APPEND PD_DS_GL_SOURCES pk_nds_gl_stub.cpp)
+endif()
+
 add_library(pokedaisy_ds_libretro MODULE
     pd_ds_core.cpp
     pd_ds_overlay.cpp
-    pk_nds_gl_stub.cpp
+    ${PD_DS_GL_SOURCES}
     ${APP}/pk_nds.cpp
     ${APP}/pk_nds_platform.cpp
     ${APP}/pk_nds_field_gpu.cpp
@@ -97,7 +115,15 @@ target_include_directories(pokedaisy_ds_libretro PRIVATE
     ${ROOT}/third_party/dsperate-lr/include                   # libretro.h
     ${ROOT}/third_party/armgba/libretro/deps/libretro-common/include)
 target_link_libraries(pokedaisy_ds_libretro PRIVATE core pd_ds_presentation ZLIB::ZLIB)
+if(WIN32)
+    target_link_libraries(pokedaisy_ds_libretro PRIVATE opengl32)
+endif()
 set_target_properties(pokedaisy_ds_libretro PROPERTIES PREFIX "" OUTPUT_NAME "pokedaisy_ds_libretro")
+if(UNIX AND NOT APPLE)
+    # Every libretro entry point, and nothing else (libretro/test/check_exports.sh): the engine's and the presentation's
+    # symbols stay inside the core.
+    target_link_options(pokedaisy_ds_libretro PRIVATE -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/pd_ds_link.T)
+endif()
 
 if(WIN32)
     # android/log.h and the Windows stand-ins for the POSIX calls the app's engine sources use.

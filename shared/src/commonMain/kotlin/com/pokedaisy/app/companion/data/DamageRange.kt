@@ -13,9 +13,17 @@ data class DamageRange(
     val minPct: Int, val maxPct: Int,
     /** Even the lowest roll takes all the HP the foe has left. */
     val knocksOut: Boolean,
+    /** Only a high roll does: the highest takes all the HP left, the lowest doesn't. */
+    val mayKnockOut: Boolean = false,
 ) {
-    /** "40-47%"; just "KO" when even the lowest roll finishes the foe (the range says no more then). */
-    val label: String get() = if (knocksOut) "KO" else if (minPct == maxPct) "$minPct%" else "$minPct-$maxPct%"
+    /** "40-47%"; just "KO" when even the lowest roll finishes the foe (the range says no more then), "KO?" when only a
+     *  high roll does. */
+    val label: String get() = when {
+        knocksOut -> "KO"
+        mayKnockOut -> "KO?"
+        minPct == maxPct -> "$minPct%"
+        else -> "$minPct-$maxPct%"
+    }
 }
 
 fun damageRange(attacker: MonView, defender: MonView, mv: MoveView): DamageRange? {
@@ -38,6 +46,7 @@ fun damageRange(attacker: MonView, defender: MonView, mv: MoveView): DamageRange
     return DamageRange(
         (min * 100 / hp).toInt(), ((max * 100 + hp - 1) / hp).toInt(),
         knocksOut = defender.hp in 1..min,
+        mayKnockOut = defender.hp > min && defender.hp <= max,
     )
 }
 

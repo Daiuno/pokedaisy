@@ -7,6 +7,7 @@ import kotlinx.serialization.json.*
 import com.pokedaisy.app.companion.DS_RESOLUTION_MAX
 import com.pokedaisy.app.companion.FfMode
 import com.pokedaisy.app.companion.GameAspect
+import com.pokedaisy.app.AutoZoomMode
 import com.pokedaisy.app.companion.GridStrength
 import com.pokedaisy.app.companion.ScreenFilter
 import com.pokedaisy.app.companion.Smoothing
@@ -277,6 +278,11 @@ class Prefs(
     var mapOpensOn: Int
         get() = p.getInt("map_opens_on", 0)
         set(v) = p.edit().putInt("map_opens_on", v).apply()
+
+    /** SETTINGS > MAP ITEMS (both screens, AreaMapChoice.items): item balls and hidden items on the AREA map; off by default. */
+    var mapItems: Boolean
+        get() = p.getBoolean("map_items", false)
+        set(v) = p.edit().putBoolean("map_items", v).apply()
 
     /** The MAP tab's AREA map zoom (AreaMapChoice.zoom): the game's pixels times this, 0 = fitted to the tab. */
     var areaMapZoom: Float
@@ -748,11 +754,32 @@ class Prefs(
         get() = com.pokedaisy.app.companion.DsLayout.of(p.getInt("ds_layout", 0))
         set(v) = p.edit().putInt("ds_layout", v.id).apply()
 
-    /** EXPAND > AUTO ZOOM IN: whether a conversation, a sign, a menu or a picture over the field pulls the zoomed-out
-     * view in to 1x (battles always do). On by default. */
+    /** EXPAND > AUTO ZOOM IN, per kind of screen: what the view does when that kind is up. A file from before the
+     * per-screen rows keeps its old ON/OFF as TEXT's PULL_IN / KEEP; other screens pull in, as they always did. */
+    var expandZoomText: AutoZoomMode
+        get() {
+            val stored = p.getInt("expand_zoom_text", -1)
+            return when {
+                stored >= 0 -> AutoZoomMode.of(stored)
+                p.getBoolean("expand_zoom_on_text", true) -> AutoZoomMode.PULL_IN
+                else -> AutoZoomMode.KEEP
+            }
+        }
+        set(v) = p.edit().putInt("expand_zoom_text", v.id).apply()
+    var expandZoomMenu: AutoZoomMode
+        get() = AutoZoomMode.of(p.getInt("expand_zoom_menu", AutoZoomMode.PULL_IN.id))
+        set(v) = p.edit().putInt("expand_zoom_menu", v.id).apply()
+    var expandZoomBattle: AutoZoomMode
+        get() = AutoZoomMode.of(p.getInt("expand_zoom_battle", AutoZoomMode.PULL_IN.id))
+        set(v) = p.edit().putInt("expand_zoom_battle", v.id).apply()
+    var expandZoomOther: AutoZoomMode
+        get() = AutoZoomMode.of(p.getInt("expand_zoom_other", AutoZoomMode.PULL_IN.id))
+        set(v) = p.edit().putInt("expand_zoom_other", v.id).apply()
+
+    /** The old one-row AUTO ZOOM IN: TEXT's PULL_IN / KEEP. Kept for the top screen's Settings and old files. */
     var expandZoomOnText: Boolean
-        get() = p.getBoolean("expand_zoom_on_text", true)
-        set(v) = p.edit().putBoolean("expand_zoom_on_text", v).apply()
+        get() = expandZoomText != AutoZoomMode.KEEP
+        set(v) { expandZoomText = if (v) AutoZoomMode.PULL_IN else AutoZoomMode.KEEP }
 
     /** EXPAND > EXPAND MENUS: a GBA game's menu screens (the bag, the Pokedex, the trainer card) wide too, their back
      * layer carried on past the frame. Off by default: plain black bars beside them (players found the carried-on edges

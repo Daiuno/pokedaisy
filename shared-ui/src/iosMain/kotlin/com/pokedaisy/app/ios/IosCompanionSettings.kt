@@ -5,6 +5,7 @@ import com.pokedaisy.app.companion.SharedSetting
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.pokedaisy.app.AutoZoomMode
 import com.pokedaisy.app.GbaControls
 import com.pokedaisy.app.Hotkeys
 import com.pokedaisy.app.companion.CompanionSettings
@@ -293,6 +294,7 @@ internal class IosCompanionSettings(
     override val autoRunBuiltIn get() = hasRunningGame && activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
     override val runIndoorsSupported get() = !nds && fieldReadable && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode.orEmpty())
     override val wildEncountersSupported get() = fieldReadable && options()?.wildFlagFound == true ||
+        options()?.wildGateFound == true ||
         playback()?.gameBoyFields?.available == true || (nds && fieldReadable)
     override val fieldOptionsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(
         if (playback()?.gameBoyFields?.available == true) com.pokedaisy.app.companion.NewFeatures.IOS_GB_ENCOUNTERS
@@ -576,6 +578,14 @@ internal class IosCompanionSettings(
     override fun setLookAround(on: Boolean) { prefs.lookAround = on; gameScreen()?.refreshPicture() }
     override val expandZoomOnText get() = prefs.expandZoomOnText
     override fun setExpandZoomOnText(on: Boolean) { prefs.expandZoomOnText = on; gameScreen()?.refreshPicture() }
+    override val autoZoomText get() = prefs.expandZoomText
+    override val autoZoomMenu get() = prefs.expandZoomMenu
+    override val autoZoomBattle get() = prefs.expandZoomBattle
+    override val autoZoomOther get() = prefs.expandZoomOther
+    override fun setAutoZoomText(v: AutoZoomMode) { prefs.expandZoomText = v; gameScreen()?.refreshPicture() }
+    override fun setAutoZoomMenu(v: AutoZoomMode) { prefs.expandZoomMenu = v; gameScreen()?.refreshPicture() }
+    override fun setAutoZoomBattle(v: AutoZoomMode) { prefs.expandZoomBattle = v; gameScreen()?.refreshPicture() }
+    override fun setAutoZoomOther(v: AutoZoomMode) { prefs.expandZoomOther = v; gameScreen()?.refreshPicture() }
     override val overlayChoices get() = IosOverlays.choices.map { (choice, label) -> choice.key to label }
     override val overlay get() = prefs.overlay
     override val overlayRevision get() = IosOverlays.revision

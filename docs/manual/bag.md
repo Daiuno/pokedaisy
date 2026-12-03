@@ -34,7 +34,7 @@ Under the description, `FOUND IN` names where in the game the item lies around, 
 
 Descriptions are read from your own ROM, in your game's words and language. That means a hack's changed items describe themselves correctly. If an item has no text here, the game's description couldn't be found in that ROM. In Gold, Silver, Crystal, Crystal Legacy, Crystal Clear, Prism and Polished Crystal a TM shows the description of the move it teaches, as those games' own TM pocket does.
 
-In the Game Boy games (Red, Blue, Yellow, Gold, Silver, Crystal and the hacks on them) each TM and HM in the list shows the move it teaches after its number, as the game's own bag does, so you can tell them apart without opening each one.
+In the Game Boy games (Red, Blue, Yellow, Gold, Silver, Crystal and the hacks on them) each TM and HM in the list shows the move it teaches after its number, as the game's own bag does, so you can tell them apart without opening each one. So do Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 on the DS (not the hacks on them).
 
 ## Favorites
 
@@ -60,7 +60,7 @@ Under the icons, a line names the best fit and, if its moves are full, which mov
 `BEST` and the forget suggestion follow `BATTLE HINTS` in SETTINGS: with hints off you still see who's `ABLE`, without the recommendation.
 
 > [!NOTE]
-> The TM party row works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (the original games) so far.
+> The TM party row works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (the original games), and on the DS in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 (every language, not the hacks on them).
 
 ## Teaching a TM or HM
 
@@ -87,7 +87,7 @@ Turn on `AUTO REFILL` in the companion's `SETTINGS`, `GAMEPLAY` > `QUALITY OF LI
 It happens while you're walking around: not in a battle, a menu or a conversation. One that's still working when you turn it on is topped up the same way once it gets low.
 
 > [!NOTE]
-> `AUTO REFILL` works in the games where the companion can use these items from the bag (see the note under [Using an item from the companion](#using-an-item-from-the-companion)), SoulGold included, and in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2. In other games it shows `N/A`.
+> `AUTO REFILL` works in the games where the companion can use these items from the bag (see the note under [Using an item from the companion](#using-an-item-from-the-companion)), SoulGold included, and in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2. In other games it shows `N/A`. On the Windows and Linux desktop cores it is the Game Boy Advance games for now: the Game Boy, DS and GameCube cores don't offer it yet.
 
 ## Using an item from the companion
 

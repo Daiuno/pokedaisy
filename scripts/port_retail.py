@@ -696,6 +696,9 @@ def toml_config(p):
     eu = {"D": "DE", "F": "FR", "I": "IT", "S": "ES"}.get(lang)
     game = "LEAFGREEN" if p["code"][:3] == "BPG" and lang in "IS" else "FIRERED"
     out.append(f"trainerCard = 'TRAINER_CARD_{game}_{eu}'" if eu and p["family"] == "FR" else "trainerCard = 'none'")
+    # MOVE ADVICE's sMonSummaryScreen is English FireRed rev 1's own (leafgreen_rev1 clears it itself): not mapped into a port.
+    if config_key(p["native"]) == "firered_rev1":
+        out.append("summaryScreen = 0")
     for k, (v, _) in sorted(p["fields"].items()):
         out.append(f"{k} = 0x{v:X}" if k == "inBattleOff" else f"{k} = 0x{v:08X}")
     items_base, item_stride, _ = p["layout"]["items"]

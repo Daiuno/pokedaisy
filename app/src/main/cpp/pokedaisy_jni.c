@@ -443,6 +443,16 @@ Java_com_pokedaisy_app_MgbaCore_pkWideScene(JNIEnv* env, jobject thiz) {
     return pk_api_wide_scene();
 }
 
+// AUTO ZOOM IN: whether that scene is a battle or a menu (a battle's party / bag is a menu). Emu thread.
+JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkWideInBattle(JNIEnv* env, jobject thiz) {
+    return pk_api_wide_in_battle() ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkWideInMenu(JNIEnv* env, jobject thiz) {
+    return pk_api_wide_in_menu() ? JNI_TRUE : JNI_FALSE;
+}
+
 // REWIND: keep [entries] states (0 = off, the buffer freed). Emu thread, like pkRunFrame.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSetRewind(JNIEnv* env, jobject thiz, jint entries) {
@@ -1258,6 +1268,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsCheats(JNIEnv* env, jobject thiz, jintArray
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsExpShare(JNIEnv* env, jobject thiz, jint mode, jint mask) {
     if (pk_nds_active()) pk_nds_set_exp_share((int) mode, (uint32_t) mask);
+}
+
+// LEVEL CAP on the DS (pk_nds.cpp's levelCapTick): 1..99, 0 = none. Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsLevelCap(JNIEnv* env, jobject thiz, jint level) {
+    if (pk_nds_active()) pk_nds_set_level_cap((int) level);
 }
 
 // INSTANT TEXT on the DS: our code into the game (pk_nds_code_write). Emu thread.

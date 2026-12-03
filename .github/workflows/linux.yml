@@ -122,8 +122,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - run: |
-          git submodule update --init third_party/mgba third_party/armgba third_party/zlib
-          git submodule update --init --recursive third_party/dsperate-lr
+          git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/rcheevos
+          git submodule update --init --recursive third_party/dsperate-lr third_party/melonds
       - run: sudo apt-get update && sudo apt-get install -y cmake qemu-user-static gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Prepare checksum-pinned toolchain and SDK
         run: |
@@ -150,6 +150,24 @@ jobs:
             # Loads on the Brick's glibc 2.33 and anything newer.
             ! aarch64-linux-gnu-objdump -T "$core" | grep -E 'GLIBC_2\.(3[4-9]|[4-9][0-9])' || { echo "::error::$core needs a glibc newer than 2.33"; exit 1; }
           done
+      - name: AArch64 second DS core (melonDS, real EXPAND)
+        run: |
+          # The host's DS CORE row picks this one beside DSperate. C++20, so Ubuntu's cross GCC rather than the
+          # checksum-pinned TrimUI 8.3 SDK, and its zlib comes from the submodule: the cross sysroot has none.
+          cmake -S third_party/zlib -B build/zlib-arm -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+            -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_INSTALL_PREFIX="$PWD/build/zlib-arm/prefix"
+          cmake --build build/zlib-arm -j"$(nproc)" && cmake --install build/zlib-arm
+          cmake -S linux/ds-core -B build/ds-melon-arm -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++ \
+            -DZLIB_LIBRARY_RELEASE="$PWD/build/zlib-arm/prefix/lib/libz.a" \
+            -DZLIB_INCLUDE_DIR="$PWD/build/zlib-arm/prefix/include" \
+            "-DCMAKE_MODULE_LINKER_FLAGS=-static-libstdc++ -static-libgcc"
+          cmake --build build/ds-melon-arm -j"$(nproc)" --target pokedaisy_ds_libretro
+          NM=aarch64-linux-gnu-nm sh libretro/test/check_exports.sh build/ds-melon-arm/pokedaisy_ds_libretro.so
+          # glibc 2.34 folded libpthread into libc, so this one is outside the Brick's 2.33 promise: a firmware without it
+          # plays on DSperate, and the host says so. The name is what the host's DS CORE row looks for.
+          cp build/ds-melon-arm/pokedaisy_ds_libretro.so build/ds-melon-arm/pokedaisy_ds_melonds_libretro.so
       - name: Boot DS through the AArch64 executable under QEMU
         env:
           SDL_VIDEODRIVER: offscreen
@@ -163,7 +181,7 @@ jobs:
           test -s "$RUNNER_TEMP/nds.png"
       - name: Package the TrimUI, PortMaster, cores and NXRedux artifacts
         run: |
-          cores="--core build/gba-arm/pokedaisy_gba_libretro.so --core build/gbc-arm/pokedaisy_gbc_libretro.so --core build/ds-arm/pokedaisy_ds_libretro.so"
+          cores="--core build/gba-arm/pokedaisy_gba_libretro.so --core build/gbc-arm/pokedaisy_gbc_libretro.so --core build/ds-arm/pokedaisy_ds_libretro.so --core build/ds-melon-arm/pokedaisy_ds_melonds_libretro.so"
           python3 linux/package.py linux/build-arm/pokedaisy-linux "$RUNNER_TEMP/linux-artifacts" $cores
           python3 linux/package.py --portmaster linux/build-arm/pokedaisy-linux "$RUNNER_TEMP/linux-artifacts" $cores
           # The three cores for other frontends, and the TrimUI Brick's NXRedux collection (both release files).

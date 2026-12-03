@@ -340,6 +340,30 @@ clean:
 	rm -rf $(BUILD) ctr/build ctr/build-dev ctr/pokedaisy.3dsx ctr/pokedaisy.cia ctr/pokedaisy-dev.3dsx
 
 # Optional host capability: the default 3DS settings remain available.
+$(BUILD)/pd_twl_test: core/pd_twl.c core/pd_twl.h test/twl_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ core/pd_twl.c test/twl_test.c
+
+.PHONY: test-twl
+test-twl: $(BUILD)/pd_twl_test
+	$(BUILD)/pd_twl_test
+
+$(BUILD)/pd_ds_save_test: core/pd_save_ds.c core/pd_save_ds.h test/ds_save_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ core/pd_save_ds.c test/ds_save_test.c
+
+.PHONY: test-ds-save
+test-ds-save: $(BUILD)/pd_ds_save_test
+	$(BUILD)/pd_ds_save_test
+
+$(BUILD)/pd_ds_art_test: core/pd_ds_art.c core/pd_ds_art.h core/pd_ds_art_tables.h core/pd_nds.c core/pd_nds.h core/pd_save_ds.c core/pd_save_ds.h core/pd_experience.c core/pd_experience_gen.c core/pd_experience.h desktop/pd_png.c test/ds_art_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -o $@ core/pd_ds_art.c core/pd_nds.c core/pd_save_ds.c core/pd_experience.c core/pd_experience_gen.c desktop/pd_png.c test/ds_art_test.c
+
+.PHONY: test-ds-art
+test-ds-art: $(BUILD)/pd_ds_art_test
+	$(BUILD)/pd_ds_art_test
+
 $(BUILD)/pd_host_display_test: $(CORE_SRC) $(wildcard core/*.h) test/host_display_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/host_display_test.c -lm

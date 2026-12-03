@@ -135,7 +135,8 @@ internal class IosCoopGame(
                 withContext(Dispatchers.Default) {
                     val hash = coopRetailSha1(code, revision, size, { RomIdentityReader.forPath(rom).sha1() }) { fs.source(rom) }
                     val selection = endpoint.lookupGame(hash, save)
-                    selection to selection.decide(false).pair?.let { makeStoryLock(it.ownSave, it) }
+                    // English Emerald only on iOS for now: German Emerald (COOP_EMERALD_SHA1S) gets no lock, so nothing is attached.
+                    selection to selection.decide(false).pair?.takeIf { selection.romSha1 == EMERALD_COOP_SHA1 }?.let { makeStoryLock(it.ownSave, it) }
                 }
             }) { (selection, lock) ->
                 val decision = selection.decide(cheatsLoaded())

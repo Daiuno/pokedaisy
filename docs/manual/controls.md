@@ -263,7 +263,7 @@ If you turn indoor running off while inside a building, leave and re-enter to re
 
 Only random encounters change. Fishing, moves that lure wild Pokémon out and battles the story sets up still happen, and items that keep wild Pokémon away work as usual on top. The change applies at once, no restart needed.
 
-It works on the Game Boy Advance originals in every language and on almost every supported hack, including the ones rebuilt from newer source code like SoulGold and Lazarus. On the DS it works in supported Gen 4 and Gen 5 games on Android, iPhone and iPad, alongside `AUTO-RUN`, `REUSABLE TMS`, `EXP SHARE`, `PC` and `FLY`. On the Game Boy it works in Red, Blue, Yellow (in every language), Yellow Legacy, PureRed, PureBlue, Brown, Green (Translated), Gold, Silver, Crystal and Crystal Legacy. On Emerald Rogue, Quetzal, Monomyth and the other Game Boy games it shows `N/A`.
+It works on the Game Boy Advance originals in every language and on almost every supported hack, including the ones rebuilt from newer source code like SoulGold and Lazarus, and on Monomyth. On the DS it works in supported Gen 4 and Gen 5 games on Android, iPhone and iPad, alongside `AUTO-RUN`, `REUSABLE TMS`, `EXP SHARE`, `PC` and `FLY`. On the Game Boy it works in Red, Blue, Yellow (in every language), Yellow Legacy, PureRed, PureBlue, Brown, Green (Translated), Gold, Silver, Crystal and Crystal Legacy. On Emerald Rogue, Quetzal and the other Game Boy games it shows `N/A`.
 
 ## LEVEL UP ALL
 
@@ -322,6 +322,9 @@ Two of the games' old habits, each a switch in the companion's `GAMEPLAY` > `QUA
 
 They work in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code. On the Game Boy they work too, in Red, Blue, Yellow, Gold, Silver and Crystal, Green (Translated) and the hacks built on them. Elsewhere they show `N/A`. The change applies at once, no restart needed.
 
+On the Windows and Linux desktop cores these two rows are for the Game Boy Advance games for now: the Game Boy, DS and
+GameCube cores don't offer them yet.
+
 ## BOSS RETRY
 
 `BOSS RETRY` lets you take another go at a trainer battle you lost, without walking back from the Pokémon Center. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, and each time a trainer battle starts PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. If you lose, a card asks whether to try that battle again: `RETRY` puts you back at its start, as if it never happened (your money and your Pokémon as they were then). `NO THANKS`, or letting the card's bar run out, leaves the game as it is.
@@ -359,7 +362,7 @@ A Pokémon at the cap gains nothing from a win until you beat that boss. One tha
 
 Only EXP from battles is capped: items that raise a level and the day care still work. Pair it with `EXP SHARE` to keep the whole team at the cap.
 
-It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and release PokeDaisy supports, and in many hacks built on their code. On the Game Boy it works in Red, Blue, Yellow and Crystal, the games with a NEXT BOSS page. Where it can't work, or the game has no NEXT BOSS page to follow, the row shows `N/A`. Turning it off puts the game back as it was.
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and release PokeDaisy supports, and in many hacks built on their code. On the Game Boy it works in Red, Blue, Yellow and Crystal, the games with a NEXT BOSS page. On the DS it works in the American Platinum, HeartGold and SoulSilver, and in the American and European Black, White, Black 2 and White 2, with `DS CORE` set to `MELONDS`. In Platinum, HeartGold and SoulSilver a Pokémon that reaches the cap during a win keeps the rest of that win's EXP, as those games keep it: it stays at the cap and gets those levels once the cap moves up, or when it comes out of the PC or the day care. Where it can't work, or the game has no NEXT BOSS page to follow, the row shows `N/A`. Turning it off puts the game back as it was.
 
 ## NO HMS NEEDED
 

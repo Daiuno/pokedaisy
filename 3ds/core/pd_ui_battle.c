@@ -330,33 +330,36 @@ static void matchups(struct pd_canvas* c, const struct battle_data* d, const str
                 tt = pcts[j]; pcts[j] = pcts[j - 1]; pcts[j - 1] = tt;
             }
         if (y > bottom - 12) break;
-        if (fc) { // its cell: the heading and every line of tags
-            int lines = 1;
-            for (int i = 0, cx = x; i < k; i++) {
-                int cw = ui_matchup_tag(NULL, 0, 0, d->game, list[i], pcts[i]);
-                if (cx + cw > x + w && cx > x) cx = x, lines++;
-                cx += cw + 3;
+        // The short window's layout (the DS companion's 320x240): the heading opens the row and its tags follow it, so the
+        // three lists fit above the frame. The style's cell keeps its band behind them.
+        int lines = 1;
+        for (int i = 0, cx = x + pd_text_width(pd_tr(HEADS[g])) + 5; i < k; i++) {
+            int cw = ui_matchup_tag(NULL, 0, 0, d->game, list[i], pcts[i]);
+            if (cx + cw > x + w) {
+                cx = x;
+                lines++;
             }
+            cx += cw + 3;
+        }
+        if (fc) {
             pd_unclip(c);
-            int cellH = 14 + lines * 14 + 5;
+            int cellH = lines * 13 + 4;
             if (y - 4 + cellH > bottom + 1) cellH = bottom + 1 - (y - 4); // a short window cuts the cell, not the frame
             pd_cell(c, x - 3, y - 4, w + 6, cellH, fc->line, (g & 1) ? fc->b : fc->a);
             pd_clip(c, x - 3, y - 4, w + 6, bottom - y + 4);
         }
-        pd_text(c, x, y - 2, pd_tr(HEADS[g]), PD_LABEL, PD_LABEL_SHADOW);
-        y += 14;
-        int cx = x;
+        int cx = x + pd_text(c, x, y - 2, pd_tr(HEADS[g]), PD_LABEL, PD_LABEL_SHADOW) + 5;
         for (int i = 0; i < k; i++) {
-            // The app's matchup tag: "FIRE 2x", "WATER 1/2x", "GHOST 0x" (TypeBadgeWithLabel).
             int cw = ui_matchup_tag(NULL, 0, 0, d->game, list[i], pcts[i]);
-            if (cx + cw > x + w && cx > x) {
+            if (cx + cw > x + w) {
                 cx = x;
-                y += 14;
+                y += 13;
             }
+            if (y > bottom - 12) break;
             ui_matchup_tag(c, cx, y, d->game, list[i], pcts[i]);
             cx += cw + 3;
         }
-        y += 16;
+        y += lines * 13 + 1;
     }
     pd_unclip(c);
 }
@@ -576,7 +579,8 @@ static int stage_pill(struct pd_canvas* c, int x, int y, int stage) {
 
 // FoeFacts (wide): ABILITY and HELD ITEM on a line, then the five stats as the battle has them, a stage pill on any raised or
 // lowered. Returns the height drawn (0: nothing known).
-static int foe_facts(struct pd_canvas* c, const struct battle_data* d, const struct pd_battle_mon* b, int x, int y, int w) {
+static int foe_facts(struct pd_canvas* c, const struct battle_data* d, const struct pd_battle_mon* b, int x, int y, int w,
+                     bool showIvs) {
     if (!b || !b->hasFacts) return 0;
     char name[32];
     int h = 0, half = w / 2;
@@ -589,6 +593,13 @@ static int foe_facts(struct pd_canvas* c, const struct battle_data* d, const str
     int lw = pd_text(c, x + half, y - 2, pd_tr("ITEM"), PD_LABEL, PD_LABEL_SHADOW) + 4;
     pd_text_fit(c, x + half + lw, y - 2, w - half - lw, item && *item ? item : "-", PD_VALUE, PD_VALUE_SHADOW);
     h += 15;
+    if (b->hasIvs && showIvs) {
+        char ivs[40];
+        snprintf(ivs, sizeof ivs, "%d/%d/%d/%d/%d/%d", b->ivs[0], b->ivs[1], b->ivs[2], b->ivs[4], b->ivs[5], b->ivs[3]);
+        int label = pd_text(c, x, y + h - 2, pd_tr("IV"), PD_LABEL, PD_LABEL_SHADOW) + 4;
+        pd_text_fit(c, x + label, y + h - 2, w - label, ivs, PD_VALUE, PD_VALUE_SHADOW);
+        h += 15;
+    }
     // The summary's order: Attack, Defense, Sp. Atk, Sp. Def, Speed (the struct's: Atk, Def, Speed, Sp. Atk, Sp. Def).
     static const int ORDER[5] = { 0, 1, 3, 4, 2 };
     static const char* const LABELS[5] = { "ATK", "DEF", "SP.ATK", "SP.DEF", "SPEED" };
@@ -605,11 +616,22 @@ static int foe_facts(struct pd_canvas* c, const struct battle_data* d, const str
     return h + 29;
 }
 
+// The foe's IVs (FOE IVS), where the game's decoder has them: HP / Atk / Def / Sp. Atk / Sp. Def / Speed. A row of its own,
+// so a game whose battle read gives no ability, item or stats (the DS companion) still shows them.
+static int foe_ivs(struct pd_canvas* c, const struct pd_battle_mon* b, int x, int y, int w) {
+    if (!b || !b->hasIvs) return 0;
+    char ivs[40];
+    snprintf(ivs, sizeof ivs, "%d/%d/%d/%d/%d/%d", b->ivs[0], b->ivs[1], b->ivs[2], b->ivs[4], b->ivs[5], b->ivs[3]);
+    int label = pd_text(c, x, y - 2, pd_tr("IV"), PD_LABEL, PD_LABEL_SHADOW) + 4;
+    pd_text_fit(c, x + label, y - 2, w - label, ivs, PD_VALUE, PD_VALUE_SHADOW);
+    return 15;
+}
+
 // FOE DETAILS (the expand button): your side shrinks to a strip - YOU, the icon, the HP standing up - and the foe gets the
 // page: its card, its facts, its moves with what each does to you, then its matchups where there's room.
 static void foe_details(struct pd_canvas* c, const struct battle_data* d, const struct pd_snapshot* s, const struct mon_view* foe,
                         const char* foeState, const struct pd_battle_mon* foeBattler, const struct mon_view* you, int ix,
-                        int iy, int iw, int ih, bool hints) {
+                        int iy, int iw, int ih, bool showIvs, bool hints) {
     const int gap = 3, strip = PD_ICON + 2 + 6;
     // The strip: YOU over the icon, then an upright HP bar emptying from the top, the numbers under it.
     const struct pd_cells* fc = pd_style ? &pd_style->foeCells : NULL;
@@ -647,19 +669,28 @@ static void foe_details(struct pd_canvas* c, const struct battle_data* d, const 
     if (!fc) separator(c, rx, y, rw, false);
     y += 5;
     if (fc) {
-        // The style's facts (ABILITY, ITEM, stats) in a red cell: measured first under an empty clip, then drawn on it.
+        // The style's facts (ABILITY, ITEM, IVs, stats) in a red cell: measured first under an empty clip, then drawn on it.
         pd_clip(c, 0, 0, 0, 0);
-        const int factsH = foe_facts(c, d, foeBattler, rx, y, rw);
+        const int factsH = foe_facts(c, d, foeBattler, rx, y, rw, showIvs);
         pd_unclip(c);
         if (factsH > 0) pd_cell(c, rx - 3, y - 3, rw + 6, factsH + 1, fc->line, fc->b);
     }
-    y += foe_facts(c, d, foeBattler, rx, y, rw);
+    int facts = foe_facts(c, d, foeBattler, rx, y, rw, showIvs);
+    y += facts;
+    // No ability, item or stats to put them under (the DS companion's battle read): its own row.
+    if (showIvs && !facts) y += foe_ivs(c, foeBattler, rx, y, rw);
     int bottom = iy + ih;
     // The foe's moves two by two, a row each pair.
     // The floating expand button sits in the bottom right corner: a row beside it keeps clear of it (FoeDetailsColumn's
     // bottomRoom).
-    int rowH = 24, colW = (rw - 6) / 2, buttonTop = bottom - (PD_ICON_SHRINK.h + 10) - 2;
-    for (int i = 0; i < PD_NUM_MOVES && y + rowH <= bottom; i += 2) {
+    // The foe's moves two by two, a row each pair, and the room for its three matchup rows kept under them: on the DS
+    // companion's 320x240 the moves took it, and RESISTS / IMMUNE TO were clipped off the page. A pair with no move at all
+    // takes no row (a wild foe often knows two).
+    const int lists = 3 * 13 + 2;
+    int rowH = 18, colW = (rw - 6) / 2, buttonTop = bottom - (PD_ICON_SHRINK.h + 10) - 2;
+    const int movesBottom = hints ? bottom - lists : bottom;
+    for (int i = 0; i < PD_NUM_MOVES && y + rowH <= movesBottom; i += 2) {
+        if (!foe->moves[i] && !foe->moves[i + 1]) continue;
         for (int j = 0; j < 2; j++) {
             int cw = j == 1 && y + rowH > buttonTop ? colW - (PD_ICON_SHRINK.w + 10) - 4 : colW;
             // The style's foe moves: a red cell each, rows by turn.
@@ -668,9 +699,11 @@ static void foe_details(struct pd_canvas* c, const struct battle_data* d, const 
         }
         y += rowH;
     }
-    if (hints && y + 30 <= bottom) {
-        if (!fc) separator(c, rx, y + 1, rw, false);
-        matchups(c, d, foe, rx, y + (fc ? 7 : 5), rw, bottom);
+    if (hints) {
+        int my = y + 5;
+        if (my > bottom - lists + 5) my = bottom - lists + 5;
+        separator(c, rx, my - 4, rw, false);
+        matchups(c, d, foe, rx, my, rw, bottom);
     }
 }
 
@@ -748,7 +781,8 @@ void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     int ix = x + f + 4, iy = CONTENT_Y + f + 2, iw = w - 2 * (f + 4), ih = h - 2 * (f + 2);
     bool hints = !ui->settings || !ui->settings->hideHints;
     if (ui->battlePane) suggestions(c, &data, s, foe, foeState, ix, iy, iw, ih);
-    else if (ui->foeDetails) foe_details(c, &data, s, foe, foeState, party ? NULL : &s->battlers[PD_POS_OPPONENT_LEFT], &you, ix, iy, iw, ih, hints);
+    else if (ui->foeDetails) foe_details(c, &data, s, foe, foeState, party ? NULL : &s->battlers[PD_POS_OPPONENT_LEFT], &you, ix, iy, iw, ih,
+                                        !ui->foeIvsSetting || (ui->settings && ui->settings->showFoeIvs), hints);
     else info(c, &data, s, foe, foeState, &you, ix, iy, iw, ih, hints);
     if (!ui->battlePane) {
         // FOE DETAILS' button, floating at the window's bottom right: the expand / shrink corners.

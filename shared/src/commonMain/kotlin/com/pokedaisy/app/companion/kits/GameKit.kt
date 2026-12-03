@@ -262,8 +262,8 @@ object GameKits {
         GameKind.EMERALD_SEAGLASS, GameKind.CELIA, GameKind.TMT2, GameKind.SOULGOLD, GameKind.GLAZED, GameKind.IMPERIUM,
         GameKind.QUETZAL, GameKind.ORANGE_ISLANDS, GameKind.RECHARGED_YELLOW, GameKind.MARIOMON, GameKind.SWORD_SHIELD,
         GameKind.GS_CHRONICLES, GameKind.ELITE_REDUX, GameKind.TEAM_ROCKET, GameKind.WISHES, GameKind.DREAMSTONE,
-        GameKind.MONOMYTH, GameKind.RHYTHM, GameKind.OOPS_ALL_EEVEES, GameKind.CERULEUM, GameKind.RECORDKEEPERS,
-        GameKind.GEN3_EVOLVED, GameKind.HNS_LEGENDS,
+        GameKind.MONOMYTH, GameKind.RHYTHM, GameKind.OOPS_ALL_EEVEES, GameKind.SUPER_DARK_WORSHIP, GameKind.CERULEUM, GameKind.RECORDKEEPERS,
+        GameKind.GEN3_EVOLVED, GameKind.HNS_LEGENDS, GameKind.PISCES, GameKind.AZOTH, GameKind.PLATINUM_EMERALD,
     )
 
     /** One of a kit's plain tables ([kit], [game], the file's top): known keys only, each read once. */

@@ -113,6 +113,18 @@ kotlin = 'Int'
 type = 'int'
 default = 0
 
+# Where a held-item, custom-moves struct's moves start: vanilla's +8; FireRed & LeafGreen+'s +10.
+[field.trainerItemMovesOff]
+kotlin = 'Int'
+type = 'int'
+default = 8
+
+# Party-flag bits whose structs aren't read (FireRed & LeafGreen+'s EV parties, bit 2).
+[field.trainerUnreadFlags]
+kotlin = 'Int'
+type = 'int'
+default = 0
+
 # WildPokemonHeader: expansion keeps one set of four tables per time of day.
 [field.wildSets]
 kotlin = 'Int'

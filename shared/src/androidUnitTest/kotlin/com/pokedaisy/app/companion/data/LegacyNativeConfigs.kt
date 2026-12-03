@@ -91,6 +91,7 @@ val LEGACY_NATIVE_FIRERED_REV1 = LEGACY_NATIVE_FIRERED_REV0.copy(
     battleStructPtr = 0x02023FE8L,
     monToSwitchIntoOff = 0x5C, // include/battle.h struct BattleStruct (field_78 lands at 0x78)
     trainerCard = TRAINER_CARD_FIRERED,
+    summaryScreen = 0x0203B140L, summaryFireRed = true,
 )
 
 // CFRU is on rev 0; icons via UnboundIconSource. Tier C (PLAN.md)
@@ -440,6 +441,7 @@ val LEGACY_NATIVE_LEAFGREEN_REV1 = LEGACY_NATIVE_FIRERED_REV1.copy(
     pokemonStoragePtr = 0x03005010L,
     itemDescs = vanillaItems(0x083DAED4L),
     actionCursor = 0, moveCursor = 0, // FireRed's, probably, but not checked on LeafGreen yet
+    summaryScreen = 0,
     monIconTable = 0x083D364CL,
     monIconPaletteIndices = 0x083D3D2CL,
     monIconPaletteTable = 0x083D3EE4L,

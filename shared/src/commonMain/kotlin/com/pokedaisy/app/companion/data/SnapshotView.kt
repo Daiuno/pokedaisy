@@ -79,7 +79,7 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
     // Gen 1's growth rates and curves are Gen 3's for the first 151 (Yellow's species are Dex numbers here).
     if (activeGame != GameKind.FIRERED && activeGame != GameKind.EMERALD && !activeGame.isGen1 &&
         activeGame != GameKind.ORANGE_ISLANDS && activeGame != GameKind.RECHARGED_YELLOW &&
-        activeGame != GameKind.MARIOMON && activeGame != GameKind.TEAM_ROCKET && activeGame != GameKind.WISHES && activeGame != GameKind.CERULEUM && activeGame != GameKind.GEN3_EVOLVED && activeGame != GameKind.HNS_LEGENDS && activeGame != GameKind.RECORDKEEPERS &&
+        activeGame != GameKind.MARIOMON && activeGame != GameKind.TEAM_ROCKET && activeGame != GameKind.WISHES && activeGame != GameKind.CERULEUM && activeGame != GameKind.GEN3_EVOLVED && activeGame != GameKind.PLATINUM_EMERALD && activeGame != GameKind.HNS_LEGENDS && activeGame != GameKind.RECORDKEEPERS &&
         activeGame != GameKind.DREAMSTONE && activeGame != GameKind.MONOMYTH && activeGame != GameKind.MERCURY &&
         !activeGame.usesMappedExpansion &&
         // Crystal's growth rates for its 251 are Gen 3's, byte for byte, and its curves the same formulas (CrystalDecodeTest);
@@ -118,9 +118,12 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
             (if (teamRocketV3) growthRatesTeamRocketV3 else growthRatesTeamRocket).getOrNull(species)?.takeIf { it <= 5 }
         // Wishes of Tomorrow (expansion 1.15.3): vanilla's curves, its gSpeciesInfo's rates (gen_expansion_tables.py).
         else if (activeGame == GameKind.WISHES) growthRatesWishes.getOrNull(species)?.takeIf { it <= 5 }
+        // Pokemon Pisces (an older expansion, Mariomon's shape): vanilla's curves, its gBaseStats' rates (gen_pisces_tables.py).
+        else if (activeGame == GameKind.PISCES) growthRatesPisces.getOrNull(species)?.takeIf { it <= 5 }
         // Ceruleum (expansion 1.13.2) likewise.
         else if (activeGame == GameKind.CERULEUM) growthRatesCeruleum.getOrNull(species)?.takeIf { it <= 5 }
         else if (activeGame == GameKind.GEN3_EVOLVED) growthRatesGen3Evolved.getOrNull(species)?.takeIf { it <= 5 }
+        else if (activeGame == GameKind.PLATINUM_EMERALD) growthRatesPlatinumEmerald.getOrNull(species)?.takeIf { it <= 5 }
         else if (activeGame == GameKind.HNS_LEGENDS) growthRatesHnsLegends.getOrNull(species)?.takeIf { it <= 5 }
         else if (activeGame == GameKind.RECORDKEEPERS) growthRatesRecordKeepers.getOrNull(species)?.takeIf { it <= 5 }
         // PureRGB moved 25 species to other curves: its own BaseStats' (gen_gen1_tables.py purered).
@@ -698,7 +701,7 @@ fun isVanillaEgg(species: Int): Boolean =
     species == SPECIES_EGG_VANILLA && !emeraldLegacy && when (activeGame) {
         GameKind.FIRERED, GameKind.EMERALD,
         GameKind.UNBOUND, GameKind.RADICAL_RED, GameKind.ODYSSEY, GameKind.AMETHYST, GameKind.ORANGE_ISLANDS,
-        GameKind.SWORD_SHIELD, GameKind.RECHARGED_YELLOW, GameKind.GS_CHRONICLES, GameKind.RHYTHM, GameKind.OOPS_ALL_EEVEES -> true
+        GameKind.SWORD_SHIELD, GameKind.RECHARGED_YELLOW, GameKind.GS_CHRONICLES, GameKind.RHYTHM, GameKind.OOPS_ALL_EEVEES, GameKind.SUPER_DARK_WORSHIP, GameKind.AZOTH -> true
         else -> false
     }
 

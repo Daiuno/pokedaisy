@@ -351,6 +351,8 @@ fun decodeBoxMon(
     raw: ByteArray, off: Int, layout: PartyMonLayout = VANILLA_PARTY_MON, baseStats: (Int) -> IntArray? = { null },
     format: BoxRecordFormat = BoxRecordFormat.ENCRYPTED, growthRate: (Int) -> Int? = { null }, movePp: (Int) -> Int? = { null },
     expTables: Array<IntArray> = gen3ExperienceTables, speciesMask: Int = 0xFFFF, expMask: Long = 0xFFFFFFFFL,
+    // Hasep's ARCEUS FORMULAS swaps the stat formula (hasepArceusStats).
+    stats: (species: Int, base: IntArray, ivs: List<Int>, evs: List<Int>, nature: Int, level: Int) -> List<Int> = ::gen3Stats,
 ): Mon? {
     val dec = when (format) {
         BoxRecordFormat.ENCRYPTED -> if (raw.size < off + BOX_MON_SIZE) null else decryptGen3Substructs(raw, off)
@@ -369,7 +371,7 @@ fun decodeBoxMon(
     val ivs = List(6) { ((dec.ivWord shr (5 * it)) and 0x1F).toInt() }
     val nature = (u32(raw, off) % 25).toInt()
     // An egg's own stats at the level it hatches at (5 in Gen 3), so its STATS page can show what it will become.
-    val stats = baseStats(species)?.takeIf { it.size >= 6 }?.let { gen3Stats(species, it, ivs, dec.evs, nature, if (egg) 5 else level) }
+    val stats = baseStats(species)?.takeIf { it.size >= 6 }?.let { stats(species, it, ivs, dec.evs, nature, if (egg) 5 else level) }
     val monStats = when {
         stats != null -> MonStats(ivs = ivs, evs = dec.evs, nature = nature, stats = stats, abilityNum = ((dec.ivWord shr 31) and 1L).toInt())
         egg -> MonStats(ivs = ivs, evs = dec.evs, nature = nature, stats = List(6) { 0 }, abilityNum = ((dec.ivWord shr 31) and 1L).toInt())

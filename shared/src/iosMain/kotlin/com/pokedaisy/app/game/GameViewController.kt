@@ -8,6 +8,7 @@ import com.pokedaisy.app.DsTransitionHold
 import com.pokedaisy.app.NdsBattleTaps
 import com.pokedaisy.app.SteadyMusicClip
 import com.pokedaisy.app.WideCamera
+import com.pokedaisy.app.companion.data.GameField
 import com.pokedaisy.app.companion.data.DsInstantText
 import com.pokedaisy.app.companion.data.DsReusableTms
 import com.pokedaisy.app.companion.data.InProcessReader
@@ -262,7 +263,9 @@ class GameViewController(
             camera.stickY = cameraY
             camera.walking = walking
             val scene = if (ndsActive) ndsWideSceneSource() else PkApiCore.wideScene
-            if (nowNanos != null) camera.frame(scene, nowNanos) else camera.frame(scene)
+            val inBattle = if (ndsActive) (PkApiCore.ndsFieldBits and GameField.BATTLE) != 0 else PkApiCore.wideInBattle
+            val inMenu = if (ndsActive) (PkApiCore.ndsFieldBits and GameField.MENU) != 0 else PkApiCore.wideInMenu
+            if (nowNanos != null) camera.frame(scene, nowNanos, inBattle, inMenu) else camera.frame(scene, inBattle = inBattle, inMenu = inMenu)
         }.getOrElse {
             // Keep this run on the ordinary picture; a settings refresh must not re-enable a failing camera.
             wideTables = 0

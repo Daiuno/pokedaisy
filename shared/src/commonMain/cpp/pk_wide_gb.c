@@ -64,6 +64,10 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
     // Pokémon Yellow (USA, Europe): pret/pokeyellow's symbols (its build is the cart byte for byte).
     { 0x7D527D62u, 1, { 0xC100, 0xC200, 0xC6E8, 0xD35E, 0xD360, 0xD362, 0xD366, 0xD367, 0xD36F, 0xD52A, 0xD3AC, 0xD056,
                         0xCFC3, 0xD5A5, 0xD5CD, GB_LINEAR(0x3F, 0x41F2), GB_LINEAR(0x3F, 0x43E4), 0xCC2D, 0xD746 } },
+    // Yellow with the Gen II Graphics patch (V1.1): retail's RAM and map header tables (8 of its map header pointers moved,
+    // read from the cart like the rest). Checked headless (widecheck) from retail Yellow's save.
+    { 0x2C98B82Du, 1, { 0xC100, 0xC200, 0xC6E8, 0xD35E, 0xD360, 0xD362, 0xD366, 0xD367, 0xD36F, 0xD52A, 0xD3AC, 0xD056,
+                        0xCFC3, 0xD5A5, 0xD5CD, GB_LINEAR(0x3F, 0x41F2), GB_LINEAR(0x3F, 0x43E4), 0xCC2D, 0xD746 } },
     // Pokémon Yellow in German, French, Italian and Spanish (2026-11-18): English's code, its RAM 5 bytes on from wFontLoaded up
     // (scripts/port_gen1.py on pokeyellow.sym, the same in all four), the map header tables where English's are.
 #define GB_YELLOW_EU { 0xC100, 0xC200, 0xC6E8, 0xD363, 0xD365, 0xD367, 0xD36B, 0xD36C, 0xD374, 0xD52F, 0xD3B1, 0xD05B, \
@@ -83,7 +87,20 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
                       0xCFC4, 0xD5A6, 0xD5CE, 0x01AEu, GB_LINEAR(0x03, 0x423D), 0xCC2D, 0xD747 }
     { 0x9F7FDD53u, 1, GB_RED_BLUE },
     { 0xD6DA8A1Au, 1, GB_RED_BLUE },
+    // Pokémon Brown 6.1.2 / 6.0.1: Red's RAM and its map header tables at Red's addresses (the code that loads them is Red's
+    // byte for byte). Checked headless (widecheck) on its own saves.
+    { 0x350B9EEAu, 1, GB_RED_BLUE },
+    { 0x31085CC3u, 1, GB_RED_BLUE },
+    // Red with the Gen II Graphics patch (V2.0): retail Red's RAM and map header tables byte for byte.
+    { 0xF2ECF7BAu, 1, GB_RED_BLUE },
 #undef GB_RED_BLUE
+    // Shin Pokémon Red / Blue 1.25.0: Red's RAM to the byte, MapHeaderBanks at Red's place and MapHeaderPointers a byte
+    // lower (0x01AD: the code that loads them, matched to Red's). Checked headless (widecheck) on its own save.
+#define GB_SHIN { 0xC100, 0xC200, 0xC6E8, 0xD35F, 0xD361, 0xD363, 0xD367, 0xD368, 0xD370, 0xD52B, 0xD3AD, 0xD057, \
+                  0xCFC4, 0xD5A6, 0xD5CE, 0x01ADu, GB_LINEAR(0x03, 0x423D), 0xCC2D, 0xD747 }
+    { 0x699F59EFu, 1, GB_SHIN },   // Shin Pokémon Red
+    { 0xEBA69FDDu, 1, GB_SHIN },   // Shin Pokémon Blue
+#undef GB_SHIN
     // Pokémon Rote / Blaue Edition (German Red / Blue): English Red's code, its RAM 5 bytes on from wOnSGB (CF1B) up
     // (scripts/port_gen1.py on pokered.sym, the same in both carts), the map header tables where English's are.
 #define GB_RED_BLUE_DE { 0xC100, 0xC200, 0xC6E8, 0xD364, 0xD366, 0xD368, 0xD36C, 0xD36D, 0xD375, 0xD530, 0xD3B2, 0xD05C, \
@@ -1437,6 +1454,7 @@ static bool gbFaded(const uint32_t* frame) {
 static int gbSinceField = 1000;   // frames since the field (or a whole black / white frame) last showed
 static bool gbMixSnap; // pk_wide_gb_snap
 static int gbMix, gbLastScore = -1, gbLastMode = PK_WIDE_MODE_NONE, gbLastClose = 1, gbLastScene = PK_WIDE_SCENE_OFF;
+static int gbLastBattle, gbLastMenu;   // AUTO ZOOM IN's per-screen rows
 
 int pk_wide_gb_knows(uint32_t crc) {
   if (crc && crc == PC_WIDE_CRC)
@@ -1494,6 +1512,7 @@ void pk_wide_gb_reset(void) {
     gbLastMode = PK_WIDE_MODE_NONE;
     gbLastClose = 1;
     gbLastScene = PK_WIDE_SCENE_OFF;
+    gbLastBattle = gbLastMenu = 0;
     gbSinceField = 1000;
     gbFromStart = false;
     gbEdgeAccOk = false;
@@ -1503,6 +1522,8 @@ void pk_wide_gb_reset(void) {
 }
 
 int pk_wide_gb_scene(void) { return gbLastScene; }
+int pk_wide_gb_in_battle(void) { return gbLastBattle; }
+int pk_wide_gb_in_menu(void) { return gbLastMenu; }
 int pk_wide_gb_wants_close(void) { return gbLastClose; }
 int pk_wide_gb_last_mode(void) { return gbLastMode; }
 int pk_wide_gb_last_score(void) { return gbLastScore; }
@@ -2499,6 +2520,10 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     }
     // A wild battle's flashes and wipe run on the field with wIsInBattle already set: the pull-in starts with them.
     const struct GbSnap* match = !valid ? NULL : bestSnap == 2 ? &gbGood : &gbSnaps[bestSnap];
+    gbLastBattle = battle;
+    // A menu screen, or the title: no map and no battle can't tell them apart, so a Game Boy title follows FULL MENUS
+    // (the docs say so). The START menu over the field is TEXT, its box up.
+    gbLastMenu = !battle && !valid;
     gbLastScene = fade ? PK_WIDE_SCENE_FADE
                 : battle ? (valid ? PK_WIDE_SCENE_BATTLE_START : PK_WIDE_SCENE_OFF)
                 : !valid ? PK_WIDE_SCENE_MENU

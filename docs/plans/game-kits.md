@@ -303,7 +303,10 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
   (`kits/official/hyper-emerald/`): drafted by `kit_draft.py`, its names tables found the same way, checked on a new
   game played headless (`hyper_emerald` fixture, `HyperEmeraldKitTest`). Staged by `publish_kits.py` into
   `build/kits/v1/`, not uploaded. EXPAND isn't in the kit: an in-place hack of retail gets it from `RetailEngine`'s
-  proof when that holds (not checked for this game).
+  proof when that holds (not checked for this game). Version 2 (2026-12-02) adds EN+QoL v2.0 (`[build.en-qol-2]`, Nn-Exe's
+  .hpatch over bugfix 2): bugfix 2's RAM word for word (every RAM pool word paired through the code before it), most ROM
+  tables moved and 1,326 species, each table found where bugfix 2's code sites now point; its names read from its ROM in
+  `HyperEmeraldKitTest` (no save of its own was made). Not yet published: `publish_kits.py` is the owner's.
 - **Feature switches** (2026-11-28): `[features]` (`KitFeatures`: `off`, and places `{ at, crc32 }` per feature,
   `[build.<name>.features]` too). `KitFeatureFinds` runs each finder the kit's way: off finds nothing, a place is checked
   by its CRC32 (32 bytes) and then by the finder's own shape there (`WildEncounters.findAt`, `InstantText.findAt`,

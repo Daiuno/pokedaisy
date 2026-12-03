@@ -99,7 +99,7 @@ object NdsArt {
     /** The Town Map's player marker and cursor frames for a Gen 5 [game] (Black's, or the sequels'). */
     fun gen5Player(game: GameKind?) = if (game.isBw2) BLACK2_PLAYER else BLACK_PLAYER
     fun gen5Cursor(game: GameKind?, frame: Int) = if (game.isBw2) black2Cursor(frame) else blackCursor(frame)
-    private const val VERSION = 11
+    private const val VERSION = 12   // 12: each retail cart's move stats (DsMoveStats)
     /** The Town Map's art under rom-art/regionmap: the map, each fly location's block sprite and the player's head. */
     const val PLATINUM_MAP = "platinum_sinnoh"
     fun platinumBlock(shape: Int, variant: Int) = "pt_block_${shape}_$variant"
@@ -129,6 +129,9 @@ object NdsArt {
          * one the names' say ([NameBanks.itemText]). */
         val itemTexts: List<String> = emptyList(),
         val moveTexts: List<String> = emptyList(),
+        /** The cart is Black's Russian fan translation ([Gen5Text.isRussianBlack]): its text is mapped to Cyrillic, party
+         * nicknames too ([Gen5Text.nickname]). */
+        val russian: Boolean = false,
     ) {
         fun species(id: Int) = species.getOrNull(id)?.takeIf { it.isNotBlank() }
         fun move(id: Int) = moves.getOrNull(id)?.takeIf { it.isNotBlank() }
@@ -350,6 +353,7 @@ object NdsArt {
                 // Japanese Black / White: one bank fewer before the moves, so the categories are 257 (the rest as the US carts').
                 .let { if (!black2 && code[3] == 'J') it.copy(category = 257) else it }
             if (!extractGen5(f, header, dir, files)) return false
+            if (!redux) moveStats(f, header, dir, "/a/0/2/1", gen5 = true, if (black2) DsMoveStats.BLACK2 else DsMoveStats.BLACK)
             marker.writeText(stamp)
             return true
         }
@@ -393,8 +397,30 @@ object NdsArt {
                 else -> if (soulSilver) DEX_SOULSILVER else DEX_HEARTGOLD
             })
         }
+        // The move advice's numbers: retail only (Renegade Platinum and Sacred Gold / Storm Silver changed their moves).
+        if (!renegade && !diamondPearl && !(heartGold && SacredGold.matches { off, len -> f.read(off, len) })) {
+            moveStats(f, header, dir, if (platinum) "/poketool/waza/pl_waza_tbl.narc" else "/a/0/1/1", gen5 = false,
+                if (platinum) DsMoveStats.PLATINUM else DsMoveStats.HEARTGOLD)
+        }
         marker.writeText(stamp)
         true
+    }
+
+    /**
+     * Each move's accuracy, PP and priority from the cart's move records ([DsMoveStats]: 4 bytes a move id), for the move
+     * advice. Gen 4's records (16 bytes): accuracy at 5, PP 6, priority 10; Gen 5's (36 bytes): accuracy 4, PP 5, priority 6.
+     */
+    private fun moveStats(f: FileHandle, header: ByteArray, dir: Path, path: String, gen5: Boolean, out: String) {
+        val records = Narc(file(f, header, path) ?: return)
+        val bytes = ByteArray(records.size * 4)
+        for (id in 1 until records.size) {
+            val m = records.member(id) ?: continue
+            if (m.size < (if (gen5) 7 else 11)) continue
+            bytes[id * 4] = m[if (gen5) 4 else 5]
+            bytes[id * 4 + 1] = m[if (gen5) 5 else 6]
+            bytes[id * 4 + 2] = m[if (gen5) 6 else 10]
+        }
+        write(dir, out, bytes)
     }
 
     /**
@@ -786,7 +812,7 @@ object NdsArt {
             categories[id] = u8(m, 2)
         }
         val chart = HashMap<Int, Int>()
-        val c = f.read(RenegadePlatinum.TYPE_CHART_OFFSET, 0x400)
+        val c = f.read(RenegadePlatinum.typeChartOffset { off, len -> f.read(off, len) } ?: RenegadePlatinum.TYPE_CHART_OFFSET, 0x400)
         var i = 0
         while (i + 3 <= c.size && u8(c, i) != 0xFF) {
             val atk = u8(c, i)
@@ -1239,9 +1265,10 @@ object NdsArt {
      */
     private fun dexBlack(f: FileHandle, header: ByteArray, dir: Path, files: Gen5Files) {
         val msg = Narc(file(f, header, "/a/0/0/2") ?: return)
-        val text = msg.member(files.description)?.let { Gen5Text.lines(it) } ?: return
-        val category = msg.member(files.category)?.let { Gen5Text.lines(it) } ?: return
-        val abilities = msg.member(files.abilities)?.let { Gen5Text.lines(it) } ?: emptyList()
+        val russian = russianBlack(header, msg)
+        val text = msg.member(files.description)?.let { Gen5Text.lines(it, russian) } ?: return
+        val category = msg.member(files.category)?.let { Gen5Text.lines(it, russian) } ?: return
+        val abilities = msg.member(files.abilities)?.let { Gen5Text.lines(it, russian) } ?: emptyList()
         val personal = Narc(file(f, header, "/a/0/1/6") ?: return)
         val unova = personal.member(files.regional)?.takeIf { it.size >= 650 * 2 } ?: return
         val learnsets = Narc(file(f, header, "/a/0/1/8") ?: return)
@@ -1514,6 +1541,14 @@ object NdsArt {
         "FIGHTING" to 'E', "COMBAT" to 'F', "KAMPF" to 'D', "LOTTA" to 'I', "LUCHA" to 'S', "かくとう" to 'J', "격투" to 'K',
     )
 
+    /** Black's Russian fan translation ([Gen5Text.isRussianBlack]), by [header]'s game code and Black's species bank in [msg]
+     * (a/0/0/2). */
+    private fun russianBlack(header: ByteArray, msg: Narc): Boolean {
+        val code = asciiString(header, 0x0C, 4)
+        if (!Gen5Text.russianBlackCode(code)) return false
+        return Gen5Text.isRussianBlack(code, msg.member(NAMES_BLACK.species)?.let { Gen5Text.lines(it) }.orEmpty())
+    }
+
     /** [rom]'s own names ([Names]), or null for a cart this doesn't read. */
     fun readNames(rom: Path): Names? = withRomFile(rom) { f ->
         val header = f.read(0, 0x200)
@@ -1524,13 +1559,15 @@ object NdsArt {
         if (code in setOf("IRBO", "IRAO", "IRBF", "IRAF") && rev == 0 || portIs(code, rev, GameKind.BLACK, GameKind.WHITE) || sequel) {
             val banks = if (sequel) NAMES_BLACK2 else if (code[3] == 'J') NAMES_BLACK_JA else NAMES_BLACK
             val msg = Narc(file(f, header, banks.msg) ?: return null)
-            fun lines(bank: Int) = msg.member(bank)?.let { Gen5Text.lines(it) }.orEmpty()
+            // Black's Russian fan translation: told once by its species list, then every bank of it mapped to Cyrillic.
+            val russian = !sequel && russianBlack(header, msg)
+            fun lines(bank: Int) = msg.member(bank)?.let { Gen5Text.lines(it, russian) }.orEmpty()
             val types = lines(banks.types)
             val items = lines(banks.items); val moves = lines(banks.moves)
             return Names(lines(banks.species), moves, items,
                 lines(banks.places), FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E', gen5 = true, bw2 = sequel,
                 itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
-                moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty())
+                moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty(), russian = russian)
         }
         val banks = when {
             code == OriginHeartGold.CODE && OriginHeartGold.matches { off, len -> f.read(off, len) } -> NAMES_ORIGIN
@@ -1565,7 +1602,7 @@ object NdsArt {
             val header = f.read(0, 0x200)
             val code = asciiString(header, 0x0C, 4)
             val msg = Narc(file(f, header, "/a/0/0/2") ?: return null)
-            val abilities = msg.member(if (names.bw2) 374 else 182)?.let { Gen5Text.lines(it) }.orEmpty()
+            val abilities = msg.member(if (names.bw2) 374 else 182)?.let { Gen5Text.lines(it, names.russian) }.orEmpty()
             val personal = Narc(file(f, header, "/a/0/1/6") ?: return null)
             val layout = if (names.bw2) com.pokedaisy.app.companion.data.save.Gen5Layout.B2W2 else com.pokedaisy.app.companion.data.save.Gen5Layout.BW
             val last = com.pokedaisy.app.companion.data.save.Gen5GameData.LAST_SPECIES

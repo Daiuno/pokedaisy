@@ -2347,6 +2347,7 @@ private val LEGACY_PORT_BPRS0 by lazy {
         language = 'S',
         gameCode = "BPRS",
         trainerCard = TRAINER_CARD_FIRERED_ES,
+        summaryScreen = 0,
         actionCursor = 0x02023FF8L,
         bagPockets = 0x0203988CL,
         battleMons = 0x02023BE4L,

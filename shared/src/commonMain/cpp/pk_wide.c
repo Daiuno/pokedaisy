@@ -84,6 +84,9 @@ static const int32_t FAMILIES[][PK_WIDE_CONFIG_SIZE - PK_WIDE_ADDRS] = {
     // layer type in bits 29-30), still at the Emerald tileset's +0x10: the u16 reading scored 830 of 1000 on its field, this 1000.
     // Its struct Subsprite is 6 bytes (s16 x, y; a tile offset byte; shape / size / priority in a byte: buildPieces).
     [PK_WIDE_FAMILY_EX32] = { 512, 0x10, 4, 29, 3, 0, 0, 0x439, 6, 0x23, 0, 0, 0, 6, 3, 0, 64 },
+    // pokeemerald-expansion's FireRed build (Generation 3 Evolved): EX with 80 sprites and two kinds of layout
+    // (LAYOUT_VERSIONED 2, layoutKind): Emerald's as above, FireRed's with FireRed's tilesets and a sized border.
+    [PK_WIDE_FAMILY_EX80] = { 512, 0x10, 2, 12, 0xF, 1, 0, 0x439, 4, 0x23, 0, 0, 0, 6, 3, 0, 80 },
 };
 
 // Every engine row and every ROM row fills its part of the config, no more, no less.
@@ -223,6 +226,7 @@ struct Snap {
     int width, height;             // the map itself
     uint32_t border, primary, secondary;
     int split;                     // metatiles in the primary tileset (the engine's, or the hack's for this layout)
+    bool frKind;                   // a FireRed layout of a LAYOUT_VERSIONED 2 game (its tilesets FireRed's)
     int bw, bh;
     struct Conn conn[MAX_CONNS];
     int nconn;
@@ -446,6 +450,21 @@ static void takeGhosts(struct Snap* s, uint32_t sb1, uint32_t hdr) {
 
 /** A map's connections (its header `hdr`, w x h, its (0, 0) at VMap cell (mx, my)) added to s->conn - as fieldmap.c's
  * Fill*Connection places them: SOUTH (offset, h), NORTH (offset, -cHeight), WEST (-cWidth, offset), EAST (w, offset). */
+/** A layout's border size: FireRed's at +0x18 / +0x19 (BORDER_SIZED), Emerald's 2x2; with LAYOUT_VERSIONED 2 a FireRed
+ * layout's after its kind byte (+0x19 / +0x1A), an Emerald one's 2x2. */
+static void layoutBorder(uint32_t lay, int* bw, int* bh) {
+    if (C[PK_WIDE_LAYOUT_VERSIONED] == 2) {
+        bool fr = r8(lay + 0x18) != 0;
+        *bw = fr ? (int) r8(lay + 0x19) : 2;
+        *bh = fr ? (int) r8(lay + 0x1A) : 2;
+    } else if (C[PK_WIDE_BORDER_SIZED]) {
+        *bw = (int) r8(lay + 0x18);
+        *bh = (int) r8(lay + 0x19);
+    } else {
+        *bw = *bh = 2;
+    }
+}
+
 static void readConnections(struct Snap* s, uint32_t hdr, int w, int h, int mx, int my, int degree) {
     uint32_t conns = r32(hdr + 0xC);
     int count = conns ? s32(conns) : 0;
@@ -472,8 +491,7 @@ static void readConnections(struct Snap* s, uint32_t hdr, int w, int h, int mx, 
         k->primary = r32(clay + 0x10);
         k->secondary = r32(clay + 0x14);
         k->border = r32(clay + 8);
-        k->bw = C[PK_WIDE_BORDER_SIZED] ? (int) r8(clay + 0x18) : 2;
-        k->bh = C[PK_WIDE_BORDER_SIZED] ? (int) r8(clay + 0x19) : 2;
+        layoutBorder(clay, &k->bw, &k->bh);
         if (k->bw <= 0 || k->bh <= 0) k->border = 0;
         k->header = chdr;
         k->group = group;
@@ -526,12 +544,13 @@ static void take(struct Snap* s) {
     s->primary = r32(layout + 0x10);
     s->secondary = r32(layout + 0x14);
     bool emeraldLayout = C[PK_WIDE_LAYOUT_VERSIONED] && r8(layout + 0x18) == 0;
-    s->split = C[PK_WIDE_PRIMARY_OVERRIDE] && !emeraldLayout ? C[PK_WIDE_PRIMARY_OVERRIDE] : C[PK_WIDE_PRIMARY_METATILES];
+    s->frKind = C[PK_WIDE_LAYOUT_VERSIONED] == 2 && !emeraldLayout;
+    s->split = C[PK_WIDE_PRIMARY_OVERRIDE] && !emeraldLayout ? C[PK_WIDE_PRIMARY_OVERRIDE]
+             : C[PK_WIDE_LAYOUT_VERSIONED] == 2 ? 512 : C[PK_WIDE_PRIMARY_METATILES];
     // Sizes from memory are only trusted within reason: nothing below multiplies a garbage one.
     if (s->width <= 0 || s->height <= 0 || s->width > MAX_MAP_DATA || s->height > MAX_MAP_DATA) return;
-    if (C[PK_WIDE_BORDER_SIZED]) {
-        s->bw = (int) r8(layout + 0x18);
-        s->bh = (int) r8(layout + 0x19);
+    if (C[PK_WIDE_BORDER_SIZED] || C[PK_WIDE_LAYOUT_VERSIONED] == 2) {   // LAYOUT_VERSIONED 2: a FireRed layout's own size
+        layoutBorder(layout, &s->bw, &s->bh);
         if (s->bw <= 0 || s->bh <= 0) return;
     }
     // Where fieldmap.c's Fill*Connection puts a connected map's cell (cx, cy) in VMap:
@@ -568,6 +587,7 @@ struct Tilesets {
 static struct Tilesets cur;
 static uint32_t mtPrimary, mtSecondary;   // what `cur` holds
 static int split = 512;                   // metatiles in the primary tileset of what's being drawn (metatile() sets it)
+static bool layoutKind;                   // LAYOUT_VERSIONED 2: C[] holds FireRed's tileset layout (syncSplit sets it)
 
 static const uint16_t* metatileIn(struct Tilesets* t, int mid, int bg) {
     uint16_t (*mtTiles)[3][4] = t->mt;
@@ -639,8 +659,17 @@ static struct Foreign foreign[FOREIGN_SLOTS];
 
 /** Draws with the snapshot's primary split from now on (the caches were filled for the other one: emptied). */
 static void syncSplit(const struct Snap* s) {
-    if (s->split == split) return;
+    if (s->split == split && s->frKind == layoutKind) return;
     split = s->split;
+    if (C[PK_WIDE_LAYOUT_VERSIONED] == 2 && s->frKind != layoutKind) {
+        // The layout's own kind of tileset (LAYOUT_VERSIONED 2): FireRed's or the engine's (Emerald's).
+        layoutKind = s->frKind;
+        C[PK_WIDE_ATTR_SIZE] = layoutKind ? 4 : 2;
+        C[PK_WIDE_LAYER_SHIFT] = layoutKind ? 29 : 12;
+        C[PK_WIDE_LAYER_MASK] = layoutKind ? 3 : 0xF;
+        C[PK_WIDE_PRIMARY_METATILES] = layoutKind ? 640 : 512;
+        C[PK_WIDE_PRIMARY_PALS] = layoutKind ? 7 : 6;
+    }
     mtPrimary = mtSecondary = 0;
     for (int i = 0; i < FOREIGN_SLOTS; i++) foreign[i].t.primary = foreign[i].t.secondary = 0;
 }
@@ -720,7 +749,7 @@ static struct Foreign* foreignFor(const struct Snap* s, const struct Conn* k) {
 // the neighbour on that side - so the scenery doesn't change as you cross from one map to the next.
 static int borderAt(const struct Snap* s, uint32_t border, int bw, int bh, int x, int y, int ox, int oy) {
     uint32_t mask = (uint32_t) C[PK_WIDE_METATILE_MASK];
-    if (!C[PK_WIDE_BORDER_SIZED]) return (int) (r16(border + 2 * (uint32_t) (((x - ox + MAP_OFFSET + 1) & 1) + (((y - oy + MAP_OFFSET + 1) & 1) << 1))) & mask);
+    if (!C[PK_WIDE_BORDER_SIZED] && C[PK_WIDE_LAYOUT_VERSIONED] != 2) return (int) (r16(border + 2 * (uint32_t) (((x - ox + MAP_OFFSET + 1) & 1) + (((y - oy + MAP_OFFSET + 1) & 1) << 1))) & mask);
     int xp = ((x - ox) % bw + bw) % bw, yp = ((y - oy) % bh + bh) % bh;
     return (int) (r16(border + 2 * (uint32_t) (xp + yp * bw)) & mask);
 }
@@ -1436,6 +1465,7 @@ static void mapSpan(const struct Snap* s, int mx, int my, int n, int enabled, ui
     int mid = blockIn(s, mx >> 4, my >> 4, &conn, false);
     struct Foreign* f = conn >= 0 && conn < MAX_CONNS ? connForeign[conn] : NULL;
     int q = ((my >> 3) & 1) * 2 + ((mx >> 3) & 1);
+    syncSplit(s);   // nt / np below are the snapshot's layout's
     int nt = C[PK_WIDE_PRIMARY_METATILES], np = C[PK_WIDE_PRIMARY_PALS];
     const uint8_t* rows[3];
     const uint16_t* pals[3];
@@ -1550,6 +1580,18 @@ static int buildPieces(const struct Snap* s, struct Piece* out) {
         if (world) {
             x += s->coordX;
             y += s->coordY;
+            // UpdateOamCoords wrote the same sum into the sprite's own OamData while building the frame's OAM; a sprite
+            // moved after that in the frame (Heart and Soul Legends' follower) shows where its OamData says. Off by a
+            // few pixels only (the 9 / 8-bit wrap aside): a revealed (invisible) one's OamData isn't kept up to date.
+            if (!(fl & 4)) {
+                int dx = (int) ((a1 - (uint32_t) x) & 0x1FF), dy = (int) ((a0 - (uint32_t) y) & 0xFF);
+                if (dx >= 256) dx -= 512;
+                if (dy >= 128) dy -= 256;
+                if (dx >= -8 && dx <= 8 && dy >= -8 && dy <= 8) {
+                    x += dx;
+                    y += dy;
+                }
+            }
         } else {        // a sprite in screen space (weather, effects) relies on OAM's 9 / 8-bit wrap
             int bh = (a0 >> 14) <= 2 ? OBJ_DIMS[a0 >> 14][a1 >> 14][1] : 8;
             x &= 0x1FF;
@@ -2676,6 +2718,8 @@ static int lastTorn;
 static int lastMode;                // PK_WIDE_MODE_*
 static int lastClose;               // pk_wide_wants_close
 static int lastScene = PK_WIDE_SCENE_OFF;   // pk_wide_scene
+static int lastBattle;              // pk_wide_in_battle: a battle, its transition, or a screen the battle owns
+static int lastMenu;                // pk_wide_in_menu: a menu screen, a battle's party / bag screens too
 static int overlayDim;              // 0..256: how far the map around a BG0 picture is dimmed (ramps in and out)
 static struct PkWideView rawView;   // the window raw[] was last drawn for (w 0 = nothing yet)
 static uint32_t raw[BUF_H][BUF_W];  // the last scene drawn (map or battle) that checked out, frame pixels unused
@@ -2697,6 +2741,7 @@ int pk_wide_configure(uint32_t crc) {
     if (configured) {
         memcpy(C, rom->a, sizeof(rom->a));
         memcpy(C + PK_WIDE_ADDRS, FAMILIES[rom->family], sizeof(FAMILIES[0]));
+        layoutKind = false;   // C[] has the engine's tilesets again
         mapPreviews = rom->family == PK_WIDE_FAMILY_FR || rom->family == PK_WIDE_FAMILY_FR_EX;
         if (C[PK_WIDE_TEMPLATE_KIND_AT]) C[PK_WIDE_TEMPLATE_KIND] = C[PK_WIDE_TEMPLATE_KIND_AT];
         if (C[PK_WIDE_SB1_OFFSETS]) {   // a hack's own SaveBlock1: flags follow the 64 templates, then the vars
@@ -2779,7 +2824,7 @@ static int playerGraphics(void) {
     int k = playerObject();
     const uint8_t* oe = k < 0 ? NULL : mem(F.objects + 0x24u * (uint32_t) k, 0x24);
     if (!oe) return -1;
-    bool wide = F.family == PK_WIDE_FAMILY_EX || F.family == PK_WIDE_FAMILY_FR_EX || F.family == PK_WIDE_FAMILY_EX32;
+    bool wide = F.family == PK_WIDE_FAMILY_EX || F.family == PK_WIDE_FAMILY_FR_EX || F.family == PK_WIDE_FAMILY_EX32 || F.family == PK_WIDE_FAMILY_EX80;
     return wide ? (int) le16(oe + 4) : oe[5];
 }
 
@@ -2793,7 +2838,7 @@ static int playerGraphics(void) {
  */
 int pk_look_refresh(struct mCore* core, const uint8_t* pal) {
     if (!F.locked || !F.sprites || !F.gfxInfo || !core) return 0;
-    if (F.family == PK_WIDE_FAMILY_EX || F.family == PK_WIDE_FAMILY_FR_EX || F.family == PK_WIDE_FAMILY_EX32) return 0;
+    if (F.family == PK_WIDE_FAMILY_EX || F.family == PK_WIDE_FAMILY_FR_EX || F.family == PK_WIDE_FAMILY_EX32 || F.family == PK_WIDE_FAMILY_EX80) return 0;
     G = (struct GBA*) core->board;
     int k = playerObject();
     const uint8_t* oe = k < 0 ? NULL : mem(F.objects + 0x24u * (uint32_t) k, 0x24);
@@ -3954,7 +3999,7 @@ static void partnerBegin(struct GBAVideoRenderer* r) {
     if (partnerReq.frame < 0 || partnerReq.frame >= PK_PARTNER_FRAMES || partnerReq.blob >= PK_PARTNER_FRAMES || partnerReq.blob < -1 ||
         partnerReq.bob < -64 || partnerReq.bob > 64) { partnerWhy = PK_PARTNER_BAD_FRAME; return; }
     if (!hookGba || !F.objects || F.family == PK_WIDE_FAMILY_EX || F.family == PK_WIDE_FAMILY_FR_EX ||
-        F.family == PK_WIDE_FAMILY_EX32 || !selfFine.valid) { partnerWhy = PK_PARTNER_NO_PLAYER; return; }
+        F.family == PK_WIDE_FAMILY_EX32 || F.family == PK_WIDE_FAMILY_EX80 || !selfFine.valid) { partnerWhy = PK_PARTNER_NO_PLAYER; return; }
     G = hookGba;
     int cx, cy, px, py;
     uint32_t spriteId;
@@ -4066,12 +4111,14 @@ static bool avatarAt(uint32_t a) {
 
 /** gPlayerAvatar, found on the free field and kept for the game: right after gObjectEvents in every FireRed / Emerald
  * build and hack checked (+0x240: retail, CFRU, Gaia, Odyssey, Orange Islands, Ultra Violet, Celia, Glazed, Kaizo,
- * Mariomon, Imperium, Lazarus, Seaglass, Recharged Yellow), R.O.W.E.'s at +0x4A8 (its own ROM symbol table says so). 0
- * until found; Ruby / Sapphire (elsewhere), Heart and Soul, SoulGold, TMT2, Rogue and Quetzal never find it. */
+ * Mariomon, Imperium, Lazarus, Seaglass, Recharged Yellow), R.O.W.E.'s at +0x4A8 (its own ROM symbol table says so),
+ * Heart and Soul's and Hasep's 0x30 before it (Hasep's companion table, HnS 2.0.6's build: the same EWRAM). 0 until
+ * found; Ruby / Sapphire (elsewhere), SoulGold, TMT2, Rogue and Quetzal never find it. */
 static uint32_t playerAvatar(void) {
     if (F.avatar || !F.objects || F.family == PK_WIDE_FAMILY_RS || F.family == PK_WIDE_FAMILY_RS_JA) return F.avatar;
     if (avatarAt(F.objects + 0x240)) F.avatar = F.objects + 0x240;
     else if (avatarAt(F.objects + 0x4A8)) F.avatar = F.objects + 0x4A8;
+    else if (avatarAt(F.objects - 0x30)) F.avatar = F.objects - 0x30;
     return F.avatar;
 }
 
@@ -4177,7 +4224,7 @@ static void allowRunning(void) {
     uint8_t bit;
     if (F.family == PK_WIDE_FAMILY_FR || F.family == PK_WIDE_FAMILY_FR_EX) { off = 0x19; bit = 2; }
     else if (F.family == PK_WIDE_FAMILY_EM || F.family == PK_WIDE_FAMILY_EX || F.family == PK_WIDE_FAMILY_MM ||
-             F.family == PK_WIDE_FAMILY_EX32) { off = 0x1A; bit = 4; }
+             F.family == PK_WIDE_FAMILY_EX32 || F.family == PK_WIDE_FAMILY_EX80) { off = 0x1A; bit = 4; }
     else return;
     uint8_t* p = (uint8_t*) mem(F.mapHeader + off, 1);
     if (p && !(*p & bit)) *p |= bit;
@@ -4256,6 +4303,7 @@ void pk_wide_reset(void) {
     lastScore = -1;
     lastClose = 1;
     lastScene = PK_WIDE_SCENE_OFF;
+    lastBattle = lastMenu = 0;
     overlayDim = 0;
     edgeAccOk = false;
     mixSnap = false;
@@ -4462,6 +4510,8 @@ static inline uint32_t dimmed(uint32_t c, int dim) {
 
 int pk_wide_wants_close(void) { return gbGame ? pk_wide_gb_wants_close() : lastClose; }
 int pk_wide_scene(void) { return gbGame ? pk_wide_gb_scene() : lastScene; }
+int pk_wide_in_battle(void) { return gbGame ? pk_wide_gb_in_battle() : lastBattle; }
+int pk_wide_in_menu(void) { return gbGame ? pk_wide_gb_in_menu() : lastMenu; }
 
 int pk_wide_frame(struct mCore* core, const uint32_t* frame, uint32_t* out, int margin, uint32_t* centre) {
     if (margin < 0) margin = 0;
@@ -5168,9 +5218,9 @@ static int viewInner(struct mCore* core, const uint32_t* frame, uint32_t* out, s
     // the last window stays, rather than the menu's bars and a zoom pulling in.
     bool flyHold = flyOn && !valid && !battle;
     bool menu = !valid && !battle && !flyHold && menuScreen();
-    // A menu screen opened from a battle (POKéMON, BAG: gMain.inBattle stays set) is part of the battle for the
-    // camera: a battle always pulls in to 1x, and its sub-screens used to read as SCENE_MENU, which AUTO ZOOM IN
-    // OFF leaves zoomed out - the party / bag screen zoomed out and the battle zoomed back in after it.
+    // A menu screen opened from a battle (POKéMON, BAG: gMain.inBattle stays set) reads as SCENE_OFF, not SCENE_MENU
+    // (a host that only reads the scene keeps it with the battle). pk_wide_in_menu() still says menu for it, so AUTO
+    // ZOOM IN's per-screen rows give it the FULL MENUS row's choice, the battle's own screens the BATTLES row's.
     bool inBattle = C[PK_WIDE_GMAIN] && (r8((uint32_t) (C[PK_WIDE_GMAIN] + C[PK_WIDE_INBATTLE_OFF])) & 2);
     lastMode = valid ? PK_WIDE_MODE_MAP : battle ? PK_WIDE_MODE_BATTLE : menu ? PK_WIDE_MODE_MENU : PK_WIDE_MODE_NONE;
     lastBattleWays = 0;
@@ -5189,6 +5239,10 @@ static int viewInner(struct mCore* core, const uint32_t* frame, uint32_t* out, s
     lastScene = replay ? PK_WIDE_SCENE_OFF : fade || flyHold ? PK_WIDE_SCENE_FADE : menu && !inBattle ? PK_WIDE_SCENE_MENU : !valid ? PK_WIDE_SCENE_OFF
               : transition ? PK_WIDE_SCENE_BATTLE_START : overlay ? PK_WIDE_SCENE_OVERLAY
               : lastClose ? PK_WIDE_SCENE_TEXT : PK_WIDE_SCENE_FIELD;
+    // AUTO ZOOM IN's per-screen rows: a battle (its transition, the battle itself, a level-up / text in it) or a menu
+    // screen (a battle's party / bag too: menu wins, so those follow MENUS).
+    lastMenu = menu;
+    lastBattle = transition || battle || (inBattle && !menu);
     int dimTarget = overlay ? overlayStrength() : 0;
     if (overlayDim < dimTarget) overlayDim = overlayDim + OVERLAY_STEP > dimTarget ? dimTarget : overlayDim + OVERLAY_STEP;
     else if (overlayDim > dimTarget) overlayDim = overlayDim - OVERLAY_STEP < dimTarget ? dimTarget : overlayDim - OVERLAY_STEP;

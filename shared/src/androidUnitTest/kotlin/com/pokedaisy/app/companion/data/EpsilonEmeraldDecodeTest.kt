@@ -185,3 +185,12 @@ class EpsilonEmeraldV103DecodeTest : EpsilonEmeraldDecodeTest() {
     override val pokedex = POKEDEX_EPSILON_EMERALD_V1_0_3
     override val fieldItems = FIELD_ITEMS_EPSILON_EMERALD_V1_0_3
 }
+
+/** v1.0.4: the same checks (retail Emerald's save; v1.0.3's RAM but the bag and party menu, its ROM moved, four moves changed). */
+class EpsilonEmeraldV104DecodeTest : EpsilonEmeraldDecodeTest() {
+    override val cfg = NATIVE_EPSILON_EMERALD_V1_0_4
+    override val fixture = "epsilon_emerald_v1_0_4"
+    override val romFile = "Pokemon Epsilon Emerald (v1.0.4).gba"
+    override val pokedex = POKEDEX_EPSILON_EMERALD_V1_0_4
+    override val fieldItems = FIELD_ITEMS_EPSILON_EMERALD_V1_0_4
+}

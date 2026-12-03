@@ -2,6 +2,10 @@
 #include "companion.h"
 #include "data_gen.h"
 #include "pk_nds_field.h"
+extern "C" {
+#include "pd_ds_save.h"
+}
+#include <cstdio>
 #include <cstring>
 #include <algorithm>
 
@@ -90,6 +94,8 @@ bool decode_mon(const uint8_t* raw,size_t size,DsMon& mon,DsGame game) {
   else {crypt(party,partySize,pid);if(!sane(party)){std::memcpy(party,raw+pd_ds_data::boxSize,partySize);if(!sane(party))return false;} }
   mon={};mon.species=species;mon.personality=pid;mon.level=party[4];mon.hp=u16(party+6);mon.maxHp=u16(party+8);
   mon.status=u32(party);mon.heldItem=u16(a+2);mon.experience=u32(a+8);mon.egg=(u32(b+16)>>30)&1;
+  mon.otId=u32(a+0x0c);
+  mon.shiny=ds_shiny(mon.personality,mon.otId,mon.egg);
   mon.gender=(b[24]&4)?0:(b[24]&2)?2:1;
   mon.nature=unova?b[25]:pid%25;
   mon.friendship=a[12]; // hatch counter for eggs, which the summary omits
@@ -255,7 +261,11 @@ DsCompanion read_other_companion(const Ram& ram,DsGame game){
 }
 }
 
-bool ds_decode_mon(const uint8_t* raw,size_t size,DsMon& mon,DsGame game){
+// Gen 4 / 5's shiny rule: the OT ID's and the personality's halves XORed under 8. An egg is never shown shiny.
+bool ds_shiny(uint32_t personality,uint32_t otId,bool egg){
+  return !egg && ((otId^(otId>>16)^personality^(personality>>16))&0xffff)<8;
+}
+bool ds_decode_mon(const uint8_t* raw, size_t size, DsMon& mon, DsGame game) {
   return decode_mon(raw,size,mon,game);
 }
 DsCompanion ds_read_companion(const uint8_t* ram,size_t size,DsGame game) {
@@ -289,6 +299,86 @@ DsCompanion ds_read_companion(const uint8_t* ram,size_t size,DsGame game) {
     out.eventFlags.assign(bits,bits+pd_ds_data::gen4FlagBytes);
   for(unsigned i=0;i<56;i++){unsigned bit=pd_ds_data::map_firstArrivalFlag+i;auto p=at(flags+bit/8,1);if(p && ((*p>>(bit%8))&1))out.arrivals|=uint64_t(1)<<i;}
   out.valid=true;return out;
+}
+// The PC block's records, through the same save layout the save editor uses. The live save pointer is the
+// one Gen4Reader reads its party from: its image starts at save + bodyOff, and the PC block follows it at
+// the layout's own offset.
+bool ds_read_boxes(const uint8_t* ram,size_t size,DsGame game,DsCompanion& out){
+  using namespace pd_ds_data;
+  if(!ram || !size)return false;
+  Ram memory{ram,size};
+  uint32_t general=0,saveSize=0;
+  pd_ds_kind kind=PD_DS_PLATINUM;
+  if(game==DsGame::Platinum){uint32_t save=memory.word(saveDataPtr);if(!save)return false;general=save+bodyOff;saveSize=0x80000;kind=PD_DS_PLATINUM;}
+  else if(game==DsGame::Johto){uint32_t save=memory.word(port?port->saveData:johto_saveDataPtr);if(!save)return false;general=save+johto_bodyOff;saveSize=0x80000;kind=PD_DS_HGSS;}
+  else if(ds_unova(game)){general=unova_save(memory,game);if(!general)return false;saveSize=ds_unova_sequel(game)?0x26000:0x24000;kind=ds_unova_sequel(game)?PD_DS_B2W2:PD_DS_BW;}
+  else return false;
+  const auto* bytes=memory.at(general,saveSize);
+  if(!bytes)return false;
+  pd_ds_save save{};
+  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes)))return false;
+  const int boxCount=save.l.boxes>0?save.l.boxes:0;
+  if(!boxCount)return false;
+  out.boxes.clear();out.boxes.resize(size_t(boxCount));
+  const int shown=pd_ds_current_box(&save);
+  for(int box=0;box<boxCount;box++){
+    DsBox& b=out.boxes[size_t(box)];
+    // Gen 4's box names are in its own charmap; Gen 5's are UTF-16.
+    if(save.l.boxNames>0)b.name=save.l.gen5?utf16_text(save.pc+save.l.boxNames,16):text(save.pc+save.l.boxNames,16);
+    if(b.name.empty()){char text[24];std::snprintf(text,sizeof text,"BOX %d",box+1);b.name=text;}
+    for(int slot=0;slot<30;slot++){
+      pd_ds_mon dm{};
+      if(!pd_ds_box_mon(&save,box,slot,&dm) || dm.empty)continue;
+      DsMon& m=b.mons[size_t(slot)];
+      m={};m.species=dm.species;m.level=dm.level;m.hp=m.maxHp=dm.level*2+10;m.heldItem=dm.heldItem;
+      m.personality=dm.pid;m.experience=dm.exp;m.otId=dm.otId;m.egg=dm.egg;
+      m.gender=dm.gender;m.nature=dm.nature;m.friendship=dm.friendship;m.nickname=dm.nickname;
+      for(int i=0;i<4;i++){m.moves[i]=dm.moves[i];m.pp[i]=dm.pp[i];}
+      for(int i=0;i<6;i++){m.ivs[i]=dm.ivs[i];m.evs[i]=dm.evs[i];}
+      b.has[size_t(slot)]=true;
+    }
+  }
+  (void)shown;
+  return true;
+}
+bool ds_box_move(const uint8_t* ram,size_t size,DsGame game,int action,int partySlot,int box,int slot,std::string& error){
+  using namespace pd_ds_data;
+  if(!ram || !size)return false;
+  Ram memory{ram,size};
+  uint32_t general=0,saveSize=0;
+  pd_ds_kind kind=PD_DS_PLATINUM;
+  if(game==DsGame::Platinum){uint32_t save=memory.word(saveDataPtr);if(!save)return false;general=save+bodyOff;saveSize=0x80000;kind=PD_DS_PLATINUM;}
+  else if(game==DsGame::Johto){uint32_t save=memory.word(port?port->saveData:johto_saveDataPtr);if(!save)return false;general=save+johto_bodyOff;saveSize=0x80000;kind=PD_DS_HGSS;}
+  else if(ds_unova(game)){general=unova_save(memory,game);if(!general)return false;saveSize=ds_unova_sequel(game)?0x26000:0x24000;kind=ds_unova_sequel(game)?PD_DS_B2W2:PD_DS_BW;}
+  else return false;
+  const auto* bytes=memory.at(general,saveSize);
+  if(!bytes)return false;
+  pd_ds_save save{};
+  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes)))return false;
+  const char* why=action==0?pd_ds_live_deposit(&save,partySlot,box):
+                  action==1?pd_ds_live_withdraw(&save,box,slot,nullptr):
+                  pd_ds_live_swap(&save,partySlot,box,slot,nullptr);
+  if(why){error=why;return false;}
+  return true;
+}
+bool ds_box_move_to(const uint8_t* ram,size_t size,DsGame game,int fromBox,int fromSlot,int toBox,int toSlot,
+                    std::string& error){
+  using namespace pd_ds_data;
+  if(!ram || !size)return false;
+  Ram memory{ram,size};
+  uint32_t general=0,saveSize=0;
+  pd_ds_kind kind=PD_DS_PLATINUM;
+  if(game==DsGame::Platinum){uint32_t save=memory.word(saveDataPtr);if(!save)return false;general=save+bodyOff;saveSize=0x80000;kind=PD_DS_PLATINUM;}
+  else if(game==DsGame::Johto){uint32_t save=memory.word(port?port->saveData:johto_saveDataPtr);if(!save)return false;general=save+johto_bodyOff;saveSize=0x80000;kind=PD_DS_HGSS;}
+  else if(ds_unova(game)){general=unova_save(memory,game);if(!general)return false;saveSize=ds_unova_sequel(game)?0x26000:0x24000;kind=ds_unova_sequel(game)?PD_DS_B2W2:PD_DS_BW;}
+  else return false;
+  const auto* bytes=memory.at(general,saveSize);
+  if(!bytes)return false;
+  pd_ds_save save{};
+  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes)))return false;
+  const char* why=pd_ds_live_move(&save,fromBox,fromSlot,toBox,toSlot);
+  if(why){error=why;return false;}
+  return true;
 }
 bool ds_event_flag(const DsCompanion& s,unsigned flag){
   return flag>0 && flag/8<s.eventFlags.size() && (s.eventFlags[flag/8]&(1u<<(flag%8)));
@@ -346,7 +436,7 @@ int ds_species_type(int id,int slot,DsGame game){
 }
 
 DsRepelResult ds_use_repel(const uint8_t* bytes,size_t size,DsGame game,int item,
-                         void (*write8)(uint32_t,uint8_t)){
+                         void (*write8)(uint32_t,uint8_t),bool topUp){
   using namespace pd_ds_data;
   using R=DsRepelResult;
   const int steps=item==79?100:item==76?200:item==77?250:0;
@@ -370,7 +460,9 @@ DsRepelResult ds_use_repel(const uint8_t* bytes,size_t size,DsGame game,int item
   const auto* items=ram.at(bag,slots*4);
   const auto* active=ram.at(counter,1);
   if(!items||!active)return R::NotAvailable;
-  if(*active)return R::StillActive;
+  const unsigned activeSteps=*active;
+  if(activeSteps && !topUp)return R::StillActive;
+  if(topUp && (activeSteps<1 || activeSteps>20))return R::StillActive;
   // Validate both ranges before touching RAM, then complete the update between emulation frames.
   for(int i=0;i<slots;++i){
     if(u16(items+i*4)!=item||!u16(items+i*4+2))continue;
@@ -382,7 +474,7 @@ DsRepelResult ds_use_repel(const uint8_t* bytes,size_t size,DsGame game,int item
       for(int j=i*4;j<(slots-1)*4;++j)write8(bag+j,items[j+4]);
       for(int j=(slots-1)*4;j<slots*4;++j)write8(bag+j,0);
     }
-    write8(counter,steps);
+    write8(counter,topUp?uint8_t(std::min(255u,activeSteps+unsigned(steps))):uint8_t(steps));
     return R::Used;
   }
   return R::NoneLeft;

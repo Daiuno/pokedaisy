@@ -90,6 +90,11 @@ class RenegadePlatinumTest {
         assumeTrue("no Renegade Platinum ROM at $rom", rom.isFile)
         assertTrue(RenegadePlatinum.matches(rom.toOkioPath()))
         if (retail.isFile) assertFalse(RenegadePlatinum.matches(retail.toOkioPath()))
+        // Following Renegade's header is rev 0's: retail rev 0 and Following Platinum (no Renegade data) stay plain Platinum.
+        for (name in listOf("Pokemon - Platinum Version (USA).nds", "Pokemon Following Platinum (v1.1.3).nds")) {
+            val other = File(retail.parentFile, name)
+            if (other.isFile) assertFalse(name, RenegadePlatinum.matches(other.toOkioPath()))
+        }
         val names = NdsArt.readNames(rom.toOkioPath())!!
         assertEquals('E', names.language)
         val data = NdsArt.readRenegade(rom.toOkioPath())!!
@@ -191,6 +196,25 @@ class RenegadePlatinumTest {
             assertEquals(name, listOf(344, 405, 304, 295, 239), listOf(56, 61, 82, 84, 87).map { data.machines[it] })
             assertEquals(name, 200, data.typeChart[9 * 100 + 16])
         }
+    }
+
+    /** Following Renegade Platinum (its patch's v1.2.0): its header says rev 0 and its chart sits in a file of its own, but
+     * every table the companion reads is v1.3.0's (Mismagius Ghost / Fairy, Flygon Bug / Dragon). */
+    @Test
+    fun `Following Renegade Platinum - v1_3_0's tables`() {
+        val following = File(rom.parentFile, "Pokemon Following Renegade Platinum (v1.2.0).nds")
+        assumeTrue("no Following Renegade Platinum ROM", following.isFile && rom.isFile)
+        assertEquals(RenegadePlatinum.FOLLOWING_V1_2_0_SHA1, com.pokedaisy.app.RomIdentity.sha1(following))
+        assertTrue(RenegadePlatinum.matches(following.toOkioPath()))
+        val ours = NdsArt.readRenegade(following.toOkioPath())!!
+        val v130 = NdsArt.readRenegade(rom.toOkioPath())!!
+        assertEquals(v130.speciesTypes, ours.speciesTypes)
+        assertEquals(v130.moveData, ours.moveData)
+        assertEquals(v130.moveCategories, ours.moveCategories)
+        assertEquals(v130.typeChart, ours.typeChart)
+        assertArrayEquals(v130.machines, ours.machines)
+        assertArrayEquals(v130.iconPalettes, ours.iconPalettes)
+        assertEquals(200, ours.typeChart[9 * 100 + 16])                             // Fairy on Dragon
     }
 
     @Test

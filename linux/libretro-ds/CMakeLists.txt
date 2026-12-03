@@ -102,23 +102,32 @@ if(BUILD_TESTING)
   target_compile_options(ds-layout-test PRIVATE -UNDEBUG)
   target_link_libraries(ds-layout-test PRIVATE pd_ds_presentation)
   add_test(NAME ds-layout-policy COMMAND ds-layout-test)
-  add_executable(ds-libretro-host test/host.c)
-  target_include_directories(ds-libretro-host PRIVATE ${LR}/include)
-  target_link_libraries(ds-libretro-host PRIVATE dl)
-  target_compile_options(ds-libretro-host PRIVATE -UNDEBUG)
-  # Run this target with either the stock wrapper or the enhanced core.
-  set(DIAGNOSTIC ${CMAKE_CURRENT_BINARY_DIR}/diagnostic.nds)
-  add_test(NAME ds-diagnostic-generate COMMAND ${Python3_EXECUTABLE} ${ROOT}/linux/dsperate/make_diagnostic.py ${DIAGNOSTIC})
-  set_tests_properties(ds-diagnostic-generate PROPERTIES FIXTURES_SETUP diagnostic)
-  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/validation)
-  add_test(NAME ds-libretro-contract COMMAND ds-libretro-host $<TARGET_FILE:pokedaisy_ds_libretro> ${DIAGNOSTIC} ${CMAKE_CURRENT_BINARY_DIR}/validation)
-  set_tests_properties(ds-libretro-contract PROPERTIES FIXTURES_REQUIRED diagnostic TIMEOUT 90
-    ENVIRONMENT PD_EXPECT_ENHANCED=1 PASS_REGULAR_EXPRESSION "PASS .*format=1 enhanced=1")
-  # The same over a frontend that takes RGB565 alone (the core's fallback).
-  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/validation-565)
-  add_test(NAME ds-libretro-contract-565 COMMAND ds-libretro-host $<TARGET_FILE:pokedaisy_ds_libretro> ${DIAGNOSTIC} ${CMAKE_CURRENT_BINARY_DIR}/validation-565)
-  set_tests_properties(ds-libretro-contract-565 PROPERTIES FIXTURES_REQUIRED diagnostic TIMEOUT 90
-    ENVIRONMENT "PD_EXPECT_ENHANCED=1;PD_ONLY565=1" PASS_REGULAR_EXPRESSION "PASS .*format=2 enhanced=1")
+  # The core's own host contract test dlopens the core and is POSIX-only.
+  if(NOT WIN32)
+    add_executable(ds-libretro-host test/host.c)
+    target_include_directories(ds-libretro-host PRIVATE ${LR}/include)
+    target_link_libraries(ds-libretro-host PRIVATE dl)
+    target_compile_options(ds-libretro-host PRIVATE -UNDEBUG)
+    # Run this target with either the stock wrapper or the enhanced core.
+    set(DIAGNOSTIC ${CMAKE_CURRENT_BINARY_DIR}/diagnostic.nds)
+    add_test(NAME ds-diagnostic-generate COMMAND ${Python3_EXECUTABLE} ${ROOT}/linux/dsperate/make_diagnostic.py ${DIAGNOSTIC})
+    set_tests_properties(ds-diagnostic-generate PROPERTIES FIXTURES_SETUP diagnostic)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/validation)
+    add_test(NAME ds-libretro-contract COMMAND ds-libretro-host $<TARGET_FILE:pokedaisy_ds_libretro> ${DIAGNOSTIC} ${CMAKE_CURRENT_BINARY_DIR}/validation)
+    set_tests_properties(ds-libretro-contract PROPERTIES FIXTURES_REQUIRED diagnostic TIMEOUT 90
+      ENVIRONMENT "PD_EXPECT_ENHANCED=1;PD_TEST_WEB=1" PASS_REGULAR_EXPRESSION "PASS .*format=1 enhanced=1")
+    # The same over a frontend that takes RGB565 alone (the core's fallback).
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/validation-565)
+    add_test(NAME ds-libretro-contract-565 COMMAND ds-libretro-host $<TARGET_FILE:pokedaisy_ds_libretro> ${DIAGNOSTIC} ${CMAKE_CURRENT_BINARY_DIR}/validation-565)
+    set_tests_properties(ds-libretro-contract-565 PROPERTIES FIXTURES_REQUIRED diagnostic TIMEOUT 90
+      ENVIRONMENT "PD_EXPECT_ENHANCED=1;PD_ONLY565=1" PASS_REGULAR_EXPRESSION "PASS .*format=2 enhanced=1")
+    # EXPAND on a wide screen: the picture takes the screen's shape (the game fills it, its own soft edges in the room
+    # DSperate can't draw the map into) instead of the DS's 4:3 in bars.
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/validation-wide)
+    add_test(NAME ds-libretro-wide COMMAND ds-libretro-host $<TARGET_FILE:pokedaisy_ds_libretro> ${DIAGNOSTIC} ${CMAKE_CURRENT_BINARY_DIR}/validation-wide)
+    set_tests_properties(ds-libretro-wide PROPERTIES FIXTURES_REQUIRED diagnostic TIMEOUT 90
+      ENVIRONMENT "PD_EXPECT_ENHANCED=1;PD_TEST_PANEL=854x480" PASS_REGULAR_EXPRESSION "PASS .*enhanced=1")
+  endif()
   add_executable(ds-companion-fixture test/fixture.cpp)
   add_executable(ds-shared-default-ui ${ROOT}/3ds/test/host_display_test.c)
   add_executable(ds-battle-strip-test test/battle_strip.cpp)
@@ -143,6 +152,10 @@ if(BUILD_TESTING)
   foreach(test ds-companion-fixture ds-shared-default-ui ds-settings-test ds-companion-parity)
     target_compile_options(${test} PRIVATE -UNDEBUG)
     target_link_libraries(${test} PRIVATE pd_ds_presentation)
+    if(MINGW)
+      # The same static C++ runtime as the cores: a test exe carries no libstdc++ / libgcc DLL beside it.
+      target_link_options(${test} PRIVATE -static-libgcc -static-libstdc++)
+    endif()
   endforeach()
   target_include_directories(ds-settings-test PRIVATE .)
   target_include_directories(ds-companion-parity PRIVATE .)

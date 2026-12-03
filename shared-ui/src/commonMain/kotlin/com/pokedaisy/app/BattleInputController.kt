@@ -1175,6 +1175,11 @@ fun battleSwitchAddrsFor(
     // RIGHT 0 -> 1; A, SHIFT on slot 3 sent it in).
     game == com.pokedaisy.app.companion.data.GameKind.FIRERED && com.pokedaisy.app.companion.data.runningLetsGo ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L, grid = true)
+    // FireRed & LeafGreen+: a rebuild, FireRed's list at its own gPartyMenu (NATIVE_FRLG_PLUS). Headless: a written POKéMON
+    // cell + A opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+    game == com.pokedaisy.app.companion.data.GameKind.FIRERED &&
+        com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_FRLG_PLUS ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x0203AE90L, party = 0x02024204L)
     // So are Ultra Violet, Rocket Edition, Ash Gray and Ghost Grey (FireRed 1.0 edited in place, ActiveTables' fireRedHack;
     // their fixtures' READMEs: a written POKéMON cell + DOWN, A, SHIFT sent party slot 1 in).
     game == com.pokedaisy.app.companion.data.GameKind.FIRERED && com.pokedaisy.app.companion.data.runningFireRedHack != null ->
@@ -1220,14 +1225,17 @@ fun battleSwitchAddrsFor(
     // Gaia: FireRed's addresses and FireRed's own one-column list (DOWN 0 -> 1; gaia_battle's README).
     game == com.pokedaisy.app.companion.data.GameKind.GAIA ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L)
-    // Odyssey, Sword and Shield and GS Chronicles: CFRU's grid at FireRed's addresses, like Unbound (their fixtures' READMEs).
+    // Odyssey, Sword and Shield, GS Chronicles and Azoth: CFRU's grid at FireRed's addresses, like Unbound (their fixtures'
+    // READMEs; Azoth headless: a written POKéMON cell + A opened it, DOWN 0 -> 2, A, Replace sent slot 2 in).
     game == com.pokedaisy.app.companion.data.GameKind.ODYSSEY || game == com.pokedaisy.app.companion.data.GameKind.SWORD_SHIELD ||
-        game == com.pokedaisy.app.companion.data.GameKind.GS_CHRONICLES ->
+        game == com.pokedaisy.app.companion.data.GameKind.GS_CHRONICLES || game == com.pokedaisy.app.companion.data.GameKind.AZOTH ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L, grid = true)
     // Heart and Soul: gPartyMenu found by its slotId walking 0 -> 7 -> 0 with one Pokémon (CANCEL at 7); a list
     // (DOWN 0 -> 1 with three). Headless: a written POKéMON cell opened it, DOWN, A, SHIFT sent slot 1 in.
     game == com.pokedaisy.app.companion.data.GameKind.HEART_AND_SOUL ->
-        BattleInputController.SwitchAddrs(partyMenu = 0x020341FCL, party = 0x02034764L)
+        // Hasep: gPartyMenu / gPlayerParty from the ROM's HASEPSYM table (companion/data/Hasep.kt).
+        com.pokedaisy.app.companion.data.runningHasep?.let { BattleInputController.SwitchAddrs(partyMenu = it["gPartyMenu"], party = it["gPlayerParty"]) }
+            ?: BattleInputController.SwitchAddrs(partyMenu = 0x020341FCL, party = 0x02034764L)
     // Celia: gPartyMenu found by its slotId (0 -> 7 -> 0 with one Pokémon), a list; its gPlayerParty is
     // FireRed's moved (NATIVE_CELIA). Headless: DOWN, A, SHIFT with three put slot 1 into gBattlerPartyIndexes[0].
     game == com.pokedaisy.app.companion.data.GameKind.CELIA ->
@@ -1262,6 +1270,14 @@ fun battleSwitchAddrsFor(
         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
     // Super Mariomon: two RAM layouts across its releases (NATIVE_MARIOMON_*); a 2-column grid
     // (DOWN walks 0 -> 2 -> 4 -> 5 -> CANCEL, headless).
+    // Pokemon Platinum Emerald: Emerald's list at its own gPartyMenu (NATIVE_PLATINUM_EMERALD). Headless: a written POKéMON
+    // cell + A opened it, DOWN walked slotId 0 -> 1 -> 2, A, SHIFT sent slot 1 in.
+    game == com.pokedaisy.app.companion.data.GameKind.PLATINUM_EMERALD ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x02035998L, party = 0x02039418L)
+    // Pokemon Pisces: Emerald's list at its own gPartyMenu (NATIVE_PISCES). Headless: a written POKéMON cell + A opened it,
+    // DOWN walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+    game == com.pokedaisy.app.companion.data.GameKind.PISCES ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x0203E368L, party = 0x02025174L)
     game == com.pokedaisy.app.companion.data.GameKind.MARIOMON ->
         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party, grid = true) }
     game == com.pokedaisy.app.companion.data.GameKind.SOULGOLD ->

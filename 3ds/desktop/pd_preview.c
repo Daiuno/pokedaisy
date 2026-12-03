@@ -20,6 +20,7 @@
 #include "../core/pd_snapshot.h"
 #include "../core/pd_ui.h"
 #include "../core/pd_ui_internal.h"
+#include "../core/pd_achievements.h"
 #include "../core/pd_map.h"
 #include "../core/pd_party_art.h"
 #include "pd_png.h"
@@ -336,11 +337,16 @@ int main(int argc, char** argv) {
         host.hasButtonRows = true;
         host.hasHud = true;
         host.hasCoreRows = true;
+        host.hasAppPrefs = true; // RESUME GAMES / TIPS: the SDL hosts keep both
+        host.hasLinks = true;    // DISCORD / SEND A BUG REPORT / HELP: the SDL hosts open links
+        settings.autoResume = settings.tips = true;
         host.hasExpand = true;
         host.expandGame = true;
+        host.hasZoomScenes = true;
         host.fieldSupported = true;
         host.hasPerf = true;
         ui.shoulderTabs = true; // the D-pad's own cursor over the list, as in the core
+        ui.handheldParty = true; // the core's native summary, as in libretro
     }
 
     struct preview p = { &ui, &c, &game, &snap, &host, out, name };
@@ -356,7 +362,30 @@ int main(int argc, char** argv) {
         shot(out, name, "pressed", px);
         release(&p);
         shot(out, name, "summary", px);
+        if (has_hit(&p, HIT_SUMMARY_MOVE)) {
+            tap(&p, HIT_SUMMARY_MOVE, 0);
+            shot(out, name, "summary-move", px);
+            tap(&p, HIT_BACK, 0);
+            if (has_hit(&p, HIT_SUMMARY_MOVE + 3)) {
+                tap(&p, HIT_SUMMARY_MOVE + 3, 0);
+                shot(out, name, "summary-move-chart", px);
+                tap(&p, HIT_BACK, 0);
+            }
+        }
         tap(&p, HIT_BACK, 0);
+    }
+
+    // HOME: the desktop cores' house chip (PD_PREVIEW_HOME=1).
+    if (getenv("PD_PREVIEW_HOME")) {
+        static struct pd_achievements ach;
+        ach.available = ach.game_loaded = ach.has_set = 1;
+        host.showHome = true;
+        host.hasStates = true;
+        host.nuzlockeSupported = true;
+        host.achievements = &ach;
+        ui.tab = PD_TAB_HOME;
+        draw(&p);
+        shot(out, name, "home", px);
     }
 
     // BATTLE has a chip only while a battle is on.
@@ -430,10 +459,10 @@ int main(int argc, char** argv) {
     }
     if (host.fullSettings) {
         ui.overlay = PD_OVERLAY_NONE;
-        ui_settings_group(&ui, 6);
+        ui_settings_group(&ui, 7);
         draw(&p);
         shot(out, name, "settings-controls", px);
-        ui_settings_group(&ui, 7);
+        ui_settings_group(&ui, 8);
         draw(&p);
         shot(out, name, "settings-app", px);
         // The rail's cursor: LEFT from the rows, UP to the group above, A opens it.

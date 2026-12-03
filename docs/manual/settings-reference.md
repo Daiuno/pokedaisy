@@ -53,7 +53,7 @@ The `SPEED OPTIONS` page:
 | --- | --- | --- | --- |
 | `ASPECT` | **`ORIGINAL`**, `STRETCH`, `EXPAND` | The GBA's 3:2, stretched to fill the screen, or more of the map drawn past the game's edges. Opens a preview to pick from. | [Screen](screen.md) |
 | `SIDE BARS` | **`DEFAULT`**, `BLACK`, `MY PICTURES` | What's beside a game that doesn't fill the screen: your theme's pictures or the app's own (a DS game's picture blurred), black, or your own pictures. | [Screen](screen.md#side-bars) |
-| `AUTO ZOOM IN` | **`ON`**, `OFF` | Only with `ASPECT` on `EXPAND`: conversations and signs ease the zoom back in. Battles and the game's menu screens always do. | [Screen](screen.md) |
+| `AUTO ZOOM: TEXT / SIGNS`, `AUTO ZOOM: FULL MENUS`, `AUTO ZOOM: BATTLES`, `AUTO ZOOM: TITLE / OTHER` | **`1x`**, `KEEP ZOOM`, `NO EXPAND` | Only with `ASPECT` on `EXPAND`: what each kind of screen does with your `ZOOM` step. `1x` pulls in, `KEEP ZOOM` stays out, `NO EXPAND` shows the game's own picture. At `ZOOM` `1x`, `KEEP ZOOM` does what `1x` does. | [Screen](screen.md) |
 | `LOOK AROUND` | **`ON`**, `OFF` | Only with `ASPECT` on `EXPAND`: the right stick moves the view. | [Screen](screen.md) |
 | `DISPLAY OPTIONS` | a page | `STATUS BAR`, `SHADERS`, `OVERLAY`, `LIGHT COMPANION` and, on a phone, `COMPANION`; see the next table. | [Screen](screen.md) |
 | `FPS / CPU` | `ON`, **`OFF`** | Frames per second and the app's CPU use in the game's corner. Tap it for more. | [Screen](screen.md) |
@@ -133,7 +133,7 @@ The `SHADERS` page:
 
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
-| `RESUME GAMES` | **`ON`**, `OFF` | On, a game opens right where you left it. Off, it starts at the title screen and loads your save. | [Saves](saves.md) |
+| `RESUME GAMES` | **`ON`**, `OFF` | On, a game opens right where you left it. Off, it starts at the title screen and loads your save. On Linux and Windows it is also in the companion's `APP` group. | [Saves](saves.md) |
 | `AUTO STATE` | **`OFF`**, `EVERY 1 MIN`, `EVERY 5 MIN`, `EVERY 10 MIN` | With `RESUME GAMES` on, also takes the resume snapshot while you play, so a crash or a flat battery loses at most that much. | [Saves](saves.md) |
 | `GAME NAMES` | **`GAME TITLE`**, `FILE NAME` | How the library names your games. A name you gave a game with `RENAME` stays. | [Library](library.md#game-names) |
 | `GAME PATHS` | **`WHEN NAMES MATCH`**, `FULL PATH`, `OFF` | What the list shows under a game's name: its file's name only where two games share a name, every game's whole path, or nothing. | [Library](library.md#game-names) |
@@ -163,7 +163,7 @@ The `SHADERS` page:
 | `SETTINGS FILE` | a page | `EXPORT` saves every setting to a file; `IMPORT` puts them back from one (on this device or another) and starts the app again. Sign-ins and keys stay out. | [Install](install.md#move-your-settings-to-another-device) |
 | `RUN SETUP` | | Back to the library with the first-time setup open again (settings file, ROMs folder, saves folder, game buttons, cover art). | [Install](install.md) |
 | `CRASH REPORTS` | `ON`, **`OFF`** | Sends a short report when the app crashes, only if you turn it on. Only in official builds. | [Troubleshooting](troubleshooting.md#what-does-pokedaisy-send-over-the-internet) |
-| `TIPS` | **`ON`**, `OFF` | Now and then, a card about a feature you haven't tried yet, shown in a game while you walk around. | [The companion](companion.md#tips) |
+| `TIPS` | **`ON`**, `OFF` | Now and then, a card about a feature you haven't tried yet, shown in a game while you walk around. On Linux and Windows it shows a short tip a few seconds after a game starts. | [The companion](companion.md#tips) |
 | `LICENSES` | a page | The licenses of PokeDaisy and everything it includes. | |
 | `LANGUAGE` | **`AUTO`**, `ENGLISH`, `日本語`, `FRANÇAIS`, `DEUTSCH`, `ITALIANO`, `ESPAÑOL`, `PORTUGUÊS (BR)`, `PORTUGUÊS (PT)`, `한국어` | The app's own text. `AUTO` follows the game's language in game and the device's in the library. Game names (Pokémon, moves, items) stay as the game has them. | [The companion](companion.md) |
 | `DISCORD` | | Opens PokeDaisy's Discord server, where you can get help, report a bug, share an idea or just chat. The `Discord` link under the list opens it too. | [Troubleshooting](troubleshooting.md#how-do-i-report-a-bug-or-ask-for-a-game) |
@@ -272,7 +272,8 @@ The `SPEED OPTIONS` page:
 | `ASPECT` | as on the top screen | A pick-list here. `EXPAND` is tagged `NOT YET` in a game that doesn't have it. | [Screen](screen.md) |
 | `ZOOM` | **`1x`**, then each step out (`1.4x`, `1.7x`...) | Only with `ASPECT` on `EXPAND`: how much of the map you see, the same steps as the `ZOOM` hotkey. Each game keeps its own. | [Screen](screen.md) |
 | `SIDE BARS` | as on the top screen | The pictures are picked on the top screen, under `MY LOOK`. | [Screen](screen.md#side-bars) |
-| `AUTO ZOOM IN` | as on the top screen | Only with `ASPECT` on `EXPAND`. | [Screen](screen.md) |
+| `AUTO ZOOM: TEXT / SIGNS`, `AUTO ZOOM: FULL MENUS`, `AUTO ZOOM: BATTLES`, `AUTO ZOOM: TITLE / OTHER` | as on the top screen | Only with `ASPECT` on `EXPAND`. `KEEP ZOOM` shows once a `ZOOM` step above `1x` is picked. This game's own values with `SETTINGS FOR` on `THIS GAME`. | [Screen](screen.md) |
+| `AUTO ZOOM IN` | **`ON`**, `OFF` | A DS game's one row in their place: off, conversations and signs keep your zoom. | [Screen](screen.md) |
 | `LOOK AROUND` | as on the top screen | Only with `ASPECT` on `EXPAND`. | [Screen](screen.md) |
 | `DISPLAY OPTIONS` | a page | As on the top screen. | [Screen](screen.md) |
 | `FPS / CPU` | as on the top screen | The performance readout. | [Screen](screen.md) |
@@ -334,7 +335,8 @@ The `DISPLAY OPTIONS` page:
 | `SPOILERS` | **`SHOW`**, `HIDE` | `HIDE` keeps this game's companion to what the game has shown you: unseen Pokémon, moves still to come and the bosses after the next one are "???". Asked on a new save. | [Playing without spoilers](spoilers.md) |
 | `TAB BAR` | **5 tabs** (a page) | `POSITION` (**`BOTTOM`**, `TOP`, `LEFT`, `RIGHT`), `SIZE` (**`NORMAL`**, `COMPACT`), `SHOW AS` (**`NAMES`**, `ICONS`: each tab its picture, `PLAIN ICONS`: the pictures in the tab's one colour), then which tabs sit next to the gear: up to 5, `SHOWN` or `HIDDEN`. By default `HOME`, `PARTY`, `DEX`, `MAP` and `BAG`. A tab the game doesn't have gives its place to another of the game's tabs. The rest open from `MORE`, left of the gear. | [The companion](companion.md) |
 | `HOME TAB` | a page | What the `HOME` tab shows: CARDS (`PARTY`, `MAP`, `TRAINER`, each **`SHOWN`** or `HIDDEN`, moved up or down) and six SHORTCUTS, each a tab or `EMPTY`. | [The companion](companion.md#home) |
-| `MAP OPENS ON` | **`AUTO`**, `AREA MAP`, `REGION MAP` | Which map the `MAP` tab and the HUD's minimap start on where a place has a map of its own. `AUTO`: a big cave or building's own map, the region map in towns, on routes and in small rooms. `AREA MAP`: the place's own map wherever there is one. `REGION MAP`: always the region map. On both settings screens. | [Map](map.md#caves-and-buildings-the-area-map) |
+| `MAP OPENS ON` | **`AUTO`**, `AREA MAP`, `REGION MAP` | Which map the `MAP` tab and the HUD's minimap start on where a place has a map of its own. `AUTO`: a big cave or building's own map, the region map in towns, on routes and in small rooms. `AREA MAP`: the place's own map wherever there is one, towns, routes and every building included. `REGION MAP`: always the region map. On both settings screens. | [Map](map.md#caves-and-buildings-the-area-map) |
+| `MAP ITEMS` | **`OFF`**, `ON` | The items lying on the ground and the hidden ones on the AREA map, and as dots on the HUD's minimap, grey once picked up. With `MAP OPENS ON` at `AUTO`, a small room with an item left in it starts on its AREA map. On both settings screens. | [Map](map.md#items-on-the-area-map) |
 | `CLICK SOUND` | **`ON`**, `OFF` | The game's own menu click on every companion button. | [The companion](companion.md) |
 | `POKéMON PICTURES` | **`GAME`**, `DETAILED` | Pokémon Red, Blue, Yellow, Gold, Silver and Crystal only: `DETAILED` shows each Pokémon's own picture instead of the game's shared icons, on the `PARTY` tab and everywhere else the companion and the HUD draw one. | [Party](party.md) |
 | `ITEM POPUPS` | **`ON`**, `OFF` | The `OBTAINED` card over the game when your bag gains an item. | [Bag](bag.md#item-gains) |

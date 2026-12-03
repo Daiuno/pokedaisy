@@ -1644,12 +1644,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** EXP SHARE would work on this DS game on melonDS, but its DS CORE is another one ([syncDsExpShare]). */
     @Volatile private var dsExpOnMelonDs = false
+    /** The same for LEVEL CAP ([syncDsExpShare]). */
+    @Volatile private var dsCapOnMelonDs = false
 
     /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so). */
     private fun dsMelonDsOnly(): Set<com.pokedaisy.app.companion.SharedSetting> {
         if (!romIsNds || romBlocked != null || !dsperate) return emptySet()
         val ids = mutableSetOf<com.pokedaisy.app.companion.SharedSetting>()
         if (dsExpOnMelonDs) ids += com.pokedaisy.app.companion.SharedSetting.EXP_SHARE
+        if (dsCapOnMelonDs) ids += com.pokedaisy.app.companion.SharedSetting.LEVEL_CAP
         if (dsCart.hmFree) ids += com.pokedaisy.app.companion.SharedSetting.NO_HMS_NEEDED
         if (dsCart.tradeEvo) ids += com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS
         if (::engine.isInitialized && engine.ndsGameCode.take(3) in DS_TEXT_CODES) {
@@ -1720,7 +1723,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // Ruby / Sapphire tell indoor maps by their type, so they do not expose RUN INDOORS.
         override val runIndoorsSupported get() = fieldGame != WideScreen.OFF && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode)
         override val wildEncountersSupported get() = (fieldGame != WideScreen.OFF && currentGameOptions()?.wildFlagFound == true) ||
-            gbField() != null || romIsNds && ::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_KNOWN != 0
+            currentGameOptions()?.wildGateFound == true || gbField() != null || romIsNds && ::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_KNOWN != 0
         override val tradeEvolutionsSupported get() = tradeEvoFns() != null || dsTradeEvoKnown() || gbTradeField() != null
         override val quickHatchSupported get() = quickHatchUse.supported()
         override val flightArea get() = Prefs(this@PokeDaisyActivity).flightArea
@@ -2072,6 +2075,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).expandMenus = on
             MgbaCore.pkWideMenuWide(on)
         }
+        override val autoZoomScreens get() = !romIsNds   // a DS game has no per-screen read here: the one text row
+        override val autoZoomText get() = Prefs(this@PokeDaisyActivity).expandZoomText
+        override val autoZoomMenu get() = Prefs(this@PokeDaisyActivity).expandZoomMenu
+        override val autoZoomBattle get() = Prefs(this@PokeDaisyActivity).expandZoomBattle
+        override val autoZoomOther get() = Prefs(this@PokeDaisyActivity).expandZoomOther
+        override fun setAutoZoomText(v: AutoZoomMode) { Prefs(this@PokeDaisyActivity).expandZoomText = v; view.camera.autoZoomText = v }
+        override fun setAutoZoomMenu(v: AutoZoomMode) { Prefs(this@PokeDaisyActivity).expandZoomMenu = v; view.camera.autoZoomMenu = v }
+        override fun setAutoZoomBattle(v: AutoZoomMode) { Prefs(this@PokeDaisyActivity).expandZoomBattle = v; view.camera.autoZoomBattle = v }
+        override fun setAutoZoomOther(v: AutoZoomMode) { Prefs(this@PokeDaisyActivity).expandZoomOther = v; view.camera.autoZoomOther = v }
         override val expandOffer get() = expandOfferUp.value
         override fun answerExpandOffer(turnOn: Boolean) {
             val prefs = Prefs(this@PokeDaisyActivity)
@@ -2659,8 +2671,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ndsGameCode = ndsCode
             MgbaCore.pkWideMenuWide(Prefs(this@PokeDaisyActivity).expandMenus)
             wideCamera = view.camera.also {
-                it.zoomOnText = Prefs(this@PokeDaisyActivity).expandZoomOnText
-                it.lookAround = Prefs(this@PokeDaisyActivity).lookAround
+                val p = Prefs(this@PokeDaisyActivity)
+                applyAutoZoom(it, p)
+                it.lookAround = p.lookAround
             }
             onWideOff = { runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("EXPAND hit a problem and is off for this game")) } }
             // WILD PIN: out by itself (its wild battle, a ROM that didn't match, a new core): the PINs follow.
@@ -2925,8 +2938,25 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             engine.ffMode = p.ffMode
             engine.rewindEntries = rewindEntries(p.rewind)
             applyFieldPrefs(engine)
+            applyAutoZoom(view.camera, p)
         }
         syncGameScreen()
+    }
+
+    /** AUTO ZOOM IN onto [camera]. A DS game has only the old ON / OFF row (its menus and battles aren't told apart on
+     * this host): everything but a text box pulls in, as before the per-screen rows. */
+    private fun applyAutoZoom(camera: WideCamera, p: Prefs) {
+        if (romIsNds) {
+            camera.zoomOnText = p.expandZoomOnText
+            camera.autoZoomMenu = AutoZoomMode.PULL_IN
+            camera.autoZoomBattle = AutoZoomMode.PULL_IN
+            camera.autoZoomOther = AutoZoomMode.PULL_IN
+            return
+        }
+        camera.autoZoomText = p.expandZoomText
+        camera.autoZoomMenu = p.expandZoomMenu
+        camera.autoZoomBattle = p.expandZoomBattle
+        camera.autoZoomOther = p.expandZoomOther
     }
 
     private fun applyFieldPrefs(e: EmulatorEngine) {
@@ -3289,23 +3319,28 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             withContext(Dispatchers.IO) {
                 val sha = coopRetailSha1(code, rev, RomArchive.romSize(r), { RomIdentity.sha1(r) }) { RomArchive.open(r).source() }
                 val selection = endpoint.lookupGame(sha, save.toOkioPath())
-                selection to selection.decide(false).pair?.let(::makeCoopLock)
+                // PLAY TOGETHER ONLY patches English Emerald's code: German Emerald plays together without it.
+                selection to selection.decide(false).pair?.takeIf { selection.romSha1 == com.pokedaisy.app.companion.coop.EMERALD_COOP_SHA1 }?.let(::makeCoopLock)
             }
         }) { (selection, lock) ->
             if (isDestroyed || isFinishing || !engine.running) return@start
             val decision = selection.decide(gameCheats()?.hasEnabledCheats == true)
             val pair = decision.pair
-            if (pair != null && lock != null) {
+            // English Emerald: the lock, presence and joined battles; German Emerald (no lock made): presence alone.
+            if (pair != null && (lock != null || selection.romSha1 != com.pokedaisy.app.companion.coop.EMERALD_COOP_SHA1)) {
                 currentCoopPair = pair
                 // A WILD PIN changes the ROM, which co-op refuses (like cheats): any pin goes, and PIN stays greyed.
                 com.pokedaisy.app.companion.WildPins.unpin()
-                coopLock = lock
                 coopLockPartner.value = pair.partner.name
-                coopLockState.value = lock
-                lock.start()
-                engine.coopLock = lock
-                coopLockReceive = lookGender.launch { endpoint.link.messages.collect(lock::onMessage) }
+                if (lock != null) {
+                    coopLock = lock
+                    coopLockState.value = lock
+                    lock.start()
+                    engine.coopLock = lock
+                    coopLockReceive = lookGender.launch { endpoint.link.messages.collect(lock::onMessage) }
+                }
                 createCoopPresence(artRom, CoopPresenceChannel(endpoint.link))
+                // Joined battles patch English code: CoopBattles.mayHook leaves German Emerald without them.
                 CoopBattles.attach(coopApp, endpoint.link, selection.romSha1)
             }
             endpoint.startForGame(decision)
@@ -6204,8 +6239,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (::engine.isInitialized) engine.ndsCore = dsCoreId
     }
 
-    /** EXP SHARE on the DS: Gen 4's and Gen 5's US carts on melonDS (ExpShare.dsFind; none = N/A), into this game's
-     * options; again when DS CORE changes. */
+    /** EXP SHARE and LEVEL CAP on the DS: Gen 4's and Gen 5's US carts on melonDS (ExpShare.dsFind, LevelCap.dsFind; none
+     * = N/A), into this game's options; again when DS CORE changes. */
     private fun syncDsExpShare() {
         val options = currentGameOptions() ?: return
         if (!romIsNds || romBlocked != null) return
@@ -6216,6 +6251,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         dsExpOnMelonDs = found == null && com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, false, hack) != null
         options.setExpFound(found)
         Log.i("pokedaisy", "exp share: ${if (found != null) "found (DS)" else "not found"}")
+        val cap = com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, dsperate, hack)
+        dsCapOnMelonDs = cap == null && com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, false, hack) != null
+        options.setLevelCapFound(cap)
+        Log.i("pokedaisy", "level cap: ${if (cap != null) "found (DS)" else "not found"}")
         applyGameOptions(options)
     }
 

@@ -173,6 +173,30 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
         # The host can overlay a rewind-disabled notice. The DS game remains on its top screen.
         r,g,b=chord_rows[3*h//8][(w//2)*bpp:(w//2)*bpp+3]
         assert r<60 and g>100 and b<60,chord
+    # A package can carry a second DS core beside the default one (the handheld's melonDS with real EXPAND): DS CORE in
+    # the menu picks it, the choice stays in host.ini for the next start, and each core's save states are its own file.
+    melon=cores/'pokedaisy_ds_melonds_libretro.so'
+    shutil.copy(cores/'pokedaisy_ds_libretro.so',melon)
+    if (d/'states').is_dir():
+        for ss in (d/'states').glob('diagnostic.nds*.ss'):ss.unlink()
+    # RESUME, SAVE STATE, LOAD STATE, HOTKEYS, KEYBOARD, CONTROLLER, then DS CORE: A opens its pick-list, one DOWN picks
+    # MELONDS and A applies it.
+    env['POCKET_KEYS']='20:menu,'+','.join(f'{30+10*i}:down' for i in range(6))+',90:a,100:down,110:a'
+    run(d,str(d/'roms/diagnostic.nds'),'--frames','130')
+    del env['POCKET_KEYS']
+    assert 'ds_core=melon' in (d/'host.ini').read_text(),(d/'host.ini').read_text()
+    env['POCKET_KEYS']='20:menu,30:down,40:a'
+    run(d,str(d/'roms/diagnostic.nds'),'--frames','60')
+    del env['POCKET_KEYS']
+    assert (d/'states/diagnostic.nds.melon.ss').exists(),'the second core did not run (or kept the plain state name)'
+    # A second DS core this firmware can't load (a melonDS built for a newer system library): the game still opens, on the
+    # default core and its own states.
+    melon.write_bytes(b'not a library')
+    env['POCKET_KEYS']='20:menu,30:down,40:a'
+    run(d,str(d/'roms/diagnostic.nds'),'--frames','60')
+    del env['POCKET_KEYS']
+    assert (d/'states/diagnostic.nds.ss').exists(),'the game did not fall back to the default DS core'
+    melon.unlink()
     # The host menu (Escape) with the keys scripted: DOWN to SAVE STATE, A writes the state file.
     env['POCKET_KEYS']='20:menu,30:down,40:a'
     run(d,str(d/'roms/diagnostic.gb'),'--frames','80')

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { checkFile, crc32, dsHackOf, maskRanges, randomizedRetailOf, readHeader, retailDumpOf, sha1Hex, verdict } from '../src/lib/compat.js';
+import { checkFile, crc32, dsHackOf, maskRanges, randomizedRetailOf, readHeader, retailDumpOf, sha1Hex, tableHackOf, verdict } from '../src/lib/compat.js';
 
 const data = JSON.parse(readFileSync(new URL('../src/data/compat.json', import.meta.url)));
 const MB = 1024 * 1024;
@@ -42,6 +42,27 @@ test('a hack under a game code of its own: Ultra Violet (PUVV)', () => {
     { status: 'supported', title: 'Pokémon Ultra Violet', version: 'v1.22', base: 'Pokémon FireRed' });
   // Another build: the app only knows this one.
   assert.deepEqual(v('PUVV', 0, 16 * MB), { status: 'unsupported', reason: 'unknown-hack', base: 'Pokémon FireRed' });
+});
+
+test('Hasep by the table of addresses its ROM carries, whatever its hash', () => {
+  const hack = data.tableHacks.find((h) => h.magic === 'HASEPSYM');
+  // A 32 MB Emerald-coded ROM with the table's header at 0x200: magic, then format, layout and entry size (u16s).
+  const rom = (layout, withTable = true) => {
+    const b = new Uint8Array(32 * MB);
+    b.set(gba('BPEE'));
+    if (withTable) {
+      b.set([...hack.magic].map((c) => c.charCodeAt(0)), 0x200);
+      new DataView(b.buffer).setUint16(0x208, hack.format, true);
+      new DataView(b.buffer).setUint16(0x20a, layout, true);
+      new DataView(b.buffer).setUint16(0x20c, 48, true);
+    }
+    return b;
+  };
+  const check = (bytes) => verdict(data, { ...readHeader(bytes), size: bytes.length, sha1: '0'.repeat(40), tableHack: tableHackOf(data, readHeader(bytes), bytes) });
+  assert.deepEqual(check(rom(hack.layout)), { status: 'supported', title: hack.title, version: hack.version, base: 'Pokémon Emerald' });
+  // A layout the app doesn't read yet, or no table: a hack like any other.
+  assert.equal(check(rom(hack.layout + 1)).reason, 'unknown-hack');
+  assert.equal(check(rom(hack.layout, false)).reason, 'unknown-hack');
 });
 
 test('other retail games: revisions and size', () => {

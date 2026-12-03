@@ -69,6 +69,7 @@ using namespace melonDS;
 
 extern "C" {
 static void expShareTick(void);   // EXP SHARE, after every frame (below; the definition is in the C API block)
+static void levelCapTick(void);   // LEVEL CAP, after every frame (below)
 }
 
 namespace {
@@ -98,6 +99,8 @@ struct Ds {
     int expShare = 0;                        // EXP SHARE: 0 off, 1 SPLIT, 2 FULL EXP (expShareTick)
     uint32_t expMask = 0;                    // the party slots that aren't eggs (sideGetExpMask's bits)
     bool expPatched = false;                 // FULL EXP's patch is ours, so taking it out puts the game's back
+    int levelCap = 0;                        // LEVEL CAP: 1..99, 0 = none (levelCapTick)
+    int levelCapIn = 0;                      // the cap the battle's checks hold now (0 = the game's own)
     bool hmFree = false;                     // NO HMS NEEDED (pk_nds_call_hm_free_frame: its hooks in or out)
     bool cpuBoost = false;                   // DS CPU BOOST: the ARM9 at twice the DS's clock (setArm9Shift)
     int menuLitFrames = 0;                   // frames this menu screen has been lit (its closing fade comes after)
@@ -436,6 +439,7 @@ static void runFrame(bool flushSave)
     ds->audioFrames = nds->SPU.ReadOutput(ds->audio.data(), (int) ds->audio.size() / 2);
     ds->fieldBits = pk_ndsm_field_bits();
     expShareTick();
+    levelCapTick();
     pk_nds_call_frame(nds, ds->field);
     pk_nds_call_hm_free_frame(nds, ds->field, ds->hmFree);
     if (ds->wide) {
@@ -843,6 +847,18 @@ static void expShareTick(void)
 void pk_ndsm_set_exp_share(int mode, uint32_t mask)
 {
     if (ds) { ds->expShare = mode; ds->expMask = mask; }
+}
+
+// LEVEL CAP (pk_nds_level_cap_tick): the battle's EXP checks at the cap while its code is loaded.
+static void levelCapTick(void)
+{
+    if (!ds || !ds->field) return;
+    ds->levelCapIn = pk_nds_level_cap_tick(ds->field, ds->levelCap, ds->levelCapIn, mainRead32, expWrite16);
+}
+
+void pk_ndsm_set_level_cap(int level)
+{
+    if (ds) ds->levelCap = level;
 }
 
 void pk_ndsm_set_cpu_boost(bool on)

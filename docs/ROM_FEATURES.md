@@ -15,9 +15,11 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Red / Blue (GB) | USA/Europe | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁵ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | n/a | — | — | ✅ ³⁶ | — |
 | Red / Blue (GB) | DE (Rote Edition / Blaue Edition) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁵ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | n/a | — | — | ✅ ³⁶ | — |
 | Red / Blue (GB) | FR / IT / ES (Version Rouge / Version Bleue, Versione Rossa / Versione Blu, Edición Roja / Edición Azul) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁵ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | n/a | — | — | ✅ ³⁶ | — |
-| Red Gen II Graphics (GB) | 2.0 ⁵⁶ | — | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ⁵⁶ | — | n/a | n/a | ✅ ⁵⁶ | ✅ ⁵⁶ | — | n/a | n/a | — | — | — ³⁶ | — |
-| Yellow Gen II Graphics (GB) | 1.1 ⁵⁶ | — | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | — ³⁶ | — |
-| Brown (GB) | 6.0.1, 6.1.2 | — | ✅ ³⁸ | ✅ ³⁸ | ✅ ³⁸ | — | ✅ ³⁸ | — | n/a | n/a | ✅ ³⁸ | ✅ ³⁸ | ✅ ⁴⁸ | n/a | n/a | — | — | — ³⁶ | — |
+| Red Gen II Graphics (GB) | 2.0 ⁵⁶ | ✅ ⁵⁶ | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ⁵⁶ | — | n/a | n/a | ✅ ⁵⁶ | ✅ ⁵⁶ | — | n/a | n/a | — | — | — ³⁶ | — |
+| Shin Pokémon Red (GB) | 1.25.0 ⁸⁰ | ✅ ⁹⁵ | ◐ ⁸⁰ | ◐ ⁸⁰ | ◐ ⁸⁰ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | ✅ | — |
+| Shin Pokémon Blue (GB) | 1.25.0 ⁸⁰ | ✅ ⁹⁵ | ◐ ⁸⁰ | ◐ ⁸⁰ | ◐ ⁸⁰ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | ✅ | — |
+| Yellow Gen II Graphics (GB) | 1.1 ⁵⁶ | ✅ ⁵⁶ | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | — ³⁶ | — |
+| Brown (GB) | 6.0.1, 6.1.2 | ✅ ⁹⁵ | ✅ ³⁸ | ✅ ³⁸ | ✅ ³⁸ | — | ✅ ³⁸ | — | n/a | n/a | ✅ ³⁸ | ✅ ³⁸ | ✅ ⁴⁸ | n/a | n/a | — | — | — ³⁶ | — |
 | Green (Translated) (GB) | JP v1.0, LandaR | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | — | ✅ ⁷⁰ | — | n/a | n/a | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ◐ ⁷⁰ | n/a | — | — | ✅ ³⁶ | — |
 | PureRed / PureBlue (GB) | 2.7.6 | n/a | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ¹³ | — | n/a | n/a | ✅ ¹³ | ✅ ¹³ | — | n/a | n/a | — | — | — ³⁶ | — |
 | Gold / Silver (GBC) | USA/Europe | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | — |
@@ -78,6 +80,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Heartfelt Gold (DS) | 1.0.15 (+ Zoomed In) | ✅ ³⁷ | ✅ ³⁷ | — | — | — | ✅ ³⁷ | — | ✅ ³⁷ | — | ✅ ³⁷ | ✅ ³⁷ | — | n/a | — | — | — | — ³⁶ | — |
 | Sacred Gold (DS), Storm Silver (DS) | 1.05 (Sacred Gold's Classic too) | ✅ ⁴³ | ◐ ⁴³ | — | — | — | ◐ ⁴³ | — | ✅ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | — | n/a | — | — | — | — ³⁶ | — |
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
+| Following Renegade Platinum (DS) | 1.2.0 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
+| Following Platinum (DS) | 1.1.3 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Boundless Black 2 (DS) | 1.0, 1.0.8 | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
@@ -89,7 +93,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Amethyst | 1.4.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — ³³ | ✅ ³³ | ✅ | — |
 | Ash Gray | 4.5.3, Fork Bug Fix 1.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | — ³³ | ✅ | — |
 | Celia's Stupid Romhack | 1.1.4 | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ | ✅ | ✅ | — | ✅ ¹⁵ | — | — | — | — | ✅ | — |
-| Dreamstone Mysteries | the one release | — | ✅ | ✅ | ✅ | — | — | — | — | — | — ²² | — | — | — | — | — | — | ✅ | — |
+| Dreamstone Mysteries | the one release | ✅ ⁹⁶ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ | — | ✅ ²² | — | — | — | — | — | — | ✅ | — |
 | Elite Redux | 2.65.3b, 2.65.4.1b | ✅ | ✅ ¹⁰ | ✅ ¹⁰ | ✅ | — | — | — | ✅ ¹⁰ | ✅ ¹⁰ | ✅ ¹⁰ | — ¹⁰ | n/a ¹⁵ | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Emerald Imperium | 1.3.1 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Emerald Kaizo | 2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ⁴ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
@@ -105,21 +109,27 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Crystal Advance Redux | 22-11-25 build | ✅ ⁶⁸ | ✅ | ✅ ⁶⁸ | — | — | — | — | ✅ ⁶⁸ | — | — | — | — | — | — | — | — | — | — |
 | Glazed | 9.2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁷ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | GS Chronicles | 2.7.6 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁹ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | — ³⁶ | — |
-| Rhythm | 1.4.0, 1.6.0 | — | ✅ | ✅ ⁴⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
-| Oops All Eevees! | 1.3.2 | — | ✅ | ✅ ⁴⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
-| Ceruleum | 1.1.1 (2 builds) | — | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | — | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
-| RecordKeepers | 1.2.1 | — | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
-| Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | — | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | — | — | — ⁶⁶ | — | — | — | — | — | — | — | — |
+| Rhythm | 1.4.0, 1.6.0 | ✅ ⁹³ | ✅ | ✅ ⁴⁴ | — | — | — | — | ✅ ⁹³ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
+| Oops All Eevees! | 1.3.2 | ✅ ⁹³ | ✅ | ✅ ⁴⁵ | — | — | — | — | ✅ ⁹³ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
+| FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | ✅ ⁸⁸ | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | ✅ ⁸⁸ | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
+| Platinum Emerald | 0.52.1 ⁸² | ✅ ⁸⁹ | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | ◐ ³⁶ | — |
+| Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
+| Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | ◐ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
+| Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
+| Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
+| RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
+| Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | — | — | — | — | ✅ ³³ | ✅ | — |
 | Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
-| Heart and Soul Legends | M9.16 ⁶⁹ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Hasep | 2.0.6.PLUS.11+ | ✅ ⁹⁸ | ✅ | ✅ | ✅ | ◐ ⁹⁸ | ✅ ⁹⁸ | — | ✅ ⁹⁸ | ✅ ⁹⁸ | ✅ | ✅ ⁹⁸ | — | — | ✅ ⁹⁸ | — | ✅ ⁹⁸ | — | — |
+| Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
-| Modern Emerald | 3.6 | — | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
-| Epsilon Emerald | 1.0.0, 1.0.3 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
-| Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | — ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
-| Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | — ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
+| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | — | — | — | ✅ ⁸⁵ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
+| Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
+| Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
+| Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
 | Odyssey | 4.1.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | Orange Islands | Beta 5.7, an older beta | ◐ ³ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ ²⁰ | ✅ | ✅ ³³ | ✅ | — |
 | Quetzal | English / Spanish Alpha 9 v0 | ◐ ³ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ◐ ⁶ | — | — | ✅ | — | — | — | — | — | — ³⁶ | — |
@@ -134,12 +144,12 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Super Mariomon | 1.2.1-1.3, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Sword and Shield Ultimate Plus | 1.2.1.2 + its 3 patches | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ◐ ³⁶ | — |
-| Team Rocket Dragonsden | 1.5 | — | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | — | ✅ ¹⁹ | — | — | — ³⁶ | — |
-| Team Rocket Dragonsden | 2026 3.0.9, 3.1 (Spanish) | — | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
+| Team Rocket Dragonsden | 1.5 | ✅ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | ✅ ¹⁹ | — | — | ◐ ³⁶ | — |
+| Team Rocket Dragonsden | 2026 3.0.9, 3.1 (Spanish) | ◐ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ ⁹¹ | — | ◐ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Too Many Types 2 | 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Ultra Violet | 1.22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, No ZA) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
-| Wishes of Tomorrow | 1.2.6 | — | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | — | — | — ²¹ | — | — | — | — | — | — | ◐ ³⁶ | — |
+| Wishes of Tomorrow | 1.2.6 | ✅ ⁹⁰ | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | ◐ ⁶ | — | ✅ ²¹ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Crestfall | 2.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
@@ -189,7 +199,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
 5. RUN INDOORS doesn't apply: Ruby / Sapphire tell indoor maps by the map's type, which flash, weather and the region
    map read too. TEXT SPEED and AUTO-RUN work.
 6. TEXT SPEED and RUN INDOORS work, but AUTO-RUN can't tell a bike from walking there (no player state found; the sprite
-   ids it falls back on are Hoenn's / Kanto's), so it may hold B on one.
+   ids it falls back on are Hoenn's / Kanto's), so it may hold B on one. Heart and Soul: its gPlayerAvatar sits 0x30
+   before gObjectEvents (found on Hasep, note 76; 2.0.6's build has it there too), which `playerAvatar` now tries, but
+   that's not been checked on Heart and Soul's own release, so its row stays.
 7. Glazed's first region only (Tunod, in Hoenn's map slots: Emerald's tables fly there); its Johto isn't in the
    table.
 8. The Game Boy games' switch drives their own party menus (`GbPartySwitch.kt`: Yellow's HandleMenuInput list, Crystal's
@@ -321,6 +333,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
     each address found again through the code that uses it in both carts, then checked headless on Black's save, which
     White loads (`fieldinfo` on the field, a text box and a wild battle with its command 3; the PC's boxes; FLY refused
     on the platform, then to Accumula Town and to White Forest, White's own town; WILD ENCOUNTERS' hold on Route 1).
+    Black's Russian fan translation keeps a retail Black's header, so it runs as Black and its row is Black's; only its
+    text differs: Latin-1 codes standing for Cyrillic letters, mapped back once the cart is known as it
+    (`Gen5Text.isRussianBlack`, by its species list; no Russian cart was at hand to hash).
     Black 2 (IREO rev 0) is a new build of the same engine: every static moved (the field map is overlay 36, the battle
     167), each found again through the code that uses it in Black and Black 2 (the PC's script event, FLY's skill calls
     and the event check matched by their code with the BLs masked; the PC's script is still 10090); White 2 (IRDO) is
@@ -416,14 +431,16 @@ change to any of the places listed under "Where it's decided" updates its rows h
     controller handlers read live (the target screen's in a double battle), RIGHT / DOWN walked the action cursor 0 -> 1
     -> 2, a written move cell + A spent that move's PP, and the switch (Emerald's list at its own gPartyMenu) went
     written POKéMON cell + A, DOWN, A, SHIFT: party slot 1 out (`wishes_battle`'s README). `WildEncounters.find` finds its
-    switch (0x0203788C, where an expansion 1.15.3 build's sits plus the 0xAC every global around it moved), but without
-    field reads (no WIDE rows: EXPAND isn't mapped) the app never rolls it, so the row stays —. Its JOKAIM TOWN MAP is
+    switch (0x0203788C, where an expansion 1.15.3 build's sits plus the 0xAC every global around it moved), which the field
+    read rolls since EXPAND's row (note 90): pacing its snowy route's grass headless met nothing in 60 paces with it OFF and
+    a battle within two with it NORMAL. Its JOKAIM TOWN MAP is
     on the MAP tab (rebuilt from the ROM), but with no field item functions mapped there is no FLY button on it yet.
 22. Dreamstone Mysteries: its WILD ENCOUNTERS switch is found (`WildEncounters.find`: 0x02037F88) and was checked
-    headless - set, 160 steps in ROUTE 1's grass met nothing; left alone, a PIDOVE came - but the field read that rolls it
-    (`pk_field_state`) doesn't know the game: on its pokeemerald-expansion 1.11.2 the field-controls lock is a bit among the
-    special flags (FLAG 0x4005 at 0x0200179C), not the byte the field read tests. No EXPAND, field reads, field items, FLY
-    or PC yet for the same reason (no WIDE / field row, no field item functions mapped).
+    headless - set, 160 steps in ROUTE 1's grass met nothing; left alone, a PIDOVE came. The field read that rolls it
+    (`pk_field_state`) knows the game since EXPAND's row (note 96); ROUTE 1 paced headless again: 60 paces with it OFF met
+    nothing, NORMAL a battle within a few. (This note used to say its field-controls lock is a special flag's bit, FLAG
+    0x4005 at 0x0200179C: its ScriptContext_SetupScript sets that flag, but ArePlayerFieldControlsLocked reads a byte,
+    0x030015C0, like Wishes of Tomorrow's.) No field items, FLY or PC yet (no field item functions mapped).
 23. Monomyth (its own pokeemerald build, game code MONE, `NATIVE_MONOMYTH`), checked headless on the user's save: the five
     controller handlers read live, a written POKéMON cell + A opened its party grid (DOWN slot 0 -> 2, SHIFT sent slot 2 in),
     a written move cell + A used that move (its PP 19 -> 18). EXPAND and field reads: its own WIDE family
@@ -432,8 +449,14 @@ change to any of the places listed under "Where it's decided" updates its rows h
     sandstorm (all exact); under rain 25 of 440 frames show raindrops a frame late; far-off characters aren't drawn.
     sLockFieldControls 0x0203BF67 (1 under a scripted lockall, 0 after); gPlayerAvatar isn't after gObjectEvents, so no bike / surf. PC
     anywhere: special 57 through its ScriptContext_SetupScript (`FIELD_ITEMS_MONOMYTH`, PC only), opened and closed
-    headless. No WILD ENCOUNTERS: its StandardWildEncounter (0x080B3F58) has no switch to hold (only an immunity-step
-    counter in its caller), and `WildEncounters.find` now passes over a look-alike function there. No bag USE or FLY (its
+    headless. WILD ENCOUNTERS: its StandardWildEncounter (1.0 0x080B3F58, 1.1 0x080B41EC, 1.2 0x080B4414) has no switch
+    byte to hold (`WildEncounters.find` passes over a look-alike function there); it first calls a gate of its own that
+    answers 1 = no encounter while bit 3 of SaveBlock1 + 0x19E7 is clear (a save bit, so never held from RAM). That gate
+    (1.0 0x080B3EF0, 1.1 0x080B4184, 1.2 0x080B43AC) is also Sweet Scent's first call, so the app patches
+    StandardWildEncounter itself to `movs r0, #0; bx lr` while OFF (`wildGate` in each config, `WildEncounters.Gate`, a
+    game-option patch; its first 20 bytes are the same in all three builds, checked against each ROM by
+    `WildEncountersTest`). Walked headless on all three (the v1.0 save, warped to ROUTE 1's grass, mgba_dump `rompatch`):
+    patched, 363 steps and no battle; unpatched, a wild battle within 72. No bag USE or FLY (its
     functions aren't retail's code), and REUSABLE TMS doesn't know its game code.
     v1.1 (`NATIVE_MONOMYTH_V1_1`, game code BPEE) is the same game rebuilt: v1.0's RAM and save, so every row is v1.0's. Run
     on that save headless: the five handlers read live at their new addresses, the POKéMON switch (DOWN slot 0 -> 2, SHIFT
@@ -711,15 +734,26 @@ change to any of the places listed under "Where it's decided" updates its rows h
     (the command menu's input state read, FIGHT pressed through the touch screen); WILD ENCOUNTERS OFF: no battle in 120 steps of surfing, where one came within 16
     with it on. All eight builds pass the same check and read their own species records (`Black2ReduxTest`).
 
-36. AREA maps (`AreaMap.kt`; docs/DEVELOPMENT.md's "AREA maps"): a cave's or a building's own map with its floors, on the MAP
-    tab and the HUD's minimap. Every GBA ROM in `gamedata/gen3/area_maps.toml`, by CRC32, written by `scripts/gen_area_maps.py
+36. AREA maps (`AreaMap.kt`; docs/DEVELOPMENT.md's "AREA maps"): a cave's or a building's own map with its floors, and a town's or a route's own map outdoors (one floor, no label;
+    `AreaMap.OUTDOOR_AREAS` turns that off), on the MAP tab and the HUD's minimap. Every building has one, a Pokémon Center,
+    a mart or a house too: under SETTINGS > MAP OPENS ON's AUTO a floor bigger than the screen opens on it, a room of a
+    screen or less on the region map, or on its AREA map while an item ball or hidden item in it is still there
+    (`AreaMarkers.anyLeft`). With SETTINGS > MAP ITEMS on (off by default: `AreaMapChoice.items`, `Prefs.mapItems`), item
+    balls and hidden items sit on it as
+    markers (`AreaMarkers.kt`, read from each map's events; tap one for its name), greyed once the save's flag for it is set;
+    with it off there are no markers, no minimap dots and no names, and a small room doesn't open on its items;
+    the ROM's row carries `itemBallScript`, `hiddenFlagBase` and `hiddenIdWide` (written by `gen_area_maps.py --markers`),
+    and `AreaMarkersRomTest` checks retail FireRed, LeafGreen and Emerald against the guide's HERE rows. Every GBA ROM in `gamedata/gen3/area_maps.toml`, by CRC32, written by `scripts/gen_area_maps.py
     --scan` (gMapGroups from EXPAND's rows or a scan of the ROM, the rest read from it) and drawn by `AreaMapTest` for every
     ROM on this machine. Monomyth LZ77-packs its indoor maps' grids (unpacked by their header); Heart and Soul mixes
     Emerald-style layouts (MapLayout +0x18 = 0: 512 tiles / 512 metatiles / 6 palettes) with FireRed-style ones (640 / 640 /
     7: the row's `alt*`). ◐: Sword and Shield Ultimate Plus draws a few magenta specks where the game loads its own palettes
-    at run time; Wishes of Tomorrow's maps draw, but haven't been looked at in the game. Not yet: GS Chronicles and Quetzal
-    Alpha 9 (where their secondary tiles start isn't clear: their tilesets are their own), Team Rocket Edition 2026 (its maps
-    come out scrambled: expansion 1.14 with tilesets of its own) and Team Rocket Dragonsden 1.5 (its gMapGroups wasn't found by its shape), the
+    at run time; Wishes of Tomorrow's maps draw, but haven't been looked at in the game, nor have (2026-12-03, once their
+    EXPAND rows gave the scan their numbers; each row's drawing looked at) Ceruleum's, RecordKeepers', Generation 3 Evolved's,
+    Heart and Soul Legends', Platinum Emerald's and both Team Rocket Dragonsden's: Pisces and RecordKeepers have triple-layer
+    metatiles (24 bytes: Pisces' maps came out scrambled until then), Team Rocket's are triple-layer over 640 primaries, and
+    Dragonsden's group lists sit 2 bytes past a word (`group_lists` takes that). Not yet: GS Chronicles and Quetzal
+    Alpha 9 (where their secondary tiles start isn't clear: their tilesets are their own), the
     hacks proven only by their code (no row: they'd need retail's, checked), and the other Game Boy games and the DS games (other engines).
     Gold, Silver and Crystal in every language (2026-11-27) by `Gen2AreaMap.kt` instead, straight from the cart: MapGroupPointers
     (0x25:4000, Gold / Silver 0x25:40ED), the Tilesets table found in its bank (0x13 / 0x05: 15-byte records), the palette maps'
@@ -730,7 +764,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
     (2026-11-27) by `Gen1AreaMap.kt`: MapHeaderPointers / MapHeaderBanks (pk_wide_gb.c's rows), the Tilesets table and the
     town map's entries found by shape and code, the colours the game's SuperPalettes picked the way SetPal_Overworld does. An
     area is the indoor maps joined by warps with the same town map name or tileset, floors named by map id (Mt. Moon 1F, B1F,
-    B2F ... Silph Co. 1F-11F). Celadon Mart keeps the region map (a shop). French / Italian / Spanish Yellow likely read the
+    B2F ... Silph Co. 1F-11F). French / Italian / Spanish Yellow likely read the
     same way but weren't tried (no cart here). `Gen1AreaMapTest`.
     Towns and routes too on both (2026-11-28): the current map stitched with the maps its header connects (pret's
     `connection` macro: the neighbour's scroll byte is -2 x the offset), each neighbour cut to a band of 5 blocks and dimmed,
@@ -760,7 +794,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
     flights to GRAVEL TOWN, map 0x21 and 0xCA, its own Fly menu listing the same places in the same order; Route 67's path
     counted as grass (wGrassTile) met a battle on the second step at a rate of 255, at step 21 at the map's own 25, and none
     in 100 steps held at 0.
-39. Epsilon Emerald (1.0.0, a closed gcc pokeemerald; 2026-11-16; 1.0.3 the same way on 2026-11-24, docs/DEVELOPMENT.md), each checked headless on retail Emerald's save, which
+39. Epsilon Emerald (1.0.0, a closed gcc pokeemerald; 2026-11-16; 1.0.3 the same way on 2026-11-24, 1.0.4 on 2026-12-02, docs/DEVELOPMENT.md), each checked headless on retail Emerald's save, which
     it loads as it is. EXPAND and the field reads: its own family (`PK_WIDE_FAMILY_EX32`: Emerald's maps and expansion's
     objects, but FireRed's u32 metatile attributes, the layer type in bits 29-30, and 6-byte subsprites: s16 x / y, a tile
     byte, a shape / size / priority byte), verify_wide.py map 440/440, battle 1133/1133, two more towns 440/440 each (Petalburg's
@@ -800,8 +834,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
     EXPAND and the rest weren't mapped yet.
 46. Ceruleum (1.1.1, pokeemerald-expansion 1.13.2, `NATIVE_CERULEUM`; 2026-11-18), checked headless on its new-game save:
     the five battle handlers read live (the target one in a double battle), a written move cell + A used that move, and
-    the POKéMON switch (a two-column grid) sent party slot 2 in. Its wild-encounter switch, field reads, EXPAND, FLY and
-    the rest weren't mapped yet.
+    the POKéMON switch (a two-column grid) sent party slot 2 in. EXPAND, the field reads and WILD ENCOUNTERS came later
+    (notes 92, 97); FLY and the rest aren't mapped yet.
 47. RecordKeepers (1.2.1, a roguelike on pokeemerald-expansion, `NATIVE_RECORDKEEPERS`; 2026-11-18): its battle screen is
     its own (the moves shown at once, L / R switch the active battler), so the companion reads battles (INFO) but doesn't
     press anything there. Field reads, EXPAND, FLY and the rest weren't mapped yet.
@@ -951,7 +985,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 - **Exp share**: GAMEPLAY > EXP SHARE, OFF / SPLIT / FULL EXP (`ExpShare.kt`): getexp's gSentPokesToOpponent set to the party's non-egg slots every frame (only getexp reads it), and for FULL EXP its two divisions by the count `nop`ed. Found by agbcc's Cmd_getexp, only where the game runs it (`ExpShare.getexp`: its address in a battle script command table the code loads): FireRed / LeafGreen / Emerald in every language and the hacks on that code (Gaia, Glazed, Kaizo, Emerald Legacy, Ultra Violet, Orange Islands, Rocket Edition, Ash Gray, Ghost Grey, the randomized builds). Ruby / Sapphire too (2026-11-18: their own build of it, `ExpShare.GETEXP_RS`, every language; played headless on Ruby rev 1: OFF nothing past the Lv 100 lead, SPLIT +454 to each of the three below 100, FULL EXP +2731 each). Not Odyssey and Let's Go (one division left), or the CFRU hacks (Radical Red, Unbound, Amethyst, Sword and Shield, GS Chronicles: they keep the old getexp but run their own). Pauses RetroAchievements. Played headless: a wild battle on FireRed rev 1 and Emerald, every party Pokémon's EXP read before and after, each mode.
   The DS: Platinum US rev 1, HeartGold / SoulSilver US, on melonDS (`ExpShare.dsFind`; `pk_nds_exp_share_tick` in `pk_nds_field.cpp`, run after every frame by `pk_nds.cpp` and `nds_dump`'s `expshare`). BtlCmd_CalcExpGain (Platinum 0x02241D34, HG / SS 0x0223E6A0, in the battle's overlay) counts the standing Pokémon with their bit in BattleContext.sideGetExpMask (+0xA4) and gives each `gainedExp` (+0x9C) = the EXP over that count, or with an Exp. Share held half of it over the count and the other half over the holders (`sharedExp`, +0xA0). SPLIT sets both sides' masks to the non-egg party slots every frame of a battle; FULL EXP patches three halfwords at +0x102 / +0x104 / +0x142 (the count -> 1, the halved EXP -> the whole on the item's path), all three or none, only over the expected bytes, put back when FULL goes, so with the item everyone gets the whole EXP and a holder its half on top. Gen 5 (Black / White / Black 2 / White 2, `IRBO` / `IRAO` / `IREO` / `IRDO`; no decomp: the battle overlay's EXP routine - Black 0x021CB2D4 in overlay 93, Black 2 0x021AEE0C in overlay 167; White / White 2 the same code 0x20 / 0x40 higher - found by the traded bonus's fx32 0x1B33 and read in Ghidra) keeps who fought each foe on the foe's BTL_POKEPARAM (+0xD0 a count, +0xD1 the ids, up to 24), counts the standing ones and divides by them, after halving for an Exp. Share (item 216) held. The EXP routine reads the server's BTL_POKECON (the main module's second, +0xC8 + 0xE8; the clients' at +0xC8), so SPLIT fills every foe's list in both with the party's non-egg places; FULL EXP is two halfwords: the halving's `subs r1, r1, r0` -> `nop`, the count -> 1. Played headless on all four the same six ways (Black 2 gains 34 / 17 + 17 / 34 + 34; held 17 + 17, 9 + 26, 34 + 51), FULL off and on mid-battle putting the bytes back. Not on DSperate (a code patch its recompiler wouldn't see), Renegade Platinum or the Redux builds (retail's headers, their battle code not checked), or Gen 5's other languages. The other Gen 4 carts (2026-11-24: French / Spanish Platinum, German / French / Spanish / Italian / Japanese / Korean HeartGold and SoulSilver, the English ones sold in Europe, rev 10) have BtlCmd_CalcExpGain byte for byte at their own address in their battle overlay (16 / 12; found with the BLs and literal pools masked, one match each: `EXP_GEN4_CARTS`, keyed by the game table's name since the German / French HG / SS share the US callSet). Played headless on European SoulSilver (the US save, two Lv 5 Pokemon given by the game's GiveMon, a Lv 2 wild battle won by the Lv 100 lead): the Lv 5 RATTATA that didn't fight gained 0 / 4 / 16 with OFF / SPLIT / FULL EXP. German Platinum's cart isn't on this Mac, so it isn't on the list. Played headless on all three Gen 4 carts: the same wild battle won with OFF / SPLIT / FULL, and again with the second Pokémon holding the item (Platinum 24 / 12 + 12 / 24 + 24; held: 12 + 12, 6 + 18, 24 + 36; the fainted third nothing), and FULL turned off and on mid-battle putting the game's bytes back.
   The Game Boy (GbGamePatches' `EXP1` / `EXP2`): the participants byte is written only while the game's battle byte says a wild (1) or trainer (2) battle is on (`ExpShare.mark`): outside one, Gen 2's wBattleParticipantsNotFainted shares its RAM with wSurroundingTiles and the PC's wBoxPartialData (pokecrystal's `SECTION UNION`). Gen 1's battle byte is wIsInBattle, the byte before wPartyGainExpFlags in every pokered build (`GbExpShareGateTest`); Gen 2's the config's wBattleMode. While a party Pokémon holds the Exp. Share (0x39) Gen 2 marks nothing: its holders' pass sets the byte itself. The mark used to stop at `GameRuntime.sampled`'s GBA-only return, so until 2026-11-19 it never reached a Game Boy game.
-- **Level cap**: GAMEPLAY > LEVEL CAP, no Pokémon past the top level of the first boss NEXT BOSS has ahead (`LevelCap.kt`): getexp's two `cmp r0, #100` (before the EXP message, and before each one-level step of Task_GiveExpToMon's) become `cmp r0, #cap` with `bcc` / `bcs`, so a Pokémon at the cap gets nothing and one that reaches it mid-win stops with that level's EXP. Re-patched as the cap moves (worked out off the emu thread from the save's flags and the ROM's trainer table, every 2 s at most). Same getexp as EXP SHARE, so the same games (Ruby / Sapphire too: capped at 56 on Ruby rev 1 nobody gained, at 57 only its Lv 56) plus Let's Go, less Gaia (its first check was rewritten); N/A in a game without a NEXT BOSS list. Doesn't pause RetroAchievements. Played headless: a Lv 100 wild foe at 1 HP with the whole party sharing, FireRed rev 1 capped at 8 and Emerald at 12 (the Lv 7 / Lv 11 stopped at exactly the cap's EXP, everyone at or past it unchanged). Game Boy (2026-11-27, `GbGamePatches.levelCap`): Red / Blue / Yellow in every language and Gold / Silver / Crystal, each cart's GainExperience / GiveExperiencePoints loop hooked into a trampoline in its battle bank's padding (skips a Pokémon at the cap) and its `ld d, MAX_LEVEL` cuts set to the cap; the cap from the guide's world, so Gold / Silver (no GUIDE) and Japanese Green (no padding) are N/A. Played headless on Crystal rev 1 and the German Red: a Lv 5 one EXP short of Lv 7 won to Lv 7 without, to Lv 6 at exactly its EXP capped at 6, and gained nothing (no EXP line) capped at 5.
+- **Level cap**: GAMEPLAY > LEVEL CAP, no Pokémon past the top level of the first boss NEXT BOSS has ahead (`LevelCap.kt`): getexp's two `cmp r0, #100` (before the EXP message, and before each one-level step of Task_GiveExpToMon's) become `cmp r0, #cap` with `bcc` / `bcs`, so a Pokémon at the cap gets nothing and one that reaches it mid-win stops with that level's EXP. Re-patched as the cap moves (worked out off the emu thread from the save's flags and the ROM's trainer table, every 2 s at most). Same getexp as EXP SHARE, so the same games (Ruby / Sapphire too: capped at 56 on Ruby rev 1 nobody gained, at 57 only its Lv 56) plus Let's Go, less Gaia (its first check was rewritten); N/A in a game without a NEXT BOSS list. Doesn't pause RetroAchievements. Played headless: a Lv 100 wild foe at 1 HP with the whole party sharing, FireRed rev 1 capped at 8 and Emerald at 12 (the Lv 7 / Lv 11 stopped at exactly the cap's EXP, everyone at or past it unchanged). Game Boy (2026-11-27, `GbGamePatches.levelCap`): Red / Blue / Yellow in every language and Gold / Silver / Crystal, each cart's GainExperience / GiveExperiencePoints loop hooked into a trampoline in its battle bank's padding (skips a Pokémon at the cap) and its `ld d, MAX_LEVEL` cuts set to the cap; the cap from the guide's world, so Gold / Silver (no GUIDE) and Japanese Green (no padding) are N/A. Played headless on Crystal rev 1 and the German Red: a Lv 5 one EXP short of Lv 7 won to Lv 7 without, to Lv 6 at exactly its EXP capped at 6, and gained nothing (no EXP line) capped at 5. The DS (`LevelCap.dsFind`, `pk_nds_level_cap_tick` in `pk_nds_field.cpp`, run after every frame by `pk_nds.cpp` and `nds_dump`'s `levelcap`; melonDS, the carts EXP SHARE's US table knows: Platinum US rev 1, HeartGold / SoulSilver US, Black / White / Black 2 / White 2): Gen 4's GetExp task gives EXP at `level != 100` -> `level < cap`, and Pokemon_ShouldLevelUp's (ARM9) next level `<= 100` -> `<= cap`, only while the battle overlay holds our bytes (the day care calls the same function on the field: put back the first frame the overlay's bytes aren't ours); Gen 5's EXP loop (`level >= 100` skip) and one-level step (returns without the rest of the EXP at 100), read by hand in Black's overlay 93 and found by bytes in the others. Gen 4 keeps a crossing win's whole EXP (the game adds it before the level-up check): the level stops at the cap and catches up once the cap moves, or when the game works the level out from the EXP (out of the PC or the day care: Pokemon_FromBoxPokemon / the day care's CalcLevelAndStats). Played headless with nds_dump on US Platinum rev 1: a Lv 10 given by the game's GivePokemon against a Lv 100 wild foe at 1 HP won to Lv 16 uncapped, stopped at Lv 12 capped at 12 (its EXP 4642, Lv 16's), then gained nothing at the cap; capped at 20 it reached Lv 16 and evolved, the cap staying in through the evolution scene and out (ARM9 back) on the field. HeartGold US: the three sites read the game's bytes, patched for the battle (its Lv 100 lead) and put back after it; SoulSilver US: the same bytes at the same places. Gen 5 not yet played in a battle.
 - **Auto refill**: GAMEPLAY > AUTO REFILL (`RepelRefill.kt`): while a REPEL has 1..20 steps left (the companion samples once a second; a bike covers ~15 steps in that), one more of the kind working (else the smallest the bag has) goes on top of them, so the game's "wore off" never comes. GBA: `refillRepel`, the field items' VarGet / VarSet / RemoveBagItem past the game's "still working" check, wherever the bag's REPEL USE works (SoulGold too); DS: `useGen4Repel` / `useGen5Repel` with `topUp` (the step byte capped at 255) in Platinum, HG / SS, Black / White and their sequels. Field only, controls free, no battle. Played headless on FireRed rev 1 and Emerald (3 steps left + a REPEL: 100 left three steps on, no message; without: the game's own box); the DS top-up not yet.
 - **Shiny alert**: GAMEPLAY > SHINY ALERT (`ShinyHunt.kt`): counts wild battles per game and, on a shiny foe, turns FF off, lets go of turbo, plays the fanfare and says so on the game screen. Where battlers read shiny (the configs SHINY ODDS marks: retail FireRed / LeafGreen / Ruby / Sapphire / Emerald and the hacks in its list), and (2026-11-18) the Game Boy Color and DS games by their own rules (`shinyAlertWorks`): Gen 2's DVs (`gen2Shiny`: Gold / Silver, Crystal and its hacks, not Polished Crystal's own bit), Gen 4 / 5's trainer and secret IDs against the personality (`gen45Shiny`; a hack with other odds, Renegade Platinum's shiny-rate build, is read at the retail rule); else N/A. Checked on the `firered_shiny_battle` / `emerald_shiny_battle` fixtures (`ShinyHuntTest`) and the rules alone (`GbDsShinyTest`); no Game Boy / DS shiny battle fixture yet.
 - **Last ball**: the BATTLE tab's ball button (COMPANION > LAST BALL, `BattleBall.kt`): BAG picked, then the player's controller caught at `OpenBagAndChooseItem` before the bag opens: RemoveBagItem (the bag's own ItemUseInBattle_PokeBall does it), the ball into `gSpecialVar_ItemId`, the controller on `CompleteWhenChoseItem`, the fade's active bit cleared and `BeginNormalPaletteFade(all, 0, 0, 0)`. The functions come from the ROM through the config's `completeWhenChoseItem` / `battlerControllerFuncs` (agbcc's shape), RemoveBagItem from the field items' table; shown only in a wild battle with one foe and room for a catch, GEN 4 look. Played headless: FireRed rev 1 (a POKé BALL, through "Gotcha!" and the nickname question, the bag's last one gone) and Emerald (an ULTRA BALL); then (2026-11-18) Japanese Emerald (an ULTRA BALL) and German FireRed (a POKé BALL), and `BattleBallTest` reads the functions from every retail FireRed / LeafGreen / Emerald / Ruby / Sapphire cart in every language (Ruby / Sapphire's OpenBagAndChooseItem is 0x38 before CompleteWhenChoseItem, not 0x3C); Ruby rev 1 caught a PIKACHU with an ULTRA BALL headless.
@@ -960,13 +994,15 @@ change to any of the places listed under "Where it's decided" updates its rows h
 - **POKéMON CENTER**: the summary's CENTER (heal, relearn, forget a move, nickname) and the QUICK MENU's HEAL (`PokemonCenter.kt`): the game's own specials - HealPlayerParty, TeachMoveRelearnerMove's screen, MoveDeleterForgetMove, ChangePokemonNickname - found in gSpecials by agbcc's code, run by a few script commands in free EWRAM (0x0203FFD8). Every retail FireRed / LeafGreen / Emerald / Ruby / Sapphire (all languages) and most binary hacks; CFRU rewrote ChangePokemonNickname (no NICKNAME there); RELEARN needs a TM screen table (`tmFnsFor`) and the learnsets; Ruby / Sapphire, with no TM screen table, run the Fallarbor tutor's own script instead (`centerRelearnScript`: `special DisplayMoveTutorMenu`, which fades, opens the screen and hands the field back by itself; Ruby rev 1 headless, 2026-11-18). FireRed's relearner needs LoadStdWindowFrameGfx first: its words use the message box's palette, which the recap after a loaded save replaces. Played headless on FireRed rev 1 (all four, the relearner right after loading), Emerald (relearner) and Ruby (the move checks).
 - **Shiny odds**: GAMEPLAY > SHINY ODDS, a new wild foe made shiny at the odds picked (`ShinyOdds.kt`).
 - **Player look**: MAKEOVER > PLAYER LOOK, the player as another game's hero (`PlayerLook.kt`); RIVAL LOOK dresses the rival too (Emerald, Ruby, Sapphire). ◐ on Crystal: FOLLOWER alone (note 58).
-- **Area map**: the MAP tab's and the HUD minimap's AREA map, a cave's or a building's own map with its floors (`AreaMap.kt`).
+- **Area map**: the MAP tab's and the HUD minimap's AREA map, a cave's or a building's own map with its floors (every building, a house too), and a town's or a route's own map outdoors (`AreaMap.kt`), with its item balls and hidden items marked (`AreaMarkers.kt`), greyed once the save has taken them.
 
 ## Where it's decided
 
 - **Area map**: `gamedata/gen3/area_maps.toml` by ROM CRC32 (`AreaMapTablesGen.kt`), written by `scripts/gen_area_maps.py
   --scan <ROM folder>` from EXPAND's rows and the ROMs; a ROM it can't do is listed at the file's end with why. Check with
-  `make test-quick T='*AreaMapTest'` (every row against its ROM, drawn).
+  `make test-quick T='*AreaMapTest'` (every row against its ROM, drawn). The marker fields come from
+  `gen_area_maps.py --markers <ROM folder>` (merged into the rows; `make test-quick T='*AreaMarkersRomTest'` compares them
+  with the guide).
 - **EXPAND**: `shared/src/commonMain/cpp/pk_wide_games.h`, generated by `scripts/gen_wide_tables.py` (retail by SHA-1, the
   hacks in its `HACKS`; `pending` ones only in `verify_wide.py`'s build). Check with `scripts/verify_wide.py`. A
   randomized retail ROM goes by retail's CRC (`WideScreen.tablesCrc`, `RandomizedRetail`), the field reads too. An
@@ -1074,7 +1110,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
   SoulGold, Lazarus, Recharged Yellow, Seaglass, Imperium, Too Many Types 2, Heart and Soul, R.O.W.E., Super Mariomon).
   Each gcc one walked headless: warped onto grass (Seaglass and Imperium on water) with the `warp` script command, OFF
   gave 180 steps without a battle, NORMAL one within 80 (SoulGold v1.1.4 and v1.2, Recharged Yellow v1.8.0 and v1.9.7,
-  Mariomon v1.3 and v1.5.2). Not Emerald Rogue or Quetzal (their checks aren't found). Red, Blue, Yellow and Crystal:
+  Mariomon v1.3 and v1.5.2). A game with no switch byte gets a game-option ROM patch instead, its StandardWildEncounter
+  returning FALSE at once while OFF (`NativeConfig.wildGate`, `WildEncounters.Gate`: Monomyth 1.0 / 1.1 / 1.2, note 23).
+  Not Emerald Rogue or Quetzal (their checks aren't found). Red, Blue, Yellow and Crystal:
   `GbField.kt`, held by the engine every frame while OFF (note 13).
 - **Reusable TMs**: `ReusableTms.find` (the sites by their code, counted per engine by the header's game code, all
   calling one function; the native patch checks them again, `pk_cheats_patch`) and `ReusableTms.BUILT_IN` (by
@@ -1114,6 +1152,7 @@ against the app's recorded cards (`make -C 3ds test-card`), the GUIDE's boss tea
 | Kaizo | ✅ | ✅ ³¹ | ✅ ²⁹ |
 | Amethyst, Heart and Soul, Seaglass, Too Many Types 2, Super Mariomon, Dreamstone Mysteries, Ultra Violet | ✅ | — | ✅ ²⁹ |
 | Wishes of Tomorrow, Team Rocket Edition, Elite Redux | ✅ | — | ◐ ³⁰ |
+| FireRed & LeafGreen+ | ✅ ⁷⁸ | — | ◐ ⁷⁸ |
 | R.O.W.E., Emerald Rogue (EX) | ✅ | — | — |
 | Celia's Stupid Romhack | ◐ ²⁵ | — | ✅ |
 | Ghost Grey (blocked ¹¹) | ✅ | — | ✅ ²⁷ |
@@ -1172,7 +1211,10 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     pictures decode in both (`RedBlueArtTest`), and STEADY's song plays and loops as retail's from each cart's PlayMusic and
     park (Yellow's bank 0 moved 0x12 from 0x1400 on: 0x21FF / 0x1745). Red's bank 0 is retail's where GbField looks, so its
     PC, FLY and WILD are Red's (`GbFieldTest`; the PC opened headless); Yellow's matches no field config, so its stay off.
-    EXPAND and the bag's patches aren't tried here.
+    The bag's patches aren't tried here. EXPAND (2026-12-03): retail's Game Boy rows (`pk_wide_gb.c`); Red's map header
+    tables are retail's byte for byte, Yellow's sit at retail's places (8 of its map header pointers moved, read from the
+    cart like the rest). `widecheck` on the walk from retail's saves: Yellow 426 of 426 frames exact, Red 419 of 427 (the
+    same door-fade frames retail Red has, a Super Game Boy fade the check doesn't see).
 
 57. RUNNING SHOES on the Game Boy (2026-11-19, from marthinmooy's PR #1171, ported to `GbGamePatches.run`): B held while
     walking gives the bike's speed. Red / Blue hook .moveAhead2's bike check (0x05CC), Yellow DoBikeSpeedup's (0x049D),
@@ -1355,8 +1397,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
 66. Generation 3 Evolved (1.0.17, 1.0.22 and 1.0.26, pokeemerald-expansion 1.16.3's FireRed build, `NATIVE_GEN3_EVOLVED` /
     `NATIVE_GEN3_EVOLVED_V1_0_17` / `_V1_0_26`; 2026-11-24), checked headless on its new-game save in all three builds: the action, move, bag and
     party handlers read live, a written action cell + A opened the bag and the party, a written move cell + A used that move,
-    and the POKéMON switch (FireRed's list) sent party slot 1 in. Its target handler (a double battle), wild-encounter switch,
-    field reads, EXPAND, FLY and the rest weren't mapped yet.
+    and the POKéMON switch (FireRed's list) sent party slot 1 in. EXPAND, the field reads and WILD ENCOUNTERS came later
+    (notes 84, 97); its target handler (a double battle), FLY and the rest aren't mapped yet.
 67. Diamond / Pearl (USA rev 5, `GEN4_DIAMOND_US` / `GEN4_PEARL_US`; 2026-11-24): the companion only so far, run as PLATINUM on
     its reader with their own config (`diamondPearl`): party, bag, money and place, icons from the cart. The native side (field
     reads, EXPAND, the DS touch rules, battle buttons, FLY, PC, key items, the code patches) keys on the game code and knows
@@ -1457,3 +1499,176 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     or opened another Pokémon's page; from 72 on each took, so Gen 5 waits 75 frames (`Layout.partySettle`). Singles only
     (a double's screen has two sides). White 2, the ports, the Redux builds and Boundless weren't switched headless: their
     battle and party code is Black 2's (Boundless's new game has one Pokémon). Black / White: not yet.
+76. Following Platinum v1.1.3 and Following Renegade Platinum (2026-12-02; Mikelan98 and AdAstra's following Pokémon, and
+    chensquared's merge of it with Renegade Platinum, whose patch says v1.2.0 and which players call "v2.0"): US Platinum
+    rev 1 edited in place, the header saying rev 0, whose addresses are rev 1's, so the native side runs them as Platinum.
+    Following Platinum keeps retail's species and moves; Following Renegade reads Renegade Platinum v1.3.0's tables (its
+    species, moves, chart, TMs and icon palettes equal v1.3.0's, `RenegadePlatinumTest`), told apart by v1.3.0's chart,
+    which it keeps in a file of its own at cart 0xC1D23C (`RenegadePlatinum.typeChartOffset`). Checked headless on
+    Platinum's save, which loads in both, with two Pokémon given by the game's own GivePokemon: the party read
+    (`FollowingPlatinumDecodeTest`), FLY's job flew to Twinleaf Town, PC anywhere opened the storage system, EXPAND drew the
+    town widened with the following Pokémon beside the player, `widecheck`'s overlap differences the same as retail
+    Platinum's on the same save and flight. Battle buttons weren't tried (their battle overlay changed); bike / surf and
+    WILD ENCOUNTERS are retail's code, untried. The Fairy Type build of Following Platinum (v1.1.2) changes species' types
+    and isn't read apart from Platinum yet.
+77. Super Dark Worship (2.0.3, GRILOX's hack in Raizen's English translation, a CFRU hack with DPE; 2026-12-02): FireRed rev 0's RAM
+    (every RAM pool word of its code is rev 0's) on a new game played headless (it deletes retail FireRed's save; Normal
+    difficulty, no randomizer or level cap; the party and items through rev 0's ScriptContext_SetupScript, saved in game). Its
+    tables through FireRed 1.0's literal pools (`gen_cfru_tables.py super_dark_worship`), Fairy as CFRU's 23. One-press picks:
+    a written move cell + A used QUICK ATTACK (its PP 30 -> 29) in `super_dark_worship_battle`. Its region map and the AREA map
+    from the ROM. The POKéMON switch, field items, FLY, EXPAND and the field reads weren't tried. On boot it calls its newest
+    save copy corrupted and loads the previous one (the same game), on a save made headless.
+78. FireRed & LeafGreen+ (1.5.1, Deokishisu's pokefirered fork, its source public; 2026-12-02): a rebuild of FireRed rev 0 with
+    agbcc, so every address moved; each paired with rev 0's by the masked code around its literal-pool words, then read in its own
+    captures. Retail FireRed's save loads, but its bag doesn't fit FRLG+'s (seven pockets, key items and TMs packed as indices /
+    bits), so the fixtures are a new game played headless (givemon / additem through its ScriptContext_SetupScript, saved in game).
+    One-press picks: a written move cell + A used GROWL (its PP 40 -> 39) in `frlg_plus_battle`; a written POKéMON cell + A opened
+    the party menu, DOWN, A, SHIFT sent party slot 1 in (FireRed's list, its own gPartyMenu). The DEX reads its moved tables;
+    its TM learnsets are lists behind pointers, so MOVES lists level-up moves only. GUIDE: NEXT BOSS (FireRed's gym and League
+    trainers, their teams from its own gTrainers: its held-item, custom-moves records have an ability byte before the moves; the
+    EV parties of its Challenge rematches aren't read) and HERE; no area data, so no WHERE IS. It has infinite TMs of its own
+    (REUSABLE TMS isn't offered). EXPAND, field items, FLY, field reads and WILD ENCOUNTERS aren't mapped (its code moved).
+79. Pisces (1.5.4, Pebbler Platoon's Hoenn hack, an older pokeemerald-expansion built with agbcc; 2026-12-02): no save existed,
+    so its fixtures are a new game played headless (givemon / additem through its ScriptContext_SetupScript, retail Emerald's code
+    moved; saved through its START menu on the S.S. Tidal). Its RAM paired with Super Mariomon v1.5.1's code site by site, then
+    read in captures. One-press picks: a written move cell + A spent that move's PP (40 -> 39) in `pisces_battle`; a written
+    POKéMON cell + A opened the party menu, DOWN, A, SHIFT sent party slot 1 in (Emerald's list, its own gPartyMenu). Its
+    setwildbattle is the newer expansion's (a second Pokémon's fields after the first). Its own RELIC type (19) and a Dragon on
+    Fairy of 0.5x are in its type chart. The MAP tab names the place (its region map picture isn't read); no DEX or GUIDE yet.
+    EXPAND, field items, FLY, field reads and WILD ENCOUNTERS aren't mapped.
+80. Shin Pokémon Red and Shin Pokémon Blue (1.25.0, jojobear13's pret/pokered fork; 2026-12-02): run as RED / BLUE with Red's RAM to the byte
+    (every pokered.sym symbol scripts/port_gen1.py maps lands on Red's address) and its own ROM tables (moved; Shin Blue's at
+    Shin Red's places): its art and Pokédex pages (each picture's bank in base stats' byte 27, MEW in the main table), its
+    BIDE / METRONOME / STRUGGLE typeless (printed TYPELESS), NIGHT SHADE's power, GHOST 2x on PSYCHIC and three item names
+    (gen_gen1_tables.py shin_red). Retail Red's save stops at a blank screen after Shin's warp question, so the fixtures are a
+    new game played headless with the retail save's party copied in, saved in game (Shin Blue loads it as is). Its battle menus
+    read as Red's (the action menu waiting at `shin_red_battle`), but the battle buttons, one-press picks and the POKéMON switch
+    weren't driven headless. No GUIDE (its trainers and wild Pokémon weren't checked against Red's), field helpers, STEADY
+    music, boxes or card yet (EXPAND: note 95).
+81. Azoth (English Beta 33, sum-light's Johto and Kanto on CFRU with DPE; 2026-12-02): FireRed rev 0's RAM (CFRU keeps its
+    EWRAM) on a new game played headless (it ignores retail FireRed's save; the party and items through rev 0's
+    ScriptContext_SetupScript, saved from its START menu once the story gives the Bag). Its tables through FireRed 1.0's literal
+    pools (`gen_cfru_tables.py azoth`; gItems is CFRU's copy, found by its records), Fairy as CFRU's 23. One-press picks: a
+    written move cell + A used THUNDER WAVE (its PP 20 -> 19) in `azoth_battle`. Its Johto and Kanto map and the AREA map from the
+    ROM. The POKéMON switch is CFRU's grid at FireRed's gPartyMenu (headless: a written POKéMON cell + A, DOWN 0 -> 2, A, Replace
+    sent slot 2 in). Field items, FLY, EXPAND and the field reads weren't tried.
+82. Platinum Emerald (0.52.1, built by its own patcher from Emerald, FireRed 1.0, Platinum and SoulSilver; pokeemerald-expansion
+    1.17.1; 2026-12-02): no save existed, so its fixtures are a new game played headless (Kanto picked as the start; the party
+    through expansion's `callnative ScrCmd_createmon`; saved in game). Every RAM address read in its captures (the save blocks
+    through its save-location table, the battle handlers read live in each menu, both battle cursors found by moving them).
+    One-press picks: a written move cell + A used GROWL (its PP 40 -> 39) in `platinum_emerald_battle`; the POKéMON switch: its
+    gPartyMenu's slot walked 0 -> 1 -> 2 with DOWN (a list), A, SHIFT sent party slot 1 in. Not mapped: gBattlerPartyIndexes and
+    gBattleStruct (no NEXT pill on the FOE TEAM), the MAP picture, the AREA map (its tilesets are laid out
+    its own way), field items, FLY, EXPAND and the field reads weren't done.
+83. Heart and Soul Legends EXPAND (M9.16 and M9.17f, 2026-12-02): every address found headless on Heart and Soul's Discord save
+    (`find_wide_addrs.py --pos 4`, `find_wide_objects.py`; M9.17f's tables by M9.16's contents, its gSprites the same as M9.16's:
+    the finder took the shadows' part of the array for its start). gMapGroups from the current map's header; the controls lock is
+    the byte its ScriptContext_SetupScript sets. Its follower is moved after the game has built the frame's OAM, so pk_wide.c's
+    buildPieces now takes a world sprite's place from its own OamData when the two are a few pixels apart (a no-op elsewhere:
+    FireRed, Emerald, Ruby, Rogue, Heart and Soul, Lazarus, Recharged Yellow and Unbound stayed exact). The walk is exact (440 of
+    440 frames on both); its battles are fought on the field, so the map check ran through one too (M9.16 1205 of 1205, M9.17f
+    1192 of 1195: a move effect's sprite caught mid-load). Its var-picked people aren't drawn past the edges.
+84. Generation 3 Evolved EXPAND (1.0.17, 1.0.22, 1.0.26, 2026-12-02): pokeemerald-expansion's FireRed build, a family of its own
+    (`PK_WIDE_FAMILY_EX80`: 80 sprites) and two kinds of map: its Kanto layouts (MapLayout +0x18 = 1) carry FireRed's tilesets
+    (u32 attributes, 640 tiles, 7 palettes) and their border's size at +0x19 / +0x1A, its Hoenn ones (0) Emerald's
+    (`LAYOUT_VERSIONED` 2: `syncSplit` switches the tileset layout per map). Addresses by `find_wide_addrs.py --sprites 80` on its
+    own save (each build's gSprites and gMapGroups its own), the controls lock the byte the START menu sets. Exact headless:
+    the walk (440 of 440), the battle (880 of 880) and warps into Hoenn's towns and routes (440 of 440 each). A warp onto a
+    door plays its opening into the tilemap, which the check counts as a difference. Far-off people aren't drawn yet (one live
+    object in the save's bedroom: the graphics table not proven).
+85. Modern Emerald EXPAND (3.6, 2026-12-02): on the EX family (expansion's object events: spriteId +0x23, u16 template graphics
+    ids). Its RAM is its tag's build's (`$DECOMPS/pokemodernemerald`'s .map, the statics by `find_wide_addrs.py`), gMapGroups
+    through the current map's header, the far-off people by `find_wide_objects.py` (SaveBlock1's templates, flags and vars 0xF4
+    past Emerald's: its Items pocket holds 90). Exact headless: the battle (1127 of 1127), Hoenn warps (440 of 440 each) and the
+    walk but a door's opening (380 of 429: the game draws it into the tilemap). Field reads: the lock, text and the player's
+    state read (`fieldinfo`).
+86. Azoth and Super Dark Worship EXPAND (2026-12-02): CFRU on FireRed rev 0, so their rows map through rev 0's literal pools
+    like Unbound's; gMapGroups Azoth's repointed table (0x08B3B100, through the current map's header), Super Dark Worship's
+    at rev 0's address (rewritten in place). Exact headless on their own new games: Azoth 440 of 440 map and 911 of 911
+    battle frames, Super Dark Worship 440 of 440 and 894 of 894; the field reads (lock, text, the player's state) read right.
+    Far-off people aren't drawn: their CFRU graphics lookups aren't mapped yet.
+87. Pisces EXPAND (1.5.4, 2026-12-02): Emerald's family, mapped through retail's literal pools (an agbcc build, Super Mariomon's
+    shape) with its moved RAM from `find_wide_addrs.py`, gMapGroups its one code reference (0x0879B400) and triple-layer
+    metatiles (24 bytes, as Lazarus: its tilesets' metatiles run 0x3000 bytes to their attributes). Exact headless on its own new
+    game: 440 of 440 map and 1097 of 1097 battle frames; the field reads (lock, text, the player's state) read right. Far-off
+    people aren't drawn (its SaveBlock1 grew: the templates at 0x16FC, its flags and vars not proven).
+88. FireRed & LeafGreen+ EXPAND (1.5.1, 2026-12-02): FireRed's family mapped through rev 0's literal pools (an agbcc pokefirered
+    fork: rev 0's code, moved), sSpriteOrder (no pool word) by `find_wide_addrs.py`. Exact headless on its own new game (440 of
+    440 map and 891 of 891 battle frames) and warps into Pallet Town and Viridian City (440 of 440 each, the people past the
+    edges drawn right); the field reads (lock, text, the player's state) read right.
+89. Platinum Emerald EXPAND (0.52.1, 2026-12-02): expansion 1.17.1 on the EX family with Generation 3 Evolved's two kinds of map
+    (`LAYOUT_VERSIONED` 2: its Kanto layouts carry FireRed's tilesets and border size; on 64 sprites). `find_wide_addrs.py` on
+    its own new game (its gSpriteCoordOffsetY sits before X: found apart), gMapGroups through the current map's header (16 code
+    references), the controls lock the byte its ScriptContext_SetupScript sets. Exact headless: 440 of 440 map and 1124 of
+    1124 battle frames, and warps into Hoenn (440 of 440 each). Far-off people aren't drawn yet.
+90. Wishes of Tomorrow EXPAND (1.2.6, 2026-12-03): expansion 1.15.3 on the EX family (its camera pans at +12, like
+    Generation 3 Evolved). `find_wide_addrs.py` on its own new game (from two steps up and left of the bedroom door: the
+    first walk met a wall), gMapGroups through the current map's header, the controls lock the byte its
+    ScriptContext_SetupScript sets (find_wide_objects.py's lock pair agrees; 0 on the field, 1 under a script). Exact
+    headless: 440 of 440 map and 1078 of 1078 battle frames, and warps into five more of its towns and routes (440 of 440
+    each; on one snowy route 166 of 167, a column the game redrew a frame late). Far-off people aren't drawn yet (its
+    graphics table matched only two of three live objects).
+91. Team Rocket Dragonsden EXPAND (1.5, 2026-12-03): an older pokeemerald-expansion built with agbcc on the EX family, with
+    triple-layer metatiles over FireRed's 640-metatile primaries. `find_wide_addrs.py` on the Discord save; gMapGroups is
+    its one code reference's (its group lists sit 2 bytes past a word, so the shape search missed them); the controls lock
+    is ScriptContext2_Enable's byte. Exact headless: 440 of 440 map and 1131 of 1131 battle frames, and warps into five more
+    of its towns, routes and seas (440 of 440 each; on one more, a door the warp left half open, which the game draws into
+    the tilemap, differs). Far-off people aren't drawn yet (no sprite palette tag list found). The 2026 edition's 3.1
+    (Spanish, expansion 1.14.4) has the same metatiles: its own RAM (`find_wide_addrs.py` on its save, its camera pans 4
+    bytes before the camera offset), exact headless on 440 of 440 map and 1066 of 1066 battle frames and on warps into six
+    more maps (440 of 440 each), field reads too. 3.0.9 isn't covered (no ROM here to check it on).
+92. Ceruleum EXPAND (1.1.1, both builds, 2026-12-03): expansion 1.13.2 on the EX family, Wishes of Tomorrow's recipe (note
+    90: camera pans at +12, gMapGroups through the current map's header, the controls lock the byte its
+    ScriptContext_SetupScript sets). The other build has the same RAM and its gMapGroups 0x30 lower. Exact headless on both:
+    440 of 440 map and 1131 of 1131 battle frames, and warps into six of its towns and routes (two on the other build; 440
+    of 440 each). Far-off people aren't drawn yet.
+93. Rhythm and Oops All Eevees! EXPAND (Rhythm 1.4.0 / 1.6.0, Oops All Eevees! 1.3.2, 2026-12-03): CFRU on FireRed rev 0,
+    mapped through rev 0's literal pools like Azoth (note 86); both keep gMapGroups at rev 0's address (Rhythm with its own
+    groups added). Exact headless on their own saves (1.6.0 boots 1.4.0's): 440 of 440 map frames each, 889 of 889 (Rhythm)
+    and 1087 of 1087 (Oops All Eevees!) battle frames, and warps into four of each game's maps (440 of 440, or every frame
+    checked). Field reads too. Far-off people aren't drawn yet (their graphics lookups not mapped).
+94. RecordKeepers EXPAND (1.2.1, 2026-12-03): a newer expansion on the EX family with triple-layer metatiles, its camera pans
+    4 bytes before the camera offset (`PAN_OFF` -4, like Team Rocket Edition 2026); otherwise Wishes of Tomorrow's recipe
+    (note 90) on its own new game. Exact headless: 440 of 440 map and 1324 of 1324 battle frames, and warps into five more
+    maps (440 of 440 each). Field reads too. Far-off people aren't drawn yet.
+95. Brown and Shin Pokémon Red / Blue EXPAND (Brown 6.1.2 / 6.0.1, Shin 1.25.0, 2026-12-03): Red's Game Boy row
+    (`pk_wide_gb.c`), as all three keep Red's RAM. Brown loads its map headers from Red's tables at Red's addresses; Shin's
+    MapHeaderPointers is a byte lower (0x01AD), its banks table at Red's (the code that loads them matched to Red's, the
+    table by its contents). Exact headless (`widecheck` on the walk): Brown from both its saves (a town), Shin Red and Blue
+    in the player's house and outdoors in Pallet Town (440 of 440 frames each).
+96. Dreamstone Mysteries EXPAND (2026-12-03): expansion 1.11.2 on the EX family by Wishes of Tomorrow's recipe (note 90),
+    its camera pans 4 bytes before the camera offset (`PAN_OFF` -4). Its player always runs, so `find_wide_addrs.py` now
+    takes a step of two tiles (turned right first: a short press only turns the player). Exact headless: 440 of 440 map and
+    1093 of 1093 battle frames, and warps into five maps across its groups (440 of 440 each). Field reads too (note 22's
+    lock). Far-off people aren't drawn yet.
+97. WILD ENCOUNTERS on this batch's EXPAND games (2026-12-03): the app rolls the switch `WildEncounters.find` finds through
+    the field read, which these games have since their EXPAND rows, so each was paced headless in its own grass (a warp
+    onto it, 60 paces up and down or left and right): NORMAL met a battle within a few paces, OFF none in 60, on Ceruleum
+    (0x0203D388, both builds), Modern Emerald (0x02021867), RecordKeepers (0x0202FBE4), Team Rocket Dragonsden 1.5
+    (0x02039BE0) and 2026 3.1 (0x0203E9F4; 3.0.9 not here to check), Generation 3 Evolved 1.0.17 / 1.0.22 / 1.0.26
+    (0x0203954C / 0x020395B4 / 0x020395A0), Pisces (0x0203A080), and FireRed's 0x020386DC on the CFRU hacks Rhythm (1.4.0;
+    1.6.0 keeps the code and RAM), Oops All Eevees! and Super Dark Worship. Azoth finds FireRed's too, but no encounter came
+    headless where its wild tables have land (a cave, two of its fields), on or off, so it's unproven. Heart and Soul Legends,
+    Platinum Emerald and FireRed & LeafGreen+ have no switch found.
+98. Hasep (a Heart and Soul fork, `Hasep.kt`): every address comes from the table its ROM carries (from 2.0.6.PLUS.11 on;
+    PLUS.10 and older have none), so each Hasep release reads without a new app. Checked headless on Hasep builds
+    (mgba_dump, the app's own calls at the table's addresses): the party, bag, map and battle (HasepTest); PC anywhere (the
+    storage menu over the bedroom, SEE YA!, the controls free); FLY (IsFieldMoveUnlocked_Fly 1 with the badges,
+    SetUpFieldMove_Fly 0 indoors and 1 outdoors, the heal-location warp to Cherrygrove, the controls free on landing);
+    FLASH (Dark Cave unlit: SetUpFieldMove_Flash 1 with gPostMenuFieldCallback = FieldCallback_Flash, the light opened,
+    FLAG_SYS_USE_FLASH set); EXPAND (Heart and Soul's row with the table's addresses, `hasepWideRow`, through
+    pk_wide_add_derived: the bedroom 59 of 60 frames' centre exact, Cherrygrove 203 of 204, the first frame after a loaded
+    state aside). Field reads and Bike / surf: its gPlayerAvatar sits 0x30 before gObjectEvents (`playerAvatar`'s third
+    place; Heart and Soul 2.0.6's build keeps it there too), `fieldinfo` read avatar / bike 0 / 0 before and 1 / 1 after
+    with GetOnOffBike. Field items: the Repels only (SoulGold's way, `bagActions` false: expansion's ids 114..116 and Lure
+    bit from the table, the steps at gItemsInfo +0x1D; the calls `useFieldItem` makes, run headless, gave 100 steps, the
+    bag back to none, 99 after a step; HasepRepelTest). SHINY ODDS and the FOE TEAM: gEnemyParty / gBattlerPartyIndexes /
+    gBattleStruct and SHINY_ODDS (8: what the game draws; Hasep's challenge option changes a new Pokemon's odds, not
+    that) from the table, BoxPokemon's forced-shiny bit at +0x1F; a setwildbattle PIKACHU rewritten by `ShinyOdds.Roller`
+    (HasepShinyTest) read shiny by the game's own GetMonData(MON_DATA_IS_SHINY) and drawn shiny in battle, the same foe
+    unpatched neither; Falkner's PIDGEY / NOCTOWL as the FOE TEAM (HasepFoeTeamTest).
+    FREE FLIGHT, the scenic FLY and FLY ON (2.0.6.PLUS.12 on: the table's flight names, `hasepFlight`), headless on a new game
+    built from Hasep's source (mgba_dump's `flighton` with the words `hasepFlight` computed from that ROM, which also matched
+    every function's code): off from New Bark Town into Route 27 and down on land, the controls free; the balloon the same;
+    the scenic route ScenicFly worked out over its 106 map groups (111 steps) flown to Cherrygrove, landing on its heal
+    location (0.1 at 47,8) in front of the Pokemon Center. Not tried on a device yet.

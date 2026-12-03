@@ -51,6 +51,16 @@ object GameTitles {
         return hit?.let { GameTitleCatalog.randomizedTitle(it.retailSha1) }
     }
 
+    /** [rom]'s name when it's Hasep, known by the table of addresses its ROM carries, not by a hash
+     * ([com.pokedaisy.app.companion.data.HasepSymbols]: every build), or null. Header reads only. */
+    internal fun hasepTitle(rom: File, code: String?): String? {
+        if (code != "BPEE" || RomArchive.romSize(rom) <= 0x1000000L) return null
+        val table = com.pokedaisy.app.companion.data.HasepSymbols.parse { a, n ->
+            RomArchive.readAt(rom, a - 0x08000000L, n)?.takeIf { it.size == n } ?: error("short ROM")
+        }
+        return table?.let { com.pokedaisy.app.companion.data.HasepSymbols.TITLE }
+    }
+
     /** What kind of game [rom] is, if [identify] has looked at this exact file. Cheap. */
     fun category(context: Context, rom: File): RomCategory? =
         cache(context)[rom.absolutePath]?.takeIf { it.matches(rom) }?.category
@@ -149,6 +159,7 @@ object GameTitles {
                 val sha1 = if (worthHashing) RomIdentity.sha1(rom) else null
                 val randomized = if (sha1 != null && sha1 !in BY_SHA1 && !nds) randomizedTitle(rom, RomIdentity.gameCode(rom)) else null
                 val title = sha1?.let { BY_SHA1[it] } ?: randomized
+                    ?: if (sha1 != null && !nds) hasepTitle(rom, RomIdentity.gameCode(rom)) else null
                 Entry(rom.length(), rom.lastModified(), title, categoryOf(rom, sha1, worthHashing, randomized != null), platformOf(rom) { sha1 })
             }
             synchronized(this) { cache(context)[rom.absolutePath] = entry }
@@ -186,7 +197,9 @@ object GameTitles {
     /** Which games [BY_SHA1] knew when the cache was written: a file found nameless then may have a name now. */
     /** Randomized retail carts are named too ([randomizedTitle]): a cache from before asks its nameless files again. */
     private const val RANDOMIZED_KNOWN = "\tupr-4.6.1"
-    private val KNOWN = "#known\t" + Integer.toHexString(BY_SHA1.keys.sorted().hashCode()) + RANDOMIZED_KNOWN
+    /** Hasep is named by its table ([hasepTitle]): a cache from before asks its nameless files again. */
+    private const val HASEP_KNOWN = "\thasep-1"
+    private val KNOWN = "#known\t" + Integer.toHexString(BY_SHA1.keys.sorted().hashCode()) + RANDOMIZED_KNOWN + HASEP_KNOWN
 
     /** How [RomCategory] was decided when the cache was written: a cache from before asks every file again. */
     private const val CATEGORIES = "#categories\t5"

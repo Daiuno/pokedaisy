@@ -76,6 +76,11 @@ object RomSupportClassifier {
         if (code == PmdRed.GAME_CODE) return PmdRed.enabled && PmdRed.known(reader.sha1(), europe = false)
         if (code == PmdRed.EU_CODE) return PmdRed.enabled && PmdRed.known(reader.sha1(), europe = true)
         if (code != "BPRE" && code != "BPEE") return false
+        // Hasep (Hasep.kt): no SHA-1 to know (every build is new), its own table of addresses instead - detect()'s
+        // test, read from the file (and before hashing 32 MB).
+        if (code == "BPEE" && size > 0x1000000L && HasepSymbols.parse { a, n ->
+                readAt(a - 0x08000000L, n)?.takeIf { it.size == n } ?: error("short ROM")
+            } != null) return true
         val sha1 = reader.sha1()
         if (BlockedGames.forSha1(sha1) != null) return false
         if (sha1 in TelemetrySampler.SUPPORTED_HACK_SHA1S) return true

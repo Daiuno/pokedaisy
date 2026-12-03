@@ -16,6 +16,8 @@
 
 #include "pd_canvas.h"
 
+struct pd_menu;
+
 enum {
   LIB_A = 1 << 0, LIB_B = 1 << 1, LIB_X = 1 << 2, LIB_Y = 1 << 3, LIB_L = 1 << 4, LIB_R = 1 << 5, LIB_UP = 1 << 6,
   LIB_DOWN = 1 << 7, LIB_LEFT = 1 << 8, LIB_RIGHT = 1 << 9, LIB_START = 1 << 10, LIB_SELECT = 1 << 11, LIB_MENU = 1 << 12,
@@ -28,6 +30,8 @@ struct lib_host {
   const char *(*group)(int row); // the group it sits in (SCREEN, FF / SPEED, CONTROLS)
   void (*value)(int row, char *out, int len);
   void (*step)(int row, int dir); // dir: +1 / -1
+  /* A save to import (.sav / .dsv / .srm), by native file dialog; NULL when cancelled or no dialog is available. */
+  const char *(*pickSave)(const char *title);
   const char *version;
 };
 
@@ -47,22 +51,39 @@ void library_open(char *const *paths, int count, const char *dataDir, const char
 void library_keys(unsigned down);
 /* A pointer press or wheel notch on the canvas library_draw gets: (x, y) canvas pixels, click = a left press, wheel > 0 = up. */
 void library_pointer(int x, int y, bool click, int wheel);
-/* SEARCH (the header's magnifier): while its field is open the host turns text input on (Steam's on-screen keyboard in
- * Game Mode), gives it what's typed, and its Backspace / Enter (done, the list stays filtered) / Escape (cleared). */
+/* Type to narrow the games (case-insensitive title / file); / or the header's search button opens it, Backspace
+ * deletes, B / Esc clears. */
+bool library_search_active(void);
 bool library_searching(void);
+void library_search_text(const char *utf8);
 void library_text(const char *utf8);
-/* This program's own path, for ADD TO DESKTOP's shortcuts (a Linux desktop only). */
-void library_set_exe(const char *path);
-enum { LIB_SEARCH_BACKSPACE, LIB_SEARCH_DONE, LIB_SEARCH_CANCEL };
-void library_search_key(int key);
+void library_search_backspace(void);
+bool library_search_key(int sym, int mod);
 /* A right click at (x, y): the game under it is picked and its menu opens (the app's long press). */
 void library_menu_at(int x, int y);
+/* This program's own path, for ADD TO DESKTOP's shortcuts (a Linux desktop only). */
+void library_set_exe(const char *path);
 void library_tick(void);
 void library_draw(struct pd_canvas *c);
 int library_covers(struct lib_cover *out, int max);
 void library_draw_top(struct pd_canvas *c, uint32_t clear);
 /* A menu or a question is up: the host darkens the covers too before library_draw_top. */
 bool library_dimmed(void);
+/* The 3DS save tools are on screen: the host reserves the whole window for their two screens. */
+bool library_tools_open(void);
+
+/* The RETROACHIEVEMENTS page opened from SETTINGS, and its text prompt. NULL / false when it is closed. */
+struct pd_menu *library_ra_page(void);
+bool library_ra_prompt(void);
+void library_ra_pointer(int x, int y, bool click);
+void library_ra_key(int key);
+void library_ra_text(const char *utf8);
+void library_ra_paste(void);
+void library_ra_paste_text(const char *utf8);
+#ifdef PD_UWP
+void pd_uwp_clipboard_request(void);
+int pd_uwp_clipboard_poll(char *out, int cap);
+#endif
 /* A game to play (then cleared), NULL = none. */
 const char *library_picked(void);
 /* The player closed the app. */
@@ -71,8 +92,6 @@ bool library_quit(void);
 void library_pause(bool paused);
 /* Back from a game: it's the last played, the cursor on it, its save looked for again. */
 void library_played(const char *path);
-/* SHARED SAVES changed: every game's save is looked for again. */
-void library_saves(void);
 void library_close(void);
 
 #endif

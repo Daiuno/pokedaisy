@@ -34,8 +34,17 @@ object LevelCap {
      * when the level is 100. */
     class Site(val addr: Long, val expect: ByteArray, val skipsOnEqual: Boolean)
 
-    /** [sites]: Gen 3's two checks; [gb]: a Game Boy cart's writes for a cap (its hook, trampoline and MAX_LEVEL cuts). */
-    class Found(val sites: List<Site>, val gb: ((Int) -> List<InstantText.Write>)? = null)
+    /** [sites]: Gen 3's two checks; [gb]: a Game Boy cart's writes for a cap (its hook, trampoline and MAX_LEVEL cuts);
+     * [ds]: a DS game's, whose battle code its native side patches itself (pk_nds_field.cpp's pk_nds_level_cap_tick). */
+    class Found(val sites: List<Site>, val ds: Boolean = false, val gb: ((Int) -> List<InstantText.Write>)? = null)
+
+    /** The DS games whose battle EXP checks are known (Platinum rev 1, HeartGold / SoulSilver, Black / White / Black 2 /
+     * White 2, US / Europe), on melonDS; null = N/A (DSperate / BananaDS, a hack keeping retail's header, another cart). */
+    fun dsFind(code: String, rev: Int, dsperate: Boolean, hack: Boolean): Found? = when {
+        dsperate || hack -> null
+        code == "CPUE" && rev == 1 || rev == 0 && code in setOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO") -> Found(emptyList(), ds = true)
+        else -> null
+    }
 
     /** The cap now: [level], from [boss]'s team (its title as the guide has it). */
     data class Cap(val level: Int, val boss: String)
@@ -89,6 +98,7 @@ object LevelCap {
     /** [f]'s writes for a cap of [level] (1..99): each `cmp r0, #level` and its branch taken on "at or past it". */
     fun writes(f: Found, level: Int): List<InstantText.Write> {
         require(level in 1 until MAX_LEVEL)
+        if (f.ds) return emptyList()
         f.gb?.let { return it(level) }
         return f.sites.map { s ->
             val v = s.expect.copyOf()

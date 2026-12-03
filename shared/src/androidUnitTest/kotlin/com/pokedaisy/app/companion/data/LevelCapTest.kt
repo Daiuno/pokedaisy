@@ -115,6 +115,29 @@ class LevelCapTest {
         }
     }
 
+    /** The DS saves: the teams from the guide's world too (Gen4World / Gen5World), the cap native ([LevelCap.dsFind]). */
+    @Test
+    fun capFromTheDsSaves() {
+        for ((fixture, game, progress) in listOf(
+            Triple("platinum", GameKind.PLATINUM) { r: MemoryReader -> readGen4Telemetry(r, GEN4_PLATINUM_US).progress },
+            Triple("heartgold", GameKind.HEARTGOLD) { r: MemoryReader -> readGen4Telemetry(r, GEN4_HEARTGOLD_US).progress },
+            Triple("black2", GameKind.BLACK2) { r: MemoryReader -> readGen5Telemetry(r, GEN5_BLACK2).progress },
+        )) {
+            activeGame = game
+            val p = progress(FixtureMemoryReader.load(fixture))!!
+            val snap = SnapshotView(connected = true, game = game, progress = p)
+            assertEquals(fixture, true, LevelCap.hasBosses(snap))
+            val guide = gameGuide(guideId(game, null))!!
+            val boss = guide.bosses.firstOrNull { !it.isDone(p) }
+            val top = boss?.trainers(p)?.maxOf { guide.world!!.party(it, p)!!.maxOf { m -> m.level } }
+            assertEquals(fixture, top?.takeIf { it < 100 }?.let { LevelCap.Cap(it, boss.title) }, LevelCap.next(snap))
+            println("$fixture: cap $top (${boss?.title})")
+        }
+        assertEquals(true, LevelCap.dsFind("IREO", 0, dsperate = false, hack = false)?.ds)
+        assertNull(LevelCap.dsFind("IREO", 0, dsperate = false, hack = true))
+        assertNull(LevelCap.dsFind("IPKF", 0, dsperate = false, hack = false))
+    }
+
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
     @Test

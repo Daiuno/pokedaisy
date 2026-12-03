@@ -136,6 +136,8 @@ sealed class GbField {
                 'S' -> GB_FIELD_YELLOW_ES
                 else -> null
             }
+            // Shin Pokémon Red moved Red's code: none of Red's field calls are checked there.
+            (game == GameKind.RED || game == GameKind.BLUE) && gen1Shin -> null
             game == GameKind.RED || game == GameKind.BLUE -> when (romLanguage) {
                 'E' -> GB_FIELD_RED_BLUE
                 'D' -> GB_FIELD_RED_BLUE_DE
