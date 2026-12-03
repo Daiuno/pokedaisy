@@ -278,9 +278,18 @@ internal class IosLibraryHost(
                     Box(Modifier.fillMaxSize()) { AppBackdrop() }
                     val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout)
                     // A window's dim reaches the screen's edges too (OptionOverlay), not only the library's.
-                    CompositionLocalProvider(LocalScrimBleed provides safe.asPaddingValues()) {
-                    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
-                        SideEffect { screen = DpSize(maxWidth, maxHeight); scale = density }
+                    val edge = safe.asPaddingValues()
+                    CompositionLocalProvider(LocalScrimBleed provides edge) {
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            SideEffect { screen = DpSize(maxWidth, maxHeight); scale = density }
+                        }
+                    }
+                    // The library itself runs its header band and menu bar out to the screen's edges too (LocalEdgeInsets);
+                    // everything else keeps inside them.
+                    val bleed = link == null && tradeRequest == null && palParkRequest == null &&
+                        pokeTransferRequest == null && editingSave == null && collection == null && setup == null
+                    Box(if (bleed) Modifier.fillMaxSize() else Modifier.fillMaxSize().windowInsetsPadding(safe)) {
                         val edit = editingSave
                         val flow = setup
                         val collectionScreen = collection
@@ -310,9 +319,11 @@ internal class IosLibraryHost(
                                 onTrade = { path, at, expected -> tradeRequest = IosTradeRequest(first = path, firstPick = at, firstExpected = expected) },
                                 onPalPark = { path, slot, expected -> palParkRequest = IosPalParkRequest(gba = path, pick = slot, expected = expected) })
                         } else {
-                            if (flow == null) Library() else Setup(flow)
-                            Dialogs()
-                            touch.EditorOverlay()
+                            if (flow == null) CompositionLocalProvider(LocalEdgeInsets provides edge) { Library() } else Setup(flow)
+                            Box(if (bleed) Modifier.fillMaxSize().padding(edge) else Modifier.fillMaxSize()) {
+                                Dialogs()
+                                touch.EditorOverlay()
+                            }
                         }
                     }
                     }

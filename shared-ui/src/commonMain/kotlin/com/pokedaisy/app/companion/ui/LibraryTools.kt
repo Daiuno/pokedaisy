@@ -140,6 +140,8 @@ fun LibraryNav(
     cursor: LibrarySection? = null,
     /** MENU BAR's other edge: the rail down the right ([vertical]), the bar along the top (else). */
     far: Boolean = false,
+    /** The screen's edges the bar runs under ([LocalEdgeInsets]): its items kept that far in. */
+    edge: PaddingValues = PaddingValues(0.dp),
     onPick: (LibrarySection) -> Unit,
 ) { KeepCaps {
     val u = m.u
@@ -187,7 +189,7 @@ fun LibraryNav(
         // As wide as its widest label needs (SETTINGS was cut short on the Thor, whose 2.3 density makes the pixel font
         // wider in dp than ui-preview's 2.5), at least NAV_RAIL_ITEM.
         Column(
-            modifier.fillMaxHeight().width(IntrinsicSize.Max).then(frame)
+            modifier.fillMaxHeight().width(IntrinsicSize.Max).then(frame).padding(edge)
                 .padding(start = u * (if (far) (if (short) 6 else 10) else if (short) 3 else 5), end = u * (if (far) (if (short) 3 else 5) else if (short) 6 else 10), top = top, bottom = u * 5),
             verticalArrangement = Arrangement.spacedBy(u * if (short) 3 else 4),
         ) {
@@ -195,7 +197,7 @@ fun LibraryNav(
         }
     } else {
         Row(
-            modifier.fillMaxWidth().then(frame).padding(start = u * 5, end = u * 5,
+            modifier.fillMaxWidth().then(frame).padding(edge).padding(start = u * 5, end = u * 5,
                 top = u * (if (far) (if (short) 3 else 5) else if (short) 6 else 10), bottom = u * (if (far) (if (short) 6 else 10) else if (short) 3 else 5)),
             horizontalArrangement = Arrangement.spacedBy(u * 4),
         ) {

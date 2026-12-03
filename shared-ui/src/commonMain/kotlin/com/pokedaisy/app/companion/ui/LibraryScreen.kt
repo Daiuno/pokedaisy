@@ -388,21 +388,48 @@ fun LibraryFrame(
     BoxWithConstraints(modifier.fillMaxSize()) {
         // MENU BAR: AUTO = down the left of a wide screen, along the bottom of a tall one; or the side the player picked.
         val place = com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarPlace.on(maxWidth >= maxHeight)
+        val left = place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.LEFT
+        val right = place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.RIGHT
+        val topBar = place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.TOP
+        val bottomBar = place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.BOTTOM
+        // The screen's own edges (a phone's notch, status bar and home indicator: [LocalEdgeInsets]): the backdrop, the
+        // header band and the menu bar run under them, their contents stay clear.
+        val e = LocalEdgeInsets.current
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val es = e.calculateStartPadding(dir)
+        val ee = e.calculateEndPadding(dir)
+        val et = e.calculateTopPadding()
+        val eb = e.calculateBottomPadding()
         AppBackdrop(logos = true)
         Row(Modifier.fillMaxSize()) {
-            if (place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.LEFT) LibraryNav(section, vertical = true, m, small, toolsBadge = toolsBadge, top = libraryMargin, onPick = onSection)
+            if (left) LibraryNav(section, vertical = true, m, small, toolsBadge = toolsBadge, top = libraryMargin, onPick = onSection,
+                edge = PaddingValues(start = es, top = et, bottom = eb))
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                if (showHeader) LibraryHeaderBar(if (compactTitle) "" else "POKéDAISY", m, compactActions = compactHeader, actions = header)
-                if (place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.TOP) LibraryNav(section, vertical = false, m, small, toolsBadge = toolsBadge, far = true, onPick = onSection)
+                val sides = PaddingValues(start = if (left) 0.dp else es, end = if (right) 0.dp else ee)
+                if (showHeader) LibraryHeaderBar(if (compactTitle) "" else "POKéDAISY", m, compactActions = compactHeader, actions = header,
+                    edge = PaddingValues(start = sides.calculateStartPadding(dir), end = sides.calculateEndPadding(dir), top = et))
+                if (topBar) LibraryNav(section, vertical = false, m, small, toolsBadge = toolsBadge, far = true, onPick = onSection,
+                    edge = PaddingValues(start = sides.calculateStartPadding(dir), end = sides.calculateEndPadding(dir), top = if (showHeader) 0.dp else et))
                 if (showHeader) Spacer(Modifier.height(headerGap))
-                content()
-                if (place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.BOTTOM) LibraryNav(section, vertical = false, m, small, toolsBadge = toolsBadge, onPick = onSection)
+                Column(Modifier.weight(1f).fillMaxWidth().padding(sides)
+                    .padding(top = if (showHeader || topBar) 0.dp else et, bottom = if (bottomBar) 0.dp else eb)) { content() }
+                if (bottomBar) LibraryNav(section, vertical = false, m, small, toolsBadge = toolsBadge, onPick = onSection,
+                    edge = PaddingValues(start = sides.calculateStartPadding(dir), end = sides.calculateEndPadding(dir), bottom = eb))
             }
-            if (place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.RIGHT) LibraryNav(section, vertical = true, m, small, toolsBadge = toolsBadge, top = libraryMargin, far = true, onPick = onSection)
+            if (right) LibraryNav(section, vertical = true, m, small, toolsBadge = toolsBadge, top = libraryMargin, far = true, onPick = onSection,
+                edge = PaddingValues(end = ee, top = et, bottom = eb))
         }
         overlays()
     }
 }
+
+/**
+ * How far the screen's own edges reach into the page: a phone's notch / Dynamic Island, status bar and home indicator
+ * (iOS, which draws the library edge to edge). The library's backdrop, header band and menu bar run under them and keep
+ * their contents clear. Never the keyboard's: the menu bar stays put while one is up. Zero where the window already
+ * stops short of them (Android).
+ */
+val LocalEdgeInsets = staticCompositionLocalOf { PaddingValues(0.dp) }
 
 /**
  * The library's / TOOLS' / Settings' / the tools' header: a band along the top of the screen, its full width (the user's
@@ -420,6 +447,8 @@ fun LibraryHeaderBar(
     leading: (@Composable () -> Unit)? = null,
     /** [actions] for when they'd cut the title short (the user's call: fewer, narrower buttons, the whole name kept). */
     compactActions: (@Composable RowScope.() -> Unit)? = null,
+    /** The screen's edges the band runs under ([LocalEdgeInsets]): its contents kept that far in. */
+    edge: PaddingValues = PaddingValues(0.dp),
     actions: @Composable RowScope.() -> Unit = {},
 ) { KeepCaps {
     val u = m.u
@@ -458,6 +487,7 @@ fun LibraryHeaderBar(
                     openTop = true, openLeft = true, openRight = true,
                 )
             }
+            .padding(edge)
             .padding(start = sidePad, end = endPad, top = u * (if (short) 3 else 7), bottom = u * (if (short) 3 else 7)),
     ) {
         if (onBack != null) {
