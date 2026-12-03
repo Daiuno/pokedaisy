@@ -1341,6 +1341,31 @@ static void applyNeed()
     }
 }
 
+namespace {
+
+// A Gen 4 battle's BG3 is a 512 x 256 map: the screen's half, and past it the plain background mirrored (each entry
+// h-flipped), which the margins show. HeartGold / SoulSilver also put the left end of the player's platform there,
+// the part the screen cuts off, as an unflipped 8 x 4 tile block whose corners are stripes in the sky's colours that
+// the game never shows. Carried into the left margin, they were a striped block beside the platform.
+struct MirrorBg {
+    bool on = false;
+    int bgx = 0;
+    u16 entries[32][64] = {};
+    bool rowReady[256] = {};
+    u64 rowSet[256][4] = {};   // the palette indices the screen shows on each map row
+};
+MirrorBg mirrorBg;
+
+// Engine A's text BG [bg] at (bx, by), wrapped: its palette index (0 clear; a 16-colour tile's bank included) and,
+// with [entry], its map entry.
+u32 bgIndex(NDS* nds, const Shown2D& u, int bg, int bx, int by, u16* entry = nullptr);
+void mirrorBgBegin(NDS* nds, const Shown2D& u, int bgx);
+// BG3 past the screen in a battle. In an unflipped cell, a pixel in a colour the screen doesn't show on its row is
+// stray and takes the background reflected about the block's edge; the platform's colours are on the screen too.
+uint16_t marginBgPixel(NDS* nds, const Shown2D& u, int bx, int by);
+
+} // namespace
+
 bool pk_nds_wide_frame(NDS* nds, const uint32_t* top, bool draw, bool margins, bool drawNext, bool battle)
 {
     if (!wide.on || nds != wide.nds || !top) return false;
@@ -1551,6 +1576,7 @@ bool pk_nds_wide_frame(NDS* nds, const uint32_t* top, bool draw, bool margins, b
         // streak the letter across the margin, and the background there cut the box into slats.
         u32 carry[2][H3D] = {};
         int carryRow[2][H3D] = {};   // the row it's taken from (GPU mode: the compositor reads it there)
+        if (battleBg) mirrorBgBegin(nds, unitA, bgx);
         if (battleBg)
             for (int side = 0; side < 2; side++) {
                 bool* objRows = side ? edgeObjR : edgeObjL;
@@ -1678,7 +1704,7 @@ bool pk_nds_wide_frame(NDS* nds, const uint32_t* top, bool draw, bool margins, b
                         }
                         // Past the box's end: the scene, as anywhere else in the margin.
                     }
-                    u16 c = y >= 0 && y < H3D ? pk_nds_bg_pixel(nds, 3, x + bgx, y + bgy) : 0;
+                    u16 c = y >= 0 && y < H3D ? marginBgPixel(nds, unitA, x + bgx, y + bgy) : 0;
                     // The background, else the backdrop (its palette's colour 0), or a sprite over it - under the
                     // battle's 3D where it's drawn: its Pokemon slide in from past the screen's sides too.
                     u32 under = bg6(c ? c : bd);
@@ -1867,8 +1893,18 @@ void pk_nds_wide_rect(int* x, int* y, int* w, int* h)
 
 uint16_t pk_nds_bg_pixel(NDS* nds, int bg, int bx, int by)
 {
-    const GPU& gpu = nds->GPU;
     const Shown2D& u = shown(nds);
+    u32 ci = bgIndex(nds, u, bg, bx, by);
+    if (!ci) return 0;
+    u16 c = (u16) (u.Palette[ci * 2] | (u.Palette[ci * 2 + 1] << 8));
+    return (u16) (0x8000 | (c & 0x7FFF));
+}
+
+namespace {
+
+u32 bgIndex(NDS* nds, const Shown2D& u, int bg, int bx, int by, u16* entry)
+{
+    const GPU& gpu = nds->GPU;
     u16 cnt = u.BGCnt[bg & 3];
     u32 disp = u.DispCnt;
     int size = cnt >> 14;
@@ -1882,23 +1918,82 @@ uint16_t pk_nds_bg_pixel(NDS* nds, int bg, int bx, int by)
     if (tx >= 32) { block += 1; tx -= 32; }
     if (ty >= 32) { block += w == 512 ? 2 : 1; ty -= 32; }
     u16 e = gpu.ReadVRAM_BG<u16>(mapBase + (u32) block * 0x800u + (u32) (ty * 32 + tx) * 2u);
+    if (entry) *entry = e;
     int px = bx & 7, py = by & 7;
     if (e & 0x400) px = 7 - px;
     if (e & 0x800) py = 7 - py;
     u32 tile = e & 0x3FF;
-    u32 ci;
-    if (cnt & 0x80) {
-        ci = gpu.ReadVRAM_BG<u8>(charBase + tile * 64u + (u32) (py * 8 + px));
-        if (!ci) return 0;
-    } else {
-        u8 b = gpu.ReadVRAM_BG<u8>(charBase + tile * 32u + (u32) (py * 4 + px / 2));
-        ci = (px & 1) ? b >> 4 : b & 0xF;
-        if (!ci) return 0;
-        ci += (e >> 12) * 16u;
-    }
-    u16 c = (u16) (u.Palette[ci * 2] | (u.Palette[ci * 2 + 1] << 8));
-    return (u16) (0x8000 | (c & 0x7FFF));
+    if (cnt & 0x80) return gpu.ReadVRAM_BG<u8>(charBase + tile * 64u + (u32) (py * 8 + px));
+    u8 b = gpu.ReadVRAM_BG<u8>(charBase + tile * 32u + (u32) (py * 4 + px / 2));
+    u32 ci = (px & 1) ? b >> 4 : b & 0xF;
+    return ci ? ci + (e >> 12) * 16u : 0;
 }
+
+bool cellOnScreen(const MirrorBg& m, int cx)
+{
+    int d = (cx * 8 - m.bgx) & 511;
+    return d < W3D || d > 512 - 8;
+}
+
+bool strayCell(const MirrorBg& m, int cx, int ty)
+{
+    u16 e = m.entries[ty][cx];
+    return e && !(e & 0x400) && !cellOnScreen(m, cx);
+}
+
+void mirrorBgBegin(NDS* nds, const Shown2D& u, int bgx)
+{
+    MirrorBg& m = mirrorBg;
+    m.on = false;
+    // Mode 0 (BG3 a text BG), a 512 x 256 map.
+    if ((u.DispCnt & 7) != 0 || (u.BGCnt[3] >> 14) != 1) return;
+    m.bgx = bgx & 511;
+    for (int ty = 0; ty < 32; ty++)
+        for (int cx = 0; cx < 64; cx++) bgIndex(nds, u, 3, cx * 8, ty * 8, &m.entries[ty][cx]);
+    // Only on a map whose cells past the screen are nearly all h-flipped.
+    int cells = 0, flipped = 0;
+    for (int ty = 0; ty < 32; ty++)
+        for (int cx = 0; cx < 64; cx++) {
+            u16 e = m.entries[ty][cx];
+            if (!e || cellOnScreen(m, cx)) continue;
+            cells++;
+            flipped += (e & 0x400) != 0;
+        }
+    if (!cells || flipped < cells * 7 / 8) return;
+    m.on = true;
+    std::memset(m.rowReady, 0, sizeof(m.rowReady));
+}
+
+uint16_t marginBgPixel(NDS* nds, const Shown2D& u, int bx, int by)
+{
+    MirrorBg& m = mirrorBg;
+    bx &= 511;
+    by &= 255;
+    int cx = bx >> 3, ty = by >> 3;
+    if (!m.on || !strayCell(m, cx, ty)) return pk_nds_bg_pixel(nds, 3, bx, by);
+    u32 ci = bgIndex(nds, u, 3, bx, by);
+    if (!ci) return 0;
+    if (!m.rowReady[by]) {
+        std::memset(m.rowSet[by], 0, sizeof(m.rowSet[by]));
+        for (int x = 0; x < W3D; x++) {
+            u32 c = bgIndex(nds, u, 3, m.bgx + x, by);
+            m.rowSet[by][c >> 6] |= 1ull << (c & 63);
+        }
+        m.rowReady[by] = true;
+    }
+    if (m.rowSet[by][ci >> 6] & (1ull << (ci & 63))) return pk_nds_bg_pixel(nds, 3, bx, by);
+    // Reflected about either end of the run of unflipped cells on this row, whichever lands on the background.
+    int c0 = cx, c1 = cx;
+    while (c0 > 0 && strayCell(m, c0 - 1, ty)) c0--;
+    while (c1 < 63 && strayCell(m, c1 + 1, ty)) c1++;
+    for (int rx : {c0 * 16 - 1 - bx, (c1 + 1) * 16 - 1 - bx}) {
+        int rc = rx >> 3;
+        if (rx >= 0 && rx < 512 && !cellOnScreen(m, rc) && (m.entries[ty][rc] & 0x400)) return pk_nds_bg_pixel(nds, 3, rx, by);
+    }
+    return pk_nds_bg_pixel(nds, 3, bx, by);
+}
+
+} // namespace
 
 void pk_nds_wide_sync() { waitSlices(); }
 

@@ -4276,6 +4276,12 @@ carries them at the same frame as 1x; a row only where the sprite's edge pixel i
 follow (engine A's registers, palettes, OAM) is a snapshot taken as line 192 starts (`GPU::VisibleEndHook`): read after
 the frame, it was already the game's VBlank handler's next frame - a battle's fade-in a step brighter than the screen,
 scroll and sprites a step on. `nds_dump`'s `look DX DY` moves the window a frame at a time, as the look-around does.
+The half of BG3 past the screen is the plain background mirrored (every map entry h-flipped), except for an unflipped
+8 x 4 tile block at its right end, rows 15-18: the left end of the player's platform, whose corners are stripes in the
+sky's colours that the game never shows. The left margin reads that block, so `marginBgPixel` keeps an unflipped cell's
+pixel only where the screen shows its colour on the same row (the platform's) and otherwise reflects the background in
+about the block's edge (2026-11-30, HeartGold and Origin HeartGold; 2026-12-02, Platinum, which keeps the same block;
+`nds_dump`'s `bgdump 3` shows the block).
 
 **DS LAYOUT (one screen).** With no second screen, held sideways, `GameViewportView.dsArrange` places the two screens by
 `DsLayouts.arrange` (the game in the top box, `NdsTouchScreenView` in the touch box, edge to edge; behind both the game's own
