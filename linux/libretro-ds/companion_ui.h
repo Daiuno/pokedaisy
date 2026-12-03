@@ -35,6 +35,7 @@ struct DsCompanionUi {
   int layout=0, autoBattles=1, companionButton=0, screenButton=1, penSpeed=1;
   bool battleStrip=true,hudMinimal=false,darkMode=false,autoRun=false;
   int selected=0,page=0,scroll=0,pocket=0,filter=0,mapX=0,mapY=0;
+  int bagPixels=0; // the bag list's own scroll, kept across draws (a fresh bag view would put it back to 0)
   int learnRow=0, learnLast=0;
   bool summary=false,details=false;
   int bagTabKey=-1; // the D-pad cursor on the bag's pocket tab bar: that tab's pocket id; -1 = on the list
@@ -75,8 +76,16 @@ private:
   pd_map_viewport mapView{};   // where the MAP tab drew the map last, for a click on it
   bool tapHeld=false, tapFrame=false, tapWindow=false, tapClose=false;
   pd_tab tapTab=PD_TAB_PARTY;
+  // A finger drag. The press is remembered on the way down; only the lift decides a tap.
+  int dragKind=0, originX=0, originY=0, dragLastY=0, dragAccum=0, placesRowH=18;
+  bool dragMoved=false;
+  int dexListCount=0;          // the filtered species list, so a drag can stop at its ends
+  pd_scroll_box detailBox{};   // the open dex entry's pane (evolve / area / moves)
+  pd_scroll_box learnBox{};    // the party summary's level-up list, when it is taller than its pane
   int tap_at(int x, int y) const;
   void tap_act(int id);
+  int drag_kind_at(int id, int x, int y) const;
+  void drag_by(int dy);
   void activate_setting();
   pd_game presentation{};
   pd_battle_source battleSource{};

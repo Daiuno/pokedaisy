@@ -428,9 +428,11 @@ struct pd_dex_links {
     int count;
 };
 struct pd_dex_pane { int x, y, w, h; };
+// A pane a drag scrolls. count is how many positions the list can sit at (0: it does not scroll).
+struct pd_scroll_box { int x, y, w, h, rowH, count; };
 struct pd_ui;
 int pd_ui_summary_learn_last(int canvasHeight, int count); // canvas above the tab bar
-void pd_ui_summary_page(struct pd_canvas*, const struct pd_summary_view*, enum pd_summary_page);
+void pd_ui_summary_page(struct pd_canvas*, const struct pd_summary_view*, enum pd_summary_page, struct pd_scroll_box* learnBox);
 void pd_ui_summary_footer(struct pd_ui*, struct pd_canvas*, const struct pd_summary_view*, bool stats);
 // Draw the four Dex filters and return the x origin of the list beside them.
 int pd_ui_dex_filters(struct pd_ui*, struct pd_canvas*, const int counts[4],
@@ -526,6 +528,7 @@ struct pd_ui {
     unsigned bagPocketMask; // bagSource: occupied native pocket IDs plus ALL
     int bagSelected; // the item's row in that tab, -1 = none
     int bagScroll;   // pixels
+    bool bagScrollHeld; // the host keeps bagScroll itself (a drag). bagSource then follows the selection only when it changes.
     // USE / GIVE on the open item: the host's answer, the pick (itemPicking), a move's pick for that slot (-1 = none).
     int itemId, bagItemShown;
     bool itemGive, itemPicking;

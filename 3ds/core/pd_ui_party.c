@@ -1177,7 +1177,9 @@ static void summary_learn(struct pd_canvas* c, const struct pd_summary_view* v, 
 
 // The summary (MonDetailScreen): two blocks side by side, INFO (the Pokémon: its picture, level, types, HP and EXP bars,
 // what it's weak to / resists) and MOVES (a cell per move: its type tag and name, PWR and PP) - or STATS / LEVEL-UP MOVES.
-void pd_ui_summary_page(struct pd_canvas* c, const struct pd_summary_view* v, enum pd_summary_page page) {
+void pd_ui_summary_page(struct pd_canvas* c, const struct pd_summary_view* v, enum pd_summary_page page,
+                       struct pd_scroll_box* learnBox) {
+    if (learnBox) *learnBox = (struct pd_scroll_box){0, 0, 0, 0, 1, 0};
     const int W = c->w - 8, H = c->h - 32, lw = W * 48 / 100, gap = 3;
     const int f = summary_block(c, 4, SUMMARY_TOP, lw, H, "INFO");
     const int bx = 4 + f + 4, bw = lw - 2 * f - 8, bottom = SUMMARY_TOP + H - f - 2;
@@ -1268,6 +1270,18 @@ void pd_ui_summary_page(struct pd_canvas* c, const struct pd_summary_view* v, en
     }
     if (page == PD_SUMMARY_LEARN) {
         summary_learn(c, v, rx, rw, bottom);
+        // The window slides by its first row. Only a list taller than the pane can move.
+        if (learnBox && v->learn && v->learn->count > 0) {
+            const int last = pd_ui_summary_learn_last(c->h, v->learn->count);
+            if (last > 0) {
+                learnBox->x = rx;
+                learnBox->y = learn_top();
+                learnBox->w = rw;
+                learnBox->h = bottom > learn_top() ? bottom - learn_top() : 0;
+                learnBox->rowH = LEARN_ROW;
+                learnBox->count = last + 1;
+            }
+        }
         return;
     }
     // A cell per move, banded: its type tag and name, then PWR and PP at the right, the numbers in red.
@@ -1461,7 +1475,7 @@ static void native_summary_view(struct pd_ui* ui, struct pd_canvas* c, const str
         pd_title_box(c, 4, 4, c->w - 8, c->h - 32, PD_TITLE_FILL);
         pd_text_fit(c, 13, 12, c->w - 26, view.name, PD_VALUE, PD_VALUE_SHADOW);
         summary_info(c, g, m, 13, 34, c->w - 26, c->h - 37, true);
-    } else pd_ui_summary_page(c, &view, ui->summaryLearn ? PD_SUMMARY_LEARN : ui->summaryStats ? PD_SUMMARY_STATS : PD_SUMMARY_MOVES);
+    } else pd_ui_summary_page(c, &view, ui->summaryLearn ? PD_SUMMARY_LEARN : ui->summaryStats ? PD_SUMMARY_STATS : PD_SUMMARY_MOVES, NULL);
     if (view.egg) view.primary = view.secondary = NULL;
     pd_ui_summary_footer(ui, c, &view, view.primary != NULL);
 }

@@ -228,7 +228,9 @@ void pd_font_get(const struct pd_glyph** glyphs, int* count) {
     *count = custom_count;
 }
 static int small_font;
+static int hard_edges;
 void pd_font_size_set(int small) { small_font = small ? 1 : 0; }
+void pd_font_hard_set(int hard) { hard_edges = hard ? 1 : 0; }
 int pd_font_size_small(void) { return small_font; }
 int pd_font_text_small(void) { return small_font && !custom_count; }
 const struct pd_glyph* pd_font_glyph(uint32_t cp) {
@@ -306,7 +308,7 @@ static void draw_glyph(struct pd_canvas* c, int x, int y, const struct pd_glyph*
     int rows = PD_FONT_HEIGHT + (shadow ? 1 : 0);
     if (y >= c->cy1 || y + rows <= c->cy0 || x >= c->cx1 || x + 18 <= c->cx0) return;
     int r0 = c->cy0 > y ? c->cy0 - y : 0, r1 = c->cy1 - y < rows ? c->cy1 - y : rows;
-    if (g->alpha) {
+    if (g->alpha && !hard_edges) {
         draw_glyph_alpha(c, x, y, g, color, shadow, r0, r1);
         return;
     }
@@ -337,7 +339,9 @@ static int draw_run(struct pd_canvas* c, int x, int y, const char* s, uint32_t c
 
 int pd_text(struct pd_canvas* c, int x, int y, const char* s, uint32_t color, uint32_t shadow) {
     // Every glyph's shadow first, then the letters: one string's shadow never covers its own letters.
-    if (shadow != PD_NO_SHADOW) draw_run(c, x, y, s, shadow, true);
+    // The scaled companion draws the 1-bit rows with no offset copy. That copy is a second, lighter glyph
+    // and reads as a pale slab behind the letters once the page is scaled.
+    if (shadow != PD_NO_SHADOW && !hard_edges) draw_run(c, x, y, s, shadow, true);
     return draw_run(c, x, y, s, color, false);
 }
 

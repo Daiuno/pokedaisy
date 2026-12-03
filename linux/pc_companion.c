@@ -458,7 +458,7 @@ static void summary_page(struct pd_canvas* c) {
   v.expPercent = -1;
   for (int i = 0; i < p->moveCount; i++)
     v.moves[i] = (struct pd_summary_move){p->moves[i].name, p->moves[i].type, p->moves[i].power, p->moves[i].pp};
-  pd_ui_summary_page(c, &v, ui.summaryPage ? PD_SUMMARY_STATS : PD_SUMMARY_MOVES);
+  pd_ui_summary_page(c, &v, ui.summaryPage ? PD_SUMMARY_STATS : PD_SUMMARY_MOVES, NULL);
   pd_ui_summary_footer(NULL, c, &v, ui.summaryPage != 0);
 }
 

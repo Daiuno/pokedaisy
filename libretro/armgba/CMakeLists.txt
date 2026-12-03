@@ -40,6 +40,12 @@ else()
   set(PD_ZLIB ZLIB::ZLIB)
 endif()
 add_subdirectory(${ARMGBA} armgba EXCLUDE_FROM_ALL)
+# armGBA's own project() re-detects the host and misses the iOS arm64 cross compile,
+# so the NEON scanline renderer (the symbols render.c calls) is left out.
+get_target_property(_ag_srcs armgba SOURCES)
+if(CMAKE_OSX_ARCHITECTURES MATCHES "arm64|aarch64" AND NOT "${_ag_srcs}" MATCHES "render-neon\\.c")
+  target_sources(armgba PRIVATE ${ARMGBA}/src/video/render-neon.c)
+endif()
 # armGBA's recompiler asks sys/mman.h for one anonymous, executable block (it maps a ROM through it too), and its cart
 # clock asks localtime_r: Windows answers both from windows/include, force-included so no vendored file is edited.
 if(WIN32)
@@ -84,9 +90,12 @@ if(WIN32)
   target_include_directories(pokedaisy_gba_libretro PRIVATE ${PD_WIN_COMPAT})
   target_compile_options(pokedaisy_gba_libretro PRIVATE -include ${PD_WIN_COMPAT}/pd_win_compat.h)
 endif()
-# Only retro_* leaves the object, as in the mGBA core (a second core may be resident beside this one). macOS (a build for
-# looking at the companion on a Mac) links without the ELF version script.
-if(NOT WIN32 AND NOT APPLE)
+# Only retro_* leaves the object, as in the mGBA core (a second core may be resident beside this one).
+if(APPLE)
+  set(PD_RETRO_EXPORTS ${CMAKE_CURRENT_BINARY_DIR}/retro.exp)
+  file(WRITE ${PD_RETRO_EXPORTS} "_retro_*\n")
+  target_link_options(pokedaisy_gba_libretro PRIVATE "-Wl,-exported_symbols_list,${PD_RETRO_EXPORTS}" "-Wl,-undefined,error")
+elseif(NOT WIN32)
   target_link_options(pokedaisy_gba_libretro PRIVATE -Wl,--no-undefined -Wl,--exclude-libs,ALL -Wl,--version-script=${PD}/retro.map)
 endif()
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64" AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PD_GLIBC)

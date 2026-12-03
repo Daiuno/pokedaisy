@@ -446,9 +446,13 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         int selectedY = separator;
         for (int i = 0; i < n && i < selected; i++)
             selectedY += ROW_H + (ui->optionSource->rows[i].group ? groupExtra : 0);
-        if (selected >= infoCount && selected < n)
+        // Follow only when the cursor moves. Doing it every frame pinned the row and a drag could not
+        // move the list (this path is the DS companion's settings, whose ui lives across frames).
+        static int seenOption = -2;
+        if (selected != seenOption && selected >= infoCount && selected < n)
             ui->settingsScroll = ui_settings_follow(ui->settingsScroll,
                 selected == infoCount ? 0 : selectedY, view);
+        seenOption = selected;
         ui->settingsScroll = ui_clamp_scroll(ui->settingsScroll, totalOptions, view);
         pd_clip(c, x + lf, listTop, w - 2 * lf, view);
         if (separator) pd_fill(c, ix, listTop + infoCount * ROW_H - ui->settingsScroll + 1, iw, 1, PD_DIVIDER);
@@ -469,7 +473,8 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                     ui_list_row_back(c, ix, ry, iw, parity, i == selected);
                     ui_row(c, ix + ROW_ARROW, ry, iw - ROW_ARROW, row->label, row->value, false);
                     // A host-owned list's rows: a tap is the row (its info rows take none).
-                    if (i >= infoCount) ui_add_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + (i - infoCount));
+                    // A scroll hit, like the built-in rows: a tap is the row, a drag on it still scrolls the list.
+                    if (i >= infoCount) ui_add_scroll_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + (i - infoCount));
                 }
             }
             if (!row->heading) parity++;
@@ -661,9 +666,22 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         // A host without the groups (the libretro cores): AUTO-RUN and DARK MODE here, the full list has them in GAMEPLAY
         // and by THEME.
         if (!full && host && host->hasCoreRows) {
+            if (host->wildSupported)
+                setting(ui, c, ix, &y, iw, SETTING_WILD, "WILD ENCOUNTERS", st->wildOff ? "OFF" : "ON");
             if (host->fieldSupported) setting(ui, c, ix, &y, iw, SETTING_AUTO_RUN, "AUTO-RUN", st->autoRun ? "ON" : "OFF");
             setting(ui, c, ix, &y, iw, SETTING_DARK, "DARK MODE", st->darkMode ? "ON" : "OFF");
             if (host->hasFontType) font_type_row(ui, c, ix, &y, iw, st);
+            const char* themeName = pd_themes[0].label;
+            for (int i = 0; i < pd_theme_count; i++)
+                if (pd_themes[i].id == st->theme) themeName = pd_themes[i].label;
+            setting(ui, c, ix, &y, iw, SETTING_THEME, "THEME", themeName);
+            setting(ui, c, ix, &y, iw, SETTING_BATTLE_INFO, "BATTLE INFO", st->noBattleInfo ? "OFF" : "ON");
+            if (!st->noBattleInfo) {
+                setting(ui, c, ix, &y, iw, SETTING_HINTS, "BATTLE HINTS", st->hideHints ? "OFF" : "ON");
+                setting(ui, c, ix, &y, iw, SETTING_BATTLE_VIEW, "BATTLE VIEW", st->battleInfoFirst ? "INFO" : "BUTTONS");
+            }
+            setting(ui, c, ix, &y, iw, SETTING_ONE_TAP, "ONE-TAP MOVES", st->oneTapMoves ? "ON" : "OFF");
+            setting(ui, c, ix, &y, iw, SETTING_BATTLE_STYLE, "BATTLE STYLE", st->battleGen5 ? "GEN 5" : "GEN 4");
         }
         snprintf(buf, sizeof(buf), pd_tr("%d TABS"), ui_bar_count(ui));
         setting(ui, c, ix, &y, iw, SETTING_TAB_BAR, "TAB BAR", buf);
@@ -897,14 +915,35 @@ static void confirm(struct pd_ui* ui, struct pd_canvas* c, const char* title, co
     int y = CONTENT_Y + 8;
     title_window(c, y, title);
     y += TITLE_H + 4;
+    const int buttonH = 24, gap = 6;
     int h = 3 * 16 + 2 * 7 + 6;
+    int buttonY = y + h + gap;
+    if (buttonY + buttonH > c->h - MARGIN) {
+        buttonY = c->h - MARGIN - buttonH;
+        if (buttonY < y)
+            buttonY = y;
+        h = buttonY - gap - y;
+        if (h < 16)
+            h = 16;
+    }
     int lf = pd_list_box(c, x, y, w, h);
-    pd_text_wrap(c, x + lf + 6, y + lf + 2, w - 2 * (lf + 6), pd_lh(16), 3, pd_tr(text), PD_LABEL, PD_LABEL_SHADOW);
-    y += h + 6;
+    int innerW = w - 2 * (lf + 6);
+    if (innerW < 1)
+        innerW = 1;
+    int lines = (h - 2 * lf - 4) / pd_lh(16);
+    if (lines < 1)
+        lines = 1;
+    if (lines > 3)
+        lines = 3;
+    pd_text_wrap(c, x + lf + 6, y + lf + 2, innerW, pd_lh(16), lines, pd_tr(text), PD_LABEL, PD_LABEL_SHADOW);
     int bw = 96;
+    if (bw * 2 + 12 > w)
+        bw = (w - 12) / 2;
+    if (bw < 1)
+        bw = 1;
     ui->startId = HIT_NO; // cancel first
-    ui_button(ui, c, c->w / 2 - bw - 6, y, bw, 24, yes, HIT_YES);
-    ui_button(ui, c, c->w / 2 + 6, y, bw, 24, "CANCEL", HIT_NO);
+    ui_button(ui, c, c->w / 2 - bw - 6, buttonY, bw, buttonH, yes, HIT_YES);
+    ui_button(ui, c, c->w / 2 + 6, buttonY, bw, buttonH, "CANCEL", HIT_NO);
 }
 
 void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {

@@ -45,6 +45,7 @@
 #include "pd_settings.h"
 #include "pd_ui.h"
 #include "pd_ui_internal.h"
+#include "display_filter.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,17 +64,33 @@ static const unsigned retroId[NKEYS] = {
     RETRO_DEVICE_ID_JOYPAD_L2,    RETRO_DEVICE_ID_JOYPAD_R2,   RETRO_DEVICE_ID_JOYPAD_SELECT, RETRO_DEVICE_ID_JOYPAD_L3};
 
 /* ---- the options this layer adds to mGBA's ---- */
-#define PD_OPTION_COUNT 3
+/* GB, GBC and GBA take the game window from the custom layout (or the built-in 480x320 dual window), so EXPAND
+ * and ZOOM have a real screen to divide. */
+#define PD_OPTION_COUNT 4
 static const struct retro_core_option_v2_definition pdOptions[PD_OPTION_COUNT] = {
-    {"pokedaisy_canvas", "Companion canvas", NULL, "The frame size the core reports: the game sits in it at a whole scale, the companion fills it. auto = 320x240.", NULL, NULL,
-     {{"auto", NULL}, {"320x240", NULL}, {"341x256", NULL}, {"400x300", NULL}, {"427x240", NULL}, {NULL, NULL}}, "auto"},
-    {"pokedaisy_panel", "Panel size", NULL, "The frontend's screen. With it the core picks its own canvas: EXPAND at the game's whole scale, each ZOOM step one whole scale further out. auto = the canvas option alone.", NULL, NULL,
-     {{"auto", NULL}, {"480x320", NULL}, {"480x800", NULL}, {"640x480", NULL}, {"720x480", NULL}, {"720x540", NULL}, {"720x720", NULL}, {"752x560", NULL}, {"960x544", NULL}, {"960x720", NULL}, {"1024x768", NULL}, {"1280x720", NULL}, {"1600x1440", NULL}, {"1920x1080", NULL}, {NULL, NULL}}, "auto"},
-    {"pokedaisy_aspect", "Aspect", NULL, "How the game fills the screen where the host can draw past the game's edges: expand (the app's EXPAND, the map rebuilt out to the edges at the game's own scale), zoom (one scale less, more of the map), original (the game's own frame), auto (the core's own ASPECT setting).", NULL, NULL,
+    {"pokedaisy_aspect", "Aspect", NULL, "How the game fills the layout window where the host can draw past the game's edges: expand (the map rebuilt out to the edges at the game's own scale), zoom (one scale less, more of the map), original (the game's own frame), auto (the companion's own ASPECT and ZOOM).", NULL, NULL,
      {{"auto", NULL}, {"expand", NULL}, {"zoom", NULL}, {"original", NULL}, {NULL, NULL}}, "auto"},
+    {"pokedaisy_screen", "Screen layout", NULL, "single draws only the game (with the field HUD). dual draws the game and the companion at once. The field HUD stays on the game, without the minimap. The game keeps running in dual; the companion button only moves button focus.", NULL, NULL,
+     {{"single", "Single"}, {"dual", "Dual"}, {NULL, NULL}}, "single"},
+    {"pokedaisy_companion_scale", "Companion scale", NULL, "Text size in the companion and the quick menu. 100% is the middle size. 75% and 50% are smaller, 125% and 150% are larger, and each step is its own size. The picture is copied in hard pixels into the area it is shown in.", NULL, NULL,
+     {{"50", "50%"}, {"75", "75%"}, {"100", "100%"}, {"125", "125%"}, {"150", "150%"}, {NULL, NULL}}, "100"},
+    {"pokedaisy_custom_layout", "Custom layout", NULL, "topX,topY,topWidth,topHeight,bottomX,bottomY,bottomWidth,bottomHeight,bufferWidth,bufferHeight. top is the game window EXPAND and ZOOM are calculated from. bottom is the companion. single ignores bottom. auto on dual uses a 480x320 game window on GBA and 480x432 on Game Boy, so the original frame fills it. Decimals are rounded to pixels.", NULL, NULL,
+     {{"auto", "Auto"},
+      {"0,0,480,320,0,320,480,360,480,680", "Vertical"},
+      {"0,0,480,320,480,40,320,240,800,320", "Side by Side"},
+      {"0,0,720,480,0,480,720,540,720,1020", "Large Vertical"},
+      {NULL, NULL}}, "auto"},
 };
 
 static retro_environment_t realEnv;
+/* Host-optional. A frontend that returns false never grows these mid-session.
+ * Asking again makes it log the miss on every frame. */
+static int webEnv;   /* 1 supported, -1 not */
+static int frontEnv;
+static bool layoutOptsReady;
+/* mGBA reads its own options after this frame's layout check and GET_VARIABLE clears the frontend's
+ * updated flag. Remember that sighting so the next frame still picks up the layout. */
+static bool layoutDirty;
 /* diatom's "behind schedule" signal, given just before each frame (its frame skip): this frame's heavy drawing is left out. */
 static bool frameLate;
 static void audio_status(bool active, unsigned occupancy, bool underrun) {
@@ -208,13 +225,17 @@ static bool env_wrap(unsigned cmd, void *data) {
   }
   bool r = realEnv(cmd, data);
   if (cmd == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE && data && *(bool *)data)
-    optionsDirty = true;
+    optionsDirty = layoutDirty = true;
   return r;
 }
 
 /* ---- the frame: the canvas the frontend sees, and where the game and the overlays are drawn ---- */
-#define CANVAS_MAX_W 640
-#define CANVAS_MAX_H 480
+/* The gameplay canvas (zoom, the quick menu, the companion's own picture). A custom layout is not clamped to this:
+ * its frame buffer grows to the size the host asked for, and is scaled down only when that many pixels cannot be allocated. */
+#define CANVAS_MAX_W 1280
+#define CANVAS_MAX_H 2048
+#define COMP_LOG_W 320
+#define COMP_LOG_H 240
 static int CW = 320, CH = 240;       // the canvas now (follows the aspect, see canvas_update)
 static int CWMAX = 320, CHMAX = 240; // the largest canvas: what the buffers hold and what the frontend is told is the maximum
 static int menuW, menuH;
@@ -226,8 +247,36 @@ static uint32_t *webPixels; // the companion the web page shows, 0xRRGGBB
 static int webW, webH;
 static bool webWasDown;
 static uint16_t *out565;  // what the frontend gets
+static size_t framePixels; // pixels allocated for both cvs and out565
 static struct pd_canvas canvas;
 static unsigned gameW, gameH;
+
+/* What the frontend was last told, so a layout change and the gameplay canvas do not fight.
+ * lastAvMax* is the maximum last sent with SET_SYSTEM_AV_INFO. A Game Boy load has to send a
+ * different one: the frontend skips the video reinit when the maximum is unchanged, and the
+ * view then stays at the 320x240 it recorded before the game loaded. */
+static int presentW, presentH, publishedW, publishedH, publishedMaxW, publishedMaxH;
+static int lastAvMaxW, lastAvMaxH;
+
+static void forget_published_frame(void) {
+  presentW = presentH = 0;
+  publishedW = publishedH = 0;
+  publishedMaxW = publishedMaxH = 0;
+}
+/* Full-frame companion. The game pauses and this picture replaces a custom layout until it closes. */
+static bool companion;
+struct pd_box { int x, y, w, h; };
+static bool screenDual, layoutExplicit, layoutCompositing, companionFocus;
+static int compFont = 100; // text size, percent. 100% is one density, scaled into the companion's area
+static bool holdValid;
+static struct pd_box holdTop, holdBot, layTop, layBot, compDest, gameDest;
+static int holdW, holdH, layBufW, layBufH, placedW, placedH;
+static int fitReqW, fitReqH; // the host layout last fitted into the frame buffer
+static double fitScale;      // 1 when that layout was allocated as sent; smaller after a failed allocation
+static int menuBoxX, menuBoxY, menuBoxW, menuBoxH, menuPixW, menuPixH;
+static int compDrawW, compDrawH;
+static uint32_t *compPx;
+static void publish_frame_size(int w, int h);
 
 static char message[128];
 static int messageFrames;
@@ -635,23 +684,196 @@ static void dim(int alpha) {
   }
 }
 
-/* Convert and hand the finished canvas to the frontend. */
+/* Tell the frontend the picture size. A larger maximum than last time needs a new texture. */
+static void publish_frame_size(int w, int h) {
+  if (!realEnv || w < 1 || h < 1)
+    return;
+  int maxW = CWMAX > w ? CWMAX : w;
+  int maxH = CHMAX > h ? CHMAX : h;
+  if (w == publishedW && h == publishedH && maxW == publishedMaxW && maxH == publishedMaxH)
+    return;
+  /* The frontend records the picture before the game loads, while this is still 320x240.
+   * SET_GEOMETRY does not rebuild that view, so a taller Game Boy stack stays in a short band
+   * until something else resizes it. Each Game Boy load replaces the whole AV info. */
+  bool replace = publishedMaxW == 0 && !PD_BE_IS_GBA() && (w > 320 || h > 240);
+  /* SET_SYSTEM_AV_INFO rebuilds video and audio. Only grow the texture maximum, and pad it so a
+   * later change of a few pixels stays inside and uses SET_GEOMETRY. */
+  bool grew = publishedMaxW > 0 && (maxW > publishedMaxW || maxH > publishedMaxH);
+  if (grew) {
+    if (maxW > publishedMaxW)
+      maxW = (maxW + 63) & ~63;
+    if (maxH > publishedMaxH)
+      maxH = (maxH + 63) & ~63;
+  }
+  if (replace && maxW == lastAvMaxW && maxH == lastAvMaxH && maxH > 1)
+    maxH -= 1;
+  CWMAX = maxW;
+  CHMAX = maxH;
+  publishedW = w;
+  publishedH = h;
+  publishedMaxW = maxW;
+  publishedMaxH = maxH;
+  if (replace || grew) {
+    struct retro_system_av_info av;
+    retro_get_system_av_info(&av);
+    av.geometry.base_width = (unsigned)w;
+    av.geometry.base_height = (unsigned)h;
+    av.geometry.max_width = (unsigned)CWMAX;
+    av.geometry.max_height = (unsigned)CHMAX;
+    av.geometry.aspect_ratio = (float)w / (float)h;
+    lastAvMaxW = maxW;
+    lastAvMaxH = maxH;
+    realEnv(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av);
+  } else {
+    struct retro_game_geometry g = {(unsigned)w, (unsigned)h, (unsigned)CWMAX, (unsigned)CHMAX, (float)w / (float)h};
+    realEnv(RETRO_ENVIRONMENT_SET_GEOMETRY, &g);
+  }
+}
+
+static void repeat_video(void) {
+  int w = presentW > 0 ? presentW : CW;
+  int h = presentH > 0 ? presentH : CH;
+  if (w < 1)
+    w = 1;
+  if (h < 1)
+    h = 1;
+  realVideo(NULL, (unsigned)w, (unsigned)h, (size_t)w * 2);
+}
 // Only a gameplay frame at the current geometry may be repeated.
 static bool canDupe, haveGameFrame, repeatedFrame;
-static bool companion; // over the game, or alone: its notices go at the top, clear of the buttons below
+static void perf_begin(void);
+static void perf_finish(void);
+static void shade_lcd(int x0, int y0, int w, int h);
+static void paint_perf(int x0, int y0);
+static void present_overlay(void);
 static void present(void) {
-  if (messageFrames > 0) {
-    int ny = companion ? 2 : CH - 50;
-    pd_fill(&canvas, 4, ny, CW - 8, 24, 0x181818);
-    pd_text_fit(&canvas, 10, ny + 4, CW - 20, message, 0xffffff, PD_NO_SHADOW);
-    messageFrames--;
+  /* The open companion is the whole picture, even while a custom layout is selected. */
+  if (layoutCompositing && !companion && layBufW > 0 && layBufH > 0) {
+    presentW = layBufW;
+    presentH = layBufH;
+  } else {
+    presentW = CW;
+    presentH = CH;
   }
-  if (!direct565)
-    for (size_t i = 0; i < (size_t)CW * CH; i++)
-      out565[i] = to565(cvs[i]);
-  realVideo(out565, (unsigned)CW, (unsigned)CH, (size_t)CW * 2);
+  if (messageFrames > 0) {
+    struct pd_canvas box;
+    int x = 4, y = presentH - 50, bw = presentW - 8, tw = presentW - 20;
+    pd_canvas_init(&box, presentW, presentH, cvs);
+    /* A notice sits on the game, not across the companion. */
+    if (layoutCompositing && !companion && layTop.w > 24 && layTop.h > 28) {
+      x = layTop.x + 4;
+      y = layTop.y + layTop.h - 28;
+      if (y < layTop.y)
+        y = layTop.y;
+      bw = layTop.w - 8;
+      tw = layTop.w - 20;
+    }
+    if (y < 0)
+      y = 0;
+    if (bw < 8)
+      bw = 8;
+    if (tw < 8)
+      tw = 8;
+    pd_fill(&box, x, y, bw, 24, 0x181818);
+    pd_text_fit(&box, x + 6, y + 4, tw, message, 0xffffff, PD_NO_SHADOW);
+    messageFrames--;
+    direct565 = false;
+  }
+  if (!direct565 && cvs && out565)
+    for (int row = 0; row < presentH; row++) {
+      uint32_t *src = cvs + (size_t)row * presentW;
+      uint16_t *dst = out565 + (size_t)row * presentW;
+      for (int col = 0; col < presentW; col++)
+        dst[col] = to565(src[col]);
+    }
+  perf_finish();
+  present_overlay();
+  publish_frame_size(presentW, presentH);
+  realVideo(out565, (unsigned)presentW, (unsigned)presentH, (size_t)presentW * 2);
+  if (cvs)
+    pd_canvas_init(&canvas, CW, CH, cvs);
   direct565 = false;
   repeatedFrame = false;
+}
+
+static struct timespec perfStart;
+static double perfFps;
+static unsigned perfCpu;
+
+static void perf_begin(void) { clock_gettime(CLOCK_MONOTONIC, &perfStart); }
+
+static uint16_t lcd_mod(uint16_t p, unsigned x, unsigned y) {
+  uint32_t m = pocket_lcd_pixel(x, y);
+  unsigned r = ((p >> 11) & 31) * ((m >> 16) & 255) / 255;
+  unsigned g = ((p >> 5) & 63) * ((m >> 8) & 255) / 255;
+  unsigned b = (p & 31) * (m & 255) / 255;
+  return (uint16_t)((r << 11) | (g << 5) | b);
+}
+
+static void shade_lcd(int x0, int y0, int w, int h) {
+  for (int y = 0; y < h; y++) {
+    int dy = y0 + y;
+    if (dy < 0 || dy >= presentH)
+      continue;
+    uint16_t *row = out565 + (size_t)dy * presentW;
+    for (int x = 0; x < w; x++) {
+      int dx = x0 + x;
+      if (dx < 0 || dx >= presentW)
+        continue;
+      row[dx] = lcd_mod(row[dx], (unsigned)dx, (unsigned)dy);
+    }
+  }
+}
+
+/* FPS from the gap between presented frames. CPU is this frame's work against a 60 fps budget. */
+static void perf_finish(void) {
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  double work = (now.tv_sec - perfStart.tv_sec) + (now.tv_nsec - perfStart.tv_nsec) / 1e9;
+  double cpu = work * 60.0 * 100.0;
+  if (cpu < 0)
+    cpu = 0;
+  if (cpu > 100)
+    cpu = 100;
+  perfCpu = (unsigned)(cpu + 0.5);
+  static struct timespec last;
+  if (last.tv_sec || last.tv_nsec) {
+    double dt = (now.tv_sec - last.tv_sec) + (now.tv_nsec - last.tv_nsec) / 1e9;
+    if (dt > 0.001 && dt < 0.5) {
+      double inst = 1.0 / dt;
+      perfFps = perfFps == 0 ? inst : perfFps * 0.85 + inst * 0.15;
+    }
+  }
+  last = now;
+}
+
+static void paint_perf(int x0, int y0) {
+  char text[40];
+  unsigned fps10 = (unsigned)(perfFps * 10.0 + 0.5);
+  if (fps10 > 9999)
+    fps10 = 9999;
+  snprintf(text, sizeof text, "%u.%u FPS  CPU %u%%", fps10 / 10, fps10 % 10, perfCpu);
+  enum { BOX_W = 168, BOX_H = 16 };
+  uint32_t px[BOX_W * BOX_H];
+  memset(px, 0, sizeof px);
+  struct pd_canvas box;
+  pd_canvas_init(&box, BOX_W, BOX_H, px);
+  int tw = pd_text_width(text);
+  if (tw > BOX_W - 8)
+    tw = BOX_W - 8;
+  pd_fill(&box, 0, 2, tw + 8, 12, 0xB8121620u);
+  pd_text(&box, 4, 0, text, 0xF8F8F8, 0x303840);
+  for (int y = 0; y < BOX_H; y++) {
+    int dy = y0 + y;
+    if (dy < 0 || dy >= presentH)
+      continue;
+    uint16_t *dst = out565 + (size_t)dy * presentW + x0;
+    for (int x = 0; x < tw + 8 && x < BOX_W; x++) {
+      if (x0 + x < 0 || x0 + x >= presentW || !px[y * BOX_W + x])
+        continue;
+      dst[x] = to565(px[y * BOX_W + x]);
+    }
+  }
 }
 
 /* ---- input ---- */
@@ -763,6 +985,22 @@ static void rom_options_apply(void) {
 #endif
     }
   }
+}
+
+static void present_overlay(void) {
+  if (!(settings.showPerf || settings.lcdFilter) || !out565)
+    return;
+  int x0 = 0, y0 = 0, w = presentW, h = presentH;
+  if (layoutCompositing && !companion && gameDest.w > 0 && gameDest.h > 0) {
+    x0 = gameDest.x;
+    y0 = gameDest.y;
+    w = gameDest.w;
+    h = gameDest.h;
+  }
+  if (!companion && settings.lcdFilter)
+    shade_lcd(x0, y0, w, h);
+  if (settings.showPerf)
+    paint_perf(x0 + 2, y0 + 2);
 }
 static struct pd_ui ui;
 static struct pd_snapshot snap;
@@ -1101,8 +1339,9 @@ static int hud_wild_uncaught(const struct pd_game *g, const struct pd_snapshot *
   struct pd_wild_set w;
   if (!g->cfg || (!g->cfg->gb && !g->cfg->wildHeaders)) // the Game Boy games' come from their GUIDE data
     return -1;
+  // The button is the game's, like the app's: a town with no grass still has it. The badge is only the uncaught count.
   if (!pd_wild_here(g, s, &w))
-    return -1;
+    return pd_guide_rom_ok(g) ? 0 : -1;
   int seen[PD_WILD_METHODS * PD_WILD_MAX], n = 0, left = 0;
   for (int m = 0; m < PD_WILD_METHODS; m++)
     for (int i = 0; i < w.count[m]; i++) {
@@ -1114,7 +1353,7 @@ static int hud_wild_uncaught(const struct pd_game *g, const struct pd_snapshot *
       seen[n++] = sp;
       left += !pd_dex_caught(s, pd_dex_national(g, sp));
     }
-  return n ? left : -1;
+  return left;
 }
 
 static int want_canvas(void);
@@ -1196,6 +1435,7 @@ static void draw_hud(void) {
  * frontend shows it back at that scale: 1x the game's own pixels. ZOOM's steps grow this canvas (canvas_for), the game
  * stays 1:1 in it and the frontend scales all of it down (draw_game), which is the map further out. */
 static void wide_window(unsigned fw, unsigned fh, unsigned *w, unsigned *h) {
+  /* CW x CH is the expand/zoom window for the layout's game rect. The rect itself is fitted afterwards. */
   int width = CW / canvasScale, height = CH / canvasScale;
   unsigned x = (unsigned)width, y = (unsigned)height;
   x = x > PK_WIDE_MAX_VIEW_W ? PK_WIDE_MAX_VIEW_W : x < fw ? fw : x;
@@ -1402,10 +1642,9 @@ static void choose_canvas(void) {
   CW = menuW;
   CH = menuH;
   canvasScale = 1;
-  if (PD_BE_IS_GBA()) {
-    CWMAX = CANVAS_MAX_W;
-    CHMAX = CANVAS_MAX_H;
-  }
+  /* The presented maximum has to hold a custom layout. The picture itself stays the menu canvas until one is shown. */
+  CWMAX = CANVAS_MAX_W;
+  CHMAX = CANVAS_MAX_H;
 }
 
 /* Keep GBA Quick Menu on the selected gameplay canvas. Companion has its own layout. */
@@ -1424,7 +1663,7 @@ static bool companion_window(void) {
 }
 
 static int want_canvas(void) {
-  if ((companion && !companion_window()) || (quickOpen && !PD_BE_IS_GBA()))
+  if (companion && !companion_window())
     return CANVAS_MENU;
   if (settings.aspect == PD_ASPECT_ORIGINAL)
     return PD_BE_IS_GBA() ? CANVAS_EXPAND : CANVAS_ZOOM;
@@ -1533,9 +1772,8 @@ static void canvas_update(bool notify) {
   if (cvs)
     pd_canvas_init(&canvas, CW, CH, cvs);
   hudDrawnKey = 0;
-  if (notify && realEnv) {
-    struct retro_game_geometry g = {(unsigned)CW, (unsigned)CH, (unsigned)CWMAX, (unsigned)CHMAX, (float)CW / (float)CH};
-    realEnv(RETRO_ENVIRONMENT_SET_GEOMETRY, &g);
+  if (notify && realEnv && !layoutCompositing) {
+    publish_frame_size(CW, CH);
   }
 }
 
@@ -1557,29 +1795,703 @@ static void apply_aspect_option(void) {
   if ((settings.aspect != aspect || settings.zoom != zoom) && CW > 0)
     canvas_update(true);
 }
-static void apply_panel_option(void) {
-  const char *v = pd_option("pokedaisy_panel");
+
+/* A custom-layout number. Decimals round to the nearest pixel. */
+static bool layout_next_num(const char **p, int *out) {
+  const char *s = *p;
+  while (*s == ' ')
+    s++;
+  int sign = 1;
+  if (*s == '+')
+    s++;
+  else if (*s == '-') {
+    sign = -1;
+    s++;
+  }
+  if (*s < '0' || *s > '9')
+    return false;
+  double n = 0;
+  while (*s >= '0' && *s <= '9')
+    n = n * 10 + (*s++ - '0');
+  if (*s == '.') {
+    double div = 10;
+    s++;
+    while (*s >= '0' && *s <= '9') {
+      n += (*s++ - '0') / div;
+      div *= 10;
+    }
+  }
+  n *= sign;
+  *out = (int)(n >= 0 ? n + 0.5 : n - 0.5);
+  while (*s == ' ')
+    s++;
+  *p = s;
+  return true;
+}
+
+static bool layout_box_inside(int x, int y, int w, int h, int bw, int bh) {
+  return w > 0 && h > 0 && x >= 0 && y >= 0 && w <= bw - x && h <= bh - y;
+}
+
+/* Rounding the ten fields independently can leave a window one pixel past the buffer. Pull it back in.
+ * A zero-size window (only meaningful once a caller allows one) is left alone. */
+static void layout_pull_inside(int *x, int *y, int *w, int *h, int bw, int bh) {
+  if (*w <= 0 || *h <= 0)
+    return;
+  if (*x < 0)
+    *x = 0;
+  if (*y < 0)
+    *y = 0;
+  if (*x > bw)
+    *x = bw;
+  if (*y > bh)
+    *y = bh;
+  if (*w > bw - *x)
+    *w = bw - *x;
+  if (*h > bh - *y)
+    *h = bh - *y;
+}
+
+/* Scale the ten fields together. Greater than 1 grows the picture; less than 1 is the allocation fallback. */
+static void layout_scale_by(int *v, double s) {
+  if (s <= 0 || v[8] < 1 || v[9] < 1 || (s > 0.999 && s < 1.001))
+    return;
+  for (int i = 0; i < 10; i++) {
+    double x = (double)v[i] * s;
+    v[i] = (int)(x >= 0 ? x + 0.5 : x - 0.5);
+  }
+  if (v[8] < 1)
+    v[8] = 1;
+  if (v[9] < 1)
+    v[9] = 1;
+  layout_pull_inside(&v[0], &v[1], &v[2], &v[3], v[8], v[9]);
+  layout_pull_inside(&v[4], &v[5], &v[6], &v[7], v[8], v[9]);
+}
+
+/* The host's numbers are the view it will scale this frame into. Grow by one integer step of the game
+ * so that step fills the limiting edge. The frontend scales the result to the skin, the way mGBA's
+ * 240x160 frame is scaled. Chasing a taller companion here multiplies the whole buffer (a 646x430
+ * skin became 2160x1440) and the upload misses the frame. */
+static void layout_fit_picture(int *v) {
+  int gw = baseGW > 8 ? baseGW : (PD_BE_IS_GBA() ? 240 : 160);
+  int gh = baseGH > 8 ? baseGH : (PD_BE_IS_GBA() ? 160 : 144);
+  int tw = v[2], th = v[3];
+  if (tw < 1 || th < 1 || gw < 1 || gh < 1)
+    return;
+  int widthLimits = (long)tw * gh <= (long)th * gw;
+  int gameLim = widthLimits ? gw : gh;
+  int winLim = widthLimits ? tw : th;
+  if (gameLim < 1 || winLim < 1)
+    return;
+  int steps = winLim / gameLim;
+  if (steps < 1)
+    steps = 1;
+  int cover = steps * gameLim;
+  int S = cover * 20 >= winLim * 19 ? steps : steps + 1;
+  if (S > 8)
+    S = 8;
+  double k = ((double)S * (double)gameLim) / (double)winLim;
+  if (k <= 1.001)
+    return;
+  layout_scale_by(v, k);
+}
+
+/* Ten fields. A bad string leaves the last good layout in place. */
+static bool layout_parse(const char *s) {
+  int v[10];
+  for (int i = 0; i < 10; i++) {
+    if (!layout_next_num(&s, &v[i]))
+      return false;
+    if (i < 9) {
+      if (*s != ',')
+        return false;
+      s++;
+    }
+  }
+  while (*s == ' ')
+    s++;
+  if (*s)
+    return false;
+  if (v[8] < 1 || v[9] < 1)
+    return false;
+  // The built-in presets are GBA's 240x160. A Game Boy frame is 160x144 and fills 480x432 at 3x.
+  // Match the numbers the host sent, before they are grown to a whole number of game pixels.
+  if (!PD_BE_IS_GBA() && v[0] == 0 && v[1] == 0 && v[2] == 480 && v[3] == 320 && v[6] == 480 && v[7] == 360 &&
+      v[8] == 480 && v[9] == 680 && v[4] == 0 && v[5] == 320) {
+    v[3] = 432;
+    v[5] = 432;
+    v[9] = 792;
+  } else if (!PD_BE_IS_GBA() && v[0] == 0 && v[1] == 0 && v[2] == 480 && v[3] == 320 && v[4] == 480 && v[6] == 320 &&
+             v[7] == 240 && v[8] == 800 && v[9] == 320) {
+    v[3] = 432;
+    v[5] = 96;
+    v[9] = 432;
+  } else if (!PD_BE_IS_GBA() && v[0] == 0 && v[1] == 0 && v[2] == 720 && v[3] == 480 && v[4] == 0 && v[5] == 480 &&
+             v[6] == 720 && v[7] == 540 && v[8] == 720 && v[9] == 1020) {
+    v[2] = 800;
+    v[3] = 720;
+    v[6] = 800;
+    v[5] = 720;
+    v[7] = 600;
+    v[8] = 800;
+    v[9] = 1320;
+  }
+  layout_fit_picture(v);
+  if (v[8] < 1 || v[9] < 1)
+    return false;
+  /* A product that does not fit in size_t cannot be a buffer. Halve every field until it can. */
+  while ((size_t)v[8] > SIZE_MAX / (size_t)v[9])
+    layout_scale_by(v, 0.5);
+  int bw = v[8], bh = v[9];
+  if (bw < 1 || bh < 1)
+    return false;
+  if (!layout_box_inside(v[0], v[1], v[2], v[3], bw, bh))
+    return false;
+  if (!layout_box_inside(v[4], v[5], v[6], v[7], bw, bh))
+    return false;
+  holdTop = (struct pd_box){v[0], v[1], v[2], v[3]};
+  holdBot = (struct pd_box){v[4], v[5], v[6], v[7]};
+  holdW = bw;
+  holdH = bh;
+  holdValid = true;
+  return true;
+}
+
+static void read_layout_options(void) {
+  const char *screen = pd_option("pokedaisy_screen");
+  screenDual = screen && !strcmp(screen, "dual");
+  if (!screenDual)
+    companionFocus = false;
+  const char *custom = pd_option("pokedaisy_custom_layout");
+  if (!custom || !strcmp(custom, "auto"))
+    layoutExplicit = false;
+  else if (layout_parse(custom))
+    layoutExplicit = true;
+  else
+    layoutExplicit = holdValid;
+  layoutCompositing = screenDual || layoutExplicit;
+  compFont = 100;
+  const char *scale = pd_option("pokedaisy_companion_scale");
+  if (scale) {
+    int p = 0;
+    for (const char *s = scale; *s >= '0' && *s <= '9'; s++)
+      p = p * 10 + (*s - '0');
+    switch (p) {
+    case 50: case 75: case 100: case 125: case 150:
+      compFont = p;
+      break;
+    }
+  }
+}
+
+/* EXPAND and ZOOM divide this window. A custom layout's top rect is that window; dual with auto uses 480x320. */
+static void layout_bind_panel(void) {
   int w = 0, h = 0;
-  if (!v || sscanf(v, "%dx%d", &w, &h) != 2 || w <= 0 || h <= 0)
-    w = h = 0;
+  if (layoutExplicit && holdTop.w > 0 && holdTop.h > 0) {
+    w = holdTop.w;
+    h = holdTop.h;
+  } else if (screenDual) {
+    // GBA's 240x160 fills 480x320 at 2x. The Game Boy's 160x144 fills that same width at 3x.
+    w = 480;
+    h = PD_BE_IS_GBA() ? 320 : 432;
+  }
   if (w == panelW && h == panelH)
     return;
-  // The frontend's window changed (resized, fullscreen): the canvas has to follow it, or the picture keeps the
-  // letterbox it was laid out for. A larger maximum needs the frontend's texture remade (SET_SYSTEM_AV_INFO):
-  // SET_GEOMETRY may only change the base size.
-  const int oldMaxW = CWMAX, oldMaxH = CHMAX;
-  choose_canvas();
-  canvas_update(false);
-  if (!realEnv)
-    return;
-  if (CWMAX > oldMaxW || CHMAX > oldMaxH) {
-    struct retro_system_av_info av;
-    retro_get_system_av_info(&av);
-    realEnv(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av);
+  panelW = w;
+  panelH = h;
+  if (w > 0 && h > 0) {
+    int fw = baseGW > 0 ? baseGW : 240;
+    int fh = baseGH > 0 ? baseGH : 160;
+    canvas_for(fw, fh, CANVAS_MENU, 0, &menuW, &menuH);
   } else {
-    struct retro_game_geometry g = {(unsigned)CW, (unsigned)CH, (unsigned)CWMAX, (unsigned)CHMAX, (float)CW / (float)CH};
-    realEnv(RETRO_ENVIRONMENT_SET_GEOMETRY, &g);
+    menuW = 320;
+    menuH = 240;
   }
+}
+
+/* Uniform nearest-neighbor fit, centered in the slot. The picture is not stretched. */
+static struct pd_box layout_fit(int sw, int sh, struct pd_box slot) {
+  struct pd_box dst = {slot.x, slot.y, 0, 0};
+  if (sw < 1 || sh < 1 || slot.w < 1 || slot.h < 1)
+    return dst;
+  int dw, dh;
+  if ((long)slot.w * sh <= (long)slot.h * sw) {
+    dw = slot.w;
+    dh = (int)(((long)slot.w * sh) / sw);
+  } else {
+    dh = slot.h;
+    dw = (int)(((long)slot.h * sw) / sh);
+  }
+  if (dw < 1)
+    dw = 1;
+  if (dh < 1)
+    dh = 1;
+  if (dw > slot.w)
+    dw = slot.w;
+  if (dh > slot.h)
+    dh = slot.h;
+  dst.x = slot.x + (slot.w - dw) / 2;
+  dst.y = slot.y + (slot.h - dh) / 2;
+  dst.w = dw;
+  dst.h = dh;
+  return dst;
+}
+
+/* Whole game pixels only, centered. A fractional fit is what made the picture look soft. */
+static struct pd_box layout_fit_int(int sw, int sh, struct pd_box slot) {
+  struct pd_box dst = {slot.x, slot.y, 0, 0};
+  if (sw < 1 || sh < 1 || slot.w < 1 || slot.h < 1)
+    return dst;
+  int s = slot.w / sw < slot.h / sh ? slot.w / sw : slot.h / sh;
+  if (s < 1)
+    return layout_fit(sw, sh, slot);
+  dst.w = sw * s;
+  dst.h = sh * s;
+  dst.x = slot.x + (slot.w - dst.w) / 2;
+  dst.y = slot.y + (slot.h - dst.h) / 2;
+  return dst;
+}
+
+static void layout_cap(int *w, int *h) {
+  if (*w > CANVAS_MAX_W) {
+    *h = *h * CANVAS_MAX_W / *w;
+    if (*h < 1)
+      *h = 1;
+    *w = CANVAS_MAX_W;
+  }
+  if (*h > CANVAS_MAX_H) {
+    *w = *w * CANVAS_MAX_H / *h;
+    if (*w < 1)
+      *w = 1;
+    *h = CANVAS_MAX_H;
+  }
+}
+
+/* 100% is drawn at 3/2, between a 1:1 page and a 2x page. The other steps multiply that,
+ * so 50, 75, 100, 125 and 150 stay different sizes instead of collapsing onto 1x or 2x. */
+static void comp_source_size(int dstW, int dstH, int *outW, int *outH) {
+  int font = compFont > 0 ? compFont : 100;
+  if (dstW < 1)
+    dstW = 1;
+  if (dstH < 1)
+    dstH = 1;
+  int den = 3 * font;
+  if (den < 1)
+    den = 1;
+  int w = (int)((long)dstW * 200 / den);
+  int h = (int)((long)dstH * 200 / den);
+  if (w < 1)
+    w = 1;
+  if (h < 1)
+    h = 1;
+  layout_cap(&w, &h);
+  if (w < 1)
+    w = 1;
+  if (h < 1)
+    h = 1;
+  *outW = w;
+  *outH = h;
+}
+
+/* One destination pixel. It covers a rectangle of the source; the colour is that area, so a one-pixel
+ * stroke keeps the same weight wherever it sits. Picking the single nearest source pixel makes the same
+ * stroke one destination pixel or two, depending on the column. */
+static uint32_t paint_area(const uint32_t *src, int sw, int sh, int x, int y, int dw, int dh) {
+  long fx0 = (long)x * sw * 256 / dw;
+  long fx1 = (long)(x + 1) * sw * 256 / dw;
+  long fy0 = (long)y * sh * 256 / dh;
+  long fy1 = (long)(y + 1) * sh * 256 / dh;
+  if (fx1 <= fx0)
+    fx1 = fx0 + 1;
+  if (fy1 <= fy0)
+    fy1 = fy0 + 1;
+  int x0 = (int)(fx0 >> 8), x1 = (int)((fx1 - 1) >> 8);
+  int y0 = (int)(fy0 >> 8), y1 = (int)((fy1 - 1) >> 8);
+  if (x0 < 0)
+    x0 = 0;
+  if (y0 < 0)
+    y0 = 0;
+  if (x1 >= sw)
+    x1 = sw - 1;
+  if (y1 >= sh)
+    y1 = sh - 1;
+  if (x0 == x1 && y0 == y1)
+    return src[(size_t)y0 * sw + x0] & 0xffffff;
+  uint64_t accR = 0, accG = 0, accB = 0, accW = 0;
+  for (int sy = y0; sy <= y1; sy++) {
+    long top = (long)sy << 8, bot = top + 256;
+    long ycov = (fy1 < bot ? fy1 : bot) - (fy0 > top ? fy0 : top);
+    if (ycov <= 0)
+      continue;
+    const uint32_t *row = src + (size_t)sy * sw;
+    for (int sx = x0; sx <= x1; sx++) {
+      long left = (long)sx << 8, right = left + 256;
+      long xcov = (fx1 < right ? fx1 : right) - (fx0 > left ? fx0 : left);
+      if (xcov <= 0)
+        continue;
+      uint64_t w = (uint64_t)xcov * (uint64_t)ycov;
+      uint32_t p = row[sx];
+      accR += (uint64_t)(p >> 16 & 255) * w;
+      accG += (uint64_t)(p >> 8 & 255) * w;
+      accB += (uint64_t)(p & 255) * w;
+      accW += w;
+    }
+  }
+  if (!accW)
+    return src[(size_t)y0 * sw + x0] & 0xffffff;
+  return (uint32_t)(accR / accW) << 16 | (uint32_t)(accG / accW) << 8 | (uint32_t)(accB / accW);
+}
+
+/* An exact whole-number copy stays a solid block. Any other size uses the area of each destination pixel,
+ * so strokes stay one weight. The page size is still source scaled into the same destination. */
+static void paint_solid(const uint32_t *src, int sw, int sh, uint32_t *dst, int stride, int x0, int y0, int dw, int dh) {
+  if (!src || !dst || sw < 1 || sh < 1 || dw < 1 || dh < 1 || stride < x0 + dw)
+    return;
+  int q = 0;
+  if (dw >= sw && dh >= sh && dw / sw == dh / sh) {
+    int qq = dw / sw;
+    if (qq >= 1 && qq <= 4 && dw - qq * sw < qq && dh - qq * sh < qq)
+      q = qq;
+  }
+  if (q >= 1) {
+    for (int y = 0; y < dh; y++) {
+      int sy = y / q;
+      if (sy >= sh)
+        sy = sh - 1;
+      const uint32_t *srow = src + (size_t)sy * sw;
+      uint32_t *drow = dst + (size_t)(y0 + y) * stride + x0;
+      for (int x = 0; x < dw; x++) {
+        int sx = x / q;
+        if (sx >= sw)
+          sx = sw - 1;
+        drow[x] = srow[sx] & 0xffffff;
+      }
+    }
+    return;
+  }
+  for (int y = 0; y < dh; y++) {
+    uint32_t *drow = dst + (size_t)(y0 + y) * stride + x0;
+    for (int x = 0; x < dw; x++)
+      drow[x] = paint_area(src, sw, sh, x, y, dw, dh);
+  }
+}
+
+/* Grow the presented frame to w x h. The same allocation serves the gameplay canvas, which never asks for more. */
+static bool ensure_frame(int w, int h) {
+  if (w < 1 || h < 1)
+    return false;
+  if ((size_t)w > SIZE_MAX / (size_t)h)
+    return false;
+  size_t n = (size_t)w * (size_t)h;
+  if (n > SIZE_MAX / sizeof(uint32_t))
+    return false;
+  if (cvs && out565 && framePixels >= n)
+    return true;
+  uint32_t *nextCvs = realloc(cvs, n * sizeof *nextCvs);
+  if (!nextCvs)
+    return false;
+  cvs = nextCvs;
+  uint16_t *next565 = realloc(out565, n * sizeof *next565);
+  if (!next565)
+    return false;
+  out565 = next565;
+  framePixels = n;
+  return true;
+}
+
+static void layout_from_hold(double s) {
+  int v[10] = {holdTop.x, holdTop.y, holdTop.w, holdTop.h, holdBot.x, holdBot.y, holdBot.w, holdBot.h, holdW, holdH};
+  layout_scale_by(v, s);
+  layTop = (struct pd_box){v[0], v[1], v[2], v[3]};
+  layBot = (struct pd_box){v[4], v[5], v[6], v[7]};
+  layBufW = v[8];
+  layBufH = v[9];
+}
+
+static void layout_place(void) {
+  if (!screenDual && !layoutExplicit) {
+    layoutCompositing = false;
+    compDest = (struct pd_box){0, 0, 0, 0};
+    return;
+  }
+  layoutCompositing = true;
+  if (layoutExplicit) {
+    double s = holdW == fitReqW && holdH == fitReqH && fitScale > 0 && fitScale < 1 ? fitScale : 1;
+    layout_from_hold(s);
+    if (!ensure_frame(layBufW, layBufH)) {
+      for (int i = 0; i < 24 && s > 0.0001; i++) {
+        s *= 0.5;
+        layout_from_hold(s);
+        if (ensure_frame(layBufW, layBufH)) {
+          fitReqW = holdW;
+          fitReqH = holdH;
+          fitScale = s;
+          break;
+        }
+      }
+    } else if (holdW != fitReqW || holdH != fitReqH || fitScale != s) {
+      fitReqW = holdW;
+      fitReqH = holdH;
+      fitScale = s;
+    }
+    if (!ensure_frame(layBufW, layBufH)) {
+      layoutCompositing = false;
+      compDest = (struct pd_box){0, 0, 0, 0};
+      return;
+    }
+  } else {
+    int gw = panelW > 0 ? panelW : (CW > 0 ? CW : 320);
+    int gh = panelH > 0 ? panelH : (CH > 0 ? CH : 240);
+    if (gw > CANVAS_MAX_W)
+      gw = CANVAS_MAX_W;
+    if (gw < 1)
+      gw = 1;
+    int bh = gw * COMP_LOG_H / COMP_LOG_W;
+    if (bh < 1)
+      bh = 1;
+    if (gh > CANVAS_MAX_H - bh) {
+      gh = CANVAS_MAX_H - bh;
+      if (gh < 1) {
+        bh = CANVAS_MAX_H / 2;
+        gh = CANVAS_MAX_H - bh;
+      }
+    }
+    layTop = (struct pd_box){0, 0, gw, gh};
+    layBot = (struct pd_box){0, gh, gw, bh};
+    layBufW = gw;
+    layBufH = gh + bh;
+    ensure_frame(layBufW, layBufH);
+  }
+  if (layBufW != placedW || layBufH != placedH) {
+    haveGameFrame = false;
+    placedW = layBufW;
+    placedH = layBufH;
+  }
+  menuBoxX = layTop.x;
+  menuBoxY = layTop.y;
+  menuBoxW = layTop.w;
+  menuBoxH = layTop.h;
+  /* Same density as the companion, scaled into the game window. */
+  comp_source_size(layTop.w, layTop.h, &menuPixW, &menuPixH);
+  if (!screenDual)
+    compDest = (struct pd_box){0, 0, 0, 0};
+}
+
+static void layout_blend(const uint32_t *src, int sw, int sh, struct pd_box dst) {
+  if (!src || sw < 1 || sh < 1 || dst.w < 1 || dst.h < 1)
+    return;
+  for (int y = 0; y < dst.h; y++) {
+    int sy = y * sh / dst.h;
+    if (sy >= sh)
+      sy = sh - 1;
+    const uint32_t *srow = src + (size_t)sy * sw;
+    uint32_t *drow = cvs + (size_t)(dst.y + y) * layBufW + dst.x;
+    for (int x = 0; x < dst.w; x++) {
+      int sx = x * sw / dst.w;
+      if (sx >= sw)
+        sx = sw - 1;
+      uint32_t p = srow[sx], a = p >> 24;
+      if (!a)
+        continue;
+      if (a == 255) {
+        drow[x] = p & 0xffffff;
+        continue;
+      }
+      uint32_t c = drow[x];
+      uint32_t r = ((c >> 16 & 255) * (255 - a) + (p >> 16 & 255) * a) / 255;
+      uint32_t g = ((c >> 8 & 255) * (255 - a) + (p >> 8 & 255) * a) / 255;
+      uint32_t b = ((c & 255) * (255 - a) + (p & 255) * a) / 255;
+      drow[x] = r << 16 | g << 8 | b;
+    }
+  }
+}
+
+static void layout_blit_565(const uint16_t *src, int stride, int sw, int sh, struct pd_box dst) {
+  if (!src || sw < 1 || sh < 1 || dst.w < 1 || dst.h < 1)
+    return;
+  for (int y = 0; y < dst.h; y++) {
+    int sy = y * sh / dst.h;
+    if (sy >= sh)
+      sy = sh - 1;
+    const uint16_t *srow = src + (size_t)sy * stride;
+    uint32_t *drow = cvs + (size_t)(dst.y + y) * layBufW + dst.x;
+    for (int x = 0; x < dst.w; x++) {
+      int sx = x * sw / dst.w;
+      if (sx >= sw)
+        sx = sw - 1;
+      drow[x] = from565(srow[sx]);
+    }
+  }
+}
+
+static void layout_blit_xbgr(const uint32_t *src, int sw, int sh, struct pd_box dst) {
+  if (!src || sw < 1 || sh < 1 || dst.w < 1 || dst.h < 1)
+    return;
+  for (int y = 0; y < dst.h; y++) {
+    int sy = y * sh / dst.h;
+    if (sy >= sh)
+      sy = sh - 1;
+    const uint32_t *srow = src + (size_t)sy * sw;
+    uint32_t *drow = cvs + (size_t)(dst.y + y) * layBufW + dst.x;
+    for (int x = 0; x < dst.w; x++) {
+      int sx = x * sw / dst.w;
+      if (sx >= sw)
+        sx = sw - 1;
+      drow[x] = xbgr_to_rgb(srow[sx]);
+    }
+  }
+}
+
+static void layout_dim(struct pd_box b, int alpha) {
+  for (int y = 0; y < b.h; y++) {
+    uint32_t *row = cvs + (size_t)(b.y + y) * layBufW + b.x;
+    for (int x = 0; x < b.w; x++) {
+      uint32_t p = row[x];
+      row[x] = (((p >> 16 & 255) * (255 - alpha) / 255) << 16) | (((p >> 8 & 255) * (255 - alpha) / 255) << 8) |
+               ((p & 255) * (255 - alpha) / 255);
+    }
+  }
+}
+
+static void hud_field_tick(void);
+
+/* Game in top, companion in bottom when dual. Quick menu and the HUD stay on the game. */
+static void composite_gba(const struct quick_item *quick, int quickN) {
+  if (!cvs || layBufW < 1 || layBufH < 1)
+    return;
+  memset(cvs, 0, (size_t)layBufW * layBufH * sizeof *cvs);
+  int sw = 0, sh = 0;
+  bool wide = wideReady && wideW > 0 && wideH > 0;
+  if (wide) {
+    sw = (int)wideW;
+    sh = (int)wideH;
+  } else if (gameW && gameH) {
+    sw = (int)gameW;
+    sh = (int)gameH;
+  }
+  if (wide)
+    gameDest = layout_fit(sw, sh, layTop);
+  else {
+    // Whole game pixels into the top rect. A fractional fit left a black ring around Original.
+    gameDest = layout_fit_int(sw, sh, layTop);
+  }
+  if (wide)
+    layout_blit_xbgr(wideFrame, sw, sh, gameDest);
+  else if (sw > 0)
+    layout_blit_565(base_pixels(), 256, sw, sh, gameDest);
+
+  hudNativeOn = false;
+  hud_field_tick();
+  const bool gb = PD_BE_IS_GB();
+  bool showHud = !quickOpen && settings.hud && game.cfg && host.hasHud && hudFieldFrames >= 20 && sw > 0 &&
+                 gameDest.w > 0 && gameDest.h > 0;
+  if (showHud) {
+    int steps = polishedActions ? polished_byte(PD_PC_REPEL_STEPS) : gb ? 0 : repel_steps(core, game.cfg);
+    if (steps <= 0)
+      hudState.repelFull = 0;
+    else if (!hudState.repelFull || steps > hudState.repelFull)
+      hudState.repelFull = hud_repel_full(steps);
+    hudState.repel = steps > 0 ? steps : 0;
+    hudState.repelItem = polishedActions ? pd_pc_repels[0].id : 0;
+    hudState.pc = pcOk || gbf || polishedActions;
+    hudState.wild = hud_wild_uncaught(&game, &snap);
+    hudState.mini = settings.hudSize != PD_HUD_LARGE;
+    if (!hudPixels)
+      hudPixels = malloc((size_t)CANVAS_MAX_W * CANVAS_MAX_H * sizeof *hudPixels);
+    if (hudPixels) {
+      uint32_t key = hud_key(&game, &snap, &hudState, &settings) ^ (uint32_t)(sw * 65599 + sh) ^ (screenDual ? 0x4d4150u : 0);
+      if (key != hudDrawnKey || sw != hudW || sh != hudH) {
+        struct pd_canvas hc;
+        pd_canvas_init(&hc, sw, sh, hudPixels);
+        struct pd_settings hudSet = settings;
+        if (screenDual)
+          hudSet.hudHidden |= 1u << PD_HUD_MAP; // dual keeps the HUD; the minimap would cover the game
+        hudShown = hud_draw(&hc, &game, &snap, &hudState, &hudSet, &hudHits);
+        quick_finish(&hc);
+        hudDrawnKey = key;
+        hudW = sw;
+        hudH = sh;
+      }
+      hudOx = gameDest.x;
+      hudOy = gameDest.y;
+      hudTW = gameDest.w;
+      hudTH = gameDest.h;
+      hudScale = 1;
+      hudPct = 100;
+      if (hudShown)
+        layout_blend(hudPixels, sw, sh, gameDest);
+    }
+  } else {
+    hudShown = false;
+    hudDrawnKey = 0;
+  }
+
+  if (quickOpen && ovPixels && menuPixW > 0 && menuPixH > 0) {
+    layout_dim(layTop, 0x55);
+    struct pd_canvas qc;
+    pd_canvas_init(&qc, menuPixW, menuPixH, ovPixels);
+    const char *const *rows = flyList ? flyNames : repelList ? repelNames : NULL;
+    bool drawn = true;
+    if (rows)
+      quick_list_draw(&qc, flyList ? "FLY" : "REPEL", rows, flyList ? flyT.count : repelKindCount, flyList ? flySel : repelSel, settings.hudLook);
+    else
+      drawn = quick_draw(&qc, &game, quick, quickN, quickSel, settings.hudLook);
+    if (drawn) {
+      quick_finish(&qc);
+      struct pd_box box = {layTop.x, layTop.y, layTop.w, layTop.h};
+      layout_blend(ovPixels, menuPixW, menuPixH, box);
+    }
+  }
+
+  compDest = (struct pd_box){0, 0, 0, 0};
+  if (screenDual && layBot.w > 0 && layBot.h > 0) {
+    int srcW, srcH;
+    compDest = layBot;
+    comp_source_size(layBot.w, layBot.h, &srcW, &srcH);
+    if (!compPx)
+      compPx = calloc((size_t)CANVAS_MAX_W * CANVAS_MAX_H, sizeof *compPx);
+    if (compPx && srcW > 0 && srcH > 0) {
+      compDrawW = srcW;
+      compDrawH = srcH;
+      memset(compPx, 0, (size_t)srcW * srcH * sizeof *compPx);
+      pd_ui_update(&ui, &snap);
+      ui.focusId = focusId;
+      host.ffOn = false;
+      host.hasState = false;
+      host.flightReady = freeFlight && fly_flyer(&snap) >= 0;
+      host.flying = freeFlight && pk_flight_state() != PK_FLIGHT_IDLE;
+      pd_canvas_init(&canvas, srcW, srcH, compPx);
+      /* Crystal's cart font is for the game's own text. The companion uses the compact font, as the full-frame view does. */
+      const bool gen2 = game.cfg && game.cfg->gb && game.cfg->gb->gen == 2;
+      const struct pd_glyph *glyphs = NULL;
+      int glyphCount = 0;
+      if (gen2) {
+        pd_font_get(&glyphs, &glyphCount);
+        pd_font_set(NULL, 0);
+      }
+      pd_font_size_set(!settings.fontPixel);
+      // The page is scaled by 3/2 (and the other steps). Soft coverage becomes a gray edge there; the 1-bit rows
+      // keep the same advances and the same page size.
+      pd_font_hard_set(1);
+      pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+      pd_font_hard_set(0);
+      pd_font_size_set(0);
+      if (gen2)
+        pd_font_set(glyphs, glyphCount);
+      map_cursor_sync(&ui, &game, &snap);
+      if ((companion || companionFocus) &&
+          (ui.tab != PD_TAB_GUIDE || (ui.overlay != PD_OVERLAY_NONE && ui.overlay != PD_OVERLAY_GUIDE_NOTICE))) {
+        const int focus = focus_after_draw(&ui, focus_resolve(&ui));
+        if (ui.overlay != PD_OVERLAY_NONE ||
+            (ui.tab != PD_TAB_SETTINGS && (ui.tab != PD_TAB_PARTY || ui.summarySlot < 0) &&
+             !(ui.tab == PD_TAB_BAG && ui.bagTabs)))
+          focus_draw(&ui, focus);
+      }
+      paint_solid(compPx, srcW, srcH, cvs, layBufW, compDest.x, compDest.y, compDest.w, compDest.h);
+      pd_canvas_init(&canvas, CW, CH, cvs);
+    }
+  }
+  direct565 = false;
 }
 
 /* ---- entry points ---- */
@@ -1606,11 +2518,16 @@ RETRO_API void retro_set_input_state(retro_input_state_t i) {
 }
 RETRO_API void retro_get_system_info(struct retro_system_info *info) {
   mgba_retro_get_system_info(info);
-  info->library_name = "PokeDaisy";
-  info->library_version = "0.3";
+  /* RetroArch stores this core's config, options and remaps under config/<library_name>/.
+   * The .info corename is only the list label, so the two have to say the same thing or
+   * Game Boy and GBA keep writing over one directory. */
 #ifdef PD_ARMGBA
+  info->library_name = "PokeDaisy GBA";
   info->valid_extensions = "gba|bin"; // armGBA's Game Boy side (Gambatte) isn't in this core
+#else
+  info->library_name = "PokeDaisy GB";
 #endif
+  info->library_version = "0.3";
 }
 /* Linked games (a subsystem): the companion follows one game, loaded by retro_load_game. */
 RETRO_API bool retro_load_game_special(unsigned type, const struct retro_game_info *info, size_t n) {
@@ -1629,6 +2546,12 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info) {
 }
 
 RETRO_API bool retro_load_game(const struct retro_game_info *g) {
+  /* The previous game's picture is still remembered. A Game Boy load has to send a new AV info
+   * or the frontend keeps the short view it recorded before this game loaded. */
+  forget_published_frame();
+  webEnv = frontEnv = 0;
+  layoutOptsReady = false;
+  layoutDirty = false;
   /* LANGUAGE's AUTO with no game language the menus have: the frontend's. */
   unsigned lang = RETRO_LANGUAGE_ENGLISH;
   if (realEnv && realEnv(RETRO_ENVIRONMENT_GET_LANGUAGE, &lang))
@@ -1671,6 +2594,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   out565 = calloc((size_t)CANVAS_MAX_W * CANVAS_MAX_H, sizeof *out565);
   if (!cvs || !out565)
     return false;
+  framePixels = (size_t)CANVAS_MAX_W * CANVAS_MAX_H;
   pd_canvas_init(&canvas, CW, CH, cvs);
   uint32_t crc = 0;
   PD_BE_CRC32(&crc);
@@ -1820,6 +2744,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // The Game Boy games get the HUD where the field scene is known (English Yellow, Crystal: pk_wide_gb), as in the app.
   host.hasHud = PD_BE_IS_GBA() || wideSupported;
   host.hasExpand = true;
+  host.hasPerf = true;
+  host.hasDisplayFilter = true;
   host.fieldSupported = fieldKnown; // AUTO-RUN and RUN INDOORS (the field read tells walking from scripts, battles and bikes)
   host.wildSupported = wildSwitch || gbf || polishedActions; // WILD ENCOUNTERS, as the quick menu's WILD
   host.hasCoreRows = true; // AUTO-RUN, RUN INDOORS, the game patches, the battle rows, DARK MODE, RESET SETTINGS
@@ -1856,7 +2782,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   snprintf(host.values[0], 40, "PokeDaisy core");
   focusId = -1;
   focus_new_screen();
-  companion = hudFocus = false;
+  companion = companionFocus = hudFocus = false;
   haveGame = true;
   return true;
 }
@@ -1922,6 +2848,9 @@ RETRO_API void retro_reset(void) {
 }
 
 RETRO_API void retro_unload_game(void) {
+  webEnv = frontEnv = 0;
+  layoutOptsReady = false;
+  layoutDirty = false;
   pk_flight_configure(NULL, 0);
   pd_flight_area_end();
   pk_flight_set_area(NULL, 0);
@@ -1938,6 +2867,7 @@ RETRO_API void retro_unload_game(void) {
     realEnv(PD_ENV_SET_HUD, &off);
     hudHost = false;
   }
+  forget_published_frame();
   mgba_retro_unload_game();
   free(cvs);
   free(webPixels);
@@ -1948,6 +2878,7 @@ RETRO_API void retro_unload_game(void) {
   free(hudPixels);
   free(ovPixels);
   free(ovScratch);
+  compDrawW = compDrawH = 0;
   ovPixels = ovScratch = NULL;
   if (companionHost && realEnv) {
     struct pd_companion off;
@@ -1968,6 +2899,32 @@ RETRO_API void retro_unload_game(void) {
 static void hud_focus_start(void) {
   hudFocus = true;
   hudState.focus = hud_first(&hudHits);
+}
+
+/* Leave the companion. Dual only had button focus; the game was never paused. */
+static void dismiss_companion(void) {
+  companion = false;
+  companionFocus = false;
+}
+
+/* X and the quick menu's COMPANION. Single keeps the picture. Dual only takes button focus. */
+static void open_companion(void) {
+  if (!screenDual)
+    return;
+  if (!companionFocus)
+    snapshot();
+  companionFocus = true;
+}
+
+/* A HUD part opens its tab. Single uses the whole picture. Dual keeps the game running and takes button focus. */
+static void open_companion_from_hud(void) {
+  if (screenDual) {
+    if (!companionFocus)
+      snapshot();
+    companionFocus = true;
+    return;
+  }
+  companion = true;
 }
 
 /* What a HUD part does when pressed (the HUD cursor's A, or a tap): its companion tab, or the game's PC. */
@@ -1996,14 +2953,55 @@ static void hud_press(int id) {
     }
   }
   if (id != HUD_PC)
-    companion = true;
+    open_companion_from_hud();
 }
 
 /* A touch panel's finger (the RG Rotate passes it as the libretro pointer over the whole picture), in canvas pixels:
  * where it is, where it went down, and last frame's state. */
 static bool touchDown, touchWas;
 static int touchX, touchY, touchX0, touchY0;
-/* The GBA Quick Menu's logical size: the same on-screen size in every view, the companion's (on the Brick a menu pixel is
+/* A touch on the companion picture, in the pixels it was drawn at. False keeps the finger off the UI. */
+static bool companion_pointer(int *x, int *y) {
+  *x = touchX;
+  *y = touchY;
+  if (!(layoutCompositing && screenDual)) {
+    // Single draws the companion at one density and scales it to the picture. Map the finger back onto that layout.
+    if (touchDown && compDrawW > 0 && compDrawH > 0 && CW > 0 && CH > 0 && (compDrawW != CW || compDrawH != CH)) {
+      *x = touchX * compDrawW / CW;
+      *y = touchY * compDrawH / CH;
+      if (*x < 0)
+        *x = 0;
+      if (*y < 0)
+        *y = 0;
+      if (*x >= compDrawW)
+        *x = compDrawW - 1;
+      if (*y >= compDrawH)
+        *y = compDrawH - 1;
+    }
+    return touchDown;
+  }
+  if (!touchDown || compDest.w < 1 || compDest.h < 1 || compDrawW < 1 || compDrawH < 1)
+    return false;
+  if (touchX < compDest.x || touchY < compDest.y || touchX >= compDest.x + compDest.w || touchY >= compDest.y + compDest.h)
+    return false;
+  if (compDrawW == compDest.w && compDrawH == compDest.h) {
+    *x = touchX - compDest.x;
+    *y = touchY - compDest.y;
+  } else {
+    *x = (touchX - compDest.x) * compDrawW / compDest.w;
+    *y = (touchY - compDest.y) * compDrawH / compDest.h;
+  }
+  if (*x < 0)
+    *x = 0;
+  if (*y < 0)
+    *y = 0;
+  if (*x >= compDrawW)
+    *x = compDrawW - 1;
+  if (*y >= compDrawH)
+    *y = compDrawH - 1;
+  return true;
+}
+/* The quick menu's logical size: the same on-screen size in every view, the companion's (on the Brick a menu pixel is
  * three of the panel's, as in the Game Boy core's menu and ZOOM OUT). The frontend fits the canvas to the panel, so the
  * menu is the canvas shrunk by (companion's panel scale) / (this canvas's panel scale): ZOOM OUT's 341x256 is drawn 1:1,
  * EXPAND's 512x384 and ORIGINAL's 480x320 at 341x256 and 341x227, spread over the canvas by blend_overlay_area. An
@@ -2034,10 +3032,19 @@ static void touch_poll(void) {
     return;
   int x = realInput(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X);
   int y = realInput(0, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_Y);
-  touchX = (int)((x + 0x7fff) * (long)CW / 0xfffe);
-  touchY = (int)((y + 0x7fff) * (long)CH / 0xfffe);
-  touchX = touchX < 0 ? 0 : touchX >= CW ? CW - 1 : touchX;
-  touchY = touchY < 0 ? 0 : touchY >= CH ? CH - 1 : touchY;
+  int pw = CW, ph = CH;
+  if (layoutCompositing && !companion && layBufW > 0 && layBufH > 0) {
+    pw = layBufW;
+    ph = layBufH;
+  }
+  if (pw < 1)
+    pw = 1;
+  if (ph < 1)
+    ph = 1;
+  touchX = (int)((x + 0x7fff) * (long)pw / 0xfffe);
+  touchY = (int)((y + 0x7fff) * (long)ph / 0xfffe);
+  touchX = touchX < 0 ? 0 : touchX >= pw ? pw - 1 : touchX;
+  touchY = touchY < 0 ? 0 : touchY >= ph ? ph - 1 : touchY;
   if (!touchWas) {
     touchX0 = touchX;
     touchY0 = touchY;
@@ -2203,22 +3210,51 @@ RETRO_API void retro_run(void) {
     mgba_retro_run();
     return;
   }
+  perf_begin();
   PF_T(t0);
 #ifdef PD_PROFILE
   pf_gap(t0);
+#endif
+  /* Sample the update flag before any GET_VARIABLE. On Game Boy, _updateGbPal reads mgba_gb_colors
+   * every frame, and that read clears the flag. The layout was then only fetched on the first frame. */
+  bool optionsUpdated = false;
+  if (realEnv)
+    realEnv(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &optionsUpdated);
+  if (!layoutOptsReady || optionsUpdated || layoutDirty) {
+    layoutDirty = false;
+    read_layout_options();
+    apply_aspect_option();
+    layoutOptsReady = true;
+  }
+#ifndef PD_ARMGBA
+  /* mGBA applies the palette only when GET_VARIABLE_UPDATE is set. This run reads other options
+   * first, and GET_VARIABLE clears that flag, so a change never arrived until the next load. */
+  if (PD_BE_IS_GB())
+    _updateGbPal();
 #endif
   if (optionsDirty) {
     optionsDirty = false;
     read_options();
   }
   playback_sync();
-  apply_aspect_option(); // the frontend's ASPECT can change mid-game: a lookup a frame, a resize only when it does
-  apply_panel_option();  // so can its window: the canvas is laid out for the panel again when that changes
+  if (screenDual) {
+    hudFocus = false;
+    hudState.focus = -1;
+  }
+  layout_bind_panel(); // the game window is the layout's top rect, not a core option
   zoom_host_update();    // the companion's ZOOM list follows the game's size and the window
   canvas_update(true);   // the companion's ASPECT / ZOOM may have changed: resize only when it does
   struct pd_web_companion web;
   memset(&web, 0, sizeof web);
-  const bool webOn = realEnv && realEnv(PD_ENV_WEB_COMPANION, &web) && web.enabled;
+  bool webOn = false;
+  if (webEnv != -1 && realEnv) {
+    if (realEnv(PD_ENV_WEB_COMPANION, &web)) {
+      webEnv = 1;
+      webOn = web.enabled;
+    } else
+      webEnv = -1;
+  }
+  layout_place();
   quickBtn = key_of(settings.quickBtn);
   companionBtn = key_of(settings.companionBtn);
   hudBtn = key_of(settings.hudBtn);
@@ -2244,19 +3280,35 @@ RETRO_API void retro_run(void) {
   // A tap on the quick menu: a tile (or a FLY / REPEL list row) is picked as A picks it; outside, the list or the menu
   // closes as B. On the field, a tap that starts and ends on one HUD part presses it; the game picture itself does nothing.
   if (touch_tapped() && quickOpen && !companion) {
-    const int x = touchX * quick_width() / CW, y = touchY * quick_height() / CH;
-    int i = (flyList || repelList) ? quick_list_hit(x, y) : quick_hit(x, y);
-    if (i >= 0) {
-      if (flyList)
-        flySel = i;
-      else if (repelList)
-        repelSel = i;
-      else
-        quickSel = i;
-      pressedKeys |= 1u << A;
-    } else
+    bool outside = false;
+    int x = 0, y = 0;
+    if (layoutCompositing && !companion && menuBoxW > 0 && menuBoxH > 0 && menuPixW > 0 && menuPixH > 0) {
+      if (touchX < menuBoxX || touchY < menuBoxY || touchX >= menuBoxX + menuBoxW || touchY >= menuBoxY + menuBoxH)
+        outside = true;
+      else {
+        x = (touchX - menuBoxX) * menuPixW / menuBoxW;
+        y = (touchY - menuBoxY) * menuPixH / menuBoxH;
+      }
+    } else {
+      x = CW > 0 ? touchX * quick_width() / CW : 0;
+      y = CH > 0 ? touchY * quick_height() / CH : 0;
+    }
+    if (outside) {
       pressedKeys |= 1u << B;
-  } else if (touch_tapped() && !quickOpen && !companion && hudShown && !compDimHeld) { // not the click that closed the window
+    } else {
+      int i = (flyList || repelList) ? quick_list_hit(x, y) : quick_hit(x, y);
+      if (i >= 0) {
+        if (flyList)
+          flySel = i;
+        else if (repelList)
+          repelSel = i;
+        else
+          quickSel = i;
+        pressedKeys |= 1u << A;
+      } else
+        pressedKeys |= 1u << B;
+    }
+  } else if (touch_tapped() && !quickOpen && !companion && hudShown && !compDimHeld) {
     int id = hud_hit_at(touchX0, touchY0);
     if (id >= 0 && id == hud_hit_at(touchX, touchY)) {
       hudFocus = false;
@@ -2267,13 +3319,17 @@ RETRO_API void retro_run(void) {
   if (!touchDown && !companion)
     compDimHeld = compTouchWas = false;
   // The frontend's rows for SETTINGS, the row pressed last frame handed over; its menu's SETTINGS opens the companion there.
-  if (realEnv) {
+  if (frontEnv != -1 && realEnv) {
     frontRows.press = frontPress;
     frontRows.count = 0;
     frontRows.open_settings = 0;
     frontPress = -1;
-    if (!realEnv(PD_ENV_FRONT_ROWS, &frontRows))
+    if (realEnv(PD_ENV_FRONT_ROWS, &frontRows))
+      frontEnv = 1;
+    else {
+      frontEnv = -1;
       frontRows.count = 0;
+    }
     host.frontCount = frontRows.count < 8 ? frontRows.count : 8;
     for (int i = 0; i < host.frontCount; i++) {
       host.frontLabels[i] = frontRows.label[i];
@@ -2291,7 +3347,11 @@ RETRO_API void retro_run(void) {
   }
   bool wasCompanion = companion;
   if (down(companionBtn) && !hudFocus) {
-    companion = !companion;
+    if (screenDual) {
+      companionFocus = !companionFocus;
+      if (companionFocus)
+        snapshot();
+    }
     quickOpen = flyList = repelList = false;
     flyAsk = 0;
   }
@@ -2300,7 +3360,7 @@ RETRO_API void retro_run(void) {
     hudFocus = false;
     hudState.focus = -1;
   }
-  if (hudBtn >= 0 && down(hudBtn) && !companion) {
+  if (hudBtn >= 0 && down(hudBtn) && !companion && !screenDual) {
     if (hudFocus || !hudShown || !hudHits.n) {
       if (!hudFocus)
         notice("No HUD on screen");
@@ -2445,8 +3505,13 @@ RETRO_API void retro_run(void) {
     quickOpen = false;
   } else if (quickOpen) {
     int dx = down(RIGHT) - down(LEFT), dy = down(DOWN) - down(UP);
+    int qw = quick_width(), qh = quick_height();
+    if (layoutCompositing && !companion && menuPixW > 0 && menuPixH > 0) {
+      qw = menuPixW;
+      qh = menuPixH;
+    }
     if (dx || dy)
-      quickSel = quick_step(quickN, quickSel, dx, dy, quick_width(), quick_height());
+      quickSel = quick_step(quickN, quickSel, dx, dy, qw, qh);
     if (down(A) && !quick[quickSel].why && quick[quickSel].action == QUICK_FLIGHT) {
       quickOpen = false;
       takeOff = true;
@@ -2524,7 +3589,7 @@ RETRO_API void retro_run(void) {
                                       : "Fast forward unavailable");
         break;
       case QUICK_COMPANION:
-        companion = true;
+        open_companion();
         break;
       case QUICK_HUD:
         hud_focus_start();
@@ -2535,11 +3600,12 @@ RETRO_API void retro_run(void) {
     }
   }
 
-  if (companion) {
+  const bool companionUi = (companion || companionFocus || (layoutCompositing && screenDual)) && !quickOpen;
+  const bool companionKeys = companion || companionFocus;
+  if (companionUi) {
     if (ui.tab != PD_TAB_BAG || ui.overlay != PD_OVERLAY_NONE)
       ui.bagTabs = false; // the pocket tab bar's cursor lives only on the bag
-    // The finger over the companion, as the 3DS's stylus: down every frame it's held (drags scroll), then up. As a window,
-    // the host's mouse over it, in the window's own pixels; a press on the dimmed game beside it closes it (the app's).
+    // A desktop window uses the host's pointer. A touch uses the core pointer; dual maps the bottom picture into the UI.
     if (compW > 0 && compReply.ptr_valid) {
       const bool press = compReply.ptr_down != 0;
       if (press && !compTouchWas && !compDimHeld && !compReply.ptr_inside) {
@@ -2554,23 +3620,38 @@ RETRO_API void retro_run(void) {
       }
       if (!press)
         compDimHeld = false;
-      // The desktop's mouse wheel over a list scrolls it (the host passes its notches as RETRO_DEVICE_MOUSE).
       if (realInput && compReply.ptr_inside) {
         const int notches = realInput(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_WHEELUP) -
                             realInput(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_WHEELDOWN);
         if (notches)
           pd_ui_wheel(&ui, compReply.ptr_x - PD_COMPANION_PAD, compReply.ptr_y - PD_COMPANION_PAD, notches);
       }
-    } else if (touchDown)
-      pd_ui_touch(&ui, touchX, touchY, true);
-    else if (touchWas)
+    } else if (touchDown) {
+      int cx = touchX, cy = touchY;
+      static bool companionTouch;
+      if (companion_pointer(&cx, &cy)) {
+        pd_ui_touch(&ui, cx, cy, true);
+        companionTouch = true;
+      } else if (companionTouch) {
+        pd_ui_touch(&ui, 0, 0, false);
+        companionTouch = false;
+      }
+    } else if (touchWas && !(compW > 0 && compReply.ptr_valid)) {
       pd_ui_touch(&ui, 0, 0, false);
-    const int wheel = wheel_notches();
-    if (wheel) {
-      int wx, wy;
-      pointer_canvas(&wx, &wy);
-      pd_ui_wheel(&ui, wx, wy, wheel);
     }
+    {
+      const int wheel = wheel_notches();
+      if (wheel) {
+        int wx, wy;
+        pointer_canvas(&wx, &wy);
+        if (!screenDual && compDrawW > 0 && compDrawH > 0 && CW > 0 && CH > 0 && (compDrawW != CW || compDrawH != CH)) {
+          wx = wx * compDrawW / CW;
+          wy = wy * compDrawH / CH;
+        }
+        pd_ui_wheel(&ui, wx, wy, wheel);
+      }
+    }
+    if (companionKeys) {
     const bool backing = down(B);
     const bool shoulder = down(L) || down(R);
     bool closeMap = false;
@@ -2583,11 +3664,11 @@ RETRO_API void retro_run(void) {
         notice(why);
       else if (pd_binput_field_start(&polishedInput, ui.bagSelected >= 0 ? PD_FIELD_ITEM : PD_FIELD_BAG,
                                     ui.bagItemShown, 0))
-        companion = false;
+        dismiss_companion();
       else
         notice(pd_field_input_message(&polishedInput.field));
     } else if (mapHandled) {
-      if (closeMap) companion = false;
+      if (closeMap) dismiss_companion();
     } else if (backing && ui.tab == PD_TAB_BAG && ui.bagTabs && ui.overlay == PD_OVERLAY_NONE) {
       ui.bagTabs = false; // B on the pocket tab bar: back to the list
       focusId = -1;
@@ -2598,7 +3679,7 @@ RETRO_API void retro_run(void) {
       if (polishedActions && ui.tab == PD_TAB_BATTLE && (ui.battleChoosingMove || ui.battleChoosingMon))
         ui.battleChoosingMove = ui.battleChoosingMon = false;
       else if (!pd_ui_back(&ui))
-        companion = false;
+        dismiss_companion();
       if (places) focusId = HIT_MAP_PLACES;
       if (slot >= 0 && ui.summarySlot < 0) focusId = HIT_SLOT + slot;
     } else if (shoulder) {
@@ -2689,10 +3770,11 @@ RETRO_API void retro_run(void) {
         }
       }
     }
+    }
   }
   // The web page is the companion with the PC's screen left closed: a tap there queues the same actions (the PC's
   // WITHDRAW / SWAP / DEPOSIT, a state save, FLY), and they have to run whether or not the companion is on show.
-  if (companion || webOn) {
+  if (companionUi || webOn) {
     int uiAction = pd_ui_take_action(&ui);
     switch (uiAction) {
     case PD_ACTION_BOX_WITHDRAW:
@@ -2725,7 +3807,7 @@ RETRO_API void retro_run(void) {
     case PD_ACTION_ITEM_APPLY:
       if (polishedActions && !pd_field_input_reason(game.sha1, pd_lr_read_memory, core) &&
           pd_binput_field_start(&polishedInput, PD_FIELD_HEAL, ui.itemId, ui.itemSlot))
-        companion = false;
+        dismiss_companion();
       else if (polishedActions)
         notice("Potion unavailable");
       break;
@@ -2733,7 +3815,7 @@ RETRO_API void retro_run(void) {
       // MAP's TAKE OFF / LAND: run between two frames, the companion closed so the field is what's flown over.
       if (freeFlight) {
         takeOff = true;
-        companion = false;
+        dismiss_companion();
       }
       break;
     case PD_ACTION_STATE_SLOT:
@@ -2766,6 +3848,7 @@ RETRO_API void retro_run(void) {
   }
 
   canvas_update(true);
+  layout_place();
 #ifdef PD_NOSKIP
   frameLate = false;
 #endif
@@ -2784,21 +3867,26 @@ RETRO_API void retro_run(void) {
       ff = false;
     rewinding = got && th.mode == RETRO_THROTTLE_REWINDING;
   }
-  if (polishedActions && companion && pd_binput_busy(&polishedInput))
-    companion = false; // The native battle / Bag / party resumes with the selected action.
+  if (polishedActions && (companion || companionFocus) && pd_binput_busy(&polishedInput))
+    dismiss_companion(); // The native battle / Bag / party resumes with the selected action.
   // The companion as a window keeps the game running under it, as the app's does (its keys stay the companion's).
+  // Dual focus eats keys without pausing: the game keeps running under the layout.
   const bool companionRuns = companion && companion_window();
   bool paused = (companion && !companionRuns) || hudFocus || (quickOpen && !flyAsk);
   const bool expanded = wideSupported && settings.aspect != PD_ASPECT_ORIGINAL;
-  const bool repeat = late && canDupe && haveGameFrame && !paused && !quickOpen &&
+  /* A stuck underrun used to repeat the picture for seconds: this frontend keeps calling at
+   * 60 Hz while occupancy stays under 25%, so skipping never catches the audio up. */
+  static int lateSkips;
+  const bool repeat = late && lateSkips < 2 && canDupe && haveGameFrame && !paused && !quickOpen &&
                       (!ff || (expanded && !repeatedFrame));
-  maskGame = paused || companion;
+  const bool eatKeys = paused || companion || companionFocus;
+  maskGame = eatKeys;
   // The button that closed the companion / quick menu / HUD cursor (A on a pick, B backing out) is still held: it stays
   // out of the game until let go, as the app's menuHeld (GitHub #1100: on a Steam Deck it answered the game's prompt).
-  static bool wasPaused;
-  if (wasPaused && !(paused || companion))
+  static bool wasEat;
+  if (wasEat && !eatKeys)
     shortcutBlocked |= held;
-  wasPaused = paused || companion;
+  wasEat = eatKeys;
   shortcutExclusive = false;
   if (!paused) {
     if (polishedActions && !rewinding && settings.wildOff &&
@@ -3090,12 +4178,14 @@ RETRO_API void retro_run(void) {
 
 
   if (repeat) {
+    lateSkips++;
     repeatedFrame = true;
-    realVideo(NULL, (unsigned)CW, (unsigned)CH, (size_t)CW * 2);
+    repeat_video();
     PF_SKIPPED();
     pf_frame();
     return;
   }
+  lateSkips = 0;
   // A frame the frontend will not show (video bit clear, as diatom's fast-forward skip asks): the game and the layer's
   // logic ran, the drawing is left out. Only the video bit counts: a fast-forward flag alone still shows its frames.
   // A dupe needs what `repeat` needs: a frontend that takes one and a frame sent at this geometry (canvas_update clears
@@ -3107,7 +4197,7 @@ RETRO_API void retro_run(void) {
       hud_field_tick(); // as the game's own draw below would
     if (messageFrames > 0)
       messageFrames--; // as present() would: a notice lasts as many game frames hidden or shown
-    realVideo(NULL, (unsigned)CW, (unsigned)CH, (size_t)CW * 2);
+    repeat_video();
     PF_SKIPPED();
     pf_frame();
     return;
@@ -3132,6 +4222,7 @@ RETRO_API void retro_run(void) {
     const struct pd_canvas gameCanvas = canvas;
     const bool window = companion_window();
     struct pd_canvas picture;
+    struct pd_canvas shown = canvas;
     if (window) {
       draw_game();
       dim(0x8C);
@@ -3140,6 +4231,23 @@ RETRO_API void retro_run(void) {
       pd_canvas_init(&canvas, compW - 2 * PD_COMPANION_PAD, compH - 2 * PD_COMPANION_PAD, compInner);
       ui.backdropFrame = &picture;
       ui.backdropX = ui.backdropY = PD_COMPANION_PAD;
+      compDrawW = compDrawH = 0;
+    } else if (canvas.w > 0 && canvas.h > 0) {
+      // Same density as dual: lay the UI out for this picture, then scale it to fill the picture.
+      int srcW, srcH;
+      comp_source_size(canvas.w, canvas.h, &srcW, &srcH);
+      compDrawW = srcW;
+      compDrawH = srcH;
+      if ((srcW != canvas.w || srcH != canvas.h)) {
+        if (!compPx)
+          compPx = calloc((size_t)CANVAS_MAX_W * CANVAS_MAX_H, sizeof *compPx);
+        if (compPx)
+          pd_canvas_init(&canvas, srcW, srcH, compPx);
+        else {
+          compDrawW = shown.w;
+          compDrawH = shown.h;
+        }
+      }
     }
     memset(canvas.px, 0, (size_t)canvas.w * canvas.h * sizeof *canvas.px);
     // Use the Dex's compact font throughout the GBC Companion. Restore the cart font for the in-game HUD.
@@ -3153,7 +4261,10 @@ RETRO_API void retro_run(void) {
     // FONT TYPE: PIXEL SMALL (the app's default) or PIXEL, for the companion alone; the HUD and the quick menu keep
     // Pixel Operator as before.
     pd_font_size_set(!settings.fontPixel);
+    // Same page size as before. The small font's soft edge is what goes gray once the page is scaled into the view.
+    pd_font_hard_set(1);
     pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    pd_font_hard_set(0);
     pd_font_size_set(0);
     if (gen2)
       pd_font_set(glyphs, glyphCount);
@@ -3171,8 +4282,13 @@ RETRO_API void retro_run(void) {
       pd_canvas_copy(&picture, PD_COMPANION_PAD, PD_COMPANION_PAD, &canvas, 0, 0, canvas.w, canvas.h);
       pd_window_edge(&picture, pd_cur->title, pd_cur->titleCount, 4);
       canvas = gameCanvas;
+    } else if (canvas.px != shown.px) {
+      paint_solid(canvas.px, canvas.w, canvas.h, shown.px, shown.w, 0, 0, shown.w, shown.h);
+      canvas = shown;
     }
-  } else if (quickOpen && ovPixels) {
+  } else if (layoutCompositing)
+    composite_gba(quick, quickN);
+  else if (quickOpen && ovPixels) {
     if (polishedActions && wideReady && settings.aspect != PD_ASPECT_ORIGINAL)
       draw_wide_quick_background();
     else

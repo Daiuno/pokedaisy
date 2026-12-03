@@ -719,26 +719,78 @@ void ui_guide_notice(struct pd_ui* ui, struct pd_canvas* c) {
     pd_dim(c, 0xE6);
     ui_add_hit(ui, 0, 0, c->w, c->h, HIT_SCRIM);
     int x = MARGIN, w = c->w - 2 * MARGIN, y = CONTENT_Y + 4;
-    int f = pd_header_box(c, x, y, w, 24);
-    pd_text(c, x + f + 6, pd_text_y(y, 24), pd_tr("BEFORE YOU READ"), PD_HEADER_TEXT, PD_HEADER_SHADOW);
-    y += 28;
+    if (w < 1)
+        w = 1;
+    const int headerH = 24, buttonH = 24, gap = 4;
+    if (y + headerH > c->h)
+        y = 0;
+    int f = pd_header_box(c, x, y, w, headerH);
+    pd_text(c, x + f + 6, pd_text_y(y, headerH), pd_tr("BEFORE YOU READ"), PD_HEADER_TEXT, PD_HEADER_SHADOW);
+    y += headerH + gap;
     char text[400];
     // Translated as a whole (its key keeps the %s), the unverified line too: the raw English went to every language.
     snprintf(text, sizeof(text),
              pd_tr("This guide was written with the help of AI, from the game's own data. It can still get details wrong "
                    "or leave things out: double-check anything that matters before relying on it.%s"),
              !ui->guideVerified ? pd_tr(" This game's guide hasn't been checked in-game yet.") : "");
-    int h = 150;
+    // The 150px body is the full layout. Buttons are as wide as their words, and move to two rows when
+    // a narrow area would otherwise cut the label down to "...".
+    const char* backLabel = pd_tr("GO BACK");
+    const char* okLabel = pd_tr("I UNDERSTAND");
+    int backW = pd_text_width(backLabel) + 16;
+    int okW = pd_text_width(okLabel) + 16;
+    if (backW < 88)
+        backW = 88;
+    if (okW < 88)
+        okW = 88;
+    const int stacked = backW + okW + gap > w;
+    const int buttonsH = stacked ? buttonH * 2 + gap : buttonH;
+    const int naturalH = 150;
+    int buttonY = y + naturalH + gap;
+    int h = naturalH;
+    if (buttonY + buttonsH > c->h - MARGIN) {
+        buttonY = c->h - MARGIN - buttonsH;
+        if (buttonY < y)
+            buttonY = y;
+        h = buttonY - gap - y;
+        if (h < LINE)
+            h = LINE;
+    }
     int lf = pd_list_box(c, x, y, w, h);
+    int innerX = x + lf + 6, innerW = w - 2 * (lf + 6);
+    if (innerW < 1)
+        innerW = 1;
     int ty = y + lf + 2;
-    ty += LINE * pd_text_wrap(c, x + lf + 6, ty, w - 2 * (lf + 6), LINE, 6, text, PD_LABEL, PD_LABEL_SHADOW) + 4;
-    pd_text_wrap(c, x + lf + 6, ty, w - 2 * (lf + 6), LINE, 2,
-                 pd_tr("HERE and BOSS come straight from the game's own data."), PD_MUTED, PD_MUTED_SHADOW);
-    y += h + 4;
-    ui_button(ui, c, x, y, 120, 24, "GO BACK", HIT_NOTICE_BACK);
-    ui_button(ui, c, x + w - 140, y, 140, 24, "I UNDERSTAND", HIT_NOTICE_OK);
-    if (ui->guideController)
-        guide_focus(c, ui->guideNoticeConfirm ? x + w - 140 : x, y, ui->guideNoticeConfirm ? 140 : 120, 24);
+    int room = y + h - lf - 2 - ty;
+    int lines = room / LINE;
+    if (lines < 1)
+        lines = 1;
+    int mutedLines = lines > 3 ? 2 : (lines > 1 ? 1 : 0);
+    int mainLines = lines - mutedLines;
+    if (mainLines < 1) {
+        mainLines = lines;
+        mutedLines = 0;
+    }
+    int used = pd_text_wrap(c, innerX, ty, innerW, LINE, mainLines, text, PD_LABEL, PD_LABEL_SHADOW);
+    if (mutedLines) {
+        int my = ty + LINE * used + 4;
+        if (my + LINE <= y + h - lf - 2)
+            pd_text_wrap(c, innerX, my, innerW, LINE, mutedLines,
+                         pd_tr("HERE and BOSS come straight from the game's own data."), PD_MUTED, PD_MUTED_SHADOW);
+    }
+    if (stacked) {
+        ui_button(ui, c, x, buttonY, w, buttonH, "GO BACK", HIT_NOTICE_BACK);
+        ui_button(ui, c, x, buttonY + buttonH + gap, w, buttonH, "I UNDERSTAND", HIT_NOTICE_OK);
+    } else {
+        ui_button(ui, c, x, buttonY, backW, buttonH, "GO BACK", HIT_NOTICE_BACK);
+        ui_button(ui, c, x + w - okW, buttonY, okW, buttonH, "I UNDERSTAND", HIT_NOTICE_OK);
+    }
+    if (ui->guideController) {
+        if (stacked)
+            guide_focus(c, x, ui->guideNoticeConfirm ? buttonY + buttonH + gap : buttonY, w, buttonH);
+        else
+            guide_focus(c, ui->guideNoticeConfirm ? x + w - okW : x, buttonY, ui->guideNoticeConfirm ? okW : backW, buttonH);
+    }
 }
 
 bool ui_guide_act(struct pd_ui* ui, int id) {

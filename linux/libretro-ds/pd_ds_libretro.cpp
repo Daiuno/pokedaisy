@@ -34,13 +34,16 @@
 #include "browser.h"
 #include "data_gen.h"
 #include "pk_nds_field.h"
+#include <algorithm>
 #include <ctime>
+#include <new>
 #include "pk_nds_call_memory.h"
 #include "core/crypto/sha1.h"
 #include <fstream>
 #include <stdexcept>
 extern "C" {
 #include "pd_style.h"
+#include "pd_font.h"
 #include "pd_ui.h"
 #include "../hud.h"
 #include "../quick_menu.h"
@@ -157,7 +160,21 @@ unsigned fieldRevision=0;
 bool stageMarked=false;
 unsigned held_frames[16]={};
 bool select_used=false, select_pulse=false;
-unsigned old_buttons=0, buttons=0, tick=0, width=256, height=192;
+unsigned old_buttons=0, buttons=0, tick=0, width=512, height=384;
+// The companion drawn in the bottom screen (or inside the top, when that screen has no size). The game keeps running.
+bool companionView=false;
+std::string viewOpt,layoutOpt;
+bool viewOptsReady=false;
+bool customOn=false;
+DsRect layTop,layBot,compRect,menuRect;
+int layW=0,layH=0,compSrcW=0,compSrcH=0,touchQuick=-1;
+int reqW=0,reqH=0,fitReqW=0,fitReqH=0,fitW=0,fitH=0;
+DsRect reqTop,reqBot,fitTop,fitBot;
+bool ptrWas=false;
+std::vector<uint32_t> layFrame;
+// The texture maximum told to the frontend before a layout arrives. A larger layout raises geomMax and is not scaled to this.
+constexpr int layMaxW=1280,layMaxH=1536;
+int geomMaxW=layMaxW,geomMaxH=layMaxH;
 int screen_override=0, cursor_x=128, cursor_y=96;
 int layout=0; // 0 top, 1 bottom, 2 side by side, 3 stacked
 // The frame as the frontend takes it: XRGB8888 as drawn, or (rgb565) converted into pixels.
@@ -194,9 +211,17 @@ void show(const void* px,unsigned w,unsigned h,size_t pitch){
 void submit(const uint32_t* px,unsigned w,unsigned h){
   if(!rgb565){show(px,w,h,w*4);return;}
   const double c0=perfOn?perf_now():0;
-  for(unsigned i=0;i<w*h;++i)pixels[i]=ds_rgb565(px[i]);
+  // The standing RGB565 buffer is the companion canvas. A custom layout can be taller.
+  static std::vector<uint16_t> big;
+  uint16_t* dst=pixels;
+  if(w*(size_t)h>uiMaxW*(size_t)uiMaxH){
+    try{big.resize(w*(size_t)h);}
+    catch(const std::bad_alloc&){return;}
+    dst=big.data();
+  }
+  for(unsigned i=0;i<w*h;++i)dst[i]=ds_rgb565(px[i]);
   if(perfOn)perfConvert+=perf_now()-c0;
-  show(pixels,w,h,w*2);
+  show(dst,w,h,w*2);
 }
 
 uint32_t read32(uint32_t a) {
@@ -259,7 +284,9 @@ void clear() {
   shell.dexArt={};shell.dexPage={};shell.dexCachedSpecies=0;
   clear_battle();
   flyJob={};flyPicker=heldQuickConfirm=false;flyDestinations.clear();
-  supported=companion=quickOpen=select_used=select_pulse=false;quickSelected=0; game=nullptr; snapshot={};map={};icons.clear();hudItemIcons.clear();repelFull=0;
+  supported=companion=companionView=quickOpen=select_used=select_pulse=false;quickSelected=0; game=nullptr; snapshot={};map={};icons.clear();hudItemIcons.clear();repelFull=0;
+  viewOpt.clear();layoutOpt.clear();viewOptsReady=false;customOn=false;layTop=layBot=compRect=menuRect={};layW=layH=compSrcW=compSrcH=0;ptrWas=false;touchQuick=-1;layFrame.clear();
+  reqW=reqH=fitReqW=fitReqH=fitW=fitH=0;reqTop=reqBot=fitTop=fitBot={};
   companionHold=0;
   battleStyle=nullptr;
   companionGame=DsGame::Unsupported;
@@ -276,6 +303,12 @@ bool env(unsigned cmd,void* data) {
     for(;vars && vars->key;++vars)all.push_back(*vars);
     all.push_back({"pokedaisy_ds_layout","Initial DS layout (saved companion settings take priority); auto|top|bottom|stacked"});
     all.push_back({"pokedaisy_ds_hud","Initial party HUD (saved companion settings take priority); enabled|disabled"});
+    // Off until asked: the bottom screen stays the game's touch screen. On, the companion is drawn there and takes its taps.
+    all.push_back({"pokedaisy_companion_view","Show the companion on the bottom screen; disabled|enabled"});
+    // Same ten fields as the GB / GBA core. A bottom size of 0 draws the companion inside the top screen. auto keeps the DS layout above.
+    all.push_back({"pokedaisy_custom_layout",
+      "Custom layout topX,topY,topWidth,topHeight,bottomX,bottomY,bottomWidth,bottomHeight,bufferWidth,bufferHeight; "
+      "auto|128,0,256,192,128,192,256,192,512,384|0,0,256,192,256,0,256,192,512,192|0,0,512,384,0,0,0,0,512,384|0,0,512,384,0,384,512,384,512,768"});
     all.push_back({nullptr,nullptr});
     return environment(cmd,all.data());
   }
@@ -297,9 +330,24 @@ bool env(unsigned cmd,void* data) {
   return environment(cmd,data);
 }
 void geometry(unsigned w,unsigned h) {
-  if(width==w && height==h)return;
+  const bool grew=(int)w>geomMaxW||(int)h>geomMaxH;
+  if((int)w>geomMaxW)geomMaxW=(int)w;
+  if((int)h>geomMaxH)geomMaxH=(int)h;
+  if(!grew && width==w && height==h)return;
   width=w;height=h;
-  retro_game_geometry g{w,h,uiMaxW,uiMaxH,float(w)/h};
+  if(grew){
+    // SET_GEOMETRY does not grow the texture maximum the frontend allocated at load.
+    retro_system_av_info av;
+    ds_get_system_av_info(&av);
+    av.geometry.base_width=w;
+    av.geometry.base_height=h;
+    av.geometry.max_width=(unsigned)geomMaxW;
+    av.geometry.max_height=(unsigned)geomMaxH;
+    av.geometry.aspect_ratio=h?float(w)/float(h):1.f;
+    environment(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO,&av);
+    return;
+  }
+  retro_game_geometry g{w,h,(unsigned)geomMaxW,(unsigned)geomMaxH,h?float(w)/float(h):1.f};
   environment(RETRO_ENVIRONMENT_SET_GEOMETRY,&g);
 }
 void refresh() {
@@ -308,8 +356,10 @@ void refresh() {
   // decrypts a record in place. Keep the last coherent snapshot.
   if(next.valid||companionGame==DsGame::Platinum){
     snapshot=std::move(next);
+    // Reload GUIDE rows from the new snapshot. Do not reset the scroll: this runs about every
+    // 12 frames, and wiping guideScroll pulled HERE (and every other guide page) back to the top.
+    // A map change still resets HERE, in the companion draw.
     shell.guideLoadedPage=-1;
-    pd_ui_guide_reset(&shell.frame);
   }
   ds_map_update(map,snapshot);
   hudLayerValid=false;
@@ -751,6 +801,11 @@ int ds_shortcuts(quick_item (&items)[shortcutCapacity]){
   items[count++]={QUICK_COMPANION,false,false,nullptr};
   return count;
 }
+void sync_view_options();
+void apply_custom();
+bool custom_large();
+void overlay_menu(uint32_t* frame,int fw,int fh,DsRect r);
+void fill_large(uint32_t*& frame,unsigned& w,unsigned& h,bool keepBottom);
 void draw_quick() {
   presentedField=false;
   pd_canvas c;pd_canvas_init(&c,341,256,quick_pixels);
@@ -767,6 +822,18 @@ void draw_quick() {
     quick_list_draw(&c,"FLY TO",labels.data(),int(labels.size()),flySelected,shell.settings.hudLook);
   }else quick_draw(&c,&presentation,items,count,std::min(quickSelected,count-1),shell.settings.hudLook);
   quick_finish(&c);
+  sync_view_options();
+  if(customOn)apply_custom();
+  // A custom frame taller or wider than the standing 512x384 stage is built on its own, menu over the top screen only.
+  if(custom_large()){
+    uint32_t* frame=nullptr;unsigned lw=0,lh=0;
+    fill_large(frame,lw,lh,true);
+    menuRect=arrangement.top.w>0?arrangement.top:DsRect{0,0,(int)lw,(int)lh};
+    overlay_menu(frame,lw,lh,menuRect);
+    geometry(lw,lh);
+    submit(frame,lw,lh);
+    return;
+  }
   // Overlay the menu on the paused composition at the same geometry as gameplay.
   if(!stageReady){
     choose_layout();
@@ -780,6 +847,15 @@ void draw_quick() {
     stageMarked=false;
   }
   geometry(512,384);
+  menuRect=arrangement.top.w>0&&arrangement.top.h>0?arrangement.top:DsRect{0,0,512,384};
+  // Stacked and side by side keep the menu on the top screen. The whole 512x384 top (one screen) keeps the area blend.
+  if(!(menuRect.x==0&&menuRect.y==0&&menuRect.w==512&&menuRect.h==384)){
+    std::memcpy(quick_stage,stage,sizeof quick_stage);
+    overlay_menu(quick_stage,512,384,menuRect);
+    if(noticeFrames)draw_notice(quick_stage);
+    submit(quick_stage,512,384);
+    return;
+  }
   // The menu is drawn at 341x256 and shown at 1.5x. Nearest-neighbour doubled every other column and row and left the
   // rest single: uneven strokes. Area-weighted, as ds_compose scales a popup: an output pixel takes the menu pixels it
   // covers by how much, so two in three are one menu pixel whole and the third is half of each neighbour.
@@ -834,6 +910,267 @@ void draw_strip(uint32_t* out){
                        battlePanelArtValid?battlePanelArt.data():nullptr,pressed);
 }
 void present_frame(const void* data);
+// One layout field. Decimals round to the nearest pixel; the host sends values like "0.0".
+bool next_layout_num(const char*& p, int& out){
+  while(*p==' ')++p;
+  if(*p<'0'||*p>'9')return false;
+  long n=0;
+  while(*p>='0'&&*p<='9'){
+    if(n>(LONG_MAX-(*p-'0'))/10)return false;
+    n=n*10+(*p-'0');
+    ++p;
+  }
+  if(*p=='.'){
+    ++p;
+    int frac=0,place=1;
+    if(*p<'0'||*p>'9')return false;
+    while(*p>='0'&&*p<='9'){
+      if(place<=100000){frac=frac*10+(*p-'0');place*=10;}
+      ++p;
+    }
+    if(frac*2>=place && n<INT_MAX)++n;
+  }
+  if(n>INT_MAX)return false;
+  out=(int)n;
+  while(*p==' ')++p;
+  return true;
+}
+// Scale every field by s. Greater than 1 grows the picture; less than 1 is the allocation fallback.
+void scale_layout_fields(int* v, double s){
+  for(int i=0;i<10;++i){
+    const double x=(double)v[i]*s;
+    v[i]=(int)(x>=0?x+0.5:x-0.5);
+  }
+  if(v[8]<1)v[8]=1;
+  if(v[9]<1)v[9]=1;
+  auto pull=[&](int& x,int& y,int& w,int& h){
+    if(w<=0||h<=0)return;
+    if(x<0)x=0;
+    if(y<0)y=0;
+    if(x>v[8])x=v[8];
+    if(y>v[9])y=v[9];
+    if(w>v[8]-x)w=v[8]-x;
+    if(h>v[9]-y)h=v[9]-y;
+  };
+  pull(v[0],v[1],v[2],v[3]);
+  pull(v[4],v[5],v[6],v[7]);
+}
+// Grow the host layout by one whole DS screen so 256x192 fills the limiting edge.
+// The frontend scales that frame to the skin. A taller companion is not a reason to enlarge the buffer.
+void fit_ds_picture(int* v){
+  if(v[2]<1||v[3]<1)return;
+  const int nW=(v[2]+255)/256,nH=(v[3]+191)/192;
+  int n=nW>nH?nW:nH;
+  if(n<1)n=1;
+  if(n>8)n=8;
+  const double kW=(double)(n*256)/v[2];
+  const double kH=(double)(n*192)/v[3];
+  const double k=kW>kH?kW:kH;
+  if(k>1.001)scale_layout_fields(v,k);
+}
+bool grow_layout_frame(size_t n){
+  try{
+    if(layFrame.size()<n)layFrame.resize(n);
+    return true;
+  }catch(const std::bad_alloc&){
+    return false;
+  }
+}
+void realize_layout(){
+  if(reqW==fitReqW&&reqH==fitReqH&&fitW>0){
+    layTop=fitTop;layBot=fitBot;layW=fitW;layH=fitH;
+    return;
+  }
+  double s=1;
+  for(int attempt=0;attempt<24;++attempt){
+    int v[10]={reqTop.x,reqTop.y,reqTop.w,reqTop.h,reqBot.x,reqBot.y,reqBot.w,reqBot.h,reqW,reqH};
+    if(s<1)scale_layout_fields(v,s);
+    if(v[8]<1||v[9]<1||(size_t)v[8]>SIZE_MAX/(size_t)v[9]){s*=0.5;continue;}
+    const size_t n=(size_t)v[8]*(size_t)v[9];
+    if(n>SIZE_MAX/sizeof(uint32_t)){s*=0.5;continue;}
+    layTop={v[0],v[1],v[2],v[3]};layBot={v[4],v[5],v[6],v[7]};layW=v[8];layH=v[9];
+    if(grow_layout_frame(n)){
+      fitReqW=reqW;fitReqH=reqH;fitW=layW;fitH=layH;fitTop=layTop;fitBot=layBot;
+      return;
+    }
+    s*=0.5;
+  }
+  customOn=false;
+}
+// A bottom of 0 is allowed: the companion then sits inside the top screen. Every other rect stays inside the buffer.
+bool parse_layout(const std::string& s){
+  customOn=false;
+  if(s.empty()||s=="auto")return false;
+  int v[10]={};
+  const char* p=s.c_str();
+  for(int i=0;i<10;++i){
+    if(!next_layout_num(p,v[i]))return false;
+    if(i<9){if(*p!=',')return false;++p;}
+  }
+  while(*p==' ')++p;
+  if(*p||v[8]<1||v[9]<1)return false;
+  fit_ds_picture(v);
+  auto box=[&](int x,int y,int w,int h,bool emptyOk){
+    if(w==0||h==0)return emptyOk&&w==0&&h==0;
+    return w>0&&h>0&&x>=0&&y>=0&&x+w<=v[8]&&y+h<=v[9];
+  };
+  if(!box(v[0],v[1],v[2],v[3],false)||!box(v[4],v[5],v[6],v[7],true))return false;
+  reqTop={v[0],v[1],v[2],v[3]};reqBot={v[4],v[5],v[6],v[7]};reqW=v[8];reqH=v[9];
+  layTop=reqTop;layBot=reqBot;layW=reqW;layH=reqH;
+  customOn=true;
+  realize_layout();
+  return customOn;
+}
+void sync_view_options(){
+  // The layout string is not a normal core-option value. Asking for it every frame made the
+  // frontend allocate a copy on the emulation thread for the whole game.
+  bool updated=false;
+  if(environment)environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE,&updated);
+  if(viewOptsReady&&!updated)return;
+  viewOptsReady=true;
+  const std::string view=opt("pokedaisy_companion_view");
+  if(view!=viewOpt){viewOpt=view;companionView=view=="enabled";if(!companionView)compRect={};}
+  const std::string lay=opt("pokedaisy_custom_layout");
+  if(lay!=layoutOpt){layoutOpt=lay;parse_layout(lay);}
+}
+void apply_custom(){
+  if(!customOn)return;
+  arrangement.top=layTop;arrangement.touch=layBot;
+  arrangement.floating=arrangement.modal=arrangement.useField=false;
+}
+bool custom_large(){return customOn&&(layW!=512||layH!=384);}
+// The touch screen is the game's while a menu, a battle or a native touch screen is up.
+bool companion_fits(){
+  if(!companionView||companion||holdStrip>0||arrangement.modal)return false;
+  if(scene.touch||scene.menu||scene.app)return false;
+  return field_free();
+}
+DsRect companion_in_top(DsRect top){
+  if(top.w<16||top.h<16)return {};
+  int w=std::max(48,top.w*2/5),h=w*3/4;
+  if(h>top.h/2){h=std::max(32,top.h/2);w=h*4/3;}
+  if(w>top.w)w=top.w;
+  if(h>top.h)h=top.h;
+  return {top.x+top.w-w,top.y+top.h-h,w,h};
+}
+void blit_screen(uint32_t* frame,int fw,int fh,const uint32_t* src,DsRect r){
+  if(!src||r.w<1||r.h<1)return;
+  if(r.w%256==0&&r.h%192==0){
+    const int bx=r.w/256,by=r.h/192;
+    for(int sy=0;sy<192;++sy)for(int sx=0;sx<256;++sx){
+      const uint32_t p=src[sy*256+sx]&0xffffff;
+      for(int y=0;y<by;++y){
+        const int dy=r.y+sy*by+y;if(dy<0||dy>=fh)continue;
+        for(int x=0;x<bx;++x){
+          const int dx=r.x+sx*bx+x;if(dx<0||dx>=fw)continue;
+          frame[dy*fw+dx]=p;
+        }
+      }
+    }
+    return;
+  }
+  for(int y=0;y<r.h;++y){
+    const int dy=r.y+y;if(dy<0||dy>=fh)continue;
+    const int sy=std::min(191,y*192/r.h);
+    for(int x=0;x<r.w;++x){
+      const int dx=r.x+x;if(dx<0||dx>=fw)continue;
+      frame[dy*fw+dx]=src[sy*256+std::min(255,x*256/r.w)]&0xffffff;
+    }
+  }
+}
+// One destination pixel covers a rectangle of the companion page. Copying the nearest source pixel makes a 3/2 scale
+// draw the same stroke as one pixel or two. A pixel that lands on a single source pixel stays that colour.
+uint32_t companion_pixel(int x,int y,int sw,int sh,int dw,int dh){
+  const long fx0=(long)x*sw*256/dw,fy0=(long)y*sh*256/dh;
+  long fx1=(long)(x+1)*sw*256/dw,fy1=(long)(y+1)*sh*256/dh;
+  if(fx1<=fx0)fx1=fx0+1;
+  if(fy1<=fy0)fy1=fy0+1;
+  int x0=(int)(fx0>>8),x1=(int)((fx1-1)>>8),y0=(int)(fy0>>8),y1=(int)((fy1-1)>>8);
+  if(x0<0)x0=0;
+  if(y0<0)y0=0;
+  if(x1>=sw)x1=sw-1;
+  if(y1>=sh)y1=sh-1;
+  if(x0==x1&&y0==y1)return ui_pixels[y0*sw+x0]&0xffffff;
+  uint64_t accR=0,accG=0,accB=0,accW=0;
+  for(int sy=y0;sy<=y1;++sy){
+    const long top=(long)sy<<8,bot=top+256;
+    const long ycov=(fy1<bot?fy1:bot)-(fy0>top?fy0:top);
+    if(ycov<=0)continue;
+    const uint32_t* row=ui_pixels+sy*sw;
+    for(int sx=x0;sx<=x1;++sx){
+      const long left=(long)sx<<8,right=left+256;
+      const long xcov=(fx1<right?fx1:right)-(fx0>left?fx0:left);
+      if(xcov<=0)continue;
+      const uint64_t wgt=(uint64_t)xcov*(uint64_t)ycov;
+      const uint32_t p=row[sx];
+      accR+=(uint64_t)(p>>16&255)*wgt;
+      accG+=(uint64_t)(p>>8&255)*wgt;
+      accB+=(uint64_t)(p&255)*wgt;
+      accW+=wgt;
+    }
+  }
+  if(!accW)return ui_pixels[y0*sw+x0]&0xffffff;
+  return (uint32_t)(accR/accW)<<16|(uint32_t)(accG/accW)<<8|(uint32_t)(accB/accW);
+}
+// Same page as the GBA companion at 100%: two thirds of the rect it is drawn into, so the text is 3/2 of a 1:1 page.
+// A whole 2x whenever the rect was even, and 1:1 otherwise, made portrait huge and landscape tiny.
+void companion_source_size(int dstW,int dstH,int& sw,int& sh){
+  sw=std::max(1,(int)((long)std::max(1,dstW)*200/300));
+  sh=std::max(1,(int)((long)std::max(1,dstH)*200/300));
+  if(sw>uiMaxW){sh=std::max(1,sh*uiMaxW/sw);sw=uiMaxW;}
+  if(sh>uiMaxH){sw=std::max(1,sw*uiMaxH/sh);sh=uiMaxH;}
+}
+void paint_companion(uint32_t* frame,int fw,int fh,DsRect dest){
+  compRect={};
+  if(dest.w<8||dest.h<8)return;
+  int sw=0,sh=0;
+  companion_source_size(dest.w,dest.h,sw,sh);
+  if(sw<1||sh<1)return;
+  if(tick%12==0||!snapshot.valid)refresh();
+  pd_canvas c;pd_canvas_init(&c,sw,sh,ui_pixels);
+  // The page is scaled by 3/2. Soft coverage becomes a gray edge; the 1-bit rows keep the same advances.
+  pd_font_hard_set(1);
+  shell.draw(&c,snapshot,companionGame!=DsGame::Unsupported,map,icons);
+  pd_font_hard_set(0);
+  compSrcW=sw;compSrcH=sh;compRect=dest;
+  for(int y=0;y<dest.h;++y){
+    const int dy=dest.y+y;if(dy<0||dy>=fh)continue;
+    uint32_t* row=frame+(size_t)dy*fw;
+    for(int x=0;x<dest.w;++x){
+      const int dx=dest.x+x;if(dx<0||dx>=fw)continue;
+      row[dx]=companion_pixel(x,y,sw,sh,dest.w,dest.h);
+    }
+  }
+}
+void overlay_menu(uint32_t* frame,int fw,int fh,DsRect r){
+  if(r.w<1||r.h<1)return;
+  auto div255=[](unsigned v){return (v+1+(v>>8))>>8;};
+  for(int y=0;y<r.h;++y){
+    const int dy=r.y+y;if(dy<0||dy>=fh)continue;
+    const int sy=std::min(255,y*256/r.h);
+    for(int x=0;x<r.w;++x){
+      const int dx=r.x+x;if(dx<0||dx>=fw)continue;
+      uint32_t& dst=frame[dy*fw+dx];
+      const uint32_t base=(dst&0xfefefe)>>1;
+      const uint32_t p=quick_pixels[sy*341+std::min(340,x*341/r.w)];
+      if(p==QUICK_CLEAR){dst=base;continue;}
+      const unsigned a=p>>24?p>>24:255;
+      const unsigned cr=div255(((p>>16)&255)*a+((base>>16)&255)*(255-a));
+      const unsigned cg=div255(((p>>8)&255)*a+((base>>8)&255)*(255-a));
+      const unsigned cb=div255((p&255)*a+(base&255)*(255-a));
+      dst=(cr<<16)|(cg<<8)|cb;
+    }
+  }
+}
+void fill_large(uint32_t*& frame,unsigned& w,unsigned& h,bool keepBottom){
+  w=layW;h=layH;
+  const size_t n=size_t(w)*h;
+  if(layFrame.size()<n)layFrame.assign(n,0);
+  else std::fill(layFrame.begin(),layFrame.begin()+n,0);
+  blit_screen(layFrame.data(),w,h,nds->gpu.framebuffer(0),arrangement.top);
+  if(keepBottom)blit_screen(layFrame.data(),w,h,nds->gpu.framebuffer(1),arrangement.touch);
+  frame=layFrame.data();
+}
 void present(const void* data,unsigned,unsigned,size_t) {
   const double t0=perfOn||ownSkip?perf_now():0;
   frontendTime=0;
@@ -850,27 +1187,39 @@ void present_frame(const void* data) {
   (void)data;
   const double l0=perfOn?perf_now():0;
   if(hudCursor<0)choose_layout();
+  sync_view_options();
+  if(customOn)apply_custom();
   if(perfOn)perfLayout+=perf_now()-l0;
   // dsperate_frameskip: a frame DSperate skipped (will_skip_frame: asked for a frame ahead, and never for a frame that
   // captures) wasn't drawn, so the screens are the last ones.
   // Where nothing of ours changed (the same layout, no cursor), show the last frame again (video(nullptr)) instead of
   // composing, converting and drawing the HUD over the same picture - the time the skip was meant to give back. Never
-  // twice in a row: the HUD, the strip and a popup are at most a frame behind.
+  // twice in a row: the HUD, the strip and a popup are at most a frame behind. The companion view changes without the
+  // arrangement changing, so it is never a repeated frame.
+  const bool large=custom_large();
   if(fs_mode!=Skip::Off && nds->gpu.will_skip_frame() && presentedField && !repeatedLast && hudCursor<0 && !quickOpen &&
-     same_arrangement(arrangement,presentedArrangement)){
+     !companionView && !large && same_arrangement(arrangement,presentedArrangement)){
     // The HUD on screen is the last frame's, so its hit boxes stay: cleared here, the HUD button went unheard after it.
     repeatedLast=true;
-    show(nullptr,512,384,512*(rgb565?2:4));
+    show(nullptr,width,height,width*(rgb565?2:4));
     return;
   }
   repeatedLast=false;
   hudHits.n=0;
-  const unsigned w=512,h=384;
-  const bool showStrip=holdStrip>0 && !scene.dark && arrangement.top.w==512 && wants_strip();
+  unsigned w=512,h=384;
+  uint32_t* frame=stage;
+  const bool showStrip=!large && holdStrip>0 && !scene.dark && arrangement.top.w==512 && wants_strip();
   const double c0=perfOn?perf_now():0;
-  ds_compose(stage,arrangement,nds->gpu.framebuffer(0),nds->gpu.framebuffer(1),
-             fieldValid?fieldFrame:nullptr,showStrip?draw_strip:noticeFrames?keep_composing:nullptr,&backdrop,fieldRevision);
-  stageReady=true;stageMarked=false;
+  if(large){
+    const bool coverBottom=companion_fits()&&arrangement.touch.w>0;
+    fill_large(frame,w,h,!coverBottom);
+    stageReady=false;
+  }else{
+    ds_compose(stage,arrangement,nds->gpu.framebuffer(0),nds->gpu.framebuffer(1),
+               fieldValid?fieldFrame:nullptr,showStrip?draw_strip:noticeFrames?keep_composing:nullptr,&backdrop,fieldRevision);
+    stageReady=true;stageMarked=false;
+    frame=stage;
+  }
   geometry(w,h);
   if(perfOn)perfCompose+=perf_now()-c0;
   const double h0=perfOn?perf_now():0;
@@ -879,8 +1228,8 @@ void present_frame(const void* data) {
     int cy=arrangement.touch.y+cursor_y*arrangement.touch.h/192;
     stageMarked=true;
     for(int d=-4;d<=4;++d){
-      if(arrangement.touch.contains(cx+d,cy))stage[cy*w+cx+d]=0xffffff;
-      if(arrangement.touch.contains(cx,cy+d))stage[(cy+d)*w+cx]=0xffffff;
+      if(arrangement.touch.contains(cx+d,cy))frame[cy*w+cx+d]=0xffffff;
+      if(arrangement.touch.contains(cx,cy+d))frame[(cy+d)*w+cx]=0xffffff;
     }
   }
   const auto& top=arrangement.top;
@@ -989,8 +1338,8 @@ void present_frame(const void* data) {
           const uint32_t p=row[x];
           if(p==QUICK_CLEAR)continue;
           const unsigned at=(top.y+2*y)*w+top.x+2*x;
-          const uint32_t q=blend(p,stage[at]);
-          stage[at]=stage[at+1]=stage[at+w]=stage[at+w+1]=q;
+          const uint32_t q=blend(p,frame[at]);
+          frame[at]=frame[at+1]=frame[at+w]=frame[at+w+1]=q;
         }
       }
     }else for(int y=0;y<top.h;++y){
@@ -999,17 +1348,22 @@ void present_frame(const void* data) {
         const uint32_t p=row[doubled?x/2:x*256/top.w];
         if(p==QUICK_CLEAR || arrangement.touch.contains(top.x+x,top.y+y))continue;
         const unsigned at=(top.y+y)*w+top.x+x;
-        stage[at]=blend(p,stage[at]);
+        frame[at]=blend(p,frame[at]);
       }
     }
   }
   if(perfOn)perfHud+=perf_now()-h0;
   // A notice goes over everything (a floating popup's dim, DS_BOTTOM's touch screen, the HUD), and marks the stage: the
   // quick menu composes it again before it opens over it.
-  if(noticeFrames){draw_notice(stage);stageMarked=true;}
+  if(companion_fits()){
+    const DsRect dest=arrangement.touch.w>0&&arrangement.touch.h>0?arrangement.touch:companion_in_top(arrangement.top);
+    paint_companion(frame,(int)w,(int)h,dest);
+    stageMarked=true;
+  }else compRect={};
+  if(noticeFrames && w==512 && h==384){draw_notice(frame);stageMarked=true;}
   presentedField=true;
   presentedArrangement=arrangement;
-  submit(stage,w,h);
+  submit(frame,w,h);
 }
 int16_t filtered_input(unsigned p,unsigned d,unsigned i,unsigned id) {
   if(flyCallJob)return 0;
@@ -1050,8 +1404,13 @@ int16_t filtered_input(unsigned p,unsigned d,unsigned i,unsigned id) {
       if(id==RETRO_DEVICE_ID_POINTER_X)return (battleTap.x*65535+255)/256-32767;
       if(id==RETRO_DEVICE_ID_POINTER_Y)return (battleTap.y*32768+191)/192;
     }
+    if(quickOpen)return 0;
     int x=input(p,d,i,RETRO_DEVICE_ID_POINTER_X),y=input(p,d,i,RETRO_DEVICE_ID_POINTER_Y);
-    auto pen=ds_pen(arrangement,(x+32767)*512/65535,(y+32767)*384/65535);
+    const int fx=(x+32767)*int(width)/65535,fy=(y+32767)*int(height)/65535;
+    // The top screen is not the stylus. HUD, quick menu and minimap taps land there; the companion takes its own rect.
+    if(arrangement.top.contains(fx,fy)&&!arrangement.touch.contains(fx,fy))return 0;
+    if(compRect.contains(fx,fy))return 0;
+    auto pen=ds_pen(arrangement,fx,fy);
     if(id==RETRO_DEVICE_ID_POINTER_PRESSED)return pen.valid?input(p,d,i,id):0;
     if(id==RETRO_DEVICE_ID_POINTER_X)return pen.valid?(pen.x*65535+255)/256-32767:0;
     if(id==RETRO_DEVICE_ID_POINTER_Y)return pen.valid?(pen.y*32768+191)/192:0;
@@ -1086,10 +1445,46 @@ void hud_open_target(int id) {
     shell.frame.tab=PD_TAB_BAG;
     shell.pocket=shell.scroll=0;
   }else return;
-  companion=true;
+  if(companionHost)companion=true;
+  else companionView=true;
 }
 
+void ui_pointer(){
+  const bool down=input(0,RETRO_DEVICE_POINTER,0,RETRO_DEVICE_ID_POINTER_PRESSED);
+  const int fw=width?int(width):512,fh=height?int(height):384;
+  const int x=(input(0,RETRO_DEVICE_POINTER,0,RETRO_DEVICE_ID_POINTER_X)+32767)*fw/65535;
+  const int y=(input(0,RETRO_DEVICE_POINTER,0,RETRO_DEVICE_ID_POINTER_Y)+32767)*fh/65535;
+  const bool release=ptrWas&&!down;
+  ptrWas=down;
+  if(quickOpen){
+    if(release&&menuRect.contains(x,y)&&menuRect.w>0&&menuRect.h>0){
+      const int mx=std::min(340,(x-menuRect.x)*341/menuRect.w);
+      const int my=std::min(255,(y-menuRect.y)*256/menuRect.h);
+      touchQuick=repelPicker||flyPicker?quick_list_hit(mx,my):quick_hit(mx,my);
+    }
+    return;
+  }
+  // The companion is drawn over its rect, so a tap there belongs to it, including the box inside the top screen.
+  if(compRect.contains(x,y)&&compSrcW>0&&compSrcH>0){
+    if(down)
+      shell.touch(std::min(compSrcW-1,(x-compRect.x)*compSrcW/compRect.w),
+                  std::min(compSrcH-1,(y-compRect.y)*compSrcH/compRect.h),true);
+    else shell.touch(0,0,false);
+    return;
+  }
+  if(!down)shell.touch(0,0,false);
+  if(release&&arrangement.top.w>0&&arrangement.top.h>0&&arrangement.top.contains(x,y)&&!arrangement.touch.contains(x,y)){
+    const int hx=(x-arrangement.top.x)*256/arrangement.top.w;
+    const int hy=(y-arrangement.top.y)*192/arrangement.top.h;
+    for(int i=0;i<hudHits.n;++i){
+      const auto& hit=hudHits.at[i];
+      if(hx>=hit.x&&hy>=hit.y&&hx<hit.x+hit.w&&hy<hit.y+hit.h){hud_open_target(hit.id);return;}
+    }
+  }
+}
 void controls() {
+  sync_view_options();
+  touchQuick=-1;
   buttons=0;for(unsigned id=0;id<16;++id)if(input(0,RETRO_DEVICE_JOYPAD,0,id))buttons|=1u<<id;
   hudConsumed&=buttons;
   select_pulse=!(buttons&(1u<<RETRO_DEVICE_ID_JOYPAD_SELECT)) &&
@@ -1107,6 +1502,7 @@ void controls() {
     if(hit(RETRO_DEVICE_ID_JOYPAD_B))flyJob={};
     return;
   }
+  ui_pointer();
   // L3 (the desktop's QUICK MENU button): a press opens the ring, another closes it. L2 keeps its tap for the
   // companion and hold for the quick menu.
   if(hit(RETRO_DEVICE_ID_JOYPAD_L3)){
@@ -1162,12 +1558,14 @@ void controls() {
     int dy=hit(RETRO_DEVICE_ID_JOYPAD_DOWN)-hit(RETRO_DEVICE_ID_JOYPAD_UP);
     if(repelPicker){
       repelSelected=std::clamp(repelSelected+dy,0,repelCount-1);
-      if(hit(RETRO_DEVICE_ID_JOYPAD_A)){use_repel();repelPicker=quickOpen=false;}
+      if(touchQuick>=0&&touchQuick<repelCount)repelSelected=touchQuick;
+      if(hit(RETRO_DEVICE_ID_JOYPAD_A)||touchQuick>=0){use_repel();repelPicker=quickOpen=false;}
       return;
     }
     if(flyPicker){
       flySelected=std::clamp(flySelected+dy,0,int(flyDestinations.size())-1);
-      if(hit(RETRO_DEVICE_ID_JOYPAD_A))confirm_fly();
+      if(touchQuick>=0&&touchQuick<int(flyDestinations.size()))flySelected=touchQuick;
+      if(hit(RETRO_DEVICE_ID_JOYPAD_A)||touchQuick>=0)confirm_fly();
       return;
     }
     quickSelected=std::min(quickSelected,count-1);
@@ -1175,7 +1573,8 @@ void controls() {
       quick_set_grid(shell.settings.quickGrid);
       quickSelected=quick_step(count,quickSelected,dx,dy,341,256);
     }
-    if(hit(RETRO_DEVICE_ID_JOYPAD_A)){
+    if(touchQuick>=0&&touchQuick<count)quickSelected=touchQuick;
+    if(hit(RETRO_DEVICE_ID_JOYPAD_A)||touchQuick>=0){
       const auto& shortcut=shortcuts[quickSelected];
       if(shortcut.why)return;
       if(shortcut.action==QUICK_PC){open_pc();return;}
@@ -1193,7 +1592,9 @@ void controls() {
         hudConsumed|=buttons;
       }
       else{
-        refresh();refresh_battle_companion();companion=true;
+        refresh();refresh_battle_companion();
+        if(companionHost)companion=true;
+        else companionView=true;
         shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;
       }
       quickOpen=false;
@@ -1201,8 +1602,14 @@ void controls() {
     return;
   }
   if(companionTap) {
-    companion=!companion;
-    if(companion){refresh();refresh_battle_companion();shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;}
+    if(companionHost){
+      companion=!companion;
+      if(companion){refresh();refresh_battle_companion();shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;}
+    }else{
+      companionView=!companionView;
+      if(companionView){refresh();refresh_battle_companion();shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;}
+      else{compRect={};shell.touch(0,0,false);}
+    }
   }
   if(!companion) {
     if(stylusChord && hit(RETRO_DEVICE_ID_JOYPAD_Y)){
@@ -1261,7 +1668,7 @@ RETRO_API void retro_set_input_state(retro_input_state_t cb){pd_ds::input=cb;ds_
 RETRO_API void retro_get_system_info(retro_system_info* info){ds_get_system_info(info);info->library_name="PokeDaisy DS";info->library_version="0.4-one-screen";}
 RETRO_API void retro_get_system_av_info(retro_system_av_info* info){
   ds_get_system_av_info(info);
-  info->geometry={512,384,pd_ds::uiMaxW,pd_ds::uiMaxH,4.f/3.f};
+  info->geometry={512,384,(unsigned)pd_ds::geomMaxW,(unsigned)pd_ds::geomMaxH,4.f/3.f};
 }
 RETRO_API bool retro_load_game(const retro_game_info* info){
   pd_ds::clear();pd_ds::width=512;pd_ds::height=384;
@@ -1333,7 +1740,7 @@ RETRO_API bool retro_unserialize(const void* data,size_t n){
     if(!dirty)nds->cart->clear_sram_dirty();
     if(sram.data()!=frontendSave)log(RETRO_LOG_WARN,"PokeDaisy DS: the save buffer moved on a state load\n");
   }
-  if(ok){pd_ds::reset_skip();pd_ds::noticeFrames=0;pd_ds::shell.battle={};pd_ds::shell.update_battle();pd_ds::stageReady=false;pd_ds::restoreGrace=4;pd_ds::set_wild_rates();}
+  if(ok){pd_ds::reset_skip();pd_ds::noticeFrames=0;pd_ds::shell.battle={};pd_ds::shell.update_battle();pd_ds::stageReady=false;pd_ds::restoreGrace=4;pd_ds::set_wild_rates();pd_ds::viewOpt.clear();pd_ds::companionView=false;pd_ds::compRect={};}
   if(ok){pd_ds::clear_hud_focus();pd_ds::clear_field_actions();pd_ds::flyJob={};pd_ds::flyPicker=pd_ds::heldQuickConfirm=false;pd_ds::companion=pd_ds::quickOpen=false;pd_ds::shell.picker=-1;pd_ds::shell.summary=false;pd_ds::shell.details=false;pd_ds::shell.dexEntry=0;pd_ds::shell.guideLoadedPage=-1;pd_ui_guide_reset(&pd_ds::shell.frame);pd_ds::shell.placeRow=pd_ds::shell.mapAction=-1;pd_ds::screen_override=0;pd_ds::snapshot={};pd_ds::repelFull=0;pd_ds::tick=0;pd_ds::scene.reset();pd_ds::arrangement={};pd_ds::manualTouch=pd_ds::fieldValid=pd_ds::fieldMenuFlow=false;pd_ds::companionHold=0;}
   return ok;
 }
@@ -1343,20 +1750,24 @@ RETRO_API void retro_run(){
   input_poll_cb();
   // The frontend's settings in the companion's SETTINGS (PD_ENV_FRONT_ROWS), the row pressed last frame handed to it; its
   // menu's SETTINGS opens the companion there.
-  if(pd_ds::environment){
+  // Remember a frontend that has no host rows. Asking again logs the miss every frame.
+  static int frontEnv=0;
+  if(pd_ds::environment&&frontEnv!=-1){
     pd_front_rows front{};
     front.press=pd_ds::shell.take_front_press();
     if(pd_ds::environment(PD_ENV_FRONT_ROWS,&front)){
+      frontEnv=1;
       pd_ds::shell.set_front_rows(front.count,front.label,front.value,front.group);
       if(front.open_settings){
         pd_ds::refresh();
-        pd_ds::companion=true;pd_ds::quickOpen=false;pd_ds::clear_hud_focus();
+        if(pd_ds::companionHost)pd_ds::companion=true;else pd_ds::companionView=true;
+        pd_ds::quickOpen=false;pd_ds::clear_hud_focus();
         pd_ds::shell.open_front_rows();
         // The A that picked the host menu's SETTINGS is still down: not a press on the row the companion opens at.
         pd_ds::old_buttons=0;
         for(unsigned id=0;id<16;++id)if(pd_ds::input(0,RETRO_DEVICE_JOYPAD,0,id))pd_ds::old_buttons|=1u<<id;
       }
-    }
+    }else frontEnv=-1;
   }
   const unsigned previous=pd_ds::old_buttons;
   const bool menuWasOpen=pd_ds::companion || pd_ds::quickOpen || pd_ds::hudCursor>=0;
@@ -1388,6 +1799,11 @@ RETRO_API void retro_run(){
       fs_behind=pd_ds::skipRun>0;
       pd_ds::frameWork=pd_ds::frameBudget;   // a frame that never presents neither adds nor pays
     }
+    // The companion page measured about 1.5 ms, and the whole frame about 7 ms. Auto frameskip was still
+    // dropping the 3D raster on most of those frames because the audio buffer looked under a quarter full.
+    // A skipped raster does not make this composed frame cheaper, so the game picture froze while the page stayed up.
+    if(pd_ds::companionView && fs_mode!=Skip::Off)
+      fs_behind=false;
     const double r0=pd_ds::perfOn||pd_ds::ownSkip?pd_ds::perf_now():0;
     pd_ds::runStart=r0;
     ds_run();

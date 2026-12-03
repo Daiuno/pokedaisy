@@ -109,7 +109,8 @@ void ds_dex_view(pd_canvas* c,const DsCompanion& s,int filter,int selected,int f
 void ds_dex_entry(pd_canvas* c,const DsCompanion& s,int species,int number,const std::vector<std::vector<uint32_t>>& icons,
                   const DsDexDetails* details,const DsDexPage& page,const std::vector<DsDexEvolution>& evolutions,
                   const std::vector<DsGuideSpot>& spots,int row,int count,DsDexSection section,int detailRow,
-                  std::vector<ds_touch_hit>* hits){
+                  std::vector<ds_touch_hit>* hits,pd_scroll_box* scrollBox){
+  if(scrollBox)*scrollBox=pd_scroll_box{0,0,0,0,1,0};
   ds_companion_backdrop(c,s.game,PD_TAB_DEX);
   const auto n = size_t(species);
   const bool caught = n < s.dexCaught.size() && s.dexCaught[n];
@@ -146,6 +147,8 @@ void ds_dex_entry(pd_canvas* c,const DsCompanion& s,int species,int number,const
       std::snprintf(row->requirement, sizeof row->requirement, "%s", req.c_str());
     }, int(evolutions.size())};
     pd_ui_dex_links(c, pane, &links, detailRow);
+    if(scrollBox && !evolutions.empty())
+      *scrollBox=pd_scroll_box{pane.x,pane.y,pane.w,pane.h,33,int(evolutions.size())};
   }else if(section==DsDexSection::Area){
     if(spots.empty())
       pd_text_wrap(c,tx+4,40,tw-8,15,3,"No ordinary wild encounters listed.",PD_MUTED,PD_MUTED_SHADOW);
@@ -181,11 +184,17 @@ void ds_dex_entry(pd_canvas* c,const DsCompanion& s,int species,int number,const
         pd_text_fit(c,tx+4,y+30,tw-8,variants.c_str(),PD_MUTED,PD_MUTED_SHADOW);
       }
     }
+    if(scrollBox && !spots.empty())
+      *scrollBox=pd_scroll_box{pane.x,pane.y,pane.w,pane.h,46,int(spots.size())};
   }else if(section==DsDexSection::Moves){
     const DsMovesSource context{page, s.game};
     const pd_dex_moves_source source{&context, int(page.moves.size()), int(page.machines.size()),
       details != nullptr, details && details->hasMachines ? "TM / HM" : nullptr, ds_move_row};
     pd_ui_dex_moves(c, tx + 1, 39, tw - 2, h - 54, &source, detailRow);
+    if(scrollBox){
+      const int levels=int(page.moves.size()),machines=int(page.machines.size());
+      *scrollBox=pd_scroll_box{pane.x,pane.y,pane.w,pane.h,pd_list_row(18),levels+machines+2};
+    }
   }else{
     int stats[6];
     if (details) {

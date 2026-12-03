@@ -57,7 +57,7 @@ constexpr pd_party_source_palette unova{
   0x00EBFB,0x006961,0xE33838,0x712030
 };
 void party_summary(pd_canvas* c,const DsCompanion& s,const std::vector<std::vector<uint32_t>>& icons,int selected,
-                   int page,const DsDexArt* art,int learnRow,int* learnLast){
+                   int page,const DsDexArt* art,int learnRow,int* learnLast,pd_scroll_box* learnBox){
   const auto& mon=s.party[selected];
   struct Context {const DsCompanion& s; const std::vector<std::vector<uint32_t>>& icons;} ctx{s, icons};
   const auto icon = [](void* data, pd_canvas* canvas, int slot, int x, int y, bool small) {
@@ -110,7 +110,7 @@ void party_summary(pd_canvas* c,const DsCompanion& s,const std::vector<std::vect
     return pd_summary_learn_row{move.level, ds_move(move.move, context.game)};
   }, int(moves.size()), learnRow};
   shared.learn = &learn;
-  pd_ui_summary_page(c, &shared, static_cast<pd_summary_page>(page));
+  pd_ui_summary_page(c, &shared, static_cast<pd_summary_page>(page), learnBox);
   pd_ui_summary_footer(nullptr, c, &shared, false);
 }
 
@@ -120,10 +120,11 @@ const pd_party_source_palette& ds_party_palette(DsGame game) {
 }
 
 void ds_party_view(pd_canvas* c,const DsCompanion& s,const std::vector<std::vector<uint32_t>>& icons,int selected,bool summary,int page,const DsDexArt* art,int learnRow,int* learnLast,
-                   std::vector<ds_touch_hit>* hits){
+                   std::vector<ds_touch_hit>* hits,pd_scroll_box* learnBox){
+  if(learnBox)*learnBox=pd_scroll_box{0,0,0,0,1,0};
   ds_companion_backdrop(c,s.game,PD_TAB_PARTY);
   if(summary && !s.party.empty()){
-    party_summary(c,s,icons,std::clamp(selected,0,int(s.party.size())-1),page,art,learnRow,learnLast);
+    party_summary(c,s,icons,std::clamp(selected,0,int(s.party.size())-1),page,art,learnRow,learnLast,learnBox);
     return;
   }
   pd_snapshot view{};view.valid=s.valid;view.partyCount=std::min(6,int(s.party.size()));

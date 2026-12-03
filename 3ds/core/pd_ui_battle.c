@@ -260,11 +260,29 @@ static void side_card(struct pd_canvas* c, const struct battle_data* d, int x, i
 
 // BattleMoveRow: a stripe in the type's colour, the name with its verdict; under them, where the row has room, the type, PWR
 // and PP. Out of PP it's faded.
+static void clip_save(struct pd_canvas* c, int x, int y, int w, int h, int saved[4]) {
+    saved[0] = c->cx0;
+    saved[1] = c->cy0;
+    saved[2] = c->cx1;
+    saved[3] = c->cy1;
+    pd_clip(c, x, y, w, h);
+}
+
+static void clip_restore(struct pd_canvas* c, const int saved[4]) {
+    c->cx0 = saved[0];
+    c->cy0 = saved[1];
+    c->cx1 = saved[2];
+    c->cy1 = saved[3];
+}
+
 static void move_row(struct pd_canvas* c, const struct battle_data* d, int x, int y, int w, int h, int move, int pp,
                      const struct mon_view* foe, bool hints) {
     char buf[40];
+    int saved[4];
+    clip_save(c, x, y, w, h, saved);
     if (!move) {
         pd_text(c, x + 8, y + (h - LINE) / 2, "-", PD_MUTED, PD_MUTED_SHADOW);
+        clip_restore(c, saved);
         return;
     }
     int type = move_type(d, move);
@@ -279,7 +297,10 @@ static void move_row(struct pd_canvas* c, const struct battle_data* d, int x, in
     uint32_t ink = pp == 0 ? PD_MUTED : PD_LABEL, inkShadow = pp == 0 ? PD_MUTED_SHADOW : PD_LABEL_SHADOW;
     pd_text_fit(c, tx, ty, iw - vw - (vw ? 3 : 0), name, ink, inkShadow);
     if (vw) move_verdict(c, d, tx + iw - vw, ty + 3, room, move, pp, foe, true);
-    if (!two) return;
+    if (!two) {
+        clip_restore(c, saved);
+        return;
+    }
     int ly = ty + 17;
     int bx = tx + ui_type_badge(c, tx, ly, type) + 4;
     int power = move_power(d, move);
@@ -288,6 +309,7 @@ static void move_row(struct pd_canvas* c, const struct battle_data* d, int x, in
     else snprintf(line, sizeof(line), pd_tr("PWR -  PP %d"), pp);
     if (pd_text_width(line) > tx + iw - bx) snprintf(line, sizeof(line), "PP %d", pp);
     pd_text_right(c, tx + iw, ly - 2, line, PD_MUTED, PD_MUTED_SHADOW);
+    clip_restore(c, saved);
 }
 
 // The foe's defensive chart (FoeDetailsColumn's matchups): WEAK TO strongest first, RESISTS, IMMUNE TO, each a heading over
@@ -372,9 +394,9 @@ static void nav_button(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int 
 
 // The FOE TEAM, from x to the right edge.
 static void foe_strip(struct pd_ui* ui, struct pd_canvas* c, const struct battle_data* d, const struct pd_snapshot* s,
-                      int x, int y, int right) {
-    if (s->foeCount < 2) return;
-    int cell = BAR_H, gap = 3;
+                      int x, int y, int right, int height) {
+    if (s->foeCount < 2 || height < 1) return;
+    int cell = height, gap = 3;
     int need = s->foeCount * cell + (s->foeCount - 1) * gap;
     if (right - x < need) cell = (right - x - (s->foeCount - 1) * gap) / s->foeCount;
     int sx = right - (s->foeCount * cell + (s->foeCount - 1) * gap);
@@ -699,12 +721,36 @@ static void info(struct pd_canvas* c, const struct battle_data* d, const struct 
     int bottom = iy + ih;
     if (!yc) separator(c, ix + half + gap, y, bottom - y, true);
     int rowH = (bottom - y) / PD_NUM_MOVES;
+    if (rowH < 1) rowH = 1;
+    int saved[4];
+    clip_save(c, ix, y, half, bottom - y, saved);
     for (int i = 0; i < PD_NUM_MOVES; i++) {
         // The style's moves: a cell each, sharing their edges, rows by turn.
         if (yc) pd_cell(c, ix - 3, y + i * rowH - 2, half + 6, rowH + 1, yc->line, (i & 1) ? yc->b : yc->a);
         move_row(c, d, ix, y + i * rowH, half, rowH, you->moves[i], you->pp[i], foe, hints);
     }
-    if (hints && foe) matchups(c, d, foe, rx, y + 2, half, bottom);
+    clip_restore(c, saved);
+    if (hints && foe) {
+        // The expand button sits in this corner. Keep the matchups above it.
+        int matchBottom = bottom - (PD_ICON_EXPAND.h + 12);
+        if (matchBottom < y + LINE) matchBottom = bottom;
+        clip_save(c, rx, y, iw - (rx - ix), matchBottom - y, saved);
+        matchups(c, d, foe, rx, y + 2, half, matchBottom);
+        clip_restore(c, saved);
+    }
+}
+
+// A short window cannot keep a 34px bar and still give every move its own line. Shrink the bar until it can.
+static int battle_bar_height(int viewH) {
+    int line = LINE < 1 ? 13 : LINE;
+    int bar = BAR_H;
+    while (bar > line + 6) {
+        int boxH = viewH - MARGIN - bar - 4 - CONTENT_Y;
+        int moves = boxH - 10 - CARD_H - 8;
+        if (moves / PD_NUM_MOVES >= line) break;
+        bar--;
+    }
+    return bar;
 }
 
 void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s) {
@@ -742,7 +788,8 @@ void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     }
 
     int x = MARGIN, w = c->w - 2 * MARGIN;
-    int barY = c->h - MARGIN - BAR_H;
+    int barH = battle_bar_height(c->h);
+    int barY = c->h - MARGIN - barH;
     int h = barY - 4 - CONTENT_Y;
     int f = pd_title_box(c, x, CONTENT_Y, w, h, PD_TITLE_FILL);
     int ix = x + f + 4, iy = CONTENT_Y + f + 2, iw = w - 2 * (f + 4), ih = h - 2 * (f + 2);
@@ -762,15 +809,15 @@ void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     // One width for both, so the same spot flips back.
     const char* label = ui->battlePane ? "INFO" : "SUGGESTIONS";
     int bw = pd_text_width(pd_tr("SUGGESTIONS")) + 20;
-    if (ui->battlePane) nav_button(ui, c, x, barY, bw, BAR_H, label, INFO_PURPLE, INFO_PURPLE_DARK, HIT_BATTLE_INFO);
-    else nav_button(ui, c, x, barY, bw, BAR_H, label, SUGGEST_GOLD, SUGGEST_GOLD_DARK, HIT_BATTLE_SUGGEST);
+    if (ui->battlePane) nav_button(ui, c, x, barY, bw, barH, label, INFO_PURPLE, INFO_PURPLE_DARK, HIT_BATTLE_INFO);
+    else nav_button(ui, c, x, barY, bw, barH, label, SUGGEST_GOLD, SUGGEST_GOLD_DARK, HIT_BATTLE_SUGGEST);
     int right = x + w;
     // Back to the controls, while there are any to go back to.
     if (controls) {
-        right -= BAR_H + 2;
-        nav_button(ui, c, right + 2, barY, BAR_H, BAR_H, NULL, 0x2892CB, 0x415971, HIT_BATTLE_CONTROLS);
+        right -= barH + 2;
+        nav_button(ui, c, right + 2, barY, barH, barH, NULL, 0x2892CB, 0x415971, HIT_BATTLE_CONTROLS);
     }
-    foe_strip(ui, c, &data, s, x + bw + 8, barY, right);
+    foe_strip(ui, c, &data, s, x + bw + 8, barY, right, barH);
 }
 
 // The pick of ui_battle_tab's SUGGESTIONS, for the POKéMON pane: recommendedSwitch.

@@ -36,6 +36,9 @@ extern const int pd_font_small_line; // a NORMAL 16 px line at the small size
 // (big labels, buttons' words) always draw Pixel Operator. Process-wide, set on the render thread.
 void pd_font_size_set(int small);
 int pd_font_size_small(void);
+// 1: draw the current font from its 1-bit rows, skipping the small font's soft coverage. Advances and line height stay
+// the same. A later non-integer scale turns that coverage into a gray edge, so a scaled companion draws the rows.
+void pd_font_hard_set(int hard);
 // Whether text drawn now is the small font (SMALL, without a game's own font): pd_lh's spacing.
 int pd_font_text_small(void);
 
