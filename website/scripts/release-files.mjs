@@ -38,6 +38,14 @@ if (flags.includes('--upload')) {
       '--file', join(dir, f.name), '--content-type', type, '--cache-control', 'public, max-age=31536000, immutable'],
     { stdio: 'inherit' });
   }
+  // The beta AltStore / SideStore source, /downloads/beta/source.json (firebase.json): every build's, release or beta,
+  // replaces it (scripts/generate_altstore_source.py). Kept short in caches, unlike the tag's copy.
+  if (entries.some((f) => f.name === 'beta-source.json')) {
+    console.log('uploading altstore/beta-source.json');
+    execFileSync('npx', ['--yes', 'wrangler', 'r2', 'object', 'put', `${BUCKET}/altstore/beta-source.json`, '--remote',
+      '--file', join(dir, 'beta-source.json'), '--content-type', 'application/json', '--cache-control', 'public, max-age=300'],
+    { stdio: 'inherit' });
+  }
 }
 
 const manifest = join(root, 'src', 'data', 'release-files.json');

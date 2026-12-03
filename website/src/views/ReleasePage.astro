@@ -4,9 +4,9 @@
 // a /dl/ link, the download counter), the CIA's QR code and the source, and the releases either side. Releases from GitHub's time have their notes only (their files weren't kept): they point at the newest.
 import Base from '../layouts/Base.astro';
 import Pixel from '../components/Pixel.astro';
-import { formatDate, getReleasePages, markdown, releasePath, FILES_ORIGIN, SITE } from '../lib/releases.js';
+import { formatDate, getReleasePages, markdown, releasePath, FILES_ORIGIN } from '../lib/releases.js';
 import { PLATFORMS, formatSize } from '../lib/downloads.js';
-import { ALTSTORE_SOURCE_URL } from '../lib/links.js';
+import { ALTSTORE_BETA_SOURCE_URL, ALTSTORE_SOURCE_URL } from '../lib/links.js';
 import { trFor, langOfPath, DEFAULT_LANG } from '../i18n/index.js';
 
 const { tag } = Astro.props as { tag: string };
@@ -30,8 +30,9 @@ const groups = PLATFORMS.filter((p) => !p.soon).map((p) => ({
 })).filter((p) => p.files.length);
 const source = r.assets.find((a) => a.name.endsWith('-source.tar.gz'));
 const qr = r.assets.find((a) => a.name === 'pokedaisy-cia-qr.png');
-const altstore = r.assets.find((a) => a.name === 'source.json');
-const altstoreUrl = altstore ? (r.tag === latest.tag ? ALTSTORE_SOURCE_URL : `${SITE}${altstore.url}`) : null;
+const altstore = r.assets.find((a) => a.name === 'source.json') ?? r.assets.find((a) => a.name === 'beta-source.json');
+// A fixed address per channel, never the tag's file: AltStore takes another address for another source.
+const altstoreUrl = altstore ? (r.prerelease ? ALTSTORE_BETA_SOURCE_URL : ALTSTORE_SOURCE_URL) : null;
 const guide = (p: { guide: string; localGuide?: boolean }) => (p.localGuide && lang !== DEFAULT_LANG ? `/${lang}${p.guide}` : p.guide);
 ---
 <Base title={`PokeDaisy ${r.version} · ${tr('RELEASES')}`} description={tr('Every PokeDaisy release and what changed in it. The app checks for updates itself and installs them for you.')}>
