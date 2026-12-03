@@ -403,7 +403,7 @@ internal class IosGameScreen(
     private var itemNotice by mutableStateOf<ItemNotice?>(null)
     private var itemNoticeMillis = ITEM_NOTICE_MILLIS
     private var quickNotice by mutableStateOf<String?>(null)
-    val quickMenu = QuickMenuState().also { it.onClose = ::syncInputCapture }
+    val quickMenu = QuickMenuState().also { it.onClose = ::syncInputCapture; it.onAimMove = IosTouchPreferences::tick }
     var canOpenQuickMenu: () -> Boolean = { false }
     fun showItemNotice(item: Int, message: String, millis: Long = ITEM_NOTICE_MILLIS, ok: Boolean = true) {
         itemNoticeMillis = millis
