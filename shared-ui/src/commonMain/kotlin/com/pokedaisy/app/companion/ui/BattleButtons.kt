@@ -249,6 +249,7 @@ fun BattleButtons(
                 BattlePartyList(
                     snapshot.party, snapshot.battleOpponent.getOrNull(0), snapshot.battlePlayer, battleInput, busy, showHints,
                     u2 * PARTY_LIST_W, u2 * PARTY_ROW, u2 * PARTY_GAP, u2, u2 * EDGE, onBack = close, gen5 = gen5, previewHeld = previewHeld,
+                    single = snapshot.battlePlayer.size == 1 && snapshot.battleOpponent.size == 1,
                 )
             }
         }

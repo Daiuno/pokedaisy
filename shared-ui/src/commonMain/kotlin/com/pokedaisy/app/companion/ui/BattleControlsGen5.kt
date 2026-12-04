@@ -112,6 +112,8 @@ internal fun Gen5BattleControls(
     ranAway: Boolean = false,
     /** A single battle's foe: the move plates' numbers (BATTLE HINTS on) are worked out against it. */
     numbersFoe: MonView? = null,
+    /** Hold to preview's card as if move / party slot [previewHeld] were held (screenshot tests). */
+    previewHeld: Int? = null,
 ) {
     val busy = rememberBattleInputBusy(battleInput)
     var choosingMon by remember { mutableStateOf(false) }
@@ -183,7 +185,7 @@ internal fun Gen5BattleControls(
                             }
                             PartyBalls(g, party, centreY = 119f, small = false)
                         } else {
-                            MovePlates(g, activeMon, battleInput, busy, showHints, top = 3f, height = 96f, foe = numbersFoe)
+                            MovePlates(g, activeMon, battleInput, busy, showHints, top = 3f, height = 96f, foe = numbersFoe, previewHeld = previewHeld)
                             PartyBalls(g, party, centreY = 108f, small = false)
                         }
                         ActionDiscs(
@@ -198,13 +200,14 @@ internal fun Gen5BattleControls(
                     Gen5Page.MOVES -> {
                         val cancel: (() -> Unit)? = if (battleInputState == BATTLE_INPUT_ACTION_SELECT) ({ choosingMove = false }) else null
                         CompanionBackHandler(enabled = enabled) { cancel?.invoke() ?: battleInput?.back() }
-                        MovePlates(g, activeMon, battleInput, busy, showHints, top = 5f, height = 112f, cursor = moveCursor, foe = numbersFoe)
+                        MovePlates(g, activeMon, battleInput, busy, showHints, top = 5f, height = 112f, cursor = moveCursor, foe = numbersFoe, previewHeld = previewHeld)
                         PartyBalls(g, party, centreY = 126f, small = false)
                         BackDisc(g, enabled, pressesGame = cancel == null) { cancel?.invoke() ?: battleInput?.back() }
                     }
                     Gen5Page.PARTY -> Gen5PartyPicker(
                         g, party, foe, active, battleInput, busy, showHints,
                         onBack = { if (battleInputState == BATTLE_INPUT_PARTY_OPEN) battleInput?.back() else choosingMon = false },
+                        numbersFoe = numbersFoe, previewHeld = previewHeld,
                     )
                     Gen5Page.WAIT, Gen5Page.BACK -> {
                         val message = when {
@@ -502,6 +505,8 @@ private fun Gen5Button(
     cursor: Rect? = null,
     onPress: (Boolean) -> Unit = {},
     draw: (DrawScope.(pressed: Boolean) -> Unit)? = null,
+    /** More on the button ahead of its click (hold to preview's [holdRow]). */
+    hold: Modifier = Modifier,
     onClick: () -> Unit,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -520,6 +525,7 @@ private fun Gen5Button(
             .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
             .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
             .focusStart(focusFirst)
+            .then(hold)
             .drawWithContent {
                 draw?.invoke(this, pressed)
                 drawContent()
@@ -761,8 +767,15 @@ private fun MovePlates(
     cursor: Int = -1,
     /** A single battle's foe, for each plate's numbers. */
     foe: MonView? = null,
+    /** Hold to preview's card as if plate [previewHeld] were held (the screenshot tests). */
+    previewHeld: Int? = null,
 ) {
-    val (damage, best) = rememberMoveNumbers(activeMon?.moves.orEmpty(), activeMon, foe, showHints)
+    val moves = activeMon?.moves.orEmpty()
+    val (damage, best) = rememberMoveNumbers(moves, activeMon, foe, showHints)
+    // Hold to preview: where the numbers show (BATTLE HINTS, a single battle's two battlers).
+    val canPreview = showHints && activeMon != null && foe != null
+    val held = rememberHeldRow()
+    val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
     val plateW = (g.w - 3 * g.len(1.5f)) / 2
     val rowH = (g.y(top + height) - g.y(top)) / 2
     for (i in 0 until 4) {
@@ -770,15 +783,20 @@ private fun MovePlates(
         val row = i / 2
         val l = g.snap(g.len(1.5f) + col * (plateW + g.len(1.5f)))
         val t = g.snap(g.y(top) + row * rowH)
-        MovePlate(g, Rect(l, t, l + g.snap(plateW), t + g.snap(rowH)), activeMon?.moves?.getOrNull(i), battleInput, i, busy, showHints, cursor == i,
-            damage = damage.getOrNull(i), best = i == best)
+        MovePlate(g, Rect(l, t, l + g.snap(plateW), t + g.snap(rowH)), moves.getOrNull(i), battleInput, i, busy, showHints, cursor == i,
+            damage = damage.getOrNull(i), best = i == best, hold = Modifier.holdRow(canPreview && moves.getOrNull(i) != null, i, held))
+    }
+    // The card over the row of plates away from the held one.
+    if (shown != null) Box(Modifier.fillMaxSize().padding(with(LocalDensity.current) { g.len(2f).toDp() })) {
+        MoveWhatIfCard(moves, shown, activeMon!!, foe!!, g5Metrics(g, 1f),
+            Modifier.fillMaxWidth().align(if (shown < 2) Alignment.BottomCenter else Alignment.TopCenter))
     }
 }
 
 @Composable
 private fun MovePlate(
     g: G5, rect: Rect, mv: MoveView?, battleInput: BattleInput?, index: Int, busy: Boolean, showHints: Boolean, highlighted: Boolean = false,
-    damage: com.pokedaisy.app.companion.data.DamageRange? = null, best: Boolean = false,
+    damage: com.pokedaisy.app.companion.data.DamageRange? = null, best: Boolean = false, hold: Modifier = Modifier,
 ) {
     val d = g.d
     val usable = mv != null && mv.pp > 0
@@ -787,7 +805,7 @@ private fun MovePlate(
     val small = g5Metrics(g, 0.75f)
     Box(Modifier.fillMaxSize().alpha(if (mv == null || usable) 1f else 0.5f)) {
         Gen5Button(
-            g, rect, enabled = usable && battleInput != null && !busy, pressesGame = true, focusFirst = index == 0, highlighted = highlighted,
+            g, rect, enabled = usable && battleInput != null && !busy, pressesGame = true, focusFirst = index == 0, highlighted = highlighted, hold = hold,
             draw = { pressed ->
                 val w = size.width
                 val h = size.height
@@ -891,11 +909,18 @@ private fun Gen5PartyPicker(
     busy: Boolean,
     showHints: Boolean,
     onBack: () -> Unit,
+    /** A single battle's foe: hold to preview works out a switch-in against it. */
+    numbersFoe: MonView? = null,
+    /** Hold to preview's card as if slot [previewHeld] were held (the screenshot tests). */
+    previewHeld: Int? = null,
 ) {
     CompanionBackHandler(enabled = !busy, onBack = onBack)
     val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints }
     val cursor = party.indexOfFirst { it == best }.takeIf { it >= 0 } ?: party.indexOfFirst { isOut(it, active) }
     val enabled = battleInput != null && !busy
+    val canPreview = showHints && numbersFoe != null
+    val held = rememberHeldRow()
+    val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
     val d = g.d
     val m = g5Metrics(g, 1f)
     val gap = g.len(2f)
@@ -905,8 +930,16 @@ private fun Gen5PartyPicker(
     for (i in 0 until 6) {
         val l = g.snap(gap + (i % 2) * (slotW + gap))
         val t = g.snap(gap + (i / 2) * (slotH + gap))
-        PartySlot(g, Rect(l, t, l + slotW, t + slotH), party.getOrNull(i), i == cursor, best, active, enabled) { mon ->
+        PartySlot(g, Rect(l, t, l + slotW, t + slotH), party.getOrNull(i), i == cursor, best, active, enabled,
+            hold = Modifier.holdRow(canPreview && party.getOrNull(i)?.let { canSendIn(it, active) } == true, i, held)) { mon ->
             battleInput?.switchTo(mon.personality)
+        }
+    }
+    // The card over the half of the six places away from the held one, clear of "Choose a POKéMON." below.
+    party.getOrNull(shown ?: -1)?.let { mate ->
+        val density = LocalDensity.current
+        Box(Modifier.fillMaxSize().padding(with(density) { gap.toDp() }).padding(bottom = with(density) { bottom.toDp() })) {
+            SwitchWhatIfCard(mate, numbersFoe!!, m, Modifier.fillMaxWidth().align(if (shown!! < 3) Alignment.BottomCenter else Alignment.TopCenter))
         }
     }
     // "Choose a POKéMON." in the game's white box, left of the U-turn.
@@ -930,7 +963,8 @@ private fun Gen5PartyPicker(
 
 @Composable
 private fun PartySlot(
-    g: G5, rect: Rect, mon: MonView?, selected: Boolean, best: MonView?, active: List<MonView>, enabled: Boolean, onPick: (MonView) -> Unit,
+    g: G5, rect: Rect, mon: MonView?, selected: Boolean, best: MonView?, active: List<MonView>, enabled: Boolean,
+    hold: Modifier = Modifier, onPick: (MonView) -> Unit,
 ) {
     val d = g.d
     val m = g5Metrics(g, 1f)
@@ -944,7 +978,7 @@ private fun PartySlot(
     }
     val canPick = mon != null && canSendIn(mon, active)
     Gen5Button(
-        g, rect, enabled = enabled && canPick, pressesGame = true, focusFirst = selected,
+        g, rect, enabled = enabled && canPick, pressesGame = true, focusFirst = selected, hold = hold,
         draw = { pressed ->
             val w = size.width
             val h = size.height

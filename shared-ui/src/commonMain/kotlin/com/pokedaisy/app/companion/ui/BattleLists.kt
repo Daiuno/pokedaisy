@@ -225,11 +225,13 @@ internal fun BattlePartyList(
     gen5: Boolean = false,
     /** Hold to preview's card as if row [previewHeld] were held (the screenshot tests). */
     previewHeld: Int? = null,
+    /** One battler on each side: hold to preview works out a switch-in against [foe]. */
+    single: Boolean = false,
 ) {
     CompanionBackHandler(enabled = !busy, onBack = onBack)
     val callback = onPick != null
-    // Hold to preview: a single battle's foe, BATTLE HINTS on; not the partner's menu.
-    val canPreview = showHints && foe != null && active.size == 1 && !callback
+    // Hold to preview: a single battle's foe ([single]), BATTLE HINTS on, never on the Game Boy; not the partner's menu.
+    val canPreview = showHints && foe != null && single && !callback && !gen1Buttons
     val held = rememberHeldRow()
     val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
     val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints && !callback }

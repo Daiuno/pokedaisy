@@ -123,7 +123,7 @@ fun BattleControlsScreen(
         return Gen5BattleControls(
             activeMon, battleInput, battleInputState, party, modifier, showHints,
             onShowInfo, onShowSuggestions, foeParty, foe, active, oneTapMoves, battleInfo, ranAway,
-            numbersFoe = foe.takeIf { singleBattle },
+            numbersFoe = foe.takeIf { singleBattle }, previewHeld = previewHeld,
         )
     }
     // battleInput.busy flips the instant a tap queues a synthetic press
@@ -201,7 +201,7 @@ fun BattleControlsScreen(
             ) { state ->
                 when (state) {
                     BATTLE_INPUT_ACTION_SELECT -> if (choosingMon) {
-                        PartyPicker(party, foe, active, battleInput, busy, showHints, onBack = { choosingMon = false }, previewHeld = previewHeld)
+                        PartyPicker(party, foe, active, battleInput, busy, showHints, onBack = { choosingMon = false }, previewHeld = previewHeld, numbersFoe = numbersFoe)
                     } else {
                         // FIGHT: the buttons leave by the nearest edge and the moves are there underneath. The game's own
                         // FIGHT (a real button) opens them the same way.
@@ -241,7 +241,7 @@ fun BattleControlsScreen(
                     // The game's own party screen (opened by a pick here, by the
                     // game after a faint, or from the game itself): pick from ours.
                     BATTLE_INPUT_PARTY_OPEN -> if (canSwitch) {
-                        PartyPicker(party, foe, active, battleInput, busy, showHints, onBack = { battleInput?.back() }, previewHeld = previewHeld)
+                        PartyPicker(party, foe, active, battleInput, busy, showHints, onBack = { battleInput?.back() }, previewHeld = previewHeld, numbersFoe = numbersFoe)
                     } else {
                         BackOnlyButton(battleInput, busy)
                     }
@@ -611,11 +611,13 @@ internal fun PartyPicker(
     onBack: () -> Unit,
     /** Hold to preview's card as if slot [previewHeld] were held (the screenshot tests). */
     previewHeld: Int? = null,
+    /** A single battle's foe ([foe] when there's one on each side): hold to preview works out a switch-in against it. */
+    numbersFoe: MonView? = null,
 ) {
     CompanionBackHandler(enabled = !busy, onBack = onBack)
     val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints }
-    // Hold to preview: a single battle's foe, BATTLE HINTS on; not on the one out.
-    val canPreview = showHints && foe != null && active.size == 1
+    // Hold to preview: a single battle's foe, BATTLE HINTS on, never on the Game Boy (no numbers there); not on the one out.
+    val canPreview = showHints && numbersFoe != null && !gen1Buttons
     val held = rememberHeldRow()
     val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
     val cursor = party.indexOfFirst { it == best }.takeIf { it >= 0 } ?: party.indexOfFirst { isOut(it, active) }
@@ -640,7 +642,7 @@ internal fun PartyPicker(
         }
         // The card over the half of the party's six places away from the held one.
         party.getOrNull(shown ?: -1)?.let { mate ->
-            SwitchWhatIfCard(mate, foe!!, m, Modifier.fillMaxWidth().align(if (shown!! < PARTY_MAX / 2) Alignment.BottomCenter else Alignment.TopCenter))
+            SwitchWhatIfCard(mate, numbersFoe!!, m, Modifier.fillMaxWidth().align(if (shown!! < PARTY_MAX / 2) Alignment.BottomCenter else Alignment.TopCenter))
         }
         }
         OptionTitleWindow(tr("Choose a POKéMON."), m) {
