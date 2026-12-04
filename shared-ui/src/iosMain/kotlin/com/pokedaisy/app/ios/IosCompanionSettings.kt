@@ -418,6 +418,7 @@ internal class IosCompanionSettings(
     override fun restartGame() = onRestart()
 
     override val lastBallButton get() = prefs.lastBallButton
+    override val battleCockpitBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_BATTLE_COCKPIT)
     override val lastBallBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_LAST_BALL)
     override fun setLastBallButton(on: Boolean) {
         val ball = playback()?.lastBall

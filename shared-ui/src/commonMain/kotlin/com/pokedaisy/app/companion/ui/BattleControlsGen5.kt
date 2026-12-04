@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -114,6 +115,10 @@ internal fun Gen5BattleControls(
     numbersFoe: MonView? = null,
     /** Hold to preview's card as if move / party slot [previewHeld] were held (screenshot tests). */
     previewHeld: Int? = null,
+    /** BATTLE COCKPIT (a single battle's): the action menu and the moves as [BattleCockpitPage] in Black's plates. */
+    cockpit: Boolean = false,
+    seenFoes: Set<Int> = emptySet(),
+    onSelectFoe: (Int) -> Unit = {},
 ) {
     val busy = rememberBattleInputBusy(battleInput)
     var choosingMon by remember { mutableStateOf(false) }
@@ -131,6 +136,7 @@ internal fun Gen5BattleControls(
         (battleInputState == BATTLE_INPUT_PARTY_OPEN && canSwitch)
     val page = when {
         picking -> Gen5Page.PARTY
+        cockpit && (battleInputState == BATTLE_INPUT_MOVE_SELECT || battleInputState == BATTLE_INPUT_ACTION_SELECT) -> Gen5Page.COCKPIT
         battleInputState == BATTLE_INPUT_MOVE_SELECT -> Gen5Page.MOVES
         battleInputState == BATTLE_INPUT_ACTION_SELECT && choosingMove -> Gen5Page.MOVES
         battleInputState == BATTLE_INPUT_ACTION_SELECT && oneTapMoves -> Gen5Page.ONE_TAP
@@ -210,6 +216,13 @@ internal fun Gen5BattleControls(
                         PartyBalls(g, party, centreY = 126f, small = false)
                         BackDisc(g, enabled, pressesGame = cancel == null) { cancel?.invoke() ?: battleInput?.back() }
                     }
+                    Gen5Page.COCKPIT -> BattleCockpitPage(
+                        activeMon, numbersFoe, battleInput, battleInputState, busy, showHints, battleInfo, CockpitLook.GEN5,
+                        foeParty, seenFoes, onSelectFoe,
+                        onPokemon = if (canSwitch && !menuOnCompanion) ({ choosingMon = true }) else null,
+                        onShowInfo = onShowInfo, previewHeld = previewHeld,
+                        modifier = Modifier.fillMaxSize().background(Gen5Dock).padding(8.dp),
+                    )
                     Gen5Page.PARTY -> Gen5PartyPicker(
                         g, party, foe, active, battleInput, busy, showHints,
                         onBack = { if (battleInputState == BATTLE_INPUT_PARTY_OPEN) battleInput?.back() else choosingMon = false },
@@ -244,7 +257,7 @@ internal fun Gen5BattleControls(
 /** The dark strip the tab bar sits on under GEN 5's edge-to-edge screen (CompanionScreen): the party screen's band. */
 internal val Gen5Dock = Color(0xFF181818)
 
-private enum class Gen5Page { ACTIONS, ONE_TAP, MOVES, PARTY, WAIT, BACK }
+private enum class Gen5Page { ACTIONS, ONE_TAP, MOVES, COCKPIT, PARTY, WAIT, BACK }
 
 // ---- Geometry -----------------------------------------------------------------------------------------------------
 
@@ -1298,6 +1311,7 @@ internal enum class Gen5Word(internal val top: Color, internal val bottom: Color
     FIGHT(Color(0xFFFBA2AA), Color(0xFFF33849)),
     POKEMON(MonColors.top, MonColors.bottom),
     RUN(RunColors.top, RunColors.bottom),
+    BAG(BagColors.top, BagColors.bottom),
     CANCEL(UTurnLight, UTurnBlue),
 }
 

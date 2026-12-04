@@ -265,6 +265,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "ITEM POPUPS" to "item popup obtained got received pickup found item gain toast notice card notification bag new item",
     "LAST BALL" to "last ball throw ball catch quick ball button one tap poke ball pokeball great ultra repeat throw again catching capture",
     "BOSS RETRY" to "boss retry try again redo rematch lost loss black out blackout white out whiteout gym leader trainer battle restart undo",
+    "BATTLE COCKPIT" to "battle cockpit page one page damage numbers plan coach best move threat speed faster slower foe card all in one",
     "UNDO TURN" to "undo turn take back rewind redo misclick mistake wrong move go back previous turn battle",
     "LOW HP BEEP" to "low hp beep beeping alarm sound health red annoying noise mute silence",
     "FIELD POISON" to "field poison overworld walking damage poisoned steps faint hurt outside battle",
@@ -303,7 +304,7 @@ val SETTINGS_GROUPS: List<Pair<String, List<String>>> = listOf(
     "DS" to listOf("DS LAYOUT", "DS TOUCH SCREEN", "DS RESOLUTION", "DS CPU BOOST", "DS CORE"),
     "LOOK" to listOf("CUSTOMIZE", "VIEW", "THEME", "IN GAME", "DARK MODE", "FONT TYPE", "FONT SIZE", "MY LOOK", "MENU BAR", "MENU BAR SIZE", "COMPANION BACKGROUND"),
     "BATTLE" to listOf(
-        "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "ONE-TAP MOVES", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
+        "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "BATTLE COCKPIT", "ONE-TAP MOVES", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
     ),
     "COMPANION" to listOf(BATTLE_PAGE, "SPOILERS", "TAB BAR", "HOME TAB", "MAP OPENS ON", "MAP ITEMS", "CLICK SOUND", "POKéMON PICTURES", "ITEM POPUPS", "TWEAKS"),
     "ACHIEVEMENTS" to listOf("RetroAchievements", "CHALLENGE ICONS", "ACHIEVEMENT POPUPS", "PROGRESS POPUPS", "RAOfflineProxy"),
@@ -318,7 +319,7 @@ const val BATTLE_PAGE = "BATTLE"
 const val QOL_PAGE = "QUALITY OF LIFE"
 val SETTINGS_PAGES: Map<String, List<String>> = mapOf(
     BATTLE_PAGE to listOf(
-        "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "ONE-TAP MOVES", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
+        "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "BATTLE COCKPIT", "ONE-TAP MOVES", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
     ),
     // GAMEPLAY's helpers (the user's call, 2026-11-22: a page of their own, not a long run of switches on HOME). A new
     // helper of that kind goes here.
