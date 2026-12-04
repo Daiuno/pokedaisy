@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.data
 
+import kotlin.concurrent.Volatile
+
 /**
  * Each move's own category (physical, special or status) in a game on pokeemerald-expansion, where the moves split the
  * later games' way rather than by type as in Gen 3. It's read once per game from the ROM's gMovesInfo (the config's
