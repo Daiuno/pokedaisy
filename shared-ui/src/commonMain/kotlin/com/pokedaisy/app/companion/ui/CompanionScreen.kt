@@ -1116,6 +1116,9 @@ fun CompanionScreen(
                                         foeHeading = focusHeading,
                                         onSelectFoe = { if (foeOpens(it, focusSeen)) selectedFoe = if (it == focusShown && selectedFoe != null) null else it },
                                         dexTables = snapshot.pokedex?.tables,
+                                        isDouble = snapshot.isDoubleBattle,
+                                        foesOut = snapshot.battleOpponent,
+                                        asking = if (snapshot.battleActiveBattler == com.pokedaisy.app.companion.data.BATTLE_POS_PLAYER_RIGHT) 1 else 0,
                                     )
                                     // Back only while there are controls to go back to.
                                     else BattleInfoScreen(

@@ -132,8 +132,11 @@ object NdsArt {
         /** The cart is Black's Russian fan translation ([Gen5Text.isRussianBlack]): its text is mapped to Cyrillic, party
          * nicknames too ([Gen5Text.nickname]). */
         val russian: Boolean = false,
+        /** Ability names by id (battle INFO / BATTLE FOCUS); empty where the cart's bank wasn't read. */
+        val abilities: List<String> = emptyList(),
     ) {
         fun species(id: Int) = species.getOrNull(id)?.takeIf { it.isNotBlank() }
+        fun ability(id: Int) = abilities.getOrNull(id)?.trim()?.takeIf { it.isNotEmpty() && id > 0 }
         fun move(id: Int) = moves.getOrNull(id)?.takeIf { it.isNotBlank() }
         fun item(id: Int) = items.getOrNull(id)?.takeIf { it.isNotBlank() }
         /** Item [id]'s bag text (one line, as the bag rewraps it), or null. */
@@ -1510,32 +1513,34 @@ object NdsArt {
     /** The cart's name banks (pret/pokeplatinum's text_banks.h, pret/pokeheartgold's msgdata): species, moves, items,
      * places, types. The item and move texts are the bank before each's names in every cart read so far (pret's
      * item_description / move_description), taken only where the line counts agree with the names'. */
-    private class NameBanks(val msg: String, val species: Int, val moves: Int, val items: Int, val places: Int, val types: Int) {
+    private class NameBanks(
+        val msg: String, val species: Int, val moves: Int, val items: Int, val places: Int, val types: Int, val abilities: Int,
+    ) {
         val itemText get() = items - 1
         val moveText get() = moves - 1
     }
-    private val NAMES_PLATINUM = NameBanks("/msgdata/pl_msg.narc", 412, 647, 392, 433, 624)
-    private val NAMES_DIAMOND = NameBanks("/msgdata/msg.narc", 362, 588, 344, 382, 565)
+    private val NAMES_PLATINUM = NameBanks("/msgdata/pl_msg.narc", 412, 647, 392, 433, 624, 610)
+    private val NAMES_DIAMOND = NameBanks("/msgdata/msg.narc", 362, 588, 344, 382, 565, 552)
     /** Diamond / Pearl's items: ids 0..464. */
     private const val DP_ITEMS = 465
     private const val GRISEOUS_ORB = 112
-    private val NAMES_HEARTGOLD = NameBanks("/a/0/2/7", 237, 750, 222, 279, 735)
+    private val NAMES_HEARTGOLD = NameBanks("/a/0/2/7", 237, 750, 222, 279, 735, 720)
     // The Korean HeartGold / SoulSilver's: renumbered (one species bank, not the Western carts' two, and banks fewer before
     // the rest: 233 species, 743 moves, 220 items, 274 places, 728 types; found by their line counts, read off the carts).
-    private val NAMES_HEARTGOLD_KO = NameBanks("/a/0/2/7", 233, 743, 220, 274, 728)
+    private val NAMES_HEARTGOLD_KO = NameBanks("/a/0/2/7", 233, 743, 220, 274, 728, 715)
     // The Japanese ones: Origin HeartGold's numbering (it's built on the Japanese cart): 232 species, 739 moves, 219 items,
     // 272 places, 724 types.
-    private val NAMES_HEARTGOLD_JA = NameBanks("/a/0/2/7", 232, 739, 219, 272, 724)
+    private val NAMES_HEARTGOLD_JA = NameBanks("/a/0/2/7", 232, 739, 219, 272, 724, 711)
     // Origin HeartGold's (a Japanese HeartGold's archive, renumbered, its banks grown: 232 species and forms, 739 moves,
     // 219 items, 272 places, 724 types).
-    private val NAMES_ORIGIN = NameBanks("/a/0/2/7", 232, 739, 219, 272, 724)
+    private val NAMES_ORIGIN = NameBanks("/a/0/2/7", 232, 739, 219, 272, 724, 711)
     // Black's a/0/0/2 (Gen 5 text, [Gen5Text]): 70 the species as the game prints them (Bulbasaur; 284 is them in
     // capitals), 203 moves, 54 items, 89 places, 199 types.
-    private val NAMES_BLACK = NameBanks("/a/0/0/2", 70, 203, 54, 89, 199)
+    private val NAMES_BLACK = NameBanks("/a/0/0/2", 70, 203, 54, 89, 199, 182)
     // Black 2's and White 2's: the same message archive, renumbered (90 species, 403 moves, 64 items, 109 places, 398 types).
-    private val NAMES_BLACK2 = NameBanks("/a/0/0/2", 90, 403, 64, 109, 398)
+    private val NAMES_BLACK2 = NameBanks("/a/0/0/2", 90, 403, 64, 109, 398, 374)
     // Japanese Black / White's: one bank fewer before the moves (204: 203 is their descriptions there).
-    private val NAMES_BLACK_JA = NameBanks("/a/0/0/2", 70, 204, 54, 89, 199)
+    private val NAMES_BLACK_JA = NameBanks("/a/0/0/2", 70, 204, 54, 89, 199, 182)
     /** Each language's FIGHTING (the type names' line 1), as the games print it. */
     private val FIGHTING = mapOf(
         "FIGHTING" to 'E', "COMBAT" to 'F', "KAMPF" to 'D', "LOTTA" to 'I', "LUCHA" to 'S', "かくとう" to 'J', "격투" to 'K',
@@ -1567,7 +1572,8 @@ object NdsArt {
             return Names(lines(banks.species), moves, items,
                 lines(banks.places), FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E', gen5 = true, bw2 = sequel,
                 itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
-                moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty(), russian = russian)
+                moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty(), russian = russian,
+                abilities = lines(banks.abilities))
         }
         val banks = when {
             code == OriginHeartGold.CODE && OriginHeartGold.matches { off, len -> f.read(off, len) } -> NAMES_ORIGIN
@@ -1583,7 +1589,8 @@ object NdsArt {
         Names(lines(banks.species), moves, items, lines(banks.places),
             FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E',
             itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
-            moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty())
+            moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty(),
+            abilities = lines(banks.abilities))
     }
 
     /**

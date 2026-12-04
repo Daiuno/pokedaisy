@@ -110,4 +110,17 @@ class HeartGoldDecodeTest {
         val ss = read(GameKind.SOULSILVER, "soulsilver", GEN4_SOULSILVER_US)
         assertEquals("Fuchsia City", placeNamesHeartGold[ss.regionMapSectionId])
     }
+
+    // BATTLE FOCUS follows the turn in a double, so the reader has to say whose command the game wants (the heartgold_double
+    // fixtures' READMEs: a trainer's two CATERPIE against CYNDAQUIL and PIKACHU).
+    @Test
+    fun `HeartGold - a double battle, both sides and the one asked`() {
+        val first = read(GameKind.HEARTGOLD, "heartgold_double", GEN4_HEARTGOLD_US)
+        assertEquals(true, first.isDoubleBattle)
+        assertEquals(listOf(155, 10, 25, 10), first.battleMons.map { it.species })   // CYNDAQUIL, CATERPIE, PIKACHU, CATERPIE
+        assertEquals(BATTLE_POS_PLAYER_LEFT, first.battleActiveBattler)
+        val second = read(GameKind.HEARTGOLD, "heartgold_double_second", GEN4_HEARTGOLD_US)
+        assertEquals(listOf(155, 10, 25, 10), second.battleMons.map { it.species })
+        assertEquals(BATTLE_POS_PLAYER_RIGHT, second.battleActiveBattler)
+    }
 }

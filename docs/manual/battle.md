@@ -122,6 +122,8 @@ Turn on `BATTLE FOCUS` in SETTINGS and `INFO` becomes one page that fits the scr
 
 The button at the bottom right turns the page from the foe to your Pokémon and back. The column down the right of the page follows it: on the foe's side it's the trainer's team (balls until you've seen them), on yours it's your whole team, every one showing. Tap one to look at it; the one you're looking at gets the frame. Back sits under the column, so the page gets the whole height. `SUGGESTIONS` and `STATS` aren't on this page; turn `BATTLE FOCUS` off to get them back.
 
+In a double battle the page follows the turn. It opens on the Pokémon the game is asking you about, with its moves graded against the foe you've picked. The column lists the four Pokémon out, yours first and then the foes, each with its HP under it. Tap one of yours to look at it, or tap a foe to make it the target. The button at the bottom right then turns the page from your Pokémon to that foe and back.
+
 In a trainer's double battle the page shows one foe at a time, the one on the left to start with. Both foes that are out show their icon in the column, and only the one you're looking at is framed. Tap the other to look at it, just as it is in the battle; a Pokémon that's out is never `UNSEEN`. Your side shows one of yours, the one on the left until you tap another.
 
 ### Foe IVs

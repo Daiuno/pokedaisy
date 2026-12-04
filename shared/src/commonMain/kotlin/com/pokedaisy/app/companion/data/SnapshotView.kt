@@ -546,11 +546,15 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
             )
         }
 
+        // A DS cart's names are its own text, never the Gen 3 ROM tables PokedexSource reads.
+        fun dsAbilityName(id: Int): String? = if (activeGame.isDsGame) NdsArt.names?.ability(id) else null
+
         // Kept separate from battlePlayer so the normal INFO page doesn't change.
         fun focusCopy(b: BattleMon, mon: MonView): MonView {
             val matchups = typeMatchups(b.type1, b.type2, b.type3)
             return mon.copy(
                 abilityId = b.ability,
+                abilityName = dsAbilityName(b.ability),
                 heldItem = if (b.stats == null) null else if (b.item == 0) "" else itemName(b.item),
                 battleStats = b.stats?.toList(),
                 statStages = b.statStages?.map { it - 6 },
@@ -573,6 +577,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
                 // the player's battlers are worked out where they're shown.
                 moves = moveViews(b.moves, b.pp),
                 abilityId = b.ability,
+                abilityName = dsAbilityName(b.ability),
                 heldItem = if (b.stats == null) null else if (b.item == 0) "" else itemName(b.item),
                 battleStats = b.stats?.toList(),
                 statStages = b.statStages?.map { it - 6 },
