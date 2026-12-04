@@ -65,6 +65,14 @@ The `BATTLE` tab opens on your battle buttons. If you'd rather read about the fi
 
 If you want to skip the `FIGHT` step, turn on `ONE-TAP MOVES` in SETTINGS (the `BATTLE` page, in the `COMPANION` group). Your four moves then sit right on your turn's screen, where `FIGHT` was, with `BAG`, `RUN` and `POKéMON` in a row underneath. One tap picks `FIGHT` and the move together.
 
+Against a single foe, with `BATTLE HINTS` on, this screen also carries the battle's numbers, so you don't need to open `INFO` to plan your turn:
+
+- **A strip over the moves** says who moves first (`YOU MOVE FIRST`, `IT MOVES FIRST` or `SPEED TIE`), how much of your HP the foe's hardest hit takes, and a line of advice: which move to use, how many hits it needs against how many the foe needs on you, or that the foe wins the race and which of your Pokémon would do better.
+- **Each move card** says how the turn would end if you used it: `KO FIRST` (you knock the foe out before it moves), `SAFE` (you live through its hardest hit), `MAY FAINT` (only its high rolls knock you out) or `FAINTS`. It's the same answer "Hold to preview" gives, without holding.
+- **`POKéMON`** shows the icon of a Pokémon in your party that would do better than the one out, when there is one. It's worked out the same way as `SUGGESTIONS`.
+
+On a lower screen the strip keeps only the line of advice, and on the smallest screens it's left out so the cards stay readable. In `GEN 5` the advice sits under the moves in place of the party's balls, and the better Pokémon is named there rather than on `POKéMON`. With `SPOILERS` on, the strip and the cards leave out the foe's Speed and moves, as `INFO` does.
+
 ![ONE-TAP MOVES on: the four move cards fill the top of the screen, BAG, RUN and POKéMON in a row below](shots/companion-battle-onetap.png "ONE-TAP MOVES")
 
 ### LAST BALL

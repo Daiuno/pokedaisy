@@ -224,7 +224,7 @@ fun BattleControlsScreen(
                                 onCancel = if (battleInputState == BATTLE_INPUT_ACTION_SELECT) ({ choosingMove = false }) else null,
                             )
                             if (opened < 1f) ActionButtons(
-                                activeMon, battleInput, busy, showHints, oneTapMoves, numbersFoe = numbersFoe,
+                                activeMon, battleInput, busy, showHints, oneTapMoves, numbersFoe = numbersFoe, party = party, active = active,
                                 // HIDE BATTLE MENU: the game's own FIGHT / POKéMON, so the D-pad, A and B act on what's shown.
                                 onFight = if (movesKnown && !menuOnCompanion) ({ choosingMove = true }) else null,
                                 onPokemon = if (canSwitch && !menuOnCompanion) ({ choosingMon = true }) else null,
@@ -390,6 +390,9 @@ private fun ActionButtons(
     out: Float = 0f,
     /** ONE-TAP MOVES' cards: the single battle's foe for their numbers ([rememberMoveNumbers]). */
     numbersFoe: MonView? = null,
+    /** ONE-TAP MOVES' switch-in pick on POKéMON ([oneTapNumbers]): the party and who's out. */
+    party: List<MonView> = emptyList(),
+    active: List<MonView> = emptyList(),
 ) {
     val enabled = battleInput != null && !busy
     if (gen1Buttons) return Gen1ActionButtons(activeMon, battleInput, enabled, onPokemon, modifier.graphicsLayer { alpha = 1f - out })
@@ -406,34 +409,49 @@ private fun ActionButtons(
         modifier = place.graphicsLayer { translationY = out * size.height * 1.5f },
         enabled = enabled, battleButton = true, highlighted = cursor == 3, contentPadding = side, pressesGame = true, onClick = { battleInput?.selectAction(3) },
     ) { ButtonLabel(tr("RUN"), label, outlined = true) }
-    @Composable fun Pokemon(place: Modifier, label: TextUnit = 30.sp) = PlatinumButton(
+    @Composable fun Pokemon(place: Modifier, label: TextUnit = 30.sp, suggest: MonView? = null) = PlatinumButton(
         fill = HgGreen, frame = HgGreenLow,
         modifier = place.graphicsLayer { translationX = out * size.width * 1.4f },
         enabled = enabled, battleButton = true, highlighted = cursor == 2, contentPadding = side, pressesGame = onPokemon == null,
         onClick = { onPokemon?.invoke() ?: battleInput?.selectAction(2) },
-    ) { ButtonLabel(tr("POKéMON"), label, outlined = true) }
+    ) {
+        // ONE-TAP MOVES: the party's better switch-in rides on the button, its word a step smaller beside it.
+        if (suggest == null) ButtonLabel(tr("POKéMON"), label, outlined = true)
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            MonIcon(suggest, size = 40.dp)
+            ButtonLabel(tr("POKéMON"), label * (if (LocalShortCompanion.current) 0.62f else 0.8f), outlined = true)
+        }
+    }
     if (oneTapMoves) {
         val (damage, best) = rememberMoveNumbers(activeMon?.moves.orEmpty(), activeMon, numbersFoe, showHints)
-        Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val numbers = rememberOneTapNumbers(activeMon, numbersFoe, party, active, showHints)
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+        val strip = stripMode(numbers, maxHeight, LocalShortCompanion.current)
+        // The coach's line alone: the pane's gaps and its buttons' row a little tighter, so the cards keep their room.
+        val tight = strip == StripMode.LINE
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 12.dp)) {
+        // The battle numbers over the moves: who moves first, the foe's hardest hit and the coach's plan.
+        numbers?.let { OneTapStrip(it, strip) }
     // ONE-TAP MOVES: the moves themselves where FIGHT was - a tap opens FIGHT and picks
     // the move in one go (BattleInput.selectMove from the action menu).
-        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (row in 0..1) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 8.dp)) {
+            for (row in 0..1) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 8.dp)) {
                 for (col in 0..1) {
                     val idx = row * 2 + col
                     MoveCard(activeMon?.moves?.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(), compact = true,
-                        damage = damage.getOrNull(idx), best = idx == best)
+                        damage = damage.getOrNull(idx), best = idx == best, outcome = numbers?.outcomes?.getOrNull(idx))
                 }
             }
         }
-            Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth().height(if (tight) 48.dp else 60.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 battleInput?.lastBall?.let { ball -> LastBallButton(ball, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.throwBall() } }
                 battleInput?.undoTurns?.takeIf { it > 0 }?.let { n -> UndoTurnButton(n, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.undoTurn() } }
                 if (hasBag) Bag(Modifier.weight(1f).fillMaxHeight())
                 Run(Modifier.weight(1f).fillMaxHeight())
                 // With LAST BALL's square in the row, POKéMON's word takes a step down to fit.
-                Pokemon(Modifier.weight(1f).fillMaxHeight(), if (battleInput?.lastBall != null) 24.sp else 30.sp)
+                Pokemon(Modifier.weight(1f).fillMaxHeight(), if (battleInput?.lastBall != null) 24.sp else 30.sp, suggest = numbers?.switchTo)
             }
+        }
         }
         return
     }
@@ -713,6 +731,8 @@ internal fun MoveCard(
     /** BATTLE HINTS' numbers: the share of the foe's HP (and hits to faint it) in PWR's place, and the BEST tag. */
     damage: com.pokedaisy.app.companion.data.DamageRange? = null,
     best: Boolean = false,
+    /** ONE-TAP MOVES' turn result ([oneTapNumbers]): a tag by BEST, before PP. */
+    outcome: com.pokedaisy.app.companion.data.TurnOutcome? = null,
 ) {
     val enabled = mv != null && mv.pp > 0 && battleInput != null && !busy
     // Whole-card color keyed by move type (fill stays a constant pale card
@@ -752,6 +772,7 @@ internal fun MoveCard(
                     // A long name (METAL CLAW) steps its size down to fit beside PP rather than being cut.
                     FittedText(mv.name, AppColors.text, tight, maxSize = (32 * k).toInt(), minSize = (20 * k).toInt(), modifier = Modifier.weight(1f).padding(end = 10.dp * k))
                     if (best) { BestMoveTag(); Spacer(Modifier.width(6.dp * k)) }
+                    if (outcome != null) { OutcomeTag(outcome); Spacer(Modifier.width(6.dp * k)) }
                     Text(tr("PP {0}", mv.pp), color = AppColors.text, fontSize = 20.sp * k, style = tight, maxLines = 1)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp * k)) {

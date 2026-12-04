@@ -148,6 +148,8 @@ internal fun Gen5BattleControls(
     val dark by animateFloatAsState(if (page == Gen5Page.WAIT || page == Gen5Page.BACK) 1f else 0f, tween(240), label = "gen5-dark")
     val partyShown by animateFloatAsState(if (page == Gen5Page.PARTY) 1f else 0f, tween(200), label = "gen5-party")
     var fightLit by remember { mutableStateOf(false) }
+    // ONE-TAP MOVES with BATTLE HINTS: each plate's turn result and the coach's line ([oneTapNumbers]).
+    val oneTap = rememberOneTapNumbers(activeMon, numbersFoe, party, active, showHints)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val g = remember(constraints.maxWidth, constraints.maxHeight, density) {
@@ -185,8 +187,11 @@ internal fun Gen5BattleControls(
                             }
                             PartyBalls(g, party, centreY = 119f, small = false)
                         } else {
-                            MovePlates(g, activeMon, battleInput, busy, showHints, top = 3f, height = 96f, foe = numbersFoe, previewHeld = previewHeld)
-                            PartyBalls(g, party, centreY = 108f, small = false)
+                            MovePlates(g, activeMon, battleInput, busy, showHints, top = 3f, height = 96f, foe = numbersFoe, previewHeld = previewHeld,
+                                outcomes = oneTap?.outcomes.orEmpty())
+                            // The coach's line in the party balls' place (it names the better switch-in when there is one).
+                            val coach = oneTap?.coach
+                            if (coach != null) CoachBand(g, coach, centreY = 108f) else PartyBalls(g, party, centreY = 108f, small = false)
                         }
                         ActionDiscs(
                             g, live, enabled, canSwitch, actionCursor,
@@ -776,6 +781,8 @@ private fun MovePlates(
     foe: MonView? = null,
     /** Hold to preview's card as if plate [previewHeld] were held (the screenshot tests). */
     previewHeld: Int? = null,
+    /** ONE-TAP MOVES' turn results ([oneTapNumbers]), by plate. */
+    outcomes: List<com.pokedaisy.app.companion.data.TurnOutcome?> = emptyList(),
 ) {
     val moves = activeMon?.moves.orEmpty()
     val (damage, best) = rememberMoveNumbers(moves, activeMon, foe, showHints)
@@ -791,7 +798,8 @@ private fun MovePlates(
         val l = g.snap(g.len(1.5f) + col * (plateW + g.len(1.5f)))
         val t = g.snap(g.y(top) + row * rowH)
         MovePlate(g, Rect(l, t, l + g.snap(plateW), t + g.snap(rowH)), moves.getOrNull(i), battleInput, i, busy, showHints, cursor == i,
-            damage = damage.getOrNull(i), best = i == best, hold = Modifier.holdRow(canPreview && moves.getOrNull(i) != null, i, held))
+            damage = damage.getOrNull(i), best = i == best, hold = Modifier.holdRow(canPreview && moves.getOrNull(i) != null, i, held),
+            outcome = outcomes.getOrNull(i))
     }
     // The card over the row of plates away from the held one.
     if (shown != null) Box(Modifier.fillMaxSize().padding(with(LocalDensity.current) { g.len(2f).toDp() })) {
@@ -804,6 +812,8 @@ private fun MovePlates(
 private fun MovePlate(
     g: G5, rect: Rect, mv: MoveView?, battleInput: BattleInput?, index: Int, busy: Boolean, showHints: Boolean, highlighted: Boolean = false,
     damage: com.pokedaisy.app.companion.data.DamageRange? = null, best: Boolean = false, hold: Modifier = Modifier,
+    /** ONE-TAP MOVES' turn result: a tag in the multipliers' place (the share of HP carries the matchup already). */
+    outcome: com.pokedaisy.app.companion.data.TurnOutcome? = null,
 ) {
     val d = g.d
     val usable = mv != null && mv.pp > 0
@@ -845,7 +855,8 @@ private fun MovePlate(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(LocalDensity.current) { (d * 3).toDp() })) {
                     if (damage != null) GbaText(damageWords(damage), PlateText, PlateTextShadow, small, maxLines = 1)
                     else GbaText(tr("PWR {0}", powerLabel(mv.power)), PlateMuted, PlateTextShadow, small)
-                    if (showHints) mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp) }
+                    if (outcome != null) Gen5Tag(outcomeTagWords(outcome), outcomeColor(outcome), small, d, padY = 0f)
+                    else if (showHints) mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp) }
                 }
             }
         }
@@ -877,6 +888,20 @@ private fun g5Metrics(g: G5, k: Float): GbaTextMetrics {
             GbaTextMetrics(u, u.toDp(), fontPx.toSp(), per.toFloat(), fontPx.toDp(), (fontPx * 1.25f).toDp())
         }
     }
+}
+
+/** ONE-TAP MOVES' coach line across the field under the plates, in the band's white words. */
+@Composable
+private fun CoachBand(g: G5, text: String, centreY: Float) {
+    val density = LocalDensity.current
+    val m = g5Metrics(g, 0.75f)
+    val bandH = g.len(14f)
+    Box(
+        Modifier.fillMaxWidth().height(with(density) { bandH.toDp() })
+            .offset { IntOffset(0, (g.y(centreY) - bandH / 2).roundToInt()) }
+            .padding(horizontal = with(density) { g.len(8f).toDp() }),
+        contentAlignment = Alignment.Center,
+    ) { GbaText(text, Color.White, MsgShadow, m, maxLines = 1) }
 }
 
 /** Not your turn: the game's message band along the bottom (dark, a line along its top), the words in white. */
