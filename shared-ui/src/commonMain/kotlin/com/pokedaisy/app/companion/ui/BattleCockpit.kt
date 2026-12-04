@@ -106,7 +106,7 @@ internal fun BattleCockpitPage(
             // The foe's card, and the held move's what-if over it.
             Box(Modifier.fillMaxWidth().height(u * l.foeH)) {
                 if (foe != null) CockpitFoeCard(you, foe, l, showHints, look, m, small, Modifier.fillMaxSize())
-                if (shown != null) MoveWhatIfCard(moves, shown, you!!, foe!!, m, Modifier.fillMaxWidth().align(Alignment.Center))
+                if (shown != null) MoveWhatIfCard(moves, shown, you!!, foe!!, m, Modifier.fillMaxSize())
             }
             CockpitMoves(
                 moves, battleInput, busy, showHints, look, l, damage, best, moveCursor, gridLit, held, numbers, shown,
@@ -269,6 +269,8 @@ private fun CockpitCoach(plan: CoachPlan?, look: CockpitLook, small: GbaTextMetr
 /** [plan] in words: which move, how many hits, and who wins the race. */
 internal fun coachWords(plan: CoachPlan): String {
     val move = plan.move
+    // SPOILERS: who's faster is the foe's Speed, which INFO keeps hidden; the plan says only that it can knock it out.
+    if (Spoilers.hiding && plan.verdict == CoachVerdict.KO_NOW) return tr("{0} can knock it out in one hit.", move)
     return when (plan.verdict) {
         CoachVerdict.KO_NOW -> tr("{0} knocks it out before it can move.", move)
         CoachVerdict.WINS -> if (plan.hits == 1) tr("{0} knocks it out, and it can't beat you first.", move)

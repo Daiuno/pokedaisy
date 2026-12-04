@@ -811,7 +811,8 @@ open class CompanionScreenshotTest {
     @Test fun battleCockpit() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, cockpit = true, undo = 2)
     @Test fun battleCockpitHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, cockpit = true, previewHeld = 1)
     @Test fun battleCockpitHintsOff() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, cockpit = true, hints = false)
-    @Test fun battleCockpitNarrow() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, cockpit = true, paneWidth = 330.dp)
+    @Test fun battleCockpitNarrow() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, cockpit = true, paneWidth = 280.dp)
+    @Test fun battleCockpitNarrowGen5() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, cockpit = true, paneWidth = 280.dp)
     @Test fun battleCockpitGen5() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, cockpit = true, undo = 1)
     @Test fun battleCockpitDouble() = snapshot {
         AppTheme {
