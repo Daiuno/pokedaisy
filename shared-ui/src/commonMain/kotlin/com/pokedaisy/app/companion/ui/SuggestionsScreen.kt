@@ -103,7 +103,7 @@ fun SuggestionsScreen(
                 FoeLine(foe, foeHeading.substringAfter(" · ", ""), m, small)
                 Separator(m, Modifier.fillMaxWidth().padding(vertical = m.u * 2))
             }
-            val ranked = remember(party, foe) { rankSuggestions(party, foe) }
+            val ranked = remember(party, foe, active) { rankSuggestions(party, foe, active) }
             if (ranked.isEmpty()) {
                 EmptyNote { GbaText(tr("NO USABLE DAMAGING MOVES IN YOUR PARTY"), OptionColors.muted, OptionColors.mutedShadow, small, maxLines = 2) }
                 return@Column
@@ -240,9 +240,10 @@ internal fun isOut(mon: MonView, active: List<MonView>) = active.any {
     else it.species == mon.species && it.level == mon.level && it.maxHp == mon.maxHp
 }
 
-/** The best Pokémon to switch to against [foe] - SUGGESTIONS' top pick that isn't already out - or null. */
+/** The best Pokémon against [foe] - SUGGESTIONS' top pick - or null: the one already out when staying in beats every
+ *  switch (the party screens tag it BEST then, not a Pokémon on the bench). */
 internal fun recommendedSwitch(party: List<MonView>, foe: MonView?, active: List<MonView>): MonView? =
-    foe?.let { f -> rankSuggestions(party, f).firstOrNull { !isOut(it.mon, active) && !it.mon.isEgg }?.mon }
+    foe?.let { f -> rankSuggestions(party, f, active).firstOrNull { !it.mon.isEgg }?.mon }
 
 private data class Suggestion(
     val mon: MonView,
@@ -252,6 +253,8 @@ private data class Suggestion(
     val defenseRiskPct: Int,
     /** The switch-in race in real damage ([com.pokedaisy.app.companion.data.switchRank]); null where it can't be worked out. */
     val rank: com.pokedaisy.app.companion.data.SwitchRank? = null,
+    /** Already out: ranked as staying in. */
+    val out: Boolean = false,
 )
 
 /** Ranks living party mons by the switch-in race in real damage ([com.pokedaisy.app.companion.data.switchRank]), and
@@ -260,7 +263,7 @@ private data class Suggestion(
  * favoring a hard-hitting attacker that doesn't just faint to a resisted
  * counter-hit. Mons with no usable damaging move (status-only sets, or every
  * damaging move at 0 PP) are left out - there's nothing to suggest for them. */
-private fun rankSuggestions(party: List<MonView>, foe: MonView): List<Suggestion> {
+private fun rankSuggestions(party: List<MonView>, foe: MonView, active: List<MonView> = emptyList()): List<Suggestion> {
     val foeTypes = foe.types.filter { it.isNotEmpty() }
     return party.mapNotNull { mon ->
         if (mon.hp <= 0) return@mapNotNull null
@@ -270,12 +273,17 @@ private fun rankSuggestions(party: List<MonView>, foe: MonView): List<Suggestion
             ?: return@mapNotNull null
         val pct = matchupPct(best, mon, foeTypes)
         val risk = foeTypes.maxOfOrNull { ft -> defenseRiskFor(mon, ft) } ?: 100
-        Suggestion(mon, best, pct, best.power * pct / 100, risk, com.pokedaisy.app.companion.data.switchRank(mon, foeForPreview(foe)))
+        // The one out ranks as itself in battle (its stats, its stages), staying in: no free hit to take.
+        val battler = active.firstOrNull { isOut(mon, listOf(it)) }
+        val rank = com.pokedaisy.app.companion.data.switchRank(battler ?: mon, foeForPreview(foe), staying = battler != null)
+        Suggestion(mon, best, pct, best.power * pct / 100, risk, rank, out = battler != null)
     }.sortedWith(
         // The real race first (switchRank: damage both ways, the free hit coming in, who's faster); where it can't be
         // worked out (stats unread), the type chart's old score, after every Pokémon it could rank.
         compareByDescending<Suggestion> { it.rank != null }
             .thenByDescending { it.rank }
+            // A tie: stay in rather than switch for nothing.
+            .thenByDescending { it.rank != null && it.out }
             .thenByDescending { it.effectivePower - it.defenseRiskPct },
     )
 }

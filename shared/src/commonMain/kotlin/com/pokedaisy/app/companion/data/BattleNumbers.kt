@@ -176,8 +176,12 @@ data class SwitchRank(val tier: Int, val margin: Int, val hits: Int, val dealtPc
         compareValuesBy(this, other, { it.tier }, { it.margin }, { -it.hits }, { it.dealtPct })
 }
 
-/** [mate]'s [SwitchRank] against [foe]; null where the numbers can't be worked out (stats unread, no damaging move). */
-fun switchRank(mate: MonView, foe: MonView): SwitchRank? {
+/**
+ * [mate]'s [SwitchRank] against [foe]; null where the numbers can't be worked out (stats unread, no damaging move).
+ * [staying]: [mate] is the one already out (at its battle stats and stages): staying in takes no free hit, so it ranks
+ * against the switch-ins on the same race.
+ */
+fun switchRank(mate: MonView, foe: MonView, staying: Boolean = false): SwitchRank? {
     if (mate.hp <= 0 || mate.isEgg) return null
     val battler = asBattler(mate) ?: return null
     val dealt = bestPick(battler, foe)?.second
@@ -188,8 +192,8 @@ fun switchRank(mate: MonView, foe: MonView): SwitchRank? {
     val hits = dealt.hitsMax
     val back = hardestHit(foe, battler)?.second?.takeIf { it.maxPct > 0 }
         ?: return SwitchRank(2, 0, hits, dealt.maxPct)
-    // Its hits on the newcomer at the highest rolls, one of them spent as it comes in.
-    val left = back.hitsMin - 1
+    // Its hits on the newcomer at the highest rolls, one of them spent as it comes in (none for the one staying in).
+    val left = if (staying) back.hitsMin else back.hitsMin - 1
     if (left <= 0) return SwitchRank(0, left, hits, dealt.maxPct)
     val first = when (turnOrder(battler, foe)) {
         TurnOrder.YOU_FIRST -> true

@@ -390,8 +390,8 @@ internal fun PbrBattleControls(
                                     party, Modifier.weight(1f).fillMaxHeight(),
                                     tag = { mon ->
                                         when {
-                                            isOut(mon, active) -> tr("OUT") to Color(0xFF6E7C88)
                                             mon === best -> tr("BEST") to Color(0xFFC9A030)
+                                            isOut(mon, active) -> tr("OUT") to Color(0xFF6E7C88)
                                             else -> null
                                         }
                                     },

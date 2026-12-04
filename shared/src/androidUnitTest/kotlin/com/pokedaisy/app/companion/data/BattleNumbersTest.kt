@@ -173,4 +173,15 @@ class SwitchRankTest {
         // Fainted: never a pick.
         assertNull(switchRank(strong.copy(hp = 0), fireFoe))
     }
+
+    @Test
+    fun `the one out stays in without the free hit`() {
+        val fireFoe = mon(listOf("Fire"), listOf(100, 100, 100, 100, 100), moves = listOf(tackle))
+        // 15 HP: a switch-in would faint to the hit it takes coming in, but staying in it hits first.
+        val weak = mon(listOf("Normal"), listOf(100, 100, 120, 100, 100), hp = 15, moves = listOf(tackle))
+        assertEquals(0, switchRank(weak, fireFoe)!!.tier)
+        val stay = switchRank(weak, fireFoe, staying = true)!!
+        assertEquals(true, stay > switchRank(weak, fireFoe)!!)
+        assertEquals(true, stay.tier >= 1)
+    }
 }

@@ -145,7 +145,7 @@ Tap the framed slot again to go back to following the battle.
 
 Tap `SUGGESTIONS` for a ranking of your whole party against the foe. At the top is a `VS` line with the foe's level, types and HP. Below are the three best picks, marked `1ST`, `2ND` and `3RD`. Each shows the Pokémon's card (with `OUT` on the one already in battle) next to its best move and that move's verdict.
 
-The ranking plays out each Pokémon against this foe as a race in real damage: how many hits it needs to knock the foe out, how many the foe's best move needs on it, counting the free hit it takes as it comes in, and who moves first. The ones that win the race come first, then the close calls, then the ones that lose, and last any that would faint as they come in. When the foe's moves aren't known (with `SPOILERS` on, or before they're read), it goes by how fast each one knocks the foe out. Where a Pokémon's stats can't be read, the ranking falls back to how hard its best move hits and how badly the foe's types could hit back. Tap another of the trainer's Pokémon in the bottom bar and the list re-ranks against that one, which is handy for planning your next switch.
+The ranking plays out each Pokémon against this foe as a race in real damage: how many hits it needs to knock the foe out, how many the foe's best move needs on it, counting the free hit it takes as it comes in, and who moves first. The ones that win the race come first, then the close calls, then the ones that lose, and last any that would faint as they come in. The Pokémon already out is in the race too, without that free hit: when staying in beats every switch, it's the one tagged `BEST`. When the foe's moves aren't known (with `SPOILERS` on, or before they're read), it goes by how fast each one knocks the foe out. Where a Pokémon's stats can't be read, the ranking falls back to how hard its best move hits and how badly the foe's types could hit back. Tap another of the trainer's Pokémon in the bottom bar and the list re-ranks against that one, which is handy for planning your next switch.
 
 Against a single foe, with `BATTLE HINTS` on, each pick's move is the one its move screen would tag `BEST`, with the same numbers as `INFO`: the share of the foe's HP it takes and the hits it needs (`11-16% 2HKO`). The one out uses its battle stats and stat changes; the others use their summary stats.
 
@@ -153,7 +153,7 @@ Against a single foe, with `BATTLE HINTS` on, each pick's move is the one its mo
 
 ## Switching during a battle
 
-`POKéMON` opens your party with the game's own party slots, filling the tab, and "Choose a POKéMON." with a `CANCEL` button below. The cursor starts on SUGGESTIONS' top pick, tagged `BEST`; the Pokémon already in battle is tagged `OUT`.
+`POKéMON` opens your party with the game's own party slots, filling the tab, and "Choose a POKéMON." with a `CANCEL` button below. The cursor starts on SUGGESTIONS' top pick, tagged `BEST`; the Pokémon already in battle is tagged `OUT`, or `BEST` when staying in is the better choice.
 
 Tap a Pokémon to send it in. PokeDaisy works the game's party menu for you, and the top screen holds still while it does, so you don't watch the menus flash by. A fainted Pokémon, an egg or the one already out can't be picked.
 
