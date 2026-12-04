@@ -114,6 +114,11 @@ fun BattleControlsScreen(
     singleBattle: Boolean = false,
     /** Hold to preview's card as if move / party slot [previewHeld] were held (screenshot tests can't hold a finger). */
     previewHeld: Int? = null,
+    /** BATTLE COCKPIT (SETTINGS): the action menu as one page with the foe, the moves' numbers and a plan ([BattleCockpitPage]). */
+    cockpit: Boolean = false,
+    /** The FOE TEAM's members seen so far (BATTLE COCKPIT's strip shows the rest as balls), and a tap on one. */
+    seenFoes: Set<Int> = emptySet(),
+    onSelectFoe: (Int) -> Unit = {},
 ) {
     // Battle Revolution: the game's own glass menu, whatever BATTLE STYLE says (it has no DS touch screen to follow).
     if (com.pokedaisy.app.companion.data.battleRevolution) {
@@ -124,8 +129,11 @@ fun BattleControlsScreen(
             activeMon, battleInput, battleInputState, party, modifier, showHints,
             onShowInfo, onShowSuggestions, foeParty, foe, active, oneTapMoves, battleInfo, ranAway,
             numbersFoe = foe.takeIf { singleBattle }, previewHeld = previewHeld,
+            cockpit = cockpit && singleBattle, seenFoes = seenFoes, onSelectFoe = onSelectFoe,
         )
     }
+    // BATTLE COCKPIT: a single battle's, never on the Game Boy (no numbers there; its own menus).
+    val cockpitOn = cockpit && singleBattle && !gen1Buttons
     // battleInput.busy flips the instant a tap queues a synthetic press
     // sequence and back once the game has actually caught up (see
     // BattleInputController) - polled rather than read directly since it's a
@@ -157,7 +165,7 @@ fun BattleControlsScreen(
             // matches the in-game reference, where these strips never
             // disappear while the battle menu is up. The foe's only in a
             // trainer battle, mirrored: its first Pokémon at the right edge.
-            if (!picking) Row(
+            if (!picking && !cockpitOn) Row(
                 modifier = Modifier.fillMaxWidth().height(34.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -168,11 +176,11 @@ fun BattleControlsScreen(
                 // A wild battle has no foe balls there: a shiny foe's plate takes the spot.
                 else if (foe?.shiny == true) ShinyPlate()
             }
-            if (!picking) Spacer(Modifier.height(6.dp))
+            if (!picking && !cockpitOn) Spacer(Modifier.height(6.dp))
             // INFO / SUGGESTIONS centred above FIGHT, in every state but the
             // POKéMON pane: not part of the in-game menu, they only open their
             // own panes (no synthetic input), so they never wait on `busy`.
-            if (!picking && battleInfo) Row(
+            if (!picking && battleInfo && !cockpitOn) Row(
                 modifier = Modifier.fillMaxWidth().height(40.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
@@ -187,7 +195,7 @@ fun BattleControlsScreen(
                     onClick = onShowSuggestions,
                 ) { ButtonLabel(tr("SUGGESTIONS"), 22.sp) }
             }
-            if (!picking && battleInfo) Spacer(Modifier.height(8.dp))
+            if (!picking && battleInfo && !cockpitOn) Spacer(Modifier.height(8.dp))
             AnimatedContent(
                 // The action menu and the moves are one pane: the buttons slide away over the moves (below).
                 targetState = if (battleInputState == BATTLE_INPUT_MOVE_SELECT) BATTLE_INPUT_ACTION_SELECT else battleInputState,
@@ -202,6 +210,13 @@ fun BattleControlsScreen(
                 when (state) {
                     BATTLE_INPUT_ACTION_SELECT -> if (choosingMon) {
                         PartyPicker(party, foe, active, battleInput, busy, showHints, onBack = { choosingMon = false }, previewHeld = previewHeld, numbersFoe = numbersFoe)
+                    } else if (cockpitOn) {
+                        BattleCockpitPage(
+                            activeMon, numbersFoe, battleInput, battleInputState, busy, showHints, battleInfo, CockpitLook.GEN4,
+                            foeParty, seenFoes, onSelectFoe,
+                            onPokemon = if (canSwitch && !menuOnCompanion) ({ choosingMon = true }) else null,
+                            onShowInfo = onShowInfo, previewHeld = previewHeld,
+                        )
                     } else {
                         // FIGHT: the buttons leave by the nearest edge and the moves are there underneath. The game's own
                         // FIGHT (a real button) opens them the same way.
@@ -512,7 +527,7 @@ private fun ActionButtons(
 
 /** LAST BALL's button: [ball]'s own icon on a white face, how many are left in its corner. Throws it without the bag. */
 @Composable
-private fun LastBallButton(ball: com.pokedaisy.app.companion.data.ItemView, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun LastBallButton(ball: com.pokedaisy.app.companion.data.ItemView, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val label = tr("LAST BALL")
     PlatinumButton(
         fill = LastBallFace, frame = LastBallFrame,
@@ -1091,12 +1106,12 @@ private val HG_PX = 1.5.dp
 private val HgOutline = Color(0xFF414141)
 private val HgRed = Color(0xFFEB3838)
 private val HgRedLow = Color(0xFF8A4141)
-private val HgOrange = Color(0xFFE39A28)
-private val HgOrangeLow = Color(0xFF8A6938)
-private val HgBlue = Color(0xFF2892CB)
-private val HgBlueLow = Color(0xFF415971)
-private val HgGreen = Color(0xFF59B228)
-private val HgGreenLow = Color(0xFF517141)
+internal val HgOrange = Color(0xFFE39A28)
+internal val HgOrangeLow = Color(0xFF8A6938)
+internal val HgBlue = Color(0xFF2892CB)
+internal val HgBlueLow = Color(0xFF415971)
+internal val HgGreen = Color(0xFF59B228)
+internal val HgGreenLow = Color(0xFF517141)
 private const val HG_WIDTH = 256f
 private const val HG_HEIGHT = 160f
 private const val HG_MAX_WIDEN = 1.3f

@@ -515,6 +515,12 @@ class Prefs(
         get() = p.getBoolean("one_tap_moves", false)
         set(v) = p.edit().putBoolean("one_tap_moves", v).apply()
 
+    /** BATTLE COCKPIT: the BATTLE tab's buttons page becomes one page with the foe, the moves' numbers, a plan and
+     * the keys (BattleCockpit.kt). Off by default: off, the tab is as before. */
+    var battleCockpit: Boolean
+        get() = p.getBoolean("battle_cockpit", false)
+        set(v) = p.edit().putBoolean("battle_cockpit", v).apply()
+
     /** BATTLE STYLE: the battle controls' look, a [com.pokedaisy.app.companion.BattleStyle] id (0 = GEN 4, the old one). */
     var battleStyle: Int
         get() = if (defaults.battleStyleNames) com.pokedaisy.app.companion.BattleStyle.entries

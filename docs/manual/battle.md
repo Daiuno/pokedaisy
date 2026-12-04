@@ -67,6 +67,22 @@ If you want to skip the `FIGHT` step, turn on `ONE-TAP MOVES` in SETTINGS (the `
 
 ![ONE-TAP MOVES on: the four move cards fill the top of the screen, BAG, RUN and POKéMON in a row below](shots/companion-battle-onetap.png "ONE-TAP MOVES")
 
+### BATTLE COCKPIT
+
+`BATTLE COCKPIT` in SETTINGS (the `BATTLE` page, in the `COMPANION` group) puts your whole turn on one page, so you can decide without opening anything. It's off until you turn it on, and the `BATTLE` tab stays as it was while it's off. From the top:
+
+- **The foe's card**: its picture, name, types and level, its HP bar, and `FASTER` or `SLOWER` for who moves first. Under it, one line with its Speed against yours and its best hit on you, for example "SPEED 18 VS YOUR 27  ITS BEST HIT ON YOU 46-54% 2HKO".
+- **Your four moves** as buttons: the name, `BEST` on the one to pick, its type and PP, how well it hits, the share of the foe's HP it takes and how many hits that is, with a bar of that HP along its foot. Tap a move to use it at once. Hold one to see what that turn would bring, shown over the foe's card while the other moves dim (see [Hold to preview](#hold-to-preview)).
+- **A plan** in one line, for example "CINDER SPIT wins: 2 hits, it needs 3 on you." When the foe wins the race, it says so and suggests a switch.
+- **The keys**: `BAG`, `RUN` and `POKéMON`, with `LAST BALL` and `UNDO TURN` in front of them when they're on.
+- **The FOE TEAM** of a trainer, a ball for each one you haven't seen yet (tap one you have to read about it), and `INFO` for the whole matchup.
+
+The page fits itself to your screen. On a wide companion the moves are a 2 by 2, like the game. On a tall one (a phone held upright with the companion pulled up, a side panel) they go one a row, and a narrow side panel keeps just each move's name, damage and PP. Where the room runs short, the plan goes first, then the FOE TEAM, then the foe's picture, so nothing has to scroll.
+
+With `BATTLE HINTS` off the page shows only the facts: the foe's HP, types, level, and your moves' type, power and PP. With `BATTLE STYLE` on `GEN 5`, the moves are its dark plates edged in their type's colour and the keys its dark plates with coloured words. With `HIDE BATTLE MENU` on, the game's cursor on `FIGHT` frames your moves, and on the others lights their key.
+
+In a double battle the page only shows: both foes' cards side by side, your moves with what each does to the left and the right foe, and which move to use on which. Its keys are greyed, and it reminds you that in a double battle you pick in the game's own menu.
+
 ### LAST BALL
 
 In a wild battle, a small white button with a ball on it sits at the corner of your turn's screen, by `FIGHT` (with `ONE-TAP MOVES` on, at the start of the row underneath). It shows the ball you threw last and how many you have left. Tap it and that ball is thrown at once, without opening the bag: the game plays its own throw, shakes and catch. If you're out of that kind, it shows the first ball in your bag instead.

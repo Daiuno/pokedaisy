@@ -101,6 +101,8 @@ import com.pokedaisy.app.companion.data.readNativeTelemetry
 import com.pokedaisy.app.companion.data.resetNativeBagCache
 import com.pokedaisy.app.companion.ui.theme.AppTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
@@ -774,7 +776,10 @@ open class CompanionScreenshotTest {
     @Test fun battleControlsUndo() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, undo = 2)
     @Test fun battleGen5Undo() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, undo = 2)
 
-    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5, previewHeld: Int? = null, undo: Int = 0) = paparazzi.snapshot {
+    private fun gen5Shot(
+        state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5, previewHeld: Int? = null, undo: Int = 0,
+        cockpit: Boolean = false, hints: Boolean = true, menuOnCompanion: Boolean = false, cursor: Int = -1, paneWidth: androidx.compose.ui.unit.Dp? = null,
+    ) = paparazzi.snapshot {
         AppTheme {
             val party = SampleCompanion.snapshot.party
             val input = object : com.pokedaisy.app.companion.BattleInput {
@@ -784,17 +789,35 @@ open class CompanionScreenshotTest {
                 override fun back() {}
                 override val canSwitch = true
                 override val undoTurns = undo
+                override val menuOnCompanion = menuOnCompanion
+                override val menuCursor = cursor
             }
             // Battle stats, so the moves show their numbers against the foe.
             val foe = party[1].copy(battleStats = listOf(30, 60, 40, 60, 60))
             CompanionScreenSize {
-                BattleControlsScreen(
-                    activeMon = party[0].copy(battleStats = listOf(30, 22, 48, 28, 26)).withMovesVs(foe), battleInput = input, battleInputState = state, party = party,
-                    modifier = Modifier.padding(12.dp), foeParty = party.take(3),
-                    style = style, foe = foe, singleBattle = true, previewHeld = previewHeld,
-                    active = listOf(party[0]),
-                )
+                Box(if (paneWidth != null) Modifier.fillMaxHeight().width(paneWidth) else Modifier.fillMaxSize()) {
+                    BattleControlsScreen(
+                        activeMon = party[0].copy(battleStats = listOf(30, 22, 48, 28, 26)).withMovesVs(foe), battleInput = input, battleInputState = state, party = party,
+                        modifier = Modifier.padding(12.dp), foeParty = party.take(3),
+                        style = style, foe = foe, singleBattle = true, previewHeld = previewHeld,
+                        active = listOf(party[0]), cockpit = cockpit, showHints = hints, seenFoes = setOf(1),
+                    )
+                }
             }
+        }
+    }
+
+    // BATTLE COCKPIT: the action menu as one page (BattleCockpit.kt), in each of Layout A's states.
+    @Test fun battleCockpit() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, cockpit = true, undo = 2)
+    @Test fun battleCockpitHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, cockpit = true, previewHeld = 1)
+    @Test fun battleCockpitHintsOff() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, cockpit = true, hints = false)
+    @Test fun battleCockpitNarrow() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, cockpit = true, paneWidth = 330.dp)
+    @Test fun battleCockpitGen5() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, cockpit = true, undo = 1)
+    @Test fun battleCockpitDouble() = snapshot {
+        AppTheme {
+            val party = SampleCompanion.snapshot.party
+            val foes = listOf(party[1], party[0]).map { it.copy(battleStats = listOf(12, 11, 15, 10, 10)) }
+            BattleCockpitDouble(listOf(party[0], party[1]).map { it.copy(battleStats = listOf(30, 22, 48, 28, 26)).withMovesVs(foes) }, foes, showHints = true)
         }
     }
 
