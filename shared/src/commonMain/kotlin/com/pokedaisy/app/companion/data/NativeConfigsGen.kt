@@ -3055,6 +3055,9 @@ val NATIVE_CELIA = NATIVE_FIRERED_REV0.copy(
 //   0x08CD27D8 (the GF header's); gItemsInfo 0x086FBCA8 (0x2C-byte entries: icon +0x24, its palette +0x28).
 // Names / types / moves / chart / map sections: scripts/gen_expansion_tables.py ceruleum.
 val NATIVE_CERULEUM = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x08720074L,
+    movesInfoStride = 0x30,
     itemDescs = ItemDescTable(0x086FBCBCL, 0x2C, -8),
     playerParty = 0x02037748L,
     playerPartyCount = 0x020374E9L,
@@ -3106,6 +3109,9 @@ val NATIVE_CERULEUM = NATIVE_EMERALD.copy(
 // 0x30 lower (the GF header's tables; the chart 0x18), every table equal to the first build's (gen_expansion_tables.py
 // ceruleum_alt). Its cursors and handlers read the same in its own scripted wild battle (`ceruleum_alt_battle`).
 val NATIVE_CERULEUM_ALT = NATIVE_CERULEUM.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x08720044L,
+    movesInfoStride = 0x30,
     itemDescs = ItemDescTable(0x086FBC8CL, 0x2C, -8),
     monIconTable = 0x08748CC0L, // gSpeciesInfo[0].iconSprite
     monIconPaletteIndices = 0x08748CE2L, // gSpeciesInfo[0].iconPalIndex
@@ -3188,6 +3194,9 @@ val NATIVE_CRESTFALL = NativeConfig(
 // gMonIconPaletteTable 0x08E6A420 (tags 0xDAC0..); gItemsInfo 0x0872F6B8 (0x50-byte entries, icon + LZ77 palette
 // at +0x48 / +0x4C). Names / types / moves / chart / map sections: gen_expansion_tables.py dreamstone.
 val NATIVE_DREAMSTONE = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x08759858L,
+    movesInfoStride = 0x30,
     // gItemsInfo: 0x50-byte entries, inline names, the description pointer 8 bytes before.
     itemDescs = ItemDescTable(0x0872F6CCL, 0x50, -8),
     playerParty = 0x02032314L,
@@ -3748,6 +3757,9 @@ val NATIVE_GAIA_V3_2 = NATIVE_FIRERED_REV0.copy(
 //   0x08D7DDE8 (the GF header's); gItemsInfo 0x08778F1C (0x30-byte entries: icon +0x24, its palette +0x28 plain).
 // Names / types / moves / chart / map sections: scripts/gen_expansion_tables.py gen3_evolved.
 val NATIVE_GEN3_EVOLVED = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x087A7850L,
+    movesInfoStride = 0x48,
     itemDescs = ItemDescTable(0x08778F30L, 0x30, -8),
     playerParty = 0x02033664L,
     playerPartyCount = 0x02033654L,
@@ -3802,6 +3814,9 @@ val NATIVE_GEN3_EVOLVED = NATIVE_EMERALD.copy(
 // gBattlerControllerFuncs in its own scripted wild battle (`gen3_evolved_v1_0_17_battle`), where the cursors, gPartyMenu and
 // a written cell + A behaved as in v1.0.22.
 val NATIVE_GEN3_EVOLVED_V1_0_17 = NATIVE_GEN3_EVOLVED.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x087A7368L,
+    movesInfoStride = 0x48,
     itemDescs = ItemDescTable(0x08778A48L, 0x30, -8),
     monIconTable = 0x087CA4B8L, // gSpeciesInfo[0].iconSprite
     monIconPaletteIndices = 0x087CA4DAL, // gSpeciesInfo[0].iconPalIndex
@@ -3820,6 +3835,9 @@ val NATIVE_GEN3_EVOLVED_V1_0_17 = NATIVE_GEN3_EVOLVED.copy(
 // handlers read live in its own scripted wild battle (`gen3_evolved_v1_0_26_battle`), where the cursors, gPartyMenu, a
 // written cell + A and the POKéMON switch behaved as in v1.0.22.
 val NATIVE_GEN3_EVOLVED_V1_0_26 = NATIVE_GEN3_EVOLVED.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x087A7C90L,
+    movesInfoStride = 0x48,
     itemDescs = ItemDescTable(0x08779370L, 0x30, -8),
     monIconTable = 0x087CADC0L, // gSpeciesInfo[0].iconSprite
     monIconPaletteIndices = 0x087CADE2L, // gSpeciesInfo[0].iconPalIndex
@@ -3972,6 +3990,9 @@ val NATIVE_GS_CHRONICLES = NATIVE_FIRERED_REV0.copy(
 // Types use newer expansion ids (Fire = 11), so HnS has its own tables
 // (*Hns.kt, scripts/gen_expansion_tables.py). Touch battle input: not derived.
 val NATIVE_HEART_AND_SOUL = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x087B5C68L,
+    movesInfoStride = 0x44,
     // gItemsInfo: 0x2C-byte entries, the description pointer 8 bytes before the name's.
     itemDescs = ItemDescTable(0x0878EFD4L, 0x2C, -8),
     playerParty = 0x02034764L,
@@ -4057,6 +4078,9 @@ val NATIVE_HEART_AND_SOUL = NATIVE_EMERALD.copy(
 // 0x0886F8F4 (the GF header's), gItemsInfo 0x08899918 (0x2C, icon +0x24). Names / types / moves / chart / map sections:
 // scripts/gen_expansion_tables.py hns_legends.
 val NATIVE_HNS_LEGENDS = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x089B68F4L,
+    movesInfoStride = 0x44,
     itemDescs = ItemDescTable(0x0889992CL, 0x2C, -8),
     playerParty = 0x020002D8L,
     playerPartyCount = 0x020210B8L,
@@ -4209,6 +4233,9 @@ val NATIVE_HNS_LEGENDS_M9_17F = NATIVE_HNS_LEGENDS.copy(
 // The egg is species 1536. Tables: gen_expansion_tables.py imperium.
 //
 val NATIVE_IMPERIUM = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x08704A74L,
+    movesInfoStride = 0x34,
     // gItemsInfo: 0x50-byte entries, inline names, the description pointer 8 bytes before.
     itemDescs = ItemDescTable(0x086C7A78L, 0x50, -8),
     playerParty = 0x020375F8L,
@@ -4348,6 +4375,9 @@ val NATIVE_IMPERIUM = NATIVE_EMERALD.copy(
 // at +9), a 2-column grid here (PokeDaisyActivity.switchAddrsFor).
 //
 val NATIVE_LAZARUS = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x088CFAC8L,
+    movesInfoStride = 0x34,
     // gItemsInfo: 0x50-byte entries, inline names, the description pointer 8 bytes before.
     itemDescs = ItemDescTable(0x0886855CL, 0x50, -8),
     guideTables = GUIDE_TABLES_LAZARUS,
@@ -4972,6 +5002,9 @@ val NATIVE_PISCES = NATIVE_EMERALD.copy(
 // - ROM: gSpeciesInfo 0x08963A94 (0xDC-byte records: the icon at +0x68, its palette index at +0x8A), gItemsInfo 0x0890EA58
 //   (0x30 bytes), gMonIconPaletteTable from its GF ROM header. Tables: gen_expansion_tables.py platinum_emerald.
 val NATIVE_PLATINUM_EMERALD = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x08942264L,
+    movesInfoStride = 0x40,
     itemDescs = ItemDescTable(0x0890EA6CL, 0x30, -8),
     playerParty = 0x02039418L,
     playerPartyCount = 0x02039D78L,
@@ -5601,6 +5634,9 @@ val NATIVE_RECHARGED_YELLOW_V1_9_7 = NATIVE_RECHARGED_YELLOW_V1_9_4.copy(
 //   gItemsInfo 0x0866C608 (0x50-byte entries: icon +0x48 LZ77, its palette +0x4C plain).
 // Names / types / moves / chart / map sections: scripts/gen_expansion_tables.py recordkeepers.
 val NATIVE_RECORDKEEPERS = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x08691390L,
+    movesInfoStride = 0x38,
     itemDescs = ItemDescTable(0x0866C61CL, 0x50, -8),
     playerParty = 0x02029D8CL,
     playerPartyCount = 0x02029B2DL,
@@ -5814,6 +5850,9 @@ val NATIVE_ROWE = NATIVE_EMERALD.copy(
 // HandleInputChooseTarget 0x0805CF85 by code (the move handler's pool; it returns
 // to the move handler on B). gPartyMenu 0x02019964, Emerald's list (DOWN walks it).
 val NATIVE_EMERALD_SEAGLASS = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x086D29E0L,
+    movesInfoStride = 0x38,
     // gItemsInfo: 0x54-byte entries, inline names, the description pointer 8 bytes before.
     itemDescs = ItemDescTable(0x0867E77CL, 0x54, -8),
     guideTables = GUIDE_TABLES_SEAGLASS,
@@ -5902,6 +5941,9 @@ val NATIVE_EMERALD_SEAGLASS = NATIVE_EMERALD.copy(
 // - POKéDEX: POKEDEX_SOULGOLD (Pokedex.kt).
 //
 val NATIVE_SOULGOLD = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x08776778L,
+    movesInfoStride = 0x48,
     // gItemsInfo: 0x2C-byte entries, the description pointer 8 bytes before the name's.
     itemDescs = ItemDescTable(0x087520A0L, 0x2C, -8),
     playerParty = 0x0203901CL,
@@ -6224,6 +6266,9 @@ val NATIVE_TEAM_ROCKET = NATIVE_EMERALD.copy(
 // 0x08964C70 (the GF header's); gItemsInfo 0x088CCC1C (0x2C-byte entries: icon +0x24 smol-compressed, its palette +0x28
 // plain). Names / types / moves / chart / map sections: scripts/gen_expansion_tables.py team_rocket_v3.
 val NATIVE_TEAM_ROCKET_V3 = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x08934E7CL,
+    movesInfoStride = 0x3C,
     itemDescs = ItemDescTable(0x088CCC30L, 0x2C, -8),
     playerParty = 0x020395C8L,
     playerPartyCount = 0x02039369L,
@@ -6285,6 +6330,9 @@ val NATIVE_TEAM_ROCKET_V3 = NATIVE_EMERALD.copy(
 // move / chart / map-section table is v3.0.9's (gen_expansion_tables.py team_rocket_v3_1 checks); trainers +0x12E0, wild
 // headers +0x5048, gAbilitiesInfo +0x4F20 (its RHHEXP block's word), each found by its contents (POKEDEX / GUIDE_TABLES_*_V3_1).
 val NATIVE_TEAM_ROCKET_V3_1 = NATIVE_TEAM_ROCKET_V3.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x08939A4CL,
+    movesInfoStride = 0x3C,
     itemDescs = ItemDescTable(0x088D1800L, 0x2C, -8),
     handleInputChooseAction = 0x0805500DL,
     handleInputChooseMove = 0x08054031L,
@@ -6648,6 +6696,9 @@ val NATIVE_UNBOUND_ES = NATIVE_UNBOUND_WITH_DEX.copy(
 // 0x08CC6488 (the GF header's); gItemsInfo 0x086AF774 (0x2C-byte entries: icon +0x24 smol-compressed, its palette +0x28
 // plain). Names / types / moves / chart / map sections: scripts/gen_expansion_tables.py wishes.
 val NATIVE_WISHES = NATIVE_EMERALD.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+    movesInfoBase = 0x086D00FCL,
+    movesInfoStride = 0x44,
     itemDescs = ItemDescTable(0x086AF788L, 0x2C, -8),
     playerParty = 0x02031EBCL,
     playerPartyCount = 0x02031C5DL,

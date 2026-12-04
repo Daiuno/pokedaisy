@@ -568,6 +568,8 @@ val LEGACY_NATIVE_SAPPHIRE = LEGACY_NATIVE_RUBY.copy(
 // Types use newer expansion ids (Fire = 11), so HnS has its own tables
 // (*Hns.kt, scripts/gen_expansion_tables.py). Touch battle input: not derived.
 val LEGACY_NATIVE_HEART_AND_SOUL = LEGACY_NATIVE_EMERALD.copy(
+    movesInfoBase = 0x087B5C68L,
+    movesInfoStride = 0x44,
     // gItemsInfo: 0x2C-byte entries, the description pointer 8 bytes before the name's.
     itemDescs = ItemDescTable(0x0878EFD4L, 0x2C, -8),
     playerParty = 0x02034764L,
@@ -632,6 +634,8 @@ val LEGACY_NATIVE_HEART_AND_SOUL = LEGACY_NATIVE_EMERALD.copy(
 )
 
 val LEGACY_NATIVE_LAZARUS = LEGACY_NATIVE_EMERALD.copy(
+    movesInfoBase = 0x088CFAC8L,
+    movesInfoStride = 0x34,
     // gItemsInfo: 0x50-byte entries, inline names, the description pointer 8 bytes before.
     itemDescs = ItemDescTable(0x0886855CL, 0x50, -8),
     guideTables = GUIDE_TABLES_LAZARUS,
@@ -681,6 +685,8 @@ val LEGACY_NATIVE_LAZARUS = LEGACY_NATIVE_EMERALD.copy(
 )
 
 val LEGACY_NATIVE_SOULGOLD = LEGACY_NATIVE_EMERALD.copy(
+    movesInfoBase = 0x08776778L,
+    movesInfoStride = 0x48,
     // gItemsInfo: 0x2C-byte entries, the description pointer 8 bytes before the name's.
     itemDescs = ItemDescTable(0x087520A0L, 0x2C, -8),
     playerParty = 0x0203901CL,
@@ -974,6 +980,8 @@ val LEGACY_NATIVE_EMERALD_ROGUE = LEGACY_NATIVE_EMERALD.copy(
 // HandleInputChooseTarget 0x0805CF85 by code (the move handler's pool; it returns
 // to the move handler on B). gPartyMenu 0x02019964, Emerald's list (DOWN walks it).
 val LEGACY_NATIVE_EMERALD_SEAGLASS = LEGACY_NATIVE_EMERALD.copy(
+    movesInfoBase = 0x086D29E0L,
+    movesInfoStride = 0x38,
     // gItemsInfo: 0x54-byte entries, inline names, the description pointer 8 bytes before.
     itemDescs = ItemDescTable(0x0867E77CL, 0x54, -8),
     guideTables = GUIDE_TABLES_SEAGLASS,
@@ -1208,6 +1216,8 @@ val LEGACY_NATIVE_GLAZED = LEGACY_NATIVE_EMERALD.copy(
 )
 
 val LEGACY_NATIVE_IMPERIUM = LEGACY_NATIVE_EMERALD.copy(
+    movesInfoBase = 0x08704A74L,
+    movesInfoStride = 0x34,
     // gItemsInfo: 0x50-byte entries, inline names, the description pointer 8 bytes before.
     itemDescs = ItemDescTable(0x086C7A78L, 0x50, -8),
     playerParty = 0x020375F8L,

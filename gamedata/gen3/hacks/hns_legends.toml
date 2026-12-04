@@ -15,6 +15,9 @@
 # scripts/gen_expansion_tables.py hns_legends.
 [config.hns_legends]
 base = 'emerald'
+# gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+movesInfoBase = 0x089B68F4
+movesInfoStride = 0x44
 itemDescs = { base = 0x0889992C, stride = 0x2C, descOff = -8 }
 playerParty = 0x020002D8
 playerPartyCount = 0x020210B8

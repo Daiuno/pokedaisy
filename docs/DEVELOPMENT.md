@@ -1204,6 +1204,20 @@ SHA1-pinned like the rest of their support. Tests: `HackPokedexTest` (each
 `<game>_dex` fixture's flags vs what the game showed, and every listed entry
 decoding from the user's ROM) and Paparazzi shots of each hack's list / entry.
 
+### Battle numbers on expansion hacks (MoveSplit)
+
+Battle INFO's damage ranges, hit counts and BEST need each move's kind. Gen 3 splits physical / special by type;
+pokeemerald-expansion keeps a category per move in gMovesInfo's type:5 / category:2 / power:9 u16 at +0x0A, the
+field `scripts/gen_expansion_tables.py` takes types and powers from. `NativeConfig.movesInfoBase` /
+`movesInfoStride` (the generator's `moves_base` / `moves_stride`; a game kit may set them too) say where it is;
+`MoveSplit.read` reads the categories once per game from the player's ROM (the Poller, after the move table is chosen)
+and keeps them only when at least 90% of the entries' types and powers match that table, so an inherited config of
+another build turns the numbers off instead of guessing. A game with the table also takes expansion's damage formula
+(`DamageFormula.EXPANSION`: the roll before the same-type bonus and the matchup, each a 4.12 multiplier rounded half
+down; Heart and Soul 2.0.6's `battle_util.c`). Paralysis still quarters Speed: Heart and Soul sets `B_PARALYSIS_SPEED`
+to GEN_3 (a hack picks it, so it isn't the engine's). The CFRU hacks (Unbound, Radical Red) have a split too and
+aren't read yet.
+
 ### Item descriptions (ITEMS tab)
 
 The games' item descriptions aren't bundled (they're the games' own prose; item

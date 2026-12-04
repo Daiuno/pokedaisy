@@ -45,6 +45,9 @@
 #
 [config.soulgold]
 base = 'emerald'
+# gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+movesInfoBase = 0x08776778
+movesInfoStride = 0x48
 # gItemsInfo: 0x2C-byte entries, the description pointer 8 bytes before the name's.
 itemDescs = { base = 0x087520A0, stride = 0x2C, descOff = -8 }
 playerParty = 0x0203901C
