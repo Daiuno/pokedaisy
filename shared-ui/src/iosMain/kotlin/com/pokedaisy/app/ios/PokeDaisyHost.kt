@@ -147,6 +147,7 @@ object PokeDaisyHost {
         started = true
         DsGpuBootGuard.recoverIfArmed()
         IosHosts.install(appFilesDir())
+        com.pokedaisy.app.companion.ui.theme.AnimatedPictures.host = IosAnimatedPictures()
         IosTouchPreferences.changed = touch::releaseKeys
         IosTouchPreferences.install()
         IosAchievements.start()
@@ -398,6 +399,18 @@ object PokeDaisyHost {
                             )
                         })
                     touch.EditorOverlay()
+                    panels.customizeWizard?.let { wizard ->
+                        val snapshot by telemetry.snapshot.collectAsState()
+                        com.pokedaisy.app.companion.ui.CustomizeHost(
+                            wizard = wizard,
+                            snapshot = snapshot,
+                            previewElsewhere = false,
+                            back = panels.customizeBack,
+                            overlays = panels.customizeOverlays,
+                            onClose = { panels.closeCustomize(keep = true) },
+                            overGame = true,
+                        )
+                    }
                 }
             } }
         }
@@ -620,6 +633,7 @@ object PokeDaisyHost {
                     }
                 }
             },
+            onCustomize = { if (game === g) screen?.openCustomize(gamePrefs) },
             onAnswerBattleRetry = { retry ->
                 if (game === g && currentRuntime?.battleRetry?.answer(retry) == true) slots?.loadRetry()
             })

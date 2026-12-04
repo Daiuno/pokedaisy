@@ -1052,7 +1052,7 @@ fun viewRow(changed: () -> Unit): SettingRow {
     // A 3DS game keeps its own smooth look whatever the view: say so where it's up.
     val ownLook = OptionColors.inGame && CompanionSkins.gameSkin.smooth
     return SettingRow(
-        tk("VIEW"), views.current.label,
+        tk("VIEW"), views.current.label, setting = com.pokedaisy.app.companion.SharedSetting.VIEW,
         labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.APP_VIEW),
         subtitle = if (ownLook) "This game keeps its own look (IN GAME)" else "The pixel look, or a smooth modern one",
     ) {
@@ -1068,7 +1068,7 @@ fun viewRow(changed: () -> Unit): SettingRow {
  * either way. [changed] redraws the page.
  */
 fun inGameRow(changed: () -> Unit): SettingRow = SettingRow(
-    tk("IN GAME"), if (CompanionSkins.enabled) tk("GAME COLORS") else tk("MY THEME"),
+    tk("IN GAME"), if (CompanionSkins.enabled) tk("GAME COLORS") else tk("MY THEME"), setting = com.pokedaisy.app.companion.SharedSetting.IN_GAME,
     labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_LOOK),
     subtitle = "The game's colors while you play, or your theme",
 ) { CompanionSkins.change(!CompanionSkins.enabled); changed() }

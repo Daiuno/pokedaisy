@@ -173,7 +173,33 @@ internal class IosGameScreen(
     val back = CompanionBack()
     private val overlayBack = CompanionBack()
     private val overlayKeys = CompanionKeys()
-    enum class Overlay { FIELD_HUD, BATTLE, BATTLE_RETRY, COOP }
+    enum class Overlay { FIELD_HUD, BATTLE, BATTLE_RETRY, COOP, CUSTOMIZE }
+    var customizeWizard by mutableStateOf<CustomizeWizard?>(null)
+        private set
+    val customizeBack = CompanionBack()
+    val customizeOverlays = OverlayStack()
+
+    fun openCustomize(targetPrefs: com.pokedaisy.app.Prefs = prefs) {
+        if (closed || customizeWizard != null) return
+        quickMenu.close()
+        if (state.side.windowOpen) state.hide()
+        touch.releaseKeys()
+        game?.uiPaused = true
+        val wizard = CustomizeWizard(WizardStep.forPlace(inGame = true), targetPrefs, inGame = true)
+        customizeWizard = wizard
+        CustomizeLive.begin(wizard)
+        captureOverlay(Overlay.CUSTOMIZE, true)
+    }
+
+    fun closeCustomize(keep: Boolean = true) {
+        val wizard = customizeWizard ?: return
+        customizeWizard = null
+        if (keep) wizard.keep()
+        CustomizeLive.end()
+        captureOverlay(Overlay.CUSTOMIZE, false)
+        game?.uiPaused = false
+        touch.releaseKeys()
+    }
     var coopKey: (MenuKey) -> Boolean = { false }
     private var coopTouchKeys = 0
     private val capturedOverlays = mutableSetOf<Overlay>()
@@ -704,6 +730,7 @@ internal class IosGameScreen(
                             DsTouchPane(
                                 showCompanion = prefs.dsBottomCompanion,
                                 onSwitch = { prefs.dsBottomCompanion = it },
+                                switchShown = prefs.companionTab,
                                 companion = panelContent,
                                 screen = { mod ->
                                     NdsBottomScreen(
@@ -852,6 +879,12 @@ internal class IosGameScreen(
             }
             return
         }
+        if (Overlay.CUSTOMIZE in capturedOverlays) {
+            if (!repeat && key == MenuKey.B) {
+                if (!customizeOverlays.dismissTop() && !customizeBack.back()) closeCustomize(keep = true)
+            }
+            return
+        }
         if (Overlay.COOP in capturedOverlays && coopKey(key)) return
         if (quickMenu.open) { quickMenu.key(key); return }
         if (overlayCaptured) {
@@ -872,6 +905,7 @@ internal class IosGameScreen(
     }
 
     fun close() {
+        closeCustomize(keep = true)
         closed = true
         if (nds) releaseNdsTouch()
         dsShots.reset()

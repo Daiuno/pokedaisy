@@ -644,26 +644,7 @@ class SettingsActivity : ComponentActivity() {
                 )
             }
 
-            themeNaming?.let { id ->
-                val now = com.pokedaisy.app.companion.ui.theme.ThemeFiles.draft(id)?.name ?: ""
-                com.pokedaisy.app.companion.ui.LookNameDialog(tk("THEME NAME"), now, m, small, onDismiss = { themeNaming = null }) { name ->
-                    themeNaming = null
-                    val d = com.pokedaisy.app.companion.ui.theme.ThemeFiles.draft(id)
-                    val clean = com.pokedaisy.app.companion.ui.theme.ThemeDraft.cleanName(name)
-                    if (d != null && clean != null) runCatching { com.pokedaisy.app.companion.ui.theme.ThemeFiles.update(id, d.copy(name = clean)) }
-                    revision++
-                }
-            }
-            lookNotice?.let { (title, message) ->
-                OptionConfirm(title, message, tk("OK"), m, onConfirm = { lookNotice = null }, onDismiss = { lookNotice = null }, cancelLabel = null)
-            }
-            lookRemoving?.let { (title, label, action) ->
-                OptionConfirm(
-                    title = title, message = label, confirmLabel = tk("REMOVE"), m = m,
-                    onDismiss = { lookRemoving = null },
-                    onConfirm = { lookRemoving = null; action(); revision++ },
-                )
-            }
+            com.pokedaisy.app.companion.ui.MyLookOverlays(myLook, m, small)
             removingOverlay?.let { (id, label) ->
                 OptionConfirm(
                     title = tk("REMOVE OVERLAY?"),
@@ -840,22 +821,34 @@ class SettingsActivity : ComponentActivity() {
     /** DISPLAY OPTIONS: what's around the game (the status bar, the shaders, an overlay) and an upright phone's companion. */
     // ---- MY LOOK ----------------------------------------------------------
 
-    /** MY LOOK's notice (title, message): what was added, or why not. */
-    private var lookNotice by mutableStateOf<Pair<String, String>?>(null)
-    /** MY LOOK's REMOVE confirm: its title, the thing's name, what removing does. */
-    private var lookRemoving by mutableStateOf<Triple<String, String, () -> Unit>?>(null)
+    private val myLook = com.pokedaisy.app.companion.ui.MyLookState { revision++ }
     /** Which picture CHOOSE A PICTURE is picking: a slot of the player's own (theme null) or of an added theme's. */
     private var lookPictureFor: Pair<Int?, LookSlot> = null to LookSlot.APP
     /** The theme whose font ADD A FONT is for (from the theme's page), or null. */
     private var lookFontForTheme: Int? = null
-    /** The theme being edited (Screen.THEME_EDIT), and the one whose name is being typed. */
-    private var editingTheme by mutableStateOf<Int?>(null)
-    private var themeNaming by mutableStateOf<Int?>(null)
     private var exportingTheme: Int? = null
     private val pickLookPicture = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { importLookPicture(it, lookPictureFor) } }
     private val exportLookTheme = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> uri?.let(::exportTheme) }
     private val pickLookTheme = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::importLookTheme) }
     private val pickLookFont = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::importLookFont) }
+
+    private val myLookHost = object : com.pokedaisy.app.companion.ui.MyLookHost {
+        override fun pickPicture(slot: LookSlot, themeId: Int?) {
+            lookPictureFor = themeId to slot
+            pickLookPicture.launch(arrayOf("image/*"))
+        }
+        override fun pickTheme() {
+            pickLookTheme.launch(arrayOf("application/zip", "application/json", "text/*", "application/octet-stream"))
+        }
+        override fun pickFont(themeId: Int?) {
+            lookFontForTheme = themeId
+            pickLookFont.launch(arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/octet-stream"))
+        }
+        override fun exportTheme(themeId: Int, suggestedName: String) {
+            exportingTheme = themeId
+            exportLookTheme.launch(suggestedName)
+        }
+    }
 
     /** A picked file's name (never trusted for what it is: the bytes say that). */
     private fun pickedName(uri: Uri): String = runCatching {
@@ -864,13 +857,12 @@ class SettingsActivity : ComponentActivity() {
         }
     }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: ""
 
-    /** Reads a picked file off the UI thread, hands it to [keep] there, and puts up [done]'s notice or why not ([failTitle]). */
+    /** Reads a picked file off the UI thread, hands it to [keep] there, and reports failure on [myLook]. */
     private fun <T> importLook(read: () -> T, keep: (T) -> Unit, failTitle: String) {
         Thread {
             val read = runCatching(read)
             runOnUiThread {
-                read.mapCatching(keep).onFailure { lookNotice = failTitle to lookReason(it) }
-                revision++
+                read.onSuccess(keep).onFailure { myLook.onError(failTitle, it) }
             }
         }.start()
     }
@@ -878,16 +870,7 @@ class SettingsActivity : ComponentActivity() {
     /** CHOOSE A PICTURE: a still picture scaled to the screen's longer side (2560 px at most), or a moving GIF / WebP as it is. */
     private fun importLookPicture(uri: Uri, target: Pair<Int?, LookSlot>) = importLook({ LookPictures.pick(this, uri) }, { p ->
         val (theme, slot) = target
-        if (theme != null) {
-            com.pokedaisy.app.companion.ui.theme.ThemeFiles.setPicture(theme, slot, p.bytes, p.animated)
-        } else {
-            com.pokedaisy.app.companion.ui.theme.CustomLook.setPicture(slot, p.bytes, p.animated)
-            lookNotice = tk("PICTURE SET") to when (slot) {
-                LookSlot.COMPANION -> tr("It's behind the companion now.")
-                LookSlot.APP -> tr("It's behind the app's pages now.")
-                LookSlot.LEFT_BAR, LookSlot.RIGHT_BAR -> tr("It's beside the game now, when the game doesn't fill the screen.")
-            }
-        }
+        myLook.onPicturePicked(slot, theme, p.bytes, p.animated)
     }, tk("NOT A PICTURE"))
 
     /** EXPORT: the theme being exported as a pack (.zip) where the player saved it. */
@@ -896,245 +879,31 @@ class SettingsActivity : ComponentActivity() {
         importLook({
             val files = com.pokedaisy.app.companion.ui.theme.ThemeFiles.export(id)
             contentResolver.openOutputStream(uri)?.use { ThemePackFiles.write(files, it) } ?: throw com.pokedaisy.app.companion.ui.theme.LookImportError("That file couldn't be written")
-        }, { lookNotice = tk("THEME SAVED") to tr("Share the file with others: ADD A THEME takes it, with its font and pictures.") }, tk("NOT SAVED"))
+        }, { myLook.onThemeExported() }, tk("NOT SAVED"))
     }
 
     /** ADD A THEME: a theme file (.json, docs/manual/screen.md's format) or a theme pack (.zip), worn at once. */
     private fun importLookTheme(uri: Uri) = importLook({ ThemePackFiles.prepare(this, ThemePackFiles.read(this, uri)) }, { files ->
-        val theme = com.pokedaisy.app.companion.ui.theme.ThemeFiles.import(files)
-        com.pokedaisy.app.companion.ui.theme.pickTheme(theme)
-        lookNotice = tk("THEME ADDED") to tr("{0} is on. Pick it again any time under THEME.", theme.label)
+        myLook.onThemeImported(files)
     }, tk("NOT A THEME"))
 
     /** ADD A FONT: a TTF / OTF file, worn at once. */
     private fun importLookFont(uri: Uri) = importLook({ pickedName(uri) to LookPictures.read(this, uri, com.pokedaisy.app.companion.ui.theme.LookLimits.FONT_BYTES, "font") }, { (name, bytes) ->
-        val font = com.pokedaisy.app.companion.ui.theme.CustomLook.addFont(name, bytes)
         val theme = lookFontForTheme
         lookFontForTheme = null
-        if (theme != null) com.pokedaisy.app.companion.ui.theme.ThemeFiles.setFont(theme, font)
-        com.pokedaisy.app.companion.ui.theme.AppFonts.wear(font)
-        lookNotice = tk("FONT ADDED") to tr("{0} is on. Pick it again any time under FONT TYPE.", font.label)
+        myLook.onFontImported(name, bytes, theme)
     }, tk("NOT A FONT"))
 
-    private fun lookReason(e: Throwable): String =
-        if (e is com.pokedaisy.app.companion.ui.theme.LookImportError) tr(e.en, e.arg ?: "") else tr("That file couldn't be read.")
-
-    /** MY LOOK's rows: the player's themes (made here or added), the backgrounds, the side bars and the fonts. */
-    private fun myLookRows(): List<SettingRow> {
-        val look = com.pokedaisy.app.companion.ui.theme.CustomLook
-        fun pickPicture(slot: LookSlot, theme: Int? = null) {
-            lookPictureFor = theme to slot
-            pickLookPicture.launch(arrayOf("image/*"))
-        }
-        fun backgroundRow(companion: Boolean): SettingRow {
-            val now = if (companion) look.companionBackground else look.appBackground
-            val slot = if (companion) LookSlot.COMPANION else LookSlot.APP
-            val label = tk(slot.label)
-            return SettingRow(
-                label, tk(now.label),
-                subtitle = if (companion) "Behind the companion's tabs, in a game too" else "Behind the library and settings",
-            ) {
-                val has = look.hasPicture(slot)
-                val options = listOfNotNull(
-                    LookBackground.DEFAULT.label,
-                    LookBackground.PICTURE.label.takeIf { has },
-                    LookBackground.SAME_AS_APP.label.takeIf { companion && look.hasPicture(LookSlot.APP) },
-                    tk("CHOOSE A PICTURE"),
-                    tk("REMOVE PICTURE").takeIf { has },
-                )
-                selector = Selector(label, options, now.label) { l ->
-                    when (l) {
-                        tk("CHOOSE A PICTURE") -> pickPicture(slot)
-                        tk("REMOVE PICTURE") -> lookRemoving = Triple(tk("REMOVE PICTURE?"), tr(label), { look.removePicture(slot) })
-                        else -> LookBackground.entries.firstOrNull { it.label == l }?.let { look.setBackground(companion, it) }
-                    }
-                    revision++
-                }
-            }
-        }
-        fun barRow(slot: LookSlot): SettingRow {
-            val has = look.hasPicture(slot)
-            val label = tk(slot.label)
-            return SettingRow(label, if (has) tk(if (look.own[slot]?.animated == true) "MOVING PICTURE" else "PICTURE") else tk("NONE")) {
-                selector = Selector(label, listOfNotNull(tk("CHOOSE A PICTURE"), tk("REMOVE PICTURE").takeIf { has }), "") { l ->
-                    when (l) {
-                        tk("CHOOSE A PICTURE") -> pickPicture(slot)
-                        tk("REMOVE PICTURE") -> lookRemoving = Triple(tk("REMOVE PICTURE?"), tr(label), { look.removePicture(slot) })
-                    }
-                    revision++
-                }
-            }
-        }
-        val worn = com.pokedaisy.app.companion.ui.theme.AppColors.chosen.id
-        return listOfNotNull(
-            groupTitle(tk("MY THEMES")),
-            SettingRow(tk("CREATE A THEME"), null, subtitle = "Starts from the colors you wear now") {
-                runCatching { com.pokedaisy.app.companion.ui.theme.ThemeFiles.create(com.pokedaisy.app.companion.ui.theme.AppColors.chosen) }
-                    .onSuccess { com.pokedaisy.app.companion.ui.theme.pickTheme(it); editingTheme = it.id; screen = Screen.THEME_EDIT }
-                    .onFailure { lookNotice = tk("NOT ADDED") to lookReason(it) }
-                revision++
-            },
-        ) + look.themes.map { t ->
-            SettingRow(
-                t.label, if (t.id == worn) tk("WORN") else null, opensPage = true,
-                labelIcon = com.pokedaisy.app.companion.ui.themeSwatch(t.label),
-                subtitle = if (com.pokedaisy.app.companion.ui.theme.ThemeFiles.hasFiles(t.id)) "With its own font or pictures" else null,
-            ) { editingTheme = t.id; screen = Screen.THEME_EDIT }
-        } + listOfNotNull(
-            SettingRow(tk("ADD A THEME"), null, subtitle = "A theme file (.zip or .json) someone shared") {
-                pickLookTheme.launch(arrayOf("application/zip", "application/json", "text/*", "application/octet-stream"))
-            },
-            groupTitle(tk("BACKGROUNDS")),
-            backgroundRow(false),
-            backgroundRow(true),
-            groupTitle(tk("SIDE BARS")),
-            sideBarsRow(),
-            barRow(LookSlot.LEFT_BAR),
-            barRow(LookSlot.RIGHT_BAR),
-            groupTitle(tk("FONTS")),
-            SettingRow(tk("ADD A FONT"), null, subtitle = "A TTF or OTF font file") { pickFontFile(null) },
-            SettingRow(tk("REMOVE A FONT"), null, subtitle = tr("{0} added", look.fonts.size)) {
-                selector = Selector(tk("REMOVE A FONT"), look.fonts.map { it.label }, "", font = { com.pokedaisy.app.companion.ui.fontOption(it) }) { l ->
-                    look.fonts.firstOrNull { it.label == l }?.let { f -> lookRemoving = Triple(tk("REMOVE FONT?"), f.label, { look.removeFont(f) }) }
-                }
-            }.takeIf { look.fonts.isNotEmpty() },
-        )
-    }
+    /** MY LOOK's rows: shared with iOS in [com.pokedaisy.app.companion.ui.myLookRows]. */
+    private fun myLookRows(): List<SettingRow> =
+        com.pokedaisy.app.companion.ui.myLookRows(myLook, myLookHost) { screen = Screen.THEME_EDIT }
 
     /** SIDE BARS (MY LOOK and the GAME SCREEN group): DEFAULT, BLACK or the player's pictures. */
-    private fun sideBarsRow(): SettingRow {
-        val look = com.pokedaisy.app.companion.ui.theme.CustomLook
-        val now = look.sideBars
-        return SettingRow(
-            tk("SIDE BARS"), tk(now.label), subtitle = "The black bars beside the game when it doesn't fill the screen", alwaysSubtitle = true,
-            labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SIDE_BARS),
-        ) {
-            selector = Selector(tk("SIDE BARS"), com.pokedaisy.app.companion.ui.theme.SideBars.entries.map { it.label }, now.label) { l ->
-                com.pokedaisy.app.companion.ui.theme.SideBars.entries.firstOrNull { it.label == l }?.let(look::changeSideBars)
-                revision++
-            }
-        }
-    }
+    private fun sideBarsRow(): SettingRow = com.pokedaisy.app.companion.ui.myLookSideBarsRow(myLook)
 
-    private fun pickFontFile(theme: Int?) {
-        lookFontForTheme = theme
-        pickLookFont.launch(arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/octet-stream"))
-    }
-
-    /**
-     * EDIT THEME: an added theme's name, its colour (HUE / SATURATION / LIGHTNESS, or a ready one), how much the windows
-     * take it, a light or dark page, its font and pictures; WEAR IT, EXPORT (a pack with everything in), DELETE. Every
-     * change is kept at once, and the theme is worn while it's edited, so the page shows it.
-     */
-    private fun themeEditRows(): List<SettingRow> {
-        val files = com.pokedaisy.app.companion.ui.theme.ThemeFiles
-        val look = com.pokedaisy.app.companion.ui.theme.CustomLook
-        val id = editingTheme ?: return emptyList()
-        val draft = files.draft(id) ?: return listOf(SettingRow(tk("BACK"), null) { screen = Screen.MY_LOOK })
-        val spec = look.themes.firstOrNull { it.id == id } ?: return emptyList()
-        fun save(d: com.pokedaisy.app.companion.ui.theme.ThemeDraft) {
-            runCatching { files.update(id, d) }.onFailure { lookNotice = tk("NOT SAVED") to lookReason(it) }
-            revision++
-        }
-        val (h, sat, light) = com.pokedaisy.app.companion.ui.theme.hslOf(draft.color)
-        fun colorSlider(label: String, v: Int, range: IntRange, step: Int, set: (Int) -> com.pokedaisy.app.companion.ui.theme.ThemeDraft) =
-            SettingRow(tk(label), "$v", slider = com.pokedaisy.app.companion.ui.SettingSlider(v, range, step) { save(set(it)) }) {}
-        fun pictureRow(slot: LookSlot): SettingRow {
-            val pic = look.themePictures[id]?.get(slot)
-            val label = tk(slot.label)
-            return SettingRow(label, if (pic == null) tk("NONE") else tk(if (pic.animated) "MOVING PICTURE" else "PICTURE")) {
-                val options = listOfNotNull(
-                    tk("CHOOSE A PICTURE"),
-                    tk("USE MY PICTURE").takeIf { look.hasPicture(slot) },
-                    tk("REMOVE PICTURE").takeIf { pic != null },
-                )
-                selector = Selector(label, options, "") { l ->
-                    when (l) {
-                        tk("CHOOSE A PICTURE") -> { lookPictureFor = id to slot; pickLookPicture.launch(arrayOf("image/*")) }
-                        tk("USE MY PICTURE") -> runCatching { files.copyOwnPicture(id, slot) }.onFailure { lookNotice = tk("NOT A PICTURE") to lookReason(it) }
-                        tk("REMOVE PICTURE") -> files.removePicture(id, slot)
-                    }
-                    revision++
-                }
-            }
-        }
-        val font = look.fontNamed(draft.fontFile)
-        val worn = com.pokedaisy.app.companion.ui.theme.AppColors.chosen.id == id
-        val presets = THEME_PRESETS
-        return listOfNotNull(
-            SettingRow(tk("NAME"), draft.name, opensPage = true) { themeNaming = id },
-            groupTitle(tk("COLORS")),
-            SettingRow(
-                tk("COLOR"), com.pokedaisy.app.companion.ui.theme.ThemeDraft.hex(draft.color),
-                labelIcon = com.pokedaisy.app.companion.ui.themeSwatch(spec.label),
-                subtitle = "A ready color, or set it below",
-            ) {
-                selector = Selector(tk("COLOR"), presets.map { it.first }, "", icon = { name ->
-                    presets.firstOrNull { it.first == name }?.second?.let { c -> com.pokedaisy.app.companion.ui.colorSwatch(c) }
-                }) { l -> presets.firstOrNull { it.first == l }?.let { save(draft.recolored(it.second)) } }
-            },
-            colorSlider("HUE", h, 0..355, 5) { draft.recolored(com.pokedaisy.app.companion.ui.theme.hslColor(it.toFloat(), sat / 100f, light / 100f)) },
-            colorSlider("SATURATION", sat, 0..100, 5) { draft.recolored(com.pokedaisy.app.companion.ui.theme.hslColor(h.toFloat(), it / 100f, light / 100f)) },
-            colorSlider("LIGHTNESS", light, 15..85, 5) { draft.recolored(com.pokedaisy.app.companion.ui.theme.hslColor(h.toFloat(), sat / 100f, it / 100f)) },
-            colorSlider("WINDOW TINT", (draft.tint * 100).toInt(), 0..100, 10) { draft.copy(tint = it / 100f) },
-            // The windows' text: the look's own (AUTO), or a dark one of the ready ones (dark mode gets a light twin of it).
-            SettingRow(
-                tk("TEXT COLOR"), draft.textColor?.let { c -> TEXT_PRESETS.firstOrNull { it.second == c }?.first } ?: tk("AUTO"),
-                labelIcon = draft.textColor?.let { com.pokedaisy.app.companion.ui.colorSwatch(it) },
-                subtitle = "The words in the windows", labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.THEME_COLORS),
-            ) {
-                val options = listOf(tk("AUTO"), tk("THEME COLOR")) + TEXT_PRESETS.map { it.first }
-                selector = Selector(tk("TEXT COLOR"), options, "", icon = { name ->
-                    TEXT_PRESETS.firstOrNull { it.first == name }?.second?.let { com.pokedaisy.app.companion.ui.colorSwatch(it) }
-                        ?: if (name == tk("THEME COLOR")) com.pokedaisy.app.companion.ui.colorSwatch(themeTextOf(draft.color)) else null
-                }) { l ->
-                    save(when (l) {
-                        tk("AUTO") -> draft.copy(textColor = null, darkTextColor = null)
-                        tk("THEME COLOR") -> draft.copy(textColor = themeTextOf(draft.color), darkTextColor = null)
-                        else -> draft.copy(textColor = TEXT_PRESETS.first { it.first == l }.second, darkTextColor = null)
-                    })
-                }
-            },
-            // A second colour for the bands, buttons and tabs (and a glow of the backdrop); the windows keep COLOR's.
-            SettingRow(
-                tk("SECOND COLOR"), draft.secondColor?.let { c -> presets.firstOrNull { it.second == c }?.first ?: com.pokedaisy.app.companion.ui.theme.ThemeDraft.hex(c) } ?: tk("SAME AS COLOR"),
-                labelIcon = draft.secondColor?.let { com.pokedaisy.app.companion.ui.colorSwatch(it) },
-                subtitle = "The bands, buttons and tabs", labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.THEME_COLORS),
-            ) {
-                selector = Selector(tk("SECOND COLOR"), listOf(tk("SAME AS COLOR")) + presets.map { it.first }, "", icon = { name ->
-                    presets.firstOrNull { it.first == name }?.second?.let { c -> com.pokedaisy.app.companion.ui.colorSwatch(c) }
-                }) { l -> save(draft.copy(secondColor = presets.firstOrNull { it.first == l }?.second, glows = null)) }
-            },
-            SettingRow(tk("PAGE"), if (draft.darkPage) tk("DARK") else tk("LIGHT"), subtitle = "The backdrop behind the library and settings") {
-                save(draft.copy(darkPage = !draft.darkPage, page = null, glows = null))
-            },
-            groupTitle(tk("FONT AND PICTURES")),
-            SettingRow(tk("FONT"), font?.label ?: tk("NONE"), subtitle = "Worn with the theme") {
-                selector = Selector(tk("FONT"), listOf(tk("NONE")) + look.fonts.map { it.label } + tk("ADD A FONT"), font?.label ?: tk("NONE"),
-                    font = { com.pokedaisy.app.companion.ui.fontOption(it) }) { l ->
-                    when (l) {
-                        tk("NONE") -> files.setFont(id, null)
-                        tk("ADD A FONT") -> pickFontFile(id)
-                        else -> look.fonts.firstOrNull { it.label == l }?.let { f -> files.setFont(id, f); if (worn) com.pokedaisy.app.companion.ui.theme.AppFonts.wear(f) }
-                    }
-                    revision++
-                }
-            },
-            pictureRow(LookSlot.APP),
-            pictureRow(LookSlot.COMPANION),
-            pictureRow(LookSlot.LEFT_BAR),
-            pictureRow(LookSlot.RIGHT_BAR),
-            groupTitle(tk("THIS THEME")),
-            SettingRow(tk("WEAR IT"), null) { com.pokedaisy.app.companion.ui.theme.pickTheme(spec); revision++ }.takeIf { !worn },
-            SettingRow(tk("EXPORT"), null, subtitle = "A file to share: its font and pictures go with it") {
-                exportingTheme = id
-                exportLookTheme.launch(files.exportName(spec))
-            },
-            SettingRow(tk("DELETE THEME"), null) {
-                lookRemoving = Triple(tk("DELETE THEME?"), spec.label, { look.removeTheme(spec); screen = Screen.MY_LOOK })
-            },
-        )
-    }
+    /** EDIT THEME rows: shared with iOS in [com.pokedaisy.app.companion.ui.myLookThemeEditRows]. */
+    private fun themeEditRows(): List<SettingRow> =
+        com.pokedaisy.app.companion.ui.myLookThemeEditRows(myLook, myLookHost) { screen = Screen.MY_LOOK }
 
     private fun displayRows(): List<SettingRow> {
         fun onOff(on: Boolean) = if (on) tk("ON") else tk("OFF")
@@ -2920,21 +2689,3 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 }
-
-/** EDIT THEME > COLOR's ready colours, by name. */
-private val THEME_PRESETS = listOf(
-    "BLUE" to 0xFF3D6FE0, "SKY" to 0xFF2E9CDB, "TEAL" to 0xFF1E9E8E, "GREEN" to 0xFF3E9E48, "LIME" to 0xFF8AB82A,
-    "YELLOW" to 0xFFE0B020, "ORANGE" to 0xFFE8743C, "RED" to 0xFFD23A3A, "PINK" to 0xFFE0508C, "PURPLE" to 0xFF8A4FD0,
-    "INDIGO" to 0xFF4F4FB8, "BROWN" to 0xFF8E5E3A, "GREY" to 0xFF6E7681,
-).map { (n, c) -> tk(n) to androidx.compose.ui.graphics.Color(c) }
-
-/** EDIT THEME > TEXT COLOR's ready colours: dark enough to read on the light windows (dark mode takes a light twin). */
-private val TEXT_PRESETS = listOf(
-    "CHARCOAL" to 0xFF2E2E36, "SLATE" to 0xFF3C4A5C, "NAVY" to 0xFF1F2E5C, "FOREST" to 0xFF1F4A2E,
-    "WINE" to 0xFF5C1F2E, "PLUM" to 0xFF4A2A5C, "COCOA" to 0xFF4A3426,
-).map { (n, c) -> tk(n) to androidx.compose.ui.graphics.Color(c) }
-
-/** TEXT COLOR's THEME COLOR: the theme's colour, deep enough to read as text. */
-private fun themeTextOf(c: androidx.compose.ui.graphics.Color) = com.pokedaisy.app.companion.ui.theme.hslColor(
-    com.pokedaisy.app.companion.ui.theme.hueOf(c), 0.55f, 0.28f,
-)

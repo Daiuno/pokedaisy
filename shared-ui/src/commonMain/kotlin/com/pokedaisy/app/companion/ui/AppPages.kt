@@ -112,6 +112,15 @@ fun SetupRomsPage(s: SetupRomsModel, m: GbaTextMetrics, small: GbaTextMetrics, o
     )
 }
 
+/** MAKE IT YOURS (Setup's last step): CUSTOMIZE's walk through the look, offered once to a new player. */
+@Composable
+fun SetupLookPage(m: GbaTextMetrics, small: GbaTextMetrics, onCustomize: () -> Unit) {
+    Heading(tr("MAKE IT YOURS (OPTIONAL)"), m)
+    Para(tr("Pick how PokéDaisy looks: the view, the colors, the letters, the tab bar and more, each with a preview."), small)
+    Para(tr("Skip this if you like: CUSTOMIZE is in SETTINGS > LOOK any time."), small, muted = true)
+    Row { OptionButton(tr("CUSTOMIZE"), m, emphasis = true, onClick = onCustomize) }
+}
+
 /** The ROMS step's scan: its progress, then the games it found. */
 @Composable
 private fun RomsFound(s: SetupRomsModel, m: GbaTextMetrics, small: GbaTextMetrics) {

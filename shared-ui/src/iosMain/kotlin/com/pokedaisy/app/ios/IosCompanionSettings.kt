@@ -119,11 +119,20 @@ internal class IosCompanionSettings(
     private val gameSettingsStore: com.pokedaisy.app.companion.GameSettingsStore? = null,
     private val onResetGameSettings: () -> Unit = {},
     private val onEditHud: (() -> Unit)? = null,
+    private val onCustomize: (() -> Unit)? = null,
     private val onAnswerBattleRetry: (Boolean) -> Unit = {},
+    private val bugReportHost: com.pokedaisy.app.diag.BugReportHost? = null,
     private val stored: com.pokedaisy.app.companion.PrefsCompanionSettings =
         com.pokedaisy.app.companion.PrefsCompanionSettings(prefs,
             languageRomCode = { romCode }, allowDisableResume = onDisableResume),
 ) : CompanionSettings, com.pokedaisy.app.companion.StoredCompanionSettings by stored {
+    init {
+        if (romPath != null) IosDiagnostics.gameStarted(romPath, romCode, nds)
+    }
+
+    private val defaultBugReports by lazy { IosBugReportHost.create(game, nds, presentFrom) }
+    override val bugReports: com.pokedaisy.app.diag.BugReportHost get() = bugReportHost ?: defaultBugReports
+    override val customize: (() -> Unit)? get() = onCustomize
     override val playerLookSupported get() = looks?.supported == true
     override val playerLookBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_POKEMON_COSTUMES) ?:
         com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_PLAYER_LOOK)

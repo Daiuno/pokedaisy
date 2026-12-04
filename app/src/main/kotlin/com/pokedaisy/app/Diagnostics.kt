@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.util.Log
+import com.pokedaisy.app.diag.BugReportSettings
 import com.pokedaisy.app.diag.LogRedactor
 import java.io.File
 import java.text.SimpleDateFormat
@@ -185,10 +186,7 @@ object Diagnostics {
      * no sign-ins, keys or this device's own counters), values clipped, sorted by name.
      */
     fun settingsRows(context: Context): List<Pair<String, String>> =
-        prefs(context).all.entries
-            .filter { SettingsBackup.exportable(it.key) && it.key !in NOISY }
-            .sortedBy { it.key }
-            .map { (k, v) -> k to clip(v) }
+        BugReportSettings.rows(prefs(context).all, SettingsBackup::exportable)
 
     /** Android's record of how the last runs of the app ended (crashes, ANRs, the system ending it), newest first. */
     fun exits(context: Context, max: Int = 5): String {
@@ -227,23 +225,15 @@ object Diagnostics {
     private fun watchSettings(context: Context) {
         val last = HashMap<String, Long>()
         val l = SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
-            if (key == null || !SettingsBackup.exportable(key) || key in NOISY) return@OnSharedPreferenceChangeListener
+            if (key == null || !SettingsBackup.exportable(key) || key in BugReportSettings.NOISY_PREFS) return@OnSharedPreferenceChangeListener
             val now = System.currentTimeMillis()
             if (now - (last[key] ?: 0L) < 3_000L) return@OnSharedPreferenceChangeListener
             last[key] = now
-            Log.i(TAG, "setting: $key = ${clip(p.all[key])}")
+            Log.i(TAG, "setting: $key = ${BugReportSettings.clip(p.all[key])}")
         }
         prefsListener = l
         prefs(context).registerOnSharedPreferenceChangeListener(l)
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences("pokedaisy", Context.MODE_PRIVATE)
-
-    private fun clip(v: Any?): String {
-        val s = v?.toString() ?: "null"
-        return if (s.length > 160) s.take(160) + "... (${s.length} chars)" else s
-    }
-
-    /** Preferences written as the app runs, not settings the player picks. */
-    private val NOISY = setOf("play_millis", "recent_roms", "recent", "resume", "rom_last_played")
 }
