@@ -901,7 +901,12 @@ private fun CoachBand(g: G5, text: String, centreY: Float) {
             .offset { IntOffset(0, (g.y(centreY) - bandH / 2).roundToInt()) }
             .padding(horizontal = with(density) { g.len(8f).toDp() }),
         contentAlignment = Alignment.Center,
-    ) { GbaText(text, Color.White, MsgShadow, m, maxLines = 1) }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(density) { g.len(3f).toDp() })) {
+            CoachBulb(MsgShadow, m, cell = with(density) { g.len(0.75f).toDp() })
+            GbaText(text, Color.White, MsgShadow, m, maxLines = 1)
+        }
+    }
 }
 
 /** Not your turn: the game's message band along the bottom (dark, a line along its top), the words in white. */

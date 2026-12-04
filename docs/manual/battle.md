@@ -67,7 +67,7 @@ If you want to skip the `FIGHT` step and see the battle's numbers in one place, 
 
 Against a single foe, with `BATTLE HINTS` on, this screen also carries the battle's numbers, so you don't need to open `INFO` to plan your turn:
 
-- **A line of advice at the top**, where your party's balls usually are: which move to use, how many hits it needs against how many the foe needs on you, or that the foe wins the race and which of your Pokémon would do better.
+- **A line of advice at the top**, marked with a light bulb, where your party's balls usually are: which move to use, how many hits it needs against how many the foe needs on you, or that the foe wins the race and which of your Pokémon would do better.
 - **A strip over the moves** says who moves first (`YOU MOVE FIRST`, `IT MOVES FIRST` or `SPEED TIE`) and how much of your HP the foe's hardest hit takes.
 - **Each move card** says how the turn would end if you used it: `KO FIRST` (you knock the foe out before it moves), `SAFE` (you live through its hardest hit), `MAY FAINT` (only its high rolls knock you out) or `FAINTS`. It's the same answer "Hold to preview" gives, without holding.
 - **`POKéMON`** shows the icon of a Pokémon in your party that would do better than the one out, when there is one. It's worked out the same way as `SUGGESTIONS`.

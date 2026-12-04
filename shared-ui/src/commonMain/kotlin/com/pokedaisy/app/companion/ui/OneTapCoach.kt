@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.companion.Spoilers
 import com.pokedaisy.app.companion.data.CoachPlan
@@ -90,9 +92,19 @@ internal fun coachWords(plan: CoachPlan, switchTo: MonView? = null): String {
 internal fun CoachRow(text: String, modifier: Modifier = Modifier) {
     val m = rememberGbaTextMetrics(1f)
     OptionListWindow(m, modifier.fillMaxWidth().heightIn(min = 34.dp)) {
-        GbaText(text, OptionColors.label, OptionColors.labelShadow, m, maxLines = 2)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
+            CoachBulb(OptionColors.labelShadow, m)
+            GbaText(text, OptionColors.label, OptionColors.labelShadow, m, maxLines = 2)
+        }
     }
 }
+
+/** The coach line's mark: SUGGESTIONS' light bulb, lit, so the line reads as advice and not the game's own text. */
+@Composable
+internal fun CoachBulb(shadow: Color, m: GbaTextMetrics, cell: Dp = m.u) =
+    ShadowedPixelIcon(PixelIcons.bulb, CoachBulbLit, shadow, m, cell = cell)
+
+private val CoachBulbLit = Color(0xFFF8C800)
 
 /** The strip over BATTLE COCKPIT's cards: who moves first and the foe's hardest hit (the coach's line is at the top). */
 @Composable
