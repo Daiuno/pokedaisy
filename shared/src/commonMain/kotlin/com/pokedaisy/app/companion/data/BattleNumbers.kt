@@ -53,3 +53,95 @@ fun bestMoveIndex(attacker: MonView, defender: MonView): Int? {
 }
 
 private class Pick(val index: Int, val d: DamageRange, val accuracy: Int)
+
+/*
+ * Hold to preview: what a move or a switch would lead to, the battle numbers run both ways. Held on a move or a
+ * teammate, the battle screens show it in place; a tap still acts.
+ */
+
+/** How a turn would end for your side. */
+enum class TurnOutcome {
+    /** You move first and faint the foe whatever the roll: it never hits back. */
+    KO_FIRST,
+    /** Even its hardest hit at the highest roll leaves you standing. */
+    SURVIVE,
+    /** Only its high rolls faint you. */
+    MAY_FAINT,
+    /** Even its lowest roll of its hardest hit faints you. */
+    FAINT,
+}
+
+/**
+ * A move's or a switch's what-if: [hitBack] = the foe's hardest hit on you (its range, of your HP) with [hitBackMove]'s
+ * name, [dealt] = what you do to it (a switch: the newcomer's best move), and [outcome]. Null parts weren't read.
+ */
+data class WhatIf(
+    val hitBack: DamageRange?,
+    val hitBackMove: String?,
+    val dealt: DamageRange?,
+    val outcome: TurnOutcome?,
+)
+
+/**
+ * Using [move] on [foe]: the foe's hardest hit back on [you] and whether you live through the turn. A move that faints
+ * the foe for sure ([DamageRange.knocksOut]) when you move first (its priority over every move of the foe's, or the same
+ * priority and [turnOrder]) ends
+ * the turn before it hits back. Null when nothing of the foe's moves could be worked out (its moves or stats unread).
+ */
+fun moveWhatIf(you: MonView, foe: MonView, move: MoveView): WhatIf? {
+    val dealt = damageRange(you, foe, move)
+    // First: a higher priority than any of the foe's moves, or the same and faster.
+    val mine = moveStats(move.id)?.priority ?: 0
+    val theirs = foe.moves.filter { it.pp != 0 }.maxOfOrNull { moveStats(it.id)?.priority ?: 0 } ?: 0
+    val first = mine > theirs || (mine == theirs && turnOrder(you, foe) == TurnOrder.YOU_FIRST)
+    val back = hardestHit(foe, you) ?: return dealt?.let { WhatIf(null, null, it, if (first && it.knocksOut) TurnOutcome.KO_FIRST else null) }
+    val outcome = if (first && dealt?.knocksOut == true) TurnOutcome.KO_FIRST else outcomeOf(back.second)
+    return WhatIf(back.second, back.first.name, dealt, outcome)
+}
+
+/**
+ * Sending [mate] in against [foe]: the switch takes the foe's hit this turn, so the foe's hardest hit on it, whether it
+ * stays up, and the best it hits back with next turn ([bestMoveIndex]'s pick, else its hardest). [mate] is a party
+ * Pokémon: its stats are the party's ([MonView.stats]), at no stage.
+ */
+fun switchWhatIf(mate: MonView, foe: MonView): WhatIf? {
+    val inBattle = asBattler(mate) ?: return null
+    val back = hardestHit(foe, inBattle)
+    val moves = inBattle.moves.map { against(it, foe) }
+    val attacker = inBattle.copy(moves = moves)
+    val pick = bestMoveIndex(attacker, foe)?.let { moves[it] }
+    val dealt = (pick?.let { damageRange(attacker, foe, it) }
+        ?: moves.mapNotNull { damageRange(attacker, foe, it) }.maxByOrNull { it.maxPct })
+    if (back == null && dealt == null) return null
+    return WhatIf(back?.second, back?.first?.name, dealt, back?.second?.let(::outcomeOf))
+}
+
+private fun outcomeOf(back: DamageRange): TurnOutcome = when {
+    back.knocksOut -> TurnOutcome.FAINT
+    back.mayKnockOut -> TurnOutcome.MAY_FAINT
+    else -> TurnOutcome.SURVIVE
+}
+
+/** [attacker]'s move that does the most to [defender] at the highest roll, with its range. */
+internal fun hardestHit(attacker: MonView, defender: MonView): Pair<MoveView, DamageRange>? =
+    attacker.moves.filter { it.pp != 0 }.mapNotNull { mv ->
+        val aimed = against(mv, defender)
+        damageRange(attacker, defender, aimed)?.let { aimed to it }
+    }.maxByOrNull { it.second.maxPct }
+
+/** [mv] with its matchup against [defender] ([MoveView.vs]), worked out by the running game's chart. */
+internal fun against(mv: MoveView, defender: MonView): MoveView {
+    if (mv.power <= 1) return mv
+    val atk = typeIdOf(mv.type).takeIf { it != TYPE_NONE } ?: return mv
+    val d = defender.types.map(::typeIdOf)
+    val pct = moveMultiplierPct(mv.name, atk, d.getOrElse(0) { TYPE_NONE }, d.getOrElse(1) { TYPE_NONE }, d.getOrElse(2) { TYPE_NONE })
+    return mv.copy(vs = listOf(MoveVsFoe(defender.name, formatMultiplier(pct), pct)))
+}
+
+/** A party Pokémon as it would come into battle: its stats as [MonView.battleStats] (Attack, Defense, Speed, Sp. Atk,
+ *  Sp. Def), no stages. Null when they weren't read. */
+internal fun asBattler(mon: MonView): MonView? {
+    if (mon.battleStats != null) return mon
+    val s = mon.stats?.stats?.takeIf { it.size >= 6 } ?: return null
+    return mon.copy(battleStats = listOf(s[STAT_ATK], s[STAT_DEF], s[STAT_SPEED], s[STAT_SPATK], s[STAT_SPDEF]), statStages = null)
+}

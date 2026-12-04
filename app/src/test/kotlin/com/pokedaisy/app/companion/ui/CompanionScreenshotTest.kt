@@ -765,8 +765,11 @@ open class CompanionScreenshotTest {
 
     /** BATTLE STYLE > GEN 4's moves, with BATTLE HINTS' numbers (a single battle: damage, hits to faint, BEST). */
     @Test fun battleControlsMoves() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4)
+    // Hold to preview: the first move held (the card below), then a teammate in the party picker.
+    @Test fun battleControlsMoveHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, previewHeld = 0)
+    @Test fun battleControlsPartyHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN, com.pokedaisy.app.companion.BattleStyle.GEN4, previewHeld = 1)
 
-    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5) = paparazzi.snapshot {
+    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5, previewHeld: Int? = null) = paparazzi.snapshot {
         AppTheme {
             val party = SampleCompanion.snapshot.party
             val input = object : com.pokedaisy.app.companion.BattleInput {
@@ -774,6 +777,7 @@ open class CompanionScreenshotTest {
                 override fun selectAction(actionIndex: Int) {}
                 override fun selectMove(moveIndex: Int) {}
                 override fun back() {}
+                override val canSwitch = true
             }
             // Battle stats, so the moves show their numbers against the foe.
             val foe = party[1].copy(battleStats = listOf(30, 60, 40, 60, 60))
@@ -781,7 +785,8 @@ open class CompanionScreenshotTest {
                 BattleControlsScreen(
                     activeMon = party[0].copy(battleStats = listOf(30, 22, 48, 28, 26)).withMovesVs(foe), battleInput = input, battleInputState = state, party = party,
                     modifier = Modifier.padding(12.dp), foeParty = party.take(3),
-                    style = style, foe = foe, singleBattle = true,
+                    style = style, foe = foe, singleBattle = true, previewHeld = previewHeld,
+                    active = listOf(party[0]),
                 )
             }
         }

@@ -106,6 +106,8 @@ fun BattleButtons(
     /** A window opened / closed (one screen: the side panel's edge tab steps aside for it). */
     onWindow: (Boolean) -> Unit = {},
     initialWindow: BattleButtonsWindow? = null,
+    /** With [initialWindow]: hold to preview's card as if that row were held (screenshot tests can't hold a finger). */
+    previewHeld: Int? = null,
     /** BATTLE STYLE: GEN 5 draws the buttons and lists in Black / White's look (Gen 1 / 2 keep their own). */
     style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN4,
     /** Touch-control bounds in this overlay's pixels; only controls beside the button rows affect placement. */
@@ -237,7 +239,7 @@ fun BattleButtons(
                         Modifier.width(u2 * MOVE_LIST_W).height(u2 * MOVE_GRID_H), onCancel = close, compact = true)
                 } else {
                     BattleMoveList(moves, battleInput, busy, showHints, u2 * MOVE_LIST_W, u2 * MOVE_ROW, u2 * MOVE_GAP,
-                        u2 * EDGE, onCancel = close, gen5 = gen5, you = active.takeIf { single }, foe = foe, order = order)
+                        u2 * EDGE, onCancel = close, gen5 = gen5, you = active.takeIf { single }, foe = foe, order = order, previewHeld = previewHeld)
                 }
             }
         }
@@ -246,7 +248,7 @@ fun BattleButtons(
             BattleList(partyIn, window == BattleButtonsWindow.PARTY, top, close, PARTY_LIST_W, n * PARTY_ROW + n * PARTY_GAP + PARTY_ROW * 0.7f) { u2 ->
                 BattlePartyList(
                     snapshot.party, snapshot.battleOpponent.getOrNull(0), snapshot.battlePlayer, battleInput, busy, showHints,
-                    u2 * PARTY_LIST_W, u2 * PARTY_ROW, u2 * PARTY_GAP, u2, u2 * EDGE, onBack = close, gen5 = gen5,
+                    u2 * PARTY_LIST_W, u2 * PARTY_ROW, u2 * PARTY_GAP, u2, u2 * EDGE, onBack = close, gen5 = gen5, previewHeld = previewHeld,
                 )
             }
         }

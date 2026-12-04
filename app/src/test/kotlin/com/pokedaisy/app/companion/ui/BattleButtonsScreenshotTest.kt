@@ -99,6 +99,12 @@ class BattleButtonsScreenshotTest {
     /** A trainer battle: no RUN. */
     @Test fun trainer() = paparazzi.snapshot { BattleScene(snap = battle.copy(enemyParty = party.take(3))) }
 
+    // Hold to preview: a move held (the foe's hardest hit back and the outcome), then a teammate.
+    @Test fun moveHold() = paparazzi.snapshot { BattleScene(window = BattleButtonsWindow.MOVES, snap = holdBattle, previewHeld = 0) }
+    @Test fun moveHoldLow() = paparazzi.snapshot { BattleScene(window = BattleButtonsWindow.MOVES, snap = holdBattle, previewHeld = 3) }
+    @Test fun gen5MoveHold() = paparazzi.snapshot { BattleScene(window = BattleButtonsWindow.MOVES, snap = holdBattle, previewHeld = 0, style = BattleStyle.GEN5) }
+    @Test fun partyHold() = paparazzi.snapshot { BattleScene(window = BattleButtonsWindow.PARTY, snap = holdBattle, previewHeld = 2) }
+
     companion object {
         // Personalities, so the party window can pick them.
         val party = FieldHudScreenshotTest.party.mapIndexed { i, mon -> mon.copy(personality = 1000L + i) }
@@ -121,6 +127,16 @@ class BattleButtonsScreenshotTest {
             battleOpponent = listOf(MonView(16, "PIDGEY", 9, 20, 26, "", listOf("Normal", "Flying"), spriteAsset("pokemon", 16),
                 battleStats = listOf(17, 16, 20, 15, 15), statStages = List(7) { 0 })),
             battleInputState = BATTLE_INPUT_ACTION_SELECT,
+        )
+
+        /** [battle] with the foe's moves and a teammate's stats, for hold to preview's card. */
+        val holdBattle: SnapshotView = battle.copy(
+            party = battle.party.mapIndexed { i, mon ->
+                if (i != 2) mon else mon.copy(stats = com.pokedaisy.app.companion.data.MonStats(List(6) { 0 }, List(6) { 0 }, 0, listOf(30, 25, 20, 40, 30, 22)))
+            },
+            battleOpponent = battle.battleOpponent.map {
+                it.copy(moves = listOf(MoveView("TACKLE", "Normal", 30, 40, id = 33), MoveView("GUST", "Flying", 30, 40, id = 16)))
+            },
         )
 
         val input = object : BattleInput {
@@ -218,6 +234,7 @@ internal fun BattleScene(
     clearTop: Int = 0,
     clearBottom: Int = 0,
     style: BattleStyle = BattleStyle.GEN4,
+    previewHeld: Int? = null,
 ) {
     val left = (width - 1620) / 2f
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -225,7 +242,7 @@ internal fun BattleScene(
         BattleButtons(
             snap, shown = true, BattleButtonsScreenshotTest.input, showHints = true,
             core = if (expand) null else Rect(left, 0f, left + 1620f, 1080f),
-            initialWindow = window, clearTop = clearTop, clearBottom = clearBottom, style = style,
+            initialWindow = window, clearTop = clearTop, clearBottom = clearBottom, style = style, previewHeld = previewHeld,
         )
     }
 }
