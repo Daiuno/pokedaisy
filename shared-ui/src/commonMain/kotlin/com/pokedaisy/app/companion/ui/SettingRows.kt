@@ -220,6 +220,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "BATTLE HINTS" to "suggestions recommendations best move tips",
     "MAP OPENS ON" to "area map region map town map cave map building map default start first",
     "MAP ITEMS" to "item ball hidden item marker area map dots spoiler",
+    "BATTLE COCKPIT" to "one tap moves one-tap onetap fast moves quick moves coach plan who moves first speed threat damage turn result ko first switch",
     "BATTLE STYLE" to "battle screen look theme gen 4 gen 5 platinum black white buttons design",
     "BATTLE INFO" to "hide battle info suggestions ratings effectiveness buttons only clean",
     "ACHIEVEMENT POPUPS" to "retroachievements cheevos achievements notifications notices popup unlock fanfare sound quiet hide",
@@ -303,7 +304,7 @@ val SETTINGS_GROUPS: List<Pair<String, List<String>>> = listOf(
     "DS" to listOf("DS LAYOUT", "DS TOUCH SCREEN", "DS RESOLUTION", "DS CPU BOOST", "DS CORE"),
     "LOOK" to listOf("CUSTOMIZE", "VIEW", "THEME", "IN GAME", "DARK MODE", "FONT TYPE", "FONT SIZE", "MY LOOK", "MENU BAR", "MENU BAR SIZE", "COMPANION BACKGROUND"),
     "BATTLE" to listOf(
-        "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "ONE-TAP MOVES", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
+        "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "BATTLE COCKPIT", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
     ),
     "COMPANION" to listOf(BATTLE_PAGE, "SPOILERS", "TAB BAR", "HOME TAB", "MAP OPENS ON", "MAP ITEMS", "CLICK SOUND", "POKéMON PICTURES", "ITEM POPUPS", "TWEAKS"),
     "ACHIEVEMENTS" to listOf("RetroAchievements", "CHALLENGE ICONS", "ACHIEVEMENT POPUPS", "PROGRESS POPUPS", "RAOfflineProxy"),
@@ -318,7 +319,7 @@ const val BATTLE_PAGE = "BATTLE"
 const val QOL_PAGE = "QUALITY OF LIFE"
 val SETTINGS_PAGES: Map<String, List<String>> = mapOf(
     BATTLE_PAGE to listOf(
-        "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "ONE-TAP MOVES", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
+        "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "BATTLE COCKPIT", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
     ),
     // GAMEPLAY's helpers (the user's call, 2026-11-22: a page of their own, not a long run of switches on HOME). A new
     // helper of that kind goes here.

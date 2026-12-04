@@ -44,8 +44,8 @@ class CoachPlanTest {
         val unknown = coachPlan(mon(100, 80, listOf(pound, tackle)), mon(46, 60, emptyList()))!!
         assertEquals(CoachVerdict.UNKNOWN, unknown.verdict)
         assertNull(unknown.foeHits)
-        // One damaging move: no choice, no line; no stats, no line.
-        assertNull(coachPlan(mon(100, 80, listOf(tackle)), mon(46, 60, listOf(tackle))))
+        // One damaging move: no choice, but still the race; no stats, no line.
+        assertEquals(0, coachPlan(mon(100, 80, listOf(tackle)), mon(46, 60, listOf(tackle)))!!.moveIndex)
         assertNull(coachPlan(mon(100, 80, listOf(pound, tackle)), mon(46, 60, listOf(tackle)).copy(battleStats = null)))
     }
 

@@ -234,14 +234,17 @@ enum class CoachVerdict {
 }
 
 /**
- * The coach's line: the BEST move ([bestMoveIndex]), the hits it takes to faint the foe at the lowest roll ([hits]),
+ * The coach's line: the BEST move ([bestMoveIndex]; with one damaging move, that one), the hits it takes to faint the foe at the lowest roll ([hits]),
  * the hits the foe's hardest move needs on you at its highest roll ([foeHits], null when its moves weren't read), and
  * who moves first. Null when the numbers can't pick a move: better no line than a wrong one.
  */
 data class CoachPlan(val moveIndex: Int, val move: String, val hits: Int, val foeHits: Int?, val first: Boolean?, val verdict: CoachVerdict)
 
 fun coachPlan(you: MonView, foe: MonView): CoachPlan? {
-    val i = bestMoveIndex(you, foe) ?: return null
+    // The BEST move, or the only damaging one with PP (no choice to make, but the race still says who wins).
+    val i = bestMoveIndex(you, foe)
+        ?: you.moves.indices.singleOrNull { you.moves[it].pp > 0 && (damageRange(you, foe, you.moves[it])?.maxPct ?: 0) > 0 }
+        ?: return null
     val mv = you.moves[i]
     val d = damageRange(you, foe, mv) ?: return null
     // Past a few hits, heals and switches change it: no plan.

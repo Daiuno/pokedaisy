@@ -61,23 +61,24 @@ Want to work the battle out yourself? Turn off `BATTLE INFO` in SETTINGS (the `B
 
 The `BATTLE` tab opens on your battle buttons. If you'd rather read about the fight first and use the game's own menu, set `BATTLE VIEW` to `INFO` in SETTINGS (the `BATTLE` page, in the `COMPANION` group), or to `SUGGESTIONS` to see the best picks first. `BACK` on either still brings the buttons up.
 
-### ONE-TAP MOVES
+### BATTLE COCKPIT
 
-If you want to skip the `FIGHT` step, turn on `ONE-TAP MOVES` in SETTINGS (the `BATTLE` page, in the `COMPANION` group). Your four moves then sit right on your turn's screen, where `FIGHT` was, with `BAG`, `RUN` and `POKéMON` in a row underneath. One tap picks `FIGHT` and the move together.
+If you want to skip the `FIGHT` step and see the battle's numbers in one place, turn on `BATTLE COCKPIT` in SETTINGS (the `BATTLE` page, in the `COMPANION` group). Your four moves then sit right on your turn's screen, where `FIGHT` was, with `BAG`, `RUN` and `POKéMON` in a row underneath. One tap picks `FIGHT` and the move together.
 
 Against a single foe, with `BATTLE HINTS` on, this screen also carries the battle's numbers, so you don't need to open `INFO` to plan your turn:
 
-- **A strip over the moves** says who moves first (`YOU MOVE FIRST`, `IT MOVES FIRST` or `SPEED TIE`), how much of your HP the foe's hardest hit takes, and a line of advice: which move to use, how many hits it needs against how many the foe needs on you, or that the foe wins the race and which of your Pokémon would do better.
+- **A line of advice at the top**, where your party's balls usually are: which move to use, how many hits it needs against how many the foe needs on you, or that the foe wins the race and which of your Pokémon would do better.
+- **A strip over the moves** says who moves first (`YOU MOVE FIRST`, `IT MOVES FIRST` or `SPEED TIE`) and how much of your HP the foe's hardest hit takes.
 - **Each move card** says how the turn would end if you used it: `KO FIRST` (you knock the foe out before it moves), `SAFE` (you live through its hardest hit), `MAY FAINT` (only its high rolls knock you out) or `FAINTS`. It's the same answer "Hold to preview" gives, without holding.
 - **`POKéMON`** shows the icon of a Pokémon in your party that would do better than the one out, when there is one. It's worked out the same way as `SUGGESTIONS`.
 
-On a lower screen the strip keeps only the line of advice, and on the smallest screens it's left out so the cards stay readable. In `GEN 5` the advice sits under the moves in place of the party's balls, and the better Pokémon is named there rather than on `POKéMON`. With `SPOILERS` on, the strip and the cards leave out the foe's Speed and moves, as `INFO` does.
+The line of advice shows on every screen. The strip needs a little more room, so lower screens leave it out to keep the cards readable. In `GEN 5` the advice sits under the moves in place of the party's balls, and the better Pokémon is named there rather than on `POKéMON`. With `SPOILERS` on, the strip and the cards leave out the foe's Speed and moves, as `INFO` does.
 
-![ONE-TAP MOVES on: the four move cards fill the top of the screen, BAG, RUN and POKéMON in a row below](shots/companion-battle-onetap.png "ONE-TAP MOVES")
+![BATTLE COCKPIT on: the four move cards fill the top of the screen, BAG, RUN and POKéMON in a row below](shots/companion-battle-onetap.png "BATTLE COCKPIT")
 
 ### LAST BALL
 
-In a wild battle, a small white button with a ball on it sits at the corner of your turn's screen, by `FIGHT` (with `ONE-TAP MOVES` on, at the start of the row underneath). It shows the ball you threw last and how many you have left. Tap it and that ball is thrown at once, without opening the bag: the game plays its own throw, shakes and catch. If you're out of that kind, it shows the first ball in your bag instead.
+In a wild battle, a small white button with a ball on it sits at the corner of your turn's screen, by `FIGHT` (with `BATTLE COCKPIT` on, at the start of the row underneath). It shows the ball you threw last and how many you have left. Tap it and that ball is thrown at once, without opening the bag: the game plays its own throw, shakes and catch. If you're out of that kind, it shows the first ball in your bag instead.
 
 It only shows when the game would let you throw: a wild battle with one Pokémon facing you, and room for a catch (a free spot in your party, or in a box). Turn it off with `LAST BALL` in SETTINGS (the `BATTLE` page, in the `COMPANION` group). It's there with the `GEN 4` look of `BATTLE STYLE`, in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks on their code where the bag tab's `USE` works.
 
@@ -91,7 +92,7 @@ In `GEN 5`, `FIGHT!` grows the band into a dark field with your four moves on it
 
 ![GEN 5's moves: four dark plates edged in their type's colour over a dark field, your party's balls under them and the arrow back](shots/companion-battle-gen5-moves.png "GEN 5's moves")
 
-`CUSTOMIZE` asks which look you want in its `BATTLE` step, with both side by side (see [Customize: the look, step by step](screen.md#customize-the-look-step-by-step)). Change it any time with `BATTLE STYLE` in the companion's SETTINGS (the `BATTLE` page, in the `COMPANION` group). On a device with one screen it also sets the look of the `BATTLE BUTTONS` beside the game (see below). `ONE-TAP MOVES` works with either look. Yellow keeps its own black and white text boxes whichever you pick.
+`CUSTOMIZE` asks which look you want in its `BATTLE` step, with both side by side (see [Customize: the look, step by step](screen.md#customize-the-look-step-by-step)). Change it any time with `BATTLE STYLE` in the companion's SETTINGS (the `BATTLE` page, in the `COMPANION` group). On a device with one screen it also sets the look of the `BATTLE BUTTONS` beside the game (see below). `BATTLE COCKPIT` works with either look. Yellow keeps its own black and white text boxes whichever you pick.
 
 ## INFO: the whole matchup on one page
 

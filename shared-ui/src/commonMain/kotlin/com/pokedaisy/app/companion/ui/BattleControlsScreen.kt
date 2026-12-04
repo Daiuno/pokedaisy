@@ -151,13 +151,18 @@ fun BattleControlsScreen(
     // The POKéMON pane is the party screen, full height: no strips or INFO / SUGGESTIONS over it.
     val picking = (battleInputState == BATTLE_INPUT_ACTION_SELECT && choosingMon) ||
         (battleInputState == BATTLE_INPUT_PARTY_OPEN && canSwitch)
+    // BATTLE COCKPIT (ONE-TAP MOVES' setting) with BATTLE HINTS: the coach's line takes the party balls' row on the
+    // action menu, so it shows on every screen size without taking the cards' room.
+    val coach = if (oneTapMoves && !gen1Buttons && battleInputState == BATTLE_INPUT_ACTION_SELECT && !choosingMove && !picking)
+        rememberOneTapNumbers(activeMon, numbersFoe, party, active, showHints)?.coach else null
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
+            if (coach != null) CoachRow(coach)
             // In every other sub-state (action-select, move-select, ...) -
             // matches the in-game reference, where these strips never
             // disappear while the battle menu is up. The foe's only in a
             // trainer battle, mirrored: its first Pokémon at the right edge.
-            if (!picking) Row(
+            else if (!picking) Row(
                 modifier = Modifier.fillMaxWidth().height(34.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -426,16 +431,14 @@ private fun ActionButtons(
         val (damage, best) = rememberMoveNumbers(activeMon?.moves.orEmpty(), activeMon, numbersFoe, showHints)
         val numbers = rememberOneTapNumbers(activeMon, numbersFoe, party, active, showHints)
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
-        val strip = stripMode(numbers, maxHeight, LocalShortCompanion.current)
-        // The coach's line alone: the pane's gaps and its buttons' row a little tighter, so the cards keep their room.
-        val tight = strip == StripMode.LINE
-        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 12.dp)) {
-        // The battle numbers over the moves: who moves first, the foe's hardest hit and the coach's plan.
-        numbers?.let { OneTapStrip(it, strip) }
+        val strip = stripShown(numbers, maxHeight, LocalShortCompanion.current)
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Over the moves, where the pane has room: who moves first and the foe's hardest hit.
+        if (strip) numbers?.let { OneTapStrip(it) }
     // ONE-TAP MOVES: the moves themselves where FIGHT was - a tap opens FIGHT and picks
     // the move in one go (BattleInput.selectMove from the action menu).
-        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 8.dp)) {
-            for (row in 0..1) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 8.dp)) {
+        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (row in 0..1) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (col in 0..1) {
                     val idx = row * 2 + col
                     MoveCard(activeMon?.moves?.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(), compact = true,
@@ -443,7 +446,7 @@ private fun ActionButtons(
                 }
             }
         }
-            Row(Modifier.fillMaxWidth().height(if (tight) 48.dp else 60.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 battleInput?.lastBall?.let { ball -> LastBallButton(ball, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.throwBall() } }
                 battleInput?.undoTurns?.takeIf { it > 0 }?.let { n -> UndoTurnButton(n, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.undoTurn() } }
                 if (hasBag) Bag(Modifier.weight(1f).fillMaxHeight())

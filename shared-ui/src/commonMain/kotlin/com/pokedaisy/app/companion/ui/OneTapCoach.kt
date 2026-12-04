@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,7 +43,6 @@ internal class OneTapNumbers(
     /** A party Pokémon that does better than staying in, for POKéMON; null where staying in is as good. */
     val switchTo: MonView?,
 ) {
-    val hasStrip: Boolean get() = order != null || threat != null || coach != null
 }
 
 @Composable
@@ -85,44 +85,37 @@ internal fun coachWords(plan: CoachPlan, switchTo: MonView? = null): String {
     }
 }
 
-/** The strip over ONE-TAP MOVES' cards: who moves first and the foe's hardest hit, then the coach's line. */
+/** BATTLE COCKPIT's coach line, in the party balls' row at the top of the action menu (one or two lines). */
 @Composable
-internal fun OneTapStrip(n: OneTapNumbers, mode: StripMode, modifier: Modifier = Modifier) {
+internal fun CoachRow(text: String, modifier: Modifier = Modifier) {
     val m = rememberGbaTextMetrics(1f)
-    if (mode == StripMode.NONE) return
-    val full = mode == StripMode.FULL
+    OptionListWindow(m, modifier.fillMaxWidth().heightIn(min = 34.dp)) {
+        GbaText(text, OptionColors.label, OptionColors.labelShadow, m, maxLines = 2)
+    }
+}
+
+/** The strip over BATTLE COCKPIT's cards: who moves first and the foe's hardest hit (the coach's line is at the top). */
+@Composable
+internal fun OneTapStrip(n: OneTapNumbers, modifier: Modifier = Modifier) {
+    val m = rememberGbaTextMetrics(1f)
     OptionListWindow(m, modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(m.u)) {
-            if (full && (n.order != null || n.threat != null)) Row(
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 3),
-            ) {
-                when (n.order) {
-                    TurnOrder.YOU_FIRST -> VerdictPill(tr("YOU MOVE FIRST"), verdictColor(200))
-                    TurnOrder.FOE_FIRST -> VerdictPill(tr("IT MOVES FIRST"), verdictColor(50))
-                    TurnOrder.TIE -> VerdictPill(tr("SPEED TIE"), VerdictGrey)
-                    null -> {}
-                }
-                n.threat?.let { GbaText(tr("ITS BEST HIT ON YOU {0}", it), OptionColors.value, OptionColors.valueShadow, m) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 3)) {
+            when (n.order) {
+                TurnOrder.YOU_FIRST -> VerdictPill(tr("YOU MOVE FIRST"), verdictColor(200))
+                TurnOrder.FOE_FIRST -> VerdictPill(tr("IT MOVES FIRST"), verdictColor(50))
+                TurnOrder.TIE -> VerdictPill(tr("SPEED TIE"), VerdictGrey)
+                null -> {}
             }
-            n.coach?.let { GbaText(it, OptionColors.label, OptionColors.labelShadow, m, maxLines = if (full) 2 else 1) }
+            n.threat?.let { GbaText(tr("ITS BEST HIT ON YOU {0}", it), OptionColors.value, OptionColors.valueShadow, m) }
         }
     }
 }
 
-/** How much of the strip a pane has room for: all of it, the coach's line alone (the pane's gaps tighten for it), or none. */
-internal enum class StripMode { NONE, LINE, FULL }
+/** The strip only where the cards keep their room: a pane as tall as the Thor's (280 dp; the Duo Lite's is 236), never a short companion. */
+internal fun stripShown(n: OneTapNumbers?, room: androidx.compose.ui.unit.Dp, short: Boolean): Boolean =
+    n != null && (n.order != null || n.threat != null) && !short && room >= STRIP_ROOM
 
-/** The cards keep their room: a lower pane (4:3) gets the coach's line alone, a short one (the RG DS) no strip. */
-internal fun stripMode(n: OneTapNumbers?, room: androidx.compose.ui.unit.Dp, short: Boolean): StripMode = when {
-    n == null || !n.hasStrip || short || room < STRIP_LINE_ROOM -> StripMode.NONE
-    room >= STRIP_FULL_ROOM -> StripMode.FULL
-    n.coach != null -> StripMode.LINE
-    else -> StripMode.NONE
-}
-
-/** ONE-TAP MOVES' pane heights for the whole strip and for the coach's line alone (the Thor's is 280, the Duo Lite's 236). */
-private val STRIP_FULL_ROOM = 260.dp
-private val STRIP_LINE_ROOM = 225.dp
+private val STRIP_ROOM = 260.dp
 
 /** A move card's turn result tag ([moveWhatIf]'s), short for the card: KO FIRST / SAFE / MAY FAINT / FAINTS. */
 @Composable
