@@ -135,3 +135,42 @@ class WhatIfTest {
         assertNull(switchWhatIf(mate.copy(stats = null), foe))
     }
 }
+
+/** The switch-in pick (POKéMON's BEST, SUGGESTIONS' order): a race in real damage, the free hit coming in counted. */
+class SwitchRankTest {
+    private var prior = activeGame
+    @Before fun setUp() { prior = activeGame; activeGame = GameKind.FIRERED }
+    @After fun tearDown() { activeGame = prior }
+
+    private val tackle = MoveView("T", "Normal", 35, 40, vs = listOf(MoveVsFoe("F", "1x", 100)), id = 33)
+
+    private fun mon(types: List<String>, stats: List<Int>?, hp: Int = 100, moves: List<MoveView> = emptyList()) =
+        MonView(1, "X", 50, hp, 100, "", types, null, moves = moves, battleStats = stats)
+
+    @Test
+    fun `the switch-in pick runs the race in real damage`() {
+        val stats = listOf(100, 100, 100, 100, 100)
+        // The foe: 100 HP, a TACKLE that does 23-28 to a 100-HP Normal.
+        val foe = mon(listOf("Normal"), stats, moves = listOf(tackle))
+        // Fast and fit: 4-5 hits to win, the foe needs 4 on it (one spent coming in): too close.
+        val even = mon(listOf("Normal"), listOf(100, 100, 120, 100, 100), moves = listOf(tackle))
+        // Strong: SURF-like 2x hits do the job in fewer hits.
+        val water = MoveView("S", "Water", 15, 95, vs = emptyList(), id = 57)
+        val strong = mon(listOf("Water"), listOf(100, 100, 120, 100, 100), moves = listOf(water))
+        val fireFoe = foe.copy(types = listOf("Fire"))
+        // Nearly fainted: the free hit coming in (16-19, no own-type bonus for a Fire foe) finishes it.
+        val weak = mon(listOf("Normal"), stats, hp = 15, moves = listOf(tackle))
+        val rStrong = switchRank(strong, fireFoe)!!
+        val rWeak = switchRank(weak, fireFoe)!!
+        assertEquals(3, rStrong.tier)
+        assertEquals(0, rWeak.tier)
+        assertEquals(true, rStrong > rWeak)
+        assertEquals(true, switchRank(even, foe)!!.tier in 1..3)
+        // The foe's moves unknown (SPOILERS, unread): no race, only how fast it knocks the foe out.
+        assertEquals(2, switchRank(strong, fireFoe.copy(moves = emptyList()))!!.tier)
+        // No stats read: no rank (the type chart's order takes over).
+        assertNull(switchRank(strong.copy(battleStats = null), fireFoe))
+        // Fainted: never a pick.
+        assertNull(switchRank(strong.copy(hp = 0), fireFoe))
+    }
+}

@@ -250,9 +250,12 @@ private data class Suggestion(
     val movePct: Int,
     val effectivePower: Int,
     val defenseRiskPct: Int,
+    /** The switch-in race in real damage ([com.pokedaisy.app.companion.data.switchRank]); null where it can't be worked out. */
+    val rank: com.pokedaisy.app.companion.data.SwitchRank? = null,
 )
 
-/** Ranks living party mons by (best usable move's effective power against
+/** Ranks living party mons by the switch-in race in real damage ([com.pokedaisy.app.companion.data.switchRank]), and
+ * where that can't be worked out by (best usable move's effective power against
  * the foe) minus (the foe's own worst-case multiplier against that mon) -
  * favoring a hard-hitting attacker that doesn't just faint to a resisted
  * counter-hit. Mons with no usable damaging move (status-only sets, or every
@@ -267,8 +270,14 @@ private fun rankSuggestions(party: List<MonView>, foe: MonView): List<Suggestion
             ?: return@mapNotNull null
         val pct = matchupPct(best, mon, foeTypes)
         val risk = foeTypes.maxOfOrNull { ft -> defenseRiskFor(mon, ft) } ?: 100
-        Suggestion(mon, best, pct, best.power * pct / 100, risk)
-    }.sortedByDescending { it.effectivePower - it.defenseRiskPct }
+        Suggestion(mon, best, pct, best.power * pct / 100, risk, com.pokedaisy.app.companion.data.switchRank(mon, foeForPreview(foe)))
+    }.sortedWith(
+        // The real race first (switchRank: damage both ways, the free hit coming in, who's faster); where it can't be
+        // worked out (stats unread), the type chart's old score, after every Pokémon it could rank.
+        compareByDescending<Suggestion> { it.rank != null }
+            .thenByDescending { it.rank }
+            .thenByDescending { it.effectivePower - it.defenseRiskPct },
+    )
 }
 
 /** A move vs a (possibly dual- or triple-typed) defender, the types given as the

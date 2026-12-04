@@ -164,3 +164,45 @@ internal fun asBattler(mon: MonView): MonView? {
     val s = mon.stats?.stats?.takeIf { it.size >= 6 } ?: return null
     return mon.copy(battleStats = listOf(s[STAT_ATK], s[STAT_DEF], s[STAT_SPEED], s[STAT_SPATK], s[STAT_SPDEF]), statStages = null)
 }
+
+/**
+ * How good sending [mate] in against [foe] is, as a 1v1 race in real damage (the switch-in pick, SUGGESTIONS' order):
+ * the foe gets a free hit as it comes in, then each turn the faster one hits first. [tier]: 3 = it wins the race,
+ * 2 = too close to call (or the foe's moves unknown), 1 = it loses, 0 = it faints coming in. Within a tier, a bigger
+ * [margin] (hits it has to spare) and fewer [hits] to knock the foe out rank higher, then more [dealtPct].
+ */
+data class SwitchRank(val tier: Int, val margin: Int, val hits: Int, val dealtPct: Int) : Comparable<SwitchRank> {
+    override fun compareTo(other: SwitchRank): Int =
+        compareValuesBy(this, other, { it.tier }, { it.margin }, { -it.hits }, { it.dealtPct })
+}
+
+/** [mate]'s [SwitchRank] against [foe]; null where the numbers can't be worked out (stats unread, no damaging move). */
+fun switchRank(mate: MonView, foe: MonView): SwitchRank? {
+    if (mate.hp <= 0 || mate.isEgg) return null
+    val battler = asBattler(mate) ?: return null
+    val dealt = bestPick(battler, foe)?.second
+        ?: battler.moves.mapNotNull { damageRange(battler, foe, against(it, foe)) }.maxByOrNull { it.maxPct }
+        ?: return null
+    if (dealt.maxPct <= 0 || dealt.hitsMax <= 0) return null
+    // Hits to win at the lowest rolls: the safe count.
+    val hits = dealt.hitsMax
+    val back = hardestHit(foe, battler)?.second?.takeIf { it.maxPct > 0 }
+        ?: return SwitchRank(2, 0, hits, dealt.maxPct)
+    // Its hits on the newcomer at the highest rolls, one of them spent as it comes in.
+    val left = back.hitsMin - 1
+    if (left <= 0) return SwitchRank(0, left, hits, dealt.maxPct)
+    val first = when (turnOrder(battler, foe)) {
+        TurnOrder.YOU_FIRST -> true
+        TurnOrder.FOE_FIRST -> false
+        else -> null
+    }
+    // Faster: its h-th hit lands before the foe's h-th; slower (or a tie, to be safe): after it.
+    val margin = if (first == true) left - hits else left - hits - 1
+    // One hit short is too close to call: a speed tie or a good roll decides it.
+    val tier = when {
+        margin >= 0 -> 3
+        margin == -1 -> 2
+        else -> 1
+    }
+    return SwitchRank(tier, margin, hits, dealt.maxPct)
+}
