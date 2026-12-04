@@ -1114,13 +1114,16 @@ object PokeDaisyHost {
             initialIndex = defaults.integerForKey("state_slot").toInt(),
             selected = { defaults.setInteger(it.toLong(), "state_slot") },
             // UNDO TURN loads only a turn whose save is the file's: the state never writes an older save back.
-            matchesSave = { PkApiCore.stateMatchesSave(it.toString()) == 1 }) }
+            matchesSave = { PkApiCore.stateMatchesSave(it.toString()) != 0 }) }
         val previousAfterFrame = g.afterFrame
         g.afterFrame = {
             previousAfterFrame()
             // UNDO TURN: a turn's state as its action menu opens, here between frames (never a co-op battle's). Straight to
             // the file: a full state transaction would reset the camera and the battle's input every turn.
-            if (gba) p.battleUndo.service { !currentCoop.blocksLoad && slots?.captureTurn(it, direct = true) == true }
+            // A save the game is writing finishes first, as withState's transactions do.
+            if (gba) p.battleUndo.service {
+                !currentCoop.blocksLoad && PkApiCore.finishSave(600) < 600 && slots?.captureTurn(it, direct = true) == true
+            }
             ra.onFrame(g.completedFrameWork) {
                 ra.setShinyOddsActive(p.shiny?.active == true)
                 ra.setExpShareActive(currentOptions.expShareActive)

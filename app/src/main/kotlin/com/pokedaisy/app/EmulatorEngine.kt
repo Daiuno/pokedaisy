@@ -2249,7 +2249,7 @@ class EmulatorEngine(
             },
             selected = { currentSlot = it }, completed = { action, index, ok -> onStateResult?.invoke(action, index, ok) },
             // UNDO TURN loads only a turn whose save is the file's: the state never writes an older save back.
-            matchesSave = { MgbaCore.pkStateMatchesSave(File(it.toString()).absolutePath) == 1 })
+            matchesSave = { MgbaCore.pkStateMatchesSave(File(it.toString()).absolutePath) != 0 })
     } }
 
     fun stateSlotList() = slots.list()

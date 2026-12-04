@@ -209,6 +209,7 @@ internal class IosCompanionSettings(
     override fun setBattleRetry(on: Boolean) { playback()?.battleRetry?.set(on) }
     override fun answerBattleRetry(retry: Boolean) = onAnswerBattleRetry(retry)
     override val battleUndo get() = prefs.battleUndo
+    override val battleUndoSupported get() = playback()?.battleUndoSupported == true
     override val battleUndoBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_UNDO_TURN)
     override fun setBattleUndo(on: Boolean) { playback()?.battleUndo?.set(on) ?: run { prefs.battleUndo = on } }
     private var itemPopupsState by mutableStateOf(prefs.itemPopups)

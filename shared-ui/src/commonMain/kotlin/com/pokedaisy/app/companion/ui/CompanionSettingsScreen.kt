@@ -1127,11 +1127,15 @@ private fun homeRows(
         },
         // A state as each turn of a single battle starts; the BATTLE tab's UNDO TURN goes back to one (GameBattleUndo).
         SettingRow(
-            tk("UNDO TURN"), if (Nuzlocke.on) tk("OFF IN A NUZLOCKE RUN") else onOff(s.battleUndo), setting = SharedSetting.UNDO_TURN,
-            enabled = !Nuzlocke.on, labelBadge = s.battleUndoBadge ?: NewFeatures.badge(NewFeatures.UNDO_TURN),
+            tk("UNDO TURN"), when {
+                !s.battleUndoSupported -> tk("N/A")
+                Nuzlocke.on -> tk("OFF IN A NUZLOCKE RUN")
+                else -> onOff(s.battleUndo)
+            }, setting = SharedSetting.UNDO_TURN,
+            enabled = s.battleUndoSupported && !Nuzlocke.on, labelBadge = s.battleUndoBadge ?: NewFeatures.badge(NewFeatures.UNDO_TURN),
             subtitle = "Take back a turn of a battle",
         ) {
-            if (!Nuzlocke.on) { s.setBattleUndo(!s.battleUndo); changed() }
+            if (s.battleUndoSupported && !Nuzlocke.on) { s.setBattleUndo(!s.battleUndo); changed() }
         },
         // A shiny wild foe said out loud, FF and turbo stopped (ShinyHunt.kt); the subtitle counts the hunt's wild battles.
         SettingRow(

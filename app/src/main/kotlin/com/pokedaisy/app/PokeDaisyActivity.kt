@@ -1810,6 +1810,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         override fun answerBattleRetry(retry: Boolean) = this@PokeDaisyActivity.answerBattleRetry(retry)
         override val battleUndo get() = Prefs(this@PokeDaisyActivity).battleUndo
+        override val battleUndoSupported get() = ::engine.isInitialized && engine.playback.battleUndoSupported
         override fun setBattleUndo(on: Boolean) {
             if (::engine.isInitialized) engine.playback.battleUndo.set(on)
             else Prefs(this@PokeDaisyActivity).battleUndo = on

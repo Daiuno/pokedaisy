@@ -333,7 +333,7 @@ The battle starts over the same way, so try something different. Going back is a
 
 ## UNDO TURN
 
-`UNDO TURN` takes back a turn of a battle: a wrong move, a switch you regret. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, and each time the battle's menu comes up for a new turn PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. It keeps the last three turns.
+`UNDO TURN` takes back a turn of a battle: a wrong move, a switch you regret. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, and each time the battle's menu comes up for a new turn PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. From a turn's menu you can go up to two turns back.
 
 Once a turn has gone by, the companion's `BATTLE` page shows a purple button with a back arrow and how many turns you can go back. Tap it and the battle is back at that turn's menu, ready for a different choice. With `BATTLE BUTTONS` on one screen, an `UNDO` key sits under `RUN`. Tap again to go back one more turn.
 

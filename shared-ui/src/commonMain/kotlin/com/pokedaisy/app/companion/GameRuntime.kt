@@ -178,6 +178,8 @@ class GameRuntime(
         }
         battle.undoTurnsOf = { undo.turns }
     }
+    /** UNDO TURN works in this game: a GBA one, not closed ([battleUndo] drops every other game's turns). */
+    val battleUndoSupported get() = !closed.value && gba
 
     /**
      * UNDO TURN pressed (between frames, where the host loads states): loads the turn [battleUndo] picks, keeping BOSS
