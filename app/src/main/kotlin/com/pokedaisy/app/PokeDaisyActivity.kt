@@ -537,6 +537,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 engine.battleDsSwitchTo(place)
             } else engine.battleSwitchTo(personality)
         }
+        override val undoTurns get() = if (::engine.isInitialized && n3ds == null) engine.playback.battleUndo.turns else 0
+        override fun undoTurn() { if (::engine.isInitialized) engine.requestUndoTurn() }
     }
 
     /** The one-screen companion's window goes away (a battle pick, FLY): the game's to see now. Any thread. */
@@ -1807,6 +1809,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             else Prefs(this@PokeDaisyActivity).battleRetry = on
         }
         override fun answerBattleRetry(retry: Boolean) = this@PokeDaisyActivity.answerBattleRetry(retry)
+        override val battleUndo get() = Prefs(this@PokeDaisyActivity).battleUndo
+        override fun setBattleUndo(on: Boolean) {
+            if (::engine.isInitialized) engine.playback.battleUndo.set(on)
+            else Prefs(this@PokeDaisyActivity).battleUndo = on
+        }
         override val itemPopups get() = Prefs(this@PokeDaisyActivity).itemPopups
         override fun setItemPopups(on: Boolean) {
             Prefs(this@PokeDaisyActivity).itemPopups = on

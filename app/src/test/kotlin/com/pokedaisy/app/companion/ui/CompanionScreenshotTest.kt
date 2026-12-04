@@ -771,7 +771,10 @@ open class CompanionScreenshotTest {
     @Test fun battleGen5PartyHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN, previewHeld = 1)
     @Test fun battleControlsPartyHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN, com.pokedaisy.app.companion.BattleStyle.GEN4, previewHeld = 1)
 
-    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5, previewHeld: Int? = null) = paparazzi.snapshot {
+    @Test fun battleControlsUndo() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, undo = 2)
+    @Test fun battleGen5Undo() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, undo = 2)
+
+    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5, previewHeld: Int? = null, undo: Int = 0) = paparazzi.snapshot {
         AppTheme {
             val party = SampleCompanion.snapshot.party
             val input = object : com.pokedaisy.app.companion.BattleInput {
@@ -780,6 +783,7 @@ open class CompanionScreenshotTest {
                 override fun selectMove(moveIndex: Int) {}
                 override fun back() {}
                 override val canSwitch = true
+                override val undoTurns = undo
             }
             // Battle stats, so the moves show their numbers against the foe.
             val foe = party[1].copy(battleStats = listOf(30, 60, 40, 60, 60))

@@ -172,6 +172,14 @@ class BattleButtonsCloseUpScreenshotTest {
 
     @Test fun gen5() = paparazzi.snapshot { Right { BattleScene(style = BattleStyle.GEN5) } }
 
+    @Test fun undo() = paparazzi.snapshot { Right { BattleScene(input = undoInput) } }
+
+    @Test fun gen5Undo() = paparazzi.snapshot { Right { BattleScene(style = BattleStyle.GEN5, input = undoInput) } }
+
+    private val undoInput = object : BattleInput by BattleButtonsScreenshotTest.input {
+        override val undoTurns = 2
+    }
+
     @Test fun gen5MoveWindow() = paparazzi.snapshot { Right { BattleScene(window = BattleButtonsWindow.MOVES, style = BattleStyle.GEN5) } }
 
     @Test fun gen5PartyWindow() = paparazzi.snapshot { Right { BattleScene(window = BattleButtonsWindow.PARTY, style = BattleStyle.GEN5) } }
@@ -235,12 +243,13 @@ internal fun BattleScene(
     clearBottom: Int = 0,
     style: BattleStyle = BattleStyle.GEN4,
     previewHeld: Int? = null,
+    input: BattleInput = BattleButtonsScreenshotTest.input,
 ) {
     val left = (width - 1620) / 2f
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         BattleFrame(expand, left)
         BattleButtons(
-            snap, shown = true, BattleButtonsScreenshotTest.input, showHints = true,
+            snap, shown = true, input, showHints = true,
             core = if (expand) null else Rect(left, 0f, left + 1620f, 1080f),
             initialWindow = window, clearTop = clearTop, clearBottom = clearBottom, style = style, previewHeld = previewHeld,
         )

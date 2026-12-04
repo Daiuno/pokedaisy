@@ -908,6 +908,12 @@ class EmulatorEngine(
         } else slots.loadRetry()
     }
 
+    /** UNDO TURN: the battle back at an earlier turn's menu ([com.pokedaisy.app.companion.GameBattleUndo]). */
+    fun requestUndoTurn() = postToEmu {
+        if (refuseLoad(coopStatesBlocked, isResume = false)) onStateResult?.invoke(Hotkeys.Action.LOAD_STATE, -1, false)
+        else playback.undoTurn()
+    }
+
     fun cycleSlot(delta: Int) {
         val n = (currentSlot + delta).mod(SaveStates.SLOT_MAX - SaveStates.SLOT_MIN + 1)
         currentSlot = n
@@ -1548,6 +1554,8 @@ class EmulatorEngine(
             if (battleInput.holdFrame || nowMs - lastBattleInputSample >= 66L) {
                 lastBattleInputSample = nowMs
                 runCatching { battle.poll() }
+                // UNDO TURN: a turn's state as its action menu opens (between frames, never in a co-op battle).
+                runCatching { playback.battleUndo.service { !CoopGuards.battleActive() && slots.captureTurn(it) } }
             }
         }
 
@@ -2239,7 +2247,9 @@ class EmulatorEngine(
                     retryAlreadyReset = true,
                 )
             },
-            selected = { currentSlot = it }, completed = { action, index, ok -> onStateResult?.invoke(action, index, ok) })
+            selected = { currentSlot = it }, completed = { action, index, ok -> onStateResult?.invoke(action, index, ok) },
+            // UNDO TURN loads only a turn whose save is the file's: the state never writes an older save back.
+            matchesSave = { MgbaCore.pkStateMatchesSave(File(it.toString()).absolutePath) == 1 })
     } }
 
     fun stateSlotList() = slots.list()

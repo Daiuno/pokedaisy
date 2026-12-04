@@ -8,7 +8,7 @@ keywords: [flash, dark cave, light up cave, remap, rebind, keybind, reset contro
 
 PokeDaisy works out of the box on handhelds like the AYN Thor: the face buttons, shoulders, START and SELECT are the GBA's, and a few button combinations do emulator things like saving a state. Everything here is about changing that: which button presses what, which shortcuts exist, and what happens when you plug in a controller or play by touch.
 
-The button settings live in the `CONTROLS` group, on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS`. `AUTO-RUN`, `RUN INDOORS`, `RUNNING SHOES`, `WILD ENCOUNTERS`, `SHINY ODDS`, `SHINY ALERT`, `LOW HP BEEP`, `FIELD POISON`, `BOSS RETRY`, `EXP SHARE`, `LEVEL CAP` and `NO HMS NEEDED` change the game itself, so they're in the companion's `GAMEPLAY` group, near the top.
+The button settings live in the `CONTROLS` group, on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS`. `AUTO-RUN`, `RUN INDOORS`, `RUNNING SHOES`, `WILD ENCOUNTERS`, `SHINY ODDS`, `SHINY ALERT`, `LOW HP BEEP`, `FIELD POISON`, `BOSS RETRY`, `UNDO TURN`, `EXP SHARE`, `LEVEL CAP` and `NO HMS NEEDED` change the game itself, so they're in the companion's `GAMEPLAY` group, near the top.
 
 ## Game buttons
 
@@ -330,6 +330,16 @@ GameCube cores don't offer them yet.
 `BOSS RETRY` lets you take another go at a trainer battle you lost, without walking back from the Pokémon Center. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, and each time a trainer battle starts PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. If you lose, a card asks whether to try that battle again: `RETRY` puts you back at its start, as if it never happened (your money and your Pokémon as they were then). `NO THANKS`, or letting the card's bar run out, leaves the game as it is.
 
 The battle starts over the same way, so try something different. Going back is a state load like any other: [`UNDO LOAD`](controls.md#hotkeys) takes you back to after the loss. It works in the GBA games and in Black, White, Black 2 and White 2, wherever the companion can tell a trainer's battle from a wild one.
+
+## UNDO TURN
+
+`UNDO TURN` takes back a turn of a battle: a wrong move, a switch you regret. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, and each time the battle's menu comes up for a new turn PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. It keeps the last three turns.
+
+Once a turn has gone by, the companion's `BATTLE` page shows a purple button with a back arrow and how many turns you can go back. Tap it and the battle is back at that turn's menu, ready for a different choice. With `BATTLE BUTTONS` on one screen, an `UNDO` key sits under `RUN`. Tap again to go back one more turn.
+
+The luck can come out differently the second time: a miss may hit, a critical hit may not happen. Going back is a state load like any other, so [`UNDO LOAD`](controls.md#hotkeys) takes you back to where you were. Your save file is never touched, and `BOSS RETRY` still goes back to the battle's start.
+
+It works in single battles of the Game Boy Advance games. It's off during a [Nuzlocke](nuzlocke.md) run, since taking back a turn would break the run's rules, and in a co-op battle.
 
 ## SHINY ALERT
 

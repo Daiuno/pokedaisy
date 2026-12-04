@@ -196,6 +196,12 @@ internal fun Gen5BattleControls(
                             onRun = { battleInput?.selectAction(3) },
                         )
                         if (battleInfo) InfoPlates(g, onShowInfo, onShowSuggestions, oneTap = p == Gen5Page.ONE_TAP)
+                        // UNDO TURN: a small plate between INFO and SUGGESTIONS, how many turns it can go back on it.
+                        val undoTurns = battleInput?.undoTurns ?: 0
+                        if (p == Gen5Page.ACTIONS && undoTurns > 0 && battleInputState == BATTLE_INPUT_ACTION_SELECT) {
+                            SmallPlate(g, Rect(g.x(78f), g.len(3f), g.x(138f), g.len(3f) + g.len(21f)), tr("UNDO") + " $undoTurns", UndoColors,
+                                enabled = enabled) { battleInput?.undoTurn() }
+                        }
                     }
                     Gen5Page.MOVES -> {
                         val cancel: (() -> Unit)? = if (battleInputState == BATTLE_INPUT_ACTION_SELECT) ({ choosingMove = false }) else null
@@ -611,6 +617,7 @@ private val RunColors = LabelColors(Color(0xFFA2DBFB), Color(0xFF28BAF3))
 private val MonColors = LabelColors(Color(0xFF71FB51), Color(0xFF51CB28))
 private val InfoColors = LabelColors(Color(0xFFE3CBFB), Color(0xFFB28AF3))
 private val SuggestColors = LabelColors(Color(0xFFFBEB8A), Color(0xFFFBC330))
+private val UndoColors = LabelColors(Color(0xFFBDEBF0), Color(0xFF52B8C8))
 
 /** One round plate: its centre at ([cxDs], [cyDs]) on the game's screen, 38 game pixels round; [bar] joins a side. */
 @Composable
@@ -699,15 +706,15 @@ private fun BackDisc(g: G5, enabled: Boolean, pressesGame: Boolean, radius: Floa
 @Composable
 private fun InfoPlates(g: G5, onInfo: () -> Unit, onSuggestions: () -> Unit, oneTap: Boolean) {
     if (oneTap) return
-    SmallPlate(g, Rect(g.len(3f), g.len(3f), g.len(3f) + g.x(70f), g.len(3f) + g.len(21f)), tr("INFO"), InfoColors, onInfo)
-    SmallPlate(g, Rect(g.w - g.len(3f) - g.x(110f), g.len(3f), g.w - g.len(3f), g.len(3f) + g.len(21f)), tr("SUGGESTIONS"), SuggestColors, onSuggestions)
+    SmallPlate(g, Rect(g.len(3f), g.len(3f), g.len(3f) + g.x(70f), g.len(3f) + g.len(21f)), tr("INFO"), InfoColors, onClick = onInfo)
+    SmallPlate(g, Rect(g.w - g.len(3f) - g.x(110f), g.len(3f), g.w - g.len(3f), g.len(3f) + g.len(21f)), tr("SUGGESTIONS"), SuggestColors, onClick = onSuggestions)
 }
 
 @Composable
-private fun SmallPlate(g: G5, rect: Rect, label: String, colors: LabelColors, onClick: () -> Unit) {
+private fun SmallPlate(g: G5, rect: Rect, label: String, colors: LabelColors, enabled: Boolean = true, onClick: () -> Unit) {
     val d = g.d
     Gen5Button(
-        g, rect, enabled = true, pressesGame = false,
+        g, rect, enabled = enabled, pressesGame = false,
         draw = { pressed ->
             var inset = 0f
             for ((c, n) in listOf(RimOuterGrey to 1f, RimWhite to 2f, RimInner to 1f)) {

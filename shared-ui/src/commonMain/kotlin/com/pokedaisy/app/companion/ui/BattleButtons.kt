@@ -220,6 +220,26 @@ fun BattleButtons(
                     ) { battleInput?.selectAction(3) }
                 }
             }
+            // UNDO TURN: a shorter key under RUN while the action menu waits and a turn can be taken back.
+            val undoTurns = battleInput?.undoTurns ?: 0
+            if (undoTurns > 0 && actions) {
+                val undoH = maxOf(u * UNDO_KEY, height * 0.45f)
+                val ux = if (row == null) u * 2 else (width + gap) * 2
+                val uy = if (row == null) (height + gap) * 3 else height + gap
+                val fits = with(density) { placement.top + (uy + undoH).toPx() } <= boxH - with(density) { bottom.toPx() }
+                if (fits) {
+                    Box(Modifier.align(Alignment.TopEnd).offset(x, y + uy).size(groupWidth, undoH)
+                        .graphicsLayer { translationX = slide * (size.width + boxW - placement.right) }) {
+                        Box(Modifier.offset(x = ux).size(width, undoH)) {
+                            ActionButton(
+                                tr("UNDO"), u * 16, { PixelArt(PixelIcons.arrowBack, UNDO_ICON, Modifier.size(u * 16)) },
+                                UndoPurple, UndoPurpleDark, m, undoH, gen5, Gen5Word.CANCEL,
+                                enabled = enabled, pressesGame = false, edge = edge,
+                            ) { battleInput?.undoTurn() }
+                        }
+                    }
+                }
+            }
         }
         val close = { window = null }
         // A list down the right side, over the dimmed game (no window behind it), as big as the room allows.
@@ -360,6 +380,12 @@ private fun BattleList(
         }
     }
 }
+
+/** UNDO TURN's key under RUN: its least height (GBA pixels) and its colours. */
+private const val UNDO_KEY = 30
+private val UndoPurple = Color(0xFF8C78C0)
+private val UndoPurpleDark = Color(0xFF584888)
+private val UNDO_ICON = mapOf('1' to Color.White)
 
 /** How long the buttons and the lists take to slide (ms). */
 private const val SLIDE_MS = 260

@@ -428,6 +428,7 @@ private fun ActionButtons(
         }
             Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 battleInput?.lastBall?.let { ball -> LastBallButton(ball, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.throwBall() } }
+                battleInput?.undoTurns?.takeIf { it > 0 }?.let { n -> UndoTurnButton(n, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.undoTurn() } }
                 if (hasBag) Bag(Modifier.weight(1f).fillMaxHeight())
                 Run(Modifier.weight(1f).fillMaxHeight())
                 // With LAST BALL's square in the row, POKéMON's word takes a step down to fit.
@@ -485,6 +486,13 @@ private fun ActionButtons(
                         .graphicsLayer { translationX = -out * size.width * 2f },
                 ) { battleInput.throwBall() }
             }
+            // UNDO TURN: back to an earlier turn's menu (GameBattleUndo), over the panel's other corner.
+            battleInput?.undoTurns?.takeIf { it > 0 }?.let { n ->
+                UndoTurnButton(
+                    n, enabled, Modifier.align(Alignment.TopEnd).size(ds * LAST_BALL_SIZE)
+                        .graphicsLayer { translationX = out * size.width * 2f },
+                ) { battleInput.undoTurn() }
+            }
         }
         // Without a BAG (Elite Redux) RUN and POKéMON sit level.
         Row(
@@ -522,6 +530,28 @@ private fun LastBallButton(ball: com.pokedaisy.app.companion.data.ItemView, enab
         }
     }
 }
+
+/** UNDO TURN's button: a back arrow, how many turns it can go back in its corner. */
+@Composable
+internal fun UndoTurnButton(turns: Int, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val label = tr("UNDO TURN")
+    PlatinumButton(
+        fill = UndoFace, frame = UndoFrame,
+        modifier = modifier.semantics { contentDescription = label }, enabled = enabled, battleButton = true,
+        contentPadding = PaddingValues(2.dp), pressesGame = false, onClick = onClick,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val h = maxHeight
+            PixelIcon(PixelIcons.arrowBack, Color.White, Modifier.align(Alignment.Center).size(h * 0.5f))
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = 2.dp)) {
+                ButtonLabel("$turns", (h.value * 0.32f).sp, outlined = true)
+            }
+        }
+    }
+}
+
+private val UndoFace = Color(0xFF8C78C0)
+private val UndoFrame = Color(0xFF584888)
 
 /** LAST BALL's size in the HeartGold layout, in DS pixels: a corner of the panel round FIGHT. */
 private const val LAST_BALL_SIZE = 38

@@ -376,6 +376,11 @@ class Prefs(
         get() = p.getBoolean("battle_retry", false)
         set(v) = p.edit().putBoolean("battle_retry", v).apply()
 
+    /** UNDO TURN: a state at each turn of a single battle, a few turns back (GameBattleUndo). */
+    var battleUndo: Boolean
+        get() = p.getBoolean("battle_undo", false)
+        set(v) = p.edit().putBoolean("battle_undo", v).apply()
+
     /** SHINY ALERT: on, and its hunt's count of wild battles per ROM (since the last shiny, or since it was turned on). */
     var shinyAlert: Boolean
         get() = p.getBoolean("shiny_alert", false)

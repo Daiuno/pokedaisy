@@ -208,6 +208,9 @@ internal class IosCompanionSettings(
     override val battleRetryBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_BOSS_RETRY)
     override fun setBattleRetry(on: Boolean) { playback()?.battleRetry?.set(on) }
     override fun answerBattleRetry(retry: Boolean) = onAnswerBattleRetry(retry)
+    override val battleUndo get() = prefs.battleUndo
+    override val battleUndoBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_UNDO_TURN)
+    override fun setBattleUndo(on: Boolean) { playback()?.battleUndo?.set(on) ?: run { prefs.battleUndo = on } }
     private var itemPopupsState by mutableStateOf(prefs.itemPopups)
     override val itemPopups get() = itemPopupsState
     override fun setItemPopups(on: Boolean) {
@@ -243,6 +246,7 @@ internal class IosCompanionSettings(
         game?.rewindEnabled = !nds && rewind
         playback()?.autoRefill?.refresh()
         playback()?.battleRetry?.refresh()
+        playback()?.battleUndo?.refresh()
         applyPlayback()
         optionsChanged()
         gameScreen()?.refreshPicture()

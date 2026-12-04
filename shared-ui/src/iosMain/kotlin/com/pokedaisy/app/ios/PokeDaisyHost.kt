@@ -648,6 +648,8 @@ object PokeDaisyHost {
                 if (PkApiCore.callSafe()) PkApiCore.call(fn, a0, a1, a2, a3) else com.pokedaisy.app.BattleInputController.CALL_NOT_NOW
             }, ballWriter = PkApiCore::write).also { b ->
             if (nds) b.stateObserved = g.ndsTaps::onState
+            // UNDO TURN from the BATTLE page (the main thread): its load parks the loop like BOSS RETRY's.
+            b.onUndoTurn = { if (game === g) currentRuntime?.undoTurn() }
             g.frameKeys = if (nds) ({ it }) else b::keys
             g.holdPicture = { b.holdPicture }
             g.quietPress = { b.quietPress }
@@ -984,6 +986,7 @@ object PokeDaisyHost {
                 g.rewindEnabled = !nds && gamePrefs.rewind
                 p.autoRefill.refresh()
                 p.battleRetry.refresh()
+                p.battleUndo.refresh()
                 onMain { if (game === g) currentSettings.syncFromPrefs() }
                 val blocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(key) != null
                 val tables = when {
@@ -1109,10 +1112,15 @@ object PokeDaisyHost {
             snapshot = stateSnapshot, loaded = { state -> stateLoaded(p, state, ra::loadProgress) },
             failed = { stateError = it },
             initialIndex = defaults.integerForKey("state_slot").toInt(),
-            selected = { defaults.setInteger(it.toLong(), "state_slot") }) }
+            selected = { defaults.setInteger(it.toLong(), "state_slot") },
+            // UNDO TURN loads only a turn whose save is the file's: the state never writes an older save back.
+            matchesSave = { PkApiCore.stateMatchesSave(it.toString()) == 1 }) }
         val previousAfterFrame = g.afterFrame
         g.afterFrame = {
             previousAfterFrame()
+            // UNDO TURN: a turn's state as its action menu opens, here between frames (never a co-op battle's). Straight to
+            // the file: a full state transaction would reset the camera and the battle's input every turn.
+            if (gba) p.battleUndo.service { !currentCoop.blocksLoad && slots?.captureTurn(it, direct = true) == true }
             ra.onFrame(g.completedFrameWork) {
                 ra.setShinyOddsActive(p.shiny?.active == true)
                 ra.setExpShareActive(currentOptions.expShareActive)

@@ -265,6 +265,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "ITEM POPUPS" to "item popup obtained got received pickup found item gain toast notice card notification bag new item",
     "LAST BALL" to "last ball throw ball catch quick ball button one tap poke ball pokeball great ultra repeat throw again catching capture",
     "BOSS RETRY" to "boss retry try again redo rematch lost loss black out blackout white out whiteout gym leader trainer battle restart undo",
+    "UNDO TURN" to "undo turn take back rewind redo misclick mistake wrong move go back previous turn battle",
     "LOW HP BEEP" to "low hp beep beeping alarm sound health red annoying noise mute silence",
     "FIELD POISON" to "field poison overworld walking damage poisoned steps faint hurt outside battle",
     "DESCRIPTIONS" to "descriptions subtitles explanations help text grey line under setting compact clean shorter list",
@@ -323,7 +324,7 @@ val SETTINGS_PAGES: Map<String, List<String>> = mapOf(
     // helper of that kind goes here.
     QOL_PAGE to listOf(
         "WILD ENCOUNTERS", "INSTANT TEXT", "AUTO-RUN", "RUN INDOORS", "AUTO REFILL", "REUSABLE TMS", "NO HMS NEEDED",
-        "EXP SHARE", "LEVEL CAP", "LEVEL UP ALL", "TRADE EVOS", "QUICK HATCH", "WILD PIN", "OTHER VERSION", "SHINY ODDS", "SHINY ALERT", "BOSS RETRY", "LOW HP BEEP",
+        "EXP SHARE", "LEVEL CAP", "LEVEL UP ALL", "TRADE EVOS", "QUICK HATCH", "WILD PIN", "OTHER VERSION", "SHINY ODDS", "SHINY ALERT", "BOSS RETRY", "UNDO TURN", "LOW HP BEEP",
         "FIELD POISON",
     ),
 )

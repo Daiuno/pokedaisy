@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.pokedaisy.app.companion.data.*
 import com.pokedaisy.app.Prefs
 import com.pokedaisy.app.Hotkeys
+import com.pokedaisy.app.CoopGuards
 import com.pokedaisy.app.cheats.CheatStore
 import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.atomic
@@ -115,6 +116,7 @@ class GameRuntime(
         huntGame?.let(ShinyHunts::stateLoaded)
         shinyOwner.value?.stateLoaded()
         if (!retryAlreadyReset) battleRetry.reset()
+        battleUndo.afterLoad()
         settleAppearance()
         reinstallStoryLock()
         if (companionState != null) {
@@ -167,6 +169,29 @@ class GameRuntime(
     val shinyAlert = GameShinyAlert(prefs)
 
     val battleRetry = GameBattleRetry(prefs)
+    val battleUndo = GameBattleUndo(prefs).also { undo ->
+        // The turn as the battle poll reads it: a GBA game's single battle, outside co-op and a NUZLOCKE run.
+        battle.turnObserved = { state ->
+            val snap = telemetry.snapshot.value
+            undo.onState(state, gba && !CoopGuards.battleActive() && !Nuzlocke.on &&
+                snap.battlePlayer.size <= 1 && snap.battleOpponent.size <= 1)
+        }
+        battle.undoTurnsOf = { undo.turns }
+    }
+
+    /**
+     * UNDO TURN pressed (between frames, where the host loads states): loads the turn [battleUndo] picks, keeping BOSS
+     * RETRY's battle start. False with nothing to undo or no state slots yet.
+     */
+    fun undoTurn(): Boolean {
+        val slots = stateSlots.value ?: return false
+        val turn = battleUndo.take() ?: return false
+        battleRetry.keepNext()
+        slots.loadTurn(turn) { ok ->
+            if (!ok) { battleUndo.loadFailed(); battleRetry.cancelKeep() }
+        }
+        return true
+    }
     @Volatile private var nuzlockeGame: Int? = null
     /** SHINY HUNT's game ([ShinyHunts]), with its flag on. */
     @Volatile private var huntGame: Int? = null
@@ -310,6 +335,7 @@ class GameRuntime(
         follower?.reset()
         autoRefill.reset()
         battleRetry.reset()
+        battleUndo.clear()
         coreStarted()
         flight?.reset()
         settledOnField = false
@@ -451,6 +477,7 @@ class GameRuntime(
         release { options.close(restoreOptionPatchesOnClose) }
         release { battle.cancel() }
         battleRetry.reset()
+        battleUndo.clear()
         nuzlockeGame?.let(Nuzlocke::close)
         huntGame?.let(ShinyHunts::close)
         spoilerGame?.let(Spoilers::close)
