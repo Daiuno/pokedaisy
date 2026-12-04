@@ -147,6 +147,8 @@ Tap `SUGGESTIONS` for a ranking of your whole party against the foe. At the top 
 
 The ranking looks at how hard each Pokémon's best usable move hits this foe, and how badly the foe's types could hit back. Tap another of the trainer's Pokémon in the bottom bar and the list re-ranks against that one, which is handy for planning your next switch.
 
+Against a single foe, with `BATTLE HINTS` on, each pick's move is the one its move screen would tag `BEST`, with the same numbers as `INFO`: the share of the foe's HP it takes and the hits it needs (`11-16% 2HKO`). The one out uses its battle stats and stat changes; the others use their summary stats.
+
 ![SUGGESTIONS against CRAGMAW: a VS line for the foe, then three picks from the party, each with its best move and that move's verdict](shots/companion-battle-suggestions.png "SUGGESTIONS")
 
 ## Switching during a battle

@@ -122,6 +122,25 @@ private fun outcomeOf(back: DamageRange): TurnOutcome = when {
     else -> TurnOutcome.SURVIVE
 }
 
+/**
+ * What [move] of [mon]'s would do to [foe] (SUGGESTIONS' picks): [mon] as it would battle ([asBattler]: a party
+ * Pokémon at its party stats, the one out at its battle stats and stages), the matchup worked out against [foe].
+ */
+fun pickDamage(mon: MonView, foe: MonView, move: MoveView): DamageRange? =
+    asBattler(mon)?.let { damageRange(it, foe, against(move, foe)) }
+
+/**
+ * [mon]'s BEST move against [foe] ([bestMoveIndex], [mon] as it would battle) with its matchup, and what it does: so
+ * SUGGESTIONS names the same move the move screens tag BEST. Null when the numbers can't pick one.
+ */
+fun bestPick(mon: MonView, foe: MonView): Pair<MoveView, DamageRange>? {
+    val battler = asBattler(mon) ?: return null
+    val aimed = battler.copy(moves = battler.moves.map { against(it, foe) })
+    val i = bestMoveIndex(aimed, foe) ?: return null
+    val mv = aimed.moves[i]
+    return damageRange(aimed, foe, mv)?.let { mv to it }
+}
+
 /** [attacker]'s move that does the most to [defender] at the highest roll, with its range. */
 internal fun hardestHit(attacker: MonView, defender: MonView): Pair<MoveView, DamageRange>? =
     attacker.moves.filter { it.pp != 0 }.mapNotNull { mv ->

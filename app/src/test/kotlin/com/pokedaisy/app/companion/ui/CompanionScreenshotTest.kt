@@ -870,7 +870,7 @@ open class CompanionScreenshotTest {
     fun battleSuggestions() = snapshot {
         AppTheme {
             val party = SampleCompanion.snapshot.party
-            SuggestionsScreen(party, foe = party[1], onBack = {}, onShowInfo = {}, active = listOf(party[0]))
+            SuggestionsScreen(party, foe = party[1].copy(battleStats = listOf(30, 60, 40, 60, 60)), onBack = {}, onShowInfo = {}, active = listOf(party[0]), numbers = true)
         }
     }
 

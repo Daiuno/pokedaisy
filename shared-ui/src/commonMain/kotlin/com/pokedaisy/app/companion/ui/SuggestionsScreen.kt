@@ -73,6 +73,8 @@ fun SuggestionsScreen(
     seenFoes: Set<Int> = emptySet(),
     shownFoe: Int = -1,
     onSelectFoe: (Int) -> Unit = {},
+    /** BATTLE HINTS on in a single battle: each pick's move shows its damage and hits to faint the foe, as INFO's do. */
+    numbers: Boolean = false,
 ) {
     // Sized to fit a whole battle: a game font keeps Pixel Operator's metrics here.
     val m = rememberGbaTextMetrics(gameScaled = false)
@@ -113,7 +115,7 @@ fun SuggestionsScreen(
                 HeadedBlock(tr("SUGGESTIONS"), small, Modifier.fillMaxWidth().weight(1f), minBody = m.u * SUGGESTIONS_BODY_MIN) { headed ->
                     picks.forEachIndexed { i, s ->
                         SuggestionRow(i, s, isOut(s.mon, active), foe, gap, m, small, cappedRow(m.u, SUGGESTION_ROW_MAX).fillMaxWidth(),
-                            styled = true, last = i == picks.lastIndex, headed = headed)
+                            styled = true, last = i == picks.lastIndex, headed = headed, numbered = suggestionDamage(s, foe, active, numbers))
                     }
                     repeat(3 - picks.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -122,7 +124,7 @@ fun SuggestionsScreen(
             picks.forEachIndexed { i, s ->
                 val out = isOut(s.mon, active)
                 if (i > 0) Separator(m, Modifier.fillMaxWidth().padding(vertical = m.u * 2))
-                SuggestionRow(i, s, out, foe, gap, m, small, cappedRow(m.u, SUGGESTION_ROW_MAX).fillMaxWidth())
+                SuggestionRow(i, s, out, foe, gap, m, small, cappedRow(m.u, SUGGESTION_ROW_MAX).fillMaxWidth(), numbered = suggestionDamage(s, foe, active, numbers))
             }
             repeat(3 - picks.size) { Spacer(Modifier.weight(1f)) }
         }
@@ -182,8 +184,12 @@ private fun SuggestionRow(
     last: Boolean = false,
     /** The table has a heading cell over its first row. */
     headed: Boolean = false,
+    /** BATTLE HINTS' numbers: the pick's move (BEST's) and what it does ([suggestionDamage]). */
+    numbered: Pair<MoveView, com.pokedaisy.app.companion.data.DamageRange>? = null,
 ) {
-    val move = if (s.bestMove.power == 0) s.bestMove.copy(vs = emptyList()) else s.bestMove.copy(vs = listOf(MoveVsFoe(foe.name, formatMultiplier(s.movePct), s.movePct)))
+    val damage = numbered?.second
+    val move = numbered?.first
+        ?: if (s.bestMove.power == 0) s.bestMove.copy(vs = emptyList()) else s.bestMove.copy(vs = listOf(MoveVsFoe(foe.name, formatMultiplier(s.movePct), s.movePct)))
     if (styled) {
         val c = OptionColors.cells!!
         val u = m.u
@@ -194,8 +200,11 @@ private fun SuggestionRow(
                 BattlerCard(s.mon, compact = false, side = RankLabels[index], state = if (out) tk("OUT") else "", m, small, threats = listOf(foe),
                     sideColor = c.head, sideShadow = c.headShadow)
             }
-            MoveCell(move, m, small, Modifier.weight(1f).fillMaxHeight().cell(fill, c.line, u, top = index == 0 && !headed, bottom = last, left = false)) { mv ->
+            val short = LocalShortCompanion.current
+            MoveCell(move, m, small, Modifier.weight(1f).fillMaxHeight().cell(fill, c.line, u, top = index == 0 && !headed, bottom = last, left = false),
+                showPower = damage == null) { mv ->
                 MoveVerdict(mv, 1)
+                damage?.let { DamageLabel(it, small, hits = !short) }
             }
         }
         return
@@ -204,7 +213,21 @@ private fun SuggestionRow(
         Box(Modifier.weight(1f).padding(end = gap)) {
             BattlerCard(s.mon, compact = false, side = RankLabels[index], state = if (out) tk("OUT") else "", m, small, threats = listOf(foe))
         }
-        BattleMoveRow(move, showHints = true, foeCount = 1, m, small, Modifier.weight(1f).fillMaxHeight().padding(start = gap))
+        BattleMoveRow(move, showHints = true, foeCount = 1, m, small, Modifier.weight(1f).fillMaxHeight().padding(start = gap), damage = damage)
+    }
+}
+
+/**
+ * A pick's move and its numbers with [numbers] on: the move the move screens tag BEST ([bestPick]) where the numbers can
+ * pick one, else the type chart's pick with its damage. The one out at its battle stats, the others at their party stats.
+ */
+@Composable
+private fun suggestionDamage(s: Suggestion, foe: MonView, active: List<MonView>, numbers: Boolean): Pair<MoveView, com.pokedaisy.app.companion.data.DamageRange>? {
+    if (!numbers) return null
+    val battler = active.firstOrNull { isOut(s.mon, listOf(it)) } ?: s.mon
+    return remember(battler, foe, s.bestMove) {
+        com.pokedaisy.app.companion.data.bestPick(battler, foe)
+            ?: com.pokedaisy.app.companion.data.pickDamage(battler, foe, s.bestMove)?.let { s.bestMove to it }
     }
 }
 

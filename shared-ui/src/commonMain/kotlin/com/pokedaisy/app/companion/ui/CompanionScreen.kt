@@ -1098,6 +1098,7 @@ fun CompanionScreen(
                                         seenFoes = seenFoes.toSet(),
                                         shownFoe = shownFoe,
                                         onSelectFoe = { if (foeOpens(it, seenFoes)) selectedFoe = if (it == shownFoe && selectedFoe != null) null else it },
+                                        numbers = showHints && snapshot.battlePlayer.size == 1 && infoFoes.size == 1,
                                     )
                                     "STATS" -> BattleStatsScreen(
                                         infoPlayer, infoFoes, foeHeading,

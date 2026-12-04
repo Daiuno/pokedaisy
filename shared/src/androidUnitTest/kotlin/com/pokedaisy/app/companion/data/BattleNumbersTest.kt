@@ -110,4 +110,17 @@ class WhatIfTest {
         // Nothing read of its stats: no what-if.
         assertNull(switchWhatIf(mate.copy(stats = null), foe))
     }
+
+    @Test
+    fun `SUGGESTIONS' pick is the move BEST tags`() {
+        val foe = mon(100)
+        val weak = MoveView("W", "Normal", 35, 20, id = 1)
+        val mate = MonView(2, "M", 50, 100, 100, "", listOf("Normal"), null, moves = listOf(weak, tackle),
+            stats = MonStats(List(6) { 0 }, List(6) { 0 }, 0, listOf(100) + even))
+        val (mv, d) = bestPick(mate, foe)!!
+        assertEquals("T", mv.name)
+        assertEquals(28, d.maxPct)
+        // One damaging move: nothing to choose between.
+        assertNull(bestPick(mate.copy(moves = listOf(tackle)), foe))
+    }
 }
