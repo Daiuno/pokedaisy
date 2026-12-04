@@ -4,7 +4,8 @@ package com.pokedaisy.app.companion.data
  * How much of the foe's HP a move takes (battle INFO's damage ranges): the games' damage formula from what the battle
  * has read - the attacker's level, the move's power and kind ([moveKind]: the physical stats, or the special ones),
  * the attacking and defending stat with their stages, the same-type bonus, the type matchup [MoveView.vs] already
- * carries - then the 85-100% roll. Left out: critical hits, abilities, held items, weather, screens and burns, so it's
+ * carries - then the 85-100% roll, in the order and rounding of the game's engine ([DamageFormula], [MoveSplit.formula]:
+ * Gen 3's, or pokeemerald-expansion's for a game on it). Left out: critical hits, abilities, held items, weather, screens and burns, so it's
  * a guide, not the game's exact number. Null when something it needs wasn't read (stats, the foe's HP) or the move
  * does no regular damage (status moves, fixed-damage moves at power 1). It also counts the hits a KO takes from the HP
  * the foe has left ([DamageRange.hitsLabel]).
@@ -41,7 +42,7 @@ data class DamageRange(
 /** Past this many hits a count says little (a heal or a switch changes it): it isn't shown. */
 const val MAX_HITS_SHOWN = 4
 
-fun damageRange(attacker: MonView, defender: MonView, mv: MoveView): DamageRange? {
+fun damageRange(attacker: MonView, defender: MonView, mv: MoveView, formula: DamageFormula = MoveSplit.formula): DamageRange? {
     if (mv.power <= 1 || defender.maxHp <= 0 || attacker.level !in 1..100) return null
     val kind = moveKind(mv) ?: return null
     if (kind == MoveKind.STATUS) return null
@@ -53,10 +54,15 @@ fun damageRange(attacker: MonView, defender: MonView, mv: MoveView): DamageRange
     val atk = staged(a.getOrNull(ai) ?: return null, attacker.statStages?.getOrNull(ai) ?: 0)
     val def = staged(d.getOrNull(di) ?: return null, defender.statStages?.getOrNull(di) ?: 0).coerceAtLeast(1)
     if (pct == 0) return DamageRange(0, 0, false)
-    var base = ((2L * attacker.level / 5 + 2) * mv.power * atk / def) / 50 + 2
-    if (mv.type in attacker.types) base = base * 3 / 2
-    val max = base * pct / 100
-    val min = max * 85 / 100
+    val base = ((2L * attacker.level / 5 + 2) * mv.power * atk / def) / 50 + 2
+    val stab = mv.type in attacker.types
+    val (min, max) = when (formula) {
+        DamageFormula.GEN3 -> {
+            val top = (if (stab) base * 3 / 2 else base) * pct / 100
+            top * 85 / 100 to top
+        }
+        DamageFormula.EXPANSION -> expansionRoll(base, 85, stab, pct) to expansionRoll(base, 100, stab, pct)
+    }
     val hp = defender.maxHp.toLong()
     val left = defender.hp.toLong()
     return DamageRange(
@@ -67,6 +73,18 @@ fun damageRange(attacker: MonView, defender: MonView, mv: MoveView): DamageRange
         hitsMax = if (left <= 0 || max <= 0) 0 else if (min <= 0) Int.MAX_VALUE else ((left + min - 1) / min).toInt(),
     )
 }
+
+/** pokeemerald-expansion's damage at [roll] percent ([DamageFormula.EXPANSION]): the roll, then the same-type bonus and
+ *  the matchup ([pct], percent) as 4.12 multipliers rounded half down; never under 1. */
+internal fun expansionRoll(base: Long, roll: Int, stab: Boolean, pct: Int): Long {
+    var d = base * roll / 100
+    if (stab) d = halfDown(d, 0x1800)
+    d = halfDown(d, pct * 0x1000L / 100)
+    return d.coerceAtLeast(1)
+}
+
+/** [value] times a 4.12 fixed-point [modifier], rounded half down (expansion's uq4_12_multiply_by_int_half_down). */
+private fun halfDown(value: Long, modifier: Long): Long = (value * modifier + 0x800 - 1) shr 12
 
 /** A stat at a stage (-6..+6): 2 / (2 - s) below, (2 + s) / 2 above. */
 internal fun staged(stat: Int, stage: Int): Long {
