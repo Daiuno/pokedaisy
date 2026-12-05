@@ -30,6 +30,9 @@ object ExpansionMoveEffects {
     class Learned(
         val plainEffect: Int,
         val numbers: Map<Int, Anchor>,
+        /** Anchor moves whose own effect differs from the one most anchors on their number have (Beat Up shares 2-5
+         *  hits' number in older engines): theirs, by id. */
+        val byId: Map<Int, Anchor>,
         val faintBit: Int,
         val multiHitBit: Int,
         val strikeBit: Int,
@@ -40,6 +43,9 @@ object ExpansionMoveEffects {
         val addPtrOffset: Int,
         val selfBit: Int,
         val selfEffects: Map<Int, MoveEffect>,
+        /** The recoil's share in percent, a 7-bit field (Take Down 25, Double-Edge 33), where the engine keeps it apart
+         *  from the argument byte (expansion 1.10, Imperium); -1 elsewhere. */
+        val recoilBit: Int = -1,
     )
 
     /** What an anchor move's effect means: [fx] given the entry's argument byte. */
@@ -131,6 +137,8 @@ object ExpansionMoveEffects {
     private val TWO_ADDS = listOf(422, 423, 424)
 
     private const val EFFECT_OFF = 0x08
+    /** Mind Blown costs half its user's HP and never faints it, but some builds give it Explosion's Damp bit. */
+    private const val MIND_BLOWN = 673
     private const val MAX_MOVES = 1024
     private const val ADD_ENTRY = 4
 
@@ -169,21 +177,30 @@ object ExpansionMoveEffects {
         val byNumber = HashMap<Int, MutableList<Pair<Int, Anchor>>>()
         for ((id, a) in ANCHORS) if (has(id)) byNumber.getOrPut(eff(id)) { ArrayList() } += id to a
         val numbers = HashMap<Int, Anchor>()
+        val byId = HashMap<Int, Anchor>()
         for ((num, list) in byNumber) {
             if (num == plain || num == 0) continue
-            // Anchors that do the same (Fly and Shadow Force both take a turn first) may share a number.
-            if (list.map { it.second.key }.distinct().size == 1) numbers[num] = list.first().second
+            // Anchors that do the same (Fly and Shadow Force both take a turn first) may share a number. Where they
+            // disagree, a clear majority (three or more, against one) names it and the one apart keeps its own.
+            val keys = list.groupBy { it.second.key }
+            if (keys.size == 1) { numbers[num] = list.first().second; continue }
+            val top = keys.values.maxBy { it.size }
+            if (top.size >= 3 && list.size - top.size == 1) {
+                numbers[num] = top.first().second
+                list.filter { it !in top }.forEach { (id, a) -> byId[id] = a }
+            }
         }
 
         // A flag: set in every positive, in none of the plain hits, and in few other moves; the fewest others, unless tied.
-        fun flag(positives: List<Int>, maxOthers: Int): Int {
+        fun flag(positives: List<Int>, maxOthers: Int, negatives: List<Int> = emptyList()): Int {
             val pos = positives.filter(::has)
             if (pos.size < 2) return -1
-            val found = (0 until bits).filter { b -> pos.all { bit(it, b) == 1 } && PLAIN.filter(::has).none { bit(it, b) == 1 } }
+            val found = (0 until bits).filter { b -> pos.all { bit(it, b) == 1 } && (PLAIN + negatives).filter(::has).none { bit(it, b) == 1 } }
                 .map { b -> b to (1 until n).count { it !in pos && bit(it, b) == 1 } }.filter { it.second <= maxOthers }
             val best = found.minOfOrNull { it.second } ?: return -1
             return found.filter { it.second == best }.singleOrNull()?.first ?: -1
         }
+        // Some builds keep it as the "Damp stops it" bit, which Mind Blown has too: build() leaves that one out.
         val faintBit = flag(listOf(120, 153), 3)
         val multiHitBit = flag(listOf(31, 42, 131, 140, 292, 331, 350), 30)
         val alwaysCritBit = flag(listOf(480, 524), 8)
@@ -234,7 +251,11 @@ object ExpansionMoveEffects {
                 for ((num, list) in seen) if (list.distinct().size == 1) selfEffects[num] = list.first()
             }
         }
-        return Learned(plain, numbers, faintBit, multiHitBit, strikeBit, critBit, alwaysCritBit, argOffset, addCountBit, addPtrOffset, selfBit, selfEffects)
+        // A recoil kept as its own field: 7 bits where Take Down is 25, Double-Edge 33, Head Smash 50, the plain hits 0.
+        val recoilBit = (0..bits - 7).singleOrNull { b ->
+            has(457) && field(36, b, 7) == 25 && field(38, b, 7) == 33 && field(457, b, 7) == 50 && PLAIN.filter(::has).all { field(it, b, 7) == 0 }
+        } ?: -1
+        return Learned(plain, numbers, byId, faintBit, multiHitBit, strikeBit, critBit, alwaysCritBit, argOffset, addCountBit, addPtrOffset, selfBit, selfEffects, recoilBit)
     }
 
     /** Each move's effect by what [l] learned. */
@@ -249,12 +270,14 @@ object ExpansionMoveEffects {
         return Array(n) { id ->
             if (id == 0) return@Array null
             val arg = if (l.argOffset < 0) 0 else records[id * stride + l.argOffset].toInt() and 0xFF
-            var fx = l.numbers[u16(records, id * stride + EFFECT_OFF)]?.fx?.invoke(arg)
+            var fx = (l.byId[id] ?: l.numbers[u16(records, id * stride + EFFECT_OFF)])?.fx?.invoke(arg)
             fun edit(f: (MoveEffect) -> MoveEffect) { fx = f(fx ?: MoveEffect()) }
-            if (bit(id, l.faintBit)) edit { it.copy(selfFaint = true) }
+            if (bit(id, l.faintBit) && id != MIND_BLOWN) edit { it.copy(selfFaint = true) }
             if (bit(id, l.multiHitBit)) edit { it.copy(hitsMin = 2, hitsMax = 5) }
             val strikes = field(id, l.strikeBit, 4)
             if (strikes >= 2 && fx?.tripleKick != true && !bit(id, l.multiHitBit)) edit { it.copy(hitsMin = strikes, hitsMax = strikes) }
+            val recoil = field(id, l.recoilBit, 7)
+            if (recoil in 1..100) edit { it.copy(recoilDiv = (100 / recoil).coerceAtLeast(1)) }
             if (field(id, l.critBit, 2) > 0) edit { it.copy(highCrit = true) }
             if (bit(id, l.alwaysCritBit)) edit { it.copy(alwaysCrit = true, highCrit = true) }
             val adds = field(id, l.addCountBit, 2)

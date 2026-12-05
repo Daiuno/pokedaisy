@@ -6103,6 +6103,8 @@ val NATIVE_SOULGOLD_V1_2_1 = NATIVE_SOULGOLD_V1_2.copy(
     partyMonLayout = SOULGOLD_V1_2_1_PARTY_MON,
     // BOXES: 21 boxes of 68-byte records behind a header of its own (SOULGOLD_V1_2_1_PC_STORAGE).
     pcStorage = SOULGOLD_V1_2_1_PC_STORAGE,
+    // gMovesInfo moved too (each move's category for the battle numbers; checked on the second build's ROM).
+    movesInfoBase = 0x0877FA48L,
     itemDescs = ItemDescTable(0x0875B360L, 0x2C, -8),
     guideTables = GUIDE_TABLES_SOULGOLD_V1_2_1,
     playerParty = 0x02038E68L,
