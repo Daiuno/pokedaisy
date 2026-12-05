@@ -223,7 +223,13 @@ fun BattleButtons(
         // A list down the right side, over the dimmed game (no window behind it), as big as the room allows.
         if (movesIn > 0f) {
             val grid = gen1Buttons
-            val height = if (grid) MOVE_GRID_H.toFloat() else 4 * MOVE_ROW + 4 * MOVE_GAP + MOVE_ROW * 0.7f
+            // A single battle's battlers give the rows their numbers (damage, hits to faint, BEST) and the list a first row
+            // saying who moves first.
+            val single = snapshot.battlePlayer.size == 1 && snapshot.battleOpponent.size == 1
+            val foe = snapshot.battleOpponent.getOrNull(0).takeIf { single }
+            val order = if (!grid && single) infoTurnOrder(snapshot.battlePlayer, snapshot.battleOpponent, showHints) else null
+            val orderRow = if (order != null) MOVE_ROW * TURN_ORDER_ROW + MOVE_GAP else 0f
+            val height = if (grid) MOVE_GRID_H.toFloat() else 4 * MOVE_ROW + 4 * MOVE_GAP + MOVE_ROW * 0.7f + orderRow
             val edge = if (grid) 0 else EDGE
             BattleList(movesIn, window == BattleButtonsWindow.MOVES, top, close, MOVE_LIST_W, height, edge) { u2 ->
                 if (grid) {
@@ -231,7 +237,7 @@ fun BattleButtons(
                         Modifier.width(u2 * MOVE_LIST_W).height(u2 * MOVE_GRID_H), onCancel = close, compact = true)
                 } else {
                     BattleMoveList(moves, battleInput, busy, showHints, u2 * MOVE_LIST_W, u2 * MOVE_ROW, u2 * MOVE_GAP,
-                        u2 * EDGE, onCancel = close, gen5 = gen5)
+                        u2 * EDGE, onCancel = close, gen5 = gen5, you = active.takeIf { single }, foe = foe, order = order)
                 }
             }
         }

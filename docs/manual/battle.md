@@ -24,7 +24,7 @@ These buttons press the game's buttons for you: tap `FIGHT` and then a move, and
 
 What each button does:
 
-- `FIGHT` opens your four moves right away. Tap one to use it, or `CANCEL` to go back.
+- `FIGHT` opens your four moves right away. Tap one to use it, or `CANCEL` to go back. Against a single foe, with `BATTLE HINTS` on, each move card shows the same numbers as `INFO` (see below): the share of the foe's HP it takes where its power was, the hits it takes as a tag by its name (`2HKO`), and `BEST` on the move to pick.
 - `BAG` opens the game's own bag on the top screen. Pick your item there; `BACK` on the companion backs out of it.
 - `POKéMON` opens your party on the companion to switch (see [Switching during a battle](#switching-during-a-battle)).
 - `RUN` runs away, and clears the "got away" message for you too. Against a shiny Pokémon it only picks `RUN` and leaves the rest to you: if the game asks whether you're sure (Unbound does), answer on the game's own `YES` or `NO`. If it asks at another time, `RUN` answers yes.
@@ -79,7 +79,7 @@ The battle screen comes in two looks, and both work the same way. `GEN 4` is the
 
 ![GEN 5: FIGHT! on the dark band across a red and white ball, round BAG, RUN and POKéMON plates below, the party's balls in between](shots/companion-battle-gen5.png "BATTLE STYLE: GEN 5")
 
-In `GEN 5`, `FIGHT!` grows the band into a dark field with your four moves on it, each plate edged in its move's type colour: the name, the type and PP, then the move's power and, with `BATTLE HINTS` on, how well it hits. The round plate with the arrow at the bottom right takes you back. `POKéMON` opens the game's style of party screen: a plate for each of your Pokémon with its HP bar, and the one to send in marked `BEST` when `BATTLE HINTS` is on. While the attacks play out, the tab shows a closed ball in the dark until your next turn. With a controller, the cursor is a set of rounded pink corners that pulse, as in the game.
+In `GEN 5`, `FIGHT!` grows the band into a dark field with your four moves on it, each plate edged in its move's type colour: the name, the type and PP, then the move's power and, with `BATTLE HINTS` on, how well it hits. Against a single foe, `BATTLE HINTS` puts the share of the foe's HP and the hits it takes in the power's place, and `BEST` beside the PP of the move to pick. The round plate with the arrow at the bottom right takes you back. `POKéMON` opens the game's style of party screen: a plate for each of your Pokémon with its HP bar, and the one to send in marked `BEST` when `BATTLE HINTS` is on. While the attacks play out, the tab shows a closed ball in the dark until your next turn. With a controller, the cursor is a set of rounded pink corners that pulse, as in the game.
 
 ![GEN 5's moves: four dark plates edged in their type's colour over a dark field, your party's balls under them and the arrow back](shots/companion-battle-gen5-moves.png "GEN 5's moves")
 
@@ -89,8 +89,8 @@ In `GEN 5`, `FIGHT!` grows the band into a dark field with your four moves on it
 
 Tap `INFO` for the battle at a glance. It's split down the middle, you on the left and the foe on the right, each part in its own ruled box (yours in the menus' colour, the foe's in rose):
 
-- **Top**: a card for each Pokémon in battle with its icon, name, level, status, types and HP. Your card also warns you when the foe's type hits you hard (for example `ROCK 2x`), or says `RESISTS` when you shrug off its types. In Quetzal (Alpha 9 v1), a Pokémon that has terastallized shows its Tera type instead, and the verdicts and suggestions go by it.
-- **Bottom left**: your moves, each with its type tag and name, then its verdict against the foe, power and PP. Against a single foe, a damaging move also shows how much of the foe's HP it takes, as a range for the game's random roll (`40-47%`). `KO` means even the lowest roll finishes the foe off, and `KO?` means only a high roll does. It's worked out from both Pokémon's stats and stat changes, the move's power and type, and the same-type bonus. Critical hits, abilities, held items, weather and burns aren't counted, so treat it as a close guide rather than the exact number. It shows while `BATTLE HINTS` is on.
+- **Top**: a card for each Pokémon in battle with its icon, name, level, status, types and HP. Your card also warns you when the foe's type hits you hard (for example `ROCK 2x`), or says `RESISTS` when you shrug off its types. Against a single foe, with `BATTLE HINTS` on, the foe's card says who moves first: `FASTER` when it acts before you, `SLOWER` when you do, `SPEED TIE` when it's a coin flip. That goes by both Pokémon's Speed and its changes, and paralysis, which quarters it. A move that always goes first (a quick strike) still beats a faster foe. In Quetzal (Alpha 9 v1), a Pokémon that has terastallized shows its Tera type instead, and the verdicts and suggestions go by it.
+- **Bottom left**: your moves, each with its type tag and name, then its verdict against the foe, power and PP. Against a single foe, a damaging move also shows how much of the foe's HP it takes, as a range for the game's random roll (`40-47%`). `KO` means even the lowest roll finishes the foe off, and `KO?` means only a high roll does. When it takes more than one hit, the count follows from the HP the foe has left: `2HKO` means two hits do it whatever the rolls, `2HKO?` that two do it only with high rolls (up to four hits are counted). The move that finishes the foe in the fewest hits is tagged `BEST`; ties go to the surer move, then the harder hitting one. A move that makes its user faint is never picked. It's worked out from both Pokémon's stats and stat changes, the move's power and type, and the same-type bonus. Critical hits, abilities, held items, weather and burns aren't counted, so treat it as a close guide rather than the exact number. It shows while `BATTLE HINTS` is on.
 - **Bottom right**: what the foe is `WEAK TO`, what it `RESISTS` and what it's `IMMUNE TO`, strongest weakness first.
 
 ![The INFO page: EMBERPUP's card and moves on the left, CRAGMAW's card and its weaknesses on the right, the foe team along the bottom](shots/companion-battle-info.png "INFO in a trainer battle")
@@ -147,6 +147,8 @@ Tap `SUGGESTIONS` for a ranking of your whole party against the foe. At the top 
 
 The ranking looks at how hard each Pokémon's best usable move hits this foe, and how badly the foe's types could hit back. Tap another of the trainer's Pokémon in the bottom bar and the list re-ranks against that one, which is handy for planning your next switch.
 
+Against a single foe, with `BATTLE HINTS` on, each pick's move is the one its move screen would tag `BEST`, with the same numbers as `INFO`: the share of the foe's HP it takes and the hits it needs (`11-16% 2HKO`). The one out uses its battle stats and stat changes; the others use their summary stats.
+
 ![SUGGESTIONS against CRAGMAW: a VS line for the foe, then three picks from the party, each with its best move and that move's verdict](shots/companion-battle-suggestions.png "SUGGESTIONS")
 
 ## Switching during a battle
@@ -175,7 +177,7 @@ This is in FireRed, LeafGreen, Emerald, Ruby and Sapphire in every language, sev
 
 On a device with one screen, held sideways, three buttons sit at the top right of the screen during a battle: `FIGHT`, `POKéMON` and `RUN`. They use the room beside the game (with `ASPECT` on `EXPAND`, the background past the battle's edges; on `ORIGINAL`, the black bar), and on a screen where that's narrow they reach a little into the battle's top-right corner, where there's only background.
 
-- `FIGHT` (with your Pokémon's icon on it) opens your moves as a list down the right side of the screen, one row each in the colours of the BATTLE tab's cards: the move's name and `PP` left, its type and power, and with `BATTLE HINTS` on its verdict against the foe (like `SUPER 2x`). Tap one to use it; a move out of PP can't be picked.
+- `FIGHT` (with your Pokémon's icon on it) opens your moves as a list down the right side of the screen, one row each in the colours of the BATTLE tab's cards: the move's name and `PP` left, its type and power, and with `BATTLE HINTS` on its verdict against the foe (like `SUPER 2x`). Against a single foe, `BATTLE HINTS` also puts the numbers from `INFO` there: a damaging move's share of the foe's HP and the hits it takes (`41-49% 2HKO`) where its power was, the `BEST` tag on the move to pick, and over the list the foe's name with `FASTER`, `SLOWER` or `SPEED TIE`. Tap one to use it; a move out of PP can't be picked.
 - `POKéMON` opens your party as a list down the right side, drawn like the game's own party list: each Pokémon's icon over its ball (animated like the game's), name, level or status, and HP bar. `BEST` marks the one SUGGESTIONS would pick (it's highlighted, like the game's cursor) and `OUT` the one battling. Tap one to send it in.
 - `RUN` runs away. It's greyed out in a trainer battle, where you can't.
 

@@ -110,13 +110,16 @@ class BattleButtonsScreenshotTest {
                 MoveView("GROWL", "Normal", 40, 0),
                 MoveView("METAL CLAW", "Steel", 35, 50, vs("½x", 50)),
             ),
+            // The battle's own stats (Attack, Defense, Speed, Sp. Atk, Sp. Def): the move list's damage, hits and BEST.
+            battleStats = listOf(30, 22, 48, 28, 26), statStages = List(7) { 0 },
         )
         val battle: SnapshotView = FieldHudScreenshotTest.snapshot.copy(
             inBattle = true,
             // PIKACHU against a bird: SUGGESTIONS' pick (BEST).
             party = listOf(lead, party[1], party[2].copy(types = listOf("Electric"), moves = listOf(MoveView("ThunderShock", "Electric", 30, 40, vs("2x", 200))))) + party.drop(3),
             battlePlayer = listOf(lead),
-            battleOpponent = listOf(MonView(16, "PIDGEY", 9, 20, 26, "", listOf("Normal", "Flying"), spriteAsset("pokemon", 16))),
+            battleOpponent = listOf(MonView(16, "PIDGEY", 9, 20, 26, "", listOf("Normal", "Flying"), spriteAsset("pokemon", 16),
+                battleStats = listOf(17, 16, 20, 15, 15), statStages = List(7) { 0 })),
             battleInputState = BATTLE_INPUT_ACTION_SELECT,
         )
 

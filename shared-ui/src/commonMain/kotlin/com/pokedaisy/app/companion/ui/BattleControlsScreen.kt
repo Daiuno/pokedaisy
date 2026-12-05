@@ -72,6 +72,7 @@ import com.pokedaisy.app.companion.ui.theme.AppColors
 import com.pokedaisy.app.companion.ui.theme.pixelFontFamily
 import com.pokedaisy.app.companion.data.isGen2
 import com.pokedaisy.app.companion.data.isGen1
+import com.pokedaisy.app.companion.data.DamageRange
 import com.pokedaisy.app.companion.ui.theme.gbaFocusRing
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -110,6 +111,8 @@ fun BattleControlsScreen(
     battleInfo: Boolean = true,
     /** RUN was picked: the pane stays up until the battle ends, with no "Waiting for your turn" (there's no turn coming). */
     ranAway: Boolean = false,
+    /** A single battle: the moves show BATTLE HINTS' numbers against [foe] (damage, hits to faint it, BEST). */
+    singleBattle: Boolean = false,
 ) {
     // Battle Revolution: the game's own glass menu, whatever BATTLE STYLE says (it has no DS touch screen to follow).
     if (com.pokedaisy.app.companion.data.battleRevolution) {
@@ -119,6 +122,7 @@ fun BattleControlsScreen(
         return Gen5BattleControls(
             activeMon, battleInput, battleInputState, party, modifier, showHints,
             onShowInfo, onShowSuggestions, foeParty, foe, active, oneTapMoves, battleInfo, ranAway,
+            numbersFoe = foe.takeIf { singleBattle },
         )
     }
     // battleInput.busy flips the instant a tap queues a synthetic press
@@ -128,6 +132,8 @@ fun BattleControlsScreen(
     // to react to it moment-to-moment (buttons dim + the processing dots
     // below appear) to mask the real lag between a tap and the ROM noticing.
     val busy = rememberBattleInputBusy(battleInput)
+    // The foe the moves' numbers are worked out against: a single battle's only.
+    val numbersFoe = foe.takeIf { singleBattle }
     // POKéMON on the action menu opens our own party pane (where the game
     // supports switchTo); the game's party screen only opens once a mon is picked.
     var choosingMon by remember { mutableStateOf(false) }
@@ -208,6 +214,7 @@ fun BattleControlsScreen(
                         Box(Modifier.fillMaxSize().clipToBounds()) {
                             if (open || opened > 0f) MoveGrid(
                                 activeMon?.moves.orEmpty(), battleInput, busy, showHints,
+                                you = activeMon, foe = numbersFoe,
                                 modifier = Modifier.fillMaxSize().graphicsLayer {
                                     alpha = opened
                                     scaleX = 0.94f + 0.06f * opened
@@ -216,7 +223,7 @@ fun BattleControlsScreen(
                                 onCancel = if (battleInputState == BATTLE_INPUT_ACTION_SELECT) ({ choosingMove = false }) else null,
                             )
                             if (opened < 1f) ActionButtons(
-                                activeMon, battleInput, busy, showHints, oneTapMoves,
+                                activeMon, battleInput, busy, showHints, oneTapMoves, numbersFoe = numbersFoe,
                                 // HIDE BATTLE MENU: the game's own FIGHT / POKéMON, so the D-pad, A and B act on what's shown.
                                 onFight = if (movesKnown && !menuOnCompanion) ({ choosingMove = true }) else null,
                                 onPokemon = if (canSwitch && !menuOnCompanion) ({ choosingMon = true }) else null,
@@ -380,6 +387,8 @@ private fun ActionButtons(
     modifier: Modifier = Modifier,
     /** 0..1: how far the buttons have slid off, each by its nearest edge (FIGHT opening the moves). */
     out: Float = 0f,
+    /** ONE-TAP MOVES' cards: the single battle's foe for their numbers ([rememberMoveNumbers]). */
+    numbersFoe: MonView? = null,
 ) {
     val enabled = battleInput != null && !busy
     if (gen1Buttons) return Gen1ActionButtons(activeMon, battleInput, enabled, onPokemon, modifier.graphicsLayer { alpha = 1f - out })
@@ -403,6 +412,7 @@ private fun ActionButtons(
         onClick = { onPokemon?.invoke() ?: battleInput?.selectAction(2) },
     ) { ButtonLabel(tr("POKéMON"), label, outlined = true) }
     if (oneTapMoves) {
+        val (damage, best) = rememberMoveNumbers(activeMon?.moves.orEmpty(), activeMon, numbersFoe, showHints)
         Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     // ONE-TAP MOVES: the moves themselves where FIGHT was - a tap opens FIGHT and picks
     // the move in one go (BattleInput.selectMove from the action menu).
@@ -410,7 +420,8 @@ private fun ActionButtons(
             for (row in 0..1) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (col in 0..1) {
                     val idx = row * 2 + col
-                    MoveCard(activeMon?.moves?.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(), compact = true)
+                    MoveCard(activeMon?.moves?.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(), compact = true,
+                        damage = damage.getOrNull(idx), best = idx == best)
                 }
             }
         }
@@ -531,11 +542,14 @@ internal fun MoveGrid(
     onCancel: (() -> Unit)? = null,
     /** ONE-TAP MOVES' two-line cards, names fitted (BATTLE BUTTONS' smaller window). */
     compact: Boolean = false,
+    /** A single battle's two battlers: each card's numbers (BATTLE HINTS on), as the FIGHT list over the game has them. */
+    you: MonView? = null, foe: MonView? = null,
 ) {
     CompanionBackHandler(enabled = battleInput != null && !busy) { onCancel?.invoke() ?: battleInput?.back() }
     if (gen1Buttons) return Gen1MoveList(moves, battleInput, busy, showHints, modifier, onCancel, compact)
     // Opened by us ([onCancel]), the game is still on its action menu: its cursor is an action's, not a move's.
     val cursor = rememberBattleCursor(battleInput).takeIf { !busy && onCancel == null } ?: -1
+    val (damage, best) = rememberMoveNumbers(moves, you, foe, showHints)
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in 0..1) {
             Row(
@@ -545,7 +559,8 @@ internal fun MoveGrid(
                 for (col in 0..1) {
                     val idx = row * 2 + col
                     // The D-pad (the companion's window) starts on the first move.
-                    MoveCard(moves.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(), compact = compact, highlighted = cursor == idx)
+                    MoveCard(moves.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(), compact = compact, highlighted = cursor == idx,
+                        damage = damage.getOrNull(idx), best = idx == best)
                 }
             }
         }
@@ -635,6 +650,9 @@ internal fun MoveCard(
     compact: Boolean = false,
     /** The game's cursor is on this move ([rememberBattleCursor]). */
     highlighted: Boolean = false,
+    /** BATTLE HINTS' numbers: the share of the foe's HP (and hits to faint it) in PWR's place, and the BEST tag. */
+    damage: DamageRange? = null,
+    best: Boolean = false,
 ) {
     val enabled = mv != null && mv.pp > 0 && battleInput != null && !busy
     // Whole-card color keyed by move type (fill stays a constant pale card
@@ -673,24 +691,32 @@ internal fun MoveCard(
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
                     // A long name (METAL CLAW) steps its size down to fit beside PP rather than being cut.
                     FittedText(mv.name, AppColors.text, tight, maxSize = (32 * k).toInt(), minSize = (20 * k).toInt(), modifier = Modifier.weight(1f).padding(end = 10.dp * k))
+                    if (best) { BestMoveTag(); Spacer(Modifier.width(6.dp * k)) }
                     Text(tr("PP {0}", mv.pp), color = AppColors.text, fontSize = 20.sp * k, style = tight, maxLines = 1)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp * k)) {
                     TypeBadge(mv.type, fontSize = 16.sp * k)
-                    Text(tr("PWR {0}", powerLabel(mv.power)), color = AppColors.muted, fontSize = 22.sp * k, style = tight, maxLines = 1)
+                    if (damage != null) FittedText(damageWords(damage), AppColors.text, tight, maxSize = (22 * k).toInt(), minSize = (12 * k).toInt(), modifier = Modifier.weight(1f, fill = false))
+                    else Text(tr("PWR {0}", powerLabel(mv.power)), color = AppColors.muted, fontSize = 22.sp * k, style = tight, maxLines = 1)
                     if (showHints) mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp * k) }
                 }
             } else Column(modifier = Modifier.fillMaxSize()) {
                 // HeartGold's halves: the name on the white, then type, power and PP on the beige; the verdict by the name.
                 Row(Modifier.fillMaxWidth().weight(0.47f), verticalAlignment = Alignment.CenterVertically) {
                     FittedText(mv.name, AppColors.text, tight, maxSize = 32, minSize = 20, modifier = Modifier.weight(1f))
+                    damage?.hitsLabel?.let { VerdictPill(it, VerdictGrey); Spacer(Modifier.width(4.dp)) }
+                    if (best) { BestMoveTag(); Spacer(Modifier.width(4.dp)) }
                     if (showHints) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp) }
                     }
                 }
                 Row(Modifier.fillMaxWidth().weight(0.53f), verticalAlignment = Alignment.CenterVertically) {
                     TypeBadge(mv.type, fontSize = 16.sp)
-                    Text(
+                    // The numbers step their size down to fit between the type and PP rather than lose the hit count.
+                    // The share of the foe's HP in PWR's place (its hit count is a tag up by the name).
+                    if (damage != null) Box(Modifier.weight(1f).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                        FittedText(damage.label, AppColors.text, tight, maxSize = 20, minSize = 12)
+                    } else Text(
                         tr("PWR {0}", powerLabel(mv.power)), color = AppColors.muted, fontSize = 20.sp, style = tight, maxLines = 1,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
                     )

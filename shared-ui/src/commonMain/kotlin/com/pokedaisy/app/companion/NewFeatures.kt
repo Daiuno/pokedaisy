@@ -433,6 +433,9 @@ object NewFeatures {
     const val IOS_SCENE_SPEEDS = "ios_scene_speeds"
     const val IOS_GAME_SCREEN = "ios_game_screen"
 
+    /** BATTLE HINTS' numbers: hits to faint the foe, who moves first and the BEST move, in INFO and BATTLE BUTTONS' move list. */
+    const val BATTLE_NUMBERS = "battle_numbers"
+
     val ALL = listOf(
         IOS_BATTLE_BUTTONS,
         IOS_FIELD_HUD,
@@ -498,7 +501,7 @@ object NewFeatures {
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
-        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS,
+        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, BATTLE_NUMBERS,
     )
 
     private const val DAYS = 7

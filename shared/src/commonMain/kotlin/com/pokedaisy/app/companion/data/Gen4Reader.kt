@@ -1019,6 +1019,8 @@ fun readGen4Bag(r: MemoryReader, cfg: Gen4Config, body: Long): List<Item> {
 }
 
 fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
+    // The cart's move stats and effects for the battle's numbers (off the UI thread: the sample's decode).
+    DsMoveStats.load()
     val body = gen4Body(r, cfg)
     if (body < 0) return emptyTelemetry()
     val partyHead = r.readCoreMemory(body + cfg.partyOff, 8)

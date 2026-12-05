@@ -452,6 +452,8 @@ private fun readGen5Battle(r: MemoryReader, b: Gen5Battle, maxSpecies: Int): Gen
 }
 
 fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
+    // The cart's move stats and effects for the battle's numbers (off the UI thread: the sample's decode).
+    DsMoveStats.load()
     val img = gen5Image({ a, n -> r.readCoreMemory(a, n) }, cfg)
     if (img < 0) return emptyGen5Telemetry()
     val partyHead = r.readCoreMemory(img + cfg.partyOff, 8)

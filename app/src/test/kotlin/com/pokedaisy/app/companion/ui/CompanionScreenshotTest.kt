@@ -763,7 +763,10 @@ open class CompanionScreenshotTest {
 
     @Test fun battleControlsGen5Waiting() = gen5Shot(0)
 
-    private fun gen5Shot(state: Int) = paparazzi.snapshot {
+    /** BATTLE STYLE > GEN 4's moves, with BATTLE HINTS' numbers (a single battle: damage, hits to faint, BEST). */
+    @Test fun battleControlsMoves() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4)
+
+    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5) = paparazzi.snapshot {
         AppTheme {
             val party = SampleCompanion.snapshot.party
             val input = object : com.pokedaisy.app.companion.BattleInput {
@@ -772,11 +775,15 @@ open class CompanionScreenshotTest {
                 override fun selectMove(moveIndex: Int) {}
                 override fun back() {}
             }
-            BattleControlsScreen(
-                activeMon = party[0].withMovesVs(party[1]), battleInput = input, battleInputState = state, party = party,
-                modifier = Modifier.padding(12.dp), foeParty = party.take(3),
-                style = com.pokedaisy.app.companion.BattleStyle.GEN5,
-            )
+            // Battle stats, so the moves show their numbers against the foe.
+            val foe = party[1].copy(battleStats = listOf(30, 60, 40, 60, 60))
+            CompanionScreenSize {
+                BattleControlsScreen(
+                    activeMon = party[0].copy(battleStats = listOf(30, 22, 48, 28, 26)).withMovesVs(foe), battleInput = input, battleInputState = state, party = party,
+                    modifier = Modifier.padding(12.dp), foeParty = party.take(3),
+                    style = style, foe = foe, singleBattle = true,
+                )
+            }
         }
     }
 
@@ -839,6 +846,8 @@ open class CompanionScreenshotTest {
             val team = listOf(foe(74, 12, 0, 33), foe(95, 14, 21, 40), foe(74, 12, 33, 33))
             val me = SampleCompanion.snapshot.party[0].withMovesVs(team[1])
                 .let { it.copy(moves = it.moves.mapIndexed { i, mv -> if (i == 1) mv.copy(pp = 0) else mv }) }
+                // The battle's stats: damage ranges, hits to faint the Onix, BEST and who moves first.
+                .copy(battleStats = listOf(24, 20, 30, 26, 22), statStages = List(7) { 0 })
             if (focus) BattleFocusScreen(
                 team[1], party = SampleCompanion.snapshot.party, battlePlayer = listOf(me), playerBattlers = listOf(0),
                 showHints = true, onBack = {}, foeTeam = team, seenFoes = setOf(0, 1), shownFoe = 1,
@@ -854,7 +863,7 @@ open class CompanionScreenshotTest {
     fun battleSuggestions() = snapshot {
         AppTheme {
             val party = SampleCompanion.snapshot.party
-            SuggestionsScreen(party, foe = party[1], onBack = {}, onShowInfo = {}, active = listOf(party[0]))
+            SuggestionsScreen(party, foe = party[1].copy(battleStats = listOf(30, 60, 40, 60, 60)), onBack = {}, onShowInfo = {}, active = listOf(party[0]), numbers = true)
         }
     }
 
