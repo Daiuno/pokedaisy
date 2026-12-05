@@ -644,7 +644,7 @@ internal fun PartyPicker(
     numbersFoe: MonView? = null,
 ) {
     CompanionBackHandler(enabled = !busy, onBack = onBack)
-    val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints }
+    val best = remember(party, foe, active, showHints) { if (showHints) recommendedSwitch(party, foe, active) else null }
     // Hold to preview: a single battle's foe, BATTLE HINTS on, never on the Game Boy (no numbers there); not on the one out.
     val canPreview = showHints && numbersFoe != null && !gen1Buttons
     val (held, shown) = rememberHeldRow(canPreview, previewHeld)

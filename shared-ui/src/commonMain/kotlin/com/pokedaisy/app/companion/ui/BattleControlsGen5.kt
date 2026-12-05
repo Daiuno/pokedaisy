@@ -928,7 +928,7 @@ private fun Gen5PartyPicker(
     previewHeld: Int? = null,
 ) {
     CompanionBackHandler(enabled = !busy, onBack = onBack)
-    val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints }
+    val best = remember(party, foe, active, showHints) { if (showHints) recommendedSwitch(party, foe, active) else null }
     val cursor = party.indexOfFirst { it == best }.takeIf { it >= 0 } ?: party.indexOfFirst { isOut(it, active) }
     val enabled = battleInput != null && !busy
     val canPreview = showHints && numbersFoe != null

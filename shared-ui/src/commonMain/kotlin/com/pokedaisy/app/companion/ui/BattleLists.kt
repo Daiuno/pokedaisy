@@ -231,7 +231,7 @@ internal fun BattlePartyList(
     // Hold to preview: a single battle's foe ([single]), BATTLE HINTS on, never on the Game Boy; not the partner's menu.
     val canPreview = showHints && foe != null && single && !callback && !gen1Buttons
     val (held, shown) = rememberHeldRow(canPreview, previewHeld)
-    val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints && !callback }
+    val best = remember(party, foe, active, showHints) { if (showHints && !callback) recommendedSwitch(party, foe, active) else null }
     val cursor = if (callback) selected
         else party.indexOfFirst { it == best }.takeIf { it >= 0 } ?: party.indexOfFirst { isOut(it, active) }
     val enabled = (battleInput != null || callback) && !busy
