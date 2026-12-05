@@ -45,6 +45,9 @@
 #
 [config.soulgold]
 base = 'emerald'
+# gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+movesInfoBase = 0x08776778
+movesInfoStride = 0x48
 # gItemsInfo: 0x2C-byte entries, the description pointer 8 bytes before the name's.
 itemDescs = { base = 0x087520A0, stride = 0x2C, descOff = -8 }
 playerParty = 0x0203901C
@@ -204,6 +207,8 @@ base = 'soulgold_v1_2'
 partyMonLayout = 'SOULGOLD_V1_2_1_PARTY_MON'
 # BOXES: 21 boxes of 68-byte records behind a header of its own (SOULGOLD_V1_2_1_PC_STORAGE).
 pcStorage = 'SOULGOLD_V1_2_1_PC_STORAGE'
+# gMovesInfo moved too (each move's category for the battle numbers; checked on the second build's ROM).
+movesInfoBase = 0x0877FA48
 itemDescs = { base = 0x0875B360, stride = 0x2C, descOff = -8 }
 guideTables = 'GUIDE_TABLES_SOULGOLD_V1_2_1'
 playerParty = 0x02038E68

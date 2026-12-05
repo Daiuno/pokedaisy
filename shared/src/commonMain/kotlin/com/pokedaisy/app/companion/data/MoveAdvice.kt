@@ -56,6 +56,8 @@ fun moveKind(mv: MoveView): MoveKind? = when {
         mv.id in dsSpecialMoves -> MoveKind.SPECIAL
         else -> MoveKind.PHYSICAL
     }
+    // A pokeemerald-expansion game: each move's own category, from the ROM's move table (MoveSplit).
+    MoveSplit.categories != null -> MoveSplit.kind(mv.id)
     !movesAreVanilla && activeGame !in BY_TYPE -> null
     mv.power == 0 -> MoveKind.STATUS
     mv.type in PHYSICAL_TYPES -> MoveKind.PHYSICAL

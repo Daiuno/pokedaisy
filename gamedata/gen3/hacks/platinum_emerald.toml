@@ -19,6 +19,9 @@
 #   (0x30 bytes), gMonIconPaletteTable from its GF ROM header. Tables: gen_expansion_tables.py platinum_emerald.
 [config.platinum_emerald]
 base = 'emerald'
+# gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+movesInfoBase = 0x08942264
+movesInfoStride = 0x40
 itemDescs = { base = 0x0890EA6C, stride = 0x30, descOff = -8 }
 playerParty = 0x02039418
 playerPartyCount = 0x02039D78

@@ -7,7 +7,8 @@ import com.pokedaisy.app.companion.i18n.tr
  * has read - the attacker's level, the move's power and kind ([moveKind]: the physical stats, or the special ones),
  * the attacking and defending stat with their stages, the same-type bonus, the type matchup [MoveView.vs] already
  * carries - then the 85-100% roll. Left out: critical hits, abilities, held items, weather, screens and burns, so it's
- * a guide, not the game's exact number. The move's effect ([moveEffect]) is counted: fixed damage (the user's level,
+ * a guide, not the game's exact number. The rolls follow the game's engine ([DamageFormula], [MoveSplit.formula]: Gen 3's,
+ * or pokeemerald-expansion's for a game on it). The move's effect ([moveEffect]) is counted: fixed damage (the user's level,
  * a set amount, half the HP left), every hit of a multi-hit move, the target's halved Defense under a move that faints
  * its user (Gen 1 to 4), a turn charging or recharging ([turnsMin]). Null when something it needs wasn't read (stats,
  * the foe's HP) or the move does no damage it can work out (status moves, Counter's). It also counts the uses a KO takes
@@ -73,12 +74,12 @@ data class DamageRange(
 /** Past this many hits a count says little (a heal or a switch changes it): it isn't shown. */
 const val MAX_HITS_SHOWN = 4
 
-fun damageRange(attacker: MonView, defender: MonView, mv: MoveView): DamageRange? {
+fun damageRange(attacker: MonView, defender: MonView, mv: MoveView, formula: DamageFormula = MoveSplit.formula): DamageRange? {
     if (defender.maxHp <= 0 || attacker.level !in 1..100) return null
     val fx = moveEffect(mv)
     if (fx?.unknownDamage == true) return null
     if (fx?.ohko == true) return ohkoRange(attacker, defender, mv, fx)
-    val first = useDamage(attacker, defender, mv, fx) ?: return null
+    val first = useDamage(attacker, defender, mv, fx, formula = formula) ?: return null
     val hp = defender.maxHp.toLong()
     val left = defender.hp.toLong()
     val cantKo = fx?.fixed == FixedDamage.ENDEAVOR || fx?.leavesOne == true
@@ -89,7 +90,7 @@ fun damageRange(attacker: MonView, defender: MonView, mv: MoveView): DamageRange
         var hpLeft = left
         var user = attacker
         for (n in 1..MAX_USES_COUNTED) {
-            val d = useDamage(user, defender.copy(hp = hpLeft.toInt()), mv, fx, n) ?: return Int.MAX_VALUE
+            val d = useDamage(user, defender.copy(hp = hpLeft.toInt()), mv, fx, n, formula) ?: return Int.MAX_VALUE
             val dealt = if (low) d.min else d.max
             if (dealt <= 0) return Int.MAX_VALUE
             hpLeft -= dealt
@@ -122,7 +123,7 @@ internal class UseDamage(val min: Long, val max: Long)
  * or the move's fixed amount. It needs a sleeping target (Dream Eater) or user (Snore) to do anything; False Swipe and
  * Endeavor stop short of a KO. Null where it can't be worked out.
  */
-internal fun useDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect? = moveEffect(mv), use: Int = 1): UseDamage? {
+internal fun useDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect? = moveEffect(mv), use: Int = 1, formula: DamageFormula = MoveSplit.formula): UseDamage? {
     val hp = defender.hp.toLong()
     when (fx?.condition) {
         MoveCondition.TARGET_ASLEEP -> if (defender.status != "SLP") return UseDamage(0, 0)
@@ -130,14 +131,14 @@ internal fun useDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: M
         MoveCondition.FIRST_TURN -> if (use > 1) return UseDamage(0, 0)
         else -> {}
     }
-    val raw = if (fx?.fixed != null) fixedDamage(attacker, defender, mv, fx) else formulaDamage(attacker, defender, mv, fx, use)
+    val raw = if (fx?.fixed != null) fixedDamage(attacker, defender, mv, fx) else formulaDamage(attacker, defender, mv, fx, use, formula)
     raw ?: return null
     // False Swipe leaves 1 HP; Endeavor's cut already stops at the user's HP.
     if (fx?.leavesOne == true) return UseDamage(raw.min.coerceAtMost(hp - 1).coerceAtLeast(0), raw.max.coerceAtMost(hp - 1).coerceAtLeast(0))
     return raw
 }
 
-private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect?, use: Int): UseDamage? {
+private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect?, use: Int, formula: DamageFormula): UseDamage? {
     val rule = fx?.power
     // A move whose power the battle decides carries 1 in the data: its rule gives it.
     val ruled = rule in POWER_FROM_BATTLE
@@ -157,11 +158,15 @@ private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx
     // Up to Gen 4 a move that faints its user halves the target's Defense first.
     if (fx?.selfFaint == true && battleGeneration <= 4) def = (def / 2).coerceAtLeast(1)
     if (pct == 0) return UseDamage(0, 0)
-    fun hit(power: Int): Long {
+    val stab = !typeless && sameTypeBonus(mv, attacker)
+    // One hit at [power] with the [roll] (85 lowest, 100 highest), in the engine's order and rounding.
+    fun hit(power: Int, roll: Int): Long {
         var base = ((2L * attacker.level / 5 + 2) * power * atk / def) / 50 + 2
         if (fx?.alwaysCrit == true) base *= 2
-        if (!typeless && sameTypeBonus(mv, attacker)) base = base * 3 / 2
-        return base * pct / 100
+        return when (formula) {
+            DamageFormula.GEN3 -> (if (stab) base * 3 / 2 else base) * pct / 100 * roll / 100
+            DamageFormula.EXPANSION -> expansionRoll(base, roll, stab, pct)
+        }
     }
     val lowPower = ruledPower(rule, mv.power, use, attacker, defender, low = true)
     val highPower = ruledPower(rule, mv.power, use, attacker, defender, low = false)
@@ -170,10 +175,9 @@ private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx
     // Every hit of a use rolled on its own: the fewest hits at the lowest roll, the most at the highest. Triple Kick's
     // three grow by the move's power each.
     return if (fx?.tripleKick == true) {
-        val hits = (1..fx.hitsMax).map { hit(highPower * it) }
-        UseDamage(hits.sumOf { it * 85 / 100 }, hits.sum())
+        UseDamage((1..fx.hitsMax).sumOf { hit(highPower * it, 85) }, (1..fx.hitsMax).sumOf { hit(highPower * it, 100) })
     } else {
-        UseDamage(hit(lowPower) * 85 / 100 * (fx?.hitsMin ?: 1), hit(highPower) * (fx?.hitsMax ?: 1))
+        UseDamage(hit(lowPower, 85) * (fx?.hitsMin ?: 1), hit(highPower, 100) * (fx?.hitsMax ?: 1))
     }
 }
 
@@ -225,6 +229,18 @@ internal fun chartPct(mv: MoveView, defender: MonView): Int {
     val d = defender.types.map(::typeIdOf)
     return moveMultiplierPct(mv.name, atk, d.getOrElse(0) { TYPE_NONE }, d.getOrElse(1) { TYPE_NONE }, d.getOrElse(2) { TYPE_NONE })
 }
+
+/** pokeemerald-expansion's damage at [roll] percent ([DamageFormula.EXPANSION]): the roll, then the same-type bonus and
+ *  the matchup ([pct], percent) as 4.12 multipliers rounded half down; never under 1. */
+internal fun expansionRoll(base: Long, roll: Int, stab: Boolean, pct: Int): Long {
+    var d = base * roll / 100
+    if (stab) d = halfDown(d, 0x1800)
+    d = halfDown(d, pct * 0x1000L / 100)
+    return d.coerceAtLeast(1)
+}
+
+/** [value] times a 4.12 fixed-point [modifier], rounded half down (expansion's uq4_12_multiply_by_int_half_down). */
+private fun halfDown(value: Long, modifier: Long): Long = (value * modifier + 0x800 - 1) shr 12
 
 /** A stat at a stage (-6..+6): 2 / (2 - s) below, (2 + s) / 2 above. */
 internal fun staged(stat: Int, stage: Int): Long {

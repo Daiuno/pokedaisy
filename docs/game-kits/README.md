@@ -209,6 +209,9 @@ real values with comments on where each came from. The ones that matter most:
 - **The map**: `mapHeader` and `mapSecWide`. A FireRed-engine hack's own region map is read from its ROM by the app
   by itself; for others the base game's map shows.
 - **GUIDE**: the guide record's `wildHeaders`, `trainers`, `mapGroups`.
+- **Battle numbers**: `movesInfoBase` and `movesInfoStride`, a pokeemerald-expansion game's gMovesInfo (entry 0 and its
+  size): each move's physical / special / status kind for INFO's damage ranges, checked against the move names' types
+  and powers before it's used.
 
 A field that names a value (`pokedex = 'POKEDEX_EMERALD'`, `pcStorage = 'PLAIN_PC_STORAGE'`) can name only what one
 of the app's own games uses for it. `scripts/kit_check.py` says when a name isn't one.
