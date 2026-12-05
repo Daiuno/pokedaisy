@@ -75,6 +75,11 @@ object NewFeatures {
     const val IOS_FLASH = "ios_flash"
     const val IOS_HEAL = "ios_heal"
     const val IOS_QUICK_MENU = "ios_quick_menu"
+    /** SETTINGS rows iOS shows since they got a SharedSetting id (WILD PIN, LEVEL UP ALL, SPOILERS, HOME TAB,
+     * CHALLENGE ICONS, the three POPUPS rows, TWEAKS, DISCORD): their shared ids had run out on iOS. */
+    const val IOS_SHOWN_SETTINGS = "ios_shown_settings"
+    /** The QUICK MENU's SOFT RESET on iPhone and iPad. */
+    const val IOS_QUICK_SOFT_RESET = "ios_quick_soft_reset"
     /** Shared registered-item transactions; BIKE / ROD also available on iOS. */
     const val REGISTERED_ITEMS = "registered_items"
 
@@ -474,6 +479,8 @@ object NewFeatures {
         IOS_TRADE_EVOLUTION,
         IOS_GAMEPLAY_MODIFIERS,
         IOS_QUICK_MENU,
+        IOS_SHOWN_SETTINGS,
+        IOS_QUICK_SOFT_RESET,
         REGISTERED_ITEMS,
         IOS_FIELD_OPTIONS,
         IOS_GAME_OPTIONS,

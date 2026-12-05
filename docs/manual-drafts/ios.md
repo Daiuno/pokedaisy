@@ -75,7 +75,7 @@ Bindings are kept in `PokeDaisy/bindings/controls.properties` in Files. The keys
 
 #### iPhone and iPad hotkeys
 
-On iPhone and iPad, `HOTKEYS` starts off so your existing trigger buttons still press L and R. Turn it on to use the speed, state, slot, `EXIT GAME`, `RESTART GAME`, `COMPANION`, `QUICK MENU` and `MUTE` shortcuts. The defaults in the table apply to these actions. Actions that need a feature still being ported are omitted.
+On iPhone and iPad, `HOTKEYS` starts off so your existing trigger buttons still press L and R. Turn it on to use the speed, state, slot, `EXIT GAME`, `RESTART GAME`, `COMPANION`, `QUICK MENU`, `ZOOM`, `SOFT RESET`, `CLOSE APP`, `FREE FLIGHT`, `MUTE` and, in a DS game, `TOUCH SCREEN` and `DS LAYOUT` shortcuts. The defaults in the table apply to these actions. Actions that need a feature still being ported are omitted.
 
 `FF HOLD` and `SLOWMO HOLD` stop when you release their keys, open a companion window or button capture, focus a text box, or put the app in the background. Fast-forward takes priority over half speed. The touch FF button keeps its own hold. On both platforms, releasing touch leaves a controller hold active, and releasing the controller leaves touch active. Changing bindings or turning hotkeys off releases the old hotkey holds. `SPEED CYCLE` goes through 1x, 1.5x, 2x, 3x and 4x, then back to 1x. From half or quarter speed it returns to 1x, using the same policy as Android.
 
@@ -103,7 +103,7 @@ toggles it; holding it speeds up the game until you release it. The state button
 You can also open `TOUCH CONTROLS` from the library's `SETTINGS`, with no game running. The editor uses a stand-in of
 the same game and controls panels. It keeps the layout for the orientation you are editing, ready for your next game.
 
-On iPhone and iPad, the same menu offers `PC`, `FLY`, the keep-away spray, `WILD ENCOUNTERS`, the current state's save and load, and `FF` where supported. Held sideways, `COMPANION` opens the companion too. The game's own checks still decide when a field action can run. Other actions are omitted until their features are available on iOS.
+On iPhone and iPad, the same menu offers `PC`, `HEAL`, `FLY`, `TAKE OFF`, `FLASH`, the keep-away spray, `BIKE`, `ROD`, `WILD`, the current state's save and load, `FF` and `TURBO A` where the game supports them. `SOFT RESET` is there in GBA and Game Boy games, after asking first. In a DS game whose touch screen floats over the game, `TOUCH SCREEN` brings it up or closes it. Held sideways, `COMPANION` opens the companion too. The game's own checks still decide when a field action can run.
 
 On iPhone and iPad, `X AND Y` uses the same buttons, layouts and editor. Each touch goes through your `GAME BUTTONS` and `HOTKEYS` bindings, just like a controller's X or Y. Existing iOS bindings are kept: if these keys are unbound, assign `START 2`, `SELECT 2` or a hotkey before using them. Closing a window, changing bindings or opening the layout editor releases held touch keys.
 

@@ -389,7 +389,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      *  not asleep, counted every 30 s into [Prefs.playMillis]. */
     private var playClock: kotlinx.coroutines.Job? = null
     private val playScope = kotlinx.coroutines.CoroutineScope(androidx.compose.ui.platform.AndroidUiDispatcher.Main)
-    private var playTick = 0L
+    private val playTime by lazy { com.pokedaisy.app.companion.PlayClock(Prefs(this)) }
     private val hudUpright = androidx.compose.runtime.mutableStateOf(false)
     private val hudClear = androidx.compose.runtime.mutableStateOf(0 to 0)
     /** Bumped when a savestate loads: the item toast starts its bag baseline over. */
@@ -1993,7 +1993,6 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         override val companionClosed get() = companionOverGame.value
         override fun openCompanion() = runOnUiThread { reopenCompanion() }
-        override fun setTweak(key: String, on: Boolean) = Prefs(this@PokeDaisyActivity).setTweak(key, on)
         override val gameVolume get() = GameVolume.percent
         override fun setGameVolume(percent: Int) = this@PokeDaisyActivity.setGameVolume(percent, GameVolume.muted)
         override val gameMuted get() = GameVolume.muted
@@ -2035,11 +2034,6 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             stored.setShowPerformance(on)
             runOnUiThread { syncGameScreen() }
         }
-        // RetroAchievements reads Prefs at each event, so these apply to the running game at once.
-        override val raPopups get() = Prefs(this@PokeDaisyActivity).raPopups
-        override fun setRaPopups(on: Boolean) { Prefs(this@PokeDaisyActivity).raPopups = on }
-        override val raProgressPopups get() = Prefs(this@PokeDaisyActivity).raProgressPopups
-        override fun setRaProgressPopups(on: Boolean) { Prefs(this@PokeDaisyActivity).raProgressPopups = on }
         override val raProxy get() = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value
         override fun setRaProxy(on: Boolean) = com.pokedaisy.app.achievements.RaOfflineProxy.set(this@PokeDaisyActivity, on)
         override fun setStatusBarOnCompanion(on: Boolean) {
@@ -3623,11 +3617,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     private fun startPlayClock() {
         playClock?.cancel()
-        playTick = android.os.SystemClock.uptimeMillis()
+        playTime.tick(false) // starts the clock: time before this never counts
         playClock = playScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(30_000)
-                countPlay()
+                playTime.tick(gamePlaying())
             }
         }
     }
@@ -3635,19 +3629,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun stopPlayClock() {
         playClock?.cancel()
         playClock = null
-        countPlay()
+        playTime.tick(gamePlaying())
+        playTime.flush()
     }
 
-    /** Adds the time since the last count, if the game ran meanwhile; a step is at most a minute (a stall adds no lump). */
-    private fun countPlay() {
-        val now = android.os.SystemClock.uptimeMillis()
-        val dt = (now - playTick).coerceIn(0L, 60_000L)
-        playTick = now
-        if (::engine.isInitialized && engine.running && !engine.sleeping) {
-            val prefs = Prefs(this)
-            prefs.playMillis += dt
-        }
-    }
+    private fun gamePlaying() = ::engine.isInitialized && engine.running && !engine.sleeping
 
     /** Everything onPause does: the game stops (or holds, asleep), its listeners and the second screen go. */
     private fun pauseGame() {

@@ -132,6 +132,10 @@ internal class IosCompanionSettings(
 
     private val defaultBugReports by lazy { IosBugReportHost.create(game, nds, presentFrom) }
     override val bugReports: com.pokedaisy.app.diag.BugReportHost get() = bugReportHost ?: defaultBugReports
+    override fun openUrl(url: String) {
+        IosUrls.open(url)
+    }
+    override fun openDiscord() = openUrl(com.pokedaisy.app.companion.Discord.URL)
     override val customize: (() -> Unit)? get() = onCustomize
     override val playerLookSupported get() = looks?.supported == true
     override val playerLookBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_POKEMON_COSTUMES) ?:
@@ -540,8 +544,14 @@ internal class IosCompanionSettings(
         com.pokedaisy.app.companion.QuickAction.SAVE_STATE, com.pokedaisy.app.companion.QuickAction.LOAD_STATE,
         com.pokedaisy.app.companion.QuickAction.FF, com.pokedaisy.app.companion.QuickAction.TURBO,
         com.pokedaisy.app.companion.QuickAction.COMPANION,
-        com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN)
-    override val quickMenuBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.REGISTERED_ITEMS)
+        com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN, com.pokedaisy.app.companion.QuickAction.SOFT_RESET)
+    override fun quickActionBadge(action: com.pokedaisy.app.companion.QuickAction): String? =
+        if (action == com.pokedaisy.app.companion.QuickAction.SOFT_RESET)
+            com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_QUICK_SOFT_RESET) else null
+    override fun rowBadge(setting: com.pokedaisy.app.companion.SharedSetting): String? =
+        if (setting in IOS_SHOWN_ROWS) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SHOWN_SETTINGS) else null
+    override val quickMenuBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_QUICK_SOFT_RESET)
+        ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.REGISTERED_ITEMS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_FIELD_ACTIONS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_ENCOUNTERS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_FLASH)
@@ -629,3 +639,17 @@ internal class IosCompanionSettings(
         if (mode in smoothingModes) stored.setSmoothing(mode)
     }
 }
+
+/** Shared rows iOS showed only once they had a [com.pokedaisy.app.companion.SharedSetting] id: NEW on iOS's own date. */
+private val IOS_SHOWN_ROWS = setOf(
+    com.pokedaisy.app.companion.SharedSetting.WILD_PIN,
+    com.pokedaisy.app.companion.SharedSetting.LEVEL_UP_ALL,
+    com.pokedaisy.app.companion.SharedSetting.SPOILERS,
+    com.pokedaisy.app.companion.SharedSetting.HOME_TAB,
+    com.pokedaisy.app.companion.SharedSetting.CHALLENGE_ICONS,
+    com.pokedaisy.app.companion.SharedSetting.ACHIEVEMENT_POPUPS,
+    com.pokedaisy.app.companion.SharedSetting.PROGRESS_POPUPS,
+    com.pokedaisy.app.companion.SharedSetting.ITEM_POPUPS,
+    com.pokedaisy.app.companion.SharedSetting.TWEAKS,
+    com.pokedaisy.app.companion.SharedSetting.DISCORD,
+)

@@ -81,6 +81,9 @@ class SettingRow(
     /** The same row with another [subtitle] (SETTINGS FOR's "Set for this game only"). */
     fun withSubtitle(subtitle: String?) = SettingRow(label, value, badge, header, enabled, labelBadge, labelIcon, iconPixels,
         subtitle, keywords, opensPage, featured, slider, labelWeight, setting, requiresGameSupport, alwaysSubtitle, onClick)
+    /** The same row with another [labelBadge] (a host's own NEW date: CompanionSettings.rowBadge). */
+    fun withLabelBadge(labelBadge: String?) = SettingRow(label, value, badge, header, enabled, labelBadge, labelIcon, iconPixels,
+        subtitle, keywords, opensPage, featured, slider, labelWeight, setting, requiresGameSupport, alwaysSubtitle, onClick)
 }
 
 /**

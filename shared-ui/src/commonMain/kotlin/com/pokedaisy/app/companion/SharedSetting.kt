@@ -92,7 +92,18 @@ enum class SharedSetting {
     QUICK_HATCH,
     /** SETTINGS FOR: ALL GAMES / THIS GAME. */
     SETTINGS_FOR,
-    CUSTOMIZE;
+    CUSTOMIZE,
+    // Rows both hosts run that iOS showed only once they had an id (its shownRows is by id).
+    WILD_PIN,
+    LEVEL_UP_ALL,
+    SPOILERS,
+    HOME_TAB,
+    CHALLENGE_ICONS,
+    ACHIEVEMENT_POPUPS,
+    PROGRESS_POPUPS,
+    ITEM_POPUPS,
+    TWEAKS,
+    DISCORD;
 
     companion object {
         /** Rows only the Android companion draws: an iPad's SETTINGS (its shownRows) leaves them out as before. */
@@ -101,7 +112,8 @@ enum class SharedSetting {
         fun available(running: Boolean, cheats: Boolean, gba: Boolean): Set<SharedSetting> =
             entries.filterTo(mutableSetOf()) {
                 it !in ANDROID_ONLY && when (it) {
-                    GAME_SPEED, FF -> running
+                    // A running game's own: SPOILERS is per ROM, WILD PIN / LEVEL UP ALL act on the game.
+                    GAME_SPEED, FF, SPOILERS, WILD_PIN, LEVEL_UP_ALL -> running
                     CHEATS -> cheats
                     BOSS_RETRY -> gba
                     else -> true

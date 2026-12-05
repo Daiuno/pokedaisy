@@ -900,6 +900,8 @@ fun quickMenuRows(
     shown: Set<QuickAction>, binding: String, style: QuickMenuStyle, labels: Boolean,
     setShown: (Set<QuickAction>) -> Unit, setStyle: (QuickMenuStyle) -> Unit, setLabels: (Boolean) -> Unit, onHotkey: () -> Unit,
     available: Set<QuickAction> = QuickAction.entries.toSet(),
+    /** A host's own NEW tag for an action's row, before the shared one (iOS: an action it has only just offered). */
+    actionBadge: (QuickAction) -> String? = { null },
 ): List<SettingRow> {
     fun onOff(b: Boolean) = if (b) tk("ON") else tk("OFF")
     return listOf(
@@ -911,7 +913,7 @@ fun quickMenuRows(
         SettingRow(tk("LABELS"), onOff(labels), subtitle = "Each action's name under its icon") { setLabels(!labels) },
         groupTitle(tk("SHOW")),
     ) + QuickAction.entries.filter { it in available }.map { a ->
-        val badge = when (a) {
+        val badge = actionBadge(a) ?: when (a) {
             QuickAction.BIKE, QuickAction.ROD -> NewFeatures.badge(NewFeatures.REGISTERED_ITEMS)
             QuickAction.FLASH -> NewFeatures.badge(NewFeatures.QUICK_FLASH)
             QuickAction.FLIGHT -> NewFeatures.badge(NewFeatures.FREE_FLIGHT)

@@ -34,6 +34,11 @@ object SharedStartup {
         SaveEditorHacks.enabled = true
     }
 
+    /** Counts this app start for the Library's asks (crash reports, support): capped, so the pref never grows. */
+    fun countAppOpen(prefs: Prefs) {
+        prefs.appOpenCount = (prefs.appOpenCount + 1).coerceAtMost(1000)
+    }
+
     /**
      * Wires [RomArt], [ThemeStore], [FirstLook], [CustomLook], [NewFeatures], [SettingsLook],
      * [CompanionSkins], and [LightCompanion] from [prefs] and [filesDir]. Call after feature flags
@@ -61,5 +66,6 @@ object SharedStartup {
         CompanionSkins.onChange = { prefs.gameLook = it }
         LightCompanion.mode = LightCompanionMode.of(prefs.lightCompanion)
         LightCompanion.deviceWeak = prefs.lightCompanionMeasured || deviceWeak
+        com.pokedaisy.app.companion.ui.CompanionTweaks.load { prefs.tweak(it) }
     }
 }

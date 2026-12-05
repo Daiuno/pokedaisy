@@ -76,7 +76,7 @@ class PokeDaisyApp : Application() {
         com.pokedaisy.app.companion.ui.AreaMapChoice.onItemsChange = { prefs.mapItems = it }
         // No L3 / R3 on the device's controller: QUICK MENU on Y, COMPANION on X (read before any hotkeys file is).
         Hotkeys.noStickClicks = noStickClicks()
-        prefs.appOpenCount = (prefs.appOpenCount + 1).coerceAtMost(1000)
+        com.pokedaisy.app.companion.SharedStartup.countAppOpen(prefs)
         CrashReports.apply(prefs.crashReportsEnabled)
         // SOUND > GAME VOLUME / MUTE GAME: every player of the game's sound reads it from here.
         GameVolume.load(prefs)

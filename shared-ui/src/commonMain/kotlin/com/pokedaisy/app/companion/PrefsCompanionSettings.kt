@@ -85,6 +85,11 @@ class PrefsCompanionSettings(
     }
     override val raIcons get() = prefs.raIcons
     override fun setRaIcons(on: Boolean) { prefs.raIcons = on }
+    override val raPopups get() = prefs.raPopups
+    override fun setRaPopups(on: Boolean) { prefs.raPopups = on }
+    override val raProgressPopups get() = prefs.raProgressPopups
+    override fun setRaProgressPopups(on: Boolean) { prefs.raProgressPopups = on }
+    override fun setTweak(key: String, on: Boolean) = prefs.setTweak(key, on)
     override val dayNight get() = prefs.dayNight
     override fun setDayNight(on: Boolean) { prefs.dayNight = on }
     override val follower get() = prefs.follower

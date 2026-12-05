@@ -192,7 +192,7 @@ internal class IosLibraryHost(
     private val focus = LibraryFocus()
 
     private fun openUrl(url: String) {
-        NSURL.URLWithString(url)?.let { UIApplication.sharedApplication.openURL(it) }
+        IosUrls.open(url)
     }
 
     private fun coverPathFor(romPath: String): Path = coversDir / "${key(romPath)}.png"
