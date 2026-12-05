@@ -17,6 +17,7 @@ import com.pokedaisy.app.companion.data.CoachPlan
 import com.pokedaisy.app.companion.data.CoachVerdict
 import com.pokedaisy.app.companion.data.MonView
 import com.pokedaisy.app.companion.data.TurnOrder
+import com.pokedaisy.app.companion.data.battleSpeed
 import com.pokedaisy.app.companion.data.TurnOutcome
 import com.pokedaisy.app.companion.data.coachPlan
 import com.pokedaisy.app.companion.data.foeThreat
@@ -44,8 +45,11 @@ internal class OneTapNumbers(
     val outcomes: List<TurnOutcome?>,
     /** A party Pokémon that does better than staying in, for POKéMON; null where staying in is as good. */
     val switchTo: MonView?,
-) {
-}
+    /** The foe card's facts: its name and HP, and both Speeds as the battle uses them (yours, its); the Speeds null where
+     *  SPOILERS hides the foe's or either wasn't read. */
+    val foe: MonView? = null,
+    val speeds: Pair<Long, Long>? = null,
+)
 
 @Composable
 internal fun rememberOneTapNumbers(you: MonView?, foe: MonView?, party: List<MonView>, active: List<MonView>, showHints: Boolean): OneTapNumbers? =
@@ -67,7 +71,8 @@ internal fun oneTapNumbers(you: MonView, foe: MonView, party: List<MonView>, act
         ?.takeIf { (_, r) -> r.tier >= 2 && (stay == null || r > stay) }?.first
     // SPOILERS: a turn result is the foe's moves and Speed (KO FIRST says who's faster), so none.
     val outcomes = if (Spoilers.hiding) emptyList() else you.moves.map { mv -> if (mv.pp > 0) moveWhatIf(you, seen, mv)?.outcome else null }
-    return OneTapNumbers(order, threat, plan?.let { coachWords(it, switchTo) }, outcomes, switchTo)
+    val speeds = if (Spoilers.hiding) null else battleSpeed(you)?.let { a -> battleSpeed(foe)?.let { b -> a to b } }
+    return OneTapNumbers(order, threat, plan?.let { coachWords(it, switchTo) }, outcomes, switchTo, foe, speeds)
 }
 
 /** [plan] in words: which move, how many hits, and who wins the race; a losing race names the better switch-in. */
@@ -112,26 +117,53 @@ internal fun CoachBulb(shadow: Color, m: GbaTextMetrics, cell: Dp = m.u) =
 
 private val CoachBulbLit = Color(0xFFF8C800)
 
-/** The strip over BATTLE COCKPIT's cards: who moves first and the foe's hardest hit (the coach's line is at the top). */
+/**
+ * The strip over BATTLE COCKPIT's cards, the foe card of the one BATTLE page: the foe and its HP, who moves first and
+ * both Speeds, and its hardest hit on you (the coach's line is at the top). [compact] where the pane is short (a phone's,
+ * the Duo Lite's, a short companion): one line in the smaller text, no window, no Speeds, so the cards keep their room.
+ */
 @Composable
-internal fun OneTapStrip(n: OneTapNumbers, modifier: Modifier = Modifier) {
-    val m = rememberGbaTextMetrics(1f)
+internal fun OneTapStrip(n: OneTapNumbers, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val m = rememberGbaTextMetrics(if (compact) 0.75f else 1f)
+    @Composable fun Order() = when (n.order) {
+        TurnOrder.YOU_FIRST -> VerdictPill(tr("YOU MOVE FIRST"), verdictColor(200))
+        TurnOrder.FOE_FIRST -> VerdictPill(tr("IT MOVES FIRST"), verdictColor(50))
+        TurnOrder.TIE -> VerdictPill(tr("SPEED TIE"), VerdictGrey)
+        null -> {}
+    }
+    if (compact) {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 3)) {
+            Order()
+            n.threat?.let { GbaText(tr("ITS BEST HIT ON YOU {0}", it), OptionColors.onBackdrop, OptionColors.onBackdropShadow, m, maxLines = 1) }
+        }
+        return
+    }
     OptionListWindow(m, modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 3)) {
-            when (n.order) {
-                TurnOrder.YOU_FIRST -> VerdictPill(tr("YOU MOVE FIRST"), verdictColor(200))
-                TurnOrder.FOE_FIRST -> VerdictPill(tr("IT MOVES FIRST"), verdictColor(50))
-                TurnOrder.TIE -> VerdictPill(tr("SPEED TIE"), VerdictGrey)
-                null -> {}
+        Column(verticalArrangement = Arrangement.spacedBy(m.u * 2)) {
+            // The foe card's line: its name and HP, and the Speeds behind who moves first.
+            n.foe?.let { foe ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 3)) {
+                    GbaText(foe.shownName, OptionColors.label, OptionColors.labelShadow, m, maxLines = 1)
+                    GbaText(tr("HP {0}/{1}", foe.hp, foe.maxHp), OptionColors.value, OptionColors.valueShadow, m, maxLines = 1)
+                    n.speeds?.let { (yours, its) ->
+                        GbaText(tr("SPEED {0} VS YOUR {1}", its, yours), OptionColors.label, OptionColors.labelShadow, m, maxLines = 1)
+                    }
+                }
             }
-            n.threat?.let { GbaText(tr("ITS BEST HIT ON YOU {0}", it), OptionColors.value, OptionColors.valueShadow, m) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 3)) {
+                Order()
+                n.threat?.let { GbaText(tr("ITS BEST HIT ON YOU {0}", it), OptionColors.value, OptionColors.valueShadow, m) }
+            }
         }
     }
 }
 
-/** The strip only where the cards keep their room: a pane as tall as the Thor's (280 dp; the Duo Lite's is 236), never a short companion. */
-internal fun stripShown(n: OneTapNumbers?, room: androidx.compose.ui.unit.Dp, short: Boolean): Boolean =
-    n != null && (n.order != null || n.threat != null) && !short && room >= STRIP_ROOM
+/** The strip shows wherever it has something to say; [stripCompact] picks its one-line form. */
+internal fun stripShown(n: OneTapNumbers?): Boolean = n != null && (n.order != null || n.threat != null)
+
+/** The one-line strip where the full one would take the cards' room: a pane under the Thor's (280 dp; the Duo Lite's is
+ *  236, an upright phone's about the same), or a short companion. */
+internal fun stripCompact(room: androidx.compose.ui.unit.Dp, short: Boolean): Boolean = short || room < STRIP_ROOM
 
 private val STRIP_ROOM = 260.dp
 

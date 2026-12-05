@@ -25,7 +25,7 @@ fun turnOrder(you: MonView, foe: MonView): TurnOrder? {
 }
 
 /** [mon]'s Speed as the battle uses it: battleStats' third (Attack, Defense, Speed, Sp. Atk, Sp. Def) at its stage. */
-internal fun battleSpeed(mon: MonView): Long? {
+fun battleSpeed(mon: MonView): Long? {
     val speed = mon.battleStats?.getOrNull(2)?.takeIf { it > 0 } ?: return null
     val staged = staged(speed, mon.statStages?.getOrNull(2) ?: 0)
     return if (mon.status == "PAR") staged / 4 else staged
