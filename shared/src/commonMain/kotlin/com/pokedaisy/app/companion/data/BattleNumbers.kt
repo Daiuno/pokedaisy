@@ -191,6 +191,11 @@ internal fun asBattler(mon: MonView): MonView? {
     return mon.copy(battleStats = listOf(s[STAT_ATK], s[STAT_DEF], s[STAT_SPEED], s[STAT_SPATK], s[STAT_SPDEF]), statStages = null)
 }
 
+/** [mon] with the stats it would battle on: its own battle stats, else its party stats ([asBattler]), else as it is. A foe
+ *  from the FOE TEAM strip (one tapped, or the one coming in next) has only its party record, and without this its
+ *  damage numbers had nothing to work from. */
+fun withBattleStats(mon: MonView): MonView = asBattler(mon) ?: mon
+
 /**
  * How good sending [mate] in against [foe] is, as a 1v1 race in real damage (the switch-in pick, SUGGESTIONS' order):
  * the foe gets a free hit as it comes in, then each turn the faster one hits first. [tier]: 3 = it wins the race,

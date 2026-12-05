@@ -79,6 +79,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pokedaisy.app.companion.data.withBattleStats
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_BUSY
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN
@@ -265,7 +266,14 @@ fun CompanionScreen(
             shownFoe in seenFoes -> "FOE · " + tk("RESERVE")
             else -> "FOE · " + tk("UNSEEN")
         }
-        val infoFoes = shownFoeMon?.let { listOf(it) } ?: snapshot.battleOpponent
+        val infoFoes = shownFoeMon?.let { listOf(withBattleStats(it)) } ?: snapshot.battleOpponent
+        // The BATTLE buttons' numbers (BATTLE COCKPIT, the moves' damage, the switch-in pick) are always against the foe
+        // on the field, never the one tapped in INFO's FOE TEAM (that stayed picked and left the buttons without numbers
+        // until the trainer's next send-out); once it has fainted, the one the trainer sends in next.
+        val fieldFoe = snapshot.battleOpponent.getOrNull(0)?.let { out ->
+            if (out.hp > 0 || snapshot.enemyNext == snapshot.enemyActive) out
+            else snapshot.enemyParty.getOrNull(snapshot.enemyNext)?.let { withBattleStats(it) } ?: out
+        }
         val infoPlayer = shownFoeMon?.let { foe -> snapshot.battlePlayer.map { it.withMovesVs(foe) } } ?: snapshot.battlePlayer
         // BATTLE FOCUS keeps its own foe state so the normal INFO page is untouched. Any foe that's
         // been out counts as seen, and a foe that's out is shown with its battle stats.
@@ -1079,9 +1087,9 @@ fun CompanionScreen(
                                         onShowInfo = { battleShowControls = false },
                                         onShowSuggestions = { showSuggestions = true },
                                         foeParty = snapshot.enemyParty,
-                                        foe = infoFoes.getOrNull(0),
+                                        foe = fieldFoe,
                                         active = snapshot.battlePlayer,
-                                        singleBattle = snapshot.battlePlayer.size == 1 && infoFoes.size == 1,
+                                        singleBattle = snapshot.battlePlayer.size == 1 && snapshot.battleOpponent.size == 1,
                                     )
                                     "PLAIN" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                         Text(tr("Use the game's own menu"), color = AppColors.muted, fontSize = 22.sp)
