@@ -1426,7 +1426,12 @@ private fun homeRows(
                 })
             }.takeIf { s.battleInfo }
         },
-        SettingRow(tk("BATTLE COCKPIT"), onOff(s.oneTapMoves), setting = SharedSetting.ONE_TAP_MOVES, subtitle = "Your moves on the battle menu, with a plan") { s.setOneTapMoves(!s.oneTapMoves); changed() },
+        SettingRow(tk("ONE-TAP MOVES"), onOff(s.oneTapMoves), setting = SharedSetting.ONE_TAP_MOVES, subtitle = "Your moves on the battle menu, one tap each") { s.setOneTapMoves(!s.oneTapMoves); changed() },
+        // The battle numbers in one place (OneTapCoach.kt), with ONE-TAP MOVES or without.
+        SettingRow(
+            tk("BATTLE COACH"), onOff(s.battleCoach), setting = SharedSetting.BATTLE_COACH,
+            subtitle = "A plan, who moves first and the foe's hardest hit", labelBadge = NewFeatures.badge(NewFeatures.BATTLE_COACH),
+        ) { s.setBattleCoach(!s.battleCoach); changed() },
         // A ball button on the battle menu: the last ball thrown, in one tap, without the bag (BattleBall.kt).
         SettingRow(
             tk("LAST BALL"), onOff(s.lastBallButton), setting = SharedSetting.LAST_BALL, subtitle = "Throw your last ball in one tap",

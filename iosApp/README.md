@@ -14,7 +14,7 @@ separate UIKit pad or Swift game list.
 ## Battles
 
 The companion's buttons drive the game's own menus in single battles (actions, moves and BACK), including a party
-switch where its menu is mapped. SETTINGS has BATTLE COCKPIT, BATTLE VIEW, BATTLE STYLE, BATTLE INFO and BATTLE FOCUS.
+switch where its menu is mapped. SETTINGS has ONE-TAP MOVES, BATTLE COACH, BATTLE VIEW, BATTLE STYLE, BATTLE INFO and BATTLE FOCUS.
 The controller is shared with Android; the iPad runs it once per game frame and navigates by key presses.
 
 ## ROM-detection recovery

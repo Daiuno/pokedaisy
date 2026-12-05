@@ -267,7 +267,7 @@ fun CompanionScreen(
             else -> "FOE · " + tk("UNSEEN")
         }
         val infoFoes = shownFoeMon?.let { listOf(withBattleStats(it)) } ?: snapshot.battleOpponent
-        // The BATTLE buttons' numbers (BATTLE COCKPIT, the moves' damage, the switch-in pick) are always against the foe
+        // The BATTLE buttons' numbers (BATTLE COACH, the moves' damage, the switch-in pick) are always against the foe
         // on the field, never the one tapped in INFO's FOE TEAM (that stayed picked and left the buttons without numbers
         // until the trainer's next send-out); once it has fainted, the one the trainer sends in next.
         val fieldFoe = snapshot.battleOpponent.getOrNull(0)?.let { out ->
@@ -1081,6 +1081,7 @@ fun CompanionScreen(
                                             Modifier.bleed(margin, if (nothingAbove) margin else 0.dp) else Modifier.fillMaxSize(),
                                         showHints = showHints,
                                         oneTapMoves = settings?.oneTapMoves ?: false,
+                                        battleCoach = settings?.battleCoach ?: false,
                                         style = settings?.battleStyle ?: com.pokedaisy.app.companion.BattleStyle.GEN4,
                                         battleInfo = battleInfo,
                                         ranAway = holdControls,

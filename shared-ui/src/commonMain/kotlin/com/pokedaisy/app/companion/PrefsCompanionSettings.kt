@@ -46,6 +46,8 @@ class PrefsCompanionSettings(
     }
     override val oneTapMoves get() = prefs.oneTapMoves
     override fun setOneTapMoves(on: Boolean) { prefs.oneTapMoves = on }
+    override val battleCoach get() = prefs.battleCoach
+    override fun setBattleCoach(on: Boolean) { prefs.battleCoach = on }
     override val battleInfoFirst get() = prefs.battleInfoFirst
     override fun setBattleInfoFirst(on: Boolean) { prefs.battleInfoFirst = on }
     override val battleSuggestionsFirst get() = prefs.battleSuggestionsFirst

@@ -104,6 +104,8 @@ fun BattleControlsScreen(
     active: List<MonView> = emptyList(),
     /** ONE-TAP MOVES (SETTINGS): the action menu shows the moves where FIGHT is. */
     oneTapMoves: Boolean = false,
+    /** BATTLE COACH (SETTINGS): the advice line, the foe card, each move's turn result and the better switch-in ([oneTapNumbers]). */
+    battleCoach: Boolean = false,
     /** BATTLE STYLE (SETTINGS): GEN 5 draws [Gen5BattleControls] instead (never on Yellow, which keeps its own look). */
     style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN4,
     /** BATTLE INFO off: no INFO / SUGGESTIONS buttons. */
@@ -122,7 +124,7 @@ fun BattleControlsScreen(
     if (style == com.pokedaisy.app.companion.BattleStyle.GEN5 && !gen1Buttons) {
         return Gen5BattleControls(
             activeMon, battleInput, battleInputState, party, modifier, showHints,
-            onShowInfo, onShowSuggestions, foeParty, foe, active, oneTapMoves, battleInfo, ranAway,
+            onShowInfo, onShowSuggestions, foeParty, foe, active, oneTapMoves, battleCoach, battleInfo, ranAway,
             numbersFoe = foe.takeIf { singleBattle }, previewHeld = previewHeld,
         )
     }
@@ -151,10 +153,10 @@ fun BattleControlsScreen(
     // The POKéMON pane is the party screen, full height: no strips or INFO / SUGGESTIONS over it.
     val picking = (battleInputState == BATTLE_INPUT_ACTION_SELECT && choosingMon) ||
         (battleInputState == BATTLE_INPUT_PARTY_OPEN && canSwitch)
-    // BATTLE COCKPIT (ONE-TAP MOVES' setting) with BATTLE HINTS: the coach's line takes the party balls' row on the
-    // action menu, so it shows on every screen size without taking the cards' room.
-    val coach = if (oneTapMoves && !gen1Buttons && battleInputState == BATTLE_INPUT_ACTION_SELECT && !choosingMove && !picking)
-        rememberOneTapNumbers(activeMon, numbersFoe, party, active, showHints)?.coach else null
+    // BATTLE COACH: the coach's line takes the party balls' row on the action menu, so it shows on every screen size
+    // without taking the cards' room; its foe card and turn results go with the moves (ONE-TAP MOVES' or FIGHT's).
+    val coachNumbers = rememberOneTapNumbers(activeMon, numbersFoe, party, active, battleCoach)
+    val coach = if (!gen1Buttons && battleInputState == BATTLE_INPUT_ACTION_SELECT && !choosingMove && !picking) coachNumbers?.coach else null
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             // The coach's line keeps the FOE TEAM's balls at its end in a trainer battle.
@@ -224,7 +226,7 @@ fun BattleControlsScreen(
                         Box(Modifier.fillMaxSize().clipToBounds()) {
                             if (open || opened > 0f) MoveGrid(
                                 activeMon?.moves.orEmpty(), battleInput, busy, showHints,
-                                you = activeMon, foe = numbersFoe, previewHeld = previewHeld,
+                                you = activeMon, foe = numbersFoe, previewHeld = previewHeld, numbers = coachNumbers,
                                 modifier = Modifier.fillMaxSize().graphicsLayer {
                                     alpha = opened
                                     scaleX = 0.94f + 0.06f * opened
@@ -233,7 +235,7 @@ fun BattleControlsScreen(
                                 onCancel = if (battleInputState == BATTLE_INPUT_ACTION_SELECT) ({ choosingMove = false }) else null,
                             )
                             if (opened < 1f) ActionButtons(
-                                activeMon, battleInput, busy, showHints, oneTapMoves, numbersFoe = numbersFoe, party = party, active = active,
+                                activeMon, battleInput, busy, showHints, oneTapMoves, numbersFoe = numbersFoe, party = party, active = active, coach = coachNumbers,
                                 // HIDE BATTLE MENU: the game's own FIGHT / POKéMON, so the D-pad, A and B act on what's shown.
                                 onFight = if (movesKnown && !menuOnCompanion) ({ choosingMove = true }) else null,
                                 onPokemon = if (canSwitch && !menuOnCompanion) ({ choosingMon = true }) else null,
@@ -402,6 +404,8 @@ private fun ActionButtons(
     /** ONE-TAP MOVES' switch-in pick on POKéMON ([oneTapNumbers]): the party and who's out. */
     party: List<MonView> = emptyList(),
     active: List<MonView> = emptyList(),
+    /** BATTLE COACH's numbers (null = off): the strip over ONE-TAP MOVES' cards, their turn results, the switch-in on POKéMON. */
+    coach: OneTapNumbers? = null,
 ) {
     val enabled = battleInput != null && !busy
     if (gen1Buttons) return Gen1ActionButtons(activeMon, battleInput, enabled, onPokemon, modifier.graphicsLayer { alpha = 1f - out })
@@ -433,7 +437,7 @@ private fun ActionButtons(
     }
     if (oneTapMoves) {
         val (damage, best) = rememberMoveNumbers(activeMon?.moves.orEmpty(), activeMon, numbersFoe, showHints)
-        val numbers = rememberOneTapNumbers(activeMon, numbersFoe, party, active, showHints)
+        val numbers = coach
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
         val strip = stripShown(numbers)
         val compact = stripCompact(maxHeight, LocalShortCompanion.current)
@@ -604,6 +608,8 @@ internal fun MoveGrid(
     you: MonView? = null, foe: MonView? = null,
     /** Hold to preview's card as if move [previewHeld] were held (the screenshot tests: they can't hold a finger down). */
     previewHeld: Int? = null,
+    /** BATTLE COACH's numbers (null = off): the foe card over the moves and each card's turn result. */
+    numbers: OneTapNumbers? = null,
 ) {
     CompanionBackHandler(enabled = battleInput != null && !busy) { onCancel?.invoke() ?: battleInput?.back() }
     if (gen1Buttons) return Gen1MoveList(moves, battleInput, busy, showHints, modifier, onCancel, compact)
@@ -615,7 +621,11 @@ internal fun MoveGrid(
     val held = rememberHeldRow()
     val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
     Box(modifier.fillMaxSize()) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val compactStrip = stripCompact(maxHeight, LocalShortCompanion.current)
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // BATTLE COACH: the foe card over the moves (one line where the pane is short).
+        numbers?.takeIf { stripShown(it) && !compact }?.let { OneTapStrip(it, compact = compactStrip) }
         for (row in 0..1) {
             Row(
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -626,7 +636,7 @@ internal fun MoveGrid(
                     // The D-pad (the companion's window) starts on the first move.
                     MoveCard(moves.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight()
                         .holdRow(canPreview && moves.getOrNull(idx) != null, idx, held), compact = compact, highlighted = cursor == idx,
-                        damage = damage.getOrNull(idx), best = idx == best)
+                        damage = damage.getOrNull(idx), best = idx == best, outcome = numbers?.outcomes?.getOrNull(idx))
                 }
             }
         }
@@ -640,6 +650,7 @@ internal fun MoveGrid(
             contentPadding = if (LocalShortCompanion.current) PaddingValues(0.dp) else PaddingValues(8.dp),
             pressesGame = onCancel == null, onClick = { onCancel?.invoke() ?: battleInput?.back() },
         ) { ButtonLabel(tr("CANCEL"), if (LocalShortCompanion.current) 24.sp else 34.sp, outlined = true) }
+    }
     }
         // The card over the row away from the held move.
         if (shown != null) MoveWhatIfCard(
@@ -796,6 +807,8 @@ internal fun MoveCard(
                     FittedText(mv.name, AppColors.text, tight, maxSize = 32, minSize = 20, modifier = Modifier.weight(1f))
                     damage?.hitsLabel?.let { VerdictPill(it, VerdictGrey); Spacer(Modifier.width(4.dp)) }
                     if (best) { BestMoveTag(); Spacer(Modifier.width(4.dp)) }
+                    // BATTLE COACH: how the turn ends with this move.
+                    if (outcome != null) { OutcomeTag(outcome); Spacer(Modifier.width(4.dp)) }
                     if (showHints) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp) }
                     }

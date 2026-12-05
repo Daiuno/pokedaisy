@@ -27,7 +27,7 @@ import com.pokedaisy.app.companion.data.turnOrder
 import com.pokedaisy.app.companion.i18n.tr
 
 /*
- * ONE-TAP MOVES with BATTLE HINTS against a single foe: what the battle numbers say, on the one page that also acts.
+ * BATTLE COACH against a single foe: what the battle numbers say, on the page that acts (ONE-TAP MOVES' or FIGHT's).
  * A strip over the moves (who moves first, the foe's hardest hit on you, the coach's plan), each move card's turn result
  * without holding (KO FIRST / YOU SURVIVE / MAY FAINT / FAINTS), and the party's better switch-in on POKéMON.
  * SPOILERS keeps the foe's Speed and moves out of all of it, as INFO does.
@@ -98,7 +98,7 @@ private fun coachLine(plan: CoachPlan, switchTo: MonView?): String {
     }
 }
 
-/** BATTLE COCKPIT's coach line, in the party balls' row at the top of the action menu (one or two lines). */
+/** BATTLE COACH's line, in the party balls' row at the top of the action menu (one or two lines). */
 @Composable
 internal fun CoachRow(text: String, modifier: Modifier = Modifier) {
     val m = rememberGbaTextMetrics(1f)
@@ -118,7 +118,7 @@ internal fun CoachBulb(shadow: Color, m: GbaTextMetrics, cell: Dp = m.u) =
 private val CoachBulbLit = Color(0xFFF8C800)
 
 /**
- * The strip over BATTLE COCKPIT's cards, the foe card of the one BATTLE page: the foe and its HP, who moves first and
+ * BATTLE COACH's strip over the moves, the foe card of the one BATTLE page: the foe and its HP, who moves first and
  * both Speeds, and its hardest hit on you (the coach's line is at the top). [compact] where the pane is short (a phone's,
  * the Duo Lite's, a short companion): one line in the smaller text, no window, no Speeds, so the cards keep their room.
  */
