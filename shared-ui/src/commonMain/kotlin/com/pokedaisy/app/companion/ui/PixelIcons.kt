@@ -3,11 +3,6 @@ package com.pokedaisy.app.companion.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -897,10 +892,8 @@ fun DiscordMark(modifier: Modifier = Modifier) = if (modernView) androidx.compos
  * the app's "working on it" animation. Turns in 10° steps, pivoting at its base. */
 @Composable
 fun RockingPokeBall(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "rocking-ball")
-    val phase by transition.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "rocking-ball-phase",
-    )
+    // 20 steps of 70 ms: finer than its 10° turns.
+    val phase by rememberLoopPhase(1400, 20)
     val angle = when {
         phase < 0.15f -> -20f * (phase / 0.15f)
         phase < 0.45f -> -20f + 40f * ((phase - 0.15f) / 0.3f)

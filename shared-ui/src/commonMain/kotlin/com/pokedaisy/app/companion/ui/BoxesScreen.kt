@@ -1,12 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
 import com.pokedaisy.app.companion.data.LockedMap
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -885,12 +879,10 @@ internal fun PcBackdrop(modifier: Modifier = Modifier.fillMaxSize()) {
     val tile = remember(night) { PcColors.backdropTile(night) }
     val px = with(LocalDensity.current) { gbaPixelPx() }
     // Read only while drawing, so a frame of it redraws the canvas without recomposing the tab; still on a light companion.
-    val scroll = if (com.pokedaisy.app.companion.LightCompanion.on) null else rememberInfiniteTransition(label = "pc-backdrop").animateFloat(
-        0f, BACKDROP_TILE.toFloat(), infiniteRepeatable(tween(BACKDROP_SCROLL_MS, easing = LinearEasing), RepeatMode.Restart), label = "pc-scroll",
-    )
+    val scroll = rememberSteps(BACKDROP_SCROLL_MS / BACKDROP_TILE, enabled = !com.pokedaisy.app.companion.LightCompanion.on)
     Canvas(modifier.clipToBounds()) {
         val step = BACKDROP_TILE * px
-        val shift = floor((scroll?.value ?: 0f)) * px
+        val shift = (scroll.value % BACKDROP_TILE) * px
         var y = -step + shift
         while (y < size.height) {
             var x = -step + shift

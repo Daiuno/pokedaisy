@@ -244,7 +244,7 @@ internal class IosLibraryHost(
         intros.checkStartup(appVersion, updated)
 
         host = ComposeUIViewController(configure = {
-            configureUiAutomation()
+            configureHost()
             onFocusBehavior = androidx.compose.ui.uikit.OnFocusBehavior.FocusableAboveKeyboard
         }) {
             LaunchedEffect(paths, saveRefresh) {

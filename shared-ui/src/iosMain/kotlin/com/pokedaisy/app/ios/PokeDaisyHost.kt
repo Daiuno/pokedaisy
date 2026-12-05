@@ -263,7 +263,7 @@ object PokeDaisyHost {
             quickActions?.let { IosGameTips(current, currentRuntime, currentSettings, panels,
                 { telemetry.snapshot.value }, { items }, { fly }, it) }
         } else null
-        return ComposeUIViewController(configure = { configureUiAutomation() }) {
+        return ComposeUIViewController(configure = { configureHost() }) {
             AppTheme { CompositionLocalProvider(com.pokedaisy.app.companion.ui.LocalClickSound provides ::playGameClick) {
                 tips?.Clock()
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
