@@ -99,7 +99,7 @@ object NdsArt {
     /** The Town Map's player marker and cursor frames for a Gen 5 [game] (Black's, or the sequels'). */
     fun gen5Player(game: GameKind?) = if (game.isBw2) BLACK2_PLAYER else BLACK_PLAYER
     fun gen5Cursor(game: GameKind?, frame: Int) = if (game.isBw2) black2Cursor(frame) else blackCursor(frame)
-    private const val VERSION = 12   // 12: each retail cart's move stats (DsMoveStats)
+    private const val VERSION = 13   // 12: each retail cart's move stats (DsMoveStats); 13: their effects
     /** The Town Map's art under rom-art/regionmap: the map, each fly location's block sprite and the player's head. */
     const val PLATINUM_MAP = "platinum_sinnoh"
     fun platinumBlock(shape: Int, variant: Int) = "pt_block_${shape}_$variant"
@@ -166,6 +166,7 @@ object NdsArt {
         SacredGold.data = null
         Black2Redux.data = null
         BoundlessBlack2.data = null
+        DsMoveStats.hackEffects = null
         background("pokedaisy-nds-art") {
             // The names first (a few text banks): the companion's first samples use them.
             runCatching { names = readNames(rom) }.onFailure { Logs.w("NdsArt: names failed", it) }
@@ -181,6 +182,8 @@ object NdsArt {
                 .onFailure { Logs.w("NdsArt: the Redux hacks' tables failed", it) }
             runCatching { BoundlessBlack2.data = if (BoundlessBlack2.matches(rom)) readBoundless(rom) else null }
                 .onFailure { Logs.w("NdsArt: Boundless Black 2's tables failed", it) }
+            runCatching { DsMoveStats.hackEffects = readHackMoveEffects(rom) }
+                .onFailure { Logs.w("NdsArt: a hack's move effects failed", it) }
             names?.let { n ->
                 if (activeGame.isDsGame) {
                     romLanguage = n.language
@@ -408,7 +411,7 @@ object NdsArt {
 
     /**
      * Each move's accuracy, PP and priority from the cart's move records ([DsMoveStats]: 4 bytes a move id), for the move
-     * advice. Gen 4's records (16 bytes): accuracy at 5, PP 6, priority 10; Gen 5's (36 bytes): accuracy 4, PP 5, priority 6.
+     * advice, and beside them its effect ([DsMoveStats.effect]) for the battle's numbers. Gen 4's records (16 bytes): accuracy at 5, PP 6, priority 10; Gen 5's (36 bytes): accuracy 4, PP 5, priority 6.
      */
     private fun moveStats(f: FileHandle, header: ByteArray, dir: Path, path: String, gen5: Boolean, out: String) {
         val records = Narc(file(f, header, path) ?: return)
@@ -421,6 +424,39 @@ object NdsArt {
             bytes[id * 4 + 2] = m[if (gen5) 6 else 10]
         }
         write(dir, out, bytes)
+        write(dir, DsMoveStats.effectsPath(out), moveEffects(records, gen5))
+    }
+
+    /**
+     * Each move's effect from the cart's move records, 4 bytes a move id ([DsMoveStats.effect]): the effect number (Gen 4:
+     * bytes 0-1; Gen 5: 16-17), then Gen 5's hit count (7) and recoil / drain share (18).
+     */
+    private fun moveEffects(records: Narc, gen5: Boolean): ByteArray {
+        val effects = ByteArray(records.size * 4)
+        for (id in 1 until records.size) {
+            val m = records.member(id) ?: continue
+            if (m.size < (if (gen5) 19 else 2)) continue
+            effects[id * 4] = m[if (gen5) 16 else 0]
+            effects[id * 4 + 1] = m[if (gen5) 17 else 1]
+            if (gen5) { effects[id * 4 + 2] = m[7]; effects[id * 4 + 3] = m[18] }
+        }
+        return effects
+    }
+
+    /**
+     * A hack's move effects from its own cart ([DsMoveStats.hackEffects]), for the battle's numbers: the hacks that kept the
+     * retail engine's move records (Renegade Platinum; Sacred Gold / Storm Silver and Heartfelt Gold on HeartGold's; the Redux
+     * hacks and Boundless Black 2 on Black 2's). Origin HeartGold's records are its own shape: none.
+     */
+    fun readHackMoveEffects(rom: Path): ByteArray? = withRomFile(rom) { f ->
+        val header = f.read(0, 0x200)
+        val (path, gen5) = when {
+            RenegadePlatinum.data != null -> "/poketool/waza/pl_waza_tbl.narc" to false
+            SacredGold.data != null || HeartfeltGold.data != null -> "/a/0/1/1" to false
+            Black2Redux.data != null || BoundlessBlack2.data != null -> "/a/0/2/1" to true
+            else -> return null
+        }
+        moveEffects(Narc(file(f, header, path) ?: return null), gen5)
     }
 
     /**

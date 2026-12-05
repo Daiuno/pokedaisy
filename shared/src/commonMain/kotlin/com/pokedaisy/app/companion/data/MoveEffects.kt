@@ -8,11 +8,16 @@ package com.pokedaisy.app.companion.data
 
 /** Damage the formula doesn't give: a fixed amount ([MoveEffect.amount]), the user's level, half the target's HP left,
  *  Psywave's random share of the level, or Endeavor's cut down to the user's HP. */
-enum class FixedDamage { AMOUNT, LEVEL, HALF_HP, PSYWAVE, ENDEAVOR }
+enum class FixedDamage { AMOUNT, LEVEL, HALF_HP, PSYWAVE, ENDEAVOR, USER_HP }
 
 /** Power that the battle decides: by the user's status, its HP, a random magnitude, the foe's status, or growing use
- *  after use (Rollout, Fury Cutter). */
-enum class PowerRule { FACADE, ERUPTION, FLAIL, MAGNITUDE, SMELLINGSALT, ROLLOUT, FURY_CUTTER, REVENGE }
+ *  after use (Rollout, Fury Cutter); the DS games' own: the foe asleep (Wake-Up Slap), at half HP or less (Brine), its HP
+ *  left (Wring Out, Crush Grip), the two Speeds (Gyro Ball, Electro Ball), moving second (Payback), the foe's status (Hex)
+ *  or poison (Venoshock), no held item (Acrobatics), the user's raised stats (Stored Power), Echoed Voice growing. */
+enum class PowerRule {
+    FACADE, ERUPTION, FLAIL, MAGNITUDE, SMELLINGSALT, ROLLOUT, FURY_CUTTER, REVENGE,
+    WAKE_UP_SLAP, BRINE, WRING_OUT, GYRO_BALL, ELECTRO_BALL, PAYBACK, HEX, VENOSHOCK, ACROBATICS, STORED_POWER, ECHOED_VOICE,
+}
 
 /** When the move works at all: only on a sleeping target (Dream Eater), only while the user sleeps (Snore), only if the
  *  user isn't hit first that turn (Focus Punch), only on its first turn out (Fake Out). */
@@ -39,11 +44,10 @@ data class MoveEffect(
     val recoilDiv: Int = 0,
     /** Drain: half of the damage dealt comes back to the user. */
     val drains: Boolean = false,
-    /** A stat of the user's ([battleStats]' order) that drops by [selfDropBy] stages after each use. */
-    val selfDropStat: Int = -1,
+    /** The user's stats ([MonView.battleStats]' order: Attack, Defense, Speed, Sp. Atk, Sp. Def) that drop by [selfDropBy]
+     *  stages after each use. */
+    val selfDrops: List<Int> = emptyList(),
     val selfDropBy: Int = 0,
-    /** Superpower drops a second one too (its Defense). */
-    val selfDropStat2: Int = -1,
     val power: PowerRule? = null,
     val condition: MoveCondition? = null,
     /** It leaves the target at 1 HP: never a KO (False Swipe). */
@@ -52,6 +56,12 @@ data class MoveEffect(
     val delayed: Boolean = false,
     /** A raised critical hit rate. */
     val highCrit: Boolean = false,
+    /** Every hit a critical one (Storm Throw). */
+    val alwaysCrit: Boolean = false,
+    /** It hits with the target's own Attack (Foul Play). */
+    val targetAttack: Boolean = false,
+    /** A special move that hits the Defense (Psyshock, Psystrike, Secret Sword). */
+    val hitsDefense: Boolean = false,
 )
 
 /** The generation whose battle rules run (1 and 2 on the Game Boy, 3 on the GBA, 4 and 5 on the DS). */
@@ -80,8 +90,12 @@ fun moveEffectName(id: Int): String? {
     return null
 }
 
-/** What [mv] does past a plain hit in the running game; null for a plain hit (or an effect the numbers don't need). */
-fun moveEffect(mv: MoveView): MoveEffect? = moveEffectOf(moveEffectName(mv.id))
+/** What [mv] does past a plain hit in the running game; null for a plain hit (or an effect the numbers don't need). A DS
+ *  game's comes from its cart's own record where NdsArt kept it ([DsMoveStats.effect]). */
+fun moveEffect(mv: MoveView): MoveEffect? {
+    if (activeGame.isDsGame) DsMoveStats.effect(mv.id)?.let { return it.fx }
+    return moveEffectOf(moveEffectName(mv.id))
+}
 
 /** [effect] (a [MoveStats.effect] name) as a [MoveEffect]. */
 internal fun moveEffectOf(effect: String?): MoveEffect? = when (effect) {
@@ -111,8 +125,8 @@ internal fun moveEffectOf(effect: String?): MoveEffect? = when (effect) {
     "FALSE_SWIPE" -> MoveEffect(leavesOne = true)
     "FUTURE_SIGHT" -> MoveEffect(delayed = true)
     // Overheat, Psycho Boost: Sp. Atk two stages down after each; Superpower: Attack and Defense one each.
-    "OVERHEAT" -> MoveEffect(selfDropStat = 3, selfDropBy = 2)
-    "SUPERPOWER" -> MoveEffect(selfDropStat = 0, selfDropStat2 = 1, selfDropBy = 1)
+    "OVERHEAT" -> MoveEffect(selfDrops = listOf(3), selfDropBy = 2)
+    "SUPERPOWER" -> MoveEffect(selfDrops = listOf(0, 1), selfDropBy = 1)
     "FACADE" -> MoveEffect(power = PowerRule.FACADE)
     "ERUPTION" -> MoveEffect(power = PowerRule.ERUPTION)
     "FLAIL" -> MoveEffect(power = PowerRule.FLAIL)
@@ -136,6 +150,95 @@ internal fun ruledPower(rule: PowerRule?, base: Int, use: Int, user: MonView, ta
     // Rollout doubles over five turns in a row, then starts over; Fury Cutter doubles until it's used 5 times.
     PowerRule.ROLLOUT -> base shl ((use - 1) % 5)
     PowerRule.FURY_CUTTER -> base shl (use - 1).coerceAtMost(4)
+    PowerRule.WAKE_UP_SLAP -> if (target.status == "SLP") base * 2 else base
+    PowerRule.BRINE -> if (target.maxHp > 0 && target.hp * 2 <= target.maxHp) base * 2 else base
+    PowerRule.WRING_OUT -> if (target.maxHp <= 0) 1 else (120 * target.hp / target.maxHp + (if (battleGeneration <= 4) 1 else 0)).coerceAtLeast(1)
+    PowerRule.GYRO_BALL -> {
+        val u = speedOf(user); val t = speedOf(target)
+        if (u == null || t == null) 0 else (25 * t / u.coerceAtLeast(1) + 1).toInt().coerceAtMost(150)
+    }
+    PowerRule.ELECTRO_BALL -> {
+        val u = speedOf(user); val t = speedOf(target)
+        if (u == null || t == null) 0 else when (val r = u / t.coerceAtLeast(1)) { 0L -> 40; 1L -> 60; 2L -> 80; 3L -> 120; else -> if (r >= 4) 150 else 40 }
+    }
+    // Moving second is the race's to tell ([race]): here, its base power.
+    PowerRule.PAYBACK -> base
+    PowerRule.HEX -> if (target.status.isNotEmpty() && target.status != "OK") base * 2 else base
+    PowerRule.VENOSHOCK -> if (target.status == "PSN" || target.status == "TOX") base * 2 else base
+    // No held item reads the same as one that wasn't read: twice the power only as the high end of the range.
+    PowerRule.ACROBATICS -> if (!low && user.heldItemId == 0 && user.heldItem == null) base * 2 else base
+    PowerRule.STORED_POWER -> base + 20 * (user.statStages ?: emptyList()).sumOf { it.coerceAtLeast(0) }
+    PowerRule.ECHOED_VOICE -> (base * use).coerceAtMost(200)
+}
+
+/** [mon]'s Speed at its stage, as [speedOf] in the battle's numbers; null where it isn't read. */
+private fun speedOf(mon: MonView): Long? {
+    val s = mon.battleStats?.getOrNull(2)?.takeIf { it > 0 } ?: return null
+    return staged(s, mon.statStages?.getOrNull(2) ?: 0)
+}
+
+/** Gen 4's last move effect number (Platinum, HeartGold / SoulSilver): Gen 5's own come after it. */
+private const val LAST_GEN4_EFFECT = 276
+
+/** The original games' effect numbers ([vanillaMoveStats]' EFFECT_* names), which the DS games kept for 0..213. */
+private val GEN3_EFFECT_NUMBERS = mapOf(
+    7 to "EXPLOSION", 87 to "LEVEL_DAMAGE", 130 to "SONICBOOM", 41 to "DRAGON_RAGE", 40 to "SUPER_FANG", 88 to "PSYWAVE",
+    189 to "ENDEAVOR", 38 to "OHKO", 29 to "MULTI_HIT", 44 to "DOUBLE_HIT", 77 to "TWINEEDLE", 104 to "TRIPLE_KICK",
+    151 to "SOLAR_BEAM", 39 to "RAZOR_WIND", 145 to "SKULL_BASH", 155 to "SEMI_INVULNERABLE", 75 to "SKY_ATTACK",
+    80 to "RECHARGE", 154 to "BEAT_UP", 161 to "SPIT_UP", 122 to "PRESENT", 121 to "RETURN", 123 to "FRUSTRATION",
+    196 to "LOW_KICK", 89 to "COUNTER", 144 to "MIRROR_COAT", 26 to "BIDE", 48 to "RECOIL", 198 to "DOUBLE_EDGE", 3 to "ABSORB",
+    8 to "DREAM_EATER", 92 to "SNORE", 170 to "FOCUS_PUNCH", 158 to "FAKE_OUT", 101 to "FALSE_SWIPE", 148 to "FUTURE_SIGHT",
+    204 to "OVERHEAT", 182 to "SUPERPOWER", 169 to "FACADE", 190 to "ERUPTION", 99 to "FLAIL", 126 to "MAGNITUDE",
+    171 to "SMELLINGSALT", 117 to "ROLLOUT", 119 to "FURY_CUTTER", 185 to "REVENGE", 43 to "HIGH_CRITICAL", 200 to "BLAZE_KICK",
+    209 to "POISON_TAIL",
+)
+
+/**
+ * A DS move's effect from its record in the cart ([DsMoveStats]): [effect] the record's effect number (the original
+ * games' numbering to 213, then Gen 4's and Gen 5's own, read off Platinum's and Black 2's moves); [hits] (Gen 5 only)
+ * the record's hit count, most in the high half, fewest in the low; [drain] (Gen 5 only) the record's share of the
+ * damage, recoil below 0 and draining above; [crit] (Gen 5 only) its critical hit stage (6 = always).
+ */
+internal fun dsMoveEffect(effect: Int, hits: Int = 0, drain: Int = 0, crit: Int = 0): MoveEffect? {
+    // Past Gen 4's last (276) the numbers are Gen 5's: a Gen 4 hack's own (hg-engine) mean something else.
+    if (effect > LAST_GEN4_EFFECT && battleGeneration < 5) return null
+    var fx = GEN3_EFFECT_NUMBERS[effect]?.let { moveEffectOf(it) } ?: when (effect) {
+        217 -> MoveEffect(power = PowerRule.WAKE_UP_SLAP)
+        218 -> MoveEffect(selfDrops = listOf(2), selfDropBy = 1)                 // Hammer Arm: Speed
+        219 -> MoveEffect(power = PowerRule.GYRO_BALL)
+        221 -> MoveEffect(power = PowerRule.BRINE)
+        // Natural Gift, Metal Burst, Fling, Trump Card, Punishment; Gen 5's Heavy Slam / Heat Crash: power from what the battle
+        // doesn't read (the berry, the damage taken, the item, PP, the foe's raised stats, weight).
+        222, 227, 233, 235, 245, 291 -> MoveEffect(unknownDamage = true)
+        229 -> MoveEffect(selfDrops = listOf(1, 4), selfDropBy = 1)              // Close Combat
+        230 -> MoveEffect(power = PowerRule.PAYBACK)
+        237 -> MoveEffect(power = PowerRule.WRING_OUT)
+        253, 262 -> MoveEffect(recoilDiv = 3)                                    // Flare Blitz, Volt Tackle
+        269 -> MoveEffect(recoilDiv = 2)                                         // Head Smash
+        // Dive, Dig, Bounce, Shadow Force; Gen 5's Sky Drop, Freeze Shock, Ice Burn: a turn away first.
+        255, 256, 263, 272, 311, 331, 332 -> MoveEffect(charge = 1)
+        282 -> MoveEffect(hitsDefense = true)
+        283 -> MoveEffect(power = PowerRule.VENOSHOCK)
+        288 -> MoveEffect(alwaysCrit = true, highCrit = true)
+        293 -> MoveEffect(power = PowerRule.ELECTRO_BALL)
+        297 -> MoveEffect(targetAttack = true)
+        302 -> MoveEffect(power = PowerRule.ECHOED_VOICE)
+        305 -> MoveEffect(power = PowerRule.STORED_POWER)
+        310 -> MoveEffect(power = PowerRule.HEX)
+        317 -> MoveEffect(power = PowerRule.ACROBATICS)
+        320 -> MoveEffect(fixed = FixedDamage.USER_HP, selfFaint = true)          // Final Gambit
+        334 -> MoveEffect(selfDrops = listOf(2, 1, 4), selfDropBy = 1)            // V-create
+        else -> null
+    }
+    // Gen 5's records say it themselves: the hit count, recoil or draining, the critical stage.
+    val lo = hits and 0x0F
+    val hi = hits ushr 4
+    if (hi > 1 && lo in 1..hi && fx?.tripleKick != true) fx = (fx ?: MoveEffect()).copy(hitsMin = lo, hitsMax = hi)
+    if (drain < 0) fx = (fx ?: MoveEffect()).copy(recoilDiv = (100 / -drain).coerceAtLeast(1))
+    if (drain > 0 && fx?.fixed == null) fx = (fx ?: MoveEffect()).copy(drains = true)
+    if (crit >= 6) fx = (fx ?: MoveEffect()).copy(alwaysCrit = true, highCrit = true)
+    else if (crit > 0) fx = (fx ?: MoveEffect()).copy(highCrit = true)
+    return fx
 }
 
 /** Flail / Reversal: the less HP left, the harder (Gen 4's thresholds, 64ths of the HP; 48ths before). */
