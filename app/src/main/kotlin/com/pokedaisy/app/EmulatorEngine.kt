@@ -908,6 +908,12 @@ class EmulatorEngine(
         } else slots.loadRetry()
     }
 
+    /** UNDO TURN: the battle back at an earlier turn's menu ([com.pokedaisy.app.companion.GameBattleUndo]). */
+    fun requestUndoTurn() = postToEmu {
+        if (refuseLoad(coopStatesBlocked, isResume = false)) onStateResult?.invoke(Hotkeys.Action.LOAD_STATE, -1, false)
+        else playback.undoTurn()
+    }
+
     fun cycleSlot(delta: Int) {
         val n = (currentSlot + delta).mod(SaveStates.SLOT_MAX - SaveStates.SLOT_MIN + 1)
         currentSlot = n
@@ -1390,7 +1396,11 @@ class EmulatorEngine(
             rewinding = rewindHold.active && rewindWanted > 0
             // BOSS RETRY keeps the state it took as the battle began: a rewind within the battle doesn't retake it
             // there, and one back past the battle's start is out of battle at the next sample, which clears it.
-            if (rewinding) playback.cancelFieldActions()
+            if (rewinding) {
+                playback.cancelFieldActions()
+                // UNDO TURN: a rewind leaves the ring's turns in a timeline that's gone.
+                playback.battleUndo.rewound()
+            }
             MgbaCore.pkSetRewinding(rewinding)
             // TURBO A / B: pressed 2 frames, released 2, in game frames - so FF mashes faster too.
             val reset = if (softResetFrames > 0) { softResetFrames--; SOFT_RESET_KEYS } else 0
@@ -1548,6 +1558,8 @@ class EmulatorEngine(
             if (battleInput.holdFrame || nowMs - lastBattleInputSample >= 66L) {
                 lastBattleInputSample = nowMs
                 runCatching { battle.poll() }
+                // UNDO TURN: a turn's state as its action menu opens (between frames, never in a co-op battle).
+                if (!rewinding) runCatching { playback.battleUndo.service { !CoopGuards.battleActive() && slots.captureTurn(it) } }
             }
         }
 
@@ -2239,7 +2251,9 @@ class EmulatorEngine(
                     retryAlreadyReset = true,
                 )
             },
-            selected = { currentSlot = it }, completed = { action, index, ok -> onStateResult?.invoke(action, index, ok) })
+            selected = { currentSlot = it }, completed = { action, index, ok -> onStateResult?.invoke(action, index, ok) },
+            // UNDO TURN loads only a turn whose save is the file's: the state never writes an older save back.
+            matchesSave = { MgbaCore.pkStateMatchesSave(File(it.toString()).absolutePath) != 0 })
     } }
 
     fun stateSlotList() = slots.list()

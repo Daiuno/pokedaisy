@@ -90,6 +90,7 @@ enum class SharedSetting {
     DS_LAYOUT,
     HIDE_BATTLE_MENU,
     QUICK_HATCH,
+    UNDO_TURN,
     /** SETTINGS FOR: ALL GAMES / THIS GAME. */
     SETTINGS_FOR,
     CUSTOMIZE;
@@ -103,7 +104,7 @@ enum class SharedSetting {
                 it !in ANDROID_ONLY && when (it) {
                     GAME_SPEED, FF -> running
                     CHEATS -> cheats
-                    BOSS_RETRY -> gba
+                    BOSS_RETRY, UNDO_TURN -> gba
                     else -> true
                 }
             }

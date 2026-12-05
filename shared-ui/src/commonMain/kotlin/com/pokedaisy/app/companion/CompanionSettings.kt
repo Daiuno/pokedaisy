@@ -100,6 +100,11 @@ interface CompanionSettings : StoredCompanionSettings {
     val battleRetryAsking: Boolean get() = false
     val battleRetryBadge: String? get() = null
     fun setBattleRetry(on: Boolean) {}
+    /** UNDO TURN - see [com.pokedaisy.app.Prefs.battleUndo] and [GameBattleUndo]. */
+    val battleUndo: Boolean get() = false
+    val battleUndoSupported: Boolean get() = false
+    val battleUndoBadge: String? get() = null
+    fun setBattleUndo(on: Boolean) {}
     /** SHINY ALERT - see [com.pokedaisy.app.Prefs.shinyAlert]; [shinyHuntCount]: this game's wild battles since the last
      * shiny (or since it was turned on). */
     val shinyAlert: Boolean get() = false
