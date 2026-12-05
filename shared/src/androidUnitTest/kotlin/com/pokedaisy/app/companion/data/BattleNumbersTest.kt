@@ -87,3 +87,76 @@ class BestPickTest {
         assertNull(bestPick(mate.copy(moves = listOf(tackle)), foe))
     }
 }
+
+/** Hold to preview's what-ifs: the foe's hardest hit back, the turn's outcome, a teammate switching in. */
+class WhatIfTest {
+    private var prior = activeGame
+    @Before fun setUp() { prior = activeGame; activeGame = GameKind.FIRERED }
+    @After fun tearDown() { activeGame = prior }
+
+    private val even = listOf(100, 100, 100, 100, 100)
+    // Power 40, no matchup set: [against] works it out. Normal on Normal with the same-type bonus: 23-28 (see above).
+    private val tackle = MoveView("T", "Normal", 35, 40, id = 33)
+    private fun mon(hp: Int, speed: Int = 100, moves: List<MoveView> = listOf(tackle)) =
+        MonView(1, "X", 50, hp, 100, "", listOf("Normal"), null, moves = moves,
+            battleStats = listOf(100, 100, speed, 100, 100), statStages = List(7) { 0 })
+
+    @Test
+    fun `its hardest hit back and whether you live`() {
+        val mine = tackle.copy(vs = listOf(MoveVsFoe("F", "1x", 100)))
+        // 100 HP left: its 23-28 leaves you up.
+        assertEquals(TurnOutcome.SURVIVE, moveWhatIf(mon(100), mon(100), mine)!!.outcome)
+        assertEquals(28, moveWhatIf(mon(100), mon(100), mine)!!.hitBack!!.maxPct)
+        // 25 HP: only its high rolls faint you; 20: any roll.
+        assertEquals(TurnOutcome.MAY_FAINT, moveWhatIf(mon(25), mon(100), mine)!!.outcome)
+        assertEquals(TurnOutcome.FAINT, moveWhatIf(mon(20), mon(100), mine)!!.outcome)
+        // Faster, and the foe has 20 HP: you faint it before it moves.
+        assertEquals(TurnOutcome.KO_FIRST, moveWhatIf(mon(20, speed = 120), mon(20), mine)!!.outcome)
+        // Slower: it hits first, so the KO doesn't save you.
+        assertEquals(TurnOutcome.FAINT, moveWhatIf(mon(20, speed = 80), mon(20), mine)!!.outcome)
+        // A move that goes first (QUICK ATTACK's priority) does, even slower.
+        val quick = MoveView("Q", "Normal", 30, 40, vs = listOf(MoveVsFoe("F", "1x", 100)), id = 98)
+        assertEquals(TurnOutcome.KO_FIRST, moveWhatIf(mon(20, speed = 80), mon(20), quick)!!.outcome)
+        // Unless the foe has a quick move of its own: then speed decides again.
+        assertEquals(TurnOutcome.FAINT, moveWhatIf(mon(20, speed = 80), mon(20, moves = listOf(quick)), quick)!!.outcome)
+        assertEquals(TurnOutcome.FAINT, moveWhatIf(mon(20, speed = 120), mon(20, moves = listOf(quick)), mine)!!.outcome)
+    }
+
+    @Test
+    fun `each reply counts on its own, a protecting move first and a slower KO`() {
+        val mine = tackle.copy(vs = listOf(MoveVsFoe("F", "1x", 100)))
+        // PROTECT (182) goes first at +3 and does no damage; the foe's lethal move comes after yours.
+        val protect = MoveView("P", "Normal", 10, 0, id = 182)
+        val big = MoveView("B", "Normal", 15, 200, id = 34)
+        val foe = mon(20, moves = listOf(protect, big))
+        // Faster and a sure KO: the big hit never lands; the worst is a protected turn, which you live through.
+        assertEquals(TurnOutcome.SURVIVE, moveWhatIf(mon(20, speed = 120), foe, mine)!!.outcome)
+        // Slower: the big hit comes first and faints you.
+        assertEquals(TurnOutcome.FAINT, moveWhatIf(mon(20, speed = 80), foe, mine)!!.outcome)
+    }
+
+    @Test
+    fun `with the foe's Speed hidden, KO FIRST comes from priority alone`() {
+        val mine = tackle.copy(vs = listOf(MoveVsFoe("F", "1x", 100)))
+        val quick = MoveView("Q", "Normal", 30, 40, vs = listOf(MoveVsFoe("F", "1x", 100)), id = 98)
+        // SPOILERS hide the foe's moves and Speed: faster or not, a plain KO says nothing about who's first.
+        val hidden = mon(20, moves = emptyList())
+        assertEquals(null, moveWhatIf(mon(20, speed = 120), hidden, mine, speedKnown = false)!!.outcome)
+        assertEquals(TurnOutcome.KO_FIRST, moveWhatIf(mon(20, speed = 120), hidden, mine)!!.outcome)
+        // A quick move is first by priority whatever the Speeds.
+        assertEquals(TurnOutcome.KO_FIRST, moveWhatIf(mon(20, speed = 80), hidden, quick, speedKnown = false)!!.outcome)
+    }
+
+    @Test
+    fun `a teammate switching in takes the hit and hits back`() {
+        val foe = mon(100)
+        // A party Pokémon: stats from the summary's (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def), no battle stats.
+        val mate = MonView(2, "M", 50, 100, 100, "", listOf("Normal"), null, moves = listOf(tackle),
+            stats = MonStats(List(6) { 0 }, List(6) { 0 }, 0, listOf(100) + even))
+        val w = switchWhatIf(mate, foe)!!
+        assertEquals(TurnOutcome.SURVIVE, w.outcome)
+        assertEquals("4HKO?", w.dealt!!.hitsLabel)
+        // Nothing read of its stats: no what-if.
+        assertNull(switchWhatIf(mate.copy(stats = null), foe))
+    }
+}

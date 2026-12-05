@@ -67,13 +67,19 @@ internal fun BattleMoveList(
      *  the BEST one, and [order] - who moves first - over the rows (a [TURN_ORDER_ROW] tall row more). */
     you: MonView? = null, foe: MonView? = null,
     order: TurnOrder? = null,
+    /** Hold to preview's card as if row [previewHeld] were held (the screenshot tests). */
+    previewHeld: Int? = null,
 ) {
     CompanionBackHandler(enabled = (battleInput != null || onPick != null) && !busy, onBack = onCancel)
     val (damage, best) = rememberMoveNumbers(moves, you, foe, showHints)
+    // Hold to preview: where the numbers show (BATTLE HINTS, a single battle's two battlers); not the partner's menu.
+    val canPreview = showHints && you != null && foe != null && onPick == null
+    val (held, shown) = rememberHeldRow(canPreview, previewHeld)
+    Box(Modifier.width(width)) {
     Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(gap)) {
         if (order != null && foe != null) TurnOrderRow(foe, order, rowH * TURN_ORDER_ROW, edge, gen5)
         for (i in 0 until 4) {
-            val rowMod = Modifier.focusStart(i == 0).fillMaxWidth().height(rowH)
+            val rowMod = Modifier.focusStart(i == 0).fillMaxWidth().height(rowH).holdRow(canPreview && moves.getOrNull(i) != null, i, held)
             if (gen5) {
                 val mv = moves.getOrNull(i)
                 Gen5MoveRow(
@@ -85,6 +91,11 @@ internal fun BattleMoveList(
                 damage = damage.getOrNull(i), best = i == best)
         }
         ListCancel((battleInput != null || onPick != null) && !busy, rowH * 0.7f, edge, gen5, onCancel)
+    }
+        // The card over the rows away from the held one, clear of the part past the screen's edge.
+        if (shown != null) MoveWhatIfCard(
+            moves, shown, you, foe, rememberGbaTextMetrics(1f), Modifier.padding(end = edge).fillMaxWidth().align(awayFrom(shown, 2)),
+        )
     }
 }
 
@@ -210,14 +221,22 @@ internal fun BattlePartyList(
     pickable: (Int) -> Boolean = { i -> party[i].let { !it.isEgg && it.hp > 0 } },
     /** BATTLE STYLE GEN 5: the rows in the battle party slots' look. */
     gen5: Boolean = false,
+    /** Hold to preview's card as if row [previewHeld] were held (the screenshot tests). */
+    previewHeld: Int? = null,
+    /** One battler on each side: hold to preview works out a switch-in against [foe]. */
+    single: Boolean = false,
 ) {
     CompanionBackHandler(enabled = !busy, onBack = onBack)
     val callback = onPick != null
+    // Hold to preview: a single battle's foe ([single]), BATTLE HINTS on, never on the Game Boy; not the partner's menu.
+    val canPreview = showHints && foe != null && single && !callback && !gen1Buttons
+    val (held, shown) = rememberHeldRow(canPreview, previewHeld)
     val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints && !callback }
     val cursor = if (callback) selected
         else party.indexOfFirst { it == best }.takeIf { it >= 0 } ?: party.indexOfFirst { isOut(it, active) }
     val enabled = (battleInput != null || callback) && !busy
     val palette = partyPaletteFor(activeGame ?: com.pokedaisy.app.companion.data.GameKind.FIRERED)
+    Box(Modifier.width(width)) {
     Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(gap)) {
         party.forEachIndexed { i, mon ->
             val tag = when {
@@ -228,6 +247,7 @@ internal fun BattlePartyList(
             val pick = enabled && (if (callback) pickable(i) else canSendIn(mon, active))
             Box(
                 Modifier.focusStart(i == cursor).fillMaxWidth().height(rowH)
+                    .holdRow(canPreview && canSendIn(mon, active), i, held)
                     .slotClickable(sound = callback, enabled = pick) { if (onPick != null) onPick(i) else battleInput?.switchTo(mon.personality) },
             ) {
                 if (gen5) Gen5PartyRow(mon, selected = i == cursor, u, edge, tag)
@@ -235,6 +255,13 @@ internal fun BattlePartyList(
             }
         }
         ListCancel(!busy, rowH * 0.7f, edge, gen5, onBack)
+    }
+        shown?.let { i -> party.getOrNull(i) }?.let { mate ->
+            SwitchWhatIfCard(
+                mate, foe, rememberGbaTextMetrics(1f),
+                Modifier.padding(end = edge).fillMaxWidth().align(awayFrom(shown, (party.size + 1) / 2)),
+            )
+        }
     }
 }
 

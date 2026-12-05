@@ -113,6 +113,8 @@ fun BattleControlsScreen(
     ranAway: Boolean = false,
     /** A single battle: the moves show BATTLE HINTS' numbers against [foe] (damage, hits to faint it, BEST). */
     singleBattle: Boolean = false,
+    /** Hold to preview's card as if move / party slot [previewHeld] were held (screenshot tests can't hold a finger). */
+    previewHeld: Int? = null,
 ) {
     // Battle Revolution: the game's own glass menu, whatever BATTLE STYLE says (it has no DS touch screen to follow).
     if (com.pokedaisy.app.companion.data.battleRevolution) {
@@ -122,7 +124,7 @@ fun BattleControlsScreen(
         return Gen5BattleControls(
             activeMon, battleInput, battleInputState, party, modifier, showHints,
             onShowInfo, onShowSuggestions, foeParty, foe, active, oneTapMoves, battleInfo, ranAway,
-            numbersFoe = foe.takeIf { singleBattle },
+            numbersFoe = foe.takeIf { singleBattle }, previewHeld = previewHeld,
         )
     }
     // battleInput.busy flips the instant a tap queues a synthetic press
@@ -200,7 +202,7 @@ fun BattleControlsScreen(
             ) { state ->
                 when (state) {
                     BATTLE_INPUT_ACTION_SELECT -> if (choosingMon) {
-                        PartyPicker(party, foe, active, battleInput, busy, showHints, onBack = { choosingMon = false })
+                        PartyPicker(party, foe, active, battleInput, busy, showHints, onBack = { choosingMon = false }, previewHeld = previewHeld, numbersFoe = numbersFoe)
                     } else {
                         // FIGHT: the buttons leave by the nearest edge and the moves are there underneath. The game's own
                         // FIGHT (a real button) opens them the same way.
@@ -214,7 +216,7 @@ fun BattleControlsScreen(
                         Box(Modifier.fillMaxSize().clipToBounds()) {
                             if (open || opened > 0f) MoveGrid(
                                 activeMon?.moves.orEmpty(), battleInput, busy, showHints,
-                                you = activeMon, foe = numbersFoe,
+                                you = activeMon, foe = numbersFoe, previewHeld = previewHeld,
                                 modifier = Modifier.fillMaxSize().graphicsLayer {
                                     alpha = opened
                                     scaleX = 0.94f + 0.06f * opened
@@ -240,7 +242,7 @@ fun BattleControlsScreen(
                     // The game's own party screen (opened by a pick here, by the
                     // game after a faint, or from the game itself): pick from ours.
                     BATTLE_INPUT_PARTY_OPEN -> if (canSwitch) {
-                        PartyPicker(party, foe, active, battleInput, busy, showHints, onBack = { battleInput?.back() })
+                        PartyPicker(party, foe, active, battleInput, busy, showHints, onBack = { battleInput?.back() }, previewHeld = previewHeld, numbersFoe = numbersFoe)
                     } else {
                         BackOnlyButton(battleInput, busy)
                     }
@@ -544,13 +546,19 @@ internal fun MoveGrid(
     compact: Boolean = false,
     /** A single battle's two battlers: each card's numbers (BATTLE HINTS on), as the FIGHT list over the game has them. */
     you: MonView? = null, foe: MonView? = null,
+    /** Hold to preview's card as if move [previewHeld] were held (the screenshot tests: they can't hold a finger down). */
+    previewHeld: Int? = null,
 ) {
     CompanionBackHandler(enabled = battleInput != null && !busy) { onCancel?.invoke() ?: battleInput?.back() }
     if (gen1Buttons) return Gen1MoveList(moves, battleInput, busy, showHints, modifier, onCancel, compact)
     // Opened by us ([onCancel]), the game is still on its action menu: its cursor is an action's, not a move's.
     val cursor = rememberBattleCursor(battleInput).takeIf { !busy && onCancel == null } ?: -1
     val (damage, best) = rememberMoveNumbers(moves, you, foe, showHints)
-    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Hold to preview: where the numbers show (BATTLE HINTS, a single battle's two battlers).
+    val canPreview = showHints && you != null && foe != null
+    val (held, shown) = rememberHeldRow(canPreview, previewHeld)
+    Box(modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in 0..1) {
             Row(
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -559,7 +567,8 @@ internal fun MoveGrid(
                 for (col in 0..1) {
                     val idx = row * 2 + col
                     // The D-pad (the companion's window) starts on the first move.
-                    MoveCard(moves.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(), compact = compact, highlighted = cursor == idx,
+                    MoveCard(moves.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight()
+                        .holdRow(canPreview && moves.getOrNull(idx) != null, idx, held), compact = compact, highlighted = cursor == idx,
                         damage = damage.getOrNull(idx), best = idx == best)
                 }
             }
@@ -574,6 +583,11 @@ internal fun MoveGrid(
             contentPadding = if (LocalShortCompanion.current) PaddingValues(0.dp) else PaddingValues(8.dp),
             pressesGame = onCancel == null, onClick = { onCancel?.invoke() ?: battleInput?.back() },
         ) { ButtonLabel(tr("CANCEL"), if (LocalShortCompanion.current) 24.sp else 34.sp, outlined = true) }
+    }
+        // The card over the row away from the held move.
+        if (shown != null) MoveWhatIfCard(
+            moves, shown, you, foe, rememberGbaTextMetrics(), Modifier.fillMaxWidth().align(awayFrom(shown, 2)),
+        )
     }
 }
 
@@ -594,17 +608,26 @@ internal fun PartyPicker(
     busy: Boolean,
     showHints: Boolean,
     onBack: () -> Unit,
+    /** Hold to preview's card as if slot [previewHeld] were held (the screenshot tests). */
+    previewHeld: Int? = null,
+    /** A single battle's foe ([foe] when there's one on each side): hold to preview works out a switch-in against it. */
+    numbersFoe: MonView? = null,
 ) {
     CompanionBackHandler(enabled = !busy, onBack = onBack)
     val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints }
+    // Hold to preview: a single battle's foe, BATTLE HINTS on, never on the Game Boy (no numbers there); not on the one out.
+    val canPreview = showHints && numbersFoe != null && !gen1Buttons
+    val (held, shown) = rememberHeldRow(canPreview, previewHeld)
     val cursor = party.indexOfFirst { it == best }.takeIf { it >= 0 } ?: party.indexOfFirst { isOut(it, active) }
     val enabled = battleInput != null && !busy
     val m = rememberGbaTextMetrics()
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
         PartyGrid(
             party, selected = cursor, sound = false,
             onSlotClick = { mon -> if (enabled && canSendIn(mon, active)) battleInput?.switchTo(mon.personality) },
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxSize(),
+            slotModifier = { i -> Modifier.holdRow(canPreview && party.getOrNull(i)?.let { canSendIn(it, active) } == true, i, held) },
         ) { mon ->
             val tag = when {
                 mon == best -> tr("BEST") to SuggestGold
@@ -614,6 +637,11 @@ internal fun PartyPicker(
             tag?.let { (text, color) ->
                 Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 8.dp)) { VerdictPill(text, color) }
             }
+        }
+        // The card over the half of the party's six places away from the held one.
+        shown?.let { i -> party.getOrNull(i) }?.let { mate ->
+            SwitchWhatIfCard(mate, numbersFoe, m, Modifier.fillMaxWidth().align(awayFrom(shown, PARTY_MAX / 2)))
+        }
         }
         OptionTitleWindow(tr("Choose a POKéMON."), m) {
             OptionButton(tr("CANCEL"), m, onClick = onBack, enabled = !busy)
