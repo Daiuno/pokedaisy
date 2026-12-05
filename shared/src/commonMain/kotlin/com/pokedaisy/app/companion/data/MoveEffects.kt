@@ -10,6 +10,14 @@ package com.pokedaisy.app.companion.data
  *  Psywave's random share of the level, or Endeavor's cut down to the user's HP. */
 enum class FixedDamage { AMOUNT, LEVEL, HALF_HP, PSYWAVE, ENDEAVOR }
 
+/** Power that the battle decides: by the user's status, its HP, a random magnitude, the foe's status, or growing use
+ *  after use (Rollout, Fury Cutter). */
+enum class PowerRule { FACADE, ERUPTION, FLAIL, MAGNITUDE, SMELLINGSALT, ROLLOUT, FURY_CUTTER, REVENGE }
+
+/** When the move works at all: only on a sleeping target (Dream Eater), only while the user sleeps (Snore), only if the
+ *  user isn't hit first that turn (Focus Punch), only on its first turn out (Fake Out). */
+enum class MoveCondition { TARGET_ASLEEP, USER_ASLEEP, NOT_HIT_FIRST, FIRST_TURN }
+
 /**
  * A move's effect on the numbers. [hitsMin]..[hitsMax] hits a use (each rolled), [tripleKick]: three hits growing by the
  * move's power each time. [charge] turns before each use deals its damage (a charging move, one that flies or digs
@@ -27,6 +35,23 @@ data class MoveEffect(
     val charge: Int = 0,
     val recharge: Int = 0,
     val unknownDamage: Boolean = false,
+    /** Recoil: this share of the damage dealt hurts the user ([recoilDiv] = 4 is a quarter). 0 = none. */
+    val recoilDiv: Int = 0,
+    /** Drain: half of the damage dealt comes back to the user. */
+    val drains: Boolean = false,
+    /** A stat of the user's ([battleStats]' order) that drops by [selfDropBy] stages after each use. */
+    val selfDropStat: Int = -1,
+    val selfDropBy: Int = 0,
+    /** Superpower drops a second one too (its Defense). */
+    val selfDropStat2: Int = -1,
+    val power: PowerRule? = null,
+    val condition: MoveCondition? = null,
+    /** It leaves the target at 1 HP: never a KO (False Swipe). */
+    val leavesOne: Boolean = false,
+    /** It lands two turns later (Future Sight, Doom Desire): typeless up to Gen 4. */
+    val delayed: Boolean = false,
+    /** A raised critical hit rate. */
+    val highCrit: Boolean = false,
 )
 
 /** The generation whose battle rules run (1 and 2 on the Game Boy, 3 on the GBA, 4 and 5 on the DS). */
@@ -71,10 +96,58 @@ internal fun moveEffectOf(effect: String?): MoveEffect? = when (effect) {
     "MULTI_HIT" -> MoveEffect(hitsMin = 2, hitsMax = 5)
     "DOUBLE_HIT", "TWINEEDLE" -> MoveEffect(hitsMin = 2, hitsMax = 2)
     "TRIPLE_KICK" -> MoveEffect(hitsMin = 3, hitsMax = 3, tripleKick = true)
-    "SOLAR_BEAM", "RAZOR_WIND", "SKULL_BASH", "SKY_ATTACK", "SEMI_INVULNERABLE" -> MoveEffect(charge = 1)
+    "SOLAR_BEAM", "RAZOR_WIND", "SKULL_BASH", "SEMI_INVULNERABLE" -> MoveEffect(charge = 1)
+    "SKY_ATTACK" -> MoveEffect(charge = 1, highCrit = true)
     "RECHARGE" -> MoveEffect(recharge = 1)
-    "BEAT_UP" -> MoveEffect(unknownDamage = true)
+    "BEAT_UP", "SPIT_UP", "PRESENT", "RETURN", "FRUSTRATION", "LOW_KICK", "COUNTER", "MIRROR_COAT", "BIDE" -> MoveEffect(unknownDamage = true)
+    // Take Down, Submission: a quarter back; Double-Edge, Volt Tackle a third from Gen 3 on (a quarter before).
+    "RECOIL" -> MoveEffect(recoilDiv = 4)
+    "DOUBLE_EDGE" -> MoveEffect(recoilDiv = if (battleGeneration <= 2) 4 else 3)
+    "ABSORB" -> MoveEffect(drains = true)
+    "DREAM_EATER" -> MoveEffect(drains = true, condition = MoveCondition.TARGET_ASLEEP)
+    "SNORE" -> MoveEffect(condition = MoveCondition.USER_ASLEEP)
+    "FOCUS_PUNCH" -> MoveEffect(condition = MoveCondition.NOT_HIT_FIRST)
+    "FAKE_OUT" -> MoveEffect(condition = MoveCondition.FIRST_TURN)
+    "FALSE_SWIPE" -> MoveEffect(leavesOne = true)
+    "FUTURE_SIGHT" -> MoveEffect(delayed = true)
+    // Overheat, Psycho Boost: Sp. Atk two stages down after each; Superpower: Attack and Defense one each.
+    "OVERHEAT" -> MoveEffect(selfDropStat = 3, selfDropBy = 2)
+    "SUPERPOWER" -> MoveEffect(selfDropStat = 0, selfDropStat2 = 1, selfDropBy = 1)
+    "FACADE" -> MoveEffect(power = PowerRule.FACADE)
+    "ERUPTION" -> MoveEffect(power = PowerRule.ERUPTION)
+    "FLAIL" -> MoveEffect(power = PowerRule.FLAIL)
+    "MAGNITUDE" -> MoveEffect(power = PowerRule.MAGNITUDE)
+    "SMELLINGSALT" -> MoveEffect(power = PowerRule.SMELLINGSALT)
+    "ROLLOUT" -> MoveEffect(power = PowerRule.ROLLOUT)
+    "FURY_CUTTER" -> MoveEffect(power = PowerRule.FURY_CUTTER)
+    "REVENGE" -> MoveEffect(power = PowerRule.REVENGE)
+    "HIGH_CRITICAL", "BLAZE_KICK", "POISON_TAIL" -> MoveEffect(highCrit = true)
     else -> null
+}
+
+/** [base] power at the [use]-th use in a row (1 = the first), by [rule]; [user] / [target] as the battle has them. */
+internal fun ruledPower(rule: PowerRule?, base: Int, use: Int, user: MonView, target: MonView, low: Boolean): Int = when (rule) {
+    null, PowerRule.REVENGE -> base
+    PowerRule.FACADE -> if (user.status in setOf("BRN", "PSN", "TOX", "PAR")) base * 2 else base
+    PowerRule.ERUPTION -> if (user.maxHp <= 0) base else (base * user.hp / user.maxHp).coerceAtLeast(1)
+    PowerRule.FLAIL -> flailPower(user)
+    PowerRule.MAGNITUDE -> if (low) 10 else 150
+    PowerRule.SMELLINGSALT -> if (target.status == "PAR") base * 2 else base
+    // Rollout doubles over five turns in a row, then starts over; Fury Cutter doubles until it's used 5 times.
+    PowerRule.ROLLOUT -> base shl ((use - 1) % 5)
+    PowerRule.FURY_CUTTER -> base shl (use - 1).coerceAtMost(4)
+}
+
+/** Flail / Reversal: the less HP left, the harder (Gen 4's thresholds, 64ths of the HP; 48ths before). */
+private fun flailPower(user: MonView): Int {
+    if (user.maxHp <= 0) return 20
+    return if (battleGeneration >= 4) {
+        val p = 64 * user.hp / user.maxHp
+        when { p <= 1 -> 200; p <= 5 -> 150; p <= 12 -> 100; p <= 21 -> 80; p <= 42 -> 40; else -> 20 }
+    } else {
+        val p = 48 * user.hp / user.maxHp
+        when { p <= 1 -> 200; p <= 4 -> 150; p <= 9 -> 100; p <= 16 -> 80; p <= 32 -> 40; else -> 20 }
+    }
 }
 
 /** Turns [uses] uses of a move take, its charging and recharging counted: the last use needs no recharge after it. */
