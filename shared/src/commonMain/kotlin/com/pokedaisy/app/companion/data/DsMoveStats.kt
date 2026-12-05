@@ -24,7 +24,18 @@ object DsMoveStats {
     /** Never misses: Gen 5's records say 101 (Gen 4's 0, as [MoveStats] has it). */
     private const val GEN5_SURE_HIT = 101
 
+    /** Each move's effect beside [PLATINUM] & co. (NdsArt, 4 bytes a move id: the record's u16 effect number, then Gen 5's
+     *  hit count, its recoil / drain share as a signed byte; Gen 4's records have neither, 0). */
+    const val EFFECTS_FILE = "move-effects.bin"
+
+    /** Where [moves] ("nds/platinum/moves.bin") keeps its effects. */
+    fun effectsPath(moves: String): String = moves.substringBeforeLast('/') + "/" + EFFECTS_FILE
+
     @Volatile private var loaded: Pair<String, ByteArray>? = null
+
+    /** The running hack's move effects, read from its cart as the game starts ([NdsArt.readHackMoveEffects]); null on retail. */
+    @Volatile var hackEffects: ByteArray? = null
+    @Volatile private var effects: Pair<String, ByteArray?>? = null
 
     /** The running game's file, or null where there's no advice (not a DS game, a hack). */
     private fun path(): String? = when {
@@ -48,13 +59,32 @@ object DsMoveStats {
         return loaded?.takeIf { it.first == f }?.second
     }
 
-    /** Reads the running game's file if it isn't loaded yet: IO only (MoveLearning's work calls it first). */
+    /** Reads the running game's files if they aren't loaded yet: IO only (MoveLearning's work calls it first). */
     fun load(): Boolean {
         val f = file() ?: return false
+        if (effects?.first != f || effects?.second == null) effects = f to runCatching { effectsPath(f).toPath().readBytes() }.getOrNull()
         if (loaded?.first == f) return true
         val b = runCatching { f.toPath().readBytes() }.getOrNull() ?: return false
         loaded = f to b
         return true
+    }
+
+    /** A move's effect as its cart's record has it: [fx] null for a plain hit. */
+    class Effect(val fx: MoveEffect?)
+
+    /** [id]'s effect in the running DS game from its cart; null where the cart's effects weren't read ([load]). */
+    fun effect(id: Int): Effect? {
+        val b = when {
+            originHeartGold -> null
+            renegadePlatinum || black2Redux || boundlessBlack2 || heartfeltGold || sacredGold -> hackEffects
+            else -> file()?.let { f -> effects?.takeIf { it.first == f }?.second }
+        } ?: return null
+        if (id <= 0 || id * 4 + 3 >= b.size) return null
+        val effect = (b[id * 4].toInt() and 0xFF) or ((b[id * 4 + 1].toInt() and 0xFF) shl 8)
+        val hits = b[id * 4 + 2].toInt() and 0xFF
+        val drain = b[id * 4 + 3].toInt()
+        // The critical stage isn't kept: Storm Throw and its kind are told by their effect number.
+        return Effect(dsMoveEffect(effect, hits, drain))
     }
 
     /** Whether the running game can have them (a retail DS cart: no disk read). */

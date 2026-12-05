@@ -33,7 +33,7 @@ internal fun race(you: MonView, yourMove: MoveView, foe: MonView, foeMove: MoveV
     val a = Racer(you, yourMove, moveEffect(yourMove))
     val b = Racer(foe, foeMove, moveEffect(foeMove))
     // Your rolls low and its high in the worst case.
-    fun act(attacker: Racer, defender: Racer, low: Boolean) {
+    fun act(attacker: Racer, defender: Racer, low: Boolean, second: Boolean) {
         if (attacker.mon.hp <= 0 || defender.mon.hp <= 0) return
         val fx = attacker.fx
         if (attacker.resting) { attacker.resting = false; return }
@@ -53,6 +53,7 @@ internal fun race(you: MonView, yourMove: MoveView, foe: MonView, foeMove: MoveV
         var dmg = if (low) d.min else d.max
         if (fx?.condition == MoveCondition.NOT_HIT_FIRST && attacker.hitThisTurn) dmg = 0
         if (fx?.power == PowerRule.REVENGE && attacker.hitThisTurn) dmg *= 2
+        if (fx?.power == PowerRule.PAYBACK && second) dmg *= 2
         val dealt = dmg.coerceAtMost(defender.mon.hp.toLong())
         defender.mon = defender.mon.copy(hp = (defender.mon.hp - dealt).toInt())
         if (dealt > 0) defender.hitThisTurn = true
@@ -71,11 +72,12 @@ internal fun race(you: MonView, yourMove: MoveView, foe: MonView, foeMove: MoveV
         r.pending = -1
     }
     val first = youFirst ?: !worst
-    if (freeHit) act(b, a, low = !worst)
+    if (freeHit) act(b, a, low = !worst, second = false)
     for (turn in 1..RACE_TURNS) {
         a.hitThisTurn = false; b.hitThisTurn = false
         if (a.mon.hp <= 0 || b.mon.hp <= 0) break
-        if (first) { act(a, b, low = worst); act(b, a, low = !worst) } else { act(b, a, low = !worst); act(a, b, low = worst) }
+        if (first) { act(a, b, low = worst, second = false); act(b, a, low = !worst, second = true) }
+        else { act(b, a, low = !worst, second = false); act(a, b, low = worst, second = true) }
         landPending(a, b); landPending(b, a)
         if (a.mon.hp <= 0 || b.mon.hp <= 0) break
     }

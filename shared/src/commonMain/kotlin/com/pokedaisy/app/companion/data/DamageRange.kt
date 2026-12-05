@@ -140,28 +140,33 @@ internal fun useDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: M
 private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect?, use: Int): UseDamage? {
     val rule = fx?.power
     // A move whose power the battle decides carries 1 in the data: its rule gives it.
-    val ruled = rule == PowerRule.FLAIL || rule == PowerRule.MAGNITUDE
+    val ruled = rule in POWER_FROM_BATTLE
     if (mv.power <= 1 && !ruled) return null
     val kind = moveKind(mv)?.takeIf { it != MoveKind.STATUS } ?: return null
-    val a = attacker.battleStats ?: return null
+    if (attacker.battleStats == null) return null
     val d = defender.battleStats ?: return null
     // Future Sight's damage lands typeless (no matchup, no same-type bonus) up to Gen 4.
     val typeless = fx?.delayed == true && battleGeneration <= 4
     val pct = if (typeless) 100 else mv.vs.firstOrNull()?.pct ?: return null
     // battleStats: Attack, Defense, Speed, Sp. Atk, Sp. Def; statStages the same order.
-    val (ai, di) = if (kind == MoveKind.PHYSICAL) 0 to 1 else 3 to 4
-    val atk = staged(a.getOrNull(ai) ?: return null, attacker.statStages?.getOrNull(ai) ?: 0)
+    // Psyshock's kind hits the Defense; Foul Play swings the target's own Attack.
+    val (ai, di) = if (kind == MoveKind.PHYSICAL) 0 to 1 else if (fx?.hitsDefense == true) 3 to 1 else 3 to 4
+    val swinger = if (fx?.targetAttack == true) defender else attacker
+    val atk = staged((swinger.battleStats ?: return null).getOrNull(ai) ?: return null, swinger.statStages?.getOrNull(ai) ?: 0)
     var def = staged(d.getOrNull(di) ?: return null, defender.statStages?.getOrNull(di) ?: 0).coerceAtLeast(1)
     // Up to Gen 4 a move that faints its user halves the target's Defense first.
     if (fx?.selfFaint == true && battleGeneration <= 4) def = (def / 2).coerceAtLeast(1)
     if (pct == 0) return UseDamage(0, 0)
     fun hit(power: Int): Long {
         var base = ((2L * attacker.level / 5 + 2) * power * atk / def) / 50 + 2
+        if (fx?.alwaysCrit == true) base *= 2
         if (!typeless && sameTypeBonus(mv, attacker)) base = base * 3 / 2
         return base * pct / 100
     }
     val lowPower = ruledPower(rule, mv.power, use, attacker, defender, low = true)
     val highPower = ruledPower(rule, mv.power, use, attacker, defender, low = false)
+    // A power the battle decides from what isn't read (Gyro Ball without the Speeds): no number.
+    if (lowPower <= 0 || highPower <= 0) return null
     // Every hit of a use rolled on its own: the fewest hits at the lowest roll, the most at the highest. Triple Kick's
     // three grow by the move's power each.
     return if (fx?.tripleKick == true) {
@@ -187,10 +192,15 @@ private fun fixedDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: 
         FixedDamage.PSYWAVE -> if (battleGeneration <= 2) UseDamage(1, (level * 3 / 2 - 1).coerceAtLeast(1))
             else UseDamage((level / 2).coerceAtLeast(1), level * 3 / 2)
         FixedDamage.ENDEAVOR -> (hp - attacker.hp).coerceAtLeast(0).let { UseDamage(it, it) }
+        // Final Gambit: the user's HP left, all of it.
+        FixedDamage.USER_HP -> attacker.hp.toLong().coerceAtLeast(0).let { UseDamage(it, it) }
         FixedDamage.HALF_HP -> if (hp <= 0) UseDamage(0, 0) else (hp / 2).coerceAtLeast(1).let { UseDamage(it, it) }
         null -> UseDamage(0, 0)
     }
 }
+
+/** Power rules whose moves carry 1 in the data: the rule gives the whole power. */
+private val POWER_FROM_BATTLE = setOf(PowerRule.FLAIL, PowerRule.MAGNITUDE, PowerRule.GYRO_BALL, PowerRule.WRING_OUT, PowerRule.ELECTRO_BALL)
 
 /** A one-hit KO: the whole HP left, or nothing when the user is the lower level (or the type can't touch it). */
 private fun ohkoRange(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect): DamageRange {
@@ -201,11 +211,10 @@ private fun ohkoRange(attacker: MonView, defender: MonView, mv: MoveView, fx: Mo
 
 /** [user] after a use of a move that lowers its own stats (Overheat, Superpower). */
 internal fun afterUse(user: MonView, fx: MoveEffect?): MonView {
-    if (fx == null || fx.selfDropStat < 0) return user
+    if (fx == null || fx.selfDrops.isEmpty()) return user
     val stages = (user.statStages ?: List(5) { 0 }).toMutableList()
     while (stages.size < 5) stages += 0
-    stages[fx.selfDropStat] = (stages[fx.selfDropStat] - fx.selfDropBy).coerceAtLeast(-6)
-    if (fx.selfDropStat2 >= 0) stages[fx.selfDropStat2] = (stages[fx.selfDropStat2] - fx.selfDropBy).coerceAtLeast(-6)
+    for (i in fx.selfDrops) stages[i] = (stages[i] - fx.selfDropBy).coerceAtLeast(-6)
     return user.copy(statStages = stages)
 }
 
