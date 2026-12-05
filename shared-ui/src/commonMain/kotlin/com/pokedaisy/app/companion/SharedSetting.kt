@@ -17,6 +17,7 @@ enum class SharedSetting {
     GAME_VOLUME,
     MUTE_GAME,
     ONE_TAP_MOVES,
+    BATTLE_COACH,
     BATTLE_INFO,
     BATTLE_STYLE,
     BATTLE_VIEW,

@@ -117,6 +117,9 @@ interface StoredCompanionSettings {
     /** ONE-TAP MOVES - see [Prefs.oneTapMoves]. */
     val oneTapMoves: Boolean get() = false
     fun setOneTapMoves(on: Boolean) {}
+    /** BATTLE COACH - see [Prefs.battleCoach]. */
+    val battleCoach: Boolean get() = false
+    fun setBattleCoach(on: Boolean) {}
     /** BATTLE STYLE - see [Prefs.battleStyle]. */
     val battleStyle: BattleStyle get() = BattleStyle.GEN4
     fun setBattleStyle(style: BattleStyle) {}

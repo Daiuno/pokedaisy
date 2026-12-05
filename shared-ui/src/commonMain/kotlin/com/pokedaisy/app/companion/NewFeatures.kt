@@ -159,6 +159,8 @@ object NewFeatures {
     const val REPEL_REFILL = "repel_refill"
     const val SHINY_ALERT = "shiny_alert"
     const val LAST_BALL = "last_ball"
+    /** SETTINGS > BATTLE COACH: the battle numbers on the BATTLE tab, apart from ONE-TAP MOVES (OneTapCoach.kt). */
+    const val BATTLE_COACH = "battle_coach"
     /** SETTINGS > ITEM POPUPS: the OBTAINED card (ItemToast.kt). */
     const val ITEM_POPUPS = "item_popups"
     const val POKEMON_PICTURES = "pokemon_pictures"
@@ -504,7 +506,7 @@ object NewFeatures {
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
-        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, BATTLE_NUMBERS,
+        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, BATTLE_NUMBERS, BATTLE_COACH,
     )
 
     private const val DAYS = 7

@@ -65,7 +65,18 @@ The `BATTLE` tab opens on your battle buttons. If you'd rather read about the fi
 
 If you want to skip the `FIGHT` step, turn on `ONE-TAP MOVES` in SETTINGS (the `BATTLE` page, in the `COMPANION` group). Your four moves then sit right on your turn's screen, where `FIGHT` was, with `BAG`, `RUN` and `POKéMON` in a row underneath. One tap picks `FIGHT` and the move together.
 
-![ONE-TAP MOVES on: the four move cards fill the top of the screen, BAG, RUN and POKéMON in a row below](shots/companion-battle-onetap.png "ONE-TAP MOVES")
+![ONE-TAP MOVES and BATTLE COACH on: the advice line at the top, the foe card over the four move cards, BAG, RUN and POKéMON in a row below](shots/companion-battle-onetap.png "ONE-TAP MOVES")
+
+### BATTLE COACH
+
+`BATTLE COACH` (in SETTINGS, on the `BATTLE` page, right under `ONE-TAP MOVES`) puts the battle's numbers where you choose your move, so you don't need to open `INFO` to plan your turn. It works against a single foe, with `ONE-TAP MOVES` on or off, and doesn't need `BATTLE HINTS`:
+
+- **A line of advice at the top of your turn's screen**, marked with a light bulb, where your party's balls usually are: which move to use, how many hits it needs against how many the foe needs on you, or that the foe wins the race and which of your Pokémon would do better. In a trainer battle the foe's balls stay at its end, so you still see how many it has left.
+- **A card over your moves** names the foe with its HP and both Speeds (`SPEED 40 VS YOUR 48`), then says who moves first (`YOU MOVE FIRST`, `IT MOVES FIRST` or `SPEED TIE`) and how much of your HP the foe's hardest hit takes. With `ONE-TAP MOVES` on it's on your turn's screen; with it off, it's over the moves `FIGHT` opens.
+- **Each move card** says how the turn would end if you used it: `KO FIRST` (you knock the foe out before it moves), `SAFE` (you live through its hardest hit), `MAY FAINT` (only its high rolls knock you out) or `FAINTS`. It's the same answer "Hold to preview" gives, without holding.
+- **`POKéMON`** (with `ONE-TAP MOVES` on) shows the icon of a Pokémon in your party that would do better than the one out, when there is one. It's worked out the same way as `SUGGESTIONS`.
+
+The line of advice shows on every screen. On a lower screen, such as a phone's, the card shrinks to one line (who moves first and the foe's hardest hit) and the buttons under the moves get a little shorter, so the cards stay readable. In `GEN 5` the advice sits on the red half above `FIGHT!` (under the moves with `ONE-TAP MOVES` on, in place of the party's balls), and the better Pokémon is named there rather than on `POKéMON`. Who moves first and the foe's hardest hit go in one line above the moves. With `SPOILERS` on, the card and the move cards leave out the foe's Speed and moves, as `INFO` does.
 
 ### LAST BALL
 
@@ -83,7 +94,7 @@ In `GEN 5`, `FIGHT!` grows the band into a dark field with your four moves on it
 
 ![GEN 5's moves: four dark plates edged in their type's colour over a dark field, your party's balls under them and the arrow back](shots/companion-battle-gen5-moves.png "GEN 5's moves")
 
-`CUSTOMIZE` asks which look you want in its `BATTLE` step, with both side by side (see [Customize: the look, step by step](screen.md#customize-the-look-step-by-step)). Change it any time with `BATTLE STYLE` in the companion's SETTINGS (the `BATTLE` page, in the `COMPANION` group). On a device with one screen it also sets the look of the `BATTLE BUTTONS` beside the game (see below). `ONE-TAP MOVES` works with either look. Yellow keeps its own black and white text boxes whichever you pick.
+`CUSTOMIZE` asks which look you want in its `BATTLE` step, with both side by side (see [Customize: the look, step by step](screen.md#customize-the-look-step-by-step)). Change it any time with `BATTLE STYLE` in the companion's SETTINGS (the `BATTLE` page, in the `COMPANION` group). On a device with one screen it also sets the look of the `BATTLE BUTTONS` beside the game (see below). `ONE-TAP MOVES` and `BATTLE COACH` work with either look. Yellow keeps its own black and white text boxes whichever you pick.
 
 ## INFO: the whole matchup on one page
 
@@ -177,7 +188,7 @@ This is in FireRed, LeafGreen, Emerald, Ruby and Sapphire in every language, sev
 
 On a device with one screen, held sideways, three buttons sit at the top right of the screen during a battle: `FIGHT`, `POKéMON` and `RUN`. They use the room beside the game (with `ASPECT` on `EXPAND`, the background past the battle's edges; on `ORIGINAL`, the black bar), and on a screen where that's narrow they reach a little into the battle's top-right corner, where there's only background.
 
-- `FIGHT` (with your Pokémon's icon on it) opens your moves as a list down the right side of the screen, one row each in the colours of the BATTLE tab's cards: the move's name and `PP` left, its type and power, and with `BATTLE HINTS` on its verdict against the foe (like `SUPER 2x`). Against a single foe, `BATTLE HINTS` also puts the numbers from `INFO` there: a damaging move's share of the foe's HP and the hits it takes (`41-49% 2HKO`) where its power was, the `BEST` tag on the move to pick, and over the list the foe's name with `FASTER`, `SLOWER` or `SPEED TIE`. Tap one to use it; a move out of PP can't be picked.
+- `FIGHT` (with your Pokémon's icon on it) opens your moves as a list down the right side of the screen, one row each in the colours of the BATTLE tab's cards: the move's name and `PP` left, its type and power, and with `BATTLE HINTS` on its verdict against the foe (like `SUPER 2x`). Against a single foe, `BATTLE HINTS` also puts the numbers from `INFO` there: a damaging move's share of the foe's HP and the hits it takes (`41-49% 2HKO`) where its power was, the `BEST` tag on the move to pick, and over the list the foe's name with `FASTER`, `SLOWER` or `SPEED TIE` and how much of your HP its hardest hit takes (`HITS YOU 22-29% 3HKO?`). Tap one to use it; a move out of PP can't be picked.
 - `POKéMON` opens your party as a list down the right side, drawn like the game's own party list: each Pokémon's icon over its ball (animated like the game's), name, level or status, and HP bar. `BEST` marks the one SUGGESTIONS would pick (it's highlighted, like the game's cursor) and `OUT` the one battling. Tap one to send it in.
 - `RUN` runs away. It's greyed out in a trainer battle, where you can't.
 

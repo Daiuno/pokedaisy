@@ -92,14 +92,14 @@ internal fun WhatIfCard(title: String, w: WhatIf, m: GbaTextMetrics, modifier: M
     }
 }
 
-private fun outcomeWords(o: TurnOutcome, switching: Boolean): String = when (o) {
+internal fun outcomeWords(o: TurnOutcome, switching: Boolean): String = when (o) {
     TurnOutcome.KO_FIRST -> tr("KO FIRST")
     TurnOutcome.SURVIVE -> if (switching) tr("TAKES IT") else tr("YOU SURVIVE")
     TurnOutcome.MAY_FAINT -> tr("MAY FAINT")
     TurnOutcome.FAINT -> tr("FAINTS")
 }
 
-private fun outcomeColor(o: TurnOutcome) = when (o) {
+internal fun outcomeColor(o: TurnOutcome) = when (o) {
     TurnOutcome.KO_FIRST, TurnOutcome.SURVIVE -> verdictColor(200)
     TurnOutcome.MAY_FAINT -> SuggestGold
     TurnOutcome.FAINT -> verdictColor(50)

@@ -25,7 +25,7 @@ fun turnOrder(you: MonView, foe: MonView): TurnOrder? {
 }
 
 /** [mon]'s Speed as the battle uses it: battleStats' third (Attack, Defense, Speed, Sp. Atk, Sp. Def) at its stage. */
-internal fun battleSpeed(mon: MonView): Long? {
+fun battleSpeed(mon: MonView): Long? {
     val speed = mon.battleStats?.getOrNull(2)?.takeIf { it > 0 } ?: return null
     val staged = staged(speed, mon.statStages?.getOrNull(2) ?: 0)
     return if (mon.status == "PAR") staged / 4 else staged
@@ -152,8 +152,10 @@ fun bestPick(mon: MonView, foe: MonView): Pair<MoveView, DamageRange>? {
     return damageRange(aimed, foe, mv)?.let { mv to it }
 }
 
-/** [attacker]'s move that does the most to [defender] at the highest roll, with its range. */
-internal fun hardestHit(attacker: MonView, defender: MonView): Pair<MoveView, DamageRange>? =
+/** [attacker]'s move that does the most to [defender] at the highest roll, with its range (the coach's threat line: the
+ *  foe's hardest hit on you; pass the foe through Spoilers first, hidden moves aren't counted). Null when the moves or
+ *  the stats weren't read. */
+fun hardestHit(attacker: MonView, defender: MonView): Pair<MoveView, DamageRange>? =
     attacker.moves.filter { it.pp != 0 }.mapNotNull { mv ->
         val aimed = against(mv, defender)
         damageRange(attacker, defender, aimed)?.let { aimed to it }
@@ -227,3 +229,64 @@ fun switchRank(mate: MonView, foe: MonView, staying: Boolean = false): SwitchRan
     }
     return SwitchRank(tier, margin, hits, dealt.maxPct)
 }
+
+/*
+ * ONE-TAP MOVES' strip: the foe's threat and the coach's plan over the moves.
+ */
+
+/** How the race of hits looks with the coach's move. */
+enum class CoachVerdict {
+    /** The move faints the foe this turn whatever the roll, before it can hit back. */
+    KO_NOW,
+    /** You faint it first, whatever the rolls: fewer hits than it needs on you (or as many, moving first). */
+    WINS,
+    /** It faints you first, whatever the rolls. */
+    LOSES,
+    /** It comes down to the rolls (or the speed tie). */
+    CLOSE,
+    /** The foe's moves weren't read: only what your move does. */
+    UNKNOWN,
+}
+
+/**
+ * The coach's line: the BEST move ([bestMoveIndex]; with one damaging move, that one), the hits it takes to faint the foe at the lowest roll ([hits]),
+ * the hits the foe's hardest move needs on you at its highest roll ([foeHits], null when its moves weren't read), and
+ * who moves first. Null when the numbers can't pick a move: better no line than a wrong one.
+ */
+data class CoachPlan(val moveIndex: Int, val move: String, val hits: Int, val foeHits: Int?, val first: Boolean?, val verdict: CoachVerdict)
+
+fun coachPlan(you: MonView, foe: MonView): CoachPlan? {
+    // The BEST move, or the only damaging one with PP (no choice to make, but the race still says who wins).
+    val i = bestMoveIndex(you, foe)
+        // (A move that faints its user is never the plan, whatever else is left: as BEST, it's out.)
+        ?: you.moves.indices.singleOrNull {
+            you.moves[it].pp > 0 && moveStats(you.moves[it].id)?.effect != "EXPLOSION" && (damageRange(you, foe, you.moves[it])?.maxPct ?: 0) > 0
+        }
+        ?: return null
+    val mv = you.moves[i]
+    val d = damageRange(you, foe, mv) ?: return null
+    // Past a few hits, heals and switches change it: no plan.
+    if (d.hitsMax <= 0 || d.hitsMax > COACH_MAX_HITS) return null
+    val order = turnOrder(you, foe)
+    val mine = moveStats(mv.id)?.priority ?: 0
+    val theirs = foe.moves.filter { it.pp != 0 }.maxOfOrNull { moveStats(it.id)?.priority ?: 0 } ?: 0
+    val first = when {
+        mine != theirs -> mine > theirs
+        order == null -> null
+        order == TurnOrder.TIE -> null
+        else -> order == TurnOrder.YOU_FIRST
+    }
+    if (d.knocksOut && first == true) return CoachPlan(i, mv.name, 1, null, true, CoachVerdict.KO_NOW)
+    val back = hardestHit(foe, you)?.second?.takeIf { it.maxPct > 0 }
+        ?: return CoachPlan(i, mv.name, d.hitsMax, null, first, CoachVerdict.UNKNOWN)
+    // Your worst case against its best, then the other way round.
+    val verdict = when {
+        d.hitsMax < back.hitsMin || (d.hitsMax == back.hitsMin && first == true) -> CoachVerdict.WINS
+        back.hitsMax < d.hitsMin || (back.hitsMax == d.hitsMin && first == false) -> CoachVerdict.LOSES
+        else -> CoachVerdict.CLOSE
+    }
+    return CoachPlan(i, mv.name, d.hitsMax, back.hitsMin, first, verdict)
+}
+
+/** The most hits the coach plans for. */
+const val COACH_MAX_HITS = 6

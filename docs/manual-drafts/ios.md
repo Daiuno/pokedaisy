@@ -15,7 +15,7 @@ On iPhone and iPad, supported GBA games also have the bag's `USE`, `GIVE`, `TAKE
 ### On iPad
 
 In a single battle, the companion's battle buttons can choose an action or move and return with `BACK`.
-When the game's party menu is supported, you can also choose who to send in. `ONE-TAP MOVES`, `BATTLE STYLE`,
+When the game's party menu is supported, you can also choose who to send in. `ONE-TAP MOVES`, `BATTLE COACH`, `BATTLE STYLE`,
 `BATTLE VIEW` and `BATTLE INFO` are in the companion's `SETTINGS`, alongside the hints and foe IVs.
 
 These buttons press the game's own keys. A choice may take a few frames while the game's cursor moves.
