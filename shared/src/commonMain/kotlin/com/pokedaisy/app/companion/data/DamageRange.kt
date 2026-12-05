@@ -41,8 +41,8 @@ data class DamageRange(
     /** "40-47%"; just "KO" when even the lowest roll finishes the foe (the range says no more then), "KO?" when only a
      *  high roll does. */
     val label: String get() = when {
-        knocksOut -> "KO"
-        mayKnockOut -> "KO?"
+        knocksOut -> tr("KO")
+        mayKnockOut -> tr("KO?")
         minPct == maxPct -> "$minPct%"
         else -> "$minPct-$maxPct%"
     }
@@ -65,8 +65,8 @@ data class DamageRange(
         }
         val hits = when {
             hitsMin <= 1 || hitsMin > MAX_HITS_SHOWN -> null
-            hitsMin == hitsMax -> "${hitsMin}HKO"
-            else -> "${hitsMin}HKO?"
+            hitsMin == hitsMax -> tr("{0}HKO", hitsMin)
+            else -> tr("{0}HKO?", hitsMin)
         }
         return hits
     }

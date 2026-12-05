@@ -157,7 +157,11 @@ fun BattleControlsScreen(
         rememberOneTapNumbers(activeMon, numbersFoe, party, active, showHints)?.coach else null
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (coach != null) CoachRow(coach)
+            // The coach's line keeps the FOE TEAM's balls at its end in a trainer battle.
+            if (coach != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoachRow(coach, Modifier.weight(1f))
+                if (foeParty.isNotEmpty()) PartyBallRow(foeParty, ball = 22.dp, mirrored = true)
+            }
             // In every other sub-state (action-select, move-select, ...) -
             // matches the in-game reference, where these strips never
             // disappear while the battle menu is up. The foe's only in a
@@ -431,10 +435,11 @@ private fun ActionButtons(
         val (damage, best) = rememberMoveNumbers(activeMon?.moves.orEmpty(), activeMon, numbersFoe, showHints)
         val numbers = rememberOneTapNumbers(activeMon, numbersFoe, party, active, showHints)
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
-        val strip = stripShown(numbers, maxHeight, LocalShortCompanion.current)
-        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Over the moves, where the pane has room: who moves first and the foe's hardest hit.
-        if (strip) numbers?.let { OneTapStrip(it) }
+        val strip = stripShown(numbers)
+        val compact = stripCompact(maxHeight, LocalShortCompanion.current)
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)) {
+        // Over the moves: the foe, who moves first and its hardest hit (one line where the pane is short).
+        if (strip) numbers?.let { OneTapStrip(it, compact = compact) }
     // ONE-TAP MOVES: the moves themselves where FIGHT was - a tap opens FIGHT and picks
     // the move in one go (BattleInput.selectMove from the action menu).
         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -446,13 +451,14 @@ private fun ActionButtons(
                 }
             }
         }
-            Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Where the strip goes to one line the pane is short: BAG / RUN / POKéMON give the cards some of their height.
+            Row(Modifier.fillMaxWidth().height(if (compact) 46.dp else 60.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 battleInput?.lastBall?.let { ball -> LastBallButton(ball, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.throwBall() } }
                 battleInput?.undoTurns?.takeIf { it > 0 }?.let { n -> UndoTurnButton(n, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.undoTurn() } }
-                if (hasBag) Bag(Modifier.weight(1f).fillMaxHeight())
-                Run(Modifier.weight(1f).fillMaxHeight())
+                if (hasBag) Bag(Modifier.weight(1f).fillMaxHeight(), if (compact) 28.sp else 36.sp)
+                Run(Modifier.weight(1f).fillMaxHeight(), if (compact) 28.sp else 36.sp)
                 // With LAST BALL's square in the row, POKéMON's word takes a step down to fit.
-                Pokemon(Modifier.weight(1f).fillMaxHeight(), if (battleInput?.lastBall != null) 24.sp else 30.sp, suggest = numbers?.switchTo)
+                Pokemon(Modifier.weight(1f).fillMaxHeight(), if (battleInput?.lastBall != null || compact) 24.sp else 30.sp, suggest = numbers?.switchTo)
             }
         }
         }
