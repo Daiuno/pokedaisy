@@ -24,6 +24,7 @@ class TelemetrySampler {
         RomItemText.use(null)
         RomMissionText.clear()
         MoveSplit.use(null)
+        ExpansionMoveEffects.use(null)
     }
 
     private var kind: GameKind? = null
@@ -481,6 +482,10 @@ class TelemetrySampler {
                 moveSplitChosen = true
                 val cfg = nativeCfg
                 MoveSplit.use(cfg?.let { MoveSplit.read(reader, it.movesInfoBase, it.movesInfoStride, activeMoveData) })
+                // ... and each move's effect, learned from the same table (only where its categories checked out).
+                ExpansionMoveEffects.use(MoveSplit.categories?.let { c ->
+                    cfg?.let { ExpansionMoveEffects.read(reader, it.movesInfoBase, it.movesInfoStride, c.size) }
+                })
             }
 
             val telemetry = when (kind) {

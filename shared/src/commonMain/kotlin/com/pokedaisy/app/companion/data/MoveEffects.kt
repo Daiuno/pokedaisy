@@ -64,8 +64,10 @@ data class MoveEffect(
     val hitsDefense: Boolean = false,
 )
 
-/** The generation whose battle rules run (1 and 2 on the Game Boy, 3 on the GBA, 4 and 5 on the DS). */
+/** The generation whose battle rules run (1 and 2 on the Game Boy, 3 on the GBA, 4 and 5 on the DS, 9 on an expansion game). */
 internal val battleGeneration: Int get() = when {
+    // A game on pokeemerald-expansion runs the later games' rules.
+    MoveSplit.categories != null -> 9
     activeGame.isGen1 -> 1
     activeGame.isGen2 -> 2
     activeGame.isGen5 -> 5
@@ -93,6 +95,8 @@ fun moveEffectName(id: Int): String? {
 /** What [mv] does past a plain hit in the running game; null for a plain hit (or an effect the numbers don't need). A DS
  *  game's comes from its cart's own record where NdsArt kept it ([DsMoveStats.effect]). */
 fun moveEffect(mv: MoveView): MoveEffect? {
+    // A pokeemerald-expansion game's own, learned from its move table.
+    ExpansionMoveEffects.effects?.let { return it.getOrNull(mv.id) }
     if (activeGame.isDsGame) DsMoveStats.effect(mv.id)?.let { return it.fx }
     return moveEffectOf(moveEffectName(mv.id))
 }
