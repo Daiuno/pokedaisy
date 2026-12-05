@@ -106,6 +106,8 @@ internal fun Gen5BattleControls(
     foe: MonView?,
     active: List<MonView>,
     oneTapMoves: Boolean,
+    /** BATTLE COACH: each plate's turn result and the coach's line ([oneTapNumbers]). */
+    battleCoach: Boolean = false,
     /** BATTLE INFO off: no INFO / SUGGESTIONS plates. */
     battleInfo: Boolean = true,
     /** RUN was picked: no "Waiting for your turn" band while the battle ends ([BattleControlsScreen]'s). */
@@ -148,8 +150,8 @@ internal fun Gen5BattleControls(
     val dark by animateFloatAsState(if (page == Gen5Page.WAIT || page == Gen5Page.BACK) 1f else 0f, tween(240), label = "gen5-dark")
     val partyShown by animateFloatAsState(if (page == Gen5Page.PARTY) 1f else 0f, tween(200), label = "gen5-party")
     var fightLit by remember { mutableStateOf(false) }
-    // ONE-TAP MOVES with BATTLE HINTS: each plate's turn result and the coach's line ([oneTapNumbers]).
-    val oneTap = rememberOneTapNumbers(activeMon, numbersFoe, party, active, showHints)
+    // BATTLE COACH: each plate's turn result and the coach's line ([oneTapNumbers]).
+    val oneTap = rememberOneTapNumbers(activeMon, numbersFoe, party, active, battleCoach)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val g = remember(constraints.maxWidth, constraints.maxHeight, density) {
@@ -172,7 +174,10 @@ internal fun Gen5BattleControls(
                 when (p) {
                     Gen5Page.ACTIONS, Gen5Page.ONE_TAP -> {
                         if (p == Gen5Page.ACTIONS) {
-                            if (foeParty.isNotEmpty()) PartyBalls(g, foeParty, centreY = 31f, small = true)
+                            // BATTLE COACH: its line on the red half, between the foe's balls and FIGHT!'s lens.
+                            val coach = oneTap?.coach
+                            if (foeParty.isNotEmpty()) PartyBalls(g, foeParty, centreY = if (coach != null) 24f else 31f, small = true)
+                            if (coach != null) CoachBand(g, coach, centreY = 36f)
                             // FIGHT!: the lens itself is the button (its hit box the lens's middle).
                             Gen5Button(
                                 g, Rect(g.x(48f), g.lensTop(0.5f) , g.w - g.x(48f), g.lensBottom(0.5f)),
@@ -211,7 +216,8 @@ internal fun Gen5BattleControls(
                     Gen5Page.MOVES -> {
                         val cancel: (() -> Unit)? = if (battleInputState == BATTLE_INPUT_ACTION_SELECT) ({ choosingMove = false }) else null
                         CompanionBackHandler(enabled = enabled) { cancel?.invoke() ?: battleInput?.back() }
-                        MovePlates(g, activeMon, battleInput, busy, showHints, top = 5f, height = 112f, cursor = moveCursor, foe = numbersFoe, previewHeld = previewHeld)
+                        MovePlates(g, activeMon, battleInput, busy, showHints, top = 5f, height = 112f, cursor = moveCursor, foe = numbersFoe, previewHeld = previewHeld,
+                            outcomes = oneTap?.outcomes.orEmpty())
                         PartyBalls(g, party, centreY = 126f, small = false)
                         BackDisc(g, enabled, pressesGame = cancel == null) { cancel?.invoke() ?: battleInput?.back() }
                     }

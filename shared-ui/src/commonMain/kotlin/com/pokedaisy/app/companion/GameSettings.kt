@@ -58,6 +58,7 @@ object PerGameSettings {
         SharedSetting.DS_LAYOUT to listOf("ds_layout"),
         SharedSetting.BATTLE_STYLE to listOf("battle_style"),
         SharedSetting.ONE_TAP_MOVES to listOf("one_tap_moves"),
+        SharedSetting.BATTLE_COACH to listOf("battle_coach"),
         SharedSetting.HIDE_BATTLE_MENU to listOf("hide_battle_menu"),
         SharedSetting.BATTLE_BUTTONS to listOf("battle_buttons"),
     )

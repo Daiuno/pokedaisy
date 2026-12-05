@@ -132,7 +132,7 @@ class LocalizedScreenshotTest(private val lang: AppLanguage) {
         }
     }
 
-    /** BATTLE COCKPIT in this language: the coach's line, the foe card and the move cards' labels. */
+    /** ONE-TAP MOVES with BATTLE COACH in this language: the coach's line, the foe card and the move cards' labels. */
     @Test
     fun battleCockpit() = paparazzi.snapshot(lang.code) {
         AppTheme {
@@ -150,7 +150,7 @@ class LocalizedScreenshotTest(private val lang: AppLanguage) {
                 battleInputState = com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, party = party,
                 modifier = androidx.compose.ui.Modifier.padding(12.dp), foeParty = party.take(3),
                 style = com.pokedaisy.app.companion.BattleStyle.GEN4, foe = foe, singleBattle = true,
-                active = listOf(party[0]), oneTapMoves = true,
+                active = listOf(party[0]), oneTapMoves = true, battleCoach = true,
             )
         }
     }

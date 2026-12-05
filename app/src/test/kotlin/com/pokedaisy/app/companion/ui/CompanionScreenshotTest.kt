@@ -783,8 +783,16 @@ open class CompanionScreenshotTest {
     /** Nearly fainted and slower: the coach says switch and POKéMON carries the better switch-in. */
     @Test fun battleOneTapSwitch() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, oneTap = true, activeHp = 2)
     @Test fun battleGen5OneTap() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, oneTap = true)
+    /** ONE-TAP MOVES alone: the moves on the menu, no advice line, foe card or turn results. */
+    @Test fun battleOneTapNoCoach() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, oneTap = true, coach = false)
+    /** BATTLE COACH without ONE-TAP MOVES: the advice line on the action menu ... */
+    @Test fun battleCoachMenu() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, coach = true)
+    /** ... and the foe card and turn results over FIGHT's moves. */
+    @Test fun battleCoachFight() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, coach = true)
+    @Test fun battleGen5CoachMenu() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, coach = true)
+    @Test fun battleGen5CoachFight() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, coach = true)
 
-    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5, previewHeld: Int? = null, undo: Int = 0, oneTap: Boolean = false, activeHp: Int? = null, effects: Boolean = false) = paparazzi.snapshot {
+    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5, previewHeld: Int? = null, undo: Int = 0, oneTap: Boolean = false, activeHp: Int? = null, effects: Boolean = false, coach: Boolean = oneTap) = paparazzi.snapshot {
         AppTheme {
             // A losing race: the bench's stats read, so a switch-in can be ranked.
             val party = SampleCompanion.snapshot.party.let { p ->
@@ -812,7 +820,7 @@ open class CompanionScreenshotTest {
                     activeMon = party[0].copy(battleStats = listOf(30, 22, 48, 28, 26)).let { a -> activeHp?.let { a.copy(hp = it, battleStats = listOf(30, 22, 10, 28, 26)) } ?: a }.withMovesVs(foe), battleInput = input, battleInputState = state, party = party,
                     modifier = Modifier.padding(12.dp), foeParty = party.take(3),
                     style = style, foe = foe, singleBattle = true, previewHeld = previewHeld,
-                    active = listOf(party[0].let { a -> activeHp?.let { a.copy(hp = it) } ?: a }), oneTapMoves = oneTap,
+                    active = listOf(party[0].let { a -> activeHp?.let { a.copy(hp = it) } ?: a }), oneTapMoves = oneTap, battleCoach = coach,
                 )
             }
         }
