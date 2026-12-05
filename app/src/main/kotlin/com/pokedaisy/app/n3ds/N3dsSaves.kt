@@ -60,6 +60,9 @@ object N3dsSaves {
         return File(root, "sdmc/Nintendo 3DS/$ZEROS/$ZEROS/title/$high/$low/data/00000001")
     }
 
+    /** The game's save file, the archive's `main` (EXPORT SAVE copies it out; LOAD SAVE writes it). */
+    fun mainFile(root: File, titleId: Long): File = File(saveFolder(root, titleId), "main")
+
     /** The size of each game's save file, `main` (the save archive's one file; X / Y's checked on Citra saves). */
     private val MAIN_SIZES = mapOf(
         N3dsCart.POKEMON_X_USA to 0x65600, N3dsCart.POKEMON_Y_USA to 0x65600,
@@ -81,7 +84,7 @@ object N3dsSaves {
         val format = FORMATS[titleId] ?: return GameSaves.Result.Failed(tr("PokeDaisy can't load a save into this game yet"))
         if (picked.size != size) return GameSaves.Result.Failed(tr("That isn't a save of this game"))
         val folder = saveFolder(root, titleId)
-        val main = File(folder, "main")
+        val main = mainFile(root, titleId)
         // Beside the archive's folder, never in it: every file in there is one of the save's.
         val tmp = File(folder.parentFile, "main.tmp")
         return try {

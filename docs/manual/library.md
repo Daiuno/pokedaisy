@@ -184,6 +184,7 @@ Long-press a game, in the list or the grid, to open its menu. In list view, the 
 | `SAVE EDITOR` | Opens the game's save: move Pokémon, change them, the bag and the Pokédex, or trade with another game's save. See [Save editor and save trades](save-trade.md). |
 | `SAVE TOOLS` | Opens the game's save in one of the tools: `SAVE EDITOR`, `TRADE SAVES` (with this game as the first one), `COLLECTION`, and `PAL PARK` for a GBA game or `POKé TRANSFER` for Diamond, Pearl, Platinum, HeartGold or SoulSilver. Only shows when the game has a save the tools can read. |
 | `LOAD SAVE` | Puts another save file into the game. Your current save is kept as a dated copy. |
+| `EXPORT SAVE` | Copies the game's save file to a folder or storage location you pick. |
 | `RESTORE BACKUP` | Brings back one of the automatic save backups. |
 | `SAVE FOLDER` | Gives this game its own save folder, such as another emulator's. |
 | `DEFAULT SAVE FOLDER` | Goes back to the usual save folders. Only shows after you set a `SAVE FOLDER`. |
@@ -193,7 +194,7 @@ Long-press a game, in the list or the grid, to open its menu. In list view, the 
 | `HIDE` | Takes the game off the library without touching any files. |
 | `DELETE` | Deletes the game file. Saves and save states are kept. Only for imported games, never your linked folder's. |
 
-`LOAD SAVE`, `RESTORE BACKUP` and `SAVE FOLDER` are explained in [Saves, backups and save states](saves.md#load-a-save-file).
+`LOAD SAVE`, `EXPORT SAVE`, `RESTORE BACKUP` and `SAVE FOLDER` are explained in [Saves, backups and save states](saves.md#load-a-save-file).
 
 With the device held upright, or if the menu doesn't fit the screen's height, it spreads over two columns.
 

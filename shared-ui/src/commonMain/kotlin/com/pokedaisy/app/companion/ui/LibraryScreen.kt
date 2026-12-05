@@ -547,7 +547,7 @@ fun LibraryHeaderIcon(icon: ImageVector, label: String, m: GbaTextMetrics, modif
 /** A host's available game actions, drawn by one shared menu. [opens] lets a launcher retain its cursor for a page. */
 class LibraryMenuItem(
     val label: String, val icon: ImageVector, val danger: Boolean = false, val opens: Boolean = false,
-    val pixel: List<String>? = null, val onClick: () -> Unit,
+    val pixel: List<String>? = null, val badge: String? = null, val onClick: () -> Unit,
 )
 
 private val LibraryMenuBorder get() = if (OptionColors.dark) Color(0xFF4A5262) else Color(0xFFA8A8B0)
@@ -559,7 +559,14 @@ fun LibraryGameMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<Librar
         val fg = if (item.danger) OptionColors.value else OptionColors.label
         DropdownMenuItem(
             // A step smaller than the list's text, in roomier rows (the user's call).
-            text = { GbaText(item.label, fg, if (item.danger) OptionColors.valueShadow else OptionColors.labelShadow, rememberGbaTextMetrics(1f)) },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GbaText(item.label, fg, if (item.danger) OptionColors.valueShadow else OptionColors.labelShadow, rememberGbaTextMetrics(1f))
+                    item.badge?.let {
+                        OptionBadge(it, rememberGbaTextMetrics(0.85f), Modifier.padding(start = m.u * 4), fill = OptionColors.newBadge)
+                    }
+                }
+            },
             // Every other row banded, so a long menu is easy to follow across.
             modifier = Modifier.heightIn(min = 52.dp).widthIn(min = 240.dp)
                 .then(if (odd) Modifier.background(OptionColors.rowStripe) else Modifier),

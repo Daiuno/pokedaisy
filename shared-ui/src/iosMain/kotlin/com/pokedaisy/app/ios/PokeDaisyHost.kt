@@ -492,6 +492,12 @@ object PokeDaisyHost {
         }
     }
 
+    /** EXPORT SAVE: stages a copy of [romPath]'s battery save in [tempDir] under its `.sav` filename. */
+    fun stageSaveForExport(romPath: String, tempDir: Path): com.pokedaisy.app.GameSaves.ExportFileResult {
+        if (!recoverIosSaveTrades()) return com.pokedaisy.app.GameSaves.ExportFileResult.Failed(iosSaveTradeRecoveryError())
+        return com.pokedaisy.app.GameSaves.exportTo(RomPicker.savePathFor(romPath).toPath(), tempDir)
+    }
+
     /** The game at [romPath] running, its battery save beside the others; closes the one before. [onFailed] hears a
      * game that won't open. */
     private fun createGameController(romPath: String, romPlatform: IosRomPlatform, onFailed: () -> Unit): UIViewController {

@@ -1,6 +1,7 @@
 package com.pokedaisy.app.n3ds
 
 import com.pokedaisy.app.GameSaves
+import com.pokedaisy.app.exportFile
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,5 +55,31 @@ class N3dsSavesTest {
         }
         assertArrayEquals(old, File(folder, "main").readBytes())
         assertFalse(File(folder.parentFile, "main.tmp").exists())
+    }
+
+    /** EXPORT SAVE on a 3DS game copies Azahar's `main` out, even with a same-name battery file beside the ROM. */
+    @Test fun exportPicksAzaharsMainNotABatteryFile() {
+        val root = tmp.newFolder("n3ds")
+        val roms = tmp.newFolder("roms")
+        val rom = File(roms, "Pokemon X.3ds").apply {
+            val b = ByteArray(0x4200)
+            "NCSD".toByteArray().copyInto(b, 0x100)
+            for (i in 0 until 8) b[0x108 + i] = (N3dsCart.POKEMON_X_USA ushr (8 * i)).toByte()
+            b[0x120] = 0x20
+            "NCCH".toByteArray().copyInto(b, 0x4100)
+            b[0x4000 + 0x18F] = 0x04
+            writeBytes(b)
+        }
+        val battery = File(roms, "Pokemon X.sav").apply { writeBytes(ByteArray(0x20000) { 9 }) }
+        val main = N3dsSaves.mainFile(root, N3dsCart.POKEMON_X_USA).apply { parentFile.mkdirs(); writeBytes(ByteArray(xy) { 5 }) }
+        var askedBattery = false
+        assertEquals(main, GameSaves.exportFile(rom, root) { askedBattery = true; battery })
+        assertFalse(askedBattery)
+        // 0x76000 (Omega Ruby / Alpha Sapphire), the biggest `main`, is under the export's size limit.
+        assertTrue(0x76000 <= GameSaves.MAX_BYTES)
+
+        // A GBA game still exports its battery save.
+        val gba = File(roms, "Pokemon Emerald.gba").apply { writeBytes(ByteArray(0x200)) }
+        assertEquals(battery, GameSaves.exportFile(gba, root) { battery })
     }
 }

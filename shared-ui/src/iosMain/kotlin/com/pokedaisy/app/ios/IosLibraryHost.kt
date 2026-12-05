@@ -102,6 +102,9 @@ internal class IosLibraryHost(
     private enum class AddChoice(val label: String) { ROM("ADD A ROM FILE"), PATCH("PATCH A ROM"), KIT("ADD A GAME KIT") }
     private var choosingAdd by mutableStateOf(false)
     private var choosingSaveGame by mutableStateOf(false)
+    /** EXPORT SAVE's pick-list: the games with a save when the tool opened (null = closed). */
+    private var exportChoices by mutableStateOf<List<String>?>(null)
+    private var exportingSave by mutableStateOf(false)
     private var restorePath by mutableStateOf<String?>(null)
 
     private data class LinkRequest(val initial: String? = null)
@@ -454,6 +457,10 @@ internal class IosLibraryHost(
             LibraryMenuItem("LINK PLAY", LibraryIcons.Link, opens = true) { link = LinkRequest(game.id) }
         } else null,
         LibraryMenuItem("LOAD SAVE", LibraryIcons.FileOpen, opens = true) { pickSave(game.id) },
+        LibraryMenuItem(
+            tr("EXPORT SAVE"), LibraryIcons.Save, opens = true,
+            badge = NewFeatures.badge(NewFeatures.EXPORT_SAVE),
+        ) { exportSave(game.id, scope) },
         LibraryMenuItem("RESTORE BACKUP", LibraryIcons.History, opens = true) { restorePath = game.id },
         if (category(game.id) == RomCategory.GBA || game.id in dsSaveMenuGames) {
             LibraryMenuItem("SAVE EDITOR", LibraryIcons.Inventory2, opens = true) { editingSave = game.id }
@@ -484,6 +491,13 @@ internal class IosLibraryHost(
             LibraryTool("PATCH", "PATCH A ROM", "Turn a .bps or .xdelta patch into a game", NewFeatures.badge(NewFeatures.ROM_PATCH), ::pickPatch),
             LibraryTool("load_save", "LOAD SAVE", "The game starts from this save next time, not from where you left off.", null,
                 open = { if (paths.isEmpty()) library.selectSection(LibrarySection.GAMES) else choosingSaveGame = true }),
+            LibraryTool("export_save", "EXPORT SAVE", "Copy a game's save file somewhere safe", NewFeatures.badge(NewFeatures.EXPORT_SAVE),
+                open = {
+                    val withSaves = paths.filter { it in savedGames }
+                    if (paths.isEmpty()) library.selectSection(LibrarySection.GAMES)
+                    else if (withSaves.isEmpty()) notice = tr("EXPORT SAVE") to tr("None of your games have a save yet")
+                    else exportChoices = withSaves
+                }),
             LibraryTool("EDIT", "SAVE EDITOR", "Change a game's Pokémon, bag and Pokédex",
                 dsToolsBadge ?: NewFeatures.badge(NewFeatures.IOS_SAVE_EDITOR), open = { choosingEditSave = true }),
             LibraryTool("TRADE", "TRADE SAVES", "Move Pokémon between your games' saves",
@@ -1006,6 +1020,11 @@ internal class IosLibraryHost(
                 gameKits.Dialogs(m)
                 if (choosingSaveGame && paths.isNotEmpty()) OptionSelector(tr("LOAD SAVE"), paths, paths.first(), ::label, m,
                     onPick = { choosingSaveGame = false; pickSave(it) }, onDismiss = { choosingSaveGame = false })
+                exportChoices?.let { games ->
+                    OptionSelector(tr("EXPORT SAVE"), games, games.first(), ::label, m,
+                        onPick = { exportChoices = null; exportSave(it, scope) },
+                        onDismiss = { exportChoices = null })
+                }
                 restorePath?.let { game ->
                     var files by remember(game) { mutableStateOf<List<Pair<Path, String>>?>(null) }
                     LaunchedEffect(game) {
@@ -1067,7 +1086,7 @@ internal class IosLibraryHost(
                     state = intros,
                     prefs = iosPreferences,
                     blocked = setup != null || customizeWizard != null || notice != null || coverPickerFor != null || deleting != null ||
-                        infoPath != null || renaming != null || choosingAdd || choosingSaveGame || restorePath != null,
+                        infoPath != null || renaming != null || choosingAdd || choosingSaveGame || exportChoices != null || restorePath != null,
                     m = m,
                     small = small,
                     onOpenUrl = ::openUrl,
@@ -1311,6 +1330,30 @@ internal class IosLibraryHost(
             SaveImportFlow.Failure.TOO_LARGE -> tr("That isn't a game save")
         }
         notice = tr("LOAD SAVE") to message
+    }
+
+    private fun exportSave(rom: String, scope: kotlinx.coroutines.CoroutineScope) {
+        if (exportingSave || saveImports.importing != null) return
+        exportingSave = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                PokeDaisyHost.stageSaveForExport(rom, NSTemporaryDirectory().toPath())
+            }
+            exportingSave = false
+            fun say(message: String) { notice = tr("EXPORT SAVE") to message }
+            when (result) {
+                is GameSaves.ExportFileResult.Failed -> say(result.reason)
+                is GameSaves.ExportFileResult.Ready -> {
+                    // The staged copy goes once the picker is done with it, or at once if it never opened.
+                    val discard = { runCatching { result.file.delete() } }
+                    val presented = RomPicker.exportFile(host, result.file.toString()) { ok ->
+                        discard()
+                        if (ok) say(tr("Save exported"))
+                    }
+                    if (!presented) { discard(); say(tr("Can't export the save")) }
+                }
+            }
+        }
     }
 
     private fun disableResume(): Boolean = runCatching {

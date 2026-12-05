@@ -105,6 +105,12 @@ An unreadable or oversized file is rejected before confirmation. Wait for the im
 
 If replacing the save fails, PokeDaisy tries to put the old one back. If your storage prevents that, the error gives you the backup's name.
 
+## Export a save file
+
+To copy a game's battery save somewhere else (for another emulator, another device, or your own backup), long-press the game in the library and tap `EXPORT SAVE`. On iOS, `EXPORT SAVE` is also on the `TOOLS` tab.
+
+Pick where to save the file, and PokeDaisy writes a copy of the game's `.sav` (or `.srm`) file there without touching your current save. For a 3DS game it's the game's own save file, `main`, the one `LOAD SAVE` takes back and other 3DS emulators use. If the game does not have an in-game save yet, PokeDaisy lets you know instead of creating an empty file.
+
 ## Resuming where you left off
 
 With `RESUME GAMES` on (the default, in Settings > `LIBRARY`), closing a game saves a snapshot of the exact moment, and starting it again drops you right back there, mid-route or mid-battle. You don't even need to have saved in the game.
