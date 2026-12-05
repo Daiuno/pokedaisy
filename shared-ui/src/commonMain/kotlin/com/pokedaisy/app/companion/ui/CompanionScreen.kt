@@ -17,10 +17,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.key
 import androidx.compose.ui.draw.alpha
@@ -1677,11 +1673,8 @@ private fun LoadingView(status: String?, modifier: Modifier = Modifier) {
     val m = rememberGbaTextMetrics()
     val small = rememberGbaTextMetrics(1f)
     // The dots count up with the ball's rock (same 1.4s cycle).
-    val transition = rememberInfiniteTransition(label = "loading")
-    val phase by transition.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "loading-dots",
-    )
-    val dots = (phase * 4).toInt().coerceAtMost(3)
+    val steps by rememberSteps(1400 / 4)
+    val dots = (steps % 4).toInt()
     var showStatus by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(10_000); showStatus = true }
     Column(modifier, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1707,8 +1700,8 @@ private fun LoadingView(status: String?, modifier: Modifier = Modifier) {
 private fun WaitingView(modifier: Modifier = Modifier) {
     val m = rememberGbaTextMetrics()
     val small = rememberGbaTextMetrics(1f)
-    val transition = rememberInfiniteTransition(label = "waiting")
-    val blink by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "press-start")
+    // PRESS START: shown 720 ms, hidden 480 ms.
+    val blink by rememberLoopPhase(1200, 10)
     Box(modifier) {
         // The game's look, none of its data: its slots with no one in them.
         Box(Modifier.fillMaxSize().alpha(0.45f)) { PartyScreen(emptyList(), onMonClick = {}) }

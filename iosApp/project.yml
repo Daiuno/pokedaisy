@@ -76,9 +76,10 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        # No CADisableMinimumFrameDurationOnPhone: without it an iPhone's ProMotion screen stays at 60 Hz for us. With it,
-        # Compose redrew the companion's running animations 120 times a second over a 60 fps game, and an iPhone 14 Pro
-        # got hot within minutes (a player's report, 2026-12-05). The games are 60 fps (the MTKView asks for 60).
+        # Compose Multiplatform requires this key (its launch check throws on every device without it). The companion's
+        # looping animations step on timers (Blink.kt's rememberSteps), so a ProMotion screen doesn't redraw it 120 times
+        # a second; the games are 60 fps (the MTKView asks for 60).
+        CADisableMinimumFrameDurationOnPhone: true
     dependencies:
       - framework: ../shared/build/pkcore/angle/libEGL.xcframework
         embed: true

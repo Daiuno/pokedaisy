@@ -1,12 +1,7 @@
 package com.pokedaisy.app.companion.ui
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -484,9 +479,8 @@ private fun DrawScope.drawFitted(image: ImageBitmap) {
 @Composable
 private fun <T> ShowcaseBackdrop(showcase: LibraryShowcase<T>, game: T, blurred: Boolean, drift: Boolean) {
     val art = showcase.backdrop(game) ?: showcase.cover(game)
-    val move = if (drift) rememberInfiniteTransition(label = "spot-drift").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse), label = "spot-drift-k",
-    ).value else 0f
+    // 15 steps a second each way.
+    val move = rememberLoopPhase(16000, 16 * 15, reverse = true, enabled = drift).value
     Crossfade(art, Modifier.fillMaxSize(), animationSpec = tween(420), label = "showcase-art") { image ->
         Box(Modifier.fillMaxSize().background(Color(0xFF101318))) {
             if (image != null) Canvas(

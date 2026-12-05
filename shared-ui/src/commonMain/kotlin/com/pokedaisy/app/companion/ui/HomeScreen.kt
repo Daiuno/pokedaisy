@@ -1,7 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.animateValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -364,16 +363,11 @@ private fun BadgePips(bits: Int, small: GbaTextMetrics, modifier: Modifier) {
 
 /**
  * HOME's status bar, the game screen's ([GameStatusBar]): the game's name, where you are (when the MAP card isn't showing
- * it), money, the clock and the battery. The clock is read again once a second by an infinite transition: a delay loop
- * never lets Compose tests (ui-preview, Paparazzi) go idle.
+ * it), money, the clock and the battery. The clock is read again once a second ([rememberSteps]).
  */
 @Composable
 private fun HomeStatusBar(gameName: String, location: String?, money: Long?, modifier: Modifier = Modifier) {
-    val second by androidx.compose.animation.core.rememberInfiniteTransition(label = "home-clock").animateValue(
-        0, 60, Int.VectorConverter,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(60_000, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "home-clock-second",
-    )
+    val second by rememberSteps(1000)
     val time = remember(second) { deviceTime() }
     GameStatusBar(gameName, location, money, time, modifier.testTag("home-status"), filled = true)
 }

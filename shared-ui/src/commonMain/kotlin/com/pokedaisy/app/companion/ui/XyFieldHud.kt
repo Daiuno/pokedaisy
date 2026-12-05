@@ -1,6 +1,5 @@
 package com.pokedaisy.app.companion.ui
 
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -305,10 +304,9 @@ private fun XyMapPanel(map: XyMapSpot, place: String, frame: Rect, p: Float, bot
     val h = map.mapH * k + border * 2
     val left = frame.left + (frame.width - w) / 2f
     val top = frame.top + 10f * p
-    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "xyMapPulse").animateFloat(
-        0.35f, 0.85f, androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse),
-        label = "xyMapPulseA",
-    )
+    // 0.35 .. 0.85 and back, 700 ms each way in 15 steps a second (eased like a tween).
+    val wave by rememberLoopPhase(700, 10, reverse = true)
+    val pulse = 0.35f + 0.5f * (0.5f - 0.5f * kotlin.math.cos(kotlin.math.PI.toFloat() * wave))
     Box(Modifier.offset { IntOffset(left.toInt(), top.toInt()) }.size(dp(w), dp(h))) {
         Canvas(Modifier.fillMaxSize()) {
             val r = CornerRadius(8f * p)
