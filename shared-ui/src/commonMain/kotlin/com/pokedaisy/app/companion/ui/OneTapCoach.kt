@@ -81,6 +81,12 @@ internal fun threatWords(foe: MonView, you: MonView): String? =
 
 /** [plan] in words: which move, how many hits, and who wins the race; a losing race names the better switch-in. */
 internal fun coachWords(plan: CoachPlan, switchTo: MonView? = null): String {
+    val line = coachLine(plan, switchTo)
+    // A plan that rests on a move that can miss says how often it hits.
+    return if (plan.accuracy < 100 && plan.verdict != CoachVerdict.LOSES) "$line ${tr("It hits {0}% of the time.", plan.accuracy)}" else line
+}
+
+private fun coachLine(plan: CoachPlan, switchTo: MonView?): String {
     val move = plan.move
     // SPOILERS: who's faster is the foe's Speed, which INFO keeps hidden; the plan says only that it can knock it out.
     if (Spoilers.hiding && plan.verdict == CoachVerdict.KO_NOW) return tr("{0} can knock it out in one hit.", move)

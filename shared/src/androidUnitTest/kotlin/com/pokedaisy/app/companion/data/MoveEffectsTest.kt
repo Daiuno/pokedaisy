@@ -124,4 +124,66 @@ class MoveEffectsTest {
         // A Gen 3 move id past the Game Boy's moves has none.
         assertNull(moveEffect(MoveView("X", "NORMAL", 5, 130, id = 300)))
     }
+
+    @Test
+    fun `power the battle decides`() {
+        val facade = MoveView("FACADE", "Normal", 20, 70, vs = listOf(even), id = 263)
+        val plain = damageRange(mon(), mon(), facade)!!
+        assertTrue(damageRange(mon().copy(status = "BRN"), mon(), facade)!!.minPct >= plain.minPct * 2 - 1)
+        val eruption = MoveView("ERUPTION", "Fire", 5, 150, vs = listOf(even), id = 284)
+        assertTrue(damageRange(mon(hp = 50), mon(), eruption)!!.maxPct < damageRange(mon(), mon(), eruption)!!.maxPct * 2 / 3)
+        // Flail carries 1 in the data: 20 at full HP, 200 at the last sliver.
+        val flail = MoveView("FLAIL", "Normal", 15, 1, vs = listOf(even), id = 175)
+        assertTrue(damageRange(mon(hp = 1), mon(), flail)!!.minPct > damageRange(mon(), mon(), flail)!!.maxPct * 5)
+        // Fury Cutter doubles use after use: fewer uses than its first hit alone would say.
+        val cutter = damageRange(mon(), mon(), MoveView("FURY CUTTER", "Bug", 20, 10, vs = listOf(even), id = 210))!!
+        val flat = damageRange(mon(), mon(), MoveView("A", "Bug", 20, 10, vs = listOf(even), id = 0))!!
+        assertTrue(cutter.hitsMax < flat.hitsMax)
+        // Overheat lowers its user's Sp. Atk: more uses than the first hit alone would say.
+        val overheat = damageRange(mon(), mon(hp = 100), MoveView("OVERHEAT", "Fire", 5, 140, vs = listOf(even), id = 315))!!
+        val same = damageRange(mon(), mon(hp = 100), MoveView("A", "Fire", 5, 140, vs = listOf(even), id = 0))!!
+        assertTrue(overheat.hitsMax > same.hitsMax)
+    }
+
+    @Test
+    fun `moves that only sometimes work`() {
+        val swipe = MoveView("FALSE SWIPE", "Normal", 40, 40, vs = listOf(even), id = 206)
+        val d = damageRange(mon(), mon(hp = 10), swipe)!!
+        assertFalse(d.knocksOut)
+        assertEquals("CAN'T KO", d.hitsLabel)
+        assertEquals(0, damageRange(mon(), mon(hp = 1), swipe)!!.maxPct)
+        val eater = MoveView("DREAM EATER", "Psychic", 15, 100, vs = listOf(even), id = 138)
+        assertEquals(0, damageRange(mon(), mon(), eater)!!.maxPct)
+        assertTrue(damageRange(mon(), mon().copy(status = "SLP"), eater)!!.maxPct > 0)
+        assertEquals("1ST TURN", damageRange(mon(), mon(), MoveView("FAKE OUT", "Normal", 10, 40, vs = listOf(even), id = 252))!!.hitsLabel)
+        val punch = MoveView("FOCUS PUNCH", "Fighting", 20, 150, vs = listOf(even), id = 264)
+        assertFalse(damageRange(mon(), mon(), punch)!!.racing)
+        // Raced against a foe that hits first, Focus Punch never lands.
+        assertFalse(race(mon(), punch, mon(moves = listOf(tackle)), tackle, youFirst = false, worst = false)!!.win)
+    }
+
+    @Test
+    fun `recoil and draining count in the race`() {
+        val foe = mon(level = 5, hp = 100)
+        val you = mon(hp = 30)
+        // Double-Edge knocks it out in two, but its recoil (a third of ~60 a hit) takes your last 30 HP first.
+        val edge = MoveView("DOUBLE-EDGE", "Normal", 15, 120, vs = listOf(even), id = 38)
+        val plain = MoveView("A", "Normal", 15, 120, vs = listOf(even), id = 0)
+        assertTrue(race(you, plain, foe, tackle, youFirst = true, worst = true)!!.win)
+        assertFalse(race(you, edge, foe, tackle, youFirst = true, worst = true)!!.win)
+        // Draining back half of what it deals: more HP left than the same hit without.
+        val drain = MoveView("GIGA DRAIN", "Grass", 5, 60, vs = listOf(even), id = 202)
+        val dry = MoveView("A", "Grass", 5, 60, vs = listOf(even), id = 0)
+        val strongFoe = mon(hp = 100, moves = listOf(tackle))
+        assertTrue(race(mon(hp = 60), drain, strongFoe, tackle, youFirst = true, worst = true)!!.margin >
+            race(mon(hp = 60), dry, strongFoe, tackle, youFirst = true, worst = true)!!.margin)
+    }
+
+    @Test
+    fun `a plan on a move that can miss says how often it hits`() {
+        val punch = MoveView("MEGA PUNCH", "Normal", 20, 80, vs = listOf(even), id = 5)
+        assertEquals(85, coachPlan(mon(moves = listOf(punch)), mon(moves = listOf(tackle)))!!.accuracy)
+        val pound = MoveView("POUND", "Normal", 35, 40, vs = listOf(even), id = 1)
+        assertEquals(100, coachPlan(mon(moves = listOf(pound)), mon(moves = listOf(tackle)))!!.accuracy)
+    }
 }

@@ -34,7 +34,8 @@ data class DamageRange(
 
     /** It can be raced with, use after use: not a move that faints its user, a one-hit KO's gamble or one that can't
      *  knock out. BEST, the coach's move and the switch-in's pick only take these. */
-    val racing: Boolean get() = effect?.selfFaint != true && effect?.ohko != true && !cantKo && hitsMax > 0
+    val racing: Boolean get() = effect?.selfFaint != true && effect?.ohko != true && !cantKo && hitsMax > 0 &&
+        effect?.delayed != true && effect?.condition != MoveCondition.FIRST_TURN && effect?.condition != MoveCondition.NOT_HIT_FIRST
 
     /** "40-47%"; just "KO" when even the lowest roll finishes the foe (the range says no more then), "KO?" when only a
      *  high roll does. */
@@ -53,6 +54,9 @@ data class DamageRange(
         if (e?.selfFaint == true) return tr("SELF-KO")
         if (e?.ohko == true) return tr("OHKO")
         if (cantKo) return tr("CAN'T KO")
+        if (e?.condition == MoveCondition.FIRST_TURN) return tr("1ST TURN")
+        if (e?.condition == MoveCondition.NOT_HIT_FIRST) return tr("IF NOT HIT")
+        if (e?.delayed == true) return tr("LANDS LATER")
         // A charging or recharging move counts the turns a KO takes instead of its uses ("4 TURNS").
         val turns = turnsMin
         if (e != null && maxPct > 0 && turns > hitsMin && hitsMin <= MAX_HITS_SHOWN) {
@@ -73,89 +77,136 @@ fun damageRange(attacker: MonView, defender: MonView, mv: MoveView): DamageRange
     if (defender.maxHp <= 0 || attacker.level !in 1..100) return null
     val fx = moveEffect(mv)
     if (fx?.unknownDamage == true) return null
-    if (fx?.fixed != null || fx?.ohko == true) return fixedRange(attacker, defender, mv, fx)
-    if (mv.power <= 1) return null
-    val kind = moveKind(mv) ?: return null
-    if (kind == MoveKind.STATUS) return null
+    if (fx?.ohko == true) return ohkoRange(attacker, defender, mv, fx)
+    val first = useDamage(attacker, defender, mv, fx) ?: return null
+    val hp = defender.maxHp.toLong()
+    val left = defender.hp.toLong()
+    val cantKo = fx?.fixed == FixedDamage.ENDEAVOR || fx?.leavesOne == true
+    // Uses to a KO, each worked out on the HP and the user's stages it would meet (a halving move, a growing one, a
+    // move that lowers its user's stat): at the highest roll every time, then at the lowest.
+    fun uses(low: Boolean): Int {
+        if (left <= 0 || cantKo) return if (left <= 0) 0 else Int.MAX_VALUE
+        var hpLeft = left
+        var user = attacker
+        for (n in 1..MAX_USES_COUNTED) {
+            val d = useDamage(user, defender.copy(hp = hpLeft.toInt()), mv, fx, n) ?: return Int.MAX_VALUE
+            val dealt = if (low) d.min else d.max
+            if (dealt <= 0) return Int.MAX_VALUE
+            hpLeft -= dealt
+            if (hpLeft <= 0) return n
+            user = afterUse(user, fx)
+        }
+        return Int.MAX_VALUE
+    }
+    if (first.max <= 0) return DamageRange(0, 0, false, effect = fx, cantKo = cantKo)
+    return DamageRange(
+        (first.min * 100 / hp).toInt(), ((first.max * 100 + hp - 1) / hp).toInt(),
+        knocksOut = !cantKo && defender.hp in 1..first.min,
+        mayKnockOut = !cantKo && defender.hp > first.min && defender.hp <= first.max,
+        hitsMin = uses(low = false),
+        hitsMax = uses(low = true),
+        effect = fx,
+        cantKo = cantKo,
+    )
+}
+
+/** Past this many uses the count stops (a halving move from full HP takes about eight). */
+private const val MAX_USES_COUNTED = 12
+
+/** The least and most damage one use does ([low] / high roll, every hit of it). */
+internal class UseDamage(val min: Long, val max: Long)
+
+/**
+ * The damage the [use]-th use in a row of [mv] does to [defender] at the HP it has: the formula with the move's power
+ * rule ([ruledPower]), every hit of a multi-hit move, the Defense halving under a move that faints its user (Gen 1 to 4),
+ * or the move's fixed amount. It needs a sleeping target (Dream Eater) or user (Snore) to do anything; False Swipe and
+ * Endeavor stop short of a KO. Null where it can't be worked out.
+ */
+internal fun useDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect? = moveEffect(mv), use: Int = 1): UseDamage? {
+    val hp = defender.hp.toLong()
+    when (fx?.condition) {
+        MoveCondition.TARGET_ASLEEP -> if (defender.status != "SLP") return UseDamage(0, 0)
+        MoveCondition.USER_ASLEEP -> if (attacker.status != "SLP") return UseDamage(0, 0)
+        MoveCondition.FIRST_TURN -> if (use > 1) return UseDamage(0, 0)
+        else -> {}
+    }
+    val raw = if (fx?.fixed != null) fixedDamage(attacker, defender, mv, fx) else formulaDamage(attacker, defender, mv, fx, use)
+    raw ?: return null
+    // False Swipe leaves 1 HP; Endeavor's cut already stops at the user's HP.
+    if (fx?.leavesOne == true) return UseDamage(raw.min.coerceAtMost(hp - 1).coerceAtLeast(0), raw.max.coerceAtMost(hp - 1).coerceAtLeast(0))
+    return raw
+}
+
+private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect?, use: Int): UseDamage? {
+    val rule = fx?.power
+    // A move whose power the battle decides carries 1 in the data: its rule gives it.
+    val ruled = rule == PowerRule.FLAIL || rule == PowerRule.MAGNITUDE
+    if (mv.power <= 1 && !ruled) return null
+    val kind = moveKind(mv)?.takeIf { it != MoveKind.STATUS } ?: return null
     val a = attacker.battleStats ?: return null
     val d = defender.battleStats ?: return null
-    val pct = mv.vs.firstOrNull()?.pct ?: return null
+    // Future Sight's damage lands typeless (no matchup, no same-type bonus) up to Gen 4.
+    val typeless = fx?.delayed == true && battleGeneration <= 4
+    val pct = if (typeless) 100 else mv.vs.firstOrNull()?.pct ?: return null
     // battleStats: Attack, Defense, Speed, Sp. Atk, Sp. Def; statStages the same order.
     val (ai, di) = if (kind == MoveKind.PHYSICAL) 0 to 1 else 3 to 4
     val atk = staged(a.getOrNull(ai) ?: return null, attacker.statStages?.getOrNull(ai) ?: 0)
     var def = staged(d.getOrNull(di) ?: return null, defender.statStages?.getOrNull(di) ?: 0).coerceAtLeast(1)
     // Up to Gen 4 a move that faints its user halves the target's Defense first.
     if (fx?.selfFaint == true && battleGeneration <= 4) def = (def / 2).coerceAtLeast(1)
-    if (pct == 0) return DamageRange(0, 0, false, effect = fx)
+    if (pct == 0) return UseDamage(0, 0)
     fun hit(power: Int): Long {
         var base = ((2L * attacker.level / 5 + 2) * power * atk / def) / 50 + 2
-        if (sameTypeBonus(mv, attacker)) base = base * 3 / 2
+        if (!typeless && sameTypeBonus(mv, attacker)) base = base * 3 / 2
         return base * pct / 100
     }
+    val lowPower = ruledPower(rule, mv.power, use, attacker, defender, low = true)
+    val highPower = ruledPower(rule, mv.power, use, attacker, defender, low = false)
     // Every hit of a use rolled on its own: the fewest hits at the lowest roll, the most at the highest. Triple Kick's
     // three grow by the move's power each.
-    val (max, min) = if (fx?.tripleKick == true) {
-        val hits = (1..fx.hitsMax).map { hit(mv.power * it) }
-        hits.sum() to hits.sumOf { it * 85 / 100 }
+    return if (fx?.tripleKick == true) {
+        val hits = (1..fx.hitsMax).map { hit(highPower * it) }
+        UseDamage(hits.sumOf { it * 85 / 100 }, hits.sum())
     } else {
-        val one = hit(mv.power)
-        one * (fx?.hitsMax ?: 1) to one * 85 / 100 * (fx?.hitsMin ?: 1)
+        UseDamage(hit(lowPower) * 85 / 100 * (fx?.hitsMin ?: 1), hit(highPower) * (fx?.hitsMax ?: 1))
     }
-    return rangeOf(min, max, defender, fx)
-}
-
-/** The range from [min] / [max] damage a use on [defender]'s HP, with the uses a KO takes. */
-private fun rangeOf(min: Long, max: Long, defender: MonView, fx: MoveEffect?, cantKo: Boolean = false): DamageRange {
-    val hp = defender.maxHp.toLong()
-    val left = defender.hp.toLong()
-    return DamageRange(
-        (min * 100 / hp).toInt(), ((max * 100 + hp - 1) / hp).toInt(),
-        knocksOut = !cantKo && defender.hp in 1..min,
-        mayKnockOut = !cantKo && defender.hp > min && defender.hp <= max,
-        hitsMin = if (left <= 0 || max <= 0) 0 else if (cantKo) Int.MAX_VALUE else ((left + max - 1) / max).toInt(),
-        hitsMax = if (left <= 0 || max <= 0) 0 else if (cantKo || min <= 0) Int.MAX_VALUE else ((left + min - 1) / min).toInt(),
-        effect = fx,
-        cantKo = cantKo,
-    )
 }
 
 /**
- * The moves the formula doesn't give: a set amount, the user's level, half the HP left (never below 1, so it takes a
- * use per halving), Psywave's share of the level (1 to 1.5x on the Game Boy, 0.5 to 1.5x after), Endeavor's cut to the
- * user's HP (never a KO), and a one-hit KO (the whole HP, or nothing against a higher level). A type immunity still
+ * The moves the formula doesn't give: a set amount, the user's level, half the HP left (never below 1), Psywave's share
+ * of the level (1 to 1.5x on the Game Boy, 0.5 to 1.5x after), Endeavor's cut to the user's HP. A type immunity still
  * stops them.
  */
-private fun fixedRange(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect): DamageRange? {
-    val immune = (mv.vs.firstOrNull()?.pct ?: chartPct(mv, defender)) == 0
-    if (immune) return DamageRange(0, 0, false, effect = fx)
+private fun fixedDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect): UseDamage {
+    if ((mv.vs.firstOrNull()?.pct ?: chartPct(mv, defender)) == 0) return UseDamage(0, 0)
     val level = attacker.level.toLong()
     val hp = defender.hp.toLong()
     return when (fx.fixed) {
-        FixedDamage.AMOUNT -> rangeOf(fx.amount.toLong(), fx.amount.toLong(), defender, fx)
-        FixedDamage.LEVEL -> rangeOf(level, level, defender, fx)
-        FixedDamage.PSYWAVE -> if (battleGeneration <= 2) rangeOf(1, (level * 3 / 2 - 1).coerceAtLeast(1), defender, fx)
-            else rangeOf((level / 2).coerceAtLeast(1), level * 3 / 2, defender, fx)
-        FixedDamage.ENDEAVOR -> {
-            val cut = (hp - attacker.hp).coerceAtLeast(0)
-            rangeOf(cut, cut, defender, fx, cantKo = true)
-        }
-        FixedDamage.HALF_HP -> {
-            if (hp <= 0) return DamageRange(0, 0, false, effect = fx)
-            val cut = (hp / 2).coerceAtLeast(1)
-            // Halving again and again: a use per halving until 1 HP is left, then that last one.
-            var left = hp
-            var uses = 0
-            while (left > 0) { left -= (left / 2).coerceAtLeast(1); uses++ }
-            val max = defender.maxHp.toLong()
-            DamageRange((cut * 100 / max).toInt(), ((cut * 100 + max - 1) / max).toInt(), knocksOut = hp == 1L,
-                hitsMin = uses, hitsMax = uses, effect = fx)
-        }
-        null -> {
-            // A one-hit KO: the whole HP, or nothing when the user is the lower level.
-            if (fx.ohko && attacker.level < defender.level) return DamageRange(0, 0, false, effect = fx)
-            DamageRange(100, 100, knocksOut = false, mayKnockOut = hp > 0, hitsMin = 1, hitsMax = Int.MAX_VALUE, effect = fx)
-        }
+        FixedDamage.AMOUNT -> UseDamage(fx.amount.toLong(), fx.amount.toLong())
+        FixedDamage.LEVEL -> UseDamage(level, level)
+        FixedDamage.PSYWAVE -> if (battleGeneration <= 2) UseDamage(1, (level * 3 / 2 - 1).coerceAtLeast(1))
+            else UseDamage((level / 2).coerceAtLeast(1), level * 3 / 2)
+        FixedDamage.ENDEAVOR -> (hp - attacker.hp).coerceAtLeast(0).let { UseDamage(it, it) }
+        FixedDamage.HALF_HP -> if (hp <= 0) UseDamage(0, 0) else (hp / 2).coerceAtLeast(1).let { UseDamage(it, it) }
+        null -> UseDamage(0, 0)
     }
+}
+
+/** A one-hit KO: the whole HP left, or nothing when the user is the lower level (or the type can't touch it). */
+private fun ohkoRange(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect): DamageRange {
+    if (attacker.level < defender.level || (mv.vs.firstOrNull()?.pct ?: chartPct(mv, defender)) == 0)
+        return DamageRange(0, 0, false, effect = fx)
+    return DamageRange(100, 100, knocksOut = false, mayKnockOut = defender.hp > 0, hitsMin = 1, hitsMax = Int.MAX_VALUE, effect = fx)
+}
+
+/** [user] after a use of a move that lowers its own stats (Overheat, Superpower). */
+internal fun afterUse(user: MonView, fx: MoveEffect?): MonView {
+    if (fx == null || fx.selfDropStat < 0) return user
+    val stages = (user.statStages ?: List(5) { 0 }).toMutableList()
+    while (stages.size < 5) stages += 0
+    stages[fx.selfDropStat] = (stages[fx.selfDropStat] - fx.selfDropBy).coerceAtLeast(-6)
+    if (fx.selfDropStat2 >= 0) stages[fx.selfDropStat2] = (stages[fx.selfDropStat2] - fx.selfDropBy).coerceAtLeast(-6)
+    return user.copy(statStages = stages)
 }
 
 /** [mv]'s matchup on [defender] by the running game's chart (percent; 100 for a typeless move): for a move whose
