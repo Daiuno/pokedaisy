@@ -125,6 +125,10 @@ data class NativeConfig(
     val guideTables: GuideTables? = null,
     // Where the ROM keeps the item descriptions the ITEMS tab shows (RomItemText.kt); null = none.
     val itemDescs: ItemDescTable? = null,
+    // gMovesInfo of a pokeemerald-expansion game (MoveSplit.kt): its entry 0 and stride, for each move's physical /
+    // special / status category; 0 = none (the moves split by type, or not known).
+    val movesInfoBase: Long = 0L,
+    val movesInfoStride: Int = 0,
     // The species whose icon is the egg's, for games where an egg keeps its own
     // species in the struct (gSpeciesInfo's unnamed entry at the end: SoulGold
     // 1578, Lazarus 1561); 0 = none found (the egg's species icon then).

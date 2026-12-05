@@ -48,6 +48,9 @@
 # (*Hns.kt, scripts/gen_expansion_tables.py). Touch battle input: not derived.
 [config.heart_and_soul]
 base = 'emerald'
+# gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
+movesInfoBase = 0x087B5C68
+movesInfoStride = 0x44
 # gItemsInfo: 0x2C-byte entries, the description pointer 8 bytes before the name's.
 itemDescs = { base = 0x0878EFD4, stride = 0x2C, descOff = -8 }
 playerParty = 0x02034764

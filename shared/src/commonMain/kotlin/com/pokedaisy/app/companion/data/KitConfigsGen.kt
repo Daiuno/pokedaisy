@@ -147,6 +147,8 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         pokedex = t.record("pokedex", b.pokedex, true, ::kitRefNativeConfigPokedex) { node, base, current -> kitBuildPokedexTables(node, base?.let { kitBasePokedexTables(it) } ?: current) },
         guideTables = t.record("guideTables", b.guideTables, true, ::kitRefNativeConfigGuideTables) { node, base, current -> kitBuildGuideTables(node, base?.let { kitBaseGuideTables(it) } ?: current) },
         itemDescs = t.itemDescsOrNull("itemDescs", b.itemDescs, null),
+        movesInfoBase = t.long("movesInfoBase", b.movesInfoBase, null),
+        movesInfoStride = t.int("movesInfoStride", b.movesInfoStride, null),
         eggSpecies = t.int("eggSpecies", b.eggSpecies, ::kitRefNativeConfigEggSpecies),
         partyMenu = t.long("partyMenu", b.partyMenu, null),
         wildGate = t.long("wildGate", b.wildGate, null),
@@ -901,6 +903,8 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "pokedex" -> c.pokedex
     "guideTables" -> c.guideTables
     "itemDescs" -> c.itemDescs
+    "movesInfoBase" -> c.movesInfoBase
+    "movesInfoStride" -> c.movesInfoStride
     "eggSpecies" -> c.eggSpecies
     "partyMenu" -> c.partyMenu
     "wildGate" -> c.wildGate

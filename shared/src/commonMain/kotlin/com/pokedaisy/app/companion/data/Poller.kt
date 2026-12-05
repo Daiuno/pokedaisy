@@ -23,6 +23,7 @@ class TelemetrySampler {
         resetNativeBagCache()
         RomItemText.use(null)
         RomMissionText.clear()
+        MoveSplit.use(null)
     }
 
     private var kind: GameKind? = null
@@ -204,6 +205,7 @@ class TelemetrySampler {
         kitText = kit.names?.let { n -> runCatching { KitText.read(reader, n) }.getOrNull() }
         registry.active = kit
         itemTextChosen = false
+        moveSplitChosen = false
         resetNativeBagCache()
         return true
     }
@@ -225,6 +227,7 @@ class TelemetrySampler {
         unsupportedHackLabel = null
         beMatch = m
         itemTextChosen = false
+        moveSplitChosen = false
     }
 
     /** Back to NOT SUPPORTED (WHICH GAME IS THIS? on the companion). */
@@ -239,6 +242,7 @@ class TelemetrySampler {
         beDoubt = false
         beSuggest = null
         itemTextChosen = false
+        moveSplitChosen = false
         resetNativeBagCache()
     }
 
@@ -472,6 +476,13 @@ class TelemetrySampler {
                     .also { localizedSoulGoldMoves = it }
             } else null
 
+            // An expansion game's moves split by category (its gMovesInfo), checked against the move table chosen above.
+            if (kind != null && !moveSplitChosen) {
+                moveSplitChosen = true
+                val cfg = nativeCfg
+                MoveSplit.use(cfg?.let { MoveSplit.read(reader, it.movesInfoBase, it.movesInfoStride, activeMoveData) })
+            }
+
             val telemetry = when (kind) {
                 // English Unbound leaves nativeCfg null (see detect()); its French translation sets its own.
                 GameKind.UNBOUND -> readNativeTelemetry(reader, nativeCfg ?: unboundCfg, moveWatch)
@@ -507,6 +518,7 @@ class TelemetrySampler {
     }
 
     private var itemTextChosen = false
+    private var moveSplitChosen = false
 
     /** Where the detected game's item descriptions are ([RomItemText]): its config's
      * table when the ROM has it there, else the vanilla table found by its shape. */
