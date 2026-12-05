@@ -34,21 +34,21 @@ fun battleSpeed(mon: MonView): Long? {
 /**
  * Which of [attacker]'s moves is the best hit on [defender] (the BEST tag): the one that faints it in the fewest hits at
  * the lowest roll, then at the highest, then the surer one (accuracy, where the game's move data is known), then the
- * bigger lowest roll. Only damaging moves with PP and a [damageRange]; a move that faints its user (EXPLOSION's effect)
- * is never picked. Null unless at least two moves could be: with one, there's no choice to make.
+ * bigger lowest roll, counted in turns (a charging move takes two a use). Only damaging moves with PP and a
+ * [damageRange] that can be raced with ([DamageRange.racing]): a move that faints its user, a one-hit KO's gamble or
+ * Endeavor is never picked. Null unless at least two moves could be: with one, there's no choice to make.
  */
 fun bestMoveIndex(attacker: MonView, defender: MonView): Int? {
     val picks = attacker.moves.withIndex().mapNotNull { (i, mv) ->
         if (mv.pp <= 0) return@mapNotNull null
         val stats = moveStats(mv.id)
-        if (stats?.effect == "EXPLOSION") return@mapNotNull null
-        val d = damageRange(attacker, defender, mv)?.takeIf { it.maxPct > 0 } ?: return@mapNotNull null
+        val d = damageRange(attacker, defender, mv)?.takeIf { it.maxPct > 0 && it.racing } ?: return@mapNotNull null
         val accuracy = stats?.accuracy?.takeIf { it > 0 } ?: 100
         Pick(i, d, accuracy)
     }
     if (picks.size < 2) return null
     return picks.sortedWith(
-        compareBy<Pick> { it.d.hitsMax }.thenBy { it.d.hitsMin }.thenByDescending { it.accuracy }.thenByDescending { it.d.minPct },
+        compareBy<Pick> { it.d.turnsMax }.thenBy { it.d.turnsMin }.thenByDescending { it.accuracy }.thenByDescending { it.d.minPct },
     ).first().index
 }
 
@@ -94,14 +94,17 @@ fun moveWhatIf(you: MonView, foe: MonView, move: MoveView, speedKnown: Boolean =
     val dealt = damageRange(you, foe, move)
     val mine = moveStats(move.id)?.priority ?: 0
     val order = if (speedKnown) turnOrder(you, foe) else null
-    val ko = dealt?.knocksOut == true
+    // A charging move does nothing on its first turn: never a KO before the foe moves.
+    val ko = (dealt?.effect?.charge ?: 0) == 0 && dealt?.knocksOut == true
     fun firstOver(priority: Int) = mine > priority || (mine == priority && order == TurnOrder.YOU_FIRST)
     val replies = foe.moves.filter { it.pp != 0 }
     val back = hardestHit(foe, you) ?: return dealt?.let {
         // The foe's moves unread: first by priority over a plain move's 0.
         val first = if (replies.isEmpty()) firstOver(0) else replies.all { r -> firstOver(moveStats(r.id)?.priority ?: 0) }
-        WhatIf(null, null, it, if (first && ko) TurnOutcome.KO_FIRST else null)
+        WhatIf(null, null, it, if (it.effect?.selfFaint == true) TurnOutcome.FAINT else if (first && ko) TurnOutcome.KO_FIRST else null)
     }
+    // A move that faints its user ends your side of the turn whatever it does to the foe.
+    if (dealt?.effect?.selfFaint == true) return WhatIf(back.second, back.first.name, dealt, TurnOutcome.FAINT)
     // Each reply on its own: its priority against yours, its own damage (a status move's none).
     val outcome = replies.maxOfOrNull { r ->
         if (ko && firstOver(moveStats(r.id)?.priority ?: 0)) TurnOutcome.KO_FIRST
@@ -122,7 +125,7 @@ fun switchWhatIf(mate: MonView, foe: MonView): WhatIf? {
     val attacker = inBattle.copy(moves = moves)
     val pick = bestMoveIndex(attacker, foe)?.let { moves[it] }
     val dealt = (pick?.let { damageRange(attacker, foe, it) }
-        ?: moves.mapNotNull { damageRange(attacker, foe, it) }.maxByOrNull { it.maxPct })
+        ?: moves.mapNotNull { damageRange(attacker, foe, it)?.takeIf { d -> d.racing } }.maxByOrNull { it.maxPct })
     if (back == null && dealt == null) return null
     return WhatIf(back?.second, back?.first?.name, dealt, back?.second?.let(::outcomeOf))
 }
@@ -152,21 +155,40 @@ fun bestPick(mon: MonView, foe: MonView): Pair<MoveView, DamageRange>? {
     return damageRange(aimed, foe, mv)?.let { mv to it }
 }
 
-/** [attacker]'s move that does the most to [defender] at the highest roll, with its range (the coach's threat line: the
- *  foe's hardest hit on you; pass the foe through Spoilers first, hidden moves aren't counted). Null when the moves or
- *  the stats weren't read. */
+/** [attacker]'s move that does the most to [defender] at the highest roll this turn, with its range: a move that faints
+ *  its user counts here (it lands this turn). For the race over several turns, [raceThreat]. The coach's threat line
+ *  (the foe's hardest hit on you): pass the foe through Spoilers first, hidden moves aren't counted. */
 fun hardestHit(attacker: MonView, defender: MonView): Pair<MoveView, DamageRange>? =
     attacker.moves.filter { it.pp != 0 }.mapNotNull { mv ->
         val aimed = against(mv, defender)
         damageRange(attacker, defender, aimed)?.let { aimed to it }
     }.maxByOrNull { it.second.maxPct }
 
+/**
+ * The foe's best move in a race over turns: the fewest turns to faint you at the highest rolls ([turns]; [turnsMax] at
+ * the lowest), then the biggest hit. A move that faints its user counts only where it can knock you out in one go
+ * (else it spends the foe for a dent); a one-hit KO's gamble and Endeavor don't race.
+ */
+internal class RaceThreat(val move: MoveView, val range: DamageRange, val turns: Int, val turnsMax: Int, val uses: Int)
+
+internal fun raceThreat(attacker: MonView, defender: MonView): RaceThreat? =
+    attacker.moves.filter { it.pp != 0 }.mapNotNull { mv ->
+        val aimed = against(mv, defender)
+        val d = damageRange(attacker, defender, aimed)?.takeIf { it.maxPct > 0 } ?: return@mapNotNull null
+        when {
+            d.racing -> RaceThreat(aimed, d, d.turnsMin, d.turnsMax, d.hitsMin)
+            d.effect?.selfFaint == true && d.knocksOut -> RaceThreat(aimed, d, 1, 1, 1)
+            d.effect?.selfFaint == true && d.mayKnockOut -> RaceThreat(aimed, d, 1, Int.MAX_VALUE, 1)
+            else -> null
+        }
+    }.minWithOrNull(compareBy<RaceThreat> { it.turns }.thenByDescending { it.range.maxPct })
+
 /** [mv] with its matchup against [defender] ([MoveView.vs]), worked out by the running game's chart. */
 internal fun against(mv: MoveView, defender: MonView): MoveView {
-    if (mv.power <= 1) return mv
-    val atk = typeIdOf(mv.type).takeIf { it != TYPE_NONE } ?: return mv
-    val d = defender.types.map(::typeIdOf)
-    val pct = moveMultiplierPct(mv.name, atk, d.getOrElse(0) { TYPE_NONE }, d.getOrElse(1) { TYPE_NONE }, d.getOrElse(2) { TYPE_NONE })
+    val fx = moveEffect(mv)
+    if (mv.power <= 1 && fx?.fixed == null && fx?.ohko != true) return mv
+    if (typeIdOf(mv.type) == TYPE_NONE) return mv
+    val pct = chartPct(mv, defender)
     return mv.copy(vs = listOf(MoveVsFoe(defender.name, formatMultiplier(pct), pct)))
 }
 
@@ -204,15 +226,15 @@ fun switchRank(mate: MonView, foe: MonView, staying: Boolean = false): SwitchRan
     val battler = asBattler(mate) ?: return null
     val dealt = bestPick(battler, foe)?.second
         // One damaging move: no choice, but only a move it can still use (a move out of PP can't win a race).
-        ?: battler.moves.filter { it.pp != 0 }.mapNotNull { damageRange(battler, foe, against(it, foe)) }.maxByOrNull { it.maxPct }
+        ?: battler.moves.filter { it.pp != 0 }.mapNotNull { damageRange(battler, foe, against(it, foe))?.takeIf { d -> d.racing } }.maxByOrNull { it.maxPct }
         ?: return null
     if (dealt.maxPct <= 0 || dealt.hitsMax <= 0) return null
-    // Hits to win at the lowest rolls: the safe count.
-    val hits = dealt.hitsMax
-    val back = hardestHit(foe, battler)?.second?.takeIf { it.maxPct > 0 }
+    // Turns to win at the lowest rolls: the safe count (a charging move's turns too).
+    val hits = dealt.turnsMax
+    val back = raceThreat(foe, battler)?.takeIf { it.range.maxPct > 0 }
         ?: return SwitchRank(2, 0, hits, dealt.maxPct)
-    // Its hits on the newcomer at the highest rolls, one of them spent as it comes in (none for the one staying in).
-    val left = if (staying) back.hitsMin else back.hitsMin - 1
+    // Its turns on the newcomer at the highest rolls, one of them spent as it comes in (none for the one staying in).
+    val left = if (staying) back.turns else back.turns - 1
     if (left <= 0) return SwitchRank(0, left, hits, dealt.maxPct)
     val first = when (turnOrder(battler, foe)) {
         TurnOrder.YOU_FIRST -> true
@@ -258,15 +280,12 @@ data class CoachPlan(val moveIndex: Int, val move: String, val hits: Int, val fo
 fun coachPlan(you: MonView, foe: MonView): CoachPlan? {
     // The BEST move, or the only damaging one with PP (no choice to make, but the race still says who wins).
     val i = bestMoveIndex(you, foe)
-        // (A move that faints its user is never the plan, whatever else is left: as BEST, it's out.)
-        ?: you.moves.indices.singleOrNull {
-            you.moves[it].pp > 0 && moveStats(you.moves[it].id)?.effect != "EXPLOSION" && (damageRange(you, foe, you.moves[it])?.maxPct ?: 0) > 0
-        }
+        ?: you.moves.indices.singleOrNull { you.moves[it].pp > 0 && damageRange(you, foe, you.moves[it])?.let { d -> d.racing && d.maxPct > 0 } == true }
         ?: return null
     val mv = you.moves[i]
     val d = damageRange(you, foe, mv) ?: return null
     // Past a few hits, heals and switches change it: no plan.
-    if (d.hitsMax <= 0 || d.hitsMax > COACH_MAX_HITS) return null
+    if (d.hitsMax <= 0 || d.turnsMax > COACH_MAX_HITS) return null
     val order = turnOrder(you, foe)
     val mine = moveStats(mv.id)?.priority ?: 0
     val theirs = foe.moves.filter { it.pp != 0 }.maxOfOrNull { moveStats(it.id)?.priority ?: 0 } ?: 0
@@ -276,16 +295,19 @@ fun coachPlan(you: MonView, foe: MonView): CoachPlan? {
         order == TurnOrder.TIE -> null
         else -> order == TurnOrder.YOU_FIRST
     }
-    if (d.knocksOut && first == true) return CoachPlan(i, mv.name, 1, null, true, CoachVerdict.KO_NOW)
-    val back = hardestHit(foe, you)?.second?.takeIf { it.maxPct > 0 }
+    val charging = (d.effect?.charge ?: 0) > 0
+    if (d.knocksOut && first == true && !charging) return CoachPlan(i, mv.name, 1, null, true, CoachVerdict.KO_NOW)
+    val back = raceThreat(foe, you)?.takeIf { it.range.maxPct > 0 }
         ?: return CoachPlan(i, mv.name, d.hitsMax, null, first, CoachVerdict.UNKNOWN)
-    // Your worst case against its best, then the other way round.
+    // Your worst case against its best, then the other way round, in turns (a charging move's first turn hits nothing).
+    val yours = d.turnsMax
+    val its = back.turns
     val verdict = when {
-        d.hitsMax < back.hitsMin || (d.hitsMax == back.hitsMin && first == true) -> CoachVerdict.WINS
-        back.hitsMax < d.hitsMin || (back.hitsMax == d.hitsMin && first == false) -> CoachVerdict.LOSES
+        yours < its || (yours == its && first == true) -> CoachVerdict.WINS
+        back.turnsMax < d.turnsMin || (back.turnsMax == d.turnsMin && first == false) -> CoachVerdict.LOSES
         else -> CoachVerdict.CLOSE
     }
-    return CoachPlan(i, mv.name, d.hitsMax, back.hitsMin, first, verdict)
+    return CoachPlan(i, mv.name, d.hitsMax, back.uses, first, verdict)
 }
 
 /** The most hits the coach plans for. */

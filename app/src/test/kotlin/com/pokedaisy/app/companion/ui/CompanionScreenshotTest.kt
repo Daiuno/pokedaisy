@@ -776,6 +776,8 @@ open class CompanionScreenshotTest {
 
     /** ONE-TAP MOVES with BATTLE HINTS: the battle numbers' strip, each move's turn result and the switch-in on POKéMON. */
     @Test fun battleOneTap() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, oneTap = true)
+    @Test fun battleOneTapEffects() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, oneTap = true, effects = true)
+    @Test fun battleGen5OneTapEffects() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, oneTap = true, effects = true)
     @Test fun battleOneTapSpoilers() = hidingSpoilers { battleOneTap() }
     /** Nearly fainted and slower: the coach says switch and POKéMON carries the better switch-in. */
     @Test fun battleOneTapSwitch() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, oneTap = true, activeHp = 2)
@@ -791,10 +793,16 @@ open class CompanionScreenshotTest {
     @Test fun battleGen5CoachMenu() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, coach = true)
     @Test fun battleGen5CoachFight() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, coach = true)
 
-    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5, previewHeld: Int? = null, undo: Int = 0, oneTap: Boolean = false, activeHp: Int? = null, coach: Boolean = oneTap) = paparazzi.snapshot {
+    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5, previewHeld: Int? = null, undo: Int = 0, oneTap: Boolean = false, activeHp: Int? = null, effects: Boolean = false, coach: Boolean = oneTap) = paparazzi.snapshot {
         AppTheme {
             // A losing race: the bench's stats read, so a switch-in can be ranked.
             val party = SampleCompanion.snapshot.party.let { p ->
+                // Moves with effects the numbers count: one that faints its user, fixed damage, two hits, a charge.
+                if (!effects) p else p.mapIndexed { i, m -> if (i != 0) m else m.copy(moves = listOf(
+                    MoveView("Selfdestruct", "Normal", 5, 200, id = 120), MoveView("Seismic Toss", "Fighting", 20, 1, id = 69),
+                    MoveView("Double Kick", "Fighting", 30, 30, id = 24), MoveView("SolarBeam", "Grass", 10, 120, id = 76),
+                )) }
+            }.let { p ->
                 if (activeHp == null) p
                 else p + p[0].copy(personality = 42, level = p[0].level + 4, hp = p[0].maxHp, battleStats = null, stats = p[0].stats?.copy(stats = listOf(60, 60, 60, 70, 60, 60)))
             }
