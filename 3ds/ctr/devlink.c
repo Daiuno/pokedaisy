@@ -10,6 +10,7 @@
 
 #include <arpa/inet.h>
 #include <dirent.h>
+#include <strings.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <malloc.h>
@@ -236,8 +237,23 @@ static bool dev_path(const char* name, char* out, size_t size) {
     return true;
 }
 
+// "sd/...": the SD card's root, for setting up other homebrew (TWiLight Menu++'s _nds, BOOT.NDS). Never the system's
+// folders (Nintendo 3DS, luma) nor boot.firm, never "..".
+static bool sd_path(const char* name, char* out, size_t size) {
+    if (strncmp(name, "sd/", 3) || strstr(name, "..")) return false;
+    const char* rest = name + 3;
+    if (!strncasecmp(rest, "Nintendo 3DS", 12) || !strncasecmp(rest, "luma", 4) || !strncasecmp(rest, "boot.firm", 9)) return false;
+    snprintf(out, size, "sdmc:/%s", rest);
+    return true;
+}
+
 // For `get` and `ls` only: "dumps" is Luma's crash dumps, to read back a crash.
 static bool read_path(const char* name, char* out, size_t size) {
+    if (!strcmp(name, "sd")) {
+        snprintf(out, size, "sdmc:/");
+        return true;
+    }
+    if (sd_path(name, out, size)) return true;
     if (!strncmp(name, "dumps", 5) && !strstr(name, "..")) {
         snprintf(out, size, "sdmc:/luma/dumps/arm11%s", name + 5);
         return true;
@@ -264,7 +280,7 @@ static void make_parents(const char* path) {
 static bool cmd_put(int fd, const char* name, size_t size) {
     char path[320], temp[330];
     // "release/...": a game or save copied into the released app's folder for testing a CIA (never "self" there).
-    bool release = !strncmp(name, "release/", 8);
+    bool release = !strncmp(name, "release/", 8) || !strncmp(name, "sd/", 3);
     if (!(release ? read_path(name, path, sizeof(path)) : dev_path(name, path, sizeof(path))))
         return reply_error(fd, "outside the dev folder");
     snprintf(temp, sizeof(temp), "%s.part", path);
@@ -325,6 +341,48 @@ static bool cmd_ls(int fd, const char* name) {
     while ((e = readdir(d)) && n + 300 < sizeof(list)) n += (size_t) snprintf(list + n, 300, "%s\n", e->d_name);
     closedir(d);
     return reply(fd, list, n);
+}
+
+// Installs a CIA from the SD card (a path as `get` takes it) to the SD's titles, as FBI does: AM's install handle
+// written in chunks, then finished (a failure cancels it).
+static bool cmd_cia(int fd, const char* name) {
+    char path[320];
+    if (!read_path(name, path, sizeof(path))) return reply_error(fd, "outside the dev folder");
+    FILE* f = fopen(path, "rb");
+    if (!f) return reply_error(fd, "no such file");
+    if (R_FAILED(amInit())) {
+        fclose(f);
+        return reply_error(fd, "no AM service");
+    }
+    // Where it goes, as FBI decides: a DSiWare title (its ID's high word has bit 15, 00048004...) to NAND, else the SD.
+    FS_MediaType media = MEDIATYPE_SD;
+    Handle file = 0;
+    AM_TitleEntry entry;
+    if (R_SUCCEEDED(FSUSER_OpenFileDirectly(&file, ARCHIVE_SDMC, fsMakePath(PATH_EMPTY, ""), fsMakePath(PATH_ASCII, path + 5), FS_OPEN_READ, 0))) {
+        if (R_SUCCEEDED(AM_GetCiaFileInfo(MEDIATYPE_SD, &entry, file)) && (entry.titleID >> 32 & 0x8000)) media = MEDIATYPE_NAND;
+        FSFILE_Close(file);
+    }
+    Handle cia = 0;
+    Result r = AM_StartCiaInstall(media, &cia);
+    static char chunk[0x8000];
+    u64 off = 0;
+    size_t got;
+    while (R_SUCCEEDED(r) && (got = fread(chunk, 1, sizeof(chunk), f)) > 0) {
+        u32 wrote = 0;
+        r = FSFILE_Write(cia, &wrote, off, chunk, (u32) got, 0);
+        if (R_SUCCEEDED(r) && wrote != got) r = -1;
+        off += got;
+    }
+    fclose(f);
+    if (R_SUCCEEDED(r)) r = AM_FinishCiaInstall(cia);
+    else if (cia) AM_CancelCIAInstall(cia);
+    amExit();
+    char text[64];
+    int n = snprintf(text, sizeof(text), "%s %08lX, %llu bytes, to %s", R_SUCCEEDED(r) ? "installed" : "failed", (unsigned long) r,
+                     (unsigned long long) off, media == MEDIATYPE_NAND ? "NAND" : "SD");
+    if (R_FAILED(r)) return reply_error(fd, text);
+    text[n++] = '\n';
+    return reply(fd, text, (size_t) n);
 }
 
 static bool cmd_shot(int fd) {
@@ -453,6 +511,7 @@ static bool serve(int fd, char* line) {
     }
     if (sscanf(line, "put %u %255[^\n]", &a, name) == 2) return cmd_put(fd, name, a);
     if (sscanf(line, "get %255[^\n]", name) == 1) return cmd_get(fd, name);
+    if (sscanf(line, "cia %255[^\n]", name) == 1) return cmd_cia(fd, name);
     if (sscanf(line, "ls %255[^\n]", name) == 1) return cmd_ls(fd, name);
     if (!strcmp(line, "ls")) return cmd_ls(fd, "");
     if (sscanf(line, "rm %255[^\n]", name) == 1) {

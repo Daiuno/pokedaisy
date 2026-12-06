@@ -423,7 +423,9 @@ talks to: `find`, `ping`, `stat`, `log`, `put` / `push` / `get` / `ls` / `rm` (o
 `press`, `tap`, `drag`, `shot`, `leave`, `restart`, `launch`. Start it once from the Homebrew Launcher (press Y
 there for its netloader and send it with `3dslink`, or copy it to `sdmc:/3ds/`), then `tools/pdlink.py find`. Its port
 17491 can take a while to open after Y, so retry `3dslink -a IP`. `push` puts the build in `sdmc:/3ds/` too, and games go
-in `roms/` (a new one shows after `restart`). Never in a release build.
+in `roms/` (a new one shows after `restart`). `sd/...` reaches the SD card's root for setting up other homebrew (never its
+`Nintendo 3DS` / `luma` folders or `boot.firm`), and `cia` installs a CIA already on the card the way FBI does (a DSiWare
+title to NAND): TWiLight Menu++ for the DS games was put on that way. Never in a release build.
 
 ## The simulator
 
@@ -518,7 +520,8 @@ library keys as `@nds/<file>`) but never run in the port: **PLAY** hands the car
   there) to `sdmc:/pokedaisy/twl_autorun_restore.txt` before the ini changes (an earlier launch's file is kept), writes the
   ini as `settings.ini.new`, reads it back and renames it over, then jumps to TWiLight Menu++'s title
   (`APT_DoApplicationJump`, else `NS_RebootToTitle`). `twl_restore` puts all four back (a key PLAY added is taken out)
-  when PokeDaisy next starts. Quitting the game from nds-bootstrap's in-game menu (L + Down + SELECT) goes to the HOME
+  when PokeDaisy next starts. The save TWiLight Menu++ will use is copied into `pokedaisy-backups/` first (newest 10), as
+  every GBA start does. Quitting the game from nds-bootstrap's in-game menu (L + Down + SELECT) goes to the HOME
   Menu; PLAY keeps the game in `sdmc:/pokedaisy/twl_return.txt`, so PokeDaisy's next start opens its page with the save
   read again. A failure is a notice on the library's top screen (translated through `pd_tr`, lines in
   `tools/tr_3ds.txt`).

@@ -1605,25 +1605,34 @@ static void lib_cache_changed(void* ctx) {
     cacheDirty = true;
 }
 
-// TWiLight Menu++'s save for a DS game: <rom folder>/saves/<name>.sav, else beside the ROM.
-static long lib_read_ds_save(void* ctx, const char* file, uint8_t* buf, long max) {
-    (void) ctx;
-    char rom[512], path[560];
+// TWiLight Menu++'s save for a DS game: <rom folder>/saves/<name>.sav, else beside the ROM. The path of the one there,
+// and the game's name (for its backups); false when it has none yet.
+static bool ds_save_path(const char* file, char* path, size_t pathLen, char* base, size_t baseLen) {
+    char rom[512];
     rom_path(file, rom, sizeof rom);
     char* slash = strrchr(rom, '/');
     char* dot = strrchr(rom, '.');
-    if (!slash || !dot || dot < slash) return -1;
+    if (!slash || !dot || dot < slash) return false;
     *dot = 0;
+    if (base) snprintf(base, baseLen, "%s", slash + 1);
     for (int i = 0; i < 2; i++) {
-        if (i == 0) snprintf(path, sizeof path, "%.*s/saves/%s.sav", (int) (slash - rom), rom, slash + 1);
-        else snprintf(path, sizeof path, "%s.sav", rom);
-        FILE* f = fopen(path, "rb");
-        if (!f) continue;
-        long n = (long) fread(buf, 1, (size_t) max, f);
-        fclose(f);
-        return n;
+        if (i == 0) snprintf(path, pathLen, "%.*s/saves/%s.sav", (int) (slash - rom), rom, slash + 1);
+        else snprintf(path, pathLen, "%s.sav", rom);
+        struct stat st;
+        if (!stat(path, &st) && S_ISREG(st.st_mode)) return true;
     }
-    return -1;
+    return false;
+}
+
+static long lib_read_ds_save(void* ctx, const char* file, uint8_t* buf, long max) {
+    (void) ctx;
+    char path[560];
+    if (!ds_save_path(file, path, sizeof path, NULL, 0)) return -1;
+    FILE* f = fopen(path, "rb");
+    if (!f) return -1;
+    long n = (long) fread(buf, 1, (size_t) max, f);
+    fclose(f);
+    return n;
 }
 
 static void write_cache(void) {
@@ -1739,6 +1748,9 @@ static bool pick_rom(char* out, size_t outLen) {
             char dsPath[512];
             rom_path(library.games[library.picked].file, dsPath, sizeof dsPath);
             twl_remember(library.games[library.picked].file); // before the jump: the app closes with it
+            // Save files are sacred: TWiLight Menu++ is handed the save as it is, a copy kept first (as every start does).
+            char dsSave[560], dsBase[256];
+            if (ds_save_path(library.games[library.picked].file, dsSave, sizeof dsSave, dsBase, sizeof dsBase)) backup_save(dsBase, dsSave);
             if (twl_launch(dsPath, library.notice, sizeof library.notice)) {
                 pd_library_played(&library, library.picked, (uint32_t) time(NULL));
                 write_cache();
