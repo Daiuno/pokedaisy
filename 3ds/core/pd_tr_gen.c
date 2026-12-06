@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[985] = {
+const struct pd_tr_entry pd_tr_table[989] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -114,6 +114,7 @@ const struct pd_tr_entry pd_tr_table[985] = {
     { "BATTLE FOCUS", { "BATTLE FOCUS", "COMBAT CIBLÉ", "KAMPFFOKUS", "FOCUS LOTTA", "FOCO COMBATE", "FOCO NA BATALHA", "FOCO NA BATALHA" } },
     { "BATTLE HINTS", { "BATTLE HINTS", "CONSEILS COMBAT", "KAMPFTIPPS", "CONSIGLI LOTTA", "PISTAS COMBATE", "DICAS DE BATALHA", "DICAS DE BATALHA" } },
     { "BATTLE INFO", { "BATTLE INFO", "INFOS COMBAT", "KAMPFINFOS", "INFO LOTTA", "INFO COMBATE", "INFO BATALHA", "INFO BATALHA" } },
+    { "BATTLE ITEMS", { "BATTLE ITEMS", "OBJETS COMBAT", "KAMPFITEMS", "STRUM. LOTTA", "OBJ. BATALLA", "ITENS BATALHA", "ITENS BATALHA" } },
     { "BATTLE SPEED", { "BATTLE SPEED", "VITESSE COMBAT", "KAMPFTEMPO", "VELOCITÀ LOTTA", "VEL. COMBATE", "VEL. BATALHA", "VEL. BATALHA" } },
     { "BATTLE STYLE", { "BATTLE STYLE", "STYLE DE COMBAT", "KAMPFSTIL", "STILE LOTTA", "ESTILO DE COMBATE", "ESTILO DE BATALHA", "ESTILO DE BATALHA" } },
     { "BATTLE VIEW", { "BATTLE VIEW", "VUE COMBAT", "KAMPFANSICHT", "VISTA LOTTA", "VISTA COMBATE", "VISTA BATALHA", "VISTA BATALHA" } },
@@ -390,6 +391,7 @@ const struct pd_tr_entry pd_tr_table[985] = {
     { "Key items come from the story. The event tickets are on TRAINER.", { "Key items come from the story. The event tickets are on TRAINER.", "Les objets rares viennent de l'histoire. Les tickets d'événement sont dans DRESSEUR.", "Basis-Items kommen aus der Geschichte. Die Event-Tickets stehen unter TRAINER.", "Gli strumenti base vengono dalla storia. I biglietti evento sono in ALLENATORE.", "Los objetos clave vienen de la historia. Los billetes de evento están en ENTRENADOR.", "Itens-chave vêm da história. Os bilhetes de evento estão em TREINADOR.", "Os itens-chave vêm da história. Os bilhetes de evento estão em TREINADOR." } },
     { "Key items come from the story: they aren't", { "Key items come from the story: they aren't", "Les objets rares viennent de l'histoire :", "Basis-Items kommen aus der Geschichte:", "Gli strumenti base vengono dalla storia:", "Los objetos clave vienen de la historia:", "Itens-chave vêm da história:", "Os itens-chave vêm da história:" } },
     { "Key items stay: the story needs them.", { "Key items stay: the story needs them.", "Les objets rares restent : l'histoire en a besoin.", "Basis-Items bleiben: die Geschichte braucht sie.", "Gli strumenti base restano: servono alla storia.", "Los objetos clave se quedan: la historia los necesita.", "Itens-chave ficam: a história precisa deles.", "Os itens-chave ficam: a história precisa deles." } },
+    { "L R: POCKETS   SELECT: TABS   B: BACK", { "L R: POCKETS   SELECT: TABS   B: BACK", "L R : POCHES   SELECT : ONGLETS   B : RETOUR", "L R: TASCHEN   SELECT: REITER   B: ZURÜCK", "L R: TASCHE   SELECT: SCHEDE   B: INDIETRO", "L R: BOLSILLOS   SELECT: PESTAÑAS   B: ATRÁS", "L R: BOLSOS   SELECT: ABAS   B: VOLTAR", "L R: BOLSOS   SELECT: SEPARADORES   B: VOLTAR" } },
     { "L R: VIEWS   SELECT: PAGES   START: CLOSE", { "L R: VIEWS   SELECT: PAGES   START: CLOSE", "L R : VUES   SELECT : PAGES   START : FERMER", "L R: ANSICHTEN   SELECT: SEITEN   START: BEENDEN", "L R: VISTE   SELECT: PAGINE   START: CHIUDI", "L R: VISTAS   SELECT: PÁGINAS   START: CERRAR", "L R: VISÕES   SELECT: PÁGINAS   START: FECHAR", "L R: VISTAS   SELECT: PÁGINAS   START: FECHAR" } },
     { "LAND", { "LAND", "ATTERRIR", "LANDEN", "ATTERRA", "ATERRIZAR", "POUSAR", "ATERRAR" } },
     { "LANGUAGE", { "LANGUAGE", "LANGUE (LANGUAGE)", "SPRACHE (LANGUAGE)", "LINGUA (LANGUAGE)", "IDIOMA (LANGUAGE)", "IDIOMA (LANGUAGE)", "IDIOMA (LANGUAGE)" } },
@@ -543,6 +545,7 @@ const struct pd_tr_entry pd_tr_table[985] = {
     { "No games in this view yet.", { "No games in this view yet.", "Aucun jeu dans cette vue pour l'instant.", "Noch keine Spiele in dieser Ansicht.", "Ancora nessun gioco in questa vista.", "Aún no hay juegos en esta vista.", "Ainda não há jogos nesta visão.", "Ainda não há jogos nesta vista." } },
     { "No games in this view.", { "No games in this view.", "Aucun jeu dans cette vue.", "Keine Spiele in dieser Ansicht.", "Nessun gioco in questa vista.", "No hay juegos en esta vista.", "Nenhum jogo nesta visão.", "Nenhum jogo nesta vista." } },
     { "No games yet.", { "No games yet.", "Pas encore de jeux.", "Noch keine Spiele.", "Ancora nessun gioco.", "Aún no hay juegos.", "Nenhum jogo ainda.", "Ainda sem jogos." } },
+    { "No items in this pocket", { "No items in this pocket", "Aucun objet dans cette poche", "Keine Items in dieser Tasche", "Nessuno strumento in questa tasca", "No hay objetos en este bolsillo", "Nenhum item neste bolso", "Nenhum item neste bolso" } },
     { "No learnset data.", { "No learnset data.", "Pas de données de capacités.", "Keine Attackendaten.", "Nessun dato sulle mosse.", "No hay datos de movimientos.", "Sem dados de golpes.", "Sem dados de golpes." } },
     { "No level-up moves.", { "No level-up moves.", "Aucune capacité par niveau.", "Keine Attacken durch Levelaufstieg.", "Nessuna mossa per livello.", "No aprende movimientos por nivel.", "Nenhum golpe por nível.", "Nenhum golpe por nível." } },
     { "No matching entries.", { "No matching entries.", "Aucune entrée trouvée.", "Keine passenden Einträge.", "Nessuna voce trovata.", "No hay entradas.", "Nenhuma entrada encontrada.", "Nenhuma entrada encontrada." } },
@@ -551,6 +554,7 @@ const struct pd_tr_entry pd_tr_table[985] = {
     { "No save read yet.", { "No save read yet.", "Aucune sauvegarde lue.", "Noch kein Spielstand gelesen.", "Nessun salvataggio letto.", "Aún no se ha leído la partida.", "Nenhum save lido ainda.", "Ainda sem jogo guardado lido." } },
     { "No save yet", { "No save yet", "Pas encore de sauvegarde", "Noch kein Spielstand", "Ancora nessun salvataggio", "Aún no hay partida", "Ainda sem save", "Ainda sem jogo guardado" } },
     { "No state saved yet", { "No state saved yet", "Aucun état sauvegardé", "Noch kein Stand gespeichert", "Ancora nessuno stato salvato", "Aún no hay estados guardados", "Nenhum estado salvo ainda", "Ainda sem estado guardado" } },
+    { "No.", { "No.", "N°", "Nr.", "N.", "N.º", "Nº", "Nº" } },
     { "Nobody in the party knows FLY.", { "Nobody in the party knows FLY.", "Aucun POKéMON de l'équipe ne connaît VOL.", "Kein POKéMON im Team beherrscht FLIEGEN.", "Nessun POKéMON della squadra conosce VOLO.", "Ningún POKéMON del equipo sabe VUELO.", "Nenhum POKéMON da equipe conhece VOAR.", "Nenhum POKéMON da equipe conhece VOAR." } },
     { "Nobody yet", { "Nobody yet", "Personne pour l'instant", "Noch niemand", "Ancora nessuno", "Nadie todavía", "Ninguém ainda", "Ninguém ainda" } },
     { "None", { "None", "Aucun", "Keine", "Nessuno", "Ninguno", "Nenhum", "Nenhum" } },
@@ -989,4 +993,4 @@ const struct pd_tr_entry pd_tr_table[985] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 985;
+const int pd_tr_table_count = 989;

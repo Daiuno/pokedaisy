@@ -26,6 +26,7 @@
 #include <mgba/core/serialize.h>
 #include <mgba/internal/gba/audio.h>
 
+#include "dsbench_dev.h"
 #include "../core/pd_canvas.h"
 #include "../core/pd_pixels.h"
 #include "../core/pd_game.h"
@@ -1705,6 +1706,10 @@ static bool pick_rom(char* out, size_t outLen) {
             running = false;
             break;
         }
+#if defined(PD_DEV) && defined(PD_DS_SPIKE)
+        char bench[1024];
+        if (devlink_take_dsbench(bench, sizeof bench)) dsbench_dev_run(bench);
+#endif
         char wanted[256];
         if (devlink_take_launch(wanted, sizeof(wanted))) {
             for (int i = 0; i < library.count; i++)

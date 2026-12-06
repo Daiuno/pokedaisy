@@ -110,6 +110,8 @@ bool lib_ds_active(const struct pd_library* l);
 void lib_ds_close(struct pd_library* l);
 void lib_ds_keys(struct pd_library* l, unsigned down);
 void lib_ds_tap(struct pd_library* l, int hit);
+// The list a drag scrolls on the open tab (BAG, DEX), NULL = none.
+int* lib_ds_scroll(void);
 void lib_ds_draw(struct pd_library* l, struct pd_canvas* c);
 void lib_ds_draw_top(struct pd_library* l, struct pd_canvas* c);
 // What the page holds now, in bytes (0 = closed).

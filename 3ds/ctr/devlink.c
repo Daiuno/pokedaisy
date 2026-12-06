@@ -40,6 +40,8 @@ static int injectedFrames;
 static int touchX, touchY, touchFrames;
 static int dragToX, dragToY, dragTotal;
 static char launch[256];
+static char dsbench[1024];
+volatile int devlink_bench_cancel; // `leave` stops a running dsbench between frames
 static volatile bool leaveWanted, restartWanted;
 static volatile int wildSpecies, wildLevel;
 static volatile int teachSlot = -1, teachIndex, teachMove;
@@ -99,6 +101,17 @@ bool devlink_take_launch(char* out, unsigned outLen) {
     if (has) {
         snprintf(out, outLen, "%s", launch);
         launch[0] = 0;
+    }
+    LightLock_Unlock(&lock);
+    return has;
+}
+
+bool devlink_take_dsbench(char* out, unsigned outLen) {
+    LightLock_Lock(&lock);
+    bool has = dsbench[0] != 0;
+    if (has) {
+        snprintf(out, outLen, "%s", dsbench);
+        dsbench[0] = 0;
     }
     LightLock_Unlock(&lock);
     return has;
@@ -401,6 +414,7 @@ static bool serve(int fd, char* line) {
     if (!strcmp(line, "log")) return cmd_log(fd);
     if (!strcmp(line, "leave")) {
         leaveWanted = true;
+        devlink_bench_cancel = 1;
         return reply(fd, NULL, 0);
     }
     if (!strcmp(line, "restart")) {
@@ -423,6 +437,12 @@ static bool serve(int fd, char* line) {
     if (sscanf(line, "wild %d %d", &species, &level) == 2) {
         wildLevel = level;
         wildSpecies = species;
+        return reply(fd, NULL, 0);
+    }
+    if (!strncmp(line, "dsbench ", 8)) {
+        LightLock_Lock(&lock);
+        snprintf(dsbench, sizeof(dsbench), "%s", line + 8);
+        LightLock_Unlock(&lock);
         return reply(fd, NULL, 0);
     }
     if (sscanf(line, "launch %255[^\n]", name) == 1) {

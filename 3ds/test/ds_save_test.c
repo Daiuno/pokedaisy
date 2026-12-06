@@ -360,6 +360,37 @@ static void real_save(const char* path, const char* code) {
         }
     }
     printf("%d box Pokemon\n", used);
+
+    static const char* POCKETS[PD_DS_POCKETS] = { "ITEMS", "MEDICINE", "BALLS", "TM/HM", "BERRIES", "MAIL", "BATTLE", "KEY" };
+    int items = 0;
+    for (int p = 0; p < PD_DS_POCKETS; p++) {
+        const struct pd_ds_bag_pocket* bp = &s->bag[p];
+        CHECK(bp->count >= 0 && bp->count <= PD_DS_POCKET_SLOTS, "pocket %d count %d", p, bp->count);
+        if (!bp->count) continue;
+        printf("%s (%d):", POCKETS[p], bp->count);
+        for (int i = 0; i < bp->count; i++) {
+            printf(" %u x%u", bp->items[i].id, bp->items[i].count);
+            CHECK(bp->items[i].id >= 1 && bp->items[i].id < 700, "%s item %d id %u", POCKETS[p], i, bp->items[i].id);
+            CHECK(bp->items[i].count >= 1 && bp->items[i].count <= 999, "%s item %d count %u", POCKETS[p], i, bp->items[i].count);
+        }
+        printf("\n");
+        items += bp->count;
+    }
+    CHECK(items > 0, "the bag has something");
+    const int last = pd_ds_game_gen5(g) ? 649 : 493;
+    printf("pokedex: seen %d caught %d%s\n", s->dexSeen, s->dexCaught, s->nationalDex ? " (national)" : "");
+    CHECK(s->dexCaught >= 1 && s->dexCaught <= s->dexSeen && s->dexSeen <= last, "dex counts %d / %d", s->dexCaught, s->dexSeen);
+    for (int i = 0; i < s->partyCount; i++)
+        if (!s->party[i].egg)
+            CHECK(pd_ds_dex_caught(s, s->party[i].species) && pd_ds_dex_seen(s, s->party[i].species), "party %d (#%u) is caught in the Pokedex", i, s->party[i].species);
+    CHECK(s->dexLast == last && !pd_ds_dex_caught(s, 0) && !pd_ds_dex_caught(s, last + 1) && !pd_ds_dex_seen(s, last + 1), "dex bounds");
+    int seenBits = 0, caughtBits = 0;
+    for (int sp = 1; sp <= last; sp++) {
+        seenBits += pd_ds_dex_seen(s, sp);
+        caughtBits += pd_ds_dex_caught(s, sp);
+        if (pd_ds_dex_caught(s, sp)) CHECK(pd_ds_dex_seen(s, sp), "#%d caught but not seen", sp);
+    }
+    CHECK(seenBits == s->dexSeen && caughtBits == s->dexCaught, "dex bits match the counts");
     free(buf);
     free(s);
 }

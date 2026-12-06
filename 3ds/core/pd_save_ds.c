@@ -8,11 +8,24 @@ struct layout {
     int boxCount;
     bool sinnoh;
     bool kanto;
+    // struct Bag (its pockets' slots in the save's order: items, key items, TMs / HMs, mail, medicine, berries, balls,
+    // battle items) and struct Pokedex with its National Pokedex byte: Gen4Save.kt's Gen4Layout.
+    uint32_t bag;
+    int pocketSlots[8];
+    uint32_t dex, dexNational;
 };
 
-static const struct layout HGSS = { 0xF628, 0xF700, 0x12310, 0x64, 0x90, 0, 0x1000, 0x12000, 0x12008, 18, false, true };
-static const struct layout PLATINUM = { 0xCF2C, 0xCF2C, 0x121E4, 0x68, 0x98, 4, 30 * 0x88, 0, 4 + 18 * 30 * 0x88, 18, true, false };
-static const struct layout DIAMOND = { 0xC100, 0xC100, 0x121E0, 0x64, 0x90, 4, 30 * 0x88, 0, 4 + 18 * 30 * 0x88, 18, true, false };
+static const struct layout HGSS = { 0xF628, 0xF700, 0x12310, 0x64, 0x90, 0, 0x1000, 0x12000, 0x12008, 18, false, true,
+                                    0x644, { 165, 50, 101, 12, 40, 64, 24, 30 }, 0x12B8, 0x337 };
+static const struct layout PLATINUM = { 0xCF2C, 0xCF2C, 0x121E4, 0x68, 0x98, 4, 30 * 0x88, 0, 4 + 18 * 30 * 0x88, 18, true, false,
+                                        0x630, { 165, 50, 100, 12, 40, 64, 15, 30 }, 0x1328, 0x319 };
+static const struct layout DIAMOND = { 0xC100, 0xC100, 0x121E0, 0x64, 0x90, 4, 30 * 0x88, 0, 4 + 18 * 30 * 0x88, 18, true, false,
+                                       0x624, { 165, 50, 100, 12, 40, 64, 15, 30 }, 0x12DC, 0x139 };
+// The Gen 4 struct's pockets as pd_ds_pocket.
+static const enum pd_ds_pocket GEN4_POCKETS[8] = { PD_DS_ITEMS, PD_DS_KEY, PD_DS_TMHM, PD_DS_MAIL, PD_DS_MEDICINE, PD_DS_BERRIES,
+                                                   PD_DS_BALLS, PD_DS_BATTLE };
+#define GEN4_LAST_SPECIES 493
+#define GEN5_LAST_SPECIES 649
 
 #define HALF 0x40000
 #define HGSS_FOOTER 16
@@ -40,6 +53,12 @@ static const struct layout5 B2W2 = { 0x26000, 0x25F00, 0x94, 0x21400, 0xB0, 0x21
 #define G5_PARTY_LEN 0x534
 #define G5_PARTY_SIZE 220
 #define G5_TRAINER 0x19400
+#define G5_ITEMS 0x18400
+// Gen5Save.kt's pocketList: where each pocket starts in the bag block and its slots.
+static const struct { enum pd_ds_pocket kind; uint32_t off; int slots; } G5_POCKETS[5] = {
+    { PD_DS_ITEMS, 0x000, 310 }, { PD_DS_MEDICINE, 0x7D8, 48 }, { PD_DS_TMHM, 0x624, 109 }, { PD_DS_BERRIES, 0x898, 64 },
+    { PD_DS_KEY, 0x4D8, 83 },
+};
 
 // Western codes 0x100..0x1FF as UTF-8; "" = no character.
 static const char* const CHARS[256] = {
@@ -304,6 +323,35 @@ static bool g5_valid(const uint8_t* f, const struct layout5* l) {
     return true;
 }
 
+static void read_pocket(const uint8_t* g, uint32_t off, int slots, struct pd_ds_bag_pocket* p) {
+    p->count = 0;
+    for (int i = 0; i < slots && p->count < PD_DS_POCKET_SLOTS; i++) {
+        uint16_t id = u16(g, off + (size_t) i * 4), n = u16(g, off + (size_t) i * 4 + 2);
+        if (id && n) p->items[p->count++] = (struct pd_ds_item) { id, n };
+    }
+}
+
+static bool bit(const uint8_t* b, size_t off, int index) { return (b[off + (size_t) index / 8] >> (index % 8)) & 1; }
+
+static bool seen5(const uint8_t* g, uint32_t dex, int species) {
+    for (int r = 0; r < 4; r++)
+        if (bit(g, dex + 0x5C + (size_t) r * 0x54, species - 1)) return true;
+    return false;
+}
+
+static void count_dex(const uint8_t* g, uint32_t dex, bool gen5, struct pd_ds_save* out) {
+    int last = gen5 ? GEN5_LAST_SPECIES : GEN4_LAST_SPECIES;
+    out->dexLast = last;
+    for (int sp = 1; sp <= last; sp++) {
+        bool caught = bit(g, dex + (gen5 ? 0x08 : 0x04), sp - 1);
+        bool seen = caught || (gen5 ? seen5(g, dex, sp) : bit(g, dex + 0x44, sp - 1));
+        out->dexCaught += caught;
+        out->dexSeen += seen;
+        if (caught) out->dexCaughtBits[sp / 8] |= (uint8_t) (1 << sp % 8);
+        if (seen) out->dexSeenBits[sp / 8] |= (uint8_t) (1 << sp % 8);
+    }
+}
+
 static bool read5(const uint8_t* file, enum pd_ds_game game, struct pd_ds_save* out) {
     const struct layout5* l = game == PD_DS_BLACK || game == PD_DS_WHITE ? &BW : &B2W2;
     int h = g5_valid(file, l) ? 0 : g5_valid(file + l->size, l) ? 1 : -1;
@@ -325,6 +373,9 @@ static bool read5(const uint8_t* file, enum pd_ds_game game, struct pd_ds_save* 
     out->playMinutes = g[G5_TRAINER + 0x26];
     out->partyCount = (int) count;
     for (int i = 0; i < out->partyCount; i++) party_mon(g, G5_PARTY + 8 + (size_t) i * G5_PARTY_SIZE, G5_PARTY_SIZE, true, &out->party[i]);
+    for (int p = 0; p < 5; p++) read_pocket(g, G5_ITEMS + G5_POCKETS[p].off, G5_POCKETS[p].slots, &out->bag[G5_POCKETS[p].kind]);
+    count_dex(g, l->dex, true, out);
+    out->nationalDex = u32(g, l->dex + 4) & 1;
     out->boxCount = G5_BOXES;
     out->currentBox = g[0] < G5_BOXES ? g[0] : 0;
     for (int b = 0; b < G5_BOXES; b++) {
@@ -369,6 +420,13 @@ bool pd_ds_save_read(const uint8_t* file, size_t len, enum pd_ds_game game, stru
     if (count > 6) return false;
     out->partyCount = (int) count;
     for (int i = 0; i < out->partyCount; i++) party_mon(g, l->party + 8 + (size_t) i * PARTY_SIZE, PARTY_SIZE, false, &out->party[i]);
+    uint32_t pocket = l->bag;
+    for (int p = 0; p < 8; p++) {
+        read_pocket(g, pocket, l->pocketSlots[p], &out->bag[GEN4_POCKETS[p]]);
+        pocket += (uint32_t) l->pocketSlots[p] * 4;
+    }
+    count_dex(g, l->dex, false, out);
+    out->nationalDex = g[l->dex + l->dexNational] != 0;
     out->boxCount = l->boxCount;
     uint32_t cur = u32(pc, l->curBox);
     out->currentBox = cur < (uint32_t) l->boxCount ? (int) cur : 0;
@@ -378,4 +436,12 @@ bool pd_ds_save_read(const uint8_t* file, size_t len, enum pd_ds_game game, stru
             pd_ds_decode_mon(pc + l->boxes + (size_t) b * l->boxStride + (size_t) s * MON_SIZE, &out->boxes[b].mons[s]);
     }
     return true;
+}
+
+bool pd_ds_dex_caught(const struct pd_ds_save* s, int species) {
+    return species >= 1 && species <= s->dexLast && (s->dexCaughtBits[species / 8] >> species % 8 & 1);
+}
+
+bool pd_ds_dex_seen(const struct pd_ds_save* s, int species) {
+    return species >= 1 && species <= s->dexLast && (s->dexSeenBits[species / 8] >> species % 8 & 1);
 }

@@ -524,7 +524,9 @@ library keys as `@nds/<file>`) but never run in the port: **PLAY** hands the car
   (`pd_ds_code_readable`) show and PLAY, but their page says the save can't be read: their names need kana and Hangul,
   which neither the Western charmap here nor the port's font has, and their HG / SS text banks are numbered apart
   (NdsArt.kt's `NAMES_HEARTGOLD_JA` / `_KO`).
-- **The page** (`core/pd_library_ds.c`, A on a DS game): PLAY / PARTY / TRAINER / BOXES, opened and freed with the page.
+- **The page** (`core/pd_library_ds.c`, A on a DS game): PLAY / PARTY / BAG / DEX / TRAINER / BOXES, opened and freed with
+  the page. BAG shows the game's own pockets (L R, ◀ ▶; Gen 5 has five), DEX the National list (a ball for caught, a ring
+  for seen, unseen names hidden) with its counts; the save's bag pockets and Pokédex bits are read beside the party.
   The **save** is read by `core/pd_save_ds.c` (HeartGold / SoulSilver, Platinum, Diamond / Pearl: the two copies and
   their footers, CRC16, the shuffled and XOR-ed 136-byte records, the party's extra 100 bytes, trainer block with badges
   and play time at +0x22 / +0x24 / +0x25 as in PKHeX's `SAV4`), and Black / White, Black 2 / White 2 (`SAV5`'s layout: a 0x24000 / 0x26000 save in two equal copies, a CRC16 per block, the 24 PC boxes at
@@ -536,6 +538,11 @@ library keys as `@nds/<file>`) but never run in the port: **PLAY** hands the car
 - **Tests**: `make test-ds-save test-ds-art test-twl` (env `PD_DS_SAVE`, `PD_DS_ROM`, `PD_DS_GAME`,
   `PD_DS_PLAYTIME`; the ROM and save tests skip without them), and `build/pd_library_preview` with `PD_DS_ROM`,
   `PD_DS_SAVE` and `PD_DS_OUT` draws the page's PNGs (keep them outside the repo: they hold the cart's art).
+- **Running them in the app** (the spike, docs/plans/3ds-ds-games.md): the dev build links DSperate's core (`ds/`,
+  `ds/dsperate.cmake`: interpreters, no recompiler, its fixes on a copy of the submodule's files) behind `pdlink dsbench`
+  (`ctr/dsbench_dev.c`; `pdlink leave` stops it between frames). HeartGold's field on a New 3DS: 225 ms a frame (4.4 FPS),
+  every frame equal to the desktop's (`ds/pd_dsbench_host`, the same code); the ARM9 interpreter is two thirds of it, the
+  3D a fifth. The core needs ~70 MB: its big buffers borrow the GBA's ROM buffer while it runs (`ds/pd_ds_maps.c`).
 
 ## Layout
 
