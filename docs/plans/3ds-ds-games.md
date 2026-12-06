@@ -72,9 +72,18 @@ Every step ships only once measured on the console. If A0 says the CPU side can'
   **Done (2026-12-06)**: BAG (the game's pockets, ◀ ▶ / L R, item names from the cart) and DEX (the National list, a ball
   for caught, a ring for seen, unseen names hidden; the top screen the entry's icon and the counts), checked on the
   player's HeartGold, SoulSilver, Black, Black 2 and White 2 saves (`test-ds-save`: pocket ids and counts in range, the
-  party caught, the bits matching the counts). Still to do: where the game was saved.
+  party caught, the bits matching the counts). Where the game was saved (2026-12-08): the save's Location (Gen 4: the map
+  header at Gen4Reader.kt's `locationOff`; Gen 5: the zone at 0x19500 + 4) named by the cart's place-name bank through the
+  app's map -> place tables (`tools/gen_ds_icon_pals.py` writes them into `core/pd_ds_art_tables.h`): PLACE on the top
+  screens (the DS page's and the library's, which now also shows the Pokédex's caught count) and "Saved in" on PLAY.
+  Checked on every English cart with its save and on the French / Spanish ones (their own place names).
 - **B2. Back to PokeDaisy**: what TWiLight Menu++ / nds-bootstrap can do on exit (its "return to" settings), so a play
-  session ends back in the library with the save read again.
+  session ends back in the library with the save read again. **What they do (2026-12-08, nds-bootstrap's docs)**: the
+  in-game menu (L + Down + SELECT) has Quit Game, which since nds-bootstrap 2.16.0 goes to the 3DS HOME Menu unless
+  `sd:/_nds/nds-bootstrap/srFrontendId.bin` names a DS-side frontend (TWiLight Menu++, akmenu-next); nothing documented
+  returns a DS-mode session to a 3DS application. So the trip back is HOME, then PokeDaisy: PLAY keeps the game's
+  library key in `sdmc:/pokedaisy/twl_return.txt` across the jump (`twl_remember`), and the next start opens that game's
+  page with its save read again (`twl_take_return`, `pd_library_open_page`), once.
 
 ## Testing
 

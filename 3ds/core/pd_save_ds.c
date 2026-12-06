@@ -13,14 +13,15 @@ struct layout {
     uint32_t bag;
     int pocketSlots[8];
     uint32_t dex, dexNational;
+    uint32_t location; // struct Location (u32 map header, warp, x, z, direction) in FieldOverworldState
 };
 
 static const struct layout HGSS = { 0xF628, 0xF700, 0x12310, 0x64, 0x90, 0, 0x1000, 0x12000, 0x12008, 18, false, true,
-                                    0x644, { 165, 50, 101, 12, 40, 64, 24, 30 }, 0x12B8, 0x337 };
+                                    0x644, { 165, 50, 101, 12, 40, 64, 24, 30 }, 0x12B8, 0x337, 0x1234 };
 static const struct layout PLATINUM = { 0xCF2C, 0xCF2C, 0x121E4, 0x68, 0x98, 4, 30 * 0x88, 0, 4 + 18 * 30 * 0x88, 18, true, false,
-                                        0x630, { 165, 50, 100, 12, 40, 64, 15, 30 }, 0x1328, 0x319 };
+                                        0x630, { 165, 50, 100, 12, 40, 64, 15, 30 }, 0x1328, 0x319, 0x1280 };
 static const struct layout DIAMOND = { 0xC100, 0xC100, 0x121E0, 0x64, 0x90, 4, 30 * 0x88, 0, 4 + 18 * 30 * 0x88, 18, true, false,
-                                       0x624, { 165, 50, 100, 12, 40, 64, 15, 30 }, 0x12DC, 0x139 };
+                                       0x624, { 165, 50, 100, 12, 40, 64, 15, 30 }, 0x12DC, 0x139, 0x1238 };
 // The Gen 4 struct's pockets as pd_ds_pocket.
 static const enum pd_ds_pocket GEN4_POCKETS[8] = { PD_DS_ITEMS, PD_DS_KEY, PD_DS_TMHM, PD_DS_MAIL, PD_DS_MEDICINE, PD_DS_BERRIES,
                                                    PD_DS_BALLS, PD_DS_BATTLE };
@@ -54,6 +55,8 @@ static const struct layout5 B2W2 = { 0x26000, 0x25F00, 0x94, 0x21400, 0xB0, 0x21
 #define G5_PARTY_SIZE 220
 #define G5_TRAINER 0x19400
 #define G5_ITEMS 0x18400
+#define G5_LOCATION 0x19500 // struct Location: u32 type, u16 zone, s16 exit, ... (the same in Black 2 / White 2)
+#define MAP_MAX 0xFFFF
 // Gen5Save.kt's pocketList: where each pocket starts in the bag block and its slots.
 static const struct { enum pd_ds_pocket kind; uint32_t off; int slots; } G5_POCKETS[5] = {
     { PD_DS_ITEMS, 0x000, 310 }, { PD_DS_MEDICINE, 0x7D8, 48 }, { PD_DS_TMHM, 0x624, 109 }, { PD_DS_BERRIES, 0x898, 64 },
@@ -376,6 +379,7 @@ static bool read5(const uint8_t* file, enum pd_ds_game game, struct pd_ds_save* 
     for (int p = 0; p < 5; p++) read_pocket(g, G5_ITEMS + G5_POCKETS[p].off, G5_POCKETS[p].slots, &out->bag[G5_POCKETS[p].kind]);
     count_dex(g, l->dex, true, out);
     out->nationalDex = u32(g, l->dex + 4) & 1;
+    out->savedMap = u16(g, G5_LOCATION + 4);
     out->boxCount = G5_BOXES;
     out->currentBox = g[0] < G5_BOXES ? g[0] : 0;
     for (int b = 0; b < G5_BOXES; b++) {
@@ -427,6 +431,8 @@ bool pd_ds_save_read(const uint8_t* file, size_t len, enum pd_ds_game game, stru
     }
     count_dex(g, l->dex, false, out);
     out->nationalDex = g[l->dex + l->dexNational] != 0;
+    uint32_t map = u32(g, l->location);
+    out->savedMap = map < MAP_MAX ? (int) map : -1;
     out->boxCount = l->boxCount;
     uint32_t cur = u32(pc, l->curBox);
     out->currentBox = cur < (uint32_t) l->boxCount ? (int) cur : 0;

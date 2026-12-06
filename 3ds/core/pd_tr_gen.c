@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[989] = {
+const struct pd_tr_entry pd_tr_table[990] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -791,6 +791,7 @@ const struct pd_tr_entry pd_tr_table[989] = {
     { "Save folder set to default", { "Save folder set to default", "Dossier des sauvegardes par défaut", "Spielstand-Ordner auf Standard gesetzt", "Cartella salvataggi predefinita", "Carpeta de partidas por defecto", "Pasta de saves no padrão", "Pasta de guardados predefinida" } },
     { "Save once in the game first.", { "Save once in the game first.", "Sauvegardez d'abord dans le jeu.", "Speichere zuerst einmal im Spiel.", "Salva prima una volta nel gioco.", "Guarda antes una vez en el juego.", "Salve uma vez no jogo primeiro.", "Guarda primeiro uma vez no jogo." } },
     { "Save write failed", { "Save write failed", "Échec de l'écriture de la sauvegarde", "Spielstand konnte nicht geschrieben werden", "Scrittura del salvataggio non riuscita", "No se ha podido escribir la partida", "Falha ao gravar o save", "Falha ao gravar o jogo guardado" } },
+    { "Saved in {0}", { "Saved in {0}", "Sauvegardé : {0}", "Gespeichert: {0}", "Salvato: {0}", "Guardado: {0}", "Salvo: {0}", "Guardado: {0}" } },
     { "Sending the bug report...", { "Sending the bug report...", "Envoi du rapport de bug...", "Fehlerbericht wird gesendet...", "Invio della segnalazione...", "Enviando el informe de error...", "Enviando o relatório de erro...", "A enviar o relatório de erro..." } },
     { "Shared save can't be used; game not opened", { "Shared save can't be used; game not opened", "Sauvegarde partagée inutilisable, jeu non ouvert", "Geteilter Spielstand nicht nutzbar, Spiel nicht geöffnet", "Salvataggio condiviso inutilizzabile, gioco non aperto", "No se puede usar la partida compartida, juego no abierto", "O save compartilhado não pode ser usado, jogo não aberto", "O jogo guardado partilhado não pode ser usado, jogo não aberto" } },
     { "Show it at the port after the Hall of Fame", { "Show it at the port after the Hall of Fame", "Montrez-le au port après le Panthéon", "Zeig es nach der Ruhmeshalle am Hafen", "Mostralo al porto dopo la Sala d'Onore", "Enséñalo en el puerto tras el Hall de la Fama", "Mostre no porto depois do Hall da Fama", "Mostre no porto depois do Hall da Fama" } },
@@ -993,4 +994,4 @@ const struct pd_tr_entry pd_tr_table[989] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 989;
+const int pd_tr_table_count = 990;

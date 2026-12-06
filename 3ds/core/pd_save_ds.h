@@ -99,6 +99,9 @@ struct pd_ds_save {
     int dexSeen, dexCaught, dexLast;
     uint8_t dexSeenBits[(PD_DS_DEX_MAX + 8) / 8], dexCaughtBits[(PD_DS_DEX_MAX + 8) / 8];
     bool nationalDex;
+    // Where the game was saved: the map header (Gen 4: Location.mapId, Gen4Reader.kt's locationOff) or the zone (Gen 5:
+    // Location's u16 zone at +4, Gen5Reader.kt's locationOff); pd_ds_place_name names it. -1 when out of range.
+    int savedMap;
 };
 
 // A species' mark in the save's Pokedex (National Dex number); false past the game's last (dexLast).

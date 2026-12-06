@@ -1689,6 +1689,13 @@ static bool pick_rom(char* out, size_t outLen) {
     library.page = page == PD_PAGE_SETTINGS ? page : PD_PAGE_GAMES;
     pd_library_refresh(&library);
     pd_library_select(&library, lastFile);
+    // Back from a DS game: its page again, the save as the game left it.
+    static bool askedReturn;
+    if (!askedReturn) {
+        askedReturn = true;
+        char back[256];
+        if (twl_take_return(back, sizeof back)) pd_library_open_page(&library, back);
+    }
     pd_look_apply(NULL, &settings);
     struct pd_canvas top, bottom;
     pd_canvas_init(&top, TOP_W, TOP_H, topPx);
@@ -1731,6 +1738,7 @@ static bool pick_rom(char* out, size_t outLen) {
         if (library.picked >= 0 && library.games[library.picked].console == PD_CONSOLE_DS) {
             char dsPath[512];
             rom_path(library.games[library.picked].file, dsPath, sizeof dsPath);
+            twl_remember(library.games[library.picked].file); // before the jump: the app closes with it
             if (twl_launch(dsPath, library.notice, sizeof library.notice)) {
                 pd_library_played(&library, library.picked, (uint32_t) time(NULL));
                 write_cache();
@@ -1738,6 +1746,7 @@ static bool pick_rom(char* out, size_t outLen) {
                 running = false;
                 break;
             }
+            twl_remember(NULL);
             library.picked = -1;
             library.dirty = true;
         }

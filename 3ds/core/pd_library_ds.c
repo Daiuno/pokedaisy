@@ -55,7 +55,8 @@ bool lib_ds_active(const struct pd_library* l) {
 
 size_t lib_ds_bytes(void) {
     if (!st) return 0;
-    return sizeof *st + pd_ds_names_ram(&st->names, 0) + pd_ds_names_ram(&st->names, 1) + pd_ds_names_ram(&st->names, 2);
+    return sizeof *st + pd_ds_names_ram(&st->names, 0) + pd_ds_names_ram(&st->names, 1) + pd_ds_names_ram(&st->names, 2) +
+           pd_ds_names_ram(&st->names, 3);
 }
 
 void lib_ds_close(struct pd_library* l) {
@@ -233,6 +234,13 @@ static void tab_bar(struct pd_library* c0, struct pd_canvas* c) {
     }
 }
 
+// Where the game was saved, in the cart's words; NULL without a read save, the cart's names or a known map.
+static const char* saved_place(void) {
+    if (st->save != SAVE_OK || !st->art) return NULL;
+    const char* p = pd_ds_place_name(&st->names, st->data.savedMap);
+    return *p ? p : NULL;
+}
+
 static const char* save_line(void) {
     return st->save == SAVE_NONE ? pd_tr("No save yet") : st->save == SAVE_BAD ? pd_tr("Can't read this save") : NULL;
 }
@@ -261,6 +269,10 @@ static void play_tab(struct pd_library* l, struct pd_canvas* c) {
     pd_text_fit(c, PAGE_X + f + 8, y + f + 28, PAGE_W - 2 * f - 16, line, st->save == SAVE_OK ? PD_LABEL : PD_MUTED,
                 st->save == SAVE_OK ? PD_LABEL_SHADOW : PD_MUTED_SHADOW);
     if (!st->art) pd_text_fit(c, PAGE_X + f + 8, y + f + 46, PAGE_W - 2 * f - 16, pd_tr("Can't read this cart's names"), PD_MUTED, PD_MUTED_SHADOW);
+    else if (saved_place()) {
+        PD_TRF1(text, "Saved in {0}", saved_place());
+        pd_text_fit(c, PAGE_X + f + 8, y + f + 46, PAGE_W - 2 * f - 16, text, PD_MUTED, PD_MUTED_SHADOW);
+    }
     int bw = 150, bh = 34;
     lib_button(c, PAGE_X + (PAGE_W - bw) / 2, y + 76 + 18, bw, bh, "PLAY", l->pressedHit == HIT_BUTTON, HIT_BUTTON);
     pd_text_fit(c, PAGE_X + 4, y + 76 + 18 + bh + 10, PAGE_W - 8, pd_tr("Starts the game in TWiLight Menu++."), PD_MUTED, PD_ON_BACKDROP_SHADOW);
@@ -669,6 +681,9 @@ static void play_top(struct pd_library* l, struct pd_canvas* c) {
     pd_text(c, lx, y, pd_tr("BADGES"), PD_LABEL, PD_LABEL_SHADOW);
     snprintf(text, sizeof text, "%d", st->data.badgeCount);
     pd_text_fit(c, lx + 92, y, w - 2 * f - 108, text, PD_VALUE, PD_VALUE_SHADOW);
+    y += 20;
+    pd_text(c, lx, y, pd_tr("PLACE"), PD_LABEL, PD_LABEL_SHADOW);
+    pd_text_fit(c, lx + 92, y, w - 2 * f - 108, saved_place() ? saved_place() : "-", PD_VALUE, PD_VALUE_SHADOW);
     y += 26;
     int cell = (w - 2 * f - 16) / 6;
     for (int i = 0; i < 6; i++) {

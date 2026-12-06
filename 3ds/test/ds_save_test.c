@@ -121,11 +121,13 @@ static void play_time_check(void) {
     put16(f, 0x64 + 0x22, 1234);
     f[0x64 + 0x24] = 56;
     f[0x64 + 0x25] = 7;
+    put32(f, 0x1234, 76); // Location.mapId: Goldenrod City's header
     hgss_footer(f, 0, 0xF628, 0);
     hgss_footer(f, 0xF700, 0x12310, 1);
     CHECK(pd_ds_save_read(f, PD_DS_SAVE_SIZE, PD_DS_HEARTGOLD, s), "synthetic HG save reads");
     CHECK(s->playHours == 1234 && s->playMinutes == 56 && s->playSeconds == 7, "play time %d:%d:%d", s->playHours, s->playMinutes,
           s->playSeconds);
+    CHECK(s->savedMap == 76, "HG saved map %d", s->savedMap);
     free(f);
     free(s);
 }
@@ -201,6 +203,7 @@ static uint8_t* make_gen5(bool b2w2, uint32_t counter0, uint32_t counter1, bool 
     put16(f, 0x19400 + 0x16, 8765);
     f[0x19400 + 0x21] = 1;
     put16(f, 0x19400 + 0x24, 123);
+    put16(f, 0x19500 + 4, 389); // Location's zone
     f[0x19400 + 0x26] = 45;
     put32(f, money, 54321);
     f[money + 4] = 0x1F;
@@ -235,6 +238,7 @@ static void check5(const struct pd_ds_save* s, enum pd_ds_game g, bool b2w2) {
     CHECK(!strcmp(s->trainer, "Hilbert") && s->trainerId == 4321 && s->secretId == 8765 && s->gender == 1, "gen5 trainer %s", s->trainer);
     CHECK(s->money == 54321 && s->badgeBits[0] == 0x1F && s->badgeCount == 5, "gen5 money %u badges %d", s->money, s->badgeCount);
     CHECK(s->playHours == 123 && s->playMinutes == 45 && s->playSeconds == 0, "gen5 play time");
+    CHECK(s->savedMap == 389, "gen5 saved map %d", s->savedMap);
     CHECK(s->partyCount == 2, "gen5 party count %d", s->partyCount);
     CHECK(s->party[0].species == 495 && s->party[0].level == 12 && s->party[0].hp == 30 && s->party[0].maxHp == 35 &&
               !strcmp(s->party[0].nickname, "Snivy") && s->party[0].checksumOk && s->party[0].moves[0] == 85,
@@ -379,6 +383,9 @@ static void real_save(const char* path, const char* code) {
     CHECK(items > 0, "the bag has something");
     const int last = pd_ds_game_gen5(g) ? 649 : 493;
     printf("pokedex: seen %d caught %d%s\n", s->dexSeen, s->dexCaught, s->nationalDex ? " (national)" : "");
+    // The saved map: a header (Gen 4: under ~600) or a zone (Gen 5: under ~700) in every game's table (pd_ds_art_tables.h).
+    printf("saved on map %d\n", s->savedMap);
+    CHECK(s->savedMap >= 0 && s->savedMap < 700, "saved map %d", s->savedMap);
     CHECK(s->dexCaught >= 1 && s->dexCaught <= s->dexSeen && s->dexSeen <= last, "dex counts %d / %d", s->dexCaught, s->dexSeen);
     for (int i = 0; i < s->partyCount; i++)
         if (!s->party[i].egg)

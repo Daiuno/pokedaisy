@@ -518,7 +518,9 @@ library keys as `@nds/<file>`) but never run in the port: **PLAY** hands the car
   there) to `sdmc:/pokedaisy/twl_autorun_restore.txt` before the ini changes (an earlier launch's file is kept), writes the
   ini as `settings.ini.new`, reads it back and renames it over, then jumps to TWiLight Menu++'s title
   (`APT_DoApplicationJump`, else `NS_RebootToTitle`). `twl_restore` puts all four back (a key PLAY added is taken out)
-  when PokeDaisy next starts. A failure is a notice on the library's top screen (translated through `pd_tr`, lines in
+  when PokeDaisy next starts. Quitting the game from nds-bootstrap's in-game menu (L + Down + SELECT) goes to the HOME
+  Menu; PLAY keeps the game in `sdmc:/pokedaisy/twl_return.txt`, so PokeDaisy's next start opens its page with the save
+  read again. A failure is a notice on the library's top screen (translated through `pd_tr`, lines in
   `tools/tr_3ds.txt`).
 - **Languages**: the page reads English, French, German, Italian and Spanish carts. Japanese and Korean ones
   (`pd_ds_code_readable`) show and PLAY, but their page says the save can't be read: their names need kana and Hangul,
@@ -526,7 +528,9 @@ library keys as `@nds/<file>`) but never run in the port: **PLAY** hands the car
   (NdsArt.kt's `NAMES_HEARTGOLD_JA` / `_KO`).
 - **The page** (`core/pd_library_ds.c`, A on a DS game): PLAY / PARTY / BAG / DEX / TRAINER / BOXES, opened and freed with
   the page. BAG shows the game's own pockets (L R, ◀ ▶; Gen 5 has five), DEX the National list (a ball for caught, a ring
-  for seen, unseen names hidden) with its counts; the save's bag pockets and Pokédex bits are read beside the party.
+  for seen, unseen names hidden) with its counts; the save's bag pockets and Pokédex bits are read beside the party. The
+  top screen's PLACE (and PLAY's "Saved in") is where the game was saved: the save's map header / zone named by the
+  cart's place names through the app's map -> place tables (`core/pd_ds_art_tables.h`, `tools/gen_ds_icon_pals.py`).
   The **save** is read by `core/pd_save_ds.c` (HeartGold / SoulSilver, Platinum, Diamond / Pearl: the two copies and
   their footers, CRC16, the shuffled and XOR-ed 136-byte records, the party's extra 100 bytes, trainer block with badges
   and play time at +0x22 / +0x24 / +0x25 as in PKHeX's `SAV4`), and Black / White, Black 2 / White 2 (`SAV5`'s layout: a 0x24000 / 0x26000 save in two equal copies, a CRC16 per block, the 24 PC boxes at
