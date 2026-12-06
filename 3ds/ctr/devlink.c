@@ -44,6 +44,29 @@ static char launch[256];
 static char dsbench[1024];
 volatile int devlink_bench_cancel; // `leave` stops a running dsbench between frames
 static volatile bool leaveWanted, restartWanted;
+// Whether the app is in front (APT's hook): behind the HOME Menu or asleep, its loops wait in aptMainLoop and draw
+// nothing while this thread still answers, which looked like a hang (2026-12-08). And when a loop last drew.
+enum { APP_FRONT, APP_BEHIND, APP_ASLEEP };
+static volatile int appState;
+static volatile u64 lastFrameMs;
+static aptHookCookie aptCookie;
+
+static void apt_hook(APT_HookType type, void* param) {
+    (void) param;
+    if (type == APTHOOK_ONSUSPEND) appState = APP_BEHIND;
+    else if (type == APTHOOK_ONSLEEP) appState = APP_ASLEEP;
+    else if (type == APTHOOK_ONRESTORE || type == APTHOOK_ONWAKEUP) appState = APP_FRONT;
+}
+
+// "in front, drew 16 ms ago" / "behind the HOME Menu" / "asleep" / "in front, no frame for 40 s": for replies.
+static void app_state(char* out, size_t size) {
+    long long ago = lastFrameMs ? (long long) (osGetTime() - lastFrameMs) : -1;
+    if (appState == APP_BEHIND) snprintf(out, size, "the app is behind the HOME Menu (or another app); it waits there");
+    else if (appState == APP_ASLEEP) snprintf(out, size, "the console is asleep");
+    else if (ago < 0) snprintf(out, size, "the app hasn't drawn a frame yet");
+    else if (ago > 3000) snprintf(out, size, "the app is in front but drew nothing for %lld s (busy or stuck)", ago / 1000);
+    else snprintf(out, size, "the app is in front, drew %lld ms ago", ago);
+}
 static volatile int wildSpecies, wildLevel;
 static volatile int teachSlot = -1, teachIndex, teachMove;
 static volatile int optScreen = -1, optAspect = -1;
@@ -166,6 +189,7 @@ const char* devlink_address(void) {
 // The screens as they are shown: the buffers the display isn't being given next, top then bottom, 3 bytes a pixel,
 // in the hardware's order (a column at a time, bottom up); pdlink.py turns them round.
 void devlink_after_frame(void) {
+    lastFrameMs = osGetTime();
     if (!shotWanted) return;
     u16 w, h;
     u8* top = gfxGetFramebuffer(GFX_TOP, GFX_LEFT, &w, &h);
@@ -392,7 +416,10 @@ static bool cmd_shot(int fd) {
     shotWanted = true;
     if (LightEvent_WaitTimeout(&shotDone, 2000000000LL)) {
         shotWanted = false;
-        return reply_error(fd, "no frame");
+        char why[120], text[140];
+        app_state(why, sizeof(why));
+        snprintf(text, sizeof(text), "no frame: %s", why);
+        return reply_error(fd, text);
     }
     return reply(fd, shotBuffer, TOP_BYTES + BOTTOM_BYTES);
 }
@@ -415,14 +442,17 @@ static bool cmd_stat(int fd) {
                      "ag_wait_us=%u ag_render_us=%u ag_compile_us=%u ag_flush_us=%u wide_thread_us=%u draw_job_us=%u "
                      "ag_stepped=%u ag_compiled=%u ag_invalidated=%u ag_code_writes=%u mixes=%u "
                      "tot_loops=%u tot_late=%u tot_late_core=%u tot_late_draw=%u tot_late_rest=%u tot_gaps=%u tot_frames=%u queue_min=%u "
-                     "job_tex_us=%u job_begin_us=%u job_canvas_us=%u job_rest_us=%u skipped=%u draw_core=%d gp_render_us=%u gp_wait_us=%u\n",
+                     "job_tex_us=%u job_begin_us=%u job_canvas_us=%u job_rest_us=%u skipped=%u draw_core=%d gp_render_us=%u gp_wait_us=%u "
+                     "app=%s since_frame_ms=%lld\n",
                      s.frames, s.coreUs, s.uiUs, s.drawUs, s.worstUs, s.late, (unsigned) linearSpaceFree(), isNew, gpu_frames_shown(), clockUs,
                      s.runUs, s.waitUs, s.wideUs, s.snapUs, s.gaps, s.drops, s.rate, s.redraws, s.redrawWorstUs,
                      s.idleMode, s.idleLoop, s.idleFails, s.flightState, s.flightTickUs, s.flightDrawUs,
                      s.agWaitUs, s.agRenderUs, s.agCompileUs, s.agFlushUs, s.wideThreadUs, s.drawJobUs,
                      s.agStepped, s.agCompiled, s.agInvalidated, s.agCodeWrites, s.mixes,
                      s.totLoops, s.totLate, s.totLateCore, s.totLateDraw, s.totLateRest, s.totGaps, s.totFrames, s.queueMin,
-                     s.jobTexUs, s.jobBeginUs, s.jobCanvasUs, s.jobRestUs, s.skipped, s.drawCore, s.gpRenderUs, s.gpWaitUs);
+                     s.jobTexUs, s.jobBeginUs, s.jobCanvasUs, s.jobRestUs, s.skipped, s.drawCore, s.gpRenderUs, s.gpWaitUs,
+                     appState == APP_BEHIND ? "behind" : appState == APP_ASLEEP ? "asleep" : "front",
+                     lastFrameMs ? (long long) (osGetTime() - lastFrameMs) : -1LL);
     return reply(fd, text, (size_t) n);
 }
 
@@ -477,7 +507,13 @@ static bool serve(int fd, char* line) {
     }
     if (!strcmp(line, "restart")) {
         restartWanted = true;
-        return reply(fd, NULL, 0);
+        // The loops act on it at their next frame: say so when none is coming soon.
+        long long ago = lastFrameMs ? (long long) (osGetTime() - lastFrameMs) : -1;
+        if (appState == APP_FRONT && ago >= 0 && ago < 1000) return reply(fd, NULL, 0);
+        char why[120], text[180];
+        app_state(why, sizeof(why));
+        int n = snprintf(text, sizeof(text), "restart waits for the next frame: %s\n", why);
+        return reply(fd, text, (size_t) n);
     }
     int species, level;
     if (sscanf(line, "opt %d %d", &species, &level) == 2) {
@@ -593,6 +629,7 @@ static void link_thread(void* arg) {
 
 void devlink_start(void) {
     LightLock_Init(&lock);
+    aptHook(&aptCookie, apt_hook, NULL);
     LightEvent_Init(&shotDone, RESET_ONESHOT);
     socBuffer = memalign(0x1000, SOC_BUFFER_SIZE);
     if (!socBuffer || socInit(socBuffer, SOC_BUFFER_SIZE)) {
@@ -612,6 +649,7 @@ void devlink_start(void) {
 
 void devlink_stop(void) {
     stopping = true;
+    aptUnhook(&aptCookie);
     if (thread) {
         threadJoin(thread, 2000000000LL);
         threadFree(thread);
