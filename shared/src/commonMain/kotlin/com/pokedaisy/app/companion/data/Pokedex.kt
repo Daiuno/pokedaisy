@@ -1900,6 +1900,13 @@ object PokedexSource {
         return map.getOrElse(species) { 0 }
     }
 
+    /** [nationalOf] where it takes no ROM read (the table is in, or the game's is by Dex number); null = ask off the UI thread. */
+    fun nationalNow(t: PokedexTables, species: Int): Int? = when {
+        t.cartDex -> nationalOf(t, species)
+        cachedFor == t -> speciesToNational?.getOrElse(species) { 0 }
+        else -> null
+    }
+
     /** Every species' dex number, by species id (0 = none). */
     private fun speciesNationals(t: PokedexTables): IntArray {
         speciesToNational?.let { return it }

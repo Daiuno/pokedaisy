@@ -15,8 +15,11 @@ object ModernCase {
     private val KEEP = setOf(
         "HUD", "GBA", "EXP", "IV", "EV", "RA", "CPU", "FPS", "OK", "ID", "ROM", "BIOS", "USB", "UI",
         "QR", "USA", "EU", "JPEG", "PNG", "GIF", "TTF", "OTF", "AI", "OT", "VS", "NPC", "IP", "DNS", "API", "AM", "PM",
-        "PKMN", "BGM", "IPS", "UPS", "BPS", "TV", "LED", "OLED", "GPU", "SOC",
+        "PKMN", "BGM", "SHA", "IPS", "UPS", "BPS", "TV", "LED", "OLED", "GPU", "SOC",
     )
+
+    /** German short forms with a vowel: experience points and a move's PP ("EP-Teiler", "AP-Plus"). */
+    private val GERMAN_KEEP = setOf("EP", "AP")
 
     /** Names spelled their own way, by their capitals. */
     private val NAMES = mapOf(
@@ -29,7 +32,7 @@ object ModernCase {
         "CODEBREAKER" to "CodeBreaker", "XBRZ" to "xBRZ", "XBR" to "xBR", "SCALEFX" to "ScaleFX", "GITHUB" to "GitHub",
         "GOOGLE" to "Google", "KO-FI" to "Ko-fi", "PATREON" to "Patreon", "FIRERED" to "FireRed", "LEAFGREEN" to "LeafGreen",
         "HEARTGOLD" to "HeartGold", "SOULSILVER" to "SoulSilver", "THOR" to "Thor", "BLUETOOTH" to "Bluetooth",
-        "WI-FI" to "Wi-Fi", "NUZLOCKE" to "Nuzlocke", "RAOFFLINEPROXY" to "RAOfflineProxy", "DELTA" to "Delta",
+        "WI-FI" to "Wi-Fi", "NUZLOCKE" to "Nuzlocke", "RAOFFLINEPROXY" to "RAOfflineProxy", "DELTA" to "Delta", "NR" to "Nr",
     )
 
     /** German words that stay small inside a label (everything else keeps its capital: nouns can't be told apart). */
@@ -38,6 +41,12 @@ object ModernCase {
         "im", "in", "am", "an", "auf", "aus", "von", "vom", "zu", "zum", "zur", "bei", "beim", "nach", "über", "unter",
         "nicht", "kein", "keine", "ist", "sind", "wird", "alle", "jedes", "jeden", "dieses", "diesen", "dieser", "als", "wie",
     )
+
+    /** Parts of a hyphenated German word that stay small after the first ("Pop-ups", "Level-up"). */
+    private val GERMAN_SMALL_PARTS = setOf("up", "ups")
+
+    /** Small words inside a hyphenated French name ("Bourg-en-Vol"). */
+    private val FRENCH_SMALL_PARTS = setOf("en", "de", "du", "des", "la", "le", "les", "sur", "sous", "et", "à")
 
     /** English words a name keeps small after its first word. */
     private val ENGLISH_SMALL = setOf("and", "or", "of", "the", "in", "on", "at", "to", "for", "a", "an", "by", "with")
@@ -143,10 +152,12 @@ object ModernCase {
     private fun word(w: String, first: Boolean, title: Boolean, previous: String?, language: AppLanguage, atEnd: Boolean): String {
         if (w.any { it.isLowerCase() && it != 'é' }) return w
         NAMES[w]?.let { return it }
+        // A name's (and every German) hyphenated word has a capital in each part: "Top-Äther", "Ho-Oh", "3DS-Daten".
+        if ('-' in w && (title || language == AppLanguage.DE)) return hyphenated(w, language)
         // POKéDEX'S, POKéMON-LIKE: the name part, then the rest small.
         NAMES.entries.firstOrNull { (k, _) -> w.length > k.length && w.startsWith(k) && !w[k.length].isLetter() }
             ?.let { (k, v) -> return v + w.substring(k.length).lowercase() }
-        if (keeps(w, previous, atEnd)) return w
+        if (keeps(w, previous, atEnd) || language == AppLanguage.DE && w in GERMAN_KEEP) return w
         val small = w.lowercase()
         return when {
             first -> capital(small)
@@ -156,6 +167,21 @@ object ModernCase {
             language == AppLanguage.EN && small == "i" -> "I"
             else -> small
         }
+    }
+
+    /** [w]'s parts each as a word of their own; a small word between two others stays small. */
+    private fun hyphenated(w: String, language: AppLanguage): String {
+        val parts = w.split('-')
+        return parts.mapIndexed { i, part ->
+            val small = part.lowercase()
+            val inside = i > 0 && i < parts.lastIndex
+            when {
+                part.isEmpty() -> part
+                language == AppLanguage.DE && (i > 0 && small in GERMAN_SMALL_PARTS || inside && small in GERMAN_SMALL) -> small
+                language == AppLanguage.FR && inside && small in FRENCH_SMALL_PARTS -> small
+                else -> word(part, first = true, title = true, previous = null, language = language, atEnd = false)
+            }
+        }.joinToString("-")
     }
 
     /** A short form or a button kept in capitals. */
