@@ -31,6 +31,15 @@ class GuideWebSheetTest {
         // Every species the sheet writes is named in its species list.
         val named = o.getJSONArray("species").let { a -> (0 until a.length()).map { a.getJSONArray(it).getInt(0) }.toSet() }
         assertTrue(name, want.all { it.first in named })
+        // The COACH's facts: the game's moves (every boss move among them, by name), its types and its chart.
+        val moves = o.getJSONArray("moves").let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
+        assertTrue("$name: moves (${moves.size})", moves.size > 100)
+        val moveNames = moves.map { it.getString(1) }.toSet()
+        val bossMoves = mons.getJSONObject(0).getJSONArray("moves").let { a -> (0 until a.length()).map { a.getString(it) } }
+        assertTrue("$name: boss moves $bossMoves", bossMoves.all { it in moveNames })
+        assertTrue("$name: some move with power", moves.any { it.getInt(3) > 0 })
+        assertTrue("$name: types", o.getJSONArray("types").length() >= 15)
+        assertTrue("$name: chart", o.getJSONArray("chart").length() > 50)
         val p = GuideWebSheet.progress(s, snap)
         assertEquals(name, s.bosses.indexOfFirst { !it.isDone(s.progress) }.takeIf { it >= 0 }, p.next)
         // Same save, same key; the key never reads the ROM.
@@ -41,17 +50,24 @@ class GuideWebSheetTest {
     @Test
     fun gbaSaves() {
         for ((fixture, rom, cfg, game) in listOf(
-            Quad("firered_vanilla", "Pokemon - FireRed Version (USA, Europe) (Rev 1).gba", NATIVE_FIRERED_REV1, GameKind.FIRERED),
-            Quad("emerald_vanilla", "Pokemon - Emerald Version (USA, Europe).gba", NATIVE_EMERALD_RETAIL, GameKind.EMERALD),
-        )) {
+            Quad("firered_vanilla", "Pokemon - FireRed Version (USA, Europe) (Rev 1).gba", NATIVE_FIRERED_REV1, GameKind.FIRERED) to POKEDEX_FIRERED_REV1,
+            Quad("emerald_vanilla", "Pokemon - Emerald Version (USA, Europe).gba", NATIVE_EMERALD_RETAIL, GameKind.EMERALD) to POKEDEX_EMERALD,
+        ).map { (q, dex) -> Quad(q.a, q.b, q.c, q.d to dex) }) {
             val reader = RomFileReader.load(RETAIL_ROM_DIR + rom) ?: continue
-            activeGame = game
+            val (kind, dex) = game
+            activeGame = kind
             PokedexSource.reader = reader
             GuideRomSource.romChanged()
             MapSections.romChanged()
             val t = cfg.guideTables!!
             val progress = readSaveProgress(FixtureMemoryReader.load(fixture), cfg, t)!!
-            check(fixture, SnapshotView(connected = true, game = game, guideTables = t, progress = progress))
+            val pokedex = PokedexState(dex, emptySet(), emptySet(), national = true)
+            check(fixture, SnapshotView(connected = true, game = kind, guideTables = t, progress = progress, pokedex = pokedex))
+            // With the Pokédex: each species' types and base stats (the first boss's lead: its two types' worth, six stats).
+            val lead = JSONObject(GuideWebSheet.build(GuideWebSheet.Source.of(SnapshotView(connected = true, game = kind, guideTables = t, progress = progress, pokedex = pokedex))!!))
+                .getJSONArray("species").getJSONArray(0)
+            assertEquals(fixture, 6, lead.getJSONArray(4).length())
+            assertTrue(fixture, lead.getJSONArray(4).let { a -> (0 until 6).all { a.getInt(it) > 0 } })
         }
     }
 

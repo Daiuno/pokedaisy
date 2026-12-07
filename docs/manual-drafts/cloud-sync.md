@@ -175,8 +175,25 @@ has beaten; the next one shows its team, and the ones further ahead keep theirs 
 Pokédex has caught, and shows the items and gifts around it, the ones you already got marked; the place you're in comes
 first, and the search box finds a place, a Pokémon or an item. `Tips` has the guide's own pages.
 
+`Coach` puts the next boss's team against your party: for each of yours against each of theirs, your best move, how
+much of their health it takes and in how many hits, their best move back and who goes first. `Bring these` picks the six
+from your party and your boxes that answer their team best, and `Only Lv N or under` keeps to the boss's top level for a
+level cap run. Under it, tips with a reason each: a Pokémon of theirs nobody in your party hurts much, a move of theirs
+that hits most of your party hard, who's hurt in your save, a better pick waiting in a box, a TM in your bag that would
+help. Pick another boss from the list to plan ahead (its team shows once you ask). `Damage calc` does the same sums for
+any two Pokémon: yours, from your boxes or a boss's. The numbers are the games' own formula without critical hits, held
+items, abilities or weather, and a boss's stats are a close guess, so read them as about right.
+
 It comes from what the companion's guide reads from your game while you play, sent beside the save. The cloud keeps one
 copy that several players sent and shows it only to the ones who sent it themselves, like covers.
+
+## Your journey
+
+A game's `Journey` tab tells its story from the saves the cloud keeps: day by day, when you played, on which device, the
+badges you earned and the Pokédex milestones you passed. `Read each save for more` opens every kept save to add who
+joined your team, who evolved and who levelled up. A day you earned a badge has `Share card`, the share card of that
+save. The cloud keeps your newest saves (as many as the app's `BACKUPS PER GAME` says); pin one in `Save history` to keep it in your
+journey for good.
 
 ## A card to share
 

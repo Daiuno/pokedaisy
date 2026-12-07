@@ -14,8 +14,9 @@ import com.pokedaisy.app.companion.data.save.Gen3WebSheet
  * written beside the sheet's name, so a sheet stays the same bytes for every save of the game.
  */
 object GuideWebSheet {
-    /** Bumped when the sheet changes shape: devices send theirs again. */
-    const val VERSION = 1
+    /** Bumped when the sheet changes shape: devices send theirs again. 2: the COACH's facts (species' types and base
+     * stats, the game's moves and type chart). */
+    const val VERSION = 2
 
     /** Rows at most, so a sheet stays small (the cloud's cap is 512 KB gzipped). */
     private const val MAX_AREAS = 600
@@ -140,15 +141,56 @@ object GuideWebSheet {
                     }
                 }
             }
-            // Every species the sheet names: its id (the website's sprite sheet cell) and National Pokédex number (caught marks).
+            // Every species the sheet names: its id (the website's sprite sheet cell), National Pokédex number (caught marks)
+            // and, where the Pokédex reads them, its types and base stats (the COACH's matchups).
             key("species"); arr {
                 for ((id, name) in names.speciesSeen) arr {
-                    value(id); value(name); value(s.dex?.let { d -> runCatching { PokedexSource.nationalOf(d, id) }.getOrDefault(0) } ?: 0)
+                    val national = s.dex?.let { d -> runCatching { PokedexSource.nationalOf(d, id) }.getOrDefault(0) } ?: 0
+                    value(id); value(name); value(national)
+                    val e = s.dex?.takeIf { national > 0 }?.let { d -> runCatching { PokedexSource.entry(d, national) }.getOrNull() }
+                    if (e != null && e.baseStats.size == 6) {
+                        arr { value(e.type1); if (e.type2 != TYPE_NONE && e.type2 != e.type1) value(e.type2) }
+                        // The game's order (HP, Atk, Def, Speed, Sp. Atk, Sp. Def), as the website's save readers keep them.
+                        arr { for (i in GAME_STAT_ORDER) value(e.baseStats[i]) }
+                    }
                 }
             }
+            coachFacts(this)
         }
         return o.toString()
     }
+
+    /** [DexEntry.baseStats] (HP, Atk, Def, Sp. Atk, Sp. Def, Speed) in the game's order. */
+    private val GAME_STAT_ORDER = intArrayOf(0, 1, 2, 5, 3, 4)
+
+    /**
+     * The running game's moves and type chart, for the website's COACH and damage calculator: the bosses' moves are
+     * written by name, and a ROM hack's moves, types and chart are its own. `moves`: [id, name, type, power, category
+     * (0 status, 1 physical, 2 special, -1 not known), accuracy (-1 not known)]; `types`: [id, name]; `chart`: [attacking,
+     * defending, percent] for every matchup that isn't 1x.
+     */
+    private fun coachFacts(o: Gen3WebSheet.Json) {
+        // Worked out first, written after: a failure leaves the sheet without them, never half a list.
+        val facts = runCatching {
+            val moves = activeMoveData.entries.filter { it.key > 0 }.sortedBy { it.key }.take(MAX_MOVES).map { (id, m) ->
+                val name = lookupMove(id).name
+                val kind = runCatching { moveKind(MoveView(name, typeName(m.type), 0, m.power, id = id)) }.getOrNull()
+                val cat = when (kind) { MoveKind.STATUS -> 0; MoveKind.PHYSICAL -> 1; MoveKind.SPECIAL -> 2; null -> -1 }
+                listOf(id, name.take(24), m.type, m.power, cat, runCatching { moveStats(id)?.accuracy }.getOrNull() ?: -1)
+            }
+            val types = activeTypeNames.entries.filter { it.key != TYPE_NONE }.sortedBy { it.key }.take(64).map { listOf(it.key, it.value.take(16)) }
+            val chart = activeTypeEffectiveness.entries.filter { it.value != 100 }.sortedBy { it.key }.take(4096)
+                .map { listOf(it.key / 100, it.key % 100, it.value) }
+            Triple(moves, types, chart)
+        }.onFailure { Logs.w("guide sheet: coach facts", it) }.getOrNull() ?: return
+        with(o) {
+            for ((name, rows) in listOf("moves" to facts.first, "types" to facts.second, "chart" to facts.third)) {
+                key(name); arr { for (r in rows) arr { r.forEach { value(it) } } }
+            }
+        }
+    }
+
+    private const val MAX_MOVES = 2048
 
     /** The names the sheet writes, by id: species are written as their id (the `species` list names them), moves and
      * items as the game prints them. */
