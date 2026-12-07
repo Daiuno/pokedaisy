@@ -21,6 +21,9 @@ import kotlin.test.assertTrue
  * - DS options sync (`ndsCpuBoost`, `dsWildOff`, `dsExpShareMode` + `dsExpShareMask`)
  */
 class IosDsGameplayTest {
+    // These tests draw by hand through the view's delegate, so no display link may tick the game meanwhile.
+    init { gameDisplayLinks = false }
+
     @Test
     fun dsExpandWiresCameraEnableWindowDrawZoomLookAroundAndFallbackCleanly() {
         val gvc = GameViewController("/Documents/roms/HeartGold.nds", null)
