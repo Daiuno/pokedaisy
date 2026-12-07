@@ -58,7 +58,9 @@ object NdsBottomFrame {
     /** The core's bottom-screen buffer while a DS core runs ([bind] / [unbind]). */
     private var source: ByteBuffer? = null
     private var sourceWords: LongBuffer? = null
-    /** 128-bit hash of the last published frame (emu thread only) to skip unchanged frames in a single read pass. */
+    /** The frame last published is the one the views last drew (or were told to draw): set again only by a frame that
+     * differs, told by [lastHash1] / [lastHash2] (a 128-bit hash of it, emu thread only). A frame stays for the views
+     * across [unbind] / [bind], as before (the next game's first frame replaces it). */
     private var fresh = false
     private var lastHash1 = 0L
     private var lastHash2 = 0L
@@ -69,12 +71,11 @@ object NdsBottomFrame {
         source = buffer
         sourceWords = buffer?.duplicate()?.asLongBuffer()
         fresh = false
-        readyDirty = false
         held = false
     }
 
     /** Emu thread, before the core frees its buffer. */
-    fun unbind() = synchronized(lock) { source = null; sourceWords = null; fresh = false; readyDirty = false; held = false }
+    fun unbind() = synchronized(lock) { source = null; sourceWords = null; fresh = false; held = false }
 
     /** DS LAYOUT's transition hold (EmulatorEngine.dsHold): the last frame stays, new ones aren't taken, and taps don't
      * reach the game (it's behind the held picture). Emu thread. */

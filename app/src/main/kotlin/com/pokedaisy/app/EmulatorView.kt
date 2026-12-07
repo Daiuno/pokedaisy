@@ -387,10 +387,19 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
         private var buffer: ByteBuffer? = null
         /** The core's WIDE frame buffer ([MgbaCore.pkWideBuffer]), read only by [publish]; null without WIDE. */
         private var wideBuffer: ByteBuffer? = null
-        /** The last finished frame, copied out of [buffer] or [wideBuffer]; swapped with [writeBuf]/[uploadBuf] under [frameLock]. */
+        /** The last finished frame, copied out of [buffer] or [wideBuffer]; swapped with [writeBuf] / [uploadBuf] under
+         * [frameLock]. Three buffers: [publish] fills [writeBuf] and the GL thread uploads [uploadBuf], neither under the
+         * lock, and each only ever touches its own. */
         private var ready: ByteBuffer? = null
         private var writeBuf: ByteBuffer? = null
+        /** GL thread's: the last frame it uploaded, [lastW] x [lastH] (with [lastWin]), kept for a new texture with no
+         * new frame (a new GL context after SWAP SCREENS / CLOSE COMPANION's move, while the game is held or paused). */
         private var uploadBuf: ByteBuffer? = null
+        private var lastW = 0
+        private var lastH = 0
+        private var lastWin: WideCamera.Window? = null
+        /** [uploadBuf] holds the picture last shown (false after a [bind], and while a DS GPU frame is up). */
+        private var lastValid = false
         /** [ready] holds a frame the texture doesn't have yet. */
         private var fresh = false
         /** The core's frame size, and [ready]'s (a WIDE window's, with [readyWin]). Under [frameLock]. */
@@ -519,6 +528,7 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
                 readyH = h
                 readyWin = null
             }
+            lastValid = false
             shownWin = null
             texW = w
             texH = h
@@ -783,37 +793,40 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
             val plain = plain ?: return
             if (texW == 0 || surfaceW == 0) return
 
-            // Swap buffers under frameLock in O(1), then perform GL upload / takeGpuFrame outside frameLock
-            // so the emu thread's publish() never blocks on GL driver stalls.
+            // The newest frame is taken under frameLock (a swap of [ready] and [uploadBuf]), uploaded / taken from the
+            // GPU outside it, so the emu thread's publish() never waits on the GL driver.
             val held = holdFrame()
             var takeGpu = false
-            var uploadNeeded = false
-            var uploadBufLocal: ByteBuffer? = null
+            var upload: ByteBuffer? = null
             var uploadW = 0
             var uploadH = 0
             var nextWin: WideCamera.Window? = null
+            // [upload] is a new frame (not the last one put back into a new texture).
+            var uploadNew = false
             var newFrame = false
             synchronized(frameLock) {
                 val buf = ready ?: return  // set with buffer by bind
                 if (!fresh) repeatedDraws++
-                if (readyGpu) {
-                    if (fresh && !held) {
-                        takeGpu = true
-                        nextWin = readyWin
-                        fresh = false
-                    }
-                } else if (!texAllocated || (fresh && !held)) {
-                    val prev = uploadBuf
-                    if (prev != null) {
-                        ready = prev
-                        uploadBuf = buf
-                    }
-                    uploadBufLocal = buf
+                if (fresh && !held && readyGpu) {
+                    takeGpu = true
+                    nextWin = readyWin
+                    fresh = false   // given back below if the take fails: tried again on the next refresh
+                } else if (fresh && !readyGpu && (!held || (!texAllocated && !lastValid))) {
+                    // A new frame (held, only when this texture has nothing to keep up: the newest is all there is).
+                    ready = uploadBuf ?: return
+                    uploadBuf = buf
+                    upload = buf
                     uploadW = readyW
                     uploadH = readyH
                     nextWin = readyWin
-                    uploadNeeded = true
+                    uploadNew = true
                     fresh = false
+                } else if (!texAllocated && lastValid) {
+                    // A new texture (a new GL context) with no new frame for it: the last one shown, at its own size.
+                    upload = uploadBuf
+                    uploadW = lastW
+                    uploadH = lastH
+                    nextWin = lastWin
                 }
             }
             val fx = effectProgram()
@@ -823,11 +836,16 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
                     shownWin = nextWin
                     framesShown++
                     gpuShown = true
+                    lastValid = false
                     texAllocated = false   // a frame uploaded after this is a texture of its own size again
                     newFrame = true
+                } else synchronized(frameLock) {
+                    // Not taken (updateTexImage threw, or its frame info missed): still the next to show, as on dev.
+                    if (readyGpu) fresh = true
                 }
-            } else if (uploadNeeded) {
-                val buf = uploadBufLocal!!
+            }
+            val buf = upload
+            if (buf != null && uploadW > 0 && uploadH > 0) {
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId)
                 if (gpuShown || uploadW != texW || uploadH != texH) {
@@ -836,28 +854,28 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
                     texH = uploadH
                     texAllocated = false
                 }
+                buf.position(0)
                 if (!texAllocated) {
-                    buf.position(0)
                     GLES20.glTexImage2D(
                         GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, texW, texH, 0,
                         GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf,
                     )
                     texAllocated = true
-                    shownWin = nextWin
-                    framesShown += 1
-                    gpuShown = false
-                    gpuDirect = false
-                    newFrame = true
                 } else {
-                    buf.position(0)
                     GLES20.glTexSubImage2D(
                         GLES20.GL_TEXTURE_2D, 0, 0, 0, texW, texH,
                         GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf,
                     )
-                    shownWin = nextWin
-                    framesShown++
-                    newFrame = true
                 }
+                shownWin = nextWin
+                gpuShown = false
+                gpuDirect = false
+                lastW = uploadW
+                lastH = uploadH
+                lastWin = nextWin
+                lastValid = true
+                if (uploadNew) framesShown++
+                newFrame = true
             }
             if (dirtyGeometry) {
                 recomputeQuad()

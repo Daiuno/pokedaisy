@@ -693,9 +693,15 @@ static bool pk_read_any(uint32_t addr, uint8_t* dst, int len) {
     return ok;
 }
 
+// pkReadInto's staging buffer: kept and grown, never freed (a DS RamSnapshot is 4 MB a sample: a malloc / free of that
+// each time faulted ~1000 fresh pages in). One caller at a time holds it; another meanwhile mallocs its own.
+static pthread_mutex_t pk_readIntoLock = PTHREAD_MUTEX_INITIALIZER;
+static uint8_t* pk_readIntoBuf = NULL;
+static size_t pk_readIntoCap = 0;
+
 // [dst]'s length of bytes at [addr], into [dst] (no new array: RamSnapshot copies the game's RAM with it each sample).
 // Never calls pk_read_any (which acquires pk_coreLock) inside GetPrimitiveArrayCritical: blocking inside a JNI
-// critical section violates the JNI spec and can stall ART GC or deadlock.
+// critical section violates the JNI spec and can stall ART GC or deadlock. Read into a staging buffer, then copied in.
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkReadInto(JNIEnv* env, jobject thiz, jlong addr, jbyteArray dst) {
     jsize len = (*env)->GetArrayLength(env, dst);
@@ -703,7 +709,26 @@ Java_com_pokedaisy_app_MgbaCore_pkReadInto(JNIEnv* env, jobject thiz, jlong addr
         return JNI_FALSE;
     }
     uint8_t stackBuf[4096];
-    uint8_t* tmp = len <= (jsize) sizeof(stackBuf) ? stackBuf : (uint8_t*) malloc((size_t) len);
+    uint8_t* tmp = NULL;
+    bool kept = false;
+    if (len <= (jsize) sizeof(stackBuf)) {
+        tmp = stackBuf;
+    } else if (pthread_mutex_trylock(&pk_readIntoLock) == 0) {
+        if (pk_readIntoCap < (size_t) len) {
+            uint8_t* grown = (uint8_t*) realloc(pk_readIntoBuf, (size_t) len);
+            if (grown) {
+                pk_readIntoBuf = grown;
+                pk_readIntoCap = (size_t) len;
+            }
+        }
+        if (pk_readIntoCap >= (size_t) len) {
+            tmp = pk_readIntoBuf;
+            kept = true;
+        } else {
+            pthread_mutex_unlock(&pk_readIntoLock);
+        }
+    }
+    if (!tmp) tmp = (uint8_t*) malloc((size_t) len);
     if (!tmp) {
         return JNI_FALSE;
     }
@@ -711,7 +736,9 @@ Java_com_pokedaisy_app_MgbaCore_pkReadInto(JNIEnv* env, jobject thiz, jlong addr
     if (ok) {
         (*env)->SetByteArrayRegion(env, dst, 0, len, (const jbyte*) tmp);
     }
-    if (tmp != stackBuf) {
+    if (kept) {
+        pthread_mutex_unlock(&pk_readIntoLock);
+    } else if (tmp != stackBuf) {
         free(tmp);
     }
     return ok ? JNI_TRUE : JNI_FALSE;

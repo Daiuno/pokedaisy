@@ -983,8 +983,6 @@ class EmulatorEngine(
 
     /** Application context (optional) for ADPF PerformanceHintManager on API 31+. */
     @Volatile var appContext: android.content.Context? = null
-    /** True while the FPS / CPU overlay is visible: enables periodic frameStats/logFramePath logcat formatting in release. */
-    @Volatile var perfOverlayActive = false
     /** Flipped after loading a savestate so DS per-frame settings are re-synced on the next frame. */
     @Volatile private var dsSettingsDirty = false
 
@@ -1112,15 +1110,10 @@ class EmulatorEngine(
     private var vh = 0
 
     private fun loop(rom: File, save: File, resume: File?) {
-        // Elevate emu thread so big.LITTLE schedulers keep it on performance cores and avoid UI/GC preemption.
-        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
-        val hintSession: AutoCloseable? = if (android.os.Build.VERSION.SDK_INT >= 31) {
-            runCatching {
-                val mgr = appContext?.getSystemService(android.os.PerformanceHintManager::class.java)
-                val targetNanos = (1_000_000_000.0 / if (nds) NDS_FPS else GBA_FPS).toLong()
-                mgr?.createHintSession(intArrayOf(android.os.Process.myTid()), targetNanos)
-            }.getOrNull()
-        } else null
+        // A little above the default, as the platform's RenderThread (DISPLAY, -4), never URGENT_DISPLAY (-8): native
+        // threads made on this one (melonDS's 3D, BananaDS's 2D) inherit it, and on a 4-core device (RK3568) a DS game
+        // running flat out mustn't starve the GL thread or the sample decoder.
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY) }
         // The last run's queue was cleared when it stopped: a companion sample waiting in it starts over.
         playback.coreStarted()
         onField.value = false
@@ -1224,7 +1217,9 @@ class EmulatorEngine(
         slowFrames = false
         audioFallback = false
         pictureWatch.reset()
-        val run = GameRun(sampleRate, track, trackGain, hintSession)
+        // ADPF (Android 12+, FrameHint.kt): made here, after every early return, and closed in the finally below.
+        val hint = FrameHints.forThisThread(appContext, (1_000_000_000.0 / if (nds) NDS_FPS else GBA_FPS).toLong())
+        val run = GameRun(sampleRate, track, trackGain, hint)
         try {
             while (running) {
                 if (!run.beforeFrame()) continue
@@ -1270,7 +1265,7 @@ class EmulatorEngine(
             pinInstalled = false
             pinBattleHold = false
             runCatching { onSaveSettled?.invoke(true) }
-            runCatching { hintSession?.close() }
+            runCatching { hint?.close() }
         }
     }
 
@@ -1285,14 +1280,20 @@ class EmulatorEngine(
         val sampleRate: Int,
         val track: AudioTrack?,
         initialGain: Float,
-        private val hintSession: AutoCloseable?,
+        private val hint: FrameHint?,
     ) {
         var trackGain = initialGain
 
         val scratch = ShortArray(4096)
         val tap = AudioTap()
-        val frameNanos = (1_000_000_000.0 / if (nds) NDS_FPS else GBA_FPS).toLong()
+        // The timer's frame: 1/60 s, a hair shorter than the GBA's (59.73) or DS's (59.83), so at 1x the audio buffer
+        // fills and the blocking write (the audio clock) paces the frames ([audioBlocked]); at the game's exact rate the
+        // two clocks' drift could leave the buffer to run dry with nothing to pace it back.
+        val frameNanos = 1_000_000_000L / 60L
+        /** This frame's audio write blocked (1x, timer pacing): it paced the frame to the audio clock. */
         var audioBlocked = false
+        /** How long that write blocked: not the frame's own work (ADPF's report leaves it out). */
+        var audioBlockedNanos = 0L
         var rewindingSent = false
         var dsKeepStartMenuSent: Boolean? = null
         var ndsCpuBoostSent: Boolean? = null
@@ -1488,7 +1489,9 @@ class EmulatorEngine(
                 // UNDO TURN: a rewind leaves the ring's turns in a timeline that's gone.
                 playback.battleUndo.rewound()
             }
-            if (rewinding != rewindingSent) {
+            // Sent every frame while held (native clears it by itself: pkSetRewind's / a state load's / pkRewindDrop's
+            // pkRewindOff, which a cached "already on" never heard of), and once when let go.
+            if (rewinding || rewindingSent) {
                 MgbaCore.pkSetRewinding(rewinding)
                 rewindingSent = rewinding
             }
@@ -1929,6 +1932,7 @@ class EmulatorEngine(
             val track = track   // a local: smart casts inside the lambdas below
             queuedAfter = null
             audioBlocked = false
+            audioBlockedNanos = 0L
             val n = MgbaCore.pkReadAudio(scratch)
             fpsAudioMade += n / 2
             if (BuildConfig.DEBUG && fpsFrames and 63 == 0) tap.arm(audioTapDir)
@@ -2016,8 +2020,14 @@ class EmulatorEngine(
                 } else if (speed == 1f) {
                     val blockStart = System.nanoTime()
                     val w = track.write(scratch, 0, n)   // blocking → real-time pacing at 1x
-                    audioBlocked = true
                     val blocked = System.nanoTime() - blockStart
+                    // Paced by the audio clock only when the write really waited for room: one that returned at once
+                    // (room in the buffer after a flush or at the start, or an error such as ERROR_DEAD_OBJECT after
+                    // a route change) leaves this frame to the timer, else the game ran unpaced at "1x".
+                    if (w > 0 && blocked >= AUDIO_BLOCKED_NANOS) {
+                        audioBlocked = true
+                        audioBlockedNanos = blocked
+                    }
                     fpsBlocks++
                     fpsBlockSum += blocked
                     if (blocked > fpsBlockMax) fpsBlockMax = blocked
@@ -2105,12 +2115,10 @@ class EmulatorEngine(
         /** Work time, the fps log line every 120 frames and [slowFrames]. */
         fun frameStats() {
             val work = System.nanoTime() - frameStart
-            if (work > 0L && android.os.Build.VERSION.SDK_INT >= 31) {
-                val session = hintSession
-                if (session is android.os.PerformanceHintManager.Session) {
-                    runCatching { session.reportActualWorkDuration(work) }
-                }
-            }
+            // ADPF: the frame's own work (not a blocking audio write's wait) against what a frame may take at this
+            // speed (FF's frames get a share of the frame time; uncapped, an eighth).
+            hint?.report(work - audioBlockedNanos,
+                if (speed.isInfinite()) frameNanos / 8 else if (speed > 0f) (frameNanos / speed).toLong() else frameNanos)
             workNanos += work
             if (work > maxWork.get()) maxWork.set(work)
             currentSpeed = speed
@@ -2121,28 +2129,27 @@ class EmulatorEngine(
                 val now = System.nanoTime()
                 val fps = fpsFrames * 1e9 / (now - fpsSince)
                 val late = lateFramesSource?.invoke() ?: -1L
-                if (BuildConfig.DEBUG || perfOverlayActive) {
-                    Log.i("pokedaisy", ("fps=%.1f (%s) refresh=%.2fHz paced=%s ffPerTick=%s late=%d work=%.1f/%.1fms sample=%d:%.1f/%.1fms underruns=%d " +
-                        "catchup=%d hold=%d dropped=%d queued=%d/%d audio=%d/%d/%d%s").format(
-                        fps, speedTag(speed), refreshHz, if (slowFrames) "$pacedPerFrame (slow: not waited for)" else "$pacedPerFrame", if (ffPerTick > 0 && ffFit.size != ffPerTick) "${ffFit.size}/$ffPerTick" else "$ffPerTick", if (late < 0 || fpsLate < 0) -1 else late - fpsLate,
-                        fpsWork / fpsFrames / 1e6, fpsMaxWork / 1e6,
-                        fpsSamples, if (fpsSamples > 0) fpsSampleWork / fpsSamples / 1e6 else 0.0, fpsMaxSample / 1e6, audioUnderruns,
-                        fpsCatchUps, fpsHolds, fpsDropped, lastQueued, bufferFrames,
-                        fpsAudioMade, fpsAudioTaken,
-                        (track?.playbackHeadPosition?.toLong()?.and(0xFFFFFFFFL) ?: 0L).let { p -> if (fpsPlayedAt < 0) -1 else p - fpsPlayedAt },
-                        if (vsyncUnreliable != null) " fallback (ticks don't follow the refresh)" else if (vsyncFallback) " fallback (audio)" else "") +
-                        " ticks=%.0f/s".format(vsyncCheck.lastRate) +
-                        (if (fpsBlocks > 0) " block=%.1f/%.1fms".format(fpsBlockSum / fpsBlocks / 1e6, fpsBlockMax / 1e6) else "") +
-                        (drawStatsSource?.invoke()?.let { (r, u) ->
-                            val line = " repeats=%d unshown=%d".format(r - fpsRepeats, u - fpsUnshown)
-                            fpsRepeats = r; fpsUnshown = u
-                            line
-                        } ?: "") +
-                        if (nds) " dsMusic=%s/%d written=%d peak=%d gamePeak=%d track=%d skip=%d".format(dsMusicOn, dsMusicBgm, dsMusicFrames, dsMusicPeak, gamePeak, track?.playState ?: -1, dsSkip.skip) else "")
-                    logFramePath(speed)
-                } else {
-                    fpsDrawAsked = 0
-                }
+                // Pacing, for a logcat read and the bug reports: the screen's refresh and refreshes per frame (0 = the
+                // timer), the GL thread's late draws since the last line, the frames' work (avg / worst ms) and audio
+                // underruns; then vsync pacing's audio guard. Every build: release / benchmark pacing is read here.
+                Log.i("pokedaisy", ("fps=%.1f (%s) refresh=%.2fHz paced=%s ffPerTick=%s late=%d work=%.1f/%.1fms sample=%d:%.1f/%.1fms underruns=%d " +
+                    "catchup=%d hold=%d dropped=%d queued=%d/%d audio=%d/%d/%d%s").format(
+                    fps, speedTag(speed), refreshHz, if (slowFrames) "$pacedPerFrame (slow: not waited for)" else "$pacedPerFrame", if (ffPerTick > 0 && ffFit.size != ffPerTick) "${ffFit.size}/$ffPerTick" else "$ffPerTick", if (late < 0 || fpsLate < 0) -1 else late - fpsLate,
+                    fpsWork / fpsFrames / 1e6, fpsMaxWork / 1e6,
+                    fpsSamples, if (fpsSamples > 0) fpsSampleWork / fpsSamples / 1e6 else 0.0, fpsMaxSample / 1e6, audioUnderruns,
+                    fpsCatchUps, fpsHolds, fpsDropped, lastQueued, bufferFrames,
+                    fpsAudioMade, fpsAudioTaken,
+                    (track?.playbackHeadPosition?.toLong()?.and(0xFFFFFFFFL) ?: 0L).let { p -> if (fpsPlayedAt < 0) -1 else p - fpsPlayedAt },
+                    if (vsyncUnreliable != null) " fallback (ticks don't follow the refresh)" else if (vsyncFallback) " fallback (audio)" else "") +
+                    " ticks=%.0f/s".format(vsyncCheck.lastRate) +
+                    (if (fpsBlocks > 0) " block=%.1f/%.1fms".format(fpsBlockSum / fpsBlocks / 1e6, fpsBlockMax / 1e6) else "") +
+                    (drawStatsSource?.invoke()?.let { (r, u) ->
+                        val line = " repeats=%d unshown=%d".format(r - fpsRepeats, u - fpsUnshown)
+                        fpsRepeats = r; fpsUnshown = u
+                        line
+                    } ?: "") +
+                    if (nds) " dsMusic=%s/%d written=%d peak=%d gamePeak=%d track=%d skip=%d".format(dsMusicOn, dsMusicBgm, dsMusicFrames, dsMusicPeak, gamePeak, track?.playState ?: -1, dsSkip.skip) else "")
+                logFramePath(speed)
                 dsMusicPeak = 0
                 gamePeak = 0
                 dsMusicFrames = 0
@@ -2237,11 +2244,17 @@ class EmulatorEngine(
             if (speed != prevSpeed) next = System.nanoTime() + interval else next += interval
             prevSpeed = speed
             val sleep = next - System.nanoTime()
-            if (sleep > 500_000L) {
-                java.util.concurrent.locks.LockSupport.parkNanos(sleep - 400_000L)
-                while (System.nanoTime() < next) { /* sub-ms spin */ }
-            } else if (sleep > 0L) {
-                while (System.nanoTime() < next) { /* sub-ms spin */ }
+            if (sleep > 0L) {
+                // Parked to within PACE_SPIN_NANOS of the frame (again after an early or spurious unpark, so one never
+                // turns into a spin of the whole wait), then a spin of at most that: Thread.sleep's whole-ms steps
+                // made the timer's frames uneven.
+                var left = sleep
+                while (left > PACE_SPIN_NANOS) {
+                    java.util.concurrent.locks.LockSupport.parkNanos(left - PACE_SPIN_NANOS)
+                    if (Thread.interrupted()) break   // a set interrupt flag would make every park return at once
+                    left = next - System.nanoTime()
+                }
+                while (System.nanoTime() < next) { /* at most PACE_SPIN_NANOS */ }
             } else if (sleep < -interval * 4) {
                 next = System.nanoTime()
             }
@@ -2534,6 +2547,10 @@ class EmulatorEngine(
         const val NDS_FPS = 33513982.0 / 560190.0
         /** Late draws in a 120-frame window, in this many windows, that make a game's frames [slowFrames]. */
         private const val SLOW_LATE_FRAMES = 3
+        /** A blocking audio write that took at least this long waited for room: it paced the frame (GameRun.pace). */
+        private const val AUDIO_BLOCKED_NANOS = 1_000_000L
+        /** The timer's wait ends in a spin of at most this (parkNanos wakes late by the kernel's timer slack). */
+        private const val PACE_SPIN_NANOS = 200_000L
         private const val SLOW_WINDOWS = 2
         /** [VsyncCheck]'s finding while it holds: kept across games (the device doesn't change), so a game started again
          * doesn't spend its first seconds on vsync pacing's made-up rate; cleared once the ticks follow the refresh
