@@ -353,6 +353,23 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
     val repeatedDraws: Long get() = renderer.repeatedDraws
     val unshownFrames: Long get() = renderer.unshownFrames
 
+    /** When the GL thread last drew ([System.nanoTime]; 0 = not yet on this surface): it stops for good once a swap fails. */
+    val lastDrawNanos: Long get() = renderer.lastDrawNanos
+
+    /**
+     * UI thread: a new surface for the game. GLSurfaceView stops drawing on a surface after one failed eglSwapBuffers
+     * (EGL_BAD_NATIVE_WINDOW) and only draws again once the surface has gone and come back: a driver that timed out once
+     * while the game was starting left the picture still for good while the game ran on (a Switch on Android, NVIDIA's
+     * dequeueBuffer -110, PD-AVHVFH). Hidden for a moment, the view's surface is destroyed and made again (as SWAP SCREENS
+     * moving it does).
+     */
+    fun renewSurface() {
+        if (visibility != VISIBLE) return
+        renderer.lastDrawNanos = 0L
+        visibility = INVISIBLE
+        post { visibility = VISIBLE }
+    }
+
     /**
      * Drops the renderer's reference to the current framebuffer and blocks
      * (briefly, bounded) until the GL thread has actually applied that —
@@ -479,6 +496,7 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
 
         @Volatile var framesShown = 0L
         @Volatile var lateFrames = 0L
+        @Volatile var lastDrawNanos = 0L
         /** Refreshes that drew no new game frame, and game frames replaced before any refresh drew them: together the
          * judder a log line reads (a steady 1x shows neither). */
         @Volatile var repeatedDraws = 0L
@@ -774,6 +792,7 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
         }
 
         override fun onDrawFrame(gl: GL10?) {
+            lastDrawNanos = System.nanoTime()
             val wait = onVsync?.invoke() ?: 0L
             if (wait > 0) awaitFresh(wait)
             synchronized(lock) { draw() }

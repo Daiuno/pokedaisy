@@ -2751,9 +2751,21 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 longArrayOf(view.framesShown, view.publishedPlain, view.publishedWide, view.publishedGpu, view.publishSkipped,
                     if (view.gpuFrames) 1L else 0L)
             }
-            onPictureProblem = { _, dump ->
+            onPictureProblem = { problem, dump ->
                 Diagnostics.pictureProblem(dump)
-                runOnUiThread { if (!isFinishing) showHud(tr("The picture seems stuck. SETTINGS > SEND A BUG REPORT helps us fix it."), 6000) }
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    // Frames ran and the GL thread drew none of them: its surface went bad (one failed swap stops
+                    // GLSurfaceView for good on it), so the view gets a new one rather than the player a still picture.
+                    val drawn = view.lastDrawNanos
+                    if (problem == com.pokedaisy.app.diag.PictureWatch.Problem.NOT_SHOWN && view.isShown && view.isAttachedToWindow &&
+                        (drawn == 0L || System.nanoTime() - drawn > SURFACE_STALL_NANOS)
+                    ) {
+                        Log.w("pokedaisy/diag", "the game's surface drew nothing for %d ms: a new one".format(
+                            if (drawn == 0L) -1L else (System.nanoTime() - drawn) / 1_000_000))
+                        view.renewSurface()
+                    } else showHud(tr("The picture seems stuck. SETTINGS > SEND A BUG REPORT helps us fix it."), 6000)
+                }
             }
             if (BuildConfig.DEBUG) audioTapDir = getExternalFilesDir("debug")
             this.gba = gba
@@ -4608,6 +4620,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             com.pokedaisy.app.n3ds.N3dsSaves.Ready.Ok -> Unit
         }
         romData = romFile
+        CrashReports.n3dsStarted(
+            this, romFile, header.titleId,
+            intent?.getStringExtra(LibraryActivity.EXTRA_LAUNCHED_FROM) ?: if (fromFrontend) "frontend" else null,
+        )
         romIs3ds = true
         romIsNds = false
         romIsGameBoy = false
@@ -6745,6 +6761,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         private const val DPAD_KEYS = CoreKey.UP or CoreKey.DOWN or CoreKey.LEFT or CoreKey.RIGHT
         /** [EmulatorEngine.battleMenuHidden] with the action menu (FIGHT / BAG / POKéMON / RUN) off the screen. */
         private const val BATTLE_MENU_ACTIONS = 160
+        /** [EmulatorView.lastDrawNanos] this long ago while frames run: the GL thread stopped drawing on its surface. */
+        private const val SURFACE_STALL_NANOS = 2_000_000_000L
 
         /** Retail English Emerald (BPEE): the only game co-op presence runs on. */
         /** BIKE / ROD's SELECT presses before giving up, and the frames each waits to see it take (~3 s in all at 1x). */

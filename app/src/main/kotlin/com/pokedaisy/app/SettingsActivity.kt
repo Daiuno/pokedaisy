@@ -2303,7 +2303,7 @@ class SettingsActivity : ComponentActivity() {
         val custom = remember(tick) { com.pokedaisy.app.n3ds.N3dsSaves.customRoot(this@SettingsActivity) }
         val pick = rememberLauncherForActivityResult(StorageAccess.PickFolder()) { uri ->
             val path = pickedFolder(uri) ?: return@rememberLauncherForActivityResult
-            changeN3dsFolder(path)
+            changeN3dsFolder(com.pokedaisy.app.n3ds.N3dsSaves.azaharFolder(File(path)).absolutePath)
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             OptionListWindow(m, Modifier.fillMaxWidth()) {
@@ -2360,11 +2360,8 @@ class SettingsActivity : ComponentActivity() {
             folderTick++
             return
         }
-        // One inside the other: the copy would walk into itself (or the old folder's files would land in the new one twice).
-        if (toPath.startsWith("$fromPath/") || fromPath.startsWith("$toPath/")) {
-            Toast.makeText(this, tr("Pick a folder that isn't inside the 3DS folder, nor holds it"), Toast.LENGTH_LONG).show()
-            return
-        }
+        // One may hold the other (Azahar's `User` inside the `Azahar` folder in use): copyInto never walks the new folder
+        // as the old one's files, nor copies into the old one.
         if (!(to.isDirectory || to.mkdirs()) || !to.canWrite()) {
             Toast.makeText(this, tr("Can't write to that folder"), Toast.LENGTH_LONG).show()
             return

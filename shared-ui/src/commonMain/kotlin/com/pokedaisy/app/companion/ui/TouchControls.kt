@@ -1084,12 +1084,15 @@ fun TouchLayoutEditor(
     val done = { onDone(layout) }
     CompanionBackHandler(onBack = done)
 
-    /** Freezes every shown control where it is now, then applies [change] to [b]'s place. */
-    fun edit(b: TouchButton, change: (com.pokedaisy.app.companion.TouchPlace) -> com.pokedaisy.app.companion.TouchPlace) {
+    /** Freezes every shown control where it is now ([items]: as they are, or with one moved), a group sitting together
+     * sharing one anchor ([TouchGeometry.placesOf]), then applies [change] to [b]'s place. */
+    fun edit(
+        b: TouchButton, items: List<TouchGeometry.Item> = currentPlaced.items,
+        change: (com.pokedaisy.app.companion.TouchPlace) -> com.pokedaisy.app.companion.TouchPlace = { it },
+    ) {
         val p = currentPlaced
         val places = layout.forGame(stage.ds)
-        val full = p.items.associate { it.button to TouchGeometry.placeOf(it, p.w, p.h, p.dp, places[it.button]?.scale ?: 1f) } +
-            places.filterValues { it.hidden }
+        val full = TouchGeometry.placesOf(items, p.w, p.h, p.dp) { places[it]?.scale ?: 1f } + places.filterValues { it.hidden }
         val now = full[b] ?: return
         layout = layout.withGame(stage.ds, full + (b to change(now)))
     }
@@ -1104,7 +1107,7 @@ fun TouchLayoutEditor(
             cx = x.coerceIn(item.w / 2, max(item.w / 2, p.w - item.w / 2)),
             cy = y.coerceIn(item.h / 2, max(item.h / 2, p.h - item.h / 2)),
         )
-        edit(b) { old -> TouchGeometry.placeOf(moved, p.w, p.h, p.dp, old.scale) }
+        edit(b, p.items.map { if (it.button == b) moved else it })
     }
 
     fun resize(b: TouchButton, factor: Float) = edit(b) { old ->

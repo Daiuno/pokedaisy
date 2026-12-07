@@ -415,7 +415,7 @@ index 53ffcc4f5..5ce3dce8b 100644
  
          cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipeline_layout, 0,
 diff --git a/src/video_core/renderer_vulkan/vk_rasterizer.cpp b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
-index 96fe552d4..4bf0c8fd0 100644
+index 96fe552d4..67c82b2ad 100644
 --- a/src/video_core/renderer_vulkan/vk_rasterizer.cpp
 +++ b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
 @@ -605,9 +605,8 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
@@ -430,3 +430,22 @@ index 96fe552d4..4bf0c8fd0 100644
          const u32 vertex_count = static_cast<u32>(vertex_batch.size());
          const u32 vertex_size = vertex_count * sizeof(HardwareVertex);
          const auto [buffer, offset, _] = stream_buffer.Map(vertex_size, sizeof(HardwareVertex));
+@@ -643,14 +642,16 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
+             case TextureType::TextureCube:
+             case TextureType::ShadowCube: {
+                 Surface& null_surface = res_cache.GetSurface(VideoCore::NULL_SURFACE_CUBE_ID);
+-                const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SURFACE_CUBE_ID);
++                // A sampler id, not a surface id: the cube surface's slot 1 read past the sampler pool (Azahar #2933;
++                // PokeDaisy: a Vulkan driver crash at draw time on Adreno, 1.7.0 / 1.7.1 beta 1).
++                const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SAMPLER_ID);
+                 update_queue.AddImageSampler(texture_set, texture_index, 0,
+                                              null_surface.ImageView(), null_sampler.Handle());
+                 break;
+             }
+             default: {
+                 Surface& null_surface = res_cache.GetSurface(VideoCore::NULL_SURFACE_ID);
+-                const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SURFACE_ID);
++                const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SAMPLER_ID);
+                 update_queue.AddImageSampler(texture_set, texture_index, 0,
+                                              null_surface.ImageView(), null_sampler.Handle());
+                 break;

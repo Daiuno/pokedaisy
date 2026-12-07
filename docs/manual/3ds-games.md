@@ -75,7 +75,8 @@ in the 3DS folder is copied there (your saves, their backups and texture packs),
 `USE DEFAULT` goes back to the app's own folder the same way.
 
 To play with the same saves as Azahar, pick Azahar's own folder (the one with `sdmc` in it): both apps then read and write
-the same `main` files. Play a game in one app at a time. If the folder you pick already has a save for a game, that save
+the same `main` files. If Azahar keeps its files in a `User` folder inside the one you pick, PokeDaisy uses that `User`
+folder. Play a game in one app at a time. If the folder you pick already has a save for a game, that save
 is the one you play from then on, and the one you had before stays in the old folder: nothing is written over. The old
 folder is never emptied for you.
 

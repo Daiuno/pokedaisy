@@ -72,6 +72,16 @@ object N3dsSaves {
             if (path == null) remove(DIR_KEY) else putString(DIR_KEY, path)
         }.commit()
 
+    /**
+     * The folder Azahar keeps its files in, for a folder the player picked: its `User` folder when that one holds Azahar's
+     * SD card or NAND (a desktop Azahar's portable folder, `Azahar/User/sdmc`: a player picked `Azahar` and PokeDaisy made
+     * an `sdmc` of its own beside `User`, so the two apps never shared a save), else the pick itself.
+     */
+    fun azaharFolder(picked: File): File {
+        fun holdsData(d: File) = File(d, "sdmc").isDirectory || File(d, "nand").isDirectory
+        return listOf("User", "user").map { File(picked, it) }.firstOrNull(::holdsData) ?: picked
+    }
+
     /** What [copyInto] did: files copied, files already there (left as they were), files it couldn't copy, and the games
      * (title ids) that had a save in both folders, where the new folder's is the one used from now on. */
     class Copied(val copied: Int, val kept: Int, val failed: Int, val savesInBoth: List<Long>)
@@ -83,11 +93,24 @@ object N3dsSaves {
      * Before the 3DS folder changes to [to]: every file of [from] that [to] doesn't have yet is copied there (to a temporary
      * name, then renamed). Nothing already in [to] is written over and nothing in [from] is touched, so a save in both
      * stays as it is in each (reported in [Copied.savesInBoth]). [progress]: files done of the total.
+     * One folder may hold the other (Azahar's `User` inside the `Azahar` folder in use): [to]'s own files are never walked
+     * as [from]'s, and nothing is copied into [from].
      */
     fun copyInto(from: File, to: File, progress: (Int, Int) -> Unit = { _, _ -> }): Copied {
+        val toCanon = runCatching { to.canonicalFile }.getOrDefault(to.absoluteFile)
+        val fromCanon = runCatching { from.canonicalFile }.getOrDefault(from.absoluteFile)
+        fun inside(f: File, dir: File) = f.path == dir.path || f.path.startsWith(dir.path + File.separator)
+        val toInFrom = inside(toCanon, fromCanon)
         val files = if (from.isDirectory) from.walkTopDown()
-            .onEnter { it == from || it.relativeTo(from).invariantSeparatorsPath.substringBefore('/') !in NOT_COPIED }
-            .filter { it.isFile }.toList() else emptyList()
+            .onEnter {
+                it == from || (it.relativeTo(from).invariantSeparatorsPath.substringBefore('/') !in NOT_COPIED &&
+                    // [to] inside [from]: its files aren't [from]'s to copy.
+                    !(toInFrom && inside(runCatching { it.canonicalFile }.getOrDefault(it.absoluteFile), toCanon)))
+            }
+            .filter { it.isFile }
+            // [from] inside [to]: a file whose place in [to] is inside [from] would be copied into the folder being read.
+            .filter { toInFrom || !inside(File(toCanon, it.relativeTo(from).path), fromCanon) }
+            .toList() else emptyList()
         var copied = 0; var kept = 0; var failed = 0
         val both = mutableListOf<Long>()
         files.forEachIndexed { i, f ->

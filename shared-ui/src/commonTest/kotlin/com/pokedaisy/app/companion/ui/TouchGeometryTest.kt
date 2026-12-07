@@ -274,6 +274,32 @@ class TouchGeometryTest {
         assertTrue(preset.hasCustom)
     }
 
+    /** Discord, 2026-12-05 (a Galaxy upright, MY LAYOUT): A, X and Y sat in the middle third of the controls' area and B
+     * just past two thirds, so B was kept from the bottom edge and the others from the middle; in a shorter area (a DS
+     * game's GAME SCREEN bar, another companion size) B slid away from them. A group keeps its shape now. */
+    @Test fun aGroupOfButtonsMovesAsOne() {
+        val style = TouchControlsStyle()
+        val tall = TouchGeometry.place(style, 1080f, 900f, dp, true)
+        val at = mapOf(TouchButton.X to (840f to 355f), TouchButton.Y to (690f to 505f), TouchButton.A to (985f to 505f), TouchButton.B to (840f to 650f))
+        val items = tall.items.map { i -> at[i.button]?.let { (x, y) -> i.copy(cx = x, cy = y) } ?: i }
+        // The old way, each its own anchor: B (650 > 600) from the bottom, A from the middle.
+        assertEquals(TouchPlace.Anchor.END, TouchGeometry.placeOf(items.first { it.button == TouchButton.B }, 1080f, 900f, dp, 1f).ay)
+        assertEquals(TouchPlace.Anchor.CENTER, TouchGeometry.placeOf(items.first { it.button == TouchButton.A }, 1080f, 900f, dp, 1f).ay)
+        val places = TouchGeometry.placesOf(items, 1080f, 900f, dp) { 1f }
+        assertEquals(setOf(places.getValue(TouchButton.A).ay), at.keys.map { places.getValue(it).ay }.toSet())
+        val custom = style.withLayout(true, TouchLayout(places))
+        // Where they were left, in the same area.
+        val same = TouchGeometry.place(custom, 1080f, 900f, dp, true)
+        for ((b, xy) in at) { assertEquals(xy.first, same.item(b)!!.cx, 0.5f); assertEquals(xy.second, same.item(b)!!.cy, 0.5f) }
+        // 90 px shorter: the four keep their spacing.
+        val short = TouchGeometry.place(custom, 1080f, 810f, dp, true)
+        val a = short.item(TouchButton.A)!!
+        for ((b, xy) in at) {
+            assertEquals(xy.first - 985f, short.item(b)!!.cx - a.cx, 0.5f, "$b across")
+            assertEquals(xy.second - 505f, short.item(b)!!.cy - a.cy, 0.5f, "$b down")
+        }
+    }
+
     /** Discord, 2026-12-04: B moved in a GBA game landed among the DS preset's diamond, and moving it there moved it in
      * the GBA games too. A DS game's A, B, X and Y have places of their own; everything else is shared. */
     @Test fun aDsGameKeepsItsOwnFaceButtons() {

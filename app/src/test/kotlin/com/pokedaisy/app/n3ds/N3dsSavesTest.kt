@@ -39,6 +39,35 @@ class N3dsSavesTest {
         assertTrue(to.walkTopDown().none { it.name.endsWith(".pokedaisy-copy") })
     }
 
+    /** A player picked `Azahar` (a desktop Azahar's portable folder, its files in `Azahar/User`), so PokeDaisy made an
+     * `sdmc` of its own beside `User`. Picking again lands on `User`, which is inside the folder in use: PokeDaisy's saves
+     * go there, Azahar's stay, and nothing of `User` is copied into itself. */
+    @Test fun azaharsUserFolderInsideTheFolderInUse() {
+        val azahar = tmp.newFolder("Azahar")
+        fun main(root: File, id: Long, b: Byte) = File(N3dsSaves.saveFolder(root, id), "main").apply { parentFile.mkdirs(); writeBytes(ByteArray(64) { b }) }
+        val user = File(azahar, "User")
+        main(user, N3dsCart.POKEMON_Y_USA, 9)   // Azahar's own Y save
+        File(user, "nand/data/sys.bin").apply { parentFile.mkdirs(); writeBytes(ByteArray(8)) }
+        main(azahar, N3dsCart.POKEMON_X_USA, 1) // made by PokeDaisy
+        assertEquals(user, N3dsSaves.azaharFolder(azahar))
+        assertEquals(user, N3dsSaves.azaharFolder(user))
+        val plain = tmp.newFolder("plain")
+        assertEquals(plain, N3dsSaves.azaharFolder(plain))
+
+        val done = N3dsSaves.copyInto(azahar, user)
+        assertEquals(1, done.copied)
+        assertEquals(0, done.failed)
+        assertArrayEquals(ByteArray(64) { 1 }, File(N3dsSaves.saveFolder(user, N3dsCart.POKEMON_X_USA), "main").readBytes())
+        assertArrayEquals(ByteArray(64) { 9 }, File(N3dsSaves.saveFolder(user, N3dsCart.POKEMON_Y_USA), "main").readBytes())
+        assertFalse(File(user, "User").exists())
+
+        // And back: the folder in use inside the one picked.
+        val back = N3dsSaves.copyInto(user, azahar)
+        assertEquals(0, back.failed)
+        assertArrayEquals(ByteArray(64) { 9 }, File(N3dsSaves.saveFolder(azahar, N3dsCart.POKEMON_Y_USA), "main").readBytes())
+        assertFalse(File(user, "User").exists())
+    }
+
     @Test fun aNewSaveGetsItsFormatFile() {
         val root = tmp.newFolder("n3ds")
         val picked = ByteArray(xy) { (it * 7).toByte() }

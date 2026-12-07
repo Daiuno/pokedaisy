@@ -1334,8 +1334,9 @@ class GameViewController(
         if (rewinding) return 1.0
         if (ndsActive && dsField.dsHeld) {
             // Match Android EmulatorEngine: use pre-SMART requested speed so SMART FF keeps its speed & music while held.
+            // Never flat out at 1x: the game's song ran ahead behind the held pictures and the music jumped on every menu.
             val req = requestedFrameSpeed().takeIf { it.isFinite() && it in 0.0..64.0 } ?: 1.0
-            return if (req == 0.0 || req > 1.0) req else if (dsField.dsHeldFast) 0.0 else req.coerceAtLeast(MIN_DS_SPEED)
+            return if (req == 0.0 || req > 1.0) req else req.coerceAtLeast(MIN_DS_SPEED)
         }
         val raw = frameSpeed().takeIf { it.isFinite() && it in 0.0..64.0 } ?: 1.0
         return if (ndsActive && raw > 0.0 && raw < MIN_DS_SPEED) MIN_DS_SPEED else raw
