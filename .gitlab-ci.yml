@@ -1,7 +1,7 @@
 # PokeDaisy's CI and releases on GitLab (gitlab.com/pokedaisy/pokedaisy), since 2026-11-26: the GitHub account was
 # suspended. docs/RELEASING.md has the setup (runners, protections) and how a release goes.
 #
-# Every job runs on the owner's Mac, on two GitLab runners registered there as *protected* runners: they take jobs from
+# Every job runs on the owner's Mac, on three GitLab runners registered there as *protected* runners: they take jobs from
 # protected branches and tags only (main, dev, ci/*, v*), which only the owner can push, so a stranger's branch never
 # runs on the Mac (what scripts/runner_job_check.sh did on GitHub; scripts/gitlab_runner_check.sh adds the same check
 # as the runners' pre_build_script).
@@ -9,6 +9,8 @@
 #     the release key in keystore.properties / the Keychain). Android, ui-preview, iOS, the ROM tests, releases.
 #   - pokedaisy-docker: the Docker executor (Docker Desktop, x86_64 images through Rosetta: the TrimUI SDK and the
 #     glibc checks are x86_64 hosts). Linux, Windows, 3DS, libretro.
+#   - pokedaisy-sim: a second shell executor for the iOS simulator alone (ios-launch), so opening the app never waits on
+#     or slows the Mac's builds.
 # No job uses GitLab's shared runners (Free's 400 minutes a month wouldn't cover a day of it), and no secret is stored in
 # GitLab: the release jobs read the key and the Firebase / Cloudflare logins from the Mac.
 #
@@ -172,7 +174,26 @@ ios-app:
     - XCODEGEN="$(scripts/ci/xcodegen.sh)" && (cd iosApp && "$XCODEGEN")
     - >-
       xcodebuild -project iosApp/PokeDaisy.xcodeproj -scheme PokeDaisy -configuration Debug
-      -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
+      -derivedDataPath build/ios-ci build
+  artifacts: # for ios-launch
+    expire_in: 1 day
+    paths: [build/ios-ci/Build/Products/Debug-iphonesimulator/PokeDaisy.app]
+
+ios-launch: # the app ios-app built, opened on a fresh simulator: fails if it exits or leaves a crash report within 30 s
+  stage: build
+  tags: [pokedaisy-sim]
+  rules: *full
+  needs: [ios-app]
+  allow_failure: true # advisory, like ios-app
+  timeout: 15m
+  variables: { GIT_DEPTH: "1" }
+  script:
+    - scripts/ci/ios_launch_check.sh build/ios-ci/Build/Products/Debug-iphonesimulator/PokeDaisy.app
+  artifacts:
+    when: on_failure
+    expire_in: 7 days
+    paths: [ios-launch/]
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Platforms (linux.yml, windows.yml, 3ds.yml, libretro.yml, linux-ds-experiment.yml, coop-relay.yml): on main, ci/* and

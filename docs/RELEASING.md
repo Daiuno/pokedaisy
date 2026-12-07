@@ -93,14 +93,16 @@ deploy would show this one without them.
 
 ### The runners
 
-Every job runs on your Mac, on two runners `scripts/gitlab_setup.sh` registers (GitLab Free's shared runners give
+Every job runs on your Mac, on three runners `scripts/gitlab_setup.sh` registers (GitLab Free's shared runners give
 400 minutes a month, a day of this, and no Mac): **pokedaisy-mac** (the shell executor: the Mac's Android SDK, Java 17,
 Xcode, Node through nvm, the ROMs, the release key) and **pokedaisy-docker** (Docker Desktop: Linux, Windows and 3DS in
-x86_64 images, under Rosetta). Both are **protected runners**: they take jobs only from protected branches and tags
+x86_64 images, under Rosetta), plus **pokedaisy-sim** (a second shell executor for the iOS simulator alone: `ios-launch`
+opens the app `ios-app` built, so a simulator never waits on a build). All are **protected runners**: they take jobs only from protected branches and tags
 (`main`, `dev`, `ci/*`, every tag), which only you can push. And each runs `scripts/gitlab_runner_check.sh` before every
 job (copied to `~/.gitlab-runner/`, out of a job's reach), which refuses anything but `pokedaisy/pokedaisy`'s protected
 refs started by you (`GITLAB_USER_LOGIN`, `POKEDAISY_RUNNER_OWNERS` for more). That's what the ROM runner's job check did
-on GitHub, for both runners now. One job at a time each (`limit = 1`, `concurrent = 2` in `~/.gitlab-runner/config.toml`).
+on GitHub, for every runner now. One job at a time each (`limit = 1`, `concurrent = 3` in `~/.gitlab-runner/config.toml`). Already set up with two:
+run `scripts/gitlab_setup.sh runners` again, which adds the third.
 
 1. `brew install gitlab-runner`, and Docker Desktop with **Use Rosetta for x86_64/amd64 emulation** on (Settings >
    General).
