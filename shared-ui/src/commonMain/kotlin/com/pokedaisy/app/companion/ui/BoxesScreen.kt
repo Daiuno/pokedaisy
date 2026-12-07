@@ -627,7 +627,10 @@ private fun MonPanel(
     val text = PcColors.ink(PcColors.PANEL_TEXT, night)
     val shadow = PcColors.inkShadow(PcColors.PANEL_SHADOW, night)
     val lines = @Composable {
-        if (mon != null) GbaText(mon.shownName, text, shadow, m)
+        if (mon != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            GbaText(mon.shownName, text, shadow, m)
+            if (mon.shiny && !mon.isEgg) ShinySparkle(m, Modifier.padding(start = u * 3))
+        }
         if (mon != null && !mon.isEgg) {
             GbaText("/" + mon.name, text, shadow, small)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 4)) {
@@ -982,9 +985,20 @@ private fun Wallpaper(box: BoxView, boxIndex: Int, lookedSlot: Int, ui: BoxesUiS
                         drawPixelRoundRect(CURSOR_FILL, Offset.Zero, size, 3 * px, px)
                         drawPixelRoundFrame(CURSOR_FRAME, Offset.Zero, size, 3 * px, px, px)
                     }
+                    // A shiny one: INFO's pale gold behind it (its gold rim on the cursor's white), so it shows across a
+                    // box, not only in the icon's colours.
+                    else if (mon.shiny && !mon.isEgg) Canvas(Modifier.fillMaxSize().padding(u * 2)) {
+                        drawPixelRoundRect(ShinyPale, Offset.Zero, size, 3 * px, px)
+                        drawPixelRoundFrame(ShinyGold, Offset.Zero, size, 3 * px, px, px)
+                    }
+                    if (cursor && mon.shiny && !mon.isEgg) Canvas(Modifier.fillMaxSize().padding(u * 2)) {
+                        drawPixelRoundFrame(ShinyGold, Offset.Zero, size, 3 * px, px, px)
+                    }
                     // Past the cell's edges where it must (the game's 32-pixel icon in a 24-pixel cell), never squeezed.
                     val side = with(density) { iconPx.toDp() }
                     MonIcon(mon, side, Modifier.requiredSize(side))
+                    // And INFO's sparkle in the cell's top-right corner, over the icon.
+                    if (mon.shiny && !mon.isEgg) ShinySparkle(m, Modifier.align(Alignment.TopEnd).padding(top = u * 2, end = u * 2))
                 }
             }
         }
