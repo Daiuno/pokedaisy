@@ -187,6 +187,23 @@ void pd_library_select(struct pd_library* l, const char* file) {
     l->dirty = true;
 }
 
+bool pd_library_open_page(struct pd_library* l, const char* file) {
+    pd_library_select(l, file);
+    for (int i = 0; file && i < l->count; i++)
+        if (!strcmp(l->games[i].file, file)) {
+            struct pd_library_game* g = &l->games[i];
+            if (g->console != PD_CONSOLE_DS) return false;
+            // At start the headers aren't read yet (pd_library_tick reads a few a frame): this one's now.
+            uint8_t header[0x10];
+            if (!g->code[0] && l->host && l->host->read_rom && l->host->read_rom(l->host->ctx, g->file, 0, header, 0x10) == 0x10) {
+                for (int k = 0; k < 4; k++) g->code[k] = isalnum(header[0x0C + k]) ? (char) header[0x0C + k] : '-';
+                g->code[4] = 0;
+            }
+            return lib_ds_open(l, i);
+        }
+    return false;
+}
+
 void pd_library_played(struct pd_library* l, int game, uint32_t now) {
     if (game < 0 || game >= l->count) return;
     l->games[game].lastPlayed = now ? now : 1;
@@ -703,7 +720,10 @@ void pd_library_touch(struct pd_library* l, int x, int y, bool down) {
             if (l->dragged) {
                 if (l->page == PD_PAGE_SETTINGS && l->pickRow < 0) l->settingsScroll += l->lastY - y;
                 else if (list) list->scroll += l->lastY - y;
-                else if (l->page == PD_PAGE_EDITOR || l->page == PD_PAGE_TRADE) {
+                else if (lib_ds_active(l)) {
+                    int* sc = lib_ds_scroll();
+                    if (sc) *sc += l->lastY - y;
+                } else if (l->page == PD_PAGE_EDITOR || l->page == PD_PAGE_TRADE) {
                     int* sc = lib_saves_scroll(l);
                     if (sc) *sc += l->lastY - y;
                 }

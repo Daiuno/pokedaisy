@@ -423,7 +423,9 @@ talks to: `find`, `ping`, `stat`, `log`, `put` / `push` / `get` / `ls` / `rm` (o
 `press`, `tap`, `drag`, `shot`, `leave`, `restart`, `launch`. Start it once from the Homebrew Launcher (press Y
 there for its netloader and send it with `3dslink`, or copy it to `sdmc:/3ds/`), then `tools/pdlink.py find`. Its port
 17491 can take a while to open after Y, so retry `3dslink -a IP`. `push` puts the build in `sdmc:/3ds/` too, and games go
-in `roms/` (a new one shows after `restart`). Never in a release build.
+in `roms/` (a new one shows after `restart`). `sd/...` reaches the SD card's root for setting up other homebrew (never its
+`Nintendo 3DS` / `luma` folders or `boot.firm`), and `cia` installs a CIA already on the card the way FBI does (a DSiWare
+title to NAND): TWiLight Menu++ for the DS games was put on that way. Never in a release build.
 
 ## The simulator
 
@@ -518,13 +520,20 @@ library keys as `@nds/<file>`) but never run in the port: **PLAY** hands the car
   there) to `sdmc:/pokedaisy/twl_autorun_restore.txt` before the ini changes (an earlier launch's file is kept), writes the
   ini as `settings.ini.new`, reads it back and renames it over, then jumps to TWiLight Menu++'s title
   (`APT_DoApplicationJump`, else `NS_RebootToTitle`). `twl_restore` puts all four back (a key PLAY added is taken out)
-  when PokeDaisy next starts. A failure is a notice on the library's top screen (translated through `pd_tr`, lines in
+  when PokeDaisy next starts. The save TWiLight Menu++ will use is copied into `pokedaisy-backups/` first (newest 10), as
+  every GBA start does. Quitting the game from nds-bootstrap's in-game menu (L + Down + SELECT) goes to the HOME
+  Menu; PLAY keeps the game in `sdmc:/pokedaisy/twl_return.txt`, so PokeDaisy's next start opens its page with the save
+  read again. A failure is a notice on the library's top screen (translated through `pd_tr`, lines in
   `tools/tr_3ds.txt`).
 - **Languages**: the page reads English, French, German, Italian and Spanish carts. Japanese and Korean ones
   (`pd_ds_code_readable`) show and PLAY, but their page says the save can't be read: their names need kana and Hangul,
   which neither the Western charmap here nor the port's font has, and their HG / SS text banks are numbered apart
   (NdsArt.kt's `NAMES_HEARTGOLD_JA` / `_KO`).
-- **The page** (`core/pd_library_ds.c`, A on a DS game): PLAY / PARTY / TRAINER / BOXES, opened and freed with the page.
+- **The page** (`core/pd_library_ds.c`, A on a DS game): PLAY / PARTY / BAG / DEX / TRAINER / BOXES, opened and freed with
+  the page. BAG shows the game's own pockets (L R, ◀ ▶; Gen 5 has five), DEX the National list (a ball for caught, a ring
+  for seen, unseen names hidden) with its counts; the save's bag pockets and Pokédex bits are read beside the party. The
+  top screen's PLACE (and PLAY's "Saved in") is where the game was saved: the save's map header / zone named by the
+  cart's place names through the app's map -> place tables (`core/pd_ds_art_tables.h`, `tools/gen_ds_icon_pals.py`).
   The **save** is read by `core/pd_save_ds.c` (HeartGold / SoulSilver, Platinum, Diamond / Pearl: the two copies and
   their footers, CRC16, the shuffled and XOR-ed 136-byte records, the party's extra 100 bytes, trainer block with badges
   and play time at +0x22 / +0x24 / +0x25 as in PKHeX's `SAV4`), and Black / White, Black 2 / White 2 (`SAV5`'s layout: a 0x24000 / 0x26000 save in two equal copies, a CRC16 per block, the 24 PC boxes at
@@ -536,6 +545,11 @@ library keys as `@nds/<file>`) but never run in the port: **PLAY** hands the car
 - **Tests**: `make test-ds-save test-ds-art test-twl` (env `PD_DS_SAVE`, `PD_DS_ROM`, `PD_DS_GAME`,
   `PD_DS_PLAYTIME`; the ROM and save tests skip without them), and `build/pd_library_preview` with `PD_DS_ROM`,
   `PD_DS_SAVE` and `PD_DS_OUT` draws the page's PNGs (keep them outside the repo: they hold the cart's art).
+- **Running them in the app** (the spike, docs/plans/3ds-ds-games.md): the dev build links DSperate's core (`ds/`,
+  `ds/dsperate.cmake`: interpreters, no recompiler, its fixes on a copy of the submodule's files) behind `pdlink dsbench`
+  (`ctr/dsbench_dev.c`; `pdlink leave` stops it between frames). HeartGold's field on a New 3DS: 225 ms a frame (4.4 FPS),
+  every frame equal to the desktop's (`ds/pd_dsbench_host`, the same code); the ARM9 interpreter is two thirds of it, the
+  3D a fifth. The core needs ~70 MB: its big buffers borrow the GBA's ROM buffer while it runs (`ds/pd_ds_maps.c`).
 
 ## Layout
 

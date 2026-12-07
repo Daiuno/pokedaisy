@@ -60,6 +60,21 @@ struct pd_ds_box {
     struct pd_ds_mon mons[PD_DS_BOX_SLOTS];
 };
 
+// The bag's pockets in the order the games' bag screens list them; a game without one leaves it empty (Gen 5 has no
+// mail, Poke Ball or battle item pocket: those items sit in ITEMS there).
+enum pd_ds_pocket { PD_DS_ITEMS, PD_DS_MEDICINE, PD_DS_BALLS, PD_DS_TMHM, PD_DS_BERRIES, PD_DS_MAIL, PD_DS_BATTLE, PD_DS_KEY, PD_DS_POCKETS };
+#define PD_DS_POCKET_SLOTS 310
+#define PD_DS_DEX_MAX 649 // Gen 5's last National Dex number // Gen 5's ITEMS, the biggest pocket
+
+struct pd_ds_item {
+    uint16_t id, count;
+};
+
+struct pd_ds_bag_pocket {
+    int count; // slots with an item, in the save's order
+    struct pd_ds_item items[PD_DS_POCKET_SLOTS];
+};
+
 struct pd_ds_save {
     enum pd_ds_game game;
     int half, pcHalf; // the copy (0 / 1) each block was read from
@@ -76,7 +91,22 @@ struct pd_ds_save {
     struct pd_ds_mon party[6];
     int boxCount, currentBox;
     struct pd_ds_box boxes[PD_DS_MAX_BOXES];
+    struct pd_ds_bag_pocket bag[PD_DS_POCKETS];
+    // The Pokedex: National Dex numbers seen / caught (Gen 4 to 493, Gen 5 to 649), and whether the save has the National
+    // Pokedex. Gen 4: struct Pokedex's caught bits at +0x04 and seen bits at +0x44 (Gen4Save.kt's DEX_CAUGHT / dexSeen);
+    // Gen 5: caught at +0x08, seen in any of the four areas from +0x5C (Gen5Save.kt).
+    // A seen species counts as seen, a caught one as both; the bits are by National Dex number (bit n of the array).
+    int dexSeen, dexCaught, dexLast;
+    uint8_t dexSeenBits[(PD_DS_DEX_MAX + 8) / 8], dexCaughtBits[(PD_DS_DEX_MAX + 8) / 8];
+    bool nationalDex;
+    // Where the game was saved: the map header (Gen 4: Location.mapId, Gen4Reader.kt's locationOff) or the zone (Gen 5:
+    // Location's u16 zone at +4, Gen5Reader.kt's locationOff); pd_ds_place_name names it. -1 when out of range.
+    int savedMap;
 };
+
+// A species' mark in the save's Pokedex (National Dex number); false past the game's last (dexLast).
+bool pd_ds_dex_caught(const struct pd_ds_save* s, int species);
+bool pd_ds_dex_seen(const struct pd_ds_save* s, int species);
 
 // "IPKE" -> HeartGold, "IPGE" -> SoulSilver, "CPUE" -> Platinum, "ADAE" / "APAE" -> Diamond / Pearl, "IRBE" / "IRAE" /
 // "IREE" / "IRDE" -> Black / White / Black 2 / White 2 (any language letter).

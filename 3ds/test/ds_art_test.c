@@ -371,6 +371,30 @@ int main(void) {
     CHECK(!pd_ds_icon(a, 0, false, icon) && !pd_ds_icon(a, g5 ? 651 : 495, false, icon), "out of range refused");
     printf("%zu icons: %.2f ms\n", nic + 1, now() - t1);
 
+    // Places: a town per game from the app's English tables (Gen 4: a map header, Gen 5: a zone), every mapped id printable.
+    {
+        int map = game == PD_DS_HEARTGOLD || game == PD_DS_SOULSILVER ? 60 : game == PD_DS_PLATINUM ? 411
+                  : game == PD_DS_BLACK2 || game == PD_DS_WHITE2                                  ? 427
+                  : g5                                                                             ? 389
+                                                                                                   : -1;
+        const char* town = game == PD_DS_HEARTGOLD || game == PD_DS_SOULSILVER ? "NEW BARK TOWN" : game == PD_DS_PLATINUM ? "TWINLEAF TOWN"
+                           : game == PD_DS_BLACK2 || game == PD_DS_WHITE2                                                ? "ASPERTIA CITY"
+                                                                                                                         : "NUVEMA TOWN";
+        if (map >= 0) {
+            printf("place of map %d = \"%s\"\n", map, pd_ds_place_name(a, map));
+            CHECK(!strcasecmp(pd_ds_place_name(a, map), town), "map %d is %s", map, town);
+        }
+        int named = 0;
+        for (int m = 0; m < a->placeOfCount; m++) {
+            const char* n = pd_ds_place_name(a, m);
+            if (*n) named++;
+            CHECK(!*n || printable(n), "map %d's place", m);
+        }
+        printf("places: %d of %d maps named, %u bytes\n", named, a->placeOfCount, pd_ds_names_ram(a, 3));
+        CHECK(named > a->placeOfCount / 2, "most maps named (%d of %d)", named, a->placeOfCount);
+        CHECK(!*pd_ds_place_name(a, -1) && !*pd_ds_place_name(a, a->placeOfCount), "out of range");
+    }
+
     const char* savePath = getenv("PD_DS_SAVE");
     if (savePath && *savePath) {
         FILE* sf = fopen(savePath, "rb");
@@ -379,6 +403,8 @@ int main(void) {
         size_t n = sf ? fread(buf, 1, PD_DS_SAVE_SIZE + 0x1000, sf) : 0;
         if (sf) fclose(sf);
         if (pd_ds_save_read(buf, n, game, s)) {
+            printf("saved at map %d: \"%s\"\n", s->savedMap, pd_ds_place_name(a, s->savedMap));
+            CHECK(*pd_ds_place_name(a, s->savedMap), "the saved map %d has a place", s->savedMap);
             printf("party of %d (%s):\n", s->partyCount, s->trainer);
             for (int i = 0; i < s->partyCount; i++) {
                 const struct pd_ds_mon* m = &s->party[i];

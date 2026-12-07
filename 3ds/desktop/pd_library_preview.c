@@ -282,6 +282,24 @@ static void ds_shots(const struct pd_library_host* host) {
     shot("ds-moves-next");
     keys(PD_LIB_B);
     keys(PD_LIB_SELECT);
+    shot("ds-bag");
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_DOWN);
+    shot("ds-bag-row");
+    keys(PD_LIB_R);
+    keys(PD_LIB_R);
+    keys(PD_LIB_R);
+    shot("ds-bag-tms");
+    keys(PD_LIB_RIGHT);
+    shot("ds-bag-tms-page");
+    keys(PD_LIB_SELECT);
+    shot("ds-dex");
+    for (int i = 0; i < 24; i++) keys(PD_LIB_DOWN);
+    shot("ds-dex-25");
+    keys(PD_LIB_RIGHT);
+    keys(PD_LIB_RIGHT);
+    shot("ds-dex-page");
+    keys(PD_LIB_SELECT);
     shot("ds-trainer");
     keys(PD_LIB_SELECT);
     shot("ds-boxes");
@@ -294,6 +312,16 @@ static void ds_shots(const struct pd_library_host* host) {
     keys(PD_LIB_B);
     printf("DS page closed: %zu bytes held, page %d\n", lib_ds_bytes(), lib.page);
     shot("ds-back-to-games");
+    // Back from TWiLight Menu++: the app starts on the game's page (its header not read yet).
+    pd_settings_defaults(&lib_settings);
+    pd_library_init(&lib, &lib_settings, host);
+    lib.batteryPct = 82;
+    lib.games[lib.count++].file = DS_FILE;
+    pd_library_refresh(&lib);
+    bool reopened = pd_library_open_page(&lib, DS_FILE);
+    printf("DS page reopened at start: %s\n", reopened ? "yes" : "NO");
+    shot("ds-reopened");
+    lib_ds_close(&lib);
     const char* const names[] = { "", "ds-nosave", "ds-badsave", "ds-noart" };
     for (int mode = 1; mode <= 3; mode++) {
         dsMode = mode;

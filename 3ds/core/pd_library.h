@@ -143,6 +143,9 @@ void pd_library_draw_top(struct pd_library* l, struct pd_canvas* top);
 void pd_library_draw_loading(struct pd_library* l, struct pd_canvas* bottom, struct pd_canvas* top);
 // The cursor on this game (the one just played, back from it).
 void pd_library_select(struct pd_library* l, const char* file);
+// The cursor on this game and, for a DS game, its page open (its save read again): back from TWiLight Menu++, where
+// PLAY sent it. false when it isn't listed or has no page.
+bool pd_library_open_page(struct pd_library* l, const char* file);
 // The game was started (for RECENT and LAST PLAYED).
 void pd_library_played(struct pd_library* l, int game, uint32_t now);
 

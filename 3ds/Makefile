@@ -27,7 +27,7 @@ test-old3ds:
 	cmake --build $(BUILD)/old3ds-tests -j4
 	ctest --test-dir $(BUILD)/old3ds-tests --output-on-failure
 
-.PHONY: preview library-preview docs-shots test-scroll test-save test-lib-saves 3ds-dev cia test-shiny test-roms test-gbguide test-gbdex test-dex test-font test-card-scale test-tr 3ds decomps fixture-roms azahar-test azahar-battle-test tables clean
+.PHONY: ds-bench-host preview library-preview docs-shots test-scroll test-save test-lib-saves 3ds-dev cia test-shiny test-roms test-gbguide test-gbdex test-dex test-font test-card-scale test-tr 3ds decomps fixture-roms azahar-test azahar-battle-test tables clean
 
 $(BUILD)/pd_font_test: core/pd_canvas.c core/pd_canvas.h core/pd_font.h core/pd_font_gen.c test/font_test.c
 	@mkdir -p $(BUILD)
@@ -228,12 +228,23 @@ PD_APP_VERSION = $(shell sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' ../app/bu
 cia: 3ds
 	tools/make_cia.sh ctr/build/pokedaisy.elf ctr/pokedaisy.cia $(PD_APP_VERSION)
 
-# The dev build: the Wi-Fi link (tools/pdlink.py) and an SD folder of its own. Never a player's build.
+# The DS spike's desktop bench (ds/, docs/plans/3ds-ds-games.md): the dev build's DSperate and benchmark as a Linux tool, in
+# Docker (DSperate embeds its blobs as ELF sections, so not a Mac build). It makes the states the console starts from and
+# the frame hashes the console's are checked against: build/dsbench-linux/pd_dsbench_host.
+ds-bench-host:
+	docker run --rm -v "$(REPO):/repo" -w /repo/3ds debian:bookworm bash -c \
+		"apt-get update -qq && apt-get install -y -qq --no-install-recommends cmake g++ make >/dev/null \
+			&& cmake -S ds -B build/dsbench-linux -DCMAKE_BUILD_TYPE=Release && cmake --build build/dsbench-linux -j$$(nproc)"
+
+# The dev build: the Wi-Fi link (tools/pdlink.py) and an SD folder of its own. Never a player's build. The last step
+# runs without make's job server: devkitARM 16.1's lto1 stopped on it with an internal error (opts-common.cc
+# return_token) at the link; the same link run by hand went through.
 3ds-dev:
 	docker run --rm -v "$(REPO):/repo" -w /repo/3ds/ctr $(DEVKITARM_IMAGE) \
 		bash -c "cmake -S . -B build-dev -DCMAKE_BUILD_TYPE=Release -DPD_DEV=ON \
 			-DCMAKE_TOOLCHAIN_FILE=/repo/third_party/mgba/src/platform/3ds/CMakeToolchain.txt \
-			&& cmake --build build-dev -j$$(nproc) && cp build-dev/pokedaisy.3dsx pokedaisy-dev.3dsx"
+			&& cmake --build build-dev -j$$(nproc) --target mgba pd_armgba pd_gpsp \
+			&& cmake --build build-dev -j1 && cp build-dev/pokedaisy.3dsx pokedaisy-dev.3dsx"
 
 # pd_sim: the real cores (armGBA's interpreter for GBA games, mGBA for Game Boy ones, gpSP's interpreter with
 # PD_SIM_CORE=gpsp), the real ROMs and the app's host logic, no console (desktop/sim/).

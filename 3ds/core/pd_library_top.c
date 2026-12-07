@@ -71,7 +71,7 @@ static size_t ds_cart_read(void* ctx, uint32_t off, void* buf, size_t len) {
 }
 
 // A DS game's save, read where the page reads it (the save as of the last save in the game): the trainer line and the party
-// with its icons from the cart. A few small reads of the cart for the icons, once the cursor has rested.
+// with its icons and the place it was saved in from the cart. A few small reads of the cart, once the cursor has rested.
 static void read_ds_info(const struct pd_library_game* g, const struct pd_library_host* h) {
     enum pd_ds_game kind = pd_ds_game_from_code(g->code);
     info.ds = true;
@@ -88,6 +88,7 @@ static void read_ds_info(const struct pd_library_game* g, const struct pd_librar
         info.badges = s->badgeBits[0] | (s->badgeBits[1] << 8);
         info.badgeCount = s->badgeCount;
         info.partyCount = s->partyCount;
+        info.dex = s->dexCaught;
         struct pd_ds_art* art = h->read_rom ? malloc(sizeof *art) : NULL;
         struct ds_cart cart = { h, g->file };
         bool haveArt = art && pd_ds_art_open(art, ds_cart_read, &cart, kind);
@@ -96,6 +97,10 @@ static void read_ds_info(const struct pd_library_game* g, const struct pd_librar
             info.party[i].level = s->party[i].level;
             info.party[i].egg = s->party[i].egg;
             if (haveArt && pd_ds_icon(art, s->party[i].species, s->party[i].egg, dsIcons[i])) info.party[i].icon = dsIcons[i];
+        }
+        if (haveArt) {
+            snprintf(info.place, sizeof info.place, "%.31s", pd_ds_place_name(art, s->savedMap));
+            pd_ds_art_close(art);
         }
         free(art);
     } else {
@@ -239,7 +244,7 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
         else snprintf(text, sizeof text, "-");
         info_row(c, rx, ry, rw, pd_tr("TIME"), text);
         ry += 19;
-        if (!info.ds) {
+        {
             if (info.dex >= 0) snprintf(text, sizeof text, "%d", info.dex);
             else snprintf(text, sizeof text, "-");
             info_row(c, rx, ry, rw, pd_tr("POKéDEX"), text);
@@ -252,7 +257,7 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
         else snprintf(text, sizeof text, "-");
         info_row(c, rx, ry, rw, pd_tr("MONEY"), text);
         ry += 19;
-        if (!info.ds) info_row(c, rx, ry, rw, pd_tr("PLACE"), info.place[0] ? info.place : "-");
+        info_row(c, rx, ry, rw, pd_tr("PLACE"), info.place[0] ? info.place : "-");
     }
 
     // The party, two rows of three, each its icon and level.

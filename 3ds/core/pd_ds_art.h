@@ -25,12 +25,14 @@ struct pd_ds_art {
     bool gen5;
     int egg, iconBase; // the egg's icon number; the icon archive's first icon member
     struct pd_narc msg, icons;
-    int bankSpecies, bankMoves, bankItems;
+    int bankSpecies, bankMoves, bankItems, bankPlaces;
+    const uint16_t* placeOf; // the save's map header / zone -> its place-name line (0xFFFF none)
+    int placeOfCount;
     const uint8_t* palIdx;
     uint32_t pal[16][16]; // the icon archive's NCLR rows, 0xAARRGGBB
     int palCount;
-    struct pd_msg species, moves, items;
-    bool loaded[3];
+    struct pd_msg species, moves, items, places;
+    bool loaded[4];
     struct pd_ds_icon_slot cache[PD_DS_ICON_CACHE];
     int cacheNext;
     struct pd_narc personal;
@@ -54,8 +56,10 @@ int pd_ds_level_from_exp(struct pd_ds_art* a, int species, uint32_t exp);
 const char* pd_ds_species_name(struct pd_ds_art* a, int species);
 const char* pd_ds_move_name(struct pd_ds_art* a, int move);
 const char* pd_ds_item_name(struct pd_ds_art* a, int item);
+// The place a save's map is in (pd_ds_save.savedMap: Gen 4's map header, Gen 5's zone), in the cart's words; "" when unknown.
+const char* pd_ds_place_name(struct pd_ds_art* a, int map);
 
-// The bytes the table at index t (0 species, 1 moves, 2 items) holds in RAM, 0 until loaded.
+// The bytes the table at index t (0 species, 1 moves, 2 items, 3 places) holds in RAM, 0 until loaded.
 uint32_t pd_ds_names_ram(const struct pd_ds_art* a, int t);
 
 // Icon frame 0 as 32x32 0xAARRGGBB (transparent = 0), species national 1..493 (Gen 5: 1..649) or the egg. False when missing.

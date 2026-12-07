@@ -27,6 +27,9 @@ bool pd_ds_art_open(struct pd_ds_art* a, pd_nds_read_fn read, void* ctx, enum pd
         a->bankSpecies = 237;
         a->bankMoves = 750;
         a->bankItems = 222;
+        a->bankPlaces = 279;
+        a->placeOf = PD_DS_PLACE_HG;
+        a->placeOfCount = PD_DS_PLACE_HG_N;
         a->palIdx = PD_DS_ICON_PAL_HG;
         break;
     case PD_DS_PLATINUM:
@@ -36,6 +39,9 @@ bool pd_ds_art_open(struct pd_ds_art* a, pd_nds_read_fn read, void* ctx, enum pd
         a->bankSpecies = 412;
         a->bankMoves = 647;
         a->bankItems = 392;
+        a->bankPlaces = 433;
+        a->placeOf = PD_DS_PLACE_PT;
+        a->placeOfCount = PD_DS_PLACE_PT_N;
         a->palIdx = PD_DS_ICON_PAL_PT;
         break;
     case PD_DS_DIAMOND:
@@ -46,6 +52,9 @@ bool pd_ds_art_open(struct pd_ds_art* a, pd_nds_read_fn read, void* ctx, enum pd
         a->bankSpecies = 362;
         a->bankMoves = 588;
         a->bankItems = 344;
+        a->bankPlaces = 382;
+        a->placeOf = PD_DS_PLACE_DP;
+        a->placeOfCount = PD_DS_PLACE_DP_N;
         a->palIdx = PD_DS_ICON_PAL_PT;
         break;
     case PD_DS_BLACK:
@@ -59,6 +68,9 @@ bool pd_ds_art_open(struct pd_ds_art* a, pd_nds_read_fn read, void* ctx, enum pd
         a->bankSpecies = bw2 ? 90 : 70;
         a->bankMoves = bw2 ? 403 : a->nds.header[0x0F] == 'J' ? 204 : 203;
         a->bankItems = bw2 ? 64 : 54;
+        a->bankPlaces = bw2 ? 109 : 89;
+        a->placeOf = bw2 ? PD_DS_PLACE_B2W2 : PD_DS_PLACE_BW;
+        a->placeOfCount = bw2 ? PD_DS_PLACE_B2W2_N : PD_DS_PLACE_BW_N;
         a->palIdx = bw2 ? PD_DS_ICON_PAL_B2W2 : PD_DS_ICON_PAL_BW;
         a->iconBase = bw2 ? 8 : 7;
         break;
@@ -96,15 +108,16 @@ void pd_ds_art_close(struct pd_ds_art* a) {
     pd_msg_free(&a->species);
     pd_msg_free(&a->moves);
     pd_msg_free(&a->items);
+    pd_msg_free(&a->places);
 }
 
-static struct pd_msg* table(struct pd_ds_art* a, int t) { return t == 0 ? &a->species : t == 1 ? &a->moves : &a->items; }
+static struct pd_msg* table(struct pd_ds_art* a, int t) { return t == 0 ? &a->species : t == 1 ? &a->moves : t == 2 ? &a->items : &a->places; }
 
 static const char* name(struct pd_ds_art* a, int t, int id) {
     if (id < 0) return "";
     if (!a->loaded[t]) {
         a->loaded[t] = true;
-        int bank = t == 0 ? a->bankSpecies : t == 1 ? a->bankMoves : a->bankItems;
+        int bank = t == 0 ? a->bankSpecies : t == 1 ? a->bankMoves : t == 2 ? a->bankItems : a->bankPlaces;
         (a->gen5 ? pd_msg_load5 : pd_msg_load)(table(a, t), &a->msg, (uint32_t) bank);
     }
     return pd_msg_line(table(a, t), (uint32_t) id);
@@ -114,8 +127,13 @@ const char* pd_ds_species_name(struct pd_ds_art* a, int species) { return name(a
 const char* pd_ds_move_name(struct pd_ds_art* a, int move) { return name(a, 1, move); }
 const char* pd_ds_item_name(struct pd_ds_art* a, int item) { return name(a, 2, item); }
 
+const char* pd_ds_place_name(struct pd_ds_art* a, int map) {
+    if (!a->placeOf || map < 0 || map >= a->placeOfCount || a->placeOf[map] == 0xFFFF) return "";
+    return name(a, 3, a->placeOf[map]);
+}
+
 uint32_t pd_ds_names_ram(const struct pd_ds_art* a, int t) {
-    const struct pd_msg* m = t == 0 ? &a->species : t == 1 ? &a->moves : &a->items;
+    const struct pd_msg* m = t == 0 ? &a->species : t == 1 ? &a->moves : t == 2 ? &a->items : &a->places;
     return m->count ? (uint32_t) ((m->count + 1) * sizeof *m->off) + m->poolBytes : 0;
 }
 

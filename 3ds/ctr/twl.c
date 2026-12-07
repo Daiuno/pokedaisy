@@ -15,6 +15,7 @@
 // The player's settings.ini as it was before PokeDaisy first changed it; written once, never over.
 #define SETTINGS_BACKUP SETTINGS_INI ".pokedaisy-backup"
 #define RESTORE_FILE "sdmc:/pokedaisy/twl_autorun_restore.txt"
+#define RETURN_FILE "sdmc:/pokedaisy/twl_return.txt"
 #define INI_MAX (64 * 1024)
 #define RESTORE_MAX 4096
 
@@ -95,6 +96,20 @@ void twl_restore(void) {
     free(saved);
     free(ini);
     free(out);
+}
+
+void twl_remember(const char* key) {
+    if (!key || !write_all(RETURN_FILE, key, strlen(key))) remove(RETURN_FILE);
+}
+
+bool twl_take_return(char* out, size_t len) {
+    size_t n = 0;
+    char* key = read_all(RETURN_FILE, &n);
+    remove(RETURN_FILE);
+    bool ok = key && n > 0 && n < len && !strchr(key, '\n');
+    if (ok) memcpy(out, key, n + 1);
+    free(key);
+    return ok;
 }
 
 // The title's media type: NAND or SD, -1 = not installed.
