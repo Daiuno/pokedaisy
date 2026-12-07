@@ -73,6 +73,11 @@ if(NINTENDO_SWITCH AND TARGET core)
     endif()
 endif()
 
+if(MINGW)
+    # zlib linked into the core, no zlib1.dll beside it: one antivirus of 68 called Fedora's own zlib1.dll (mingw64-zlib,
+    # unmodified) a trojan in the 1.7.0 zip, a false positive players kept asking about. Needs mingw64-zlib-static.
+    set(ZLIB_USE_STATIC_LIBS ON)
+endif()
 find_package(ZLIB REQUIRED)
 
 # The companion and the quick menu: the same presentation the Linux DS core (linux/libretro-ds/) and the 3DS port draw -

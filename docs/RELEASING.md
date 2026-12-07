@@ -289,7 +289,7 @@ nor in the zip. It attaches the zip to the draft. If it failed, or on a local re
 gh workflow run windows.yml --ref main -f tag=v1.2.0
 ```
 
-Locally, the same in Fedora with `mingw64-gcc-c++ mingw64-SDL2 mingw64-zlib mingw64-winpthreads-static cmake ninja-build
+Locally, the same in Fedora with `mingw64-gcc-c++ mingw64-SDL2 mingw64-zlib mingw64-zlib-static mingw64-winpthreads-static cmake ninja-build
 git zip`: the workflow's build step, then `windows/package.sh build/win out`.
 
 | File | For |
