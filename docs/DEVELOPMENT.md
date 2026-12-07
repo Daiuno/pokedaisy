@@ -5644,7 +5644,7 @@ that one's submodule. What the app must keep in step with it: the REST calls and
 (and `FakeCloud`'s copy of the rules), `CloudLimits` (the cloud repo's test reads this file and fails when its
 `cloud-limits.js` differs), the rules sheet (`Gen3WebSheet.VERSION`; its JavaScript readers are tested there against
 `Gen3WebSheetTest`'s output, `WEB_SHEET_OUT`), the GUIDE sheet (`GuideWebSheet.VERSION`, sent by `CloudGuides`; read by the
-cloud repo's `src/lib/cloud/guide.js` and, from version 2, its `coach.js`: species' types and base stats, the game's moves, types and chart, `GuideWebSheetTest` writes real ones with `GUIDE_SHEET_DIR`), the sprite sheets (`CloudArt`) and the trades' steps (`CloudTrades`,
+cloud repo's `src/lib/cloud/guide.js` and, from version 2, its `coach.js`: species' types and base stats, the game's moves, types and chart, the NUZLOCKE run and SHINY HUNT log (`CloudLogs`: NuzlockeRun.encode / HuntLog.encode as they are, read by the cloud repo's `logs.js`), `GuideWebSheetTest` writes real ones with `GUIDE_SHEET_DIR`), the sprite sheets (`CloudArt`) and the trades' steps (`CloudTrades`,
 `Gen3CloudTrade`, `CloudTradeSave`). A change to any of them goes in both repos, the server's first (it must still take
 the released apps' calls).
 

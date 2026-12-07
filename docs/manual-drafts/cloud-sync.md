@@ -195,6 +195,23 @@ joined your team, who evolved and who levelled up. A day you earned a badge has 
 save. The cloud keeps your newest saves (as many as the app's `BACKUPS PER GAME` says); pin one in `Save history` to keep it in your
 journey for good.
 
+## Your collection
+
+`Collection` in the side menu puts every Pokémon of every save you keep in the cloud in one place. `Living dex` shows
+one cell per species, filled where any of your saves holds one; tap a cell to see which save and box it's in, or where
+to get one. `All Pokémon` lists them all with a search, a game, `Shiny only` and an order. `Missing from a game` picks
+one of your saves and lists what its Pokédex hasn't caught, each with the ways in: one waiting in another of your saves
+(a trade, or Pal Park and Poké Transfer once that game has its National Pokédex), a friend whose shown party has one, or
+the places your games' guides list it. The page only says where: make the trade in the app, or a Gen 3 trade under
+`Friends`.
+
+## Your Nuzlocke run and shiny hunts
+
+With the companion's Nuzlocke tracker on, a game's page gets a `Nuzlocke` tab: the team still standing, the graveyard
+with who fell where, and every area of the run with how it went. A game with hunts in the companion's `HUNT` tab gets
+`Shiny hunts`: each hunt's count, odds, the chance of a shiny by now, encounters an hour and the shinies found. Both come
+from the app with your save and only show here: change them in the app.
+
 ## A card to share
 
 A game's `Overview` on the web has `Share card`: your trainer, badges, play time, Pokédex count and party as a picture,

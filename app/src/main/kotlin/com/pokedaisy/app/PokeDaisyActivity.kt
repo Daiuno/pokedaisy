@@ -3610,12 +3610,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             val achievements = engine.achievementsAtStop?.let(com.pokedaisy.app.cloud.RaSnapshot::of)
             engine.achievementsAtStop = null
             com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = false, achievements = achievements,
-                guide = com.pokedaisy.app.cloud.CloudGuides.current())
+                guide = com.pokedaisy.app.cloud.CloudGuides.current(), logs = com.pokedaisy.app.cloud.CloudLogs.of(Prefs(this), romKey))
         } else {
             val copy = cloudSave?.takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() } ?: return
             com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = true, snapshot = copy,
                 achievements = com.pokedaisy.app.cloud.RaSnapshot.of(RetroAchievements.state.value),
-                guide = com.pokedaisy.app.cloud.CloudGuides.current())
+                guide = com.pokedaisy.app.cloud.CloudGuides.current(), logs = com.pokedaisy.app.cloud.CloudLogs.of(Prefs(this), romKey))
         }
     }
 

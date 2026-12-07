@@ -313,6 +313,15 @@ class FirebaseCloudApi(
         putBlob("users/$uid/guide-incoming/$sha256", gz, "application/gzip", null)
     }
 
+    override fun setGameLogs(gameKey: String, nuzlocke: String?, hunts: String?) {
+        val name = "$userDoc/gameLogs/$gameKey"
+        val fields = buildMap<String, Any?> { nuzlocke?.let { put("nuzlocke", it) }; hunts?.let { put("hunts", it) } }
+        val write = if (fields.isEmpty()) JSONObject().put("delete", name)
+        else FirestoreJson.write(name, fields, mask = false, serverTime = listOf("updatedAt"))
+        val r = commit(JSONArray().put(write))
+        if (!r.ok) throw refusal(r)
+    }
+
     override fun setGameGuide(gameKey: String, sheet: String, progress: Map<String, Any?>) {
         val r = commit(JSONArray().put(FirestoreJson.write("$userDoc/gameGuide/$gameKey", mapOf("sheet" to sheet, "progress" to progress),
             mask = false, serverTime = listOf("updatedAt"))))
