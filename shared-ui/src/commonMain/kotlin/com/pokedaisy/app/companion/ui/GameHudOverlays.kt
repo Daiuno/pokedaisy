@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -20,7 +20,6 @@ import com.pokedaisy.app.companion.PokemonPicturesSwitch
 import com.pokedaisy.app.companion.data.PokedexTables
 import com.pokedaisy.app.companion.data.SnapshotView
 import com.pokedaisy.app.companion.data.hasData
-import kotlinx.coroutines.delay
 
 /** Resolves the active GB/GBC front-sprite tables for [LocalPokemonPictures] on [FieldHud]. */
 fun fieldHudPokemonPictures(snapshot: SnapshotView, prefs: Prefs): PokedexTables? =
@@ -80,12 +79,7 @@ fun GameOverlayAlerts(
             Modifier.padding(top = clearTop + 8.dp),
             overGame = true,
         )
-        val companionSeen by produceState(true) {
-            while (true) {
-                value = AchievementPopupRoute.companionSeen()
-                delay(500)
-            }
-        }
+        val companionSeen by AchievementPopupRoute.seenState.collectAsState()
         if (itemPopupsOn) {
             ItemToastHost(
                 snapshot.items,

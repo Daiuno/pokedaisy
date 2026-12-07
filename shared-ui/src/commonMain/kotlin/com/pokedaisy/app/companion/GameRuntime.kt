@@ -409,7 +409,12 @@ class GameRuntime(
         val unblocked = !blocked && telemetry.snapshot.value.blocked == null
         val readable = gba && unblocked
         val dsReadable = nds && unblocked
-        session.observeScreens(readable, dsMenu = dsReadable && dsFieldBits and GameField.MENU != 0, reader = reader)
+        session.observeScreens(
+            readable,
+            dsMenu = dsReadable && dsFieldBits and GameField.MENU != 0,
+            reader = reader,
+            pollInterval = if (fastForward) 4 else 1,
+        )
         val onFieldScreen = when {
             readable -> FfMenuWatch.onField && !map
             dsReadable -> dsFieldBits and GameField.SCREEN != 0 && dsFieldBits and GameField.TEXT == 0

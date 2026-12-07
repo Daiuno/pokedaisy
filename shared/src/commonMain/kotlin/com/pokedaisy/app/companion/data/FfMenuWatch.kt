@@ -55,6 +55,9 @@ object FfMenuWatch {
     private var cb2 = 0L
     private var inBattle = false
     private var lastPos: List<Int>? = null
+    private val word4 = ByteArray(4)
+    private val byte1 = ByteArray(1)
+    private val word8 = ByteArray(8)
 
     /** A ROM was loaded ([gameCode] = its header code): forget the last one, start from what was learned before. */
     fun load(gameCode: String, learnedField: Long, learnedBattle: Long) {
@@ -97,6 +100,10 @@ object FfMenuWatch {
         }
     }
 
+    /** True once [gMain] has been located (or supplied by a native config) so per-frame scanning is no longer needed. */
+    val settled: Boolean
+        get() = synchronized(lock) { gMain >= 0 }
+
     /** gMain.inBattle as of the last [tick] (false until gMain is found). */
     val battling: Boolean
         get() = synchronized(lock) { gMain >= 0 && inBattle }
@@ -116,9 +123,9 @@ object FfMenuWatch {
                 return false
             }
             if (!stillGMain(r)) return false
-            val b = runCatching { r.readCoreMemory(gMain + 4, 4) }.getOrNull() ?: return false
-            cb2 = Gfx.u32(b, 0)
-            inBattle = runCatching { (r.readCoreMemory(gMain + inBattleOff, 1)[0].toInt() shr 1) and 1 == 1 }.getOrDefault(false)
+            if (!r.readInto(gMain + 4, word4)) return false
+            cb2 = Gfx.u32(word4, 0)
+            inBattle = r.readInto(gMain + inBattleOff, byte1) && (byte1[0].toInt() shr 1) and 1 == 1
             if (inBattle && Gfx.inRom(cb2)) {
                 val n = (battleFrames[cb2] ?: 0) + 1
                 battleFrames[cb2] = n
@@ -157,9 +164,9 @@ object FfMenuWatch {
     private fun stillGMain(r: MemoryReader): Boolean {
         if (++verifyFrame < VERIFY_GAP) return true
         verifyFrame = 0
-        val b = runCatching { r.readCoreMemory(gMain + 0x20, 8) }.getOrNull() ?: return true
-        val c1 = Gfx.u32(b, 0)
-        val c2 = Gfx.u32(b, 4)
+        if (!r.readInto(gMain + 0x20, word8)) return true
+        val c1 = Gfx.u32(word8, 0)
+        val c2 = Gfx.u32(word8, 4)
         val moved = c1 != verifyC1 || c2 != verifyC2
         verifyC1 = c1
         verifyC2 = c2
