@@ -330,6 +330,9 @@ object ShinyOdds {
         "2f3e17e55c6afe23da97ec0f96a067eeb142ad15", // Elite Redux 2.65.4.1b
         "5b38a681b6924ef3e0bb9f6cfbf22426c4c4e523", // Elite Redux 2.65.3b
         "81bd0f4bfa1c04ab2c6faab1bddd10e8a390ea77", // R.O.W.E. v2.1.9.1 Experimental
+        // Heart and Soul v2.0.6: its shiny check is on its config (shinyBelow 8, the shinyModifier bit), not in
+        // HACK_SHINY_BELOW, so the config stays the generated object.
+        "79ee6df0869c1773c8c6a5f764afc1f8d833d8bb",
     )
 
     /** The CFRU hacks (plaintext boxes) among [HACK_SHINY_BELOW]. */

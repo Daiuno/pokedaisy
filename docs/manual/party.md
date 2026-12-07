@@ -84,7 +84,7 @@ It works on the field, with no menu, text or battle open. **Save in the game** t
 Carrying more than one Egg? The game goes down your party in order on that step: each Egg above the one you picked gets a little closer to hatching (a bit more if a Pokémon in your party has an ability that warms Eggs), and the Eggs below it don't change. If an Egg above it is already ready to hatch, that one would hatch instead, so `HATCH` says so: hatch that one first, then this one.
 
 > [!NOTE]
-> `QUICK HATCH` works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (not the Japanese FireRed, LeafGreen, Ruby and Sapphire), and in Royal Sapphire. In other games it shows `N/A`.
+> `QUICK HATCH` works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (not the Japanese FireRed, LeafGreen, Ruby and Sapphire), and in Royal Sapphire and Heart and Soul. In other games it shows `N/A`.
 
 ## CENTER: heal, relearn, forget, rename
 

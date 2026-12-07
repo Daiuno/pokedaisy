@@ -99,6 +99,8 @@ data class PartyMonLayout(
 
 val VANILLA_PARTY_MON = PartyMonLayout()
 val EXPANSION_LONG_NAME_PARTY_MON = VANILLA_PARTY_MON.copy(packedExpansionNickname = true)
+/** Heart and Soul v2.0.6: vanilla's encrypted box with the expansion's shinyModifier (+0x1E's bit 14). */
+val HNS_PARTY_MON = VANILLA_PARTY_MON.copy(shinyModifier = 0x1F)
 
 /**
  * R.O.W.E. v2.x's 0x4C-byte struct Pokemon: plaintext and bit-packed, no substructs, checksum or

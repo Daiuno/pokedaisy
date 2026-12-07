@@ -15,6 +15,7 @@ import org.junit.Test
  */
 class HeartAndSoulGuideTest {
     private val t = GUIDE_TABLES_HEART_AND_SOUL
+    private val ROM = "Pokemon Heart and Soul (v2.0.6).gba"
 
     private fun rom(): RomFileReader? = RomFileReader.load(RETAIL_ROM_DIR + "Pokemon Heart and Soul (v2.0.6).gba")?.also {
         activeGame = GameKind.HEART_AND_SOUL
@@ -66,6 +67,62 @@ class HeartAndSoulGuideTest {
         // The save's clock is read (gLocalTime.hours).
         val hour = readSaveProgress(FixtureMemoryReader.load("heart_and_soul"), NATIVE_HEART_AND_SOUL, t)!!.variable(GBA_VAR_HOUR)
         assertTrue("hour $hour", hour in 0..23)
+    }
+
+    /**
+     * The clock the time of day is read from is gLocalTime itself. An hour in 0..23 is no proof on its own: the word
+     * this once pointed at (0x030041D4, the pool RtcCalcLocalTime shares with sRtc) held a byte that passed that and
+     * still wasn't a clock. The whole `struct Time` there has to read as a time, and the ROM's own code has to load
+     * its address. Found by reading the game's clock widget headless: showing 3:36 AM, the struct held 3:36:06.
+     */
+    @Test fun `the time of day comes from gLocalTime`() {
+        val rom = rom()
+        assumeTrue("Heart and Soul ROM not on this machine", rom != null)
+        val tod = t.timeOfDayWild!!
+        val base = tod.hourAddr - 2                       // struct Time { s16 days; s8 hours, minutes, seconds; }
+        val b = FixtureMemoryReader.load("heart_and_soul").readCoreMemory(base, 6)
+        val days = (b[0].toInt() and 0xFF) or ((b[1].toInt() and 0xFF) shl 8)
+        val (h, m, sec) = Triple(b[2].toInt() and 0xFF, b[3].toInt() and 0xFF, b[4].toInt() and 0xFF)
+        assertTrue("days $days", days in 0..30000)
+        assertTrue("$h:$m:$sec is no time of day", h in 0..23 && m in 0..59 && sec in 0..59)
+        // The ROM loads it: 28 literal-pool sites for gLocalTime, none for the EWRAM copy the save image holds.
+        val bytes = java.io.File(RETAIL_ROM_DIR + ROM).readBytes()
+        val word = ByteArray(4) { ((base shr (8 * it)) and 0xFF).toByte() }
+        var sites = 0
+        var i = 0
+        while (i + 4 <= bytes.size) {
+            if (bytes[i] == word[0] && bytes[i + 1] == word[1] && bytes[i + 2] == word[2] && bytes[i + 3] == word[3]) sites++
+            i += 4
+        }
+        assertTrue("0x${base.toString(16)} is loaded by $sites sites", sites > 0)
+    }
+
+    /**
+     * Its whole wild table, not one route: 84-byte headers (the map id and four times of day, each five method
+     * pointers) from [GuideTables.wildHeaders] to the terminator. Morning and evening carry none at all, which is why
+     * [TimeOfDayWild.fallback] is the day's, and the night's tables are the minority.
+     */
+    @Test fun `every wild header reads, and only day and night are filled`() {
+        assumeTrue(rom() != null)
+        var headers = 0
+        var day = 0
+        var night = 0
+        for (grp in 0..60) for (num in 0..140) {
+            val sets = (0 until t.wildSets).map { GuideRomSource.encounters(t, grp, num, it) }
+            if (sets.all { it == null || it.grass.isEmpty() }) continue
+            headers++
+            // Morning (0) and evening (2) have no tables of their own: both read the day's.
+            assertEquals("$grp.$num morning", sets[1]?.grass?.map { it.species }, sets[0]?.grass?.map { it.species })
+            assertEquals("$grp.$num evening", sets[1]?.grass?.map { it.species }, sets[2]?.grass?.map { it.species })
+            sets[1]?.grass?.let { if (it.isNotEmpty()) day++ }
+            if (sets[3]?.grass?.map { g -> g.species }?.toSet() != sets[1]?.grass?.map { g -> g.species }?.toSet()) night++
+            sets.filterNotNull().forEach { e ->
+                if (e.grass.isNotEmpty()) assertEquals("$grp.$num grass adds up", 100, e.grass.sumOf { g -> g.percent })
+            }
+        }
+        assertEquals(134, headers)
+        assertEquals(134, day)
+        assertEquals(68, night)
     }
 
     /** The save (CYNDAQUIL, no badges yet) is up to FALKNER. */

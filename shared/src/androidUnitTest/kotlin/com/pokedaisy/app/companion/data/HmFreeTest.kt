@@ -140,11 +140,8 @@ class HmFreeTest {
             "Super Mariomon (v1.5.2 Anniversary).gba" to "080C150E 2fd0>2fe0 080B0C3E 1cd1>1ce0",
             "Pokemon Celia's Stupid Romhack (v1.1.4).gba" to "08078FD6 09d1>c046 0806886C 25d1>25e0",
             // Rules of their own: Generation 3 Evolved asks for the HM in the bag before the party (a second "nobody"
-            // answer in the command); Heart and Soul also takes a Pokémon that could learn the move while its HM is in
-            // the bag (two routines tested, not one). The others' two tests aren't found in these shapes. The row
-            // stays N/A in all of them.
+            // answer in the command). The others' two tests aren't found in these shapes. The row stays N/A in all of them.
             "Pokemon Generation 3 Evolved (v1.0.26).gba" to null,
-            "Pokemon Heart and Soul (v2.0.6).gba" to null,
             "Pokemon Crestfall (v2.1.0).gba" to null,
             "Pokemon Recharged Emerald (v2.2.8).gba" to null,
             "Pokemon Elite Redux (2.65.4.1b).gba" to null,
@@ -162,6 +159,27 @@ class HmFreeTest {
                 assertEquals(name, f.patch.writes.map { it.addr }, HmFree.find(rom.toOkioPath())!!.writes.map { it.addr })
             }
         }
+    }
+
+    /**
+     * Heart and Soul v2.0.6, by the relaxed reading: its `checkfieldmove` (0x7C: Surf, Rock Climb) also takes a Pokémon
+     * that could learn the move while the HM is in the bag, so it tests MonKnowsMove (0x081A660C) and then
+     * CanLearnTeachableMove, both also asked about Surf in PartyHasMonWithSurf; the first is taken. Its own
+     * `checkpartymove` (0xF6: Cut, Rock Smash, Headbutt, Strength, Waterfall, Dive) has the same test: [HmFree.Newer.more].
+     * Played headless: see HmFreeHeartAndSoulTest's note in docs/ROM_FEATURES.md (NO HMS NEEDED).
+     */
+    @Test
+    fun heartAndSoul() {
+        val rom = File(RETAIL_ROM_DIR + "Pokemon Heart and Soul (v2.0.6).gba").takeIf { it.isFile } ?: return
+        val f = HmFree.locateNewer(rom.toOkioPath())
+        assertNotNull(f)
+        f!!
+        fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+        assertEquals(listOf(0x08293BF0L, 0x082066DCL, 0x081A660CL), listOf(f.table, f.command, f.monKnowsMove))
+        assertEquals(1, f.more.size)
+        assertEquals(listOf(f.check, f.surf) + f.more, f.patch.writes.map { it.addr })
+        println("HNS " + f.patch.writes.joinToString(" ") { "%08X ".format(it.addr) + hex(it.expect) + ">" + hex(it.value) })
+        assertEquals(f.patch.writes.map { it.addr }, HmFree.find(rom.toOkioPath())!!.writes.map { it.addr })
     }
 
     /** A 1 MB "ROM" with a script command table, a gcc-shaped command 0x7C, MonKnowsMove and a Surf check. */

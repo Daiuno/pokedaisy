@@ -120,7 +120,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
-| Heart and Soul | 2.0.6 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | — | — | ✅ ³³ | ✅ | — |
+| Heart and Soul | 2.0.6 ¹⁰⁰ | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | ✅ | — | ✅ ³³ | ✅ | — |
 | Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Hasep | 2.0.6.PLUS.11+ | ✅ ⁹⁸ | ✅ | ✅ | ✅ | ◐ ⁹⁸ | ✅ ⁹⁸ | — | ✅ ⁹⁸ | ✅ ⁹⁸ | ✅ | ✅ ⁹⁸ | — | — | ✅ ⁹⁸ | — | ✅ ⁹⁸ | — | — |
 | Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
@@ -1759,3 +1759,19 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     checked in this build). Its area-map row was scanned into `gamedata/gen3/area_maps.toml` by hand rather than
     by a full `gen_area_maps.py --scan` rerun: only three ROMs sit on the machine it was mapped on, and that rerun rewrites
     the whole file.
+100. Heart and Soul v2.0.6's quality-of-life helpers (2026-12-06), each played headless on the player's Goldenrod save. NO HMS
+    NEEDED: its checkfieldmove asks MonKnowsMove first and, only with the HM in the bag, who could learn it; `HmFree.locateNewer`
+    now also takes a command with tests of several routines, making the earliest test of the one also asked about Surf pass,
+    and checkpartymove's own test the same way (`HmFree.Newer.more`; the badge check kept). Cut and Surf run through its
+    script runner and PartyHasMonWithSurf called, without and with the three writes. LEVEL CAP: its gcc getexp has a cap of
+    its own behind its challenge option (`tx_Challenges_LevelCap`); `LevelCap.findChallengeCap` makes that test a `nop` and
+    the GetCurrentLevelCap call `movs r0, #cap` (getexp only). A Lv 27 two EXP short of Lv 28 beat a Lv 5 wild foe: 17286 EXP
+    and Lv 28 uncapped, exactly Lv 28's 17242 capped at 28, nothing capped at 27. QUICK HATCH: its daycare's step counter is a
+    u32 at SaveBlock1 + 0x386C that hatches past 255 (`FieldItemFns.daycareCounterU32`); an Egg hatched on the next step with
+    the game's scene and nickname screen. SHINY ODDS / SHINY ALERT: SHINY_ODDS 8 XOR the box's shinyModifier (+0x1F's 0x40),
+    set on its config (`shinyBelow`, `HNS_PARTY_MON`) rather than by hash so the config keeps its identity; passed
+    `scripts/verify_shiny.py --only HEART_AND_SOUL` (the foe rewritten, drawn shiny, the plain one not). FIELD POISON: gcc's
+    UpdatePoisonStepCounter (`QuietPatches.poisonNewer`); a poisoned party walking a dozen steps lost 3 HP each
+    without the write, none with it. LOW HP BEEP was found
+    already. FREE FLIGHT needed no change: its record was right, flown and landed headless; TAKE OFF follows FLY's rule there,
+    the fifth badge.

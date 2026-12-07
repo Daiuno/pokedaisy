@@ -58,6 +58,22 @@ class LevelCapTest {
         }
     }
 
+    /** Heart and Soul (gcc): its own challenge cap in getexp, the option's test made a nop and GetCurrentLevelCap's call
+     * the cap (played headless: a win past the cap stopped there). */
+    @Test
+    fun heartAndSoul() {
+        val rom = File(RETAIL_ROM_DIR + "Pokemon Heart and Soul (v2.0.6).gba")
+        assumeTrue(rom.isFile)
+        val f = LevelCap.find(rom.toOkioPath())!!
+        assertTrue(f.sites.isEmpty())
+        val w = LevelCap.writes(f, 21)
+        assertEquals(listOf("080B0094", "080B02AC"), w.map { hex(it.addr) })
+        assertEquals("06D0", w[0].expect.hex())
+        assertEquals("C046", w[0].value.hex())
+        assertEquals("3DF0ECFF", w[1].expect.hex())
+        assertEquals("1520C046", w[1].value.hex())
+    }
+
     /** Every FireRed / LeafGreen / Emerald / Ruby / Sapphire cart in the retail ROM dir (-DmultiRomDir=...). */
     @Test
     fun everyRetailBuild() {

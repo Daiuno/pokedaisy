@@ -83,6 +83,8 @@ fun hasepConfig(s: HasepSymbols, read: (Long, Int) -> ByteArray): NativeConfig {
     val species = s["gSpeciesInfo"]
     val items = s["gItemsInfo"]
     return NATIVE_HEART_AND_SOUL.copy(
+        // v2.0.6's own shiny check isn't Hasep's to inherit: set below only from its SHINY_ODDS.
+        shinyBelow = 0,
         playerParty = s["gPlayerParty"],
         playerPartyCount = s["gPlayerPartyCount"],
         battleMons = s["gBattleMons"],
