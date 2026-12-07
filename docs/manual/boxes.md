@@ -23,7 +23,7 @@ The tab remembers which box you were looking at while you switch to other tabs.
 
 ## PKMN DATA
 
-The window beside the box shows one Pokémon's picture, its name, its kind, its gender and level, and the item it holds, like the game's own panel. It starts on the box's first Pokémon and then shows the last one you tapped, which the box marks with a white square. With a controller, it follows the cursor as you move it over the box.
+The window beside the box shows one Pokémon's picture, its name, its kind, its gender, level and Pokédex number, and the item it holds, like the game's own panel. It starts on the box's first Pokémon and then shows the last one you tapped, which the box marks with a white square. With a controller, it follows the cursor as you move it over the box.
 
 ## A Pokémon's summary
 
