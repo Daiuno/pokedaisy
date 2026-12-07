@@ -47,13 +47,21 @@ object NdsBottomFrame {
     const val H = 192
 
     private val lock = Any()
-    private val pixels: ByteBuffer = ByteBuffer.allocateDirect(W * H * 4)
-    private val pixelWords: LongBuffer = pixels.duplicate().asLongBuffer()
+    private val uiLock = Any()
+    // Triple-buffered direct pixel buffers: emu thread writes into writePixels outside lock, swaps with
+    // readyPixels under lock in O(1); UI thread swaps readyPixels with uiPixels under lock in O(1) and runs
+    // bitmap.copyPixelsFromBuffer(uiPixels) outside lock so emu and UI never contend.
+    private var writePixels: ByteBuffer = ByteBuffer.allocateDirect(W * H * 4)
+    private var readyPixels: ByteBuffer = ByteBuffer.allocateDirect(W * H * 4)
+    private var uiPixels: ByteBuffer = ByteBuffer.allocateDirect(W * H * 4)
+    private var readyDirty = false
     /** The core's bottom-screen buffer while a DS core runs ([bind] / [unbind]). */
     private var source: ByteBuffer? = null
     private var sourceWords: LongBuffer? = null
-    /** The frame in [pixels] is the one the views last drew (or were told to draw): set again only by a frame that differs. */
+    /** 128-bit hash of the last published frame (emu thread only) to skip unchanged frames in a single read pass. */
     private var fresh = false
+    private var lastHash1 = 0L
+    private var lastHash2 = 0L
     private val views = CopyOnWriteArrayList<NdsTouchScreenView>()
 
     /** Emu thread, once the DS core is up. */
@@ -61,11 +69,12 @@ object NdsBottomFrame {
         source = buffer
         sourceWords = buffer?.duplicate()?.asLongBuffer()
         fresh = false
+        readyDirty = false
         held = false
     }
 
     /** Emu thread, before the core frees its buffer. */
-    fun unbind() = synchronized(lock) { source = null; sourceWords = null; fresh = false; held = false }
+    fun unbind() = synchronized(lock) { source = null; sourceWords = null; fresh = false; readyDirty = false; held = false }
 
     /** DS LAYOUT's transition hold (EmulatorEngine.dsHold): the last frame stays, new ones aren't taken, and taps don't
      * reach the game (it's behind the held picture). Emu thread. */
@@ -76,24 +85,33 @@ object NdsBottomFrame {
      * quarter of a core on a Galaxy S9). */
     fun publish() {
         if (held) return
-        synchronized(lock) {
-            val src = source ?: return
-            if (fresh && sameAsShown()) return
-            fresh = true
-            src.rewind()
-            pixels.clear()
-            pixels.put(src)
-            blank = isOneColour()
+        val src = source ?: return
+        val words = sourceWords ?: return
+        var h1 = -3750763034362895579L
+        var h2 = 0x9E3779B97F4A7C15UL.toLong()
+        val cap = words.capacity()
+        for (i in 0 until cap) {
+            val v = words.get(i)
+            h1 = (h1 xor v) * 1099511628211L
+            h2 = java.lang.Long.rotateLeft(h2 xor v, 13) * 0xBF58476D1CE4E5B9UL.toLong()
         }
+        if (fresh && h1 == lastHash1 && h2 == lastHash2) return
+        val dst = writePixels
+        src.rewind()
+        dst.clear()
+        dst.put(src)
+        val isBlank = isOneColour(dst)
+        synchronized(lock) {
+            if (source == null) return
+            writePixels = readyPixels
+            readyPixels = dst
+            readyDirty = true
+        }
+        fresh = true
+        lastHash1 = h1
+        lastHash2 = h2
+        blank = isBlank
         for (v in views) v.postInvalidateOnAnimation()
-    }
-
-    // ~24,600 words: a few hundredths of a millisecond, against a copy, an upload and a draw on two threads.
-    private fun sameAsShown(): Boolean {
-        val a = sourceWords ?: return false
-        val b = pixelWords
-        for (i in 0 until b.capacity()) if (a.get(i) != b.get(i)) return false
-        return true
     }
 
     /** The last frame is one colour (a fade, an evolution's blank touch screen): nothing there to touch. */
@@ -101,12 +119,12 @@ object NdsBottomFrame {
         private set
 
     // A 16 x 12 grid of the frame's pixels all alike.
-    private fun isOneColour(): Boolean {
-        val first = pixels.getInt(0)
+    private fun isOneColour(buf: ByteBuffer): Boolean {
+        val first = buf.getInt(0)
         for (gy in 0 until 12) for (gx in 0 until 16) {
             val x = gx * W / 16 + W / 32
             val y = gy * H / 12 + H / 24
-            if (pixels.getInt((y * W + x) * 4) != first) return false
+            if (buf.getInt((y * W + x) * 4) != first) return false
         }
         return true
     }
@@ -114,9 +132,18 @@ object NdsBottomFrame {
     /** A copy of the frame shown now (the held one while [held]). */
     fun snapshot(): Bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).also { copyInto(it) }
 
-    internal fun copyInto(bitmap: Bitmap) = synchronized(lock) {
-        pixels.rewind()
-        bitmap.copyPixelsFromBuffer(pixels)
+    internal fun copyInto(bitmap: Bitmap) = synchronized(uiLock) {
+        val buf = synchronized(lock) {
+            if (readyDirty) {
+                val tmp = uiPixels
+                uiPixels = readyPixels
+                readyPixels = tmp
+                readyDirty = false
+            }
+            uiPixels
+        }
+        buf.rewind()
+        bitmap.copyPixelsFromBuffer(buf)
     }
 
     internal fun attach(v: NdsTouchScreenView) = views.add(v)
