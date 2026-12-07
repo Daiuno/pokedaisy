@@ -72,7 +72,8 @@ class GameScreenView(
     fun install(controls: View, backdrop: View, dsTouch: View, click: () -> Unit,
                 underlay: @Composable () -> Unit, gameOverlay: @Composable () -> Unit,
                 screenOverlay: @Composable () -> Unit, pictureOverlay: @Composable () -> Unit,
-                message: View, onPicture: (Rect) -> Unit, editorOverlay: @Composable () -> Unit = {}) {
+                message: View, onPicture: (Rect) -> Unit, editorOverlay: @Composable () -> Unit = {},
+                controlsOnTop: () -> Boolean = { false }) {
         viewport.dsBackdrop = backdrop
         viewport.dsTouch = dsTouch
         viewport.addView(backdrop, 0, LayoutParams(-1, -1))
@@ -94,6 +95,7 @@ class GameScreenView(
                         gameOverlay = { androidx.compose.foundation.layout.Box(chrome, propagateMinConstraints = true) { gameOverlay() } },
                         pictureOverlay = pictureOverlay, chromeModifier = chromeTabs,
                         dismissSideOnGameTap = { controls.visibility != View.VISIBLE },
+                        controlsOnTop = controlsOnTop,
                         overlayRect = { viewport.overlayBounds().let { Rect(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) } },
                         screenOverlayTop = { viewport.hudTop },
                         screenOverlay = {

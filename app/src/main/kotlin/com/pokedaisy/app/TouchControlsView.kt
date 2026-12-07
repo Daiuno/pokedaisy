@@ -71,6 +71,8 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (passMisses && ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            // Hidden (a controller in use): nothing of this view's to press, so nothing it takes from what's under it.
+            if (visibility != VISIBLE) return false
             // Less the buttons stepped aside for a DS battle's menu ([covered]): they took its taps (RUN, the move cards'
             // back arrow) though they were neither drawn nor pressed.
             val p = placed?.let { pl -> covered?.let { pl.uncovering(it.left, it.top, it.right, it.bottom) } ?: pl }

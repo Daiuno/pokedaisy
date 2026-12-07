@@ -304,9 +304,11 @@ void compose_layout()
         layout.h = std::max(PK_NDS_H, (int) llround((double) PK_NDS_H * zooms[level][0] / zooms[level][1]));
         layout.x = (layout.w - PK_NDS_W) / 2;
         layout.y = (layout.h - PK_NDS_H) / 2;
-        // The HUD keeps the 1x picture's place and size on screen: its box is the 1x top screen, scaled with the window.
-        int hudX = (baseW - PK_NDS_W) / 2 * zooms[level][0] / zooms[level][1];
-        int hudW = PK_NDS_W * zooms[level][0] / zooms[level][1];
+        // The HUD keeps the 1x picture's place on screen: its box is the whole 1x window (the field EXPAND widened), scaled
+        // with the window, so its parts sit in the screen's corners as on Android; each quarter keeps the 1x top screen's
+        // size (draw_hud: a quarter is as wide as the box's height gives at 4:3, never stretched over the wider box).
+        int hudX = 0;
+        int hudW = baseW * zooms[level][0] / zooms[level][1];
         int hudH = PK_NDS_H * zooms[level][0] / zooms[level][1];
         if (gpu > 1) {
             layout.w *= gpu;
