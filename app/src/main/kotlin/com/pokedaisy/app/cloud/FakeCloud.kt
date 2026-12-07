@@ -17,6 +17,8 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     val gameArt = mutableMapOf<String, GameArt>()
     val rules = mutableMapOf<String, ByteArray>()
     val gameRules = mutableMapOf<String, String>()
+    val guides = mutableMapOf<String, ByteArray>()
+    val gameGuide = mutableMapOf<String, Pair<String, Map<String, Any?>>>()
     /** Covers the account holds (the server's cover/{sha256} + its access records) and which one each game shows (cover, source). */
     val covers = mutableMapOf<String, ByteArray>()
     val gameCovers = mutableMapOf<String, Pair<String, String>>()
@@ -203,6 +205,12 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
             if (SpriteSheet.sha256(gz) == sha256 && gz.size <= CloudLimits.MAX_RULES) rules[sha256] = gz
         }
         override fun setGameRules(gameKey: String, sheet: String) { gate(); gameRules[gameKey] = sheet }
+        override fun hasGuide(sha256: String): Boolean { gate(); return sha256 in guides }
+        override fun uploadGuide(sha256: String, gz: ByteArray) {
+            gate()
+            if (SpriteSheet.sha256(gz) == sha256 && gz.size <= CloudLimits.MAX_GUIDE) guides[sha256] = gz
+        }
+        override fun setGameGuide(gameKey: String, sheet: String, progress: Map<String, Any?>) { gate(); gameGuide[gameKey] = sheet to progress }
         override fun hasCover(sha256: String): Boolean {
             gate()
             coversChecking.remove(sha256)?.let { covers[sha256] = it; return false }
