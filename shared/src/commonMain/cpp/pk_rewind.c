@@ -10,7 +10,10 @@
  * SAVESTATE_SAVEDATA, and loading a state with it writes the state's copy of the
  * save over the save file - every rewound frame would rewrite it. Here the save
  * file only ever changes when the game itself saves (CLAUDE.md: save files are
- * sacred). Single-threaded (the emu thread), so no diffing thread.
+ * sacred). The states are taken and put back on the emu thread; the diff between
+ * the last two runs on one worker thread (pk_rewind_append hands it over, every
+ * other call waits for it first), with a third buffer to take the next state into
+ * meanwhile. Only the first context made gets the worker; others diff inline.
  */
 #include "pk_rewind.h"
 
@@ -147,10 +150,12 @@ void pk_rewind_deinit(struct mCoreRewindContext* context) {
 		pthread_mutex_destroy(&w->mu);
 		w->started = false;
 		w->ctx = NULL;
-	}
-	if (w->stagingState) {
-		w->stagingState->close(w->stagingState);
-		w->stagingState = NULL;
+		// The staging buffer is the owner's: another context's deinit must leave it alone (the owner may be
+		// serializing into it right now).
+		if (w->stagingState) {
+			w->stagingState->close(w->stagingState);
+			w->stagingState = NULL;
+		}
 	}
 	mCoreRewindContextDeinit(context);
 }

@@ -80,13 +80,6 @@ static void pkNdsMemUnlock(void) { pthread_mutex_unlock(&pk_ndsMemLock); }
 #endif
 
 #define PK_REWIND_INTERVAL 2
-#define PK_REWIND_FF_MIN_NS 33000000LL   // >= ~33ms real-time between rewind captures during fast-forward
-
-static int64_t pkMonotonicNs(void) {
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    return (int64_t) now.tv_sec * 1000000000LL + (int64_t) now.tv_nsec;
-}
 
 // mGBA's log, for every core in the process (the player's, STEADY's render core, LINK PLAY's). With no logger mGBA
 // printf()s each message, and a game reading unmapped memory logs every byte: a hack's BIOS LZ77 copy from a bad
@@ -183,7 +176,6 @@ void pkRewindOff(void) {
     }
     g.rewindEntries = 0;
     g.rewindTick = 0;
-    g.rewindLastNs = 0;
     g.rewinding = false;
 }
 
@@ -253,6 +245,7 @@ void pk_api_deinit(void) {
     pk_flight_configure(NULL, 0);   // FREE FLIGHT: the next game configures its own
     g.wideCrc = 0;
     g.wideW = 0;
+    g.wideSkipNext = false;
     free(g.wide);
     g.wide = NULL;
     pthread_rwlock_unlock(&pk_coreLock);
@@ -294,7 +287,7 @@ bool pk_api_init(const char* romPath, const char* savePath) {
             pk_nds_set_mem_lock(pkNdsMemLock, pkNdsMemUnlock);
             g.wide = calloc((size_t) PK_WIDE_MAX_VIEW_W * PK_WIDE_MAX_VIEW_H, sizeof(uint32_t));
             g.audioAvail = 0;
-            g.audioRate = PK_SAMPLE_RATE;
+            g.wideSkipNext = false;
             g.wideW = g.wideH = 0;
             g.wideCrc = 0;
             g.wideSkipped = false;
@@ -408,7 +401,7 @@ bool pk_api_init(const char* romPath, const char* savePath) {
     g.vh = h;
     g.saveVf = saveVf;
     g.audioAvail = 0;
-    g.audioRate = PK_SAMPLE_RATE;
+    g.wideSkipNext = false;   // a game left in fast-forward mustn't keep the next one's EXPAND undrawn
     pk_gb_audio_attach(&g.gbAudio, core, PK_SAMPLE_RATE);
     // EXPAND's window: the GBA's, and a Game Boy game's (pk_wide_gb.c: Yellow so far).
     g.wide = calloc((size_t) PK_WIDE_MAX_VIEW_W * PK_WIDE_MAX_VIEW_H, sizeof(uint32_t));
@@ -461,7 +454,6 @@ int pk_api_video_height(void) {
 }
 
 void pk_api_set_audio_rate(double rate) {
-    if (rate > 0) g.audioRate = rate;
 #ifdef PK_NDS_ENABLED
     if (pk_nds_active()) {
         pk_nds_set_audio_rate(rate);
@@ -593,7 +585,8 @@ int pk_api_field_state(void) {
     }
     pthread_rwlock_unlock(&pk_coreLock);
 #endif
-    pthread_rwlock_rdlock(&pk_coreLock);
+    // The write lock: pk_field_observe keeps state of its own between calls.
+    pthread_rwlock_wrlock(&pk_coreLock);
     int state = g.core && pk_is_gba(g.core) ? pk_field_observe(g.core) : 0;
     pthread_rwlock_unlock(&pk_coreLock);
     return state;
@@ -862,16 +855,9 @@ void pk_api_run_frame(void) {
                 g.audioAvail = 0;
                 return;
             }
-        } else if (!g.wideSkipNext && ++g.rewindTick >= PK_REWIND_INTERVAL) {
-            bool ff = g.audioRate > 0.0 && g.audioRate < PK_SAMPLE_RATE * 0.9;
-            int64_t nowNs = ff ? pkMonotonicNs() : 0;
-            if (!ff || g.rewindLastNs == 0 || (nowNs - g.rewindLastNs) >= PK_REWIND_FF_MIN_NS) {
-                g.rewindTick = 0;
-                g.rewindLastNs = nowNs;
-                pk_rewind_append(&g.rewind, g.core);
-            } else {
-                g.rewindTick = PK_REWIND_INTERVAL;
-            }
+        } else if (++g.rewindTick >= PK_REWIND_INTERVAL) {
+            g.rewindTick = 0;
+            pk_rewind_append(&g.rewind, g.core);
         }
     }
     g.core->runFrame(g.core);

@@ -148,6 +148,7 @@ public:
     {
         if (!data || length == 0 || path.empty() || readOnly) return false;
         bytes_.assign(data, data + length);
+        ++generation_;
         dirty_ = false;
         pending_ = true;
         return true;
@@ -159,6 +160,7 @@ public:
         quietFrames_ = 0;
         if (path.empty() || readOnly) return;
         bytes_.assign(data, data + length);
+        ++generation_;
         dirty_ = false;
         pending_ = true;
     }
@@ -185,14 +187,18 @@ public:
         outPath = path;
         outBytes = bytes_;
         inFlight_ = true;
+        inFlightGeneration_ = generation_;
         return true;
     }
 
+    // The result of the write takeForAsyncFlush handed out. It settles the save only if those were the bytes staged
+    // now: a state load (update) or a new stage since then left newer bytes that still have to reach the file.
     void noteAsyncResult(bool ok)
     {
+        if (!inFlight_) return;
         inFlight_ = false;
         if (ok) {
-            if (!dirty_) pending_ = false;
+            if (!dirty_ && generation_ == inFlightGeneration_) pending_ = false;
             failed_ = false;
             retryFrames_ = 0;
         } else {
@@ -201,9 +207,11 @@ public:
         }
     }
 
+    // Writes the staged bytes now. The caller makes sure no async write is still running (AsyncBatteryFlusher::waitIdle
+    // and its result taken), else that older write could land after this one.
     bool flush()
     {
-        if (!pending_) return false;
+        if (!pending_ || inFlight_) return false;
         if (!replaceBatteryFile(path, bytes_.data(), bytes_.size())) {
             failed_ = true;
             retryFrames_ = RETRY_FRAMES;
@@ -223,6 +231,8 @@ private:
     bool pending_ = false;
     bool failed_ = false;
     bool inFlight_ = false;
+    uint64_t generation_ = 0;   // bumped whenever bytes_ changes
+    uint64_t inFlightGeneration_ = 0;
     int quietFrames_ = QUIET_FRAMES;
     int retryFrames_ = 0;
 };

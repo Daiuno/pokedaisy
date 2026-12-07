@@ -512,7 +512,6 @@ static void runFrame(bool flushSave, bool releaseMemLock)
     const bool unlocked = releaseMemLock && memUnlockFn && memLockFn;
     if (unlocked) memUnlockFn();
     ds->audioFrames = nds->SPU.ReadOutput(ds->audio.data(), (int) ds->audio.size() / 2);
-    const bool wasPresented = ds->presented;
 #ifdef __APPLE__
     if (!gpu) ds->presented = false;
 #else
@@ -521,16 +520,14 @@ static void runFrame(bool flushSave, bool releaseMemLock)
 #ifdef PK_NDS_GL
     if (gpu && draw) {
         bool win = ds->wide && ds->winW > 0 && ds->winH > 0;
-        uint32_t* readTop = (ds->wide || !wasPresented) ? ds->top : nullptr;
+        // The top screen is read back every frame, EXPAND or not: the field read (a dark top screen), the frame
+        // buffer, screenshots and the DS transition hold all read [top].
         ds->presented = pk_nds_gl_frame(nds, win ? ds->winX : 0, win ? ds->winY : 0, win ? ds->winW : PK_NDS_W,
-            win ? ds->winH : PK_NDS_H, readTop, ds->bottom);
-        if (ds->wide) {
-            // The copy as melonDS's own frames are (0xAARRGGBB), for EXPAND's checks on the next frame.
-            convert(ds->top, ds->topArgb);
-        }
+            win ? ds->winH : PK_NDS_H, ds->top, ds->bottom);
+        // The copy as melonDS's own frames are (0xAARRGGBB), for EXPAND's checks on the next frame. Every frame, so
+        // it's current the frame EXPAND turns on. convert() swaps red and blue both ways.
+        convert(ds->top, ds->topArgb);
     }
-#else
-    (void) wasPresented;
 #endif
     if (enqueueSave) ds->flusher.enqueue(std::move(savePath), std::move(saveBytes));
     if (unlocked) memLockFn();
@@ -565,8 +562,11 @@ void pk_ndsm_set_audio_rate(double rate)
 bool pk_ndsm_flush_save(void)
 {
     if (!ds) return false;
+    // The async write (if any) lands first and its result is taken: it only settles the save if it wrote the bytes
+    // staged now (BatterySave's generation), so a state's save staged by update() since then still gets written here.
     ds->flusher.waitIdle();
     harvestBatteryResult();
+    if (ds->battery.inFlight()) return false;   // taken but never handed to the flusher: can't happen on one thread
     if (ds->battery.dirty() && ds->nds) {
         ds->battery.stage(ds->nds->GetNDSSave(), ds->nds->GetNDSSaveLength());
     }

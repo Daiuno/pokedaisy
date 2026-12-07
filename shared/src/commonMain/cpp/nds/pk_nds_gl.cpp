@@ -260,7 +260,6 @@ struct Gl {
     GLuint copyFbo = 0, copyTex = 0;
     GLuint pbo[2] = {};
     bool pboFull[2] = {};
-    int pboRows[2] = {};
     int pboNext = 0;
     GLint uWin = -1, uFlip = -1, u3DView = -1, u3DScale = -1, uPlanRect = -1, uBoth = -1, uBackdrop = -1, uBlend = -1, uFx = -1;
 
@@ -286,7 +285,6 @@ struct Gl {
         EGLSurface eglSurf = EGL_NO_SURFACE;
         GLuint tex = 0;
         GLuint fbo = 0;
-        GLsync fence = nullptr;
         int w = 0, h = 0;
         int refs = 0;
     };
@@ -507,7 +505,6 @@ bool ensureCompositor()
     }
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
     gl.pboFull[0] = gl.pboFull[1] = false;
-    gl.pboRows[0] = gl.pboRows[1] = 0;
     return true;
 }
 
@@ -568,10 +565,6 @@ void takeWindow() {}
 void dropIosSlot(Gl::IosSlot& s, bool glCurrent)
 {
     if (glCurrent) {
-        if (s.fence) {
-            glDeleteSync(s.fence);
-            s.fence = nullptr;
-        }
         if (s.fbo) glDeleteFramebuffers(1, &s.fbo);
         if (s.eglSurf != EGL_NO_SURFACE && s.tex) {
             glBindTexture(GL_TEXTURE_2D, s.tex);
@@ -867,37 +860,25 @@ bool pk_nds_gl_frame(NDS* nds, int x, int y, int w, int h, uint32_t* top, uint32
         glUniform4i(gl.uPlanRect, 0, 0, 0, 0);
     }
 
-    // 1x readback for [top] / [bottom], pipelined through double-buffered PBOs.
-    // When [top] is null (EXPAND off and GPU-presented), compose and read back only the bottom screen (half bandwidth).
-    if (top || bottom) {
-        const int readRows = top ? H * 2 : H;
-        const float readY = top ? 0.0f : (float) H;
-        glBindFramebuffer(GL_FRAMEBUFFER, gl.copyFbo);
-        glViewport(0, 0, W, readRows);
-        compose(0.0f, readY, (float) W, (float) readRows, false, true);
-        int prev = gl.pboNext ^ 1;
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, gl.pbo[gl.pboNext]);
-        glReadPixels(0, 0, W, readRows, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        gl.pboFull[gl.pboNext] = true;
-        gl.pboRows[gl.pboNext] = readRows;
-        if (gl.pboFull[prev] && gl.pboRows[prev] > 0) {
-            const int prevRows = gl.pboRows[prev];
-            glBindBuffer(GL_PIXEL_PACK_BUFFER, gl.pbo[prev]);
-            auto* px = (const uint32_t*) glMapBufferRange(
-                GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr) W * prevRows * 4, GL_MAP_READ_BIT);
-            if (px) {
-                if (prevRows == H * 2) {
-                    if (top) memcpy(top, px, W * H * 4);
-                    if (bottom) memcpy(bottom, px + W * H, W * H * 4);
-                } else {
-                    if (bottom) memcpy(bottom, px, W * H * 4);
-                }
-            }
-            glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+    // Both screens at 1x, read back while the next frame is made; the last one's copy into [top] / [bottom].
+    glBindFramebuffer(GL_FRAMEBUFFER, gl.copyFbo);
+    glViewport(0, 0, W, H * 2);
+    compose(0, 0, W, H * 2, false, true);
+    int prev = gl.pboNext ^ 1;
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, gl.pbo[gl.pboNext]);
+    glReadPixels(0, 0, W, H * 2, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    gl.pboFull[gl.pboNext] = true;
+    if (gl.pboFull[prev]) {
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, gl.pbo[prev]);
+        auto* px = (const uint32_t*) glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, W * H * 2 * 4, GL_MAP_READ_BIT);
+        if (px) {
+            if (top) memcpy(top, px, W * H * 4);
+            if (bottom) memcpy(bottom, px + W * H, W * H * 4);
         }
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-        gl.pboNext = prev;
+        glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
     }
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    gl.pboNext = prev;
 
     // The screen's window at the 3D's scale (lower where it would be too big) into the SurfaceTexture.
     bool presented = false;
@@ -973,16 +954,10 @@ bool pk_nds_gl_frame(NDS* nds, int x, int y, int w, int h, uint32_t* top, uint32
         if (idx >= 0) {
             Gl::IosSlot& slot = gl.iosSlots[idx];
             if (ensureIosSlot(slot, ow, oh)) {
-                if (slot.fence) {
-                    glClientWaitSync(slot.fence, GL_SYNC_FLUSH_COMMANDS_BIT, 100000000ULL);
-                    glDeleteSync(slot.fence);
-                    slot.fence = nullptr;
-                }
                 glBindFramebuffer(GL_FRAMEBUFFER, slot.fbo);
                 glViewport(0, 0, ow, oh);
                 compose((float) x, (float) y, (float) w, (float) h, false, false);
-                slot.fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-                glFlush();
+                glFinish();
                 {
                     std::lock_guard<std::mutex> l(gl.iosLock);
                     gl.iosShown = idx;
