@@ -4811,6 +4811,16 @@ holds that part, the viewport is the whole view moved onto it), `GPU_PAD` more e
 added once more ahead (`pk_nds_wide_need`, which the slices follow too). Far zoom-outs draw the 3D at a lower scale (a
 budget of 1.75 screens at 8x: a 16:9 window at 1x and its pad stay at 8x). Headless: nds_dump's `NDS_DUMP_GL` build runs
 it through ANGLE (its README).
+**Full GPU clocks while a capture waits** (2026-12-08, Boundless Black 2's 2x stuck at 37-59 fps on a Thor). A display
+capture of the 3D (two screens of 3D, a blur) makes the GPU path read the 3D back at the next frame's line 0
+(`GLRenderer::GetLine`, 52% of the emu thread's time on that title screen, waiting in the driver), so the CPU and GPU take
+turns, the GPU never looks busy and Adreno's governor held it at 125 MHz of 680. `pk_nds_gpu_waits` (a run of 30 frames
+whose next frame captures the 3D, until 120 go by without one) has `GpuClocks.kt` turn the KGSL driver's power control
+off (`pk_gpu_clocks.c`, libadrenotools' turbo call): 37 -> 90-119 fps there. The driver keeps that for the whole device
+after the process ends and the GPU never sleeps meanwhile, so the engine turns it back on at every hold and stop, and a
+marker file (`files/gpu-full-clocks`) has the next start clear one a crash left. Not an Adreno: the call fails once and
+isn't made again. Check it with `/sys/class/kgsl/kgsl-3d0/gpuclk` (readable over adb) and the `gpu clocks:` diag lines.
+
 
 **EXPAND's slices off the emulator's thread** (2026-11-12). With the software renderer the margins are slices, each a
 second SoftRenderer of its own drawing the lists the last VBlank swapped. After each frame they go to four helper threads

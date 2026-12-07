@@ -1381,6 +1381,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsSetScale(JNIEnv* env, jobject thiz, jint sc
     if (pk_nds_active()) pk_nds_set_scale(scale);
 }
 
+// The GPU path waits on the GPU every frame (pk_nds_gpu_waits: the game keeps capturing the 3D). Emu thread, after a frame.
+JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsGpuWaits(JNIEnv* env, jobject thiz) {
+    return pk_nds_active() && pk_nds_gpu_waits() ? JNI_TRUE : JNI_FALSE;
+}
+
 // The scale in effect (1: software), and whether the GPU path can run here (-1 not tried yet, 0 no, 1 yes).
 JNIEXPORT jint JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsScale(JNIEnv* env, jobject thiz) {
