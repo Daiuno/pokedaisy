@@ -99,7 +99,7 @@ static int flLift;                // pixels over the ground
 static int flAnchorX, flAnchorY;    // the player's place on screen (the camera keeps it there)
 static int flFacing = FL_DIR_EAST;   // the last way flown
 static int flLastHorizontal = FL_DIR_EAST;
-static int flLandWanted;
+static int flLandWanted;          // 1: land here (a route's end); 2: the player asked (B, LAND), so under the shadow
 static int flLandX = -1, flLandY = -1;
 static int flLandWater;           // the landing tile is water: the player surfs off it (PK_FLIGHT_SET_TRANSITION)
 static int flStepParity;
@@ -1165,7 +1165,7 @@ int pk_flight_take_off(struct mCore* core) {
 }
 
 void pk_flight_land(void) {
-    if (flState == PK_FLIGHT_TAKING_OFF || flState == PK_FLIGHT_FLYING) flLandWanted = 1;
+    if (flState == PK_FLIGHT_TAKING_OFF || flState == PK_FLIGHT_FLYING) flLandWanted = 2;
 }
 
 int pk_flight_route(const uint8_t* dirs, int n) {
@@ -1207,8 +1207,15 @@ static int flLandable(struct mCore* core, int x, int y, uint32_t selfId, int may
 /** Where to come down: straight down when a player can stand there (or surf, flMaySurf), else the nearest such tile,
  * ring by ring (the closest in a ring by straight-line distance, ground before water at the same distance). 1 found,
  * 0 none, -1 try again next frame. */
-static int flFindLanding(struct mCore* core, uint32_t obj) {
+static int flFindLanding(struct mCore* core, uint32_t obj, int underShadow) {
     int px = (int16_t) core->busRead16(core, obj + FL_OBJ_X), py = (int16_t) core->busRead16(core, obj + FL_OBJ_Y);
+    // The player asked: from the tile the shadow's centre is over, where they watched it (pk_flight_draw: FL_SHADOW_Y below
+    // the sprite's centre, whose tile's centre is 8 px down, and FL_SHADOW_DROP more at full height; EXPAND's glide moves the
+    // window and the shadow together). Two tiles south at full height.
+    if (underShadow) {
+        int lift = flLift < 0 ? 0 : flLift > FL_LIFT ? FL_LIFT : flLift;
+        py += (FL_SHADOW_Y + FL_SHADOW_DROP * lift / FL_LIFT) / 16;
+    }
     uint32_t selfId = core->busRead8(core, flCfg[PK_FLIGHT_PLAYER_AVATAR] + FL_AVATAR_OBJECT_ID);
     int maySurf = flMaySurf(core);
     if (maySurf < 0) return -1;
@@ -1290,7 +1297,7 @@ void pk_flight_tick(struct mCore* core) {
         return;
     }
     uint32_t keys = core->getKeys ? core->getKeys(core) : 0;
-    if ((keys & 0x2) && flState != PK_FLIGHT_DISMOUNT) flLandWanted = 1;   // B
+    if ((keys & 0x2) && flState != PK_FLIGHT_DISMOUNT) flLandWanted = 2;   // B
     if (flState != PK_FLIGHT_DISMOUNT) {
         flMend(core);
         flMendDraw(core);
@@ -1334,7 +1341,7 @@ void pk_flight_tick(struct mCore* core) {
         flClearStep(core, obj);
         if (flLandWanted) {
             flRouteLen = -1;
-            int found = flFindLanding(core, obj);
+            int found = flFindLanding(core, obj, flLandWanted == 2);
             if (found < 0) break;
             flLandWanted = 0;
             if (!found) {
@@ -1387,6 +1394,13 @@ void pk_flight_tick(struct mCore* core) {
         }
         break;
     case PK_FLIGHT_LANDING:
+        {
+            // Coming down over the last two tiles, a step a frame: the shadow, which falls back under the bird as it comes
+            // down, stays about where it was when B was pressed instead of running on ahead and back.
+            int x = (int16_t) core->busRead16(core, obj + FL_OBJ_X), y = (int16_t) core->busRead16(core, obj + FL_OBJ_Y);
+            int left = abs(x - flLandX) + abs(y - flLandY);
+            if (left > 0 && left <= 2 && flLift > 0) flLift -= 1;
+        }
         flBirdOverPlayer(core);
         if (!flStepDone(core, obj)) break;
         flClearStep(core, obj);

@@ -3405,14 +3405,16 @@ every frame by `pk_flight_tick` (native, so mgba_dump runs the same code headles
   fieldEffectSpriteId (the surf blob's slot: never both). A save state or REWIND taken in the air loads back flying:
   the tick adopts a marked player (or drops its own flight when the state had none). The app re-sends the same words every
   half second (`syncFlight`), so a resume state taken in the air is adopted as soon as the game is known.
-- **Landing**: ring by ring around the player, the nearest tile inside the current map whose collision is 0, elevation
-  not 15, behaviour on the record's `landOk` list (ground, grass, sand... never water, ledges, doors, warps) and with no
-  one on it (MapGridGet*At / GetObjectEventIdByXY called once, when B is pressed). The bird flies there, comes down,
-  the player is shown with that tile's elevation and the controls unlocked, and the bird leaves.
+- **Landing**: ring by ring around the tile under the shadow's centre when the player asked (B, LAND: `flLandWanted` 2;
+  `(FL_SHADOW_Y + FL_SHADOW_DROP * lift / FL_LIFT) / 16` tiles south, two at full height), around the player at a route's
+  end, the nearest tile inside the current map whose collision is 0, elevation not 15, behaviour on the record's `landOk`
+  list (ground, grass, sand, shallow water... never deep water, ledges, doors, warps) and with no one on it
+  (MapGridGet*At / GetObjectEventIdByXY called once, when B is pressed). The bird flies there, coming down over the last
+  two tiles so the shadow stays put, the player is shown with that tile's elevation and the controls unlocked, and the bird leaves.
 - **Water** (records with the surf words: `setAvatarTransition`, `flagGet` + `surfBadgeFlag`, `partyHasSurf`, the music
   calls, `musSurf`, `waterOk`, checked by `surfCrcs`; `FieldItemSupport.canFlightWater` sends them, else zeros): when the
   badge is in and PartyHasMonWithSurf answers yes (asked at B), a tile on `waterOk` counts too, one step further than ground
-  at the same distance (`flLandable` 2), so B over the sea comes straight down. Landing there runs
+  at the same distance (`flLandable` 2), so B over the sea comes down on the water. Landing there runs
   SetPlayerAvatarTransitionFlags(SURFING) + the surf music; a take-off while surfing keeps the blob's sprite id in the
   bird's data[7] (`FL_SPR_BLOB`, since the bird takes fieldEffectSpriteId), runs ON_FOOT + the map's music as the bird
   lifts and destroys the blob. Diving / underwater: refused.

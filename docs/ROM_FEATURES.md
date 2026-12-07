@@ -764,14 +764,16 @@ change to any of the places listed under "Where it's decided" updates its rows h
     Teleport and Secret Power always (party_menu.c's CursorCb_FieldMove), so no flight either.
     **Water** (2026-12-07; English FireRed / LeafGreen rev 0 / 1, Emerald, Ruby / Sapphire rev 0 / 1 / 2, Royal Sapphire): a take-off from the surf blob, and a landing on still water when the game would let the
     player surf there (the fifth badge, FlagGet, and the game's own PartyHasMonWithSurf, which NO HMS NEEDED patches).
-    B lands on the tile under the player when it can be landed on, ground winning a tie with water. Both ends are the game's
+    B (and LAND) lands on the tile under the shadow's centre (two tiles south of the player at full height) when it can be
+    landed on, ground winning a tie with water; shallow water (MB_SHALLOW_WATER 0x17) is on every record's `landOk` as ground. Both ends are the game's
     own SetPlayerAvatarTransitionFlags (SURFING puts the blob under the player; ON_FOOT before the take-off, the blob's sprite
     kept in the bird's data[7] and destroyed) and its MUS_SURF / map music calls. Its functions are a CRC list of their own
     (`surfCrcs`, `flightSurfMatches`): a mismatch turns water off, never the flight. Played headless on Royal Sapphire's save in
     Slateport: B over the harbour landing straight down on the blob (avatar flags 0x28, surf music, the player moving on
     the water), a take-off from there and a landing on ground (on foot, the map's music back), and with the badge cleared
-    (FlagClear 0x80B) B over the same tile landing on the nearest shore. Then each of the others headless, from over the
-    water straight down onto it, surfing (avatar 0x28, the game's own MUS_SURF header), and up again on foot: Sapphire
+    (FlagClear 0x80B) B over the same tile landing on the nearest shore; B from full height landing two tiles south, under
+    the shadow; and on Route 109's beach B over its shallow water (0x17) landing in it on foot. Then each of the others headless, from the
+    tile the shadow covered to the water, surfing (avatar 0x28, the game's own MUS_SURF header), and up again on foot: Sapphire
     rev 0 / 2 and Ruby rev 0 / 1 / 2 on Royal Sapphire's save (it loads in each; the music checked as gSongTable's entry 365), Emerald on emerald_coop_newgame.txt's new game (Route 103),
     FireRed / LeafGreen rev 0 and rev 1 on a new game warped to Pallet Town by the game's own `warp` (its pond), each with the
     fifth badge set by FlagSet and Surf put on the lead by SetMonData. Ruby rev 1 has rev 2's addresses, Sapphire rev 1 rev 2's;
