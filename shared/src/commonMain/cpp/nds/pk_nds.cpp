@@ -56,6 +56,10 @@
 
 #include <zlib.h>
 
+#if defined(__aarch64__) || defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
+
 #ifdef __ANDROID__
 #define LOG_TAG "pokedaisy/nds"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -82,6 +86,7 @@ struct Ds {
     NDS* nds = nullptr;
     PkNdsHost host {};
     pk::nds::BatterySave battery;
+    pk::nds::AsyncBatteryFlusher flusher;
     bool loadingState = false;
     u32 keys = 0;
     u32 top[PK_NDS_W * PK_NDS_H] {};
@@ -113,13 +118,29 @@ struct Ds {
 };
 
 Ds* ds = nullptr;
+// Optional host callbacks to temporarily release pk_ndsMemLock during post-frame presentation/audio/save flush.
+void (*memLockFn)(void) = nullptr;
+void (*memUnlockFn)(void) = nullptr;
 // The stylus, set from any thread (the bottom screen's view): bit 31 = down, x in bits 8-15, y in bits 0-7.
 std::atomic<u32> touch {0};
 
 void onSave(PkNdsHost* host, const uint8_t* data, uint32_t len, uint32_t, uint32_t)
 {
+    (void) data;
+    (void) len;
     if (!ds || host != &ds->host || ds->loadingState) return;
-    ds->battery.update(data, len);
+    ds->battery.markDirty();
+}
+
+void harvestBatteryResult()
+{
+    if (!ds) return;
+    bool ok = false;
+    if (ds->flusher.pollResult(ok)) {
+        const bool alreadyFailed = ds->battery.failed();
+        ds->battery.noteAsyncResult(ok);
+        if (!ok && !alreadyFailed) LOGE("can't commit the save %s", ds->battery.path.c_str());
+    }
 }
 
 void onStop(PkNdsHost*, int reason) { LOGI("DS stopped (reason %d)", reason); }
@@ -157,7 +178,20 @@ bool readFile(const char* path, std::vector<u8>& out)
 void convert(const u32* src, u32* dst)
 {
     if (!src) return;
-    for (int i = 0; i < PK_NDS_W * PK_NDS_H; i++) {
+    constexpr int kPixels = PK_NDS_W * PK_NDS_H;
+    int i = 0;
+#if defined(__aarch64__) || defined(__ARM_NEON)
+    const uint8x16_t opaque = vdupq_n_u8(0xFF);
+    for (; i + 16 <= kPixels; i += 16) {
+        uint8x16x4_t px = vld4q_u8(reinterpret_cast<const uint8_t*>(src + i));
+        uint8x16_t tmp = px.val[0];
+        px.val[0] = px.val[2];
+        px.val[2] = tmp;
+        px.val[3] = opaque;
+        vst4q_u8(reinterpret_cast<uint8_t*>(dst + i), px);
+    }
+#endif
+    for (; i < kPixels; i++) {
         u32 p = src[i];
         dst[i] = 0xFF000000u | ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF);
     }
@@ -178,7 +212,7 @@ void setClock()
 // counts) dropped. A game that ran out of time in a frame (HeartGold walking: a 30 fps overworld held for 3 or 4 refreshes
 // every few steps, headless) gets its frames done; one that waits for the next frame anyway waits longer, nothing else.
 // States are always taken and read at the DS's own clock: melonDS stores the timestamps as they are.
-void setArm9Shift(u32 shift)
+void setArm9Shift(u32 shift, bool resetJit = true)
 {
     NDS* n = ds->nds;
     if (n->ARM9ClockShift == shift) return;
@@ -187,10 +221,12 @@ void setArm9Shift(u32 shift)
     n->ARM9ClockShift = shift;
     n->ARM9Timestamp <<= shift;
     n->ARM9Target <<= shift;
-    n->ARM9.UpdateRegionTimings(0x00000, 0x100000);
+    if (resetJit) {
+        n->ARM9.UpdateRegionTimings(0x00000, 0x100000);
 #ifdef JIT_ENABLED
-    n->JIT.ResetBlockCache();
+        n->JIT.ResetBlockCache();
 #endif
+    }
 }
 
 u32 boostShift() { return ds->cpuBoost ? 2 : 1; }
@@ -347,6 +383,7 @@ void pk_ndsm_deinit(void)
     if (ds->nds) {
         pk_nds_call_cancel(ds->nds, ds->field);
         pk_ndsm_flush_save();
+        ds->flusher.shutdown();
         pk_nds_wide_set(nullptr, false);
 #ifdef PK_NDS_GL
         pk_nds_gl_end(ds->nds);
@@ -399,7 +436,7 @@ void pk_ndsm_touch(bool down, int x, int y)
 static uint32_t mainRead32(uint32_t addr);
 static void mainWrite32(uint32_t addr, uint32_t v);
 
-static void runFrame(bool flushSave)
+static void runFrame(bool flushSave, bool releaseMemLock)
 {
     if (!ds) return;
     NDS* nds = ds->nds;
@@ -445,7 +482,6 @@ static void runFrame(bool flushSave)
         convert(nds->GPU.Framebuffer[fb][0].get(), ds->top);
         convert(nds->GPU.Framebuffer[fb][1].get(), ds->bottom);
     }
-    ds->audioFrames = nds->SPU.ReadOutput(ds->audio.data(), (int) ds->audio.size() / 2);
     ds->fieldBits = pk_ndsm_field_bits();
     expShareTick();
     levelCapTick();
@@ -461,6 +497,22 @@ static void runFrame(bool flushSave)
         pk_nds_wide_gpu_want(overworld || battle);
         pk_nds_wide_frame(nds, gpu ? ds->topArgb : nds->GPU.Framebuffer[fb][0].get(), draw, overworld, drawNext, battle);
     }
+    // Stage settled SRAM once while the core is quiescent, before releasing pk_ndsMemLock for post-frame work.
+    std::string savePath;
+    std::vector<uint8_t> saveBytes;
+    bool enqueueSave = false;
+    harvestBatteryResult();
+    if (ds->battery.frameElapsed() && flushSave) {
+        if (ds->battery.dirty()) {
+            ds->battery.stage(nds->GetNDSSave(), nds->GetNDSSaveLength());
+        }
+        enqueueSave = ds->battery.takeForAsyncFlush(savePath, saveBytes);
+    }
+    // Release pk_ndsMemLock during audio read, GL compositing/present, topArgb swizzle, and async save handoff.
+    const bool unlocked = releaseMemLock && memUnlockFn && memLockFn;
+    if (unlocked) memUnlockFn();
+    ds->audioFrames = nds->SPU.ReadOutput(ds->audio.data(), (int) ds->audio.size() / 2);
+    const bool wasPresented = ds->presented;
 #ifdef __APPLE__
     if (!gpu) ds->presented = false;
 #else
@@ -469,19 +521,28 @@ static void runFrame(bool flushSave)
 #ifdef PK_NDS_GL
     if (gpu && draw) {
         bool win = ds->wide && ds->winW > 0 && ds->winH > 0;
+        uint32_t* readTop = (ds->wide || !wasPresented) ? ds->top : nullptr;
         ds->presented = pk_nds_gl_frame(nds, win ? ds->winX : 0, win ? ds->winY : 0, win ? ds->winW : PK_NDS_W,
-            win ? ds->winH : PK_NDS_H, ds->top, ds->bottom);
-        // The copy as melonDS's own frames are (0xAARRGGBB), for EXPAND's checks on the next frame.
-        for (int i = 0; i < PK_NDS_W * PK_NDS_H; i++) {
-            u32 p = ds->top[i];
-            ds->topArgb[i] = 0xFF000000u | ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF);
+            win ? ds->winH : PK_NDS_H, readTop, ds->bottom);
+        if (ds->wide) {
+            // The copy as melonDS's own frames are (0xAARRGGBB), for EXPAND's checks on the next frame.
+            convert(ds->top, ds->topArgb);
         }
     }
+#else
+    (void) wasPresented;
 #endif
-    if (ds->battery.frameElapsed() && flushSave) pk_ndsm_flush_save();
+    if (enqueueSave) ds->flusher.enqueue(std::move(savePath), std::move(saveBytes));
+    if (unlocked) memLockFn();
 }
 
-void pk_ndsm_run_frame(void) { runFrame(true); }
+void pk_ndsm_run_frame(void) { runFrame(true, true); }
+
+void pk_nds_set_mem_lock(void (*lock)(void), void (*unlock)(void))
+{
+    memLockFn = lock;
+    memUnlockFn = unlock;
+}
 
 uint32_t* pk_ndsm_top(void) { return ds ? ds->top : nullptr; }
 uint32_t* pk_ndsm_bottom(void) { return ds ? ds->bottom : nullptr; }
@@ -503,7 +564,13 @@ void pk_ndsm_set_audio_rate(double rate)
 
 bool pk_ndsm_flush_save(void)
 {
-    if (!ds || !ds->battery.pending()) return false;
+    if (!ds) return false;
+    ds->flusher.waitIdle();
+    harvestBatteryResult();
+    if (ds->battery.dirty() && ds->nds) {
+        ds->battery.stage(ds->nds->GetNDSSave(), ds->nds->GetNDSSaveLength());
+    }
+    if (!ds->battery.pending()) return false;
     const bool alreadyFailed = ds->battery.failed();
     if (ds->battery.flush()) return true;
     if (!alreadyFailed) LOGE("can't commit the save %s", ds->battery.path.c_str());
@@ -519,7 +586,7 @@ int pk_ndsm_finish_save(int maxFrames)
     ds->keys = 0;
     const auto start = std::chrono::steady_clock::now();
     while (ds->battery.settling() && n < maxFrames && pk_nds_finish_save_in_time(start)) {
-        runFrame(false);
+        runFrame(false, false);
         n++;
     }
     pk_ndsm_flush_save();
@@ -536,9 +603,10 @@ static bool stateBytes(std::vector<u8>& out)
     pk_nds_call_cancel(ds->nds, ds->field);
     Savestate st;
     pk_nds_wide_sync();
-    setArm9Shift(1);
+    // Rescale ARM9 timestamps to 1x for serialization without flushing the JIT block cache (no ARM9 code runs here).
+    setArm9Shift(1, false);
     bool taken = ds->nds->DoSavestate(&st) && !st.Error;
-    setArm9Shift(boostShift());
+    setArm9Shift(boostShift(), false);
     if (!taken) return false;
     st.Finish();
     const u8* save = ds->nds->GetNDSSave();
