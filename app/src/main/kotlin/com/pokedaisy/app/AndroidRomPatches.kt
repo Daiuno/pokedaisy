@@ -118,11 +118,15 @@ internal class AndroidRomPatches(activity: ComponentActivity, onAdded: (File) ->
             patch.displayName.replace('é', 'e') + (VERSION.find(fileName)?.let { " (v${it.groupValues[1]})" } ?: "") + ".3ds")
         var size = 0L
         var why: XyLegacyPatch.Reason? = null
+        // The right game, but compressed (.zcci): the patch rebuilds the cart from its files, which needs a plain one.
+        var compressedOnly = false
         val info = RomPatchFlow.PatchInfo(fileName, 0, 0, 0, "", madeFor = tr("{0}, decrypted", vanilla))
         return RomPatchFlow.Other(
             info,
             find = { progress ->
-                val carts = RomFolder.allRomFiles(owner, prefs).filter { it.extension.lowercase() in N3dsCart.EXTENSIONS }
+                val all = RomFolder.allRomFiles(owner, prefs).filter { it.extension.lowercase() in N3dsCart.EXTENSIONS }
+                val (packed, carts) = all.partition(N3dsCart::compressed)
+                compressedOnly = packed.any { N3dsCart.header(it)?.titleId == patch.vanillaTitleId }
                 var found: File? = null
                 carts.forEachIndexed { index, cart ->
                     if (found == null) {
@@ -165,6 +169,9 @@ internal class AndroidRomPatches(activity: ComponentActivity, onAdded: (File) ->
             },
             notFound = {
                 when (why) {
+                    null, XyLegacyPatch.Reason.WRONG_GAME -> if (compressedOnly)
+                        tr("Your {0} is compressed (.zcci). This patch needs it as a .3ds: decompress it in Azahar, add the .3ds to a ROMs folder, then try again.", vanilla)
+                    else tr("This patch is for {0}, and no ROMs folder of yours has it. Add a decrypted {0} (.3ds) to a ROMs folder, then try again.", vanilla)
                     XyLegacyPatch.Reason.ENCRYPTED -> tr("Your {0} is an encrypted dump, and the app can only read decrypted ones. Add a decrypted {0} (.3ds) to a ROMs folder, then try again.", vanilla)
                     XyLegacyPatch.Reason.WRONG_DUMP -> tr("Your {0} isn't the dump this patch was made from: its files don't have the sizes the patch lists. It needs the first version of the game, with no update in it.", vanilla)
                     else -> tr("This patch is for {0}, and no ROMs folder of yours has it. Add a decrypted {0} (.3ds) to a ROMs folder, then try again.", vanilla)

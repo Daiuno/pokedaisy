@@ -38,8 +38,8 @@ help: ## Show this help
 
 ##@ App
 
-submodules: ## Fetch the mGBA, rcheevos and melonDS submodules, and BananaDS's two (first build only)
-	git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds
+submodules: ## Fetch the mGBA, rcheevos, melonDS and zstd submodules, and BananaDS's two (first build only)
+	git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds third_party/zstd
 	git submodule update --init third_party/bananads third_party/melonds-bananads
 
 apk: ## Build the debug APK

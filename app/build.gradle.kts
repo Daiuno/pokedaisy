@@ -268,6 +268,7 @@ val licensesAsset by tasks.registering {
         "AndroidX, Jetpack Compose / Compose Multiplatform, Kotlin, Ktor, kotlinx.atomicfu, kotlinx-datetime, Apache Commons Compress / IO / Codec / Lang, Firebase Crashlytics, ZXing, OkHttp, Okio - Apache License 2.0" to "third_party/licenses/Apache-2.0.txt",
         "Apache Commons - NOTICE" to "third_party/licenses/Apache-Commons-NOTICE.txt",
         "XZ for Java - BSD Zero Clause" to "third_party/licenses/XZ-Java-0BSD.txt",
+        "Zstandard (its decoder, compressed 3DS games' headers) - BSD" to "third_party/zstd/LICENSE",
         "Bouncy Castle (co-op) - MIT" to "third_party/licenses/BouncyCastle-MIT.txt",
         "ANGLE (iOS build) - BSD 3-Clause" to "third_party/licenses/ANGLE-BSD-3-Clause.txt",
     ).plus(

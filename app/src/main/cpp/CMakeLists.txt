@@ -64,7 +64,7 @@ endif()
 # ---------------------------------------------------------------------------
 # Our JNI bridge (plus the Android-only DS files: DSperate, BananaDS loader, GLES).
 # ---------------------------------------------------------------------------
-add_library(pokedaisy SHARED pokedaisy_jni.c pokedaisy_ra.c pk_coop_lock_jni.c pk_link_jni.c pk_pc.c
+add_library(pokedaisy SHARED pokedaisy_jni.c pokedaisy_ra.c pk_coop_lock_jni.c pk_link_jni.c pk_pc.c pk_zstd_jni.c
     nds/pk_nds_dsp.cpp nds/pk_nds_bnd_load.cpp)
 # 7z patch sets (pk_7z.c): the LZMA SDK's decoder from mGBA's tree (public domain; mGBA's own copy stays off,
 # pk_api.cmake's USE_LZMA). Native, because their 384 MB dictionary doesn't fit in an app's Java heap.
@@ -89,7 +89,24 @@ endif()
 
 # pk_api brings mGBA with its headers and the definitions they need (pk_api.cmake);
 # pk_nds brings melonDS and the portable DS C++ (pk_nds.cmake).
+# ---------------------------------------------------------------------------
+# zstd's decoder alone (git submodule third_party/zstd, pinned to v1.5.7): the first bytes of a compressed 3DS game
+# (.zcci, Azahar's Z3DS container) for its cart header, before the 3DS core is downloaded (pk_zstd_jni.c, Z3dsFile).
+# Hidden symbols and its own xxhash names: the 3DS core carries Azahar's zstd, melonDS its own xxhash.
+# ---------------------------------------------------------------------------
+set(PK_ZSTD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/zstd/lib")
+add_library(pk_zstd_dec STATIC
+    ${PK_ZSTD_DIR}/common/debug.c ${PK_ZSTD_DIR}/common/entropy_common.c ${PK_ZSTD_DIR}/common/error_private.c
+    ${PK_ZSTD_DIR}/common/fse_decompress.c ${PK_ZSTD_DIR}/common/xxhash.c ${PK_ZSTD_DIR}/common/zstd_common.c
+    ${PK_ZSTD_DIR}/decompress/huf_decompress.c ${PK_ZSTD_DIR}/decompress/zstd_ddict.c
+    ${PK_ZSTD_DIR}/decompress/zstd_decompress.c ${PK_ZSTD_DIR}/decompress/zstd_decompress_block.c)
+target_include_directories(pk_zstd_dec PUBLIC ${PK_ZSTD_DIR})
+target_compile_definitions(pk_zstd_dec PRIVATE ZSTD_DISABLE_ASM=1 XXH_NAMESPACE=PK_ZSTD_ ZSTD_LEGACY_SUPPORT=0
+    ZSTDLIB_VISIBLE= ZSTDERRORLIB_VISIBLE=)
+set_target_properties(pk_zstd_dec PROPERTIES C_VISIBILITY_PRESET hidden POSITION_INDEPENDENT_CODE ON)
+
 target_link_libraries(pokedaisy
+    pk_zstd_dec
     pk_api
     pk_lzma
     pk_nds
