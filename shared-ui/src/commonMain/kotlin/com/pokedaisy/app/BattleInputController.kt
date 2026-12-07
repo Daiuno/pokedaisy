@@ -460,7 +460,12 @@ class BattleInputController(
                 val slot = runCatching {
                     if (addrs.cursorSpriteCallback != 0L) spriteCursor(addrs)
                     else reader.readCoreMemory(addrs.partyMenu + PARTY_MENU_SLOT_ID, 1)[0].toInt()
-                }.getOrNull() ?: return endSwitchLocked("cursor unreadable")
+                }.getOrNull()
+                    // Ruby / Sapphire: the battle says PARTY_OPEN as soon as POKéMON is picked, but the cursor's sprite only
+                    // exists once the menu has faded in. Ended here, one tap left the game on its party screen and a second
+                    // was needed; it's waited for like a dropped press (gPartyMenu's slotId byte is always there).
+                    ?: return if (addrs.cursorSpriteCallback != 0L && switchFrames <= MENU_TIMEOUT_FRAMES) Unit
+                        else endSwitchLocked("cursor unreadable")
                 val want = slotOf(addrs, target) ?: return endSwitchLocked("mon not in the party")
                 // Steps the cursor really took (dropped presses don't count).
                 if (slot != switchLastSlot) {
