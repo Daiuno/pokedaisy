@@ -182,6 +182,8 @@ interface CloudApi {
     fun uploadGuide(sha256: String, gz: ByteArray)
     /** Names [gameKey]'s guide sheet on the website, with where the save stands in it ([progress]: GuideWebSheet.Progress). */
     fun setGameGuide(gameKey: String, sheet: String, progress: Map<String, Any?>)
+    /** [gameKey]'s NUZLOCKE run and SHINY HUNT log for the website ([CloudLogs]); with neither, the document goes. */
+    fun setGameLogs(gameKey: String, nuzlocke: String?, hunts: String?)
     /** The account may read cover [sha256] (it sent those bytes, from this device or another: users/{uid}/cover/{sha256}). */
     fun hasCover(sha256: String): Boolean
     /** Sends a game's cover ([CloudCovers]: PNG, JPEG or WebP as the app got it) for the server to check and keep. */
