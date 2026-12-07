@@ -358,12 +358,20 @@ internal fun FoeFacts(
     val ability = rememberFoeAbility(foe, dexTables).takeIf { abilityAndItem }
     // Attack, Defense, Speed, Sp. Atk, Sp. Def - the battle's, else the party struct's.
     val stats = foe.battleStats ?: foe.stats?.stats?.drop(1)
+    // SETTINGS > FOE IVS ([LocalFoeIvs]): each stat's IV (DV) beside it, HP's and the nature on a line of their own when
+    // the header has the ability and item (BATTLE FOCUS, which has no STATS page: players asked where the IVs were).
+    val ivs = foe.stats?.takeIf { LocalFoeIvs.current }
     // No nature in Gen 1 / 2 (their wild foes carry DVs with NO_NATURE): no row rather than a "?".
-    val nature = foe.stats?.nature?.takeIf { it != NO_NATURE && abilityAndItem }?.let { natureName(it) }
+    val nature = foe.stats?.nature?.takeIf { it != NO_NATURE && (abilityAndItem || ivs != null) }?.let { natureName(it) }
     val item = foe.heldItem?.ifEmpty { tr("NONE") }?.takeIf { abilityAndItem }
     val evYield = foe.evYield?.let(::evYieldText)
     if (ability == null && nature == null && item == null && stats == null && evYield == null) return
+    val ivLabel = if (ivs?.kind?.dvs == true) tr("DV") else tr("IV")
     Column(verticalArrangement = Arrangement.spacedBy(u * 2)) {
+        if (!abilityAndItem && ivs != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            nature?.let { FactPair(tr("NATURE"), it, small, Modifier.weight(1f)) }
+            FactPair(tr("HP") + " " + ivLabel, "${ivs.ivs[com.pokedaisy.app.companion.data.STAT_HP]}", small, Modifier.weight(1f))
+        }
         if (abilityAndItem) {
             if (wide) Row(verticalAlignment = Alignment.CenterVertically) {
                 ability?.let { FactPair(tr("ABILITY"), it, small, Modifier.weight(1f)) }
@@ -374,6 +382,8 @@ internal fun FoeFacts(
                 nature?.let { FactPair(tr("NATURE"), it, small, Modifier.fillMaxWidth()) }
                 item?.let { FactPair(tr("HELD ITEM"), it, small, Modifier.fillMaxWidth()) }
             }
+            // HP's IV (not in the stats below: HP shows on the card).
+            ivs?.let { FactPair(tr("HP") + " " + ivLabel, "${it.ivs[com.pokedaisy.app.companion.data.STAT_HP]}", small, Modifier.fillMaxWidth()) }
         }
         evYield?.let { FactPair(tr("EV YIELD"), it, small, Modifier.fillMaxWidth()) }
         if (stats != null && stats.size == 5) {
@@ -388,6 +398,10 @@ internal fun FoeFacts(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             GbaText("${stats[i]}", OptionColors.value, OptionColors.valueShadow, m, maxLines = 1)
                             foe.statStages?.getOrNull(i)?.takeIf { it != 0 }?.let { StagePill(it, Modifier.padding(start = u * 2)) }
+                            // Its IV: the battle stats are the game's order from ATTACK, the IVs from HP.
+                            ivs?.ivs?.getOrNull(i + 1)?.let {
+                                GbaText("$ivLabel $it", OptionColors.muted, OptionColors.mutedShadow, small, Modifier.padding(start = u * 3), maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -403,6 +417,9 @@ internal fun FoeFacts(
         }
     }
 }
+
+/** SETTINGS > FOE IVS, for [FoeFacts]: the foe's IVs and nature beside its stats (CompanionScreen provides it). */
+val LocalFoeIvs = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** Whether [FoeFacts] has anything to show for [foe]: an ability (read or readable), a held item or stats. */
 internal fun hasFoeFacts(foe: MonView, dexTables: PokedexTables?): Boolean =
