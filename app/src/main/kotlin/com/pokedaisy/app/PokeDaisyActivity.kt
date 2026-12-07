@@ -318,7 +318,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
     private val lookGender = kotlinx.coroutines.CoroutineScope(androidx.compose.ui.platform.AndroidUiDispatcher.Main)
     private lateinit var displayManager: DisplayManager
-    private var presentation: DualScreenPresentation? = null
+    @Volatile private var presentation: DualScreenPresentation? = null
 
     /**
      * SEND A BUG REPORT from the companion's SETTINGS (no keyboard there): its pictures are the game's GL surface and the
@@ -2899,6 +2899,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     }
                 })
             onSample = { startSample(this) }   // runs on the emu thread
+            companionVisible = ::isCompanionVisible
             onResumeResult = { loaded -> if (!loaded) { telemetry.dropCached(); runOnUiThread { waitForPlay() } } }
             ffMaxSpeed = Prefs(this@PokeDaisyActivity).ffMaxSpeed
             ffMusicMode = Prefs(this@PokeDaisyActivity).ffMusicMode
@@ -3908,7 +3909,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      */
     private var companionClosed = false
     /** A DS game's bottom display (touch screen or companion), while it's up. */
-    private var dsBottom: NdsBottomHost? = null
+    @Volatile private var dsBottom: NdsBottomHost? = null
+
+    /** Lock-free check for the emu thread: whether the companion UI is currently shown on either screen. */
+    private fun isCompanionVisible(): Boolean {
+        val ds = dsBottom
+        if (presentation?.isShowing == true) return ds?.showingCompanion ?: true
+        if (ds != null && ::stage.isInitialized && stage.panels.portraitShown) return ds.showingCompanion
+        return ::stage.isInitialized && stage.panels.companionShown
+    }
 
     /**
      * Closed while swapped: the game has the second screen to itself and the companion opens over it, as on one screen

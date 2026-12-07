@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import kotlin.concurrent.Volatile
 
 /** The upright companion's saved shape and the host's current screen capabilities. */
 data class PortraitPanelState(
@@ -48,6 +49,11 @@ class GameScreenState(
         private set
     var portrait by mutableStateOf(portrait)
         private set
+    @Volatile private var sideShown = side.shown
+    @Volatile var portraitShown = portrait.enabled && (!portrait.hidden || !portrait.canHide)
+        private set
+    /** Thread-safe snapshot of whether the single-screen companion panel (side or portrait) is visible. */
+    val companionShown: Boolean get() = sideShown || portraitShown
     var openTabShown by mutableStateOf(true)
     var tabInHud by mutableStateOf(false)
     var tabRaised by mutableStateOf(false)
@@ -75,6 +81,7 @@ class GameScreenState(
         val owned = side.windowOpen
         val wasShown = side.shown
         side = value
+        sideShown = value.shown
         if (owned != value.windowOpen) windowChanged(value.windowOpen)
         if (wasShown && !value.shown) companionHidden()
         if (save) saveSide(value)
@@ -83,6 +90,7 @@ class GameScreenState(
     fun setPortrait(value: PortraitPanelState, save: Boolean = false) {
         val wasShown = portrait.enabled && (!portrait.hidden || !portrait.canHide)
         portrait = value
+        portraitShown = value.enabled && (!value.hidden || !value.canHide)
         if (wasShown && (!value.enabled || value.hidden && value.canHide)) companionHidden()
         if (save) savePortrait(value)
     }
