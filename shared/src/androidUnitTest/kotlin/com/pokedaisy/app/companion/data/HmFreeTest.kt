@@ -178,7 +178,6 @@ class HmFreeTest {
         assertEquals(listOf(0x08293BF0L, 0x082066DCL, 0x081A660CL), listOf(f.table, f.command, f.monKnowsMove))
         assertEquals(1, f.more.size)
         assertEquals(listOf(f.check, f.surf) + f.more, f.patch.writes.map { it.addr })
-        println("HNS " + f.patch.writes.joinToString(" ") { "%08X ".format(it.addr) + hex(it.expect) + ">" + hex(it.value) })
         assertEquals(f.patch.writes.map { it.addr }, HmFree.find(rom.toOkioPath())!!.writes.map { it.addr })
     }
 

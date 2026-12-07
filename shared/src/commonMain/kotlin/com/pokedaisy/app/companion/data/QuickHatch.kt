@@ -63,9 +63,9 @@ fun runningQuickHatchCounterOff(kind: GameKind?, gameCode: String?): Int? {
     val code = gameCode ?: return null
     return quickHatchCounterOff(
         kind, code, runningFireRedHack != null || runningEmeraldHack != null || emeraldLegacy,
-        inPlace = QUICK_HATCH_HACKS.any { it === activeNativeConfig },
+        inPlace = QUICK_HATCH_HACKS.any { it === activeUnmarkedNativeConfig },
         // English Heart and Soul v2.0.6's own config: not the German build or Hasep (their save blocks weren't checked).
-        heartAndSoul = activeNativeConfig === NATIVE_HEART_AND_SOUL,
+        heartAndSoul = activeUnmarkedNativeConfig === NATIVE_HEART_AND_SOUL,
     )
 }
 

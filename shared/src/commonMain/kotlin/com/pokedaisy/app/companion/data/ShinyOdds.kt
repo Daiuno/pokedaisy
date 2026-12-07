@@ -98,6 +98,7 @@ object ShinyOdds {
         "e10105d8544469c6a11ca2cf510289981df3c3b0" to 16, // Glazed 9.2.0 (its own 1 in 4096)
         "3b6c51d8fb6b513bdd01b7bda3ed8965bc985d58" to 8, // Ultra Violet v1.22
         "8bac897de515f88e6ce92d0712ce2c018a394b37" to 8, // Orange Islands
+        "79ee6df0869c1773c8c6a5f764afc1f8d833d8bb" to 8, // Heart and Soul v2.0.6 (its box's shinyModifier: HNS_PARTY_MON)
         "033d05374ae34eb84fae62c693ca8f3da23dd1bd" to 8, // FireRed Rocket Edition
         "1ee1557db1e4c2e0e94c6306efcc40506bc40cc9" to 8, // Ash Gray v4.5.3
         "92ed82145c013069472153391c7aab1cfbf37b75" to 8, // Ash Gray Fork Bug Fix v1.0
@@ -330,9 +331,7 @@ object ShinyOdds {
         "2f3e17e55c6afe23da97ec0f96a067eeb142ad15", // Elite Redux 2.65.4.1b
         "5b38a681b6924ef3e0bb9f6cfbf22426c4c4e523", // Elite Redux 2.65.3b
         "81bd0f4bfa1c04ab2c6faab1bddd10e8a390ea77", // R.O.W.E. v2.1.9.1 Experimental
-        // Heart and Soul v2.0.6: its shiny check is on its config (shinyBelow 8, the shinyModifier bit), not in
-        // HACK_SHINY_BELOW, so the config stays the generated object.
-        "79ee6df0869c1773c8c6a5f764afc1f8d833d8bb",
+        "79ee6df0869c1773c8c6a5f764afc1f8d833d8bb", // Heart and Soul v2.0.6
     )
 
     /** The CFRU hacks (plaintext boxes) among [HACK_SHINY_BELOW]. */

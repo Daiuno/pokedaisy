@@ -37,7 +37,6 @@ class QuietPatchesTest {
         val w = f.poison!!.writes.single()
         assertEquals("08137890", hex(w.addr))
         assertEquals("0020c046", w.value.joinToString("") { "%02x".format(it) })
-        println("HNS beep=" + f.beep?.writes?.map { hex(it.addr) })
     }
 
     @Test

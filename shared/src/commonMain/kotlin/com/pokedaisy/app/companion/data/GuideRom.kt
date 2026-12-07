@@ -133,8 +133,8 @@ data class TimeOfDayWild(val hourAddr: Long, val setByHour: List<Int>, val fallb
          * tables only fill DAY and NIGHT: of its 167 headers none fills MORNING or EVENING, 166 fill DAY and 91 NIGHT).
          * gLocalTime is 0x03006090, the one address of the three candidates the ROM's own code loads (28 literal-pool
          * sites; the expansion keeps it in EWRAM, this build in IWRAM). Read off the game's own clock headless: with
-         * its widget showing 3:36 AM the struct there held days 1611, 3:36:06. The pool RtcCalcLocalTime shares with
-         * sRtc (0x030041D4) is not it - its seconds field read 176, and 597 sites load it. */
+         * its widget showing 3:36 AM the struct there held days 1611, 3:36:06. The word it was read from before,
+         * gSaveBlock2Ptr + 2 (0x030041D4 is gSaveBlock2Ptr: 597 sites load it), is not it: its seconds field read 176. */
         val HEART_AND_SOUL = TimeOfDayWild(
             hourAddr = 0x03006092L, fallback = 1, night = 3,
             setByHour = List(24) { h -> when (h) { in 6..9 -> 0; in 10..17 -> 1; 18 -> 2; else -> 3 } },
@@ -665,9 +665,6 @@ object GuideRomSource {
         }
     }
 
-    /** Slots of the same species folded into one line, odds summed, most common first. A slot that
-     * can't be one (levels out of order or past 100) is dropped: TMT2 lists 11 land slots, so the 12th
-     * is the next table's pointer - the game reads it too on its 1% roll. */
     /**
      * The slots a map really has, their odds added up per species. A slot counts when its species isn't 0 and both its
      * levels are real, whichever way round they sit: a hack can write the pair the wrong way (Heart and Soul's map

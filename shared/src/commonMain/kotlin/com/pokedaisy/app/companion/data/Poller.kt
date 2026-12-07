@@ -35,6 +35,7 @@ class TelemetrySampler {
             field = v?.let(::shinyMarked)
             unmarkedCfg = v
             activeNativeConfig = field
+            activeUnmarkedNativeConfig = v
         }
     // The config as detect() picked it: the builds' own tables go by identity (fireRedHackFor, soulGoldV12, ...), and a
     // marked one is a copy.

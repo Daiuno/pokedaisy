@@ -57,3 +57,8 @@ object KeyItems {
  * null when none (Game Boy, an unrecognised ROM). */
 @Volatile
 var activeNativeConfig: NativeConfig? = null
+
+/** [activeNativeConfig] as detect() picked it, before the Poller marked a hack's shiny check by its hash (a copy): what
+ * goes by a config's identity (QUICK HATCH's games) asks this one. */
+@Volatile
+var activeUnmarkedNativeConfig: NativeConfig? = null

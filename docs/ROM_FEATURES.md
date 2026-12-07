@@ -1769,7 +1769,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     and Lv 28 uncapped, exactly Lv 28's 17242 capped at 28, nothing capped at 27. QUICK HATCH: its daycare's step counter is a
     u32 at SaveBlock1 + 0x386C that hatches past 255 (`FieldItemFns.daycareCounterU32`); an Egg hatched on the next step with
     the game's scene and nickname screen. SHINY ODDS / SHINY ALERT: SHINY_ODDS 8 XOR the box's shinyModifier (+0x1F's 0x40),
-    set on its config (`shinyBelow`, `HNS_PARTY_MON`) rather than by hash so the config keeps its identity; passed
+    by its hash like every other hack (`ShinyOdds.HACK_SHINY_BELOW`; `HNS_PARTY_MON` carries the bit), never on its config,
+    which game kits and BEST EFFORT matches copy (QUICK HATCH asks `activeUnmarkedNativeConfig` for its identity); passed
     `scripts/verify_shiny.py --only HEART_AND_SOUL` (the foe rewritten, drawn shiny, the plain one not). FIELD POISON: gcc's
     UpdatePoisonStepCounter (`QuietPatches.poisonNewer`); a poisoned party walking a dozen steps lost 3 HP each
     without the write, none with it. LOW HP BEEP was found

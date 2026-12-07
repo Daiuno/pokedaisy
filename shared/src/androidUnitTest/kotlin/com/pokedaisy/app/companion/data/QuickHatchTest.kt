@@ -131,4 +131,24 @@ class QuickHatchTest {
         assertNull(quickHatchCounterOff(GameKind.FIRERED, "BPRE", hack = true, inPlace = true))
         assertNull(quickHatchCounterOff(GameKind.UNBOUND, "BPRE", hack = false))
     }
+
+    /** Heart and Soul v2.0.6 goes by its config's identity, while its shiny check goes by its ROM's hash (a marked copy of
+     * the config is the active one): the config carries none of its own, else a game kit or a BEST EFFORT match built on it
+     * would get SHINY ODDS too. A copy (a kit, Hasep) gets no HATCH. */
+    @Test
+    fun heartAndSoulByItsConfigWhileItsShinyCheckGoesByHash() {
+        assertEquals(0, NATIVE_HEART_AND_SOUL.shinyBelow)
+        assertEquals(8, ShinyOdds.HACK_SHINY_BELOW[TelemetrySampler.HEART_AND_SOUL_V2_0_6_SHA1])
+        val (active, unmarked) = activeNativeConfig to activeUnmarkedNativeConfig
+        try {
+            activeNativeConfig = NATIVE_HEART_AND_SOUL.copy(shinyBelow = 8)
+            activeUnmarkedNativeConfig = NATIVE_HEART_AND_SOUL
+            assertEquals(HEART_AND_SOUL_DAYCARE_STEP_COUNTER, runningQuickHatchCounterOff(GameKind.HEART_AND_SOUL, "BPEE"))
+            activeUnmarkedNativeConfig = NATIVE_HEART_AND_SOUL.copy(playerParty = 0)
+            assertNull(runningQuickHatchCounterOff(GameKind.HEART_AND_SOUL, "BPEE"))
+        } finally {
+            activeNativeConfig = active
+            activeUnmarkedNativeConfig = unmarked
+        }
+    }
 }

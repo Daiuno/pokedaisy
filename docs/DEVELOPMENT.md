@@ -1571,7 +1571,7 @@ Its headers are 84 bytes (the map id, then four times of day, each five method p
 filled (166 and 91); MORNING and EVENING carry nothing at all, which is why `TimeOfDayWild.fallback` is the day's.
 
 **The clock was the thing to get right.** HERE picks the set from the game's hour, and the address it read
-(`0x030041D6`, taken from the literal pool RtcCalcLocalTime shares with sRtc) was not the clock: on the save here it
+(`0x030041D6`, two bytes into `gSaveBlock2Ptr` at `0x030041D4`) was not the clock: on the save here it
 gave hour 1 while the game's own clock widget showed 3:36 AM. It passed the test that existed because an hour of 1 is
 a legal hour, and it happened to land in the same night set, so nothing looked wrong until a reading near a boundary.
 Three things pin the real one, `gLocalTime` at `0x03006090`:

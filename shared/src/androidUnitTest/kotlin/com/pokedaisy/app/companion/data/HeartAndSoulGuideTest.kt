@@ -17,7 +17,7 @@ class HeartAndSoulGuideTest {
     private val t = GUIDE_TABLES_HEART_AND_SOUL
     private val ROM = "Pokemon Heart and Soul (v2.0.6).gba"
 
-    private fun rom(): RomFileReader? = RomFileReader.load(RETAIL_ROM_DIR + "Pokemon Heart and Soul (v2.0.6).gba")?.also {
+    private fun rom(): RomFileReader? = RomFileReader.load(RETAIL_ROM_DIR + ROM)?.also {
         activeGame = GameKind.HEART_AND_SOUL
         PokedexSource.reader = it
     }
@@ -71,7 +71,7 @@ class HeartAndSoulGuideTest {
 
     /**
      * The clock the time of day is read from is gLocalTime itself. An hour in 0..23 is no proof on its own: the word
-     * this once pointed at (0x030041D4, the pool RtcCalcLocalTime shares with sRtc) held a byte that passed that and
+     * this once pointed at (0x030041D6, inside gSaveBlock2Ptr at 0x030041D4) held a byte that passed that and
      * still wasn't a clock. The whole `struct Time` there has to read as a time, and the ROM's own code has to load
      * its address. Found by reading the game's clock widget headless: showing 3:36 AM, the struct held 3:36:06.
      */
