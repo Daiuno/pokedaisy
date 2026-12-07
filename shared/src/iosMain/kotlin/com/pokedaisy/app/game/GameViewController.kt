@@ -187,7 +187,7 @@ class GameViewController(
     private var ndsPendingWindow: WideCamera.Window? = null
     private var ndsWidePixels: IntArray = IntArray(0)
     private val ndsGpuInfo = IntArray(6)
-    private val iosurfaceTextures = HashMap<Long, MTLTextureProtocol>()
+    private val iosurfaceTextures = LinkedHashMap<Long, MTLTextureProtocol>()
 
     /** Applies DS per-frame options (keep-start-menu, CPU boost, DS RESOLUTION, wild-off, EXP share, Instant Text / Reusable TMs). */
     internal fun syncDsOptionsOnEmuThread() {
@@ -310,9 +310,14 @@ class GameViewController(
     private fun wrapIosurfaceTexture(surface: COpaquePointer, width: Int, height: Int): MTLTextureProtocol? {
         val dev = renderer?.device ?: return null
         val key = surface.rawValue.toLong()
-        val cached = iosurfaceTextures[key]
-        if (cached != null && cached.width.toInt() == width && cached.height.toInt() == height) return cached
-        if (iosurfaceTextures.size >= 4) iosurfaceTextures.clear()
+        val cached = iosurfaceTextures.remove(key)
+        if (cached != null && cached.width.toInt() == width && cached.height.toInt() == height) {
+            iosurfaceTextures[key] = cached
+            return cached
+        }
+        if (iosurfaceTextures.size >= IOSURFACE_CACHE_MAX) {
+            iosurfaceTextures.keys.firstOrNull()?.let { iosurfaceTextures.remove(it) }
+        }
         val desc = MTLTextureDescriptor.texture2DDescriptorWithPixelFormat(
             MTLPixelFormatBGRA8Unorm, width.toULong(), height.toULong(), false,
         )
@@ -403,6 +408,7 @@ class GameViewController(
 
     internal fun publishDrawableSizeForTest(width: Int, height: Int) = publishDrawableSize(width, height)
     var onGamePixel: ((Float) -> Unit)? = null
+    private var lastReportedGamePixel: Float = Float.NaN
     private val effectsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var effectsJob: Job? = null
     var pictureEffects = PictureEffects()
@@ -474,6 +480,8 @@ class GameViewController(
     private var audioSpeed = -1.0
     private var lastAudioFromDsMusic = false
     private var pictureWindow: com.pokedaisy.app.WideCamera.Window? = null
+    @Volatile private var continueUncappedFf = false
+    @Volatile private var lastVsyncWallTime = 0.0
 
     private val loop = IosEmulatorLoop(
         onStart = ::startCoreOnEmuThread,
@@ -481,6 +489,10 @@ class GameViewController(
         onTick = ::runTickOnEmuThread,
         onResumed = ::handleResumedOnEmuThread,
         onStop = ::stopCoreOnEmuThread,
+        shouldContinue = {
+            continueUncappedFf && active && !uiPaused && !stateChanging &&
+                (CACurrentMediaTime() - lastVsyncWallTime) < UNCAPPED_FF_VSYNC_LEASE_SECONDS
+        },
     )
 
     /** Only the shared ROM verifier's table CRC (or [NDS_WIDE_TABLES] for DS) may enable EXPAND. Safe from emu or main thread. */
@@ -921,6 +933,7 @@ class GameViewController(
     }
 
     private fun handleResumedOnEmuThread() {
+        continueUncappedFf = false
         pacer.reset()
         dsDraw.reset()
         audioSpeed = -1.0
@@ -1141,12 +1154,23 @@ class GameViewController(
         input.poll()
         if (!loop.isRunning || !active || uiPaused) return
         if (rewindHold.active && !canRewind) revokeRewind()
+        var drawableW = 0.0
+        var drawableH = 0.0
         view.drawableSize.useContents {
-            publishDrawableSize(width.toInt(), height.toInt())
+            drawableW = width
+            drawableH = height
         }
-        lastVsyncSeq = loop.signalVsync(CACurrentMediaTime())
-        val newPicture = renderer?.let { frameBuffer.presentInto(it) } == true
-        val submitted = draw(view)
+        publishDrawableSize(drawableW.toInt(), drawableH.toInt())
+        val now = CACurrentMediaTime()
+        lastVsyncWallTime = now
+        lastVsyncSeq = loop.signalVsync(now)
+        val r = renderer
+        val newPicture = r?.let { frameBuffer.presentInto(it) } == true
+        val submitted = if (r != null && (newPicture || r.needsDraw(drawableW, drawableH))) {
+            draw(view, r, drawableW, drawableH)
+        } else {
+            false
+        }
         performanceObserver?.refresh(newPicture && submitted)
     }
 
@@ -1284,6 +1308,7 @@ class GameViewController(
         if (ran && (!ndsActive || drewNdsFrame) && (rewindingApplied || (!holdPicture() && (!ndsActive || !dsField.dsHeld)))) {
             stageFrameOnEmuThread()
         }
+        continueUncappedFf = ran && rate == 0.0 && effectiveSpeed() == 0.0 && !shouldYield() && active && !uiPaused && !stateChanging
     }
 
     private fun stageFrameOnEmuThread() {
@@ -1311,22 +1336,23 @@ class GameViewController(
         return if (ndsActive && raw > 0.0 && raw < MIN_DS_SPEED) MIN_DS_SPEED else raw
     }
 
-    private fun draw(view: MTKView): Boolean {
-        val renderer = renderer ?: return false
+    private fun draw(view: MTKView, renderer: GameRenderer, targetW: Double, targetH: Double): Boolean {
         val pass = view.currentRenderPassDescriptor ?: return false
         val drawable = view.currentDrawable ?: return false
         val buffer = queue?.commandBuffer() ?: return false
         val releaseDraw = renderer.retainExternalForDraw()
-        view.drawableSize.useContents {
-            renderer.prepare(buffer, width, height)
-            onGamePixel?.invoke(renderer.gamePixelHeight(width, height))
+        renderer.prepare(buffer, targetW, targetH)
+        val pixelHeight = renderer.gamePixelHeight(targetW, targetH)
+        if (pixelHeight != lastReportedGamePixel) {
+            lastReportedGamePixel = pixelHeight
+            onGamePixel?.invoke(pixelHeight)
         }
         val encoder = buffer.renderCommandEncoderWithDescriptor(pass)
         if (encoder == null) {
             releaseDraw?.invoke()
             return false
         }
-        view.drawableSize.useContents { renderer.encode(encoder, width, height) }
+        renderer.encode(encoder, targetW, targetH)
         encoder.endEncoding()
         buffer.presentDrawable(drawable)
         if (releaseDraw != null) {
@@ -1454,6 +1480,8 @@ internal class DsCodePatches {
     }
 }
 
+private const val IOSURFACE_CACHE_MAX = 8
+private const val UNCAPPED_FF_VSYNC_LEASE_SECONDS = 0.05
 private const val SOFT_RESET_FRAMES = 8
 private const val SOFT_RESET_KEYS =
     com.pokedaisy.app.companion.data.CoreKey.A or
