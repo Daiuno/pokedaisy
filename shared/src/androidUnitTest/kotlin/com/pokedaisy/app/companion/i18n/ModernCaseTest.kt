@@ -75,6 +75,8 @@ class ModernCaseTest {
         assertEquals("Wi-Fi", en("WI-FI"))
         assertEquals("Auto-run", en("AUTO-RUN"))
         assertEquals("Bourg-en-Vol", ModernCase.of("BOURG-EN-VOL", AppLanguage.FR))
+        // A preposition inside a label stays small: battle INFO's "Schwach gegen".
+        assertEquals("Schwach gegen", de("SCHWACH GEGEN"))
     }
 
     @org.junit.Test fun namesKeepSmallWordsSmall() {

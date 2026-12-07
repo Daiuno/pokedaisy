@@ -40,6 +40,7 @@ object ModernCase {
         "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "und", "oder", "für", "mit",
         "im", "in", "am", "an", "auf", "aus", "von", "vom", "zu", "zum", "zur", "bei", "beim", "nach", "über", "unter",
         "nicht", "kein", "keine", "ist", "sind", "wird", "alle", "jedes", "jeden", "dieses", "diesen", "dieser", "als", "wie",
+        "gegen", "ohne", "durch", "bis", "um", "vor", "pro",
     )
 
     /** Parts of a hyphenated German word that stay small after the first ("Pop-ups", "Level-up"). */
