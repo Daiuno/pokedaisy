@@ -1564,6 +1564,25 @@ scenic FLY came later (the flight section's "Which games"), and so did the WILD 
 `GUIDE_TABLES_ROYAL_SAPPHIRE` beside retail Ruby / Sapphire's, the pin's block landing in the moved table's slots. Its `gamedata/gen3/area_maps.toml` row was scanned into a scratch copy and spliced in
 by hand: `gen_area_maps.py --scan` rewrites the whole file, and only three ROMs sit on the machine it was mapped on.
 
+### Heart and Soul's wild tables: finding the clock
+
+Its headers are 84 bytes (the map id, then four times of day, each five method pointers) and run from
+`GUIDE_TABLES_HEART_AND_SOUL.wildHeaders` to an FF terminator: 167 of them over 165 maps. Only DAY and NIGHT are ever
+filled (166 and 91); MORNING and EVENING carry nothing at all, which is why `TimeOfDayWild.fallback` is the day's.
+
+**The clock was the thing to get right.** HERE picks the set from the game's hour, and the address it read
+(`0x030041D6`, taken from the literal pool RtcCalcLocalTime shares with sRtc) was not the clock: on the save here it
+gave hour 1 while the game's own clock widget showed 3:36 AM. It passed the test that existed because an hour of 1 is
+a legal hour, and it happened to land in the same night set, so nothing looked wrong until a reading near a boundary.
+Three things pin the real one, `gLocalTime` at `0x03006090`:
+
+- the whole `struct Time` there reads as a time (days 1611, 3:36:06) where the old address's seconds field read 176;
+- it matches the game's own clock widget, read off a headless screenshot, to the minute;
+- the ROM's code loads it at 28 literal-pool sites. The old address has 597, far too many for a clock, and the EWRAM
+  copy the save image holds has none.
+
+`HeartAndSoulGuideTest` checks all three, so a plausible-looking hour can't pass on its own again.
+
 ### Hasep: a Heart and Soul fork that carries its own addresses
 
 Hasep (Marcogn's fork of Heart and Soul) moves the RAM and the code with every build (party +0x58, bag +0xC, the code

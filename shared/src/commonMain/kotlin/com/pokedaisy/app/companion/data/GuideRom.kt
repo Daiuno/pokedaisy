@@ -130,10 +130,13 @@ data class TimeOfDayWild(val hourAddr: Long, val setByHour: List<Int>, val fallb
     companion object {
         /** Heart and Soul v2.0.6 (include/constants/rtc.h's GEN_8 hours, its UpdateTimeOfDay): MORNING 6:00-9:59, DAY
          * 10:00-17:59, EVENING 18:00-18:59, NIGHT 19:00-5:59 (sets 0 / 1 / 2 / 3); an empty set falls back to DAY's (its
-         * tables only fill DAY and NIGHT). gLocalTime 0x030041D4 (the pool RtcCalcLocalTime shares with sRtc 0x03001FC8;
-         * headless, the save's clock there was the RTC less SaveBlock2's localTimeOffset, to the second). */
+         * tables only fill DAY and NIGHT: of its 167 headers none fills MORNING or EVENING, 166 fill DAY and 91 NIGHT).
+         * gLocalTime is 0x03006090, the one address of the three candidates the ROM's own code loads (28 literal-pool
+         * sites; the expansion keeps it in EWRAM, this build in IWRAM). Read off the game's own clock headless: with
+         * its widget showing 3:36 AM the struct there held days 1611, 3:36:06. The pool RtcCalcLocalTime shares with
+         * sRtc (0x030041D4) is not it - its seconds field read 176, and 597 sites load it. */
         val HEART_AND_SOUL = TimeOfDayWild(
-            hourAddr = 0x030041D6L, fallback = 1, night = 3,
+            hourAddr = 0x03006092L, fallback = 1, night = 3,
             setByHour = List(24) { h -> when (h) { in 6..9 -> 0; in 10..17 -> 1; 18 -> 2; else -> 3 } },
         )
     }
