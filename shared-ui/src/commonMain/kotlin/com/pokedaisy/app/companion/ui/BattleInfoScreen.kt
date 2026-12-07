@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import com.pokedaisy.app.companion.data.PokedexSource
@@ -36,8 +37,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pokedaisy.app.companion.data.MonView
@@ -672,25 +682,53 @@ internal fun MoveCell(
     if (!oneLine) {
         // Two lines only where they fit: a phone's companion window gives the four cells less height than the Thor's
         // bottom screen, and the second line (PWR, PP) came out cut in half under the name.
-        androidx.compose.ui.layout.SubcomposeLayout(modifier) { c ->
-            // The two lines' own height, measured; where the cell is shorter, one line with the PP at its end.
-            val natural = subcompose("probe") {
+        val policy = remember(u) { moveCellMeasurePolicy(u) }
+        Layout(
+            content = {
                 MoveCellBody(mv, m, small, Modifier, forget, oneLine = false, best, showPower, slot)
-            }.maxOfOrNull { it.measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)).height } ?: 0
-            // Its padding (4) and a GBA pixel of each line's leading may go: the Thor's cells were always that snug.
-            val fits = !c.hasBoundedHeight || natural - (u * 6).roundToPx() <= c.maxHeight
-            val placed = subcompose(fits) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalMoveCellOneLine provides !fits) {
-                    MoveCellBody(mv, m, small, Modifier, forget, oneLine = !fits, best, showPower, slot, pp = true)
+                CompositionLocalProvider(LocalMoveCellOneLine provides true) {
+                    MoveCellBody(mv, m, small, Modifier, forget, oneLine = true, best, showPower, slot, pp = true)
                 }
-            }.map { it.measure(c) }
-            val w = (placed.maxOfOrNull { it.width } ?: 0).coerceIn(c.minWidth, c.maxWidth)
-            val h = (placed.maxOfOrNull { it.height } ?: 0).coerceIn(c.minHeight, c.maxHeight)
-            layout(w, h) { placed.forEach { it.place(0, 0) } }
-        }
+            },
+            modifier = modifier,
+            measurePolicy = policy,
+        )
         return
     }
     MoveCellBody(mv, m, small, modifier, forget, oneLine = true, best, showPower, slot)
+}
+
+/**
+ * Picks child 0 (two-line) when its intrinsic height fits within the bounded height (allowing up to 6u of snugness),
+ * otherwise child 1 (one-line with PP). Implements intrinsics by delegating to child 0 so [MoveCell] can live inside
+ * `IntrinsicSize.Min` rows (e.g. styled [SuggestionRow]) without throwing.
+ */
+internal fun moveCellMeasurePolicy(u: Dp): MeasurePolicy = object : MeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        if (measurables.isEmpty()) return layout(constraints.minWidth, constraints.minHeight) {}
+        val twoLine = measurables[0]
+        // The two lines' own height; where the cell is shorter, one line with the PP at its end.
+        val natural = twoLine.minIntrinsicHeight(constraints.maxWidth)
+        // Its padding (4) and a GBA pixel of each line's leading may go: the Thor's cells were always that snug.
+        val fits = !constraints.hasBoundedHeight || natural - (u * 6).roundToPx() <= constraints.maxHeight
+        val chosen = if (fits || measurables.size < 2) twoLine else measurables[1]
+        val placeable = chosen.measure(constraints)
+        val w = placeable.width.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val h = placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight)
+        return layout(w, h) { placeable.place(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        measurables.firstOrNull()?.minIntrinsicWidth(height) ?: 0
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+        measurables.firstOrNull()?.minIntrinsicHeight(width) ?: 0
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        measurables.firstOrNull()?.maxIntrinsicWidth(height) ?: 0
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+        measurables.firstOrNull()?.maxIntrinsicHeight(width) ?: 0
 }
 
 /** True inside a [MoveCell] that fell back to one line for want of height: its slot keeps to the short verdict. */
