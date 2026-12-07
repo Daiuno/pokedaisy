@@ -155,7 +155,8 @@ pull request there: a `pokedaisy/` folder holding `port.json`, `README.md`, `gam
 `ports/pokedaisy/` in a checkout and run their `python3 tools/build_release.py --do-check` (it needs
 `releases/manifest.json`, `ports.json` and `ports_status.json` from that repository's latest release). They review a pull
 request only once the port has been tested in a post of its own in their Discord's #testing-threads (the wiki still says
-#testing-n-dev) on AmberELEC, dArkOS, muOS, ROCKNIX (Libmali and Panfrost) and Knulli, at 640x480.
+#testing-n-dev) on AmberELEC, dArkOS, muOS, ROCKNIX (Libmali and Panfrost) and Knulli, and the pull request's checklist
+asks for a device at each of 480x320, 640x480, 720x720 and a larger screen (1280x720 or so).
 
 ### dArkOS / ArkOS without the device
 
