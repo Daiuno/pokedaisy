@@ -1233,6 +1233,9 @@ class FieldItemSupport(
     val canPc: Boolean = false,
     /** Where TAKE sends a Mail (its own PC mailbox, not the bag); null = this game's mailbox isn't known. */
     val mailbox: MailboxLayout? = null,
+    /** FREE FLIGHT takes off from water and lands on it: [canFlight] and the water routines where expected
+     * ([flightSurfMatches]). */
+    val canFlightWater: Boolean = false,
 ) {
     private val party = fns.party
     /** USE: a Repel on the spot, or medicine / a PP item on a picked Pokémon. */
@@ -1267,16 +1270,17 @@ fun fieldItemSupport(
     val pc = fns.pc?.let { pcCodeMatches(it, read) } == true
     // FREE FLIGHT needs FLY's checks (the badge, the move, SetUpFieldMove_Fly) and its own code where the record says.
     val flight = fly && fns.flight?.let { flightCodeMatches(it, read) } == true
+    val water = flight && fns.flight?.let { flightSurfMatches(it, read) } == true
     if (!fns.bagActions) {
         // FLY and the PC; the Repels too where the table names its own (the expansion renumbered items) and their
         // functions are mapped (SoulGold, GitHub #242).
         val repels = if (fns.repelItems != REPEL_ITEMS && fns.checkBagHasItem != 0L && fns.removeBagItem != 0L && fns.items != 0L) fns.repelItems else emptySet()
-        return FieldItemSupport(fns, emptySet(), repels, canFly = fly, canPc = pc, canFlight = flight)
+        return FieldItemSupport(fns, emptySet(), repels, canFly = fly, canPc = pc, canFlight = flight, canFlightWater = water)
     }
     val items = read(fns.items, party.itemCount * fns.itemSize)
     return FieldItemSupport(
         fns, holdableItems(fns, items), usableItems(fns, items),
-        canFly = fly, canPc = pc, canFlight = flight, mailbox = mailbox,
+        canFly = fly, canPc = pc, canFlight = flight, mailbox = mailbox, canFlightWater = water,
     )
 }
 

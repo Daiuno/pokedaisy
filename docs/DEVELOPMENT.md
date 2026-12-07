@@ -3467,10 +3467,19 @@ every frame by `pk_flight_tick` (native, so mgba_dump runs the same code headles
   fieldEffectSpriteId (the surf blob's slot: never both). A save state or REWIND taken in the air loads back flying:
   the tick adopts a marked player (or drops its own flight when the state had none). The app re-sends the same words every
   half second (`syncFlight`), so a resume state taken in the air is adopted as soon as the game is known.
-- **Landing**: ring by ring around the player, the nearest tile inside the current map whose collision is 0, elevation
-  not 15, behaviour on the record's `landOk` list (ground, grass, sand... never water, ledges, doors, warps) and with no
-  one on it (MapGridGet*At / GetObjectEventIdByXY called once, when B is pressed). The bird flies there, comes down,
-  the player is shown with that tile's elevation and the controls unlocked, and the bird leaves.
+- **Landing**: ring by ring around the tile under the shadow's centre when the player asked (B, LAND: `flLandWanted` 2;
+  `(FL_SHADOW_Y + FL_SHADOW_DROP * lift / FL_LIFT) / 16` tiles south, two at full height), around the player at a route's
+  end, the nearest tile inside the current map whose collision is 0, elevation not 15, behaviour on the record's `landOk`
+  list (ground, grass, sand, shallow water... never deep water, ledges, doors, warps) and with no one on it
+  (MapGridGet*At / GetObjectEventIdByXY called once, when B is pressed). The bird flies there, coming down over the last
+  two tiles so the shadow stays put, the player is shown with that tile's elevation and the controls unlocked, and the bird leaves.
+- **Water** (records with the surf words: `setAvatarTransition`, `flagGet` + `surfBadgeFlag`, `partyHasSurf`, the music
+  calls, `musSurf`, `waterOk`, checked by `surfCrcs`; `FieldItemSupport.canFlightWater` sends them, else zeros): when the
+  badge is in and PartyHasMonWithSurf answers yes (asked at B), a tile on `waterOk` counts too, one step further than ground
+  at the same distance (`flLandable` 2), so B over the sea comes down on the water. Landing there runs
+  SetPlayerAvatarTransitionFlags(SURFING) + the surf music; a take-off while surfing keeps the blob's sprite id in the
+  bird's data[7] (`FL_SPR_BLOB`, since the bird takes fieldEffectSpriteId), runs ON_FOOT + the map's music as the bird
+  lifts and destroys the blob. Diving / underwater: refused.
 - **The scenic FLY** (`ScenicFly.kt`): the maps joined to the player's by connections (gMapGroups' headers, layout size,
   connection offsets) laid out on one grid; A* where a step between two maps must be one of their connections; the path
   pulled into staircases (`straighten`); flown with `pk_flight_route` at WALK_FASTER while EmulatorEngine runs the game at
@@ -3545,6 +3554,10 @@ every frame by `pk_flight_tick` (native, so mgba_dump runs the same code headles
   headers and the heal locations' bytes. MapGridGetCollisionAt and MapGridGetElevationAt start with the same 32 bytes, so
   a code match put both on one function: the collision one is placed at English's distance from the elevation one and
   compared past their pools (`ScenicFlyTest.everyLanguageCartsFlightMatchesItsRom` keeps them apart).
+  Water's routines (`FLIGHT_SURF_FUNCS`) are mapped the same way, each optional: a port where one doesn't map keeps
+  the flight without water; the rest get them with `surfCrcs` from their own cart (the badge flag, MUS_SURF and the water
+  tiles stay the English record's). In the file so far only English Ruby / Sapphire rev 0 carry them (spliced in from a run
+  with the English carts alone); a full run with every language's carts brings water to the others.
 - **The FireRed rev 0 hacks** (`FLIGHT_ULTRA_VIOLET` ... `FLIGHT_GS_CHRONICLES`, firered.toml): rev 0's record with each
   hack's map groups and heal locations read through rev 0's literal pools, its own DestroySprite CRC (CFRU hooks it), the
   Saffron stand-in kept only where map 3.11 is still FireRed's. The ones running as FIRERED are picked by config

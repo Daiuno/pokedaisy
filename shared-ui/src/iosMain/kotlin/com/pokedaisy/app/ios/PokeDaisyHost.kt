@@ -70,9 +70,6 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import kotlin.concurrent.Volatile
 
-/** How often the companion reads the running game (Android's sampler runs about this often too). */
-private const val SAMPLE_MILLIS = 500L
-
 /** A save larger than this isn't one (a GBA flash chip is 128 KB; a Pokémon DS cart's flash is 512 KB). */
 private const val MAX_SAVE_BYTES = com.pokedaisy.app.GameSaves.MAX_BYTES
 
@@ -732,9 +729,10 @@ object PokeDaisyHost {
                 val req = p.requestedSpeedNow().let { if (it.isInfinite()) 0.0 else it.toDouble() }
                 if (currentCoop.battleActive) 1.0 else req
             }
-            val bKeys = battle!!::keys
             val currentBattleInput = battle!!
-            var ndsBattlePollFrame = 0
+            // When the companion reads the game: Android's schedule, by the clock (fast-forward doesn't multiply it).
+            val cadence = com.pokedaisy.app.companion.TelemetryCadence()
+            val cadenceClock = kotlin.time.TimeSource.Monotonic.markNow()
             val gameOptions = p.options.also { o ->
                 currentSettings.optionsChanged = {
                     o.settingsChanged(currentSettings)
@@ -744,8 +742,9 @@ object PokeDaisyHost {
                 syncDsOptions()
                 p.readField = { if (gba) o.fieldState(PkApiCore::stepField, com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(code.orEmpty())) else 0 }
                 g.frameKeys = { held ->
+                    val pollBattle = cadence.shouldPollBattle(cadenceClock.elapsedNow().inWholeMilliseconds, currentBattleInput.holdPicture)
                     if (nds) {
-                        if (ndsBattlePollFrame++ % 4 == 0) currentBattleInput.poll()
+                        if (pollBattle) currentBattleInput.poll()
                         val builtIn = com.pokedaisy.app.companion.data.activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
                         val fieldScreen = g.ndsFieldState and GameField.SCREEN != 0
                         p.tipMoments.movement(held, g.ndsFieldState, fieldScreen, builtIn)
@@ -753,7 +752,7 @@ object PokeDaisyHost {
                     } else {
                         val builtIn = com.pokedaisy.app.companion.data.activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
                         p.tipMoments.movement(held, p.fieldState, p.onField, o.autoRun || builtIn)
-                        bKeys(o.keys(held, p.fieldState, p.onField, builtIn))
+                        currentBattleInput.keys(o.keys(held, p.fieldState, p.onField, builtIn), pollNow = pollBattle)
                     }
                 }
             }
@@ -802,6 +801,8 @@ object PokeDaisyHost {
                 }
                 if (gba) ride.step(p.riding && !p.session.mapOpen && !gameOwnsScreen, lookRenderer.ride)
                 if (!nds) gameOptions.markExp(PkApiCore::read, PkApiCore::write)
+                val inBattle = currentBattleInput.gameState != com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
+                if (cadence.shouldSample(cadenceClock.elapsedNow().inWholeMilliseconds, inBattle)) p.sample()
             }
         }
         val p = playback!!
@@ -1199,7 +1200,7 @@ object PokeDaisyHost {
                     if (g.wideSupported) g.setExpandedTables(0)
                     syncDsOptions()
                 }
-            }, periodMillis = SAMPLE_MILLIS, onShinyFound = { alert ->
+            }, onShinyFound = { alert ->
                 if (companionLive()) {
                     p.actions?.stopFastForward() ?: currentSettings.setFfToggled(false)
                     touch.releaseKeys()

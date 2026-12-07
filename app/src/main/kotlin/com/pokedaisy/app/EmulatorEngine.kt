@@ -1319,8 +1319,7 @@ class EmulatorEngine(
         var slowWindows = 0
         var prevSpeed = 1f
         var paused = false
-        var lastSample = 0L
-        var lastBattleInputSample = 0L
+        val cadence = com.pokedaisy.app.companion.TelemetryCadence()
         val ffClipNotice = SteadyClipNotice()
         val steady = SteadyMusic(ffMusicCache, android.os.SystemClock::elapsedRealtime)
         // SPED-UP: the core's audio averaged down to real time (a box
@@ -1633,12 +1632,10 @@ class EmulatorEngine(
                 runCatching { onWideOff?.invoke("fault") }
             }
 
-            val nowMs = System.currentTimeMillis()
-            // The companion's full sample: once a second, four times in a battle (HP and PP follow the
-            // game within ~1/4 s; a battle state change gets one at once anyway, see battle.poll).
-            val sampleEvery = if (battleInput.gameState != com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE) 250L else 1000L
-            if (nowMs - lastSample >= sampleEvery) {
-                lastSample = nowMs
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            // The companion's full sample and the battle state checks, on the schedule iOS keeps too (TelemetryCadence).
+            val inBattle = battleInput.gameState != com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
+            if (cadence.shouldSample(nowMs, inBattle)) {
                 val sampleStart = System.nanoTime()
                 runCatching { onSample?.invoke() }
                 val took = System.nanoTime() - sampleStart
@@ -1646,10 +1643,7 @@ class EmulatorEngine(
                 fpsSampleWork += took
                 if (took > fpsMaxSample) fpsMaxSample = took
             }
-            // Every frame while a switch runs flat out behind the held frame: at that speed a
-            // 66 ms gap is dozens of game frames, and the turbo would run on into the battle.
-            if (battleInput.holdFrame || nowMs - lastBattleInputSample >= 66L) {
-                lastBattleInputSample = nowMs
+            if (cadence.shouldPollBattle(nowMs, battleInput.holdFrame)) {
                 runCatching { battle.poll() }
                 // UNDO TURN: a turn's state as its action menu opens (between frames, never in a co-op battle).
                 if (!rewinding) runCatching { playback.battleUndo.service { !CoopGuards.battleActive() && slots.captureTurn(it) } }
@@ -2233,12 +2227,10 @@ class EmulatorEngine(
                 return
             }
 
-            if (audioBlocked) {
-                // Blocking AudioTrack.write already paced this 1x frame to the hardware sample clock: don't double-pace.
-                next = System.nanoTime()
-                prevSpeed = speed
-                return
-            }
+            // A blocking audio write (1x on the timer) only shortens the sleep below: the schedule keeps its 1/60 s steps.
+            // Starting over from now after each one ran the frames as fast as the writes allowed, the buffer stayed full
+            // and every write blocked ~8 ms; on a 120 Hz screen the frames then missed the GL thread's wait and latched
+            // [slowFrames] in a game's first seconds (the Thor, 2026-12-08).
 
             val interval = (frameNanos / speed).toLong()
             if (speed != prevSpeed) next = System.nanoTime() + interval else next += interval
