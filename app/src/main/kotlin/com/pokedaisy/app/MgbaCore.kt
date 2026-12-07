@@ -339,6 +339,8 @@ object MgbaCore {
     external fun pkNdsScale(): Int
     /** Whether the GPU path can run here: -1 not tried yet, 0 no (no OpenGL ES 3.2), 1 yes. Any thread. */
     external fun pkNdsGpuSupported(): Int
+    /** The GPU path waits on the GPU every frame: the game keeps capturing the 3D (melonDS only). Emu thread. */
+    external fun pkNdsGpuWaits(): Boolean
     /** The game screen's SurfaceTexture's Surface (an android.view.Surface; null: none) for the GPU path's frames. Any
      * thread. */
     external fun pkNdsGlSetWindow(surface: Any?)

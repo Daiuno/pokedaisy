@@ -167,6 +167,12 @@ void pk_nds_set_mem_lock(void (*lock)(void), void (*unlock)(void));
 int pk_nds_scale(void);
 // Whether the GPU path can run here: -1 not tried yet, 0 no, 1 yes.
 int pk_nds_gpu_supported(void);
+// melonDS's own (false on the other cores): the GPU path waits for the GPU every frame, because the game keeps capturing
+// the 3D (two screens of 3D, motion blur), so the 3D is read back at the next frame's first line. The CPU and GPU then
+// take turns, the GPU never looks busy, and Adreno's governor keeps it at its lowest clock (Boundless Black 2's title:
+// 37 fps at 2x and DS RESOLUTION 4x on a Thor, 125 MHz of 680). The engine asks for full clocks meanwhile
+// (GpuClocks.kt). Emu thread, after a frame.
+bool pk_nds_gpu_waits(void);
 // Whether the last frame went out through the GPU path (into the window pk_nds_gl_set_window gave it); otherwise the
 // screen shows pk_nds_top (in GPU mode its 1x copy). Emu thread.
 bool pk_nds_presented(void);

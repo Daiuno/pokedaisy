@@ -97,6 +97,7 @@ With `2x` or more and `ASPECT` on `EXPAND`, the world past the screen's edges is
 A few things worth knowing:
 
 - **It works the graphics chip harder.** If a game slows down or your device runs warm, pick a lower choice.
+- **Some scenes run the graphics chip at full speed.** When a game shows 3D on both screens at once (a title screen, some menus and cutscenes), the app has to wait for the graphics chip every frame, and the chip would stay at its slowest speed. On a device with a Snapdragon chip, PokeDaisy runs it at full speed during those scenes and lets it slow down again after. They play at full speed and fast-forward works there, at the cost of a little more battery while they last.
 - **Not every device can do it.** It needs OpenGL ES 3.2 on Android, or Metal (through ANGLE) on iPhone and iPad. On a device without one the row shows `N/A` and the game uses `ORIGINAL`.
 - **Some shaders step aside.** `SMOOTHING` and `UNLIT SCREEN` work on the DS's own pixels, so they're off at `2x` and up. `FILTER` and `GBA COLORS` still apply.
 - On the companion, the row only shows while a DS game is running, and a change shows on the game straight away.

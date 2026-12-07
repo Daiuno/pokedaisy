@@ -28,6 +28,8 @@ class PokeDaisyApp : Application() {
         // Debug builds: the main thread's stack logged whenever it stops for 300 ms or more.
         UiStallWatch.start(this)
         BugReports.flushQueued(this)
+        // Full GPU clocks a crash left on (the driver keeps them for the whole device): back to normal.
+        GpuClocks.init(this)
         // The 3DS core may be a download (NativePacks): where to look for it.
         com.pokedaisy.app.n3ds.N3dsNative.attach(this)
         // Before anything reads the settings the next release's batches change.
