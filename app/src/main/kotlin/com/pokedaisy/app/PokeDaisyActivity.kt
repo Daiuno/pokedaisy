@@ -2761,7 +2761,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     if (problem == com.pokedaisy.app.diag.PictureWatch.Problem.NOT_SHOWN && view.isShown && view.isAttachedToWindow &&
                         (drawn == 0L || System.nanoTime() - drawn > SURFACE_STALL_NANOS)
                     ) {
-                        Log.w("pokedaisy/diag", "the game's surface drew nothing for %d ms: a new one".format(
+                        Diagnostics.note(Log.WARN, Diagnostics.TAG, "the game's surface drew nothing for %d ms: a new one".format(
                             if (drawn == 0L) -1L else (System.nanoTime() - drawn) / 1_000_000))
                         view.renewSurface()
                     } else showHud(tr("The picture seems stuck. SETTINGS > SEND A BUG REPORT helps us fix it."), 6000)

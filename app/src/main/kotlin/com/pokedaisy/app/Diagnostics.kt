@@ -27,6 +27,10 @@ import java.util.Locale
  * On top of the app's usual lines this writes, under the tag `pokedaisy/diag`: the session's header (device, displays,
  * GPU), each game's start (its file, CRC, SHA-1, how it was opened, the settings at that moment), every change of a
  * setting, and the `!!` lines of the watchdogs ([com.pokedaisy.app.diag.PictureWatch]).
+ *
+ * Some firmware keeps only errors in Android's log for every app (the Retroid Pocket Duo's: its reports came with no line
+ * of ours at all). Where the system won't keep a line of [note]'s, it goes into the session's `diag.log` instead
+ * ([DIAG_LOG], read with app.log by [com.pokedaisy.app.diag.BugReportLogs]).
  */
 object Diagnostics {
     const val TAG = "pokedaisy/diag"
@@ -35,6 +39,10 @@ object Diagnostics {
     /** logcat's rotation: files of this many KB, this many old ones kept beside app.log. */
     private const val ROTATE_KB = 1024
     private const val ROTATE_FILES = 3
+    /** The session's own copy of [note]'s lines Android drops ([dropsInfo]). */
+    const val DIAG_LOG = com.pokedaisy.app.diag.BugReportLogs.DIAG_LOG
+    /** [DIAG_LOG] stops growing here (the frames line comes every few seconds). */
+    private const val DIAG_LOG_MAX = 2L * 1024 * 1024
 
     @Volatile private var started = false
     @Volatile private var capture: Process? = null
@@ -63,8 +71,8 @@ object Diagnostics {
         started = true
         val app = context.applicationContext
         startCapture(app)
-        Log.i(TAG, "session: PokeDaisy ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}${if (BuildConfig.DEBUG) ", debug" else ""})")
-        for ((k, v) in deviceRows(app)) Log.i(TAG, "device: $k = $v")
+        note(Log.INFO, TAG, "session: PokeDaisy ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}${if (BuildConfig.DEBUG) ", debug" else ""})")
+        for ((k, v) in deviceRows(app)) note(Log.INFO, TAG, "device: $k = $v")
         watchSettings(app)
     }
 
@@ -86,6 +94,32 @@ object Diagnostics {
         }
     }
 
+    /** Android keeps no info lines for this app (the firmware's log level): [note] writes them to [DIAG_LOG] then. */
+    val dropsInfo: Boolean get() = !runCatching { Log.isLoggable(TAG, Log.INFO) }.getOrDefault(true)
+
+    private val diagLock = Any()
+    private val diagStamp = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
+
+    /**
+     * A diagnostic line: into Android's log as usual and, when the system won't keep it there ([Log.isLoggable]: some
+     * firmware keeps only errors), into the session's [DIAG_LOG] in logcat's threadtime shape, so a report still has it.
+     */
+    fun note(priority: Int, tag: String, line: String) {
+        Log.println(priority, tag, line)
+        if (runCatching { Log.isLoggable(tag, priority) }.getOrDefault(true)) return
+        val dir = sessionDir ?: return
+        val level = when (priority) { Log.VERBOSE -> 'V'; Log.DEBUG -> 'D'; Log.INFO -> 'I'; Log.WARN -> 'W'; Log.ERROR -> 'E'; else -> 'F' }
+        synchronized(diagLock) {
+            runCatching {
+                val f = File(dir, DIAG_LOG)
+                if (f.length() > DIAG_LOG_MAX) return
+                val text = "%s %5d %5d %c %s: %s\n".format(Locale.US, diagStamp.format(Date()), android.os.Process.myPid(),
+                    android.os.Process.myTid(), level, tag, line)
+                f.appendText(text)
+            }
+        }
+    }
+
     /** The session folders, newest first. */
     fun sessions(context: Context): List<File> =
         logsDir(context).listFiles { f -> f.isDirectory }?.sortedByDescending { it.name }.orEmpty()
@@ -95,7 +129,7 @@ object Diagnostics {
         val line = "gl: $renderer | $version | GLSL $glsl"
         if (line == glLogged) return
         glLogged = line
-        Log.i(TAG, line)
+        note(Log.INFO, TAG, line)
     }
 
     /** A game opened ([PokeDaisyActivity.loadRom]): its file and the settings it starts with; its SHA-1 follows. */
@@ -120,20 +154,20 @@ object Diagnostics {
             "opened from" to launchedFrom,
         )
         game = rows
-        Log.i(TAG, "game: " + rows.joinToString(" | ") { (k, v) -> "$k=$v" })
+        note(Log.INFO, TAG, "game: " + rows.joinToString(" | ") { (k, v) -> "$k=$v" })
         val app = context.applicationContext
         Thread({
-            for ((k, v) in settingsRows(app)) Log.i(TAG, "setting at start: $k = $v")
+            for ((k, v) in settingsRows(app)) note(Log.INFO, TAG, "setting at start: $k = $v")
             val sha1 = RomIdentity.sha1(romData) ?: return@Thread
             val title = GameTitles.BY_SHA1[sha1]
-            Log.i(TAG, "game sha1: $sha1${title?.let { " ($it)" } ?: ""}")
+            note(Log.INFO, TAG, "game sha1: $sha1${title?.let { " ($it)" } ?: ""}")
             if (game === rows) game = rows + listOfNotNull("sha1" to sha1, title?.let { "known as" to it })
         }, "pokedaisy-diag-game").apply { isDaemon = true; start() }
     }
 
     /** What the companion read the game as (CrashReports' hook). */
     fun gameIdentified(kind: String, how: String?) {
-        Log.i(TAG, "game identified: $kind${if (how.isNullOrEmpty()) "" else " ($how)"}")
+        note(Log.INFO, TAG, "game identified: $kind${if (how.isNullOrEmpty()) "" else " ($how)"}")
         game = game.filterNot { it.first == "read as" } + ("read as" to if (how.isNullOrEmpty()) kind else "$kind ($how)")
     }
 
@@ -177,7 +211,8 @@ object Diagnostics {
             val installer = context.packageManager.getInstallerPackageName(context.packageName)
             rows += "installed by" to (installer ?: "file")
         }
-        rows += "log capture" to (captureError?.let { "off ($it)" } ?: "on")
+        rows += "log capture" to (captureError?.let { "off ($it)" } ?: "on") +
+            if (dropsInfo) " (the system keeps only errors: the app's own lines in $DIAG_LOG)" else ""
         return rows
     }
 
@@ -229,7 +264,7 @@ object Diagnostics {
             val now = System.currentTimeMillis()
             if (now - (last[key] ?: 0L) < 3_000L) return@OnSharedPreferenceChangeListener
             last[key] = now
-            Log.i(TAG, "setting: $key = ${BugReportSettings.clip(p.all[key])}")
+            note(Log.INFO, TAG, "setting: $key = ${BugReportSettings.clip(p.all[key])}")
         }
         prefsListener = l
         prefs(context).registerOnSharedPreferenceChangeListener(l)

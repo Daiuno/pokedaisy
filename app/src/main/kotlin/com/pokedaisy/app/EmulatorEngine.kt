@@ -2063,7 +2063,7 @@ class EmulatorEngine(
             val d = if (now != null && now.size >= 5) LongArray(5) { now[it] - pathLast[it] } else null
             if (now != null && now.size >= 5) pathLast = now.copyOf(5)
             val gpuView = now != null && now.size >= 6 && now[5] != 0L
-            Log.i("pokedaisy", "frames ran=%d drawn=%s plain=%s wide=%s gpu=%s left=%s shown=%s speed=%s ffPerTick=%d hold=%b dsHeld=%b gpuView=%b".format(
+            Diagnostics.note(Log.INFO, "pokedaisy", "frames ran=%d drawn=%s plain=%s wide=%s gpu=%s left=%s shown=%s speed=%s ffPerTick=%d hold=%b dsHeld=%b gpuView=%b".format(
                 ran, if (nds) fpsDrawAsked.toString() else "-",
                 d?.get(1) ?: "-", d?.get(2) ?: "-", d?.get(3) ?: "-", d?.get(4) ?: "-", d?.get(0) ?: "-",
                 speedTag(speed), ffPerTick, battleInput.holdFrame, dsHeld, gpuView,
@@ -2079,7 +2079,7 @@ class EmulatorEngine(
                 com.pokedaisy.app.diag.PictureWatch.flatColor(vw, vh) { buf.get(it) } else null
             val problem = pictureWatch.sample(System.currentTimeMillis(), framesRun, shown, flat) ?: return
             val dump = pictureDump(problem, flat)
-            Log.w("pokedaisy/diag", dump)
+            Diagnostics.note(Log.WARN, Diagnostics.TAG, dump)
             runCatching { onPictureProblem?.invoke(problem, dump) }
         }
 

@@ -205,12 +205,16 @@ object BugReportQueue {
 
 /** Shared log file selection across session directories, newest session and newest log part first. */
 object BugReportLogs {
+    /** Android's Diagnostics.DIAG_LOG: the session's own copy of the lines the system wouldn't keep. */
+    const val DIAG_LOG = "diag.log"
+
     fun select(sessions: List<Path>, budget: Long = BugReport.MAX_LOG_BYTES.toLong()): List<Pair<String, Path>> {
         val out = mutableListOf<Pair<String, Path>>()
         var left = budget
         for (session in sessions) {
-            // app.log is the newest part, then app.log.1, app.log.2...
-            val parts = session.listFiles()
+            // diag.log first (the app's own lines where the system keeps only errors: small, and what a report needs),
+            // then app.log, the newest part, then app.log.1, app.log.2...
+            val parts = session.listFiles().filter { it.isFile && it.name == DIAG_LOG } + session.listFiles()
                 .filter { it.isFile && it.name.startsWith("app.log") }
                 .sortedBy { it.name.substringAfter("app.log").removePrefix(".").toIntOrNull() ?: 0 }
             for (f in parts) {

@@ -118,7 +118,7 @@ object BugReports {
                 historyFile = historyFile(app).toOkioPath(),
                 nowMillis = System::currentTimeMillis,
                 upload = { zip, metaHeader -> post(zip.toFile(), metaHeader) },
-                onSent = { code -> Log.i(Diagnostics.TAG, "queued bug report sent: $code") },
+                onSent = { code -> Diagnostics.note(Log.INFO, Diagnostics.TAG, "queued bug report sent: $code") },
             )
         }, "pokedaisy-bug-report-queue").apply { isDaemon = true; start() }
     }

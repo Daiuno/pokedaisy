@@ -267,4 +267,34 @@ class BugReportTest {
             root.deleteRecursively()
         }
     }
+
+    /** A device that keeps only errors (the Retroid Pocket Duo): the app's own lines are in diag.log, which goes first. */
+    @Test fun diagLogGoesFirstAndIsRedacted() {
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "pokedaisy-bug-diag-${Random.nextInt(100000, 999999)}"
+        try {
+            val s1 = root / "2026-12-08_11-08-50"
+            s1.mkdirs()
+            (s1 / "app.log").writeText("E MediaCodec: Media Quality Service not found.\n")
+            (s1 / "app.log.1").writeText("older\n")
+            (s1 / BugReportLogs.DIAG_LOG).writeText("I pokedaisy/diag: game: file=/storage/7BDF-9845/ROMs/gba/FireRed.gba\n")
+            val s0 = root / "2026-12-07_21-35-20"
+            s0.mkdirs()
+            (s0 / "app.log").writeText("E only errors\n")
+
+            assertEquals(
+                listOf("logs/2026-12-08_11-08-50/diag.log", "logs/2026-12-08_11-08-50/app.log",
+                    "logs/2026-12-08_11-08-50/app.log.1", "logs/2026-12-07_21-35-20/app.log"),
+                BugReportLogs.names(listOf(s1, s0)),
+            )
+            val zip = root / "r.zip"
+            BugReportZip.write(zip, BugReportContent.redacted(
+                redactor = android, app = "1.7.1", build = 33, platform = "android", createdAt = "2026-12-08 17:57 +0800",
+                kind = BugKind.CRASH, note = "", device = emptyList(), game = emptyList(), settings = emptyList(), logs = emptyList(),
+            ), BugReportLogs.select(listOf(s1)), android)
+            val diag = FileSystem.SYSTEM.openZip(zip).read("/logs/2026-12-08_11-08-50/diag.log".toPath()) { readUtf8() }
+            assertEquals("I pokedaisy/diag: game: file=SD/ROMs/gba/FireRed.gba\n", diag)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }
