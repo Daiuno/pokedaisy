@@ -981,6 +981,13 @@ class EmulatorEngine(
     @Volatile private var audioPeriodNanos = 0.0
     private val refreshAverage = RefreshAverage()
 
+    /** Application context (optional) for ADPF PerformanceHintManager on API 31+. */
+    @Volatile var appContext: android.content.Context? = null
+    /** True while the FPS / CPU overlay is visible: enables periodic frameStats/logFramePath logcat formatting in release. */
+    @Volatile var perfOverlayActive = false
+    /** Flipped after loading a savestate so DS per-frame settings are re-synced on the next frame. */
+    @Volatile private var dsSettingsDirty = false
+
     /** Game frames run since the core started - SETTINGS > FPS / CPU counts them per second. */
     @Volatile var framesRun = 0L
         private set
@@ -1105,6 +1112,15 @@ class EmulatorEngine(
     private var vh = 0
 
     private fun loop(rom: File, save: File, resume: File?) {
+        // Elevate emu thread so big.LITTLE schedulers keep it on performance cores and avoid UI/GC preemption.
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
+        val hintSession: AutoCloseable? = if (android.os.Build.VERSION.SDK_INT >= 31) {
+            runCatching {
+                val mgr = appContext?.getSystemService(android.os.PerformanceHintManager::class.java)
+                val targetNanos = (1_000_000_000.0 / if (nds) NDS_FPS else GBA_FPS).toLong()
+                mgr?.createHintSession(intArrayOf(android.os.Process.myTid()), targetNanos)
+            }.getOrNull()
+        } else null
         // The last run's queue was cleared when it stopped: a companion sample waiting in it starts over.
         playback.coreStarted()
         onField.value = false
@@ -1208,7 +1224,7 @@ class EmulatorEngine(
         slowFrames = false
         audioFallback = false
         pictureWatch.reset()
-        val run = GameRun(sampleRate, track, trackGain)
+        val run = GameRun(sampleRate, track, trackGain, hintSession)
         try {
             while (running) {
                 if (!run.beforeFrame()) continue
@@ -1254,6 +1270,7 @@ class EmulatorEngine(
             pinInstalled = false
             pinBattleHold = false
             runCatching { onSaveSettled?.invoke(true) }
+            runCatching { hintSession?.close() }
         }
     }
 
@@ -1264,12 +1281,25 @@ class EmulatorEngine(
      * ("Method exceeds compiler instruction limit" in logcat every ~0.35 s). Keep each method well under that
      * (`scripts/check_dex_methods.py`); a new stage of the frame is a new method.
      */
-    private inner class GameRun(val sampleRate: Int, val track: AudioTrack?, initialGain: Float) {
+    private inner class GameRun(
+        val sampleRate: Int,
+        val track: AudioTrack?,
+        initialGain: Float,
+        private val hintSession: AutoCloseable?,
+    ) {
         var trackGain = initialGain
 
         val scratch = ShortArray(4096)
         val tap = AudioTap()
-        val frameNanos = 1_000_000_000L / 60L
+        val frameNanos = (1_000_000_000.0 / if (nds) NDS_FPS else GBA_FPS).toLong()
+        var audioBlocked = false
+        var rewindingSent = false
+        var dsKeepStartMenuSent: Boolean? = null
+        var ndsCpuBoostSent: Boolean? = null
+        var dsExpShareModeSent = -1
+        var dsExpShareMaskSent = -1
+        var dsLevelCapSent = -1
+        var dsHmFreeSent: Boolean? = null
         var next = System.nanoTime()
         var fpsFrames = 0
         var fpsSince = System.nanoTime()
@@ -1458,7 +1488,10 @@ class EmulatorEngine(
                 // UNDO TURN: a rewind leaves the ring's turns in a timeline that's gone.
                 playback.battleUndo.rewound()
             }
-            MgbaCore.pkSetRewinding(rewinding)
+            if (rewinding != rewindingSent) {
+                MgbaCore.pkSetRewinding(rewinding)
+                rewindingSent = rewinding
+            }
             // TURBO A / B: pressed 2 frames, released 2, in game frames - so FF mashes faster too.
             val reset = if (softResetFrames > 0) { softResetFrames--; if (nds) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS } else 0
             var keys = input.mask or reset or input.tapMask() or (if ((frame++ / 2) % 2 == 0L) input.turboMask else 0)
@@ -1662,15 +1695,46 @@ class EmulatorEngine(
             // A DS game holds its own switch in its field read (pk_nds_field.cpp: the map's rates at 0).
             val wildKeep = if (wildFlag != 0L || nds) wildEncounters else 100
             if (nds) {
-                MgbaCore.pkNdsKeepStartMenu(dsKeepStartMenu)
+                if (dsSettingsDirty) {
+                    dsSettingsDirty = false
+                    dsKeepStartMenuSent = null
+                    ndsCpuBoostSent = null
+                    dsExpShareModeSent = -1
+                    dsExpShareMaskSent = -1
+                    dsLevelCapSent = -1
+                    dsHmFreeSent = null
+                }
+                val keepStart = dsKeepStartMenu
+                if (keepStart != dsKeepStartMenuSent) {
+                    MgbaCore.pkNdsKeepStartMenu(keepStart)
+                    dsKeepStartMenuSent = keepStart
+                }
                 dsTextTick()
-                MgbaCore.pkNdsCpuBoost(ndsCpuBoost)
+                val boost = ndsCpuBoost
+                if (boost != ndsCpuBoostSent) {
+                    MgbaCore.pkNdsCpuBoost(boost)
+                    ndsCpuBoostSent = boost
+                }
                 // EXP SHARE (Gen 4 / 5): the native side marks the battle's party and patches FULL EXP's division.
-                MgbaCore.pkNdsExpShare(gameOptions.dsExpShareMode, gameOptions.expSharePartyMask)
+                val expMode = gameOptions.dsExpShareMode
+                val expMask = gameOptions.expSharePartyMask
+                if (expMode != dsExpShareModeSent || expMask != dsExpShareMaskSent) {
+                    MgbaCore.pkNdsExpShare(expMode, expMask)
+                    dsExpShareModeSent = expMode
+                    dsExpShareMaskSent = expMask
+                }
                 // LEVEL CAP: the battle's EXP checks, patched natively while its code is loaded.
-                MgbaCore.pkNdsLevelCap(gameOptions.dsLevelCap)
+                val cap = gameOptions.dsLevelCap
+                if (cap != dsLevelCapSent) {
+                    MgbaCore.pkNdsLevelCap(cap)
+                    dsLevelCapSent = cap
+                }
                 // NO HMS NEEDED's hooks: pk_nds_call_hm_free_frame puts them in or takes them out after each frame.
-                MgbaCore.pkNdsHmFree(dsHmFree)
+                val hmFree = dsHmFree
+                if (hmFree != dsHmFreeSent) {
+                    MgbaCore.pkNdsHmFree(hmFree)
+                    dsHmFreeSent = hmFree
+                }
             }
             fieldState = when {
                 nds -> MgbaCore.pkFieldState(false, wildKeep)
@@ -1864,6 +1928,7 @@ class EmulatorEngine(
         fun writeAudio() {
             val track = track   // a local: smart casts inside the lambdas below
             queuedAfter = null
+            audioBlocked = false
             val n = MgbaCore.pkReadAudio(scratch)
             fpsAudioMade += n / 2
             if (BuildConfig.DEBUG && fpsFrames and 63 == 0) tap.arm(audioTapDir)
@@ -1951,6 +2016,7 @@ class EmulatorEngine(
                 } else if (speed == 1f) {
                     val blockStart = System.nanoTime()
                     val w = track.write(scratch, 0, n)   // blocking → real-time pacing at 1x
+                    audioBlocked = true
                     val blocked = System.nanoTime() - blockStart
                     fpsBlocks++
                     fpsBlockSum += blocked
@@ -2039,6 +2105,12 @@ class EmulatorEngine(
         /** Work time, the fps log line every 120 frames and [slowFrames]. */
         fun frameStats() {
             val work = System.nanoTime() - frameStart
+            if (work > 0L && android.os.Build.VERSION.SDK_INT >= 31) {
+                val session = hintSession
+                if (session is android.os.PerformanceHintManager.Session) {
+                    runCatching { session.reportActualWorkDuration(work) }
+                }
+            }
             workNanos += work
             if (work > maxWork.get()) maxWork.set(work)
             currentSpeed = speed
@@ -2048,28 +2120,29 @@ class EmulatorEngine(
             if (++fpsFrames >= 120) {
                 val now = System.nanoTime()
                 val fps = fpsFrames * 1e9 / (now - fpsSince)
-                // Pacing, for a logcat read: the screen's refresh and refreshes per frame (0 = the timer), the GL
-                // thread's late draws since the last line, the frames' work (avg / worst ms) and audio underruns.
                 val late = lateFramesSource?.invoke() ?: -1L
-                // Then vsync pacing's audio guard: frames run at once (catchup) / held to a fresh refresh (hold),
-                // audio frames a full buffer cut off (dropped), how full the buffer is, and whether it gave up.
-                Log.i("pokedaisy", ("fps=%.1f (%s) refresh=%.2fHz paced=%s ffPerTick=%s late=%d work=%.1f/%.1fms sample=%d:%.1f/%.1fms underruns=%d " +
-                    "catchup=%d hold=%d dropped=%d queued=%d/%d audio=%d/%d/%d%s").format(
-                    fps, speedTag(speed), refreshHz, if (slowFrames) "$pacedPerFrame (slow: not waited for)" else "$pacedPerFrame", if (ffPerTick > 0 && ffFit.size != ffPerTick) "${ffFit.size}/$ffPerTick" else "$ffPerTick", if (late < 0 || fpsLate < 0) -1 else late - fpsLate,
-                    fpsWork / fpsFrames / 1e6, fpsMaxWork / 1e6,
-                    fpsSamples, if (fpsSamples > 0) fpsSampleWork / fpsSamples / 1e6 else 0.0, fpsMaxSample / 1e6, audioUnderruns,
-                    fpsCatchUps, fpsHolds, fpsDropped, lastQueued, bufferFrames,
-                    fpsAudioMade, fpsAudioTaken,
-                    (track?.playbackHeadPosition?.toLong()?.and(0xFFFFFFFFL) ?: 0L).let { p -> if (fpsPlayedAt < 0) -1 else p - fpsPlayedAt },
-                    if (vsyncUnreliable != null) " fallback (ticks don't follow the refresh)" else if (vsyncFallback) " fallback (audio)" else "") +
-                    " ticks=%.0f/s".format(vsyncCheck.lastRate) +
-                    (if (fpsBlocks > 0) " block=%.1f/%.1fms".format(fpsBlockSum / fpsBlocks / 1e6, fpsBlockMax / 1e6) else "") +
-                    (drawStatsSource?.invoke()?.let { (r, u) ->
-                        val line = " repeats=%d unshown=%d".format(r - fpsRepeats, u - fpsUnshown)
-                        fpsRepeats = r; fpsUnshown = u
-                        line
-                    } ?: "") +
-                    if (nds) " dsMusic=%s/%d written=%d peak=%d gamePeak=%d track=%d skip=%d".format(dsMusicOn, dsMusicBgm, dsMusicFrames, dsMusicPeak, gamePeak, track?.playState ?: -1, dsSkip.skip) else "")
+                if (BuildConfig.DEBUG || perfOverlayActive) {
+                    Log.i("pokedaisy", ("fps=%.1f (%s) refresh=%.2fHz paced=%s ffPerTick=%s late=%d work=%.1f/%.1fms sample=%d:%.1f/%.1fms underruns=%d " +
+                        "catchup=%d hold=%d dropped=%d queued=%d/%d audio=%d/%d/%d%s").format(
+                        fps, speedTag(speed), refreshHz, if (slowFrames) "$pacedPerFrame (slow: not waited for)" else "$pacedPerFrame", if (ffPerTick > 0 && ffFit.size != ffPerTick) "${ffFit.size}/$ffPerTick" else "$ffPerTick", if (late < 0 || fpsLate < 0) -1 else late - fpsLate,
+                        fpsWork / fpsFrames / 1e6, fpsMaxWork / 1e6,
+                        fpsSamples, if (fpsSamples > 0) fpsSampleWork / fpsSamples / 1e6 else 0.0, fpsMaxSample / 1e6, audioUnderruns,
+                        fpsCatchUps, fpsHolds, fpsDropped, lastQueued, bufferFrames,
+                        fpsAudioMade, fpsAudioTaken,
+                        (track?.playbackHeadPosition?.toLong()?.and(0xFFFFFFFFL) ?: 0L).let { p -> if (fpsPlayedAt < 0) -1 else p - fpsPlayedAt },
+                        if (vsyncUnreliable != null) " fallback (ticks don't follow the refresh)" else if (vsyncFallback) " fallback (audio)" else "") +
+                        " ticks=%.0f/s".format(vsyncCheck.lastRate) +
+                        (if (fpsBlocks > 0) " block=%.1f/%.1fms".format(fpsBlockSum / fpsBlocks / 1e6, fpsBlockMax / 1e6) else "") +
+                        (drawStatsSource?.invoke()?.let { (r, u) ->
+                            val line = " repeats=%d unshown=%d".format(r - fpsRepeats, u - fpsUnshown)
+                            fpsRepeats = r; fpsUnshown = u
+                            line
+                        } ?: "") +
+                        if (nds) " dsMusic=%s/%d written=%d peak=%d gamePeak=%d track=%d skip=%d".format(dsMusicOn, dsMusicBgm, dsMusicFrames, dsMusicPeak, gamePeak, track?.playState ?: -1, dsSkip.skip) else "")
+                    logFramePath(speed)
+                } else {
+                    fpsDrawAsked = 0
+                }
                 dsMusicPeak = 0
                 gamePeak = 0
                 dsMusicFrames = 0
@@ -2096,7 +2169,6 @@ class EmulatorEngine(
                 fpsSampleWork = 0L
                 fpsMaxSample = 0L
                 if (speed.isInfinite()) measuredSpeed = (fps / 60.0).toFloat().coerceAtLeast(1f)
-                logFramePath(speed)
                 fpsFrames = 0
                 fpsSince = now
             }
@@ -2154,15 +2226,22 @@ class EmulatorEngine(
                 return
             }
 
+            if (audioBlocked) {
+                // Blocking AudioTrack.write already paced this 1x frame to the hardware sample clock: don't double-pace.
+                next = System.nanoTime()
+                prevSpeed = speed
+                return
+            }
+
             val interval = (frameNanos / speed).toLong()
             if (speed != prevSpeed) next = System.nanoTime() + interval else next += interval
             prevSpeed = speed
             val sleep = next - System.nanoTime()
-            if (sleep > 1_000_000L) {
-                try {
-                    Thread.sleep(sleep / 1_000_000L)
-                } catch (_: InterruptedException) {
-                }
+            if (sleep > 500_000L) {
+                java.util.concurrent.locks.LockSupport.parkNanos(sleep - 400_000L)
+                while (System.nanoTime() < next) { /* sub-ms spin */ }
+            } else if (sleep > 0L) {
+                while (System.nanoTime() < next) { /* sub-ms spin */ }
             } else if (sleep < -interval * 4) {
                 next = System.nanoTime()
             }
@@ -2350,6 +2429,7 @@ class EmulatorEngine(
         // An attempted load invalidates Android's outstanding retry even if the core rejects the file.
         playback.battleRetry.reset()
         playback.cancelFieldActions()
+        dsSettingsDirty = true
         return MgbaCore.pkLoadState(File(source.toString()).absolutePath)
     }
 
