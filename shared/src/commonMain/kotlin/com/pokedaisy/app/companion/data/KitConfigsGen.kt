@@ -277,6 +277,7 @@ internal fun kitBuildFieldItemFns(t: KitNode, base: FieldItemFns?): FieldItemFns
         lastRepelVar = t.int("lastRepelVar", b.lastRepelVar, null),
         pc = t.record("pc", b.pc, true, ::kitRefFieldItemFnsPc) { node, base, current -> kitBuildPcFns(node, base?.let { kitBasePcFns(it) } ?: current) },
         bagActions = t.bool("bagActions", b.bagActions, null),
+        daycareCounterU32 = t.bool("daycareCounterU32", b.daycareCounterU32, null),
         repelItems = t.intSet("repelItems", b.repelItems, null),
         repelLureBit = t.int("repelLureBit", b.repelLureBit, null),
         itemFieldUseOffset = t.intOrNull("itemFieldUseOffset", b.itemFieldUseOffset, null),
@@ -1063,6 +1064,7 @@ private fun kitRefNativeConfigBattleMonLayout(name: String): BattleMonLayout = w
 private fun kitRefNativeConfigPartyMonLayout(name: String): PartyMonLayout = when (name) {
     "ELITE_REDUX_PARTY_MON" -> ELITE_REDUX_PARTY_MON
     "EXPANSION_LONG_NAME_PARTY_MON" -> EXPANSION_LONG_NAME_PARTY_MON
+    "HNS_PARTY_MON" -> HNS_PARTY_MON
     "MONOMYTH_PARTY_MON" -> MONOMYTH_PARTY_MON
     "QUETZAL_PARTY_MON" -> QUETZAL_PARTY_MON
     "ROWE_PARTY_MON" -> ROWE_PARTY_MON
