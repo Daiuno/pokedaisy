@@ -460,8 +460,8 @@ fun boxesSnapshot(): SnapshotView {
     val first = listOf(1, 4, 7, 10, 13, 16, 19, 21, 23, 25, 27, 29, 0, 35, 37, 39, 41, 43, 46, 48, 0, 52, 54, 56, 58, 60, 63, 66, 69, 72)
     val boxes = (0 until 14).map { b ->
         val mons = when (b) {
-            // The first holds an item (the window's last line).
-            0 -> first.mapIndexed { i, sp -> if (sp == 0) null else mon(sp, 5 + i).copy(heldItemId = if (i == 0) 13 else 0) }
+            // The first holds an item (the window's last line); it and the fourth are shiny (the cell's gold and sparkle).
+            0 -> first.mapIndexed { i, sp -> if (sp == 0) null else mon(sp, 5 + i).copy(heldItemId = if (i == 0) 13 else 0, shiny = i == 0 || i == 3) }
             1 -> List(30) { i -> listOf(74, 77, 79, 81, 84).getOrNull(i / 3)?.takeIf { i % 3 == 0 }?.let { mon(it, 20 + i) } }
             else -> List(30) { null }
         }
