@@ -442,7 +442,7 @@ private fun ActionButtons(
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
         val strip = stripShown(coach)
         val compact = stripCompact(maxHeight, LocalShortCompanion.current)
-        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)) {
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(MOVE_BAR_GAP)) {
         // Over the moves: the foe, who moves first and its hardest hit (one line where the pane is short).
         if (strip) coach?.let { OneTapStrip(it, compact = compact) }
     // ONE-TAP MOVES: the moves themselves where FIGHT was - a tap opens FIGHT and picks
@@ -451,13 +451,13 @@ private fun ActionButtons(
             for (row in 0..1) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (col in 0..1) {
                     val idx = row * 2 + col
-                    MoveCard(activeMon?.moves?.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(), compact = true,
+                    MoveCard(activeMon?.moves?.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(),
                         damage = damage.getOrNull(idx), best = idx == best, outcome = coach?.outcomes?.getOrNull(idx))
                 }
             }
         }
             // Where the strip goes to one line the pane is short: BAG / RUN / POKéMON give the cards some of their height.
-            Row(Modifier.fillMaxWidth().height(if (compact) 46.dp else 60.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth().height(moveBarHeight(compact)), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 battleInput?.lastBall?.let { ball -> LastBallButton(ball, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.throwBall() } }
                 battleInput?.undoTurns?.takeIf { it > 0 }?.let { n -> UndoTurnButton(n, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.undoTurn() } }
                 if (hasBag) Bag(Modifier.weight(1f).fillMaxHeight(), if (compact) 28.sp else 36.sp)
@@ -644,8 +644,7 @@ internal fun MoveGrid(
         // cancel button (color + label) rather than a plain generic "BACK" pill.
         PlatinumButton(
             fill = HgBlue, frame = HgBlueLow,
-            // A short screen (the RG DS) keeps the room for the cards.
-            modifier = Modifier.fillMaxWidth().height(if (LocalShortCompanion.current) 36.dp else 56.dp),
+            modifier = Modifier.fillMaxWidth().height(moveBarHeight(compactStrip)),
             enabled = battleInput != null && !busy,
             contentPadding = if (LocalShortCompanion.current) PaddingValues(0.dp) else PaddingValues(8.dp),
             pressesGame = onCancel == null, onClick = { onCancel?.invoke() ?: battleInput?.back() },
@@ -742,7 +741,7 @@ internal fun MoveCard(
     busy: Boolean,
     showHints: Boolean,
     modifier: Modifier = Modifier,
-    /** Two lines (ONE-TAP MOVES, under the action buttons): the type joins the power / PP line. */
+    /** Two lines (BATTLE BUTTONS' small move grid): the type joins the power / PP line. ONE-TAP MOVES draws FIGHT's card. */
     compact: Boolean = false,
     /** The game's cursor is on this move ([rememberBattleCursor]). */
     highlighted: Boolean = false,
@@ -783,7 +782,7 @@ internal fun MoveCard(
             )
             // A short screen (the RG DS): the two lines, smaller - its cards are too short for three.
             val short = LocalShortCompanion.current
-            val k = if (short) SHORT_MOVE_TEXT else 1f
+            val k = (if (short) SHORT_MOVE_TEXT else 1f) * moveTextScale()
             if (compact || short) Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
                 // Name and PP, then type, power and the multipliers.
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
@@ -799,30 +798,35 @@ internal fun MoveCard(
                     else Text(tr("PWR {0}", powerLabel(mv.power)), color = AppColors.muted, fontSize = 22.sp * k, style = tight, maxLines = 1)
                     if (showHints) mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp * k) }
                 }
-            } else Column(modifier = Modifier.fillMaxSize()) {
+            } else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            // A card shorter than its text was sized for (BATTLE COACH's strip over the moves) steps the text down with it:
+            // the name ran out of the white half and the type tag's second scale climbed into the name.
+            val k = k * (maxHeight / FULL_MOVE_CARD_HEIGHT).coerceAtMost(1f)
+            Column(modifier = Modifier.fillMaxSize()) {
                 // HeartGold's halves: the name on the white, then type, power and PP on the beige; the verdict by the name.
                 Row(Modifier.fillMaxWidth().weight(0.47f), verticalAlignment = Alignment.CenterVertically) {
-                    FittedText(mv.name, AppColors.text, tight, maxSize = 32, minSize = 20, modifier = Modifier.weight(1f))
+                    FittedText(mv.name, AppColors.text, tight, maxSize = (32 * k).toInt(), minSize = (20 * k).toInt(), modifier = Modifier.weight(1f))
                     damage?.hitsLabel?.let { VerdictPill(it, VerdictGrey); Spacer(Modifier.width(4.dp)) }
                     if (best) { BestMoveTag(); Spacer(Modifier.width(4.dp)) }
                     // BATTLE COACH: how the turn ends with this move.
                     if (outcome != null) { OutcomeTag(outcome); Spacer(Modifier.width(4.dp)) }
                     if (showHints) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp) }
+                        mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp * k) }
                     }
                 }
                 Row(Modifier.fillMaxWidth().weight(0.53f), verticalAlignment = Alignment.CenterVertically) {
-                    TypeBadge(mv.type, fontSize = 16.sp)
+                    TypeBadge(mv.type, fontSize = 16.sp * k)
                     // The numbers step their size down to fit between the type and PP rather than lose the hit count.
                     // The share of the foe's HP in PWR's place (its hit count is a tag up by the name).
                     if (damage != null) Box(Modifier.weight(1f).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                        FittedText(damage.label, AppColors.text, tight, maxSize = 20, minSize = 12)
+                        FittedText(damage.label, AppColors.text, tight, maxSize = (20 * k).toInt(), minSize = (12 * k).toInt())
                     } else Text(
-                        tr("PWR {0}", powerLabel(mv.power)), color = AppColors.muted, fontSize = 20.sp, style = tight, maxLines = 1,
+                        tr("PWR {0}", powerLabel(mv.power)), color = AppColors.muted, fontSize = 20.sp * k, style = tight, maxLines = 1,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
                     )
-                    Text(tr("PP {0}", mv.pp), color = AppColors.text, fontSize = 20.sp, style = tight, maxLines = 1)
+                    Text(tr("PP {0}", mv.pp), color = AppColors.text, fontSize = 20.sp * k, style = tight, maxLines = 1)
                 }
+            }
             }
         }
     }
@@ -838,8 +842,36 @@ private fun Modifier.hgMovePanel(rim: Color): Modifier =
         drawRect(Color(0xFFCBBAA2), Offset(0f, split + step), Size(size.width, size.height - split - step))
     }
 
+/**
+ * The inside of a full [MoveCard] (FIGHT, ONE-TAP MOVES) its text sizes were made for: the 32 sp name in the white half and
+ * the type tag at its second scale in the beige. A shorter card scales its text by the shortfall.
+ */
+private val FULL_MOVE_CARD_HEIGHT = 72.dp
+
 /** [MoveCard]'s text on a short screen ([LocalShortCompanion]), against its usual sizes. */
 private const val SHORT_MOVE_TEXT = 0.7f
+
+/**
+ * The bar under the four move cards - FIGHT's CANCEL and ONE-TAP MOVES' ball / BAG / RUN / POKeMON line - and the gap
+ * over it. Both menus draw the same four cards in the same pane, so they share these: with a bar 4 dp shorter and a
+ * gap 4 dp wider, FIGHT's cards came out 4 dp taller than ONE-TAP's and the boxes jumped as you moved between the two.
+ * [paneShort]: the pane has little height ([stripCompact]), where the bar gives the cards some of its own.
+ */
+private val MOVE_BAR_GAP = 8.dp
+
+private fun moveBarHeight(paneShort: Boolean): Dp = if (paneShort) 46.dp else 60.dp
+
+/**
+ * These cards' text sizes are Pixel Operator's: its capitals are 0.5625 em and its letters are narrow. A proportional
+ * font (VIEW MODERN's Nunito, SMOOTH, the device's own) draws the same sp taller and much wider, so the type, the
+ * power and the verdict stopped fitting the row and the last of them was measured away. Step the card's text down by
+ * the cap heights' ratio, never up, so every font gets the fit the pixel one was given.
+ */
+@Composable
+private fun moveTextScale(): Float = minOf(
+    1f,
+    com.pokedaisy.app.companion.ui.theme.AppFont.PIXEL.capHeight / com.pokedaisy.app.companion.ui.theme.AppFonts.current.capHeight,
+)
 
 /** A coloured button in HeartGold's battle-menu style (rather than this app's
  * FR/LG chrome - this screen is a distinct "touch controls" mode): pixel-stepped
