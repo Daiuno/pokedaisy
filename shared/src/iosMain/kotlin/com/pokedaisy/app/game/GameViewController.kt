@@ -477,12 +477,13 @@ class GameViewController(
     }
 
     // Emu-thread-only state.
-    private val pacer = FramePacer()
+    private val pacer = FramePacer(lockToRefresh = true)
     private val dsDraw = NdsDrawController()
     private var wideApplied = 0L
     private var rewindFramesEnabled = false
     private var rewindingApplied = false
     private var audioSpeed = -1.0
+    private var appliedAudioRate = -1.0
     private var lastAudioFromDsMusic = false
     private var pictureWindow: com.pokedaisy.app.WideCamera.Window? = null
     @Volatile private var continueUncappedFf = false
@@ -1200,6 +1201,17 @@ class GameViewController(
             audioSpeed = rate
         }
         val frames = if (rate == 0.0) 64 else pacer.framesAt(now, rate)
+        if (rate == 1.0) {
+            // 1x runs a frame per display frame (FramePacer's lock): its sound is stretched to last exactly that long.
+            val frameHz = pacer.lockedFrameHz
+            val audioRate = if (frameHz > 0.0) {
+                AudioRateControl.rate(PkApiCore.SAMPLE_RATE.toDouble(), pacer.fps, frameHz, audio.ring.available, AUDIO_TARGET_FRAMES)
+            } else PkApiCore.SAMPLE_RATE.toDouble()
+            if (audioRate != appliedAudioRate) {
+                PkApiCore.setAudioRate(audioRate)
+                appliedAudioRate = audioRate
+            }
+        } else appliedAudioRate = -1.0
         val tickStarted = CACurrentMediaTime()
         val performance = performanceObserver
         var ran = false
@@ -1372,6 +1384,9 @@ class GameViewController(
 
 /** Minimum slow-motion speed for DS: melonDS's 2048-frame SPU buffer caps clean resampling at 96 kHz (0.5x). */
 internal const val MIN_DS_SPEED = 0.5
+
+/** Stereo frames the 1x sound keeps queued (~33 ms): two game frames' worth, over the device's 10 ms reads. */
+private const val AUDIO_TARGET_FRAMES = 1600
 
 /**
  * Decides DS frame-skip draw hints per frame and feeds native [PkApiCore.ndsFrameDrawn] timings back to [DsFrameSkip].
