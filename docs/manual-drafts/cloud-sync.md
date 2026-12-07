@@ -166,6 +166,18 @@ The cloud keeps one copy of a file that several players sent, and lets each of t
 same bytes themselves. A friend sees your game's cover only when their own library sent the same file. A cover can be
 taken down on its owner's request, like anything else in the cloud.
 
+## A guide for each game
+
+A game with a `GUIDE` tab in the companion gets a `Guide` tab on the web too, once you've played it with cloud sync on.
+`Bosses` lists the leaders and other big fights in order, how high their strongest Pokémon is, and which ones your save
+has beaten; the next one shows its team, and the ones further ahead keep theirs hidden until you tap `Show their team`.
+`Areas` lists every place with its wild Pokémon by how you meet them (grass, surfing, each rod), marks the ones your
+Pokédex has caught, and shows the items and gifts around it, the ones you already got marked; the place you're in comes
+first, and the search box finds a place, a Pokémon or an item. `Tips` has the guide's own pages.
+
+It comes from what the companion's guide reads from your game while you play, sent beside the save. The cloud keeps one
+copy that several players sent and shows it only to the ones who sent it themselves, like covers.
+
 ## A card to share
 
 A game's `Overview` on the web has `Share card`: your trainer, badges, play time, Pokédex count and party as a picture,

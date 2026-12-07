@@ -2878,6 +2878,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 }
                 // AUTO REFILL: another REPEL on before the one working runs out.
                 updateRepelRefill(snap)
+                // CLOUD SYNC: the GUIDE for the website, built on its own thread while the game's tables are loaded.
+                if (cloudGuides) com.pokedaisy.app.cloud.CloudGuides.observe(snap)
                 // NO HMS NEEDED in Gen 5: stands in only for the HMs the bag holds (the games have no badge check).
                 if (romIsNds && snap.connected) updateDsHmOwned(snap)
                 playback.battleRetry.observe(snap, !CoopGuards.battleActive(), ::captureRetry)
@@ -3554,6 +3556,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private val cloudAsk = androidx.compose.runtime.mutableStateOf<CloudAsk?>(null)
     /** The ROM the check already ran for since the game last stopped (a start after it goes ahead). */
     private var cloudCheckedFor: String? = null
+    /** CLOUD SYNC is on for the running game: its GUIDE is built for the website (cloud/CloudGuides). Read on the emu thread. */
+    @Volatile private var cloudGuides = false
     /** The game's save file, for the copy taken while it runs. */
     @Volatile private var cloudSave: File? = null
 
@@ -3591,7 +3595,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** The game is running: its "open on this device" lease, and a copy of its save every few minutes. */
     private fun cloudStarted(r: File) {
-        if (!com.pokedaisy.app.cloud.Cloud.active(this)) { engine.saveSettledEveryMs = 0; return }
+        com.pokedaisy.app.cloud.CloudGuides.reset()
+        cloudGuides = com.pokedaisy.app.cloud.Cloud.active(this)
+        if (!cloudGuides) { engine.saveSettledEveryMs = 0; return }
         engine.saveSettledEveryMs = com.pokedaisy.app.cloud.CloudLimits.PLAYING_UPLOAD_MS
         com.pokedaisy.app.cloud.Cloud.gameStarted(this, r)
     }
@@ -3603,11 +3609,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             cloudCheckedFor = null   // the next start checks again: another device may play meanwhile
             val achievements = engine.achievementsAtStop?.let(com.pokedaisy.app.cloud.RaSnapshot::of)
             engine.achievementsAtStop = null
-            com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = false, achievements = achievements)
+            com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = false, achievements = achievements,
+                guide = com.pokedaisy.app.cloud.CloudGuides.current())
         } else {
             val copy = cloudSave?.takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() } ?: return
             com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = true, snapshot = copy,
-                achievements = com.pokedaisy.app.cloud.RaSnapshot.of(RetroAchievements.state.value))
+                achievements = com.pokedaisy.app.cloud.RaSnapshot.of(RetroAchievements.state.value),
+                guide = com.pokedaisy.app.cloud.CloudGuides.current())
         }
     }
 
