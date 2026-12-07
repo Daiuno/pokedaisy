@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -112,7 +113,7 @@ class BoxesUiState {
 /**
  * The BOXES tab: the PC's box screen in the app's own drawing, so every game that can read its boxes gets it, in the
  * colours of FireRed's (sampled from its screen: [PcColors], [BoxWallpapers]) - the PKMN DATA panel on the left
- * (picture well, name, level, item), the box on the right filling the rest: its name on the wallpaper's header strip
+ * (picture well, name, level, Pokédex number, item), the box on the right filling the rest: its name on the wallpaper's header strip
  * between two arrows, then the wallpaper with its bevelled frame and the 30 Pokémon (6 x 5; a Game Boy box's 20, 5 x 4), their icons at the largest
  * whole scale the cells take, all over the PC's peach backdrop. A tall tab puts the panel over the box. A tap on a
  * Pokémon opens its summary (like PARTY's); the arrows, a swipe or the name (a pick-list) change the box. With the
@@ -596,9 +597,10 @@ private const val SWAP_BURST_ARM = 0xFF4A83B4
 
 /**
  * The game's PKMN DATA panel: a dark grey frame, its title in gold, [mon]'s picture in the blue checked well, then its
- * nickname, species, level + gender and held item in white on the panel's lilac grey. [wide]: the well left of the
+ * nickname, species, level + gender + Pokédex number and held item in white on the panel's lilac grey. [wide]: the well left of the
  * lines (a short panel over the box).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MonPanel(
     mon: MonView?, dex: PokedexTables?, m: GbaTextMetrics, modifier: Modifier, wide: Boolean,
@@ -624,15 +626,20 @@ private fun MonPanel(
             }
         }
     }
+    val dexNumber = rememberDexNumber(mon, dex)
     val text = PcColors.ink(PcColors.PANEL_TEXT, night)
     val shadow = PcColors.inkShadow(PcColors.PANEL_SHADOW, night)
     val lines = @Composable {
         if (mon != null) GbaText(mon.shownName, text, shadow, m)
         if (mon != null && !mon.isEgg) {
             GbaText("/" + mon.name, text, shadow, small)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 4)) {
-                GbaText(tr("Lv{0}", mon.level), text, shadow, m)
-                GenderMark(mon.genderSymbol, m)
+            // The Pokédex number at the level line's end, or under it where they don't both fit (a narrow panel, Lv100).
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.align(Alignment.CenterVertically).padding(end = u * 4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 4)) {
+                    GbaText(tr("Lv{0}", mon.level), text, shadow, m)
+                    GenderMark(mon.genderSymbol, m)
+                }
+                if (dexNumber != null) GbaText("#$dexNumber", text, shadow, small, Modifier.align(Alignment.CenterVertically))
             }
             if (mon.heldItemId != 0) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
