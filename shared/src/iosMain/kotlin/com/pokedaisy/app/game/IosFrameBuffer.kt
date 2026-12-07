@@ -3,6 +3,7 @@
 package com.pokedaisy.app.game
 
 import com.pokedaisy.app.WideCamera
+import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.COpaquePointer
@@ -63,9 +64,11 @@ class IosFrameBuffer {
     private var hasReadyCpu = false
     private var hasPresentCpu = false
     private var generation = 0L
-    private var fallbackCpuPixels = ByteArray(0)
+    private var fallbackWritePixels = ByteArray(0)
+    private var fallbackReadyPixels = ByteArray(0)
     private var fallbackCpuW = 0
     private var fallbackCpuH = 0
+    private val cpuSnapshotRequested = atomic(true)
 
     /** Emu thread: copies [texelW] x [texelH] RGBA pixels into the private write slot, then swaps into ready. */
     fun publishCpuFrame(
@@ -197,17 +200,24 @@ class IosFrameBuffer {
         return true
     }
 
-    /** Emu thread: records a 1x CPU RGBA8888 copy alongside an external GPU texture (for [DsShotBackdrop]). */
+    /**
+     * Emu thread: records a 1x CPU RGBA8888 copy alongside an external GPU texture (for [DsShotBackdrop])
+     * only when a consumer has requested a fresh snapshot, keeping [memcpy] outside [lock].
+     */
     fun recordCpuSnapshot(src: COpaquePointer, width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
+        if (!cpuSnapshotRequested.compareAndSet(true, false)) return
         val byteCount = width.toLong() * height.toLong() * 4L
         if (byteCount <= 0L || byteCount > Int.MAX_VALUE) return
         val bytes = byteCount.toInt()
+        if (fallbackWritePixels.size < bytes) fallbackWritePixels = ByteArray(bytes)
+        fallbackWritePixels.usePinned { pinned ->
+            memcpy(pinned.addressOf(0), src, bytes.toULong())
+        }
         synchronized(lock) {
-            if (fallbackCpuPixels.size < bytes) fallbackCpuPixels = ByteArray(bytes)
-            fallbackCpuPixels.usePinned { pinned ->
-                memcpy(pinned.addressOf(0), src, bytes.toULong())
-            }
+            val prev = fallbackReadyPixels
+            fallbackReadyPixels = fallbackWritePixels
+            fallbackWritePixels = prev
             fallbackCpuW = width
             fallbackCpuH = height
         }
@@ -217,28 +227,31 @@ class IosFrameBuffer {
      * Thread-safe copy of the most recently staged (or presented) CPU RGBA8888 frame.
      * Used by iOS [IosDsShots] for `DsShotBackdrop` without requiring Android's `PixelCopy`.
      */
-    fun snapshotLatestCpuFrame(): CpuFrameSnapshot? = synchronized(lock) {
-        val slot = when {
-            dirty && hasReadyCpu && readySlot.externalTexture == null -> readySlot
-            hasPresentCpu && presentSlot.externalTexture == null -> presentSlot
-            hasReadyCpu && readySlot.externalTexture == null -> readySlot
-            else -> null
-        }
-        if (slot != null) {
-            val w = slot.texelW
-            val h = slot.texelH
-            val byteCount = w.toLong() * h.toLong() * 4L
-            if (w > 0 && h > 0 && byteCount > 0L && byteCount <= slot.pixels.size.toLong()) {
-                return@synchronized CpuFrameSnapshot(slot.pixels.copyOf(byteCount.toInt()), w, h)
+    fun snapshotLatestCpuFrame(): CpuFrameSnapshot? {
+        cpuSnapshotRequested.value = true
+        return synchronized(lock) {
+            val slot = when {
+                dirty && hasReadyCpu && readySlot.externalTexture == null -> readySlot
+                hasPresentCpu && presentSlot.externalTexture == null -> presentSlot
+                hasReadyCpu && readySlot.externalTexture == null -> readySlot
+                else -> null
             }
+            if (slot != null) {
+                val w = slot.texelW
+                val h = slot.texelH
+                val byteCount = w.toLong() * h.toLong() * 4L
+                if (w > 0 && h > 0 && byteCount > 0L && byteCount <= slot.pixels.size.toLong()) {
+                    return@synchronized CpuFrameSnapshot(slot.pixels.copyOf(byteCount.toInt()), w, h)
+                }
+            }
+            val fw = fallbackCpuW
+            val fh = fallbackCpuH
+            val fBytes = fw.toLong() * fh.toLong() * 4L
+            if (fw > 0 && fh > 0 && fBytes > 0L && fBytes <= fallbackReadyPixels.size.toLong()) {
+                return@synchronized CpuFrameSnapshot(fallbackReadyPixels.copyOf(fBytes.toInt()), fw, fh)
+            }
+            null
         }
-        val fw = fallbackCpuW
-        val fh = fallbackCpuH
-        val fBytes = fw.toLong() * fh.toLong() * 4L
-        if (fw > 0 && fh > 0 && fBytes > 0L && fBytes <= fallbackCpuPixels.size.toLong()) {
-            return@synchronized CpuFrameSnapshot(fallbackCpuPixels.copyOf(fBytes.toInt()), fw, fh)
-        }
-        null
     }
 
     /**
@@ -290,12 +303,14 @@ class IosFrameBuffer {
 
     /** Drops any unpresented frame and CPU snapshot (emu thread before teardown, or after the emu thread has joined). */
     fun clearReady() {
+        cpuSnapshotRequested.value = true
         val (r1, r2) = synchronized(lock) {
             dirty = false
             hasReadyCpu = false
             fallbackCpuW = 0
             fallbackCpuH = 0
-            fallbackCpuPixels = ByteArray(0)
+            fallbackReadyPixels = ByteArray(0)
+            fallbackWritePixels = ByteArray(0)
             readySlot.resetMetadata() to writeSlot.resetMetadata()
         }
         r1?.invoke()
