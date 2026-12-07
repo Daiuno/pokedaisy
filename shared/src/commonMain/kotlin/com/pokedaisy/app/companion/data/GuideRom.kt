@@ -251,6 +251,15 @@ val GUIDE_TABLES_SAPPHIRE = GUIDE_TABLES_RUBY.copy(
     mapGroups = 0x08308530L,
 )
 
+// Pokémon Royal Sapphire v1.7: retail Sapphire rev 1 edited in place, so its trainers, learnsets and map
+// groups are retail's tables at retail's addresses with their contents rewritten (NEXT BOSS and HERE read
+// the hack's own data through them, and its hand-written pages stay Sapphire's - Emerald Kaizo's way).
+// Only gWildMonHeaders moved, to 0x0859E840: all ten literal-pool sites that load it point there, and it
+// keeps retail's 20-byte header shape with 109 entries to retail's 97 (the towns and a few indoor maps
+// gained grass). Checked against the game's own encounter tables: map group 0 num 0 reads Petalburg City's
+// Lv5 grass and 0/1 Slateport City's Lv14, and 40 of its 61 grass maps match species for species.
+val GUIDE_TABLES_ROYAL_SAPPHIRE = GUIDE_TABLES_SAPPHIRE.copy(wildHeaders = 0x0859E840L)
+
 private const val TRAINER_PARTY_CUSTOM_MOVESET = 1
 private const val TRAINER_PARTY_HELD_ITEM = 2
 private const val WILD_SET_SIZE = 16 // four WildPokemonInfo pointers (+ expansion's hidden one, see below)

@@ -1130,7 +1130,12 @@ private fun fieldItemsByKind(kind: GameKind?, gameCode: String, revision: Int): 
     // where the game's own Fly map flies fine. So no classic FLY there: FLY goes over the map, which never warps.
     GameKind.EMERALD -> if (emeraldLegacy) FIELD_ITEMS_EMERALD_LEGACY.takeIf { gameCode == "BPEE" }
         else fieldItemsFor(gameCode, revision)?.let {
-            if (romGameCode == KAIZO_TEXT) it.copy(classicFly = false, flight = FLIGHT_EMERALD_KAIZO) else it
+            when {
+                romGameCode == KAIZO_TEXT -> it.copy(classicFly = false, flight = FLIGHT_EMERALD_KAIZO)
+                // Royal Sapphire: retail Sapphire's flight under a record of its own, its world flown headless.
+                activeNativeConfig === NATIVE_ROYAL_SAPPHIRE -> it.copy(flight = FLIGHT_ROYAL_SAPPHIRE)
+                else -> it
+            }
         }
     else -> null
 }

@@ -111,11 +111,24 @@ class QuickHatchTest {
     }
 
     @Test
-    fun offeredOnRetailEmeraldOnly() {
+    fun offeredOnRetailGen3() {
         assertEquals(EMERALD_DAYCARE_STEP_COUNTER, quickHatchCounterOff(GameKind.EMERALD, "BPEE", hack = false))
         assertEquals(EMERALD_DAYCARE_STEP_COUNTER, quickHatchCounterOff(GameKind.EMERALD, "BPEJ", hack = false))
-        assertNull(quickHatchCounterOff(GameKind.EMERALD, "AXVE", hack = false)) // Ruby runs as EMERALD
+        // Ruby / Sapphire run as EMERALD: their own SaveBlock1, every language but Japanese.
+        assertEquals(RUBY_SAPPHIRE_DAYCARE_STEP_COUNTER, quickHatchCounterOff(GameKind.EMERALD, "AXVE", hack = false))
+        assertEquals(RUBY_SAPPHIRE_DAYCARE_STEP_COUNTER, quickHatchCounterOff(GameKind.EMERALD, "AXPD", hack = false))
+        assertNull(quickHatchCounterOff(GameKind.EMERALD, "AXVJ", hack = false))
+        // Royal Sapphire: a hack, let in as an in-place one; no other hack is.
+        assertEquals(RUBY_SAPPHIRE_DAYCARE_STEP_COUNTER, quickHatchCounterOff(GameKind.EMERALD, "AXPE", hack = true, inPlace = true))
+        assertNull(quickHatchCounterOff(GameKind.EMERALD, "AXPE", hack = true))
         assertNull(quickHatchCounterOff(GameKind.EMERALD, "BPEE", hack = true)) // Legacy, Recharged
-        assertNull(quickHatchCounterOff(GameKind.FIRERED, "BPRE", hack = false))
+        assertNull(quickHatchCounterOff(GameKind.EMERALD, "BPEE", hack = true, inPlace = true))
+        // FireRed / LeafGreen (LeafGreen runs as FIRERED): every language but Japanese, no hack.
+        assertEquals(FIRERED_DAYCARE_STEP_COUNTER, quickHatchCounterOff(GameKind.FIRERED, "BPRE", hack = false))
+        assertEquals(FIRERED_DAYCARE_STEP_COUNTER, quickHatchCounterOff(GameKind.FIRERED, "BPGF", hack = false))
+        assertNull(quickHatchCounterOff(GameKind.FIRERED, "BPRJ", hack = false))
+        assertNull(quickHatchCounterOff(GameKind.FIRERED, "BPRE", hack = true)) // Ultra Violet, Rocket Edition ...
+        assertNull(quickHatchCounterOff(GameKind.FIRERED, "BPRE", hack = true, inPlace = true))
+        assertNull(quickHatchCounterOff(GameKind.UNBOUND, "BPRE", hack = false))
     }
 }

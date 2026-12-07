@@ -383,6 +383,14 @@ val FLIGHT_EMERALD_KAIZO: FlightFns by lazy {
     FLIGHT_EMERALD.copy()
 }
 
+// FREE FLIGHT for Royal Sapphire v1.7: retail Sapphire rev 1 edited in place, every address the flight uses retail's (its
+// map groups, bird template and code; its heal locations sit at retail's address with some Pokemon Center doors moved, and
+// its map headers changed weather / music / a few types: all read from the ROM as it runs). A record of its own so
+// flightAllowed can let it in by identity. Flown headless on the user's save.
+val FLIGHT_ROYAL_SAPPHIRE: FlightFns by lazy {
+    FLIGHT_SAPPHIRE.copy()
+}
+
 // Emerald Legacy 1.1.4: pokeemerald rebuilt from its own source, so every address moved: FLIGHT_EMERALD's mapped into it by
 // code (scripts/port_field_items.py's port_flight: functions by their bytes, RAM through the literal pools), checked against
 // FLY_EMERALD_LEGACY's (the same lock functions and gSaveBlock2Ptr). Its GetPlayerAvatarGraphicsIdByStateId returns a u16

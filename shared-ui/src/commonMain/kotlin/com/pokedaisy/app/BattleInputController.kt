@@ -460,7 +460,12 @@ class BattleInputController(
                 val slot = runCatching {
                     if (addrs.cursorSpriteCallback != 0L) spriteCursor(addrs)
                     else reader.readCoreMemory(addrs.partyMenu + PARTY_MENU_SLOT_ID, 1)[0].toInt()
-                }.getOrNull() ?: return endSwitchLocked("cursor unreadable")
+                }.getOrNull()
+                    // Ruby / Sapphire: the battle says PARTY_OPEN as soon as POKéMON is picked, but the cursor's sprite only
+                    // exists once the menu has faded in. Ended here, one tap left the game on its party screen and a second
+                    // was needed; it's waited for like a dropped press (gPartyMenu's slotId byte is always there).
+                    ?: return if (addrs.cursorSpriteCallback != 0L && switchFrames <= MENU_TIMEOUT_FRAMES) Unit
+                        else endSwitchLocked("cursor unreadable")
                 val want = slotOf(addrs, target) ?: return endSwitchLocked("mon not in the party")
                 // Steps the cursor really took (dropped presses don't count).
                 if (slot != switchLastSlot) {
@@ -1155,8 +1160,10 @@ fun battleSwitchAddrsFor(
         (romCode == "BPRE" && romRev == 0 || romCode == "BPGE" && (romRev == 0 || romRev == 1)) ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L)
     // Recharged Emerald runs as Emerald (BPEE) but is a rebuild with its own RAM: its config carries gPartyMenu (Emerald's
-    // list; headless on all three builds: a written POKéMON cell, DOWN, A, SHIFT sent party slot 1 in).
-    game == com.pokedaisy.app.companion.data.GameKind.EMERALD && com.pokedaisy.app.companion.data.runningEmeraldHack != null ->
+    // list; headless on all three builds: a written POKéMON cell, DOWN, A, SHIFT sent party slot 1 in). Only under Emerald's
+    // header: Royal Sapphire (AXPE) runs with a name overlay too, and its party menu is Ruby / Sapphire's, further down.
+    game == com.pokedaisy.app.companion.data.GameKind.EMERALD && com.pokedaisy.app.companion.data.runningEmeraldHack != null &&
+        romCode?.startsWith("BPE") == true ->
         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
     // Japanese Emerald: its own RAM (NATIVE_EMERALD_JA).
     game == com.pokedaisy.app.companion.data.GameKind.EMERALD && romCode == "BPEJ" ->
@@ -1295,7 +1302,12 @@ fun battleSwitchAddrsFor(
     // gPlayerParty in battle order while the menu is up, as FireRed's. SpriteCallbackDummy is 0x08001210 in the English builds,
     // 0x08001344 in the German ones (pokeruby's symbols) and at German's place (a `bx lr`) in French / Italian / Spanish.
     // Headless on English Ruby rev 1 (2026-11-18): POKéMON, DOWN, A, SHIFT sent slot 1 in, and again from the battle order.
-    game == com.pokedaisy.app.companion.data.GameKind.EMERALD && telemetry.retailRom() && romCode != null &&
+    // Royal Sapphire is retail Sapphire rev 1 edited in place, so SpriteCallbackDummy and the party menu's code are
+    // retail's byte for byte and the same addresses hold (checked headless on its own save: POKéMON, DOWN, A, SHIFT
+    // sent slot 1 in). It isn't `retailRom`, so it is named here.
+    game == com.pokedaisy.app.companion.data.GameKind.EMERALD && romCode != null &&
+        (telemetry.retailRom() ||
+            com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_ROYAL_SAPPHIRE) &&
         (romCode.startsWith("AXV") || romCode.startsWith("AXP")) && romCode[3] != 'J' ->
         com.pokedaisy.app.companion.data.activeNativeConfig?.playerParty?.let { party ->
             BattleInputController.SwitchAddrs(party = party, cursorSpriteCallback = if (romCode[3] == 'E') 0x08001211L else 0x08001345L,

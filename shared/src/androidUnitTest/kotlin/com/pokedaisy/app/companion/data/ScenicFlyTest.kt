@@ -387,6 +387,16 @@ class ScenicFlyTest {
         assertTrue("$reached", reached.size >= 10)
     }
 
+    @Test
+    fun royalSapphireFliesHoenn() {
+        // The user's save stands in Slateport City (map 0.1) at 20,20. Retail Sapphire's flight over its edited world: its
+        // own heal spots (some Pokemon Center doors moved) and map headers, read from the ROM.
+        val read = hack("Pokemon Royal Sapphire (v1.7).gba")
+        assumeTrue(read != null)
+        val reached = flies(FLIGHT_ROYAL_SAPPHIRE, FLY_SAPPHIRE, read!!, ScenicFly.MapId(0, 1), 20, 20, EM_TOWNS)
+        assertTrue("$reached", reached.size >= 10)
+    }
+
     private val SOULGOLD_FLIGHTS = listOf(
         "Pokemon SoulGold (v1.1.4).gba" to FLIGHT_SOULGOLD,
         "Pokemon SoulGold (v1.2).gba" to FLIGHT_SOULGOLD_V1_2,

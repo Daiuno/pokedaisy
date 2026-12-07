@@ -1503,8 +1503,10 @@ private fun repelIconItem() = if (com.pokedaisy.app.companion.data.activeGame.is
 private fun BallCount(item: ItemView, m: GbaTextMetrics, text: GbaTextMetrics) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         // The Game Boy games have no item icons: Gold / Silver / Crystal give each kind its ball as the battle throws it (Gen2Art),
-        // Red / Blue / Yellow their thrown ball in Crystal's colours (Gen1Art), the others a drawn ball in the icon's place.
-        val thrown = if (item.iconAsset == null) (com.pokedaisy.app.companion.data.Gen2Art.ballAsset(item.itemId) ?: com.pokedaisy.app.companion.data.Gen1Art.ballAsset(item.itemId)) else null
+        // Red / Blue / Yellow their thrown ball in Crystal's colours (Gen1Art), Ruby / Sapphire (no item icons either) the
+        // battle's ball sprites from their ROM (Gen3BallArt), the others a drawn ball in the icon's place.
+        val thrown = if (item.iconAsset == null) (com.pokedaisy.app.companion.data.Gen2Art.ballAsset(item.itemId) ?: com.pokedaisy.app.companion.data.Gen1Art.ballAsset(item.itemId)
+            ?: com.pokedaisy.app.companion.data.Gen3BallArt.ballAsset(item.itemId)) else null
         val gen = rememberArtGeneration()
         // Read off the disk once, not in composition.
         val thrownArt by androidx.compose.runtime.produceState(thrown?.let { GameArt.peek(it) }, thrown, gen) {

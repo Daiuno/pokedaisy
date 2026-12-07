@@ -61,7 +61,7 @@ A pin never changes your game file or your save. While you play, it changes whic
 
 `PIN` is greyed out during a battle, and while the [Nuzlocke](nuzlocke.md) tracker is on (a picked first encounter isn't a fair one), and turning the tracker on takes a pin off; a line under the first list with `PIN` buttons says why. Achievements pause while a pin is on and until the battle with the pinned Pokémon is over, the same way they do for cheats. To hide every `PIN`, turn `WILD PIN` off in the companion's SETTINGS, under GAMEPLAY.
 
-It works in the English FireRed (Rev 1), LeafGreen and Emerald, randomized ones too, and in Monomyth 1.0 and 1.1.
+It works in the English FireRed (Rev 1), LeafGreen, Emerald, Ruby and Sapphire (Rev 1 and 2), randomized FireRed, LeafGreen and Emerald too, and in Royal Sapphire and Monomyth 1.0 and 1.1.
 
 ## NEXT BOSS: the next gym leader
 

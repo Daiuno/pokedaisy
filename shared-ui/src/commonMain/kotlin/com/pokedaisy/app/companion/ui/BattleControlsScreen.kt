@@ -553,8 +553,9 @@ private fun LastBallButton(ball: com.pokedaisy.app.companion.data.ItemView, enab
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val h = maxHeight
-            // The game's own icon from the ROM; a drawn ball where there's none (no ROM art read).
-            if (ball.iconAsset != null) ItemIcon(ball.iconAsset, size = h * 0.62f, modifier = Modifier.align(Alignment.Center), centerArt = true)
+            // The game's own icon from the ROM (Ruby / Sapphire: the battle's ball sprite); a drawn ball where there's none.
+            val icon = ball.iconAsset ?: com.pokedaisy.app.companion.data.Gen3BallArt.ballAsset(ball.itemId)
+            if (icon != null) ItemIcon(icon, size = h * 0.62f, modifier = Modifier.align(Alignment.Center), centerArt = true)
             else Box(Modifier.align(Alignment.Center)) { PokeballDot(alive = true, dotSize = h * 0.5f) }
             Box(Modifier.align(Alignment.BottomEnd).padding(end = 2.dp)) {
                 ButtonLabel("${ball.quantity}", (h.value * 0.32f).sp, outlined = true)

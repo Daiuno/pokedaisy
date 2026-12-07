@@ -144,7 +144,8 @@ fun flightCodeMatches(f: FlightFns, read: (addr: Long, len: Int) -> ByteArray): 
  */
 fun flightAllowed(kind: GameKind?, retail: Boolean, flight: FlightFns? = null): Boolean = when (kind) {
     GameKind.FIRERED -> retail || FIRERED_HACK_FLIGHTS.any { it === flight }
-    GameKind.EMERALD -> retail || flight === FLIGHT_EMERALD_LEGACY || flight === FLIGHT_EMERALD_KAIZO
+    GameKind.EMERALD -> retail || flight === FLIGHT_EMERALD_LEGACY || flight === FLIGHT_EMERALD_KAIZO ||
+        flight === FLIGHT_ROYAL_SAPPHIRE
     // Known by their hash, their worlds flown headless.
     GameKind.RADICAL_RED, GameKind.UNBOUND, GameKind.GLAZED, GameKind.ORANGE_ISLANDS, GameKind.ODYSSEY, GameKind.GAIA,
     GameKind.AMETHYST, GameKind.SWORD_SHIELD, GameKind.GS_CHRONICLES, GameKind.IMPERIUM, GameKind.LAZARUS, GameKind.HEART_AND_SOUL, GameKind.EMERALD_SEAGLASS, GameKind.TMT2, GameKind.ROWE, GameKind.MARIOMON, GameKind.QUETZAL,

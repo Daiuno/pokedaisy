@@ -31,6 +31,8 @@ class RomItemTextTest {
         Case("Pokemon - Ruby Version (USA, Europe) (Rev 1).gba", GameKind.EMERALD, NATIVE_RUBY,
             mapOf(10 to "more turns are taken", 349 to "")),
         Case("Pokemon - Sapphire Version (USA, Europe) (Rev 2).gba", GameKind.EMERALD, NATIVE_SAPPHIRE, mapOf(13 to "20 points")),
+        // Royal Sapphire: retail Sapphire's gItems rewritten in place, at retail's address.
+        Case("Pokemon Royal Sapphire (v1.7).gba", GameKind.EMERALD, NATIVE_ROYAL_SAPPHIRE, mapOf(13 to "20 points")),
         // With no config (a table that isn't where its config says): gItems is found by its shape.
         Case("Pokemon - FireRed Version (USA, Europe) (Rev 1).gba", GameKind.FIRERED, null, mapOf(13 to "20 points", 289 to "executed last")),
         Case("Pokemon - Emerald Version (USA, Europe).gba", GameKind.EMERALD, null, mapOf(13 to "20 points")),

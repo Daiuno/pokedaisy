@@ -26,6 +26,9 @@ private val BY_TYPE = setOf(
     GameKind.YELLOW, GameKind.RED, GameKind.BLUE, GameKind.GREEN_JP, GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.GOLD, GameKind.SILVER,
 )
 
+/** The running Gen 3 hack's own gBattleMoves, where it carries one ([HackText.moveStats]). */
+private val hackMoveStats: List<MoveStats>? get() = runningEmeraldHack?.moveStats ?: runningFireRedHack?.moveStats
+
 /** [mv]'s category, null where the game's rule isn't known. Gen 4 and 5 keep one on each move ([dsSpecialMoves],
  * [dsStatusMoves]); before that it went by the move's type. */
 /** A game whose session reads its moves whole from the cart (a 3DS game): each move's category and facts by id, set
@@ -68,7 +71,7 @@ fun moveKind(mv: MoveView): MoveKind? = when {
     }
     // A pokeemerald-expansion game: each move's own category, from the ROM's move table (MoveSplit).
     MoveSplit.categories != null -> MoveSplit.kind(mv.id)
-    !movesAreVanilla && activeGame !in BY_TYPE -> null
+    !movesAreVanilla && hackMoveStats == null && activeGame !in BY_TYPE -> null
     mv.power == 0 -> MoveKind.STATUS
     mv.type in PHYSICAL_TYPES -> MoveKind.PHYSICAL
     else -> MoveKind.SPECIAL
@@ -76,7 +79,13 @@ fun moveKind(mv: MoveView): MoveKind? = when {
 
 /** [id]'s [MoveStats]; null where the running game's moves aren't the original games'. A randomized retail ROM's
  * ([runningRandomized]) are its own, read from it; a retail DS cart's come from its own move records ([DsMoveStats]). */
-fun moveStats(id: Int): MoveStats? = if (activeGame.isN3ds) ownMoveFacts?.stats?.invoke(id) else if (activeGame.isDsGame) DsMoveStats.stats(id) else if (!movesAreVanilla) null
+fun moveStats(id: Int): MoveStats? = if (activeGame.isN3ds) ownMoveFacts?.stats?.invoke(id)
+    else if (activeGame.isDsGame) DsMoveStats.stats(id)
+    // A Gen 3 hack that read its own gBattleMoves out of its ROM ([HackText.moveStats], e.g. Royal Sapphire): its
+    // table stands in for retail's, as a randomized cart's does. Its moves aren't vanilla, so the check below would
+    // otherwise drop it and the advice, the categories and the damage ranges would all go quiet.
+    else hackMoveStats?.let { it.getOrNull(id)?.takeIf { id > 0 } }
+    ?: if (!movesAreVanilla) null
     else runningRandomized?.moveStats?.let { it.getOrNull(id)?.takeIf { id > 0 } }
     // Emerald Legacy rebalanced ~130 moves (accuracy, PP, a few effects): its own table, read from its ROM.
     ?: (if (emeraldLegacy) moveStatsEmeraldLegacy else vanillaMoveStats).getOrNull(id)?.takeIf { id > 0 }

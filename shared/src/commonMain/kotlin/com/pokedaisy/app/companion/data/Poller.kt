@@ -682,8 +682,21 @@ class TelemetrySampler {
             val rev = runCatching { reader.readCoreMemory(0x080000BCL, 1)[0].toInt() and 0xFF }.getOrDefault(-1)
             val cfg = otherRetailConfig(code, rev)
             kind = if (code.startsWith("BPR") || code.startsWith("BPG")) GameKind.FIRERED else GameKind.EMERALD
+            // A Ruby / Sapphire hack edited in place keeps retail's header but outgrows retail's 16 MB, so it is
+            // looked up by its hash before the size turns it away (Royal Sapphire). Only such a ROM is hashed here:
+            // a retail-sized one goes down the retail path below, which hashes it itself.
+            val inPlace = if (size > 0x1000000L) {
+                rubySapphireHackConfig(runCatching { romHash(reader, size) }.getOrNull())
+            } else null
             when {
-                size > 0x1000000L -> unsupportedRom(reader, code, size, null,
+                inPlace != null -> {
+                    // Its RAM, save and battle code are retail's, so the battle cursors and the POKéMON switch go
+                    // out as for a hash-matched hack (`ramVerified`), and its PC storage stays (every box record's
+                    // checksum held on the user's save). `shinyBelow` is its own, raised threshold.
+                    nativeCfg = withCheckedTables(reader, inPlace)
+                    ramVerified = true
+                }
+                size > 0x1000000L -> unsupportedRom(reader, code, size, romSha1,
                     "unrecognized $code-based ROM hack (${size / (1024 * 1024)} MB) - no known RAM addresses for this build")
                 cfg == null -> unsupportedRom(reader, code, size, null, "${gameLabel(code)} revision $rev isn't supported yet")
                 else -> {
@@ -1470,9 +1483,24 @@ class TelemetrySampler {
         private const val EMERALD_MWISBEST_V1_0_CRC = 0x67c39b5a
         private const val EMERALD_RETAIL_CRC = 0x1f1c08fb
 
+        // Royal Sapphire v1.7's CRC32 and retail Sapphire rev 1's. The hack edits retail in place and leaves every
+        // table WIDE's row names untouched (gMapGroups and the four object / palette tables are byte for byte
+        // retail's), so EXPAND and the field reads look it up by retail's row ([retailTablesCrc]). Checked headless
+        // with `wideon 22 bafedae5` + `widecheck`: a walk round Slateport City with BG0 off is exact on 1,677 of
+        // 1,723 map frames, and the 46 that miss are one door's opening animation - the leftover
+        // docs/DEVELOPMENT.md's sweep already records for retail. A scripted wild battle (`layers 0x18`) is exact on
+        // all 900 frames, and 600 standing still on all 600.
+        private const val ROYAL_SAPPHIRE_V1_7_CRC = 0xfde50ad2.toInt()
+        private const val SAPPHIRE_REV1_RETAIL_CRC = 0xbafedae5.toInt()
+
         /** Retail's CRC32 for a ROM that is retail with a patch leaving its code, RAM, maps and sprites alone
-         * ([EMERALD_MWISBEST_V1_0_SHA1]), else null - for [com.pokedaisy.app.WideScreen.tablesCrc]. */
-        fun retailTablesCrc(crc: Int): Int? = if (crc == EMERALD_MWISBEST_V1_0_CRC) EMERALD_RETAIL_CRC else null
+         * ([EMERALD_MWISBEST_V1_0_SHA1], [ROYAL_SAPPHIRE_V1_7_SHA1]), else null - for
+         * [com.pokedaisy.app.WideScreen.tablesCrc]. */
+        fun retailTablesCrc(crc: Int): Int? = when (crc) {
+            EMERALD_MWISBEST_V1_0_CRC -> EMERALD_RETAIL_CRC
+            ROYAL_SAPPHIRE_V1_7_CRC -> SAPPHIRE_REV1_RETAIL_CRC
+            else -> null
+        }
         // Pokémon Emerald Legacy v1.1.4 (BPEE, 16 MB) - its source at tag V1.1.4 built with agbcc is this file byte for byte.
         const val EMERALD_LEGACY_V1_1_4_SHA1 = "cbd71af65ee3dcd53280a6a12014bfb11e8f626a"
         // Pokémon Glazed 9.2.0 (BPEE, 32 MB) - host-side masked hash (GPIO bytes zero).
@@ -1567,6 +1595,24 @@ class TelemetrySampler {
         const val LETS_GO_PIKACHU_TRANSLATION_ONLY_UNVERSIONED_SHA1 = "11f6ee3890a0aaeb95903471ec73413c846e86fc"
         const val LETS_GO_EEVEE_UNVERSIONED_SHA1 = "4a41d539cbf6108cfe3344db5ba997fc5660d77d"
         const val LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1 = "5b6146adec1a30f88c565e8f555ab7a578825598"
+
+        // Pokémon Royal Sapphire v1.7: retail Sapphire rev 1 edited in place, padded out to 32 MB, under retail's
+        // own header (AXPE rev 1). The first Ruby / Sapphire hack, so it comes in through OTHER_RETAIL_CODES rather
+        // than the BPRE / BPEE hash checks (gamedata/gen3/hacks/royal_sapphire.toml).
+        const val ROYAL_SAPPHIRE_V1_7_SHA1 = "c4e74c4adbf161bc1f8584298f0030fe5fa81f1d"
+
+        /** The config of a Ruby / Sapphire hack edited in place that runs on retail's RAM (Royal Sapphire), or null.
+         * Its ROM is bigger than retail's, so [detect] and [RomSupportClassifier] ask this before turning a
+         * [OTHER_RETAIL_CODES] ROM away for its size.
+         *
+         * One hash each: mGBA gives an AXPE cart an RTC, whose GPIO registers read as zero at 0xC4-0xC9 in place of
+         * the cart's bytes, but retail Sapphire and Royal Sapphire both already hold zeros there, so the Poller's
+         * hash of the bus is the file's (checked). A hack that doesn't would need its RTC hash too, as PMD Red does
+         * ([PmdReader.SHA1_RTC]). */
+        fun rubySapphireHackConfig(hash: String?): NativeConfig? = when (hash) {
+            ROYAL_SAPPHIRE_V1_7_SHA1 -> NATIVE_ROYAL_SAPPHIRE
+            else -> null
+        }
 
         /** The config of a FireRed 1.0 hack edited in place that runs as FireRed (Rocket Edition, Ash Gray, Ghost Grey,
          * Let's Go Pikachu / Eevee), or null. */
@@ -1899,7 +1945,7 @@ class TelemetrySampler {
             EpsilonEmerald.V1_0_0_SHA1, EpsilonEmerald.V1_0_3_SHA1, EpsilonEmerald.V1_0_4_SHA1, EpsilonEmerald.V1_0_5_SHA1,
             MARIOMON_V1_2_1_SHA1, MARIOMON_V1_2_2_SHA1, MARIOMON_V1_3_SHA1, MARIOMON_V1_5_1_Anniversary_SHA1,
             MARIOMON_V1_5_2_Anniversary_SHA1, PISCES_V1_5_4_SHA1, PLATINUM_EMERALD_V0_52_1_SHA1,
-            GS_CHRONICLES_V2_7_6_SHA1,
+            GS_CHRONICLES_V2_7_6_SHA1, ROYAL_SAPPHIRE_V1_7_SHA1,
         )
     }
 }

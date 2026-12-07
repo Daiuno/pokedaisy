@@ -138,6 +138,10 @@ fun flashCandidatesFor(kind: GameKind?, gameCode: String, revision: Int, rebuild
     // Hasep: its own table's addresses (Hasep.kt), the ROM read where the activity reads it.
     kind == GameKind.HEART_AND_SOUL && runningHasep != null ->
         listOf(hasepFlash(runningHasep!!) { a, n -> InProcessReader.readCoreMemory(a, n) })
+    // A Ruby / Sapphire hack edited in place (Royal Sapphire) counts as a rebuild here because it carries its own text,
+    // but its code is retail's: retail's table is the candidate and its CRCs decide, as for the bag's TMs.
+    rebuild && (gameCode == "AXVE" || gameCode == "AXPE") ->
+        listOfNotNull(flashFnsFor(kind, gameCode, revision, hack = false))
     rebuild -> if (kind == GameKind.EMERALD && gameCode == "BPEE")
         listOf(FLASH_RECHARGED_EMERALD_V2_2_5, FLASH_RECHARGED_EMERALD_V2_2_8, FLASH_RECHARGED_EMERALD_REBALANCED_V2_2_8) else emptyList()
     kind == GameKind.SOULGOLD -> if (gameCode == "BPEE") listOf(

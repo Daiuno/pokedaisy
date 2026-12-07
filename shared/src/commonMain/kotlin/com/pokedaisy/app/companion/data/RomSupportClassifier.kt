@@ -73,7 +73,13 @@ object RomSupportClassifier {
         }
         val code = reader.gameCode() ?: return false
         if (code in TelemetrySampler.OTHER_RETAIL_CODES) {
-            return size <= 0x1000000L && TelemetrySampler.otherRetailConfig(code, reader.revision() ?: -1) != null
+            // A Ruby / Sapphire hack edited in place keeps retail's header and outgrows retail's 16 MB (Royal
+            // Sapphire), so its hash is asked before the size turns it away - the Poller's detect() does the same.
+            if (size > 0x1000000L) {
+                return TelemetrySampler.rubySapphireHackConfig(reader.sha1()) != null &&
+                    BlockedGames.forSha1(reader.sha1()) == null
+            }
+            return TelemetrySampler.otherRetailConfig(code, reader.revision() ?: -1) != null
         }
         if (code in TelemetrySampler.HACK_GAME_CODES) {
             return reader.sha1().let { it in TelemetrySampler.SUPPORTED_HACK_SHA1S && BlockedGames.forSha1(it) == null }

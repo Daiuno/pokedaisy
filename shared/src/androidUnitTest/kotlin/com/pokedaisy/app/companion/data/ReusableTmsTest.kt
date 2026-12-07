@@ -30,6 +30,7 @@ class ReusableTmsTest {
         "Pokemon FireRed Rocket Edition.gba" to 3,
         "Pokemon Ultra Violet (v1.22).gba" to 3,
         "Pokemon Celia's Stupid Romhack (v1.1.4).gba" to 3,
+        "Pokemon Royal Sapphire (v1.7).gba" to 1,
         // One of FireRed's three left: none, it would still use TMs up elsewhere.
         "Pokemon Ash Gray (v4.5.3).gba" to 0,
         "Pokemon Ghost Grey (v1.0.4).gba" to 0,

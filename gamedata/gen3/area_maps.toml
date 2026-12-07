@@ -1423,6 +1423,17 @@ metatileMask = 0x3FF
 hiddenFlagBase = 1000
 hiddenIdWide = false
 
+[rom.fde50ad2]
+name = "Pokemon Royal Sapphire (v1.7).gba"
+mapGroups = 0x08308530
+mapGroupSizes = [54, 5, 5, 6, 7, 7, 8, 7, 7, 13, 8, 17, 10, 24, 13, 13, 14, 2, 2, 2, 3, 1, 1, 1, 86, 44, 12, 2, 1, 13, 1, 1, 3, 1]
+primaryTiles = 512
+primaryMetatiles = 512
+primaryPalettes = 6
+floorNumOff = -1
+metatileSize = 16
+metatileMask = 0x3FF
+
 [rom.ba7394a6]
 name = "Pokemon SoulGold (v1.1.4).gba"
 mapGroups = 0x09587364

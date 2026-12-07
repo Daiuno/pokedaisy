@@ -232,6 +232,8 @@ val AREA_MAP_TABLES: Map<Long, AreaMapTables> by lazy {
         0x795b5af9L to AreaMapTables(0x083526A8L, 0x0L, listOf(122, 127, 60, 127, 13, 6, 8, 10, 6, 8, 20, 12, 8, 2, 15, 4, 2, 2, 2, 1, 2, 2, 2, 3, 2, 3, 2, 1, 6, 1, 1, 7, 5, 5, 8, 9, 5, 5, 1, 1, 1, 2, 1), 640, 640, 7, 26, 16, 0x3FF, hiddenFlagBase = 1000),
         // Pokemon Rhythm (v1.6.0).gba
         0x09dacb65L to AreaMapTables(0x083526A8L, 0x0L, listOf(123, 127, 60, 127, 13, 6, 8, 10, 6, 8, 20, 12, 8, 2, 15, 4, 2, 2, 2, 1, 2, 2, 2, 3, 2, 3, 2, 1, 6, 1, 1, 7, 5, 5, 8, 9, 5, 5, 1, 1, 1, 2, 1), 640, 640, 7, 26, 16, 0x3FF, hiddenFlagBase = 1000),
+        // Pokemon Royal Sapphire (v1.7).gba
+        0xfde50ad2L to AreaMapTables(0x08308530L, 0x0L, listOf(54, 5, 5, 6, 7, 7, 8, 7, 7, 13, 8, 17, 10, 24, 13, 13, 14, 2, 2, 2, 3, 1, 1, 1, 86, 44, 12, 2, 1, 13, 1, 1, 3, 1), 512, 512, 6, -1, 16, 0x3FF),
         // Pokemon SoulGold (v1.1.4).gba
         0xba7394a6L to AreaMapTables(0x09587364L, 0x0L, listOf(67, 6, 9, 6, 6, 36, 11, 14, 6, 6, 6, 5, 5, 7, 6, 9, 7, 18, 10, 12, 1, 9, 85, 69, 120, 46, 1, 0, 34), 640, 1024, 6, -1, 24, 0x7FF, mapSecWide = true, hiddenFlagBase = 500, hiddenIdWide = true),
         // Pokemon SoulGold (v1.2) (Alt 1).gba

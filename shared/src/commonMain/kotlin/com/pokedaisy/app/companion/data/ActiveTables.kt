@@ -368,6 +368,7 @@ val speciesTablesRandomized: Boolean get() = gameRandomized || ownRandomizedGuid
 
 /** The Emerald hack [cfg] is, or null. */
 fun emeraldHackFor(cfg: NativeConfig?): HackText? = when {
+    cfg === NATIVE_ROYAL_SAPPHIRE -> hackTextRoyalSapphire
     cfg === NATIVE_RECHARGED_EMERALD_V2_2_5 || cfg === NATIVE_RECHARGED_EMERALD_V2_2_8 -> hackTextRechargedEmerald
     cfg === NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8 -> hackTextRechargedEmeraldRebalanced
     cfg === NATIVE_EPSILON_EMERALD || cfg === NATIVE_EPSILON_EMERALD_V1_0_3 -> hackTextEpsilonEmerald
@@ -1030,6 +1031,11 @@ val activeItemSpriteDir: String? get() = when {
     dp -> NdsArt.DIAMOND_ITEMS
     platinum -> NdsArt.PLATINUM_ITEMS
     crystal -> null   // nor has Gen 2
+    // Nor did Ruby / Sapphire: their bag lists names and counts with no pictures at all (checked against the game's
+    // own bag screen), and no config of theirs carries an item icon table. Naming "items/<id>.png" anyway made every
+    // item claim a picture that can never arrive, and the screens that fall back on a null asset - the HUD's LAST
+    // BALL and its ball counts, the bag panel's list mode - kept their icon layout and drew blanks instead.
+    activeNativeConfig?.itemIconTable == 0L -> null
     else -> "items"
 }
 
