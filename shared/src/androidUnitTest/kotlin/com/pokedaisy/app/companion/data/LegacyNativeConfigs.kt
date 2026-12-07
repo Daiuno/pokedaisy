@@ -568,6 +568,8 @@ val LEGACY_NATIVE_SAPPHIRE = LEGACY_NATIVE_RUBY.copy(
 // Types use newer expansion ids (Fire = 11), so HnS has its own tables
 // (*Hns.kt, scripts/gen_expansion_tables.py). Touch battle input: not derived.
 val LEGACY_NATIVE_HEART_AND_SOUL = LEGACY_NATIVE_EMERALD.copy(
+    shinyBelow = 8,
+    partyMonLayout = HNS_PARTY_MON,
     movesInfoBase = 0x087B5C68L,
     movesInfoStride = 0x44,
     // gItemsInfo: 0x2C-byte entries, the description pointer 8 bytes before the name's.

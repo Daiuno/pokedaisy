@@ -162,8 +162,12 @@ object HmFree {
     }
 
     /** What [locateNewer] found: the script command table, its command 0x7C, the "knows this move" routine both tests
-     * call, and where each test's branch is. */
-    class Newer(val table: Long, val command: Long, val monKnowsMove: Long, val check: Long, val surf: Long, val patch: Patch)
+     * call, and where each test's branch is; [more]: the same test in the table's other commands of that shape (Heart and
+     * Soul's own `checkpartymove`, command 0xF6, beside the expansion's `checkfieldmove`). */
+    class Newer(
+        val table: Long, val command: Long, val monKnowsMove: Long, val check: Long, val surf: Long, val patch: Patch,
+        val more: List<Long> = emptyList(),
+    )
 
     private val newerCache = HashMap<String, Newer?>()
 
@@ -215,7 +219,16 @@ object HmFree {
      * the "knows it" way whatever the answer ([always]): the command answers the first Pokémon that isn't an egg (also
      * when a later one knows the move: the cut-in shows the first), and the A press on water needs no Surf.
      *
-     * A hack that asks for the HM in the bag, or for a Pokémon that could learn the move, has other tests: nothing found.
+     * Nothing found that way, it reads more loosely: each command runs to the next one in the table's whole run (one
+     * added past vanilla's may sit right after it). A hack whose command, after nobody knew the move, also takes a Pokémon that could learn it (Heart and
+     * Soul, while the HM is in the bag) tests two routines there, both also asked about Surf: the one tested first is the
+     * "knows it" loop, which runs before any rule of the hack's, so that's the one. Any other command of the table with the
+     * same single test after its one "nobody" answer is the same check under another name (Heart and Soul's
+     * `checkpartymove`, 0xF6, which its Cut, Rock Smash, Headbutt, Strength, Waterfall and Dive scripts use): its branch
+     * goes the same way ([Newer.more]). The hack's own checks before the command (Heart and Soul: the HM received, the
+     * badge) stay.
+     *
+     * A hack that asks for the HM in the bag before the party has a second "nobody" answer: nothing found.
      * Played headless (HmFreeTest's note): the command run and PartyHasMonWithSurf called in the running game, with and
      * without the two writes.
      */
@@ -248,6 +261,33 @@ object HmFree {
             i += 4
         }
         if (tables.isEmpty()) return null
+        // Each table's whole run of command pointers.
+        fun commands(t: Int): List<Int> {
+            val out = ArrayList<Int>()
+            var k = 0
+            while (t + k * 4 + 4 <= n && k < TABLE_MAX) {
+                out += codeOffset(rom.getInt(t + k * 4).toLong() and 0xFFFFFFFFL) ?: break
+                k++
+            }
+            return out
+        }
+        // [f]'s code: up to the next command's, the reach at most.
+        fun endOf(f: Int, all: List<Int>): Int = minOf(all.filter { it > f }.minOrNull() ?: n, f + COMMAND_REACH, n - 12)
+        // The tests in [f, end) of calls not given a number, by callee.
+        fun testsIn(f: Int, end: Int): HashMap<Int, ArrayList<Test>> {
+            val calls = HashMap<Int, ArrayList<Test>>()
+            var o = f
+            while (o < end) {
+                val isCall = blTarget(rom, o) != null
+                // Not a call given a number (`movs r1, #n` just before, alone or before `movs r0, rN`).
+                if (isCall && u16(rom, o - 2) and 0xF800 != 0x2000 && u16(rom, o - 4) and 0xFF00 != 0x2100) {
+                    testAt(rom, o)?.let { calls.getOrPut(it.callee) { ArrayList() } += it }
+                }
+                o += if (isCall) 4 else 2
+            }
+            return calls
+        }
+        fun answers(f: Int, end: Int) = (f until end step 2).count { u16(rom, it) and 0xF8FF == 0x2006 }
         // Who is asked about Surf.
         val surf = HashMap<Int, ArrayList<Test>>()
         i = 0
@@ -287,7 +327,38 @@ object HmFree {
                 )
             }
         }
-        return found.values.singleOrNull()
+        found.values.singleOrNull()?.let { return it }
+        // None in vanilla's shape: the relaxed reading (whole-table bounds, the first-tested routine, [Newer.more]).
+        val relaxed = ArrayList<Newer>()
+        for (t in tables) {
+            val all = commands(t)
+            val f = all.getOrNull(CHECK_COMMAND) ?: continue
+            val end = endOf(f, all)
+            // It answers PARTY_SIZE first (`movs rN, #6`), once: a second such answer is another rule beside the
+            // party's (Generation 3 Evolved asks for the HM in the bag first), which this patch wouldn't open.
+            if (answers(f, end) != 1) continue
+            // The routines tested once here and once about Surf; the first tested is the "knows it" loop.
+            val pick = testsIn(f, end).mapNotNull { (callee, tests) ->
+                val check = tests.singleOrNull() ?: return@mapNotNull null
+                val water = surf[callee]?.singleOrNull() ?: return@mapNotNull null
+                if ((f until check.branch step 2).none { u16(rom, it) and 0xF8FF == 0x2006 }) return@mapNotNull null
+                Triple(callee, check, water)
+            }.minByOrNull { it.second.branch } ?: continue
+            val (callee, check, water) = pick
+            // The same check under another command of this table.
+            val more = all.distinct().filter { it != f }.mapNotNull { g ->
+                val gEnd = endOf(g, all)
+                val test = testsIn(g, gEnd)[callee]?.singleOrNull() ?: return@mapNotNull null
+                if (answers(g, gEnd) != 1 || (g until test.branch step 2).none { u16(rom, it) and 0xF8FF == 0x2006 }) return@mapNotNull null
+                test
+            }
+            relaxed += Newer(
+                ROM_BASE + t, ROM_BASE + f, ROM_BASE + callee, ROM_BASE + check.branch, ROM_BASE + water.branch,
+                Patch(listOf(always(rom, check), always(rom, water)) + more.map { always(rom, it) }),
+                more.map { ROM_BASE + it.branch },
+            )
+        }
+        return relaxed.singleOrNull()
     }
 
     private const val MIRROR = 0x0A000000L
@@ -296,6 +367,8 @@ object HmFree {
     private const val CHECK_COMMAND = 0x7C
     /** Vanilla's table has 0xE3 commands; fewer than this isn't it. */
     private const val TABLE_MIN = 0xC0
+    /** The most commands read from a table (Heart and Soul's has 0xF8). */
+    private const val TABLE_MAX = 0x400
     /** The longest the command may be (the expansion's is 0x98 with its literals, a changed one more). */
     private const val COMMAND_REACH = 0x200
     private const val MOVS_R1_SURF = 0x2139

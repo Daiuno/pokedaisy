@@ -55,6 +55,9 @@ data class FieldItemFns(
      * doesn't know the ids / gItems layout of: the expansion hacks) - and the Repels, where [checkBagHasItem],
      * [removeBagItem] and [items] are mapped (SoulGold). */
     val bagActions: Boolean = true,
+    /** QUICK HATCH: the daycare's step counter is a u32 that hatches past 255 (pokeemerald-expansion's struct DayCare,
+     * P_EGG_CYCLE_LENGTH GEN_3: Heart and Soul), not retail's byte that hatches at 255. */
+    val daycareCounterU32: Boolean = false,
     /** The Repels' item ids (REPEL, SUPER, MAX: [REPEL_ITEMS] in every Gen 3 game; SoulGold's own 114..116). */
     val repelItems: Set<Int> = REPEL_ITEMS,
     /** The [repelVar] bit a Lure sets (newer expansion: 0x8000, its steps below it); a Repel can go on while a Lure
@@ -345,6 +348,7 @@ val FIELD_ITEMS_HEART_AND_SOUL = FieldItemFns(
         ),
     ),
     flight = FLIGHT_HEART_AND_SOUL,
+    daycareCounterU32 = true,
 )
 
 /** Heart & Soul Deutsch: the native storage menu opened and closed headless with this script and field lock. */

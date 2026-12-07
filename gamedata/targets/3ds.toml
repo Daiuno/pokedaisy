@@ -16,6 +16,8 @@ POCKET_TM_HM = 'PD_POCKET_TMHM'
 POCKET_BERRIES = 'PD_POCKET_BERRIES'
 POCKET_KEY_ITEMS = 'PD_POCKET_KEY'
 VANILLA_PARTY_MON = '&pd_party_layout_vanilla'
+# Vanilla's box; the port doesn't read the shinyModifier bit.
+HNS_PARTY_MON = '&pd_party_layout_vanilla'
 QUETZAL_PARTY_MON = '&pd_party_layout_quetzal'
 SOULGOLD_PARTY_MON = '&pd_party_layout_soulgold'
 SOULGOLD_V1_2_1_PARTY_MON = '&pd_party_layout_soulgold_v121'

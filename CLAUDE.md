@@ -1290,8 +1290,9 @@ Free field only; the window closes for the walk. The game's loop goes down the p
 Flame Body / Magma Armor in the party), those after it nothing, and an Egg ahead already at 0 hatches first, so HATCH refuses then
 (`EGG_AHEAD`). Retail Emerald in every language (+ Kaizo, randomized), counter 0x314C; Ruby / Sapphire but the Japanese carts
 (+ Royal Sapphire, `QUICK_HATCH_HACKS`), 0x30B6 in the static gSaveBlock1; FireRed / LeafGreen but the Japanese carts, 0x309A
-(2026-12-06: FireRed / LeafGreen on a new game given a Pokemon by `givemon`, no save on hand); each checked headless (one step, the
-scene, IS_EGG 0).
+(2026-12-06: FireRed / LeafGreen on a new game given a Pokemon by `givemon`, no save on hand); English Heart and Soul v2.0.6, a u32
+counter at 0x386C that hatches past 255 (`FieldItemFns.daycareCounterU32`, by identity `NATIVE_HEART_AND_SOUL`: never a copy of it);
+each checked headless (one step, the scene, IS_EGG 0).
 **LEVEL UP ALL** (2026-11-08, Monomyth v1.0 / v1.1 / v1.2, companion QUALITY OF LIFE, NEW tag; `LevelUpAll.kt`, `ui/LevelUpAllFlow.kt`, the config's `levelUpAll` record): the party, the PC or both (`LevelUpScope`) raised to the highest level owned, the next unbeaten boss's strongest Pokémon or a level the player picks up to the higher of those two (`LevelUpOffer.pickable`: from one past the scope's lowest, stopping at LEVEL CAP's level while it's on), written to live RAM on a free field, all or nothing (every record re-read first, put back on a failed write); the game's own save keeps it. Level evolutions (and level + ATTACK vs DEFENSE) are silent: species, a still-default name, Pokédex bits. New moves are skipped unless the player picks ASK FOR EACH (`LevelUpSession`). A box record keeps only EXP, a party one also its level and stats. Monomyth's storage is vanilla's 14 x 30 x 80 under its own key, but its box names are 21 bytes apart, and `decodeBoxMon` still uses vanilla's key: the BOXES tab stays off there, and the DEX's PARTY + PC / box numbers read the PC through `boxSpecies` (`Telemetry.boxSpecies`).
 **INSTANT TEXT** (GitHub #111, GAMEPLAY on the companion, `Prefs.instantText` OFF, NEW tag; `InstantText.kt`): a game-option patch like REUSABLE TMS (`pkRomPatch` in 4-byte pieces, `EmulatorEngine.applyTmPatch` does both). RenderFont rewritten in its own 40 bytes (no free ROM): it goes on past RENDER_PRINT until a control code, textSpeed 0; Ruby / Sapphire: UpdateWindowText's delay turned into a `b` back to PrintNextChar. A delay of 0 (the game's own instant path) would lose everything after a page break. Found in the ROM's first 64 KB by code. The expansion from 1.14 has an instant speed of its own behind `FlagGet(FLAG_TEXT_SPEED_INSTANT)` (flag 0 in most hacks): `InstantText.findNewer` (2026-12-02) answers that call yes at its fourteen places near the text code (`movs r0, #1; nop` over the `bl`), told by the five small routines gcc builds GetPlayerTextSpeed into; never the other FlagGet(0) calls. Older gcc builds (RenderFont inside RunTextPrinters, no room in place): N/A. TEXT SPEED stays: it's the emulator's speed, stops at what the device runs.
 **NO HMS NEEDED** (2026-11-14, GAMEPLAY on the companion, `Prefs.hmFree` OFF, NEW tag; `HmFree.kt`): the field moves with the badge
@@ -1304,8 +1305,9 @@ rule), and PartyHasMonWithSurf's `beq` becomes a `nop` (the A press on water). B
 Builds of another shape (2026-12-02, `HmFree.locateNewer`: gcc's expansion hacks and Recharged Yellow, agbcc builds that changed
 either function): no rewrite, the two tests' branches changed in place - the script command table by shape, command 0x7C bounded by
 the next command, MonKnowsMove as the one routine both it and a `movs r1, #57` call test. The first non-egg Pokémon always answers
-there (no knower-first) and Secret Power's check passes too; a hack with its own rule (Generation 3 Evolved: the HM in the bag; Heart
-and Soul: could learn it) finds nothing. Each found game was played headless (the command and PartyHasMonWithSurf called, both ways).
+there (no knower-first) and Secret Power's check passes too; a hack with its own rule (Generation 3 Evolved: the HM in the bag) finds
+nothing. Heart and Soul v2.0.6 asks MonKnowsMove first and only then, with the HM in the bag, who could learn it: there the earliest
+test of the routine is the one made to pass, checkpartymove's too (`HmFree.Newer.more`), the badge check kept. Each found game was played headless (the command and PartyHasMonWithSurf called, both ways).
 **EXP SHARE** (2026-11-14, GAMEPLAY on the companion, `Prefs.expShare` OFF / SPLIT / FULL EXP, NEW tag; `ExpShare.kt`): Gen 3's getexp pays the
 Pokémon in gSentPokesToOpponent (nothing else reads it), the EXP divided by their count. SPLIT: the engine writes the party's non-egg slots there
 every frame (`ExpShare.mark`, mask from each sample; per frame because the battle's first turn resets it after the intro). FULL EXP: also the two
@@ -1321,7 +1323,9 @@ the old getexp but run their own (LEVEL CAP N/A there). EXP SHARE also has `ExpS
 was built from C with gcc (the expansion hacks, Recharged, Elite Redux, CFRU's own routine) gSentPokesToOpponent is the one byte array
 loaded by `(battler & 2) >> 1`; the bits alone, no patch, so the row is OFF / ON there (`Found.gameDivides`,
 `CompanionSettings.expShareGameDivides`) and the game's own setting divides the EXP. `QolCoverageReport` (opt-in) lists which GBA ROM
-each helper finds its code in. N/A without a NEXT BOSS list (`LevelCap.hasBosses`). Doesn't pause achievements.
+each helper finds its code in. Heart and Soul (gcc) has a cap of its own in getexp behind its challenge option (`tx_Challenges_LevelCap`):
+`LevelCap.findChallengeCap` makes that test a `nop` and its GetCurrentLevelCap call `movs r0, #cap` (getexp only; `Found.writer`).
+N/A without a NEXT BOSS list (`LevelCap.hasBosses`). Doesn't pause achievements.
 **AUTO REFILL** (2026-11-15, GAMEPLAY on the companion, `Prefs.repelRefill` OFF, NEW tag; `RepelRefill.kt`): a REPEL with 1..20 steps left
 (samples come once a second out of battle, ~15 bike steps) gets one more on top, from the activity's `updateRepelRefill` (each sample, a
 field item job): GBA `refillRepel` (the field items' VarSet / RemoveBagItem past the "still working" check), DS `useGen4Repel` /
@@ -1343,7 +1347,8 @@ party fainted puts up `BattleRetryAsk` (FeatureTip.kt, hosted beside FlyStyleAsk
 refused in co-op like any load).
 **LOW HP BEEP / FIELD POISON** (2026-11-15, GAMEPLAY on the companion, `Prefs.lowHpBeep` / `fieldPoison` ON = the game's, NEW tags;
 `QuietPatches.kt`): OFF = a game-option patch each (engine `setQuietPatches`): the low-HP SE's `bl PlaySE` nopped, UpdatePoisonStepCounter's
-DoPoisonFieldEffect call made `movs r0, #0`. Found by agbcc's code; N/A elsewhere.
+DoPoisonFieldEffect call made `movs r0, #0`. Found by agbcc's code; FIELD POISON also by gcc's (`QuietPatches.poisonNewer`: the map type
+`cmp #9` test, then a call whose answer is checked `cmp r0, #2`: Heart and Soul); N/A elsewhere.
 **POKéMON CENTER anywhere** (2026-11-14; the summary's pink CENTER button + the QUICK MENU's HEAL, NEW tag `POKEMON_CENTER`; `PokemonCenter.kt`):
 HEAL THE PARTY / RELEARN A MOVE / FORGET A MOVE / NICKNAME, each the game's own special (HealPlayerParty, the Move Tutor's screen,
 MoveDeleterForgetMove, ChangePokemonNickname) on the summary's Pokémon (gSpecialVar_0x8004), run as a short script at 0x0203FFD8 like PC

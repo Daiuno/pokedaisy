@@ -28,6 +28,18 @@ class QuietPatchesTest {
         }
     }
 
+    /** gcc's shape ([QuietPatches] FIELD POISON's newer finder): Heart and Soul v2.0.6's DoPoisonFieldEffect call, after its
+     * inlined step counter. Its low-HP beep isn't agbcc's: none. */
+    @Test
+    fun heartAndSoul() {
+        val rom = File(RETAIL_ROM_DIR + "Pokemon Heart and Soul (v2.0.6).gba").takeIf { it.isFile } ?: return
+        val f = QuietPatches.find(rom.toOkioPath())!!
+        val w = f.poison!!.writes.single()
+        assertEquals("08137890", hex(w.addr))
+        assertEquals("0020c046", w.value.joinToString("") { "%02x".format(it) })
+        println("HNS beep=" + f.beep?.writes?.map { hex(it.addr) })
+    }
+
     @Test
     fun everyRetailBuild() {
         val dir = File(System.getProperty("multiRomDir") ?: RETAIL_ROM_DIR)
