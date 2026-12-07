@@ -35,17 +35,9 @@ for slice in "ios-arm64 iphoneos" "ios-arm64-simulator iphonesimulator"; do
     set -- $slice
     name=$1 sdk=$2
     build="$out/cmake-$name"
-    # iOS 16 minimum device hardware is A11 (ARMv8.2-A); enable A11 tuning + omit-frame-pointer on device Release builds.
-    # (ThinLTO bitcode is incompatible with xcodebuild -create-xcframework on static archives.)
-    if [ "$name" = "ios-arm64" ]; then
-        opt_flags="-O3 -DNDEBUG -mcpu=apple-a11 -fomit-frame-pointer"
-    else
-        opt_flags="-O3 -DNDEBUG -fomit-frame-pointer"
-    fi
     cmake -S "$here" -B "$build" -G "Unix Makefiles" \
         -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$sdk" -DCMAKE_OSX_ARCHITECTURES=arm64 \
         -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-        -DCMAKE_C_FLAGS_RELEASE="$opt_flags" -DCMAKE_CXX_FLAGS_RELEASE="$opt_flags" \
         -DPK_NDS_ANGLE_INCLUDE="$out/angle/include" >/dev/null
     cmake --build "$build" --target pk_api mgba pk_ra_client core pk_nds -j "$jobs"
     mkdir -p "$out/$name"

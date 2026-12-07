@@ -356,6 +356,10 @@ class IosEmulatorLoop(
                     condition.unlock()
                 }
 
+                // A tick (vsync or continuous) goes before a posted job, but the next pick after a tick goes to
+                // the posted jobs: when a tick takes longer than a refresh another vsync is always pending, and
+                // posted work (telemetry samples, co-op, cancels) must not starve behind it.
+                var jobsTurn = false
                 while (true) {
                     var shouldExit = false
                     autoreleasepool {
@@ -408,15 +412,16 @@ class IosEmulatorLoop(
                                     needsResumeReset = false
                                     didResume = true
                                 }
+                                if (postedJobs.isNotEmpty() && (jobsTurn || !vsyncPending)) {
+                                    postedToRun = postedJobs.removeFirst()
+                                    jobsTurn = false
+                                    break
+                                }
                                 if (vsyncPending) {
                                     vsyncPending = false
                                     runVsync = true
                                     tickTime = vsyncTime
                                     tickSeq = vsyncRequestedSeq
-                                    break
-                                }
-                                if (postedJobs.isNotEmpty()) {
-                                    postedToRun = postedJobs.removeFirst()
                                     break
                                 }
                                 if (shouldContinue()) {
@@ -445,6 +450,7 @@ class IosEmulatorLoop(
                         }
                         if (runVsync || runContinuous) {
                             runCatching { onTick(tickTime, ::shouldYield) }
+                            jobsTurn = true
                             if (runVsync) {
                                 vsyncProcessedSeq.value = tickSeq
                                 if (vsyncWaiters.value > 0) {

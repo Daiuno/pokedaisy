@@ -3,7 +3,6 @@
 package com.pokedaisy.app.game
 
 import com.pokedaisy.app.WideCamera
-import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.COpaquePointer
@@ -68,7 +67,6 @@ class IosFrameBuffer {
     private var fallbackReadyPixels = ByteArray(0)
     private var fallbackCpuW = 0
     private var fallbackCpuH = 0
-    private val cpuSnapshotRequested = atomic(true)
 
     /** Emu thread: copies [texelW] x [texelH] RGBA pixels into the private write slot, then swaps into ready. */
     fun publishCpuFrame(
@@ -201,12 +199,12 @@ class IosFrameBuffer {
     }
 
     /**
-     * Emu thread: records a 1x CPU RGBA8888 copy alongside an external GPU texture (for [DsShotBackdrop])
-     * only when a consumer has requested a fresh snapshot, keeping [memcpy] outside [lock].
+     * Emu thread: records a 1x CPU RGBA8888 copy alongside an external GPU texture (for [DsShotBackdrop],
+     * the frozen picture behind menus and bug reports), every frame so a snapshot is never older than the
+     * newest staged frame; the [memcpy] goes into a back buffer outside [lock], only the swap is locked.
      */
     fun recordCpuSnapshot(src: COpaquePointer, width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
-        if (!cpuSnapshotRequested.compareAndSet(true, false)) return
         val byteCount = width.toLong() * height.toLong() * 4L
         if (byteCount <= 0L || byteCount > Int.MAX_VALUE) return
         val bytes = byteCount.toInt()
@@ -228,7 +226,6 @@ class IosFrameBuffer {
      * Used by iOS [IosDsShots] for `DsShotBackdrop` without requiring Android's `PixelCopy`.
      */
     fun snapshotLatestCpuFrame(): CpuFrameSnapshot? {
-        cpuSnapshotRequested.value = true
         return synchronized(lock) {
             val slot = when {
                 dirty && hasReadyCpu && readySlot.externalTexture == null -> readySlot
@@ -303,7 +300,6 @@ class IosFrameBuffer {
 
     /** Drops any unpresented frame and CPU snapshot (emu thread before teardown, or after the emu thread has joined). */
     fun clearReady() {
-        cpuSnapshotRequested.value = true
         val (r1, r2) = synchronized(lock) {
             dirty = false
             hasReadyCpu = false

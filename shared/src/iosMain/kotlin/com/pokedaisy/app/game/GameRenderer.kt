@@ -44,6 +44,11 @@ class GameRenderer private constructor(
     private val expandedTextures = arrayOfNulls<MTLTextureProtocol>(TEXTURE_RING_SIZE)
     private var ordinaryRingIndex = 0
     private var expandedRingIndex = 0
+    // The last committed command buffer that may sample each ring texture: a slot is only rewritten once it is done.
+    private val ordinaryReaders = arrayOfNulls<MTLCommandBufferProtocol>(TEXTURE_RING_SIZE)
+    private val expandedReaders = arrayOfNulls<MTLCommandBufferProtocol>(TEXTURE_RING_SIZE)
+    private var boundReaders: Array<MTLCommandBufferProtocol?>? = null
+    private var boundRingIndex = 0
     private var window: WideCamera.Window? = null
     var stretch = false
         set(value) {
@@ -159,6 +164,13 @@ class GameRenderer private constructor(
             ordinaryRingIndex = (ordinaryRingIndex + 1) % TEXTURE_RING_SIZE
             ordinaryRingIndex
         }
+        val readers = if (expanded != null) expandedReaders else ordinaryReaders
+        readers[idx]?.let { reader ->
+            // With up to three drawables in flight the GPU can still be sampling this slot from three frames ago.
+            val status = reader.status
+            if (status != MTLCommandBufferStatusCompleted && status != MTLCommandBufferStatusError) reader.waitUntilCompleted()
+            readers[idx] = null
+        }
         var tex = ring[idx]
         if (tex == null || tex.width.toInt() != capacityW || tex.height.toInt() != capacityH) {
             val desc = MTLTextureDescriptor.texture2DDescriptorWithPixelFormat(MTLPixelFormatRGBA8Unorm, capacityW.toULong(), capacityH.toULong(), false)
@@ -171,6 +183,7 @@ class GameRenderer private constructor(
         tex.replaceRegion(region, 0u, px, (texelW * 4).toULong())
         externalLease?.release(); externalLease = null
         texture = tex; window = expanded
+        boundReaders = readers; boundRingIndex = idx
         this.logicalW = logicalW; this.logicalH = logicalH
         this.texelW = texelW; this.texelH = texelH
         prepared = null
@@ -197,11 +210,20 @@ class GameRenderer private constructor(
         externalLease?.release()
         externalLease = onRelease?.let { ExternalLease(it) }
         texture = externalTexture; window = expanded
+        boundReaders = null
         this.logicalW = logicalW; this.logicalH = logicalH
         this.texelW = texelW; this.texelH = texelH
         prepared = null
         dirty = true
         return true
+    }
+
+    /**
+     * Call right after committing a command buffer that drew the bound picture: the uploaded ring texture it samples
+     * is not written again until that buffer completes. Never pass a buffer that was not committed.
+     */
+    fun markInFlight(buffer: MTLCommandBufferProtocol) {
+        boundReaders?.set(boundRingIndex, buffer)
     }
 
     /** Retains the currently bound external texture for an in-flight Metal command buffer; call the returned release on completion. */
@@ -216,6 +238,7 @@ class GameRenderer private constructor(
         externalLease?.release()
         externalLease = null
         texture = null
+        boundReaders = null
         window = null
         logicalW = 0; logicalH = 0
         texelW = 0; texelH = 0

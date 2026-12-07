@@ -315,8 +315,13 @@ class GameViewController(
             iosurfaceTextures[key] = cached
             return cached
         }
-        if (iosurfaceTextures.size >= IOSURFACE_CACHE_MAX) {
-            iosurfaceTextures.keys.firstOrNull()?.let { iosurfaceTextures.remove(it) }
+        // A new size means DS RESOLUTION (or the wide window) changed: the native side's three slots are all new
+        // IOSurfaces, so textures of another size only keep old surfaces alive. Dropping a cache entry is safe:
+        // a frame-buffer slot or a command buffer still drawing it holds its own reference.
+        iosurfaceTextures.values.removeAll { it.width.toInt() != width || it.height.toInt() != height }
+        while (iosurfaceTextures.size >= IOSURFACE_CACHE_MAX) {
+            val oldest = iosurfaceTextures.keys.firstOrNull() ?: break
+            iosurfaceTextures.remove(oldest)
         }
         val desc = MTLTextureDescriptor.texture2DDescriptorWithPixelFormat(
             MTLPixelFormatBGRA8Unorm, width.toULong(), height.toULong(), false,
@@ -1359,6 +1364,7 @@ class GameViewController(
             buffer.addCompletedHandler { _ -> releaseDraw() }
         }
         buffer.commit()
+        renderer.markInFlight(buffer)
         return true
     }
 }
@@ -1480,7 +1486,7 @@ internal class DsCodePatches {
     }
 }
 
-private const val IOSURFACE_CACHE_MAX = 8
+private const val IOSURFACE_CACHE_MAX = 4
 private const val UNCAPPED_FF_VSYNC_LEASE_SECONDS = 0.05
 private const val SOFT_RESET_FRAMES = 8
 private const val SOFT_RESET_KEYS =

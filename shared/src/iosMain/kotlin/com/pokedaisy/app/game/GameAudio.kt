@@ -43,8 +43,13 @@ class GameAudio {
 
     fun steadyClip(clip: SteadyMusicClip?) {
         if (clip == lastSteadyClip) return
-        val player = music ?: return
-        lastSteadyClip = clip
+        // Read the player and remember the clip under the lock [stopLocked] clears both under, so a stop between them
+        // can't leave a remembered clip that the next player never got (STEADY silent until the song changed).
+        val player = synchronized(lock) {
+            val player = music ?: return
+            lastSteadyClip = clip
+            player
+        }
         player.select(clip)
     }
 
@@ -128,11 +133,11 @@ class GameAudio {
      */
     fun push(
         discard: Boolean = currentLiveMuted,
-        drain: (ShortArray) -> Int = PkApiCore::audio,
-        drainDiscard: (() -> Int)? = if (drain === PkApiCore::audio) PkApiCore::discardAudio else null,
+        drain: ((ShortArray) -> Int)? = null,
     ): Int {
-        if (discard && drainDiscard != null) return drainDiscard()
-        val n = drain(scratch)
+        // With no [drain] given it's the core's FIFO, which a discard empties without copying the samples out.
+        if (drain == null && discard) return PkApiCore.discardAudio()
+        val n = if (drain == null) PkApiCore.audio(scratch) else drain(scratch)
         if (n > 0 && !discard) ring.write(scratch, n)
         return n
     }

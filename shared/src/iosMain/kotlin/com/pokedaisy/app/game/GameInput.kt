@@ -6,8 +6,6 @@ import com.pokedaisy.app.Hotkeys
 import com.pokedaisy.app.companion.KeyCapture
 import com.pokedaisy.app.companion.data.KeyCodes
 import kotlinx.atomicfu.atomic
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 import platform.GameController.*
 import kotlin.concurrent.Volatile
 
@@ -60,9 +58,6 @@ class GameInput internal constructor(
     private var lastSnapTurbo = 0
     private var lastSnapCameraX = 0f
     private var lastSnapCameraY = 0f
-    private val keyboardLock = SynchronizedObject()
-    private var attachedKeyboard: GCKeyboardInput? = null
-    private val keyboardKeys = HashSet<Int>()
     private val controllerScratch = HashSet<Int>()
     private val combinedScratch = HashSet<Int>()
     private val heldScratch = HashSet<Int>()
@@ -293,41 +288,17 @@ class GameInput internal constructor(
         val lookHeld get() = if (kotlin.math.abs(lookX) >= .2f || kotlin.math.abs(lookY) >= .2f) 1 else 0
     }
 
-    private fun syncKeyboard(): Boolean {
-        val current = GCKeyboard.coalescedKeyboard()?.keyboardInput
-        if (current !== attachedKeyboard) {
-            attachedKeyboard?.keyChangedHandler = null
-            attachedKeyboard = current
-            synchronized(keyboardLock) {
-                keyboardKeys.clear()
-                if (current != null) {
-                    for ((native, canonical) in KEYBOARD) {
-                        if (current.buttonForKeyCode(native)?.pressed == true) keyboardKeys.add(canonical)
-                    }
-                }
-            }
-            if (current != null) {
-                current.keyChangedHandler = { _, _, keyCode, pressed ->
-                    KEYBOARD_BY_NATIVE[keyCode]?.let { canonical ->
-                        synchronized(keyboardLock) {
-                            if (pressed) keyboardKeys.add(canonical) else keyboardKeys.remove(canonical)
-                        }
-                    }
-                }
-            }
-        }
-        return current != null
-    }
-
     private fun hardware(): Hardware {
         val pads = pads()
         controllerScratch.clear()
         for (pad in pads) pad.collectCanonicalKeys(controllerScratch)
         combinedScratch.clear()
         combinedScratch.addAll(controllerScratch)
-        if (syncKeyboard()) {
-            synchronized(keyboardLock) {
-                if (keyboardKeys.isNotEmpty()) combinedScratch.addAll(keyboardKeys)
+        // The keyboard is polled like the pads (as before): GCKeyboardInput's keyChangedHandler is one slot that
+        // every GameInput (game, library settings, link play) would share, and a key-up missed there sticks.
+        GCKeyboard.coalescedKeyboard()?.keyboardInput?.let { keyboard ->
+            for ((native, canonical) in KEYBOARD) {
+                if (keyboard.buttonForKeyCode(native)?.pressed == true) combinedScratch.add(canonical)
             }
         }
         var axes = 0; var dpad = 0; var x = 0f; var y = 0f; var neutral = true
@@ -378,7 +349,6 @@ class GameInput internal constructor(
             (1..12).map { n -> (GCKeyCodeF1 + n - 1) to KeyCodes.code("F$n")!! } +
             (1..9).map { n -> (GCKeyCodeOne + n - 1) to KeyCodes.code(n.toString())!! } +
             listOf(GCKeyCodeZero to KeyCodes.code("0")!!)
-        val KEYBOARD_BY_NATIVE: Map<GCKeyCode, Int> = KEYBOARD.toMap()
     }
 }
 

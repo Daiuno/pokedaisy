@@ -193,7 +193,17 @@ internal fun NdsBottomScreen(
     }
 
     LaunchedEffect(buffer, active) {
-        if (!active) return@LaunchedEffect
+        if (!active) {
+            // Hidden: nothing is copied meanwhile, so the bitmap goes stale. Draw nothing until a fresh copy.
+            drawnFrame.longValue = 0L
+            return@LaunchedEffect
+        }
+        val shownSeq = buffer.frameSequence.value
+        if (shownSeq > 0L && buffer.copyLatestInto(scratch)) {
+            skiaBitmap.installPixels(NDS_BOTTOM_IMAGE_INFO, scratch, IosNdsBottomBuffer.ROW_BYTES)
+            skiaBitmap.notifyPixelsChanged()
+            drawnFrame.longValue = shownSeq
+        }
         buffer.frameSequence.collectLatest { seq ->
             if (seq > 0L) {
                 withFrameNanos {
