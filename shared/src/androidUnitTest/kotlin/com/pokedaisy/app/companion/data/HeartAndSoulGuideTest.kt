@@ -97,6 +97,34 @@ class HeartAndSoulGuideTest {
         assertTrue("0x${base.toString(16)} is loaded by $sites sites", sites > 0)
     }
 
+    /**
+     * Its whole wild table, not one route: 84-byte headers (the map id and four times of day, each five method
+     * pointers) from [GuideTables.wildHeaders] to the terminator. Morning and evening carry none at all, which is why
+     * [TimeOfDayWild.fallback] is the day's, and the night's tables are the minority.
+     */
+    @Test fun `every wild header reads, and only day and night are filled`() {
+        assumeTrue(rom() != null)
+        var headers = 0
+        var day = 0
+        var night = 0
+        for (grp in 0..60) for (num in 0..140) {
+            val sets = (0 until t.wildSets).map { GuideRomSource.encounters(t, grp, num, it) }
+            if (sets.all { it == null || it.grass.isEmpty() }) continue
+            headers++
+            // Morning (0) and evening (2) have no tables of their own: both read the day's.
+            assertEquals("$grp.$num morning", sets[1]?.grass?.map { it.species }, sets[0]?.grass?.map { it.species })
+            assertEquals("$grp.$num evening", sets[1]?.grass?.map { it.species }, sets[2]?.grass?.map { it.species })
+            sets[1]?.grass?.let { if (it.isNotEmpty()) day++ }
+            if (sets[3]?.grass?.map { g -> g.species }?.toSet() != sets[1]?.grass?.map { g -> g.species }?.toSet()) night++
+            sets.filterNotNull().forEach { e ->
+                if (e.grass.isNotEmpty()) assertEquals("$grp.$num grass adds up", 100, e.grass.sumOf { g -> g.percent })
+            }
+        }
+        assertEquals(134, headers)
+        assertEquals(134, day)
+        assertEquals(68, night)
+    }
+
     /** The save (CYNDAQUIL, no badges yet) is up to FALKNER. */
     @Test fun `next boss from the real save`() {
         val progress = readSaveProgress(FixtureMemoryReader.load("heart_and_soul"), NATIVE_HEART_AND_SOUL, t)

@@ -1581,7 +1581,15 @@ Three things pin the real one, `gLocalTime` at `0x03006090`:
 - the ROM's code loads it at 28 literal-pool sites. The old address has 597, far too many for a clock, and the EWRAM
   copy the save image holds has none.
 
-`HeartAndSoulGuideTest` checks all three, so a plausible-looking hour can't pass on its own again.
+`HeartAndSoulGuideTest` checks all three, so a plausible-looking hour can't pass on its own again, and sweeps every
+header: each set's grass has to add up to 100%, and morning and evening have to read the day's.
+
+**A slot's levels can sit the wrong way round.** That sweep found one map, 0.40, whose grass added up to 90%. Its
+table is whole: twelve slots, all with real species. Slot 3 is WEEZING at "Lv43-42", min above max, and `merge` threw
+it away along with its 10%, so HERE listed seven species where the game rolls eight. The order test was there to drop
+a table read past its end, but it never did that job - random bytes pass it half the time - and the species and level
+checks are what actually hold. A slot whose species isn't 0 and whose levels are both real now counts whichever way
+round the pair sits, read low to high. Every set in the game adds up to 100% after it.
 
 ### Hasep: a Heart and Soul fork that carries its own addresses
 

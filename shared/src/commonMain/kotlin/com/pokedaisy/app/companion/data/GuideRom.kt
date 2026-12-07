@@ -668,15 +668,23 @@ object GuideRomSource {
     /** Slots of the same species folded into one line, odds summed, most common first. A slot that
      * can't be one (levels out of order or past 100) is dropped: TMT2 lists 11 land slots, so the 12th
      * is the next table's pointer - the game reads it too on its 1% roll. */
+    /**
+     * The slots a map really has, their odds added up per species. A slot counts when its species isn't 0 and both its
+     * levels are real, whichever way round they sit: a hack can write the pair the wrong way (Heart and Soul's map
+     * 0.40 lists WEEZING at "43-42"), and dropping those lost the species from HERE and left the map's odds at 90%.
+     * Order is no guard against a table read past its end anyway, random bytes passing it half the time; the species
+     * and level checks are what hold ([GuideTables.landSlots], TMT2's 11-slot tables).
+     */
     private fun merge(slots: List<Triple<Int, Int, Int>>, odds: List<Int>): List<EncounterSlot> =
-        slots.withIndex().filter { it.value.first != 0 && it.value.second in 1..100 && it.value.third in it.value.second..100 }.groupBy { it.value.first }.map { (species, group) ->
-            EncounterSlot(
-                species,
-                group.minOf { it.value.second },
-                group.maxOf { it.value.third },
-                group.sumOf { odds.getOrElse(it.index) { 0 } },
-            )
-        }.sortedByDescending { it.percent }
+        slots.withIndex().filter { it.value.first != 0 && it.value.second in 1..100 && it.value.third in 1..100 }
+            .groupBy { it.value.first }.map { (species, group) ->
+                EncounterSlot(
+                    species,
+                    group.minOf { minOf(it.value.second, it.value.third) },
+                    group.maxOf { maxOf(it.value.second, it.value.third) },
+                    group.sumOf { odds.getOrElse(it.index) { 0 } },
+                )
+            }.sortedByDescending { it.percent }
 
     private fun rd(addr: Long, n: Int): ByteArray {
         val out = ByteArray(n)
