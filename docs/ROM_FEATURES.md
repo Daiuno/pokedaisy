@@ -762,6 +762,23 @@ change to any of the places listed under "Where it's decided" updates its rows h
     its objects keep the sprite id at +0x23 (24 slots, 16-bit graphics ids); 9v1 creates the bird through a field-effect
     helper of its own (template from that helper's table). Emerald Rogue: no FLY at all - its party menu refuses FLY, Dig,
     Teleport and Secret Power always (party_menu.c's CursorCb_FieldMove), so no flight either.
+    **Water** (2026-12-07; English FireRed / LeafGreen rev 0 / 1, Emerald, Ruby / Sapphire rev 0 / 1 / 2, Royal Sapphire): a take-off from the surf blob, and a landing on still water when the game would let the
+    player surf there (the fifth badge, FlagGet, and the game's own PartyHasMonWithSurf, which NO HMS NEEDED patches).
+    B lands on the tile under the player when it can be landed on, ground winning a tie with water. Both ends are the game's
+    own SetPlayerAvatarTransitionFlags (SURFING puts the blob under the player; ON_FOOT before the take-off, the blob's sprite
+    kept in the bird's data[7] and destroyed) and its MUS_SURF / map music calls. Its functions are a CRC list of their own
+    (`surfCrcs`, `flightSurfMatches`): a mismatch turns water off, never the flight. Played headless on Royal Sapphire's save in
+    Slateport: B over the harbour landing straight down on the blob (avatar flags 0x28, surf music, the player moving on
+    the water), a take-off from there and a landing on ground (on foot, the map's music back), and with the badge cleared
+    (FlagClear 0x80B) B over the same tile landing on the nearest shore. Then each of the others headless, from over the
+    water straight down onto it, surfing (avatar 0x28, the game's own MUS_SURF header), and up again on foot: Sapphire
+    rev 0 / 2 and Ruby rev 0 / 1 / 2 on Royal Sapphire's save (it loads in each; the music checked as gSongTable's entry 365), Emerald on emerald_coop_newgame.txt's new game (Route 103),
+    FireRed / LeafGreen rev 0 and rev 1 on a new game warped to Pallet Town by the game's own `warp` (its pond), each with the
+    fifth badge set by FlagSet and Surf put on the lead by SetMonData. Ruby rev 1 has rev 2's addresses, Sapphire rev 1 rev 2's;
+    rev 0 of both is a port (`port_field_items.py` maps the routines by code, `surfCrcs` from the cart, 0x20 under rev 1's).
+    Off: the other languages until `port_field_items.py` is rerun with their carts (their entries copy the English records,
+    whose CRCs fail there), and every hack but Royal Sapphire (`surfCrcs = []` on the records that inherit
+    one: never played there, Emerald Kaizo included).
 35. Blaze Black 2 Redux and Volt White 2 Redux (Drayano and AphexCubed's, 1.4.1, and their Classic, EVless and Classic
     EVless patches) are US / Europe Black 2 and White 2 edited in place: the same headers (`IREO` / `IRDO` rev 0), RAM and
     save, and the field code the native side calls, so it runs them as Black 2 / White 2. The app tells them apart by
