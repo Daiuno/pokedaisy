@@ -2233,12 +2233,10 @@ class EmulatorEngine(
                 return
             }
 
-            if (audioBlocked) {
-                // Blocking AudioTrack.write already paced this 1x frame to the hardware sample clock: don't double-pace.
-                next = System.nanoTime()
-                prevSpeed = speed
-                return
-            }
+            // A blocking audio write (1x on the timer) only shortens the sleep below: the schedule keeps its 1/60 s steps.
+            // Starting over from now after each one ran the frames as fast as the writes allowed, the buffer stayed full
+            // and every write blocked ~8 ms; on a 120 Hz screen the frames then missed the GL thread's wait and latched
+            // [slowFrames] in a game's first seconds (the Thor, 2026-12-08).
 
             val interval = (frameNanos / speed).toLong()
             if (speed != prevSpeed) next = System.nanoTime() + interval else next += interval
