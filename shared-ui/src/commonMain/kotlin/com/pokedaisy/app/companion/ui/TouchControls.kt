@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -56,6 +57,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -77,7 +79,9 @@ import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.TouchGeometry.contains
 import com.pokedaisy.app.companion.ui.theme.pixelFontFamily
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -359,19 +363,31 @@ fun TouchControls(
     val currentPlaced by rememberUpdatedState(active)
     val currentStyle by rememberUpdatedState(style)
     val currentPassMisses by rememberUpdatedState(passMisses)
-    // FADE WHEN IDLE: counts touches down; a few seconds after the last let-go, faint.
-    var touches by remember { mutableIntStateOf(0) }
+    // FADE WHEN IDLE: waits IDLE_MS after the last touch/release without recomposing TouchControls on taps.
+    val touchActivity = remember { Channel<Unit>(Channel.CONFLATED) }
     var idle by remember { mutableStateOf(false) }
-    LaunchedEffect(style.fadeIdle, touches, pressed.buttons == 0 && pressed.dpad == 0) {
+    LaunchedEffect(style.fadeIdle, pressed) {
         idle = false
-        if (style.fadeIdle && pressed.buttons == 0 && pressed.dpad == 0) {
-            delay(IDLE_MS)
-            idle = true
+        if (!style.fadeIdle) return@LaunchedEffect
+        snapshotFlow { pressed.buttons == 0 && pressed.dpad == 0 }.collectLatest { allUp ->
+            idle = false
+            if (!allUp) return@collectLatest
+            while (true) {
+                val activity = withTimeoutOrNull(IDLE_MS) { touchActivity.receive() }
+                if (activity == null) {
+                    idle = true
+                    touchActivity.receive()
+                    idle = false
+                }
+            }
         }
     }
     val fade by animateFloatAsState(if (idle) IDLE_ALPHA else 1f, tween(if (idle) 600 else 120), label = "touchFade")
     val measurer = rememberTextMeasurer(24)
     val font = pixelFontFamily()
+    val drawCache = remember(active, style, font, density) {
+        if (fit == null && active.w > 0f && active.h > 0f) buildTouchDrawCache(active, style, measurer, font, density) else null
+    }
     val pointerState = remember { TouchControlsPointerState() }
     Canvas(
         modifier
@@ -426,7 +442,7 @@ fun TouchControls(
                                 c.consume()
                             }
                         }
-                        if (newTouch) touches++
+                        if (newTouch) touchActivity.trySend(Unit)
                         presses.update(
                             TouchPressTracker.SOURCE_DRAWN,
                             if (n == 0) TouchHits.NONE else touchHits(model, xs, ys, n),
@@ -446,9 +462,11 @@ fun TouchControls(
         }
         if (skin != null && measured == IntSize.Zero) return@Canvas
         // The first frame draws before onSizeChanged's size has come round: place from the canvas's own.
-        val p = if (placed.w == size.width && placed.h == size.height) active
+        val sameSize = placed.w == size.width && placed.h == size.height
+        val p = if (sameSize) active
         else TouchGeometry.place(style, size.width, size.height, density.density, portrait, gameAspect, gameBoy, ds = ds, unavailable = unavailable)
-        drawTouchControls(p, PadPaint(style), pressed, ffOn, measurer, font)
+        val cache = if (sameSize) drawCache else null
+        drawTouchControls(p, cache?.paint ?: PadPaint(style), pressed, ffOn, measurer, font, cache = cache)
     }
 }
 
@@ -528,18 +546,19 @@ private fun DrawScope.drawTouchControls(
     editing: Boolean = false,
     /** The whole set's opacity, drawn in one layer (the game's view takes it from its graphicsLayer instead). */
     alpha: Float = 1f,
+    cache: TouchDrawCache? = null,
 ) {
     if (alpha < 1f) {
         val layer = androidx.compose.ui.graphics.Paint().apply { this.alpha = alpha }
         drawContext.canvas.saveLayer(Rect(Offset.Zero, Size(placed.w, placed.h)), layer)
-        drawTouchControls(placed, paint, pressed, ffOn, measurer, font, selected, editing)
+        drawTouchControls(placed, paint, pressed, ffOn, measurer, font, selected, editing, cache = cache)
         drawContext.canvas.restore()
         return
     }
     // The controls' pixel: the companion's GBA pixel at this density (a whole screen pixel or more, but in a preview).
-    val step = max(1f, (placed.dp * 1.25f).roundToInt().toFloat())
+    val step = cache?.step ?: max(1f, (placed.dp * 1.25f).roundToInt().toFloat())
     // Pills of one size share one word size, the largest every one of their words fits (SELECT and START alike).
-    val pillSize = placed.items.filter { it.shape == TouchGeometry.Shape.PILL }
+    val pillSize = cache?.pillSize ?: placed.items.filter { it.shape == TouchGeometry.Shape.PILL }
         .groupBy { it.w.roundToInt() to it.h.roundToInt() }
         .mapValues { (_, group) -> group.minOf { labelSize(it, measurer, font, paint.modern) } }
     fun sizeFor(item: TouchGeometry.Item) =
@@ -547,7 +566,7 @@ private fun DrawScope.drawTouchControls(
     if (paint.modern) {
         for (item in placed.items) {
             val on = pressed?.has(item.button) == true
-            if (item.shape == TouchGeometry.Shape.CROSS) drawSmoothCross(item, paint, placed.dp, pressed?.dpad ?: 0)
+            if (item.shape == TouchGeometry.Shape.CROSS) drawSmoothCross(item, paint, placed.dp, pressed?.dpad ?: 0, cache?.smoothCross)
             else {
                 val b = item.button
                 val stroke = max(1f, 1.5f * placed.dp)
@@ -564,7 +583,9 @@ private fun DrawScope.drawTouchControls(
                     )
                 }
                 val lit = b == TouchButton.FF && ffOn
-                drawLabel(item, measurer, font, if (lit) PAD_ON else paint.inkOn(b), paint.shadowOn(b), step, modern = true, size = sizeFor(item))
+                val cachedLabel = cache?.labels?.get(b)
+                if (cachedLabel != null) drawCachedLabel(cachedLabel, lit, 0f)
+                else drawLabel(item, measurer, font, if (lit) PAD_ON else paint.inkOn(b), paint.shadowOn(b), step, modern = true, size = sizeFor(item))
             }
             drawEditMark(item, selected, editing, step)
         }
@@ -573,7 +594,7 @@ private fun DrawScope.drawTouchControls(
     for (item in placed.items) {
         val on = pressed?.has(item.button) == true
         when (item.shape) {
-            TouchGeometry.Shape.CROSS -> drawCross(item, paint, step, pressed?.dpad ?: 0)
+            TouchGeometry.Shape.CROSS -> drawCross(item, paint, step, pressed?.dpad ?: 0, cache?.pixelCross)
             TouchGeometry.Shape.ROUND, TouchGeometry.Shape.PILL -> {
                 val r = min(item.w, item.h) / 2
                 val b = item.button
@@ -593,7 +614,9 @@ private fun DrawScope.drawTouchControls(
                     drawPixelRoundFrame(paint.edge, tl, sz, r, if (paint.outline) 2 * step else step, step)
                 }
                 val lit = b == TouchButton.FF && ffOn
-                drawLabel(item.copy(cy = item.cy - (depth - sink) / 2), measurer, font, if (lit) PAD_ON else paint.inkOn(b), paint.shadowOn(b), step, size = sizeFor(item))
+                val cachedLabel = cache?.labels?.get(b)
+                if (cachedLabel != null) drawCachedLabel(cachedLabel, lit, -(depth - sink) / 2)
+                else drawLabel(item.copy(cy = item.cy - (depth - sink) / 2), measurer, font, if (lit) PAD_ON else paint.inkOn(b), paint.shadowOn(b), step, size = sizeFor(item))
             }
         }
         drawEditMark(item, selected, editing, step)
@@ -611,41 +634,213 @@ private fun DrawScope.drawEditMark(item: TouchGeometry.Item, selected: TouchButt
     )
 }
 
-/** MODERN's D-pad: a smooth rounded cross over a faint disc, smooth arrows, a held arm lit. */
-private fun DrawScope.drawSmoothCross(item: TouchGeometry.Item, paint: PadPaint, dp: Float, dirs: Int) {
+private class CachedLabel(
+    val layout: TextLayoutResult,
+    val litLayout: TextLayoutResult?,
+    val x: Float,
+    val y: Float,
+    val shadowOffset: Float,
+    val ink: Color,
+    val shadow: Color,
+    val modern: Boolean,
+)
+
+private class CachedSmoothCross(
+    val cross: Path,
+    val litUp: Path,
+    val litDown: Path,
+    val litLeft: Path,
+    val litRight: Path,
+    val arrows: List<Path>,
+)
+
+private class CachedPixelCross(
+    val outer: Path,
+    val inner: Path,
+    val ring: Path,
+    val outlineShadow: Path?,
+    val outlineEdge: Path?,
+    val litUp: Path,
+    val litDown: Path,
+    val litLeft: Path,
+    val litRight: Path,
+)
+
+private class TouchDrawCache(
+    val paint: PadPaint,
+    val step: Float,
+    val pillSize: Map<Pair<Int, Int>, Int>,
+    val labels: Map<TouchButton, CachedLabel>,
+    val smoothCross: CachedSmoothCross?,
+    val pixelCross: CachedPixelCross?,
+)
+
+private fun buildTouchDrawCache(
+    placed: TouchGeometry.Placed,
+    style: TouchControlsStyle,
+    measurer: TextMeasurer,
+    font: FontFamily,
+    density: androidx.compose.ui.unit.Density,
+): TouchDrawCache {
+    val paint = PadPaint(style)
+    val step = max(1f, (placed.dp * 1.25f).roundToInt().toFloat())
+    fun labelSizeDensity(item: TouchGeometry.Item): Int = with(density) {
+        val text = tr(item.button.face)
+        if (text.isEmpty()) return@with Int.MAX_VALUE
+        val round = item.shape == TouchGeometry.Shape.ROUND
+        val room = item.w * (if (round) 0.78f else 0.86f)
+        val lines = text.count { it == '\n' } + 1
+        if (paint.modern) {
+            var px = (if (lines > 1) item.h * 0.55f / lines else item.h * (if (round) 0.42f else 0.5f)).roundToInt()
+            while (px > 6 && measurer.measure(text, MODERN_TEXT.copy(fontSize = px.toSp(), lineHeight = (px * 1.05f).toSp())).size.width > room) px--
+            return@with px
+        }
+        var fp = max(1, if (lines > 1) (item.h * 0.5f / lines / 9f).toInt() else ((item.h * if (round) 0.34f else 0.44f) / 9f).roundToInt())
+        fun width() = measurer.measure(text, TextStyle(fontFamily = font, fontSize = (16f * fp).toSp(), lineHeight = (11f * fp).toSp(), textAlign = TextAlign.Center)).size.width
+        while (fp > 1 && width() > room) fp--
+        fp
+    }
+    val pillSize = placed.items.filter { it.shape == TouchGeometry.Shape.PILL }
+        .groupBy { it.w.roundToInt() to it.h.roundToInt() }
+        .mapValues { (_, group) -> group.minOf { labelSizeDensity(it) } }
+    val labels = HashMap<TouchButton, CachedLabel>(placed.items.size)
+    var smoothCross: CachedSmoothCross? = null
+    var pixelCross: CachedPixelCross? = null
+    for (item in placed.items) {
+        if (item.shape == TouchGeometry.Shape.CROSS) {
+            if (paint.modern) smoothCross = buildSmoothCross(item)
+            else pixelCross = buildPixelCross(item, paint, step)
+            continue
+        }
+        val text = tr(item.button.face)
+        if (text.isEmpty()) continue
+        val n = if (item.shape == TouchGeometry.Shape.PILL) pillSize[item.w.roundToInt() to item.h.roundToInt()] ?: labelSizeDensity(item)
+        else labelSizeDensity(item)
+        val ink = paint.inkOn(item.button)
+        val shadow = paint.shadowOn(item.button)
+        with(density) {
+            if (paint.modern) {
+                val baseStyle = MODERN_TEXT.copy(color = ink, fontSize = n.toSp(), lineHeight = (n * 1.05f).toSp())
+                val layout = measurer.measure(text, baseStyle)
+                val litLayout = if (item.button == TouchButton.FF) measurer.measure(text, baseStyle.copy(color = PAD_ON)) else null
+                labels[item.button] = CachedLabel(
+                    layout, litLayout,
+                    item.cx - layout.size.width / 2f, item.cy - layout.size.height / 2f,
+                    max(1f, n / 14f), ink, shadow, modern = true,
+                )
+            } else {
+                val baseStyle = TextStyle(fontFamily = font, fontSize = (16f * n).toSp(), color = ink, lineHeight = (11f * n).toSp(), textAlign = TextAlign.Center)
+                val layout = measurer.measure(text, baseStyle)
+                val litLayout = if (item.button == TouchButton.FF) measurer.measure(text, baseStyle.copy(color = PAD_ON)) else null
+                labels[item.button] = CachedLabel(
+                    layout, litLayout,
+                    (item.cx - layout.size.width / 2f).roundToInt().toFloat(),
+                    (item.cy - layout.size.height / 2f).roundToInt().toFloat(),
+                    n.toFloat(), ink, shadow, modern = false,
+                )
+            }
+        }
+    }
+    return TouchDrawCache(paint, step, pillSize, labels, smoothCross, pixelCross)
+}
+
+private fun buildSmoothCross(item: TouchGeometry.Item): CachedSmoothCross {
     val d = item.w
     val arm = d * 0.36f
     val cx = item.cx; val cy = item.cy
     val corner = arm * 0.22f
-    drawCircle(paint.disc, d / 2, Offset(cx, cy))
     fun rr(l: Float, t: Float, w: Float, h: Float) = Path().apply {
         addRoundRect(androidx.compose.ui.geometry.RoundRect(l, t, l + w, t + h, CornerRadius(corner, corner)))
     }
     val cross = Path().apply { op(rr(cx - arm / 2, item.top, arm, d), rr(item.left, cy - arm / 2, d, arm), PathOperation.Union) }
-    drawPath(cross, paint.cross(false))
     val half = d / 2 - arm / 2
-    fun lit(bit: Int, l: Float, t: Float, w: Float, h: Float) {
-        if (dirs and bit != 0) drawPath(Path().apply { op(cross, Path().apply { addRect(Rect(l, t, l + w, t + h)) }, PathOperation.Intersect) }, paint.cross(true))
+    fun litPath(l: Float, t: Float, w: Float, h: Float) = Path().apply {
+        op(cross, Path().apply { addRect(Rect(l, t, l + w, t + h)) }, PathOperation.Intersect)
     }
-    lit(TouchGeometry.KEY_UP, cx - arm / 2, item.top, arm, half + arm / 2)
-    lit(TouchGeometry.KEY_DOWN, cx - arm / 2, cy, arm, half + arm / 2)
-    lit(TouchGeometry.KEY_LEFT, item.left, cy - arm / 2, half + arm / 2, arm)
-    lit(TouchGeometry.KEY_RIGHT, cx, cy - arm / 2, half + arm / 2, arm)
-    drawPath(cross, paint.edge, style = Stroke(max(1f, 1.5f * dp)))
-    // Arrows: a small smooth triangle near each arm's end, pointing out.
     val s = arm * 0.2f
     val reach = d / 2 - arm * 0.42f
-    fun arrow(dx: Int, dy: Int) {
+    fun arrow(dx: Int, dy: Int): Path {
         val tx = cx + dx * reach
         val ty = cy + dy * reach
-        val path = Path().apply {
+        return Path().apply {
             if (dx != 0) { moveTo(tx, ty); lineTo(tx - dx * s, ty - s); lineTo(tx - dx * s, ty + s) }
             else { moveTo(tx, ty); lineTo(tx - s, ty - dy * s); lineTo(tx + s, ty - dy * s) }
             close()
         }
-        drawPath(path, paint.arrow)
     }
-    arrow(0, -1); arrow(0, 1); arrow(-1, 0); arrow(1, 0)
+    return CachedSmoothCross(
+        cross = cross,
+        litUp = litPath(cx - arm / 2, item.top, arm, half + arm / 2),
+        litDown = litPath(cx - arm / 2, cy, arm, half + arm / 2),
+        litLeft = litPath(item.left, cy - arm / 2, half + arm / 2, arm),
+        litRight = litPath(cx, cy - arm / 2, half + arm / 2, arm),
+        arrows = listOf(arrow(0, -1), arrow(0, 1), arrow(-1, 0), arrow(1, 0)),
+    )
+}
+
+private fun buildPixelCross(item: TouchGeometry.Item, paint: PadPaint, step: Float): CachedPixelCross {
+    val d = item.w
+    val arm = (d * 0.36f / step).roundToInt() * step
+    val cx = item.cx; val cy = item.cy
+    val r = 2 * step
+    fun rect(l: Float, t: Float, w: Float, h: Float, inset: Float) =
+        pixelRoundRectPath(Size(w - 2 * inset, h - 2 * inset), max(0f, r - inset), step, Offset(l + inset, t + inset))
+    fun cross(inset: Float) = Path().apply {
+        op(rect(cx - arm / 2, item.top, arm, d, inset), rect(item.left, cy - arm / 2, d, arm, inset), PathOperation.Union)
+    }
+    val outer = cross(0f)
+    val inner = cross(step)
+    val half = d / 2 - arm / 2
+    fun litPath(l: Float, t: Float, w: Float, h: Float) = Path().apply {
+        op(inner, Path().apply { addRect(Rect(l, t, l + w, t + h)) }, PathOperation.Intersect)
+    }
+    val ring = Path().apply { op(outer, inner, PathOperation.Difference) }
+    val outlineShadow = if (paint.outline) Path().apply { op(cross(-step), outer, PathOperation.Difference) } else null
+    val outlineEdge = if (paint.outline) Path().apply { op(outer, cross(2 * step), PathOperation.Difference) } else null
+    return CachedPixelCross(
+        outer = outer,
+        inner = inner,
+        ring = ring,
+        outlineShadow = outlineShadow,
+        outlineEdge = outlineEdge,
+        litUp = litPath(cx - arm / 2, item.top, arm, half + arm / 2),
+        litDown = litPath(cx - arm / 2, cy, arm, half + arm / 2),
+        litLeft = litPath(item.left, cy - arm / 2, half + arm / 2, arm),
+        litRight = litPath(cx, cy - arm / 2, half + arm / 2, arm),
+    )
+}
+
+private fun DrawScope.drawCachedLabel(cached: CachedLabel, lit: Boolean, dyOffset: Float) {
+    val layout = if (lit && cached.litLayout != null) cached.litLayout else cached.layout
+    val color = if (lit) PAD_ON else cached.ink
+    val x = cached.x
+    val y = if (cached.modern) cached.y + dyOffset else (cached.y + dyOffset).roundToInt().toFloat()
+    if (cached.modern) {
+        drawText(layout, color = cached.shadow.copy(alpha = 0.5f), topLeft = Offset(x, y + cached.shadowOffset))
+        drawText(layout, color = color, topLeft = Offset(x, y))
+        return
+    }
+    val k = cached.shadowOffset
+    drawText(layout, color = cached.shadow, topLeft = Offset(x + k, y))
+    drawText(layout, color = cached.shadow, topLeft = Offset(x, y + k))
+    drawText(layout, color = cached.shadow, topLeft = Offset(x + k, y + k))
+    drawText(layout, color = color, topLeft = Offset(x, y))
+}
+
+/** MODERN's D-pad: a smooth rounded cross over a faint disc, smooth arrows, a held arm lit. */
+private fun DrawScope.drawSmoothCross(item: TouchGeometry.Item, paint: PadPaint, dp: Float, dirs: Int, cached: CachedSmoothCross? = null) {
+    val d = item.w
+    val cx = item.cx; val cy = item.cy
+    drawCircle(paint.disc, d / 2, Offset(cx, cy))
+    val geom = cached ?: buildSmoothCross(item)
+    drawPath(geom.cross, paint.cross(false))
+    val litColor = paint.cross(true)
+    if (dirs and TouchGeometry.KEY_UP != 0) drawPath(geom.litUp, litColor)
+    if (dirs and TouchGeometry.KEY_DOWN != 0) drawPath(geom.litDown, litColor)
+    if (dirs and TouchGeometry.KEY_LEFT != 0) drawPath(geom.litLeft, litColor)
+    if (dirs and TouchGeometry.KEY_RIGHT != 0) drawPath(geom.litRight, litColor)
+    drawPath(geom.cross, paint.edge, style = Stroke(max(1f, 1.5f * dp)))
+    for (arrow in geom.arrows) drawPath(arrow, paint.arrow)
 }
 
 /** The plain font MODERN's words are in. */
@@ -671,38 +866,27 @@ private fun DrawScope.labelSize(item: TouchGeometry.Item, measurer: TextMeasurer
 }
 
 /** The D-pad: a pixel cross over a faint disc, an arrow on each arm, a held arm lit. */
-private fun DrawScope.drawCross(item: TouchGeometry.Item, paint: PadPaint, step: Float, dirs: Int) {
+private fun DrawScope.drawCross(item: TouchGeometry.Item, paint: PadPaint, step: Float, dirs: Int, cached: CachedPixelCross? = null) {
     val d = item.w
     val arm = (d * 0.36f / step).roundToInt() * step
     val cx = item.cx; val cy = item.cy
-    val r = 2 * step
     drawPixelRoundRect(paint.disc, Offset(item.left, item.top), Size(d, d), d / 2, step)
-    fun rect(l: Float, t: Float, w: Float, h: Float, inset: Float) =
-        pixelRoundRectPath(Size(w - 2 * inset, h - 2 * inset), max(0f, r - inset), step, Offset(l + inset, t + inset))
-    fun cross(inset: Float) = Path().apply {
-        op(rect(cx - arm / 2, item.top, arm, d, inset), rect(item.left, cy - arm / 2, d, arm, inset), PathOperation.Union)
-    }
-    val outer = cross(0f)
-    val inner = cross(step)
+    val geom = cached ?: buildPixelCross(item, paint, step)
     if (paint.raised) {
         // Its depth: the cross again, a little lower and darker.
-        translate(0f, 2 * step) { drawPath(outer, lerp(paint.cross(false), Color.Black, 0.55f)) }
+        translate(0f, 2 * step) { drawPath(geom.outer, lerp(paint.cross(false), Color.Black, 0.55f)) }
     }
-    drawPath(inner, paint.cross(false))
+    drawPath(geom.inner, paint.cross(false))
     // A held direction: its arm, from the middle out.
-    val half = d / 2 - arm / 2
-    fun lit(bit: Int, l: Float, t: Float, w: Float, h: Float) {
-        if (dirs and bit != 0) drawPath(Path().apply { op(inner, Path().apply { addRect(Rect(l, t, l + w, t + h)) }, PathOperation.Intersect) }, paint.cross(true))
-    }
-    lit(TouchGeometry.KEY_UP, cx - arm / 2, item.top, arm, half + arm / 2)
-    lit(TouchGeometry.KEY_DOWN, cx - arm / 2, cy, arm, half + arm / 2)
-    lit(TouchGeometry.KEY_LEFT, item.left, cy - arm / 2, half + arm / 2, arm)
-    lit(TouchGeometry.KEY_RIGHT, cx, cy - arm / 2, half + arm / 2, arm)
-    val ring = Path().apply { op(outer, inner, PathOperation.Difference) }
-    if (paint.outline) {
-        drawPath(Path().apply { op(cross(-step), outer, PathOperation.Difference) }, paint.shadow.copy(alpha = 0.7f))
-        drawPath(Path().apply { op(outer, cross(2 * step), PathOperation.Difference) }, paint.edge)
-    } else drawPath(ring, if (paint.raised) lerp(paint.cross(false), Color.Black, 0.4f) else paint.edge)
+    val litColor = paint.cross(true)
+    if (dirs and TouchGeometry.KEY_UP != 0) drawPath(geom.litUp, litColor)
+    if (dirs and TouchGeometry.KEY_DOWN != 0) drawPath(geom.litDown, litColor)
+    if (dirs and TouchGeometry.KEY_LEFT != 0) drawPath(geom.litLeft, litColor)
+    if (dirs and TouchGeometry.KEY_RIGHT != 0) drawPath(geom.litRight, litColor)
+    if (paint.outline && geom.outlineShadow != null && geom.outlineEdge != null) {
+        drawPath(geom.outlineShadow, paint.shadow.copy(alpha = 0.7f))
+        drawPath(geom.outlineEdge, paint.edge)
+    } else drawPath(geom.ring, if (paint.raised) lerp(paint.cross(false), Color.Black, 0.4f) else paint.edge)
     // Arrows: rows of 5, 3, 1 cells, pointing out.
     val a = max(step, (arm * 0.1f / step).roundToInt() * step)
     val reach = d / 2 - arm * 0.42f

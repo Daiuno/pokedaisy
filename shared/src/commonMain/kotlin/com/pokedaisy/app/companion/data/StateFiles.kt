@@ -33,6 +33,18 @@ class StateFiles(val directory: Path, private val extraSidecars: List<String> = 
     fun saveSlot(slot: Int, writer: (Path) -> Boolean, thumbnail: ByteArray? = null, snapshot: ByteArray? = null): Boolean =
         writeState(stateFile(slot), writer, thumbnail, snapshot, previous = bakFile(slot))
 
+    /** Lightweight atomic state write for ephemeral battle-turn slots (skips thumbnail/snapshot/sidecar churn). */
+    fun writeTurnState(target: Path, writer: (Path) -> Boolean): Boolean {
+        val tmp = sidecar(target, ".tmp")
+        return try {
+            if (!writer(tmp) || !present(tmp)) return false
+            tmp.moveTo(target)
+            true
+        } catch (_: Exception) { false } finally {
+            runCatching { tmp.delete() }
+        }
+    }
+
     fun writeState(target: Path, writer: (Path) -> Boolean, thumbnail: ByteArray? = null,
                    snapshot: ByteArray? = null, previous: Path? = null): Boolean {
         val tmp = sidecar(target, ".tmp")
