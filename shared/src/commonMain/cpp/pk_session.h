@@ -31,12 +31,14 @@ struct pk_session {
     size_t romFileSize;
     int16_t audio[PK_AUDIO_SCRATCH_SAMPLES * 2];
     int audioAvail;                     // interleaved shorts ready in audio[]
+    double audioRate;                   // current requested output sample rate (PK_SAMPLE_RATE at 1x)
     struct pk_gb_audio gbAudio;         // a Game Boy game's sound, resampled here (pk_gb_audio.c); zeroed for a GBA game
     // REWIND (pk_rewind.c): a state every PK_REWIND_INTERVAL frames while rewindEntries > 0;
     // while rewinding, each frame goes back one of them instead.
     struct mCoreRewindContext rewind;
     int rewindEntries;
     int rewindTick;
+    int64_t rewindLastNs;               // CLOCK_MONOTONIC timestamp of last rewind capture (for FF throttling)
     bool rewinding;
     // WIDE (pk_wide.c): the window around the frame with the rebuilt scene, wideW x wideH (0 = not
     // drawn: the screen shows `video`). The window comes from WideCamera (ZOOM, the look-around) per frame.
