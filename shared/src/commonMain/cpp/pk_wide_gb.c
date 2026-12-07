@@ -2620,7 +2620,7 @@ static void gbIntro(int kind, uint32_t* out, struct PkWideView v, uint32_t alpha
             int fy = Y - o->y;
             if (fy < 0 || fy >= (tall ? 16 : 8)) continue;
             if (o->attr & 0x40) fy = (tall ? 15 : 7) - fy;
-            uint32_t base = (uint32_t) (tall ? o->tile & ~1 : o->tile) * 16 + ((o->attr & 8) ? 0x2000u : 0u);
+            uint32_t base = (uint32_t) (tall ? o->tile & ~1 : o->tile) * 16 + ((gbCgb && (o->attr & 8)) ? 0x2000u : 0u);
             for (int k = 0; k < 8; k++) {
                 int i = o->x + k - v.x;
                 if (i < 0 || i >= v.w || done[i]) continue;

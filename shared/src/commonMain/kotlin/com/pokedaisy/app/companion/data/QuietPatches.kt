@@ -16,7 +16,8 @@ import okio.Path
  *    poison works as ever.
  *
  * Found by agbcc's code (FireRed / LeafGreen / Emerald / Ruby / Sapphire and the hacks on it); played headless on FireRed
- * rev 1 and Emerald. FIELD POISON also by gcc's ([poisonNewer]: the expansion on the Gen 3 rule, Heart and Soul).
+ * rev 1 and Emerald. FIELD POISON also by gcc's ([poisonNewer]: the expansion on the Gen 3 rule, Heart and Soul,
+ * Dreamstone Mysteries, Platinum Emerald).
  */
 object QuietPatches {
     class Found(val beep: InstantText.Patch?, val poison: InstantText.Patch?)
@@ -111,7 +112,8 @@ object QuietPatches {
      * into its caller): `ldrb rA, [rA, #0x17]; cmp rA, #MAP_TYPE_SECRET_BASE; beq` (gMapHeader.mapType), the step
      * counter's `% 4` (`movs rN, #3`), then a branch to `bl DoPoisonFieldEffect; cmp r0, #FLDPSN_FNT; b<cond>`. That `bl`
      * becomes `movs r0, #0` like agbcc's: no HP lost, no flash, no faint. Exactly one in the ROM, else nothing. Heart and
-     * Soul v2.0.6: 0x08137890 (its source's field_control_avatar.c; walked headless with a poisoned party, docs/ROM_FEATURES.md).
+     * Soul v2.0.6: 0x08137890 (its source's field_control_avatar.c; walked headless with a poisoned party, docs/ROM_FEATURES.md);
+     * Dreamstone Mysteries 0x08125E4C and Platinum Emerald v0.52.1 0x081058CC (each walked headless the same way).
      */
     private fun poisonNewer(rom: LittleEndianReader): InstantText.Patch? {
         var at = -1
