@@ -52,8 +52,6 @@ class GameBattleUndo(private val prefs: Prefs) {
     private var capturing = false
     /** The ring before [take] picked (head, depth, at the newest's menu), for [loadFailed] to put back. */
     private var beforeTake: Triple<Int, Int, Boolean>? = null
-    /** Optional in-memory 3-slot savestate ring (avoids synchronous disk I/O on the emu thread every battle turn). */
-    private val memoryRing = arrayOfNulls<ByteArray>(MAX_TURNS)
 
     fun refresh() {
         enabled = prefs.battleUndo
@@ -94,36 +92,6 @@ class GameBattleUndo(private val prefs: Prefs) {
         }
         lastState = state
         update()
-    }
-
-    /** Writes a pending turn state into the in-memory ring, avoiding synchronous disk I/O on the emu thread. */
-    fun serviceMemory(capture: () -> ByteArray?) {
-        val slot = synchronized(lock) {
-            if (rewound) {
-                rewound = false
-                pending = false
-                return
-            }
-            if (!pending) return
-            pending = false
-            capturing = true
-            (head + 1).mod(MAX_TURNS)
-        }
-        val bytes = runCatching(capture).getOrNull()?.takeIf { it.isNotEmpty() }
-        synchronized(lock) {
-            capturing = false
-            if (bytes == null || !enabled) return
-            memoryRing[slot] = bytes
-            head = slot
-            depth = (depth + 1).coerceAtMost(MAX_TURNS)
-            atNewest = true
-            update()
-        }
-    }
-
-    /** Returns the in-memory savestate bytes for ring [slot], or null if that slot was written to disk instead. */
-    fun memorySlot(slot: Int): ByteArray? = synchronized(lock) {
-        if (slot in memoryRing.indices) memoryRing[slot] else null
     }
 
     /** Writes a pending turn state, where the host may write one: [capture] writes ring slot i, true on success. */
@@ -208,7 +176,6 @@ class GameBattleUndo(private val prefs: Prefs) {
         ownLoad = false
         refusedRun = false
         actionCursor = -1
-        memoryRing.fill(null)
         update()
     }
 

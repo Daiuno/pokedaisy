@@ -156,13 +156,12 @@ fun CompanionScreen(
 ) {
     // Freeze snapshot updates while the companion panel is hidden so background telemetry doesn't recompose the
     // off-screen tree; keeps all remembered tab/scroll state intact for instant reopen.
+    // A plain holder, not state: writing state read in this same composition would recompose it again on every sample.
     val companionVisible = LocalCompanionVisible.current
-    val heldSnapshot = remember { mutableStateOf(snapshot) }
-    if (companionVisible && heldSnapshot.value != snapshot) {
-        heldSnapshot.value = snapshot
-    }
+    val heldSnapshot = remember { arrayOf(snapshot) }
+    if (companionVisible) heldSnapshot[0] = snapshot
     CompanionScreenBody(
-        snapshot = if (companionVisible) snapshot else heldSnapshot.value,
+        snapshot = if (companionVisible) snapshot else heldSnapshot[0],
         slots = slots, settings = settings, battleInput = battleInput,
         initialTab = initialTab, initialMonIndex = initialMonIndex, initialCardBack = initialCardBack,
         initialSettingsPage = initialSettingsPage, initialSettingsRow = initialSettingsRow,

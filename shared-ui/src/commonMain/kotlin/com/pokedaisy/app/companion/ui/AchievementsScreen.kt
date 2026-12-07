@@ -44,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -606,14 +607,19 @@ fun AchievementPopupHost(
     val dismiss = remember { Channel<Unit>(Channel.CONFLATED) }
     var current by remember { mutableStateOf<AchievementPopup?>(null) }
     var visible by remember { mutableStateOf(false) }
+    // One lambda for the host's whole life, reading the latest probe and panel visibility: the popups' collector below
+    // keeps what it captured at launch, so a lambda remade on each visibility change went stale there (GitHub #500).
     val panelVisible = LocalCompanionVisible.current
-    val shown = AchievementPopupRoute.shownProbe()
-    val effectiveShown = remember(shown, panelVisible) { { panelVisible && shown() } }
+    val visibleNow by rememberUpdatedState(panelVisible)
+    val probe by rememberUpdatedState(AchievementPopupRoute.shownProbe())
+    val effectiveShown = remember { { visibleNow && probe() } }
     if (!overGame) {
-        DisposableEffect(effectiveShown) {
+        DisposableEffect(Unit) {
             AchievementPopupRoute.add(effectiveShown)
             onDispose { AchievementPopupRoute.remove(effectiveShown) }
         }
+        // The panel opening or closing: the host over the game hears it at once rather than at its next check.
+        LaunchedEffect(panelVisible) { AchievementPopupRoute.notifyChanged() }
     }
     LaunchedEffect(achievements) {
         achievements?.popups?.collect { p ->

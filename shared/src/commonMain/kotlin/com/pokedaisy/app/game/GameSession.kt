@@ -31,6 +31,7 @@ class GameSession(
         private set
     private var fieldFrames = 0
     private var screenPollTick = 0
+    private var menuPollFrames = 0
 
     fun post(job: () -> Unit) = enqueue(PostedJob(false, job))
 
@@ -111,8 +112,10 @@ class GameSession(
             mapOpen = RegionMapWatch.isOpen(reader)
         }
         val interval = if (FfMenuWatch.settled) pollInterval.coerceAtLeast(1) else 1
-        if (tick % interval == 0) {
-            menuOpen = FfMenuWatch.tick(reader) && !ShopWatch.isOpen(reader) || dsMenu
+        // The frames since the last poll go with it: FfMenuWatch learns the battle and re-checks gMain by frames.
+        if (++menuPollFrames >= interval) {
+            menuOpen = FfMenuWatch.tick(reader, menuPollFrames) && !ShopWatch.isOpen(reader) || dsMenu
+            menuPollFrames = 0
         }
     }
 
@@ -138,7 +141,7 @@ class GameSession(
 
     fun close() {
         synchronized(lock) { open = false; posted.clear(); fields.clear() }
-        mapOpen = false; menuOpen = false; onField = false; fieldFrames = 0; screenPollTick = 0
+        mapOpen = false; menuOpen = false; onField = false; fieldFrames = 0; screenPollTick = 0; menuPollFrames = 0
     }
 
     companion object {

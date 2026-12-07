@@ -26,16 +26,9 @@ class StateSlotController(
     private val allowed: (Hotkeys.Action?) -> Boolean = { true },
     /** The state's copy of the battery save is the save file's (UNDO TURN loads only such a state); null = not checked. */
     private val matchesSave: (Path) -> Boolean = { true },
-    /** Optional in-memory state transport so battle-turn captures avoid synchronous disk I/O on the emu thread. */
-    private val writeMem: (() -> ByteArray?)? = null,
-    private val readMem: ((ByteArray) -> Boolean)? = null,
 ) : StateSlots {
     private val closed = atomic(false)
-    private val turnMemory = arrayOfNulls<ByteArray>(GameBattleUndo.MAX_TURNS)
-    fun close() {
-        closed.value = true
-        turnMemory.fill(null)
-    }
+    fun close() { closed.value = true }
     override var currentIndex by mutableStateOf(initialIndex.coerceIn(0, 9))
         private set
 
@@ -72,17 +65,7 @@ class StateSlotController(
     /** UNDO TURN: the turn state [i] of the battle going on ([StateFiles.turnFile]). [direct]: the caller is already
      * between frames on the core's thread, and no state transaction is wanted around it (iOS's resets the camera). */
     fun captureTurn(i: Int, direct: Boolean = false): Boolean = runCatching {
-        val memWriter = writeMem
-        val capture = if (memWriter != null && readMem != null && i in turnMemory.indices) {
-            {
-                if (closed.value) false else {
-                    val bytes = memWriter()
-                    if (bytes != null && bytes.isNotEmpty()) { turnMemory[i] = bytes; true } else false
-                }
-            }
-        } else {
-            { !closed.value && files.writeTurnState(files.turnFile(i), write) }
-        }
+        val capture = { !closed.value && files.writeState(files.turnFile(i), write) }
         if (direct) capture() else onCore(capture)
     }.getOrDefault(false)
 
@@ -90,22 +73,9 @@ class StateSlotController(
      * whose save differs from the save file's is refused, so the save is never written back. */
     fun loadTurn(i: Int, done: (Boolean) -> Unit) {
         if (closed.value || !allowed(Hotkeys.Action.LOAD_STATE)) { done(false); return }
-        val memReader = readMem
-        val memBytes = if (memReader != null && i in turnMemory.indices) turnMemory[i] else null
         val source = files.turnFile(i)
         val ok = runCatching {
-            onCore {
-                if (closed.value) return@onCore false
-                if (memBytes != null && memReader != null) {
-                    beforeLoad()
-                    if (!files.writeState(files.undoLoadFile, write, snapshot = snapshot())) return@onCore false
-                    val loadedOk = memReader(memBytes)
-                    if (loadedOk && !closed.value) loaded(source)
-                    loadedOk
-                } else {
-                    matchesSave(source) && loadWithUndo(source)
-                }
-            }
+            onCore { !closed.value && matchesSave(source) && loadWithUndo(source) }
         }.getOrDefault(false)
         if (closed.value) return
         if (!ok) failed(tr("Can't undo that turn"))

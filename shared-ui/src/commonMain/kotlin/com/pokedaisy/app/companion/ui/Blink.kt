@@ -25,18 +25,21 @@ val LocalCompanionVisible = compositionLocalOf { true }
 @Composable
 fun rememberSteps(stepMs: Int, enabled: Boolean = true): State<Long> {
     val step = remember { mutableLongStateOf(0L) }
+    // When the count started, kept while the companion is hidden: shown again, it goes on where the time puts it
+    // rather than from 0 (Long.MIN_VALUE = not started).
+    val started = remember(stepMs) { longArrayOf(Long.MIN_VALUE) }
     val visible = LocalCompanionVisible.current
     if (enabled && visible && stepMs > 0) {
         LaunchedEffect(stepMs) {
             val len = stepMs * 1_000_000L
-            val start = withInfiniteAnimationFrameNanos { it }
+            val start = withInfiniteAnimationFrameNanos { t -> if (started[0] == Long.MIN_VALUE) started[0] = t; started[0] }
             while (true) {
                 val now = withInfiniteAnimationFrameNanos { t -> step.longValue = (t - start) / len; t }
                 delay((len - (now - start) % len) / 1_000_000L + 1)
             }
         }
     } else if (!enabled || stepMs <= 0) {
-        SideEffect { step.longValue = 0L }
+        SideEffect { step.longValue = 0L; started[0] = Long.MIN_VALUE }
     }
     return step
 }

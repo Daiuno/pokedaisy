@@ -188,15 +188,9 @@ class TelemetryStore {
                 return s
             }
         }
-        val prev = _snapshot.value
-        val unchanged = s.frameCounter >= prev.frameCounter &&
-            s.inBattle == prev.inBattle && s.battleInputState == prev.battleInputState &&
-            s.connected == prev.connected && s.game == prev.game && s.unsupported == prev.unsupported &&
-            s.copy(frameCounter = prev.frameCounter) == prev
-        if (unchanged) {
-            publishedSeq = seq
-            return s
-        }
+        // Outside LIGHT COMPANION a sample whose only change is the frame counter still goes out (about once a
+        // second): STATES re-lists its thumbnails on it, the item toasts tell a load by it and Mystery Dungeon's
+        // PLAY TIME is it. An equal sample changes nothing anyway (the StateFlow drops it).
         if (LightCompanion.on && !lightPublishes(s)) return s
         publishedSeq = seq
         _snapshot.value = s

@@ -385,7 +385,9 @@ fun TouchControls(
     val fade by animateFloatAsState(if (idle) IDLE_ALPHA else 1f, tween(if (idle) 600 else 120), label = "touchFade")
     val measurer = rememberTextMeasurer(24)
     val font = pixelFontFamily()
-    val drawCache = remember(active, style, font, density) {
+    // The labels are baked in the language on screen: a LANGUAGE pick builds them again.
+    val language = com.pokedaisy.app.companion.i18n.L10n.language
+    val drawCache = remember(active, style, font, density, language) {
         if (fit == null && active.w > 0f && active.h > 0f) buildTouchDrawCache(active, style, measurer, font, density) else null
     }
     val pointerState = remember { TouchControlsPointerState() }
