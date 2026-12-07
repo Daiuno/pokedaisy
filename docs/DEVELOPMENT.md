@@ -3043,6 +3043,41 @@ Gen II Graphics patches on Red's / Yellow's.
   the frame ends shifts with the timing. Gold / Silver's rows read Crystal's HRAM (hVBlank, hSCX...) and wStateFlags addresses before; they have pokegold's now (hVBlank FFA0, wStateFlags CFE5), and both games' rows carry wLYOverrides (`GB_LY_OVERRIDES`: Crystal 05:D100, Gold / Silver C700). Checked headless both ways in Crystal rev 1 (a map script queued in the Goldenrod
   station: `special MagnetTrain` = 0x0F 0x23 at C010, wMapReentryScript* -> it, wScriptVar 0 / 1) and in the German Gold
   (pokegold's .sym: wMapReentryScriptQueueFlag D183, wScriptVar D173); the field sweep stays as exact as before.
+- **Crystal's opening and title** (`gbIntroFound` / `gbIntro`, 2026-12-07, a player's ask: the logo came in cut at the old
+  edges). CrystalIntro's scenes are whole 32 x 32 BG maps, scrolled (the forest at two speeds, SCX per line), and
+  TitleScreenEntrance brings the logo in with every other line from the left, the rest from the right. The strips draw each
+  line from the BG map at the scroll it was drawn with, noted by a hook on the renderer's `drawRange` (`gbLineScx` / `gbLineScy`),
+  and OAM's sprites past the edges. The film is told by hROMBank $39 with WRAM bank 5 switched in (OPTION shares the ROM bank
+  only), the title by its logo's tiles ($80 on from (0, 3); two rows, as the game copies it in by thirds). At rest the
+  title keeps the bars, which are its black. What the map and OAM don't hold, by scene (`wJumptableIndex`): the running silhouette
+  waits just past the right edge and is dropped at the left one, so it's kept further out until its dash and runs on
+  until it has left the view; the ground's motion lines repeat every 64 px; the close-up's picture ends at the map's last
+  column, so the mane's lines go on as curves of ours (`GB_IN_MANE`) in the picture's colours. Every language's retail Crystal;
+  Crystal Legacy's row lets it through too (its cart wasn't run), Crystal Clear and Polished Crystal keep the bars. A frame
+  the game was late for can end in another bank's code, so a film stays one for 2 frames (`GB_IN_LAG`). Checked headless on the English rev 1 and the German cart: every film frame and the logo's way in rebuilt in
+  the middle pixel for pixel, the field, START menu, OPTION, a battle's start and the battle byte for byte as before; 320 x 144 (a 20:9
+  phone) too.
+- **Gold / Silver's opening and title** (`gbInReadGs`, `gbInComing`, `gbInGsColumn`, 2026-12-07): Crystal's strips over pokegold's
+  film (hROMBank $39 with hInMenu 0: OPTION sets it) and title (told by its attribute map, with hLCDCPointer on SCX). The
+  game makes its sprites just past the screen's edge and drops them past the other, both inside the strips: each is followed
+  from frame to frame (OAM's x is a byte, so where it was tells the side), MAGIKARP, LAPRAS and PIKACHU are drawn on their way in
+  before the game makes them (when: from hSCY / hSCX and wIntroFrameCounter1 / 2), and what's dropped runs on until it has left
+  the view (the title's trail too). A music note still goes where the game drops it. The sea floor's cliff and the grass's bushes
+  don't join up at the map's ends: the cliff turns back, the bushes go on from the same ones elsewhere in the map. Checked
+  headless on both games in all five languages: the film's middle rebuilt pixel for pixel but for 2 frames, the titles but for a
+  few sprite pixels in 3 to 6% of the frames (likely the 10 sprites a line; the middle is always the game's own picture);
+  in German Gold the field, START, OPTION (the main menu's too), a battle's start and the battle byte for byte as before.
+- **Gen 1's openings and Red / Blue's title** (`gbIntro1Now`, `gbIn1Column`, `gbInRbTitle`, 2026-12-07): told by what the BG map holds
+  (the black bars' rows, the logo's tiles; Yellow's scenes only with hLoadedROMBank $3E), so every language works. The bars' rows
+  go on from the map (the plain bars' bands stood a pixel or more off them), Yellow's speed lines cross the whole view (OAM's x wraps at
+  256, so each sprite is drawn on both sides), its sea goes on and its clouds turn back at both ends of their 20 columns. On
+  Red / Blue's title the version's name slides in from the view's edge: drawn ahead during the 36 frames the game waits after the logo's
+  last bounce, its tiles from the cart (`ld hl` / `ld de` at 01:4598, the same in every cart run), and the POKéMON that leaves runs on to the left after the
+  window has covered it. The next one is loaded right before it slides in, so it still starts just past the old edge. Yellow's
+  title is the bars' white already. A Super Game Boy's colours go by screen cell: past the screen the nearest cell's (`gbInSgb`).
+  Checked headless on German, French, Italian and Spanish Red / Blue, English Blue and German / English Yellow: the films' middle rebuilt pixel for pixel but
+  for single frames (the star over the logo, a fade's palette write), the title's too where the window isn't up; in German Red
+  and Yellow the field, START, OPTION, a battle's start and the battle byte for byte as before.
 - **Off the field: plain bars** (the user's call): battles and menu screens get the screen's own background, flat - per
   row, the most common colour in the outer 32 px of both sides over the rows 32 above and below (`gbBackgroundRows`;
   above / below the frame, its top / bottom row's): white in Yellow's menus, battles and trainer card (its thin red border
