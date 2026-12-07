@@ -62,6 +62,16 @@ with tempfile.TemporaryDirectory(prefix='pd-static-') as d:
     w,h,bpp,rows=png_pixels(d/'gba.png')
     row=rows[h//2];seen={tuple(row[i:i+3]) for i in range(0,w*bpp,bpp)}
     assert any(r>120 and g>120 and b>120 for r,g,b in seen) and any(r>120 and g>120 and b<60 for r,g,b in seen),(seen,log[-500:])
+    # The game list opens the folders in DATA/roms (a Switch report on 1.7.1-beta.1: games kept in roms/nds were never
+    # listed): a DATA of its own whose one game sits in roms/gb, started with A, then QUIT from the host's menu.
+    lib=d/'library';(lib/'roms'/'gb').mkdir(parents=True)
+    shutil.copy(diag/'diagnostic.gb',lib/'roms'/'gb'/'listed.gb')
+    (lib/'library.txt').write_text('view=0\nsort=0\ngrid=0\n')
+    env['POCKET_KEYS']='10:a,160:menu,170:up,180:a,190:down,200:a';env['POCKET_NO_SEASONAL']='1' # no holiday theme's ask over the list
+    r=subprocess.run([str(binary),'--data',str(lib),'--frames','30'],env=env,capture_output=True,text=True,timeout=60)
+    del env['POCKET_KEYS'],env['POCKET_NO_SEASONAL']
+    assert 'game: listed.gb' in r.stderr,('a game in roms/gb did not start from the game list',r.stderr[-1500:],
+        sorted(str(p.relative_to(lib)) for p in lib.rglob('*') if p.is_file()))
     packed=d/'roms'/'Packed.zip'
     with zipfile.ZipFile(packed,'w',zipfile.ZIP_DEFLATED) as z:z.write(diag/'diagnostic.gb','inside.gb')
     run(str(packed),'--frames','120')

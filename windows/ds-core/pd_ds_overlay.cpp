@@ -163,6 +163,13 @@ int viewX = 0, viewY = 0;                  // the top screen's corner in the gam
 // The HUD's 256x192 picture's box in the picture: the 1x top screen's place and size on screen, so a ZOOM step's
 // smaller scale leaves it where it was and SIZE's smaller HUD stays its corners (draw_hud blends it there).
 int hudBoxX = 0, hudBoxY = 0, hudBoxW = PK_NDS_W, hudBoxH = PK_NDS_H;
+// The width SIZE's quarters are measured from: the box at 4:3 (a 1x top screen), never wider. EXPAND's box is the whole
+// window, wider than that: its quarters go to the window's corners at the top screen's size, not stretched across it.
+int hud_quarter_base()
+{
+    const long fit = (long) hudBoxH * PK_NDS_W / PK_NDS_H;
+    return (int) (fit < hudBoxW ? fit : hudBoxW);
+}
 std::vector<uint32_t> hudNative;           // the HUD at the window's pixels, for a host that draws it (overlay_hud_native)
 bool hudNativeOn = false;                  // this frame's HUD is over the picture
 bool hudHost = false;                      // the host draws it (PD_ENV_SET_HUD): draw_hud keeps it out of the frame
@@ -1087,7 +1094,7 @@ void draw_hud(std::vector<uint32_t>& frame, int w, int h)
     // corner, so a ZOOM step never pulls the HUD toward the middle; SIZE sets the scale, a pixel the average of the
     // picture pixels it covers. The boxes are clipped to the picture.
     const int pct = pd_hud_pct(shell.settings.hudSize);
-    const int bw = hudBoxW * pct / 100, bh = hudBoxH * pct / 100;
+    const int bw = hud_quarter_base() * pct / 100, bh = hudBoxH * pct / 100;
     // A host that draws the HUD takes it at its own resolution instead (overlay_hud_native); the blend below is the same
     // picture for every other frontend.
     hudNativeOn = bw >= 2 && bh >= 2;
@@ -1504,7 +1511,7 @@ bool overlay_pointer(int x, int y, bool down)
         // The HUD's own pixels take the click (and the touch screen doesn't): its hit boxes are in its own 256x192
         // space, its picture over the four corners of its box at SIZE's scale (draw_hud's blend).
         const int pct = pd_hud_pct(shell.settings.hudSize);
-        const int bw = hudBoxW * pct / 100, bh = hudBoxH * pct / 100, qw = bw / 2, qh = bh / 2;
+        const int bw = hud_quarter_base() * pct / 100, bh = hudBoxH * pct / 100, qw = bw / 2, qh = bh / 2;
         int hx = -1, hy = -1;
         bool over = bw >= 2 && bh >= 2 && x >= hudBoxX && y >= hudBoxY && x < hudBoxX + hudBoxW &&
                     y < hudBoxY + hudBoxH;

@@ -2390,6 +2390,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             val ds = ::stage.isInitialized && stage.viewport.dsArrange != null
             dsHudClear.value = if (ds) stage.viewport.dsTouchOverGame else 0f
             hudWings.value = ::stage.isInitialized && stage.viewport.wingsPlaced
+            // Over the wings (controlsOnTop) or a DS game's touch screen: a tap on no button reaches what's under them.
+            if (::touchControls.isInitialized) touchControls.passMisses = ds || hudWings.value
             hudFrame.value = r?.let { androidx.compose.ui.geometry.Rect(it.left + dx, it.top + dy, it.right + dx, it.bottom + dy) }
                 ?: if (ds || dx != 0 || dy != 0) androidx.compose.ui.geometry.Rect(dx.toFloat(), dy.toFloat(), (dx + view.width).toFloat(), (dy + view.height).toFloat()) else null
         }
@@ -2462,7 +2464,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             editorOverlay = { touchEditor.Content() },
             pictureOverlay = { if (keyCaptureShown) com.pokedaisy.app.companion.ui.KeyCapturePopup(keyCapture) },
             message = hud,
-            onPicture = { fieldHudBounds = it })
+            onPicture = { fieldHudBounds = it },
+            // WINGS' panels fill the sides where the buttons are: the buttons above them (a 1.7.1-beta.1 report: on a
+            // Galaxy, whose touch input windows are off, the wings took every tap and only a controller played). Not while
+            // the HUD has something open over the game (a summary, the bag, the quick menu, a battle list): that stays on top.
+            controlsOnTop = { hudWings.value && !hudPanelOpen.value && !quickMenu.open && !battlePicking.value })
         touchControls.inputExclusions = root::inputExclusions
         // SIDE BARS: behind everything in the game's area, the game's surface showing through its picture.
         sideBarsView = ComposeView(this).apply {
@@ -4480,7 +4486,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (::engine.isInitialized) engine.dsQuickLoads = on
         dsCornerTaken.value = on && (layout == com.pokedaisy.app.companion.DsLayout.LARGE_SMALL || layout == com.pokedaisy.app.companion.DsLayout.PICTURE_IN_PICTURE)
         // Over the touch screen (beside the game, inset in it, floating over it): a tap on no button reaches it.
-        if (::touchControls.isInitialized) touchControls.passMisses = on
+        if (::touchControls.isInitialized) touchControls.passMisses = on || hudWings.value
         if (!dsFloats.value) dsWindowManual.value = false
         // No stylus left down on a touch screen that went away.
         if (!on) runCatching { MgbaCore.pkNdsTouch(false, 0, 0) }
@@ -4872,7 +4878,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         dsPip.value = false
         dsFill.value = false
         dsCornerTaken.value = on && (layout == com.pokedaisy.app.companion.DsLayout.LARGE_SMALL || layout == com.pokedaisy.app.companion.DsLayout.PICTURE_IN_PICTURE)
-        if (::touchControls.isInitialized) touchControls.passMisses = on
+        if (::touchControls.isInitialized) touchControls.passMisses = on || hudWings.value
         if (!on || layout != com.pokedaisy.app.companion.DsLayout.ONE_SCREEN) n3dsFloating.value = false
         // The battle's buttons follow a layout changed mid-battle (DS LAYOUT's hotkey) too.
         n3dsBattle.value = on && layout == com.pokedaisy.app.companion.DsLayout.ONE_SCREEN &&

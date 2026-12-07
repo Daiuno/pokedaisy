@@ -10,7 +10,9 @@ against them by hand.
     pointer the destructor gives back cleared (the code memory is the compiler's own here).
   - ARMJIT_Memory.cpp: fast memory's fault handler written again for this melonDS (its own is an older melonDS's: libnx's
     exception handler reaches the class's private parts through a function RegisterFaultHandler hands out), a stale
-    variable name fixed, and the DS memory's code-memory mapping checked like above.
+    variable name fixed, and the DS memory's code-memory mapping checked like above; once mapped, the DS memory is used
+    through its code-memory alias (the heap block behind it can't be touched any more), and the fast memory areas stay
+    the reservations found for them (melonDS set them past the heap block afterwards, as on the other systems).
 The host starts without fast memory when a start with it didn't get going, and without the recompiler when a start with
 it didn't (linux/switch_host.c)."""
 import sys
@@ -92,6 +94,24 @@ fix("ARMJIT_Memory.cpp", [
 // remembers (linux/switch_host.c: the next start goes without fast memory).
 static bool (*PkFastMemFault)(u64 faultAddr, u64* pc) = nullptr;
 
+// Each DS memory's heap block, by its code-memory alias (MemoryBase is the alias once mapped; the class has no room
+// for a second pointer without editing its header). One NDS at a time here, a few slots to spare.
+static struct { u8* code; u8* heap; } PkHeaps[4];
+
+static void PkKeepHeap(u8* code, u8* heap)
+{
+    for (auto& h : PkHeaps)
+        if (!h.code) { h.code = code; h.heap = heap; return; }
+    fprintf(stderr, "[jit] no slot to keep the DS memory's heap block\\n");
+}
+
+static u8* PkTakeHeap(u8* code)
+{
+    for (auto& h : PkHeaps)
+        if (h.code == code) { u8* heap = h.heap; h.code = h.heap = nullptr; return heap; }
+    return nullptr;
+}
+
 extern "C"
 {
 
@@ -99,6 +119,62 @@ void ARM_RestoreContext(u64* registers) __attribute__((noreturn));
 
 alignas(16) u8 __nx_exception_stack[0x8000];
 u64 __nx_exception_stack_size = 0x8000;
+
+// Where an address is, for a crash read from a player's host.log: inside the program as its place in pokedaisy.elf
+// (linked at 0, so the offset is the ELF's address: addr2line takes it as is), else the memory block it falls in.
+static u64 PkProgramBase()
+{
+    // __start__ is an absolute symbol here (it printed 0): the program is the code block this function sits in.
+    MemoryInfo info = {};
+    u32 page = 0;
+    return R_SUCCEEDED(svcQueryMemory(&info, &page, (u64)&PkProgramBase)) ? info.addr : 0;
+}
+
+static void PkWhere(const char* what, u64 addr)
+{
+    const u64 base = PkProgramBase();
+    if (addr >= base && addr - base < 0x10000000ull)
+    {
+        fprintf(stderr, "[jit]   %s 0x%llx = pokedaisy.elf+0x%llx\\n", what, (unsigned long long)addr,
+                (unsigned long long)(addr - base));
+        return;
+    }
+    MemoryInfo info = {};
+    u32 page = 0;
+    if (R_FAILED(svcQueryMemory(&info, &page, addr)))
+        fprintf(stderr, "[jit]   %s 0x%llx (no memory block)\\n", what, (unsigned long long)addr);
+    else
+        fprintf(stderr, "[jit]   %s 0x%llx in a block at 0x%llx, 0x%llx bytes, type 0x%x, perm %u\\n", what,
+                (unsigned long long)addr, (unsigned long long)info.addr, (unsigned long long)info.size,
+                (unsigned)info.type, (unsigned)info.perm);
+}
+
+// The faulting thread's own place and its callers, by the frame records: each frame's saved frame pointer and return
+// address, walked only while the next record sits in readable memory, so a broken chain ends the list, never the log.
+static void PkBacktrace(ThreadExceptionDump* ctx)
+{
+    fprintf(stderr, "[jit] program at 0x%llx, core %d\\n", (unsigned long long)PkProgramBase(),
+            (int)svcGetCurrentProcessorNumber());
+    PkWhere("pc", ctx->pc.x);
+    PkWhere("lr", ctx->lr.x);
+    PkWhere("sp", ctx->sp.x);
+    PkWhere("address", ctx->far.x);
+    u64 fp = ctx->fp.x;
+    for (int i = 0; i < 16 && fp && !(fp & 7); i++)
+    {
+        MemoryInfo info = {};
+        u32 page = 0;
+        if (R_FAILED(svcQueryMemory(&info, &page, fp)) || !(info.perm & Perm_R) || fp + 16 > info.addr + info.size)
+            break;
+        const u64 next = ((const u64*)fp)[0], ret = ((const u64*)fp)[1];
+        if (!ret)
+            break;
+        PkWhere("called from", ret);
+        if (next <= fp)
+            break;
+        fp = next;
+    }
+}
 
 void __libnx_exception_handler(ThreadExceptionDump* ctx)
 {
@@ -115,6 +191,7 @@ void __libnx_exception_handler(ThreadExceptionDump* ctx)
     }
     fprintf(stderr, "[jit] a fault at pc 0x%llx, address 0x%llx (error 0x%x): not fast memory's, ending\\n",
             (unsigned long long)ctx->pc.x, (unsigned long long)ctx->far.x, (unsigned)ctx->error_desc);
+    PkBacktrace(ctx);
     fflush(stderr);
     svcExitProcess();
 }
@@ -164,5 +241,30 @@ void __libnx_exception_handler(ThreadExceptionDump* ctx)
         fprintf(stderr, "[jit] the DS memory as code memory failed: 0x%x\\n", (unsigned)rc);
         fflush(stderr);
         abort();
-    }'''),
+    }
+    // Mapped as code memory, the heap block behind it can't be touched any more (permission 0): every read and write
+    // goes through the alias from here on, and the heap block is only kept to give it back (1.7.1-beta.1's DS crash:
+    // NDS::Reset clearing the DTCM through MemoryBase).
+    PkKeepHeap(MemoryBaseCodeMem, MemoryBase);
+    MemoryBase = MemoryBaseCodeMem;'''),
+    # The FastMem starts are the reservations found above, not past MemoryBase as on the other systems.
+    ('''    mmap(MemoryBase, MemoryTotalSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, MemoryFile, 0);
+#endif
+    FastMem9Start = MemoryBase+MemoryTotalSize;
+    FastMem7Start = static_cast<u8*>(FastMem9Start)+AddrSpaceSize;
+}''', '''    mmap(MemoryBase, MemoryTotalSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, MemoryFile, 0);
+#endif
+#ifndef __SWITCH__
+    FastMem9Start = MemoryBase+MemoryTotalSize;
+    FastMem7Start = static_cast<u8*>(FastMem9Start)+AddrSpaceSize;
+#endif
+}'''),
+    ('''    svcUnmapProcessCodeMemory(envGetOwnProcessHandle(), (u64)MemoryBaseCodeMem, (u64)MemoryBase, MemoryTotalSize);
+    free(MemoryBase);
+    MemoryBase = nullptr;''', '''    if (u8* heap = PkTakeHeap(MemoryBaseCodeMem))
+    {
+        svcUnmapProcessCodeMemory(envGetOwnProcessHandle(), (u64)MemoryBaseCodeMem, (u64)heap, MemoryTotalSize);
+        free(heap);
+    }
+    MemoryBase = nullptr;'''),
 ])

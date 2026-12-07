@@ -145,9 +145,11 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
     # Select DS from the sorted list, save a state through the host menu, and return (QUIT asks: CANCEL, then QUIT). In a
     # DATA folder of its own: the library writes the cores' settings (EXPAND) on its first start, which the runs here
     # mustn't get. Its list view (library.txt), not the grid, whose columns follow the window: the three games are its
-    # rows, sorted by file name, so two DOWNs reach the DS one.
-    lib=d/'library';(lib/'roms').mkdir(parents=True)
-    for rom in ('diagnostic.gb','diagnostic.gba','diagnostic.nds'):os.link(d/'roms'/rom,lib/'roms'/rom)
+    # rows, sorted by file name, so two DOWNs reach the DS one. The DS game sits in a folder of its own (roms/nds), which
+    # the list must open (a Switch report on 1.7.1-beta.1: DS games kept in such a folder were never listed).
+    lib=d/'library';(lib/'roms'/'nds').mkdir(parents=True)
+    for rom in ('diagnostic.gb','diagnostic.gba'):os.link(d/'roms'/rom,lib/'roms'/rom)
+    os.link(d/'roms'/'diagnostic.nds',lib/'roms'/'nds'/'diagnostic.nds')
     (lib/'library.txt').write_text('view=0\nsort=0\ngrid=0\n')
     env['POCKET_KEYS']='10:down,20:down,40:a,70:menu,80:down,90:a,100:menu,110:up,120:a,130:down,140:a'
     run(lib,'--frames','65')

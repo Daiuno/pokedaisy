@@ -126,8 +126,11 @@ void pd_switch_log(const char *dataDir) {
   freopen(log, "w", stderr);
 }
 
+static void exit_watch_stop(void);
+
 void pd_switch_exit(void) {
   pd_switch_boost(false);
+  exit_watch_stop();
 }
 
 /* ---- the closing down, watched ----
@@ -135,12 +138,13 @@ void pd_switch_exit(void) {
  * with the save already on the card. While armed, the program ends by itself 5 s after: back to the HOME Menu rather
  * than the Homebrew Menu, nothing lost. */
 static volatile u64 watchDeadline; // armGetSystemTick's, 0 = not armed
+static volatile bool watchStop;
 static Thread watchThread;
 static bool watchStarted;
 
 static void watch_main(void *arg) {
   (void)arg;
-  for (;;) {
+  while (!watchStop) {
     svcSleepThread(100000000ull);
     u64 d = watchDeadline;
     if (d && armGetSystemTick() > d) {
@@ -158,12 +162,30 @@ void pd_switch_exit_watch(bool on) {
   }
   if (!watchStarted) {
     // Its own small thread on another core, so a stuck main thread can't hold it up.
-    if (R_FAILED(threadCreate(&watchThread, watch_main, NULL, NULL, 0x4000, 0x2C, 1)) ||
-        R_FAILED(threadStart(&watchThread)))
+    if (R_FAILED(threadCreate(&watchThread, watch_main, NULL, NULL, 0x4000, 0x2C, 1)))
       return;
+    if (R_FAILED(threadStart(&watchThread))) {
+      threadClose(&watchThread);
+      return;
+    }
     watchStarted = true;
   }
   watchDeadline = armGetSystemTick() + armNsToTicks(5000000000ull);
+}
+
+/* The watch ends with the program, joined before main returns: returning hands the process back to the Homebrew
+ * Menu's loader, which loads the next program (this one again with a game, every game's start) into the same process,
+ * and libnx stops no thread on the way. A watch left running there woke in memory the next start had reused or the
+ * loader had unmapped, and every game crashed as it started (1.7.1-beta.1). */
+static void exit_watch_stop(void) {
+  watchDeadline = 0;
+  if (!watchStarted)
+    return;
+  watchStop = true;
+  threadWaitForExit(&watchThread);
+  threadClose(&watchThread);
+  watchStarted = false;
+  watchStop = false;
 }
 
 /* ---- typing: the console's own keyboard ----
