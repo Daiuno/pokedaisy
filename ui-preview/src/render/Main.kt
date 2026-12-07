@@ -312,6 +312,15 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
     override val fieldPoison get() = poisonOn
     override fun setFieldPoison(on: Boolean) { poisonOn = on }
     override val fieldPoisonSupported get() = true
+    // GAME CLOCK: NIGHT picked; SEASON in the Gen 5 games (-Pgame=BLACK).
+    private var clockPick = com.pokedaisy.app.companion.data.GameClock.Time.NIGHT.id
+    private var seasonPick = com.pokedaisy.app.companion.data.GameClock.Season.WINTER.id
+    override val hasGameClock get() = true
+    override val gameSeasons get() = with(com.pokedaisy.app.companion.data.GameClockKinds) { com.pokedaisy.app.companion.data.activeGame.hasSeasons }
+    override val gameClock get() = clockPick
+    override fun setGameClock(id: Int) { clockPick = id }
+    override val gameSeason get() = seasonPick
+    override fun setGameSeason(id: Int) { seasonPick = id }
     private var battleRetryOn = false
     override val battleRetry get() = battleRetryOn
     override fun setBattleRetry(on: Boolean) { battleRetryOn = on }
@@ -2932,6 +2941,15 @@ fun main(args: Array<String>) {
         },
         Shot("$g-settings-qol", bw, bh, bd, companion("SETTINGS")) {
             onNodeWithText("QUALITY OF LIFE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        },
+        // GAME CLOCK on QUALITY OF LIFE (its pick-list open in the second).
+        Shot("$g-settings-qol-clock", bw, bh, bd, companion("SETTINGS")) {
+            onNodeWithText("QUALITY OF LIFE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            onAllNodesWithText("SEASON").let { if (it.fetchSemanticsNodes().isNotEmpty()) it.onFirst().performScrollTo() else onNodeWithText("GAME CLOCK").performScrollTo() }
+        },
+        Shot("$g-settings-qol-clock-pick", bw, bh, bd, companion("SETTINGS")) {
+            onNodeWithText("QUALITY OF LIFE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText("GAME CLOCK").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },
         Shot("$g-settings-battle", bw, bh, bd, companion("SETTINGS")) {
             onNodeWithText("How the BATTLE tab helps you", substring = true).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

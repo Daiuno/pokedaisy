@@ -275,6 +275,8 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "UNDO TURN" to "undo turn take back rewind redo misclick mistake wrong move go back previous turn battle",
     "LOW HP BEEP" to "low hp beep beeping alarm sound health red annoying noise mute silence",
     "FIELD POISON" to "field poison overworld walking damage poisoned steps faint hurt outside battle",
+    "GAME CLOCK" to "clock time day night morning rtc time of day evolution berries hour change time",
+    "SEASON" to "season spring summer autumn fall winter month deerling sawsbuck",
     "DESCRIPTIONS" to "descriptions subtitles explanations help text grey line under setting compact clean shorter list",
     "GROUP TABS" to "group tabs side buttons rail categories left column sections hide tabs wider list",
     "LEVEL CAP" to "level cap max level limit hard mode harder overlevel over leveled gym leader boss ace stop exp",
@@ -332,7 +334,7 @@ val SETTINGS_PAGES: Map<String, List<String>> = mapOf(
     QOL_PAGE to listOf(
         "WILD ENCOUNTERS", "INSTANT TEXT", "AUTO-RUN", "RUN INDOORS", "AUTO REFILL", "REUSABLE TMS", "NO HMS NEEDED",
         "EXP SHARE", "LEVEL CAP", "LEVEL UP ALL", "TRADE EVOS", "QUICK HATCH", "WILD PIN", "OTHER VERSION", "SHINY ODDS", "SHINY ALERT", "BOSS RETRY", "UNDO TURN", "LOW HP BEEP",
-        "FIELD POISON",
+        "FIELD POISON", "GAME CLOCK", "SEASON",
     ),
 )
 
@@ -349,6 +351,7 @@ val SETTINGS_TABS: Map<String, String> = mapOf(
 /** A QUALITY OF LIFE row's value with its helper not in use (the game's own way); anything else counts as on. The rest: OFF. */
 val QOL_UNUSED = mapOf(
     "WILD ENCOUNTERS" to "ON", "LOW HP BEEP" to "ON", "FIELD POISON" to "ON", "SHINY ODDS" to "NORMAL",
+    "GAME CLOCK" to "REAL", "SEASON" to "REAL",
 )
 
 /** QUALITY OF LIFE rows never counted as on: WILD PIN's switch only shows or hides the PINs (ON or OFF, the game plays its

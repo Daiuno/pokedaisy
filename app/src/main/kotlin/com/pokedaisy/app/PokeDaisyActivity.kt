@@ -1705,6 +1705,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return object : com.pokedaisy.app.companion.CompanionSettings,
             com.pokedaisy.app.companion.StoredCompanionSettings by stored {
         override val bugReports get() = bugReportHost
+        // GAME CLOCK: every game with a clock the cores can move (not Gen 1's, none; not a 3DS / PC game's).
+        override val hasGameClock get() = romKey.isNotEmpty() && !romIs3ds &&
+            com.pokedaisy.app.companion.data.activeGame.let { g -> with(com.pokedaisy.app.companion.data.GameClockKinds) { g.hasClock } }
+        override val gameClockOff get() = if (romIsNds && dsCoreId != DsCore.CORE_MELONDS) "Not on this DS core: melonDS only" else null
+        override val gameSeasons get() = with(com.pokedaisy.app.companion.data.GameClockKinds) { com.pokedaisy.app.companion.data.activeGame.hasSeasons }
+        override val gameClock get() = Prefs(this@PokeDaisyActivity).gameClockFor(romKey)
+        override fun setGameClock(id: Int) { Prefs(this@PokeDaisyActivity).setGameClockFor(romKey, id); applyGameClock() }
+        override val gameSeason get() = Prefs(this@PokeDaisyActivity).gameSeasonFor(romKey)
+        override fun setGameSeason(id: Int) { Prefs(this@PokeDaisyActivity).setGameSeasonFor(romKey, id); applyGameClock() }
         override fun setFfMaxSpeed(v: Float) {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF_SPEED, true)) return
             stored.setFfMaxSpeed(v)
@@ -3688,6 +3697,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val r = rom ?: return false
         n3ds?.let { it.start(); return true }
         val st = states ?: return false
+        applyGameClock()
         if (isFinishing || !engine.sleeping && !recoverSaveTrade()) {
             finish()
             return false
@@ -5184,6 +5194,24 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** SETTINGS > FPS / CPU: frames per second and CPU in the corner; a tap opens the rest (PerfReading). */
+
+    /**
+     * GAME CLOCK for the game about to run (or running): its picks as an offset from now ([com.pokedaisy.app.companion.data.GameClock]),
+     * to the cores (mGBA's, melonDS's: kept for every reset and state load) and to the companion's own reads of the game's
+     * time ([com.pokedaisy.app.companion.data.gameClockShiftSeconds]). Worked out again at each start, so the game starts at the pick.
+     */
+    private fun applyGameClock() {
+        val p = Prefs(this)
+        val moves = romKey.isNotEmpty() && !romIs3ds && !(romIsNds && dsCoreId != DsCore.CORE_MELONDS)
+        val offset = if (!moves) 0L else com.pokedaisy.app.companion.data.GameClock.offsetSeconds(
+            com.pokedaisy.app.companion.data.localNow(),
+            com.pokedaisy.app.companion.data.GameClock.Time.of(p.gameClockFor(romKey)),
+            com.pokedaisy.app.companion.data.GameClock.Season.of(p.gameSeasonFor(romKey)),
+        )
+        com.pokedaisy.app.companion.data.gameClockShiftSeconds = offset
+        if (::engine.isInitialized && engine.running) engine.postToEmu { MgbaCore.pkSetClockOffset(offset) }
+        else MgbaCore.pkSetClockOffset(offset)
+    }
 
     /** The battery's temperature from its broadcast (°C), for the performance panel. */
     @Volatile private var batteryTempC: Float? = null

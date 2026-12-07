@@ -123,6 +123,18 @@ interface CompanionSettings : StoredCompanionSettings {
     val otherVersionSupported: Boolean get() = false
     val lowHpBeepBadge: String? get() = null
     val fieldPoisonSupported: Boolean get() = false
+    /** GAMEPLAY > GAME CLOCK (companion.data.GameClock), this game's: the time of day it starts at ([GameClock.Time] id). */
+    val gameClock: Int get() = 0
+    fun setGameClock(id: Int) {}
+    /** ... and, where [gameSeasons], the season ([GameClock.Season] id). */
+    val gameSeason: Int get() = 0
+    fun setGameSeason(id: Int) {}
+    /** Why GAME CLOCK can't move this game's clock (its DS core keeps the device's time), null = it can. No row without
+     * a game ([hasGameClock]). */
+    val gameClockOff: String? get() = null
+    val hasGameClock: Boolean get() = false
+    /** The game has seasons (Black / White and their sequels): the SEASON row. */
+    val gameSeasons: Boolean get() = false
     val fieldPoisonBadge: String? get() = null
     val runningShoesSupported: Boolean get() = false
     /** AUTO REFILL - see [com.pokedaisy.app.Prefs.repelRefill]; [repelRefillSupported]: the game can take a REPEL from the

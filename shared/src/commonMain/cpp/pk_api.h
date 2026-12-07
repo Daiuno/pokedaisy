@@ -89,6 +89,9 @@ int pk_api_field_state(void);
 /** GBA field/sprite palette tint, 0..256 per channel (256 = unchanged). No game-memory writes.
  * Game thread between frames; takes the core lock. GB and no game are no-ops. */
 void pk_api_set_tint(int red, int green, int blue);
+/** GAME CLOCK: the game's clock [seconds] off the device's (0 = the device's time), from now and after every reset / state
+ * load. Any thread before the game starts; the emu thread while it runs. */
+void pk_api_set_clock_offset(int64_t seconds);
 
 /** Replace the appearance overlay atomically on the game thread. The CRCs are bit patterns.
  * Each block consumes its length from data. Returns the count, or -1 after rolling back a failed replacement.
