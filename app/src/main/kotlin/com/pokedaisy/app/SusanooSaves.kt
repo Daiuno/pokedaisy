@@ -7,22 +7,46 @@ import java.util.Locale
 
 /**
  * The Susanoo backend's save folders (docs/specs/susanoo-backend.md). Each game's in-game saves go to their own folder
- * `pc/susanoo/saves/<key>` (the core's save directory), never into the game's folder and never into the mkxp-z backend's
- * `pc/saves/mkxp-z/Saves/<title>`, which this code doesn't write at all. Everything here takes plain folders, so it runs
- * (and is tested) without Android.
+ * `pc/susanoo/saves/<key>` (the core's save directory), keyed by the game's identity ([key]): never into the game's folder,
+ * never into the mkxp-z backend's `pc/saves/mkxp-z/Saves/<title>`, which this code only reads, and only in the explicit
+ * migration. Folders from the earlier title-keyed scheme are never read or changed. Everything here takes plain folders, so
+ * it runs (and is tested) without Android.
  */
 object SusanooSaves {
     const val BACKUPS_KEPT = 10
 
+    /** The folder-name prefix of an identity key: a title-derived folder (the earlier scheme) never starts with it. */
+    const val KEY_PREFIX = "s-"
+
     /**
-     * A game's save folder name: its Game.ini title (the name the mkxp-z backend's save folder has too), else its folder,
-     * with anything a file name can't take turned into `_`, no leading or trailing dots or spaces, never empty.
+     * A game's stable identity: the canonical path of its Game.ini. Symlinks and `..` are resolved, so two ways to one folder
+     * are one game; two folders with the same Title= are two games.
      */
-    fun key(title: String?, folder: String): String {
-        val raw = title?.takeIf { it.isNotBlank() } ?: folder
-        val clean = raw.map { if (it.isLetterOrDigit() || it == ' ' || it == '.' || it == '_' || it == '-') it else '_' }
-            .joinToString("").trim(' ', '.')
-        return clean.ifEmpty { "game" }.take(80)
+    fun identity(ini: File): String = runCatching { ini.canonicalPath }.getOrElse { ini.absolutePath }
+
+    /**
+     * The save folder name for [ini]: [KEY_PREFIX] and 16 hex digits of SHA-256 over [identity]. It carries no title, so a
+     * game retitled in its Game.ini keeps its saves, and no title can collide with another game's.
+     */
+    fun key(ini: File): String = KEY_PREFIX + sha256Hex(identity(ini)).take(16)
+
+    private fun sha256Hex(text: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    /**
+     * The mkxp-z backend's save folder for the game whose Game.ini says exactly [title] (`Title=`, as the core named its
+     * folder): [legacyRoot] is `pc/saves/mkxp-z/Saves`. The title must be one plain path segment (no separator, no `.` or
+     * `..`, no NUL, no surrounding spaces); the folder must sit directly in [legacyRoot] once symlinks are resolved. Nothing
+     * is normalized or searched for: an exact name or null. Read-only: nothing is created.
+     */
+    fun legacySaves(legacyRoot: File, title: String?): File? {
+        val t = title ?: return null
+        if (t.isEmpty() || t == "." || t == ".." || t != t.trim() || t.any { it == '/' || it == '\\' || it == '\u0000' }) return null
+        val root = runCatching { legacyRoot.canonicalFile }.getOrNull() ?: return null
+        val resolved = runCatching { File(root, t).canonicalFile }.getOrNull() ?: return null
+        if (resolved.parentFile != root || resolved.name != t) return null
+        return resolved.takeIf { it.isDirectory }
     }
 
     /** The core's save directory for [key]. */

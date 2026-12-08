@@ -3,6 +3,7 @@ package com.pokedaisy.app
 import com.pokedaisy.app.SusanooSaves.Migration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -15,17 +16,94 @@ class SusanooSavesTest {
 
     private fun File.write(rel: String, text: String): File = File(this, rel).apply { parentFile?.mkdirs(); writeText(text) }
 
-    @Test fun keyIsTheTitleOrTheFolder() {
-        assertEquals("Pokemon Infinite Fusion", SusanooSaves.key("Pokemon Infinite Fusion", "infinitefusion"))
-        assertEquals("infinitefusion", SusanooSaves.key(null, "infinitefusion"))
-        assertEquals("infinitefusion", SusanooSaves.key("  ", "infinitefusion"))
+    /** A Game.ini with [title] in [dir]; the folder made if needed. */
+    private fun game(dir: String, title: String?): File =
+        File(tmp.root, "$dir/Game.ini").apply {
+            parentFile?.mkdirs()
+            writeText(if (title == null) "[Game]\n" else "[Game]\nTitle=$title\n")
+        }
+
+    @Test fun keyIsAnIdentityNotATitle() {
+        val ini = game("games/one", "Pokemon Infinite Fusion")
+        val key = SusanooSaves.key(ini)
+        assertTrue(Regex("s-[0-9a-f]{16}").matches(key))
+        assertEquals(key, SusanooSaves.key(ini)) // stable across calls
+        assertFalse(key.contains("Pokemon")) // no title in it
     }
 
-    @Test fun keyCannotEscapeItsFolder() {
-        assertEquals("_etc_passwd", SusanooSaves.key("../etc/passwd", "x"))
-        assertEquals("_x", SusanooSaves.key("", "..\\x"))
-        assertEquals("game", SusanooSaves.key("...", ""))
-        assertEquals(80, SusanooSaves.key("a".repeat(200), "x").length)
+    @Test fun twoFoldersWithOneTitleAreTwoGames() {
+        val a = game("games/a", "Same Title")
+        val b = game("games/b", "Same Title")
+        assertTrue(SusanooSaves.key(a) != SusanooSaves.key(b))
+        // their saves and backups stay apart
+        val base = File(tmp.root, "susanoo")
+        val sa = SusanooSaves.savesOf(base, SusanooSaves.key(a)).apply { mkdirs() }
+        val sb = SusanooSaves.savesOf(base, SusanooSaves.key(b)).apply { mkdirs() }
+        File(sa, "Save1.rxdata").writeText("A")
+        File(sb, "Save1.rxdata").writeText("B")
+        assertTrue(SusanooSaves.backup(sa, SusanooSaves.backupsOf(base, SusanooSaves.key(a)), "20260101-000000"))
+        assertTrue(SusanooSaves.backup(sb, SusanooSaves.backupsOf(base, SusanooSaves.key(b)), "20260101-000000"))
+        assertEquals("A", File(SusanooSaves.backupsOf(base, SusanooSaves.key(a)), "20260101-000000/Save1.rxdata").readText())
+        assertEquals("B", File(SusanooSaves.backupsOf(base, SusanooSaves.key(b)), "20260101-000000/Save1.rxdata").readText())
+    }
+
+    @Test fun anAliasOfTheSameFolderIsTheSameGame() {
+        val real = game("games/real", "T")
+        val viaDots = File(tmp.root, "games/other/../real/Game.ini")
+        assertEquals(SusanooSaves.key(real), SusanooSaves.key(viaDots))
+        val link = File(tmp.root, "games/link")
+        java.nio.file.Files.createSymbolicLink(link.toPath(), File(tmp.root, "games/real").toPath())
+        assertEquals(SusanooSaves.key(real), SusanooSaves.key(File(link, "Game.ini")))
+    }
+
+    @Test fun retitlingKeepsTheSaves() {
+        val ini = game("games/r", "Old Title")
+        val before = SusanooSaves.key(ini)
+        ini.writeText("[Game]\nTitle=New Title\n")
+        assertEquals(before, SusanooSaves.key(ini))
+    }
+
+    @Test fun priorTitleFoldersAreLeftAlone() {
+        // The earlier title-keyed layout: its folder and a file in it stay as they are, and a new key never touches them.
+        val base = File(tmp.root, "susanoo")
+        val old = File(base, "saves/Pokemon Infinite Fusion").apply { mkdirs() }
+        File(old, "Save1.rxdata").writeText("old")
+        val ini = game("games/x", "Pokemon Infinite Fusion")
+        val saves = SusanooSaves.savesOf(base, SusanooSaves.key(ini)).apply { mkdirs() }
+        File(saves, "Save1.rxdata").writeText("new")
+        assertTrue(SusanooSaves.backup(saves, SusanooSaves.backupsOf(base, SusanooSaves.key(ini)), "20260101-000000"))
+        assertEquals("old", File(old, "Save1.rxdata").readText())
+        assertTrue(old.isDirectory)
+    }
+
+    @Test fun legacyFolderIsTheExactTitleDirectlyInTheMkxpzSaves() {
+        val root = File(tmp.root, "pc/saves/mkxp-z/Saves").apply { mkdirs() }
+        File(root, "Pokemon Infinite Fusion").mkdirs()
+        assertEquals(File(root, "Pokemon Infinite Fusion").canonicalFile, SusanooSaves.legacySaves(root, "Pokemon Infinite Fusion")?.canonicalFile)
+        assertNull(SusanooSaves.legacySaves(root, "Pokemon Infinite"))   // no prefix matching
+        assertNull(SusanooSaves.legacySaves(root, "pokemon infinite fusion")) // no case folding
+        assertNull(SusanooSaves.legacySaves(root, null))
+    }
+
+    @Test fun legacyLookupRefusesPathsAndOutsideFolders() {
+        val root = File(tmp.root, "pc/saves/mkxp-z/Saves").apply { mkdirs() }
+        File(tmp.root, "pc/saves/mkxp-z/Other").mkdirs()
+        File(tmp.root, "outside").mkdirs()
+        listOf("", ".", "..", "../Other", "../../outside", "a/b", "a\\b", " padded", "padded ", "x\u0000y").forEach {
+            assertNull("title '$it'", SusanooSaves.legacySaves(root, it))
+        }
+        // a symlink in the Saves folder that points out of it is not followed
+        java.nio.file.Files.createSymbolicLink(File(root, "Escape").toPath(), File(tmp.root, "outside").toPath())
+        assertNull(SusanooSaves.legacySaves(root, "Escape"))
+        // a symlink to a sibling inside the Saves folder is refused too: its folder isn't the title's
+        java.nio.file.Files.createSymbolicLink(File(root, "Alias").toPath(), File(tmp.root, "pc/saves/mkxp-z/Other").toPath())
+        assertNull(SusanooSaves.legacySaves(root, "Alias"))
+    }
+
+    @Test fun aLegacyFolderThatIsAFileIsNothing() {
+        val root = File(tmp.root, "pc/saves/mkxp-z/Saves").apply { mkdirs() }
+        File(root, "Plain").writeText("not a folder")
+        assertNull(SusanooSaves.legacySaves(root, "Plain"))
     }
 
     @Test fun foldersSitUnderTheSusanooRoot() {

@@ -168,7 +168,7 @@ class SusanooGameActivity : ComponentActivity() {
         }
         val core = SusanooBackend.coreFile(this)
         val base = SusanooBackend.root(this)
-        val key = SusanooSaves.key(PcGames.titleOf(ini), ini.parentFile?.name.orEmpty())
+        val key = SusanooSaves.key(ini)
         val saves = SusanooSaves.savesOf(base, key)
         val system = SusanooSaves.systemOf(base).apply { mkdirs() }
         thread(name = "susanoo-prepare") {

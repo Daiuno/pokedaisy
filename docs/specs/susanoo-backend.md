@@ -87,15 +87,18 @@ untouched (`LibraryActivity.playPc` only branches on the refusal).
 
 All under `<external files>/pc/susanoo/`, apart from the mkxp-z backend's `pc/saves/` and `pc/states/`:
 
-- `saves/<key>/`: the core's save directory for a game. `<key>` is Game.ini's `Title=` (the same name the mkxp-z save folder
-  uses), with characters a file name can't hold turned into `_`, no leading or trailing dots or spaces, at most 80 characters
-  (`SusanooSaves.key`).
+- `saves/<key>/`: the core's save directory for a game. `<key>` is `s-` and 16 hex digits of SHA-256 over the game's
+  identity: the canonical path of its Game.ini (`SusanooSaves.key`). It carries no title, so two folders with the same
+  `Title=` are two games, a retitled game keeps its saves, and symlinks or `..` to one folder are one game. A game moved to
+  another folder gets a new key; its old saves stay where they are (not read by the new key).
 - `backups/<key>/<yyyyMMdd-HHmmss>/`: before each start, a copy of `saves/<key>` when it differs from the newest copy;
   the newest 10 are kept. A failed backup keeps the game closed (`SusanooSaves.backup`), as the mkxp-z backend does.
 - `system/`: GET_SYSTEM_DIRECTORY.
+- Folders from the earlier title-keyed layout (`saves/<Title>`, never shipped) are never read, changed or removed.
 
-Migration seam (`SusanooSaves.migrationPlan` / `migrate`): copies a mkxp-z save folder (`pc/saves/mkxp-z/Saves/<title>`) into
-an empty Susanoo folder, never over a save, reading the source only. **It is not called.** Whether a Susanoo core reads the
+Migration seam (`SusanooSaves.migrationPlan` / `migrate`): copies a mkxp-z save folder into an empty Susanoo folder, never
+over a save, reading the source only. The source is found by `SusanooSaves.legacySaves`: the exact `Title=` as one plain path
+segment directly under `pc/saves/mkxp-z/Saves` (no separator, `.`, `..`, padding or case folding; a symlink out is refused). **It is not called.** Whether a Susanoo core reads the
 mkxp-z saves (Essentials writes RGSS Marshal files, the same format) is unverified; turn it on only after that is checked
 with the real core on a copy of a real save.
 
