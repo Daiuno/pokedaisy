@@ -188,9 +188,9 @@ class SusanooGameActivity : ComponentActivity() {
         }
         when (SusanooBackend.refusal(this)) {
             null -> {}
-            SusanooBackend.Refusal.API_TOO_OLD -> return setNotice(tr("THIS PC BACKEND NEEDS ANDROID 9 OR NEWER"))
-            SusanooBackend.Refusal.ABI_UNSUPPORTED -> return setNotice(tr("THIS PC BACKEND NEEDS A 64-BIT DEVICE"))
-            SusanooBackend.Refusal.NOT_PACKAGED, SusanooBackend.Refusal.OFF -> return setNotice(tr("THE SUSANOO CORE ISN'T IN THIS BUILD"))
+            SusanooBackend.Refusal.API_TOO_OLD -> return showNotice(tr("THIS PC BACKEND NEEDS ANDROID 9 OR NEWER"))
+            SusanooBackend.Refusal.ABI_UNSUPPORTED -> return showNotice(tr("THIS PC BACKEND NEEDS A 64-BIT DEVICE"))
+            SusanooBackend.Refusal.NOT_PACKAGED, SusanooBackend.Refusal.OFF -> return showNotice(tr("THE SUSANOO CORE ISN'T IN THIS BUILD"))
         }
         val core = SusanooBackend.coreFile(this)
         val base = SusanooBackend.root(this)
@@ -204,13 +204,13 @@ class SusanooGameActivity : ComponentActivity() {
             val preload = SusanooPreload.stage(this)
             runOnUiThread {
                 preloadFile = preload
-                if (!backedUp) setNotice(tr("COULDN'T BACK UP THE SAVES: the game stays closed"))
+                if (!backedUp) showNotice(tr("COULDN'T BACK UP THE SAVES: the game stays closed"))
                 else startGame(root, core, ini, system, saves)
             }
         }
     }
 
-    private fun setNotice(text: String) {
+    private fun showNotice(text: String) {
         notice = text
     }
 
