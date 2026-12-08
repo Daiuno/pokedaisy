@@ -209,7 +209,7 @@ class NdsBottomHost(
             }
         }
     }
-    var showingCompanion = showCompanion
+    @Volatile var showingCompanion = showCompanion
         private set
 
     /** DS TOUCH SCREEN > FILL: the touch screen and the companion over the whole display, the switch a tab. */

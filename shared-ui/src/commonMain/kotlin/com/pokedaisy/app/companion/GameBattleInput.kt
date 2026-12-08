@@ -64,8 +64,8 @@ class GameBattleInput(
         }
     }
 
-    fun keys(held: Int): Int {
-        if (frames++ % 4 == 0) poll()
+    fun keys(held: Int, pollNow: Boolean = frames++ % 4 == 0): Int {
+        if (pollNow) poll()
         controller.tick()
         return if (exclusive) script else held or script
     }

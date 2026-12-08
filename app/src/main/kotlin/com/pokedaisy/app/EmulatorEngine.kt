@@ -330,8 +330,11 @@ class EmulatorEngine(
      * way FF is silent - the song isn't played sped up first; null = no renderer, SPED-UP stands in. */
     var ffMusicWillRender: ((key: String) -> Boolean)? = null
 
-    /** Invoked on the emu thread ~1×/sec (between frames) — do core memory reads here. */
+    /** Invoked on the emu thread on [com.pokedaisy.app.companion.TelemetryCadence] (between frames) — do core memory reads here. */
     var onSample: (() -> Unit)? = null
+
+    /** Whether the companion UI is currently visible (used by [com.pokedaisy.app.companion.TelemetryCadence] to throttle hidden snapshots). */
+    @Volatile var companionVisible: () -> Boolean = { true }
 
     /** The start's resume state loaded (true) or was skipped / failed (false), before the first frame.
      * Only fired for a start that was given one. */
@@ -1319,8 +1322,7 @@ class EmulatorEngine(
         var slowWindows = 0
         var prevSpeed = 1f
         var paused = false
-        var lastSample = 0L
-        var lastBattleInputSample = 0L
+        val cadence = com.pokedaisy.app.companion.TelemetryCadence()
         val ffClipNotice = SteadyClipNotice()
         val steady = SteadyMusic(ffMusicCache, android.os.SystemClock::elapsedRealtime)
         // SPED-UP: the core's audio averaged down to real time (a box
@@ -1633,12 +1635,10 @@ class EmulatorEngine(
                 runCatching { onWideOff?.invoke("fault") }
             }
 
-            val nowMs = System.currentTimeMillis()
-            // The companion's full sample: once a second, four times in a battle (HP and PP follow the
-            // game within ~1/4 s; a battle state change gets one at once anyway, see battle.poll).
-            val sampleEvery = if (battleInput.gameState != com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE) 250L else 1000L
-            if (nowMs - lastSample >= sampleEvery) {
-                lastSample = nowMs
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            val inBattle = battleInput.gameState != com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
+            // Full companion snapshot on the shared wall-clock cadence (a battle state change gets one at once via battle.changed).
+            if (cadence.shouldSample(nowMs, inBattle, companionVisible())) {
                 val sampleStart = System.nanoTime()
                 runCatching { onSample?.invoke() }
                 val took = System.nanoTime() - sampleStart
@@ -1646,10 +1646,8 @@ class EmulatorEngine(
                 fpsSampleWork += took
                 if (took > fpsMaxSample) fpsMaxSample = took
             }
-            // Every frame while a switch runs flat out behind the held frame: at that speed a
-            // 66 ms gap is dozens of game frames, and the turbo would run on into the battle.
-            if (battleInput.holdFrame || nowMs - lastBattleInputSample >= 66L) {
-                lastBattleInputSample = nowMs
+            // Fast battle-state poll on the shared wall-clock cadence (every frame while holdFrame runs turbo switch).
+            if (cadence.shouldPollBattle(nowMs, inBattle, battleInput.holdFrame)) {
                 runCatching { battle.poll() }
                 // UNDO TURN: a turn's state as its action menu opens (between frames, never in a co-op battle).
                 if (!rewinding) runCatching { playback.battleUndo.service { !CoopGuards.battleActive() && slots.captureTurn(it) } }
