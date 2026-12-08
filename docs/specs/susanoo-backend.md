@@ -192,12 +192,14 @@ The player asks the game to save through its own routine. Host: `SusanooCore.com
 NOT NOW (-1, -4 expired, or no answer within 5 s), CAN'T SAVE FROM HERE (-2 unsupported, or no game) or SAVE FAILED (-3). The
 feature is hidden where the core doesn't export the two symbols (resolved on their own, not with the channel's three).
 
-Preload (`linux/pc_games/pokedaisy_companion.rb`, channel mode only): each tick, `SusanooCompanionChannel.take_request(frame)` (if
-the channel answers to it) returns the next request, `{ id:, request: }` or nil. A SAVE is answered at once with
-`SusanooCompanionChannel.answer_request(id, code)` (if it answers to it): 0 when the game saved (`Game.save` in Essentials v20
-and up, `pbSave` before it, true = saved), -3 when it said no or raised, -2 when this game has no save routine, -1 when the player
-isn't on the field (nothing is held). **The Ruby names are assumed** (`take_request`'s return shape and `answer_request`): the
-core agent must confirm them; until then SAVE NOW can't complete on a device (it reports NOT NOW after 5 s).
+Preload (`linux/pc_games/pokedaisy_companion.rb`, channel mode only), with the core's Ruby names as the core agent defined them:
+each tick, `SusanooCompanionChannel.take_request` (no arguments; only when the channel answers to `take_request`) returns nil or
+`[id, request, arg]` (integers; `request` 1 is SAVE) and marks the request taken. A SAVE is answered at once with
+`SusanooCompanionChannel.answer_request(id, code)` (it returns true or false; the preload ignores the result): 0 (OK) when the game
+saved (`Game.save` in Essentials v20 and up, `pbSave` before it; `true` = saved), -3 (FAILED) when it said no or raised, -2
+(UNSUPPORTED) when this game has no save routine or the request is another kind, -1 (NOT_NOW) when the player isn't on the field
+(nothing is held for later). The core answers -4 (EXPIRED) itself after a timeout. A malformed take (not a three-element Array) is
+ignored, never raised.
 
 ## Input
 
@@ -341,9 +343,9 @@ Open items on this side, in order:
   `susanoo_libretro_set_preload`) is in Susanoo's `libretro` branch (its HEAD); the real artifact and the lead's emulator run
   are the lead's. Nothing here has run the real core.
 - RESTART and the gate have not been run on a device: the restart path needs the real process lifecycle.
-- SAVES' restore and SAVE NOW have not been run on a device or against a real core. The request symbols and the preload taker's
-  Ruby names (`take_request`, `answer_request`) must be confirmed by the core agent; SAVE NOW's Ruby taker was checked with stubs
-  only, in a temporary file.
+- SAVES' restore and SAVE NOW have not been run on a device or against a real core. The Ruby names of the taker are the core
+  agent's (confirmed); the C request symbols are as the core agent specified them. The taker was checked with stubs only, in a
+  temporary file (`/tmp/kcheck/requests_check.rb`, not committed).
 - FF, ZOOM and the quick menu's FF tile are not checked on a device or emulator: the drawing and the sound are not in the
   harness. Their maths is.
 - `SusanooGameActivity` and the Gradle packaging have not been compiled by Gradle here: no Android SDK platform 34, no NDK

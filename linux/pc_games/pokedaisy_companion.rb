@@ -370,40 +370,48 @@ module PokeDaisyCompanion
     nil
   end
 
-  # SAVE NOW: the app asks the game to save through its own routine (Susanoo's game requests). Taken on the field, one a tick,
-  # and answered at once: 0 when the game saved, -3 when it said no or raised, -2 when this game has no save routine, -1 when
-  # the player isn't on the field (nothing is held for later). Only the channel's; the mailbox path never reaches this.
+  # SAVE NOW: the app asks the game to save through its own routine (Susanoo's game requests). The channel's names, as the
+  # core defines them: take_request takes no arguments and returns nil or [id, request, arg], marking the request taken;
+  # answer_request(id, code) returns true or false. Taken on the field, one a tick, and answered at once: 0 when the game
+  # saved, -3 when it said no or raised, -2 when this game has no save routine or the request is another kind, -1 when the
+  # player isn't on the field (nothing is held for later). The core answers -4 (expired) itself. Only the channel's; the
+  # mailbox path never reaches this.
   REQUEST_SAVE = 1
+  ANSWER_OK = 0
+  ANSWER_NOT_NOW = -1
+  ANSWER_UNSUPPORTED = -2
+  ANSWER_FAILED = -3
 
   def self.take_request_tick
     return unless ::SusanooCompanionChannel.respond_to?(:take_request)
-    req = ::SusanooCompanionChannel.take_request(game_frame)
-    return unless req
-    code = request_code(req[:request])
-    ::SusanooCompanionChannel.answer_request(req[:id], code) if ::SusanooCompanionChannel.respond_to?(:answer_request)
+    req = ::SusanooCompanionChannel.take_request
+    return unless req.is_a?(Array) && req.size == 3
+    id, request, _arg = req
+    return unless ::SusanooCompanionChannel.respond_to?(:answer_request)
+    ::SusanooCompanionChannel.answer_request(id, request_code(request))
   rescue Exception
     nil
   end
 
   def self.request_code(request)
-    return -2 unless request == REQUEST_SAVE
-    return -1 unless field_free?
+    return ANSWER_UNSUPPORTED unless request == REQUEST_SAVE
+    return ANSWER_NOT_NOW unless field_free?
     save_now_code
   rescue Exception
-    -3
+    ANSWER_FAILED
   end
 
-  # The game's own save: Essentials v20 and up's Game.save, older engines' pbSave. -2 when neither is there.
+  # The game's own save: Essentials v20 and up's Game.save, older engines' pbSave. ANSWER_UNSUPPORTED when neither is there.
   def self.save_now_code
     if defined?(::Game) && ::Game.respond_to?(:save)
-      ::Game.save == true ? 0 : -3
+      ::Game.save == true ? ANSWER_OK : ANSWER_FAILED
     elsif respond_to?(:pbSave, true)
-      pbSave == true ? 0 : -3
+      pbSave == true ? ANSWER_OK : ANSWER_FAILED
     else
-      -2
+      ANSWER_UNSUPPORTED
     end
   rescue Exception
-    -3
+    ANSWER_FAILED
   end
 
   def self.publish(data)
