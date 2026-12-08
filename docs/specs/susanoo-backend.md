@@ -471,9 +471,11 @@ What each action still needs, for the few that are not offered (nothing here is 
   the move at the command menu going as FIGHT + the move on the new incarnation against a fake channel that advances
   incarnations like the fixture), the
   preload staging and gap, the quick-menu rule, SAVES (listing, restore, refusals, the game folder untouched) and SAVE
-  NOW's answers, the field actions' codes, offers and REPEL kinds, the snapshot's symbols (`PcGameIds`): 145 tests, run with
-  kotlinc on this machine, not Gradle. The battle buttons' shared gate is `shared-ui`'s `BattleOverlayStateTest`; the lists' own
-  opening is the shared composable's and needs a Compose test, not a JVM one.
+  NOW's answers, the field actions' codes, offers and REPEL kinds, the snapshot's symbols (`PcGameIds`): 145 tests. They pass in
+  the real Gradle build (`./gradlew :app:testDebugUnitTest --tests 'Susanoo*' --tests 'PcGameIdsTest' --tests 'RetroPadKeysTest'`:
+  145 of 145, BUILD SUCCESSFUL), which also compiles the app's Kotlin against the Android SDK; a local kotlinc harness with stubs
+  ran them during development, before this checkout could build Gradle. The battle buttons' shared gate is `shared-ui`'s
+  `BattleOverlayStateTest`; the lists' own opening is the shared composable's and needs a Compose test, not a JVM one.
 - The preload's Ruby side, with stubs (plain Ruby, no game and no device): `scripts/check_save_now_taker.rb` (14),
   `scripts/check_field_requests_taker.rb` (20), `scripts/check_field_actions_taker.rb` (39: FLY, FLASH, REPEL and its arg, BIKE,
   ROD, each also answering before its screen opens) and `scripts/check_snapshot_symbols.rb` (16: the symbols, `repel`, `dark`,
@@ -489,9 +491,10 @@ What each action still needs, for the few that are not offered (nothing here is 
 
 | Where | What ran |
 |---|---|
-| Host (this checkout) | `native-capture/susanoo_host/run.sh` (55 checks; 56 with `SUSANOO_INCLUDE`, which compares the ABI with Susanoo's header), the JVM suite (145), the four preload stub scripts (89), translations and the bindings check |
+| Host (this checkout) | `native-capture/susanoo_host/run.sh` (55 checks; 56 with `SUSANOO_INCLUDE`, which compares the ABI with Susanoo's header), the four preload stub scripts (89), translations and the bindings check |
+| Host, real Gradle build | `:app:testDebugUnitTest` filtered to `Susanoo*`, `PcGameIdsTest`, `RetroPadKeysTest`: 145 of 145, BUILD SUCCESSFUL (the app's Kotlin compiles there too) |
 | `emulator-5554` (API 35, x86_64), APK `5ef816753` | the fixture game through the real core and preload: FLY to the fixture's destination (2, 4, 8), FLASH (the dark flag true → false), BIKE (mounted), ROD (SUPERROD, on water); an earlier run HEALed the fixture's party to 52/52. SAVE NOW, PC, the HUD and the battle panel were checked in earlier builds |
-| `emulator-5554`, APK `93f28041f` | REPEL (100 steps, the bag's count 1 → 0) and BIKE reading GET OFF while riding |
+| `emulator-5554`, APK `93f28041f` | REPEL (100 steps, the bag's count 1 → 0) and BIKE reading GET OFF while riding; RESTART GAME in the companion's SETTINGS, confirmed, ended the `:susanoo` process (pid 13343 → 13693) and the fixture booted again (`PKFIX: BOOT`) |
 | `emulator-5554`, Infinite Fusion | the companion's PARTY, the battle panel, SAVE NOW (the field saved and its file rewritten in `pc/susanoo/saves/`), its refusal during a message, a SAVES restore the game's own Continue picked up, HEAL (OK on the free field; the party was already full, so no HP change was observed), PC (the game's built-in screen opened), and the HUD hiding while a message was up |
 | Susanoo's checkout | both Android libraries built (arm64-v8a and x86_64), five host exports checked in each with `nm -D`; the companion fixtures and variants |
 
@@ -500,15 +503,17 @@ Nothing was run on a physical device. The arm64-v8a core is built and its export
 ## Open issues
 
 - **The fallback's pack is not hosted.** A build without a Susanoo core takes the mkxp-z path, which needs
-  `NativePacks.PC_CORE` (the URL above): that artifact is missing from the site today, so such a build reaches the pack prompt and
-  cannot boot a PC game. Hosting it (or moving the pointer) is a release decision, not a build change; the Susanoo route is the
-  one that runs.
-- **RESTART and the launch gate have not been run on a device**: the restart path needs the real process lifecycle (the gate and
-  the restore-then-restart logic are JVM-tested only).
+  `NativePacks.PC_CORE` (`pokedaisy.com/dl/v1.7.0-beta.2/mkxp-z_libretro_android.so.gz`). That URL answers 302 → 404 today, so
+  such a build reaches the pack prompt and cannot boot a PC game. Even hosted, `scripts/build_pc_core.sh` builds arm64 only, so
+  the x86_64 emulator could not test that artifact; hosting it (or moving the pointer) is a release decision, not a build change.
+  The Susanoo route is the one that runs.
+- **RESTART is device-verified for the fixture only**, and the launch gate's edge cases (a second tap while the first waits, a
+  finishing activity) are JVM tests; Infinite Fusion's own restart has not been tried.
 - **REPEL's kind in the bag's list**: the fixture and Infinite Fusion both had one kind per bag in the runs above; the list with
   two or more kinds and the argument's 1 / 2 / 3 path are stub- and JVM-checked, not seen on a device.
-- **The Kotlin side is not built by Gradle here** (no Android SDK platform 34, NDK 28.2.13676358 or submodules in this
-  checkout); the lead builds and the activity's compile errors are found there.
+- **The Kotlin side is compiled and tested by Gradle, not here**: this checkout has no Android SDK platform 34, NDK
+  28.2.13676358 or submodules, so the lead's build is what compiles `SusanooGameActivity` and runs the filtered unit tests (above);
+  a Kotlin syntax pass with a stub harness is all that is local.
 - **Variant engines**: the symbols and the field routines are read from Infinite Fusion's scripts with the usual Essentials
   fallbacks; a v16 / v17 engine that names no symbols sends none, and the host then leaves those checks to the game.
 - **Translations** of the new strings are drafts (CI checks that all eight languages exist; a native speaker should review them).
