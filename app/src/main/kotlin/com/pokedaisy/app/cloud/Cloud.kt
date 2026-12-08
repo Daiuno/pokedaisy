@@ -509,11 +509,11 @@ object Cloud {
      * they changed (CLOUD SYNC > ACHIEVEMENTS). [guide]: its GUIDE for the website ([CloudGuides]), sent when it changed.
      * [logs]: its NUZLOCKE run and SHINY HUNT log for the website ([CloudLogs]), the same. [look]: its TRAINER CARD, badges
      * and map head for the website ([CloudLooks]), drawn here and sent when the picture changed. [map]: its region map
-     * and where the player is on it ([CloudMaps]), the same.
+     * and where the player is on it ([CloudMaps]), the same. [items]: its item icons ([CloudItems]), once.
      */
     fun afterPlay(context: Context, rom: File, stillOpen: Boolean, snapshot: ByteArray? = null, achievements: RaSnapshot? = null,
                   guide: CloudGuides.Built? = null, logs: CloudLogs.Logs? = null, look: CloudLooks.Seen? = null,
-                  map: CloudMaps.Built? = null) {
+                  map: CloudMaps.Built? = null, items: CloudItems.Built? = null) {
         if (!stillOpen && openRom == rom.absolutePath) openRom = null
         if (!allowedNow(context)) return
         if (!stillOpen) leaseBeat?.let(main::removeCallbacks)
@@ -535,6 +535,8 @@ object Cloud {
                 .onFailure { Log.i(TAG, "card picture not sent: ${it.message}") }
             if (map != null && out !is CloudSync.Outcome.Failed) runCatching { CloudMaps.send(e.api, real.gameKey, map) }
                 .onFailure { Log.i(TAG, "map not sent: ${it.message}") }
+            if (items != null && out !is CloudSync.Outcome.Failed) runCatching { CloudItems.send(e.api, real.gameKey, items) }
+                .onFailure { Log.i(TAG, "item icons not sent: ${it.message}") }
             if (!stillOpen) {
                 if (openGame == real.gameKey) openGame = null
                 if (openRom == rom.absolutePath) openRom = null

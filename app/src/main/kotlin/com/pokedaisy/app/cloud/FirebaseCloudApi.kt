@@ -344,6 +344,13 @@ class FirebaseCloudApi(
         throw refusal(r)
     }
 
+    override fun setGameItems(gameKey: String, sheet: String, count: Int) {
+        require(sheet.matches(Regex("[0-9a-f]{64}")) && count in 1..2048)
+        val fields = mapOf("sheet" to sheet, "count" to count)
+        val r = commit(JSONArray().put(FirestoreJson.write("$userDoc/gameItems/$gameKey", fields, mask = false, serverTime = listOf("updatedAt"))))
+        if (!r.ok) throw refusal(r)
+    }
+
     override fun hasLook(sha256: String): Boolean = get("$userUrl/look/$sha256") != null
 
     override fun uploadLook(sha256: String, png: ByteArray) {
@@ -351,11 +358,14 @@ class FirebaseCloudApi(
         putBlob("users/$uid/look-incoming/$sha256", png, "image/png", null)
     }
 
-    override fun setGameLook(gameKey: String, sheet: String?, parts: Map<String, List<Int>>, badges: Int, stars: Int) {
+    override fun setGameLook(gameKey: String, sheet: String?, parts: Map<String, List<Int>>, badges: Int, stars: Int, badgeSheet: String?) {
         val name = "$userDoc/gameLook/$gameKey"
+        val fields = buildMap<String, Any?> {
+            put("sheet", sheet); put("parts", parts); put("badges", badges); put("stars", stars)
+            badgeSheet?.takeIf { it.matches(Regex("[0-9a-f]{64}")) }?.let { put("badgeSheet", it) }
+        }
         val write = if (sheet == null) JSONObject().put("delete", name)
-        else FirestoreJson.write(name, mapOf("sheet" to sheet, "parts" to parts, "badges" to badges, "stars" to stars),
-            mask = false, serverTime = listOf("updatedAt"))
+        else FirestoreJson.write(name, fields, mask = false, serverTime = listOf("updatedAt"))
         val r = commit(JSONArray().put(write))
         if (!r.ok) throw refusal(r)
     }

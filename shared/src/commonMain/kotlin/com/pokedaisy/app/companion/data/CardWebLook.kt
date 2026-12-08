@@ -19,7 +19,14 @@ object CardWebLook {
     /** The picture's size cap a side (functions/art.js' LOOK_MAX_SIDE). */
     const val MAX_SIDE = 1024
 
-    class Look(val image: RomArt.Image, val parts: Map<String, List<Int>>, val badges: Int, val stars: Int)
+    /** [badgeStrip]: the game's badges alone, for friends (no name, no money: the same bytes for every player of the
+     *  game, so a friend sees it only through their own copy): a sprite sheet's row, 1024 x 32, badge i in the middle of
+     *  32 px cell i. Null for a card without badges of its own. */
+    class Look(val image: RomArt.Image, val parts: Map<String, List<Int>>, val badges: Int, val stars: Int, val badgeStrip: RomArt.Image? = null)
+
+    /** The badge strip's cells: a sprite sheet's (32 a row, 32 px). */
+    const val STRIP_CELL = 32
+    const val STRIP_COLS = 32
 
     /**
      * [card] drawn with [art] (null when they don't go together), with [head] (16 x 16 or so, the map's) after the badges.
@@ -71,7 +78,10 @@ object CardWebLook {
             parts["badges"] = rects
         }
         head?.let { parts["head"] = paste(out, it, if (badgesW > 0) badgesW + GAP else 0, y2) }
-        return Look(out, parts, card.badges and 0xFF, card.stars)
+        val strip = if (badgeCells.isEmpty()) null else RomArt.Image(STRIP_COLS * STRIP_CELL, STRIP_CELL).also { s ->
+            badgeCells.forEachIndexed { i, b -> if (b != null) paste(s, b, i * STRIP_CELL + (STRIP_CELL - BADGE) / 2, (STRIP_CELL - BADGE) / 2) }
+        }
+        return Look(out, parts, card.badges and 0xFF, card.stars, strip)
     }
 
     /** Badge [i]'s 16 x 16 ([TrainerCardArt]: tile (4 + 3i, badgeY)), the pixels [all] has and [none] hasn't; null when none differ. */

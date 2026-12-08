@@ -24,6 +24,7 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     val gameMap = mutableMapOf<String, Pair<String, Map<String, Any?>?>>()
     val gameLook = mutableMapOf<String, Pair<String, Map<String, List<Int>>>>()
     @Volatile var live: Map<String, Any?>? = null
+    val gameItems = mutableMapOf<String, Pair<String, Int>>()
     val gameLogs = mutableMapOf<String, Pair<String?, String?>>()
     /** Covers the account holds (the server's cover/{sha256} + its access records) and which one each game shows (cover, source). */
     val covers = mutableMapOf<String, ByteArray>()
@@ -223,9 +224,10 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
         override fun setLive(gameKey: String, fields: Map<String, Any?>, ended: Boolean): Boolean {
             gate(); live = fields + mapOf("game" to gameKey, "state" to if (ended) "ended" else "playing"); return true
         }
+        override fun setGameItems(gameKey: String, sheet: String, count: Int) { gate(); gameItems[gameKey] = sheet to count }
         override fun hasLook(sha256: String): Boolean { gate(); return sha256 in looks }
         override fun uploadLook(sha256: String, png: ByteArray) { gate(); looks[sha256] = png }
-        override fun setGameLook(gameKey: String, sheet: String?, parts: Map<String, List<Int>>, badges: Int, stars: Int) {
+        override fun setGameLook(gameKey: String, sheet: String?, parts: Map<String, List<Int>>, badges: Int, stars: Int, badgeSheet: String?) {
             gate(); if (sheet == null) gameLook.remove(gameKey) else gameLook[gameKey] = sheet to parts
         }
         override fun setGameLogs(gameKey: String, nuzlocke: String?, hunts: String?) {
