@@ -140,6 +140,7 @@ import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
+import platform.posix.memcpy
 
 /**
  * The iPad's emulator core: a GBA or Game Boy game on mGBA through the plain C API in shared/src/commonMain/cpp/pk_api.h (built
@@ -232,8 +233,16 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
         val count = alloc<IntVar>()
         val samples = pk_api_audio(count.ptr) ?: return 0
         val n = minOf(count.value, dst.size)
-        for (i in 0 until n) dst[i] = samples[i]
+        if (n > 0) {
+            dst.usePinned { memcpy(it.addressOf(0), samples, (n * 2).toULong()) }
+        }
         n
+    }
+
+    /** Drains the native audio FIFO without copying samples (used while muted or fast-forwarding). */
+    fun discardAudio(): Int = memScoped {
+        val count = alloc<IntVar>()
+        if (pk_api_audio(count.ptr) == null) 0 else count.value
     }
 
     fun setAudioRate(rate: Double) = pk_api_set_audio_rate(rate)

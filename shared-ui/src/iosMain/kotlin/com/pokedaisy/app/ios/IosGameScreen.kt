@@ -655,6 +655,7 @@ internal class IosGameScreen(
                                     modifier = mod.then(gameScreenChrome),
                                     stretch = true,
                                     centerVertically = true,
+                                    active = inlineInputAllowed,
                                     inputEnabled = allowStylus && inlineInputAllowed && !dsHolding,
                                     isInputEnabled = { stylusEnabled && inlineInputAllowed && !dsWindowOpen && !dsHolding },
                                     onTouch = game::ndsTouch,

@@ -36,13 +36,16 @@ class GameAudio {
     private var node: AVAudioSourceNode? = null
     private var liveMixer: AVAudioMixerNode? = null
     private var musicNode: AVAudioPlayerNode? = null
-    private var music: SteadyClipPlayback? = null
+    @Volatile private var music: SteadyClipPlayback? = null
+    @Volatile private var lastSteadyClip: SteadyMusicClip? = null
 
-    val hasSteadyMusic: Boolean get() = synchronized(lock) { music?.hasMusic == true }
+    val hasSteadyMusic: Boolean get() = music?.hasMusic == true
 
     fun steadyClip(clip: SteadyMusicClip?) {
-        val player = synchronized(lock) { music }
-        player?.select(clip)
+        if (clip == lastSteadyClip) return
+        val player = music ?: return
+        lastSteadyClip = clip
+        player.select(clip)
     }
 
     @Volatile private var currentLiveMuted = false
@@ -123,7 +126,12 @@ class GameAudio {
      * never backs up. When [discard] (defaults to [liveMuted]) is true, drained samples are dropped instead of written
      * into [ring] so unmuting on a later 1x frame cannot play queued muted/hold-frame PCM.
      */
-    fun push(discard: Boolean = currentLiveMuted, drain: (ShortArray) -> Int = PkApiCore::audio): Int {
+    fun push(
+        discard: Boolean = currentLiveMuted,
+        drain: (ShortArray) -> Int = PkApiCore::audio,
+        drainDiscard: (() -> Int)? = if (drain === PkApiCore::audio) PkApiCore::discardAudio else null,
+    ): Int {
+        if (discard && drainDiscard != null) return drainDiscard()
         val n = drain(scratch)
         if (n > 0 && !discard) ring.write(scratch, n)
         return n
@@ -178,6 +186,7 @@ class GameAudio {
         val engine = engine ?: return
         music?.close()
         music = null
+        lastSteadyClip = null
         engine.stop()
         node?.let { engine.detachNode(it) }
         liveMixer?.let { engine.detachNode(it) }

@@ -40,15 +40,32 @@ class GameRenderer private constructor(
 
     private var texture: MTLTextureProtocol? = null
     private var externalLease: ExternalLease? = null
-    private var ordinaryTexture: MTLTextureProtocol? = null
-    private var expandedTexture: MTLTextureProtocol? = null
+    private val ordinaryTextures = arrayOfNulls<MTLTextureProtocol>(TEXTURE_RING_SIZE)
+    private val expandedTextures = arrayOfNulls<MTLTextureProtocol>(TEXTURE_RING_SIZE)
+    private var ordinaryRingIndex = 0
+    private var expandedRingIndex = 0
     private var window: WideCamera.Window? = null
     var stretch = false
+        set(value) {
+            if (field == value) return
+            field = value
+            dirty = true
+            prepared = null
+        }
     private var logicalW = 0
     private var logicalH = 0
     private var texelW = 0
     private var texelH = 0
     private val uniforms = FloatArray(24)
+    private val rectScratch = DoubleArray(4)
+    private val ndcScratch = DoubleArray(4)
+    private val fullQuadNdc = doubleArrayOf(-1.0, 1.0, 1.0, -1.0)
+    private val smoothingPrevious = mutableListOf<Surface>()
+    private var dirty = true
+    private var lastPreparedW = -1.0
+    private var lastPreparedH = -1.0
+    private var lastDrawW = -1.0
+    private var lastDrawH = -1.0
     val logicalWidth: Int get() = logicalW
     val logicalHeight: Int get() = logicalH
     val texelWidth: Int get() = texelW
@@ -85,12 +102,15 @@ class GameRenderer private constructor(
             }
         }
         effects = next
+        dirty = true
+        prepared = null
         return (settings.colors == null || next.colors != null) && (settings.unlit == null || next.unlit != null) &&
             (settings.filter == null || next.filter != null) && next.smoothing.all { it != null }
     }
 
     private inner class Target {
         var texture: MTLTextureProtocol? = null
+        val passDescriptor: MTLRenderPassDescriptor = MTLRenderPassDescriptor.renderPassDescriptor()
         fun ensure(w: Int, h: Int, halfFloat: Boolean = false): MTLTextureProtocol? {
             val format = if (halfFloat) MTLPixelFormatRGBA16Float else MTLPixelFormatRGBA8Unorm
             val previous = texture?.takeIf { it.pixelFormat == format }
@@ -131,13 +151,21 @@ class GameRenderer private constructor(
         if (logicalW <= 0 || logicalH <= 0 || texelW <= 0 || texelH <= 0) return false
         val capacityW = if (expanded != null) maxOf(WideCamera.MAX_W, texelW) else texelW
         val capacityH = if (expanded != null) maxOf(WideCamera.MAX_H, texelH) else texelH
-        var tex = if (expanded != null) expandedTexture else ordinaryTexture
+        val ring = if (expanded != null) expandedTextures else ordinaryTextures
+        val idx = if (expanded != null) {
+            expandedRingIndex = (expandedRingIndex + 1) % TEXTURE_RING_SIZE
+            expandedRingIndex
+        } else {
+            ordinaryRingIndex = (ordinaryRingIndex + 1) % TEXTURE_RING_SIZE
+            ordinaryRingIndex
+        }
+        var tex = ring[idx]
         if (tex == null || tex.width.toInt() != capacityW || tex.height.toInt() != capacityH) {
             val desc = MTLTextureDescriptor.texture2DDescriptorWithPixelFormat(MTLPixelFormatRGBA8Unorm, capacityW.toULong(), capacityH.toULong(), false)
             desc.usage = MTLTextureUsageShaderRead
             desc.storageMode = MTLStorageModeShared
             tex = device.newTextureWithDescriptor(desc) ?: return false
-            if (expanded != null) expandedTexture = tex else ordinaryTexture = tex
+            ring[idx] = tex
         }
         val region = cValue<MTLRegion> { size.width = texelW.toULong(); size.height = texelH.toULong(); size.depth = 1u }
         tex.replaceRegion(region, 0u, px, (texelW * 4).toULong())
@@ -146,6 +174,7 @@ class GameRenderer private constructor(
         this.logicalW = logicalW; this.logicalH = logicalH
         this.texelW = texelW; this.texelH = texelH
         prepared = null
+        dirty = true
         return true
     }
 
@@ -171,11 +200,16 @@ class GameRenderer private constructor(
         this.logicalW = logicalW; this.logicalH = logicalH
         this.texelW = texelW; this.texelH = texelH
         prepared = null
+        dirty = true
         return true
     }
 
     /** Retains the currently bound external texture for an in-flight Metal command buffer; call the returned release on completion. */
     fun retainExternalForDraw(): (() -> Unit)? = externalLease?.retain()
+
+    /** True when the bound frame, effects, stretch, or target drawable dimensions changed since the last [encode]. */
+    fun needsDraw(targetW: Double, targetH: Double): Boolean =
+        dirty || targetW != lastDrawW || targetH != lastDrawH
 
     /** Drops the currently bound picture/external texture while retaining compiled effect pipelines. */
     fun clearFrame() {
@@ -186,39 +220,62 @@ class GameRenderer private constructor(
         logicalW = 0; logicalH = 0
         texelW = 0; texelH = 0
         prepared = null
+        dirty = true
+        lastPreparedW = -1.0; lastPreparedH = -1.0
+        lastDrawW = -1.0; lastDrawH = -1.0
     }
 
-    private fun rect(targetW: Double, targetH: Double): DoubleArray =
-        pictureRect(logicalW, logicalH, targetW, targetH, stretch, window)
+    private fun fillRect(targetW: Double, targetH: Double, out: DoubleArray) {
+        val w = window
+        if (w != null) {
+            out[0] = w.offX.toDouble()
+            out[1] = w.offY.toDouble()
+            out[2] = (w.offX + logicalW * w.scale).toDouble()
+            out[3] = (w.offY + logicalH * w.scale).toDouble()
+        } else if (stretch) {
+            out[0] = 0.0; out[1] = 0.0; out[2] = targetW; out[3] = targetH
+        } else {
+            val scale = minOf(targetW / logicalW, targetH / logicalH)
+            val fw = kotlin.math.floor(logicalW * scale)
+            val fh = kotlin.math.floor(logicalH * scale)
+            val x = kotlin.math.floor((targetW - fw) / 2)
+            val y = kotlin.math.floor((targetH - fh) / 2)
+            out[0] = x; out[1] = y; out[2] = x + fw; out[3] = y + fh
+        }
+    }
 
     /** Height of one logical emulated pixel in drawable pixels, including camera zoom and stretch. */
-    fun gamePixelHeight(targetW: Double, targetH: Double): Float =
-        gamePixelHeightFor(logicalW, logicalH, targetW, targetH, stretch, window)
+    fun gamePixelHeight(targetW: Double, targetH: Double): Float {
+        if (logicalW <= 0 || logicalH <= 0 || targetW <= 0.0 || targetH <= 0.0) return 0f
+        fillRect(targetW, targetH, rectScratch)
+        return ((rectScratch[3] - rectScratch[1]) / logicalH).toFloat()
+    }
 
     /** Encode intermediate passes before the drawable's encoder is opened. */
     fun prepare(buffer: MTLCommandBufferProtocol, targetW: Double, targetH: Double) {
         val original = texture ?: return
         if (logicalW <= 0 || logicalH <= 0 || texelW <= 0 || texelH <= 0 || targetW <= 0 || targetH <= 0) return
+        if (prepared != null && !dirty && targetW == lastPreparedW && targetH == lastPreparedH) return
         val hiRes = isHiRes
         var input = Surface(original, texelW, texelH)
         val e = effects
-        val r = rect(targetW, targetH)
-        val sizes = picturePassSizes(logicalW, logicalH, (r[2] - r[0]).toFloat(), (r[3] - r[1]).toFloat(), e.filter != null && e.settings.prescale)
+        fillRect(targetW, targetH, rectScratch)
+        val sizes = picturePassSizes(logicalW, logicalH, (rectScratch[2] - rectScratch[0]).toFloat(), (rectScratch[3] - rectScratch[1]).toFloat(), e.filter != null && e.settings.prescale)
         e.colors?.let { pass(buffer, it, input, colorsTarget, texelW, texelH, hiRes, hiRes)?.let { out -> input = out } }
         var smooth = hiRes
         if (!hiRes && e.smoothing.isNotEmpty() && e.smoothing.all { it != null }) {
             var result: Surface? = input
-            val previous = mutableListOf<Surface>()
+            smoothingPrevious.clear()
             for ((i, program) in e.smoothing.withIndex()) {
                 val source = result ?: break
                 while (smoothingTargets.size <= i) smoothingTargets += Target()
                 val spec = e.settings.smoothing[i]
-                val history = spec.history?.let { back -> if (i - back == -1) input else previous.getOrNull(i - back) }
+                val history = spec.history?.let { back -> if (i - back == -1) input else smoothingPrevious.getOrNull(i - back) }
                 if (spec.history != null && history == null) { result = null; break }
                 val (w, h) = picturePassSize(spec.size, source.w, source.h, sizes)
                 result = pass(buffer, requireNotNull(program), source, smoothingTargets[i], w, h, false, false,
                     halfFloat = spec.halfFloat, history = history ?: source)
-                result?.let { previous += it }
+                result?.let { smoothingPrevious += it }
             }
             // A partial chain may contain metrics rather than colors: never publish it after a failed pass.
             result?.let { input = it; smooth = true }
@@ -230,6 +287,8 @@ class GameRenderer private constructor(
             pass(buffer, e.filter, input, filterTarget, sizes.integerW, sizes.integerH, smooth, smooth)?.let { out -> input = out; smooth = true }
         }
         prepared = input
+        lastPreparedW = targetW
+        lastPreparedH = targetH
         readsPicture = smooth
         finalPipeline = if (e.filter != null && !e.settings.prescale) e.filter else if (smooth) linearPipeline else pipeline
         finalSampler = if (e.filter != null && !e.settings.prescale && !smooth) nearestSampler else sampler
@@ -239,12 +298,12 @@ class GameRenderer private constructor(
                      target: Target, w: Int, h: Int, smooth: Boolean, smoothed: Boolean,
                      halfFloat: Boolean = false, history: Surface? = null): Surface? {
         val out = target.ensure(w, h, halfFloat) ?: return null
-        val desc = MTLRenderPassDescriptor.renderPassDescriptor()
+        val desc = target.passDescriptor
         val color = desc.colorAttachments.objectAtIndexedSubscript(0u)
         color.texture = out; color.loadAction = MTLLoadActionDontCare; color.storeAction = MTLStoreActionStore
         val encoder = buffer.renderCommandEncoderWithDescriptor(desc) ?: return null
         encoder.setViewport(cValue<MTLViewport> { width = w.toDouble(); height = h.toDouble(); znear = 0.0; zfar = 1.0 })
-        bind(encoder, program, input, doubleArrayOf(-1.0, 1.0, 1.0, -1.0), w.toDouble() / logicalW, h.toDouble() / logicalH,
+        bind(encoder, program, input, fullQuadNdc, w.toDouble() / logicalW, h.toDouble() / logicalH,
             if (smooth) sampler else nearestSampler, smoothed, history)
         encoder.endEncoding()
         return Surface(out, w, h)
@@ -255,11 +314,17 @@ class GameRenderer private constructor(
         if (logicalW <= 0 || logicalH <= 0 || texelW <= 0 || texelH <= 0 || targetW <= 0 || targetH <= 0) return
         val hiRes = isHiRes
         val input = prepared ?: Surface(tex, texelW, texelH)
-        val r = rect(targetW, targetH)
-        val ndc = doubleArrayOf(r[0] / targetW * 2 - 1, 1 - r[1] / targetH * 2, r[2] / targetW * 2 - 1, 1 - r[3] / targetH * 2)
-        bind(encoder, if (prepared == null) (if (hiRes) linearPipeline else pipeline) else finalPipeline, input, ndc,
-            (r[2] - r[0]) / logicalW, (r[3] - r[1]) / logicalH,
+        fillRect(targetW, targetH, rectScratch)
+        ndcScratch[0] = rectScratch[0] / targetW * 2 - 1
+        ndcScratch[1] = 1 - rectScratch[1] / targetH * 2
+        ndcScratch[2] = rectScratch[2] / targetW * 2 - 1
+        ndcScratch[3] = 1 - rectScratch[3] / targetH * 2
+        bind(encoder, if (prepared == null) (if (hiRes) linearPipeline else pipeline) else finalPipeline, input, ndcScratch,
+            (rectScratch[2] - rectScratch[0]) / logicalW, (rectScratch[3] - rectScratch[1]) / logicalH,
             if (prepared == null) sampler else finalSampler, if (prepared == null) hiRes else readsPicture)
+        dirty = false
+        lastDrawW = targetW
+        lastDrawH = targetH
     }
 
     private fun bind(encoder: MTLRenderCommandEncoderProtocol, program: MTLRenderPipelineStateProtocol, input: Surface,
@@ -280,6 +345,7 @@ class GameRenderer private constructor(
     }
 
     companion object {
+        private const val TEXTURE_RING_SIZE = 3
         const val CLEAR_RED=0.0
         const val CLEAR_GREEN=0.0
         const val CLEAR_BLUE=0.0
