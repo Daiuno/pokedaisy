@@ -45,6 +45,20 @@ int main(void) {
     P("refused.protocol", SUSANOO_REFUSED_PROTOCOL);
     P("refused.incarnation", SUSANOO_REFUSED_INCARNATION);
     P("refused.battler_changed", SUSANOO_REFUSED_BATTLER_CHANGED);
+    P("request.save", SUSANOO_REQUEST_SAVE);
+    P("request.accepted", SUSANOO_REQUEST_OK);
+    P("request.bad_argument", SUSANOO_REQUEST_BAD_ARG);
+    P("request.bad_code", SUSANOO_REQUEST_BAD_CODE);
+    P("request.busy", SUSANOO_REQUEST_BUSY);
+    P("request.no_game", SUSANOO_REQUEST_NO_GAME);
+    P("result.pending", SUSANOO_REQUEST_PENDING);
+    P("result.answered", SUSANOO_REQUEST_ANSWERED);
+    P("result.unknown", SUSANOO_REQUEST_UNKNOWN_ID);
+    P("answer.ok", SUSANOO_ANSWER_OK);
+    P("answer.not_now", SUSANOO_ANSWER_NOT_NOW);
+    P("answer.unsupported", SUSANOO_ANSWER_UNSUPPORTED);
+    P("answer.failed", SUSANOO_ANSWER_FAILED);
+    P("answer.expired", SUSANOO_ANSWER_EXPIRED);
     P("protocol", SUSANOO_PROTOCOL);
     return 0;
 }

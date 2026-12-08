@@ -342,6 +342,11 @@ class SusanooGameSavesTest {
         assertEquals(Step.Done(Outcome.NOT_NOW).outcome, (SusanooSaveNow.step(SusanooRequestCodes.PENDING, 0, SusanooSaveNow.TIMEOUT_MS) as Step.Done).outcome)
     }
 
+    @Test fun thePollOutlastsTheCoresExpiry() {
+        // the core answers an untaken request EXPIRED after ten seconds (susanoo_companion.h): the app waits longer than that
+        assertTrue(SusanooSaveNow.TIMEOUT_MS > 10_000L)
+    }
+
     @Test fun thePollEndsWhenAnsweredOrUnknown() {
         assertEquals(Outcome.SAVED, (SusanooSaveNow.step(SusanooRequestCodes.ANSWERED, 0, 300) as Step.Done).outcome)
         assertEquals(Outcome.FAILED, (SusanooSaveNow.step(SusanooRequestCodes.UNKNOWN_ID, 0, 300) as Step.Done).outcome)

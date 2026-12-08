@@ -120,6 +120,9 @@ if [ -n "${SUSANOO_INCLUDE:-}" ]; then
     [ -f "$SUSANOO_INCLUDE/susanoo_companion.h" ] || { echo "no susanoo_companion.h in $SUSANOO_INCLUDE" >&2; exit 2; }
     "$cc" -std=c11 -Wall -Wextra -Werror -I"$SUSANOO_INCLUDE" -o "$work/abi_auth" "$here/abi_layout_auth.c"
     "$cc" "${cflags[@]}" -o "$work/abi_host" "$here/abi_layout_host.c"
+    # compile only (-c): the prototypes and pointer types must agree with the header; nothing is linked
+    "$cc" -std=c11 -Wall -Wextra -Werror -I"$SUSANOO_INCLUDE" -c -o "$work/abi_sigs.o" "$here/abi_signatures.c" \
+        && ok "abi: the host's prototypes are the authoritative header's" || bad "abi: a prototype differs from the header"
     "$work/abi_auth" > "$work/abi_auth.txt"
     "$work/abi_host" > "$work/abi_host.txt"
     if diff -u "$work/abi_auth.txt" "$work/abi_host.txt" > "$work/abi.diff"; then

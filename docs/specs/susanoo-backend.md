@@ -195,7 +195,7 @@ The save feature of a Susanoo game is the game's own saves, kept on the host (`S
 The player asks the game to save through its own routine. Host: `SusanooCore.companionRequest(SAVE)` (the core's
 `susanoo_companion_request`, status 0 accepted, -40 busy, -42 no game), then the answer polled from a thread of its own
 (`susanoo_companion_request_result`: pending 1, answered 0 with the code, -41 unknown), every 100 ms, and told as SAVED (0),
-NOT NOW (-1, -4 expired, or no answer within 5 s), CAN'T SAVE FROM HERE (-2 unsupported, or no game) or SAVE FAILED (-3). The
+NOT NOW (-1, -4 expired: the core answers that itself after ten seconds untaken, so the poll waits twelve), CAN'T SAVE FROM HERE (-2 unsupported, or no game) or SAVE FAILED (-3). The
 feature is hidden where the core doesn't export the two symbols (resolved on their own, not with the channel's three).
 
 Preload (`linux/pc_games/pokedaisy_companion.rb`, channel mode only), with the core's Ruby names as the core agent defined them:
@@ -350,7 +350,8 @@ Open items on this side, in order:
   are the lead's. Nothing here has run the real core.
 - RESTART and the gate have not been run on a device: the restart path needs the real process lifecycle.
 - SAVES' restore and SAVE NOW have not been run on a device or against a real core. The Ruby names of the taker are the core
-  agent's (confirmed); the C request symbols are as the core agent specified them. The taker was checked with stubs only, in a
+  agent's (confirmed); the C request symbols and codes are checked against Susanoo's `susanoo_companion.h` (the constants and
+  the prototypes: `native-capture/susanoo_host/run.sh` with `SUSANOO_INCLUDE`). The taker was checked with stubs only, in a
   temporary file (`/tmp/kcheck/requests_check.rb`, not committed).
 - FF, ZOOM and the quick menu's FF tile are not checked on a device or emulator: the drawing and the sound are not in the
   harness. Their maths is.

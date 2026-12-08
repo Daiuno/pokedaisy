@@ -207,9 +207,13 @@ object SusanooSaveNow {
         class Done(val outcome: Outcome) : Step()
     }
 
-    /** How often the answer is polled, and how long before the player is told it's not now. */
+    /**
+     * How often the answer is polled, and how long before the player is told it's not now. The core answers an untaken request
+     * EXPIRED itself after ten seconds of wall-clock time (susanoo_companion.h), so this waits a little longer than that: the
+     * core's answer is the one the player gets, and a request is never left queued behind a player who gave up.
+     */
     const val POLL_MS = 100L
-    const val TIMEOUT_MS = 5_000L
+    const val TIMEOUT_MS = 12_000L
 
     /** The request's own status (SUSANOO_REQUEST_*): null when it was accepted, else the outcome it means. */
     fun refused(status: Int): Outcome? = when (status) {
