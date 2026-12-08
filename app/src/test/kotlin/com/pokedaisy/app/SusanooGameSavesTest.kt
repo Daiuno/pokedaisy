@@ -154,6 +154,169 @@ class SusanooGameSavesTest {
         assertEquals(before, game.parentFile.walkTopDown().filter { it.isFile }.associate { it.path to it.readBytes().toList() })
     }
 
+    // ---- engine files (item 1) ----
+
+    @Test fun theEngineFilesAreNotGameSaves() {
+        assertFalse(SusanooGameSaves.isGameSave("susanoo-libretro.json"))
+        assertFalse(SusanooGameSaves.isGameSave("susanoo-settings.bin"))
+        assertFalse(SusanooGameSaves.isGameSave("sub/susanoo-x.dat"))
+        assertFalse(SusanooGameSaves.isGameSave(".hidden"))
+        assertTrue(SusanooGameSaves.isGameSave("Save1.rxdata"))
+        assertTrue(SusanooGameSaves.isGameSave("Game_2.rxdata"))
+        assertTrue(SusanooGameSaves.isGameSave("pkfix/save.rxdata"))
+    }
+
+    @Test fun theEngineFilesAreNotListed() {
+        val (saves, _, _) = layout()
+        saves.write("susanoo-libretro.json", "{}")
+        saves.write("Save1.rxdata", "save")
+        assertEquals(listOf("Save1.rxdata"), SusanooGameSaves.currentSaves(saves).map { it.rel })
+    }
+
+    @Test fun theBackupHoldsTheGameSavesOnly() {
+        val (saves, backups, _) = layout()
+        saves.write("susanoo-libretro.json", "{}")
+        saves.write("Save1.rxdata", "save")
+        val o = SusanooSaves.backupOutcome(saves, backups, "20260101-000000")
+        assertTrue(o is SusanooSaves.BackupOutcome.Kept)
+        val dir = File(backups, "20260101-000000")
+        assertEquals(setOf("Save1.rxdata"), dir.walkTopDown().filter { it.isFile }.map { it.name }.toSet())
+    }
+
+    @Test fun aBackupListsOnlyGameSavesEvenWhenAnEngineFileIsThere() {
+        val (_, backups, _) = layout()
+        backups.resolve("20260101-000000").apply { mkdirs() }.also {
+            it.resolve("Save1.rxdata").writeText("x")
+            it.resolve("susanoo-libretro.json").writeText("{}")
+        }
+        assertEquals(listOf("Save1.rxdata"), SusanooGameSaves.backups(backups)[0].files.map { it.rel })
+    }
+
+    @Test fun restoringABackupKeepsTheEngineFiles() {
+        val (saves, backups, _) = layout()
+        saves.write("susanoo-libretro.json", "{\"fresh\":true}")
+        saves.write("Save1.rxdata", "current")
+        val backup = backups.resolve("20260101-000000").apply { mkdirs() }
+        backup.resolve("Save1.rxdata").writeText("old")
+        SusanooGameSaves.restore(saves, backups, backup, "20260102-000000")
+        assertEquals("{\"fresh\":true}", saves.resolve("susanoo-libretro.json").readText())
+    }
+
+    @Test fun anEngineFileCannotBeRestoredAsASave() {
+        val (saves, backups, _) = layout()
+        saves.write("Save1.rxdata", "current")
+        val engine = File(tmp.root, "susanoo-libretro.json").apply { writeText("{}") }
+        val r = SusanooGameSaves.restore(saves, backups, engine, stamp = "20260102-000000")
+        assertEquals(Refusal.UNSAFE_NAME, (r as Restore.Refused).why)
+        assertEquals("current", saves.resolve("Save1.rxdata").readText())
+        assertFalse(File(backups, "20260102-000000").exists())
+    }
+
+    // ---- restoring a backup equals it (item 2) ----
+
+    @Test fun restoringABackupRemovesTheGameSavesItDoesNotHave() {
+        val (saves, backups, _) = layout()
+        saves.write("Save1.rxdata", "current").setLastModified(9_000)
+        saves.write("Game_2.rxdata", "newer").setLastModified(9_500) // a newer save the backup doesn't have
+        val backup = backups.resolve("20260101-000000").apply { mkdirs() }
+        backup.resolve("Save1.rxdata").writeText("old")
+
+        val r = SusanooGameSaves.restore(saves, backups, backup, stamp = "20260102-000000") as Restore.Restored
+        assertEquals(1, r.copied)
+        assertEquals(1, r.removed)
+        assertEquals("20260102-000000", r.backup)
+        // the saves are now the backup, and nothing else
+        assertEquals(listOf("Save1.rxdata"), SusanooGameSaves.currentSaves(saves).map { it.rel })
+        assertEquals("old", saves.resolve("Save1.rxdata").readText())
+        // the removed save is kept in the backup made just before
+        assertEquals("newer", File(backups, "20260102-000000/Game_2.rxdata").readText())
+        assertEquals("current", File(backups, "20260102-000000/Save1.rxdata").readText())
+    }
+
+    @Test fun restoringABackupRemovesAGameSaveInASubfolderAndItsEmptyFolder() {
+        val (saves, backups, _) = layout()
+        saves.write("Save1.rxdata", "current")
+        saves.write("pkfix/save.rxdata", "fix")
+        val backup = backups.resolve("20260101-000000").apply { mkdirs() }
+        backup.resolve("Save1.rxdata").writeText("old")
+        SusanooGameSaves.restore(saves, backups, backup, "20260102-000000")
+        assertFalse(saves.resolve("pkfix").exists())
+        assertEquals("fix", File(backups, "20260102-000000/pkfix/save.rxdata").readText())
+    }
+
+    @Test fun aSingleSaveFileRestoreRemovesNothing() {
+        val (saves, backups, _) = layout()
+        saves.write("Save1.rxdata", "keep")
+        saves.write("Game_2.rxdata", "keep too")
+        val backup = backups.resolve("20260101-000000").apply { mkdirs() }
+        val file = backup.resolve("Save1.rxdata").apply { writeText("from backup") }
+        val r = SusanooGameSaves.restore(saves, backups, file, "20260102-000000") as Restore.Restored
+        assertEquals(0, r.removed)
+        assertEquals("keep too", saves.resolve("Game_2.rxdata").readText())
+        assertEquals("from backup", saves.resolve("Save1.rxdata").readText())
+    }
+
+    @Test fun ifTheBackupFailsNoGameSaveIsRemoved() {
+        val (saves, backups, _) = layout()
+        saves.write("Save1.rxdata", "current")
+        saves.write("Game_2.rxdata", "newer")
+        val backup = File(tmp.root, "from").apply { mkdirs() }.also { it.resolve("Save1.rxdata").writeText("old") }
+        backups.parentFile.mkdirs()
+        backups.writeText("in the way") // the backups folder can't be made
+        val r = SusanooGameSaves.restore(saves, backups, backup, "20260102-000000")
+        assertEquals(Refusal.BACKUP_FAILED, (r as Restore.Refused).why)
+        assertEquals("newer", saves.resolve("Game_2.rxdata").readText())
+        assertEquals("current", saves.resolve("Save1.rxdata").readText())
+    }
+
+    // ---- the pre-restore backup's name (item 3) ----
+
+    @Test fun whenTheSavesMatchTheNewestBackupNothingNewIsMadeAndItIsNamed() {
+        val (saves, backups, _) = layout()
+        saves.write("Save1.rxdata", "same")
+        backups.resolve("20260101-000000").apply { mkdirs() }.resolve("Save1.rxdata").writeText("same")
+        val older = backups.resolve("20251231-000000").apply { mkdirs() }
+        older.resolve("Save1.rxdata").writeText("older")
+        val before = backups.listFiles()!!.size
+
+        val r = SusanooGameSaves.restore(saves, backups, older, stamp = "20260102-000000") as Restore.Restored
+        assertNull(r.backup)                       // no new folder was made
+        assertEquals("20260101-000000", r.matched) // it names the one that already holds the saves
+        assertEquals(before, backups.listFiles()!!.size)
+        assertFalse(File(backups, "20260102-000000").exists())
+        assertEquals("older", saves.resolve("Save1.rxdata").readText())
+    }
+
+    @Test fun theKeptFolderNamesWhatExists() {
+        val (saves, backups, _) = layout()
+        assertNull(SusanooGameSaves.keptFolder(saves, backups)) // no saves to keep
+        saves.write("Save1.rxdata", "now")
+        assertEquals(backups, SusanooGameSaves.keptFolder(saves, backups)) // a new backup will go here
+        backups.resolve("20260101-000000").apply { mkdirs() }.resolve("Save1.rxdata").writeText("now")
+        assertEquals(File(backups, "20260101-000000"), SusanooGameSaves.keptFolder(saves, backups))
+    }
+
+    @Test fun aMatchWithAnOlderBackupIsNotAMatchForTheNote() {
+        // the saves equal an OLDER backup, not the newest: a new backup is made, and the note names the folder it goes to
+        val (saves, backups, _) = layout()
+        saves.write("Save1.rxdata", "same")
+        backups.resolve("20251231-000000").apply { mkdirs() }.resolve("Save1.rxdata").writeText("same")
+        backups.resolve("20260101-000000").apply { mkdirs() }.resolve("Save1.rxdata").writeText("newer")
+        assertEquals(backups, SusanooGameSaves.keptFolder(saves, backups))
+        val r = SusanooGameSaves.restore(saves, backups, File(backups, "20251231-000000"), "20260102-000000") as Restore.Restored
+        assertEquals("20260102-000000", r.backup)
+        assertNull(r.matched)
+    }
+
+    // ---- plurals (item 4) ----
+
+    @Test fun theLabelIsSingularForOneFileAndPluralOtherwise() {
+        assertEquals(Plural.ONE, Plural.of(1))
+        assertEquals(Plural.MANY, Plural.of(0))
+        assertEquals(Plural.MANY, Plural.of(2))
+        assertEquals(Plural.MANY, Plural.of(12))
+    }
+
     // ---- SAVE NOW ----
 
     @Test fun aRefusedRequestSaysWhy() {

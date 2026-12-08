@@ -6,46 +6,91 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * A Susanoo game's own saves, on the host (docs/specs/susanoo-backend.md, "Saves"): the current save files in the save
- * folder (`pc/susanoo/saves/s-<key>/`, recursive, as the game wrote them), the backups (`pc/susanoo/backups/s-<key>/<stamp>/`),
- * and restoring one. Everything here works on plain folders, so it's tested without Android. Nothing is ever written into a
- * game's folder: the only writes are into the save folder and its backups.
+ * A Susanoo game's own saves, on the host (docs/specs/susanoo-backend.md, "Saves"): the game's save files in the save folder
+ * (`pc/susanoo/saves/s-<key>/`, recursive, as the game wrote them), the backups (`pc/susanoo/backups/s-<key>/<stamp>/`), and
+ * restoring one. Everything here works on plain folders, so it's tested without Android. Nothing is ever written into a game's
+ * folder: the only writes are into the save folder and its backups.
  */
 object SusanooGameSaves {
     /** One file of a save folder: [rel] is its path inside that folder, with `/` between segments. */
     data class SaveFile(val rel: String, val file: File, val size: Long, val modified: Long)
 
-    /** A backup: its folder's stamp (`yyyyMMdd-HHmmss`) and the files it holds, newest first. */
+    /** A backup: its folder's stamp (`yyyyMMdd-HHmmss`) and the game's save files it holds, newest first. */
     data class Backup(val stamp: String, val dir: File, val files: List<SaveFile>) {
         val modified: Long get() = files.maxOfOrNull { it.modified } ?: dir.lastModified()
     }
 
-    /** Why a restore didn't happen (nothing was copied in). */
+    /** Why a restore didn't happen (nothing was copied in, nothing removed). */
     enum class Refusal { NOTHING_TO_RESTORE, UNSAFE_NAME, BACKUP_FAILED, COPY_FAILED }
 
     sealed class Restore {
-        /** [copied] files went into the save folder; [backup] is the stamp the previous saves were kept under, if any. */
-        class Restored(val copied: Int, val backup: String?) : Restore()
+        /**
+         * [copied] files went into the save folder and [removed] game saves that the backup doesn't have were taken out of it
+         * (only ever those whose bytes are kept in a backup). [backup] is the new stamp the previous saves were kept under, or
+         * null when nothing new was made; [matched] is the existing backup that already held them, when nothing new was made.
+         */
+        class Restored(val copied: Int, val removed: Int, val backup: String?, val matched: String?) : Restore()
         class Refused(val why: Refusal) : Restore()
     }
 
-    /** The save files as they are now, newest first (dot-files and temporaries left out). */
-    fun currentSaves(saves: File): List<SaveFile> = listFiles(saves)
+    /**
+     * The files the engine and the host keep in the save folder that are not the game's saves: the host's own configuration
+     * (`susanoo-libretro.json`, written at every start), and anything named `susanoo-` (the engine's own). Never listed, backed up,
+     * restored over, or removed.
+     */
+    val ENGINE_FILES: Set<String> = setOf("susanoo-libretro.json")
+
+    /** Whether the file at [rel] (inside a save folder) is a game save: not an engine file, not a dot-file or a temporary. */
+    fun isGameSave(rel: String): Boolean {
+        val name = rel.substringAfterLast('/')
+        return name !in ENGINE_FILES && !name.startsWith("susanoo-") && !name.startsWith(".")
+    }
+
+    /** The game's save files as they are now, newest first. */
+    fun currentSaves(saves: File): List<SaveFile> = gameFiles(saves)
 
     /** The backups, newest first (their folders are named by the stamp, so the names sort by time). */
     fun backups(backups: File): List<Backup> =
         backups.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }.orEmpty()
             .sortedByDescending { it.name }
-            .map { Backup(it.name, it, listFiles(it)) }
+            .map { Backup(it.name, it, gameFiles(it)) }
 
-    private fun listFiles(root: File): List<SaveFile> {
+    /** The game saves under [root] (recursive, files only), newest first. */
+    fun gameFiles(root: File): List<SaveFile> {
         if (!root.isDirectory) return emptyList()
         return root.walkTopDown()
-            .filter { it.isFile && !it.name.startsWith(".") }
+            .filter { it.isFile }
             .map { SaveFile(it.relativeTo(root).invariantSeparatorsPath, it, it.length(), it.lastModified()) }
+            .filter { isGameSave(it.rel) }
             .sortedByDescending { it.modified }
             .toList()
     }
+
+    /**
+     * The folder a "kept" note names for the current saves: the newest backup that already holds exactly them (their stamp's
+     * folder), else [backups] itself (where a new backup goes). Null when there are no saves to keep.
+     */
+    fun keptFolder(saves: File, backups: File): File? {
+        if (gameFiles(saves).isEmpty()) return null
+        return newestMatch(saves, backups)?.let { File(backups, it.stamp) } ?: backups
+    }
+
+    /**
+     * The newest backup, when it holds exactly the current game saves (the only one a backup compares with: an older match
+     * doesn't count, so the note and the backup agree), else null.
+     */
+    fun newestMatch(saves: File, backups: File): Backup? =
+        backups(backups).firstOrNull()?.takeIf { b -> sameGameSaves(saves, b.dir) }
+
+    /** Whether the game saves under [a] and [b] are the same files with the same bytes (engine files left out on both sides). */
+    fun sameGameSaves(a: File, b: File): Boolean {
+        val fa = gameFiles(a).associateBy { it.rel }
+        val fb = gameFiles(b).associateBy { it.rel }
+        return fa.keys == fb.keys && fa.all { (k, f) -> sameBytes(f.file, fb.getValue(k).file) }
+    }
+
+    fun sameBytes(a: File, b: File): Boolean =
+        a.isFile && b.isFile && a.length() == b.length() && a.readBytes().contentEquals(b.readBytes())
 
     /** A relative name a restore may write: plain segments, no absolute path, no `..`, no backslash, no NUL, no dot-files. */
     fun safeRelative(rel: String): Boolean {
@@ -65,22 +110,25 @@ object SusanooGameSaves {
         return target
     }
 
-    /** What a restore of [source] copies: a save file is one piece (its own name), a backup folder all its files. */
+    /** What a restore of [source] copies: a save file is one piece (its own name), a backup folder its game saves. */
     fun pieces(source: File): List<Pair<String, File>> = when {
         source.isFile -> listOf(source.name to source)
-        source.isDirectory -> listFiles(source).map { it.rel to it.file }
+        source.isDirectory -> gameFiles(source).map { it.rel to it.file }
         else -> emptyList()
     }
 
     /**
-     * Restores [source] (a save file, or a backup folder) into [saves]. The saves as they are are backed up first, under
-     * [stamp] in [backups] (the start's backup scheme: nothing is copied if they already match the newest backup). Then every
-     * piece is copied into a temporary beside its target and moved into place. Nothing is written when the backup fails or a
-     * name is refused; [source] is only read, and nothing outside [saves] and [backups] is written.
+     * Restores [source] into [saves]. A backup folder makes the game's saves equal to it: the saves as they are are backed up
+     * first (under [stamp], unless they already match the newest backup), the backup's files are copied in, and the game saves the
+     * backup doesn't have are removed, after their bytes are checked to be kept in that backup. A single save file is copied in
+     * alone; nothing else is touched. Nothing is written when the backup fails or a name is refused; [source] is only read, and
+     * nothing outside [saves] and [backups] is written.
      */
     fun restore(saves: File, backups: File, source: File, stamp: String): Restore {
+        val replace = source.isDirectory
         val all = pieces(source)
         if (all.isEmpty()) return Restore.Refused(Refusal.NOTHING_TO_RESTORE)
+        if (source.isFile && !isGameSave(source.name)) return Restore.Refused(Refusal.UNSAFE_NAME)
         val targets = ArrayList<Pair<File, File>>() // source file -> target
         for ((rel, file) in all) {
             val target = targetIn(saves, rel) ?: return Restore.Refused(Refusal.UNSAFE_NAME)
@@ -88,8 +136,20 @@ object SusanooGameSaves {
             if (runCatching { target.canonicalPath == file.canonicalPath }.getOrDefault(false)) continue
             targets += file to target
         }
-        if (!SusanooSaves.backup(saves, backups, stamp)) return Restore.Refused(Refusal.BACKUP_FAILED)
-        val backedUp = if (currentSaves(saves).isEmpty()) null else stamp
+        val keep = SusanooSaves.backupOutcome(saves, backups, stamp)
+        if (keep is SusanooSaves.BackupOutcome.Failed) return Restore.Refused(Refusal.BACKUP_FAILED)
+        val keptIn: File? = when (keep) {
+            is SusanooSaves.BackupOutcome.Kept -> File(backups, keep.stamp)
+            is SusanooSaves.BackupOutcome.Matches -> File(backups, keep.stamp)
+            else -> null
+        }
+        val names = all.map { it.first }.toSet()
+        val extras = if (replace) gameFiles(saves).map { it.rel }.filter { it !in names } else emptyList()
+        // A game save is removed only where its very bytes are kept: in the backup just made, or in the one that already held them.
+        if (extras.isNotEmpty()) {
+            val kept = keptIn ?: return Restore.Refused(Refusal.BACKUP_FAILED)
+            if (!extras.all { sameBytes(File(saves, it), File(kept, it)) }) return Restore.Refused(Refusal.BACKUP_FAILED)
+        }
         val staged = ArrayList<Pair<File, File>>() // temporary -> target
         try {
             for ((from, target) in targets) {
@@ -101,11 +161,36 @@ object SusanooGameSaves {
             for ((tmp, target) in staged) {
                 Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             }
-            return Restore.Restored(staged.size, backedUp)
         } catch (e: IOException) {
             staged.forEach { it.first.delete() }
             return Restore.Refused(Refusal.COPY_FAILED)
         }
+        var removed = 0
+        for (rel in extras) {
+            val file = File(saves, rel)
+            if (file.delete()) removed++
+            // a folder the removal left empty goes too, up to the save folder itself
+            var folder = file.parentFile
+            while (folder != null && folder != saves && folder.listFiles()?.isEmpty() == true) {
+                folder.delete()
+                folder = folder.parentFile
+            }
+        }
+        return Restore.Restored(
+            copied = staged.size,
+            removed = removed,
+            backup = (keep as? SusanooSaves.BackupOutcome.Kept)?.stamp,
+            matched = (keep as? SusanooSaves.BackupOutcome.Matches)?.stamp,
+        )
+    }
+}
+
+/** Singular or plural of a count: the translations carry each form, the code chooses by the count. */
+enum class Plural {
+    ONE, MANY;
+
+    companion object {
+        fun of(count: Int): Plural = if (count == 1) ONE else MANY
     }
 }
 

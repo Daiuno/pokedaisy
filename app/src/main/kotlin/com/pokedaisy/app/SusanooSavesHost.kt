@@ -31,6 +31,11 @@ object SusanooSavesHost {
         return SusanooSaves.savesOf(base, key) to SusanooSaves.backupsOf(base, key)
     }
 
+    /** The label of a backup with [files] game saves: singular or plural, by the count (the translations carry each form). */
+    fun backupLabel(stamp: String, files: Int): String =
+        if (Plural.of(files) == Plural.ONE) tr("BACKUP {0} · 1 file", stamp)
+        else tr("BACKUP {0} · {1} files", stamp, files)
+
     /** The current save files (newest first), then the backups (newest first): what SAVES offers. */
     fun choices(context: Context, ini: File): List<Choice> {
         val (saves, backups) = dirs(context, ini)
@@ -39,9 +44,15 @@ object SusanooSavesHost {
             Choice(tr("NOW: {0} · {1}", f.rel, date.format(Date(f.modified))), f.file, current = true, stamp = null)
         }
         val kept = SusanooGameSaves.backups(backups).map { b ->
-            Choice(tr("BACKUP {0} · {1} files", b.stamp, b.files.size), b.dir, current = false, stamp = b.stamp)
+            Choice(backupLabel(b.stamp, b.files.size), b.dir, current = false, stamp = b.stamp)
         }
         return now + kept
+    }
+
+    /** The folder the LOAD confirmation names as where the current saves are kept (see [SusanooGameSaves.keptFolder]), or null. */
+    fun keptPath(context: Context, ini: File): String? {
+        val (saves, backups) = dirs(context, ini)
+        return SusanooGameSaves.keptFolder(saves, backups)?.path
     }
 
     /**
@@ -53,7 +64,13 @@ object SusanooSavesHost {
         val (saves, backups) = dirs(context, ini)
         when (val r = SusanooGameSaves.restore(saves, backups, source, SusanooSaves.stampNow())) {
             is SusanooGameSaves.Restore.Restored -> {
-                Log.i(TAG, "restore: ${r.copied} file(s) from ${source.name} (the saves were kept under ${r.backup ?: "nothing"})")
+                // Only the folder that exists is named: a new backup, or the existing one that already held the saves.
+                val kept = when {
+                    r.backup != null -> "kept under backup ${r.backup}"
+                    r.matched != null -> "already matched backup ${r.matched}, nothing new kept"
+                    else -> "no saves to keep"
+                }
+                Log.i(TAG, "restore: ${r.copied} file(s) from ${source.name}, ${r.removed} game save(s) removed; $kept")
                 true
             }
             is SusanooGameSaves.Restore.Refused -> {
@@ -79,16 +96,16 @@ fun SusanooSavesPicker(
     )
 }
 
-/** The shared LOAD confirmation for one choice: its name is the replacement's source, the backups folder keeps the saves. */
+/** The shared LOAD confirmation for one choice: its name is the replacement's source, [keptPath] where the current saves go. */
 @Composable
 fun SusanooLoadConfirm(
-    game: String, choice: SusanooSavesHost.Choice, currentSaves: Boolean, backupsName: String, m: GbaTextMetrics,
+    game: String, choice: SusanooSavesHost.Choice, keptPath: String?, m: GbaTextMetrics,
     onDismiss: () -> Unit, onConfirm: () -> Unit,
 ) {
     LibraryLoadSaveDialog(
         game = game,
         source = choice.label,
-        keepPreviousAs = if (currentSaves) backupsName else null,
+        keepPreviousAs = keptPath,
         m = m,
         keptInFolder = true,
         onDismiss = onDismiss,

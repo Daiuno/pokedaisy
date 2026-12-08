@@ -62,22 +62,46 @@ object SusanooSaves {
      * Copies [saves] to [backups] as `<stamp>` when it differs from the newest copy there, keeping the newest [keep]. Nothing
      * to back up counts as done. False if a copy failed: the game then stays closed, as the mkxp-z backend's saves do.
      */
-    fun backup(saves: File, backups: File, stamp: String, keep: Int = BACKUPS_KEPT): Boolean {
-        if (!saves.isDirectory || saves.walkTopDown().none { it.isFile }) return true
+    /** What a backup did: a new folder [Kept] under its stamp; the saves already [Matches] the newest backup (its stamp); nothing to keep; or [Failed]. */
+    sealed class BackupOutcome {
+        class Kept(val stamp: String) : BackupOutcome()
+        class Matches(val stamp: String) : BackupOutcome()
+        object NothingToKeep : BackupOutcome()
+        object Failed : BackupOutcome()
+    }
+
+    /**
+     * Copies the game's saves (engine files left out, [SusanooGameSaves.isGameSave]) into [backups] as [stamp], when they differ
+     * from the newest copy there; keeps the newest [keep]. The outcome says which of the four happened, so a caller never names
+     * a folder that wasn't made.
+     */
+    fun backupOutcome(saves: File, backups: File, stamp: String, keep: Int = BACKUPS_KEPT): BackupOutcome {
+        if (SusanooGameSaves.gameFiles(saves).isEmpty()) return BackupOutcome.NothingToKeep
         return try {
             backups.mkdirs()
-            val copies = backups.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }.orEmpty()
-            if (copies.lastOrNull()?.let { sameFiles(saves, it) } == true) return true
+            val copies = backups.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name }.orEmpty()
+            copies.lastOrNull()?.let { newest ->
+                if (SusanooGameSaves.sameGameSaves(saves, newest)) return BackupOutcome.Matches(newest.name)
+            }
             val tmp = File(backups, ".$stamp.tmp")
             tmp.deleteRecursively()
-            saves.copyRecursively(tmp, overwrite = true)
+            tmp.mkdirs()
+            for (save in SusanooGameSaves.gameFiles(saves)) {
+                val to = File(tmp, save.rel)
+                to.parentFile?.mkdirs()
+                save.file.copyTo(to, overwrite = true)
+            }
             check(tmp.renameTo(File(backups, stamp)))
             (copies + File(backups, stamp)).sortedBy { it.name }.dropLast(keep).forEach { it.deleteRecursively() }
-            true
+            BackupOutcome.Kept(stamp)
         } catch (e: Exception) {
-            false
+            BackupOutcome.Failed
         }
     }
+
+    /** [backupOutcome] as a yes or no: true unless it failed. */
+    fun backup(saves: File, backups: File, stamp: String, keep: Int = BACKUPS_KEPT): Boolean =
+        backupOutcome(saves, backups, stamp, keep) !is BackupOutcome.Failed
 
     /** [backup]'s stamp for now: sortable, one a second. */
     fun stampNow(): String = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -118,12 +142,4 @@ object SusanooSaves {
         }
     }
 
-    private fun sameFiles(a: File, b: File): Boolean {
-        val fa = a.walkTopDown().filter { it.isFile }.associateBy { it.relativeTo(a).path }
-        val fb = b.walkTopDown().filter { it.isFile }.associateBy { it.relativeTo(b).path }
-        return fa.keys == fb.keys && fa.all { (k, f) ->
-            val g = fb.getValue(k)
-            f.length() == g.length() && f.readBytes().contentEquals(g.readBytes())
-        }
-    }
 }

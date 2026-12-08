@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -896,9 +897,9 @@ class SusanooGameActivity : ComponentActivity() {
         if (confirm == null) {
             SusanooSavesPicker(name, choices, m, onPick = { savesConfirm = it }, onDismiss = { savesChoices = null })
         } else {
-            val (saves, backups) = SusanooSavesHost.dirs(this, game)
+            val kept = remember(confirm) { SusanooSavesHost.keptPath(this, game) }
             SusanooLoadConfirm(
-                name, confirm, currentSaves = SusanooGameSaves.currentSaves(saves).isNotEmpty(), backupsName = backups.path, m = m,
+                name, confirm, keptPath = kept, m = m,
                 onDismiss = { savesConfirm = null },
                 onConfirm = {
                     savesChoices = null

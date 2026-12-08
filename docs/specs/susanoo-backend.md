@@ -175,14 +175,20 @@ The save feature of a Susanoo game is the game's own saves, kept on the host (`S
   SETTINGS (the HOME page's line above CLOSE GAME) and in the library's PC game menu (where the Susanoo backend can run the
   game). The picker is the shared option list; the confirmation is the shared LOAD SAVE dialog, which says the current saves
   are kept in the backups folder.
-- **LOAD = restore, then start.** The current saves are backed up first, under the start's own stamp scheme (nothing is copied
-  when they already match the newest backup). Then the chosen save file (one file) or backup (all its files) is copied in,
-  through temporaries moved into place together. A name outside the save folder, a link out of it, or a failed backup refuses
+- **LOAD = restore, then start.** The current saves are backed up first, under the start's own stamp scheme (nothing new is made
+  when they already match the newest backup, and the notes and logs name that backup, not a new one). A chosen backup then
+  makes the game's saves equal to it: its files are copied in, and the game saves it doesn't have are removed, only after their
+  bytes are checked to be kept in the backup just made (or the one that already held them). A chosen save file is copied in
+  alone, and nothing else is removed. Copies go through temporaries moved into place together. A name outside the save folder, a link out of it, or a failed backup refuses
   the restore, and the game doesn't start. Nothing is written into a game's folder; the source is only read.
 - **How it starts.** From the running game: the game closes, `SusanooRelaunchActivity` (in the main process) waits for the old
   process to end, restores (through `SusanooProcess.launch`'s `prepare` step, once the old process is gone), and starts the
   game in a new process, which loads the save through its own Continue. From the library: the same launch, without the close.
 - **Listing the current save** and restoring it is a restart with the saves as they are (the backup of them is a no-op).
+- **Engine files are not saves.** The save folder holds the game's saves and one file the host writes at every start,
+  `susanoo-libretro.json` (the engine configuration: the data directory, vsync, reset), plus anything named `susanoo-` (the
+  engine's own). Those are never listed, never backed up, never restored over and never removed (`SusanooGameSaves.isGameSave`).
+  The engine's other files (settings, the path cache, save identities) are in the separate data directory, not here.
 
 ## SAVE NOW
 

@@ -1314,9 +1314,9 @@ class LibraryActivity : ComponentActivity() {
                     if (confirm == null) {
                         SusanooSavesPicker(name, choices, m, onPick = { susanooSavesConfirm = it }, onDismiss = { susanooSavesRom = null; susanooSavesChoices = null })
                     } else {
-                        val (saves, backups) = SusanooSavesHost.dirs(this@LibraryActivity, ini)
+                        val kept = remember(confirm) { SusanooSavesHost.keptPath(this@LibraryActivity, ini) }
                         SusanooLoadConfirm(
-                            name, confirm, currentSaves = SusanooGameSaves.currentSaves(saves).isNotEmpty(), backupsName = backups.path, m = m,
+                            name, confirm, keptPath = kept, m = m,
                             onDismiss = { susanooSavesConfirm = null },
                             onConfirm = {
                                 val source = confirm.source
