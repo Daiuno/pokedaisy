@@ -212,6 +212,13 @@ with who fell where, and every area of the run with how it went. A game with hun
 `Shiny hunts`: each hunt's count, odds, the chance of a shiny by now, encounters an hour and the shinies found. Both come
 from the app with your save and only show here: change them in the app.
 
+## Your trainer card
+
+For the games the companion has a `CARD` tab, the app draws your trainer card from your own copy of the game each time it
+syncs, and a game's `Overview` on the web shows it as the game does. Tap it for the back. Your games list shows the game's
+badges on each card, the ones you have lit, with your player's head from the map. The card carries your name and money,
+so only your account sees it, never your friends.
+
 ## A card to share
 
 A game's `Overview` on the web has `Share card`: your trainer, badges, play time, Pokédex count and party as a picture,
@@ -234,8 +241,11 @@ friends on both sides. Nobody can find you any other way: there's no search and 
 old one (friends you have stay), and `Friends see you as` is the name they see.
 
 A game's `Overview` has `Show to friends`. Your friends then see that game's trainer, badges, play time, Pokédex count,
-party and how many achievements you have, and nothing else of the save. It follows your newest save by itself. A friend's page shows the games they chose to
-show you; their Pokémon show with pictures from your own copy of the same game, when you have it.
+party, how many achievements you have and which Pokémon its Pokédex has caught, and nothing else of the save. It follows
+your newest save by itself. A friend's page shows the games they chose to show you; their Pokémon show with pictures from
+your own copy of the same game, when you have it. `Compare with mine` there puts their Pokédex beside every game of yours:
+what only they have caught, what only you have, and how many you share. One you haven't seen in any of your games shows
+as its number with a `?`, so nothing is spoiled.
 
 `Remove` ends a friendship on both sides. `Report` tells PokeDaisy and removes them too.
 

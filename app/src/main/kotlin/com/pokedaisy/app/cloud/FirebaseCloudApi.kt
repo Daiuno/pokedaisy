@@ -322,6 +322,22 @@ class FirebaseCloudApi(
         if (!r.ok) throw refusal(r)
     }
 
+    override fun hasLook(sha256: String): Boolean = get("$userUrl/look/$sha256") != null
+
+    override fun uploadLook(sha256: String, png: ByteArray) {
+        require(sha256.matches(Regex("[0-9a-f]{64}")) && png.size <= CloudLimits.MAX_LOOK)
+        putBlob("users/$uid/look-incoming/$sha256", png, "image/png", null)
+    }
+
+    override fun setGameLook(gameKey: String, sheet: String?, parts: Map<String, List<Int>>, badges: Int, stars: Int) {
+        val name = "$userDoc/gameLook/$gameKey"
+        val write = if (sheet == null) JSONObject().put("delete", name)
+        else FirestoreJson.write(name, mapOf("sheet" to sheet, "parts" to parts, "badges" to badges, "stars" to stars),
+            mask = false, serverTime = listOf("updatedAt"))
+        val r = commit(JSONArray().put(write))
+        if (!r.ok) throw refusal(r)
+    }
+
     override fun setGameGuide(gameKey: String, sheet: String, progress: Map<String, Any?>) {
         val r = commit(JSONArray().put(FirestoreJson.write("$userDoc/gameGuide/$gameKey", mapOf("sheet" to sheet, "progress" to progress),
             mask = false, serverTime = listOf("updatedAt"))))

@@ -345,6 +345,10 @@ private fun RegionMapModel.select(region: Int, tx: Int, ty: Int): MapSelection {
     return MapSelection(region, tiles, sections[main]?.name.orEmpty(), dungeon, main)
 }
 
+/** The player's map head the MAP tab draws for [game] (a `regionmap/<name>.png` in the art cache, by [gender]), or null:
+ * for the website's card picture (the app's CloudLooks). */
+fun mapHeadAsset(game: GameKind?, gender: Int): String? = MapLabelStyle.of(game).headAsset(gender, game)
+
 /**
  * Each game family's own region-map label, sampled from the game (headless
  * mGBA, the Town Map / wall map); sizes in map pixels.

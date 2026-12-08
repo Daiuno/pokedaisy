@@ -507,10 +507,11 @@ object Cloud {
      * The game's save was just finished: closed, put to sleep, or a copy while it's played ([stillOpen]). Sends it if it
      * changed; never downloads here. [achievements]: the game's RetroAchievements as they stand, sent beside it when
      * they changed (CLOUD SYNC > ACHIEVEMENTS). [guide]: its GUIDE for the website ([CloudGuides]), sent when it changed.
-     * [logs]: its NUZLOCKE run and SHINY HUNT log for the website ([CloudLogs]), the same.
+     * [logs]: its NUZLOCKE run and SHINY HUNT log for the website ([CloudLogs]), the same. [look]: its TRAINER CARD, badges
+     * and map head for the website ([CloudLooks]), drawn here and sent when the picture changed.
      */
     fun afterPlay(context: Context, rom: File, stillOpen: Boolean, snapshot: ByteArray? = null, achievements: RaSnapshot? = null,
-                  guide: CloudGuides.Built? = null, logs: CloudLogs.Logs? = null) {
+                  guide: CloudGuides.Built? = null, logs: CloudLogs.Logs? = null, look: CloudLooks.Seen? = null) {
         if (!stillOpen && openRom == rom.absolutePath) openRom = null
         if (!allowedNow(context)) return
         if (!stillOpen) leaseBeat?.let(main::removeCallbacks)
@@ -528,6 +529,8 @@ object Cloud {
                 .onFailure { Log.i(TAG, "guide not sent: ${it.message}") }
             if (logs != null && out !is CloudSync.Outcome.Failed) runCatching { CloudLogs.send(e.api, real.gameKey, logs) }
                 .onFailure { Log.i(TAG, "logs not sent: ${it.message}") }
+            if (look != null && out !is CloudSync.Outcome.Failed) runCatching { CloudLooks.send(e.api, real.gameKey, look) }
+                .onFailure { Log.i(TAG, "card picture not sent: ${it.message}") }
             if (!stillOpen) {
                 if (openGame == real.gameKey) openGame = null
                 if (openRom == rom.absolutePath) openRom = null
