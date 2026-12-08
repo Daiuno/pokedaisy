@@ -238,14 +238,24 @@ private class DexList(val entries: List<Int>, val stats: Map<Int, List<Int>>?, v
 
 @Composable
 private fun rememberDexList(dex: PokedexState, ui: DexUiState, order: DexOrder, species: IntArray?, holdings: Map<Int, Int>?): DexList {
-    val listed = ui.entries(dex, order, species, holdings)
+    val hiding = Spoilers.hiding
+    val listed = if (hiding && (ui.name.isNotEmpty() || ui.letter != null)) {
+        ui.entries(dex, order, species, holdings)
+    } else {
+        remember(dex, order, species, holdings, ui.filter, ui.type, ui.relation, ui.name, ui.letter) {
+            ui.entries(dex, order, species, holdings)
+        }
+    }
     val sort = ui.sortFor(dex)
     val sorting = sort != DexSort.NUMBER
     val stats = rememberDexStats(dex, order.nationals, sorting)
+    val sorted = remember(listed, sort, stats) {
+        if (!sorting || stats == null) null else sortDex(listed, sort, stats::get)
+    }
     return when {
         !sorting -> DexList(listed, null, loading = false)
         stats == null -> DexList(emptyList(), null, loading = true)
-        else -> DexList(sortDex(listed, sort, stats::get), stats, loading = false)
+        else -> DexList(sorted!!, stats, loading = false)
     }
 }
 
