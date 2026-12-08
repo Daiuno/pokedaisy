@@ -39,33 +39,46 @@ and this is the route from a fresh clone of either repository (no submodule, not
    stores a path only, so the commit is the record of what shipped). The device runs so far used Susanoo `dc5efe1` (the fixture
    run at PokeDaisy `5ef816753`); Susanoo's `main` moves, so check `git -C ~/Projects/android/susanoo rev-parse HEAD` of the
    tree the artifact came from.
-2. **Build both ABIs** in Susanoo's checkout (its `docs/libretro.md` has the details; Ruby for each target is linked
-   statically, so the core needs no other Susanoo library beside it):
+2. **Build Ruby for each ABI first, then both ABIs of the core**, in Susanoo's checkout and inside its Nix shell (its
+   `docs/libretro.md` has the details). The core links the Ruby of its target ABI statically, so the core needs no other
+   Susanoo library beside it, but `build-android.sh` *requires* that Ruby to be built already: it stops with
+   `no Ruby for <abi>: run 'ABI=<abi> runtime/ruby-android/build.sh all'` when `runtime/ruby-android/install/<abi>` is missing:
 
    ```sh
-   nix develop .#default --option builders '' -c ./crates/susanoo-libretro/build-android.sh
+   nix develop .#default --option builders '' -c bash -c '
+     ABI=arm64-v8a ./runtime/ruby-android/build.sh all
+     ABI=x86_64    ./runtime/ruby-android/build.sh all
+     ./crates/susanoo-libretro/build-android.sh          # ABIS defaults to "x86_64 arm64-v8a"
+   '
    # android/out/libretro/arm64-v8a/libsusanoo_libretro.so
    # android/out/libretro/x86_64/libsusanoo_libretro.so
    ```
 
+   A build with one ABI only asks for only that ABI's Ruby first (`ABI=… runtime/ruby-android/build.sh all`, then
+   `ABIS=… ./crates/susanoo-libretro/build-android.sh`); a rebuilt Ruby is picked up by rebuilding rb-sys, which the script does
+   by noticing the new archive.
+
    The script refuses an artifact that doesn't export every libretro entry point, that needs a non-system shared library, or
-   that lost the companion ABI (`susanoo_companion_*`, `susanoo_libretro_*`: five host functions in all, checked with `nm -D`
-   in both Android libraries).
+   that lost its extensions: the **five companion functions** (`susanoo_companion_protocol`, `_read`, `_submit`, `_request`,
+   `_request_result`) and the **libretro extension functions** (`susanoo_libretro_api_version`, `_set_preload`, `_set_data_dir`),
+   checked with `nm -D` in both Android libraries.
 3. **Stage what the build reads** in a folder outside PokeDaisy's tree (what "What a build needs" describes), adding the licence
    text the APK lists:
 
    ```sh
-   mkdir -p ~/susanoo-core/arm64-v8a ~/susanoo-core/x86_64
-   cp android/out/libretro/arm64-v8a/libsusanoo_libretro.so ~/susanoo-core/arm64-v8a/
-   cp android/out/libretro/x86_64/libsusanoo_libretro.so   ~/susanoo-core/x86_64/   # optional: the emulator
-   cp LICENSE ~/susanoo-core/LICENSE
+   mkdir -p "$HOME/susanoo-core/arm64-v8a" "$HOME/susanoo-core/x86_64"
+   cp android/out/libretro/arm64-v8a/libsusanoo_libretro.so "$HOME/susanoo-core/arm64-v8a/"
+   cp android/out/libretro/x86_64/libsusanoo_libretro.so   "$HOME/susanoo-core/x86_64/"   # optional: the emulator
+   cp LICENSE "$HOME/susanoo-core/LICENSE"
    ```
 4. **Build PokeDaisy with it** (the PC games are behind their own flag, and the emulator's ABI behind another):
 
    ```sh
-   ./gradlew assembleDebug -Ppokedaisy.susanooCore=~/susanoo-core \
+   ./gradlew assembleDebug "-Ppokedaisy.susanooCore=$HOME/susanoo-core" \
        -Ppokedaisy.pcGames=true -Ppokedaisy.x86_64=true
    ```
+
+   The path is quoted with `$HOME`, not `~`: a tilde after the embedded `=` isn't expanded by the shell.
 
    Without `pokedaisy.susanooCore` the build is unchanged: no artifact is read, `FEATURE_SUSANOO` is off and the library takes
    the mkxp-z path. The property can live in `local.properties` instead (`pokedaisy.susanooCore=...`).
