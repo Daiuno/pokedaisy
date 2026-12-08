@@ -212,6 +212,13 @@ with who fell where, and every area of the run with how it went. A game with hun
 `Shiny hunts`: each hunt's count, odds, the chance of a shiny by now, encounters an hour and the shinies found. Both come
 from the app with your save and only show here: change them in the app.
 
+## The map
+
+A game's page has `Map` once the app has sent it: your game's own region map, drawn from your copy of the game, with your
+player's head where your newest save stands. Tap a place for its name; where the guide knows it, `What's found here`
+opens that place's wild Pokémon and items under `Guide`. `Find a place` picks one by name, and a game with more than one
+map has a button for each.
+
 ## Your trainer card
 
 For the games the companion has a `CARD` tab, the app draws your trainer card from your own copy of the game each time it

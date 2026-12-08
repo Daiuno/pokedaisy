@@ -322,6 +322,19 @@ class FirebaseCloudApi(
         if (!r.ok) throw refusal(r)
     }
 
+    override fun hasMap(sha256: String): Boolean = get("$userUrl/map/$sha256") != null
+
+    override fun uploadMap(sha256: String, gz: ByteArray) {
+        require(sha256.matches(Regex("[0-9a-f]{64}")) && gz.size <= CloudLimits.MAX_MAP)
+        putBlob("users/$uid/map-incoming/$sha256", gz, "application/gzip", null)
+    }
+
+    override fun setGameMap(gameKey: String, sheet: String, where: Map<String, Any?>?) {
+        val fields = buildMap<String, Any?> { put("sheet", sheet); where?.let { put("where", it) } }
+        val r = commit(JSONArray().put(FirestoreJson.write("$userDoc/gameMap/$gameKey", fields, mask = false, serverTime = listOf("updatedAt"))))
+        if (!r.ok) throw refusal(r)
+    }
+
     override fun hasLook(sha256: String): Boolean = get("$userUrl/look/$sha256") != null
 
     override fun uploadLook(sha256: String, png: ByteArray) {
