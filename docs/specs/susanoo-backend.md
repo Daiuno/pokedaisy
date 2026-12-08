@@ -61,9 +61,34 @@ Behaviour the host relies on:
 ## Runtime rules (`SusanooBackend.refusal`)
 
 Used only when all hold: the flag is on (`FEATURE_SUSANOO`, or the marker file `features/susanoo` in the app's storage, as the
-other flags do), Android 9 (API 28) or newer, the primary ABI is arm64-v8a or x86_64, and the core is in the app's native
-library folder. Otherwise the library plays the game on the mkxp-z core as before: the mkxp-z path is the fallback and is
-untouched (`LibraryActivity.playPc` only branches on the refusal).
+other flags do), Android 9 (API 28) or newer, the primary ABI is arm64-v8a or x86_64, and the core can be found (below).
+Otherwise the library plays the game on the mkxp-z core as before: the mkxp-z path is the fallback and is untouched
+(`LibraryActivity.playPc` only branches on the refusal).
+
+### Where the core is found (`SusanooBackend.locate`)
+
+PokeDaisy packages its native libraries uncompressed and unextracted (no `extractNativeLibs`, no `useLegacyPackaging`: it
+would extract about 160 MB at install), so on a real install `ApplicationInfo.nativeLibraryDir` can be empty: the loader takes
+`lib/<abi>/*.so` straight from the APK. An earlier version of this backend looked only in `nativeLibraryDir`, so it reported
+the core as not packaged and every PC game fell back to mkxp-z. The core is now found in this order:
+
+1. **The app's own copy**, `filesDir/pc/susanoo/<abi>/libsusanoo_libretro.so`: internal storage, beside (not over) PcGames'
+   mkxp-z core copy in `filesDir/pc/`, which this does not touch. It is used when its size matches the APK entry's (an
+   uncompressed entry's size is the file's).
+2. **Extracted once from the APK**: the entry `lib/<abi>/libsusanoo_libretro.so` of the base APK, or of the split that
+   carries it (`splitSourceDirs`, base first), is copied into that folder in one step (a temporary file, checked size, rename)
+   and the copy is used. A game started again finds the copy and copies nothing. Should the entry be absent from the base APK
+   and present in a split, the split is used; a build with no entry anywhere counts as not packaged, and an old copy left by a
+   previous install is not used.
+3. **The library inside the APK**, `<apk>!/lib/<abi>/libsusanoo_libretro.so` (the loader's own form, API 23+): only when the
+   copy could not be made (a full disk, an odd `filesDir`).
+4. **Nothing**: `SusanooBackend.Refusal.NOT_PACKAGED`, and mkxp-z plays as before.
+
+The path from any of these goes to the existing `susanoo_open` (`dlopen`), unchanged. Extraction happens only when a Susanoo
+game starts, never at install or launch, and no global packaging setting changes. The decision is in
+`SusanooBackend.locate`, pure enough to test with plain folders and real zip files
+(`SusanooCoreDiscoveryTest`): a copy once, kept while its size matches, replaced when the entry's size changes, a split used
+when only it has the entry, and the APK-internal path when copying fails.
 
 ## Process and lifecycle
 

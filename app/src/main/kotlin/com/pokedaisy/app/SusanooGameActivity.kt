@@ -192,7 +192,8 @@ class SusanooGameActivity : ComponentActivity() {
             SusanooBackend.Refusal.ABI_UNSUPPORTED -> return showNotice(tr("THIS PC BACKEND NEEDS A 64-BIT DEVICE"))
             SusanooBackend.Refusal.NOT_PACKAGED, SusanooBackend.Refusal.OFF -> return showNotice(tr("THE SUSANOO CORE ISN'T IN THIS BUILD"))
         }
-        val core = SusanooBackend.coreFile(this)
+        val corePath = SusanooBackend.corePath(this)
+            ?: return showNotice(tr("THE SUSANOO CORE ISN'T IN THIS BUILD"))
         val base = SusanooBackend.root(this)
         val key = SusanooSaves.key(ini)
         val saves = SusanooSaves.savesOf(base, key)
@@ -233,7 +234,7 @@ class SusanooGameActivity : ComponentActivity() {
                     return
                 }
                 val preload = preloadFile
-                val ok = SusanooCore.open(core.path, ini.path, system.path, saves.path, preload?.path)
+                val ok = SusanooCore.open(corePath, ini.path, system.path, saves.path, preload?.path)
                 started = ok
                 // What keeps the companion from running (null when it can): logged and said, and the game goes on without it.
                 val gap = if (ok) SusanooPreload.gap(SusanooCore.preloadStatus(), preload != null, SusanooCore.companionProtocol()) else null
