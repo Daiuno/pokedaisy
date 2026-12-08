@@ -220,14 +220,39 @@ failures have their own notices. The tiles exist only where the core exports the
 
 PC opens the game's own screen, so the companion's window and the QUICK MENU close first, and input goes to the game.
 
-Preload (channel mode only): on the tick, one request is taken; HEAL runs `$player.heal_party` (v20 and up), else
-`$Trainer.heal_party`, else `pbHealAll`; PC finds `pbPokeCenterPC`, else `pbTrainerPC`. Both are on the field only (-1 otherwise).
-PC is answered 0 before its screen opens, and the screen is run after that answer; the screen's own updates re-enter the tick,
-and that nested tick returns at once (the guard in `PokeDaisyCompanion.tick`), so the queued request isn't taken inside the
-screen. A raise in a heal is -3; a PC screen that raises after its answer is the game's own error (the host has its 0).
-`scripts/check_field_requests_taker.rb` checks these with stubs (incl. the re-entry, which fails without the guard).
-Not checked on any engine: which of these routines a given Essentials version has, and what the PC screen does in
-Infinite Fusion (the routines named above are the usual ones, not confirmed for every game).
+Every action is answered before it runs its game routine: the checks (on the field? the routine there? the item, the Pokémon, the
+map?) change nothing, and only an answer of OK is followed by the game's own screen or message. So the host never waits on a
+scene it opened. Blocks that open a screen (PC, FLY, ROD) run it after the answer, and its own updates re-enter the tick, which
+returns at once (the guard in `PokeDaisyCompanion.tick`), so a queued request isn't taken inside the screen.
+
+| Request | Code | Checked first (answers -1 when it can't here, -2 when the game lacks it) |
+|---|---|---|
+| SAVE | 1 | on the field; `Game.save` (v20 and up) or `pbSave` |
+| HEAL | 2 | on the field; `$player.heal_party`, `$Trainer.heal_party`, `pbHealAll` |
+| PC | 3 | on the field; `pbPokeCenterPC` or `pbTrainerPC` |
+| FLY | 4 | a party Pokémon with FLY, `pbFly` and a destination picker (`pbBetterRegionMap`), `pbCanUseHiddenMove?` |
+| FLASH | 5 | a party Pokémon with FLASH, `pbUseHiddenMove`, `pbCanUseHiddenMove?` (the game's darkness and badge checks) |
+| REPEL | 6 | on the field, `pbRepel`, a repel in the bag, none active |
+| BIKE | 7 | `pbMountBike`/`pbDismountBike`, the bike in the bag, `pbCanUseBike?` |
+| ROD | 8 | `pbFishing`, a rod in the bag, facing water (`can_fish`) |
+| WILD | 9 | not used by the host (see the table above) |
+
+Answers: 0 OK, -1 NOT_NOW (not here: off the field, a message up, a menu, the map forbids it, one already active), -2 UNSUPPORTED
+(the game has no routine or item for it), -3 FAILED (it raised), -4 EXPIRED (the core, if the game never took it). An action the
+game answers -2 for stops being offered for the rest of the session (as the mkxp-z host simply doesn't offer what its core can't
+do), and the player is told. Every request logs one line with its name and a neutral outcome (`request FLY: OK`,
+`request REPEL: NOT_NOW`, ...).
+
+**Field HUD and messages.** `field_free?` now also counts the game's own message displays: the preload prepends a counter to
+`pbMessageDisplay` / `pbMessageDisplayNoSound` (the routines `pbMessage` and `pbConfirmMessage` go through; their windows don't set
+`$game_temp.message_window_showing`), and treats `$game_temp.message_text` as a message too. The field, and so the HUD over it,
+pauses while text is up and comes back after it. The mkxp-z host reads the same flag from the same preload, so it benefits too.
+`scripts/check_field_actions_taker.rb` checks FLY, FLASH, REPEL, BIKE and ROD (33 cases); the message counter is checked by a
+small stub script (`/tmp` only, not committed).
+
+Not checked on any engine: which of these routines a given Essentials version has, and what each action looks like in
+Infinite Fusion beyond HEAL and PC (checked on the AVD). The routines named are Infinite Fusion's, read from its scripts, with the
+usual Essentials fallbacks in the code.
 
 ## Input
 
@@ -300,9 +325,16 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | SETTINGS rows: theme, dark mode, tabs, HUD, touch, hints, battle style, click, language, help | yes | none |
 | PC GAME BUTTONS (keys for mkxp-z's keyboard) | no, by design | the core maps the RetroPad to RGSS itself: a key remap here would be a second, conflicting mapping. The pads' buttons and the touch controls are the input |
 | TURBO A (QUICK MENU) | yes, host-side | A held on the pad every frame, as PokeDaisy's latch |
-| HEAL (QUICK MENU) | yes, where the core exports the game requests | the core's `SUSANOO_COMPANION_REQUEST_HEAL` (2): the game heals the party through its own routine; success is PokeDaisy's "Your POKéMON are fully healed." |
-| PC (QUICK MENU) | yes, where the core exports the game requests | the core's `SUSANOO_COMPANION_REQUEST_PC` (3): the game opens its own storage PC; the overlays step aside first, and the host gets its answer before the screen opens |
-| FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD (QUICK MENU) | not offered, by design for now | each needs its own request code (none exists in the core's ABI). FLY and FLIGHT are the Flight travel of the map; FLASH, REPEL, BIKE, ROD and WILD are field moves and item effects the game does by its own rules. Adding one needs its code in the core, a case in the preload, and a row in `SusanooFieldRequests` |
+| HEAL (QUICK MENU) | yes, where the core exports the game requests | `SUSANOO_COMPANION_REQUEST_HEAL` (2): `$player.heal_party`, else `$Trainer.heal_party`, else `pbHealAll`; success is PokeDaisy's "Your POKéMON are fully healed." |
+| PC (QUICK MENU) | yes | `REQUEST_PC` (3): `pbPokeCenterPC`, else `pbTrainerPC`; the overlays step aside, and the answer comes before the screen opens |
+| FLY (QUICK MENU) | yes, where the game has a fly and a destination picker | `REQUEST_FLY` (4): the game's own fly (a party Pokémon that knows FLY, then the game's region map picking the destination; Infinite Fusion's `pbBetterRegionMap`). The host passes argument 0: no destination UI is shared with the GBA games' map, the game picks |
+| FLASH (QUICK MENU) | yes | `REQUEST_FLASH` (5): a party Pokémon that knows FLASH and the game's own hidden move (`pbUseHiddenMove`), so only on a map the game darkens |
+| REPEL (QUICK MENU) | yes | `REQUEST_REPEL` (6): the best repel in the bag (`MAXREPEL`, `SUPERREPEL`, `REPEL`) through the game's `pbRepel`, used up as the item's own use does; not when one is already active |
+| BIKE (QUICK MENU) | yes | `REQUEST_BIKE` (7): the game's `pbMountBike` / `pbDismountBike`, only with the bike in the bag and where the map allows cycling |
+| ROD (QUICK MENU) | yes | `REQUEST_ROD` (8): the game's `pbFishing` with the best rod owned (Super, Good, Old), facing water as the rod's item use requires |
+| FLIGHT (TAKE OFF) | no, by design | PokeDaisy's own free-flight overlay over a GBA game: it has no Essentials equivalent (the games fly through their own map) |
+| WILD (QUICK MENU) | no, by design | PokeDaisy's WILD ENCOUNTERS is a GBA/DS encounter-rate toggle written into game memory; there is no safe, version-independent Essentials call for it (the mkxp-z PC host doesn't offer it either) |
+| SOFT RESET | no, by design | a GBA/DS engine reset; the core has none (RESTART GAME covers restarting a PC game) |
 | Emulator save states (SAVE / LOAD STATE) | no, by design | RGSS games are too fragile for emulator states, and the core has none (its serializer size is 0). The game's own saves are the save feature: SAVES (below) and SAVE NOW |
 | SAVES: the game's save files and backups, restore and restart | yes: a list in the game's SETTINGS (HOME, running game) and the library's PC game menu | the game's own save folder (`pc/susanoo/saves/s-<key>/`) and its backups; see "Saves" |
 | SAVE NOW (the game saves through its own routine) | yes, where the core exports the game requests; hidden otherwise | the core's `susanoo_companion_request` / `_request_result`, and the preload's taker (see "SAVE NOW") |
@@ -359,7 +391,7 @@ Open items on this side, in order:
   the move at the command menu going as FIGHT + the move on the new incarnation against a fake channel that advances
   incarnations like the fixture), the
   preload staging and gap, the quick-menu rule, SAVES (listing, restore, refusals, the game folder untouched) and SAVE
-  NOW's answers, HEAL and PC's mapping and offers: 134 tests, run with kotlinc on this machine, not Gradle. The battle buttons'
+  NOW's answers, the field actions' codes and offers: 137 tests, run with kotlinc on this machine, not Gradle. The battle buttons'
   shared gate is `shared-ui`'s `BattleOverlayStateTest`; the lists' own opening is the shared composable's and needs a Compose
   test, not a JVM one.
 - The companion recipe (Susanoo's `tests/companion/pokedaisy/run.sh` at ae934bc) passes on the unpatched preload, and the

@@ -178,8 +178,12 @@ class SusanooGameActivity : ComponentActivity() {
         q.onClose = { applyZoom() }
     }
     /** The field actions a core may take through the channel; none yet ([SusanooFieldActions.Unsupported]). */
+    /** The field actions the game refused (-2) this session: they stop being offered, as the mkxp-z host's absent ones are. */
+    @Volatile private var refusedActions: Set<QuickAction> = emptySet()
     private val fieldActions: SusanooFieldActions
-        get() = if (requestsAvailable) SusanooFieldActions.ByRequests({ requestsAvailable }, ::sendFieldRequest) else SusanooFieldActions.Unsupported
+        get() = if (requestsAvailable) {
+            SusanooFieldActions.ByRequests({ action -> requestsAvailable && action !in refusedActions }, ::sendFieldRequest)
+        } else SusanooFieldActions.Unsupported
     /** TURBO A is on: A is held on the pad every frame, as PokeDaisy's TURBO A latch does. */
     @Volatile private var turboOn = false
     private val quickActions = object : QuickActions {
@@ -424,8 +428,12 @@ class SusanooGameActivity : ComponentActivity() {
     private fun requestField(action: QuickAction, code: Int) {
         if (!started || !requestsAvailable) return
         thread(name = "susanoo-request-$code") {
-            val outcome = runRequest(code)
-            Log.i(TAG, "request $code: $outcome")
+            val outcome = runRequest(code, SusanooFieldRequests.arg(action))
+            Log.i(TAG, "request ${SusanooFieldRequests.name(code)}: ${SusanooSaveNow.label(outcome)}")
+            // A game that can't do this from here isn't offered it again this session (the mkxp-z host's absent tiles).
+            if (outcome == SusanooSaveNow.Outcome.UNSUPPORTED && code != SusanooRequestCodes.SAVE) {
+                refusedActions = refusedActions + action
+            }
             runOnUiThread {
                 if (code == SusanooRequestCodes.SAVE) say(saveNowText(outcome))
                 else SusanooFieldRequests.notice(action, outcome)?.let { say(fieldText(it)) }
@@ -434,8 +442,8 @@ class SusanooGameActivity : ComponentActivity() {
     }
 
     /** Sends one request and polls its answer to an outcome (blocking: called off the UI thread). */
-    private fun runRequest(code: Int): SusanooSaveNow.Outcome {
-        val begun = SusanooCore.companionRequest(code, 0)
+    private fun runRequest(code: Int, arg: Int = 0): SusanooSaveNow.Outcome {
+        val begun = SusanooCore.companionRequest(code, arg)
         return SusanooSaveNow.refused(begun?.get(0)?.toInt() ?: SusanooRequestCodes.BAD_ARG) ?: run {
             val id = begun!![1]
             val t0 = SystemClock.uptimeMillis()
@@ -465,21 +473,18 @@ class SusanooGameActivity : ComponentActivity() {
     }
 
     private fun saveNowText(outcome: SusanooSaveNow.Outcome): String = when (outcome) {
-        SusanooSaveNow.Outcome.SAVED -> tr("SAVED")
+        SusanooSaveNow.Outcome.OK -> tr("SAVED")
         SusanooSaveNow.Outcome.NOT_NOW -> tr("NOT NOW: GO TO THE MAP")
-        SusanooSaveNow.Outcome.CANT_SAVE -> tr("THIS GAME CAN'T SAVE FROM HERE")
+        SusanooSaveNow.Outcome.UNSUPPORTED -> tr("THIS GAME CAN'T SAVE FROM HERE")
         SusanooSaveNow.Outcome.FAILED -> tr("THE SAVE FAILED")
     }
 
     /** The core's request call for a field action (SusanooFieldActions.ByRequests): the code is sent; the answer is polled by [requestField]. */
     private fun sendFieldRequest(code: Int): Int {
-        val action = when (code) {
-            SusanooFieldRequests.REQUEST_HEAL -> QuickAction.HEAL
-            SusanooFieldRequests.REQUEST_PC -> QuickAction.PC
-            else -> return SusanooChannel.NOT_SUPPORTED_BY_CORE
-        }
-        // PC opens the game's own screen: the companion window and the quick menu step aside first, so the input reaches the game.
-        if (action == QuickAction.PC) {
+        val action = SusanooFieldRequests.OFFERABLE.firstOrNull { SusanooFieldRequests.code(it) == code }
+            ?: return SusanooChannel.NOT_SUPPORTED_BY_CORE
+        // PC, FLY and ROD open the game's own screen: the companion window and the quick menu step aside first, so the input reaches it.
+        if (action in SCREEN_ACTIONS) {
             closeWindow()
             quickMenu.close(instant = true)
         }
@@ -577,6 +582,9 @@ class SusanooGameActivity : ComponentActivity() {
             }
         }
     }
+
+    /** The actions that open a screen of the game's own (the region map's fly, the PC, the fishing rod's scene). */
+    private val SCREEN_ACTIONS = setOf(QuickAction.PC, QuickAction.FLY, QuickAction.ROD)
 
     /** A short line on the screen, as the other games' notices are (the game's own picture, not a dialog). */
     private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

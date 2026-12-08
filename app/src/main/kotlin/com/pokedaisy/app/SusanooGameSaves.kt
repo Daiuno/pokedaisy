@@ -212,7 +212,8 @@ enum class Plural {
  * told. Pure: the JNI calls and the timing are the caller's.
  */
 object SusanooSaveNow {
-    enum class Outcome { SAVED, NOT_NOW, CANT_SAVE, FAILED }
+    /** A request's answer, named for every request (SAVE NOW, HEAL, PC, the field actions), not only the save's. */
+    enum class Outcome { OK, NOT_NOW, UNSUPPORTED, FAILED }
 
     /** One poll's step: wait for the next, or the outcome. */
     sealed class Step {
@@ -232,17 +233,20 @@ object SusanooSaveNow {
     fun refused(status: Int): Outcome? = when (status) {
         SusanooRequestCodes.OK -> null
         SusanooRequestCodes.BUSY -> Outcome.NOT_NOW
-        SusanooRequestCodes.NO_GAME -> Outcome.CANT_SAVE
+        SusanooRequestCodes.NO_GAME -> Outcome.UNSUPPORTED
         else -> Outcome.FAILED
     }
 
     /** The answer's code (SUSANOO_ANSWER_*) as the player is told it. */
     fun answered(code: Int): Outcome = when (code) {
-        SusanooRequestCodes.ANSWER_OK -> Outcome.SAVED
+        SusanooRequestCodes.ANSWER_OK -> Outcome.OK
         SusanooRequestCodes.ANSWER_NOT_NOW, SusanooRequestCodes.ANSWER_EXPIRED -> Outcome.NOT_NOW
-        SusanooRequestCodes.ANSWER_UNSUPPORTED -> Outcome.CANT_SAVE
+        SusanooRequestCodes.ANSWER_UNSUPPORTED -> Outcome.UNSUPPORTED
         else -> Outcome.FAILED
     }
+
+    /** The outcome's neutral name, for the log (one line per request, whatever the request): OK, NOT_NOW, UNSUPPORTED, FAILED. */
+    fun label(outcome: Outcome): String = outcome.name
 
     /**
      * One poll: [status] is the answer call's (pending, answered, or an error such as an unknown id), [code] the answer, [elapsedMs]

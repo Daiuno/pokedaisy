@@ -323,16 +323,16 @@ class SusanooGameSavesTest {
     @Test fun aRefusedRequestSaysWhy() {
         assertNull(SusanooSaveNow.refused(SusanooRequestCodes.OK))
         assertEquals(Outcome.NOT_NOW, SusanooSaveNow.refused(SusanooRequestCodes.BUSY))
-        assertEquals(Outcome.CANT_SAVE, SusanooSaveNow.refused(SusanooRequestCodes.NO_GAME))
+        assertEquals(Outcome.UNSUPPORTED, SusanooSaveNow.refused(SusanooRequestCodes.NO_GAME))
         assertEquals(Outcome.FAILED, SusanooSaveNow.refused(SusanooRequestCodes.BAD_ARG))
         assertEquals(Outcome.FAILED, SusanooSaveNow.refused(SusanooRequestCodes.BAD_CODE))
     }
 
     @Test fun eachAnswerIsItsNotice() {
-        assertEquals(Outcome.SAVED, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_OK))
+        assertEquals(Outcome.OK, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_OK))
         assertEquals(Outcome.NOT_NOW, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_NOT_NOW))
         assertEquals(Outcome.NOT_NOW, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_EXPIRED))
-        assertEquals(Outcome.CANT_SAVE, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_UNSUPPORTED))
+        assertEquals(Outcome.UNSUPPORTED, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_UNSUPPORTED))
         assertEquals(Outcome.FAILED, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_FAILED))
         assertEquals(Outcome.FAILED, SusanooSaveNow.answered(42))
     }
@@ -349,7 +349,7 @@ class SusanooGameSavesTest {
     }
 
     @Test fun thePollEndsWhenAnsweredOrUnknown() {
-        assertEquals(Outcome.SAVED, (SusanooSaveNow.step(SusanooRequestCodes.ANSWERED, 0, 300) as Step.Done).outcome)
+        assertEquals(Outcome.OK, (SusanooSaveNow.step(SusanooRequestCodes.ANSWERED, 0, 300) as Step.Done).outcome)
         assertEquals(Outcome.FAILED, (SusanooSaveNow.step(SusanooRequestCodes.UNKNOWN_ID, 0, 300) as Step.Done).outcome)
     }
 }

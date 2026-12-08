@@ -379,10 +379,30 @@ module PokeDaisyCompanion
   REQUEST_SAVE = 1
   REQUEST_HEAL = 2
   REQUEST_PC = 3
+  REQUEST_FLY = 4
+  REQUEST_FLASH = 5
+  REQUEST_REPEL = 6
+  REQUEST_BIKE = 7
+  REQUEST_ROD = 8
+  REQUEST_WILD = 9
   ANSWER_OK = 0
   ANSWER_NOT_NOW = -1
   ANSWER_UNSUPPORTED = -2
   ANSWER_FAILED = -3
+
+  # The field actions a request can run: [check, open]. check answers (and changes nothing); when it answers OK, open runs the
+  # game's own routine after the host has its 0. FLASH, REPEL and BIKE show messages, PC, FLY and ROD open screens: all of them
+  # are answered first, so the host never waits on a scene.
+  def self.field_plan(request)
+    case request
+    when REQUEST_PC then [method(:pc_code), method(:pc_open)]
+    when REQUEST_FLY then [method(:fly_code), method(:fly_open)]
+    when REQUEST_FLASH then [method(:flash_code), method(:flash_open)]
+    when REQUEST_REPEL then [method(:repel_code), method(:repel_open)]
+    when REQUEST_BIKE then [method(:bike_code), method(:bike_open)]
+    when REQUEST_ROD then [method(:rod_code), method(:rod_open)]
+    end
+  end
 
   def self.take_request_tick
     return unless ::SusanooCompanionChannel.respond_to?(:take_request)
@@ -390,10 +410,11 @@ module PokeDaisyCompanion
     return unless req.is_a?(Array) && req.size == 3
     id, request, _arg = req
     return unless ::SusanooCompanionChannel.respond_to?(:answer_request)
-    if request == REQUEST_PC
-      code = pc_code
+    plan = field_plan(request)
+    if plan
+      code = plan[0].call
       ::SusanooCompanionChannel.answer_request(id, code)
-      pc_open if code == ANSWER_OK # after the answer: the host has its 0 before the game's screen opens
+      plan[1].call if code == ANSWER_OK # after the answer: the host has its 0 before the game's own screen or message
     else
       ::SusanooCompanionChannel.answer_request(id, request_code(request))
     end
@@ -447,6 +468,153 @@ module PokeDaisyCompanion
     if respond_to?(:pbPokeCenterPC, true) then pbPokeCenterPC
     elsif respond_to?(:pbTrainerPC, true) then pbTrainerPC
     end
+  rescue Exception
+    nil
+  end
+
+  # A party Pokémon that knows [move] (a hidden move): the one the games' field moves use.
+  def self.party_with_move(move)
+    return nil unless defined?($Trainer) && $Trainer && $Trainer.respond_to?(:party)
+    ($Trainer.party || []).find do |p|
+      next false unless p && !p.egg? && p.respond_to?(:moves)
+      p.moves.any? { |m| (m.respond_to?(:id) ? m.id : m) == move }
+    end rescue nil
+  end
+
+  # FLY: a party Pokémon that can fly, and the game's own destination picker (Infinite Fusion's region map; the standard games'
+  # fly screen has no callable entry point here). The map is a blocking scene: answered before it opens.
+  def self.fly_code
+    return ANSWER_NOT_NOW unless field_free?
+    return ANSWER_UNSUPPORTED unless respond_to?(:pbFly, true) && respond_to?(:pbBetterRegionMap, true)
+    p = party_with_move(:FLY)
+    return ANSWER_UNSUPPORTED unless p
+    return ANSWER_NOT_NOW unless !respond_to?(:pbCanUseHiddenMove?, true) || pbCanUseHiddenMove?(p, :FLY, false)
+    ANSWER_OK
+  rescue Exception
+    ANSWER_FAILED
+  end
+
+  def self.fly_open
+    p = party_with_move(:FLY)
+    return unless p
+    dest = pbBetterRegionMap(-1, true, true) # the game's own map, picking a fly destination
+    return unless dest
+    $PokemonTemp.flydata = dest if defined?($PokemonTemp) && $PokemonTemp.respond_to?(:flydata=)
+    if respond_to?(:pbUseHiddenMove, true)
+      pbUseHiddenMove(p, :FLY)
+    elsif defined?(HiddenMoveHandlers) && HiddenMoveHandlers.respond_to?(:triggerUseMove)
+      HiddenMoveHandlers.triggerUseMove(:FLY, p)
+    end
+  rescue Exception
+    nil
+  end
+
+  # FLASH: a party Pokémon that knows it, and the game's own darkness it lights (only where the map is dark).
+  def self.flash_code
+    return ANSWER_NOT_NOW unless field_free?
+    return ANSWER_UNSUPPORTED unless respond_to?(:pbUseHiddenMove, true)
+    p = party_with_move(:FLASH)
+    return ANSWER_UNSUPPORTED unless p
+    return ANSWER_NOT_NOW unless !respond_to?(:pbCanUseHiddenMove?, true) || pbCanUseHiddenMove?(p, :FLASH, false)
+    ANSWER_OK
+  rescue Exception
+    ANSWER_FAILED
+  end
+
+  def self.flash_open
+    p = party_with_move(:FLASH)
+    pbUseHiddenMove(p, :FLASH) if p
+  rescue Exception
+    nil
+  end
+
+  # The best repel the player owns, and its steps: the games' own items (a game without them has none).
+  REPEL_ITEMS = [[:MAXREPEL, 250], [:SUPERREPEL, 200], [:REPEL, 100]]
+
+  def self.item_count(item)
+    n = if respond_to?(:pbQuantity, true) then pbQuantity(item)
+        elsif defined?($PokemonBag) && $PokemonBag && $PokemonBag.respond_to?(:pbQuantity) then $PokemonBag.pbQuantity(item)
+        elsif defined?($bag) && $bag && $bag.respond_to?(:quantity) then $bag.quantity(item)
+        end
+    n.to_i
+  rescue Exception
+    0
+  end
+
+  def self.best_repel
+    REPEL_ITEMS.find { |item, _steps| item_count(item) > 0 }
+  end
+
+  # REPEL: the game's own pbRepel (it sets $PokemonGlobal.repel); it needs a repel in the bag and one not already active.
+  def self.repel_code
+    return ANSWER_NOT_NOW unless field_free?
+    return ANSWER_UNSUPPORTED unless respond_to?(:pbRepel, true)
+    return ANSWER_UNSUPPORTED unless best_repel
+    return ANSWER_NOT_NOW if defined?($PokemonGlobal) && $PokemonGlobal.respond_to?(:repel) && $PokemonGlobal.repel.to_i > 0
+    ANSWER_OK
+  rescue Exception
+    ANSWER_FAILED
+  end
+
+  def self.repel_open
+    item, steps = best_repel
+    return unless item
+    pbRepel(item, steps)
+    # as the item's own use does: one used up (a game without the call for it keeps the count)
+    if respond_to?(:pbConsumeItem, true) then pbConsumeItem(item)
+    elsif defined?($PokemonBag) && $PokemonBag.respond_to?(:pbDeleteItem) then $PokemonBag.pbDeleteItem(item, 1)
+    end
+  rescue Exception
+    nil
+  end
+
+  # BIKE: the game's own bike check and mount / dismount (the key item's use), only with the bike in the bag.
+  def self.bike_code
+    return ANSWER_NOT_NOW unless field_free?
+    return ANSWER_UNSUPPORTED unless respond_to?(:pbMountBike, true) && respond_to?(:pbDismountBike, true)
+    riding = defined?($PokemonGlobal) && $PokemonGlobal.respond_to?(:bicycle) && $PokemonGlobal.bicycle
+    return ANSWER_OK if riding
+    return ANSWER_UNSUPPORTED unless item_count(:BICYCLE) > 0 || item_count(:RACEBIKE) > 0
+    return ANSWER_NOT_NOW if respond_to?(:pbCanUseBike?, true) && !pbCanUseBike?($game_map.map_id)
+    ANSWER_OK
+  rescue Exception
+    ANSWER_FAILED
+  end
+
+  def self.bike_open
+    if defined?($PokemonGlobal) && $PokemonGlobal.respond_to?(:bicycle) && $PokemonGlobal.bicycle
+      pbDismountBike
+    else
+      pbMountBike
+    end
+  rescue Exception
+    nil
+  end
+
+  # ROD: the game's own fishing scene, with the best rod the player owns (the GBA hosts use the registered one too).
+  RODS = [[:SUPERROD, 3], [:GOODROD, 2], [:OLDROD, 1]]
+
+  def self.best_rod
+    RODS.find { |item, _kind| item_count(item) > 0 }
+  end
+
+  def self.rod_code
+    return ANSWER_NOT_NOW unless field_free?
+    return ANSWER_UNSUPPORTED unless respond_to?(:pbFishing, true) && best_rod
+    # facing water, as the rod's own item use checks (a map without the check is left to the game)
+    if defined?($game_player) && $game_player && $game_player.respond_to?(:pbFacingTerrainTag)
+      tag = $game_player.pbFacingTerrainTag
+      return ANSWER_NOT_NOW if tag.respond_to?(:can_fish) && !tag.can_fish
+    end
+    ANSWER_OK
+  rescue Exception
+    ANSWER_FAILED
+  end
+
+  def self.rod_open
+    _item, kind = best_rod
+    return unless kind
+    pbFishing(true, kind) # the game's own fishing scene: a blocking scene, answered before it opened
   rescue Exception
     nil
   end
@@ -794,6 +962,9 @@ module PokeDaisyCompanion
     return false unless gt
     return false if try { gt.in_battle } || @battle
     return false if @map_menu || try { gt.menu_calling } || try { gt.in_menu } || try { gt.message_window_showing }
+    # A message the game shows (Essentials' own message windows don't set message_window_showing: the counter counts them) and
+    # the interpreter's own message text: the field HUD stays away while text is up, as over the GBA games.
+    return false if message_depth > 0 || try { gt.message_text }
     return false if try { gt.transition_processing } || try { gt.player_transferring }
     return false if try { pbMapInterpreterRunning? } || try { $game_system.map_interpreter.running? }
     return false if try { $game_player.move_route_forcing }
@@ -802,6 +973,38 @@ module PokeDaisyCompanion
 
   # One tick per frame. A blocking scene opened from a tick (PC) runs the game's own updates, which come back here: those
   # are not a new tick, so they return at once and the outer tick finishes.
+  # How many of the game's message windows are being displayed (pbMessageDisplay, the way pbMessage and pbConfirm show text).
+  def self.message_depth
+    @message_depth ||= 0
+  end
+
+  # Counts the game's message displays, so the field (and the HUD over it) pauses while text is up. Prepended, not aliased: a
+  # game's own alias of these methods would loop. A raise in the game's own code isn't touched; only the count is kept.
+  module MessageHook
+    def pbMessageDisplay(*args, &block)
+      PokeDaisyCompanion.instance_variable_set(:@message_depth, PokeDaisyCompanion.message_depth + 1)
+      super
+    ensure
+      PokeDaisyCompanion.instance_variable_set(:@message_depth, [PokeDaisyCompanion.message_depth - 1, 0].max)
+    end
+
+    def pbMessageDisplayNoSound(*args, &block)
+      PokeDaisyCompanion.instance_variable_set(:@message_depth, PokeDaisyCompanion.message_depth + 1)
+      super
+    ensure
+      PokeDaisyCompanion.instance_variable_set(:@message_depth, [PokeDaisyCompanion.message_depth - 1, 0].max)
+    end
+  end
+
+  def self.hook_messages
+    return if @messages_hooked
+    @messages_hooked = true
+    ::Object.prepend(MessageHook) if ::Object.private_method_defined?(:pbMessageDisplay) ||
+                                     ::Object.method_defined?(:pbMessageDisplay)
+  rescue Exception
+    nil
+  end
+
   def self.tick
     return if @ticking # the nested call returns here, and leaves the flag to the outer tick
     begin
@@ -819,6 +1022,7 @@ module PokeDaisyCompanion
     hook_map_menu
     hook_pad_cancel
     hook_speedup
+    hook_messages
     take_channel_pick if channel?
     take_request_tick if channel?
     return if @frame % EVERY != 0

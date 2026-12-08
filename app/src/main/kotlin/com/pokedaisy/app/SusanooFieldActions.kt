@@ -11,7 +11,7 @@ import com.pokedaisy.app.companion.QuickAction
  * symbols the port is [Unsupported]: nothing is offered and a tap says so.
  */
 interface SusanooFieldActions {
-    /** The action does something in this core and game. */
+    /** The action does something in this core and game (and the game hasn't refused it before). */
     fun offered(action: QuickAction): Boolean
 
     /** Sends it; [SusanooChannel.SUBMIT_ACCEPTED] when the request was taken, a refusal or [SusanooChannel.NOT_SUPPORTED_BY_CORE]. */
@@ -23,46 +23,83 @@ interface SusanooFieldActions {
         override fun submit(action: QuickAction): Int = SusanooChannel.NOT_SUPPORTED_BY_CORE
     }
 
-    /** The core exports the game requests: HEAL and PC are offered, through [SusanooFieldRequests]. */
-    class ByRequests(private val available: () -> Boolean, private val send: (Int) -> Int) : SusanooFieldActions {
-        override fun offered(action: QuickAction): Boolean = available() && SusanooFieldRequests.code(action) != null
+    /**
+     * The core exports the game requests: the actions with a request code are offered, through [SusanooFieldRequests].
+     * [available] says whether one may be offered now (the symbols exist and the game hasn't answered -2 for it before).
+     */
+    class ByRequests(private val available: (QuickAction) -> Boolean, private val send: (Int) -> Int) : SusanooFieldActions {
+        override fun offered(action: QuickAction): Boolean = available(action) && SusanooFieldRequests.code(action) != null
         override fun submit(action: QuickAction): Int {
             val code = SusanooFieldRequests.code(action) ?: return SusanooChannel.NOT_SUPPORTED_BY_CORE
-            if (!available()) return SusanooChannel.NOT_SUPPORTED_BY_CORE
+            if (!available(action)) return SusanooChannel.NOT_SUPPORTED_BY_CORE
             return send(code)
         }
     }
 }
 
 /**
- * The mapping from the app's field actions to the core's request codes, and what each answer means to the player. Pure: the
- * JNI calls and the polling are the caller's ([SusanooGameActivity]'s poller, shared with SAVE NOW).
+ * The mapping from the app's field actions to the core's request codes and arguments, and what each answer means to the player.
+ * Pure: the JNI calls and the polling are the caller's ([SusanooGameActivity]'s poller, shared with SAVE NOW).
+ *
+ * The core's codes are generic (1..1023); these are the well-known ones: SAVE 1, HEAL 2, PC 3, FLY 4 (argument: the destination id;
+ * this host passes 0 and the game picks through its own map), FLASH 5, REPEL 6, BIKE 7, ROD 8, WILD 9 (argument 0/1). Of these the
+ * host offers what PokeDaisy's own QuickAction list has and what a game can do safely: HEAL, PC, FLY, FLASH, REPEL, BIKE and ROD.
+ * WILD is a cheat-shaped toggle with no safe Essentials equivalent, FLIGHT is PokeDaisy's own overlay and SOFT_RESET has no engine
+ * reset here: none of the three is offered (see the spec).
  */
 object SusanooFieldRequests {
-    /** The request codes the core exports (susanoo_companion.h): SAVE 1, HEAL 2, PC 3. */
     const val REQUEST_SAVE = SusanooRequestCodes.SAVE
     const val REQUEST_HEAL = 2
     const val REQUEST_PC = 3
+    const val REQUEST_FLY = 4
+    const val REQUEST_FLASH = 5
+    const val REQUEST_REPEL = 6
+    const val REQUEST_BIKE = 7
+    const val REQUEST_ROD = 8
+    const val REQUEST_WILD = 9
 
-    /** The request code of a field action, or null when there is none (the action isn't offered). */
+    /** The request code of a field action, or null when there is none (WILD's has no safe use here: it isn't offered). */
     fun code(action: QuickAction): Int? = when (action) {
         QuickAction.HEAL -> REQUEST_HEAL
         QuickAction.PC -> REQUEST_PC
+        QuickAction.FLY -> REQUEST_FLY
+        QuickAction.FLASH -> REQUEST_FLASH
+        QuickAction.REPEL -> REQUEST_REPEL
+        QuickAction.BIKE -> REQUEST_BIKE
+        QuickAction.ROD -> REQUEST_ROD
         else -> null
     }
 
-    /** The field actions with a request code, in the menu's order. */
-    val OFFERABLE: Set<QuickAction> = setOf(QuickAction.HEAL, QuickAction.PC)
+    /** The field actions the host offers (where the core has the requests and the game has the routine). */
+    val OFFERABLE: Set<QuickAction> = setOf(
+        QuickAction.HEAL, QuickAction.PC, QuickAction.FLY, QuickAction.FLASH, QuickAction.REPEL, QuickAction.BIKE, QuickAction.ROD,
+    )
+
+    /** The request's name, for the log line (one per request, whatever it is). */
+    fun name(code: Int): String = when (code) {
+        REQUEST_SAVE -> "SAVE"
+        REQUEST_HEAL -> "HEAL"
+        REQUEST_PC -> "PC"
+        REQUEST_FLY -> "FLY"
+        REQUEST_FLASH -> "FLASH"
+        REQUEST_REPEL -> "REPEL"
+        REQUEST_BIKE -> "BIKE"
+        REQUEST_ROD -> "ROD"
+        REQUEST_WILD -> "WILD"
+        else -> "REQUEST $code"
+    }
+
+    /** The request's argument: FLY would name a destination (0: the game picks through its own map); the others take 0. */
+    fun arg(action: QuickAction): Int = 0
 
     /**
-     * What the player is told for an answer: HEAL's success is the shared "Your POKéMON are fully healed."; PC is silent on
-     * success (its screen opens); the rest are the request notices.
+     * What the player is told for an answer: HEAL's success is the shared "Your POKéMON are fully healed."; the others are silent
+     * on success (the game's own screen or message shows it); the rest are the request notices.
      */
     fun notice(action: QuickAction, outcome: SusanooSaveNow.Outcome): String? = when (outcome) {
-        // SAVED is the shared outcome for an answer of 0 (OK): for HEAL and PC it means the game did the action.
-        SusanooSaveNow.Outcome.SAVED -> if (action == QuickAction.HEAL) HEALED else null
+        SusanooSaveNow.Outcome.OK -> if (action == QuickAction.HEAL) HEALED else null
         SusanooSaveNow.Outcome.NOT_NOW -> NOT_NOW
-        SusanooSaveNow.Outcome.CANT_SAVE -> CANT_HERE
+        SusanooSaveNow.Outcome.UNSUPPORTED -> CANT_HERE
         SusanooSaveNow.Outcome.FAILED -> FAILED
     }
 

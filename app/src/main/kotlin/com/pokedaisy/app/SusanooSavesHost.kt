@@ -43,7 +43,8 @@ object SusanooSavesHost {
         val now = SusanooGameSaves.currentSaves(saves).map { f ->
             Choice(tr("NOW: {0} · {1}", f.rel, date.format(Date(f.modified))), f.file, current = true, stamp = null)
         }
-        val kept = SusanooGameSaves.backups(backups).map { b ->
+        // A backup that held only the engine's files has no game save to restore: it isn't offered.
+        val kept = SusanooGameSaves.backups(backups).filter { it.files.isNotEmpty() }.map { b ->
             Choice(backupLabel(b.stamp, b.files.size), b.dir, current = false, stamp = b.stamp)
         }
         return now + kept
