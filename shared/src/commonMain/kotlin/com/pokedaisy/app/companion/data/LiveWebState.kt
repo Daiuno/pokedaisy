@@ -24,7 +24,7 @@ object LiveWebState {
             put("v", VERSION)
             put("place", snap.location.mapSecName.trim().take(MAX_PLACE))
             put("area", areaSection(snap.game, snap.mapNum, snap.regionMapSectionId).takeIf { it >= 0 })
-            put("party", snap.party.take(MAX_PARTY).map(::own))
+            put("party", snap.party.take(MAX_PARTY).map { own(it) + details(it) })
             put("battle", battle(snap))
             where?.let { put("where", it) }
         }
@@ -52,6 +52,27 @@ object LiveWebState {
         if (m.status.isNotEmpty()) put("st", m.status.take(4))
         if (m.isEgg) put("e", true)
         if (m.shiny) put("sh", true)
+    }
+
+    /**
+     * What the LIVE tab's party cards show past the basics: types and moves (the game's words), the held item, the
+     * ability, the nature (0..24, Hardy..Quirky) and how far to the next level, in percent. Each only when known.
+     */
+    private fun details(m: MonView): Map<String, Any?> = buildMap {
+        if (m.isEgg) return@buildMap
+        m.types.map { it.trim().take(MAX_NAME) }.filter { it.isNotEmpty() }.distinct().take(2).takeIf { it.isNotEmpty() }?.let { put("t", it) }
+        m.moves.filter { it.name.isNotBlank() }.take(MAX_MOVES).map { mv ->
+            buildMap {
+                put("n", mv.name.trim().take(MAX_NAME))
+                if (mv.type.isNotBlank()) put("t", mv.type.trim().take(MAX_NAME))
+                put("p", mv.pp.coerceAtLeast(0))
+                if (mv.maxPp > 0) put("q", mv.maxPp)
+            }
+        }.takeIf { it.isNotEmpty() }?.let { put("ms", it) }
+        m.heldItem?.trim()?.take(MAX_NAME)?.takeIf { it.isNotEmpty() }?.let { put("it", it) }
+        m.abilityName?.trim()?.take(MAX_NAME)?.takeIf { it.isNotEmpty() }?.let { put("ab", it) }
+        m.stats?.nature?.takeIf { it in 0..24 }?.let { put("na", it) }
+        m.exp?.let { put("xp", (it.fraction * 100).toInt().coerceIn(0, 100)) }
     }
 
     /** What the coach needs of the player's Pokémon out: its moves by name and its stats as the battle has them. */
