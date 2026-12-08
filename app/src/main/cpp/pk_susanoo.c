@@ -12,6 +12,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -415,6 +416,20 @@ size_t susanoo_serialize_size(void) {
 }
 
 
+/*
+ * The bytes of a state worth keeping. Susanoo's core reports one buffer size for the whole session (a maximum) and
+ * zeroes what its state doesn't use; its container says how much it used ("SUSQSTAT", payload length at offset 48,
+ * header 64 bytes), so only that is written. Anything else is kept whole.
+ */
+size_t susanoo_state_used(const void *buf, size_t size) {
+    const unsigned char *b = buf;
+    if (size < 64 || memcmp(b, "SUSQSTAT", 8) != 0) return size;
+    uint64_t len = 0;
+    for (int i = 7; i >= 0; i--) len = (len << 8) | b[48 + i];
+    if (len > size - 64) return size;
+    return 64 + (size_t)len;
+}
+
 bool susanoo_state_save(const char *path) {
     size_t size = susanoo_serialize_size();
     if (size == 0 || !path) return false;
@@ -427,8 +442,9 @@ bool susanoo_state_save(const char *path) {
     char tmp[600];
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     if (ok) {
+        size_t used = susanoo_state_used(buf, size);
         FILE *f = fopen(tmp, "wb");
-        ok = f && fwrite(buf, 1, size, f) == size;
+        ok = f && fwrite(buf, 1, used, f) == used;
         if (f && fclose(f) != 0) ok = false;
         if (ok) ok = rename(tmp, path) == 0;
         if (!ok) unlink(tmp);
@@ -447,8 +463,10 @@ bool susanoo_state_load(const char *path) {
     size_t got = f ? fread(buf, 1, size, f) : 0;
     bool tooLong = f && fgetc(f) != EOF; // a state of another size (another core, another game)
     if (f) fclose(f);
+    // A trimmed state (susanoo_state_used) is padded back to the size the core reported, as it wrote it.
+    if (got < size) memset((char *)buf + got, 0, size - got);
     bool ok = false;
-    if (f && got == size && !tooLong) {
+    if (f && got > 0 && !tooLong) {
         pthread_rwlock_wrlock(&companionLock);
         ok = core.unser(buf, size);
         pthread_rwlock_unlock(&companionLock);

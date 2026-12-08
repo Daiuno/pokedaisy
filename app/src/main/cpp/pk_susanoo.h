@@ -86,6 +86,9 @@ size_t susanoo_audio_read(int16_t *dst, size_t samples);
  */
 size_t susanoo_serialize_size(void);
 
+/** The bytes of a serialized state worth writing: a Susanoo container is trimmed to its header and payload. */
+size_t susanoo_state_used(const void *buf, size_t size);
+
 /** Takes the game's state and writes it to [path] (a temporary file, then a rename). False when the core has no states. */
 bool susanoo_state_save(const char *path);
 

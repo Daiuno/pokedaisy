@@ -48,6 +48,16 @@ int main(int argc, char **argv) {
         CHECK(susanoo_frame(&w, &h)[0] == 4); // 3 restored, then one more
         CHECK(!susanoo_state_load("/nonexistent/state.bin"));
         susanoo_close();
+        // A Susanoo container is written trimmed to its header and payload; anything else whole.
+        unsigned char box[256] = {0};
+        memcpy(box, "SUSQSTAT", 8);
+        box[48] = 10;
+        CHECK(susanoo_state_used(box, sizeof box) == 74);
+        box[49] = 1; // longer than the buffer: kept whole
+        CHECK(susanoo_state_used(box, sizeof box) == sizeof box);
+        box[0] = 'X';
+        CHECK(susanoo_state_used(box, sizeof box) == sizeof box);
+        CHECK(susanoo_state_used(box, 10) == 10);
     } else if (!strcmp(scenario, "state_none")) {
         char state[1024];
         snprintf(state, sizeof state, "%s/state.bin", sys);
