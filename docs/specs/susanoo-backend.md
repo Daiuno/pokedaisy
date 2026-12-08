@@ -1,12 +1,14 @@
 # Susanoo PC backend (Android): PC fan games on a libretro core
 
-Status: **opt-in, behind a build property, not in any release.** The app side is written and tested in parts (see
-"Evidence" below); the core it needs is not built yet. The mkxp-z backend (`PcGameActivity`, `pk_pc.c`,
+Status: **opt-in, behind a build property, not in any release.** Everything it needs exists: Susanoo builds the core for both
+Android ABIs (`crates/susanoo-libretro`, Susanoo's `docs/libretro.md`), and the app side is written, host-checked and run on
+`emulator-5554` (see "Evidence and tests" and "What was run where"). The device runs so far are x86_64; the arm64-v8a core is
+built and its exports checked, but not yet run on a device. The mkxp-z backend (`PcGameActivity`, `pk_pc.c`,
 docs/specs/pc-fan-games.md) stays the default and the fallback wherever this one refuses.
 
-Susanoo (`~/Projects/android/susanoo`, GPL-3.0-or-later) is an RPG Maker XP / VX / VX Ace player. Its Android side needs a
-libretro core, `libsusanoo_libretro.so`, that PokeDaisy loads. That core does not exist in the Susanoo checkout yet
-(main at de1dd15 has no libretro target); this document is the contract it has to meet.
+Susanoo (`~/Projects/android/susanoo`, GPL-3.0-or-later) is an RPG Maker XP / VX / VX Ace player. Its Android side is the
+libretro core `libsusanoo_libretro.so` (`crates/susanoo-libretro`), which PokeDaisy loads from a folder it is given at build
+time (below); this document covers the host side and the contract between them.
 
 ## What a build needs
 
@@ -27,6 +29,51 @@ libretro core, `libsusanoo_libretro.so`, that PokeDaisy loads. That core does no
   a separate decision.
 - The core must link only against system libraries and `libc++_shared.so` (which the app already packages). Anything else
   has to be put in the APK by the owner, which this document does not cover.
+
+## Packaging the core (a fresh clone)
+
+PokeDaisy never builds the Susanoo core, and its default build never needs one; producing the artifact is Susanoo's own build,
+and this is the route from a fresh clone of either repository (no submodule, nothing vendored):
+
+1. **Pin the Susanoo commit.** Build from one commit, not from a working tree, and write it down with the release (the app
+   stores a path only, so the commit is the record of what shipped). The device runs so far used Susanoo `dc5efe1` (the fixture
+   run at PokeDaisy `5ef816753`); Susanoo's `main` moves, so check `git -C ~/Projects/android/susanoo rev-parse HEAD` of the
+   tree the artifact came from.
+2. **Build both ABIs** in Susanoo's checkout (its `docs/libretro.md` has the details; Ruby for each target is linked
+   statically, so the core needs no other Susanoo library beside it):
+
+   ```sh
+   nix develop .#default --option builders '' -c ./crates/susanoo-libretro/build-android.sh
+   # android/out/libretro/arm64-v8a/libsusanoo_libretro.so
+   # android/out/libretro/x86_64/libsusanoo_libretro.so
+   ```
+
+   The script refuses an artifact that doesn't export every libretro entry point, that needs a non-system shared library, or
+   that lost the companion ABI (`susanoo_companion_*`, `susanoo_libretro_*`: five host functions in all, checked with `nm -D`
+   in both Android libraries).
+3. **Stage what the build reads** in a folder outside PokeDaisy's tree (what "What a build needs" describes), adding the licence
+   text the APK lists:
+
+   ```sh
+   mkdir -p ~/susanoo-core/arm64-v8a ~/susanoo-core/x86_64
+   cp android/out/libretro/arm64-v8a/libsusanoo_libretro.so ~/susanoo-core/arm64-v8a/
+   cp android/out/libretro/x86_64/libsusanoo_libretro.so   ~/susanoo-core/x86_64/   # optional: the emulator
+   cp LICENSE ~/susanoo-core/LICENSE
+   ```
+4. **Build PokeDaisy with it** (the PC games are behind their own flag, and the emulator's ABI behind another):
+
+   ```sh
+   ./gradlew assembleDebug -Ppokedaisy.susanooCore=~/susanoo-core \
+       -Ppokedaisy.pcGames=true -Ppokedaisy.x86_64=true
+   ```
+
+   Without `pokedaisy.susanooCore` the build is unchanged: no artifact is read, `FEATURE_SUSANOO` is off and the library takes
+   the mkxp-z path. The property can live in `local.properties` instead (`pokedaisy.susanooCore=...`).
+
+**The fallback's own pack is not hosted.** A default build (no Susanoo core) still needs the mkxp-z PC core, downloaded once
+(`NativePacks.PC_CORE`: `pokedaisy.com/dl/v1.7.0-beta.2/mkxp-z_libretro_android.so.gz`). That artifact is not on the site today, so
+such a build reaches the pack prompt and cannot boot a PC game until it is hosted again; the Susanoo route above is the one that
+runs. Hosting it, or moving the pointer, is a release decision, not a build change.
 
 ## The core's contract (libretro)
 
@@ -117,7 +164,7 @@ when only it has the entry, and the APK-internal path when copying fails.
 ## The preload (the companion's Ruby)
 
 - **Stage.** `SusanooPreload.stage` copies the app's preload (`assets/pc_preload/pokedaisy_companion.rb`, built from
-  `linux/pc_games`, the channel patch applied) into app-private storage, `files/susanoo/preload/pokedaisy_companion.rb`. It is
+  `linux/pc_games`, which carries the channel itself) into app-private storage, `files/susanoo/preload/pokedaisy_companion.rb`. It is
   written to a temporary file and moved over the old copy in one step; it is refused unless it is a channel preload, not empty,
   and at most 256 KiB. Nothing outside that folder is written, and a game's folder is never named to the core.
 - **Hand-over.** `susanoo_open` resolves the core's optional `susanoo_libretro_api_version` and
@@ -147,7 +194,7 @@ exactly like the preload's setter (`pk_susanoo.c`'s `handDataDir`), before `retr
 - **Nothing else changes**: the same extension version gate (1) as the preload, the same bounded path (1 KiB), the same
   optional `dlsym`; a core without any of the extension's symbols plays exactly as before.
 
-## Saves
+## The save folders
 
 All under `<external files>/pc/susanoo/`, apart from the mkxp-z backend's `pc/saves/` and `pc/states/`:
 
@@ -166,7 +213,7 @@ segment directly under `pc/saves/mkxp-z/Saves` (no separator, `.`, `..`, padding
 mkxp-z saves (Essentials writes RGSS Marshal files, the same format) is unverified; turn it on only after that is checked
 with the real core on a copy of a real save.
 
-## Saves (the game's own saves, and SAVES)
+## SAVES (the game's own saves: the list, LOAD and restart)
 
 The save feature of a Susanoo game is the game's own saves, kept on the host (`SusanooGameSaves`, `SusanooSavesHost`):
 
@@ -210,13 +257,15 @@ saved (`Game.save` in Essentials v20 and up, `pbSave` before it; `true` = saved)
 (nothing is held for later). The core answers -4 (EXPIRED) itself after a timeout. A malformed take (not a three-element Array) is
 ignored, never raised.
 
-## Field actions (HEAL and PC)
+## Field actions (HEAL, PC, FLY, FLASH, REPEL, BIKE, ROD)
 
-HEAL and PC use the same request transport as SAVE NOW, with the core's codes HEAL 2 and PC 3 (`SusanooFieldRequests`). The
-host sends the code (`SusanooCore.companionRequest`), polls the answer on a thread of its own (the shared poller), and tells the
-player: HEAL's success is the shared "Your POKéMON are fully healed."; PC is silent on success (its screen opens); NOT NOW, and the
-failures have their own notices. The tiles exist only where the core exports the two request symbols
-(`SusanooFieldActions.ByRequests`); without them nothing is offered (`SusanooFieldActions.Unsupported`).
+Every field action uses the same request transport as SAVE NOW, with the core's codes (`SusanooFieldRequests`): HEAL 2, PC 3,
+FLY 4, FLASH 5, REPEL 6, BIKE 7, ROD 8. The host sends the code and the argument (`repel` names the kind the menu picked; the
+rest take 0), polls the answer on a thread of its own (the shared poller), and tells the player: HEAL's success is the shared
+"Your POKéMON are fully healed."; the others are silent on success (the game's own screen or message shows it); NOT NOW,
+CAN'T FROM HERE and FAILED have their own notices. The tiles exist only where the core exports the request symbols
+(`SusanooFieldActions.ByRequests`); without them nothing is offered (`SusanooFieldActions.Unsupported`); an action the game
+answers -2 for stops being offered for the rest of the session.
 
 PC opens the game's own screen, so the companion's window and the QUICK MENU close first, and input goes to the game.
 
@@ -286,22 +335,25 @@ The snapshot also carries `"bike"` (`$PokemonGlobal.bicycle`), so the BIKE tile 
 battle panel's `menuCursor`, `lastBall` / `throwBall` and `undoTurns` (the game's own battle menu is driven by typed picks; the panel doesn't throw
 balls or undo turns for a PC game).
 
-The companion's own fixture snapshots (`tests/companion/pokedaisy/fixtures/*.json` in Susanoo's repository) gain the new keys, so
-they must be regenerated there (`UPDATE=1 ./run.sh`) with this preload; the legacy mailbox is byte-identical (checked).
+A change to the snapshot's channel keys (`sym`, `repel`, `dark`, `bike`) changes Susanoo's fixture snapshots
+(`tests/companion/pokedaisy/fixtures/*.json`), so they are regenerated there with `UPDATE=1 ./run.sh` against this preload (they
+already carry them); the legacy mailbox stays byte-identical (checked).
 
 ## Input
 
 `RetroPadKeys.bitFor` maps keys and controller buttons to RetroPad bits (the numbers are PcCore's = libretro's). The
-on-screen controls send the same bits. The app's PC GAME BUTTONS mapping, QUICK MENU, ZOOM and COMPANION actions are not
-part of this backend yet.
+on-screen controls send the same bits. The QUICK MENU (L3: the tiles the game's requests answer), ZOOM (R3, on the field),
+FAST FORWARD, TURBO A and the COMPANION window are part of this backend; PC GAME BUTTONS is not, by design: the RetroPad goes to
+the core as it is and the core maps it to RGSS itself.
 
 ## The companion channel (PokeDaisy side)
 
-Status: the ABI is the FINAL one (Susanoo commit `ae934bc`, `crates/susanoo-app/include/susanoo_companion.h`). The host
-layouts are checked against that header; the PokeDaisy preload patch (Susanoo's `tests/companion/pokedaisy/pokedaisy-channel.patch`)
-is applied to `linux/pc_games/pokedaisy_companion.rb`. The core side (the channel in libsusanoo / the libretro core) and the
-preload setter are not in yet: the host calls nothing that the core doesn't export, and the app never guesses a symbol. Nothing
-here is end-to-end until a core with the channel runs.
+Status: the channel is PokeDaisy's own, in `linux/pc_games/pokedaisy_companion.rb` (the preload Susanoo's
+`tests/companion/pokedaisy/run.sh` now checks; its `pokedaisy-channel.patch` is history, for a pre-channel preload). The ABI is
+Susanoo's (`crates/susanoo-app/include/susanoo_companion.h`, protocol 1: snapshots, picks and the three original C functions
+unchanged; the requests added), the host layouts are checked against that header, and the core exports it from both Android
+libraries. End to end on `emulator-5554`: the fixture's battles and picks, and Infinite Fusion's party, battle panel, SAVE NOW,
+HEAL and PC (see "What was run where").
 
 The companion reads what the game's preload publishes (the same JSON the mkxp-z mailbox carries, parsed by the shared
 `PcCompanion`) and sends its picks back as typed values. Only the transport changes; the extractor, the parser, the model,
@@ -371,44 +423,37 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | WILD (QUICK MENU) | no, by design | PokeDaisy's WILD ENCOUNTERS is a GBA/DS encounter-rate toggle written into game memory; there is no safe, version-independent Essentials call for it (the mkxp-z PC host doesn't offer it either) |
 | SOFT RESET | no, by design | a GBA/DS engine reset; the core has none (RESTART GAME covers restarting a PC game) |
 | Emulator save states (SAVE / LOAD STATE) | no, by design | RGSS games are too fragile for emulator states, and the core has none (its serializer size is 0). The game's own saves are the save feature: SAVES (below) and SAVE NOW |
-| SAVES: the game's save files and backups, restore and restart | yes: a list in the game's SETTINGS (HOME, running game) and the library's PC game menu | the game's own save folder (`pc/susanoo/saves/s-<key>/`) and its backups; see "Saves" |
+| SAVES: the game's save files and backups, restore and restart | yes: a list in the game's SETTINGS (HOME, running game) and the library's PC game menu | the game's own save folder (`pc/susanoo/saves/s-<key>/`) and its backups; see "SAVES" |
 | SAVE NOW (the game saves through its own routine) | yes, where the core exports the game requests; hidden otherwise | the core's `susanoo_companion_request` / `_request_result`, and the preload's taker (see "SAVE NOW") |
 | Resume on pause | no | never taken on the host's own initiative; the mkxp-z backend's resume stays its own |
 | FF (speed-up) | yes: host-side, a QUICK MENU toggle | the host runs four frames a refresh; the sound is dropped meanwhile |
 | ZOOM | yes: host-side, R3, on the field only | the zoom from `pk_pc_fit.h`, the companion's `onField` decides the field; every change is logged with the flags that decided it |
 | EXPAND (the wide picture) | no | a preload's job in the mkxp-z host; not in the core |
 | RESTART GAME | yes: a new process | `SusanooRelaunchActivity`, once the old process is gone |
-| QUICK MENU (the shared menu, on L3; BACK or L3 closes it) | yes: COMPANION (one screen), FF, TURBO | the field and other engine actions need the channel's new pick kind; the menu isn't disabled because some are absent. There is no plain SAVE tile: SAVE NOW is in SETTINGS |
+| QUICK MENU (the shared menu, on L3; BACK or L3 closes it) | yes: COMPANION (one screen), FF, TURBO, SAVE NOW (a request), and the field actions HEAL, PC, FLY, FLASH, REPEL, BIKE, ROD | each tile is offered only when the game answers it; the menu isn't disabled because some are absent. There is no separate SAVE tile: SAVE NOW is the SETTINGS button, not a tile |
 
-Exact additional APIs needed for the tiles that are not offered (nothing here is guessed):
+What each action still needs, for the few that are not offered (nothing here is guessed):
 
-- **Emulator save states**: none, by design (not an open item): the core's serializer is size 0 and the host never calls it.
-- **TURBO**: a host-side pad pulse (no engine function). Not built.
-- **FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD**: game actions with no request code in the core's ABI yet. HEAL and PC use the
-  game-request transport (below), as SAVE NOW does.
-- **TOUCH SCREEN, SOFT RESET**: DS and GBA only; not applicable to PC games. `retro_reset` is a hard reset, not the game's
-  soft reset, so it is not offered as SOFT RESET.
+- **FLIGHT** (TAKE OFF): PokeDaisy's own free-flight overlay over a GBA game. It has no Essentials equivalent: the games fly
+  through their own region map, which FLY already uses.
+- **WILD** (WILD ENCOUNTERS): a GBA / DS encounter-rate toggle written into game memory by the GBA / DS reader. Essentials has
+  no safe, version-independent call for it (the mkxp-z PC host doesn't offer it either), so it is left out rather than
+  half-done.
+- **SOFT RESET**: a GBA / DS engine reset. The core has no soft reset; RESTART GAME (a new process) covers restarting a PC game.
+- **TOUCH SCREEN**: DS and 3DS only.
+- **Emulator save states**: none, by design (see the table): the core's serializer is size 0 and the host never calls it.
 
-
-Open items on this side, in order:
-
-1. **The preload opt-in is done.** The host resolves `susanoo_libretro_api_version` / `susanoo_libretro_set_preload` and
-   hands the staged app-owned path over before `retro_load_game` (below), the data directory on extension version 2, the
-   companion channel on its own `susanoo_companion_*` symbols. Verified on the AVD: the companion, the battle overlay and the
-   battle picks work end to end.
-2. **The patch is applied** (`linux/pc_games/pokedaisy_companion.rb`). The mkxp-z mailbox is byte-identical to the unpatched
-   file (checked), so the desktop and the mkxp-z path are unchanged. Channel mode runs only where `SusanooCompanionChannel`
-   is defined.
-3. **A real run**: the fixture on the AVD runs it end to end (companion, battle overlay's FIGHT then a move, FF, the fixture's
-   own checks). Save states and field actions wait for the core's side.
-4. **Shared glue.** `PcGameActivity` and `SusanooGameActivity` repeat the companion's glue (back handling, the settings
-   object, the HUD and window wiring). Extracting it is a refactor of the legacy activity and is left for later.
+**TURBO A** is built (host-side pad pulsing, no engine function), as is FF and ZOOM.
 
 ## Seams still open
 
-1. **Migration** (above): not called; the backups' restore is the SAVES list now (below).
-3. **Library entry.** `LibraryActivity.playPc` picks the backend; the PC games' cards and marker files are the same as
-   before (`PcLibrary`, unchanged).
+1. **Migration** of an mkxp-z save folder into a Susanoo one (`SusanooSaves.migrate`): written and tested, not called - the game
+   reads the saves the host puts in its folder, and the mkxp-z saves of the same game were never verified to be what a Susanoo
+   build expects. The backups' restore is the SAVES list.
+2. **Library entry.** `LibraryActivity.playPc` picks the backend; the PC games' cards and marker files are the same as before
+   (`PcLibrary`, unchanged).
+3. **Shared glue.** `PcGameActivity` and `SusanooGameActivity` repeat the companion's glue (back handling, the settings object, the
+   HUD and window wiring). Extracting it is a refactor of the legacy activity; it is not done.
 
 ## Evidence and tests
 
@@ -426,29 +471,46 @@ Open items on this side, in order:
   the move at the command menu going as FIGHT + the move on the new incarnation against a fake channel that advances
   incarnations like the fixture), the
   preload staging and gap, the quick-menu rule, SAVES (listing, restore, refusals, the game folder untouched) and SAVE
-  NOW's answers, the field actions' codes and offers: 137 tests, run with kotlinc on this machine, not Gradle. The battle buttons'
-  shared gate is `shared-ui`'s `BattleOverlayStateTest`; the lists' own opening is the shared composable's and needs a Compose
-  test, not a JVM one.
-- The companion recipe (Susanoo's `tests/companion/pokedaisy/run.sh` at ae934bc) passes on the unpatched preload, and the
-  same checks pass on the applied file in this checkout (legacy mailbox byte-identical, three variant fixtures).
+  NOW's answers, the field actions' codes, offers and REPEL kinds, the snapshot's symbols (`PcGameIds`): 145 tests, run with
+  kotlinc on this machine, not Gradle. The battle buttons' shared gate is `shared-ui`'s `BattleOverlayStateTest`; the lists' own
+  opening is the shared composable's and needs a Compose test, not a JVM one.
+- The preload's Ruby side, with stubs (plain Ruby, no game and no device): `scripts/check_save_now_taker.rb` (14),
+  `scripts/check_field_requests_taker.rb` (20), `scripts/check_field_actions_taker.rb` (39: FLY, FLASH, REPEL and its arg, BIKE,
+  ROD, each also answering before its screen opens) and `scripts/check_snapshot_symbols.rb` (16: the symbols, `repel`, `dark`,
+  `bike`). The message counter is checked by a small stub script kept out of the repo.
+- Susanoo's own checks of this preload pass in this checkout: `tests/companion/pokedaisy/run.sh` with
+  `POKEDAISY_PRELOAD=linux/pc_games/pokedaisy_companion.rb` runs the channel and mailbox modes, the three variants through their
+  real hooks and compares their fixtures (which Susanoo regenerated with the channel's keys: `sym`, `repel`, `dark`, `bike`), and
+  the legacy mailbox is byte-identical (SHA-256 `8ef4093b…`, before and after every channel change).
 - Cross-compile: NDK clang (API 28, arm64-v8a, x86_64, armeabi-v7a) for `pk_susanoo.c`, `pk_susanoo_jni.c` and `pk_pc.c`
   with `-Wall -Wextra -Werror`.
 
+## What was run where
+
+| Where | What ran |
+|---|---|
+| Host (this checkout) | `native-capture/susanoo_host/run.sh` (55 checks; 56 with `SUSANOO_INCLUDE`, which compares the ABI with Susanoo's header), the JVM suite (145), the four preload stub scripts (89), translations and the bindings check |
+| `emulator-5554` (API 35, x86_64), APK `5ef816753` | the fixture game through the real core and preload: FLY to the fixture's destination (2, 4, 8), FLASH (the dark flag true → false), BIKE (mounted), ROD (SUPERROD, on water); an earlier run HEALed the fixture's party to 52/52. SAVE NOW, PC, the HUD and the battle panel were checked in earlier builds |
+| `emulator-5554`, APK `93f28041f` | REPEL (100 steps, the bag's count 1 → 0) and BIKE reading GET OFF while riding |
+| `emulator-5554`, Infinite Fusion | the companion's PARTY, the battle panel, SAVE NOW (the field saved and its file rewritten in `pc/susanoo/saves/`), its refusal during a message, a SAVES restore the game's own Continue picked up, HEAL (OK on the free field; the party was already full, so no HP change was observed), PC (the game's built-in screen opened), and the HUD hiding while a message was up |
+| Susanoo's checkout | both Android libraries built (arm64-v8a and x86_64), five host exports checked in each with `nm -D`; the companion fixtures and variants |
+
+Nothing was run on a physical device. The arm64-v8a core is built and its exports checked, but only x86_64 has been run.
+
 ## Open issues
 
-- The core: every host check uses a fake core. The core's preload extension (`susanoo_libretro_api_version`,
-  `susanoo_libretro_set_preload`) is in Susanoo's `libretro` branch (its HEAD); the real artifact and the lead's emulator run
-  are the lead's. Nothing here has run the real core.
-- RESTART and the gate have not been run on a device: the restart path needs the real process lifecycle.
-- SAVES' restore and SAVE NOW have not been run on a device or against a real core. The Ruby names of the taker are the core
-  agent's (confirmed); the C request symbols and codes are checked against Susanoo's `susanoo_companion.h` (the constants and
-  the prototypes: `native-capture/susanoo_host/run.sh` with `SUSANOO_INCLUDE`). The taker was checked with stubs only, in a
-  temporary file (`/tmp/kcheck/requests_check.rb`, not committed).
-- FF, ZOOM and the quick menu's FF tile are not checked on a device or emulator: the drawing and the sound are not in the
-  harness. Their maths is.
-- `SusanooGameActivity` and the Gradle packaging have not been compiled by Gradle here: no Android SDK platform 34, no NDK
-  28.2.13676358, no submodules in this checkout. The activity had a syntax-level pass only.
-- Translations for the new strings are drafts, the SAVES / SAVE NOW ones included (CI checks that all eight languages exist; a
-  native speaker should review them).
-- No settings row or manual page: the backend is chosen by the build, not by the player. The manual and the NEW tags wait
-  for the PC games flag to go.
+- **The fallback's pack is not hosted.** A build without a Susanoo core takes the mkxp-z path, which needs
+  `NativePacks.PC_CORE` (the URL above): that artifact is missing from the site today, so such a build reaches the pack prompt and
+  cannot boot a PC game. Hosting it (or moving the pointer) is a release decision, not a build change; the Susanoo route is the
+  one that runs.
+- **RESTART and the launch gate have not been run on a device**: the restart path needs the real process lifecycle (the gate and
+  the restore-then-restart logic are JVM-tested only).
+- **REPEL's kind in the bag's list**: the fixture and Infinite Fusion both had one kind per bag in the runs above; the list with
+  two or more kinds and the argument's 1 / 2 / 3 path are stub- and JVM-checked, not seen on a device.
+- **The Kotlin side is not built by Gradle here** (no Android SDK platform 34, NDK 28.2.13676358 or submodules in this
+  checkout); the lead builds and the activity's compile errors are found there.
+- **Variant engines**: the symbols and the field routines are read from Infinite Fusion's scripts with the usual Essentials
+  fallbacks; a v16 / v17 engine that names no symbols sends none, and the host then leaves those checks to the game.
+- **Translations** of the new strings are drafts (CI checks that all eight languages exist; a native speaker should review them).
+- No settings row or manual page: the backend is chosen by the build, not by the player. The manual and the NEW tags wait for the
+  PC games flag to go.
