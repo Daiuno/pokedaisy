@@ -20,7 +20,23 @@ void susanoo_set_log(susanoo_log_fn fn);
  * core's GET_SYSTEM_DIRECTORY and GET_SAVE_DIRECTORY. False if the core is missing a symbol, the API differs, it won't
  * load the game, or this process already had its game. Pixels: XRGB8888 only, no hardware rendering.
  */
-bool susanoo_open(const char *corePath, const char *gamePath, const char *systemDir, const char *saveDir);
+bool susanoo_open(const char *corePath, const char *gamePath, const char *systemDir, const char *saveDir,
+                  const char *preloadPath);
+
+/*
+ * The preload hand-over (docs/specs/susanoo-backend.md, "The preload"). The core may export two optional entry points,
+ * which the host resolves after it loads the core: susanoo_libretro_api_version() (1 for this extension) and
+ * susanoo_libretro_set_preload(path). Before retro_load_game the host hands over preloadPath (an app-owned file; NULL means
+ * none, and the core is told so only when it speaks the extension). A game still opens whatever the status, with no
+ * companion when the hand-over didn't happen. Its status, set by the last susanoo_open:
+ */
+#define SUSANOO_PRELOAD_NOT_REQUESTED 0  /* no preload named */
+#define SUSANOO_PRELOAD_HANDED 1         /* the core's setter took the path, before the game loaded */
+#define SUSANOO_PRELOAD_NO_SETTER 2      /* a preload named, but the core exports no setter: game only */
+#define SUSANOO_PRELOAD_BAD_VERSION 3    /* the core's extension version is not 1: game only */
+#define SUSANOO_PRELOAD_PATH_TOO_LONG 4  /* the path is over SUSANOO_PRELOAD_PATH_MAX: not handed, game only */
+#define SUSANOO_PRELOAD_PATH_MAX 1024
+int susanoo_preload_status(void);
 
 /** True while a game is loaded and the core hasn't asked to close. */
 bool susanoo_running(void);

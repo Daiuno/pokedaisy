@@ -154,14 +154,16 @@ static void draw(int viewW, int viewH) {
 }
 
 JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_open(JNIEnv *env, jclass cls, jstring jcore, jstring jgame,
-                                                                  jstring jsys, jstring jsave) {
+                                                                  jstring jsys, jstring jsave, jstring jpreload) {
     (void) cls;
     susanoo_set_log(androidLog);
     const char *core = (*env)->GetStringUTFChars(env, jcore, NULL);
     const char *game = (*env)->GetStringUTFChars(env, jgame, NULL);
     const char *sys = (*env)->GetStringUTFChars(env, jsys, NULL);
     const char *sav = (*env)->GetStringUTFChars(env, jsave, NULL);
-    bool ok = susanoo_open(core, game, sys, sav);
+    const char *preload = jpreload ? (*env)->GetStringUTFChars(env, jpreload, NULL) : NULL;
+    bool ok = susanoo_open(core, game, sys, sav, preload);
+    if (preload) (*env)->ReleaseStringUTFChars(env, jpreload, preload);
     (*env)->ReleaseStringUTFChars(env, jcore, core);
     (*env)->ReleaseStringUTFChars(env, jgame, game);
     (*env)->ReleaseStringUTFChars(env, jsys, sys);
@@ -175,6 +177,13 @@ JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_open(JNIEnv *env, 
         opened = true;
     }
     return ok;
+}
+
+/** The preload hand-over's status of the last open (SUSANOO_PRELOAD_*). */
+JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_preloadStatus(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    return (jint) susanoo_preload_status();
 }
 
 /**

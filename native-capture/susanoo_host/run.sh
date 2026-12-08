@@ -28,6 +28,8 @@ build_core dupe -DFAKE_DUPE
 build_core save -DFAKE_WRITE_SAVE
 build_core rgb565 -DFAKE_PIXEL_FORMAT=RETRO_PIXEL_FORMAT_RGB565
 build_core companion -DFAKE_COMPANION
+build_core ext -DFAKE_LIBRETRO_EXT
+build_core ext_api2 -DFAKE_LIBRETRO_EXT -DFAKE_LIBRETRO_API=2
 "$cc" "${cflags[@]}" -o "$work/test_host" "$here/test_host.c" "$root/app/src/main/cpp/pk_susanoo.c" -ldl
 
 # A game folder with its Game.ini, a system and a save folder, all in the temp dir.
@@ -97,6 +99,20 @@ if [ -n "${SUSANOO_INCLUDE:-}" ]; then
 else
     echo "skip abi: SUSANOO_INCLUDE unset (the authoritative header was not compared)"
 fi
+
+# The preload hand-over (the core's optional extension): the status, and the path reaches the core before the game loads.
+run preload_handed ext
+grep -q "^preload /data/user/0/com.pokedaisy.app/files/susanoo/preload/pokedaisy_companion.rb$" "$work/preload_handed.log" && ok "preload_handed: the path reached the core" || bad "preload_handed: no path in the core"
+p=$(grep -n "^preload " "$work/preload_handed.log" | cut -d: -f1); l=$(grep -n "^load path=" "$work/preload_handed.log" | cut -d: -f1)
+[ -n "$p" ] && [ -n "$l" ] && [ "$p" -lt "$l" ] && ok "preload_handed: before retro_load_game" || bad "preload_handed: order"
+run preload_none ext
+grep -qx "preload (none)" "$work/preload_none.log" && ok "preload_none: the core is told there is none" || bad "preload_none: no clear"
+run preload_no_setter good
+grep -q "^preload " "$work/preload_no_setter.log" && bad "preload_no_setter: a setter was called" || ok "preload_no_setter: nothing handed, the game opens"
+run preload_bad_version ext_api2
+grep -q "^preload /data" "$work/preload_bad_version.log" && bad "preload_bad_version: handed to a core of another version" || ok "preload_bad_version: not handed"
+run preload_too_long ext
+grep -q "^preload " "$work/preload_too_long.log" && bad "preload_too_long: a long path was handed" || ok "preload_too_long: not handed"
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

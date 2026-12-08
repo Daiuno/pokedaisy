@@ -201,7 +201,44 @@ static void teardown(void) {
     lib = NULL;
 }
 
-bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir, const char *sav) {
+static int preloadStatus = SUSANOO_PRELOAD_NOT_REQUESTED;
+
+int susanoo_preload_status(void) { return preloadStatus; }
+
+/*
+ * The preload hand-over (pk_susanoo.h): only through the core's own extension, and only before retro_load_game. A missing or
+ * unknown extension never fails the open; it is reported by the status.
+ */
+static void handPreload(const char *path) {
+    uint32_t (*version)(void) = (uint32_t (*)(void)) dlsym(lib, "susanoo_libretro_api_version");
+    void (*setPreload)(const char *) = (void (*)(const char *)) dlsym(lib, "susanoo_libretro_set_preload");
+    if (!path) {
+        if (version && setPreload && version() == 1) setPreload(NULL); // clear: only a core that speaks the extension
+        preloadStatus = SUSANOO_PRELOAD_NOT_REQUESTED;
+        return;
+    }
+    if (strlen(path) >= SUSANOO_PRELOAD_PATH_MAX) {
+        say(1, "preload: the path is too long: the game runs without its companion");
+        preloadStatus = SUSANOO_PRELOAD_PATH_TOO_LONG;
+        return;
+    }
+    if (!version || !setPreload) {
+        say(1, "preload: this core exports no preload setter: the game runs without its companion");
+        preloadStatus = SUSANOO_PRELOAD_NO_SETTER;
+        return;
+    }
+    if (version() != 1) {
+        say(1, "preload: the core speaks another preload extension version: the game runs without its companion");
+        preloadStatus = SUSANOO_PRELOAD_BAD_VERSION;
+        return;
+    }
+    setPreload(path);
+    preloadStatus = SUSANOO_PRELOAD_HANDED;
+    say(0, "preload: handed to the core before the game loads");
+}
+
+bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir, const char *sav, const char *preloadPath) {
+    preloadStatus = SUSANOO_PRELOAD_NOT_REQUESTED;
     if (used) {
         say(2, "a game already ran in this process: the Ruby VM is single use, the process must end first");
         return false;
@@ -261,6 +298,8 @@ bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir
     core.set_state(inputState);
     core.init();
     loaded = true;
+
+    handPreload(preloadPath);
 
     struct retro_game_info game = {gamePath, NULL, 0, NULL};
     if (!core.load(&game)) {

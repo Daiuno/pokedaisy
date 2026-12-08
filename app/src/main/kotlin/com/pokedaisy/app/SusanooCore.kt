@@ -10,8 +10,15 @@ object SusanooCore {
         System.loadLibrary("pokedaisy")
     }
 
-    /** Loads the core at [core] and the game at [game] (its Game.ini), with the system and save folders. False if it refuses. */
-    @JvmStatic external fun open(core: String, game: String, system: String, save: String): Boolean
+    /**
+     * Loads the core at [core] and the game at [game] (its Game.ini), with the system and save folders. [preload] is the
+     * app-owned preload's file (SusanooPreload.stage), or null: handed to the core's preload setter before the game loads,
+     * when the core has one ([preloadStatus] says what happened). False if the game doesn't open.
+     */
+    @JvmStatic external fun open(core: String, game: String, system: String, save: String, preload: String?): Boolean
+
+    /** The preload hand-over's status of the last [open] (SUSANOO_PRELOAD_*). */
+    @JvmStatic external fun preloadStatus(): Int
 
     /** The frames due by the clock, then the picture into a [viewW] x [viewH] framebuffer; -1 once the game has closed. */
     @JvmStatic external fun frame(viewW: Int, viewH: Int): Int

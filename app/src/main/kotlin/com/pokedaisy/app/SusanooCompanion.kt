@@ -36,6 +36,13 @@ object SusanooChannel {
     const val PICK_SWITCH = 2
     const val PICK_BACK = 3
 
+    // preload hand-over statuses (SUSANOO_PRELOAD_*)
+    const val PRELOAD_NOT_REQUESTED = 0
+    const val PRELOAD_HANDED = 1
+    const val PRELOAD_NO_SETTER = 2
+    const val PRELOAD_BAD_VERSION = 3
+    const val PRELOAD_PATH_TOO_LONG = 4
+
     // submit results (SUSANOO_SUBMIT_ACCEPTED, SUSANOO_REFUSED_*): the ones the app's own logic names
     const val SUBMIT_ACCEPTED = 0
     const val REFUSED_INCARNATION = -31
@@ -179,18 +186,69 @@ class SusanooPanel {
 }
 
 /**
- * The app's copy of the PokeDaisy companion preload (assets/pc_preload/, built from linux/pc_games, so it's the same file the
- * mkxp-z backend installs). Staged here, not yet passed anywhere: the core's preload setter (the opt-in before the game
- * loads) is not named yet, and nothing is evaluated by the app. [source] reads the text the setter will take.
+ * The app's copy of the PokeDaisy companion preload: built from assets/pc_preload (the file linux/pc_games ships, with the
+ * channel patch), staged into the app's private storage, and handed to the core before the game loads ([SusanooCore.open]).
+ * The app never names a game's file to the core, and never evaluates a script itself.
  */
 object SusanooPreload {
     const val ASSET = "pc_preload/pokedaisy_companion.rb"
+    /** The staged file's name, in [stagingDir]. */
+    const val FILE_NAME = "pokedaisy_companion.rb"
+    /** The most a staged preload may be (the core's own bound is 1 MiB; a script is a few kilobytes). */
+    const val MAX_BYTES = SusanooChannel.MAX_JSON
+
+    /** The app-private folder the copy lives in: never a game's folder, never shared storage. */
+    fun stagingDir(context: android.content.Context): java.io.File = java.io.File(context.filesDir, "susanoo/preload")
 
     /** The preload's text from the app's assets, or null if it isn't there. */
     fun source(context: android.content.Context): String? =
         runCatching { context.assets.open(ASSET).use { String(it.readBytes(), Charsets.UTF_8) } }.getOrNull()
 
+    /** Assets to the staged copy, atomically; the file's path, or null if the copy can't be staged (see [stageText]). */
+    fun stage(context: android.content.Context): java.io.File? =
+        source(context)?.let { stageText(stagingDir(context), it) }
+
+    /**
+     * Writes [text] as dir/[FILE_NAME]: into a temporary file first, then moved over the old copy in one step, so the core never
+     * reads a half-written script. Refused (null, nothing written, the old copy kept) when it's empty, over [MAX_BYTES], or not a
+     * channel preload ([speaksChannel]). Only [dir] is written.
+     */
+    fun stageText(dir: java.io.File, text: String): java.io.File? {
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        if (bytes.isEmpty() || bytes.size > MAX_BYTES || !speaksChannel(text)) return null
+        return try {
+            dir.mkdirs()
+            val tmp = java.io.File(dir, "$FILE_NAME.tmp")
+            tmp.outputStream().use { out ->
+                out.write(bytes)
+                out.fd.sync()
+            }
+            val dst = java.io.File(dir, FILE_NAME)
+            java.nio.file.Files.move(
+                tmp.toPath(), dst.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+            )
+            dst
+        } catch (e: java.io.IOException) {
+            null
+        }
+    }
+
     /** The preload defines the channel side for [SusanooChannel.PROTOCOL] (its CHANNEL_PROTOCOL constant). */
     fun speaksChannel(text: String): Boolean =
         Regex("""(?m)^\s*CHANNEL_PROTOCOL\s*=\s*${SusanooChannel.PROTOCOL}\b""").containsMatchIn(text)
+
+    /** What keeps the companion from running in a game (null when it does): the status of the hand-over, the staged copy, and the channel. */
+    enum class Gap { NO_PRELOAD, NO_SETTER, NO_CHANNEL }
+
+    /**
+     * The gap for one game: [status] is [SusanooCore.preloadStatus], [staged] whether a copy was handed, [protocol] the core's channel
+     * ([SusanooCore.companionProtocol]) once it's loaded. Null when the companion can run.
+     */
+    fun gap(status: Int, staged: Boolean, protocol: Int): Gap? = when {
+        !staged -> Gap.NO_PRELOAD
+        status == SusanooChannel.PRELOAD_HANDED && protocol == SusanooChannel.PROTOCOL -> null
+        status == SusanooChannel.PRELOAD_HANDED -> Gap.NO_CHANNEL
+        else -> Gap.NO_SETTER
+    }
 }

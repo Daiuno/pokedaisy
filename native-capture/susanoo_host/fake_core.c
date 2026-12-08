@@ -217,3 +217,16 @@ int32_t susanoo_companion_submit(const SusanooCompanionPick *pick) {
     return 0;
 }
 #endif
+
+/*
+ * TEST DOUBLE for the core's preload extension (susanoo_libretro_api_version / susanoo_libretro_set_preload, the final
+ * names). Built with -DFAKE_LIBRETRO_EXT; FAKE_LIBRETRO_API sets the version it reports (default 1). Its setter writes the
+ * path to the log, so the test can check it arrives before retro_load_game.
+ */
+#ifdef FAKE_LIBRETRO_EXT
+#ifndef FAKE_LIBRETRO_API
+#define FAKE_LIBRETRO_API 1
+#endif
+uint32_t susanoo_libretro_api_version(void) { return FAKE_LIBRETRO_API; }
+void susanoo_libretro_set_preload(const char *path) { note("preload %s", path ? path : "(none)"); }
+#endif

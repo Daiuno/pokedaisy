@@ -112,6 +112,8 @@ class SusanooGameActivity : ComponentActivity() {
     private val gameAspect = 4f / 3f
 
     // ---- the companion ----
+    /** The app's staged preload (SusanooPreload.stage), handed to the core when the game opens; null if none could be staged. */
+    private var preloadFile: File? = null
     private var ini: File? = null
     /** The game's companion parser ([PcCompanion]), made when the game starts (the art cache, the town map). */
     private var companion: PcCompanion? = null
@@ -187,7 +189,10 @@ class SusanooGameActivity : ComponentActivity() {
         thread(name = "susanoo-prepare") {
             saves.mkdirs()
             val backedUp = SusanooSaves.backup(saves, SusanooSaves.backupsOf(base, key), SusanooSaves.stampNow())
+            // The app's own copy of the companion preload, staged in private storage (a failure is a game without its companion).
+            val preload = SusanooPreload.stage(this)
             runOnUiThread {
+                preloadFile = preload
                 if (!backedUp) setNotice(tr("COULDN'T BACK UP THE SAVES: the game stays closed"))
                 else startGame(root, core, ini, system, saves)
             }
@@ -216,13 +221,16 @@ class SusanooGameActivity : ComponentActivity() {
                     runOnUiThread { finish() }
                     return
                 }
-                val ok = SusanooCore.open(core.path, ini.path, system.path, saves.path)
+                val preload = preloadFile
+                val ok = SusanooCore.open(core.path, ini.path, system.path, saves.path, preload?.path)
                 started = ok
+                // What keeps the companion from running (null when it can): logged and said, and the game goes on without it.
+                val gap = if (ok) SusanooPreload.gap(SusanooCore.preloadStatus(), preload != null, SusanooCore.companionProtocol()) else null
                 runOnUiThread {
                     if (ok) {
                         notice = null
                         startAudio(SusanooCore.sampleRate())
-                        startCompanionFeed()
+                        if (gap == null) startCompanionFeed() else companionGapNotice(gap)
                     } else notice = tr("THE GAME DIDN'T START")
                 }
             }
@@ -266,10 +274,20 @@ class SusanooGameActivity : ComponentActivity() {
      * from one read), parsed here, then shown on the UI thread together with its context ([SusanooPanel.show]), so a pick
      * always names the snapshot on screen. Without the channel (the core has none) there's no companion data.
      */
+    private fun companionGapNotice(gap: SusanooPreload.Gap) {
+        val text = when (gap) {
+            SusanooPreload.Gap.NO_PRELOAD -> tr("THE COMPANION PRELOAD ISN'T IN THIS BUILD: the game runs without it")
+            SusanooPreload.Gap.NO_SETTER -> tr("THIS CORE HAS NO COMPANION: the game runs without it")
+            SusanooPreload.Gap.NO_CHANNEL -> tr("THE GAME HAS NO COMPANION CHANNEL")
+        }
+        Log.w(TAG, "companion: $gap (preload status ${SusanooCore.preloadStatus()})")
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    }
+
     private fun startCompanionFeed() {
         val f = feed ?: return
         if (!f.usable()) {
-            Toast.makeText(this, tr("THE GAME HAS NO COMPANION CHANNEL"), Toast.LENGTH_LONG).show()
+            companionGapNotice(SusanooPreload.Gap.NO_CHANNEL)
             return
         }
         thread(name = "susanoo-companion", isDaemon = true) {
