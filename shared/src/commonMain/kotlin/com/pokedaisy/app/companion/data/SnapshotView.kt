@@ -1,10 +1,13 @@
 package com.pokedaisy.app.companion.data
 
+import androidx.compose.runtime.Immutable
 import com.pokedaisy.app.companion.i18n.tr
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
+@Immutable
 data class MoveVsFoe(val vsName: String, val label: String, val pct: Int)
+@Immutable
 data class MoveView(val name: String, val type: String, val pp: Int, val power: Int, val vs: List<MoveVsFoe> = emptyList(), val id: Int = 0, val maxPp: Int = 0)
 
 /**
@@ -13,6 +16,7 @@ data class MoveView(val name: String, val type: String, val pp: Int, val power: 
  * can show a party member's moveset and matchups without a separate type.
  * Mirrors battleMonView in tools/telemetry-viewer/web.go.
  */
+@Immutable
 data class MonView(
     val species: Int,
     val name: String,
@@ -96,6 +100,7 @@ val MonView.eggHatchName: String? get() =
     else speciesName(species)
 
 /** [total] EXP; this level starts at [levelStart], the next at [nextLevel] (== levelStart at Lv100). */
+@Immutable
 data class ExpProgress(val total: Long, val levelStart: Long, val nextLevel: Long) {
     val toNext: Long get() = (nextLevel - total).coerceAtLeast(0)
     val fraction: Float get() =
@@ -177,6 +182,7 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
     return ExpProgress(exp, start, next)
 }
 
+@Immutable
 data class ItemView(
     val itemId: Int,
     val name: String,
@@ -186,6 +192,7 @@ data class ItemView(
     val description: String = "",
 )
 
+@Immutable
 data class LocationView(
     val mapSecName: String,
     val regionMapAsset: String?, // e.g. "kanto" -> regionmap/kanto.png (RomArt)
@@ -202,6 +209,7 @@ data class LocationView(
  * by yet, only the ROM's names. [doubt]: once a party read, it didn't hold - the player picks again
  * or keeps it ([suggest]: the game it reads as instead, if one is sure).
  */
+@Immutable
 data class BestEffortView(
     val title: String, val full: Boolean, val off: Set<BestEffort.Part>, val fresh: Boolean,
     val report: BestEffortReport? = null,
@@ -221,6 +229,7 @@ data class GameOption(val id: String, val title: String, val likely: Boolean, va
  * chosen by itself ([miss]: no party yet / none reads). [declined]: the player said NONE OF THESE -
  * NOT SUPPORTED stays, with a button back here.
  */
+@Immutable
 data class GamePickerView(
     val options: List<GameOption>,
     val current: String? = null,
@@ -229,6 +238,7 @@ data class GamePickerView(
 )
 
 /** The game kit a game is read with: shown on PLAYS AS and in INFO, under its author's name, never the app's. */
+@Immutable
 data class KitView(val id: String, val name: String, val author: String, val official: Boolean)
 
 data class SnapshotView(
@@ -342,6 +352,7 @@ data class SnapshotView(
 
 /** A trainer's facts where the game's own card isn't drawn: [name] as the game shows it, the play time, the badges
  * (bit i = badge i + 1; null = the game has none) and the Pokédex's counts (null = not read). */
+@Immutable
 data class TrainerGlance(
     val name: String, val trainerId: Int, val hours: Int, val minutes: Int, val badges: Int?,
     val dexCaught: Int? = null, val dexSeen: Int? = null,
@@ -485,9 +496,11 @@ fun partyMonView(m: Mon): MonView {
 }
 
 /** The PC's boxes as the BOXES tab shows them. */
+@Immutable
 data class BoxesView(val currentBox: Int, val boxes: List<BoxView>)
 
 /** One box: its name (and the game's bytes for it), wallpaper and 30 slots (null = empty). */
+@Immutable
 data class BoxView(val name: String, val wallpaper: Int, val mons: List<MonView?>) {
     val count: Int get() = mons.count { it != null }
 }
@@ -499,10 +512,36 @@ const val DEX_IN_PARTY = 0
  * holding one. Null where the boxes aren't read, since a Pokémon missing from the party could be in them. Eggs don't
  * count: the entry isn't caught yet. [boxSpecies] stands in for [boxes] where only the species are read. */
 fun dexHoldings(party: List<MonView>, boxes: BoxesView?, boxSpecies: List<List<Int>>? = null): Map<Int, Int>? {
-    val perBox = boxes?.boxes?.map { box -> box.mons.mapNotNull { m -> m?.takeIf { !it.isEgg }?.species } } ?: boxSpecies ?: return null
+    if (boxes == null && boxSpecies == null) return null
     val out = HashMap<Int, Int>()
-    perBox.forEachIndexed { i, box -> box.forEach { out.getOrPut(it) { i + 1 } } }
-    party.forEach { if (!it.isEgg) out[it.species] = DEX_IN_PARTY }
+    if (boxes != null) {
+        val boxList = boxes.boxes
+        for (i in boxList.indices) {
+            val boxNum = i + 1
+            val mons = boxList[i].mons
+            for (j in mons.indices) {
+                val m = mons[j]
+                if (m != null && !m.isEgg && !out.containsKey(m.species)) {
+                    out[m.species] = boxNum
+                }
+            }
+        }
+    } else if (boxSpecies != null) {
+        for (i in boxSpecies.indices) {
+            val boxNum = i + 1
+            val spList = boxSpecies[i]
+            for (j in spList.indices) {
+                val sp = spList[j]
+                if (!out.containsKey(sp)) {
+                    out[sp] = boxNum
+                }
+            }
+        }
+    }
+    for (i in party.indices) {
+        val m = party[i]
+        if (!m.isEgg) out[m.species] = DEX_IN_PARTY
+    }
     return out
 }
 

@@ -16,6 +16,19 @@ interface MemoryReader {
         bytes.copyInto(dst, 0, 0, dst.size)
         true
     }.getOrDefault(false)
+
+    /** Reads [len] bytes at [addr] into [dst] starting at [dstOff] without allocating when supported. */
+    fun readInto(addr: Long, dst: ByteArray, dstOff: Int, len: Int): Boolean {
+        if (dstOff < 0 || len < 0 || dstOff > dst.size - len) return false
+        if (len == 0) return true
+        if (dstOff == 0 && len == dst.size) return readInto(addr, dst)
+        return runCatching {
+            val bytes = readCoreMemory(addr, len)
+            if (bytes.size < len) return false
+            bytes.copyInto(dst, dstOff, 0, len)
+            true
+        }.getOrDefault(false)
+    }
 }
 
 /**
@@ -30,6 +43,16 @@ object InProcessReader : MemoryReader {
     }
 
     override fun readInto(addr: Long, dst: ByteArray): Boolean = EmulatorCore.current.readInto(addr, dst)
+
+    override fun readInto(addr: Long, dst: ByteArray, dstOff: Int, len: Int): Boolean {
+        if (dstOff < 0 || len < 0 || dstOff > dst.size - len) return false
+        if (len == 0) return true
+        if (dstOff == 0 && len == dst.size) return EmulatorCore.current.readInto(addr, dst)
+        val bytes = EmulatorCore.current.readBytes(addr, len) ?: return false
+        if (bytes.size < len) return false
+        bytes.copyInto(dst, dstOff, 0, len)
+        return true
+    }
 }
 
 /**
@@ -49,15 +72,19 @@ class RamSnapshot private constructor(private val regions: List<Pair<Long, ByteA
         return InProcessReader.readCoreMemory(addr, size)
     }
 
-    override fun readInto(addr: Long, dst: ByteArray): Boolean {
+    override fun readInto(addr: Long, dst: ByteArray): Boolean = readInto(addr, dst, 0, dst.size)
+
+    override fun readInto(addr: Long, dst: ByteArray, dstOff: Int, len: Int): Boolean {
+        if (dstOff < 0 || len < 0 || dstOff > dst.size - len) return false
+        if (len == 0) return true
         for ((base, bytes) in regions) {
             val off = addr - base
-            if (off >= 0 && off + dst.size <= bytes.size) {
-                bytes.copyInto(dst, 0, off.toInt(), off.toInt() + dst.size)
+            if (off >= 0 && off <= bytes.size.toLong() - len.toLong()) {
+                bytes.copyInto(dst, dstOff, off.toInt(), off.toInt() + len)
                 return true
             }
         }
-        return InProcessReader.readInto(addr, dst)
+        return InProcessReader.readInto(addr, dst, dstOff, len)
     }
 
     class Buffers(val nds: Boolean) {
