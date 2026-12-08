@@ -170,8 +170,11 @@ with the real core on a copy of a real save.
 
 The save feature of a Susanoo game is the game's own saves, kept on the host (`SusanooGameSaves`, `SusanooSavesHost`):
 
-- **The list.** SAVES shows the game's save files as they are now (`pc/susanoo/saves/s-<key>/`, recursive, newest first, with
-  their times) and its backups (`pc/susanoo/backups/s-<key>/<stamp>/`, each one restorable whole). It is in the running game's
+- **The list.** SAVES shows the game's save files at the top of its save folder (`pc/susanoo/saves/s-<key>/`: its slots, such as
+  `File A.rxdata`, newest first, with their times) and the host's backups (`pc/susanoo/backups/s-<key>/<stamp>/`, each one
+  restorable whole). The game's own subfolders are its data, not slots: its own backups in `backups/` are never listed one by
+  one. A single-slot restore leaves them alone; the host's pre-restore backup and a full backup restore keep them whole (a full
+  restore makes the saves equal to the backup, the subfolder included, and removes only what its pre-restore backup kept). It is in the running game's
   SETTINGS (the HOME page's line above CLOSE GAME) and in the library's PC game menu (where the Susanoo backend can run the
   game). The picker is the shared option list; the confirmation is the shared LOAD SAVE dialog, which says the current saves
   are kept in the backups folder.

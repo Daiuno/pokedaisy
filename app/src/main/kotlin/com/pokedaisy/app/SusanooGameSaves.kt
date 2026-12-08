@@ -46,8 +46,18 @@ object SusanooGameSaves {
         return name !in ENGINE_FILES && !name.startsWith("susanoo-") && !name.startsWith(".")
     }
 
-    /** The game's save files as they are now, newest first. */
-    fun currentSaves(saves: File): List<SaveFile> = gameFiles(saves)
+    /**
+     * The save files the list offers as NOW: the game's save files at the top of its save folder (its slots: `File A.rxdata` ...),
+     * newest first. Subfolders are the game's own data, not slots: the game keeps its own backups in `backups/`, and those are
+     * never listed one by one (they are kept whole by the host's backups and restores, see [gameFiles]).
+     */
+    fun currentSaves(saves: File): List<SaveFile> {
+        if (!saves.isDirectory) return emptyList()
+        return saves.listFiles().orEmpty()
+            .filter { it.isFile && isGameSave(it.name) }
+            .map { SaveFile(it.name, it, it.length(), it.lastModified()) }
+            .sortedByDescending { it.modified }
+    }
 
     /** The backups, newest first (their folders are named by the stamp, so the names sort by time). */
     fun backups(backups: File): List<Backup> =
@@ -55,7 +65,10 @@ object SusanooGameSaves {
             .sortedByDescending { it.name }
             .map { Backup(it.name, it, gameFiles(it)) }
 
-    /** The game saves under [root] (recursive, files only), newest first. */
+    /**
+     * The game saves under [root], at any depth (the game's own subfolders included), newest first. Used where the whole of a
+     * folder counts: a backup's contents, what the host's backup keeps, what a backup restore makes equal, and the match check.
+     */
     fun gameFiles(root: File): List<SaveFile> {
         if (!root.isDirectory) return emptyList()
         return root.walkTopDown()

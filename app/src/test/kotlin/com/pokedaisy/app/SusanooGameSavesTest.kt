@@ -26,14 +26,15 @@ class SusanooGameSavesTest {
         return Triple(File(base, "saves/s-1"), File(base, "backups/s-1"), File(tmp.root, "game/Game.ini"))
     }
 
-    @Test fun currentSavesAreListedRecursivelyWithTheirTimes() {
+    @Test fun currentSavesAreTheTopLevelFilesWithTheirTimes() {
         val (saves, _, _) = layout()
         saves.write("Save1.rxdata", "one").setLastModified(1_000)
         saves.write("sub/Game_2.rxdata", "two").setLastModified(3_000)
         saves.write(".hidden.tmp", "x")
         val list = SusanooGameSaves.currentSaves(saves)
-        assertEquals(listOf("sub/Game_2.rxdata", "Save1.rxdata"), list.map { it.rel }) // newest first, dot-files left out
-        assertEquals(3_000L, list[0].modified)
+        // the subfolder is the game's own data, not a slot: not listed one by one
+        assertEquals(listOf("Save1.rxdata"), list.map { it.rel })
+        assertEquals(1_000L, list[0].modified)
         assertEquals(3L, list[0].size)
     }
 
