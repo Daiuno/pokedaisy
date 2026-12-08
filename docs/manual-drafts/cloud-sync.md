@@ -20,7 +20,8 @@ stored.
 
 ## Signing in
 
-On the top screen open Settings, then `CLOUD SYNC`. There are two ways in:
+In the game list open `CLOUD`, between `TOOLS` and `SETTINGS` on the side bar (along the bottom on a phone held upright).
+There are two ways in:
 
 - `SIGN IN WITH GOOGLE` opens Android's account picker. One tap and you're in.
 - `USE A CODE` shows a QR code and a short code. Scan it with your phone, or open pokedaisy.com/link there, and sign in.
@@ -122,7 +123,7 @@ in the cloud for you to download, and new ones wait on your devices until you mo
 The saves on your devices always stay.
 
 You can also see your saves on the web at pokedaisy.com/cloud: download one, restore an older one, or upload a save file
-from another emulator. For FireRed, LeafGreen, Ruby, Sapphire, Emerald and the DS games (Diamond, Pearl, Platinum, HeartGold, SoulSilver,
+from another emulator. For Red, Blue, Yellow, Gold, Silver, Crystal, FireRed, LeafGreen, Ruby, Sapphire, Emerald and the DS games (Diamond, Pearl, Platinum, HeartGold, SoulSilver,
 Black, White, Black 2 and White 2) it also shows what's in the save: your trainer
 card, your party (tap one for its stats, moves and where you met it), every PC box, your bag and your Pokédex. `Showing`
 switches to an older save, and `Open a save file` reads one from your computer without sending it anywhere.
@@ -136,7 +137,8 @@ a move's type and Hidden Power show only where the hack keeps them the way the o
 `Edit` changes a FireRed, LeafGreen, Ruby, Sapphire or Emerald save right there, and a ROM hack's from that list: your
 money and coins, how many of an item you carry, and a Pokémon's IVs, EVs and nickname. Only what the game itself could
 hold is allowed (a hack's own limits, like its bigger stacks), and eggs and key items
-stay as they are. `Save to cloud` makes your changes the newest save, which your devices get the next time they sync; the
+stay as they are. A Red, Blue, Yellow, Gold, Silver or Crystal save gets `Edit` too: money, coins, items, and a Pokémon's
+nickname, DVs (0 to 15) and stat experience, its stats worked out again as the game would. `Save to cloud` makes your changes the newest save, which your devices get the next time they sync; the
 save it replaces stays in its history, so you can always go back. `Download file` gives you the changed save instead. Each
 Pokémon shows with its own picture once the app has synced that game: the pictures come from your own copy of the game.
 
@@ -221,7 +223,8 @@ map has a button for each.
 
 ## Watching a game live
 
-While you play, the game's card on the web says `Live` and its page gets a `Live` tab: where you are, on the game's own
+While you play, the game's card on the web says `Live`, it moves to the top of your games, a `Live` link to it shows on the
+side bar, and its page gets a `Live` tab: where you are, on the game's own
 region map when it has one (tap the map to open the `Map` tab), your party as cards with HP, experience, moves and what
 each one holds as they change, and in a battle the Pokémon you face with the move your coach would pick against it. It catches up within
 a few seconds of the game, and once you close the game it shows how you left it. Only your account sees it. `LIVE VIEW` on
@@ -248,6 +251,14 @@ starts again. Sign-ins and keys never go, and each device keeps its own cloud se
 `MOBILE DATA`). It's the same file as `SETTINGS FILE`, without the file to carry around.
 On a new device both buttons are on the first sync page too, so you can take your settings before deciding about your
 saves.
+
+## Trading between your own saves
+
+`Trade` on the web's side bar swaps Pokémon between two of your own saves: pick two games, then a Pokémon from each one's PC.
+The games' own rules apply, so what wouldn't trade over a link cable won't here either, and a Pokémon that evolves by trading
+evolves as it arrives. Pick only one Pokémon that evolves in the other game and `Trade and back` sends it over and brings it
+home evolved. Both saves change together or neither does, and your devices get them the next time they sync. Close both games
+on your devices and let them sync first: a game that's open somewhere can't trade.
 
 ## Friends
 

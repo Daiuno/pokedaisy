@@ -4785,6 +4785,11 @@ fun main(args: Array<String>) {
         },
         // CLOUD SYNC (hidden): signed out, the code page, then signed in over an in-memory cloud (FakeCloud.preview, no network).
         Shot("settings-cloud", tw, th, td, activity { cloudSettings(signedIn = false) }) { openCloud() },
+        // The library's CLOUD tab (the rail's CLOUD lit, CLOUD SYNC's pages beside it).
+        Shot("settings-cloud-tab", tw, th, td, activity {
+            com.pokedaisy.app.companion.ui.LibrarySection.cloudShown = true
+            cloudSettings(signedIn = true).apply { intent.putExtra(SettingsActivity.EXTRA_TAB, true).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_CLOUD) }
+        }),
         Shot("settings-cloud-code", tw, th, td, activity { cloudSettings(signedIn = false) }) {
             openCloud()
             runOnIdle {

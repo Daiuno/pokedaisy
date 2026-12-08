@@ -168,7 +168,7 @@ class LibraryActivity : ComponentActivity() {
         settings = { page ->
             if (page == "HELP") startActivity(Intent(this, SettingsActivity::class.java)
                 .putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_HELP))
-            else launchSettings()
+            else launchSettings(cloud = page == "CLOUD")
         }, changed = { change ->
             // A LIBRARY VIEW picked: the launcher gives way to an immersive one, and comes back for LIST / GRID.
             if (change == com.pokedaisy.app.companion.LibraryCoordinator.Change.GRID) syncLauncher()
@@ -662,6 +662,8 @@ class LibraryActivity : ComponentActivity() {
         super.onResume()
         isResumed = true
         libraryPreferences.reload()
+        // The rail's CLOUD, where the cloud is (the flag, the build's keys).
+        com.pokedaisy.app.companion.ui.LibrarySection.cloudShown = com.pokedaisy.app.cloud.Cloud.available(this)
         // Brought back on the bottom screen (its icon tapped there while open): over to the top one again.
         if (Screens.reopenOnMainDisplay(this)) return
         com.pokedaisy.app.companion.ui.OptionColors.inGame = false
@@ -2422,7 +2424,7 @@ class LibraryActivity : ComponentActivity() {
         // On the GAMES / TOOLS / SETTINGS rail (a bar on a tall screen): along it, A opens the place, RIGHT (UP: the bar)
         // or B back to what's open.
         if (launcher.navCursor >= 0) {
-            val last = com.pokedaisy.app.companion.ui.LibrarySection.entries.lastIndex
+            val last = com.pokedaisy.app.companion.ui.LibrarySection.shown.lastIndex
             val back = if (vertical) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_UP
             when {
                 code == (if (vertical) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_LEFT) ->
@@ -2430,7 +2432,7 @@ class LibraryActivity : ComponentActivity() {
                 code == (if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT) ->
                     if (down) launcher.navCursor = (launcher.navCursor + 1).coerceAtMost(last)
                 code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ->
-                    if (first) launcherPick(com.pokedaisy.app.companion.ui.LibrarySection.entries[launcher.navCursor])
+                    if (first) launcherPick(com.pokedaisy.app.companion.ui.LibrarySection.shown[launcher.navCursor])
                 code == back || code == KeyEvent.KEYCODE_BUTTON_B -> if (first) launcher.navCursor = -1
                 code == KeyEvent.KEYCODE_BUTTON_Y -> if (first) openSettings()
                 code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_UP ||
@@ -2579,9 +2581,11 @@ class LibraryActivity : ComponentActivity() {
     /** SETTINGS as the library's third tab: the rail / bar stays, no slide between them (SettingsActivity.EXTRA_TAB). */
     private fun openSettings() = library.selectSection(com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS)
 
-    private fun launchSettings() {
+    /** [cloud]: the rail's CLOUD, CLOUD SYNC's pages in the same tab (SettingsActivity.SCREEN_CLOUD). */
+    private fun launchSettings(cloud: Boolean = false) {
         settingsTab.launch(
             Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TAB, true)
+                .apply { if (cloud) putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_CLOUD) }
                 .putExtra(SettingsActivity.EXTRA_TOOLS_NEW, libraryTools().any { it.newBadge != null }),
             androidx.core.app.ActivityOptionsCompat.makeCustomAnimation(this, 0, 0),
         )
@@ -2697,7 +2701,7 @@ class LibraryActivity : ComponentActivity() {
         val tools = remember(revision) { libraryTools() }
         val toolsNew = tools.any { it.newBadge != null }
         val section = if (toolsOpen) com.pokedaisy.app.companion.ui.LibrarySection.TOOLS else com.pokedaisy.app.companion.ui.LibrarySection.GAMES
-        val railCursor = com.pokedaisy.app.companion.ui.LibrarySection.entries.getOrNull(launcher.navCursor)
+        val railCursor = com.pokedaisy.app.companion.ui.LibrarySection.shown.getOrNull(launcher.navCursor)
         SideEffect { launcherTools = tools }
         // The launcher's keys move its own cursors: none of its pieces take Compose focus (one marker at a time).
         androidx.compose.runtime.CompositionLocalProvider(com.pokedaisy.app.companion.ui.LocalKeyDriven provides true) {

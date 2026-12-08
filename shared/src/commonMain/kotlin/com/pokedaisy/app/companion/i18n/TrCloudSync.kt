@@ -7,6 +7,8 @@ package com.pokedaisy.app.companion.i18n
  */
 internal val trCloudSync: Map<String, Tr> = mapOf(
     // The row and the page titles.
+    // The library's rail / bar: CLOUD SYNC's place.
+    "CLOUD" to Tr(ja = "クラウド", fr = "CLOUD", de = "CLOUD", it = "CLOUD", es = "NUBE", br = "NUVEM", pt = "NUVEM", ko = "클라우드", zh = "云端"),
     "CLOUD SYNC" to Tr(ja = "クラウドどうき", fr = "SYNCHRO CLOUD", de = "CLOUD-SYNC", it = "SYNC CLOUD", es = "SINCRO EN LA NUBE", br = "SINCRONIA NA NUVEM", pt = "SINCRONIZAÇÃO NA NUVEM", ko = "클라우드 동기화"),
     "CLOUD SAVES" to Tr(ja = "クラウドの セーブ", fr = "SAUVEGARDES CLOUD", de = "CLOUDSPIELSTÄNDE", it = "SALVATAGGI CLOUD", es = "PARTIDAS EN LA NUBE", br = "SAVES NA NUVEM", pt = "GRAVAÇÕES NA NUVEM", ko = "클라우드 세이브"),
     "DEVICES" to Tr(ja = "デバイス", fr = "APPAREILS", de = "GERÄTE", it = "DISPOSITIVI", es = "DISPOSITIVOS", br = "DISPOSITIVOS", pt = "DISPOSITIVOS", ko = "기기"),

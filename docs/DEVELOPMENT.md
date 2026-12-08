@@ -5612,7 +5612,8 @@ ROM slots once; the rules have no ROM path now and `cloudDaily` deletes whatever
   Credential Manager's ID token -> `accounts:signInWithIdp` -> `registerDevice` -> `signInWithCustomToken`; a code =
   `startLink` here, approved on pokedaisy.com/link or another device's ADD A DEVICE, `pollLink` with a secret only this
   device has. The refresh token is in `CloudTokenStore` (AES-GCM, Android Keystore key).
-- Screens: `CloudSettingsPages` (Settings > ONLINE > CLOUD SYNC), `CloudWindows` (the conflict / older-save / checking
+- Screens: `CloudSettingsPages` (the library's CLOUD tab, `LibrarySection.CLOUD`: SettingsActivity on `SCREEN_CLOUD` with `EXTRA_TAB`,
+  shown while `Cloud.available`, `LibrarySection.cloudShown`; Settings' own CLOUD SYNC row only outside that tab), `CloudWindows` (the conflict / older-save / checking
   windows over the game), the library's CONFLICT / NOT SYNCED tags. ui-preview: `gradle render -Ponly=cloud`.
 - RetroAchievements beside the save (`CloudAchievements.kt`, 2026-12-05; the cloud repo's docs/plans/cloud-achievements.md):
   `RaSnapshot.of` takes what rcheevos holds for the running game (`EmulatorEngine.achievementsAtStop`, kept just before

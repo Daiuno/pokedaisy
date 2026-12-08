@@ -761,7 +761,8 @@ fun <T> LibraryScreen(
             overlays = overlays,
         ) {
             when (state.section) {
-                LibrarySection.SETTINGS -> settings()
+                // CLOUD without a native host (iOS has no cloud yet): Settings' page stands in.
+                LibrarySection.SETTINGS, LibrarySection.CLOUD -> settings()
                 LibrarySection.TOOLS -> ToolsPage(state.tools, m, small,
                     PaddingValues(start = margin, end = margin, bottom = margin), Modifier.weight(1f))
                 LibrarySection.GAMES -> {

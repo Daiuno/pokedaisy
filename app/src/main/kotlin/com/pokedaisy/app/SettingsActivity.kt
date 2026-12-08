@@ -276,6 +276,9 @@ class SettingsActivity : ComponentActivity() {
     /** Opened as the library's SETTINGS tab ([EXTRA_TAB]): the library's rail / bar beside the pages and its POKéDAISY
      * header over HOME, the library's GAMES / TOOLS handed back to it ([EXTRA_SECTION]). */
     private var tab = false
+    /** CLOUD SYNC's first page as the library's CLOUD tab: the docked header, no back arrow (the rail is the way out). */
+    private val cloudTabHome get() = tab && screen == Screen.CLOUD && cloud.page == CloudSettingsPages.Page.HOME && com.pokedaisy.app.companion.ui.LibrarySection.cloudShown
+
     /** The library's TOOLS carry a NEW tool (its rail's dot). */
     private var toolsNew = false
     /** The library's own text step (CompactTextOnSmallWindows'), for the rail and header: the pages here are a step smaller. */
@@ -299,6 +302,8 @@ class SettingsActivity : ComponentActivity() {
         intent?.getStringExtra(EXTRA_CLOUD_GAME)?.let { path -> cloudOnly = true; screen = Screen.CLOUD; cloud.openGame(File(path)) }
         when (intent?.getStringExtra(EXTRA_SCREEN)) {
             SCREEN_HELP -> { helpOnly = true; screen = Screen.HELP }
+            // The library's CLOUD tab: CLOUD SYNC's pages beside the rail, CLOUD lit.
+            SCREEN_CLOUD -> if (com.pokedaisy.app.cloud.Cloud.available(this)) { com.pokedaisy.app.cloud.Cloud.init(this); screen = Screen.CLOUD; cloud.page = CloudSettingsPages.Page.HOME }
             SCREEN_ROMS_FOLDERS -> { romsFoldersOnly = true; screen = Screen.ROMS_FOLDERS }
             SCREEN_MY_LOOK -> { myLookOnly = true; screen = Screen.MY_LOOK }
             SCREEN_GAME_KITS -> if (FeatureFlags.gameKits(this)) {
@@ -387,7 +392,7 @@ class SettingsActivity : ComponentActivity() {
             @androidx.compose.runtime.Composable
             fun menuBar(vertical: Boolean, far: Boolean) = LibraryLook { nm, ns ->
                 com.pokedaisy.app.companion.ui.LibraryNav(
-                    com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS, vertical = vertical, nm, ns, toolsBadge = toolsNew,
+                    if (screen == Screen.CLOUD) com.pokedaisy.app.companion.ui.LibrarySection.CLOUD else com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS, vertical = vertical, nm, ns, toolsBadge = toolsNew,
                     top = if (vertical) com.pokedaisy.app.companion.ui.libraryMargin else 0.dp, far = far, onPick = ::pickSection,
                 )
             }
@@ -396,9 +401,10 @@ class SettingsActivity : ComponentActivity() {
             Column(Modifier.weight(1f).fillMaxHeight()) {
             // The header along the screen's top edge and HOME's footer along its bottom, both full width (the library's
             // and TOOLS' look); the page between them keeps its margins.
-                if (tab && screen == Screen.HOME) {
+                if (tab && (screen == Screen.HOME || cloudTabHome)) {
                     LibraryLook { nm, _ ->
-                        com.pokedaisy.app.companion.ui.AppPageTitle(tk("SETTINGS"), nm, home = true, onHelp = { screen = Screen.HELP }, docked = true)
+                        if (cloudTabHome) com.pokedaisy.app.companion.ui.AppPageTitle(cloud.title(), nm, docked = true)
+                        else com.pokedaisy.app.companion.ui.AppPageTitle(tk("SETTINGS"), nm, home = true, onHelp = { screen = Screen.HELP }, docked = true)
                     }
                     if (place == MenuBarPlace.TOP) menuBar(vertical = false, far = true)
                 } else {
@@ -696,11 +702,15 @@ class SettingsActivity : ComponentActivity() {
     /** The tab's rail / bar: GAMES and TOOLS are the library's; SETTINGS again goes back to HOME. */
     private fun pickSection(section: com.pokedaisy.app.companion.ui.LibrarySection) {
         capture.cancel()
-        if (section == com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS) {
-            cheatRemoveMode = false
-            overlayRemoveMode = false
-            screen = Screen.HOME
-        } else finishTab(section)
+        when (section) {
+            com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS -> {
+                cheatRemoveMode = false
+                overlayRemoveMode = false
+                screen = Screen.HOME
+            }
+            com.pokedaisy.app.companion.ui.LibrarySection.CLOUD -> { com.pokedaisy.app.cloud.Cloud.init(this); cloud.page = CloudSettingsPages.Page.HOME; screen = Screen.CLOUD }
+            else -> finishTab(section)
+        }
     }
 
     /** Back to the library on [section], with no slide: the rail / bar stays put, only the page beside it changes. */
@@ -722,6 +732,8 @@ class SettingsActivity : ComponentActivity() {
             screen == Screen.COOP_PAIR || screen == Screen.COOP_JOIN -> { coop.leave(); screen = Screen.HOME }
             screen == Screen.CLOUD && cloud.back() -> {}
             screen == Screen.CLOUD && cloudOnly -> finish()
+            // The CLOUD tab's first page: back to the library's games, as from Settings' HOME.
+            screen == Screen.CLOUD && tab && com.pokedaisy.app.companion.ui.LibrarySection.cloudShown -> finishTab(com.pokedaisy.app.companion.ui.LibrarySection.GAMES)
             // WHAT'S SENT's text goes back to the report's page.
             screen == Screen.BUG_REPORT && bugReportUi.preview != null -> bugReportUi.preview = null
             screen == Screen.HOME && tab -> finishTab(com.pokedaisy.app.companion.ui.LibrarySection.GAMES)
@@ -1296,7 +1308,8 @@ class SettingsActivity : ComponentActivity() {
                 labelIcon = { GoldTrophy() }, opensPage = true,
             ) { screen = Screen.ACHIEVEMENTS },
             *coopRows().toTypedArray(),
-            *cloud.homeRows { screen = Screen.CLOUD }.toTypedArray(),
+            // CLOUD SYNC is the library's own tab (the rail's CLOUD) when this is that tab's Settings.
+            *(if (tab && com.pokedaisy.app.companion.ui.LibrarySection.cloudShown) emptyList() else cloud.homeRows { screen = Screen.CLOUD }).toTypedArray(),
             // Which map the companion's MAP and the HUD's minimap start on (AreaMapChoice.mode; regrouped under COMPANION).
             com.pokedaisy.app.companion.ui.mapOpensOnRow {
                 val modes = com.pokedaisy.app.companion.ui.MapOpensOn.entries
@@ -2782,6 +2795,8 @@ class SettingsActivity : ComponentActivity() {
         const val EXTRA_SECTION = "section"
         /** [EXTRA_SCREEN]: FOLDERS > ROMS FOLDERS alone (the library's + > MANAGE ROMS FOLDERS). */
         const val SCREEN_ROMS_FOLDERS = "ROMS_FOLDERS"
+        /** [EXTRA_SCREEN] with [EXTRA_TAB]: the library's CLOUD tab (CLOUD SYNC's pages, the rail's CLOUD lit). */
+        const val SCREEN_CLOUD = "CLOUD"
         /** MY LOOK alone (CUSTOMIZE's ADD A PICTURE), BACK closing it. */
         const val SCREEN_MY_LOOK = "MY_LOOK"
         /** [EXTRA_SCREEN]: GAME KITS alone, adding one (the library's + > ADD A GAME KIT). */
