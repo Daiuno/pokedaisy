@@ -42,7 +42,10 @@ import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.SnapshotView
 import com.pokedaisy.app.companion.data.activeGame
 import com.pokedaisy.app.companion.i18n.tr
+import com.pokedaisy.app.companion.BattleStyle
+import com.pokedaisy.app.companion.battleButtonsWanted
 import com.pokedaisy.app.companion.ui.AppBackdrop
+import com.pokedaisy.app.companion.ui.BattleButtons
 import com.pokedaisy.app.companion.ui.CompanionBack
 import com.pokedaisy.app.companion.ui.CompanionKeys
 import com.pokedaisy.app.companion.ui.CompanionScreen
@@ -55,6 +58,7 @@ import com.pokedaisy.app.companion.ui.OwnItemNames
 import com.pokedaisy.app.companion.ui.QuickActions
 import com.pokedaisy.app.companion.ui.QuickMenu
 import com.pokedaisy.app.companion.ui.QuickMenuState
+import com.pokedaisy.app.companion.ui.rememberBattleButtonsRead
 import com.pokedaisy.app.companion.ui.TouchControls
 import com.pokedaisy.app.companion.ui.TouchInput
 import com.pokedaisy.app.companion.ui.rememberGbaTextMetrics
@@ -139,6 +143,10 @@ class SusanooGameActivity : ComponentActivity() {
     private var onField by mutableStateOf(false)
     private var hudOn by mutableStateOf(true)
     private var hudStyle by mutableStateOf(FieldHudStyle())
+    /** BATTLE BUTTONS (Prefs): the shared overlay over the picture while the game waits at its command menu. */
+    private var battleButtonsOn by mutableStateOf(true)
+    private var battleHints by mutableStateOf(false)
+    private var battleStyle by mutableStateOf(BattleStyle.GEN4)
     /** One screen: the companion's window over the game, which keeps running under it. */
     private var windowOpen by mutableStateOf(false)
     /** The companion is on a second screen; else it's [windowOpen] over the game. */
@@ -418,6 +426,9 @@ class SusanooGameActivity : ComponentActivity() {
         if (hudOn != p.fieldHud) hudOn = p.fieldHud
         p.fieldHudStyle.let { if (it != hudStyle) hudStyle = it }
         p.touchControlsStyle.let { if (it != touchStyle) touchStyle = it }
+        if (battleButtonsOn != p.battleButtons) battleButtonsOn = p.battleButtons
+        if (battleHints != (p.showHints && p.battleInfo)) battleHints = p.showHints && p.battleInfo
+        BattleStyle.of(p.battleStyle).let { if (it != battleStyle) battleStyle = it }
         quickMenu.ring = p.quickMenuStyle == com.pokedaisy.app.companion.QuickMenuStyle.RING
         quickMenu.labels = p.quickMenuLabels
         p.quickMenuActions.let { if (it != quickShown) quickShown = it }
@@ -687,7 +698,6 @@ class SusanooGameActivity : ComponentActivity() {
         androidx.compose.runtime.CompositionLocalProvider(
             com.pokedaisy.app.companion.ui.LocalCompanionBack provides hudBack,
         ) {
-            QuickMenu(quickMenu, snapshot, quickActions, quickShown, hudStyle.look)
             FieldHud(
                 snapshot, shown, hudStyle,
                 frame = picture,
@@ -705,6 +715,22 @@ class SusanooGameActivity : ComponentActivity() {
                     }
                 },
             )
+            // BATTLE BUTTONS over the game (the shared overlay, PokeDaisyActivity's gate and parameters): FIGHT / BAG / POKéMON
+            // / RUN beside the picture while the game waits at its command menu, its move and party lists from there; a tap is
+            // a typed pick for the snapshot on screen (SusanooBattleInput). Nothing here is drawn by the core.
+            val battleRead = rememberBattleButtonsRead(snapshot)
+            val buttons = battleButtonsWanted(battleButtonsOn, singleScreen = !secondScreen, portrait = false, snapshot = snapshot) &&
+                battleRead && !windowOpen
+            BattleButtons(
+                snapshot, buttons,
+                battleInput, battleHints,
+                core = picture,
+                onWindow = { open -> hudPanelOpen = open },
+                avoid = if (shownTouch) touchRects else emptyList(),
+                style = battleStyle,
+            )
+            // The QUICK MENU over both (its tiles are this backend's: SusanooQuickMenu).
+            QuickMenu(quickMenu, snapshot, quickActions, quickShown, hudStyle.look)
         }
     }
 
@@ -754,7 +780,8 @@ object SusanooCapabilities {
     /** SETTINGS rows that do something in this backend (no PC GAME BUTTONS, EXPAND or RESUME: they need the mkxp-z engine). */
     val SETTINGS_ROWS: Set<SharedSetting> = setOf(
         SharedSetting.THEME, SharedSetting.DARK_MODE, SharedSetting.TAB_BAR, SharedSetting.HUD,
-        SharedSetting.TOUCH_CONTROLS, SharedSetting.BATTLE_HINTS, SharedSetting.BATTLE_STYLE, SharedSetting.CLICK_SOUND,
+        SharedSetting.TOUCH_CONTROLS, SharedSetting.BATTLE_HINTS, SharedSetting.BATTLE_STYLE, SharedSetting.BATTLE_BUTTONS,
+        SharedSetting.CLICK_SOUND,
         SharedSetting.LANGUAGE, SharedSetting.HELP,
     )
 

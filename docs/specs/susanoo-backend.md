@@ -203,6 +203,16 @@ Layers:
 - **Screens** (`SusanooGameActivity`): a feed thread reads every 250 ms while the game is in front. The companion is the
   second screen's `CompanionScreen` or the one-screen `PcCompanionWindow` over the game; `FieldHud` shows over the picture
   while the player walks (`onField`), with the wild list (`hudWild`). Settings are `SusanooCapabilities.SETTINGS_ROWS`.
+- **Battle buttons** (PokeDaisy's, never the core's): the shared `BattleButtons` composable is composed over the picture in the
+  HUD layer, with the gate and parameters `PokeDaisyActivity` uses: `battleButtonsWanted(battleButtonsOn, singleScreen,
+  portrait = false, snapshot) && rememberBattleButtonsRead(snapshot) && !windowOpen`, `core = ` the picture's rectangle,
+  `avoid` the on-screen controls, `onWindow` = the HUD's panel flag (so BACK goes to the list and the game's keys wait),
+  BATTLE HINTS and BATTLE STYLE from Prefs. So FIGHT / BAG / POKéMON / RUN stand beside the picture while the snapshot's
+  `battleInputState` is `BATTLE_INPUT_ACTION_SELECT`, the move and party lists open from there, and each tap is a typed pick
+  (`SusanooBattleInput`) naming the snapshot on screen. It is not drawn on two screens, over the companion's window, outside a
+  battle, or before the battle's input was read; the game's own party / bag screens are states the shared component slides its
+  buttons out for. The core draws game frames only: no core UI is shown, ported or reused. Taps on the overlay are its own
+  (Compose hit-testing); the touch controls below keep the spots it doesn't cover.
 
 Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offered is not in the UI):
 
@@ -211,6 +221,7 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | Party, bag, map, guide, wild, summaries | yes, from the snapshot | needs the channel's snapshot (the preload) |
 | Battle picks (fight, switch, bag action, back) | yes, typed | needs the channel and the core's `_submit` |
 | HUD over the game, touch controls | yes | none |
+| BATTLE BUTTONS (FIGHT / BAG / POKéMON / RUN, and the move / party lists) | yes: PokeDaisy's shared `BattleButtons` over the picture, one screen | the game's `battleInputState` from the snapshot; each tap is a typed pick |
 | SETTINGS rows: theme, dark mode, tabs, HUD, touch, hints, battle style, click, language, help | yes | none |
 | PC GAME BUTTONS (keys for mkxp-z's keyboard) | no | the RetroPad goes to the core as it is |
 | SAVE / LOAD STATE, resume | no | the core's serializer is size zero: a missing engine capability |
@@ -263,8 +274,10 @@ Open items on this side, in order:
   a deliberately swapped copy of the header is rejected.
 - JVM (`app/src/test/kotlin/com/pokedaisy/app/Susanoo*Test.kt`, `RetroPadKeysTest.kt`): refusal rules, save keys and legacy
   lookup, backups, migration seam, the process wait, the launch gate (including a 64-way race), key mapping, the channel's
-  decode, feed, presented-context pairing and picks, the preload staging and gap, the quick-menu rule. 61 tests, run with
-  kotlinc on this machine, not Gradle.
+  decode, feed, presented-context pairing and picks (including FIGHT then a move, each naming its own menu incarnation), the
+  preload staging and gap, the quick-menu rule. 73 tests, run with kotlinc on this machine, not Gradle. The battle buttons'
+  shared gate is `shared-ui`'s `BattleOverlayStateTest`; the lists' own opening is the shared composable's and needs a Compose
+  test, not a JVM one.
 - The companion recipe (Susanoo's `tests/companion/pokedaisy/run.sh` at ae934bc) passes on the unpatched preload, and the
   same checks pass on the applied file in this checkout (legacy mailbox byte-identical, three variant fixtures).
 - Cross-compile: NDK clang (API 28, arm64-v8a, x86_64, armeabi-v7a) for `pk_susanoo.c`, `pk_susanoo_jni.c` and `pk_pc.c`

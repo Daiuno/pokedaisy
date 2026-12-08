@@ -176,6 +176,29 @@ class SusanooCompanionTest {
         assertEquals(SusanooPick(SusanooChannel.PICK_BACK, 0, 0, SusanooChannel.MENU_FIGHT, 77, 7), calls.submitted.last())
     }
 
+    @Test fun fightThenAMoveNameTheirOwnMenuIncarnations() {
+        // The device's path: the command menu (token 7), FIGHT is tapped, the game opens its fight menu (token 8), a move is
+        // tapped. Each pick names the snapshot on screen, so the second one carries the new incarnation's token.
+        val calls = FakeCalls()
+        val feed = SusanooFeed(calls)
+        val panel = SusanooPanel()
+        val input = SusanooBattleInput(panel = { panel.context }, send = { calls.submit(it) }, now = { 0L })
+        calls.publish(1, 77, SusanooChannel.MENU_COMMAND, "{\"menu\":\"command\"}")
+        panel.show(feed.poll()!!.header)
+        input.selectAction(0) // FIGHT
+        calls.publish(2, 77, SusanooChannel.MENU_FIGHT, "{\"menu\":\"fight\"}")
+        val fight = feed.poll()!!.header
+        fight.copy(token = 8).let { panel.show(it) } // the game entered its fight menu: a new incarnation
+        input.selectMove(1)
+        assertEquals(
+            listOf(
+                SusanooPick(SusanooChannel.PICK_ACTION, 0, 0, SusanooChannel.MENU_COMMAND, 77, 7),
+                SusanooPick(SusanooChannel.PICK_FIGHT, 1, 0, SusanooChannel.MENU_FIGHT, 77, 8),
+            ),
+            calls.submitted,
+        )
+    }
+
     @Test fun anAcceptedPickIsBusyForAWhileARefusedOneIsNot() {
         val calls = FakeCalls()
         val panel = SusanooPanel()
