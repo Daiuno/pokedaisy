@@ -1,5 +1,6 @@
 package com.pokedaisy.app
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -28,10 +29,27 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.pokedaisy.app.companion.CompanionSettings
+import com.pokedaisy.app.companion.PrefsCompanionSettings
+import com.pokedaisy.app.companion.SharedSetting
+import com.pokedaisy.app.companion.StoredCompanionSettings
+import com.pokedaisy.app.companion.FieldHudStyle
+import com.pokedaisy.app.companion.TouchButton
 import com.pokedaisy.app.companion.data.CoreKey
+import com.pokedaisy.app.companion.data.GameKind
+import com.pokedaisy.app.companion.data.SnapshotView
+import com.pokedaisy.app.companion.data.activeGame
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.AppBackdrop
+import com.pokedaisy.app.companion.ui.CompanionBack
+import com.pokedaisy.app.companion.ui.CompanionKeys
+import com.pokedaisy.app.companion.ui.CompanionScreen
+import com.pokedaisy.app.companion.ui.COMPACT_TEXT_INCHES
+import com.pokedaisy.app.companion.ui.FieldHud
+import com.pokedaisy.app.companion.ui.MenuKey
+import com.pokedaisy.app.companion.ui.OptionColors
 import com.pokedaisy.app.companion.ui.OptionTitleWindow
+import com.pokedaisy.app.companion.ui.OwnItemNames
 import com.pokedaisy.app.companion.ui.TouchControls
 import com.pokedaisy.app.companion.ui.TouchInput
 import com.pokedaisy.app.companion.ui.rememberGbaTextMetrics
@@ -43,11 +61,13 @@ import kotlin.concurrent.thread
 
 /**
  * A PC fan game on the Susanoo libretro core ([SusanooBackend], docs/specs/susanoo-backend.md): one game, drawn on this
- * activity's GL thread, in the `:susanoo` process of its own ([SusanooProcess]). The game alone on the screen, with the
- * app's touch controls over it; no companion, HUD or save states yet. BACK held closes the game, and closing ends the
- * process, so the next game starts from a fresh Ruby VM.
+ * activity's GL thread, in the `:susanoo` process of its own ([SusanooProcess]). Its companion is the PokeDaisy companion,
+ * fed through the core's channel ([SusanooFeed], [SusanooPanel], [SusanooBattleInput]) instead of the mkxp-z mailbox: the
+ * same parser ([PcCompanion]), the same screens ([CompanionScreen] on a second screen, [PcCompanionWindow] over the game
+ * on one), the same HUD ([FieldHud]). Not here: save states, FF, ZOOM, EXPAND, RESTART (the engine can't do them yet;
+ * [SusanooCapabilities]). BACK held closes the game, and closing ends the process.
  *
- * Its saves are in `pc/susanoo/saves/<game>` (the core's save folder, [SusanooSaves]), backed up before each start.
+ * Its saves are in `pc/susanoo/saves/<game>` ([SusanooSaves]), backed up before each start.
  */
 class SusanooGameActivity : ComponentActivity() {
 
@@ -55,8 +75,10 @@ class SusanooGameActivity : ComponentActivity() {
         /** The game's Game.ini. */
         const val EXTRA_GAME = "game"
         private const val TAG = "pokedaisy/susanoo"
-        /** BACK held this long closes the game. */
+        /** BACK held this long closes the game (one screen). */
         private const val BACK_HOLD_MS = 600L
+        /** How often the companion reads the channel and the picture's place (the preload's rate is 4 a second). */
+        private const val FEED_MS = 250L
     }
 
     private var gl: GLSurfaceView? = null
@@ -78,20 +100,62 @@ class SusanooGameActivity : ComponentActivity() {
     private var touchStyle by mutableStateOf(com.pokedaisy.app.companion.TouchControlsStyle())
     /** The on-screen controls are up ([Touch]). */
     private var shownTouch by mutableStateOf(false)
-    /** EXPAND's aspect for the touch layout (the game's own 4:3 here). */
+    /** The on-screen controls' buttons (px): the HUD's corners move off them. */
+    private var touchRects by mutableStateOf<List<androidx.compose.ui.geometry.Rect>>(emptyList())
+    /** The game's own picture in the view ([SusanooCore.picture]): the HUD keeps to it. */
+    private var picture by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    /** EXPAND is not in this backend: the touch layout gets the game's own 4:3. */
     private val gameAspect = 4f / 3f
+
+    // ---- the companion ----
+    private var ini: File? = null
+    /** The game's companion parser ([PcCompanion]), made when the game starts (the art cache, the town map). */
+    private var companion: PcCompanion? = null
+    /** The channel's reader: the snapshot and its header, newer than the last one kept. Null until the game runs. */
+    private var feed: SusanooFeed? = null
+    /** The context of the snapshot the companion presents ([SusanooPanel]): a pick names it. */
+    private val panel = SusanooPanel()
+    /** The companion's battle buttons: typed picks on the panel's context ([SusanooBattleInput]). */
+    private val battleInput = SusanooBattleInput(panel = { panel.context }, send = { SusanooChannelCalls.Native.submit(it) })
+    /** What the companion shows (LOADING until the game's first snapshot). */
+    private var snapshot by mutableStateOf(SnapshotView(connected = true, game = GameKind.ESSENTIALS))
+    /** The map's wild Pokémon, the HUD's WILD ([PcCompanion.hudWild]). */
+    private var hudWild by mutableStateOf<List<com.pokedaisy.app.companion.ui.HudWild>?>(null)
+    /** The player walks the map with nothing in the way ([PcCompanion.onField]): the HUD shows only then. */
+    private var onField by mutableStateOf(false)
+    private var hudOn by mutableStateOf(true)
+    private var hudStyle by mutableStateOf(FieldHudStyle())
+    /** One screen: the companion's window over the game, which keeps running under it. */
+    private var windowOpen by mutableStateOf(false)
+    /** The companion is on a second screen; else it's [windowOpen] over the game. */
+    private var secondScreen by mutableStateOf(false)
+    private var presentation: DualScreenPresentation? = null
+    private var windowView: ComposeView? = null
+    private val companionBack = CompanionBack()
+    private val companionKeys = CompanionKeys()
+    /** The stick's directions the window last had, so a push is one step. */
+    private var stickKeys = 0
+    /** A HUD panel (BAG, MAP, WILD, a summary) is open: BACK closes it first, the game's buttons wait. */
+    private var hudPanelOpen by mutableStateOf(false)
+    private val hudBack = CompanionBack()
+    /** The HUD is up (with its COMPANION button on one screen): the window's edge tab steps aside meanwhile. */
+    private var hudShown by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         goImmersive()
         val root = FrameLayout(this)
-        // The app's own touch controls over the game (TOUCH CONTROLS' style), then the notice over both.
+        // The app's own touch controls over the game (TOUCH CONTROLS' style), the HUD over both, the companion's window
+        // (one screen), then the notice over all.
         root.addView(ComposeView(this).apply { setContent { AppTheme { Touch() } } })
+        root.addView(CompanionColors.track(ComposeView(this)).apply { setContent { AppTheme { Hud() } } })
+        root.addView(CompanionColors.track(ComposeView(this)).also { windowView = it }.apply { setContent { AppTheme { Window() } } })
         root.addView(ComposeView(this).apply { setContent { AppTheme { Notice() } } })
         setContentView(root)
 
         val ini = intent?.getStringExtra(EXTRA_GAME)?.let { File(it) }
+        this.ini = ini
         if (ini == null || !ini.isFile) {
             notice = tr("NO GAME FOUND")
             return
@@ -122,6 +186,8 @@ class SusanooGameActivity : ComponentActivity() {
     }
 
     private fun startGame(root: FrameLayout, core: File, ini: File, system: File, saves: File) {
+        companion = PcCompanion(ini.parentFile ?: filesDir, filesDir)
+        feed = SusanooFeed(SusanooChannelCalls.Native)
         val view = GLSurfaceView(this)
         view.setEGLContextClientVersion(3)
         view.preserveEGLContextOnPause = true
@@ -143,6 +209,7 @@ class SusanooGameActivity : ComponentActivity() {
                     if (ok) {
                         notice = null
                         startAudio(SusanooCore.sampleRate())
+                        startCompanionFeed()
                     } else notice = tr("THE GAME DIDN'T START")
                 }
             }
@@ -181,11 +248,52 @@ class SusanooGameActivity : ComponentActivity() {
             .also { if (resumed) it.play() }
     }
 
+    /**
+     * The companion's feed, [FEED_MS] at a time while the game is in front: the channel's newest snapshot (JSON and header
+     * from one read), parsed here, then shown on the UI thread together with its context ([SusanooPanel.show]), so a pick
+     * always names the snapshot on screen. Without the channel (the core has none) there's no companion data.
+     */
+    private fun startCompanionFeed() {
+        val f = feed ?: return
+        if (!f.usable()) {
+            Toast.makeText(this, tr("THE GAME HAS NO COMPANION CHANNEL"), Toast.LENGTH_LONG).show()
+            return
+        }
+        thread(name = "susanoo-companion", isDaemon = true) {
+            while (!closing && !isDestroyed) {
+                if (resumed && started) {
+                    f.poll()?.let { snap ->
+                        val c = companion
+                        val view = c?.snapshot(snap.json)
+                        if (c != null && view != null) {
+                            val field = c.onField
+                            val wild = c.hudWild
+                            runOnUiThread {
+                                if (isDestroyed) return@runOnUiThread
+                                if (view.copy(frameCounter = 0) != snapshot.copy(frameCounter = 0)) snapshot = view
+                                panel.show(snap.header) // the context of the JSON that made [view]
+                                if (onField != field) onField = field
+                                if (hudWild != wild) hudWild = wild
+                            }
+                        }
+                    }
+                    val p = SusanooCore.picture()
+                    if (p.size == 4 && p[2] > 0 && p[3] > 0) {
+                        val r = androidx.compose.ui.geometry.Rect(p[0].toFloat(), p[1].toFloat(), (p[0] + p[2]).toFloat(), (p[1] + p[3]).toFloat())
+                        runOnUiThread { if (!isDestroyed && r != picture) picture = r }
+                    }
+                }
+                SystemClock.sleep(FEED_MS)
+            }
+        }
+    }
+
     /** Closes the game: the core stops on the GL thread, then the activity ends (and with it the process). */
     private fun closeGame() {
         if (closing) return
         closing = true
         SusanooCore.input(0)
+        panel.clear()
         val view = gl
         if (view == null || !started) {
             finish()
@@ -201,9 +309,15 @@ class SusanooGameActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        // The companion's look and lookups: a PC game's (its types, its bag's names), as PcGameActivity sets them.
+        activeGame = GameKind.ESSENTIALS
+        OptionColors.inGame = true
+        OwnItemNames.lookup = itemNames
+        refreshPrefs()
         goImmersive()
         gl?.onResume()
         audio?.play()
+        showSecondScreen()
     }
 
     override fun onPause() {
@@ -215,6 +329,9 @@ class SusanooGameActivity : ComponentActivity() {
         SusanooCore.input(0)
         audio?.pause()
         gl?.onPause()
+        presentation?.dismiss()
+        presentation = null
+        secondScreen = false
     }
 
     override fun onDestroy() {
@@ -222,15 +339,60 @@ class SusanooGameActivity : ComponentActivity() {
         closing = true
         audio?.release()
         audio = null
+        if (OwnItemNames.lookup === itemNames) OwnItemNames.lookup = null
         // The core is single use per process: this process ends with its game (a rotation keeps it, configChanges).
         if (!isChangingConfigurations) SusanooProcess.endSelf()
+    }
+
+    /** The bag's names by the ids [PcCompanion] gave its rows. */
+    private val itemNames: (Int) -> String? = { id -> companion?.itemNames?.get(id) }
+
+    /** HUD and TOUCH CONTROLS as Prefs has them now: SETTINGS changes them while the game runs. */
+    private fun refreshPrefs() {
+        val p = Prefs(this)
+        if (hudOn != p.fieldHud) hudOn = p.fieldHud
+        p.fieldHudStyle.let { if (it != hudStyle) hudStyle = it }
+        p.touchControlsStyle.let { if (it != touchStyle) touchStyle = it }
+    }
+
+    private fun showSecondScreen() {
+        if (presentation != null) return
+        val display = (if (Prefs(this).singleScreen) null else Screens.second(this)) ?: return
+        presentation = DualScreenPresentation(this, display) { ctx: Context ->
+            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, settings = companionSettings, back = companionBack, battleInput = battleInput) } } }
+        }.also { runCatching { it.show() } }
+        secondScreen = true
+        closeWindow()
+    }
+
+    /** One screen: the companion over the game. The game's buttons are the window's while it's up. */
+    private fun openWindow() {
+        if (secondScreen || notice != null || windowOpen) return
+        windowOpen = true
+        keyMask = 0
+        stickMask = 0
+        touchMask = 0
+        stickKeys = 0
+        sendInput()
+    }
+
+    private fun closeWindow() {
+        if (!windowOpen) return
+        windowOpen = false
+        windowView?.findFocus()?.clearFocus()
     }
 
     // ---- input -------------------------------------------------------------------------------------------------
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (hudPanelOpen && !windowOpen && (event.keyCode == KeyEvent.KEYCODE_BACK || RetroPadKeys.bitFor(event.keyCode) == PcCore.B)) {
+            // A HUD panel over the game: BACK (or B) closes it, nothing else.
+            if (event.action == KeyEvent.ACTION_UP) hudBack.back()
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            // No game running (the notice is up): BACK leaves. Otherwise held, BACK closes the game; a tap says how.
+            // No game running (the notice is up): BACK leaves. Otherwise held, BACK closes the game; a tap is the
+            // companion's (one screen: open it, then its back, then close it; two screens: its back).
             if (!started) {
                 if (event.action == KeyEvent.ACTION_UP) closeGame()
                 return true
@@ -243,14 +405,22 @@ class SusanooGameActivity : ComponentActivity() {
                     backHeld = true
                     closeGame()
                 }
-                KeyEvent.ACTION_UP -> if (!backHeld) {
-                    Toast.makeText(this, tr("HOLD BACK TO CLOSE THE GAME"), Toast.LENGTH_SHORT).show()
+                KeyEvent.ACTION_UP -> if (!backHeld) when {
+                    secondScreen -> if (!companionBack.back()) Toast.makeText(this, tr("HOLD BACK TO CLOSE THE GAME"), Toast.LENGTH_SHORT).show()
+                    !windowOpen -> openWindow()
+                    !companionBack.back() -> closeWindow()
                 }
             }
             return true
         }
+        if (windowOpen) {
+            if (event.action == KeyEvent.ACTION_DOWN) menuKeyFor(event.keyCode)?.let { menuKey(it, event.repeatCount > 0) }
+            return RetroPadKeys.bitFor(event.keyCode) >= 0 || super.dispatchKeyEvent(event)
+        }
         val bit = RetroPadKeys.bitFor(event.keyCode)
         if (bit < 0) return super.dispatchKeyEvent(event)
+        // A HUD panel is up: the D-pad and A move in it (Compose focus), the game waits.
+        if (hudPanelOpen) return super.dispatchKeyEvent(event)
         when (event.action) {
             KeyEvent.ACTION_DOWN -> keyMask = keyMask or (1 shl bit)
             KeyEvent.ACTION_UP -> keyMask = keyMask and (1 shl bit).inv()
@@ -271,9 +441,44 @@ class SusanooGameActivity : ComponentActivity() {
         if (x > 0.5f) m = m or (1 shl PcCore.RIGHT)
         if (y < -0.5f) m = m or (1 shl PcCore.UP)
         if (y > 0.5f) m = m or (1 shl PcCore.DOWN)
+        if (windowOpen) {
+            // A push is one step of the window's cursor.
+            val pushed = m and stickKeys.inv()
+            stickKeys = m
+            for ((b, k) in listOf(PcCore.UP to MenuKey.UP, PcCore.DOWN to MenuKey.DOWN, PcCore.LEFT to MenuKey.LEFT, PcCore.RIGHT to MenuKey.RIGHT)) {
+                if (pushed and (1 shl b) != 0) menuKey(k, false)
+            }
+            return true
+        }
         stickMask = m
         sendInput()
         return true
+    }
+
+    /** A game button as the window reads it. */
+    private fun menuKeyFor(code: Int): MenuKey? = when (RetroPadKeys.bitFor(code)) {
+        PcCore.UP -> MenuKey.UP
+        PcCore.DOWN -> MenuKey.DOWN
+        PcCore.LEFT -> MenuKey.LEFT
+        PcCore.RIGHT -> MenuKey.RIGHT
+        PcCore.A -> MenuKey.A
+        PcCore.B -> MenuKey.B
+        PcCore.L -> MenuKey.L
+        PcCore.R -> MenuKey.R
+        PcCore.START -> MenuKey.START
+        PcCore.SELECT -> MenuKey.SELECT
+        PcCore.X -> MenuKey.X
+        PcCore.Y -> MenuKey.Y
+        else -> null
+    }
+
+    /** The window's keys, as SidePanel's: B is the companion's back (then closes it), START closes it. */
+    private fun menuKey(key: MenuKey, repeat: Boolean) {
+        when (key) {
+            MenuKey.B -> if (!repeat && !companionBack.back()) closeWindow()
+            MenuKey.START -> if (!repeat) closeWindow()
+            else -> companionKeys.key(key, repeat)
+        }
     }
 
     private fun sendInput() = SusanooCore.input(keyMask or stickMask or touchMask)
@@ -291,11 +496,34 @@ class SusanooGameActivity : ComponentActivity() {
         CoreKey.LEFT to PcCore.LEFT, CoreKey.RIGHT to PcCore.RIGHT, CoreKey.L to PcCore.L, CoreKey.R to PcCore.R,
     )
 
-    // ---- what's drawn over the game -------------------------------------------------------------------------------
+    // ---- SETTINGS in this backend: the rows that do something here (SusanooCapabilities) ----
 
-    /**
-     * TOUCH CONTROLS as the other games have them, sideways, with X and Y. AUTO shows them until a controller is there or used.
-     */
+    private val companionSettings: CompanionSettings by lazy {
+        val stored = PrefsCompanionSettings(Prefs(this))
+        object : CompanionSettings, StoredCompanionSettings by stored {
+            override val shownRows get() = SusanooCapabilities.SETTINGS_ROWS
+            override val gameName get() = ini?.let { PcGames.displayTitle(PcGames.titleOf(it) ?: it.parentFile?.name.orEmpty()) }.orEmpty()
+            override val romFileName get() = ini?.parentFile?.name.orEmpty()
+            override val wideSupported get() = false
+            // PC GAME BUTTONS maps keys for mkxp-z's keyboard; this backend sends the RetroPad as it is.
+            override val pcButtons get() = null
+            override fun setPcButtons(buttons: com.pokedaisy.app.companion.PcButtons) {}
+            override fun gbaControlBindings(): Map<GbaControls.Btn, List<String>> = emptyMap()
+            override fun setGbaControlBinding(btn: GbaControls.Btn, keyName: String) {}
+            override fun hotkeyBindings(): Map<Hotkeys.Action, List<String>> = emptyMap()
+            override fun setHotkeyBinding(
+                action: Hotkeys.Action, keyNames: List<String>?,
+                takeFrom: List<Hotkeys.Action>,
+            ) {}
+            // RESTART needs a new process, which this one can't start for itself (SusanooCapabilities): not offered.
+            override fun restartGame() {}
+            override fun closeGame() = runOnUiThread { this@SusanooGameActivity.closeGame() }
+        }
+    }
+
+    // ---- what's drawn over the game and on the second screen ---------------------------------------------------
+
+    /** TOUCH CONTROLS as the other games have them, sideways, with X and Y. AUTO shows them until a controller is there or used. */
     @Composable
     private fun Touch() {
         val style = touchStyle
@@ -311,15 +539,69 @@ class SusanooGameActivity : ComponentActivity() {
             portrait = false,
             input = androidx.compose.runtime.remember {
                 TouchInput(onKeys = { gba, turbo ->
-                    touchMask = touchBits(gba or turbo)
+                    val bits = touchBits(gba or turbo)
+                    if (hudPanelOpen) {
+                        // A HUD panel is up: B closes it, as BACK does; the game waits.
+                        if (bits and (1 shl PcCore.B) != 0 && touchMask and (1 shl PcCore.B) == 0) runOnUiThread { hudBack.back() }
+                        touchMask = bits
+                        return@TouchInput
+                    }
+                    touchMask = bits
                     sendInput()
                 })
             },
             modifier = Modifier.fillMaxSize(),
-            onPlaced = {},
+            onPlaced = { placed ->
+                touchRects = placed.items.map { androidx.compose.ui.geometry.Rect(it.left, it.top, it.right, it.bottom) }
+            },
             gameAspect = gameAspect,
             ds = true,
-            unavailable = com.pokedaisy.app.companion.TouchButton.entries.filter { it.extra }.toSet(),
+            unavailable = TouchButton.entries.filter { it.extra }.toSet(),
+        )
+    }
+
+    /** The HUD over the game, as the GBA and DS games have it, from the companion's data. Only while the player walks. */
+    @Composable
+    private fun Hud() {
+        if (notice != null) return
+        val shown = com.pokedaisy.app.companion.ui.fieldHudShown(hudOn, false, onField, snapshot) && !windowOpen
+        androidx.compose.runtime.SideEffect { hudShown = shown }
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.pokedaisy.app.companion.ui.LocalCompanionBack provides hudBack,
+        ) {
+            FieldHud(
+                snapshot, shown, hudStyle,
+                frame = picture,
+                avoid = if (shownTouch) touchRects else emptyList(),
+                wild = hudWild,
+                onOpenCompanion = if (!secondScreen) ({ openWindow() }) else null,
+                onPanel = { open ->
+                    hudPanelOpen = open
+                    // Nothing stays held in the game under a panel.
+                    if (open) {
+                        keyMask = 0
+                        stickMask = 0
+                        sendInput()
+                    }
+                },
+            )
+        }
+    }
+
+    /** One screen: [PcCompanionWindow] once the game shows (nothing on a second-screen device: the companion is there). */
+    @Composable
+    private fun Window() {
+        if (secondScreen || notice != null) return
+        val view = windowView ?: return
+        val dm = resources.displayMetrics
+        PcCompanionWindow(
+            settings = companionSettings,
+            open = windowOpen, snapshot = snapshot, back = companionBack, keys = companionKeys, battleInput = battleInput,
+            onOpen = ::openWindow, onClose = ::closeWindow, onCloseGame = { closeGame() },
+            focusKeys = { key, repeat, start -> sendFocusKey(view, key, repeat, start) },
+            // A big screen gets the companion's text a step smaller, as a GBA game's window does.
+            compactText = minOf(view.width / dm.xdpi, view.height / dm.ydpi) >= COMPACT_TEXT_INCHES,
+            tabShown = !hudShown,
         )
     }
 
@@ -339,4 +621,30 @@ class SusanooGameActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
+}
+
+/**
+ * What this backend can do yet (docs/specs/susanoo-backend.md, "Capabilities"): the SETTINGS rows that work here, and the
+ * features that wait for an engine capability. A feature not in this list is not offered; nothing here is a stub.
+ */
+object SusanooCapabilities {
+    /** Companion data, battle picks, HUD, maps and wild lists: from the channel's snapshot (once the core has the channel). */
+    const val COMPANION_CHANNEL = true
+
+    /** SETTINGS rows that do something in this backend (no PC GAME BUTTONS, EXPAND or RESUME: they need the mkxp-z engine). */
+    val SETTINGS_ROWS: Set<SharedSetting> = setOf(
+        SharedSetting.THEME, SharedSetting.DARK_MODE, SharedSetting.TAB_BAR, SharedSetting.HUD,
+        SharedSetting.TOUCH_CONTROLS, SharedSetting.BATTLE_HINTS, SharedSetting.BATTLE_STYLE, SharedSetting.CLICK_SOUND,
+        SharedSetting.LANGUAGE, SharedSetting.HELP,
+    )
+
+    /** Missing from the engine: save states (SAVE / LOAD / resume) - the core's serializer is size zero. */
+    const val SAVE_STATES = false
+    /** FF (speed-up) and ZOOM: no speed or zoom control in the core's host yet. */
+    const val FAST_FORWARD = false
+    const val ZOOM = false
+    /** EXPAND (the wide picture): a preload's job in the mkxp-z host; not in the core yet. */
+    const val EXPAND = false
+    /** RESTART GAME: a new process has to be started from outside this one; not built. */
+    const val RESTART = false
 }
