@@ -178,7 +178,8 @@ class SusanooGameActivity : ComponentActivity() {
         q.onClose = { applyZoom() }
     }
     /** The field actions a core may take through the channel; none yet ([SusanooFieldActions.Unsupported]). */
-    private val fieldActions: SusanooFieldActions = SusanooFieldActions.Unsupported
+    private val fieldActions: SusanooFieldActions
+        get() = if (requestsAvailable) SusanooFieldActions.ByRequests({ requestsAvailable }, ::sendFieldRequest) else SusanooFieldActions.Unsupported
     /** TURBO A is on: A is held on the pad every frame, as PokeDaisy's TURBO A latch does. */
     @Volatile private var turboOn = false
     private val quickActions = object : QuickActions {
@@ -413,41 +414,77 @@ class SusanooGameActivity : ComponentActivity() {
         finish()
     }
 
-    /** SAVE NOW: the game is asked to save through its own routine, and the answer is polled from a thread of its own. */
-    private fun saveNow() {
+    /** SAVE NOW: the game is asked to save through its own routine, and told the answer. */
+    private fun saveNow() = requestField(QuickAction.COMPANION, SusanooRequestCodes.SAVE)
+
+    /**
+     * A game request (SAVE NOW, HEAL, PC): sent and polled off the UI thread, then the answer told. [action] names the tile for
+     * the notice's wording ([SusanooFieldRequests.notice]); SAVE NOW's wording is its own ([SusanooSaveNow]).
+     */
+    private fun requestField(action: QuickAction, code: Int) {
         if (!started || !requestsAvailable) return
-        thread(name = "susanoo-save-now") {
-            val begun = SusanooCore.companionRequest(SusanooRequestCodes.SAVE, 0)
-            val outcome = SusanooSaveNow.refused(begun?.get(0)?.toInt() ?: SusanooRequestCodes.BAD_ARG) ?: run {
-                val id = begun!![1]
-                val t0 = SystemClock.uptimeMillis()
-                var result: SusanooSaveNow.Outcome? = null
-                while (result == null) {
-                    val r = SusanooCore.companionRequestResult(id)
-                    val step = SusanooSaveNow.step(
-                        r?.get(0)?.toInt() ?: SusanooRequestCodes.UNKNOWN_ID,
-                        r?.get(1)?.toInt() ?: 0,
-                        SystemClock.uptimeMillis() - t0,
-                    )
-                    when (step) {
-                        is SusanooSaveNow.Step.Wait -> SystemClock.sleep(SusanooSaveNow.POLL_MS)
-                        is SusanooSaveNow.Step.Done -> result = step.outcome
-                    }
-                }
-                result
-            }
-            Log.i(TAG, "save now: $outcome")
+        thread(name = "susanoo-request-$code") {
+            val outcome = runRequest(code)
+            Log.i(TAG, "request $code: $outcome")
             runOnUiThread {
-                say(
-                    when (outcome) {
-                        SusanooSaveNow.Outcome.SAVED -> tr("SAVED")
-                        SusanooSaveNow.Outcome.NOT_NOW -> tr("NOT NOW: GO TO THE MAP")
-                        SusanooSaveNow.Outcome.CANT_SAVE -> tr("THIS GAME CAN'T SAVE FROM HERE")
-                        SusanooSaveNow.Outcome.FAILED -> tr("THE SAVE FAILED")
-                    },
-                )
+                if (code == SusanooRequestCodes.SAVE) say(saveNowText(outcome))
+                else SusanooFieldRequests.notice(action, outcome)?.let { say(fieldText(it)) }
             }
         }
+    }
+
+    /** Sends one request and polls its answer to an outcome (blocking: called off the UI thread). */
+    private fun runRequest(code: Int): SusanooSaveNow.Outcome {
+        val begun = SusanooCore.companionRequest(code, 0)
+        return SusanooSaveNow.refused(begun?.get(0)?.toInt() ?: SusanooRequestCodes.BAD_ARG) ?: run {
+            val id = begun!![1]
+            val t0 = SystemClock.uptimeMillis()
+            var result: SusanooSaveNow.Outcome? = null
+            while (result == null) {
+                val r = SusanooCore.companionRequestResult(id)
+                val step = SusanooSaveNow.step(
+                    r?.get(0)?.toInt() ?: SusanooRequestCodes.UNKNOWN_ID,
+                    r?.get(1)?.toInt() ?: 0,
+                    SystemClock.uptimeMillis() - t0,
+                )
+                when (step) {
+                    is SusanooSaveNow.Step.Wait -> SystemClock.sleep(SusanooSaveNow.POLL_MS)
+                    is SusanooSaveNow.Step.Done -> result = step.outcome
+                }
+            }
+            result
+        }
+    }
+
+    /** The player's text of a field action's notice key ([SusanooFieldRequests]); literal keys, so the translations check sees them. */
+    private fun fieldText(key: String): String = when (key) {
+        SusanooFieldRequests.HEALED -> tr("Your POKéMON are fully healed.")
+        SusanooFieldRequests.NOT_NOW -> tr("NOT NOW: GO TO THE MAP")
+        SusanooFieldRequests.CANT_HERE -> tr("THIS GAME CAN'T DO THAT FROM HERE")
+        else -> tr("THE ACTION FAILED")
+    }
+
+    private fun saveNowText(outcome: SusanooSaveNow.Outcome): String = when (outcome) {
+        SusanooSaveNow.Outcome.SAVED -> tr("SAVED")
+        SusanooSaveNow.Outcome.NOT_NOW -> tr("NOT NOW: GO TO THE MAP")
+        SusanooSaveNow.Outcome.CANT_SAVE -> tr("THIS GAME CAN'T SAVE FROM HERE")
+        SusanooSaveNow.Outcome.FAILED -> tr("THE SAVE FAILED")
+    }
+
+    /** The core's request call for a field action (SusanooFieldActions.ByRequests): the code is sent; the answer is polled by [requestField]. */
+    private fun sendFieldRequest(code: Int): Int {
+        val action = when (code) {
+            SusanooFieldRequests.REQUEST_HEAL -> QuickAction.HEAL
+            SusanooFieldRequests.REQUEST_PC -> QuickAction.PC
+            else -> return SusanooChannel.NOT_SUPPORTED_BY_CORE
+        }
+        // PC opens the game's own screen: the companion window and the quick menu step aside first, so the input reaches the game.
+        if (action == QuickAction.PC) {
+            closeWindow()
+            quickMenu.close(instant = true)
+        }
+        requestField(action, code)
+        return SusanooChannel.SUBMIT_ACCEPTED
     }
 
     /** SAVES: the list of the game's save files and backups, built off the UI thread, then shown ([SavesOverlay]). */

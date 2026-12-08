@@ -370,13 +370,15 @@ module PokeDaisyCompanion
     nil
   end
 
-  # SAVE NOW: the app asks the game to save through its own routine (Susanoo's game requests). The channel's names, as the
-  # core defines them: take_request takes no arguments and returns nil or [id, request, arg], marking the request taken;
-  # answer_request(id, code) returns true or false. Taken on the field, one a tick, and answered at once: 0 when the game
-  # saved, -3 when it said no or raised, -2 when this game has no save routine or the request is another kind, -1 when the
-  # player isn't on the field (nothing is held for later). The core answers -4 (expired) itself. Only the channel's; the
-  # mailbox path never reaches this.
+  # The game requests (Susanoo's channel; SAVE NOW and the field actions HEAL and PC). The channel's names, as the core defines
+  # them: take_request takes no arguments and returns nil or [id, request, arg], marking the request taken; answer_request(id, code)
+  # returns true or false. Taken one a tick, on the field, and answered: 0 when done, -3 when the game said no or raised, -2 when
+  # this game has no routine for it (or the request is another kind), -1 when the player isn't on the field (nothing is held).
+  # The core answers -4 (expired) itself. PC is a blocking scene: it is answered 0 before it opens, so the host isn't left pending.
+  # Only the channel's; the mailbox path never reaches this.
   REQUEST_SAVE = 1
+  REQUEST_HEAL = 2
+  REQUEST_PC = 3
   ANSWER_OK = 0
   ANSWER_NOT_NOW = -1
   ANSWER_UNSUPPORTED = -2
@@ -388,17 +390,65 @@ module PokeDaisyCompanion
     return unless req.is_a?(Array) && req.size == 3
     id, request, _arg = req
     return unless ::SusanooCompanionChannel.respond_to?(:answer_request)
-    ::SusanooCompanionChannel.answer_request(id, request_code(request))
+    if request == REQUEST_PC
+      code = pc_code
+      ::SusanooCompanionChannel.answer_request(id, code)
+      pc_open if code == ANSWER_OK # after the answer: the host has its 0 before the game's screen opens
+    else
+      ::SusanooCompanionChannel.answer_request(id, request_code(request))
+    end
   rescue Exception
     nil
   end
 
   def self.request_code(request)
-    return ANSWER_UNSUPPORTED unless request == REQUEST_SAVE
-    return ANSWER_NOT_NOW unless field_free?
-    save_now_code
+    case request
+    when REQUEST_SAVE then field_gate { save_now_code }
+    when REQUEST_HEAL then field_gate { heal_code }
+    else ANSWER_UNSUPPORTED
+    end
   rescue Exception
     ANSWER_FAILED
+  end
+
+  # Off the field: NOT_NOW, nothing run. On it: the block's answer (a raise is FAILED).
+  def self.field_gate
+    return ANSWER_NOT_NOW unless field_free?
+    yield
+  rescue Exception
+    ANSWER_FAILED
+  end
+
+  # HEAL: the party healed. Essentials v20 and up: $player.heal_party; older: $Trainer.heal_party, else pbHealAll.
+  def self.heal_code
+    if defined?($player) && $player && $player.respond_to?(:heal_party)
+      $player.heal_party
+    elsif defined?($Trainer) && $Trainer && $Trainer.respond_to?(:heal_party)
+      $Trainer.heal_party
+    elsif respond_to?(:pbHealAll, true)
+      pbHealAll
+    else
+      return ANSWER_UNSUPPORTED
+    end
+    ANSWER_OK
+  end
+
+  # PC: the game's own PC routine, found without running it: pbPokeCenterPC (Essentials), else pbTrainerPC (older).
+  def self.pc_code
+    return ANSWER_NOT_NOW unless field_free?
+    return ANSWER_OK if respond_to?(:pbPokeCenterPC, true) || respond_to?(:pbTrainerPC, true)
+    ANSWER_UNSUPPORTED
+  rescue Exception
+    ANSWER_FAILED
+  end
+
+  # PC's screen, run from the tick after its answer: a raise is the game's own error, the host is answered already.
+  def self.pc_open
+    if respond_to?(:pbPokeCenterPC, true) then pbPokeCenterPC
+    elsif respond_to?(:pbTrainerPC, true) then pbTrainerPC
+    end
+  rescue Exception
+    nil
   end
 
   # The game's own save: Essentials v20 and up's Game.save, older engines' pbSave. ANSWER_UNSUPPORTED when neither is there.
@@ -410,8 +460,6 @@ module PokeDaisyCompanion
     else
       ANSWER_UNSUPPORTED
     end
-  rescue Exception
-    ANSWER_FAILED
   end
 
   def self.publish(data)
@@ -752,7 +800,19 @@ module PokeDaisyCompanion
     true
   end
 
+  # One tick per frame. A blocking scene opened from a tick (PC) runs the game's own updates, which come back here: those
+  # are not a new tick, so they return at once and the outer tick finishes.
   def self.tick
+    return if @ticking # the nested call returns here, and leaves the flag to the outer tick
+    begin
+      @ticking = true
+      tick_once
+    ensure
+      @ticking = false
+    end
+  end
+
+  def self.tick_once
     @frame += 1
     hook_battle
     hook_scene

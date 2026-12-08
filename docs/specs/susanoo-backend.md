@@ -210,6 +210,25 @@ saved (`Game.save` in Essentials v20 and up, `pbSave` before it; `true` = saved)
 (nothing is held for later). The core answers -4 (EXPIRED) itself after a timeout. A malformed take (not a three-element Array) is
 ignored, never raised.
 
+## Field actions (HEAL and PC)
+
+HEAL and PC use the same request transport as SAVE NOW, with the core's codes HEAL 2 and PC 3 (`SusanooFieldRequests`). The
+host sends the code (`SusanooCore.companionRequest`), polls the answer on a thread of its own (the shared poller), and tells the
+player: HEAL's success is the shared "Your POKéMON are fully healed."; PC is silent on success (its screen opens); NOT NOW, and the
+failures have their own notices. The tiles exist only where the core exports the two request symbols
+(`SusanooFieldActions.ByRequests`); without them nothing is offered (`SusanooFieldActions.Unsupported`).
+
+PC opens the game's own screen, so the companion's window and the QUICK MENU close first, and input goes to the game.
+
+Preload (channel mode only): on the tick, one request is taken; HEAL runs `$player.heal_party` (v20 and up), else
+`$Trainer.heal_party`, else `pbHealAll`; PC finds `pbPokeCenterPC`, else `pbTrainerPC`. Both are on the field only (-1 otherwise).
+PC is answered 0 before its screen opens, and the screen is run after that answer; the screen's own updates re-enter the tick,
+and that nested tick returns at once (the guard in `PokeDaisyCompanion.tick`), so the queued request isn't taken inside the
+screen. A raise in a heal is -3; a PC screen that raises after its answer is the game's own error (the host has its 0).
+`scripts/check_field_requests_taker.rb` checks these with stubs (incl. the re-entry, which fails without the guard).
+Not checked on any engine: which of these routines a given Essentials version has, and what the PC screen does in
+Infinite Fusion (the routines named above are the usual ones, not confirmed for every game).
+
 ## Input
 
 `RetroPadKeys.bitFor` maps keys and controller buttons to RetroPad bits (the numbers are PcCore's = libretro's). The
@@ -281,7 +300,9 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | SETTINGS rows: theme, dark mode, tabs, HUD, touch, hints, battle style, click, language, help | yes | none |
 | PC GAME BUTTONS (keys for mkxp-z's keyboard) | no, by design | the core maps the RetroPad to RGSS itself: a key remap here would be a second, conflicting mapping. The pads' buttons and the touch controls are the input |
 | TURBO A (QUICK MENU) | yes, host-side | A held on the pad every frame, as PokeDaisy's latch |
-| Field actions (HEAL, PC, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD) | not offered | they need a typed pick kind in the channel (`SusanooFieldActions`, answering -51 until the ABI lands) |
+| HEAL (QUICK MENU) | yes, where the core exports the game requests | the core's `SUSANOO_COMPANION_REQUEST_HEAL` (2): the game heals the party through its own routine; success is PokeDaisy's "Your POKéMON are fully healed." |
+| PC (QUICK MENU) | yes, where the core exports the game requests | the core's `SUSANOO_COMPANION_REQUEST_PC` (3): the game opens its own storage PC; the overlays step aside first, and the host gets its answer before the screen opens |
+| FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD (QUICK MENU) | not offered, by design for now | each needs its own request code (none exists in the core's ABI). FLY and FLIGHT are the Flight travel of the map; FLASH, REPEL, BIKE, ROD and WILD are field moves and item effects the game does by its own rules. Adding one needs its code in the core, a case in the preload, and a row in `SusanooFieldRequests` |
 | Emulator save states (SAVE / LOAD STATE) | no, by design | RGSS games are too fragile for emulator states, and the core has none (its serializer size is 0). The game's own saves are the save feature: SAVES (below) and SAVE NOW |
 | SAVES: the game's save files and backups, restore and restart | yes: a list in the game's SETTINGS (HOME, running game) and the library's PC game menu | the game's own save folder (`pc/susanoo/saves/s-<key>/`) and its backups; see "Saves" |
 | SAVE NOW (the game saves through its own routine) | yes, where the core exports the game requests; hidden otherwise | the core's `susanoo_companion_request` / `_request_result`, and the preload's taker (see "SAVE NOW") |
@@ -296,8 +317,8 @@ Exact additional APIs needed for the tiles that are not offered (nothing here is
 
 - **Emulator save states**: none, by design (not an open item): the core's serializer is size 0 and the host never calls it.
 - **TURBO**: a host-side pad pulse (no engine function). Not built.
-- **PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD**: game actions. They need a field-action pick in the channel
-  (a new kind, the protocol bumped) that the preload carries out in each engine. Not in the final ABI.
+- **FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD**: game actions with no request code in the core's ABI yet. HEAL and PC use the
+  game-request transport (below), as SAVE NOW does.
 - **TOUCH SCREEN, SOFT RESET**: DS and GBA only; not applicable to PC games. `retro_reset` is a hard reset, not the game's
   soft reset, so it is not offered as SOFT RESET.
 
@@ -338,7 +359,7 @@ Open items on this side, in order:
   the move at the command menu going as FIGHT + the move on the new incarnation against a fake channel that advances
   incarnations like the fixture), the
   preload staging and gap, the quick-menu rule, SAVES (listing, restore, refusals, the game folder untouched) and SAVE
-  NOW's answers. 100 tests, run with kotlinc on this machine, not Gradle. The battle buttons'
+  NOW's answers, HEAL and PC's mapping and offers: 134 tests, run with kotlinc on this machine, not Gradle. The battle buttons'
   shared gate is `shared-ui`'s `BattleOverlayStateTest`; the lists' own opening is the shared composable's and needs a Compose
   test, not a JVM one.
 - The companion recipe (Susanoo's `tests/companion/pokedaisy/run.sh` at ae934bc) passes on the unpatched preload, and the
