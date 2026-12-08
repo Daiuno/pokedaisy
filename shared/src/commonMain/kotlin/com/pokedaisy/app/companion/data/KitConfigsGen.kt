@@ -400,6 +400,16 @@ internal fun kitBuildFlightFns(t: KitNode, base: FlightFns?): FlightFns {
         followerRemove = t.long("followerRemove", b.followerRemove, null),
         followerUpdate = t.long("followerUpdate", b.followerUpdate, null),
         mapGridUndefined = t.int("mapGridUndefined", b.mapGridUndefined, null),
+        setAvatarTransition = t.long("setAvatarTransition", b.setAvatarTransition, null),
+        flagGet = t.long("flagGet", b.flagGet, null),
+        surfBadgeFlag = t.int("surfBadgeFlag", b.surfBadgeFlag, null),
+        partyHasSurf = t.long("partyHasSurf", b.partyHasSurf, null),
+        musicChangeTo = t.long("musicChangeTo", b.musicChangeTo, null),
+        musicDefault = t.long("musicDefault", b.musicDefault, null),
+        musicCanOverride = t.long("musicCanOverride", b.musicCanOverride, null),
+        musSurf = t.int("musSurf", b.musSurf, null),
+        waterOk = t.intSet("waterOk", b.waterOk, null),
+        surfCrcs = t.longList("surfCrcs", b.surfCrcs, null),
     )
 }
 
