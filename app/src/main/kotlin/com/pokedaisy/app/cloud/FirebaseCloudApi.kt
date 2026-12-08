@@ -335,6 +335,15 @@ class FirebaseCloudApi(
         if (!r.ok) throw refusal(r)
     }
 
+    override fun setLive(gameKey: String, fields: Map<String, Any?>, ended: Boolean): Boolean {
+        require(gameKey.matches(Regex("[0-9a-f]{40}")))
+        val doc = fields + mapOf("game" to gameKey, "state" to if (ended) "ended" else "playing")
+        val r = commit(JSONArray().put(FirestoreJson.write("$userDoc/live/now", doc, mask = false, serverTime = listOf("updatedAt"))))
+        if (r.ok) return true
+        if (r.code == 403 && !ended) return false   // under 4 s after the last
+        throw refusal(r)
+    }
+
     override fun hasLook(sha256: String): Boolean = get("$userUrl/look/$sha256") != null
 
     override fun uploadLook(sha256: String, png: ByteArray) {

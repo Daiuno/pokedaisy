@@ -23,6 +23,7 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     val maps = mutableMapOf<String, ByteArray>()
     val gameMap = mutableMapOf<String, Pair<String, Map<String, Any?>?>>()
     val gameLook = mutableMapOf<String, Pair<String, Map<String, List<Int>>>>()
+    @Volatile var live: Map<String, Any?>? = null
     val gameLogs = mutableMapOf<String, Pair<String?, String?>>()
     /** Covers the account holds (the server's cover/{sha256} + its access records) and which one each game shows (cover, source). */
     val covers = mutableMapOf<String, ByteArray>()
@@ -219,6 +220,9 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
         override fun hasMap(sha256: String): Boolean { gate(); return sha256 in maps }
         override fun uploadMap(sha256: String, gz: ByteArray) { gate(); maps[sha256] = gz }
         override fun setGameMap(gameKey: String, sheet: String, where: Map<String, Any?>?) { gate(); gameMap[gameKey] = sheet to where }
+        override fun setLive(gameKey: String, fields: Map<String, Any?>, ended: Boolean): Boolean {
+            gate(); live = fields + mapOf("game" to gameKey, "state" to if (ended) "ended" else "playing"); return true
+        }
         override fun hasLook(sha256: String): Boolean { gate(); return sha256 in looks }
         override fun uploadLook(sha256: String, png: ByteArray) { gate(); looks[sha256] = png }
         override fun setGameLook(gameKey: String, sheet: String?, parts: Map<String, List<Int>>, badges: Int, stars: Int) {

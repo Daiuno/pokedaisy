@@ -219,6 +219,13 @@ player's head where your newest save stands. Tap a place for its name; where the
 opens that place's wild Pokémon and items under `Guide`. `Find a place` picks one by name, and a game with more than one
 map has a button for each.
 
+## Watching a game live
+
+While you play, the game's card on the web says `Live` and its page gets a `Live` tab: where you are, your party with its
+HP as it changes, and in a battle the Pokémon you face with the move your coach would pick against it. It catches up within
+a few seconds of the game, and once you close the game it shows how you left it. Only your account sees it. `LIVE VIEW` on
+the `CLOUD SYNC` page turns it off.
+
 ## Your trainer card
 
 For the games the companion has a `CARD` tab, the app draws your trainer card from your own copy of the game each time it

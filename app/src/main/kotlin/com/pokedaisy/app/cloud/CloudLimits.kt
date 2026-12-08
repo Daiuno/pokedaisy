@@ -42,6 +42,8 @@ object CloudLimits {
     /** "Open on <device>": a heartbeat this often while a game is up, stale after [LEASE_STALE_MS]. */
     const val LEASE_BEAT_MS = 120_000L
     const val LEASE_STALE_MS = 360_000L
+    /** LIVE VIEW: a changed game goes up at most this often (the rules refuse a write under 4 s after the last). */
+    const val LIVE_EVERY_MS = 5_000L
     /** A copy of a game's save is sent this often while it's played (when it changed and isn't being written). */
     const val PLAYING_UPLOAD_MS = 600_000L
 
