@@ -6,7 +6,8 @@ import com.pokedaisy.app.companion.QuickAction
  * The QUICK MENU in a Susanoo game (docs/specs/susanoo-backend.md, "Capabilities"). The menu is the shared one
  * ([com.pokedaisy.app.companion.ui.QuickMenu]); what it offers is this backend's: an action is a tile only when it does
  * something here. Absent engine functions remove their tiles, not the menu: with one screen the COMPANION tile is there
- * even though SAVE STATE, LOAD STATE, FF and the field moves are not.
+ * even though the field moves are not. There are no SAVE / LOAD STATE tiles: Susanoo games have no emulator states (the
+ * game's own saves are kept in the SAVES list instead).
  *
  * Pure (no Android, no Compose), so the rule is tested without a device.
  */
@@ -26,19 +27,17 @@ object SusanooQuickMenu {
     val IMPLEMENTED: Set<QuickAction> = setOf(QuickAction.COMPANION, QuickAction.FF, QuickAction.TURBO)
 
     /**
-     * Offered now: [oneScreen] is a one-screen device (COMPANION's window exists there), [states] the core has save states
-     * (`retro_serialize_size` > 0), [field] the field actions the port takes. RESTART GAME is not a tile: it is the companion
-     * SETTINGS' button, which asks first (it ends the process and starts a new game).
+     * Offered now: [oneScreen] is a one-screen device (COMPANION's window exists there), [field] the field actions the port
+     * takes. RESTART GAME is not a tile: it is the companion SETTINGS' button, which asks first (it ends the process and
+     * starts a new game).
      */
     fun offered(
         action: QuickAction,
         oneScreen: Boolean,
-        states: Boolean = false,
         field: (QuickAction) -> Boolean = { false },
     ): Boolean = when (action) {
         QuickAction.COMPANION -> oneScreen
         QuickAction.FF, QuickAction.TURBO -> true
-        QuickAction.SAVE_STATE, QuickAction.LOAD_STATE -> states
         else -> action in FIELD_ACTIONS && field(action)
     }
 
@@ -46,9 +45,8 @@ object SusanooQuickMenu {
     fun tiles(
         shown: Set<QuickAction>,
         oneScreen: Boolean,
-        states: Boolean = false,
         field: (QuickAction) -> Boolean = { false },
-    ): List<QuickAction> = QuickAction.entries.filter { it in shown && offered(it, oneScreen, states, field) }
+    ): List<QuickAction> = QuickAction.entries.filter { it in shown && offered(it, oneScreen, field) }
 }
 
 /**

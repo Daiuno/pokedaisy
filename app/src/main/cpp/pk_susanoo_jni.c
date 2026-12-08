@@ -220,31 +220,6 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_dataDirStatus(JNIEnv *
     return (jint) susanoo_data_dir_status();
 }
 
-/** The core's save state size, or 0 when it has none (the capability SAVE / LOAD STATE is offered on). */
-JNIEXPORT jlong JNICALL Java_com_pokedaisy_app_SusanooCore_stateSize(JNIEnv *env, jclass cls) {
-    (void) env;
-    (void) cls;
-    return (jlong) susanoo_serialize_size();
-}
-
-/** Saves the game's state to [path]; false when the core has none or the write failed. GL thread. */
-JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_stateSave(JNIEnv *env, jclass cls, jstring jpath) {
-    (void) cls;
-    const char *path = (*env)->GetStringUTFChars(env, jpath, NULL);
-    bool ok = susanoo_state_save(path);
-    (*env)->ReleaseStringUTFChars(env, jpath, path);
-    return ok;
-}
-
-/** Loads the state at [path]; false when the core has none or the file doesn't fit. GL thread. */
-JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_stateLoad(JNIEnv *env, jclass cls, jstring jpath) {
-    (void) cls;
-    const char *path = (*env)->GetStringUTFChars(env, jpath, NULL);
-    bool ok = susanoo_state_load(path);
-    (*env)->ReleaseStringUTFChars(env, jpath, path);
-    return ok;
-}
-
 /** The preload hand-over's status of the last open (SUSANOO_PRELOAD_*). */
 JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_preloadStatus(JNIEnv *env, jclass cls) {
     (void) env;
@@ -387,6 +362,37 @@ JNIEXPORT jlongArray JNICALL Java_com_pokedaisy_app_SusanooCore_companionRead(JN
     out[7] = (jlong) snap.len;
     jlongArray arr = (*env)->NewLongArray(env, 8);
     if (arr) (*env)->SetLongArrayRegion(env, arr, 0, 8, out);
+    return arr;
+}
+
+/** Whether the core exports the game requests (SAVE NOW): the feature is shown only then. */
+JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_companionRequestsAvailable(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    return susanoo_companion_requests_available() ? JNI_TRUE : JNI_FALSE;
+}
+
+/** Asks the game for [request] (SUSANOO_REQUEST_*): { status, id }; status 0 accepted (id set), else the refusal. Null if the array can't be made. */
+JNIEXPORT jlongArray JNICALL Java_com_pokedaisy_app_SusanooCore_companionRequest(JNIEnv *env, jclass cls, jint request, jint arg) {
+    (void) cls;
+    jlong out[2] = {SUSANOO_READ_NO_COMPANION, 0};
+    uint64_t id = 0;
+    out[0] = susanoo_companion_request((uint32_t) request, (int32_t) arg, &id);
+    out[1] = (jlong) id;
+    jlongArray arr = (*env)->NewLongArray(env, 2);
+    if (arr) (*env)->SetLongArrayRegion(env, arr, 0, 2, out);
+    return arr;
+}
+
+/** The answer of request [id]: { status, code }; status 1 pending, 0 answered (code: SUSANOO_ANSWER_*), -41 unknown id. */
+JNIEXPORT jlongArray JNICALL Java_com_pokedaisy_app_SusanooCore_companionRequestResult(JNIEnv *env, jclass cls, jlong id) {
+    (void) cls;
+    jlong out[2] = {SUSANOO_READ_NO_COMPANION, 0};
+    int32_t code = 0;
+    out[0] = susanoo_companion_request_result((uint64_t) id, &code);
+    out[1] = code;
+    jlongArray arr = (*env)->NewLongArray(env, 2);
+    if (arr) (*env)->SetLongArrayRegion(env, arr, 0, 2, out);
     return arr;
 }
 

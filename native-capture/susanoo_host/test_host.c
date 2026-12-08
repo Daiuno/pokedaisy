@@ -33,40 +33,53 @@ int main(int argc, char **argv) {
     char ini[1024];
     snprintf(ini, sizeof ini, "%s/Game.ini", game);
 
-    if (!strcmp(scenario, "state_roundtrip")) {
-        char state[1024];
-        snprintf(state, sizeof state, "%s/state.bin", sys);
+    if (!strcmp(scenario, "requests_present")) {
+        // The game requests, SAVE NOW's: accepted, pending, answered two frames later; busy while one waits; refused codes.
         CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
-        for (int i = 0; i < 3; i++) CHECK(susanoo_run(0));
-        CHECK(susanoo_serialize_size() == 1024);
-        CHECK(susanoo_state_save(state));
-        for (int i = 0; i < 5; i++) CHECK(susanoo_run(0)); // frame 8
-        unsigned w = 0, h = 0;
-        CHECK(susanoo_frame(&w, &h)[0] == 8);
-        CHECK(susanoo_state_load(state)); // back to frame 3
+        CHECK(susanoo_companion_requests_available());
+        uint64_t id = 0;
+        int32_t code = 99;
+        CHECK(susanoo_companion_request(SUSANOO_REQUEST_SAVE, 0, &id) == SUSANOO_REQUEST_OK);
+        CHECK(id == 1);
+        CHECK(susanoo_companion_request(SUSANOO_REQUEST_SAVE, 0, &id) == SUSANOO_REQUEST_BUSY); // one at a time
+        CHECK(susanoo_companion_request_result(id, &code) == SUSANOO_REQUEST_PENDING);
+        CHECK(code == 99); // nothing written while pending
         CHECK(susanoo_run(0));
-        CHECK(susanoo_frame(&w, &h)[0] == 4); // 3 restored, then one more
-        CHECK(!susanoo_state_load("/nonexistent/state.bin"));
+        CHECK(susanoo_companion_request_result(id, &code) == SUSANOO_REQUEST_PENDING);
+        CHECK(susanoo_run(0));
+        CHECK(susanoo_companion_request_result(id, &code) == SUSANOO_REQUEST_ANSWERED);
+        CHECK(code == SUSANOO_ANSWER_OK);
+        CHECK(susanoo_companion_request_result(id + 7, &code) == SUSANOO_REQUEST_UNKNOWN_ID);
+        CHECK(susanoo_companion_request(7u, 0, &id) == SUSANOO_REQUEST_BAD_CODE); // not a request the protocol has
+        CHECK(susanoo_companion_request(SUSANOO_REQUEST_SAVE, 0, NULL) == SUSANOO_REQUEST_BAD_ARG);
+        CHECK(susanoo_companion_request_result(id, NULL) == SUSANOO_REQUEST_BAD_ARG);
+        // a second request after the first is answered goes through
+        CHECK(susanoo_companion_request(SUSANOO_REQUEST_SAVE, 0, &id) == SUSANOO_REQUEST_OK);
+        CHECK(id == 2);
         susanoo_close();
-        // A Susanoo container is written trimmed to its header and payload; anything else whole.
-        unsigned char box[256] = {0};
-        memcpy(box, "SUSQSTAT", 8);
-        box[48] = 10;
-        CHECK(susanoo_state_used(box, sizeof box) == 74);
-        box[49] = 1; // longer than the buffer: kept whole
-        CHECK(susanoo_state_used(box, sizeof box) == sizeof box);
-        box[0] = 'X';
-        CHECK(susanoo_state_used(box, sizeof box) == sizeof box);
-        CHECK(susanoo_state_used(box, 10) == 10);
-    } else if (!strcmp(scenario, "state_none")) {
-        char state[1024];
-        snprintf(state, sizeof state, "%s/state.bin", sys);
+        // closed: the requests are gone with the game
+        CHECK(!susanoo_companion_requests_available());
+        CHECK(susanoo_companion_request(SUSANOO_REQUEST_SAVE, 0, &id) == SUSANOO_READ_NO_COMPANION);
+    } else if (!strcmp(scenario, "requests_notnow")) {
+        // The core's answer is passed through as it is (here: not now).
         CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
-        CHECK(susanoo_run(0));
-        CHECK(susanoo_serialize_size() == 0); // a core without states: the app offers none
-        CHECK(!susanoo_state_save(state));
-        CHECK(!susanoo_state_load(state));
+        uint64_t id = 0;
+        int32_t code = 99;
+        CHECK(susanoo_companion_request(SUSANOO_REQUEST_SAVE, 0, &id) == SUSANOO_REQUEST_OK);
+        for (int i = 0; i < 2; i++) CHECK(susanoo_run(0));
+        CHECK(susanoo_companion_request_result(id, &code) == SUSANOO_REQUEST_ANSWERED);
+        CHECK(code == SUSANOO_ANSWER_NOT_NOW);
+        susanoo_close();
+    } else if (!strcmp(scenario, "requests_absent")) {
+        // A core without the request symbols: the feature is hidden; the channel and the game are unaffected.
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        CHECK(!susanoo_companion_requests_available());
+        uint64_t id = 0;
+        int32_t code = 0;
+        CHECK(susanoo_companion_request(SUSANOO_REQUEST_SAVE, 0, &id) == SUSANOO_READ_NO_COMPANION);
+        CHECK(susanoo_companion_request_result(1, &code) == SUSANOO_READ_NO_COMPANION);
         CHECK(susanoo_running());
+        CHECK(susanoo_run(0));
         susanoo_close();
     } else if (!strcmp(scenario, "turbo")) {
         // TURBO A: a held A reaches the core as pulses (2 frames on, 2 off), never as one steady hold.
@@ -119,7 +132,7 @@ int main(int argc, char **argv) {
         CHECK(w == 320 && h == 240);
         CHECK(fps == 60.0);
         CHECK(rate == 32000.0);
-        CHECK(susanoo_serialize_size() == 1024); // the core has states: the app offers SAVE / LOAD STATE on it
+        CHECK(susanoo_serialize_size() == 0); // no emulator save states: the size is zero by design
         CHECK(susanoo_frame_serial() == 0);
         CHECK(susanoo_frame(NULL, NULL) == NULL);
         for (int i = 0; i < 3; i++) CHECK(susanoo_run(0x0141)); // B (bit 0), LEFT (6), A (8)

@@ -102,8 +102,14 @@ bool retro_load_game(const struct retro_game_info *game) {
 
 void retro_unload_game(void) { note("unload"); }
 
+#ifdef FAKE_REQUESTS
+static void fakeRequestsTick(void);
+#endif
 void retro_run(void) {
     frames++;
+#ifdef FAKE_REQUESTS
+    fakeRequestsTick();
+#endif
     unsigned mask = input_state ? input_state(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_MASK) : 0;
     if (mask != lastMask) {
         note("mask=%x", mask);
@@ -153,32 +159,13 @@ void retro_get_system_av_info(struct retro_system_av_info *info) {
     info->timing.sample_rate = 32000.0;
 }
 
+/* No emulator save states (by design): the size is zero and the serializer is never meant to be called. */
 size_t retro_serialize_size(void) {
     note("serialize_size");
-#ifdef FAKE_NO_STATES
-    return 0; // a core without save states
-#else
-    return 1024;
-#endif
+    return 0;
 }
-#ifndef FAKE_NO_STATES
-/* A working state, so the host's save and load can be checked: the game's frame counter. */
-bool retro_serialize(void *data, size_t size) {
-    note("serialize");
-    if (size < 4) return false;
-    memcpy(data, &frames, 4);
-    return true;
-}
-bool retro_unserialize(const void *data, size_t size) {
-    note("unserialize");
-    if (size < 4) return false;
-    memcpy(&frames, data, 4);
-    return true;
-}
-#else
 bool retro_serialize(void *data, size_t size) { note("serialize"); (void) data; (void) size; return false; }
 bool retro_unserialize(const void *data, size_t size) { note("unserialize"); (void) data; (void) size; return false; }
-#endif
 void *retro_get_memory_data(unsigned id) { (void) id; return NULL; }
 size_t retro_get_memory_size(unsigned id) { (void) id; return 0; }
 void retro_cheat_reset(void) {}
@@ -252,4 +239,53 @@ void susanoo_libretro_set_preload(const char *path) { note("preload %s", path ? 
 #ifndef FAKE_NO_DATA_DIR
 void susanoo_libretro_set_data_dir(const char *path) { note("data_dir %s", path ? path : "(none)"); }
 #endif
+#endif
+
+/*
+ * TEST DOUBLE for the game requests (susanoo_companion_request / _request_result, the final names). Built with
+ * -DFAKE_REQUESTS; the answer the game gives is FAKE_REQUEST_CODE (default 0 = ok). A request is answered two frames later,
+ * as a game does on the field. One request at a time: a second while one is pending is busy.
+ */
+#ifdef FAKE_REQUESTS
+#ifndef FAKE_REQUEST_CODE
+#define FAKE_REQUEST_CODE 0
+#endif
+static uint64_t reqLast = 0;     /* the id given last */
+static int reqPending = 0;       /* a request is waiting for the game */
+static int reqAge = 0;           /* frames since it was made */
+static int32_t reqAnswer = 0;    /* the answer of reqLast, once answered */
+static int reqAnswered = 0;
+
+int32_t susanoo_companion_request(uint32_t request, int32_t arg, uint64_t *out_id) {
+    (void) arg;
+    if (!out_id) return -2;
+    if (request != 1u) return -3;
+    if (reqPending) return -40;
+    reqLast++;
+    reqPending = 1;
+    reqAge = 0;
+    reqAnswered = 0;
+    *out_id = reqLast;
+    note("request %u id %llu", (unsigned) request, (unsigned long long) reqLast);
+    return 0;
+}
+
+int32_t susanoo_companion_request_result(uint64_t id, int32_t *out_code) {
+    if (!out_code) return -2;
+    if (reqPending && id == reqLast) return 1;          /* pending */
+    if (reqAnswered && id == reqLast) {
+        *out_code = reqAnswer;
+        return 0;
+    }
+    return -41;                                          /* unknown */
+}
+
+/* Called by retro_run: the game takes a pending request on the field and answers it after two frames. */
+static void fakeRequestsTick(void) {
+    if (!reqPending) return;
+    if (++reqAge < 2) return;
+    reqPending = 0;
+    reqAnswered = 1;
+    reqAnswer = FAKE_REQUEST_CODE;
+}
 #endif

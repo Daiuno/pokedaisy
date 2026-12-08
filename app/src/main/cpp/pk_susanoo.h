@@ -81,19 +81,10 @@ void susanoo_av(unsigned *w, unsigned *h, double *fps, double *sampleRate);
 size_t susanoo_audio_read(int16_t *dst, size_t samples);
 
 /**
- * The core's save state size, or 0 when it has none: the capability the app checks before offering SAVE / LOAD STATE. The
- * host itself still never takes a state on pause, and the mkxp-z backend's resume and quick states are never touched.
+ * Always 0: there are no emulator save states for Susanoo games (the game's own saves are the save feature). The core's
+ * serializer is never called, so the mkxp-z backend's resume and quick states are never touched either.
  */
 size_t susanoo_serialize_size(void);
-
-/** The bytes of a serialized state worth writing: a Susanoo container is trimmed to its header and payload. */
-size_t susanoo_state_used(const void *buf, size_t size);
-
-/** Takes the game's state and writes it to [path] (a temporary file, then a rename). False when the core has no states. */
-bool susanoo_state_save(const char *path);
-
-/** Loads the state at [path] into the running game. False when the core has no states, or the file doesn't fit. */
-bool susanoo_state_load(const char *path);
 
 /** retro_unload_game, retro_deinit, then the library is closed. Safe to call without a game. */
 void susanoo_close(void);
@@ -163,6 +154,37 @@ typedef struct SusanooCompanionPick {
 #define SUSANOO_REFUSED_PROTOCOL (-27)
 #define SUSANOO_REFUSED_INCARNATION (-31)
 #define SUSANOO_REFUSED_BATTLER_CHANGED (-32)
+
+/*
+ * Game requests (SAVE NOW): the core's susanoo_companion_request / susanoo_companion_request_result, resolved separately from
+ * the channel's three (a core without them still has its channel). A request is taken by the game on the field; its answer is
+ * polled by id. Feature hidden when absent: susanoo_companion_requests_available() is false.
+ */
+#define SUSANOO_REQUEST_SAVE 1u
+
+/* susanoo_companion_request: 0 accepted (*out_id set); the refusals below. */
+#define SUSANOO_REQUEST_OK 0
+#define SUSANOO_REQUEST_BAD_ARG (-2)
+#define SUSANOO_REQUEST_BAD_CODE (-3)
+#define SUSANOO_REQUEST_BUSY (-40)
+#define SUSANOO_REQUEST_NO_GAME (-42)
+
+/* susanoo_companion_request_result: 1 pending; 0 answered (*out_code set to one of the below); -41 unknown id. */
+#define SUSANOO_REQUEST_PENDING 1
+#define SUSANOO_REQUEST_ANSWERED 0
+#define SUSANOO_REQUEST_UNKNOWN_ID (-41)
+#define SUSANOO_ANSWER_OK 0
+#define SUSANOO_ANSWER_NOT_NOW (-1)
+#define SUSANOO_ANSWER_UNSUPPORTED (-2)
+#define SUSANOO_ANSWER_FAILED (-3)
+#define SUSANOO_ANSWER_EXPIRED (-4)
+
+/* Whether the core exports both request symbols (resolved when the core loads). */
+bool susanoo_companion_requests_available(void);
+
+/* The core's request calls, through the host (any thread while a game is open); SUSANOO_READ_NO_COMPANION when absent. */
+int32_t susanoo_companion_request(uint32_t request, int32_t arg, uint64_t *outId);
+int32_t susanoo_companion_request_result(uint64_t id, int32_t *outCode);
 
 /* The protocol this host speaks (SUSANOO_PROTOCOL); the core reports its own with susanoo_companion_protocol(), 0 when it has none. */
 #define SUSANOO_PROTOCOL 1u

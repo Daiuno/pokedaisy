@@ -19,15 +19,6 @@ object SusanooCore {
      */
     @JvmStatic external fun open(core: String, game: String, system: String, save: String, preload: String?, dataDir: String?): Boolean
 
-    /** The core's save state size (`retro_serialize_size`), or 0 when it has none: the SAVE / LOAD STATE capability. */
-    @JvmStatic external fun stateSize(): Long
-
-    /** Takes the game's state into [path] (atomic write). GL thread; false when the core has no states or the write failed. */
-    @JvmStatic external fun stateSave(path: String): Boolean
-
-    /** Loads the state at [path] into the running game. GL thread; false when the core has no states or the file doesn't fit. */
-    @JvmStatic external fun stateLoad(path: String): Boolean
-
     /** The preload hand-over's status of the last [open] (SUSANOO_PRELOAD_*). */
     @JvmStatic external fun preloadStatus(): Int
 
@@ -69,6 +60,15 @@ object SusanooCore {
 
     /** ZOOM's level: 0 the whole picture, 1 or 2 the next whole-number scales (clamped; any thread). */
     @JvmStatic external fun zoom(level: Int)
+
+    /** Whether the core exports the game requests (SAVE NOW). Hidden when it doesn't. */
+    @JvmStatic external fun companionRequestsAvailable(): Boolean
+
+    /** Asks the game for [request] (1 = SAVE): { status, id }. Status 0 is accepted; else the refusal (-40 busy, -42 no game). */
+    @JvmStatic external fun companionRequest(request: Int, arg: Int): LongArray?
+
+    /** The answer to request [id]: { status, code }. Status 1 pending, 0 answered (code 0 ok, -1 not now, -2 unsupported, -3 failed, -4 expired), -41 unknown id. */
+    @JvmStatic external fun companionRequestResult(id: Long): LongArray?
 
     /** Submits a pick (kind, index, battler, menu, battle id, token: the snapshot's own). The core's result. */
     @JvmStatic external fun companionSubmit(kind: Int, index: Int, battler: Int, menu: Int, battleId: Long, token: Long): Int

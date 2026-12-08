@@ -2,8 +2,8 @@
 //
 // The core's contract (docs/specs/susanoo-backend.md): it exports the standard libretro entry points below, takes the
 // Game.ini as its game (info.path, no data), draws XRGB8888 in software, sends its sound as int16 stereo batches, reads
-// the RetroPad from the joypad callback, and keeps its saves in GET_SAVE_DIRECTORY, never beside the game. Its save
-// states are not used (size zero, see susanoo_serialize_size).
+// the RetroPad from the joypad callback, and keeps its saves in GET_SAVE_DIRECTORY, never beside the game. There are no
+// emulator save states: the serializer is never called (size zero, see susanoo_serialize_size).
 #include "pk_susanoo.h"
 
 #include <dlfcn.h>
@@ -12,9 +12,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdint.h>
 #include <string.h>
-#include <unistd.h>
 
 #include "libretro.h"
 
@@ -58,6 +56,8 @@ static uint32_t serial;
 static uint32_t (*companionProtocolFn)(void);
 static int32_t (*companionReadFn)(uint64_t, uint8_t *, size_t, SusanooCompanionSnapshot *);
 static int32_t (*companionSubmitFn)(const SusanooCompanionPick *);
+static int32_t (*companionRequestFn)(uint32_t, int32_t, uint64_t *);
+static int32_t (*companionRequestResultFn)(uint64_t, int32_t *);
 // Companion calls (any thread) hold the read side; closing the core takes the write side, so no call reaches a closed core.
 static pthread_rwlock_t companionLock = PTHREAD_RWLOCK_INITIALIZER;
 
@@ -338,6 +338,13 @@ bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir
         companionReadFn = NULL;
         companionSubmitFn = NULL;
     }
+    // The game requests: both or neither, resolved on their own (a core may have the channel without them).
+    companionRequestFn = (int32_t (*)(uint32_t, int32_t, uint64_t *)) dlsym(lib, "susanoo_companion_request");
+    companionRequestResultFn = (int32_t (*)(uint64_t, int32_t *)) dlsym(lib, "susanoo_companion_request_result");
+    if (!companionRequestFn || !companionRequestResultFn) {
+        companionRequestFn = NULL;
+        companionRequestResultFn = NULL;
+    }
     pthread_rwlock_unlock(&companionLock);
 
     core.set_env(environment);
@@ -409,78 +416,16 @@ size_t susanoo_audio_read(int16_t *dst, size_t samples) {
     return n;
 }
 
-size_t susanoo_serialize_size(void) {
-    // The core's own answer, while a game runs: 0 for a core that has no save states (which is what this host was built for).
-    if (!loaded || !running || !core.ser_size) return 0;
-    return core.ser_size();
-}
-
-
-/*
- * The bytes of a state worth keeping. Susanoo's core reports one buffer size for the whole session (a maximum) and
- * zeroes what its state doesn't use; its container says how much it used ("SUSQSTAT", payload length at offset 48,
- * header 64 bytes), so only that is written. Anything else is kept whole.
- */
-size_t susanoo_state_used(const void *buf, size_t size) {
-    const unsigned char *b = buf;
-    if (size < 64 || memcmp(b, "SUSQSTAT", 8) != 0) return size;
-    uint64_t len = 0;
-    for (int i = 7; i >= 0; i--) len = (len << 8) | b[48 + i];
-    if (len > size - 64) return size;
-    return 64 + (size_t)len;
-}
-
-bool susanoo_state_save(const char *path) {
-    size_t size = susanoo_serialize_size();
-    if (size == 0 || !path) return false;
-    void *buf = malloc(size);
-    if (!buf) return false;
-    // States are taken on the GL thread, between frames; the lock keeps teardown away, as the companion calls' does.
-    pthread_rwlock_rdlock(&companionLock);
-    bool ok = core.ser(buf, size);
-    pthread_rwlock_unlock(&companionLock);
-    char tmp[600];
-    snprintf(tmp, sizeof tmp, "%s.tmp", path);
-    if (ok) {
-        size_t used = susanoo_state_used(buf, size);
-        FILE *f = fopen(tmp, "wb");
-        ok = f && fwrite(buf, 1, used, f) == used;
-        if (f && fclose(f) != 0) ok = false;
-        if (ok) ok = rename(tmp, path) == 0;
-        if (!ok) unlink(tmp);
-    }
-    free(buf);
-    say(ok ? 0 : 1, "state %s: %s", path, ok ? "saved" : "FAILED");
-    return ok;
-}
-
-bool susanoo_state_load(const char *path) {
-    size_t size = susanoo_serialize_size();
-    if (size == 0 || !path) return false;
-    void *buf = malloc(size);
-    if (!buf) return false;
-    FILE *f = fopen(path, "rb");
-    size_t got = f ? fread(buf, 1, size, f) : 0;
-    bool tooLong = f && fgetc(f) != EOF; // a state of another size (another core, another game)
-    if (f) fclose(f);
-    // A trimmed state (susanoo_state_used) is padded back to the size the core reported, as it wrote it.
-    if (got < size) memset((char *)buf + got, 0, size - got);
-    bool ok = false;
-    if (f && got > 0 && !tooLong) {
-        pthread_rwlock_wrlock(&companionLock);
-        ok = core.unser(buf, size);
-        pthread_rwlock_unlock(&companionLock);
-    }
-    free(buf);
-    say(ok ? 0 : 1, "state %s: %s", path, ok ? "loaded" : "FAILED");
-    return ok;
-}
+/* No emulator save states (by design): the core's serializer is never called, and the size is always zero. */
+size_t susanoo_serialize_size(void) { return 0; }
 
 void susanoo_close(void) {
     pthread_rwlock_wrlock(&companionLock);
     companionProtocolFn = NULL;
     companionReadFn = NULL;
     companionSubmitFn = NULL;
+    companionRequestFn = NULL;
+    companionRequestResultFn = NULL;
     pthread_rwlock_unlock(&companionLock);
     teardown();
     audioHead = audioLen = 0;
@@ -526,6 +471,32 @@ int32_t susanoo_companion_read(uint64_t after, uint8_t *buf, size_t cap, Susanoo
     int32_t r = SUSANOO_READ_NO_COMPANION;
     pthread_rwlock_rdlock(&companionLock);
     if (COMPANION_ON_THIS_ABI && companionReadFn && out) r = companionReadFn(after, buf, cap, out);
+    pthread_rwlock_unlock(&companionLock);
+    return r;
+}
+
+bool susanoo_companion_requests_available(void) {
+    bool yes = false;
+    pthread_rwlock_rdlock(&companionLock);
+    yes = companionRequestFn != NULL && companionRequestResultFn != NULL;
+    pthread_rwlock_unlock(&companionLock);
+    return yes;
+}
+
+int32_t susanoo_companion_request(uint32_t request, int32_t arg, uint64_t *outId) {
+    if (!outId) return SUSANOO_REQUEST_BAD_ARG; // the core's answer to a null pointer, given here too
+    int32_t r = SUSANOO_READ_NO_COMPANION;
+    pthread_rwlock_rdlock(&companionLock);
+    if (COMPANION_ON_THIS_ABI && companionRequestFn) r = companionRequestFn(request, arg, outId);
+    pthread_rwlock_unlock(&companionLock);
+    return r;
+}
+
+int32_t susanoo_companion_request_result(uint64_t id, int32_t *outCode) {
+    if (!outCode) return SUSANOO_REQUEST_BAD_ARG;
+    int32_t r = SUSANOO_READ_NO_COMPANION;
+    pthread_rwlock_rdlock(&companionLock);
+    if (COMPANION_ON_THIS_ABI && companionRequestResultFn) r = companionRequestResultFn(id, outCode);
     pthread_rwlock_unlock(&companionLock);
     return r;
 }

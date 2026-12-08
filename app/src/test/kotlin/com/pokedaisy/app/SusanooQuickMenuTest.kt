@@ -22,16 +22,18 @@ class SusanooQuickMenuTest {
     }
 
     @Test fun engineActionsAreNotOffered() {
-        for (a in needsEngine + listOf(QuickAction.SAVE_STATE, QuickAction.LOAD_STATE)) {
+        for (a in needsEngine) {
             assertFalse("$a one screen", SusanooQuickMenu.offered(a, oneScreen = true))
             assertFalse("$a two screens", SusanooQuickMenu.offered(a, oneScreen = false))
         }
     }
 
-    @Test fun saveAndLoadStateFollowTheCoresCapability() {
-        assertTrue(SusanooQuickMenu.offered(QuickAction.SAVE_STATE, oneScreen = false, states = true))
-        assertTrue(SusanooQuickMenu.offered(QuickAction.LOAD_STATE, oneScreen = false, states = true))
-        assertFalse(SusanooQuickMenu.offered(QuickAction.SAVE_STATE, oneScreen = false, states = false))
+    @Test fun thereAreNoStateTiles() {
+        // Susanoo games have no emulator save states: no SAVE STATE / LOAD STATE tile, whatever the core says.
+        for (a in listOf(QuickAction.SAVE_STATE, QuickAction.LOAD_STATE)) {
+            assertFalse(SusanooQuickMenu.offered(a, oneScreen = true))
+            assertFalse(SusanooQuickMenu.offered(a, oneScreen = false))
+        }
     }
 
     @Test fun fieldActionsFollowTheirPort() {
@@ -46,8 +48,8 @@ class SusanooQuickMenuTest {
     @Test fun theMenuKeepsItsTilesWhenOthersAreAbsent() {
         val shown = QuickAction.entries.toSet()
         assertEquals(
-            listOf(QuickAction.SAVE_STATE, QuickAction.LOAD_STATE, QuickAction.FF, QuickAction.TURBO, QuickAction.COMPANION),
-            SusanooQuickMenu.tiles(shown, oneScreen = true, states = true),
+            listOf(QuickAction.FF, QuickAction.TURBO, QuickAction.COMPANION),
+            SusanooQuickMenu.tiles(shown, oneScreen = true),
         )
         assertEquals(listOf(QuickAction.FF, QuickAction.TURBO), SusanooQuickMenu.tiles(shown, oneScreen = false))
     }

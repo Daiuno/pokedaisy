@@ -32,7 +32,8 @@ build_core ext -DFAKE_LIBRETRO_EXT
 build_core ext_api2 -DFAKE_LIBRETRO_EXT -DFAKE_LIBRETRO_API=2
 build_core ext_nodata -DFAKE_LIBRETRO_EXT -DFAKE_NO_DATA_DIR
 build_core ext_api0 -DFAKE_LIBRETRO_EXT -DFAKE_LIBRETRO_API=0
-build_core nostates -DFAKE_NO_STATES
+build_core requests -DFAKE_REQUESTS
+build_core requests_notnow -DFAKE_REQUESTS -DFAKE_REQUEST_CODE=-1
 "$cc" "${cflags[@]}" -o "$work/test_host" "$here/test_host.c" "$root/app/src/main/cpp/pk_susanoo.c" -ldl
 
 # A game folder with its Game.ini, a system and a save folder, all in the temp dir.
@@ -105,11 +106,10 @@ grep -q "^data_dir " "$work/data_too_long.log" && bad "data_too_long: a long pat
 run turbo good
 grep -o "mask=[0-9a-f]*" "$work/turbo.log" | tr '\n' ' ' | grep -q "mask=1 mask=0 mask=1 mask=0" && ok "turbo: A pulsed 2 on / 2 off" || { bad "turbo: the pulse pattern"; grep "mask=" "$work/turbo.log" | head -8; }
 
-# Save states, only where the core has them (retro_serialize_size > 0).
-run state_roundtrip good
-[ -f "$sys/state.bin" ] || bad "state_roundtrip: no state file"
-[ "$(stat -c %s "$sys/state.bin" 2>/dev/null)" = "1024" ] && ok "state_roundtrip: the state file is the core's size" || bad "state_roundtrip: state size"
-run state_none nostates
+# The game requests (SAVE NOW): present (the core exports them), answered as the game answers, and absent (hidden).
+run requests_present requests
+run requests_notnow requests_notnow
+run requests_absent good
 
 # The pure pacing and zoom maths (no core).
 run pace_and_zoom good
