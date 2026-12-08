@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -160,8 +161,26 @@ fun CompanionScreen(
     val companionVisible = LocalCompanionVisible.current
     val heldSnapshot = remember { arrayOf(snapshot) }
     if (companionVisible) heldSnapshot[0] = snapshot
+    val effectiveSnapshot = if (companionVisible) snapshot else heldSnapshot[0]
+    // Isolate frameCounter so ticks that only advance the frame counter don't recompose non-ticking tabs.
+    val frameTick = remember { mutableStateOf(effectiveSnapshot.frameCounter) }
+    if (frameTick.value != effectiveSnapshot.frameCounter) {
+        frameTick.value = effectiveSnapshot.frameCounter
+    }
+    val stableSnapshot = remember {
+        mutableStateOf(if (effectiveSnapshot.frameCounter == 0L) effectiveSnapshot else effectiveSnapshot.copy(frameCounter = 0L))
+    }
+    val lastEffective = remember { arrayOf(effectiveSnapshot) }
+    if (effectiveSnapshot !== lastEffective[0]) {
+        lastEffective[0] = effectiveSnapshot
+        val normalized = if (effectiveSnapshot.frameCounter == 0L) effectiveSnapshot else effectiveSnapshot.copy(frameCounter = 0L)
+        if (normalized != stableSnapshot.value) {
+            stableSnapshot.value = normalized
+        }
+    }
     CompanionScreenBody(
-        snapshot = if (companionVisible) snapshot else heldSnapshot[0],
+        snapshot = stableSnapshot.value,
+        frameCounter = frameTick,
         slots = slots, settings = settings, battleInput = battleInput,
         initialTab = initialTab, initialMonIndex = initialMonIndex, initialCardBack = initialCardBack,
         initialSettingsPage = initialSettingsPage, initialSettingsRow = initialSettingsRow,
@@ -172,9 +191,24 @@ fun CompanionScreen(
     )
 }
 
+private data class BattleFoeViews(
+    val infoFoes: List<com.pokedaisy.app.companion.data.MonView>,
+    val fieldFoe: com.pokedaisy.app.companion.data.MonView?,
+    val infoPlayer: List<com.pokedaisy.app.companion.data.MonView>,
+    val focusFoe: com.pokedaisy.app.companion.data.MonView?,
+)
+
+private data class CompanionTabLists(
+    val available: List<String>,
+    val bar: List<String>,
+    val hiddenTabs: List<String>,
+    val tabs: List<String>,
+)
+
 @Composable
 private fun CompanionScreenBody(
     snapshot: SnapshotView,
+    frameCounter: State<Long>,
     slots: com.pokedaisy.app.companion.StateSlots?,
     settings: com.pokedaisy.app.companion.CompanionSettings?,
     battleInput: com.pokedaisy.app.companion.BattleInput?,
@@ -304,15 +338,6 @@ private fun CompanionScreenBody(
             shownFoe in seenFoes -> "FOE · " + tk("RESERVE")
             else -> "FOE · " + tk("UNSEEN")
         }
-        val infoFoes = shownFoeMon?.let { listOf(withBattleStats(it)) } ?: snapshot.battleOpponent
-        // The BATTLE buttons' numbers (BATTLE COACH, the moves' damage, the switch-in pick) are always against the foe
-        // on the field, never the one tapped in INFO's FOE TEAM (that stayed picked and left the buttons without numbers
-        // until the trainer's next send-out); once it has fainted, the one the trainer sends in next.
-        val fieldFoe = snapshot.battleOpponent.getOrNull(0)?.let { out ->
-            if (out.hp > 0 || snapshot.enemyNext == snapshot.enemyActive) out
-            else snapshot.enemyParty.getOrNull(snapshot.enemyNext)?.let { withBattleStats(it) } ?: out
-        }
-        val infoPlayer = shownFoeMon?.let { foe -> snapshot.battlePlayer.map { it.withMovesVs(foe) } } ?: snapshot.battlePlayer
         // BATTLE FOCUS keeps its own foe state so the normal INFO page is untouched. Any foe that's
         // been out counts as seen, and a foe that's out is shown with its battle stats.
         val battleFocus = settings?.battleFocus == true
@@ -326,7 +351,24 @@ private fun CompanionScreenBody(
             ?.let { snapshot.battleOpponent.getOrNull(it) }
         val focusPartyMon = if (focusBattler != null) null
             else snapshot.enemyParty.getOrNull(focusShown)?.takeIf { focusShown != snapshot.focusEnemyActive }
-        val focusFoe = focusBattler ?: focusPartyMon ?: snapshot.battleOpponent.firstOrNull()
+        val (infoFoes, fieldFoe, infoPlayer, focusFoe) = remember(
+            shownFoeMon, snapshot.battleOpponent, snapshot.battlePlayer,
+            snapshot.enemyNext, snapshot.enemyActive, snapshot.enemyParty,
+            focusBattler, focusPartyMon,
+            snapshot.game, snapshot.textCode, snapshot.textLanguage,
+        ) {
+            val computedInfoFoes = shownFoeMon?.let { listOf(withBattleStats(it)) } ?: snapshot.battleOpponent
+            // The BATTLE buttons' numbers (BATTLE COACH, the moves' damage, the switch-in pick) are always against the foe
+            // on the field, never the one tapped in INFO's FOE TEAM (that stayed picked and left the buttons without numbers
+            // until the trainer's next send-out); once it has fainted, the one the trainer sends in next.
+            val computedFieldFoe = snapshot.battleOpponent.getOrNull(0)?.let { out ->
+                if (out.hp > 0 || snapshot.enemyNext == snapshot.enemyActive) out
+                else snapshot.enemyParty.getOrNull(snapshot.enemyNext)?.let { withBattleStats(it) } ?: out
+            }
+            val computedInfoPlayer = shownFoeMon?.let { foe -> snapshot.battlePlayer.map { it.withMovesVs(foe) } } ?: snapshot.battlePlayer
+            val computedFocusFoe = focusBattler ?: focusPartyMon ?: snapshot.battleOpponent.firstOrNull()
+            BattleFoeViews(computedInfoFoes, computedFieldFoe, computedInfoPlayer, computedFocusFoe)
+        }
         val focusHeading = when {
             focusPartyMon == null -> "FOE"
             focusShown == snapshot.focusEnemyNext -> "FOE · NEXT"
@@ -391,73 +433,98 @@ private fun CompanionScreenBody(
         // Tabs this game has: DEX needs the ROM's dex tables, GUIDE a guide or evolutions.
         // The launch's saved copy names the ones it had, which wait on LOADING for the live data.
         val cachedTabs = snapshot.cachedTabs.orEmpty()
-        val available = COMPANION_TABS.filter { id ->
-            // A 3DS game: what its reader has so far (docs/3DS_GAMES_PLAN.md).
-            // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
-            // Its BOXES once the PC is read from the game's memory.
-            if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null || id == "BOXES" && snapshot.pcBoxes != null ||
-                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready || id == "CARD" && snapshot.trainer != null
-            // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
-            if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
-            // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).
-            // Its MAP once the game's Town Map has the player's region (PcTownMap).
-            // Its GUIDE once the map's wild Pokémon have come (PcGuide).
-            if (game.isPcGame) return@filter id in PC_GAME_TABS || id == "MAP" && com.pokedaisy.app.companion.data.PcTownMap.model != null ||
-                id == "GUIDE" && guide != null
-            // Mystery Dungeon: its own TEAM / DUNGEON over the toolbox, no main-series tabs.
-            // (JOBS: Red's and Sky's so far - Time / Darkness keep their missions in a layout not read yet.)
-            if (game.isPmd) return@filter id in PMD_TABS && (id != "JOBS" || game == GameKind.PMD_RED || game == GameKind.PMD_SKY)
-            if (id == "DUNGEON" || id == "JOBS") return@filter false
-            when (id) {
-                "DEX" -> dex != null || id in cachedTabs
-                "GUIDE" -> guide != null || id in cachedTabs
-                // The game's own card, drawn from its art; else (a DS game) the trainer's facts in our own windows.
-                "CARD" -> card != null && cardArt?.style == card.style || card == null && snapshot.trainer != null || id in cachedTabs
-                "BOXES" -> snapshot.pcBoxes != null || id in cachedTabs
-                // The game's own mission log (Unbound's), where its config has one.
-                "MISSIONS" -> com.pokedaisy.app.companion.FlaggedFeatures.missions && (snapshot.missions != null || id in cachedTabs)
-                "ACHIEVEMENTS" -> achievements != null
-                // Always there for a game the tracker follows (under MORE); while it's off the tab says so and turns it on.
-                "NUZLOCKE" -> com.pokedaisy.app.companion.Nuzlocke.supports(game)
-                // SHINY HUNT: under MORE in every game with shinies, on the bar by itself while a hunt goes.
-                "HUNT" -> com.pokedaisy.app.companion.ShinyHunts.supports(game)
-                else -> true
-            }
-        }
         // At most MAX_BAR_TABS next to SETTINGS: in battle BATTLE leads the
         // list and takes the last chosen tab's place. (The pick is shared by
         // every game, so one with more of the chosen tabs can overflow too.)
         // No BATTLE tab for a battle that read nothing (a game whose battle memory isn't mapped).
         val battle = snapshot.showsBattle
-        val room = if (battle) MAX_BAR_TABS - 1 else MAX_BAR_TABS
-        // The chosen tabs this game has, then - while there's room - its others: a game without a DEX or GUIDE still
-        // fills the bar. In the tabs' own order.
-        // NUZLOCKE switched off isn't a filler: it waits under MORE unless the player put it on the bar.
-        // Mystery Dungeon's STATES / ACHIEVEMENTS wait under MORE too: its four own tabs fill the bar (six chips, none squeezed).
-        // ACHIEVEMENTS never fills a gap (the user's call: many games have no set, and the tab is there for every one):
-        // it waits under MORE unless the player put it on the bar.
-        val fillers = available.filter {
-            (it != "NUZLOCKE" || com.pokedaisy.app.companion.Nuzlocke.on) && (it != "HUNT" || com.pokedaisy.app.companion.ShinyHunts.active != null) &&
-                it != "ACHIEVEMENTS" &&
-                !(game.isPmd && it in PMD_UNDER_MORE)
-        }
-        // Fillers only stand in for chosen tabs this game lacks: a bar the player picked shorter stays shorter (the wizard's
-        // ON THE BAR showed no change otherwise: a tab taken off came straight back as a filler; the user's report, 2026-11-29).
-        val want = chosenTabs.size.coerceAtMost(room)
-        val picked = available.filter { it in chosenTabs }.take(room).let { c -> c + fillers.filter { it !in c }.take(want - c.size) }
-        val bar = available.filter { it in picked }
-        // The rest open from MORE, left of the gear (still tabs, just without a chip); no MORE chip with none.
-        // Tabs go by id ("ITEMS"); the bar shows each game's own word (companionTabLabel).
-        val hiddenTabs = available.filter { it !in bar }
-        val tabs = buildList {
-            // HOME always first, BATTLE right after it (the user's call, 2026-11-29: BATTLE used to push HOME along).
-            val home = com.pokedaisy.app.companion.HomeTab.ID
-            if (home in bar) add(home)
-            if (battle) add("BATTLE")
-            addAll(bar - home)
-            if (hiddenTabs.isNotEmpty()) add("MORE")
-            // The gear always ends the bar - but for a screen that has no settings to show (a PC fan game's).
-            if (settings != null || !(game.isPcGame || com.pokedaisy.app.companion.data.battleRevolution)) add("SETTINGS")
+        val hasDex = dex != null
+        val hasGuide = guide != null
+        val cardStyle = card?.style
+        val cardArtStyle = cardArt?.style
+        val hasTrainer = snapshot.trainer != null
+        val hasPcBoxes = snapshot.pcBoxes != null
+        val hasMissions = snapshot.missions != null
+        val hasAchievements = achievements != null
+        val nuzlockeOn = com.pokedaisy.app.companion.Nuzlocke.on
+        val huntActive = com.pokedaisy.app.companion.ShinyHunts.active != null
+        val hasSettings = settings != null
+        val xyMapReady = XyMapNow.spot != null
+        val xyDexReady = XyDexNow.rows.isNotEmpty()
+        val xyGuideReady = XyGuideNow.ready
+        val pcMapReady = com.pokedaisy.app.companion.data.PcTownMap.model != null
+        val flaggedMissions = com.pokedaisy.app.companion.FlaggedFeatures.missions
+        val isBattleRevolution = com.pokedaisy.app.companion.data.battleRevolution
+        val (available, bar, hiddenTabs, tabs) = remember(
+            game, snapshot.unsupported, snapshot.cachedTabs, hasDex, hasGuide, cardStyle, cardArtStyle,
+            hasTrainer, hasPcBoxes, hasMissions, hasAchievements, chosenTabs, battle,
+            nuzlockeOn, huntActive, hasSettings, xyMapReady, xyDexReady, xyGuideReady,
+            pcMapReady, flaggedMissions, isBattleRevolution,
+        ) {
+            val avail = COMPANION_TABS.filter { id ->
+                // A 3DS game: what its reader has so far (docs/3DS_GAMES_PLAN.md).
+                // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
+                // Its BOXES once the PC is read from the game's memory.
+                if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && xyMapReady || id == "BOXES" && hasPcBoxes ||
+                    id == "DEX" && xyDexReady || id == "GUIDE" && xyGuideReady || id == "CARD" && hasTrainer
+                // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
+                if (isBattleRevolution) return@filter id in PBR_TABS
+                // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).
+                // Its MAP once the game's Town Map has the player's region (PcTownMap).
+                // Its GUIDE once the map's wild Pokémon have come (PcGuide).
+                if (game.isPcGame) return@filter id in PC_GAME_TABS || id == "MAP" && pcMapReady ||
+                    id == "GUIDE" && hasGuide
+                // Mystery Dungeon: its own TEAM / DUNGEON over the toolbox, no main-series tabs.
+                // (JOBS: Red's and Sky's so far - Time / Darkness keep their missions in a layout not read yet.)
+                if (game.isPmd) return@filter id in PMD_TABS && (id != "JOBS" || game == GameKind.PMD_RED || game == GameKind.PMD_SKY)
+                if (id == "DUNGEON" || id == "JOBS") return@filter false
+                when (id) {
+                    "DEX" -> hasDex || id in cachedTabs
+                    "GUIDE" -> hasGuide || id in cachedTabs
+                    // The game's own card, drawn from its art; else (a DS game) the trainer's facts in our own windows.
+                    "CARD" -> cardStyle != null && cardArtStyle == cardStyle || cardStyle == null && hasTrainer || id in cachedTabs
+                    "BOXES" -> hasPcBoxes || id in cachedTabs
+                    // The game's own mission log (Unbound's), where its config has one.
+                    "MISSIONS" -> flaggedMissions && (hasMissions || id in cachedTabs)
+                    "ACHIEVEMENTS" -> hasAchievements
+                    // Always there for a game the tracker follows (under MORE); while it's off the tab says so and turns it on.
+                    "NUZLOCKE" -> com.pokedaisy.app.companion.Nuzlocke.supports(game)
+                    // SHINY HUNT: under MORE in every game with shinies, on the bar by itself while a hunt goes.
+                    "HUNT" -> com.pokedaisy.app.companion.ShinyHunts.supports(game)
+                    else -> true
+                }
+            }
+            val room = if (battle) MAX_BAR_TABS - 1 else MAX_BAR_TABS
+            // The chosen tabs this game has, then - while there's room - its others: a game without a DEX or GUIDE still
+            // fills the bar. In the tabs' own order.
+            // NUZLOCKE switched off isn't a filler: it waits under MORE unless the player put it on the bar.
+            // Mystery Dungeon's STATES / ACHIEVEMENTS wait under MORE too: its four own tabs fill the bar (six chips, none squeezed).
+            // ACHIEVEMENTS never fills a gap (the user's call: many games have no set, and the tab is there for every one):
+            // it waits under MORE unless the player put it on the bar.
+            val fillers = avail.filter {
+                (it != "NUZLOCKE" || nuzlockeOn) && (it != "HUNT" || huntActive) &&
+                    it != "ACHIEVEMENTS" &&
+                    !(game.isPmd && it in PMD_UNDER_MORE)
+            }
+            // Fillers only stand in for chosen tabs this game lacks: a bar the player picked shorter stays shorter (the wizard's
+            // ON THE BAR showed no change otherwise: a tab taken off came straight back as a filler; the user's report, 2026-11-29).
+            val want = chosenTabs.size.coerceAtMost(room)
+            val picked = avail.filter { it in chosenTabs }.take(room).let { c -> c + fillers.filter { it !in c }.take(want - c.size) }
+            val barList = avail.filter { it in picked }
+            // The rest open from MORE, left of the gear (still tabs, just without a chip); no MORE chip with none.
+            // Tabs go by id ("ITEMS"); the bar shows each game's own word (companionTabLabel).
+            val hidden = avail.filter { it !in barList }
+            val tabList = buildList {
+                // HOME always first, BATTLE right after it (the user's call, 2026-11-29: BATTLE used to push HOME along).
+                val home = com.pokedaisy.app.companion.HomeTab.ID
+                if (home in barList) add(home)
+                if (battle) add("BATTLE")
+                addAll(barList - home)
+                if (hidden.isNotEmpty()) add("MORE")
+                // The gear always ends the bar - but for a screen that has no settings to show (a PC fan game's).
+                if (hasSettings || !(game.isPcGame || isBattleRevolution)) add("SETTINGS")
+            }
+            CompanionTabLists(avail, barList, hidden, tabList)
         }
         // A tab's place along the bar: a MORE one sits where MORE does (the slide's direction, L / R).
         val barIndex = { id: String -> tabs.indexOf(if (id in hiddenTabs) "MORE" else id) }
@@ -1010,7 +1077,11 @@ private fun CompanionScreenBody(
                         } else if (tab == "JOBS") {
                             PmdJobsScreen(snapshot)
                         } else if (tab == "DUNGEON") {
-                            PmdDungeonScreen(snapshot)
+                            val tick = frameCounter.value
+                            val pmdSnapshot = remember(snapshot, tick) {
+                                if (snapshot.frameCounter == tick) snapshot else snapshot.copy(frameCounter = tick)
+                            }
+                            PmdDungeonScreen(pmdSnapshot)
                         } else if (tab == "PARTY" && game.isPmd) {
                             PmdTeamScreen(snapshot)
                         } else if (tab == "GUIDE" && game.isN3ds) {
@@ -1081,7 +1152,7 @@ private fun CompanionScreenBody(
                             AchievementsScreen(achievements, focus = achievementFocus, onFocused = { achievementFocus = null })
                         } else if (tab == "STATES") {
                             // Same: its own OPTION-style windows over the backdrop.
-                            StatesScreen(slots, snapshot.frameCounter)
+                            StatesScreen(slots, frameCounter.value)
                         } else if (tab == "ITEMS") {
                             // Draws its own bag-screen panels (folder tabs + list
                             // window) straight over the game backdrop, like PARTY.
@@ -1498,19 +1569,24 @@ private fun ShoulderHint(letter: String, shown: Float, onClick: () -> Unit) {
                     // The chip's own layers, then its idle fill, each a layer's width in.
                     var inset = 0f
                     val layers = OptionColors.chipLayers.inPx(px)
-                    for ((color, width) in layers + (OptionColors.tabIdleFill to 0f)) {
-                        val r = { r: Float -> (r - inset).coerceAtLeast(0f) }
+                    fun drawLayer(color: Color) {
+                        val bigR = (big - inset).coerceAtLeast(0f)
+                        val smallR = (small - inset).coerceAtLeast(0f)
                         drawPath(
                             pixelCornersPath(
                                 androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset),
-                                topLeft = r(if (left) big else small), topRight = r(if (left) small else big),
-                                bottomRight = r(small), bottomLeft = r(small),
+                                topLeft = if (left) bigR else smallR, topRight = if (left) smallR else bigR,
+                                bottomRight = smallR, bottomLeft = smallR,
                                 step = px, offset = androidx.compose.ui.geometry.Offset(inset, inset),
                             ),
                             color,
                         )
+                    }
+                    for ((color, width) in layers) {
+                        drawLayer(color)
                         inset += width
                     }
+                    drawLayer(OptionColors.tabIdleFill)
                 },
         ) { GbaText(letter, OptionColors.label, OptionColors.labelShadow, m, bold = gameBoldLabels()) }
     }

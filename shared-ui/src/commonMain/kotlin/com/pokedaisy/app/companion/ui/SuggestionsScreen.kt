@@ -293,15 +293,44 @@ private fun rankSuggestions(party: List<MonView>, foe: MonView, active: List<Mon
     )
 }
 
+private val REVELATION_DANCE_KEYS = setOf("REVELATIONDANCE", "DANZADESP", "DANZADESPERTAR", "DANZAREVELACION", "DANSEEVEIL")
+
+private fun isRevelationDance(name: String): Boolean {
+    var i = 0
+    while (i < name.length && name[i] !in 'A'..'Z' && name[i] !in 'a'..'z' && name[i].code < 0xC0) i++
+    if (i >= name.length) return false
+    val c0 = name[i]
+    if (c0 != 'R' && c0 != 'r' && c0 != 'D' && c0 != 'd') return false
+    val key = buildString(name.length) {
+        for (ch in name) {
+            val up = when (ch) {
+                in 'a'..'z' -> (ch.code - 32).toChar()
+                in 'A'..'Z' -> ch
+                'É', 'é', 'È', 'è', 'Ê', 'ê', 'Ë', 'ë' -> 'E'
+                'Ó', 'ó', 'Ò', 'ò', 'Ô', 'ô', 'Õ', 'õ', 'Ö', 'ö' -> 'O'
+                'Á', 'á', 'À', 'à', 'Â', 'â', 'Ã', 'ã', 'Ä', 'ä' -> 'A'
+                'Í', 'í', 'Ì', 'ì', 'Î', 'î', 'Ï', 'ï' -> 'I'
+                'Ú', 'ú', 'Ù', 'ù', 'Û', 'û', 'Ü', 'ü' -> 'U'
+                else -> continue
+            }
+            append(up)
+        }
+    }
+    return key in REVELATION_DANCE_KEYS
+}
+
 /** A move vs a (possibly dual- or triple-typed) defender, the types given as the
  * display names this app already carries end to end (MonView.types,
  * MoveView.type) - resolved back to the int type ids [moveMultiplierPct]
  * wants via [activeTypeNames]' reverse lookup. [user]'s types decide a move that takes them (Revelation Dance). */
 private fun matchupPct(move: MoveView, user: MonView, defTypeNames: List<String>): Int {
-    val atk = moveTypeFor(move.name, typeIdByName[move.type] ?: return 100, user.types.mapNotNull { typeIdByName[it] })
-    val def1 = defTypeNames.getOrNull(0)?.let { typeIdByName[it] } ?: TYPE_NONE
-    val def2 = defTypeNames.getOrNull(1)?.let { typeIdByName[it] } ?: TYPE_NONE
-    val def3 = defTypeNames.getOrNull(2)?.let { typeIdByName[it] } ?: TYPE_NONE
+    val map = typeIdByName
+    val moveType = map[move.type] ?: return 100
+    val userTypes = if (isRevelationDance(move.name)) user.types.mapNotNull { map[it] } else emptyList()
+    val atk = moveTypeFor(move.name, moveType, userTypes)
+    val def1 = defTypeNames.getOrNull(0)?.let { map[it] } ?: TYPE_NONE
+    val def2 = defTypeNames.getOrNull(1)?.let { map[it] } ?: TYPE_NONE
+    val def3 = defTypeNames.getOrNull(2)?.let { map[it] } ?: TYPE_NONE
     return moveMultiplierPct(move.name, atk, def1, def2, def3)
 }
 
@@ -310,8 +339,12 @@ private fun matchupPct(move: MoveView, user: MonView, defTypeNames: List<String>
  * already computed for every party member, rather than re-deriving it. A
  * multiplier of exactly 100 (neutral) is never listed in any of the three
  * buckets, hence the 100 fallback. */
-private fun defenseRiskFor(mon: MonView, attackerTypeName: String): Int =
-    (mon.weaknesses + mon.resistances + mon.immunities).find { it.type == attackerTypeName }?.pct ?: 100
+private fun defenseRiskFor(mon: MonView, attackerTypeName: String): Int {
+    mon.weaknesses.firstOrNull { it.type == attackerTypeName }?.let { return it.pct }
+    mon.resistances.firstOrNull { it.type == attackerTypeName }?.let { return it.pct }
+    mon.immunities.firstOrNull { it.type == attackerTypeName }?.let { return it.pct }
+    return 100
+}
 
 // Per active game, not a one-time lazy over vanilla typeNames: hacks renumber
 // types (Too Many Types 2: Fire = 11, 60 custom types) or add them (Unbound's

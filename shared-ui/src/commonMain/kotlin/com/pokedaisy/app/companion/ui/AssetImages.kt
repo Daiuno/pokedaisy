@@ -1,6 +1,7 @@
 package com.pokedaisy.app.companion.ui
 
 import com.pokedaisy.app.companion.data.Gen3BallArt
+import com.pokedaisy.app.companion.data.LockedLru
 import com.pokedaisy.app.companion.data.LockedMap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.Image
@@ -206,8 +207,10 @@ fun ItemIcon(
     }
 }
 
+private val artCentreShiftCache = LockedLru<ImageBitmap, Pair<Float, Float>>(256)
+
 /** How far [bitmap]'s opaque pixels' middle is from its own, in its pixels (x, y), to move it back by. */
-private fun artCentreShift(bitmap: ImageBitmap): Pair<Float, Float> {
+private fun artCentreShift(bitmap: ImageBitmap): Pair<Float, Float> = artCentreShiftCache.getOrPut(bitmap) {
     val w = bitmap.width
     val h = bitmap.height
     val px = bitmap.argb()
@@ -218,7 +221,7 @@ private fun artCentreShift(bitmap: ImageBitmap): Pair<Float, Float> {
         if (y < t) t = y
         if (y > b) b = y
     }
-    return if (r < 0) 0f to 0f else (w / 2f - (l + r + 1) / 2f) to (h / 2f - (t + b + 1) / 2f)
+    if (r < 0) 0f to 0f else (w / 2f - (l + r + 1) / 2f) to (h / 2f - (t + b + 1) / 2f)
 }
 
 @Composable

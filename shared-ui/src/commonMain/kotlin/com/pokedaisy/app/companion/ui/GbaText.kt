@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -39,6 +40,7 @@ import kotlin.math.roundToInt
  * shadow and the drawn cursor) and [lineHeight] one line of text. Shared by
  * the Items tab (the bag screen) and the Settings tab (the OPTION screen).
  */
+@Immutable
 class GbaTextMetrics(
     val px: Int,
     val u: Dp,
@@ -178,9 +180,13 @@ fun GbaText(
     val scaleX = scaleX ?: gameFontScaleX(m)
     val appFont: com.pokedaisy.app.companion.ui.theme.FontChoice = font ?: com.pokedaisy.app.companion.ui.theme.AppFonts.current
     val pixel = appFont.pixel
+    val fontFamily = if (font != null) font.family() else pixelFontFamily()
+    val fontScale = CompanionSkins.current.fontScale
     // Bold in a smooth font (VIEW MODERN's Nunito, SETTINGS > FONT TYPE's) is its bold weight, not a second copy.
-    val style = gbaTextStyle(if (font != null) font.family() else pixelFontFamily(), m, scaleX, appFont).let {
-        if (bold && !pixel) it.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else it
+    val style = remember(appFont, fontFamily, m, scaleX, bold, fontScale) {
+        gbaTextStyle(fontFamily, m, scaleX, appFont).let {
+            if (bold && !pixel) it.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else it
+        }
     }
     // The GBA's shadow is a whole font pixel; under a smooth font (SETTINGS > FONT) half of one, so it stays a shadow.
     val k = if (pixel) m.fontPixel.roundToInt() else (m.fontPixel * 0.5f).roundToInt().coerceAtLeast(1)
@@ -203,8 +209,13 @@ fun GbaText(
                     constraints = androidx.compose.ui.unit.Constraints(maxWidth = size.width.roundToInt().coerceAtLeast(0)),
                 ).also { laid[0] = it }
                 if (shadow.alpha > 0f) when (CompanionSkins.current.shadow) {
-                    SkinShadow.PIXEL -> for ((dx, dy) in listOf(k to 0, 0 to k, k to k)) {
-                        drawText(layout, color = shadow, topLeft = Offset((dx + b).toFloat(), dy.toFloat()))
+                    SkinShadow.PIXEL -> {
+                        val x0 = b.toFloat()
+                        val x1 = (k + b).toFloat()
+                        val y1 = k.toFloat()
+                        drawText(layout, color = shadow, topLeft = Offset(x1, 0f))
+                        drawText(layout, color = shadow, topLeft = Offset(x0, y1))
+                        drawText(layout, color = shadow, topLeft = Offset(x1, y1))
                     }
                     // A skin's soft shadow: one copy, half a font pixel down-right.
                     SkinShadow.SOFT -> drawText(layout, color = shadow.copy(alpha = shadow.alpha * 0.6f), topLeft = Offset(k / 2f + b, k / 2f))
@@ -227,7 +238,13 @@ fun GbaRichText(
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
 ) {
-    val style = gbaTextStyle(pixelFontFamily(), m, gameFontScaleX(m))
+    val appFont = com.pokedaisy.app.companion.ui.theme.AppFonts.current
+    val fontFamily = pixelFontFamily()
+    val scaleX = gameFontScaleX(m)
+    val fontScale = CompanionSkins.current.fontScale
+    val style = remember(appFont, fontFamily, m, scaleX, fontScale) {
+        gbaTextStyle(fontFamily, m, scaleX, appFont)
+    }
     val k = m.fontPixel.roundToInt()
     fun build(shadow: Boolean) = androidx.compose.ui.text.buildAnnotatedString {
         for ((text, color, shade) in parts) {
@@ -239,8 +256,10 @@ fun GbaRichText(
     val shadow = remember(parts) { build(true) }
     val main = remember(parts) { build(false) }
     Box(modifier) {
-        if (CompanionSkins.current.shadow == SkinShadow.PIXEL) for ((dx, dy) in listOf(k to 0, 0 to k, k to k)) {
-            Text(shadow, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset { IntOffset(dx, dy) })
+        if (CompanionSkins.current.shadow == SkinShadow.PIXEL) {
+            Text(shadow, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset { IntOffset(k, 0) })
+            Text(shadow, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset { IntOffset(0, k) })
+            Text(shadow, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset { IntOffset(k, k) })
         }
         Text(main, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
     }
@@ -270,10 +289,16 @@ fun gameFontScaleX(p: Float): Float {
     return (whole * w).roundToInt().coerceAtLeast(1) / whole.toFloat()
 }
 
+private data class InPxKey(val layers: List<Pair<Color, Int>>, val px: Float, val frameScale: Float)
+
+private val inPxCache = com.pokedaisy.app.companion.data.LockedLru<InPxKey, List<Pair<Color, Float>>>(128)
+
 fun List<Pair<Color, Int>>.inPx(px: Float): List<Pair<Color, Float>> {
     // VIEW MODERN's hairlines: a share of the GBA pixels, a whole screen pixel at least.
     val k = CompanionSkins.current.frameScale
-    return if (k == 1f) map { (color, u) -> color to u * px } else map { (color, u) -> color to maxOf(1f, kotlin.math.round(u * px * k)) }
+    return inPxCache.getOrPut(InPxKey(this, px, k)) {
+        if (k == 1f) map { (color, u) -> color to u * px } else map { (color, u) -> color to maxOf(1f, kotlin.math.round(u * px * k)) }
+    }
 }
 
 /** A soft shadow under a rounded box this size: [layers] copies, each a little wider and lower and fainter, [color]'s
@@ -390,8 +415,12 @@ internal fun Modifier.narrowToFit(m: GbaTextMetrics): Modifier = layout { measur
     val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
     val room = constraints.maxWidth
     val scale = if (p.width <= room) 1f else {
-        val steps = (m.fontPixel.toInt() - 1 downTo 1).map { it / m.fontPixel }
-        steps.firstOrNull { p.width * it <= room } ?: (room.toFloat() / p.width)
+        var found = room.toFloat() / p.width
+        for (step in m.fontPixel.toInt() - 1 downTo 1) {
+            val s = step / m.fontPixel
+            if (p.width * s <= room) { found = s; break }
+        }
+        found
     }
     val w = minOf(p.width, room).coerceAtLeast(constraints.minWidth)
     layout(w, p.height) {
