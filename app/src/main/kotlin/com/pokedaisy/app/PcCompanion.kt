@@ -77,6 +77,14 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
     @Volatile var itemNames: Map<Int, String> = emptyMap()
         private set
 
+    /** The repel's steps left as the game reports them (the snapshot's `repel`, 0 when none): REPEL's "still working" check. */
+    @Volatile var repelSteps: Int = 0
+        private set
+
+    /** Whether the map is dark, as the game reports it (the snapshot's `dark`); null when the game can't tell. */
+    @Volatile var darkHere: Boolean? = null
+        private set
+
     fun snapshot(json: String): SnapshotView? {
         val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
         if (o.has("error")) return null
@@ -108,6 +116,13 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
         val foeParty = battle?.optJSONArray("foeParty")?.let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { mon(it, FOE_SLOTS + i) } }
         }.orEmpty()
+        // Whether the preload names its moves and items with the engine's symbols (the quick menu's checks then work as on a GBA
+        // game); an older preload names none, and the menu leaves the item and move checks to the game ([SnapshotView.gameIdsKnown]).
+        val symbols = PcGameIds.named(json)
+        // REPEL's "still working" and FLASH's "it isn't dark here", as the game reports them (channel snapshots only: an older
+        // preload sends neither, so 0 and null leave those checks open).
+        repelSteps = o.optInt("repel", 0).coerceAtLeast(0)
+        darkHere = if (o.has("dark") && !o.isNull("dark")) o.optBoolean("dark") else null
         return SnapshotView(
             connected = true,
             game = GameKind.ESSENTIALS,
@@ -141,6 +156,7 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
                 else -> BATTLE_INPUT_BUSY
             },
             battleActiveBattler = battle?.optInt("menuBattler") ?: 0,
+            gameIdsKnown = symbols,
         )
     }
 
@@ -288,7 +304,9 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
                         type = PcGameTypes.names[mv.optInt("type", -1)].orEmpty(),
                         pp = mv.optInt("pp"),
                         power = mv.optInt("power"),
-                        id = i + 1,
+                        // The engine's symbol where the preload names it (FLY, FLASH), so the quick menu's checks work for a PC
+                        // game as they do for a GBA one; else the place in the list, as before.
+                        id = PcGameIds.moveId(mv.optString("sym").takeIf { it.isNotEmpty() }, i + 1),
                         maxPp = mv.optInt("total"),
                     )
                 }
@@ -335,8 +353,10 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
             val list = pocket.optJSONArray("items") ?: continue
             for (i in 0 until list.length()) {
                 val it = list.optJSONObject(i) ?: continue
-                // Ids of our own, a pocket's place apart: the companion keys rows, favourites and names by them.
-                val id = (p + 1) * 1000 + i + 1
+                // The engine's symbol where the preload names it (REPEL, BICYCLE, SUPERROD: the ids the quick menu checks), else
+                // ids of our own, a pocket's place apart (the companion keys rows, favourites and names by them).
+                val sym = it.optString("sym").takeIf { s -> s.isNotEmpty() }
+                val id = PcGameIds.itemId(sym, (p + 1) * 1000 + i + 1)
                 val name = it.optString("name")
                 names[id] = name
                 out += ItemView(

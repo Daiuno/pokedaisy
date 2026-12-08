@@ -351,37 +351,42 @@ fun quickBlocked(action: QuickAction, s: SnapshotView, repelSteps: Int = 0, dark
         QuickAction.FLIGHT -> when {
             flying -> null
             !field -> tr("Not during a battle")
-            !HmFree.active && !FlyWithoutMoveGame.active && s.party.none { !it.isEgg && it.moves.any { mv -> mv.id == FLY_MOVE } } ->
+            // A PC game whose preload names no symbols can't be judged here: the game answers instead ([SnapshotView.gameIdsKnown]).
+            !HmFree.active && !FlyWithoutMoveGame.active && s.gameIdsKnown &&
+                s.party.none { !it.isEgg && it.moves.any { mv -> mv.id == FLY_MOVE } } ->
                 tr("No one in your party knows FLY")
             else -> null
         }
         QuickAction.PC, QuickAction.HEAL -> if (!field) tr("Not during a battle") else null
         QuickAction.FLY -> when {
             !field -> tr("Not during a battle")
-            !HmFree.active && !FlyWithoutMoveGame.active && s.party.none { !it.isEgg && it.moves.any { mv -> mv.id == FLY_MOVE } } ->
+            // A PC game whose preload names no symbols can't be judged here: the game answers instead ([SnapshotView.gameIdsKnown]).
+            !HmFree.active && !FlyWithoutMoveGame.active && s.gameIdsKnown &&
+                s.party.none { !it.isEgg && it.moves.any { mv -> mv.id == FLY_MOVE } } ->
                 tr("No one in your party knows FLY")
             else -> null
         }
         QuickAction.FLASH -> when {
             !field -> tr("Not during a battle")
-            !HmFree.active && s.party.none { !it.isEgg && it.moves.any { mv -> mv.id == FLASH_MOVE } } -> tr("No one in your party knows FLASH")
+            !HmFree.active && s.gameIdsKnown && s.party.none { !it.isEgg && it.moves.any { mv -> mv.id == FLASH_MOVE } } ->
+                tr("No one in your party knows FLASH")
             dark == false -> tr("It isn't dark here")
             else -> null
         }
         QuickAction.REPEL -> when {
             !field -> tr("Not during a battle")
             repelSteps > 0 -> tr("Still working: {0} steps left", repelSteps)
-            repelKindsIn(s).isEmpty() -> tr("No REPEL in your bag")
+            s.gameIdsKnown && repelKindsIn(s).isEmpty() -> tr("No REPEL in your bag")
             else -> null
         }
         QuickAction.BIKE -> when {
             !field -> tr("Not during a battle")
-            KeyItems.firstIn(s.items, KeyItems.BIKES) == null -> tr("No bike in your bag")
+            s.gameIdsKnown && KeyItems.firstIn(s.items, KeyItems.BIKES) == null -> tr("No bike in your bag")
             else -> null
         }
         QuickAction.ROD -> when {
             !field -> tr("Not during a battle")
-            KeyItems.firstIn(s.items, KeyItems.RODS) == null -> tr("No rod in your bag")
+            s.gameIdsKnown && KeyItems.firstIn(s.items, KeyItems.RODS) == null -> tr("No rod in your bag")
             else -> null
         }
         else -> null

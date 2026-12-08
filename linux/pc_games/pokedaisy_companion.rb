@@ -97,8 +97,8 @@ module PokeDaisyCompanion
       "ability" => try { b.ability ? GameData::Ability.get(b.ability).name : nil },
       "moves" => try {
         b.moves.map { |m|
-          { "name" => try { m.name }, "pp" => try { m.pp }, "total" => try { m.total_pp },
-            "type" => type_id(try { m.type }), "power" => try { m.baseDamage } || 0 }
+          with_sym({ "name" => try { m.name }, "pp" => try { m.pp }, "total" => try { m.total_pp },
+                     "type" => type_id(try { m.type }), "power" => try { m.baseDamage } || 0 }, :move, try { m.id })
         }
       },
       "battleStats" => try { [b.attack, b.defense, b.speed, b.spatk, b.spdef] },
@@ -728,6 +728,30 @@ module PokeDaisyCompanion
     { "file" => cached(key) { GameData::Species.icon_filename_from_pokemon(p) } }
   end
 
+  # The app channel's symbols (docs/specs/susanoo-backend.md): the game's own id as a word (:FLY, :REPEL, :BICYCLE), which the
+  # host maps onto the ids its quick menu checks. Only in channel mode (the mailbox's bytes stay as they were); nil where an
+  # engine has no such table, and the host then leaves that check to the game.
+  def self.with_syms?
+    @with_syms ? true : false
+  end
+
+  def self.sym_of(kind, id)
+    return nil unless with_syms? && id
+    table = kind == :move ? (defined?(GameData::Move) ? GameData::Move : nil) : (defined?(GameData::Item) ? GameData::Item : nil)
+    return nil unless table
+    sym = table.get(id).id
+    sym.is_a?(Symbol) ? sym.to_s : (sym.is_a?(String) ? sym : nil)
+  rescue Exception
+    nil
+  end
+
+  # An encoded move or item, with "sym" added when the engine names it.
+  def self.with_sym(hash, kind, id)
+    sym = sym_of(kind, id)
+    hash["sym"] = sym if sym
+    hash
+  end
+
   def self.mon(p)
     return PokeDaisyReborn.mon(p) if PokeDaisyReborn.on?
     return PokeDaisyClassic.mon(p) if PokeDaisyClassic.on?
@@ -755,8 +779,9 @@ module PokeDaisyCompanion
       "moves" => try {
         p.moves.map { |m|
           data = try { GameData::Move.get(m.id) }
-          { "name" => try { m.name } || m.id.to_s, "pp" => m.pp, "total" => m.total_pp,
-            "type" => type_id(try { m.type } || try { data.type }), "power" => try { data.base_damage } || 0 }
+          with_sym({ "name" => try { m.name } || m.id.to_s, "pp" => m.pp, "total" => m.total_pp,
+                     "type" => type_id(try { m.type } || try { data.type }), "power" => try { data.base_damage } || 0 },
+                   :move, try { m.id })
         }
       },
       "icon" => try { icon(p) },
@@ -773,9 +798,9 @@ module PokeDaisyCompanion
         "name" => names[i] || "POCKET #{i}",
         "items" => pk.map { |it|
           id = it[0]
-          { "name" => try { GameData::Item.get(id).name } || id.to_s, "qty" => it[1],
-            "desc" => cached([:desc, id]) { GameData::Item.get(id).description },
-            "icon" => cached([:item, id]) { GameData::Item.icon_filename(id) } }
+          with_sym({ "name" => try { GameData::Item.get(id).name } || id.to_s, "qty" => it[1],
+                     "desc" => cached([:desc, id]) { GameData::Item.get(id).description },
+                     "icon" => cached([:item, id]) { GameData::Item.icon_filename(id) } }, :item, id)
         },
       }
     }.compact
@@ -915,7 +940,8 @@ module PokeDaisyCompanion
     try { icon(pk) }
   end
 
-  def self.snapshot
+  def self.snapshot(with_syms = false)
+    @with_syms = with_syms
     out = { "v" => VERSION, "frame" => (Graphics.frame_count rescue 0), "typeTable" => type_table }
     t = (defined?($Trainer) && $Trainer) || (defined?($player) && $player)
     if t
@@ -950,6 +976,11 @@ module PokeDaisyCompanion
     end
     out["scene"] = try { $scene ? $scene.class.name : nil }
     out["field"] = try { field_free? } || false
+    if with_syms # the app channel's: the host's quick menu reads these; the mailbox's bytes stay as they were
+      out["repel"] = try { $PokemonGlobal.repel } || 0
+      dark = dark_map?
+      out["dark"] = dark unless dark.nil?
+    end
     out
   end
 
@@ -1005,6 +1036,24 @@ module PokeDaisyCompanion
     nil
   end
 
+  # Whether the map is dark (what FLASH lights): the game's own flag where it has one; nil when it can't be told (the host then
+  # doesn't block FLASH on it and the game answers).
+  def self.dark_map?
+    if defined?($game_map) && $game_map && $game_map.respond_to?(:dark)
+      return !!$game_map.dark
+    end
+    if defined?($PokemonTemp) && $PokemonTemp && $PokemonTemp.respond_to?(:darknessSprite)
+      return !$PokemonTemp.darknessSprite.nil?
+    end
+    if defined?(GameData::MapMetadata) && defined?($game_map) && $game_map
+      md = GameData::MapMetadata.try_get($game_map.map_id)
+      return !!md.dark_map if md && md.respond_to?(:dark_map)
+    end
+    nil
+  rescue Exception
+    nil
+  end
+
   def self.tick
     return if @ticking # the nested call returns here, and leaves the flag to the outer tick
     begin
@@ -1026,7 +1075,7 @@ module PokeDaisyCompanion
     take_channel_pick if channel?
     take_request_tick if channel?
     return if @frame % EVERY != 0
-    publish(j(snapshot))
+    publish(j(snapshot(channel?)))
   rescue Exception => e
     publish(j({ "v" => VERSION, "error" => e.class.name }))
   end
@@ -1158,8 +1207,9 @@ module PokeDaisyReborn
       "moves" => try {
         p.moves.compact.map { |m|
           d = move_data(m.move)
-          { "name" => try { d.name } || m.move.to_s, "pp" => m.pp, "total" => try { m.totalpp },
-            "type" => type_id(try { d.type }), "power" => try { d.basedamage } || 0 }
+          PokeDaisyCompanion.with_sym({ "name" => try { d.name } || m.move.to_s, "pp" => m.pp, "total" => try { m.totalpp },
+                                        "type" => type_id(try { d.type }), "power" => try { d.basedamage } || 0 },
+                                      :move, m.move)
         }
       },
       "icon" => try { icon(p) },
@@ -1179,9 +1229,10 @@ module PokeDaisyReborn
         "name" => names[i] || "POCKET #{i}",
         "kind" => POCKET_KINDS[i] || "items",
         "items" => pk.map { |id|
-          { "name" => item_name(id), "qty" => counts[id] || 1,
-            "desc" => PokeDaisyCompanion.cached([:rbdesc, id]) { $cache.items[id].desc },
-            "icon" => PokeDaisyCompanion.cached([:rbitem, id]) { pbItemIconFile(id) } }
+          PokeDaisyCompanion.with_sym({ "name" => item_name(id), "qty" => counts[id] || 1,
+                                        "desc" => PokeDaisyCompanion.cached([:rbdesc, id]) { $cache.items[id].desc },
+                                        "icon" => PokeDaisyCompanion.cached([:rbitem, id]) { pbItemIconFile(id) } },
+                                      :item, id)
         },
       }
     }.compact
@@ -1655,8 +1706,9 @@ module PokeDaisyClassic
       "moves" => try {
         b.moves.filter_map { |m|
           next nil unless try { m.id }.to_i > 0
-          { "name" => try { m.name } || move_name(m.id), "pp" => try { m.pp }, "total" => try { m.totalpp },
-            "type" => type_id(try { m.type }), "power" => try { m.basedamage } || 0 }
+          PokeDaisyCompanion.with_sym({ "name" => try { m.name } || move_name(m.id), "pp" => try { m.pp },
+                                        "total" => try { m.totalpp }, "type" => type_id(try { m.type }),
+                                        "power" => try { m.basedamage } || 0 }, :move, try { m.id })
         }
       },
       "battleStats" => try { [b.attack, b.defense, b.speed, b.spatk, b.spdef] },

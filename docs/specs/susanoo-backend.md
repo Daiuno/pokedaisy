@@ -254,6 +254,32 @@ Not checked on any engine: which of these routines a given Essentials version ha
 Infinite Fusion beyond HEAL and PC (checked on the AVD). The routines named are Infinite Fusion's, read from its scripts, with the
 usual Essentials fallbacks in the code.
 
+## Quick menu checks (symbols, `repel`, `dark`)
+
+The QUICK MENU is the shared one, and its `quickBlocked` judges tiles from the snapshot: a party move's id (`FLY_MOVE` 19,
+`FLASH_MOVE` 148), bag item ids (`GBA_REPEL_KINDS` 86 / 83 / 84, `KeyItems.BIKES` 360 / 259 / 272, `KeyItems.RODS` 264 / 263 / 262),
+the repel's steps left (`repelSteps`) and whether the map is dark (`dark`). A PC game's snapshot carries names only, so on its own
+every field tile read "No one in your party knows FLY" / "No REPEL in your bag".
+
+Two additions make those checks work for PC games (and leave the GBA / DS readers alone):
+
+- **The preload names its rows** (`linux/pc_games/pokedaisy_companion.rb`, channel mode only: the mailbox's bytes stay as they
+  were): every move gets `"sym":"FLY"` and every bag item `"sym":"REPEL"` / `"BICYCLE"` / `"SUPERROD"` — the engine's own id as a
+  word, from `GameData::Move` / `GameData::Item` (`get(id).id`), in each of the three engines' encoders. The snapshot also carries
+  the field state the menu reads: `"repel"` (`$PokemonGlobal.repel`) and, where the game can tell, `"dark"` (the game's own map
+  flag: `$game_map.dark`, the darkness sprite, or the map metadata's dark map; absent when it can't be told).
+- **The reader maps them** (`PcGameIds`, `PcCompanion`): `FLY` → 19, `FLASH` → 148, `REPEL` / `SUPERREPEL` / `MAXREPEL` → 86 / 83 /
+  84, `BICYCLE` / `MACHBIKE` / `ACROBIKE` (and `RACEBIKE`) → 360 / 259 / 272, `OLDROD` / `GOODROD` / `SUPERROD` → 262 / 263 / 264.
+  A row whose symbol isn't one of those keeps its place id. `repel` and `dark` become `PcCompanion.repelSteps` / `darkHere`, and the
+  Susanoo host's `QuickActions` passes them to the menu.
+- **A snapshot with no symbols** (an older preload, or the mkxp-z host's own path): `PcGameIds.named(json)` is false, the reader sets
+  `SnapshotView.gameIdsKnown = false`, and `quickBlocked` leaves the move and item checks open — the game answers (-2 unsupported,
+  -1 not now) and the host then hides the tile for the session. Nothing about a GBA / DS snapshot changes: it is always `true`, as
+  its ids are the game's.
+
+The companion's own fixture snapshots (`tests/companion/pokedaisy/fixtures/*.json` in Susanoo's repository) gain the new keys, so
+they must be regenerated there (`UPDATE=1 ./run.sh`) with this preload; the legacy mailbox is byte-identical (checked).
+
 ## Input
 
 `RetroPadKeys.bitFor` maps keys and controller buttons to RetroPad bits (the numbers are PcCore's = libretro's). The

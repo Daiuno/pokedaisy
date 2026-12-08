@@ -190,6 +190,10 @@ class SusanooGameActivity : ComponentActivity() {
         override fun offered(action: QuickAction) =
             SusanooQuickMenu.offered(action, oneScreen = !secondScreen, field = fieldActions::offered)
         override fun run(action: QuickAction) = runQuick(action)
+        // REPEL's "still working" and FLASH's "it isn't dark here": the game's own numbers from the snapshot (absent from an older
+        // preload: 0 and null, which don't block).
+        override fun repelSteps(): Int = companion?.repelSteps ?: 0
+        override fun flashDark(): Boolean? = companion?.darkHere
         override fun turbo() = turboOn
     }
     /** The tiles the player chose to show (QUICK MENU in SETTINGS); the menu draws the ones this backend offers. */

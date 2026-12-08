@@ -338,6 +338,13 @@ data class SnapshotView(
      * until the live game's data is in: the data tabs the game had then (DEX / GUIDE / CARD, whose
      * ROM tables aren't cached - they wait on LOADING). */
     val cachedTabs: Set<String>? = null,
+    /**
+     * Whether the rows' game ids are the game's own ([MoveView.id] / [ItemView.itemId] are what the quick menu checks) or
+     * only per-row places. A PC game's preload names its moves and items with the engine's symbols and the reader maps them
+     * onto the ids the checks use; an older preload names none, and the quick menu then doesn't block on moves or items (the
+     * game itself answers). True for the GBA and DS readers, whose ids are always the game's.
+     */
+    val gameIdsKnown: Boolean = true,
 )
 
 /** A trainer's facts where the game's own card isn't drawn: [name] as the game shows it, the play time, the badges
