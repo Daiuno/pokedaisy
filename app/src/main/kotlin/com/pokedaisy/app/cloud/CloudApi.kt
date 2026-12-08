@@ -190,6 +190,9 @@ interface CloudApi {
     fun uploadMap(sha256: String, gz: ByteArray)
     /** Names [gameKey]'s map sheet on the website, with where the save stands on it ([where]: RegionWebMap.Where, or null). */
     fun setGameMap(gameKey: String, sheet: String, where: Map<String, Any?>?)
+    /** LIVE VIEW: [gameKey] as it stands ([fields]: LiveWebState's), [ended] once it closed. False: the server said too
+     * soon after the last one (nothing to do: the next change goes). Throws on any other refusal. */
+    fun setLive(gameKey: String, fields: Map<String, Any?>, ended: Boolean): Boolean
     /** The account may read card picture [sha256] (users/{uid}/look/{sha256}: [CloudLooks]). */
     fun hasLook(sha256: String): Boolean
     /** Sends a game's card picture (a PNG, CardWebLook) for the server to check and keep, as [uploadArt]. */

@@ -2879,7 +2879,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 // AUTO REFILL: another REPEL on before the one working runs out.
                 updateRepelRefill(snap)
                 // CLOUD SYNC: the GUIDE for the website, built on its own thread while the game's tables are loaded.
-                if (cloudGuides) { com.pokedaisy.app.cloud.CloudGuides.observe(snap); com.pokedaisy.app.cloud.CloudLooks.observe(snap); com.pokedaisy.app.cloud.CloudMaps.observe(snap) }
+                if (cloudGuides) { com.pokedaisy.app.cloud.CloudGuides.observe(snap); com.pokedaisy.app.cloud.CloudLooks.observe(snap); com.pokedaisy.app.cloud.CloudMaps.observe(snap); com.pokedaisy.app.cloud.CloudLive.observe(this@PokeDaisyActivity, snap, com.pokedaisy.app.cloud.CloudMaps.current()?.where?.toMap()) }
                 // NO HMS NEEDED in Gen 5: stands in only for the HMs the bag holds (the games have no badge check).
                 if (romIsNds && snap.connected) updateDsHmOwned(snap)
                 playback.battleRetry.observe(snap, !CoopGuards.battleActive(), ::captureRetry)
@@ -3599,6 +3599,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         com.pokedaisy.app.cloud.CloudLooks.reset()
         com.pokedaisy.app.cloud.CloudMaps.reset()
         cloudGuides = com.pokedaisy.app.cloud.Cloud.active(this)
+        com.pokedaisy.app.cloud.CloudLive.reset(this, cloudGuides)
         if (!cloudGuides) { engine.saveSettledEveryMs = 0; return }
         engine.saveSettledEveryMs = com.pokedaisy.app.cloud.CloudLimits.PLAYING_UPLOAD_MS
         com.pokedaisy.app.cloud.Cloud.gameStarted(this, r)

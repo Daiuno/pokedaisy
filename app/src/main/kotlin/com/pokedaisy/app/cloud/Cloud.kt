@@ -539,6 +539,7 @@ object Cloud {
                 if (openGame == real.gameKey) openGame = null
                 if (openRom == rom.absolutePath) openRom = null
                 runCatching { e.api.dropLease(g.gameKey) }
+                CloudLive.ended(e.api, real.gameKey)
             }
             out?.let { tagLater(rom, tagFor(e, real, it)) }
         }
@@ -552,6 +553,10 @@ object Cloud {
             .onSuccess { sentAchievements[gameKey] = print; main.post { generation++ } }
             .onFailure { Log.i("pokedaisy/cloud", "achievements not sent: ${it.message}") }
     }
+
+    /** LIVE VIEW's send ([CloudLive], its own thread): false when there's no session or the server said too soon. */
+    internal fun sendLive(gameKey: String, fields: Map<String, Any?>, ended: Boolean): Boolean =
+        engine()?.api?.setLive(gameKey, fields, ended) ?: false
 
     /** Whether the cloud moved on past this device's copy of [rom] while it was asleep (CLOSE AND LOAD?). */
     fun movedSince(context: Context, rom: File, done: (CloudHead?) -> Unit) {

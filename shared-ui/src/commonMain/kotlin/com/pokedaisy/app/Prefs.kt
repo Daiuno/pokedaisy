@@ -1365,6 +1365,11 @@ class Prefs(
         get() = p.getBoolean("cloud_covers", true)
         set(v) = p.edit().putBoolean("cloud_covers", v).apply()
 
+    /** CLOUD SYNC > LIVE VIEW: the game as it stands goes up while it's played, for the website (cloud/CloudLive.kt). */
+    var cloudLiveView: Boolean
+        get() = p.getBoolean("cloud_live_view", true)
+        set(v) = p.edit().putBoolean("cloud_live_view", v).apply()
+
     /** CLOUD SYNC > MOBILE DATA: 0 SAVES ONLY (ROMs wait for Wi-Fi), 1 EVERYTHING, 2 NOTHING. */
     var cloudMobileData: Int
         get() = p.getInt("cloud_mobile_data", 0).coerceIn(0, 2)
