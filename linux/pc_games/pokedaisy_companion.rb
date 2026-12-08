@@ -393,14 +393,14 @@ module PokeDaisyCompanion
   # The field actions a request can run: [check, open]. check answers (and changes nothing); when it answers OK, open runs the
   # game's own routine after the host has its 0. FLASH, REPEL and BIKE show messages, PC, FLY and ROD open screens: all of them
   # are answered first, so the host never waits on a scene.
-  def self.field_plan(request)
+  def self.field_plan(request, arg)
     case request
-    when REQUEST_PC then [method(:pc_code), method(:pc_open)]
-    when REQUEST_FLY then [method(:fly_code), method(:fly_open)]
-    when REQUEST_FLASH then [method(:flash_code), method(:flash_open)]
-    when REQUEST_REPEL then [method(:repel_code), method(:repel_open)]
-    when REQUEST_BIKE then [method(:bike_code), method(:bike_open)]
-    when REQUEST_ROD then [method(:rod_code), method(:rod_open)]
+    when REQUEST_PC then [-> { pc_code }, -> { pc_open }]
+    when REQUEST_FLY then [-> { fly_code }, -> { fly_open }]
+    when REQUEST_FLASH then [-> { flash_code }, -> { flash_open }]
+    when REQUEST_REPEL then [-> { repel_code(arg) }, -> { repel_open(arg) }]
+    when REQUEST_BIKE then [-> { bike_code }, -> { bike_open }]
+    when REQUEST_ROD then [-> { rod_code }, -> { rod_open }]
     end
   end
 
@@ -408,9 +408,9 @@ module PokeDaisyCompanion
     return unless ::SusanooCompanionChannel.respond_to?(:take_request)
     req = ::SusanooCompanionChannel.take_request
     return unless req.is_a?(Array) && req.size == 3
-    id, request, _arg = req
+    id, request, arg = req
     return unless ::SusanooCompanionChannel.respond_to?(:answer_request)
-    plan = field_plan(request)
+    plan = field_plan(request, arg)
     if plan
       code = plan[0].call
       ::SusanooCompanionChannel.answer_request(id, code)
@@ -528,8 +528,9 @@ module PokeDaisyCompanion
     nil
   end
 
-  # The best repel the player owns, and its steps: the games' own items (a game without them has none).
-  REPEL_ITEMS = [[:MAXREPEL, 250], [:SUPERREPEL, 200], [:REPEL, 100]]
+  # The games' own repels: [item, steps, kind] — kind 1 REPEL, 2 SUPERREPEL, 3 MAXREPEL (the host's request argument, the kind the
+  # player picked in the quick menu's list; 0, or a kind not in the bag, is the best one it has).
+  REPEL_ITEMS = [[:MAXREPEL, 250, 3], [:SUPERREPEL, 200, 2], [:REPEL, 100, 1]]
 
   def self.item_count(item)
     n = if respond_to?(:pbQuantity, true) then pbQuantity(item)
@@ -541,23 +542,29 @@ module PokeDaisyCompanion
     0
   end
 
-  def self.best_repel
-    REPEL_ITEMS.find { |item, _steps| item_count(item) > 0 }
+  def self.best_repel(kind = 0)
+    k = kind.to_i
+    if k > 0
+      picked = REPEL_ITEMS.find { |item, _steps, item_kind| item_kind == k && item_count(item) > 0 }
+      return [picked[0], picked[1]] if picked
+    end
+    found = REPEL_ITEMS.find { |item, _steps, _kind| item_count(item) > 0 }
+    found && [found[0], found[1]]
   end
 
   # REPEL: the game's own pbRepel (it sets $PokemonGlobal.repel); it needs a repel in the bag and one not already active.
-  def self.repel_code
+  def self.repel_code(kind = 0)
     return ANSWER_NOT_NOW unless field_free?
     return ANSWER_UNSUPPORTED unless respond_to?(:pbRepel, true)
-    return ANSWER_UNSUPPORTED unless best_repel
+    return ANSWER_UNSUPPORTED unless best_repel(kind)
     return ANSWER_NOT_NOW if defined?($PokemonGlobal) && $PokemonGlobal.respond_to?(:repel) && $PokemonGlobal.repel.to_i > 0
     ANSWER_OK
   rescue Exception
     ANSWER_FAILED
   end
 
-  def self.repel_open
-    item, steps = best_repel
+  def self.repel_open(kind = 0)
+    item, steps = best_repel(kind)
     return unless item
     pbRepel(item, steps)
     # as the item's own use does: one used up (a game without the call for it keeps the count)
@@ -978,6 +985,7 @@ module PokeDaisyCompanion
     out["field"] = try { field_free? } || false
     if with_syms # the app channel's: the host's quick menu reads these; the mailbox's bytes stay as they were
       out["repel"] = try { $PokemonGlobal.repel } || 0
+      out["bike"] = try { $PokemonGlobal.bicycle } ? true : false
       dark = dark_map?
       out["dark"] = dark unless dark.nil?
     end

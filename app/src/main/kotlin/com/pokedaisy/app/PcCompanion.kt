@@ -85,6 +85,10 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
     @Volatile var darkHere: Boolean? = null
         private set
 
+    /** Whether the player is riding the bike, as the game reports it (the snapshot's `bike`): the QUICK MENU's BIKE is GET OFF. */
+    @Volatile var riding: Boolean = false
+        private set
+
     fun snapshot(json: String): SnapshotView? {
         val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
         if (o.has("error")) return null
@@ -123,6 +127,7 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
         // preload sends neither, so 0 and null leave those checks open).
         repelSteps = o.optInt("repel", 0).coerceAtLeast(0)
         darkHere = if (o.has("dark") && !o.isNull("dark")) o.optBoolean("dark") else null
+        riding = o.optBoolean("bike", false)
         return SnapshotView(
             connected = true,
             game = GameKind.ESSENTIALS,

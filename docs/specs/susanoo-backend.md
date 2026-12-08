@@ -277,6 +277,15 @@ Two additions make those checks work for PC games (and leave the GBA / DS reader
   -1 not now) and the host then hides the tile for the session. Nothing about a GBA / DS snapshot changes: it is always `true`, as
   its ids are the game's.
 
+The snapshot also carries `"bike"` (`$PokemonGlobal.bicycle`), so the BIKE tile reads GET OFF while the player rides (`QuickActions.riding`).
+
+**The shared menu's callbacks, one by one** (`QuickActions`, wired in `SusanooGameActivity`): `offered` and `run` (the tiles),
+`repelSteps` and `flashDark` (the snapshot's `repel` / `dark`), `riding` (the snapshot's `bike`), `turbo` (TURBO A's latch) — all answered.
+`repel(itemId)` is the menu's own call for REPEL (its list, or the only kind in the bag): wired as above. Left at their defaults, deliberately:
+`flyTo` (FLY opens the game's own map, so no destination list of ours), `flying` and `wildEncounters` (FLIGHT and WILD are not offered), and the
+battle panel's `menuCursor`, `lastBall` / `throwBall` and `undoTurns` (the game's own battle menu is driven by typed picks; the panel doesn't throw
+balls or undo turns for a PC game).
+
 The companion's own fixture snapshots (`tests/companion/pokedaisy/fixtures/*.json` in Susanoo's repository) gain the new keys, so
 they must be regenerated there (`UPDATE=1 ./run.sh`) with this preload; the legacy mailbox is byte-identical (checked).
 
@@ -355,7 +364,7 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | PC (QUICK MENU) | yes | `REQUEST_PC` (3): `pbPokeCenterPC`, else `pbTrainerPC`; the overlays step aside, and the answer comes before the screen opens |
 | FLY (QUICK MENU) | yes, where the game has a fly and a destination picker | `REQUEST_FLY` (4): the game's own fly (a party Pokémon that knows FLY, then the game's region map picking the destination; Infinite Fusion's `pbBetterRegionMap`). The host passes argument 0: no destination UI is shared with the GBA games' map, the game picks |
 | FLASH (QUICK MENU) | yes | `REQUEST_FLASH` (5): a party Pokémon that knows FLASH and the game's own hidden move (`pbUseHiddenMove`), so only on a map the game darkens |
-| REPEL (QUICK MENU) | yes | `REQUEST_REPEL` (6): the best repel in the bag (`MAXREPEL`, `SUPERREPEL`, `REPEL`) through the game's `pbRepel`, used up as the item's own use does; not when one is already active |
+| REPEL (QUICK MENU) | yes | `REQUEST_REPEL` (6): the game's `pbRepel`, used up as the item's own use does; not when one is already active. The shared menu asks for the kind it picked (`QuickActions.repel(itemId)`, its list when the bag has more than one), and that kind rides the request's argument (0 = the best in the bag, what an older host sent) |
 | BIKE (QUICK MENU) | yes | `REQUEST_BIKE` (7): the game's `pbMountBike` / `pbDismountBike`, only with the bike in the bag and where the map allows cycling |
 | ROD (QUICK MENU) | yes | `REQUEST_ROD` (8): the game's `pbFishing` with the best rod owned (Super, Good, Old), facing water as the rod's item use requires |
 | FLIGHT (TAKE OFF) | no, by design | PokeDaisy's own free-flight overlay over a GBA game: it has no Essentials equivalent (the games fly through their own map) |

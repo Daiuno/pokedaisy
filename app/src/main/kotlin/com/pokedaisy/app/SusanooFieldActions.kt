@@ -89,8 +89,31 @@ object SusanooFieldRequests {
         else -> "REQUEST $code"
     }
 
-    /** The request's argument: FLY would name a destination (0: the game picks through its own map); the others take 0. */
-    fun arg(action: QuickAction): Int = 0
+    /** The REQUEST_REPEL argument for a kind: 0 (the best the bag has), 1 REPEL, 2 SUPERREPEL, 3 MAXREPEL. */
+    const val REPEL_KIND_BEST = 0
+    const val REPEL_KIND_PLAIN = 1
+    const val REPEL_KIND_SUPER = 2
+    const val REPEL_KIND_MAX = 3
+
+    /**
+     * The REPEL kind of a bag item id, as the shared menu hands it over (`QuickActions.repel(itemId)`): the ids its REPEL list
+     * carries (`REPEL_KINDS`, the Gen 3 items — the same ones [PcGameIds] maps the engine's symbols onto). Null for anything else.
+     */
+    fun repelKind(itemId: Int): Int? = when (itemId) {
+        86 -> REPEL_KIND_PLAIN // REPEL, 100 steps
+        83 -> REPEL_KIND_SUPER // SUPER REPEL, 200
+        84 -> REPEL_KIND_MAX // MAX REPEL, 250
+        else -> null
+    }
+
+    /**
+     * The request's argument: REPEL names the kind the player picked in the menu (0 = the best in the bag, what an older host
+     * sent); FLY would name a destination (0: the game picks through its own map); the others take 0.
+     */
+    fun arg(action: QuickAction, repelKind: Int = REPEL_KIND_BEST): Int = when (action) {
+        QuickAction.REPEL -> repelKind
+        else -> 0
+    }
 
     /**
      * What the player is told for an answer: HEAL's success is the shared "Your POKéMON are fully healed."; the others are silent

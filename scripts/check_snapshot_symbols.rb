@@ -83,8 +83,11 @@ class TrainerStub
   def badge_count = 1
 end
 class GlobalStub
-  attr_accessor :repel
-  def initialize = (@repel = 0)
+  attr_accessor :repel, :bicycle
+  def initialize
+    @repel = 0
+    @bicycle = false
+  end
 end
 class MapStub
   attr_accessor :dark
@@ -132,12 +135,17 @@ check "every bag item and move the engine names got a symbol", bag.reject { |i| 
 check "an item the engine has no entry for gets none (its place id stays)", bag.find { |i| i["name"] == "99" }&.key?("sym") == false
 check "the field state: the repel's steps", snap["repel"] == 0
 check "the field state: the map is dark", snap["dark"] == true
+check "the field state: the bike (not riding)", snap["bike"] == false
 $PokemonGlobal.repel = 40
 $game_map.dark = false
 16.times { Graphics.update }
 snap2 = JSON.parse($published.last)
 check "the repel's steps follow the game", snap2["repel"] == 40
 check "the dark flag follows the game", snap2["dark"] == false
+$PokemonGlobal.bicycle = true
+16.times { Graphics.update }
+check "the bike follows the game", JSON.parse($published.last)["bike"] == true
+$PokemonGlobal.bicycle = false
 
 # An engine without GameData names no symbols: the fields are then absent (the host leaves those checks to the game).
 Object.send(:remove_const, :GameData)

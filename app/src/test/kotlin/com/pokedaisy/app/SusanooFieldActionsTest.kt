@@ -96,9 +96,32 @@ class SusanooFieldActionsTest {
         assertEquals("FAILED", SusanooSaveNow.label(SusanooSaveNow.Outcome.FAILED))
     }
 
-    @Test fun everyRequestTakesNoArgumentHere() {
-        // FLY would name a destination in its argument; this host passes 0 and the game picks through its own map
-        for (a in SusanooFieldRequests.OFFERABLE) assertEquals(0, SusanooFieldRequests.arg(a))
+    @Test fun everyRequestTakesNoArgumentHereExceptRepel() {
+        // FLY would name a destination in its argument; this host passes 0 and the game picks through its own map. REPEL carries
+        // the kind the shared menu picked (0 = the best in the bag, what an older host sent).
+        for (a in SusanooFieldRequests.OFFERABLE - QuickAction.REPEL) assertEquals(0, SusanooFieldRequests.arg(a))
+        assertEquals(0, SusanooFieldRequests.arg(QuickAction.REPEL))
+        assertEquals(2, SusanooFieldRequests.arg(QuickAction.REPEL, SusanooFieldRequests.REPEL_KIND_SUPER))
+    }
+
+    @Test fun theRepelKindsAreTheSharedMenusIds() {
+        // QuickActions.repel(itemId): the ids of the menu's REPEL list (REPEL_KINDS), mapped onto the request's kind
+        assertEquals(1, SusanooFieldRequests.repelKind(86))  // REPEL, 100 steps
+        assertEquals(2, SusanooFieldRequests.repelKind(83))  // SUPER REPEL, 200
+        assertEquals(3, SusanooFieldRequests.repelKind(84))  // MAX REPEL, 250
+        assertNull(SusanooFieldRequests.repelKind(1))         // a potion, a ball: no kind
+        // the ids are the ones the reader maps the engine's symbols onto (PcGameIds), so the menu and the request agree
+        assertEquals(86, PcGameIds.item("REPEL"))
+        assertEquals(83, PcGameIds.item("SUPERREPEL"))
+        assertEquals(84, PcGameIds.item("MAXREPEL"))
+        // and the preload's kinds (its REPEL_ITEMS): 1 REPEL, 2 SUPERREPEL, 3 MAXREPEL
+        assertEquals(mapOf(86 to 1, 83 to 2, 84 to 3), listOf(86, 83, 84).associateWith { SusanooFieldRequests.repelKind(it) })
+    }
+
+    @Test fun anUnknownRepelIdFallsBackToTheBest() {
+        // what the activity does: an id the request kinds don't know sends 0, the game then uses the best in the bag
+        val kind = SusanooFieldRequests.repelKind(9999) ?: SusanooFieldRequests.REPEL_KIND_BEST
+        assertEquals(0, SusanooFieldRequests.arg(QuickAction.REPEL, kind))
     }
 
     @Test fun theQuickMenuOffersTheFieldActionsOnlyWithTheRequests() {

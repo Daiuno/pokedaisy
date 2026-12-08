@@ -184,6 +184,28 @@ check "REPEL with none in the bag: -2", one(6) == [7, -2]
 $bag_items = { REPEL: 1 }
 $PokemonGlobal.repel = 50
 check "REPEL with one already active: -1 (NOT_NOW)", one(6) == [7, -1]
+# The argument is the kind the player picked in the shared menu (1 REPEL, 2 SUPERREPEL, 3 MAXREPEL); 0 is the best in the bag.
+# pbRepel leaves a repel running, so each case starts with none (as the menu's checks do before it asks).
+def repel_case(bag, kind)
+  $bag_items = bag
+  $PokemonGlobal.repel = 0
+  $repel_calls = []
+  one(6, kind)
+  $repel_calls.last
+end
+$bag_items = { MAXREPEL: 1, SUPERREPEL: 1, REPEL: 1 }
+$repel_calls = []
+check "REPEL arg 2 uses the Super Repel the player picked, not the Max one", repel_case($bag_items, 2) == [:SUPERREPEL, 200]
+check "REPEL arg 1 uses the plain Repel", repel_case($bag_items, 1) == [:REPEL, 100]
+check "REPEL arg 3 uses the Max Repel", repel_case($bag_items, 3) == [:MAXREPEL, 250]
+check "REPEL arg 3 with no Max Repel in the bag falls back to the best it has", repel_case({ REPEL: 1 }, 3) == [:REPEL, 100]
+check "REPEL arg 0 (what an older host sent) uses the best", repel_case({ REPEL: 1, MAXREPEL: 1 }, 0) == [:MAXREPEL, 250]
+check "REPEL arg 2 with no repel at all: -2", begin
+  $bag_items = {}
+  $PokemonGlobal.repel = 0
+  one(6, 2) == [7, -2]
+end
+$bag_items = { REPEL: 1 }
 $PokemonGlobal.repel = 0
 Object.send(:remove_method, :pbRepel)
 check "REPEL without the game's pbRepel: -2", one(6) == [7, -2]

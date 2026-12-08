@@ -176,6 +176,9 @@ class SusanooGameActivity : ComponentActivity() {
     private val quickMenu = QuickMenuState().also { q ->
         q.onRun = { action -> runQuick(action) }
         q.onClose = { applyZoom() }
+        // REPEL doesn't go through run(): the shared menu asks for the kind it picked (its list, or the only one in the bag), as
+        // the GBA host's GameQuickActions wires it. The kind goes in the request's arg.
+        q.onRepel = { itemId -> repelChosen(itemId) }
     }
     /** The field actions a core may take through the channel; none yet ([SusanooFieldActions.Unsupported]). */
     /** The field actions the game refused (-2) this session: they stop being offered, as the mkxp-z host's absent ones are. */
@@ -194,6 +197,8 @@ class SusanooGameActivity : ComponentActivity() {
         // preload: 0 and null, which don't block).
         override fun repelSteps(): Int = companion?.repelSteps ?: 0
         override fun flashDark(): Boolean? = companion?.darkHere
+        // BIKE reads GET OFF while the game says the player is riding (the tile still dismounts through the game either way).
+        override fun riding(): Boolean = companion?.riding ?: false
         override fun turbo() = turboOn
     }
     /** The tiles the player chose to show (QUICK MENU in SETTINGS); the menu draws the ones this backend offers. */
@@ -429,10 +434,10 @@ class SusanooGameActivity : ComponentActivity() {
      * A game request (SAVE NOW, HEAL, PC): sent and polled off the UI thread, then the answer told. [action] names the tile for
      * the notice's wording ([SusanooFieldRequests.notice]); SAVE NOW's wording is its own ([SusanooSaveNow]).
      */
-    private fun requestField(action: QuickAction, code: Int) {
+    private fun requestField(action: QuickAction, code: Int, arg: Int = SusanooFieldRequests.arg(action)) {
         if (!started || !requestsAvailable) return
         thread(name = "susanoo-request-$code") {
-            val outcome = runRequest(code, SusanooFieldRequests.arg(action))
+            val outcome = runRequest(code, arg)
             Log.i(TAG, "request ${SusanooFieldRequests.name(code)}: ${SusanooSaveNow.label(outcome)}")
             // A game that can't do this from here isn't offered it again this session (the mkxp-z host's absent tiles).
             if (outcome == SusanooSaveNow.Outcome.UNSUPPORTED && code != SusanooRequestCodes.SAVE) {
@@ -562,6 +567,12 @@ class SusanooGameActivity : ComponentActivity() {
         quickMenu.ring = p.quickMenuStyle == com.pokedaisy.app.companion.QuickMenuStyle.RING
         quickMenu.labels = p.quickMenuLabels
         p.quickMenuActions.let { if (it != quickShown) quickShown = it }
+    }
+
+    /** REPEL from the shared menu: the kind it picked (its list, or the only kind in the bag) is the request's argument. */
+    private fun repelChosen(itemId: Int) {
+        val kind = SusanooFieldRequests.repelKind(itemId) ?: SusanooFieldRequests.REPEL_KIND_BEST
+        requestField(QuickAction.REPEL, SusanooFieldRequests.REQUEST_REPEL, kind)
     }
 
     /** A QUICK MENU tile in this backend: COMPANION opens the window; the rest aren't offered ([SusanooQuickMenu]). */
