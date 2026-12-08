@@ -58,6 +58,14 @@ int main(int argc, char **argv) {
         CHECK(!susanoo_state_load(state));
         CHECK(susanoo_running());
         susanoo_close();
+    } else if (!strcmp(scenario, "turbo")) {
+        // TURBO A: a held A reaches the core as pulses (2 frames on, 2 off), never as one steady hold.
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        susanoo_set_turbo(1u << 0); // A
+        for (int i = 0; i < 6; i++) CHECK(susanoo_run(0));
+        susanoo_set_turbo(0);
+        CHECK(susanoo_run(0));
+        susanoo_close();
     } else if (!strcmp(scenario, "pace_and_zoom")) {
         // Pure maths, no core: the pacing (the clock's, FAST FORWARD's) and the zoom crop the picture takes.
         double next = 0;

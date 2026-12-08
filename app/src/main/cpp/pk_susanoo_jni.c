@@ -311,6 +311,13 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_fastForward(JNIEnv *en
     atomic_store(&fastForward, on == JNI_TRUE);
 }
 
+/** TURBO's buttons (A): pulsed two game frames on, two off, as the GBA engine pulses it. Any thread. */
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_inputTurbo(JNIEnv *env, jclass cls, jint mask) {
+    (void) env;
+    (void) cls;
+    susanoo_set_turbo((uint32_t) mask);
+}
+
 /** ZOOM's level: 0 the whole picture, 1 or 2 the next whole-number scales (any thread; clamped to the levels). */
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_zoom(JNIEnv *env, jclass cls, jint level) {
     (void) env;

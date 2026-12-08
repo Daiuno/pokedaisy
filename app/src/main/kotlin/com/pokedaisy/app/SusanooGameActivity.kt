@@ -704,7 +704,16 @@ class SusanooGameActivity : ComponentActivity() {
         }
     }
 
-    private fun sendInput() = SusanooCore.input(keyMask or stickMask or touchMask or (if (turboOn) 1 shl PcCore.A else 0))
+    /**
+     * The pad as the core gets it: the buttons held, and TURBO A's pulse where it applies. With TURBO A on, a HELD A leaves the
+     * steady mask and goes to the host's pulse (two game frames on, two off, as the GBA engine does); it is not auto-fire, so
+     * with A not held nothing is pulsed - PokeDaisy's own TURBO A behaviour.
+     */
+    private fun sendInput() {
+        val (steady, turbo) = SusanooTurbo.split(keyMask or stickMask or touchMask, turboOn)
+        SusanooCore.input(steady)
+        SusanooCore.inputTurbo(turbo)
+    }
 
     /** The on-screen controls' GBA / DS buttons ([CoreKey]) as the RetroPad's bits. */
     private fun touchBits(gba: Int): Int {

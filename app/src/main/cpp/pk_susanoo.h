@@ -51,6 +51,17 @@ int susanoo_preload_status(void);
 #define SUSANOO_DATA_DIR_PATH_TOO_LONG 4 /* the path is over SUSANOO_PRELOAD_PATH_MAX: not handed */
 int susanoo_data_dir_status(void);
 
+/**
+ * The TURBO buttons' mask (PokeDaisy's TURBO A): pulsed on the host, two game frames on and two off, exactly as the GBA
+ * engine pulses GbaInput.turboMask (EmulatorEngine: (frame / 2) % 2 == 0) - a steady hold would give the game one press
+ * edge and nothing more. The app sends what it holds as turbo only while that button is actually held, as GbaInput's
+ * turboLatch does.
+ */
+void susanoo_set_turbo(uint32_t mask);
+
+/** The pulse for game frame [frame] (0 based): 1 on frames 0, 1, 4, 5..., 0 on 2, 3, 6, 7... */
+static inline int susanoo_turbo_pulse(unsigned long long frame) { return (int) ((frame / 2) % 2 == 0); }
+
 /** True while a game is loaded and the core hasn't asked to close. */
 bool susanoo_running(void);
 

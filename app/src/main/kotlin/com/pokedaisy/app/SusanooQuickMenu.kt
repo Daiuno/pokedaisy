@@ -50,3 +50,23 @@ object SusanooQuickMenu {
         field: (QuickAction) -> Boolean = { false },
     ): List<QuickAction> = QuickAction.entries.filter { it in shown && offered(it, oneScreen, states, field) }
 }
+
+/**
+ * TURBO A on the Susanoo backend (the QUICK MENU's TURBO tile): PokeDaisy's own semantics, mirrored from
+ * [com.pokedaisy.app.GbaInput.turboLatch] and `EmulatorEngine`'s pulse - while TURBO A is ON and A is HELD, A leaves the steady
+ * mask and is pulsed two game frames on, two off (~15 Hz at 60 fps). It is not auto-fire: with A not held, nothing is sent.
+ * [split] is the whole rule, pure, so the pattern is tested without a device.
+ */
+object SusanooTurbo {
+    /** The bit of A on the RetroPad ([PcCore.A]). */
+    const val A = 1 shl PcCore.A
+
+    /**
+     * The masks for [held] (keys, stick and touch, as RetroPad bits) with TURBO A [on]: (steady, pulsed). A is in
+     * [pulsed] only while it is held with TURBO on, and never in both.
+     */
+    fun split(held: Int, on: Boolean): Pair<Int, Int> {
+        if (!on || held and A == 0) return held to 0
+        return (held and A.inv()) to A
+    }
+}

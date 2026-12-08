@@ -46,6 +46,8 @@ static char systemDir[512], saveDir[512];
 static unsigned baseW, baseH;
 static double fps = 60.0, sampleRate = 48000.0;
 static volatile uint32_t padMask;
+static volatile uint32_t turboMask; // TURBO's buttons: pulsed in susanoo_run
+static uint64_t framesRun;          // game frames run: the TURBO pulse's clock
 
 static uint32_t *frame;      // the last picture, w * h XRGB8888 pixels
 static unsigned frameW, frameH, frameCap;
@@ -369,9 +371,15 @@ bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir
 
 bool susanoo_running(void) { return running && !quit; }
 
+void susanoo_set_turbo(uint32_t mask) { turboMask = mask; }
+
 bool susanoo_run(uint32_t mask) {
     if (!running || quit) return false;
     padMask = mask;
+    // TURBO: pulsed per game frame, 2 on / 2 off, as the GBA engine pulses it (a held button would be one edge).
+    uint32_t pulsed = turboMask && susanoo_turbo_pulse(framesRun) ? turboMask : 0;
+    framesRun++;
+    padMask |= pulsed;
     core.run();
     return !quit;
 }
@@ -462,6 +470,8 @@ void susanoo_close(void) {
     frameW = frameH = 0;
     quit = false;
     padMask = 0;
+    turboMask = 0;
+    framesRun = 0;
 }
 
 /* The ABI's layout (the final header, ae934bc), on 64-bit: a 32-bit build has no companion (see pk_susanoo.h). */

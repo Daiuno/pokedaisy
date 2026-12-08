@@ -101,6 +101,10 @@ grep -q "^data_dir " "$work/data_bad_version.log" && bad "data_bad_version: hand
 run data_too_long ext_api2
 grep -q "^data_dir " "$work/data_too_long.log" && bad "data_too_long: a long path was handed" || ok "data_too_long: not handed"
 
+# TURBO: the masks the core saw, 2 frames on and 2 off (the fake logs each distinct mask).
+run turbo good
+grep -o "mask=[0-9a-f]*" "$work/turbo.log" | tr '\n' ' ' | grep -q "mask=1 mask=0 mask=1 mask=0" && ok "turbo: A pulsed 2 on / 2 off" || { bad "turbo: the pulse pattern"; grep "mask=" "$work/turbo.log" | head -8; }
+
 # Save states, only where the core has them (retro_serialize_size > 0).
 run state_roundtrip good
 [ -f "$sys/state.bin" ] || bad "state_roundtrip: no state file"

@@ -64,6 +64,9 @@ object SusanooCore {
     /** FAST FORWARD on or off: the host runs more frames a refresh (any thread). The sound is the caller's to drop. */
     @JvmStatic external fun fastForward(on: Boolean)
 
+    /** TURBO's buttons: pulsed by the host two game frames on, two off (the GBA engine's cadence). Any thread. */
+    @JvmStatic external fun inputTurbo(mask: Int)
+
     /** ZOOM's level: 0 the whole picture, 1 or 2 the next whole-number scales (clamped; any thread). */
     @JvmStatic external fun zoom(level: Int)
 
