@@ -73,7 +73,13 @@ untouched (`LibraryActivity.playPc` only branches on the refusal).
   pictures, animated pictures, the language from Prefs, read-only); the logs, bug reports, the open count, the look and the
   flags are the main process's alone (they write shared files).
 - Start: `LibraryActivity.playPc` calls `SusanooProcess.launch`, which waits (up to 5 s, on a thread of its own) until no
-  `:susanoo` process from an earlier game is running, then starts the activity. A second tap never shares the process.
+  `:susanoo` process from an earlier game is running. The decision comes after the wait, under `SusanooLaunchGate`'s lock: several
+  requests may all see the old process gone and exactly one starts. After a start, a new one waits out a 10 s window (the new
+  process may not be listed yet) unless a poll has seen the game's process alive since. A request from a finishing activity
+  starts nothing.
+- Restart: the companion's RESTART GAME closes the game and starts `SusanooRelaunchActivity` (in the main process), which
+  starts the game through the same gate once the old process is gone, then finishes. The new game is a new core in a new
+  process; the core is single use per process, so this is the only way to restart.
 - Run: the GL thread (GLSurfaceView, GLES 3) opens the core on its first surface, then calls `SusanooCore.frame` per refresh
   (the core's frame rate, at most two frames a refresh). The picture is XRGB8888 converted to RGBA, drawn with the mkxp-z
   host's sharp fit (`pk_pc_fit.h`). Audio goes to an AudioTrack from `SusanooCore.audio`.
@@ -82,6 +88,21 @@ untouched (`LibraryActivity.playPc` only branches on the refusal).
 - Close: BACK held (600 ms) or the core's own SHUTDOWN. The GL thread runs `SusanooCore.stop` (unload, deinit, dlclose),
   then the activity finishes and `onDestroy` ends the process (`Process.killProcess`), so the next game starts clean.
 - Refusals and a failed start show a notice in the activity; BACK leaves it.
+
+## The preload (the companion's Ruby)
+
+- **Stage.** `SusanooPreload.stage` copies the app's preload (`assets/pc_preload/pokedaisy_companion.rb`, built from
+  `linux/pc_games`, the channel patch applied) into app-private storage, `files/susanoo/preload/pokedaisy_companion.rb`. It is
+  written to a temporary file and moved over the old copy in one step; it is refused unless it is a channel preload, not empty,
+  and at most 256 KiB. Nothing outside that folder is written, and a game's folder is never named to the core.
+- **Hand-over.** `susanoo_open` resolves the core's optional `susanoo_libretro_api_version` and
+  `susanoo_libretro_set_preload` after loading it. With version 1 and a setter, the staged path is handed over before
+  `retro_load_game` (`pk_susanoo.c`'s `handPreload`). The path is bounded (1 KiB). The core copies it and reads the file at load.
+- **Game only.** When the hand-over doesn't happen, the game still opens and plays, with no companion, and the status says why
+  (`susanoo_preload_status`: not requested, handed, no setter, bad version, path too long). The activity logs the gap
+  (`SusanooPreload.gap`) and says it: the preload isn't in the build, the core has no companion, or the core has no channel.
+- A hand-over with a file the core can't read is the core's warning: the game still runs without its companion, and the host
+  reports the hand-over as done (the core doesn't say whether the file was read).
 
 ## Saves
 
@@ -150,25 +171,23 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | SETTINGS rows: theme, dark mode, tabs, HUD, touch, hints, battle style, click, language, help | yes | none |
 | PC GAME BUTTONS (keys for mkxp-z's keyboard) | no | the RetroPad goes to the core as it is |
 | SAVE / LOAD STATE, resume | no | the core's serializer is size zero: a missing engine capability |
-| FF (speed-up), ZOOM | no | no speed or zoom control in the core's host |
+| FF (speed-up) | yes: host-side, a QUICK MENU toggle | the host runs four frames a refresh; the sound is dropped meanwhile |
+| ZOOM | yes: host-side, R3, on the field only | the zoom from `pk_pc_fit.h`, the companion's `onField` decides the field |
 | EXPAND (the wide picture) | no | a preload's job in the mkxp-z host; not in the core |
-| RESTART GAME | no | needs a new process started from outside the one that ends |
-| QUICK MENU (the shared menu, on L3) | yes, partly: the COMPANION tile on one screen | every other tile needs an engine action (below); the menu is not disabled because some are absent |
+| RESTART GAME | yes: a new process | `SusanooRelaunchActivity`, once the old process is gone |
+| QUICK MENU (the shared menu, on L3) | yes, partly: COMPANION (one screen) and FF | the other tiles need engine actions (below); the menu isn't disabled because some are absent |
 
 Exact additional APIs needed for the tiles that are not offered (nothing here is guessed):
 
 - **SAVE STATE / LOAD STATE, resume**: the core must serialize (`retro_serialize_size` > 0, `retro_serialize`,
   `retro_unserialize`); the host then stores states under `pc/susanoo/states/` with a fingerprint of the save folder, as the
   mkxp-z host does. Today `susanoo_serialize_size` is 0 on purpose.
-- **FF and ZOOM**: host-side only, no engine function needed (frame pacing; the crop in `pk_pc_fit.h`, field-only via the
-  companion's `onField`). Not built: they would be new host code, outside this stage.
 - **TURBO**: a host-side pad pulse (no engine function). Not built.
 - **PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD**: game actions. They need a field-action pick in the channel
   (a new kind, the protocol bumped) that the preload carries out in each engine. Not in the final ABI.
 - **TOUCH SCREEN, SOFT RESET**: DS and GBA only; not applicable to PC games. `retro_reset` is a hard reset, not the game's
   soft reset, so it is not offered as SOFT RESET.
-- **RESTART GAME**: a process handoff from outside the ending process (the library relaunches after the old process is
-  gone). Not built.
+
 
 Open items on this side, in order:
 
@@ -191,28 +210,34 @@ Open items on this side, in order:
 
 ## Evidence and tests
 
-- Host (desktop C, this repo): `native-capture/susanoo_host/run.sh` builds `pk_susanoo.c` and `fake_core.c` variants and
-  runs 26 checks in separate processes (symbols, API version, folders, XRGB8888 / HW refusal, pad mask, pitch, dupes,
-  audio, SHUTDOWN, single use, save folder, game folder untouched, no serializer call, unload before deinit; and the
-  companion pass-through and pick checks, against a fake core that implements the EXPECTED ABI as a test double).
-- JVM (`app/src/test/kotlin/com/pokedaisy/app/Susanoo*Test.kt`, `RetroPadKeysTest.kt`): refusal rules, save keys, backups,
-  migration seam, the process wait, key mapping, the channel's decode, feed, presented-context pairing and picks (35 tests
-  across these files, run with kotlinc on this machine, not Gradle).
-- The companion recipe (Susanoo's `tests/companion/pokedaisy/run.sh`, final: ae934bc) run on the unpatched preload: channel,
-  legacy, byte-identical legacy mailbox, and the three variant fixtures (generic, reborn, classic) all pass. Then the same
-  checks run directly on the applied file in this checkout.
-- The companion ABI: `native-capture/susanoo_host/run.sh` with `SUSANOO_INCLUDE` set compares 41 layout and constant facts
-  with the authoritative header; a deliberately swapped copy of the header is rejected.
-- Cross-compile: NDK clang (API 28, arm64-v8a and x86_64) for `pk_susanoo.c`, `pk_susanoo_jni.c` and `pk_pc.c` with
-  `-Wall -Wextra -Werror`.
+- Host (desktop C, this repo): `native-capture/susanoo_host/run.sh` builds `pk_susanoo.c` and `fake_core.c` variants and runs
+  the scenarios in separate processes: symbols, API version, folders, XRGB8888 / HW refusal, pad mask, pitch, dupes, audio,
+  SHUTDOWN, single use, save folder, game folder untouched, no serializer call, unload before deinit; the companion
+  pass-through and pick checks; the preload hand-over (handed before the load, none, no setter, bad version, too long: the
+  game plays in each); the pure pacing and zoom maths. The fake core implements the expected ABIs as a test double, not the
+  core's own code.
+- The companion ABI: with `SUSANOO_INCLUDE` set, the run compares 41 layout and constant facts with the authoritative header;
+  a deliberately swapped copy of the header is rejected.
+- JVM (`app/src/test/kotlin/com/pokedaisy/app/Susanoo*Test.kt`, `RetroPadKeysTest.kt`): refusal rules, save keys and legacy
+  lookup, backups, migration seam, the process wait, the launch gate (including a 64-way race), key mapping, the channel's
+  decode, feed, presented-context pairing and picks, the preload staging and gap, the quick-menu rule. 61 tests, run with
+  kotlinc on this machine, not Gradle.
+- The companion recipe (Susanoo's `tests/companion/pokedaisy/run.sh` at ae934bc) passes on the unpatched preload, and the
+  same checks pass on the applied file in this checkout (legacy mailbox byte-identical, three variant fixtures).
+- Cross-compile: NDK clang (API 28, arm64-v8a, x86_64, armeabi-v7a) for `pk_susanoo.c`, `pk_susanoo_jni.c` and `pk_pc.c`
+  with `-Wall -Wextra -Werror`.
 
 ## Open issues
 
-- The core: nothing to test against yet. Every check above uses a fake core. The first real core run needs a built
-  `libsusanoo_libretro.so` from the Susanoo project and a device (the emulator only with the owner's say-so).
+- The core: every host check uses a fake core. The core's preload extension (`susanoo_libretro_api_version`,
+  `susanoo_libretro_set_preload`) is in Susanoo's `libretro` branch (its HEAD); the real artifact and the lead's emulator run
+  are the lead's. Nothing here has run the real core.
+- RESTART and the gate have not been run on a device: the restart path needs the real process lifecycle.
+- FF, ZOOM and the quick menu's FF tile are not checked on a device or emulator: the drawing and the sound are not in the
+  harness. Their maths is.
 - `SusanooGameActivity` and the Gradle packaging have not been compiled by Gradle here: no Android SDK platform 34, no NDK
   28.2.13676358, no submodules in this checkout. The activity had a syntax-level pass only.
-- Translations for the six new strings are drafts (CI checks that all eight languages exist; a native speaker should
+- Translations for the new strings are drafts (CI checks that all eight languages exist; a native speaker should
   review them).
 - No settings row or manual page: the backend is chosen by the build, not by the player. The manual and the NEW tags wait
   for the PC games flag to go.
