@@ -5,6 +5,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import java.lang.management.ManagementFactory
@@ -13,7 +14,7 @@ import java.util.Locale
 /**
  * Deterministic JVM microbenchmarks for Area A (telemetry polling, Gen3/type/move decoding, DexQuery).
  * Measures both wall-clock time (median & mean ms/op) and thread-allocated bytes via [ThreadMXBean],
- * asserting functional correctness on every benchmarked operation.
+ * asserting functional correctness on every benchmarked operation. Opt-in: POKEDAISY_BENCH=1 (it only prints numbers).
  */
 class TelemetryPerfBenchmarkTest {
 
@@ -276,6 +277,7 @@ class TelemetryPerfBenchmarkTest {
 
     @Before
     fun setUp() {
+        assumeTrue(System.getenv("POKEDAISY_BENCH") == "1")
         activeGame = GameKind.FIRERED
         romLanguage = 'E'
         romGameCode = ""

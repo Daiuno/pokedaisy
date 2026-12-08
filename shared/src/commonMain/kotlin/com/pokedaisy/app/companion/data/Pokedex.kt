@@ -1754,6 +1754,12 @@ fun readPokedexState(c: MemoryReader, cfg: NativeConfig, t: PokedexTables): Poke
         }
     }
     val state = PokedexState(t, seen, caught, national)
+    // A by-species dex (Emerald Rogue) also hangs on PokedexSource.speciesFor, which answers 0 while the ROM can't be
+    // read yet: such a state could be short, so it's worked out again on each sample, as before the cache.
+    if (f.bySpecies) {
+        synchronized(dexStateLock) { dexCacheState = null }
+        return state
+    }
     synchronized(dexStateLock) {
         dexCacheTables = t
         dexCacheSeen = seenBits

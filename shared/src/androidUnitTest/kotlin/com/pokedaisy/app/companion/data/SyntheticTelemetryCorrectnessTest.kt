@@ -534,6 +534,8 @@ class SyntheticTelemetryCorrectnessTest {
         // and typeMatchups must list "GROUND" only once.
         activeGame = GameKind.PURE_RED
         assertEquals(4, typeIdOf("GROUND"))
+        // SUGGESTIONS' map keeps the last id for the shared name, as it always did.
+        assertEquals(10, activeTypeIdByName()["GROUND"])
         val elecMatchups = typeMatchups(23, TYPE_NONE)
         assertEquals(1, (elecMatchups.weaknesses + elecMatchups.resistances + elecMatchups.immunities).count { it.type == "GROUND" })
 

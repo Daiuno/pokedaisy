@@ -174,7 +174,7 @@ fun moveMultiplierPct(moveName: String, atkType: Int, defType1: Int, defType2: I
 }
 
 /** [typeName]'s inverse: the running game's type id for a displayed name, or TYPE_NONE. */
-fun typeIdOf(name: String): Int = activeTypeIdByName()[name] ?: TYPE_NONE
+fun typeIdOf(name: String): Int = firstTypeIdByName()[name] ?: TYPE_NONE
 
 fun monTypes(type1: Int, type2: Int, type3: Int = TYPE_NONE): List<String> {
     val names = mutableListOf(typeName(type1))
@@ -195,6 +195,7 @@ data class TypeMatchups(
 private val typeCacheLock = SynchronizedObject()
 @Volatile
 private var typeIdByNameCache: Pair<Map<Int, String>, Map<String, Int>>? = null
+private var firstTypeIdCache: Pair<Map<Int, String>, Map<String, Int>>? = null
 private var matchupChartNames: Map<Int, String>? = null
 private var matchupChartEff: Map<Int, Int>? = null
 private var matchupChartReverse: Int = TYPE_NONE
@@ -252,17 +253,29 @@ fun typeMatchups(defType1: Int, defType2: Int, defType3: Int = TYPE_NONE): TypeM
     return result
 }
 
-/** Name -> id for the active game's type table (cached per table instance, first-wins on duplicate names). */
+/** Name -> id for the active game's type table (cached per table instance). A name two types share (PureRed /
+ * PureBlue's two GROUNDs) gives the last id, as SUGGESTIONS always read it; [typeIdOf] takes the first. */
 fun activeTypeIdByName(): Map<String, Int> {
     val names = activeTypeNames
     typeIdByNameCache?.let { (src, m) -> if (src === names) return m }
     return synchronized(typeCacheLock) {
         typeIdByNameCache?.let { (src, m) -> if (src === names) return m }
         val m = HashMap<String, Int>(names.size * 2)
-        for ((id, name) in names) {
-            if (!m.containsKey(name)) m[name] = id
-        }
+        for ((id, name) in names) m[name] = id
         typeIdByNameCache = names to m
+        m
+    }
+}
+
+/** [activeTypeIdByName] with the first id for a shared name: [typeIdOf]'s rule. */
+private fun firstTypeIdByName(): Map<String, Int> {
+    val names = activeTypeNames
+    firstTypeIdCache?.let { (src, m) -> if (src === names) return m }
+    return synchronized(typeCacheLock) {
+        firstTypeIdCache?.let { (src, m) -> if (src === names) return m }
+        val m = HashMap<String, Int>(names.size * 2)
+        for ((id, name) in names) if (name !in m) m[name] = id
+        firstTypeIdCache = names to m
         m
     }
 }
