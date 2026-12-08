@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -43,6 +44,7 @@ fun GameScreen(
     val portrait = state.portrait
     val reveal by animateFloatAsState(if (side.shown) 1f else 0f,
         tween(if (side.isWindow) 120 else 160), label = "companionVisibility")
+    val companionVisible = portrait.enabled || side.shown || reveal > 0f
     val sideTabs = !portrait.enabled && side.enabled && !side.isWindow && side.book == null && (side.open || reveal > 0f)
     val minimum = LocalViewConfiguration.current.minimumTouchTargetSize
     val reserved = remember { arrayOf(emptyList<Rect>()) }
@@ -61,7 +63,11 @@ fun GameScreen(
         Box(Modifier.clipToBounds(), propagateMinConstraints = true) { controls() }
         Box(propagateMinConstraints = true) { gameOverlay() }
         Box(Modifier.clipToBounds().alpha(if (!portrait.enabled && side.isWindow) reveal else 1f), propagateMinConstraints = true) {
-            if (side.enabled || portrait.enabled) companion()
+            if (side.enabled || portrait.enabled) {
+                CompositionLocalProvider(LocalCompanionVisible provides companionVisible) {
+                    companion()
+                }
+            }
         }
         Box(chromeModifier) {
             if (portrait.enabled && portrait.hinge == null) {
@@ -113,8 +119,10 @@ fun GameScreen(
         val capture = measured(10, picture)
         // Window chrome computes its own density. Retain its composition with finite dimensions even during a
         // zero-size host transition; the outer screen clips it and no zero-size companion is ever placed.
-        val panel = items[3].measure(Constraints.fixed(frames.companion.width.roundToInt().coerceAtLeast(64),
-            frames.companion.height.roundToInt().coerceAtLeast(64)))
+        // Skip measuring the companion entirely while closed and not animating.
+        val showPanel = w > 0 && h > 0 && (frames.companionShown || !portrait.enabled && side.enabled && reveal > 0f)
+        val panel = if (showPanel) items[3].measure(Constraints.fixed(frames.companion.width.roundToInt().coerceAtLeast(64),
+            frames.companion.height.roundToInt().coerceAtLeast(64))) else null
         val overlayTop = screenOverlayTop().coerceIn(0, h)
         val overlay = measured(8, Rect(0f, overlayTop.toFloat(), full.right, full.bottom))
         val gap = (12 * density).roundToInt()
@@ -137,7 +145,7 @@ fun GameScreen(
             underlay.place(frames.game.left.roundToInt(), frames.game.top.roundToInt())
             pad.place(frames.controls.left.roundToInt(), frames.controls.top.roundToInt())
             hud.place(picture.left.roundToInt(), picture.top.roundToInt())
-            if (w > 0 && h > 0 && (frames.companionShown || !portrait.enabled && side.enabled && reveal > 0f)) panel.place(panelLeft, frames.companion.top.roundToInt())
+            panel?.place(panelLeft, frames.companion.top.roundToInt())
             grip.place(gripRect.left.roundToInt(), gripRect.top.roundToInt())
             handle.place(handleRect.left.roundToInt(), handleRect.top.roundToInt())
             close.place(closeRect.left.roundToInt(), closeRect.top.roundToInt())

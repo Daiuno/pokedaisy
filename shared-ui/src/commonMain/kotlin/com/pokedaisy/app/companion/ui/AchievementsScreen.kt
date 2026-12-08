@@ -1,6 +1,8 @@
 package com.pokedaisy.app.companion.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.concurrent.Volatile
 import com.pokedaisy.app.companion.data.LockedMap
 import com.pokedaisy.app.companion.data.isFile
@@ -556,9 +558,20 @@ object AchievementPopupRoute {
     var shownProbe: @Composable () -> (() -> Boolean) = { { true } }
 
     private val companions = LinkedHashSet<() -> Boolean>()
+    private val _seenState = MutableStateFlow(false)
+    val seenState: StateFlow<Boolean> = _seenState
 
-    fun add(shown: () -> Boolean) { companions += shown }
-    fun remove(shown: () -> Boolean) { companions -= shown }
+    fun add(shown: () -> Boolean) {
+        companions += shown
+        _seenState.value = companionSeen()
+    }
+    fun remove(shown: () -> Boolean) {
+        companions -= shown
+        _seenState.value = companionSeen()
+    }
+
+    /** Re-evaluate [seenState] after a host visibility change. */
+    fun notifyChanged() { _seenState.value = companionSeen() }
 
     /** A companion's popup host is on screen now. */
     fun companionSeen(): Boolean = companions.any { it() }
@@ -593,16 +606,18 @@ fun AchievementPopupHost(
     val dismiss = remember { Channel<Unit>(Channel.CONFLATED) }
     var current by remember { mutableStateOf<AchievementPopup?>(null) }
     var visible by remember { mutableStateOf(false) }
+    val panelVisible = LocalCompanionVisible.current
     val shown = AchievementPopupRoute.shownProbe()
+    val effectiveShown = remember(shown, panelVisible) { { panelVisible && shown() } }
     if (!overGame) {
-        DisposableEffect(shown) {
-            AchievementPopupRoute.add(shown)
-            onDispose { AchievementPopupRoute.remove(shown) }
+        DisposableEffect(effectiveShown) {
+            AchievementPopupRoute.add(effectiveShown)
+            onDispose { AchievementPopupRoute.remove(effectiveShown) }
         }
     }
     LaunchedEffect(achievements) {
         achievements?.popups?.collect { p ->
-            if (!AchievementPopupRoute.takes(overGame, shown)) return@collect
+            if (!AchievementPopupRoute.takes(overGame, effectiveShown)) return@collect
             // A newer progress update replaces one still waiting.
             if (p.kind == AchievementPopup.Kind.PROGRESS) queue.removeAll { it.kind == p.kind && it.title == p.title }
             queue.add(p)

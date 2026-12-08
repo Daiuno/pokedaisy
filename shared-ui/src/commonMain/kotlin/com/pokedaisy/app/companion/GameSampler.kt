@@ -218,11 +218,11 @@ class GameSampler private constructor(
             deliver: CoroutineDispatcher = game,
             worker: CoroutineDispatcher = Dispatchers.Default,
         ): GameSampler {
-            val buffers = if (gameBoy) null else RamSnapshot.Buffers(nds)
+            val buffers = RamSnapshot.Buffers(nds = nds, gameBoy = gameBoy)
             return forCapture(
                 telemetry = telemetry,
-                capture = { if (gameBoy) InProcessReader else RamSnapshot.capture(buffers!!) },
-                asynchronous = !gameBoy,
+                capture = { RamSnapshot.capture(buffers) },
+                asynchronous = true,
                 game = game,
                 current = current,
                 after = after,

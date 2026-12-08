@@ -154,6 +154,49 @@ fun CompanionScreen(
     /** The match notice's SHARE (the player's yes): sends exactly what it lists. Null = no ask. */
     shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing? = null,
 ) {
+    // Freeze snapshot updates while the companion panel is hidden so background telemetry doesn't recompose the
+    // off-screen tree; keeps all remembered tab/scroll state intact for instant reopen.
+    val companionVisible = LocalCompanionVisible.current
+    val heldSnapshot = remember { mutableStateOf(snapshot) }
+    if (companionVisible && heldSnapshot.value != snapshot) {
+        heldSnapshot.value = snapshot
+    }
+    CompanionScreenBody(
+        snapshot = if (companionVisible) snapshot else heldSnapshot.value,
+        slots = slots, settings = settings, battleInput = battleInput,
+        initialTab = initialTab, initialMonIndex = initialMonIndex, initialCardBack = initialCardBack,
+        initialSettingsPage = initialSettingsPage, initialSettingsRow = initialSettingsRow,
+        back = back, keys = keys, clickSound = clickSound,
+        achievements = achievements, initialPopup = initialPopup,
+        statusBar = statusBar, topStrip = topStrip, itemUse = itemUse, fly = fly,
+        askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort,
+    )
+}
+
+@Composable
+private fun CompanionScreenBody(
+    snapshot: SnapshotView,
+    slots: com.pokedaisy.app.companion.StateSlots?,
+    settings: com.pokedaisy.app.companion.CompanionSettings?,
+    battleInput: com.pokedaisy.app.companion.BattleInput?,
+    initialTab: String,
+    initialMonIndex: Int?,
+    initialCardBack: Boolean,
+    initialSettingsPage: String?,
+    initialSettingsRow: String?,
+    back: CompanionBack?,
+    keys: CompanionKeys?,
+    clickSound: () -> Unit,
+    achievements: com.pokedaisy.app.companion.CompanionAchievements?,
+    initialPopup: com.pokedaisy.app.companion.AchievementPopup?,
+    statusBar: (@Composable () -> Unit)?,
+    topStrip: (@Composable () -> Unit)?,
+    itemUse: com.pokedaisy.app.companion.ItemUse?,
+    fly: com.pokedaisy.app.companion.FlyAction?,
+    askForSupport: (() -> Unit)?,
+    gamePick: com.pokedaisy.app.companion.GamePickActions?,
+    shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing?,
+) {
     // Everything below is keyed on the snapshot's game: the per-game look
     // (backdrops, party slots, bag) reads the plain `activeGame` global, which
     // Compose can't observe - without the key a freshly launched game kept the
