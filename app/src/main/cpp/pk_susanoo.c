@@ -227,7 +227,7 @@ static void handPreload(const char *path) {
     void (*setPreload)(const char *) = (void (*)(const char *)) dlsym(lib, "susanoo_libretro_set_preload");
     int version = extensionVersion();
     if (!path) {
-        if (version == 1 && setPreload) setPreload(NULL); // clear: only a core that speaks the extension
+        if (version >= 1 && setPreload) setPreload(NULL); // clear: only a core that speaks the extension
         preloadStatus = SUSANOO_PRELOAD_NOT_REQUESTED;
         return;
     }
@@ -241,7 +241,7 @@ static void handPreload(const char *path) {
         preloadStatus = SUSANOO_PRELOAD_NO_SETTER;
         return;
     }
-    if (version != 1) {
+    if (version < 1) {
         say(1, "preload: the core speaks another preload extension version: the game runs without its companion");
         preloadStatus = SUSANOO_PRELOAD_BAD_VERSION;
         return;
@@ -270,8 +270,8 @@ static void handDataDir(const char *path) {
         dataDirStatus = SUSANOO_DATA_DIR_NO_SETTER;
         return;
     }
-    if (version != 1) {
-        say(1, "data dir: the core speaks another extension version: its files go where it decides");
+    if (version < 2) {
+        say(1, "data dir: this core is older than the data directory extension: its files go where it decides");
         dataDirStatus = SUSANOO_DATA_DIR_BAD_VERSION;
         return;
     }
