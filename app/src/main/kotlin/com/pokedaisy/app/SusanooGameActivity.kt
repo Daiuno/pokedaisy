@@ -452,7 +452,7 @@ class SusanooGameActivity : ComponentActivity() {
 
     /** A QUICK MENU tile in this backend: COMPANION opens the window; the rest aren't offered ([SusanooQuickMenu]). */
     private fun runQuick(action: QuickAction) {
-        if (!SusanooQuickMenu.offered(action, oneScreen = !secondScreen)) return
+        if (!quickActions.offered(action)) return
         when (action) {
             QuickAction.COMPANION -> openWindow()
             QuickAction.FF -> {
@@ -598,7 +598,7 @@ class SusanooGameActivity : ComponentActivity() {
             return true
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && RetroPadKeys.bitFor(event.keyCode) == PcCore.L3 &&
-            started && !windowOpen && !hudPanelOpen && SusanooQuickMenu.tiles(quickShown, oneScreen = !secondScreen).isNotEmpty()
+            started && !windowOpen && !hudPanelOpen && SusanooQuickMenu.tiles(quickShown, oneScreen = !secondScreen, states = SusanooStates.supported(stateSize), field = fieldActions::offered).isNotEmpty()
         ) {
             // L3 (the pad's stick click) opens the QUICK MENU: the one trigger this backend has; PC GAME BUTTONS' mapping is mkxp-z's.
             keyMask = 0
@@ -887,8 +887,8 @@ object SusanooCapabilities {
         SharedSetting.LANGUAGE, SharedSetting.HELP,
     )
 
-    /** Missing from the engine: save states (SAVE / LOAD / resume) - the core's serializer is size zero. */
-    const val SAVE_STATES = false
+    /** SAVE / LOAD STATE: offered when the core reports a state size (`retro_serialize_size` > 0); no resume on pause. */
+    const val SAVE_STATES = true
     /** FF (the host's fast forward, a QUICK MENU toggle) and ZOOM (R3, on the field): host-side, no engine function. */
     const val FAST_FORWARD = true
     const val ZOOM = true
