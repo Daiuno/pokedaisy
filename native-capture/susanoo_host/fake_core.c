@@ -155,10 +155,30 @@ void retro_get_system_av_info(struct retro_system_av_info *info) {
 
 size_t retro_serialize_size(void) {
     note("serialize_size");
-    return 1024; // the host must not ask for it: its save states are off
+#ifdef FAKE_NO_STATES
+    return 0; // a core without save states
+#else
+    return 1024;
+#endif
 }
+#ifndef FAKE_NO_STATES
+/* A working state, so the host's save and load can be checked: the game's frame counter. */
+bool retro_serialize(void *data, size_t size) {
+    note("serialize");
+    if (size < 4) return false;
+    memcpy(data, &frames, 4);
+    return true;
+}
+bool retro_unserialize(const void *data, size_t size) {
+    note("unserialize");
+    if (size < 4) return false;
+    memcpy(&frames, data, 4);
+    return true;
+}
+#else
 bool retro_serialize(void *data, size_t size) { note("serialize"); (void) data; (void) size; return false; }
 bool retro_unserialize(const void *data, size_t size) { note("unserialize"); (void) data; (void) size; return false; }
+#endif
 void *retro_get_memory_data(unsigned id) { (void) id; return NULL; }
 size_t retro_get_memory_size(unsigned id) { (void) id; return 0; }
 void retro_cheat_reset(void) {}

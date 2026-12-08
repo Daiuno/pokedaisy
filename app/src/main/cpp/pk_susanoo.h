@@ -70,10 +70,16 @@ void susanoo_av(unsigned *w, unsigned *h, double *fps, double *sampleRate);
 size_t susanoo_audio_read(int16_t *dst, size_t samples);
 
 /**
- * Save states are not supported yet: always 0, and the core's serializer is never called (the old resume and quick states
- * of the mkxp-z backend are never touched by this one).
+ * The core's save state size, or 0 when it has none: the capability the app checks before offering SAVE / LOAD STATE. The
+ * host itself still never takes a state on pause, and the mkxp-z backend's resume and quick states are never touched.
  */
 size_t susanoo_serialize_size(void);
+
+/** Takes the game's state and writes it to [path] (a temporary file, then a rename). False when the core has no states. */
+bool susanoo_state_save(const char *path);
+
+/** Loads the state at [path] into the running game. False when the core has no states, or the file doesn't fit. */
+bool susanoo_state_load(const char *path);
 
 /** retro_unload_game, retro_deinit, then the library is closed. Safe to call without a game. */
 void susanoo_close(void);

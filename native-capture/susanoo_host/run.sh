@@ -31,6 +31,8 @@ build_core companion -DFAKE_COMPANION
 build_core ext -DFAKE_LIBRETRO_EXT
 build_core ext_api2 -DFAKE_LIBRETRO_EXT -DFAKE_LIBRETRO_API=2
 build_core ext_nodata -DFAKE_LIBRETRO_EXT -DFAKE_NO_DATA_DIR
+build_core ext_api0 -DFAKE_LIBRETRO_EXT -DFAKE_LIBRETRO_API=0
+build_core nostates -DFAKE_NO_STATES
 "$cc" "${cflags[@]}" -o "$work/test_host" "$here/test_host.c" "$root/app/src/main/cpp/pk_susanoo.c" -ldl
 
 # A game folder with its Game.ini, a system and a save folder, all in the temp dir.
@@ -56,7 +58,7 @@ grep -qx "init sys=$sys sav=$sav" "$work/open_run.log" && ok "open_run: the core
 grep -q "^load path=$game/Game.ini " "$work/open_run.log" && ok "open_run: the core loaded the Game.ini" || bad "open_run: Game.ini"
 grep -qx "pf=1" "$work/open_run.log" && grep -qx "hw=0" "$work/open_run.log" && ok "open_run: XRGB8888 accepted, hardware rendering refused" || bad "open_run: pixel format / hw"
 grep -qx "mask=141" "$work/open_run.log" && ok "open_run: the pad mask reached the core" || bad "open_run: pad mask"
-grep -q "serialize" "$work/open_run.log" && bad "open_run: the core's serializer was called" || ok "open_run: save states never touched"
+grep -qE "^(serialize|unserialize)$" "$work/open_run.log" && bad "open_run: the core's serializer was called while playing" || ok "open_run: no state taken while playing"
 u=$(grep -n "^unload$" "$work/open_run.log" | cut -d: -f1); d=$(grep -n "^deinit$" "$work/open_run.log" | cut -d: -f1)
 [ -n "$u" ] && [ -n "$d" ] && [ "$u" -lt "$d" ] && ok "open_run: unload before deinit" || bad "open_run: close order"
 [ "$before" = "$(cd "$game" && find . -type f | sort)" ] && ok "open_run: the game folder is unchanged" || bad "open_run: the game folder changed"
@@ -85,7 +87,7 @@ build_core nochannel
 run companion_absent nochannel
 
 # The engine's data directory: handed before the load, and the game opening whatever the core supports.
-run data_handed ext
+run data_handed ext_api2 # the data directory extension is version 2
 grep -qx "data_dir /data/user/0/com.pokedaisy.app/files" "$work/data_handed.log" && ok "data_handed: the folder reached the core" || bad "data_handed: no folder in the core"
 d=$(grep -n "^data_dir " "$work/data_handed.log" | cut -d: -f1); l=$(grep -n "^load path=" "$work/data_handed.log" | cut -d: -f1)
 [ -n "$d" ] && [ -n "$l" ] && [ "$d" -lt "$l" ] && ok "data_handed: before retro_load_game" || bad "data_handed: order"
@@ -94,10 +96,16 @@ grep -q "^data_dir " "$work/data_none.log" && bad "data_none: a folder was hande
 run data_no_setter ext_nodata
 grep -q "^data_dir " "$work/data_no_setter.log" && bad "data_no_setter: a setter was called" || ok "data_no_setter: nothing handed, the game opens"
 grep -q "data dir: this core exports no data directory setter" "$work/data_no_setter.out" && ok "data_no_setter: the notice is logged" || bad "data_no_setter: no notice logged"
-run data_bad_version ext_api2
+run data_bad_version ext # version 1: no data directory extension
 grep -q "^data_dir " "$work/data_bad_version.log" && bad "data_bad_version: handed to a core of another version" || ok "data_bad_version: not handed"
-run data_too_long ext
+run data_too_long ext_api2
 grep -q "^data_dir " "$work/data_too_long.log" && bad "data_too_long: a long path was handed" || ok "data_too_long: not handed"
+
+# Save states, only where the core has them (retro_serialize_size > 0).
+run state_roundtrip good
+[ -f "$sys/state.bin" ] || bad "state_roundtrip: no state file"
+[ "$(stat -c %s "$sys/state.bin" 2>/dev/null)" = "1024" ] && ok "state_roundtrip: the state file is the core's size" || bad "state_roundtrip: state size"
+run state_none nostates
 
 # The pure pacing and zoom maths (no core).
 run pace_and_zoom good
@@ -128,7 +136,7 @@ run preload_none ext
 grep -qx "preload (none)" "$work/preload_none.log" && ok "preload_none: the core is told there is none" || bad "preload_none: no clear"
 run preload_no_setter good
 grep -q "^preload " "$work/preload_no_setter.log" && bad "preload_no_setter: a setter was called" || ok "preload_no_setter: nothing handed, the game opens"
-run preload_bad_version ext_api2
+run preload_bad_version ext_api0 # the preload extension is version 1 or later
 grep -q "^preload /data" "$work/preload_bad_version.log" && bad "preload_bad_version: handed to a core of another version" || ok "preload_bad_version: not handed"
 run preload_too_long ext
 grep -q "^preload " "$work/preload_too_long.log" && bad "preload_too_long: a long path was handed" || ok "preload_too_long: not handed"

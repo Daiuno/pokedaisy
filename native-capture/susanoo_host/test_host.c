@@ -33,7 +33,32 @@ int main(int argc, char **argv) {
     char ini[1024];
     snprintf(ini, sizeof ini, "%s/Game.ini", game);
 
-    if (!strcmp(scenario, "pace_and_zoom")) {
+    if (!strcmp(scenario, "state_roundtrip")) {
+        char state[1024];
+        snprintf(state, sizeof state, "%s/state.bin", sys);
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        for (int i = 0; i < 3; i++) CHECK(susanoo_run(0));
+        CHECK(susanoo_serialize_size() == 1024);
+        CHECK(susanoo_state_save(state));
+        for (int i = 0; i < 5; i++) CHECK(susanoo_run(0)); // frame 8
+        unsigned w = 0, h = 0;
+        CHECK(susanoo_frame(&w, &h)[0] == 8);
+        CHECK(susanoo_state_load(state)); // back to frame 3
+        CHECK(susanoo_run(0));
+        CHECK(susanoo_frame(&w, &h)[0] == 4); // 3 restored, then one more
+        CHECK(!susanoo_state_load("/nonexistent/state.bin"));
+        susanoo_close();
+    } else if (!strcmp(scenario, "state_none")) {
+        char state[1024];
+        snprintf(state, sizeof state, "%s/state.bin", sys);
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        CHECK(susanoo_run(0));
+        CHECK(susanoo_serialize_size() == 0); // a core without states: the app offers none
+        CHECK(!susanoo_state_save(state));
+        CHECK(!susanoo_state_load(state));
+        CHECK(susanoo_running());
+        susanoo_close();
+    } else if (!strcmp(scenario, "pace_and_zoom")) {
         // Pure maths, no core: the pacing (the clock's, FAST FORWARD's) and the zoom crop the picture takes.
         double next = 0;
         CHECK(susanoo_frames_due(1.0, &next, 60.0, 0) == 1);      // the first refresh: the frame due now
@@ -76,7 +101,7 @@ int main(int argc, char **argv) {
         CHECK(w == 320 && h == 240);
         CHECK(fps == 60.0);
         CHECK(rate == 32000.0);
-        CHECK(susanoo_serialize_size() == 0);
+        CHECK(susanoo_serialize_size() == 1024); // the core has states: the app offers SAVE / LOAD STATE on it
         CHECK(susanoo_frame_serial() == 0);
         CHECK(susanoo_frame(NULL, NULL) == NULL);
         for (int i = 0; i < 3; i++) CHECK(susanoo_run(0x0141)); // B (bit 0), LEFT (6), A (8)

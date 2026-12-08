@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "libretro.h"
 
@@ -399,7 +400,55 @@ size_t susanoo_audio_read(int16_t *dst, size_t samples) {
     return n;
 }
 
-size_t susanoo_serialize_size(void) { return 0; }
+size_t susanoo_serialize_size(void) {
+    // The core's own answer, while a game runs: 0 for a core that has no save states (which is what this host was built for).
+    if (!loaded || !running || !core.ser_size) return 0;
+    return core.ser_size();
+}
+
+
+bool susanoo_state_save(const char *path) {
+    size_t size = susanoo_serialize_size();
+    if (size == 0 || !path) return false;
+    void *buf = malloc(size);
+    if (!buf) return false;
+    // States are taken on the GL thread, between frames; the lock keeps teardown away, as the companion calls' does.
+    pthread_rwlock_rdlock(&companionLock);
+    bool ok = core.ser(buf, size);
+    pthread_rwlock_unlock(&companionLock);
+    char tmp[600];
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    if (ok) {
+        FILE *f = fopen(tmp, "wb");
+        ok = f && fwrite(buf, 1, size, f) == size;
+        if (f && fclose(f) != 0) ok = false;
+        if (ok) ok = rename(tmp, path) == 0;
+        if (!ok) unlink(tmp);
+    }
+    free(buf);
+    say(ok ? 0 : 1, "state %s: %s", path, ok ? "saved" : "FAILED");
+    return ok;
+}
+
+bool susanoo_state_load(const char *path) {
+    size_t size = susanoo_serialize_size();
+    if (size == 0 || !path) return false;
+    void *buf = malloc(size);
+    if (!buf) return false;
+    FILE *f = fopen(path, "rb");
+    size_t got = f ? fread(buf, 1, size, f) : 0;
+    bool tooLong = f && fgetc(f) != EOF; // a state of another size (another core, another game)
+    if (f) fclose(f);
+    bool ok = false;
+    if (f && got == size && !tooLong) {
+        pthread_rwlock_wrlock(&companionLock);
+        ok = core.unser(buf, size);
+        pthread_rwlock_unlock(&companionLock);
+    }
+    free(buf);
+    say(ok ? 0 : 1, "state %s: %s", path, ok ? "loaded" : "FAILED");
+    return ok;
+}
 
 void susanoo_close(void) {
     pthread_rwlock_wrlock(&companionLock);

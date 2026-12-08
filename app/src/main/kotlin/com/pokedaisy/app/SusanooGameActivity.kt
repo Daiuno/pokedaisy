@@ -167,9 +167,17 @@ class SusanooGameActivity : ComponentActivity() {
         q.onRun = { action -> runQuick(action) }
         q.onClose = { applyZoom() }
     }
+    /** The field actions a core may take through the channel; none yet ([SusanooFieldActions.Unsupported]). */
+    private val fieldActions: SusanooFieldActions = SusanooFieldActions.Unsupported
+    /** The core's save state size (0: none), read once the game is open: SAVE / LOAD STATE are offered on it. */
+    @Volatile private var stateSize = 0L
+    /** TURBO A is on: A is held on the pad every frame, as PokeDaisy's TURBO A latch does. */
+    @Volatile private var turboOn = false
     private val quickActions = object : QuickActions {
-        override fun offered(action: QuickAction) = SusanooQuickMenu.offered(action, oneScreen = !secondScreen)
+        override fun offered(action: QuickAction) =
+            SusanooQuickMenu.offered(action, oneScreen = !secondScreen, states = SusanooStates.supported(stateSize), field = fieldActions::offered)
         override fun run(action: QuickAction) = runQuick(action)
+        override fun turbo() = turboOn
     }
     /** The tiles the player chose to show (QUICK MENU in SETTINGS); the menu draws the ones this backend offers. */
     private var quickShown by mutableStateOf<Set<QuickAction>>(emptySet())
@@ -260,6 +268,9 @@ class SusanooGameActivity : ComponentActivity() {
                 runOnUiThread {
                     if (ok) {
                         notice = null
+                        // The core's states, asked once a game runs: 0 = none, and the tiles stay away.
+                        stateSize = SusanooCore.stateSize()
+                        Log.i(TAG, "states: core size $stateSize")
                         startAudio(SusanooCore.sampleRate())
                         if (gap == null) startCompanionFeed() else companionGapNotice(gap)
                     } else notice = tr("THE GAME DIDN'T START")
@@ -449,7 +460,56 @@ class SusanooGameActivity : ComponentActivity() {
                 if (started) SusanooCore.fastForward(fastForwardOn)
                 say(if (fastForwardOn) tr("FAST FORWARD ON") else tr("FAST FORWARD OFF"))
             }
-            else -> {}
+            QuickAction.TURBO -> {
+                turboOn = !turboOn
+                sendInput() // A held from the next frame, as PokeDaisy's TURBO A latch
+                say(tr("TURBO A") + ": " + tr(if (turboOn) "ON" else "OFF"))
+            }
+            QuickAction.SAVE_STATE -> saveState()
+            QuickAction.LOAD_STATE -> loadState()
+            else -> {
+                val result = fieldActions.submit(action)
+                Log.i(TAG, "field action $action -> $result")
+                if (result == SusanooChannel.NOT_SUPPORTED_BY_CORE) say(tr("THIS CORE DOESN'T DO THAT YET"))
+            }
+        }
+    }
+
+    /** pc/susanoo/states: the core's states, one a game, beside the saves (never the mkxp-z backend's). */
+    private fun statesDir(): File = File(SusanooBackend.root(this), "states").apply { mkdirs() }
+
+    /** SAVE STATE (QUICK MENU): the core's state on the GL thread, with the save folder's fingerprint beside it. */
+    private fun saveState() {
+        val game = ini ?: return
+        val view = gl ?: return
+        if (!SusanooStates.supported(stateSize)) return
+        val saves = SusanooSaves.savesOf(SusanooBackend.root(this), SusanooSaves.key(game))
+        val state = SusanooStates.fileFor(statesDir(), SusanooSaves.key(game))
+        val sidecar = SusanooStates.sidecarFor(state)
+        view.queueEvent {
+            val ok = started && SusanooCore.stateSave(state.path)
+            if (ok) runCatching { sidecar.writeText(SusanooStates.fingerprint(saves)) }
+            Log.i(TAG, "state saved: $ok (${state.path})")
+            runOnUiThread { say(if (ok) tr("STATE SAVED") else tr("THE STATE WASN'T SAVED")) }
+        }
+    }
+
+    /** LOAD STATE (QUICK MENU): only while the saves are still the ones the state was made from. */
+    private fun loadState() {
+        val game = ini ?: return
+        val view = gl ?: return
+        if (!SusanooStates.supported(stateSize)) return
+        val saves = SusanooSaves.savesOf(SusanooBackend.root(this), SusanooSaves.key(game))
+        val state = SusanooStates.fileFor(statesDir(), SusanooSaves.key(game))
+        val made = runCatching { SusanooStates.sidecarFor(state).readText() }.getOrNull()
+        if (!SusanooStates.mayLoad(stateSize, state, made, SusanooStates.fingerprint(saves))) {
+            say(tr("THIS STATE WAS MADE WITH OTHER SAVES"))
+            return
+        }
+        view.queueEvent {
+            val ok = started && SusanooCore.stateLoad(state.path)
+            Log.i(TAG, "state loaded: $ok (${state.path})")
+            runOnUiThread { say(if (ok) tr("STATE LOADED") else tr("THE STATE WASN'T LOADED")) }
         }
     }
 
@@ -644,7 +704,7 @@ class SusanooGameActivity : ComponentActivity() {
         }
     }
 
-    private fun sendInput() = SusanooCore.input(keyMask or stickMask or touchMask)
+    private fun sendInput() = SusanooCore.input(keyMask or stickMask or touchMask or (if (turboOn) 1 shl PcCore.A else 0))
 
     /** The on-screen controls' GBA / DS buttons ([CoreKey]) as the RetroPad's bits. */
     private fun touchBits(gba: Int): Int {

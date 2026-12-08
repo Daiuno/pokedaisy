@@ -43,6 +43,9 @@ object SusanooChannel {
     const val DATA_DIR_BAD_VERSION = 3
     const val DATA_DIR_PATH_TOO_LONG = 4
 
+    /** The host's own code for "this core has no such feature yet" (field actions before the channel has the pick kind). */
+    const val NOT_SUPPORTED_BY_CORE = -51
+
     // preload hand-over statuses (SUSANOO_PRELOAD_*)
     const val PRELOAD_NOT_REQUESTED = 0
     const val PRELOAD_HANDED = 1

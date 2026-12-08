@@ -12,19 +12,41 @@ import com.pokedaisy.app.companion.QuickAction
  */
 object SusanooQuickMenu {
     /**
-     * The actions this backend runs. COMPANION opens the window; FF is the host's fast forward (a toggle, SusanooCore.fastForward).
-     * Neither needs an engine function.
+     * The field actions a core may later take through the channel ([SusanooFieldActions]); offered only when the port says so.
      */
-    val IMPLEMENTED: Set<QuickAction> = setOf(QuickAction.COMPANION, QuickAction.FF)
+    val FIELD_ACTIONS: Set<QuickAction> = setOf(
+        QuickAction.HEAL, QuickAction.PC, QuickAction.FLY, QuickAction.FLIGHT, QuickAction.FLASH, QuickAction.REPEL,
+        QuickAction.BIKE, QuickAction.ROD, QuickAction.WILD,
+    )
 
-    /** Offered now: implemented, and useful where the game is: COMPANION opens the window, which exists on one screen only. */
-    fun offered(action: QuickAction, oneScreen: Boolean): Boolean = action in IMPLEMENTED && when (action) {
+    /**
+     * The actions this backend runs itself: COMPANION opens the window; FF is the host's fast forward; TURBO holds A on the
+     * pad (PokeDaisy's TURBO A latch). None needs an engine function.
+     */
+    val IMPLEMENTED: Set<QuickAction> = setOf(QuickAction.COMPANION, QuickAction.FF, QuickAction.TURBO)
+
+    /**
+     * Offered now: [oneScreen] is a one-screen device (COMPANION's window exists there), [states] the core has save states
+     * (`retro_serialize_size` > 0), [field] the field actions the port takes. RESTART GAME is not a tile: it is the companion
+     * SETTINGS' button, which asks first (it ends the process and starts a new game).
+     */
+    fun offered(
+        action: QuickAction,
+        oneScreen: Boolean,
+        states: Boolean = false,
+        field: (QuickAction) -> Boolean = { false },
+    ): Boolean = when (action) {
         QuickAction.COMPANION -> oneScreen
-        QuickAction.FF -> true
-        else -> false
+        QuickAction.FF, QuickAction.TURBO -> true
+        QuickAction.SAVE_STATE, QuickAction.LOAD_STATE -> states
+        else -> action in FIELD_ACTIONS && field(action)
     }
 
     /** The tiles to show: the player's chosen ones ([shown]) that are offered, in the menu's order. */
-    fun tiles(shown: Set<QuickAction>, oneScreen: Boolean): List<QuickAction> =
-        QuickAction.entries.filter { it in shown && offered(it, oneScreen) }
+    fun tiles(
+        shown: Set<QuickAction>,
+        oneScreen: Boolean,
+        states: Boolean = false,
+        field: (QuickAction) -> Boolean = { false },
+    ): List<QuickAction> = QuickAction.entries.filter { it in shown && offered(it, oneScreen, states, field) }
 }

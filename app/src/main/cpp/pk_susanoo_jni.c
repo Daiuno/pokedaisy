@@ -220,6 +220,31 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_dataDirStatus(JNIEnv *
     return (jint) susanoo_data_dir_status();
 }
 
+/** The core's save state size, or 0 when it has none (the capability SAVE / LOAD STATE is offered on). */
+JNIEXPORT jlong JNICALL Java_com_pokedaisy_app_SusanooCore_stateSize(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    return (jlong) susanoo_serialize_size();
+}
+
+/** Saves the game's state to [path]; false when the core has none or the write failed. GL thread. */
+JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_stateSave(JNIEnv *env, jclass cls, jstring jpath) {
+    (void) cls;
+    const char *path = (*env)->GetStringUTFChars(env, jpath, NULL);
+    bool ok = susanoo_state_save(path);
+    (*env)->ReleaseStringUTFChars(env, jpath, path);
+    return ok;
+}
+
+/** Loads the state at [path]; false when the core has none or the file doesn't fit. GL thread. */
+JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_stateLoad(JNIEnv *env, jclass cls, jstring jpath) {
+    (void) cls;
+    const char *path = (*env)->GetStringUTFChars(env, jpath, NULL);
+    bool ok = susanoo_state_load(path);
+    (*env)->ReleaseStringUTFChars(env, jpath, path);
+    return ok;
+}
+
 /** The preload hand-over's status of the last open (SUSANOO_PRELOAD_*). */
 JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_preloadStatus(JNIEnv *env, jclass cls) {
     (void) env;
