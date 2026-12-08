@@ -12,12 +12,18 @@
 #include <string.h>
 #include <time.h>
 
+#include <math.h>
+
 #include "pk_pc_fit.h"
 #include "pk_susanoo.h"
+#include "pk_susanoo_pace.h"
 
 #define TAG "pokedaisy/susanoo"
 
 static atomic_uint padBits;
+/* FAST FORWARD (the pacing) and ZOOM (0 = the whole picture, 1 / 2 = the next whole-number scales; the Kotlin side sends 0 off the field). */
+static atomic_bool fastForward;
+static atomic_int zoomLevel;
 
 static GLuint srcFbo, srcTex, upFbo, upTex;
 static unsigned srcW, srcH, upW, upH, refusedW, refusedH;
@@ -26,6 +32,7 @@ static uint32_t uploaded;       // the core's frame serial last uploaded
 static uint8_t *rgba;           // scratch: the picture as RGBA bytes for the texture
 static size_t rgbaCap;
 static double fps = 60.0, nextFrame;
+static double zoomScale; // eased toward the level's scale, as pk_pc.c does
 static volatile int lastPic[4]; // x, y from the view's top left, width, height (pictureSize)
 static bool opened;
 
@@ -128,11 +135,32 @@ static void draw(int viewW, int viewH) {
     if (srcFbo && srcW && srcH && viewW > 0 && viewH > 0) {
         if (!maxTex) glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
         PkPcFit f = pk_pc_fit((int) srcW, (int) srcH, viewW, viewH, maxTex > 0 ? maxTex : 2048);
+        // ZOOM: the scale eased toward the level's, a few frames a step (pk_pc.c's pcFrame).
+        double fitScale = (double) f.w / srcW;
+        double target = pk_pc_zoom_scale(fitScale, atomic_load(&zoomLevel));
+        if (zoomScale <= 0) zoomScale = fitScale;
+        zoomScale += (target - zoomScale) * 0.25;
+        if (fabs(zoomScale - target) < 0.01) zoomScale = target;
+        if (zoomScale < fitScale) zoomScale = fitScale;
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFbo);
+        if (zoomScale > fitScale + 0.001) {
+            // Zoomed: the middle of the picture over the whole view, at a whole-number scale (hard pixels) or smoothed.
+            PkPcCrop c = pk_pc_zoom_crop((int) srcW, (int) srcH, viewW, viewH, zoomScale);
+            lastPic[0] = 0;
+            lastPic[1] = 0;
+            lastPic[2] = viewW;
+            lastPic[3] = viewH;
+            int exact = zoomScale == (int) zoomScale;
+            glBlitFramebuffer(c.sx, c.sy, c.sx + c.sw, c.sy + c.sh, c.dx, c.dy + c.dh, c.dx + c.dw, c.dy,
+                              GL_COLOR_BUFFER_BIT, exact ? GL_NEAREST : GL_LINEAR);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+            if (scissor) glEnable(GL_SCISSOR_TEST);
+            return;
+        }
         lastPic[0] = f.x;
         lastPic[1] = viewH - f.y - f.h;
         lastPic[2] = f.w;
         lastPic[3] = f.h;
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFbo);
         if (f.exact || f.prescale <= 1 || !upscaled(srcW * f.prescale, srcH * f.prescale)) {
             // The picture's rows come from the top (the core's), the texture's from the bottom: the blit flips them.
             glBlitFramebuffer(0, 0, (GLint) srcW, (GLint) srcH, f.x, f.y + f.h, f.x + f.w, f.y, GL_COLOR_BUFFER_BIT,
@@ -195,16 +223,10 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_frame(JNIEnv *env, jcl
     (void) cls;
     if (!opened || !susanoo_running()) return -1;
     double t = now();
-    if (nextFrame == 0 || t - nextFrame > 0.25) nextFrame = t; // first frame, or a long stall: don't catch up
-    int ran = 0;
+    int ran = susanoo_frames_due(t, &nextFrame, fps, atomic_load(&fastForward) ? 1 : 0);
     bool quit = false;
-    while (ran < 2 && t >= nextFrame) {
-        if (!susanoo_run((uint32_t) atomic_load(&padBits))) {
-            quit = true;
-            break;
-        }
-        nextFrame += 1.0 / fps;
-        ran++;
+    for (int i = 0; i < ran && !quit; i++) {
+        if (!susanoo_run((uint32_t) atomic_load(&padBits))) quit = true;
     }
     if (quit) return -1;
     makeSource();
@@ -244,6 +266,20 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_sampleRate(JNIEnv *env
     return (jint) rate;
 }
 
+/** FAST FORWARD on or off (any thread): the pacing runs more frames a refresh; the sound is the Kotlin side's to drop. */
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_fastForward(JNIEnv *env, jclass cls, jboolean on) {
+    (void) env;
+    (void) cls;
+    atomic_store(&fastForward, on == JNI_TRUE);
+}
+
+/** ZOOM's level: 0 the whole picture, 1 or 2 the next whole-number scales (any thread; clamped to the levels). */
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_zoom(JNIEnv *env, jclass cls, jint level) {
+    (void) env;
+    (void) cls;
+    atomic_store(&zoomLevel, level < 0 ? 0 : level > PK_PC_ZOOM_LEVELS ? PK_PC_ZOOM_LEVELS : level);
+}
+
 /** The RetroPad bits held (bit = RETRO_DEVICE_ID_JOYPAD_*); any thread. */
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_input(JNIEnv *env, jclass cls, jint mask) {
     (void) env;
@@ -268,6 +304,9 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_stop(JNIEnv *env, jcla
     rgbaCap = 0;
     opened = false;
     atomic_store(&padBits, 0);
+    atomic_store(&fastForward, false);
+    atomic_store(&zoomLevel, 0);
+    zoomScale = 0;
     lastPic[0] = lastPic[1] = lastPic[2] = lastPic[3] = 0;
 }
 

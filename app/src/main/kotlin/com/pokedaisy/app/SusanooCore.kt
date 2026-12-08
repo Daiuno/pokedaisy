@@ -47,6 +47,12 @@ object SusanooCore {
      */
     @JvmStatic external fun companionRead(afterSeq: Long, buf: ByteArray): LongArray?
 
+    /** FAST FORWARD on or off: the host runs more frames a refresh (any thread). The sound is the caller's to drop. */
+    @JvmStatic external fun fastForward(on: Boolean)
+
+    /** ZOOM's level: 0 the whole picture, 1 or 2 the next whole-number scales (clamped; any thread). */
+    @JvmStatic external fun zoom(level: Int)
+
     /** Submits a pick (kind, index, battler, menu, battle id, token: the snapshot's own). The core's result. */
     @JvmStatic external fun companionSubmit(kind: Int, index: Int, battler: Int, menu: Int, battleId: Long, token: Long): Int
 }

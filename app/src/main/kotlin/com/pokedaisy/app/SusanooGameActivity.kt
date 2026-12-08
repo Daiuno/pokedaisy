@@ -104,6 +104,10 @@ class SusanooGameActivity : ComponentActivity() {
     private var touchStyle by mutableStateOf(com.pokedaisy.app.companion.TouchControlsStyle())
     /** The on-screen controls are up ([Touch]). */
     private var shownTouch by mutableStateOf(false)
+    /** FAST FORWARD is on (the host runs more frames; the sound is dropped meanwhile). */
+    @Volatile private var fastForwardOn = false
+    /** ZOOM's level (R3 steps it, as PC games do); the picture zooms on the field only ([applyZoom]). */
+    private var zoomLevel = 0
     /** The on-screen controls' buttons (px): the HUD's corners move off them. */
     private var touchRects by mutableStateOf<List<androidx.compose.ui.geometry.Rect>>(emptyList())
     /** The game's own picture in the view ([SusanooCore.picture]): the HUD keeps to it. */
@@ -142,7 +146,10 @@ class SusanooGameActivity : ComponentActivity() {
     /** The stick's directions the window last had, so a push is one step. */
     private var stickKeys = 0
     // ---- the QUICK MENU: the tiles this backend runs (SusanooQuickMenu); L3 opens it on the pad ----
-    private val quickMenu = QuickMenuState().also { q -> q.onRun = { action -> runQuick(action) } }
+    private val quickMenu = QuickMenuState().also { q ->
+        q.onRun = { action -> runQuick(action) }
+        q.onClose = { applyZoom() }
+    }
     private val quickActions = object : QuickActions {
         override fun offered(action: QuickAction) = SusanooQuickMenu.offered(action, oneScreen = !secondScreen)
         override fun run(action: QuickAction) = runQuick(action)
@@ -248,8 +255,8 @@ class SusanooGameActivity : ComponentActivity() {
                 }
                 val a = audio ?: return
                 if (buf.size != 4096) buf = ShortArray(4096)
-                val n = SusanooCore.audio(buf)
-                if (n > 0) a.write(buf, 0, n, AudioTrack.WRITE_NON_BLOCKING)
+                val n = SusanooCore.audio(buf) // drained every refresh, so no backlog builds up
+                if (n > 0 && !fastForwardOn) a.write(buf, 0, n, AudioTrack.WRITE_NON_BLOCKING)
             }
         })
         root.addView(view, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -303,7 +310,10 @@ class SusanooGameActivity : ComponentActivity() {
                                 if (isDestroyed) return@runOnUiThread
                                 if (view.copy(frameCounter = 0) != snapshot.copy(frameCounter = 0)) snapshot = view
                                 panel.show(snap.header) // the context of the JSON that made [view]
-                                if (onField != field) onField = field
+                                if (onField != field) {
+                                    onField = field
+                                    applyZoom()
+                                }
                                 if (hudWild != wild) hudWild = wild
                             }
                         }
@@ -392,7 +402,24 @@ class SusanooGameActivity : ComponentActivity() {
 
     /** A QUICK MENU tile in this backend: COMPANION opens the window; the rest aren't offered ([SusanooQuickMenu]). */
     private fun runQuick(action: QuickAction) {
-        if (SusanooQuickMenu.offered(action, oneScreen = !secondScreen) && action == QuickAction.COMPANION) openWindow()
+        if (!SusanooQuickMenu.offered(action, oneScreen = !secondScreen)) return
+        when (action) {
+            QuickAction.COMPANION -> openWindow()
+            QuickAction.FF -> {
+                fastForwardOn = !fastForwardOn
+                if (started) SusanooCore.fastForward(fastForwardOn)
+                say(if (fastForwardOn) tr("FAST FORWARD ON") else tr("FAST FORWARD OFF"))
+            }
+            else -> {}
+        }
+    }
+
+    /** A short line on the screen, as the other games' notices are (the game's own picture, not a dialog). */
+    private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    /** ZOOM applies on the field only: menus, the companion's window, a HUD panel and the QUICK MENU get the whole picture. */
+    private fun applyZoom() {
+        if (started) SusanooCore.zoom(if (onField && !windowOpen && !hudPanelOpen && !quickMenu.open) zoomLevel else 0)
     }
 
     private fun showSecondScreen() {
@@ -409,6 +436,7 @@ class SusanooGameActivity : ComponentActivity() {
     private fun openWindow() {
         if (secondScreen || notice != null || windowOpen) return
         windowOpen = true
+        applyZoom()
         keyMask = 0
         stickMask = 0
         touchMask = 0
@@ -419,6 +447,7 @@ class SusanooGameActivity : ComponentActivity() {
     private fun closeWindow() {
         if (!windowOpen) return
         windowOpen = false
+        applyZoom()
         windowView?.findFocus()?.clearFocus()
     }
 
@@ -433,6 +462,14 @@ class SusanooGameActivity : ComponentActivity() {
             }
             return true
         }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && RetroPadKeys.bitFor(event.keyCode) == PcCore.R3 &&
+            started && !windowOpen && !hudPanelOpen && !quickMenu.open
+        ) {
+            // R3 steps ZOOM (off, then the next whole-number scales), as the PC games' R3 does: on the field only ([applyZoom]).
+            zoomLevel = (zoomLevel + 1) % 3
+            applyZoom()
+            return true
+        }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && RetroPadKeys.bitFor(event.keyCode) == PcCore.L3 &&
             started && !windowOpen && !hudPanelOpen && SusanooQuickMenu.tiles(quickShown, oneScreen = !secondScreen).isNotEmpty()
         ) {
@@ -441,6 +478,7 @@ class SusanooGameActivity : ComponentActivity() {
             stickMask = 0
             sendInput()
             quickMenu.trigger(true)
+            applyZoom()
             return true
         }
         if (hudPanelOpen && !windowOpen && (event.keyCode == KeyEvent.KEYCODE_BACK || RetroPadKeys.bitFor(event.keyCode) == PcCore.B)) {
@@ -636,6 +674,7 @@ class SusanooGameActivity : ComponentActivity() {
                 onOpenCompanion = if (!secondScreen) ({ openWindow() }) else null,
                 onPanel = { open ->
                     hudPanelOpen = open
+                    applyZoom()
                     // Nothing stays held in the game under a panel.
                     if (open) {
                         keyMask = 0
@@ -699,9 +738,9 @@ object SusanooCapabilities {
 
     /** Missing from the engine: save states (SAVE / LOAD / resume) - the core's serializer is size zero. */
     const val SAVE_STATES = false
-    /** FF (speed-up) and ZOOM: no speed or zoom control in the core's host yet. */
-    const val FAST_FORWARD = false
-    const val ZOOM = false
+    /** FF (the host's fast forward, a QUICK MENU toggle) and ZOOM (R3, on the field): host-side, no engine function. */
+    const val FAST_FORWARD = true
+    const val ZOOM = true
     /** EXPAND (the wide picture): a preload's job in the mkxp-z host; not in the core yet. */
     const val EXPAND = false
     /** RESTART GAME: a new process has to be started from outside this one; not built. */

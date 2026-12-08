@@ -83,6 +83,9 @@ run companion_submit companion
 build_core nochannel
 run companion_absent nochannel
 
+# The pure pacing and zoom maths (no core).
+run pace_and_zoom good
+
 # The companion ABI's layout and constants against the AUTHORITATIVE header (Susanoo's susanoo_companion.h), when its
 # directory is given: SUSANOO_INCLUDE=<dir>. Without it this check is skipped, and the run says so.
 if [ -n "${SUSANOO_INCLUDE:-}" ]; then

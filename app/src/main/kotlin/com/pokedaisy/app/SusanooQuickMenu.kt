@@ -11,12 +11,16 @@ import com.pokedaisy.app.companion.QuickAction
  * Pure (no Android, no Compose), so the rule is tested without a device.
  */
 object SusanooQuickMenu {
-    /** The actions this backend runs. Each needs nothing beyond the companion's own screens and the window. */
-    val IMPLEMENTED: Set<QuickAction> = setOf(QuickAction.COMPANION)
+    /**
+     * The actions this backend runs. COMPANION opens the window; FF is the host's fast forward (a toggle, SusanooCore.fastForward).
+     * Neither needs an engine function.
+     */
+    val IMPLEMENTED: Set<QuickAction> = setOf(QuickAction.COMPANION, QuickAction.FF)
 
     /** Offered now: implemented, and useful where the game is: COMPANION opens the window, which exists on one screen only. */
     fun offered(action: QuickAction, oneScreen: Boolean): Boolean = action in IMPLEMENTED && when (action) {
         QuickAction.COMPANION -> oneScreen
+        QuickAction.FF -> true
         else -> false
     }
 

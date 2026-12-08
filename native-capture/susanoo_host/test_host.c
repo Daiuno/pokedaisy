@@ -5,9 +5,12 @@
 //
 // Exit 0 when every check of the scenario holds; the failures are printed.
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "pk_susanoo.h"
+#include "pk_susanoo_pace.h"
+#include "pk_pc_fit.h"
 
 static int failures;
 
@@ -30,7 +33,33 @@ int main(int argc, char **argv) {
     char ini[1024];
     snprintf(ini, sizeof ini, "%s/Game.ini", game);
 
-    if (!strcmp(scenario, "missing_file")) {
+    if (!strcmp(scenario, "pace_and_zoom")) {
+        // Pure maths, no core: the pacing (the clock's, FAST FORWARD's) and the zoom crop the picture takes.
+        double next = 0;
+        CHECK(susanoo_frames_due(1.0, &next, 60.0, 0) == 1);      // the first refresh: the frame due now
+        CHECK(susanoo_frames_due(1.0, &next, 60.0, 0) == 0);      // nothing else due in the same instant
+        CHECK(susanoo_frames_due(1.02, &next, 60.0, 0) == 1);     // one frame came due in 20 ms
+        double ff = 0;
+        CHECK(susanoo_frames_due(5.0, &ff, 60.0, 1) == SUSANOO_FF_FRAMES_PER_REFRESH); // FF: no waiting
+        CHECK(susanoo_frames_due(5.0, &ff, 60.0, 1) == SUSANOO_FF_FRAMES_PER_REFRESH); // the same instant again
+        // FF off: the clock restarts at once (no debt from FF), one frame, not a burst
+        CHECK(susanoo_frames_due(5.001, &ff, 60.0, 0) == 1);
+        double clock = 5.0;
+        CHECK(susanoo_frames_due(5.0, &clock, 60.0, 0) == 1);     // the frame due at 5.0
+        CHECK(susanoo_frames_due(5.0, &clock, 60.0, 0) == 0);     // then none until the next
+        CHECK(susanoo_frames_due(20.0, &clock, 60.0, 0) == 1);    // a stall of 15 s: restarts, runs one, no catch-up burst
+        // zoom: the scale steps past the fit to the next whole number, each level, clamped to the picture
+        CHECK(pk_pc_zoom_scale(2.81, 0) == 2.81);
+        CHECK(pk_pc_zoom_scale(2.81, 1) == 3.0);
+        CHECK(pk_pc_zoom_scale(2.81, 2) == 4.0);
+        PkPcCrop c = pk_pc_zoom_crop(320, 240, 1920, 1080, 3.0);
+        CHECK(c.sw <= 320 && c.sh <= 240 && c.sx >= 0 && c.sy >= 0);   // a crop inside the picture
+        CHECK(c.sx + c.sw <= 320 && c.sy + c.sh <= 240);
+        CHECK(c.dw == c.sw * 3 && c.dh == c.sh * 3);                  // whole-number scale: hard pixels
+        CHECK(abs((c.dx + c.dw / 2) - 1920 / 2) <= 1); // centred
+        printf("%s: ok\n", scenario);
+        return failures ? 1 : 0;
+    } else if (!strcmp(scenario, "missing_file")) {
         CHECK(!susanoo_open("/nonexistent/libsusanoo_libretro.so", ini, sys, sav, NULL));
         CHECK(!susanoo_running());
     } else if (!strcmp(scenario, "missing_symbol") || !strcmp(scenario, "api_mismatch")) {
