@@ -25,6 +25,9 @@
 
 #include <android/log.h>
 #include <unistd.h>
+#if defined(__aarch64__) || defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -78,6 +81,7 @@ struct Ds {
     u32 bottom[PK_NDS_W * PK_NDS_H] {};
     // Audio: DSperate's mixer runs at ~32728 Hz (its output_rate_hz); the engine wants [rate] a second.
     std::vector<s16> in;                     // stereo frames taken from the SPU, not yet resampled
+    size_t inHead = 0;                       // read offset into `in` (avoids O(N) erase(begin) every frame)
     std::vector<s16> audio;                  // the last frame's, resampled
     int audioFrames = 0;
     double rate = 48000;                     // output frames per emulated second (pk_nds_set_audio_rate)
@@ -101,6 +105,7 @@ struct Music {
     std::unique_ptr<ds::NDS> nds;
     bool playing = false;
     std::vector<s16> in;                     // as Ds::in / Ds::pos, for its own SPU
+    size_t inHead = 0;
     double pos = 0;
     float gain = 1.f, gainStep = 0.f;        // pk_ndsd_music_fade_out: down by gainStep a frame
 };
@@ -163,7 +168,22 @@ void detachJit()
 // DSperate draws 0xAARRGGBB words; the screen (EmulatorView) uploads RGBA bytes, i.e. 0xAABBGGRR words.
 void convert(const u32* src, u32* dst)
 {
-    for (int i = 0; i < PK_NDS_W * PK_NDS_H; i++) {
+    constexpr int count = PK_NDS_W * PK_NDS_H;
+    int i = 0;
+#if defined(__aarch64__) || defined(__ARM_NEON)
+    const uint8_t* s = reinterpret_cast<const uint8_t*>(src);
+    uint8_t* out = reinterpret_cast<uint8_t*>(dst);
+    const uint8x16_t ff = vdupq_n_u8(0xFF);
+    for (; i + 16 <= count; i += 16) {
+        uint8x16x4_t px = vld4q_u8(s + i * 4);
+        uint8x16_t b = px.val[0];
+        px.val[0] = px.val[2];
+        px.val[2] = b;
+        px.val[3] = ff;
+        vst4q_u8(out + i * 4, px);
+    }
+#endif
+    for (; i < count; i++) {
         u32 p = src[i];
         dst[i] = 0xFF000000u | ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF);
     }
@@ -185,36 +205,46 @@ bool writeSaveFile()
 }
 
 // [spu]'s frames since the last call, resampled (linearly) to [rate] a second into [out] (at most [cap] stereo frames);
-// [in] / [pos] carry what's left over between calls. Returns the frames written.
-int resample(ds::spu::Spu& spu, std::vector<s16>& in, double& pos, double rate, s16* out, int cap)
+// [in] / [inHead] / [pos] carry what's left over between calls. Returns the frames written.
+int resample(ds::spu::Spu& spu, std::vector<s16>& in, size_t& inHead, double& pos, double rate, s16* out, int cap)
 {
     s16 chunk[2048];
     size_t n;
     while ((n = spu.take(chunk, 1024)) > 0) in.insert(in.end(), chunk, chunk + n * 2);
-    const size_t have = in.size() / 2;
+    const size_t have = (in.size() - inHead) / 2;
+    const s16* base = in.data() + inHead;
     const double step = spu.output_rate_hz() / rate;
     int got = 0;
     while (got < cap && pos + 1 < (double) have) {
         size_t i = (size_t) pos;
-        double f = pos - (double) i;
-        for (int c = 0; c < 2; c++) {
-            double a = in[i * 2 + c], b = in[(i + 1) * 2 + c];
-            out[got * 2 + c] = (s16) std::lround(a + (b - a) * f);
-        }
+        int64_t frac = (int64_t) ((pos - (double) i) * 65536.0 + 0.5);
+        int32_t a0 = base[i * 2], b0 = base[(i + 1) * 2];
+        int32_t a1 = base[i * 2 + 1], b1 = base[(i + 1) * 2 + 1];
+        out[got * 2]     = (s16) (a0 + (((int64_t) (b0 - a0) * frac + 32768) >> 16));
+        out[got * 2 + 1] = (s16) (a1 + (((int64_t) (b1 - a1) * frac + 32768) >> 16));
         got++;
         pos += step;
     }
     // Keep from the frame the next output frame starts at (it and the one after are what it mixes).
     size_t used = std::min((size_t) pos, have);
-    in.erase(in.begin(), in.begin() + (ptrdiff_t) (used * 2));
+    inHead += used * 2;
     pos -= (double) used;
+    if (inHead >= in.size()) {
+        in.clear();
+        inHead = 0;
+    } else if (inHead >= 4096) {
+        size_t rem = in.size() - inHead;
+        std::memmove(in.data(), in.data() + inHead, rem * sizeof(s16));
+        in.resize(rem);
+        inHead = 0;
+    }
     return got;
 }
 
 // The game's SPU frames since the last call, resampled to d->rate a second into d->audio.
 void takeAudio()
 {
-    d->audioFrames = resample(d->nds->spu, d->in, d->pos, d->rate, d->audio.data(), (int) d->audio.size() / 2);
+    d->audioFrames = resample(d->nds->spu, d->in, d->inHead, d->pos, d->rate, d->audio.data(), (int) d->audio.size() / 2);
 }
 
 u32 mainRead32(u32 addr)
@@ -333,6 +363,7 @@ void pk_ndsd_deinit(void)
     music.playing = false;
     music.nds.reset();
     music.in.clear();
+    music.inHead = 0;
     if (!d) return;
     if (d->nds) {
         pk_ndsd_flush_save();
@@ -476,6 +507,7 @@ bool pk_ndsd_load_state(const char* path)
     d->nds = std::move(next);
     d->jit = attachJit(*d->nds);
     d->in.clear();
+    d->inHead = 0;
     d->pos = 0;
     // The state put its save memory back: the file follows, as on melonDS and the GBA (the resume only loads one
     // whose save matches the file: pk_nds_state_matches_save).
@@ -648,6 +680,7 @@ bool pk_ndsd_music_start(void)
     s16 drop[2048];
     while (n.spu.take(drop, 1024) > 0) {}
     music.in.clear();
+    music.inHead = 0;
     music.pos = 0;
     music.gain = 1.f;
     music.gainStep = 0.f;
@@ -667,7 +700,7 @@ int pk_ndsd_music_read(int16_t* out, int maxFrames)
     u8* ram = n.bus.main_ram.get();
     ram[0x027FFF96 & (n.bus.main_ram_size() - 1)] &= ~1;
     n.run_frame();
-    int got = resample(n.spu, music.in, music.pos, d->rate, out, maxFrames);
+    int got = resample(n.spu, music.in, music.inHead, music.pos, d->rate, out, maxFrames);
     if (music.gainStep > 0.f || music.gain < 1.f) {
         // Ramped across the frame, so the fade has no steps.
         float from = music.gain, to = std::max(0.f, music.gain - music.gainStep);

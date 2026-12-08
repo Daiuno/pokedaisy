@@ -29,6 +29,9 @@
 
 #include <android/log.h>
 #include <android/native_window.h>
+#if defined(__aarch64__) || defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -149,7 +152,22 @@ bool writeSaveFile()
 void convert(const u32* src, u32* dst)
 {
     if (!src) return;
-    for (int i = 0; i < PK_NDS_W * PK_NDS_H; i++) {
+    constexpr int count = PK_NDS_W * PK_NDS_H;
+    int i = 0;
+#if defined(__aarch64__) || defined(__ARM_NEON)
+    const uint8_t* s = reinterpret_cast<const uint8_t*>(src);
+    uint8_t* out = reinterpret_cast<uint8_t*>(dst);
+    const uint8x16_t ff = vdupq_n_u8(0xFF);
+    for (; i + 16 <= count; i += 16) {
+        uint8x16x4_t px = vld4q_u8(s + i * 4);
+        uint8x16_t b = px.val[0];
+        px.val[0] = px.val[2];
+        px.val[2] = b;
+        px.val[3] = ff;
+        vst4q_u8(out + i * 4, px);
+    }
+#endif
+    for (; i < count; i++) {
         u32 p = src[i];
         dst[i] = 0xFF000000u | ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF);
     }

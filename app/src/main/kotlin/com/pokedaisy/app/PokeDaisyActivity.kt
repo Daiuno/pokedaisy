@@ -2723,6 +2723,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             caller = { fn, a0, a1, a2, a3 -> if (MgbaCore.pkCallSafe()) MgbaCore.pkCall(fn, a0, a1, a2, a3) else BattleInputController.CALL_NOT_NOW },
             retryUnshownBattle = true)
         engine = EmulatorEngine(input, states!!, ffMusicCache, battleSession, Prefs(this), telemetry, musicSource).apply {
+            appContext = applicationContext
+            perfOverlayActive = performanceShown.value
             onShinyChanged = ::syncShinyAchievements
             shiny
             hudEngine.value = this
@@ -5186,7 +5188,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     @androidx.compose.runtime.Composable
     private fun PerformanceContent() {
-        if (!performanceShown.value) return
+        val active = performanceShown.value
+        if (::engine.isInitialized) engine.perfOverlayActive = active
+        if (!active) return
         val reading by produceState(com.pokedaisy.app.companion.ui.PerfReading()) {
             val cpu = CpuUsage()
             val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager

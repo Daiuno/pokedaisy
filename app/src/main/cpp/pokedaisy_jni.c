@@ -694,18 +694,26 @@ static bool pk_read_any(uint32_t addr, uint8_t* dst, int len) {
 }
 
 // [dst]'s length of bytes at [addr], into [dst] (no new array: RamSnapshot copies the game's RAM with it each sample).
+// Never calls pk_read_any (which acquires pk_coreLock) inside GetPrimitiveArrayCritical: blocking inside a JNI
+// critical section violates the JNI spec and can stall ART GC or deadlock.
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkReadInto(JNIEnv* env, jobject thiz, jlong addr, jbyteArray dst) {
     jsize len = (*env)->GetArrayLength(env, dst);
     if (len <= 0 || len > (1 << 24)) {
         return JNI_FALSE;
     }
-    uint8_t* p = (*env)->GetPrimitiveArrayCritical(env, dst, NULL);
-    if (!p) {
+    uint8_t stackBuf[4096];
+    uint8_t* tmp = len <= (jsize) sizeof(stackBuf) ? stackBuf : (uint8_t*) malloc((size_t) len);
+    if (!tmp) {
         return JNI_FALSE;
     }
-    bool ok = pk_read_any((uint32_t) addr, p, len);
-    (*env)->ReleasePrimitiveArrayCritical(env, dst, p, 0);
+    bool ok = pk_read_any((uint32_t) addr, tmp, len);
+    if (ok) {
+        (*env)->SetByteArrayRegion(env, dst, 0, len, (const jbyte*) tmp);
+    }
+    if (tmp != stackBuf) {
+        free(tmp);
+    }
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
