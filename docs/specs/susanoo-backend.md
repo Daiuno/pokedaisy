@@ -235,13 +235,16 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | HUD over the game, touch controls | yes | none |
 | BATTLE BUTTONS (FIGHT / BAG / POKéMON / RUN, and the move / party lists) | yes: PokeDaisy's shared `BattleButtons` over the picture, one screen | the game's `battleInputState` from the snapshot; each tap is a typed pick |
 | SETTINGS rows: theme, dark mode, tabs, HUD, touch, hints, battle style, click, language, help | yes | none |
-| PC GAME BUTTONS (keys for mkxp-z's keyboard) | no | the RetroPad goes to the core as it is |
-| SAVE / LOAD STATE, resume | no | the core's serializer is size zero: a missing engine capability |
+| PC GAME BUTTONS (keys for mkxp-z's keyboard) | no, by design | the core maps the RetroPad to RGSS itself: a key remap here would be a second, conflicting mapping. The pads' buttons and the touch controls are the input |
+| TURBO A (QUICK MENU) | yes, host-side | A held on the pad every frame, as PokeDaisy's latch |
+| Field actions (HEAL, PC, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD) | not offered | they need a typed pick kind in the channel (`SusanooFieldActions`, answering -51 until the ABI lands) |
+| SAVE / LOAD STATE (QUICK MENU) | only where the core has states: offered when `retro_serialize_size` > 0 | the host's side is built (`SusanooStates`, `pc/susanoo/states/`, the saves' fingerprint); the current core answers 0 |
+| Resume on pause | no | never taken on the host's own initiative; the mkxp-z backend's resume stays its own |
 | FF (speed-up) | yes: host-side, a QUICK MENU toggle | the host runs four frames a refresh; the sound is dropped meanwhile |
-| ZOOM | yes: host-side, R3, on the field only | the zoom from `pk_pc_fit.h`, the companion's `onField` decides the field |
+| ZOOM | yes: host-side, R3, on the field only | the zoom from `pk_pc_fit.h`, the companion's `onField` decides the field; every change is logged with the flags that decided it |
 | EXPAND (the wide picture) | no | a preload's job in the mkxp-z host; not in the core |
 | RESTART GAME | yes: a new process | `SusanooRelaunchActivity`, once the old process is gone |
-| QUICK MENU (the shared menu, on L3) | yes, partly: COMPANION (one screen) and FF | the other tiles need engine actions (below); the menu isn't disabled because some are absent |
+| QUICK MENU (the shared menu, on L3; BACK or L3 closes it) | yes: COMPANION (one screen), FF, TURBO, and SAVE / LOAD STATE where the core has states | the field and other engine actions need the channel's new pick kind; the menu isn't disabled because some are absent |
 
 Exact additional APIs needed for the tiles that are not offered (nothing here is guessed):
 
@@ -257,13 +260,15 @@ Exact additional APIs needed for the tiles that are not offered (nothing here is
 
 Open items on this side, in order:
 
-1. **The preload opt-in.** The core needs a setter, called by the host before `retro_load_game`, that takes the app's preload
-   text. The core agent replies on its name and signature. `SusanooPreload.source(context)` reads the app's copy
-   (`assets/pc_preload/pokedaisy_companion.rb`, the patched file) and is not passed anywhere yet.
+1. **The preload opt-in is done.** The host resolves `susanoo_libretro_api_version` / `susanoo_libretro_set_preload` and
+   hands the staged app-owned path over before `retro_load_game` (below), the data directory on extension version 2, the
+   companion channel on its own `susanoo_companion_*` symbols. Verified on the AVD: the companion, the battle overlay and the
+   battle picks work end to end.
 2. **The patch is applied** (`linux/pc_games/pokedaisy_companion.rb`). The mkxp-z mailbox is byte-identical to the unpatched
    file (checked), so the desktop and the mkxp-z path are unchanged. Channel mode runs only where `SusanooCompanionChannel`
    is defined.
-3. **A real run.** Nothing has run against a real core or a device. The lead coordinates the emulator.
+3. **A real run**: the fixture on the AVD runs it end to end (companion, battle overlay's FIGHT then a move, FF, the fixture's
+   own checks). Save states and field actions wait for the core's side.
 4. **Shared glue.** `PcGameActivity` and `SusanooGameActivity` repeat the companion's glue (back handling, the settings
    object, the HUD and window wiring). Extracting it is a refactor of the legacy activity and is left for later.
 
