@@ -84,6 +84,8 @@ class SusanooGameActivity : ComponentActivity() {
     companion object {
         /** The game's Game.ini. */
         const val EXTRA_GAME = "game"
+        /** The save file or backup folder a restart restores first (SAVES), or absent for a plain restart. */
+        const val EXTRA_RESTORE = "restore"
         private const val TAG = "pokedaisy/susanoo"
         /** BACK held this long closes the game (one screen). */
         private const val BACK_HOLD_MS = 600L
@@ -114,8 +116,15 @@ class SusanooGameActivity : ComponentActivity() {
     @Volatile private var fastForwardOn = false
     /** ZOOM's level (R3 steps it, as PC games do); the picture zooms on the field only ([applyZoom]). */
     private var zoomLevel = 0
-    /** RESTART GAME was asked: the game closes, and [SusanooRelaunchActivity] starts it again in a new process. */
-    private var restartAfterClose = false
+    /** A restart was asked (RESTART GAME, or a restore from SAVES): the game closes, and [SusanooRelaunchActivity] starts it again. */
+    private var relaunching = false
+    /** The save or backup to restore before that start (SAVES), or null for a plain restart. */
+    private var restoreFrom: File? = null
+    /** The core's game requests exist (SAVE NOW), read once the game is open. */
+    @Volatile private var requestsAvailable = false
+    /** SAVES' list while it's open: the choices, and the one the player picked (its LOAD confirmation). */
+    private var savesChoices by mutableStateOf<List<SusanooSavesHost.Choice>?>(null)
+    private var savesConfirm by mutableStateOf<SusanooSavesHost.Choice?>(null)
     /** The on-screen controls' buttons (px): the HUD's corners move off them. */
     private var touchRects by mutableStateOf<List<androidx.compose.ui.geometry.Rect>>(emptyList())
     /** The game's own picture in the view ([SusanooCore.picture]): the HUD keeps to it. */
@@ -197,6 +206,7 @@ class SusanooGameActivity : ComponentActivity() {
         root.addView(CompanionColors.track(ComposeView(this)).apply { setContent { AppTheme { Hud() } } })
         root.addView(CompanionColors.track(ComposeView(this)).also { windowView = it }.apply { setContent { AppTheme { Window() } } })
         root.addView(ComposeView(this).apply { setContent { AppTheme { Notice() } } })
+        root.addView(ComposeView(this).apply { setContent { AppTheme { SavesOverlay() } } })
         setContentView(root)
 
         val ini = intent?.getStringExtra(EXTRA_GAME)?.let { File(it) }
@@ -263,6 +273,7 @@ class SusanooGameActivity : ComponentActivity() {
                 started = ok
                 // What keeps the companion from running (null when it can): logged and said, and the game goes on without it.
                 val gap = if (ok) SusanooPreload.gap(SusanooCore.preloadStatus(), preload != null, SusanooCore.companionProtocol()) else null
+                if (ok) requestsAvailable = SusanooCore.companionRequestsAvailable()
                 runOnUiThread {
                     if (ok) {
                         notice = null
@@ -379,14 +390,75 @@ class SusanooGameActivity : ComponentActivity() {
 
     /** RESTART GAME: the game closes, then starts again from its save in a new process ([SusanooRelaunchActivity]). */
     private fun restartGame() {
-        restartAfterClose = true
+        relaunching = true
+        restoreFrom = null
+        closeGame()
+    }
+
+    /** SAVES: the chosen save or backup is restored, then the game starts again from it (its own Continue), in a new process. */
+    private fun restoreAndRestart(source: File) {
+        relaunching = true
+        restoreFrom = source
         closeGame()
     }
 
     /** The end of this game's activity: a restart starts the relaunch first, so the new game waits for this process to end. */
     private fun endActivity() {
-        if (restartAfterClose) startActivity(Intent(this, SusanooRelaunchActivity::class.java).putExtra(EXTRA_GAME, ini?.path))
+        if (relaunching) {
+            val relaunch = Intent(this, SusanooRelaunchActivity::class.java).putExtra(EXTRA_GAME, ini?.path)
+            restoreFrom?.let { relaunch.putExtra(EXTRA_RESTORE, it.path) }
+            startActivity(relaunch)
+        }
         finish()
+    }
+
+    /** SAVE NOW: the game is asked to save through its own routine, and the answer is polled from a thread of its own. */
+    private fun saveNow() {
+        if (!started || !requestsAvailable) return
+        thread(name = "susanoo-save-now") {
+            val begun = SusanooCore.companionRequest(SusanooRequestCodes.SAVE, 0)
+            val outcome = SusanooSaveNow.refused(begun?.get(0)?.toInt() ?: SusanooRequestCodes.BAD_ARG) ?: run {
+                val id = begun!![1]
+                val t0 = SystemClock.uptimeMillis()
+                var result: SusanooSaveNow.Outcome? = null
+                while (result == null) {
+                    val r = SusanooCore.companionRequestResult(id)
+                    val step = SusanooSaveNow.step(
+                        r?.get(0)?.toInt() ?: SusanooRequestCodes.UNKNOWN_ID,
+                        r?.get(1)?.toInt() ?: 0,
+                        SystemClock.uptimeMillis() - t0,
+                    )
+                    when (step) {
+                        is SusanooSaveNow.Step.Wait -> SystemClock.sleep(SusanooSaveNow.POLL_MS)
+                        is SusanooSaveNow.Step.Done -> result = step.outcome
+                    }
+                }
+                result
+            }
+            Log.i(TAG, "save now: $outcome")
+            runOnUiThread {
+                say(
+                    when (outcome) {
+                        SusanooSaveNow.Outcome.SAVED -> tr("SAVED")
+                        SusanooSaveNow.Outcome.NOT_NOW -> tr("NOT NOW: GO TO THE MAP")
+                        SusanooSaveNow.Outcome.CANT_SAVE -> tr("THIS GAME CAN'T SAVE FROM HERE")
+                        SusanooSaveNow.Outcome.FAILED -> tr("THE SAVE FAILED")
+                    },
+                )
+            }
+        }
+    }
+
+    /** SAVES: the list of the game's save files and backups, built off the UI thread, then shown ([SavesOverlay]). */
+    private fun openSaves() {
+        val game = ini ?: return
+        if (!started) return
+        thread(name = "susanoo-saves-list") {
+            val choices = SusanooSavesHost.choices(this, game)
+            runOnUiThread {
+                if (choices.isEmpty()) say(tr("NO SAVES YET")) else savesChoices = choices
+            }
+        }
     }
 
     override fun onResume() {
@@ -703,6 +775,11 @@ class SusanooGameActivity : ComponentActivity() {
                 takeFrom: List<Hotkeys.Action>,
             ) {}
             override fun restartGame() = runOnUiThread { this@SusanooGameActivity.restartGame() }
+            // SAVE NOW and SAVES: the game's own saves, when the core asks for them (the request symbols) and the game runs.
+            override val canSaveNow get() = started && requestsAvailable
+            override fun saveNow() = runOnUiThread { this@SusanooGameActivity.saveNow() }
+            override val canOpenSaves get() = started
+            override fun openSaves() = runOnUiThread { this@SusanooGameActivity.openSaves() }
             override fun closeGame() = runOnUiThread { this@SusanooGameActivity.closeGame() }
         }
     }
@@ -806,6 +883,30 @@ class SusanooGameActivity : ComponentActivity() {
             compactText = minOf(view.width / dm.xdpi, view.height / dm.ydpi) >= COMPACT_TEXT_INCHES,
             tabShown = !hudShown,
         )
+    }
+
+    /** SAVES over the game: the list, then the shared LOAD confirmation; the game restarts from the choice once confirmed. */
+    @Composable
+    private fun SavesOverlay() {
+        val choices = savesChoices ?: return
+        val game = ini ?: return
+        val m = rememberGbaTextMetrics()
+        val name = PcGames.displayTitle(PcGames.titleOf(game) ?: game.parentFile?.name.orEmpty())
+        val confirm = savesConfirm
+        if (confirm == null) {
+            SusanooSavesPicker(name, choices, m, onPick = { savesConfirm = it }, onDismiss = { savesChoices = null })
+        } else {
+            val (saves, backups) = SusanooSavesHost.dirs(this, game)
+            SusanooLoadConfirm(
+                name, confirm, currentSaves = SusanooGameSaves.currentSaves(saves).isNotEmpty(), backupsName = backups.path, m = m,
+                onDismiss = { savesConfirm = null },
+                onConfirm = {
+                    savesChoices = null
+                    savesConfirm = null
+                    restoreAndRestart(confirm.source)
+                },
+            )
+        }
     }
 
     @Composable

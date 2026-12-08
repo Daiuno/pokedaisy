@@ -370,6 +370,42 @@ module PokeDaisyCompanion
     nil
   end
 
+  # SAVE NOW: the app asks the game to save through its own routine (Susanoo's game requests). Taken on the field, one a tick,
+  # and answered at once: 0 when the game saved, -3 when it said no or raised, -2 when this game has no save routine, -1 when
+  # the player isn't on the field (nothing is held for later). Only the channel's; the mailbox path never reaches this.
+  REQUEST_SAVE = 1
+
+  def self.take_request_tick
+    return unless ::SusanooCompanionChannel.respond_to?(:take_request)
+    req = ::SusanooCompanionChannel.take_request(game_frame)
+    return unless req
+    code = request_code(req[:request])
+    ::SusanooCompanionChannel.answer_request(req[:id], code) if ::SusanooCompanionChannel.respond_to?(:answer_request)
+  rescue Exception
+    nil
+  end
+
+  def self.request_code(request)
+    return -2 unless request == REQUEST_SAVE
+    return -1 unless field_free?
+    save_now_code
+  rescue Exception
+    -3
+  end
+
+  # The game's own save: Essentials v20 and up's Game.save, older engines' pbSave. -2 when neither is there.
+  def self.save_now_code
+    if defined?(::Game) && ::Game.respond_to?(:save)
+      ::Game.save == true ? 0 : -3
+    elsif respond_to?(:pbSave, true)
+      pbSave == true ? 0 : -3
+    else
+      -2
+    end
+  rescue Exception
+    -3
+  end
+
   def self.publish(data)
     return if data == @last # nothing new: the host's read finds the same sequence number
     @last = data
@@ -716,6 +752,7 @@ module PokeDaisyCompanion
     hook_pad_cancel
     hook_speedup
     take_channel_pick if channel?
+    take_request_tick if channel?
     return if @frame % EVERY != 0
     publish(j(snapshot))
   rescue Exception => e

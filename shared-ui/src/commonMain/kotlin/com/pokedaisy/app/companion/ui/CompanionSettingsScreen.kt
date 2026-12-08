@@ -518,6 +518,16 @@ fun CompanionSettingsScreen(
                             if (page == Page.HOME && settings != null && settings.hasRunningGame) {
                                 // A summary-window line sets them apart from the last group.
                                 Separator(m, Modifier.fillMaxWidth().padding(start = m.u * 4, end = m.u * 4, top = m.u * 8))
+                                // SAVE NOW and SAVES, when the game keeps its own saves (a backend that asks for them): their own line above CLOSE.
+                                if (settings.canSaveNow || settings.canOpenSaves) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(m.u * 8),
+                                        modifier = Modifier.padding(start = m.u * 10, end = m.u * 10, top = m.u * 10),
+                                    ) {
+                                        if (settings.canSaveNow) OptionButton(tk("SAVE NOW"), m, modifier = Modifier.weight(1f), onClick = settings::saveNow)
+                                        if (settings.canOpenSaves) OptionButton(tk("SAVES"), m, modifier = Modifier.weight(1f), onClick = settings::openSaves)
+                                    }
+                                }
                                 // Room around them, so they don't read as one more row of the list.
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(m.u * 8),

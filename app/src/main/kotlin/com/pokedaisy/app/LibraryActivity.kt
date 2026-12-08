@@ -359,6 +359,10 @@ class LibraryActivity : ComponentActivity() {
     /** RESTORE BACKUP: [rom]'s save backups to pick one from, newest first. */
     internal class BackupPick(val rom: File, val files: List<File>)
     internal var backupPick by mutableStateOf<BackupPick?>(null)
+    /** SAVES of a Susanoo PC game: the game it was opened for, its choices, and the choice awaiting LOAD (SusanooSavesHost). */
+    internal var susanooSavesRom by mutableStateOf<File?>(null)
+    internal var susanooSavesChoices by mutableStateOf<List<SusanooSavesHost.Choice>?>(null)
+    internal var susanooSavesConfirm by mutableStateOf<SusanooSavesHost.Choice?>(null)
 
     /** Taps whose read is still going ([whileWorking]): [com.pokedaisy.app.companion.ui.LoadingWindow] over the library. */
     internal var working by mutableStateOf(0)
@@ -1301,6 +1305,31 @@ class LibraryActivity : ComponentActivity() {
 
             if (working > 0) com.pokedaisy.app.companion.ui.LoadingWindow()
 
+            susanooSavesChoices?.let { choices ->
+                val marker = susanooSavesRom
+                val ini = marker?.let { PcLibrary.iniOf(it) }
+                if (marker != null && ini != null) {
+                    val name = PcGames.displayTitle(PcGames.titleOf(ini) ?: ini.parentFile?.name.orEmpty())
+                    val confirm = susanooSavesConfirm
+                    if (confirm == null) {
+                        SusanooSavesPicker(name, choices, m, onPick = { susanooSavesConfirm = it }, onDismiss = { susanooSavesRom = null; susanooSavesChoices = null })
+                    } else {
+                        val (saves, backups) = SusanooSavesHost.dirs(this@LibraryActivity, ini)
+                        SusanooLoadConfirm(
+                            name, confirm, currentSaves = SusanooGameSaves.currentSaves(saves).isNotEmpty(), backupsName = backups.path, m = m,
+                            onDismiss = { susanooSavesConfirm = null },
+                            onConfirm = {
+                                val source = confirm.source
+                                susanooSavesRom = null
+                                susanooSavesChoices = null
+                                susanooSavesConfirm = null
+                                playWithSave(marker, source)
+                            },
+                        )
+                    }
+                }
+            }
+
             backupPick?.let { b ->
                 LibraryRestoreBackupDialog(b.files, ::backupLabel, m,
                     onPick = { backupPick = null; readBackup(b.rom, it) },
@@ -1734,6 +1763,10 @@ class LibraryActivity : ComponentActivity() {
         add(RomMenuItem(tr("RENAME"), Icons.Filled.Edit, opens = true, onClick = onRename))
         add(RomMenuItem(tr("SET COVER"), LibraryIcons.Image, opens = true) { pendingCoverTarget = rom; pickCoverImage.launch("image/*") })
         if (prefs.romCoverManual(rom)) add(RomMenuItem(tr("RESET COVER"), Icons.Filled.Refresh) { resetCover(rom) })
+        // SAVES: the game's own save files and backups, restorable, where the Susanoo backend can run the game.
+        if (SusanooBackend.refusal(this@LibraryActivity) == null) {
+            add(RomMenuItem(tr("SAVES"), LibraryIcons.History, opens = true) { openSusanooSaves(rom) })
+        }
         add(RomMenuItem(tr("HIDE"), LibraryIcons.VisibilityOff) { hideRom(rom) })
         // Only a game ADD A PC GAME put in place (pc/games): a linked folder's is the player's own.
         if (PcLibrary.deletable(this@LibraryActivity, rom)) {
@@ -2097,6 +2130,34 @@ class LibraryActivity : ComponentActivity() {
     private fun is3dsRom(rom: File) = FeatureFlags.n3ds() && rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS
 
     /** Every backup of [rom]'s save: the ones each start takes ([SaveBackups]) and LOAD SAVE's. */
+    /** SAVES of a Susanoo PC game: its save files and backups (off the UI thread), then the picker over the library. */
+    private fun openSusanooSaves(marker: File) {
+        val ini = PcLibrary.iniOf(marker) ?: run {
+            Toast.makeText(this, tr("NO GAME FOUND"), Toast.LENGTH_LONG).show()
+            return
+        }
+        kotlin.concurrent.thread(name = "pokedaisy-susanoo-saves") {
+            val choices = SusanooSavesHost.choices(this, ini)
+            runOnUiThread {
+                if (choices.isEmpty()) Toast.makeText(this, tr("NO SAVES YET"), Toast.LENGTH_LONG).show()
+                else {
+                    susanooSavesRom = marker
+                    susanooSavesChoices = choices
+                }
+            }
+        }
+    }
+
+    /** LOAD of a Susanoo PC game's [source] from the library: the save is restored once the game is closed, then it starts. */
+    private fun playWithSave(marker: File, source: File) {
+        val ini = PcLibrary.iniOf(marker) ?: return
+        SusanooProcess.launch(
+            this,
+            Intent(this, SusanooGameActivity::class.java).putExtra(SusanooGameActivity.EXTRA_GAME, ini.path),
+            prepare = SusanooSavesHost.restorer(this, ini, source),
+        ) { }
+    }
+
     private fun showBackups(rom: File) {
         // A 3DS game's are the copies of its `main` taken before each start and each LOAD SAVE (N3dsSaves).
         if (is3dsRom(rom)) {

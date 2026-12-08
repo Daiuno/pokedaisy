@@ -49,16 +49,23 @@ object SusanooProcess {
     /**
      * Starts [intent] (a [SusanooGameActivity]) from [activity], once no earlier game's process is left. Waiting is not
      * locked: several requests may all see the old process gone, and [SusanooLaunchGate.tryStart] decides, under its lock,
-     * which one starts (the others say so). [onDone] runs on the UI thread with whether the game was started (RESTART's
-     * relaunch finishes its activity there).
+     * which one starts (the others say so). [prepare], when given, runs on the launch's own thread once the old process
+     * is gone and before the start (a restore of a save, SAVES): false stops the start. [onDone] runs on the UI thread with
+     * whether the game was started (RESTART's and a restore's relaunch finish their activity there).
      */
-    fun launch(activity: Activity, intent: Intent, onDone: (Boolean) -> Unit = {}) {
+    fun launch(activity: Activity, intent: Intent, prepare: (() -> Boolean)? = null, onDone: (Boolean) -> Unit = {}) {
         val name = processName(activity)
         thread(name = "susanoo-launch") {
             val gone = awaitGone(alive = { running(activity, name).also { gate.observe(it) } }, sleep = { Thread.sleep(it) })
+            val prepared = if (gone && prepare != null) prepare() else true
             activity.runOnUiThread {
                 // The requesting activity may have finished while we waited: nothing is started from it.
                 val requesterAlive = !activity.isFinishing && !activity.isDestroyed
+                if (!prepared) {
+                    if (requesterAlive) Toast.makeText(activity, tr("THE SAVE COULDN'T BE RESTORED: the game stays closed"), Toast.LENGTH_LONG).show()
+                    onDone(false)
+                    return@runOnUiThread
+                }
                 val started = gate.tryStart(now(), gone = gone, requesterAlive = requesterAlive)
                 if (started) activity.startActivity(intent)
                 else if (requesterAlive) Toast.makeText(activity, tr("THE GAME IS STILL STARTING OR RUNNING: try again"), Toast.LENGTH_LONG).show()

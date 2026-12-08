@@ -356,6 +356,14 @@ interface CompanionSettings : StoredCompanionSettings {
      * activity lifecycle. Caller (the UI) is expected to confirm first. */
     fun closeGame()
 
+    /** SAVE NOW: the game saves through its own routine, asked on the field (a backend that can ask it; the rest hide the button). */
+    val canSaveNow: Boolean get() = false
+    fun saveNow() {}
+
+    /** SAVES: the game's own save files and backups, to restore one (a backend that keeps them; the rest hide the button). */
+    val canOpenSaves: Boolean get() = false
+    fun openSaves() {}
+
     /** Whether the companion can step off its own screen while the game runs (two screens; swapped, the game moves to the second). */
     val canCloseCompanion: Boolean get() = false
 
