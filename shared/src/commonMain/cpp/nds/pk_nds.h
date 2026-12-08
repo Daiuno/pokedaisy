@@ -158,6 +158,8 @@ void pk_nds_wide_window(int x, int y, int w, int h);
 // DS RESOLUTION (pk_nds_gl.h): the 3D at [scale] times the DS's (2-8, on the GPU) or the DS's own (1, the software
 // renderer, pixel for pixel). Taken before the next frame runs. Emu thread.
 void pk_nds_set_scale(int scale);
+// Optional host hooks to release/re-acquire the DS memory lock during post-frame presentation/audio/save flush.
+void pk_nds_set_mem_lock(void (*lock)(void), void (*unlock)(void));
 // The scale in effect (1: software - asked for, or the GPU path isn't available).
 int pk_nds_scale(void);
 // Whether the GPU path can run here: -1 not tried yet, 0 no, 1 yes.
