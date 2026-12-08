@@ -16,6 +16,8 @@ object CloudLimits {
     const val MAX_GUIDE = 524_288
     /** A game's card picture (CardWebLook, functions/art.js' LOOK_MAX_BYTES). */
     const val MAX_LOOK = 262_144
+    /** A game's region map sheet, gzipped JSON with its picture inside (RegionWebMap, functions/art.js' MAP_MAX_BYTES). */
+    const val MAX_MAP = 1_048_576
     /** A game's cover at most, and its pixels a side (functions/art.js' COVER_MAX_BYTES / COVER_MAX_SIDE, storage.rules). */
     const val MAX_COVER = 1_048_576
     const val MAX_COVER_SIDE = 2048

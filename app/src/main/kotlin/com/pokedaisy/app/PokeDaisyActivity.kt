@@ -2879,7 +2879,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 // AUTO REFILL: another REPEL on before the one working runs out.
                 updateRepelRefill(snap)
                 // CLOUD SYNC: the GUIDE for the website, built on its own thread while the game's tables are loaded.
-                if (cloudGuides) { com.pokedaisy.app.cloud.CloudGuides.observe(snap); com.pokedaisy.app.cloud.CloudLooks.observe(snap) }
+                if (cloudGuides) { com.pokedaisy.app.cloud.CloudGuides.observe(snap); com.pokedaisy.app.cloud.CloudLooks.observe(snap); com.pokedaisy.app.cloud.CloudMaps.observe(snap) }
                 // NO HMS NEEDED in Gen 5: stands in only for the HMs the bag holds (the games have no badge check).
                 if (romIsNds && snap.connected) updateDsHmOwned(snap)
                 playback.battleRetry.observe(snap, !CoopGuards.battleActive(), ::captureRetry)
@@ -3597,6 +3597,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun cloudStarted(r: File) {
         com.pokedaisy.app.cloud.CloudGuides.reset()
         com.pokedaisy.app.cloud.CloudLooks.reset()
+        com.pokedaisy.app.cloud.CloudMaps.reset()
         cloudGuides = com.pokedaisy.app.cloud.Cloud.active(this)
         if (!cloudGuides) { engine.saveSettledEveryMs = 0; return }
         engine.saveSettledEveryMs = com.pokedaisy.app.cloud.CloudLimits.PLAYING_UPLOAD_MS
@@ -3612,13 +3613,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             engine.achievementsAtStop = null
             com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = false, achievements = achievements,
                 guide = com.pokedaisy.app.cloud.CloudGuides.current(), logs = com.pokedaisy.app.cloud.CloudLogs.of(Prefs(this), romKey),
-                look = com.pokedaisy.app.cloud.CloudLooks.current())
+                look = com.pokedaisy.app.cloud.CloudLooks.current(), map = com.pokedaisy.app.cloud.CloudMaps.current())
         } else {
             val copy = cloudSave?.takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() } ?: return
             com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = true, snapshot = copy,
                 achievements = com.pokedaisy.app.cloud.RaSnapshot.of(RetroAchievements.state.value),
                 guide = com.pokedaisy.app.cloud.CloudGuides.current(), logs = com.pokedaisy.app.cloud.CloudLogs.of(Prefs(this), romKey),
-                look = com.pokedaisy.app.cloud.CloudLooks.current())
+                look = com.pokedaisy.app.cloud.CloudLooks.current(), map = com.pokedaisy.app.cloud.CloudMaps.current())
         }
     }
 

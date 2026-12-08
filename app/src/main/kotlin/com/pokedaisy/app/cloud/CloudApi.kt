@@ -184,6 +184,12 @@ interface CloudApi {
     fun setGameGuide(gameKey: String, sheet: String, progress: Map<String, Any?>)
     /** [gameKey]'s NUZLOCKE run and SHINY HUNT log for the website ([CloudLogs]); with neither, the document goes. */
     fun setGameLogs(gameKey: String, nuzlocke: String?, hunts: String?)
+    /** The account may read region map sheet [sha256] (users/{uid}/map/{sha256}: [CloudMaps]). */
+    fun hasMap(sha256: String): Boolean
+    /** Sends a game's region map sheet (gzipped JSON with its picture, RegionWebMap) for the server to check and keep. */
+    fun uploadMap(sha256: String, gz: ByteArray)
+    /** Names [gameKey]'s map sheet on the website, with where the save stands on it ([where]: RegionWebMap.Where, or null). */
+    fun setGameMap(gameKey: String, sheet: String, where: Map<String, Any?>?)
     /** The account may read card picture [sha256] (users/{uid}/look/{sha256}: [CloudLooks]). */
     fun hasLook(sha256: String): Boolean
     /** Sends a game's card picture (a PNG, CardWebLook) for the server to check and keep, as [uploadArt]. */
