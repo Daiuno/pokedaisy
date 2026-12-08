@@ -182,7 +182,8 @@ static void draw(int viewW, int viewH) {
 }
 
 JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_open(JNIEnv *env, jclass cls, jstring jcore, jstring jgame,
-                                                                  jstring jsys, jstring jsave, jstring jpreload) {
+                                                                  jstring jsys, jstring jsave, jstring jpreload,
+                                                                  jstring jdataDir) {
     (void) cls;
     susanoo_set_log(androidLog);
     const char *core = (*env)->GetStringUTFChars(env, jcore, NULL);
