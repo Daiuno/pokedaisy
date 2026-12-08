@@ -35,7 +35,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.pokedaisy.app.companion.data.BossCoach
+import com.pokedaisy.app.companion.data.BossCoachInput
 import com.pokedaisy.app.companion.data.DexDetails
+import com.pokedaisy.app.companion.data.formatMultiplier
 import com.pokedaisy.app.companion.data.EvoReq
 import com.pokedaisy.app.companion.data.EvoLink
 import com.pokedaisy.app.companion.data.EncounterSlot
@@ -232,6 +235,16 @@ fun GuideScreen(source: GuideSource, ui: GuideUiState, snapshot: SnapshotView, m
         }
     }
 
+    // NEXT BOSS's coach: the next fight's team against the party and the PC ([BossCoach]), worked out off the UI thread.
+    val teamsNow = worldParties ?: parties
+    val nextTeam = snapshot.progress?.let { p -> bosses.firstOrNull { !it.isDone(p) }?.teams(p)?.firstOrNull()?.second }
+        ?.let { teamsNow[it] }.orEmpty()
+    val coach by produceState<BossCoachInput.Plan?>(null, nextTeam, snapshot.party, snapshot.pcBoxes, dex?.tables) {
+        value = if (nextTeam.isEmpty()) null else withContext(Dispatchers.IO) {
+            runCatching { BossCoachInput.plan(nextTeam, snapshot.party, snapshot.pcBoxes, dex?.tables) }.getOrNull()
+        }
+    }
+
     val pages = buildList {
         if (live != null || world != null || hasAreaGuide(source.id)) {
             val night = otherSet?.let { live?.isNightSet(wildSet) == true }
@@ -243,7 +256,7 @@ fun GuideScreen(source: GuideSource, ui: GuideUiState, snapshot: SnapshotView, m
         }
         val teams = worldParties ?: parties
         snapshot.progress?.takeIf { bosses.isNotEmpty() && teams.isNotEmpty() }?.let {
-            add(bossPage(bosses, it, teams, snapshot.party))
+            add(bossPage(bosses, it, teams, snapshot.party, coach))
             // Every boss, beaten or not, for planning or a rematch (not with SPOILERS on HIDE: the game shows who's next).
             if (bosses.size > 1 && !com.pokedaisy.app.companion.Spoilers.hiding) add(allBossesPage(bosses, it, teams))
         }
@@ -612,6 +625,7 @@ private fun bossPage(
     progress: com.pokedaisy.app.companion.data.SaveProgress,
     parties: Map<Int, List<TrainerMon>>,
     party: List<MonView>,
+    coach: BossCoachInput.Plan? = null,
 ): GuidePage {
     val allAhead = bosses.filter { !it.isDone(progress) }
     // SPOILERS on HIDE: the next boss only; who comes after is the game's to show.
@@ -650,9 +664,73 @@ private fun bossPage(
             note = note,
         )
     }
+    // The coach goes right after the next fight's team (its first team, when it has several).
+    val coached = if (coach != null && sections.isNotEmpty()) listOf(sections[0]) + coachSections(coach) + sections.drop(1) else sections
     val later = allAhead.size - ahead.size
     val more = if (later > 0) listOf(GuideSection(tk("STILL AHEAD"), emptyList(), note = tr("{0} more bosses after this one.", later))) else emptyList()
-    return GuidePage(NEXT_BOSS, (sections + more).ifEmpty { listOf(GuideSection(tk("ALL DONE"), emptyList(), note = tr("Every boss is beaten."))) })
+    return GuidePage(NEXT_BOSS, (coached + more).ifEmpty { listOf(GuideSection(tk("ALL DONE"), emptyList(), note = tr("Every boss is beaten."))) })
+}
+
+/** A matchup in the battle tab's words: SUPER 2x, RESISTED ½x, NEUTRAL 1x, IMMUNE 0x. */
+private fun verdictWords(pct: Int): String = when {
+    pct == 0 -> tr("IMMUNE {0}", formatMultiplier(0))
+    pct > 100 -> tr("SUPER {0}", formatMultiplier(pct))
+    pct < 100 -> tr("RESISTED {0}", formatMultiplier(pct))
+    else -> tr("NEUTRAL {0}", formatMultiplier(100))
+}
+
+private fun names(list: List<String>): String = list.distinct().joinToString(", ")
+
+private fun whereOf(m: BossCoach.Mon): String = if (m.box < 0) tr("PARTY") else tr("BOX {0}", m.box + 1)
+
+/**
+ * NEXT BOSS's coach ([BossCoach], the website's COACH): WHO TO BRING, the six from the party and the PC that answer the
+ * next team best, each with the foes it does well against and its best hit; WATCH FOR, what could go wrong.
+ */
+internal fun coachSections(plan: BossCoachInput.Plan): List<GuideSection> {
+    val bring = plan.team.map { p ->
+        val m = p.mon
+        val against = p.answers.map { plan.foes[it].name }
+        GuideEntry(
+            title = m.name,
+            detail = whereOf(m) + " · " + tr("LV {0}", m.level),
+            hint = if (against.isEmpty()) tr("BACKUP") else tr("GOOD AGAINST {0} OF THEM", against.distinct().size),
+            answer = buildString {
+                if (against.isEmpty()) append(tr("Nothing it does stands out against this team.")) else append(tr("Good against {0}.", names(against)))
+                val b = p.best
+                if (b != null && against.isNotEmpty()) {
+                    append("\n" + tr("{0} on {1}: {2}, about {3}% of its HP a hit.", b.move, against.first(), verdictWords(b.mult),
+                        "${b.minPct.toInt()}-${kotlin.math.ceil(b.maxPct).toInt()}"))
+                }
+            },
+            icon = m.species,
+        )
+    }
+    val watch = plan.tips.map { t ->
+        when (t) {
+            is BossCoach.Tip.NoAnswer -> GuideEntry(
+                title = tr("NOBODY ANSWERS {0}", t.foe.name), detail = tr("LV {0}", t.foe.level), icon = t.foe.species,
+                answer = if (t.bestPct > 0) tr("Your best hit takes about {0}% of its HP.", t.bestPct) else tr("None of your moves can hurt it."),
+            )
+            is BossCoach.Tip.Threat -> GuideEntry(
+                title = tr("{0}'S {1}", t.foe.name, t.move), detail = tr("HITS {0} HARD", t.hit.size), icon = t.foe.species,
+                answer = tr("Super effective on {0}.", names(t.hit.map { it.name })),
+            )
+            is BossCoach.Tip.Levels -> GuideEntry(
+                title = tr("LEVELS"), answer = tr("Your party is around LV {0}, their top is LV {1}.", t.yours, t.theirs),
+            )
+            is BossCoach.Tip.Hurt -> GuideEntry(title = tr("HEAL FIRST"), answer = names(t.who.map { it.name }))
+            is BossCoach.Tip.FromPc -> GuideEntry(
+                title = tr("FROM YOUR PC"),
+                answer = tr("They answer this team better than your party does: {0}.", names(t.who.map { "${it.name} (${whereOf(it)})" })),
+            )
+        }
+    }
+    return listOfNotNull(
+        GuideSection(tk("WHO TO BRING"), bring, note = tr("From your party and PC, by both teams' types, levels and moves. A guide: items and abilities aren't counted."))
+            .takeIf { bring.isNotEmpty() },
+        GuideSection(tk("WATCH FOR"), watch).takeIf { watch.isNotEmpty() },
+    )
 }
 
 /** ALL BOSSES: every boss's team in the game's order, beaten ones marked, each team's Pokémon open at once (no hints). */

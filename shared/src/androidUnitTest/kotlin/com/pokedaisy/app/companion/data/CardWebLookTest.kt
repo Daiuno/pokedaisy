@@ -48,6 +48,14 @@ class CardWebLookTest {
         }
         for ((_, r) in look.parts) for (q in r.chunked(4)) assertTrue(q[0] + q[2] <= look.image.width && q[1] + q[3] <= look.image.height)
         assertEquals(c.badges, look.badges)
+        // The badges alone for friends: a sprite sheet's row, badge i in the middle of cell i, the same pixels.
+        val strip = look.badgeStrip!!
+        assertEquals(1024, strip.width); assertEquals(32, strip.height)
+        badges.forEachIndexed { i, b ->
+            val want = part(look, b).argb.toList()
+            val got = (0 until 16).flatMap { y -> (0 until 16).map { x -> strip.argb[(8 + y) * strip.width + i * 32 + 8 + x] } }
+            assertEquals("badge $i", want, got)
+        }
     }
 
     @Test fun `FireRed - the card, its badges and the head`() {

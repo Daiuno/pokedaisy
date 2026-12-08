@@ -3230,6 +3230,30 @@ fun main(args: Array<String>) {
         Shot("$g-guide-boss", bw, bh, bd, companion("GUIDE") { live?.invoke(snapshot()) ?: snapshot() }) {
             if (live != null) onNodeWithText("NEXT BOSS").performClick() // a live page: -Prom only
         },
+        // NEXT BOSS's coach (BossCoach) over invented creatures: WHO TO BRING and WATCH FOR as the page draws them, every
+        // entry's hint and answer open on the first two (a live boss page needs -Prom and a save that reads its PC).
+        Shot("$g-guide-coach", bw, bh, bd, {
+            val plan = previewCoachPlan()
+            val guide = com.pokedaisy.app.companion.data.GameGuide(
+                pages = listOf(com.pokedaisy.app.companion.data.GuidePage("NEXT BOSS", com.pokedaisy.app.companion.ui.coachSections(plan))),
+                verified = false,
+            )
+            val content: @Composable () -> Unit = {
+                com.pokedaisy.app.companion.ui.theme.AppTheme {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF2C7868))) {
+                        com.pokedaisy.app.companion.ui.GameBackdrop(com.pokedaisy.app.companion.data.activeGame)
+                        com.pokedaisy.app.companion.ui.GuideScreen(
+                            com.pokedaisy.app.companion.ui.GuideSource(guide, null, null, null),
+                            com.pokedaisy.app.companion.ui.GuideUiState().apply { page = "NEXT BOSS" }, snapshot(), androidx.compose.ui.Modifier.padding(12.dp),
+                        )
+                    }
+                }
+            }
+            content
+        }) {
+            onNodeWithText("DRIPLET").performClick(); onNodeWithText("DRIPLET").performClick()
+            onNodeWithText("EMBERPUP").performClick()
+        },
         Shot("$g-guide-all-bosses", bw, bh, bd, companion("GUIDE") { live?.invoke(snapshot()) ?: snapshot() }) {
             if (live != null) onNodeWithText("ALL BOSSES").performClick() // a live page: -Prom only
         },
@@ -5238,4 +5262,29 @@ fun customizeBottom(step: Int, setup: (com.pokedaisy.app.companion.ui.CustomizeW
         }
     }
     content
+}
+
+
+/** An invented boss fight for the coach's shot (the website's test creatures): no game's names or numbers. */
+private fun previewCoachPlan(): com.pokedaisy.app.companion.data.BossCoachInput.Plan {
+    val bc = com.pokedaisy.app.companion.data.BossCoach
+    fun mv(n: String, t: Int, p: Int, c: Int) = com.pokedaisy.app.companion.data.BossCoach.Move(n, t, p, c, 100)
+    val tap = mv("TAP", 0, 35, bc.PHYSICAL); val pebble = mv("PEBBLE TOSS", 5, 50, bc.PHYSICAL); val mud = mv("MUD SHOT", 4, 55, bc.SPECIAL)
+    val ember = mv("EMBER", 10, 40, bc.SPECIAL); val jet = mv("WATER JET", 11, 40, bc.SPECIAL); val vine = mv("VINE LASH", 12, 45, bc.PHYSICAL)
+    fun mon(n: String, sp: Int, lv: Int, types: List<Int>, st: List<Int>, moves: List<com.pokedaisy.app.companion.data.BossCoach.Move>, box: Int = -1, hp: Int = st[0], status: String = "") =
+        com.pokedaisy.app.companion.data.BossCoach.Mon(n, sp, lv, types, st, hp, st[0], moves, box, status)
+    val chart = mapOf(0 to mapOf(5 to 50), 4 to mapOf(5 to 200, 10 to 200, 12 to 50), 5 to mapOf(10 to 200),
+        10 to mapOf(5 to 50, 12 to 200), 11 to mapOf(5 to 200, 4 to 200, 10 to 200), 12 to mapOf(5 to 200, 4 to 200, 10 to 50))
+    val facts = com.pokedaisy.app.companion.data.BossCoach.Facts { m, t -> t.distinct().fold(100) { pct, d -> pct * (chart[m.type]?.get(d) ?: 100) / 100 } }
+    val foes = listOf(
+        mon("ROCKLET", 20, 12, listOf(5, 4), bc.estimateStats(listOf(40, 80, 100, 20, 30, 30), 12)!!, listOf(tap, pebble)),
+        mon("BOULDERON", 21, 14, listOf(5, 4), bc.estimateStats(listOf(35, 45, 160, 70, 30, 45), 14)!!, listOf(tap, pebble, mud)),
+    )
+    val party = listOf(
+        mon("EMBERPUP", 30, 13, listOf(10), listOf(38, 20, 17, 23, 22, 19), listOf(tap, ember)),
+        mon("SPARKY", 30, 12, listOf(10), listOf(36, 19, 16, 22, 21, 18), listOf(tap, ember)),
+        mon("LEAFLING", 32, 11, listOf(12), listOf(33, 17, 17, 16, 21, 21), listOf(vine), hp = 10, status = "PSN"),
+    )
+    val pc = listOf(mon("DRIPLET", 31, 12, listOf(11), listOf(36, 18, 22, 15, 18, 22), listOf(tap, jet), box = 2))
+    return com.pokedaisy.app.companion.data.BossCoachInput.Plan(bc.bringThese(party + pc, foes, facts), bc.tips(party, pc, foes, facts), foes)
 }

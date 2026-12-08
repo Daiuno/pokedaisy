@@ -68,11 +68,18 @@ object CloudLooks {
         val png = look.image.png()
         if (png.size > CloudLimits.MAX_LOOK) { Log.w(TAG, "card picture too big: ${png.size}"); return }
         val sha = SpriteSheet.sha256(png)
-        val print = "$sha|${look.parts}|${look.badges}|${look.stars}"
+        // The badges alone, for friends: a sprite sheet (the server's art kind), the same bytes for everyone with the game.
+        val strip = look.badgeStrip?.png()
+        val stripSha = strip?.let(SpriteSheet::sha256)
+        val print = "$sha|${look.parts}|${look.badges}|${look.stars}|$stripSha"
         if (sentGame[gameKey] == print) return
         if (sha !in sentSheets && !api.hasLook(sha)) api.uploadLook(sha, png)
         sentSheets += sha
-        api.setGameLook(gameKey, sha, look.parts, look.badges, look.stars)
+        if (strip != null && stripSha != null && stripSha !in sentSheets) {
+            if (!api.hasArt(stripSha)) api.uploadArt(stripSha, strip)
+            sentSheets += stripSha
+        }
+        api.setGameLook(gameKey, sha, look.parts, look.badges, look.stars, stripSha)
         sentGame[gameKey] = print
     }
 }
