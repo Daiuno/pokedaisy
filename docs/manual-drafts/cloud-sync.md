@@ -221,15 +221,16 @@ map has a button for each.
 
 ## Watching a game live
 
-While you play, the game's card on the web says `Live` and its page gets a `Live` tab: where you are, your party with its
-HP as it changes, and in a battle the Pokémon you face with the move your coach would pick against it. It catches up within
+While you play, the game's card on the web says `Live` and its page gets a `Live` tab: where you are, on the game's own
+region map when it has one (tap the map to open the `Map` tab), your party as cards with HP, experience, moves and what
+each one holds as they change, and in a battle the Pokémon you face with the move your coach would pick against it. It catches up within
 a few seconds of the game, and once you close the game it shows how you left it. Only your account sees it. `LIVE VIEW` on
 the `CLOUD SYNC` page turns it off.
 
 ## Your trainer card
 
 For the games the companion has a `CARD` tab, the app draws your trainer card from your own copy of the game each time it
-syncs, and a game's `Overview` on the web shows it as the game does. Tap it for the back. Your games list shows the game's
+syncs, and a game's `Overview` on the web shows it small inside the trainer card, as the game does. Tap it for the back. Your games list shows the game's
 badges on each card, the ones you have lit, with your player's head from the map. The card carries your name and money,
 so only your account sees it, never your friends.
 

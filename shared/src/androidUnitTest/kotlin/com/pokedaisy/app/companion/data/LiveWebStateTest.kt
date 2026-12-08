@@ -38,10 +38,25 @@ class LiveWebStateTest {
         assertEquals(mapOf("region" to 0, "tile" to listOf(3, 4), "section" to 88), s["where"])
         @Suppress("UNCHECKED_CAST") val p = s["party"] as List<Map<String, Any?>>
         assertEquals(3, p.size)
-        assertEquals(mapOf("s" to 6, "n" to "CHARIZARD", "l" to 36, "h" to 101, "m" to 120), p[0])
+        assertEquals(mapOf("s" to 6, "n" to "CHARIZARD", "l" to 36, "h" to 101, "m" to 120,
+            "ms" to listOf(mapOf("n" to "FLAMETHROWER", "t" to "NORMAL", "p" to 10), mapOf("n" to "SLASH", "t" to "NORMAL", "p" to 10))), p[0])
         assertEquals("FNT", p[1]["st"])
-        assertEquals(true, p[2]["e"])
-        assertTrue("party has no moves", p.none { "mv" in it })
+        assertEquals(mapOf("s" to 412, "n" to "EGG", "l" to 5, "h" to 20, "m" to 20, "e" to true), p[2])
+        assertTrue("party has no battle moves", p.none { "mv" in it })
+    }
+
+    @Test fun aPartyCardsDetails() {
+        val m = MonView(6, "CHARIZARD", 36, 101, 120, "", listOf("FIRE", "FLYING", "FLYING"), null,
+            moves = listOf(MoveView("FLAMETHROWER", "FIRE", 9, 95, maxPp = 15), MoveView(" ", "", 0, 0)),
+            heldItem = "CHARCOAL", abilityName = "BLAZE", exp = ExpProgress(1000, 800, 1200),
+            stats = MonStats(List(6) { 31 }, List(6) { 0 }, 3, List(6) { 100 }))
+        @Suppress("UNCHECKED_CAST") val p = (LiveWebState.of(field.copy(party = listOf(m)))!!["party"] as List<Map<String, Any?>>).single()
+        assertEquals(listOf("FIRE", "FLYING"), p["t"])
+        assertEquals(listOf(mapOf("n" to "FLAMETHROWER", "t" to "FIRE", "p" to 9, "q" to 15)), p["ms"])
+        assertEquals("CHARCOAL", p["it"])
+        assertEquals("BLAZE", p["ab"])
+        assertEquals(3, p["na"])
+        assertEquals(50, p["xp"])
     }
 
     @Test fun aBattle() {
