@@ -30,4 +30,16 @@ object SusanooCore {
 
     /** Unloads the game and the core (GL thread, context current). */
     @JvmStatic external fun stop()
+
+    /** The companion channel's protocol (1), or 0 when the core has none. See [SusanooChannel]. */
+    @JvmStatic external fun companionProtocol(): Int
+
+    /**
+     * Reads the newest snapshot newer than [afterSeq] into [buf] with its header, atomically: the JSON's bytes in [buf],
+     * and { status, seq, token, battleId, battler, hasBattle (0/1), menu, len } as longs. Null if that can't be had.
+     */
+    @JvmStatic external fun companionRead(afterSeq: Long, buf: ByteArray): LongArray?
+
+    /** Submits a pick (kind, index, battler, menu, battle id, token: the snapshot's own). The core's result. */
+    @JvmStatic external fun companionSubmit(kind: Int, index: Int, battler: Int, menu: Int, battleId: Long, token: Long): Int
 }

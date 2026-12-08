@@ -1,0 +1,173 @@
+package com.pokedaisy.app
+
+/**
+ * The Susanoo PC backend's companion channel, on the Kotlin side (docs/specs/susanoo-backend.md, "The companion channel").
+ * The core's game preload hands the snapshot over with its header; the companion reads it through [SusanooCore] and
+ * sends its picks back as typed values. Everything here is plain Kotlin, so it is tested without a device: the native
+ * calls sit behind [SusanooChannelCalls].
+ *
+ * The rule the picks follow: a pick names the snapshot the panel was SHOWN (its token, battle, battler and menu), read
+ * with its JSON in one call, never the newest one read since. [SusanooPanel] keeps that pairing.
+ */
+object SusanooChannel {
+    /** The protocol the Kotlin side speaks; the core reports its own with companionProtocol(). */
+    const val PROTOCOL = 1
+
+    /** The largest snapshot JSON kept, as the core bounds it. */
+    const val MAX_JSON = 256 * 1024
+
+    // read statuses (SUSANOO_READ_*)
+    const val READ_COPIED = 0
+    const val READ_UNCHANGED = 1
+    const val READ_TOO_SMALL = 2
+    const val READ_NONE = -1
+    const val READ_NO_COMPANION = -50
+
+    // menus (SUSANOO_MENU_*): the menu the panel was shown; 0 between menus
+    const val MENU_NONE = 0
+    const val MENU_COMMAND = 1
+    const val MENU_FIGHT = 2
+    const val MENU_PARTY = 3
+    const val MENU_BAG = 4
+
+    // pick kinds (SUSANOO_PICK_*)
+    const val PICK_ACTION = 0
+    const val PICK_FIGHT = 1
+    const val PICK_SWITCH = 2
+    const val PICK_BACK = 3
+}
+
+/** A read's header: what the JSON was read with, from the same call. */
+data class SusanooHeader(
+    val seq: Long,
+    val token: Long,
+    val battleId: Long,
+    val battler: Int,
+    val hasBattle: Boolean,
+    val menu: Int,
+    val len: Int,
+)
+
+/** The context a pick names: the snapshot's own token, battle, battler and menu. */
+data class PickContext(val seq: Long, val token: Long, val battleId: Long, val battler: Int, val menu: Int) {
+    companion object {
+        fun of(h: SusanooHeader): PickContext? =
+            if (h.hasBattle) PickContext(h.seq, h.token, h.battleId, h.battler, h.menu) else null
+    }
+}
+
+/** A typed pick as the core takes it. */
+data class SusanooPick(
+    val kind: Int,
+    val index: Int,
+    val battler: Int,
+    val menu: Int,
+    val battleId: Long,
+    val token: Long,
+) {
+    companion object {
+        /** The pick for [kind] and [index] made on the snapshot [ctx] the panel showed. */
+        fun of(kind: Int, index: Int, ctx: PickContext): SusanooPick =
+            SusanooPick(kind, index, ctx.battler, ctx.menu, ctx.battleId, ctx.token)
+    }
+}
+
+/** One read's outcome. */
+sealed class SusanooRead {
+    /** A new snapshot: its header and its JSON (text). */
+    class Snapshot(val header: SusanooHeader, val json: String) : SusanooRead()
+
+    /** Nothing newer than the last sequence. */
+    object Unchanged : SusanooRead()
+
+    /** The buffer was too small: the size needed. */
+    class NeedSize(val size: Int) : SusanooRead()
+
+    /** The game has published nothing yet, or the core has no channel, or a call failed (the status). */
+    class Failed(val status: Int) : SusanooRead()
+}
+
+/** The native calls the companion needs, behind an interface so the pure logic runs without the core. */
+interface SusanooChannelCalls {
+    fun protocol(): Int
+    /** The read's raw result (see [SusanooCore.companionRead]); null when the array couldn't be made. */
+    fun read(afterSeq: Long, buf: ByteArray): LongArray?
+    fun submit(pick: SusanooPick): Int
+
+    /** The app's calls into the core (SusanooCore). */
+    object Native : SusanooChannelCalls {
+        override fun protocol() = SusanooCore.companionProtocol()
+        override fun read(afterSeq: Long, buf: ByteArray): LongArray? = SusanooCore.companionRead(afterSeq, buf)
+        override fun submit(pick: SusanooPick): Int =
+            SusanooCore.companionSubmit(pick.kind, pick.index, pick.battler, pick.menu, pick.battleId, pick.token)
+    }
+}
+
+/** Decodes a read's raw result ([SusanooChannelCalls.read]): [raw] = { status, seq, token, battleId, battler, hasBattle, menu, len }. */
+fun decodeRead(raw: LongArray?, buf: ByteArray, bufUsed: Int): SusanooRead {
+    if (raw == null || raw.size < 8) return SusanooRead.Failed(SusanooChannel.READ_NO_COMPANION)
+    return when (val status = raw[0].toInt()) {
+        SusanooChannel.READ_COPIED -> {
+            val len = raw[7].toInt()
+            if (len < 0 || len > minOf(bufUsed, buf.size)) return SusanooRead.Failed(status)
+            val h = SusanooHeader(
+                seq = raw[1], token = raw[2], battleId = raw[3], battler = raw[4].toInt(),
+                hasBattle = raw[5] != 0L, menu = raw[6].toInt(), len = len,
+            )
+            SusanooRead.Snapshot(h, String(buf, 0, len, Charsets.UTF_8))
+        }
+        SusanooChannel.READ_UNCHANGED -> SusanooRead.Unchanged
+        SusanooChannel.READ_TOO_SMALL -> SusanooRead.NeedSize(raw[7].toInt())
+        else -> SusanooRead.Failed(status)
+    }
+}
+
+/**
+ * Polls the channel: one read per call, newer than the last sequence it kept. A too-small buffer is grown once to the
+ * size the core asked for (within [SusanooChannel.MAX_JSON]) and read again. Not thread-safe: one poller.
+ */
+class SusanooFeed(private val calls: SusanooChannelCalls) {
+    private var lastSeq = 0L
+    private var buf = ByteArray(16 * 1024)
+
+    /** The channel's protocol, checked before the first read: the feed does nothing unless it's [SusanooChannel.PROTOCOL]. */
+    fun usable(): Boolean = calls.protocol() == SusanooChannel.PROTOCOL
+
+    /** The next snapshot newer than the last one kept, or null (unchanged, not yet published, or a failed read). */
+    fun poll(): SusanooRead.Snapshot? {
+        var r = decodeRead(calls.read(lastSeq, buf), buf, buf.size)
+        if (r is SusanooRead.NeedSize) {
+            val need = r.size
+            if (need <= 0 || need > SusanooChannel.MAX_JSON) return null
+            buf = ByteArray(need)
+            r = decodeRead(calls.read(lastSeq, buf), buf, buf.size)
+        }
+        if (r !is SusanooRead.Snapshot) return null
+        lastSeq = r.header.seq
+        return r
+    }
+
+    /** Forget the last sequence (a new game). */
+    fun reset() {
+        lastSeq = 0L
+    }
+}
+
+/**
+ * The panel as it is shown: the context of the snapshot the companion's screen presents. Set on the UI thread together
+ * with the screen's snapshot ([show]); the battle input reads it when a button is pressed, so a pick always names the
+ * snapshot the player was looking at. Null when no battle panel is up.
+ */
+class SusanooPanel {
+    @Volatile
+    var context: PickContext? = null
+        private set
+
+    fun show(header: SusanooHeader) {
+        context = PickContext.of(header)
+    }
+
+    fun clear() {
+        context = null
+    }
+}
