@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.data
 
+import androidx.compose.runtime.Immutable
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
@@ -150,6 +151,7 @@ data class Mission(
 data class StoryLine(val text: Long, val mapsec: Int)
 
 /** The log as the save has it: the story (if started) and the missions started, in the game's order. */
+@Immutable
 data class MissionLog(
     val story: Mission?,
     val storyLine: StoryLine?,

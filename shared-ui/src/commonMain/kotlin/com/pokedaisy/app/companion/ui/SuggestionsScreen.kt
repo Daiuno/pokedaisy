@@ -310,8 +310,12 @@ private fun matchupPct(move: MoveView, user: MonView, defTypeNames: List<String>
  * already computed for every party member, rather than re-deriving it. A
  * multiplier of exactly 100 (neutral) is never listed in any of the three
  * buckets, hence the 100 fallback. */
-private fun defenseRiskFor(mon: MonView, attackerTypeName: String): Int =
-    (mon.weaknesses + mon.resistances + mon.immunities).find { it.type == attackerTypeName }?.pct ?: 100
+private fun defenseRiskFor(mon: MonView, attackerTypeName: String): Int {
+    mon.weaknesses.firstOrNull { it.type == attackerTypeName }?.let { return it.pct }
+    mon.resistances.firstOrNull { it.type == attackerTypeName }?.let { return it.pct }
+    mon.immunities.firstOrNull { it.type == attackerTypeName }?.let { return it.pct }
+    return 100
+}
 
 // Per active game, not a one-time lazy over vanilla typeNames: hacks renumber
 // types (Too Many Types 2: Fire = 11, 60 custom types) or add them (Unbound's
