@@ -46,20 +46,23 @@ object SusanooProcess {
         return true
     }
 
-    /** Starts [intent] (a [SusanooGameActivity]) from [activity], once no earlier game's process is left and nothing else is launching. */
-    fun launch(activity: Activity, intent: Intent) {
+    /**
+     * Starts [intent] (a [SusanooGameActivity]) from [activity], once no earlier game's process is left. Waiting is not
+     * locked: several requests may all see the old process gone, and [SusanooLaunchGate.tryStart] decides, under its lock,
+     * which one starts (the others say so). [onDone] runs on the UI thread with whether the game was started (RESTART's
+     * relaunch finishes its activity there).
+     */
+    fun launch(activity: Activity, intent: Intent, onDone: (Boolean) -> Unit = {}) {
         val name = processName(activity)
-        if (!gate.begin(now(), alive = running(activity, name))) {
-            Toast.makeText(activity, tr("THE GAME IS STILL STARTING OR RUNNING: try again"), Toast.LENGTH_SHORT).show()
-            return
-        }
         thread(name = "susanoo-launch") {
-            val gone = awaitGone(alive = { running(activity, name) }, sleep = { Thread.sleep(it) })
+            val gone = awaitGone(alive = { running(activity, name).also { gate.observe(it) } }, sleep = { Thread.sleep(it) })
             activity.runOnUiThread {
-                // The requesting activity may have finished while we waited: a launch from it is dropped, the gate released.
+                // The requesting activity may have finished while we waited: nothing is started from it.
                 val requesterAlive = !activity.isFinishing && !activity.isDestroyed
-                if (gate.resolve(gone = gone, requesterAlive = requesterAlive, now = now())) activity.startActivity(intent)
-                else if (!gone) Toast.makeText(activity, tr("THE GAME IS STILL STARTING OR RUNNING: try again"), Toast.LENGTH_LONG).show()
+                val started = gate.tryStart(now(), gone = gone, requesterAlive = requesterAlive)
+                if (started) activity.startActivity(intent)
+                else if (requesterAlive) Toast.makeText(activity, tr("THE GAME IS STILL STARTING OR RUNNING: try again"), Toast.LENGTH_LONG).show()
+                onDone(started)
             }
         }
     }
@@ -76,48 +79,41 @@ object SusanooProcess {
 }
 
 /**
- * The launch lock, in the main process. Phases: IDLE (a launch may begin), WAITING (one launch is waiting for the old
- * process to end: no other may begin), STARTED (a game was started at a time: a new launch waits out [startupMs] and needs
- * the process gone). Every method is synchronized; the times are the caller's clock. Pure, so the races are tested.
+ * The launch lock, in the main process. A game started at a time (STARTED): its process may not be listed for a moment, so
+ * a launch waits out [startupMs] before it trusts that the process is gone, unless it has seen the game's process alive
+ * since the start ([observe], from the launches' polls). Every method is synchronized; the times are the caller's clock.
+ * Pure, so the races are tested.
  */
 class SusanooLaunchGate(private val startupMs: Long) {
-    private enum class Phase { IDLE, WAITING, STARTED }
+    private enum class Phase { IDLE, STARTED }
 
     private var phase = Phase.IDLE
     private var at = 0L
+    private var seenAlive = false
 
-    /** A launch may begin: true when it moved the gate to WAITING. [alive]: the game's process is listed now. */
+    /** A poll saw the game's process ([alive]): after a start, that proves the process is listed. */
     @Synchronized
-    fun begin(now: Long, alive: Boolean): Boolean = when (phase) {
-        Phase.IDLE -> enter(now)
-        Phase.WAITING -> false
-        Phase.STARTED -> if (now - at >= startupMs && !alive) enter(now) else false
+    fun observe(alive: Boolean) {
+        if (phase == Phase.STARTED && alive) seenAlive = true
     }
 
     /**
-     * The waiting launch ends: [gone] (the old process ended) and [requesterAlive] (its activity is still on screen) mean the
-     * game starts now (STARTED, true); anything else releases the gate (IDLE, false).
+     * A launch that has seen the old process gone ([gone]) may start a game now: true, and the gate is STARTED from [now]. False
+     * while the old process runs, when the requester is finishing ([requesterAlive]), or when a game was just started and
+     * its process hasn't been seen since.
      */
     @Synchronized
-    fun resolve(gone: Boolean, requesterAlive: Boolean, now: Long): Boolean {
-        if (phase != Phase.WAITING) return false
-        return if (gone && requesterAlive) {
-            phase = Phase.STARTED
-            at = now
-            true
-        } else {
-            phase = Phase.IDLE
-            false
-        }
+    fun tryStart(now: Long, gone: Boolean, requesterAlive: Boolean): Boolean {
+        if (!gone || !requesterAlive) return false
+        val free = phase == Phase.IDLE || seenAlive || now - at >= startupMs
+        if (!free) return false
+        phase = Phase.STARTED
+        at = now
+        seenAlive = false
+        return true
     }
 
     /** The phase's name, for tests and logs. */
     @Synchronized
     fun phaseName(): String = phase.name
-
-    private fun enter(now: Long): Boolean {
-        phase = Phase.WAITING
-        at = now
-        return true
-    }
 }

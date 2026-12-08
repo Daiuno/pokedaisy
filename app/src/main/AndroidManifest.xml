@@ -202,6 +202,12 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:theme="@style/Theme.PokeDaisy" />
 
+        <!-- RESTART GAME of a Susanoo game: runs in the app's own process, starts the game once the old process is gone, shows nothing. -->
+        <activity
+            android:name=".SusanooRelaunchActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- PC fan games (FeatureFlags.pcGames, a prototype): one Pokemon Essentials game on the mkxp-z core. -->
         <activity
             android:name=".PcGameActivity"

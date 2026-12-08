@@ -1,6 +1,7 @@
 package com.pokedaisy.app
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -68,7 +69,8 @@ import kotlin.concurrent.thread
  * activity's GL thread, in the `:susanoo` process of its own ([SusanooProcess]). Its companion is the PokeDaisy companion,
  * fed through the core's channel ([SusanooFeed], [SusanooPanel], [SusanooBattleInput]) instead of the mkxp-z mailbox: the
  * same parser ([PcCompanion]), the same screens ([CompanionScreen] on a second screen, [PcCompanionWindow] over the game
- * on one), the same HUD ([FieldHud]). Not here: save states, FF, ZOOM, EXPAND, RESTART (the engine can't do them yet;
+ * on one), the same HUD ([FieldHud]), the QUICK MENU's tiles this backend runs, FAST FORWARD and ZOOM (host-side), and RESTART
+ * (a new process, [SusanooRelaunchActivity]). Not here: save states and EXPAND (the engine can't do them yet;
  * [SusanooCapabilities]). BACK held closes the game, and closing ends the process.
  *
  * Its saves are in `pc/susanoo/saves/<game>` ([SusanooSaves]), backed up before each start.
@@ -108,6 +110,8 @@ class SusanooGameActivity : ComponentActivity() {
     @Volatile private var fastForwardOn = false
     /** ZOOM's level (R3 steps it, as PC games do); the picture zooms on the field only ([applyZoom]). */
     private var zoomLevel = 0
+    /** RESTART GAME was asked: the game closes, and [SusanooRelaunchActivity] starts it again in a new process. */
+    private var restartAfterClose = false
     /** The on-screen controls' buttons (px): the HUD's corners move off them. */
     private var touchRects by mutableStateOf<List<androidx.compose.ui.geometry.Rect>>(emptyList())
     /** The game's own picture in the view ([SusanooCore.picture]): the HUD keeps to it. */
@@ -337,14 +341,26 @@ class SusanooGameActivity : ComponentActivity() {
         panel.clear()
         val view = gl
         if (view == null || !started) {
-            finish()
+            endActivity()
             return
         }
         view.queueEvent {
             SusanooCore.stop()
             started = false
-            runOnUiThread { finish() }
+            runOnUiThread { endActivity() }
         }
+    }
+
+    /** RESTART GAME: the game closes, then starts again from its save in a new process ([SusanooRelaunchActivity]). */
+    private fun restartGame() {
+        restartAfterClose = true
+        closeGame()
+    }
+
+    /** The end of this game's activity: a restart starts the relaunch first, so the new game waits for this process to end. */
+    private fun endActivity() {
+        if (restartAfterClose) startActivity(Intent(this, SusanooRelaunchActivity::class.java).putExtra(EXTRA_GAME, ini?.path))
+        finish()
     }
 
     override fun onResume() {
@@ -611,8 +627,7 @@ class SusanooGameActivity : ComponentActivity() {
                 action: Hotkeys.Action, keyNames: List<String>?,
                 takeFrom: List<Hotkeys.Action>,
             ) {}
-            // RESTART needs a new process, which this one can't start for itself (SusanooCapabilities): not offered.
-            override fun restartGame() {}
+            override fun restartGame() = runOnUiThread { this@SusanooGameActivity.restartGame() }
             override fun closeGame() = runOnUiThread { this@SusanooGameActivity.closeGame() }
         }
     }
@@ -743,6 +758,6 @@ object SusanooCapabilities {
     const val ZOOM = true
     /** EXPAND (the wide picture): a preload's job in the mkxp-z host; not in the core yet. */
     const val EXPAND = false
-    /** RESTART GAME: a new process has to be started from outside this one; not built. */
-    const val RESTART = false
+    /** RESTART GAME: the game closes and [SusanooRelaunchActivity] starts it in a new process, once this one has ended. */
+    const val RESTART = true
 }
