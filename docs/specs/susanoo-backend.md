@@ -493,12 +493,13 @@ What each action still needs, for the few that are not offered (nothing here is 
 |---|---|
 | Host (this checkout) | `native-capture/susanoo_host/run.sh` (55 checks; 56 with `SUSANOO_INCLUDE`, which compares the ABI with Susanoo's header), the four preload stub scripts (89), translations and the bindings check |
 | Host, real Gradle build | `:app:testDebugUnitTest` filtered to `Susanoo*`, `PcGameIdsTest`, `RetroPadKeysTest`: 145 of 145, BUILD SUCCESSFUL (the app's Kotlin compiles there too) |
-| `emulator-5554` (API 35, x86_64), APK `5ef816753` | the fixture game through the real core and preload: FLY to the fixture's destination (2, 4, 8), FLASH (the dark flag true → false), BIKE (mounted), ROD (SUPERROD, on water); an earlier run HEALed the fixture's party to 52/52. SAVE NOW, PC, the HUD and the battle panel were checked in earlier builds |
+| `emulator-5554` (API 35, x86_64), APK `5ef816753` | the fixture game through the real core and preload: FLY to the fixture's destination (2, 4, 8), FLASH (the dark flag true → false), BIKE (mounted), ROD (SUPERROD, on water); an earlier run HEALed the fixture's party to 52/52 |
 | `emulator-5554`, APK `93f28041f` | REPEL (100 steps, the bag's count 1 → 0) and BIKE reading GET OFF while riding; RESTART GAME in the companion's SETTINGS, confirmed, ended the `:susanoo` process (pid 13343 → 13693) and the fixture booted again (`PKFIX: BOOT`) |
 | `emulator-5554`, Infinite Fusion | the companion's PARTY, the battle panel, SAVE NOW (the field saved and its file rewritten in `pc/susanoo/saves/`), its refusal during a message, a SAVES restore the game's own Continue picked up, HEAL (OK on the free field; the party was already full, so no HP change was observed), PC (the game's built-in screen opened), and the HUD hiding while a message was up |
 | Susanoo's checkout | both Android libraries built (arm64-v8a and x86_64), five host exports checked in each with `nm -D`; the companion fixtures and variants |
 
-Nothing was run on a physical device. The arm64-v8a core is built and its exports checked, but only x86_64 has been run.
+Earlier builds' emulator runs also covered SAVE NOW, PC, the HUD and the battle panel; the rows above name what was recorded
+per build. Nothing was run on a physical device. The arm64-v8a core is built and its exports checked, but only x86_64 has been run.
 
 ## Open issues
 
