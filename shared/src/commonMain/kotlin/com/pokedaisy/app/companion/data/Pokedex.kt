@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.data
 
+import androidx.compose.runtime.Immutable
 import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -1576,6 +1577,7 @@ fun pokedexMatchesRom(c: MemoryReader, t: PokedexTables): Boolean = runCatching 
 }.getOrDefault(false)
 
 /** The save's dex progress, by national dex number (1-based). */
+@Immutable
 data class PokedexState(
     val tables: PokedexTables,
     val seen: Set<Int>,
@@ -1584,6 +1586,34 @@ data class PokedexState(
     val national: Boolean,
 )
 
+private val dexStateLock = SynchronizedObject()
+private var dexCacheTables: PokedexTables? = null
+private var dexCacheSeen: ByteArray? = null
+private var dexCacheCaught: ByteArray? = null
+private var dexCacheCopies: Array<ByteArray>? = null
+private var dexCacheNational: Boolean = false
+private var dexCacheState: PokedexState? = null
+
+private val dexScratchPtr = ByteArray(4)
+private val dexScratchByte = ByteArray(1)
+private var dexScratchSeen: ByteArray? = null
+private var dexScratchCaught: ByteArray? = null
+private var dexScratchCaughtTmp: ByteArray? = null
+private var dexScratchCopies: Array<ByteArray>? = null
+
+internal fun resetPokedexStateCache() = synchronized(dexStateLock) {
+    dexCacheTables = null
+    dexCacheSeen = null
+    dexCacheCaught = null
+    dexCacheCopies = null
+    dexCacheNational = false
+    dexCacheState = null
+    dexScratchSeen = null
+    dexScratchCaught = null
+    dexScratchCaughtTmp = null
+    dexScratchCopies = null
+}
+
 /**
  * The seen / caught flags ([PokedexTables.flags]), checked the way the game's
  * own GetSetPokedexFlag does: where there are anti-cheat copies of `seen`
@@ -1591,47 +1621,148 @@ data class PokedexState(
  * needs seen too. Null if the save blocks aren't loaded yet (title screen).
  */
 fun readPokedexState(c: MemoryReader, cfg: NativeConfig, t: PokedexTables): PokedexState? {
-    val sb1 = saveBlock1(c, cfg)
-    val sb2 = saveBlock2(c, cfg)
-    if (sb1 !in 0x02000000L until 0x04000000L || sb2 !in 0x02000000L until 0x04000000L) return null
     val f = t.flags
-    val base = when (f.block) {
-        DexFlagBlock.SAVE_BLOCK_1 -> sb1
-        DexFlagBlock.SAVE_BLOCK_2 -> sb2
-        DexFlagBlock.FIXED -> 0L
-    }
-    val seenBits = c.readCoreMemory(base + f.seen, if (f.seenLevels) f.bytes * 4 else f.bytes)
-    val caughtBits = if (f.caughtFromLevel) ByteArray(0)
-        else if (f.caughtRegions.isEmpty()) c.readCoreMemory(base + f.caught, f.bytes)
-        else f.caughtRegions.map { c.readCoreMemory(base + it, f.bytes) }.reduce { a, b -> ByteArray(a.size) { (a[it].toInt() or b[it].toInt()).toByte() } }
-    val copies = f.seenCopies.map { c.readCoreMemory(sb1 + it, f.bytes) }
-    fun bit(b: ByteArray, n: Int): Boolean {
-        val i = n - f.firstBit
-        if (f.seenLevels && (b === seenBits || (f.caughtFromLevel && b === caughtBits))) {
-            // 8 three-bit levels per u32 word; any level but 0 is seen (2 and up caught, where that's how it's kept).
-            val w = i / 8
-            val least = if (b === caughtBits) 2L else 1L
-            return i >= 0 && w * 4 + 3 < seenBits.size && ((u32le(seenBits, w * 4) ushr (3 * (i % 8))) and 7L) >= least
+    val seenLen = if (f.seenLevels) f.bytes * 4 else f.bytes
+    val caughtLen = if (f.caughtFromLevel) 0 else f.bytes
+    val copyCount = f.seenCopies.size
+
+    lateinit var seenBits: ByteArray
+    lateinit var caughtBits: ByteArray
+    lateinit var copies: Array<ByteArray>
+    var national = false
+
+    synchronized(dexStateLock) {
+        val sb1 = if (cfg.staticSaveBlocks) cfg.saveBlock1Ptr else {
+            if (!c.readInto(cfg.saveBlock1Ptr, dexScratchPtr, 0, 4)) return null
+            u32le(dexScratchPtr, 0)
         }
-        return i >= 0 && i / 8 < b.size && (b[i / 8].toInt() shr (i % 8)) and 1 != 0
+        val sb2 = if (cfg.staticSaveBlocks) cfg.saveBlock2Ptr else {
+            if (!c.readInto(cfg.saveBlock2Ptr, dexScratchPtr, 0, 4)) return null
+            u32le(dexScratchPtr, 0)
+        }
+        if (sb1 !in 0x02000000L until 0x04000000L || sb2 !in 0x02000000L until 0x04000000L) return null
+        val base = when (f.block) {
+            DexFlagBlock.SAVE_BLOCK_1 -> sb1
+            DexFlagBlock.SAVE_BLOCK_2 -> sb2
+            DexFlagBlock.FIXED -> 0L
+        }
+
+        var seenScratch = dexScratchSeen
+        if (seenScratch == null || seenScratch.size != seenLen) {
+            seenScratch = ByteArray(seenLen)
+            dexScratchSeen = seenScratch
+        }
+        if (!c.readInto(base + f.seen, seenScratch, 0, seenLen)) return null
+
+        val caughtScratch: ByteArray? = if (caughtLen == 0) null else {
+            var buf = dexScratchCaught
+            if (buf == null || buf.size != caughtLen) {
+                buf = ByteArray(caughtLen)
+                dexScratchCaught = buf
+            }
+            if (f.caughtRegions.isEmpty()) {
+                if (!c.readInto(base + f.caught, buf, 0, caughtLen)) return null
+            } else {
+                if (!c.readInto(base + f.caughtRegions[0], buf, 0, caughtLen)) return null
+                if (f.caughtRegions.size > 1) {
+                    var tmp = dexScratchCaughtTmp
+                    if (tmp == null || tmp.size != caughtLen) {
+                        tmp = ByteArray(caughtLen)
+                        dexScratchCaughtTmp = tmp
+                    }
+                    for (r in 1 until f.caughtRegions.size) {
+                        if (!c.readInto(base + f.caughtRegions[r], tmp, 0, caughtLen)) return null
+                        for (i in 0 until caughtLen) {
+                            buf[i] = (buf[i].toInt() or tmp[i].toInt()).toByte()
+                        }
+                    }
+                }
+            }
+            buf
+        }
+
+        val copiesScratch: Array<ByteArray>? = if (copyCount == 0) null else {
+            var arr = dexScratchCopies
+            if (arr == null || arr.size != copyCount || arr[0].size != f.bytes) {
+                arr = Array(copyCount) { ByteArray(f.bytes) }
+                dexScratchCopies = arr
+            }
+            for (k in 0 until copyCount) {
+                if (!c.readInto(sb1 + f.seenCopies[k], arr[k], 0, f.bytes)) return null
+            }
+            arr
+        }
+
+        national = if (t.nationalMagicOff < 0) true else {
+            if (!c.readInto(sb2 + t.sb2DexOff + t.nationalMagicOff, dexScratchByte, 0, 1)) return null
+            (dexScratchByte[0].toInt() and 0xFF) == t.nationalMagic
+        }
+
+        val cachedState = dexCacheState
+        if (cachedState != null &&
+            (dexCacheTables === t || dexCacheTables == t) &&
+            dexCacheNational == national
+        ) {
+            val prevSeen = dexCacheSeen
+            val prevCaught = dexCacheCaught
+            val prevCopies = dexCacheCopies
+            val seenOk = prevSeen != null && prevSeen.size == seenLen && bytesEqual(seenScratch, prevSeen, seenLen)
+            val caughtOk = if (caughtLen == 0) {
+                prevCaught != null && prevCaught.isEmpty()
+            } else {
+                prevCaught != null && prevCaught.size == caughtLen && bytesEqual(caughtScratch!!, prevCaught, caughtLen)
+            }
+            var copiesOk = prevCopies != null && prevCopies.size == copyCount
+            if (copiesOk && copyCount > 0) {
+                val arr = copiesScratch!!
+                val prev = prevCopies!!
+                for (k in 0 until copyCount) {
+                    if (prev[k].size != f.bytes || !bytesEqual(arr[k], prev[k], f.bytes)) {
+                        copiesOk = false
+                        break
+                    }
+                }
+            }
+            if (seenOk && caughtOk && copiesOk) return cachedState
+        }
+
+        seenBits = seenScratch.copyOf()
+        caughtBits = caughtScratch?.copyOf() ?: ByteArray(0)
+        copies = if (copyCount == 0) emptyArray() else Array(copyCount) { copiesScratch!![it].copyOf() }
     }
+
+    fun levelAt(i: Int): Long {
+        val w = i / 8
+        return if (i >= 0 && w * 4 + 3 < seenBits.size) (u32le(seenBits, w * 4) ushr (3 * (i % 8))) and 7L else 0L
+    }
+    fun plainBit(b: ByteArray, i: Int): Boolean =
+        i >= 0 && i / 8 < b.size && ((b[i / 8].toInt() shr (i % 8)) and 1) != 0
+
     val seen = mutableSetOf<Int>()
     val caught = mutableSetOf<Int>()
     for (n in 1..t.nationalCount) {
-        val i = if (f.bySpecies) PokedexSource.speciesFor(t, n).takeIf { it > 0 } ?: continue else n
-        val c = bit(caughtBits, i)
-        val s = bit(seenBits, i) || (f.seenOrCaught && c)
+        val rawIdx = if (f.bySpecies) PokedexSource.speciesFor(t, n).takeIf { it > 0 } ?: continue else n
+        val i = rawIdx - f.firstBit
+        val cFlag = if (f.seenLevels && f.caughtFromLevel) levelAt(i) >= 2L else plainBit(caughtBits, i)
+        val sFlag = (if (f.seenLevels) levelAt(i) >= 1L else plainBit(seenBits, i)) || (f.seenOrCaught && cFlag)
         if (copies.isEmpty()) {
-            if (s) seen.add(n)
-            if (c) caught.add(n)
-        } else if (s && copies.all { bit(it, i) }) {
+            if (sFlag) seen.add(n)
+            if (cFlag) caught.add(n)
+        } else if (sFlag && copies.all { plainBit(it, i) }) {
             seen.add(n)
-            if (c) caught.add(n)
+            if (cFlag) caught.add(n)
         }
     }
-    val national = t.nationalMagicOff < 0 ||
-        (c.readCoreMemory(sb2 + t.sb2DexOff + t.nationalMagicOff, 1)[0].toInt() and 0xFF) == t.nationalMagic
-    return PokedexState(t, seen, caught, national)
+    val state = PokedexState(t, seen, caught, national)
+    synchronized(dexStateLock) {
+        dexCacheTables = t
+        dexCacheSeen = seenBits
+        dexCacheCaught = caughtBits
+        dexCacheCopies = copies
+        dexCacheNational = national
+        dexCacheState = state
+    }
+    return state
 }
 
 /** One dex page, straight from the ROM. */
@@ -1790,6 +1921,7 @@ object PokedexSource {
      */
     fun romChanged() {
         synchronized(lock) { cachedFor = null }
+        resetPokedexStateCache()
         DexDetails.romChanged()
         GuideRomSource.romChanged()
         EvolutionSource.romChanged()

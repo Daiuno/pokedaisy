@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.data
 
+import androidx.compose.runtime.Immutable
+
 /**
  * A Pokémon's IVs, EVs and nature - the summary's STATS page. Read from the
  * decrypted BoxPokemon (EVs substruct, Misc substruct's IV word), so only the
@@ -10,6 +12,7 @@ package com.pokedaisy.app.companion.data
  * computed stats (max HP first) - the game only recomputes them on a level-up
  * (or a Rare Candy / evolution), so EVs gained since then don't show there yet.
  */
+@Immutable
 data class MonStats(
     val ivs: List<Int>,
     val evs: List<Int>,

@@ -530,48 +530,46 @@ private class Gen3Substructs(
 )
 
 private fun decryptGen3Substructs(raw: ByteArray, off: Int, monomyth: Boolean = false): Gen3Substructs? {
+    val storedChecksum = u16(raw, off + 28)
+    if (storedChecksum == 0) return null
     val personality = u32(raw, off + 0)
     val otId = u32(raw, off + 4)
-    val storedChecksum = u16(raw, off + 28)
-    val key = if (monomyth) monomythKey(personality, otId) else personality xor otId
-
-    val block = ByteArray(48)
-    var sum = 0
-    for (i in 0 until 12) {
-        val w = (u32(raw, off + 0x20 + i * 4) xor key) and 0xFFFFFFFFL
-        block[i * 4] = (w and 0xFF).toByte()
-        block[i * 4 + 1] = ((w shr 8) and 0xFF).toByte()
-        block[i * 4 + 2] = ((w shr 16) and 0xFF).toByte()
-        block[i * 4 + 3] = ((w shr 24) and 0xFF).toByte()
-        sum = (sum + (w.toInt() and 0xFFFF) + ((w ushr 16).toInt() and 0xFFFF)) and 0xFFFF
-    }
-    if (sum != storedChecksum || storedChecksum == 0) return null
-
+    val key = (if (monomyth) monomythKey(personality, otId) else personality xor otId).toInt()
     val order = gen3SubstructOrder[(personality % 24).toInt()]
-    var growthOff = 0
-    var attacksOff = 0
-    var evsOff = 0
-    var miscOff = 0
+
+    var sum = 0
+    var g0 = 0; var g1 = 0; var g2 = 0
+    var a0 = 0; var a1 = 0; var a2 = 0
+    var e0 = 0; var e1 = 0
+    var m0 = 0; var m1 = 0
     for (slot in 0 until 4) {
+        val base = off + 0x20 + slot * 12
+        val w0 = s32le(raw, base) xor key
+        val w1 = s32le(raw, base + 4) xor key
+        val w2 = s32le(raw, base + 8) xor key
+        sum = (sum + (w0 and 0xFFFF) + (w0 ushr 16) +
+            (w1 and 0xFFFF) + (w1 ushr 16) +
+            (w2 and 0xFFFF) + (w2 ushr 16)) and 0xFFFF
         when (order[slot]) {
-            0 -> growthOff = slot * 12
-            1 -> attacksOff = slot * 12
-            2 -> evsOff = slot * 12
-            3 -> miscOff = slot * 12
+            0 -> { g0 = w0; g1 = w1; g2 = w2 }
+            1 -> { a0 = w0; a1 = w1; a2 = w2 }
+            2 -> { e0 = w0; e1 = w1 }
+            3 -> { m0 = w0; m1 = w1 }
         }
     }
+    if (sum != storedChecksum) return null
+
     // Growth: species u16, held item u16, experience u32.
-    val species = u16(block, growthOff)
-    val heldItem = u16(block, growthOff + 2)
-    val exp = u32(block, growthOff + 4)
-    val nicknameTail = ((exp ushr 21).toInt() and 0xFF) or
-        (((u16(block, growthOff + 10) ushr 6) and 0xFF) shl 8)
-    val moves = IntArray(NUM_MOVES) { u16(block, attacksOff + it * 2) }
-    val pp = IntArray(NUM_MOVES) { block[attacksOff + 8 + it].toInt() and 0xFF }
+    val species = g0 and 0xFFFF
+    val heldItem = g0 ushr 16
+    val exp = g1.toLong() and 0xFFFFFFFFL
+    val nicknameTail = ((g1 ushr 21) and 0xFF) or (((g2 ushr 22) and 0xFF) shl 8)
+    val moves = intArrayOf(a0 and 0xFFFF, a0 ushr 16, a1 and 0xFFFF, a1 ushr 16)
+    val pp = intArrayOf(a2 and 0xFF, (a2 ushr 8) and 0xFF, (a2 ushr 16) and 0xFF, a2 ushr 24)
     // EVs: HP, ATK, DEF, SPEED, SP.ATK, SP.DEF bytes. Misc: pokerus, met location, origin, then the IV word.
-    val evs = List(6) { block[evsOff + it].toInt() and 0xFF }
-    val ivWord = u32(block, miscOff + 4)
-    return Gen3Substructs(species, exp, moves, pp, evs, ivWord, heldItem, nicknameTail, block[miscOff].toInt() and 0xFF)
+    val evs = listOf(e0 and 0xFF, (e0 ushr 8) and 0xFF, (e0 ushr 16) and 0xFF, e0 ushr 24, e1 and 0xFF, (e1 ushr 8) and 0xFF)
+    val ivWord = m1.toLong() and 0xFFFFFFFFL
+    return Gen3Substructs(species, exp, moves, pp, evs, ivWord, heldItem, nicknameTail, m0 and 0xFF)
 }
 
 /**

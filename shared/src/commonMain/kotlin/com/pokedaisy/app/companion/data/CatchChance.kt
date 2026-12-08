@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.data
 
+import androidx.compose.runtime.Immutable
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlin.concurrent.Volatile
@@ -23,6 +24,7 @@ data class CatchSites(
 
 /** What a battle sample read for the throw: the battle's type, the foe battler (gBattleMons' target: the opponent on the
  * left) and the numbers the game reads beside it. */
+@Immutable
 data class CatchRead(
     val battleTypeFlags: Int,
     val refused: Int,
