@@ -206,7 +206,7 @@ class SusanooGameActivity : ComponentActivity() {
             runOnUiThread {
                 preloadFile = preload
                 if (!backedUp) showNotice(tr("COULDN'T BACK UP THE SAVES: the game stays closed"))
-                else startGame(root, core, ini, system, saves)
+                else startGame(root, corePath, ini, system, saves)
             }
         }
     }
@@ -215,7 +215,7 @@ class SusanooGameActivity : ComponentActivity() {
         notice = text
     }
 
-    private fun startGame(root: FrameLayout, core: File, ini: File, system: File, saves: File) {
+    private fun startGame(root: FrameLayout, corePath: String, ini: File, system: File, saves: File) {
         companion = PcCompanion(ini.parentFile ?: filesDir, filesDir)
         feed = SusanooFeed(SusanooChannelCalls.Native)
         val view = GLSurfaceView(this)
