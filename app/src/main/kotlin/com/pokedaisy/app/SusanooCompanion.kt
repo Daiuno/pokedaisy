@@ -52,6 +52,14 @@ object SusanooChannel {
 
     // submit results (SUSANOO_SUBMIT_ACCEPTED, SUSANOO_REFUSED_*): the ones the app's own logic names
     const val SUBMIT_ACCEPTED = 0
+    const val REFUSED_NO_SNAPSHOT = -20
+    const val REFUSED_STALE = -21
+    const val REFUSED_NO_BATTLE = -22
+    const val REFUSED_BATTLE_CHANGED = -23
+    const val REFUSED_MENU_CHANGED = -24
+    const val REFUSED_WRONG_MENU = -25
+    const val REFUSED_BAD_INDEX = -26
+    const val REFUSED_PROTOCOL = -27
     const val REFUSED_INCARNATION = -31
     const val REFUSED_BATTLER_CHANGED = -32
 }
@@ -183,8 +191,12 @@ class SusanooPanel {
     var context: PickContext? = null
         private set
 
+    /** Told of every presented snapshot, after [context] is set (the battle input delivers a move waiting for a fight menu). */
+    @Volatile var onPresented: ((SusanooHeader) -> Unit)? = null
+
     fun show(header: SusanooHeader) {
         context = PickContext.of(header)
+        onPresented?.invoke(header)
     }
 
     fun clear() {

@@ -200,6 +200,18 @@ Layers:
 - **Picks** (`SusanooBattleInput`): the `BattleInput` buttons become picks: ACTION (0..3), FIGHT (move 0..3), SWITCH (party
   slot from the personality), BACK. Nothing is sent without a battle in the shown snapshot. Accepted picks are busy for 600 ms,
   as the mkxp-z input is. The core's refusal codes are kept in `lastResult`; a refusal is not retried.
+- **A move tapped in the overlay's list is two picks.** The shared `BattleButtons` move list is the host's: a tap calls
+  `BattleInput.selectMove` while the GAME is still at its command menu (the list opened locally, no pick yet). The channel
+  accepts a `fight` pick only in the game's own fight menu, so `selectMove` at `MENU_COMMAND` sends `action 0` (FIGHT) on the
+  command menu's incarnation and remembers the move; when the feed presents the game's fight menu (a new incarnation, same
+  battle) `SusanooPanel.onPresented` hands it to `SusanooBattleInput.onPresented`, which sends the `fight` pick with THAT
+  context. A move that no fight menu answers within 5 s is dropped, and a fight menu of another battle is ignored. Before this,
+  a move went as one `fight` pick on the command menu's context, which the core refused (`-25`) with nothing logged, so the
+  list stayed open and no pick reached the game (the AVD's finding). At a `MENU_FIGHT` context `selectMove` sends the `fight`
+  pick at once (the game's own move menu).
+- **Diagnosable**: every submit is logged (`Log.i`, tag `pokedaisy/susanoo`) with its kind, index, battler, menu, battle,
+  token and the core's result, and every dropped call (no battle menu on screen, a menu that doesn't take it, the move
+  pending too long) with why. On the device this reads as `pick kind=1 index=1 … -> 0`.
 - **Screens** (`SusanooGameActivity`): a feed thread reads every 250 ms while the game is in front. The companion is the
   second screen's `CompanionScreen` or the one-screen `PcCompanionWindow` over the game; `FieldHud` shows over the picture
   while the player walks (`onField`), with the wild list (`hudWild`). Settings are `SusanooCapabilities.SETTINGS_ROWS`.
@@ -274,7 +286,9 @@ Open items on this side, in order:
   a deliberately swapped copy of the header is rejected.
 - JVM (`app/src/test/kotlin/com/pokedaisy/app/Susanoo*Test.kt`, `RetroPadKeysTest.kt`): refusal rules, save keys and legacy
   lookup, backups, migration seam, the process wait, the launch gate (including a 64-way race), key mapping, the channel's
-  decode, feed, presented-context pairing and picks (including FIGHT then a move, each naming its own menu incarnation), the
+  decode, feed, presented-context pairing and picks (including FIGHT then a move, each naming its own menu incarnation, and
+  the move at the command menu going as FIGHT + the move on the new incarnation against a fake channel that advances
+  incarnations like the fixture), the
   preload staging and gap, the quick-menu rule. 73 tests, run with kotlinc on this machine, not Gradle. The battle buttons'
   shared gate is `shared-ui`'s `BattleOverlayStateTest`; the lists' own opening is the shared composable's and needs a Compose
   test, not a JVM one.

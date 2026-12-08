@@ -199,6 +199,119 @@ class SusanooCompanionTest {
         )
     }
 
+    /**
+     * A channel that behaves like the game fixture: at the command menu an `action 0` (FIGHT) opens the fight menu with a NEW
+     * incarnation; a `fight i` is accepted only in the fight menu, on its current token; anything else is refused the way the
+     * core refuses it. This is what the shared BattleButtons' move list meets on the device.
+     */
+    private class FixtureChannel {
+        var token = 7L
+        var menu = SusanooChannel.MENU_COMMAND
+        val accepted = ArrayList<SusanooPick>()
+        val refused = ArrayList<SusanooPick>()
+
+        fun header() = SusanooHeader(seq = token, token = token, battleId = 77, battler = 0, hasBattle = true, menu = menu, len = 10)
+
+        fun submit(pick: SusanooPick): Int {
+            if (pick.battleId != 77L) return finish(pick, SusanooChannel.REFUSED_BATTLE_CHANGED)
+            if (pick.menu != menu) return finish(pick, SusanooChannel.REFUSED_MENU_CHANGED)
+            if (pick.token != token) return finish(pick, SusanooChannel.REFUSED_INCARNATION)
+            when (pick.kind) {
+                SusanooChannel.PICK_ACTION -> {
+                    if (menu != SusanooChannel.MENU_COMMAND) return finish(pick, SusanooChannel.REFUSED_WRONG_MENU)
+                    if (pick.index == 0) { // FIGHT: the game opens its fight window, a new menu incarnation
+                        menu = SusanooChannel.MENU_FIGHT
+                        token++
+                    }
+                }
+                SusanooChannel.PICK_FIGHT -> if (menu != SusanooChannel.MENU_FIGHT) return finish(pick, SusanooChannel.REFUSED_WRONG_MENU)
+                else -> return finish(pick, SusanooChannel.REFUSED_WRONG_MENU)
+            }
+            accepted += pick
+            return 0
+        }
+
+        private fun finish(pick: SusanooPick, code: Int): Int {
+            refused += pick
+            return code
+        }
+    }
+
+    @Test fun aMoveTappedInTheOverlaysListGoesAsFightThenTheMoveOnTheNewIncarnation() {
+        // The shared list's tap calls selectMove while the GAME is still at its command menu (BattleLists.kt): FIGHT first,
+        // then the move on the fight menu the game publishes.
+        val channel = FixtureChannel()
+        val panel = SusanooPanel()
+        val input = SusanooBattleInput(panel = { panel.context }, send = { channel.submit(it) }, now = { 1_000L }, log = {})
+        panel.onPresented = input::onPresented // as SusanooGameActivity wires it
+        panel.show(channel.header())
+        input.selectMove(1) // Grow Moss, at the command menu
+        assertEquals(1, channel.accepted.size) // only FIGHT has gone
+        assertEquals(SusanooPick(SusanooChannel.PICK_ACTION, 0, 0, SusanooChannel.MENU_COMMAND, 77, 7), channel.accepted[0])
+        assertEquals(SusanooChannel.MENU_FIGHT, channel.menu) // the fixture opened its fight menu (token 8)
+        // The next snapshot the feed presents is the fight menu: the waiting move goes, on ITS incarnation.
+        panel.show(channel.header())
+        assertEquals(2, channel.accepted.size)
+        assertEquals(SusanooPick(SusanooChannel.PICK_FIGHT, 1, 0, SusanooChannel.MENU_FIGHT, 77, 8), channel.accepted[1])
+        assertTrue(channel.refused.isEmpty()) // the one-pick version was refused, and left the list open
+    }
+
+    @Test fun theOldOnePickVersionWouldHaveBeenRefusedAtTheCommandMenu() {
+        // The regression this fixes: a fight pick sent on the command menu's context (what selectMove did before).
+        val channel = FixtureChannel()
+        val panel = SusanooPanel()
+        panel.show(channel.header())
+        val input = SusanooBattleInput(panel = { panel.context }, send = { channel.submit(it) }, now = { 0L }, log = {})
+        val ctx = panel.context!!
+        assertEquals(SusanooChannel.REFUSED_WRONG_MENU, channel.submit(SusanooPick.of(SusanooChannel.PICK_FIGHT, 1, ctx)))
+        assertEquals(0, channel.accepted.size)
+    }
+
+    @Test fun aMoveTappedInTheGamesOwnFightMenuGoesAtOnce() {
+        val channel = FixtureChannel().apply { menu = SusanooChannel.MENU_FIGHT; token = 8 }
+        val panel = SusanooPanel()
+        val input = SusanooBattleInput(panel = { panel.context }, send = { channel.submit(it) }, now = { 0L }, log = {})
+        panel.show(channel.header())
+        input.selectMove(2)
+        assertEquals(listOf(SusanooPick(SusanooChannel.PICK_FIGHT, 2, 0, SusanooChannel.MENU_FIGHT, 77, 8)), channel.accepted)
+    }
+
+    @Test fun aWaitingMoveIsDroppedWithoutItsFightMenu() {
+        val channel = FixtureChannel()
+        val panel = SusanooPanel()
+        val logs = ArrayList<String>()
+        var now = 0L
+        val input = SusanooBattleInput(panel = { panel.context }, send = { channel.submit(it) }, now = { now }, log = { logs += it })
+        panel.onPresented = input::onPresented
+        panel.show(channel.header())
+        input.selectMove(0)
+        now += SusanooBattleInput.PENDING_MS + 1
+        channel.menu = SusanooChannel.MENU_FIGHT
+        channel.token = 8
+        panel.show(channel.header()) // too late
+        assertEquals(1, channel.accepted.size) // FIGHT only; the move never went
+        assertTrue(logs.any { it.contains("no fight menu") })
+    }
+
+    @Test fun aWaitingMoveDoesNotGoIntoAnotherBattleAndNoDropIsSilent() {
+        val channel = FixtureChannel()
+        val panel = SusanooPanel()
+        val logs = ArrayList<String>()
+        val input = SusanooBattleInput(panel = { panel.context }, send = { channel.submit(it) }, now = { 0L }, log = { logs += it })
+        panel.onPresented = input::onPresented
+        panel.show(channel.header())
+        input.selectMove(3)
+        // another battle's fight menu is presented: the move must not go there
+        panel.show(SusanooHeader(9, 9, battleId = 99, battler = 0, hasBattle = true, menu = SusanooChannel.MENU_FIGHT, len = 10))
+        assertEquals(1, channel.accepted.size)
+        // a drop with no menu on screen is logged too
+        panel.clear()
+        input.selectMove(0)
+        assertTrue(logs.any { it.contains("no battle menu") })
+        // and every submit is logged with its code
+        assertTrue(logs.any { it.contains("pick kind=0 index=0") && it.contains("-> 0") })
+    }
+
     @Test fun anAcceptedPickIsBusyForAWhileARefusedOneIsNot() {
         val calls = FakeCalls()
         val panel = SusanooPanel()

@@ -135,6 +135,11 @@ class SusanooGameActivity : ComponentActivity() {
     private val panel = SusanooPanel()
     /** The companion's battle buttons: typed picks on the panel's context ([SusanooBattleInput]). */
     private val battleInput = SusanooBattleInput(panel = { panel.context }, send = { SusanooChannelCalls.Native.submit(it) })
+
+    init {
+        // A move tapped at the command menu waits for the game's fight menu: the panel tells it of every snapshot it presents.
+        panel.onPresented = battleInput::onPresented
+    }
     /** What the companion shows (LOADING until the game's first snapshot). */
     private var snapshot by mutableStateOf(SnapshotView(connected = true, game = GameKind.ESSENTIALS))
     /** The map's wild Pokémon, the HUD's WILD ([PcCompanion.hudWild]). */
