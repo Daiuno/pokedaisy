@@ -2949,11 +2949,18 @@ static int playerTileSpan(uint32_t s) {
     return n < 1 ? 16 : n > 64 ? 64 : n;
 }
 
+/** An object's reflection in water (field_effect_helpers.c's UpdateObjectReflectionSprite): a copy of the object's
+ * entry on its own tiles, a still one flipped upright (attr1 bit 13), a moving one on an affine matrix (attr0 bit 8), drawn
+ * below it at priority 3. The player's own entries are neither. */
+static inline bool oamReflection(uint16_t a0, uint16_t a1) { return (a0 & 0x100) || (a1 & 0x2000); }
+
 /** The player's sprite on screen: the shown OAM entries whose tiles are the player's ([base] and the [span] after it;
  * subsprites split it), their box, the last of them, its priority; [used] = which palette slots any shown entry has.
- * last -1 = not shown. */
+ * last -1 = not shown. Its reflection on still water shares those tiles: left out (it put the box's feet in the water
+ * and its priority behind the map - the follower drawn a tile low and hidden, Royal Sapphire's Sootopolis), unless
+ * nothing else is the player's (an affine player: then all of them, as before). */
 struct PlayerBox { int x0, y0, x1, y1, prio, last; bool used[16]; };
-static void playerBox(const uint16_t* oam, int base, int span, struct PlayerBox* b) {
+static void playerBoxOf(const uint16_t* oam, int base, int span, bool reflections, struct PlayerBox* b) {
     b->x0 = 999; b->y0 = 999; b->x1 = -999; b->y1 = -999; b->prio = 2; b->last = -1;
     memset(b->used, 0, sizeof(b->used));
     for (int k = 0; k < 128; k++) {
@@ -2963,6 +2970,7 @@ static void playerBox(const uint16_t* oam, int base, int span, struct PlayerBox*
         int t = a2 & 0x3FF, shape = a0 >> 14, size = a1 >> 14;
         if (shape > 2) continue;
         if (t < base || t >= base + span) continue;
+        if (!reflections && oamReflection(a0, a1)) continue;
         int x = a1 & 0x1FF, yy = a0 & 0xFF;
         if (x >= 256) x -= 512;
         if (yy >= 160) yy -= 256;
@@ -2973,6 +2981,10 @@ static void playerBox(const uint16_t* oam, int base, int span, struct PlayerBox*
         b->prio = (a2 >> 10) & 3;
         b->last = k;
     }
+}
+static void playerBox(const uint16_t* oam, int base, int span, struct PlayerBox* b) {
+    playerBoxOf(oam, base, span, false, b);
+    if (b->last < 0) playerBoxOf(oam, base, span, true, b);
 }
 
 /** Line 0: FREE FLIGHT's camera this frame (see flyOn): the averaged camera's offset, and the bird / shadow moved by it. */
@@ -3130,7 +3142,7 @@ static void followBegin(struct GBAVideoRenderer* r) {
     if (front) {
         for (int k = 0; k <= last && pfirst < 0; k++) {
             int t = oam[k * 4 + 2] & 0x3FF;
-            if (!oamHidden(oam[k * 4]) && t >= base && t < base + span) pfirst = k;
+            if (!oamHidden(oam[k * 4]) && !oamReflection(oam[k * 4], oam[k * 4 + 1]) && t >= base && t < base + span) pfirst = k;
         }
         for (int k = pfirst + 1; pfirst >= 0 && k < 128; k++) if (oamHidden(oam[k * 4])) { hole = k; break; }
         if (hole < 0) front = false;
@@ -3778,6 +3790,7 @@ static void rideBegin(struct GBAVideoRenderer* r) {
         uint16_t a0 = oam[e * 4], a2 = oam[e * 4 + 2];
         int t = a2 & 0x3FF;
         if (oamHidden(a0) || t < base || t >= base + span) continue;
+        if (oamReflection(a0, oam[e * 4 + 1]) && pb.last >= 0 && !oamReflection(oam[pb.last * 4], oam[pb.last * 4 + 1])) continue;   // its reflection stays
         rideBobbed[rideBobbedN] = e;
         rideBobSaved[rideBobbedN++] = a0;
         hookGba->video.oam.raw[e * 4] = (uint16_t) ((a0 & 0xFF00) | ((a0 - bob) & 0xFF));
