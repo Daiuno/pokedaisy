@@ -184,6 +184,13 @@ interface CloudApi {
     fun setGameGuide(gameKey: String, sheet: String, progress: Map<String, Any?>)
     /** [gameKey]'s NUZLOCKE run and SHINY HUNT log for the website ([CloudLogs]); with neither, the document goes. */
     fun setGameLogs(gameKey: String, nuzlocke: String?, hunts: String?)
+    /** The account may read card picture [sha256] (users/{uid}/look/{sha256}: [CloudLooks]). */
+    fun hasLook(sha256: String): Boolean
+    /** Sends a game's card picture (a PNG, CardWebLook) for the server to check and keep, as [uploadArt]. */
+    fun uploadLook(sha256: String, png: ByteArray)
+    /** Names [gameKey]'s card picture on the website: where each part is ([parts]: x, y, w, h), its badges (bit i = badge
+     * i + 1) and stars. Null [sheet]: the game has none (the document goes). */
+    fun setGameLook(gameKey: String, sheet: String?, parts: Map<String, List<Int>> = emptyMap(), badges: Int = 0, stars: Int = 0)
     /** The account may read cover [sha256] (it sent those bytes, from this device or another: users/{uid}/cover/{sha256}). */
     fun hasCover(sha256: String): Boolean
     /** Sends a game's cover ([CloudCovers]: PNG, JPEG or WebP as the app got it) for the server to check and keep. */
