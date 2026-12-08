@@ -496,7 +496,12 @@ private var bagValid = false
  * next throttled refresh. */
 fun resetNativeBagCache() {
     bagTick = 0; lastBag = emptyList(); bagValid = false
-    synchronized(pcBoxesLock) { lastStorageRaw = null; lastStorage = null }
+    synchronized(pcBoxesLock) {
+        lastStorageRaw = null
+        lastStorage = null
+        pcReadScratch = null
+    }
+    resetPokedexStateCache()
 }
 
 // struct PokemonSummaryScreenData (pokemon_summary_screen.c): monList / callback / markings / the 100-byte currentMon
@@ -941,14 +946,14 @@ internal val pcBoxesLock = SynchronizedObject()
 private var lastStorageRaw: ByteArray? = null
 private var lastStorage: PcBoxes? = null
 private var lastStorageArceus = false   // the boxes' stats depend on Hasep's ARCEUS FORMULAS too
+private var pcReadScratch: ByteArray? = null
+private val pcPtrScratch = ByteArray(4)
 
-private fun MemoryReader.readInto(at: Long, raw: ByteArray, off: Int, len: Int) {
-    var o = 0
-    while (o < len) {
-        val n = minOf(4096, len - o)
-        readCoreMemory(at + o, n).copyInto(raw, off + o)
-        o += n
+internal fun bytesEqual(a: ByteArray, b: ByteArray, len: Int): Boolean {
+    for (i in 0 until len) {
+        if (a[i] != b[i]) return false
     }
+    return true
 }
 
 /**
@@ -960,23 +965,41 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
     val layout = cfg.pcStorage
     val cfru = layout.cfru
     val rec = layout.recordSize
-    val at = if (layout.direct) cfg.pokemonStoragePtr else u32le(c.readCoreMemory(cfg.pokemonStoragePtr, 4), 0)
     val expansion = layout.expansionSpecies
     val ramEnd = if (expansion == null) 0x04000000L else 0x02040000L
-    if (at !in 0x02000000L until ramEnd - layout.size) return null
-    if (cfru != null && at != cfru.storage) return null
     // The struct, then (CFRU) its boxes kept elsewhere, one after another.
     val boxBytes = PC_BOX_SLOTS * rec
-    val raw = ByteArray(layout.size + (cfru?.extraBoxes?.size ?: 0) * boxBytes)
-    c.readInto(at, raw, 0, layout.size)
-    if (layout.magic != 0L && u32le(raw, 0) != layout.magic) return null
-    cfru?.extraBoxes?.forEachIndexed { i, a -> c.readInto(a, raw, layout.size + i * boxBytes, boxBytes) }
-    // With Hasep's ARCEUS FORMULAS on, the game's stats aren't the classic ones (hasepArceusStats).
-    val arceus = runningHasep?.let { hasepArceusFormulasOn(it, c::readCoreMemory) } == true
-    val statsFormula = if (arceus) ::hasepArceusStats else ::gen3Stats
-    synchronized(pcBoxesLock) {
-        if (raw.contentEquals(lastStorageRaw) && arceus == lastStorageArceus) lastStorage?.let { return it }
+    val extraBoxes = cfru?.extraBoxes
+    val totalLen = layout.size + (extraBoxes?.size ?: 0) * boxBytes
+    var arceus = false
+    val raw: ByteArray = synchronized(pcBoxesLock) {
+        val at = if (layout.direct) cfg.pokemonStoragePtr else {
+            if (!c.readInto(cfg.pokemonStoragePtr, pcPtrScratch, 0, 4)) return null
+            u32le(pcPtrScratch, 0)
+        }
+        if (at !in 0x02000000L until ramEnd - layout.size) return null
+        if (cfru != null && at != cfru.storage) return null
+        var scratch = pcReadScratch
+        if (scratch == null || scratch.size < totalLen) {
+            scratch = ByteArray(totalLen)
+            pcReadScratch = scratch
+        }
+        if (!c.readInto(at, scratch, 0, layout.size)) return null
+        if (layout.magic != 0L && u32le(scratch, 0) != layout.magic) return null
+        if (extraBoxes != null) {
+            for (i in extraBoxes.indices) {
+                if (!c.readInto(extraBoxes[i], scratch, layout.size + i * boxBytes, boxBytes)) return null
+            }
+        }
+        // With Hasep's ARCEUS FORMULAS on, the game's stats aren't the classic ones (hasepArceusStats).
+        arceus = runningHasep?.let { hasepArceusFormulasOn(it, c::readCoreMemory) } == true
+        val prev = lastStorageRaw
+        if (arceus == lastStorageArceus && prev != null && prev.size == totalLen && bytesEqual(scratch, prev, totalLen)) {
+            lastStorage?.let { return it }
+        }
+        scratch.copyOf(totalLen)
     }
+    val statsFormula = if (arceus) ::hasepArceusStats else ::gen3Stats
     val dex = cfg.pokedex
     val records = HashMap<Int, ByteArray?>()
     fun expansionRecord(species: Int): ByteArray? = expansion
