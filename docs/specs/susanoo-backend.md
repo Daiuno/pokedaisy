@@ -105,28 +105,80 @@ with the real core on a copy of a real save.
 on-screen controls send the same bits. The app's PC GAME BUTTONS mapping, QUICK MENU, ZOOM and COMPANION actions are not
 part of this backend yet.
 
-## Seams for the companion (assigned separately; nothing here is built)
+## The companion channel (PokeDaisy side)
 
-No companion, HUD, extractor, schema or battle code is touched. Where it plugs in later:
+Status: the host and the Kotlin side are written and tested without a device; the core's channel is not built, the preload
+opt-in is not wired, and the PokeDaisy preload patch is not applied. Nothing here is end-to-end yet.
 
-1. **Data source.** The mkxp-z backend reads a JSON mailbox from the game's heap (`PcCore.pcMailbox`, `PcCompanion`). The
-   Susanoo core has no such channel: the companion needs an agreed way to get the game's party, bag and map. A capability
-   or poll call on `SusanooCore` (not added yet) is the place; the core would expose it through the same environment or a
-   core-specific symbol that the host would then resolve as optional.
-2. **Second screen / window.** `SusanooGameActivity` has only the game and touch controls. `showSecondScreen` and
-   `PcCompanionWindow` in `PcGameActivity` are the pattern.
-3. **Save states** (QUICK MENU SAVE / LOAD, resume). `SusanooCore` has no state calls; `serialize_size` returns 0 on purpose.
-4. **Migration** (above) and the backups' restore: no UI.
-5. **Library entry.** `LibraryActivity.playPc` picks the backend; the PC games' cards and marker files are the same as
+The companion reads what the game's preload publishes (the same JSON the mkxp-z mailbox carries, parsed by the shared
+`PcCompanion`) and sends its picks back as typed values. Only the transport changes; the extractor, the parser, the model,
+`CompanionScreen`, `PcCompanionWindow`, `FieldHud` and the battle screens are the shared ones.
+
+Layers:
+
+- **Native** (`pk_susanoo.c`, `pk_susanoo_jni.c`): after the core loads, the host resolves its optional
+  `susanoo_companion_protocol`, `_read` and `_submit` (all three or none). Calls take a read lock that closing the core takes
+  for writing, so no call reaches an unloaded core. Layouts in `pk_susanoo.h` are the host's copy of the expected ABI:
+  snapshot `{seq, token, battle_id, battler, has_battle, menu, len}`, pick `{kind, index, battler, menu, battle_id, token}`.
+- **Feed** (`SusanooFeed`): one read per poll, newer than the last sequence kept; the JSON and its header come from the same
+  read. A too-small buffer is grown once to the size asked for (at most 256 KiB, the core's bound).
+- **Panel** (`SusanooPanel`): the header of the snapshot the screen presents, set on the UI thread together with the
+  snapshot's view. A pick is built from that context, never from the newest read, so it names what the player saw.
+- **Picks** (`SusanooBattleInput`): the `BattleInput` buttons become picks: ACTION (0..3), FIGHT (move 0..3), SWITCH (party
+  slot from the personality), BACK. Nothing is sent without a battle in the shown snapshot. Accepted picks are busy for 600 ms,
+  as the mkxp-z input is. The core's refusal codes are kept in `lastResult`; a refusal is not retried.
+- **Screens** (`SusanooGameActivity`): a feed thread reads every 250 ms while the game is in front. The companion is the
+  second screen's `CompanionScreen` or the one-screen `PcCompanionWindow` over the game; `FieldHud` shows over the picture
+  while the player walks (`onField`), with the wild list (`hudWild`). Settings are `SusanooCapabilities.SETTINGS_ROWS`.
+
+Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offered is not in the UI):
+
+| Feature | Here | Why not / what it needs |
+|---|---|---|
+| Party, bag, map, guide, wild, summaries | yes, from the snapshot | needs the channel's snapshot (the preload) |
+| Battle picks (fight, switch, bag action, back) | yes, typed | needs the channel and the core's `_submit` |
+| HUD over the game, touch controls | yes | none |
+| SETTINGS rows: theme, dark mode, tabs, HUD, touch, hints, battle style, click, language, help | yes | none |
+| PC GAME BUTTONS (keys for mkxp-z's keyboard) | no | the RetroPad goes to the core as it is |
+| SAVE / LOAD STATE, resume | no | the core's serializer is size zero: a missing engine capability |
+| FF (speed-up), ZOOM | no | no speed or zoom control in the core's host |
+| EXPAND (the wide picture) | no | a preload's job in the mkxp-z host; not in the core |
+| RESTART GAME | no | needs a new process started from outside the one that ends |
+| QUICK MENU | no | depends on the states, FF and ZOOM above |
+
+Open items on this side, in order:
+
+1. **The core's final header.** The companion worktree's committed header (afce1e4) has a different read signature and a
+   `susanoo_companion_context` call; the layouts here are the expected ones. Check `pk_susanoo.h` field by field against the
+   core's header and the refusal codes, then add a compile-time check.
+2. **The preload opt-in.** The core needs a setter, called by the host before `retro_load_game`, that takes the app's own
+   preload text (from `assets/pc_preload/`, never a game path, never an eval). Not named yet; `SusanooCore` calls nothing.
+3. **The preload patch.** `tests/companion/pokedaisy/pokedaisy-channel.patch` (Susanoo's repo) passes its own check on a copy of
+   the current `linux/pc_games/pokedaisy_companion.rb` (channel mode and legacy mode, legacy byte-identical). It is not applied
+   to PokeDaisy: wait for its final format. Open question: whether the Susanoo path gets a channel-mode file by a build step
+   or the shared file takes the patch (legacy stays identical either way).
+4. **A real run.** Nothing has run against a real core or a device. The lead coordinates the emulator.
+5. **Shared glue.** `PcGameActivity` and `SusanooGameActivity` repeat the companion's glue (back handling, the settings
+   object, the HUD and window wiring). Extracting it is a refactor of the legacy activity and is left for later.
+
+## Seams still open
+
+1. **Save states** (QUICK MENU SAVE / LOAD, resume): `SusanooCore` has no state calls; `serialize_size` returns 0 on purpose.
+2. **Migration** (above) and the backups' restore: no UI.
+3. **Library entry.** `LibraryActivity.playPc` picks the backend; the PC games' cards and marker files are the same as
    before (`PcLibrary`, unchanged).
 
 ## Evidence and tests
 
 - Host (desktop C, this repo): `native-capture/susanoo_host/run.sh` builds `pk_susanoo.c` and `fake_core.c` variants and
-  runs 22 checks in separate processes (symbols, API version, folders, XRGB8888 / HW refusal, pad mask, pitch, dupes,
-  audio, SHUTDOWN, single use, save folder, game folder untouched, no serializer call, unload before deinit).
+  runs 26 checks in separate processes (symbols, API version, folders, XRGB8888 / HW refusal, pad mask, pitch, dupes,
+  audio, SHUTDOWN, single use, save folder, game folder untouched, no serializer call, unload before deinit; and the
+  companion pass-through and pick checks, against a fake core that implements the EXPECTED ABI as a test double).
 - JVM (`app/src/test/kotlin/com/pokedaisy/app/Susanoo*Test.kt`, `RetroPadKeysTest.kt`): refusal rules, save keys, backups,
-  migration seam, the process wait, key mapping.
+  migration seam, the process wait, key mapping, the channel's decode, feed, presented-context pairing and picks (35 tests
+  across these files, run with kotlinc on this machine, not Gradle).
+- The companion recipe (Susanoo's `tests/companion/pokedaisy/run.sh`) run on a temporary copy of the current PokeDaisy
+  preload, with the recipe applied to the copy only: channel mode and legacy mode pass (legacy mailbox byte-identical).
 - Cross-compile: NDK clang (API 28, arm64-v8a and x86_64) for `pk_susanoo.c`, `pk_susanoo_jni.c` and `pk_pc.c` with
   `-Wall -Wextra -Werror`.
 
@@ -135,8 +187,8 @@ No companion, HUD, extractor, schema or battle code is touched. Where it plugs i
 - The core: nothing to test against yet. Every check above uses a fake core. The first real core run needs a built
   `libsusanoo_libretro.so` from the Susanoo project and a device (the emulator only with the owner's say-so).
 - `SusanooGameActivity` and the Gradle packaging have not been compiled by Gradle here: no Android SDK platform 34, no NDK
-  28.2.13676358, no submodules in this checkout.
-- Translations for the five new strings are drafts (CI checks that all eight languages exist; a native speaker should
+  28.2.13676358, no submodules in this checkout. The activity had a syntax-level pass only.
+- Translations for the six new strings are drafts (CI checks that all eight languages exist; a native speaker should
   review them).
 - No settings row or manual page: the backend is chosen by the build, not by the player. The manual and the NEW tags wait
   for the PC games flag to go.

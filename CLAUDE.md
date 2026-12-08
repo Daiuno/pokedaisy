@@ -347,7 +347,9 @@ speed-up; `pcGameMask`, the companion preload's `hook_speedup` for Infinite Fusi
 (`libsusanoo_libretro.so`, built by the Susanoo project), in their own `:susanoo` process (`SusanooGameActivity`, `SusanooProcess`: one game per
 process, the Ruby VM is single use). Only in a build with `-Ppokedaisy.susanooCore=<dir>` (a folder outside the repo with `<abi>/libsusanoo_libretro.so` for arm64-v8a /
 x86_64 and `LICENSE`): API 28+ and 64-bit only (`SusanooBackend.refusal`); otherwise the library plays on the mkxp-z core as before (the fallback, unchanged).
-Saves in `pc/susanoo/saves/<title>` (never the mkxp-z save folders), no save states yet, the companion not yet. `pk_susanoo.c` (the host, no JNI) is tested with
+Saves in `pc/susanoo/saves/<title>` (never the mkxp-z save folders), no save states yet. The companion reads the game's preload
+through the core's channel (`SusanooFeed`, `SusanooPanel`, `SusanooBattleInput`; the same `PcCompanion` parser and screens) when the core has it
+(`susanoo_companion_*`); the channel's core side and the preload's patch are not in yet (docs/specs/susanoo-backend.md). `pk_susanoo.c` (the host, no JNI) is tested with
 `native-capture/susanoo_host/run.sh`. Its FEATURE flag is off in every default build; no submodule, no gitlink.
 
 ## Switch homebrew (`switch/`, a preview from the next first beta; docs/plans/switch-port.md)
