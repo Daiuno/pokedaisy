@@ -456,10 +456,31 @@ class SusanooGameActivity : ComponentActivity() {
     /** A short line on the screen, as the other games' notices are (the game's own picture, not a dialog). */
     private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
-    /** ZOOM applies on the field only: menus, the companion's window, a HUD panel and the QUICK MENU get the whole picture. */
+    /** The ZOOM level the core was last told (so it's told only on a change, and a log line says why). */
+    private var zoomApplied = 0
+
+    /**
+     * ZOOM applies on the field only: menus, the companion's window, a HUD panel and the QUICK MENU get the whole picture (as
+     * the PC games do). Logged whenever the level the core holds changes, with the flags that decided it, so a device run
+     * says why R3 did or didn't change the picture.
+     */
     private fun applyZoom() {
-        if (started) SusanooCore.zoom(if (onField && !windowOpen && !hudPanelOpen && !quickMenu.open) zoomLevel else 0)
+        if (!started) return
+        val onTheField = onField && !windowOpen && !hudPanelOpen && !quickMenu.open
+        val level = if (onTheField) zoomLevel else 0
+        if (zoomAppliedSet && level == zoomApplied) return
+        SusanooCore.zoom(level)
+        zoomApplied = level
+        zoomAppliedSet = true
+        Log.i(
+            TAG,
+            "zoom: level $zoomLevel applied as $level (onField=$onField window=$windowOpen panel=$hudPanelOpen " +
+                "quickMenu=${quickMenu.open})",
+        )
     }
+
+    /** [applyZoom] has told the core once (the level's first value matters even when it is 0). */
+    private var zoomAppliedSet = false
 
     private fun showSecondScreen() {
         if (presentation != null) return
@@ -494,10 +515,16 @@ class SusanooGameActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (quickMenu.open && !windowOpen) {
-            // The QUICK MENU is up: its keys are its own, BACK closes it, and the game waits.
+            // The QUICK MENU is up: its keys are its own, and BACK or its own button (L3) closes it, as on every other screen;
+            // the game waits meanwhile.
             if (event.action == KeyEvent.ACTION_DOWN) {
-                if (event.keyCode == KeyEvent.KEYCODE_BACK) quickMenu.close()
-                else menuKeyFor(event.keyCode)?.let { quickMenu.key(it) }
+                when {
+                    event.keyCode == KeyEvent.KEYCODE_BACK || RetroPadKeys.bitFor(event.keyCode) == PcCore.L3 -> {
+                        quickMenu.close()
+                        applyZoom()
+                    }
+                    else -> menuKeyFor(event.keyCode)?.let { quickMenu.key(it) }
+                }
             }
             return true
         }
@@ -506,6 +533,7 @@ class SusanooGameActivity : ComponentActivity() {
         ) {
             // R3 steps ZOOM (off, then the next whole-number scales), as the PC games' R3 does: on the field only ([applyZoom]).
             zoomLevel = (zoomLevel + 1) % 3
+            Log.i(TAG, "zoom: R3 -> level $zoomLevel")
             applyZoom()
             return true
         }

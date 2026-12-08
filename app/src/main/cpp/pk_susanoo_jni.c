@@ -151,7 +151,10 @@ static void draw(int viewW, int viewH) {
             lastPic[2] = viewW;
             lastPic[3] = viewH;
             int exact = zoomScale == (int) zoomScale;
-            glBlitFramebuffer(c.sx, c.sy, c.sx + c.sw, c.sy + c.sh, c.dx, c.dy + c.dh, c.dx + c.dw, c.dy,
+            // The crop's rows are counted from the picture's bottom (pk_pc_zoom_crop), the texture's row 0 holds the picture's
+            // top row: the band is taken from the mirrored side, then flipped onto the view as the normal path is.
+            int sy = (int) srcH - (c.sy + c.sh);
+            glBlitFramebuffer(c.sx, sy, c.sx + c.sw, sy + c.sh, c.dx, c.dy + c.dh, c.dx + c.dw, c.dy,
                               GL_COLOR_BUFFER_BIT, exact ? GL_NEAREST : GL_LINEAR);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
             if (scissor) glEnable(GL_SCISSOR_TEST);
