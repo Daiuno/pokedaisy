@@ -166,6 +166,39 @@ segment directly under `pc/saves/mkxp-z/Saves` (no separator, `.`, `..`, padding
 mkxp-z saves (Essentials writes RGSS Marshal files, the same format) is unverified; turn it on only after that is checked
 with the real core on a copy of a real save.
 
+## Saves (the game's own saves, and SAVES)
+
+The save feature of a Susanoo game is the game's own saves, kept on the host (`SusanooGameSaves`, `SusanooSavesHost`):
+
+- **The list.** SAVES shows the game's save files as they are now (`pc/susanoo/saves/s-<key>/`, recursive, newest first, with
+  their times) and its backups (`pc/susanoo/backups/s-<key>/<stamp>/`, each one restorable whole). It is in the running game's
+  SETTINGS (the HOME page's line above CLOSE GAME) and in the library's PC game menu (where the Susanoo backend can run the
+  game). The picker is the shared option list; the confirmation is the shared LOAD SAVE dialog, which says the current saves
+  are kept in the backups folder.
+- **LOAD = restore, then start.** The current saves are backed up first, under the start's own stamp scheme (nothing is copied
+  when they already match the newest backup). Then the chosen save file (one file) or backup (all its files) is copied in,
+  through temporaries moved into place together. A name outside the save folder, a link out of it, or a failed backup refuses
+  the restore, and the game doesn't start. Nothing is written into a game's folder; the source is only read.
+- **How it starts.** From the running game: the game closes, `SusanooRelaunchActivity` (in the main process) waits for the old
+  process to end, restores (through `SusanooProcess.launch`'s `prepare` step, once the old process is gone), and starts the
+  game in a new process, which loads the save through its own Continue. From the library: the same launch, without the close.
+- **Listing the current save** and restoring it is a restart with the saves as they are (the backup of them is a no-op).
+
+## SAVE NOW
+
+The player asks the game to save through its own routine. Host: `SusanooCore.companionRequest(SAVE)` (the core's
+`susanoo_companion_request`, status 0 accepted, -40 busy, -42 no game), then the answer polled from a thread of its own
+(`susanoo_companion_request_result`: pending 1, answered 0 with the code, -41 unknown), every 100 ms, and told as SAVED (0),
+NOT NOW (-1, -4 expired, or no answer within 5 s), CAN'T SAVE FROM HERE (-2 unsupported, or no game) or SAVE FAILED (-3). The
+feature is hidden where the core doesn't export the two symbols (resolved on their own, not with the channel's three).
+
+Preload (`linux/pc_games/pokedaisy_companion.rb`, channel mode only): each tick, `SusanooCompanionChannel.take_request(frame)` (if
+the channel answers to it) returns the next request, `{ id:, request: }` or nil. A SAVE is answered at once with
+`SusanooCompanionChannel.answer_request(id, code)` (if it answers to it): 0 when the game saved (`Game.save` in Essentials v20
+and up, `pbSave` before it, true = saved), -3 when it said no or raised, -2 when this game has no save routine, -1 when the player
+isn't on the field (nothing is held). **The Ruby names are assumed** (`take_request`'s return shape and `answer_request`): the
+core agent must confirm them; until then SAVE NOW can't complete on a device (it reports NOT NOW after 5 s).
+
 ## Input
 
 `RetroPadKeys.bitFor` maps keys and controller buttons to RetroPad bits (the numbers are PcCore's = libretro's). The
@@ -238,19 +271,19 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | PC GAME BUTTONS (keys for mkxp-z's keyboard) | no, by design | the core maps the RetroPad to RGSS itself: a key remap here would be a second, conflicting mapping. The pads' buttons and the touch controls are the input |
 | TURBO A (QUICK MENU) | yes, host-side | A held on the pad every frame, as PokeDaisy's latch |
 | Field actions (HEAL, PC, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD) | not offered | they need a typed pick kind in the channel (`SusanooFieldActions`, answering -51 until the ABI lands) |
-| SAVE / LOAD STATE (QUICK MENU) | only where the core has states: offered when `retro_serialize_size` > 0 | the host's side is built (`SusanooStates`, `pc/susanoo/states/`, the saves' fingerprint); the current core answers 0 |
+| Emulator save states (SAVE / LOAD STATE) | no, by design | RGSS games are too fragile for emulator states, and the core has none (its serializer size is 0). The game's own saves are the save feature: SAVES (below) and SAVE NOW |
+| SAVES: the game's save files and backups, restore and restart | yes: a list in the game's SETTINGS (HOME, running game) and the library's PC game menu | the game's own save folder (`pc/susanoo/saves/s-<key>/`) and its backups; see "Saves" |
+| SAVE NOW (the game saves through its own routine) | yes, where the core exports the game requests; hidden otherwise | the core's `susanoo_companion_request` / `_request_result`, and the preload's taker (see "SAVE NOW") |
 | Resume on pause | no | never taken on the host's own initiative; the mkxp-z backend's resume stays its own |
 | FF (speed-up) | yes: host-side, a QUICK MENU toggle | the host runs four frames a refresh; the sound is dropped meanwhile |
 | ZOOM | yes: host-side, R3, on the field only | the zoom from `pk_pc_fit.h`, the companion's `onField` decides the field; every change is logged with the flags that decided it |
 | EXPAND (the wide picture) | no | a preload's job in the mkxp-z host; not in the core |
 | RESTART GAME | yes: a new process | `SusanooRelaunchActivity`, once the old process is gone |
-| QUICK MENU (the shared menu, on L3; BACK or L3 closes it) | yes: COMPANION (one screen), FF, TURBO, and SAVE / LOAD STATE where the core has states | the field and other engine actions need the channel's new pick kind; the menu isn't disabled because some are absent |
+| QUICK MENU (the shared menu, on L3; BACK or L3 closes it) | yes: COMPANION (one screen), FF, TURBO | the field and other engine actions need the channel's new pick kind; the menu isn't disabled because some are absent. There is no plain SAVE tile: SAVE NOW is in SETTINGS |
 
 Exact additional APIs needed for the tiles that are not offered (nothing here is guessed):
 
-- **SAVE STATE / LOAD STATE, resume**: the core must serialize (`retro_serialize_size` > 0, `retro_serialize`,
-  `retro_unserialize`); the host then stores states under `pc/susanoo/states/` with a fingerprint of the save folder, as the
-  mkxp-z host does. Today `susanoo_serialize_size` is 0 on purpose.
+- **Emulator save states**: none, by design (not an open item): the core's serializer is size 0 and the host never calls it.
 - **TURBO**: a host-side pad pulse (no engine function). Not built.
 - **PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD**: game actions. They need a field-action pick in the channel
   (a new kind, the protocol bumped) that the preload carries out in each engine. Not in the final ABI.
@@ -274,8 +307,7 @@ Open items on this side, in order:
 
 ## Seams still open
 
-1. **Save states** (QUICK MENU SAVE / LOAD, resume): `SusanooCore` has no state calls; `serialize_size` returns 0 on purpose.
-2. **Migration** (above) and the backups' restore: no UI.
+1. **Migration** (above): not called; the backups' restore is the SAVES list now (below).
 3. **Library entry.** `LibraryActivity.playPc` picks the backend; the PC games' cards and marker files are the same as
    before (`PcLibrary`, unchanged).
 
@@ -294,7 +326,8 @@ Open items on this side, in order:
   decode, feed, presented-context pairing and picks (including FIGHT then a move, each naming its own menu incarnation, and
   the move at the command menu going as FIGHT + the move on the new incarnation against a fake channel that advances
   incarnations like the fixture), the
-  preload staging and gap, the quick-menu rule. 73 tests, run with kotlinc on this machine, not Gradle. The battle buttons'
+  preload staging and gap, the quick-menu rule, SAVES (listing, restore, refusals, the game folder untouched) and SAVE
+  NOW's answers. 100 tests, run with kotlinc on this machine, not Gradle. The battle buttons'
   shared gate is `shared-ui`'s `BattleOverlayStateTest`; the lists' own opening is the shared composable's and needs a Compose
   test, not a JVM one.
 - The companion recipe (Susanoo's `tests/companion/pokedaisy/run.sh` at ae934bc) passes on the unpatched preload, and the
@@ -308,11 +341,14 @@ Open items on this side, in order:
   `susanoo_libretro_set_preload`) is in Susanoo's `libretro` branch (its HEAD); the real artifact and the lead's emulator run
   are the lead's. Nothing here has run the real core.
 - RESTART and the gate have not been run on a device: the restart path needs the real process lifecycle.
+- SAVES' restore and SAVE NOW have not been run on a device or against a real core. The request symbols and the preload taker's
+  Ruby names (`take_request`, `answer_request`) must be confirmed by the core agent; SAVE NOW's Ruby taker was checked with stubs
+  only, in a temporary file.
 - FF, ZOOM and the quick menu's FF tile are not checked on a device or emulator: the drawing and the sound are not in the
   harness. Their maths is.
 - `SusanooGameActivity` and the Gradle packaging have not been compiled by Gradle here: no Android SDK platform 34, no NDK
   28.2.13676358, no submodules in this checkout. The activity had a syntax-level pass only.
-- Translations for the new strings are drafts (CI checks that all eight languages exist; a native speaker should
-  review them).
+- Translations for the new strings are drafts, the SAVES / SAVE NOW ones included (CI checks that all eight languages exist; a
+  native speaker should review them).
 - No settings row or manual page: the backend is chosen by the build, not by the player. The manual and the NEW tags wait
   for the PC games flag to go.
