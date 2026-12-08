@@ -153,7 +153,22 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | FF (speed-up), ZOOM | no | no speed or zoom control in the core's host |
 | EXPAND (the wide picture) | no | a preload's job in the mkxp-z host; not in the core |
 | RESTART GAME | no | needs a new process started from outside the one that ends |
-| QUICK MENU | no | depends on the states, FF and ZOOM above |
+| QUICK MENU (the shared menu, on L3) | yes, partly: the COMPANION tile on one screen | every other tile needs an engine action (below); the menu is not disabled because some are absent |
+
+Exact additional APIs needed for the tiles that are not offered (nothing here is guessed):
+
+- **SAVE STATE / LOAD STATE, resume**: the core must serialize (`retro_serialize_size` > 0, `retro_serialize`,
+  `retro_unserialize`); the host then stores states under `pc/susanoo/states/` with a fingerprint of the save folder, as the
+  mkxp-z host does. Today `susanoo_serialize_size` is 0 on purpose.
+- **FF and ZOOM**: host-side only, no engine function needed (frame pacing; the crop in `pk_pc_fit.h`, field-only via the
+  companion's `onField`). Not built: they would be new host code, outside this stage.
+- **TURBO**: a host-side pad pulse (no engine function). Not built.
+- **PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD**: game actions. They need a field-action pick in the channel
+  (a new kind, the protocol bumped) that the preload carries out in each engine. Not in the final ABI.
+- **TOUCH SCREEN, SOFT RESET**: DS and GBA only; not applicable to PC games. `retro_reset` is a hard reset, not the game's
+  soft reset, so it is not offered as SOFT RESET.
+- **RESTART GAME**: a process handoff from outside the ending process (the library relaunches after the old process is
+  gone). Not built.
 
 Open items on this side, in order:
 

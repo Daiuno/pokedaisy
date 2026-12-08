@@ -34,6 +34,7 @@ import com.pokedaisy.app.companion.PrefsCompanionSettings
 import com.pokedaisy.app.companion.SharedSetting
 import com.pokedaisy.app.companion.StoredCompanionSettings
 import com.pokedaisy.app.companion.FieldHudStyle
+import com.pokedaisy.app.companion.QuickAction
 import com.pokedaisy.app.companion.TouchButton
 import com.pokedaisy.app.companion.data.CoreKey
 import com.pokedaisy.app.companion.data.GameKind
@@ -50,6 +51,9 @@ import com.pokedaisy.app.companion.ui.MenuKey
 import com.pokedaisy.app.companion.ui.OptionColors
 import com.pokedaisy.app.companion.ui.OptionTitleWindow
 import com.pokedaisy.app.companion.ui.OwnItemNames
+import com.pokedaisy.app.companion.ui.QuickActions
+import com.pokedaisy.app.companion.ui.QuickMenu
+import com.pokedaisy.app.companion.ui.QuickMenuState
 import com.pokedaisy.app.companion.ui.TouchControls
 import com.pokedaisy.app.companion.ui.TouchInput
 import com.pokedaisy.app.companion.ui.rememberGbaTextMetrics
@@ -135,6 +139,15 @@ class SusanooGameActivity : ComponentActivity() {
     private val companionKeys = CompanionKeys()
     /** The stick's directions the window last had, so a push is one step. */
     private var stickKeys = 0
+    // ---- the QUICK MENU: the tiles this backend runs (SusanooQuickMenu); L3 opens it on the pad ----
+    private val quickMenu = QuickMenuState().also { q -> q.onRun = { action -> runQuick(action) } }
+    private val quickActions = object : QuickActions {
+        override fun offered(action: QuickAction) = SusanooQuickMenu.offered(action, oneScreen = !secondScreen)
+        override fun run(action: QuickAction) = runQuick(action)
+    }
+    /** The tiles the player chose to show (QUICK MENU in SETTINGS); the menu draws the ones this backend offers. */
+    private var quickShown by mutableStateOf<Set<QuickAction>>(emptySet())
+
     /** A HUD panel (BAG, MAP, WILD, a summary) is open: BACK closes it first, the game's buttons wait. */
     private var hudPanelOpen by mutableStateOf(false)
     private val hudBack = CompanionBack()
@@ -327,6 +340,7 @@ class SusanooGameActivity : ComponentActivity() {
         stickMask = 0
         touchMask = 0
         SusanooCore.input(0)
+        quickMenu.close(instant = true)
         audio?.pause()
         gl?.onPause()
         presentation?.dismiss()
@@ -353,6 +367,14 @@ class SusanooGameActivity : ComponentActivity() {
         if (hudOn != p.fieldHud) hudOn = p.fieldHud
         p.fieldHudStyle.let { if (it != hudStyle) hudStyle = it }
         p.touchControlsStyle.let { if (it != touchStyle) touchStyle = it }
+        quickMenu.ring = p.quickMenuStyle == com.pokedaisy.app.companion.QuickMenuStyle.RING
+        quickMenu.labels = p.quickMenuLabels
+        p.quickMenuActions.let { if (it != quickShown) quickShown = it }
+    }
+
+    /** A QUICK MENU tile in this backend: COMPANION opens the window; the rest aren't offered ([SusanooQuickMenu]). */
+    private fun runQuick(action: QuickAction) {
+        if (SusanooQuickMenu.offered(action, oneScreen = !secondScreen) && action == QuickAction.COMPANION) openWindow()
     }
 
     private fun showSecondScreen() {
@@ -385,6 +407,24 @@ class SusanooGameActivity : ComponentActivity() {
     // ---- input -------------------------------------------------------------------------------------------------
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (quickMenu.open && !windowOpen) {
+            // The QUICK MENU is up: its keys are its own, BACK closes it, and the game waits.
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK) quickMenu.close()
+                else menuKeyFor(event.keyCode)?.let { quickMenu.key(it) }
+            }
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && RetroPadKeys.bitFor(event.keyCode) == PcCore.L3 &&
+            started && !windowOpen && !hudPanelOpen && SusanooQuickMenu.tiles(quickShown, oneScreen = !secondScreen).isNotEmpty()
+        ) {
+            // L3 (the pad's stick click) opens the QUICK MENU: the one trigger this backend has; PC GAME BUTTONS' mapping is mkxp-z's.
+            keyMask = 0
+            stickMask = 0
+            sendInput()
+            quickMenu.trigger(true)
+            return true
+        }
         if (hudPanelOpen && !windowOpen && (event.keyCode == KeyEvent.KEYCODE_BACK || RetroPadKeys.bitFor(event.keyCode) == PcCore.B)) {
             // A HUD panel over the game: BACK (or B) closes it, nothing else.
             if (event.action == KeyEvent.ACTION_UP) hudBack.back()
@@ -569,6 +609,7 @@ class SusanooGameActivity : ComponentActivity() {
         androidx.compose.runtime.CompositionLocalProvider(
             com.pokedaisy.app.companion.ui.LocalCompanionBack provides hudBack,
         ) {
+            QuickMenu(quickMenu, snapshot, quickActions, quickShown, hudStyle.look)
             FieldHud(
                 snapshot, shown, hudStyle,
                 frame = picture,
