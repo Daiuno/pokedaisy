@@ -7,6 +7,7 @@
 #include "pk_susanoo.h"
 
 #include <dlfcn.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,6 +48,13 @@ static volatile uint32_t padMask;
 static uint32_t *frame;      // the last picture, w * h XRGB8888 pixels
 static unsigned frameW, frameH, frameCap;
 static uint32_t serial;
+
+// The companion channel's optional entry points (pk_susanoo.h), from the core's library; null when it has none.
+static uint32_t (*companionProtocolFn)(void);
+static int32_t (*companionReadFn)(uint64_t, uint8_t *, size_t, SusanooCompanionSnapshot *);
+static int32_t (*companionSubmitFn)(const SusanooCompanionPick *);
+// Companion calls (any thread) hold the read side; closing the core takes the write side, so no call reaches a closed core.
+static pthread_rwlock_t companionLock = PTHREAD_RWLOCK_INITIALIZER;
 
 static int16_t audioRing[AUDIO_CAP];
 static size_t audioHead, audioLen;
@@ -233,6 +241,17 @@ bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir
     core.get_system_info(&info);
     say(0, "core %s %s", info.library_name ? info.library_name : "?", info.library_version ? info.library_version : "?");
 
+    pthread_rwlock_wrlock(&companionLock);
+    companionProtocolFn = (uint32_t (*)(void)) dlsym(lib, "susanoo_companion_protocol");
+    companionReadFn = (int32_t (*)(uint64_t, uint8_t *, size_t, SusanooCompanionSnapshot *)) dlsym(lib, "susanoo_companion_read");
+    companionSubmitFn = (int32_t (*)(const SusanooCompanionPick *)) dlsym(lib, "susanoo_companion_submit");
+    if (!companionProtocolFn || !companionReadFn || !companionSubmitFn) { // all three, or none
+        companionProtocolFn = NULL;
+        companionReadFn = NULL;
+        companionSubmitFn = NULL;
+    }
+    pthread_rwlock_unlock(&companionLock);
+
     core.set_env(environment);
     core.set_video(video);
     core.set_audio(audioOne);
@@ -296,10 +315,39 @@ size_t susanoo_audio_read(int16_t *dst, size_t samples) {
 size_t susanoo_serialize_size(void) { return 0; }
 
 void susanoo_close(void) {
+    pthread_rwlock_wrlock(&companionLock);
+    companionProtocolFn = NULL;
+    companionReadFn = NULL;
+    companionSubmitFn = NULL;
+    pthread_rwlock_unlock(&companionLock);
     teardown();
     audioHead = audioLen = 0;
     serial = 0;
     frameW = frameH = 0;
     quit = false;
     padMask = 0;
+}
+
+uint32_t susanoo_companion_protocol(void) {
+    uint32_t p = 0;
+    pthread_rwlock_rdlock(&companionLock);
+    if (companionProtocolFn) p = companionProtocolFn();
+    pthread_rwlock_unlock(&companionLock);
+    return p;
+}
+
+int32_t susanoo_companion_read(uint64_t after, uint8_t *buf, size_t cap, SusanooCompanionSnapshot *out) {
+    int32_t r = SUSANOO_READ_NO_COMPANION;
+    pthread_rwlock_rdlock(&companionLock);
+    if (companionReadFn && out) r = companionReadFn(after, buf, cap, out);
+    pthread_rwlock_unlock(&companionLock);
+    return r;
+}
+
+int32_t susanoo_companion_submit(const SusanooCompanionPick *pick) {
+    int32_t r = SUSANOO_READ_NO_COMPANION;
+    pthread_rwlock_rdlock(&companionLock);
+    if (companionSubmitFn && pick) r = companionSubmitFn(pick);
+    pthread_rwlock_unlock(&companionLock);
+    return r;
 }

@@ -261,3 +261,54 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_stop(JNIEnv *env, jcla
     atomic_store(&padBits, 0);
     lastPic[0] = lastPic[1] = lastPic[2] = lastPic[3] = 0;
 }
+
+/** The core's companion protocol (1), or 0 when the core has no companion channel (or no game is open). */
+JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_companionProtocol(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    return (jint) susanoo_companion_protocol();
+}
+
+/**
+ * Reads the newest snapshot newer than [afterSeq] into [buf] (its JSON) with its header, atomically (the core's read).
+ * Returns { status, seq, token, battleId, battler, hasBattle, menu, len } as longs (SUSANOO_READ_* status); null if the
+ * array can't be made. Any thread while a game is open.
+ */
+JNIEXPORT jlongArray JNICALL Java_com_pokedaisy_app_SusanooCore_companionRead(JNIEnv *env, jclass cls, jlong afterSeq,
+                                                                             jbyteArray buf) {
+    (void) cls;
+    jlong out[8] = {SUSANOO_READ_NO_COMPANION, 0, 0, 0, -1, 0, 0, 0};
+    SusanooCompanionSnapshot snap;
+    memset(&snap, 0, sizeof snap);
+    jsize cap = buf ? (*env)->GetArrayLength(env, buf) : 0;
+    jbyte *data = cap > 0 ? (*env)->GetByteArrayElements(env, buf, NULL) : NULL;
+    int32_t status = susanoo_companion_read((uint64_t) afterSeq, (uint8_t *) data, (size_t) cap, &snap);
+    if (data) (*env)->ReleaseByteArrayElements(env, buf, data, 0);
+    out[0] = status;
+    out[1] = (jlong) snap.seq;
+    out[2] = (jlong) snap.token;
+    out[3] = (jlong) snap.battle_id;
+    out[4] = snap.battler;
+    out[5] = snap.has_battle ? 1 : 0;
+    out[6] = (jlong) snap.menu;
+    out[7] = (jlong) snap.len;
+    jlongArray arr = (*env)->NewLongArray(env, 8);
+    if (arr) (*env)->SetLongArrayRegion(env, arr, 0, 8, out);
+    return arr;
+}
+
+/** Submits a pick (the snapshot's own kind, index, battler, menu, battle id and token). The core's result. */
+JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_companionSubmit(JNIEnv *env, jclass cls, jint kind, jint index,
+                                                                         jint battler, jint menu, jlong battleId, jlong token) {
+    (void) env;
+    (void) cls;
+    SusanooCompanionPick pick;
+    memset(&pick, 0, sizeof pick);
+    pick.kind = (uint32_t) kind;
+    pick.index = index;
+    pick.battler = battler;
+    pick.menu = (uint32_t) menu;
+    pick.battle_id = battleId;
+    pick.token = (uint64_t) token;
+    return (jint) susanoo_companion_submit(&pick);
+}

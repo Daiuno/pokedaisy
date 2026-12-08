@@ -99,6 +99,57 @@ int main(int argc, char **argv) {
         CHECK(susanoo_open(core, ini, sys, sav));
         CHECK(susanoo_run(0));
         susanoo_close();
+    } else if (!strcmp(scenario, "companion_protocol")) {
+        CHECK(susanoo_companion_protocol() == 0); // no game open: no channel
+        CHECK(susanoo_open(core, ini, sys, sav));
+        CHECK(susanoo_companion_protocol() == 1);
+        for (int i = 0; i < 16; i++) CHECK(susanoo_run(0));
+        susanoo_close();
+        CHECK(susanoo_companion_protocol() == 0); // closed: nothing
+    } else if (!strcmp(scenario, "companion_read")) {
+        CHECK(susanoo_open(core, ini, sys, sav));
+        SusanooCompanionSnapshot snap;
+        uint8_t buf[1024];
+        CHECK(susanoo_companion_read(0, buf, sizeof buf, &snap) == SUSANOO_READ_NONE); // no frame yet
+        for (int i = 0; i < 16; i++) CHECK(susanoo_run(0)); // snapshot 1 at frame 15
+        CHECK(susanoo_companion_read(0, buf, 4, &snap) == SUSANOO_READ_TOO_SMALL);
+        CHECK(snap.len > 4); // the size needed is reported, nothing copied
+        CHECK(susanoo_companion_read(0, buf, sizeof buf, &snap) == SUSANOO_READ_COPIED);
+        CHECK(snap.seq == 1 && snap.token == 7 && snap.battle_id == 77);
+        CHECK(snap.has_battle == 1 && snap.menu == SUSANOO_MENU_COMMAND && snap.battler == 0);
+        CHECK(snap.len > 0 && memcmp(buf, "{\"v\":9", 6) == 0);
+        CHECK(susanoo_companion_read(1, buf, sizeof buf, &snap) == SUSANOO_READ_UNCHANGED);
+        for (int i = 0; i < 15; i++) CHECK(susanoo_run(0)); // snapshot 2 at frame 30
+        CHECK(susanoo_companion_read(1, buf, sizeof buf, &snap) == SUSANOO_READ_COPIED && snap.seq == 2);
+        susanoo_close();
+    } else if (!strcmp(scenario, "companion_submit")) {
+        CHECK(susanoo_open(core, ini, sys, sav));
+        for (int i = 0; i < 16; i++) CHECK(susanoo_run(0));
+        SusanooCompanionPick pick = {SUSANOO_PICK_ACTION, 2, 0, SUSANOO_MENU_COMMAND, 77, 7};
+        CHECK(susanoo_companion_submit(&pick) == 0);          /* the presented context: accepted */
+        pick.battle_id = 99;
+        CHECK(susanoo_companion_submit(&pick) == -23);        /* another battle: refused */
+        pick.battle_id = 77;
+        pick.menu = SUSANOO_MENU_FIGHT;
+        CHECK(susanoo_companion_submit(&pick) == -24);        /* the menu moved on */
+        pick.menu = SUSANOO_MENU_COMMAND;
+        pick.token = 8;
+        CHECK(susanoo_companion_submit(&pick) == -28);        /* another run's token */
+        pick.token = 7;
+        pick.index = 9;
+        CHECK(susanoo_companion_submit(&pick) == -26);        /* index out of range */
+        SusanooCompanionPick fight = {SUSANOO_PICK_FIGHT, 1, 0, SUSANOO_MENU_COMMAND, 77, 7};
+        CHECK(susanoo_companion_submit(&fight) == -25);       /* a move from the command menu */
+        susanoo_close();
+    } else if (!strcmp(scenario, "companion_absent")) {
+        CHECK(susanoo_open(core, ini, sys, sav));
+        CHECK(susanoo_companion_protocol() == 0);
+        SusanooCompanionSnapshot snap;
+        uint8_t buf[16];
+        CHECK(susanoo_companion_read(0, buf, sizeof buf, &snap) == SUSANOO_READ_NO_COMPANION);
+        SusanooCompanionPick pick = {SUSANOO_PICK_ACTION, 0, 0, SUSANOO_MENU_COMMAND, 1, 1};
+        CHECK(susanoo_companion_submit(&pick) == SUSANOO_READ_NO_COMPANION);
+        susanoo_close();
     } else {
         fprintf(stderr, "unknown scenario %s\n", scenario);
         return 2;

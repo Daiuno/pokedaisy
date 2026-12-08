@@ -27,6 +27,7 @@ build_core quit -DFAKE_QUIT_AFTER=2
 build_core dupe -DFAKE_DUPE
 build_core save -DFAKE_WRITE_SAVE
 build_core rgb565 -DFAKE_PIXEL_FORMAT=RETRO_PIXEL_FORMAT_RGB565
+build_core companion -DFAKE_COMPANION
 "$cc" "${cflags[@]}" -o "$work/test_host" "$here/test_host.c" "$root/app/src/main/cpp/pk_susanoo.c" -ldl
 
 # A game folder with its Game.ini, a system and a save folder, all in the temp dir.
@@ -72,6 +73,13 @@ grep -qx "pf=0" "$work/pixel_format.log" && ok "pixel_format: a 16-bit picture i
 run run_one save
 [ -f "$sav/Save1.rxdata" ] && ok "save: the core's save went to the save folder" || bad "save: no save in the save folder"
 [ "$before" = "$(cd "$game" && find . -type f | sort)" ] && ok "save: nothing written into the game folder" || bad "save: game folder written"
+
+# The companion channel, through the host's pass-through (the fake core's ABI is a test double, see fake_core.c).
+run companion_protocol companion
+run companion_read companion
+run companion_submit companion
+build_core nochannel
+run companion_absent nochannel
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

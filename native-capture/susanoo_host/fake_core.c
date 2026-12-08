@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "libretro.h"
+#include "pk_susanoo.h"
 
 #ifndef FAKE_PIXEL_FORMAT
 #define FAKE_PIXEL_FORMAT RETRO_PIXEL_FORMAT_XRGB8888
@@ -25,6 +26,9 @@ static retro_input_state_t input_state;
 static unsigned frames;
 static unsigned lastMask = 0xFFFFFFFFu;
 static char buf[PITCH * H];
+#ifdef FAKE_COMPANION
+static void fakePublish(void);
+#endif
 static FILE *log_;
 
 static void note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -134,6 +138,9 @@ void retro_run(void) {
 #ifdef FAKE_QUIT_AFTER
     if (frames == FAKE_QUIT_AFTER) env(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
 #endif
+#ifdef FAKE_COMPANION
+    if (frames % 15 == 0) fakePublish();
+#endif
 }
 
 void retro_get_system_av_info(struct retro_system_av_info *info) {
@@ -156,3 +163,56 @@ void *retro_get_memory_data(unsigned id) { (void) id; return NULL; }
 size_t retro_get_memory_size(unsigned id) { (void) id; return 0; }
 void retro_cheat_reset(void) {}
 void retro_cheat_set(unsigned index, bool enabled, const char *code) { (void) index; (void) enabled; (void) code; }
+
+/*
+ * TEST DOUBLE for the companion channel (the expected ABI: susanoo_companion_protocol / _read / _submit, with the field
+ * names of pk_susanoo.h). It stands in for the Susanoo core's channel only to exercise the host's plumbing and the
+ * pick checks; it is not the core's implementation. One battle (id 77, token 7) whose command menu is open.
+ */
+#ifdef FAKE_COMPANION
+#include <stdint.h>
+#define FAKE_TOKEN 7u
+#define FAKE_BATTLE 77
+static uint64_t snapSeq;
+static char snapJson[512];
+static size_t snapLen;
+static uint32_t snapMenu = SUSANOO_MENU_COMMAND;
+
+static void fakePublish(void) {
+    snapSeq++;
+    snapLen = (size_t) snprintf(snapJson, sizeof snapJson,
+                                "{\"v\":9,\"frame\":%u,\"battle\":{\"menu\":\"command\",\"menuBattler\":0}}", frames);
+}
+
+uint32_t susanoo_companion_protocol(void) { return 1; }
+
+int32_t susanoo_companion_read(uint64_t after, uint8_t *buf, size_t cap, SusanooCompanionSnapshot *out) {
+    if (snapSeq == 0) return SUSANOO_READ_NONE;
+    if (snapSeq <= after) return SUSANOO_READ_UNCHANGED;
+    out->seq = snapSeq;
+    out->token = FAKE_TOKEN;
+    out->battle_id = FAKE_BATTLE;
+    out->battler = 0;
+    out->has_battle = 1;
+    out->menu = snapMenu;
+    out->len = snapLen;
+    if (cap < snapLen) return SUSANOO_READ_TOO_SMALL;
+    memcpy(buf, snapJson, snapLen);
+    return SUSANOO_READ_COPIED;
+}
+
+int32_t susanoo_companion_submit(const SusanooCompanionPick *pick) {
+    if (snapSeq == 0) return -20;
+    if (pick->token != FAKE_TOKEN) return -28;            /* another run's pick */
+    if (pick->battle_id != FAKE_BATTLE) return -23;       /* battle changed */
+    if (pick->menu != snapMenu) return -24;               /* menu changed */
+    int allowed = (pick->kind == SUSANOO_PICK_ACTION || pick->kind == SUSANOO_PICK_SWITCH) ? snapMenu == SUSANOO_MENU_COMMAND
+                  : snapMenu == SUSANOO_MENU_FIGHT;
+    if (!allowed) return -25;
+    if (pick->kind == SUSANOO_PICK_ACTION && (pick->index < 0 || pick->index > 3)) return -26;
+    if (pick->kind == SUSANOO_PICK_FIGHT && (pick->index < 0 || pick->index > 3)) return -26;
+    if (pick->kind == SUSANOO_PICK_SWITCH && (pick->index < 0 || pick->index > 5)) return -26;
+    note("pick kind=%u index=%d battler=%d battle=%lld", pick->kind, pick->index, pick->battler, (long long) pick->battle_id);
+    return 0;
+}
+#endif
