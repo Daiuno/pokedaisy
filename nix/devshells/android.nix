@@ -112,24 +112,28 @@
         fi
       '';
 
+      # `nix develop` runs from the /nix/store copy of the flake, so the devshell's own PRJ_ROOT
+      # can be read-only: the project root is the nearest directory (from $PWD up) that holds
+      # settings.gradle.kts, which is the checkout the user ran `nix develop` in.
+      rootResolve = ''
+        if [ -z "''${POKEDAISY_ROOT:-}" ]; then
+          dir="$PWD"
+          while [ "$dir" != "/" ]; do
+            if [ -f "$dir/settings.gradle.kts" ]; then
+              POKEDAISY_ROOT="$dir"
+              break
+            fi
+            dir="$(dirname "$dir")"
+          done
+          export POKEDAISY_ROOT="''${POKEDAISY_ROOT:-$PWD}"
+        fi
+      '';
+
       androidStartup = ''
         if [ -z "''${POKEDAISY_DEVSHELL_INITIALIZED:-}" ]; then
           POKEDAISY_DEVSHELL_INITIALIZED=1
 
-          # `nix develop` runs from the /nix/store copy of the flake, so the devshell's own PRJ_ROOT
-          # can be read-only: the project root is the nearest directory (from $PWD up) that holds
-          # settings.gradle.kts, which is the checkout the user ran `nix develop` in.
-          if [ -z "''${POKEDAISY_ROOT:-}" ]; then
-            dir="$PWD"
-            while [ "$dir" != "/" ]; do
-              if [ -f "$dir/settings.gradle.kts" ]; then
-                POKEDAISY_ROOT="$dir"
-                break
-              fi
-              dir="$(dirname "$dir")"
-            done
-            export POKEDAISY_ROOT="''${POKEDAISY_ROOT:-$PWD}"
-          fi
+          ${rootResolve}
 
           ${submoduleCheck}
 
@@ -191,7 +195,16 @@
       '';
 
       androidDev = {
-        inherit androidPackages androidEnv androidCommands androidStartup motd;
+        inherit
+          androidPackages
+          androidEnv
+          androidCommands
+          androidStartup
+          rootResolve
+          sdkInfo
+          gradleNixProps
+          motd
+          ;
       };
     in
     {
