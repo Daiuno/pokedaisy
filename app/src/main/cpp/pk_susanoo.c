@@ -202,18 +202,32 @@ static void teardown(void) {
 }
 
 static int preloadStatus = SUSANOO_PRELOAD_NOT_REQUESTED;
+static int dataDirStatus = SUSANOO_DATA_DIR_NOT_REQUESTED;
+/* The core's extension version, read once per load: -2 not asked yet, -1 no extension. */
+static int extVersion = -2;
 
 int susanoo_preload_status(void) { return preloadStatus; }
+
+int susanoo_data_dir_status(void) { return dataDirStatus; }
+
+/* susanoo_libretro_api_version() of the loaded core: 1 for the extension, -1 when it has none. */
+static int extensionVersion(void) {
+    if (extVersion == -2) {
+        uint32_t (*version)(void) = (uint32_t (*)(void)) dlsym(lib, "susanoo_libretro_api_version");
+        extVersion = version ? (int) version() : -1;
+    }
+    return extVersion;
+}
 
 /*
  * The preload hand-over (pk_susanoo.h): only through the core's own extension, and only before retro_load_game. A missing or
  * unknown extension never fails the open; it is reported by the status.
  */
 static void handPreload(const char *path) {
-    uint32_t (*version)(void) = (uint32_t (*)(void)) dlsym(lib, "susanoo_libretro_api_version");
     void (*setPreload)(const char *) = (void (*)(const char *)) dlsym(lib, "susanoo_libretro_set_preload");
+    int version = extensionVersion();
     if (!path) {
-        if (version && setPreload && version() == 1) setPreload(NULL); // clear: only a core that speaks the extension
+        if (version == 1 && setPreload) setPreload(NULL); // clear: only a core that speaks the extension
         preloadStatus = SUSANOO_PRELOAD_NOT_REQUESTED;
         return;
     }
@@ -222,12 +236,12 @@ static void handPreload(const char *path) {
         preloadStatus = SUSANOO_PRELOAD_PATH_TOO_LONG;
         return;
     }
-    if (!version || !setPreload) {
+    if (version < 0 || !setPreload) {
         say(1, "preload: this core exports no preload setter: the game runs without its companion");
         preloadStatus = SUSANOO_PRELOAD_NO_SETTER;
         return;
     }
-    if (version() != 1) {
+    if (version != 1) {
         say(1, "preload: the core speaks another preload extension version: the game runs without its companion");
         preloadStatus = SUSANOO_PRELOAD_BAD_VERSION;
         return;
@@ -237,8 +251,40 @@ static void handPreload(const char *path) {
     say(0, "preload: handed to the core before the game loads");
 }
 
-bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir, const char *sav, const char *preloadPath) {
+/*
+ * The engine's data directory (pk_susanoo.h): the app's own folder, so what the engine writes (its path cache, its data)
+ * never lands in a game's. Optional, like the preload: without the setter the game still opens and plays, and the notice says
+ * the engine may write elsewhere.
+ */
+static void handDataDir(const char *path) {
+    void (*setDataDir)(const char *) = (void (*)(const char *)) dlsym(lib, "susanoo_libretro_set_data_dir");
+    int version = extensionVersion();
+    if (!path) return; // nothing named: the core's own choice stands
+    if (strlen(path) >= SUSANOO_PRELOAD_PATH_MAX) {
+        say(1, "data dir: the path is too long: the engine's files go where it decides (not into the game's folder, if it can)");
+        dataDirStatus = SUSANOO_DATA_DIR_PATH_TOO_LONG;
+        return;
+    }
+    if (version < 0 || !setDataDir) {
+        say(1, "data dir: this core exports no data directory setter: its files may be written under the game's folder");
+        dataDirStatus = SUSANOO_DATA_DIR_NO_SETTER;
+        return;
+    }
+    if (version != 1) {
+        say(1, "data dir: the core speaks another extension version: its files go where it decides");
+        dataDirStatus = SUSANOO_DATA_DIR_BAD_VERSION;
+        return;
+    }
+    setDataDir(path);
+    dataDirStatus = SUSANOO_DATA_DIR_HANDED;
+    say(0, "data dir: %s, handed to the core before the game loads", path);
+}
+
+bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir, const char *sav, const char *preloadPath,
+                  const char *dataDir) {
     preloadStatus = SUSANOO_PRELOAD_NOT_REQUESTED;
+    dataDirStatus = SUSANOO_DATA_DIR_NOT_REQUESTED;
+    extVersion = -2;
     if (used) {
         say(2, "a game already ran in this process: the Ruby VM is single use, the process must end first");
         return false;
@@ -300,6 +346,7 @@ bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir
     loaded = true;
 
     handPreload(preloadPath);
+    handDataDir(dataDir);
 
     struct retro_game_info game = {gamePath, NULL, 0, NULL};
     if (!core.load(&game)) {

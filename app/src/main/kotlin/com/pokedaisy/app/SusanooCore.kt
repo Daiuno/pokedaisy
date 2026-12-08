@@ -13,12 +13,17 @@ object SusanooCore {
     /**
      * Loads the core at [core] and the game at [game] (its Game.ini), with the system and save folders. [preload] is the
      * app-owned preload's file (SusanooPreload.stage), or null: handed to the core's preload setter before the game loads,
-     * when the core has one ([preloadStatus] says what happened). False if the game doesn't open.
+     * when the core has one ([preloadStatus] says what happened). [dataDir] is the engine's data root (the app's filesDir), so
+     * nothing it writes lands in a game's folder ([dataDirStatus]); null leaves the core its own choice. False if the game
+     * doesn't open.
      */
-    @JvmStatic external fun open(core: String, game: String, system: String, save: String, preload: String?): Boolean
+    @JvmStatic external fun open(core: String, game: String, system: String, save: String, preload: String?, dataDir: String?): Boolean
 
     /** The preload hand-over's status of the last [open] (SUSANOO_PRELOAD_*). */
     @JvmStatic external fun preloadStatus(): Int
+
+    /** The engine data directory hand-over's status of the last [open] (SUSANOO_DATA_DIR_*). */
+    @JvmStatic external fun dataDirStatus(): Int
 
     /** The frames due by the clock, then the picture into a [viewW] x [viewH] framebuffer; -1 once the game has closed. */
     @JvmStatic external fun frame(viewW: Int, viewH: Int): Int

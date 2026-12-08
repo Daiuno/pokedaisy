@@ -21,7 +21,7 @@ void susanoo_set_log(susanoo_log_fn fn);
  * load the game, or this process already had its game. Pixels: XRGB8888 only, no hardware rendering.
  */
 bool susanoo_open(const char *corePath, const char *gamePath, const char *systemDir, const char *saveDir,
-                  const char *preloadPath);
+                  const char *preloadPath, const char *dataDir);
 
 /*
  * The preload hand-over (docs/specs/susanoo-backend.md, "The preload"). The core may export two optional entry points,
@@ -37,6 +37,19 @@ bool susanoo_open(const char *corePath, const char *gamePath, const char *system
 #define SUSANOO_PRELOAD_PATH_TOO_LONG 4  /* the path is over SUSANOO_PRELOAD_PATH_MAX: not handed, game only */
 #define SUSANOO_PRELOAD_PATH_MAX 1024
 int susanoo_preload_status(void);
+
+/*
+ * The engine's data directory (docs/specs/susanoo-backend.md, "The engine's data directory"). The core may export
+ * susanoo_libretro_set_data_dir(path) beside susanoo_libretro_api_version(); the host resolves it the same optional way and
+ * calls it before retro_load_game with an app-owned folder (the app's filesDir), so nothing the engine writes (its path cache,
+ * its data) lands in a game's folder. Its status, set by the last susanoo_open:
+ */
+#define SUSANOO_DATA_DIR_NOT_REQUESTED 0 /* no folder named */
+#define SUSANOO_DATA_DIR_HANDED 1        /* the core took it, before the game loaded */
+#define SUSANOO_DATA_DIR_NO_SETTER 2     /* the core exports no data directory setter: its files go where it decides */
+#define SUSANOO_DATA_DIR_BAD_VERSION 3   /* the core's extension version is not 1 */
+#define SUSANOO_DATA_DIR_PATH_TOO_LONG 4 /* the path is over SUSANOO_PRELOAD_PATH_MAX: not handed */
+int susanoo_data_dir_status(void);
 
 /** True while a game is loaded and the core hasn't asked to close. */
 bool susanoo_running(void);

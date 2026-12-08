@@ -229,4 +229,7 @@ int32_t susanoo_companion_submit(const SusanooCompanionPick *pick) {
 #endif
 uint32_t susanoo_libretro_api_version(void) { return FAKE_LIBRETRO_API; }
 void susanoo_libretro_set_preload(const char *path) { note("preload %s", path ? path : "(none)"); }
+#ifndef FAKE_NO_DATA_DIR
+void susanoo_libretro_set_data_dir(const char *path) { note("data_dir %s", path ? path : "(none)"); }
+#endif
 #endif

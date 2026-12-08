@@ -30,6 +30,7 @@ build_core rgb565 -DFAKE_PIXEL_FORMAT=RETRO_PIXEL_FORMAT_RGB565
 build_core companion -DFAKE_COMPANION
 build_core ext -DFAKE_LIBRETRO_EXT
 build_core ext_api2 -DFAKE_LIBRETRO_EXT -DFAKE_LIBRETRO_API=2
+build_core ext_nodata -DFAKE_LIBRETRO_EXT -DFAKE_NO_DATA_DIR
 "$cc" "${cflags[@]}" -o "$work/test_host" "$here/test_host.c" "$root/app/src/main/cpp/pk_susanoo.c" -ldl
 
 # A game folder with its Game.ini, a system and a save folder, all in the temp dir.
@@ -82,6 +83,21 @@ run companion_read companion
 run companion_submit companion
 build_core nochannel
 run companion_absent nochannel
+
+# The engine's data directory: handed before the load, and the game opening whatever the core supports.
+run data_handed ext
+grep -qx "data_dir /data/user/0/com.pokedaisy.app/files" "$work/data_handed.log" && ok "data_handed: the folder reached the core" || bad "data_handed: no folder in the core"
+d=$(grep -n "^data_dir " "$work/data_handed.log" | cut -d: -f1); l=$(grep -n "^load path=" "$work/data_handed.log" | cut -d: -f1)
+[ -n "$d" ] && [ -n "$l" ] && [ "$d" -lt "$l" ] && ok "data_handed: before retro_load_game" || bad "data_handed: order"
+run data_none ext
+grep -q "^data_dir " "$work/data_none.log" && bad "data_none: a folder was handed" || ok "data_none: nothing handed"
+run data_no_setter ext_nodata
+grep -q "^data_dir " "$work/data_no_setter.log" && bad "data_no_setter: a setter was called" || ok "data_no_setter: nothing handed, the game opens"
+grep -q "data dir: this core exports no data directory setter" "$work/data_no_setter.out" && ok "data_no_setter: the notice is logged" || bad "data_no_setter: no notice logged"
+run data_bad_version ext_api2
+grep -q "^data_dir " "$work/data_bad_version.log" && bad "data_bad_version: handed to a core of another version" || ok "data_bad_version: not handed"
+run data_too_long ext
+grep -q "^data_dir " "$work/data_too_long.log" && bad "data_too_long: a long path was handed" || ok "data_too_long: not handed"
 
 # The pure pacing and zoom maths (no core).
 run pace_and_zoom good

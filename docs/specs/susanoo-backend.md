@@ -121,13 +121,31 @@ when only it has the entry, and the APK-internal path when copying fails.
   written to a temporary file and moved over the old copy in one step; it is refused unless it is a channel preload, not empty,
   and at most 256 KiB. Nothing outside that folder is written, and a game's folder is never named to the core.
 - **Hand-over.** `susanoo_open` resolves the core's optional `susanoo_libretro_api_version` and
-  `susanoo_libretro_set_preload` after loading it. With version 1 and a setter, the staged path is handed over before
+  `susanoo_libretro_set_preload` after loading it (`susanoo_libretro_set_data_dir` the same way, see "The engine's data
+  directory"). With version 1 and a setter, the staged path is handed over before
   `retro_load_game` (`pk_susanoo.c`'s `handPreload`). The path is bounded (1 KiB). The core copies it and reads the file at load.
 - **Game only.** When the hand-over doesn't happen, the game still opens and plays, with no companion, and the status says why
   (`susanoo_preload_status`: not requested, handed, no setter, bad version, path too long). The activity logs the gap
   (`SusanooPreload.gap`) and says it: the preload isn't in the build, the core has no companion, or the core has no channel.
 - A hand-over with a file the core can't read is the core's warning: the game still runs without its companion, and the host
   reports the hand-over as done (the core doesn't say whether the file was read).
+
+## The engine's data directory
+
+On the libretro path nothing told the engine where its data root was, so it wrote into the game's folder: a real device
+showed `<game>/susanoo/cache/paths/<hash>.paths` (its path cache). The core offers an optional
+`susanoo_libretro_set_data_dir(const char *path)` beside `susanoo_libretro_api_version()`, and the host resolves and calls it
+exactly like the preload's setter (`pk_susanoo.c`'s `handDataDir`), before `retro_load_game`:
+
+- **The folder is the app's own `filesDir`** (`context.filesDir.absolutePath`, internal storage). The save folder the core is
+  given is its sibling tree: `pc/susanoo/saves/<key>`, the system folder `pc/susanoo/system`, and the app's copy of the core
+  `filesDir/pc/susanoo/<abi>/`. Nothing named here is a game's folder, and the game's folder stays read-only to the engine.
+- **Optional, with a notice.** A core without the setter still loads the game and plays; the host logs a one-line notice
+  ("this core exports no data directory setter: its files may be written under the game's folder") and the activity logs the
+  status, so the case is visible in logcat (`pokedaisy/susanoo`). The statuses are `SUSANOO_DATA_DIR_*` (`susanoo_data_dir_status`):
+  not requested, handed, no setter, other extension version, path too long.
+- **Nothing else changes**: the same extension version gate (1) as the preload, the same bounded path (1 KiB), the same
+  optional `dlsym`; a core without any of the extension's symbols plays exactly as before.
 
 ## Saves
 

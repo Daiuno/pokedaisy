@@ -234,7 +234,13 @@ class SusanooGameActivity : ComponentActivity() {
                     return
                 }
                 val preload = preloadFile
-                val ok = SusanooCore.open(corePath, ini.path, system.path, saves.path, preload?.path)
+                // The engine's data root: the app's own filesDir, so nothing it writes (its path cache) lands in the game's
+                // folder. Handed before the game loads, when the core has the setter (SusanooCore.dataDirStatus says).
+                val ok = SusanooCore.open(corePath, ini.path, system.path, saves.path, preload?.path, filesDir.absolutePath)
+                val dataDir = SusanooCore.dataDirStatus()
+                if (ok && dataDir != SusanooChannel.DATA_DIR_HANDED && dataDir != SusanooChannel.DATA_DIR_NOT_REQUESTED) {
+                    Log.w(TAG, "data dir: status $dataDir: the engine's files may land outside ${filesDir.absolutePath}")
+                }
                 started = ok
                 // What keeps the companion from running (null when it can): logged and said, and the game goes on without it.
                 val gap = if (ok) SusanooPreload.gap(SusanooCore.preloadStatus(), preload != null, SusanooCore.companionProtocol()) else null

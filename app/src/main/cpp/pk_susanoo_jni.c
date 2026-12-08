@@ -190,7 +190,9 @@ JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_open(JNIEnv *env, 
     const char *sys = (*env)->GetStringUTFChars(env, jsys, NULL);
     const char *sav = (*env)->GetStringUTFChars(env, jsave, NULL);
     const char *preload = jpreload ? (*env)->GetStringUTFChars(env, jpreload, NULL) : NULL;
-    bool ok = susanoo_open(core, game, sys, sav, preload);
+    const char *dataDir = jdataDir ? (*env)->GetStringUTFChars(env, jdataDir, NULL) : NULL;
+    bool ok = susanoo_open(core, game, sys, sav, preload, dataDir);
+    if (dataDir) (*env)->ReleaseStringUTFChars(env, jdataDir, dataDir);
     if (preload) (*env)->ReleaseStringUTFChars(env, jpreload, preload);
     (*env)->ReleaseStringUTFChars(env, jcore, core);
     (*env)->ReleaseStringUTFChars(env, jgame, game);
@@ -205,6 +207,13 @@ JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_open(JNIEnv *env, 
         opened = true;
     }
     return ok;
+}
+
+/** The engine data directory hand-over's status of the last open (SUSANOO_DATA_DIR_*). */
+JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_dataDirStatus(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    return (jint) susanoo_data_dir_status();
 }
 
 /** The preload hand-over's status of the last open (SUSANOO_PRELOAD_*). */

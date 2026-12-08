@@ -60,15 +60,15 @@ int main(int argc, char **argv) {
         printf("%s: ok\n", scenario);
         return failures ? 1 : 0;
     } else if (!strcmp(scenario, "missing_file")) {
-        CHECK(!susanoo_open("/nonexistent/libsusanoo_libretro.so", ini, sys, sav, NULL));
+        CHECK(!susanoo_open("/nonexistent/libsusanoo_libretro.so", ini, sys, sav, NULL, NULL));
         CHECK(!susanoo_running());
     } else if (!strcmp(scenario, "missing_symbol") || !strcmp(scenario, "api_mismatch")) {
-        CHECK(!susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(!susanoo_open(core, ini, sys, sav, NULL, NULL));
         CHECK(!susanoo_running());
         // a core that failed to open still uses up this process's one game
-        CHECK(!susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(!susanoo_open(core, ini, sys, sav, NULL, NULL));
     } else if (!strcmp(scenario, "open_run")) {
-        CHECK(susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
         CHECK(susanoo_running());
         unsigned w = 0, h = 0;
         double fps = 0, rate = 0;
@@ -98,26 +98,26 @@ int main(int argc, char **argv) {
         susanoo_close();
         CHECK(!susanoo_running());
     } else if (!strcmp(scenario, "run_one")) {
-        CHECK(susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
         CHECK(susanoo_run(0));
         susanoo_close();
     } else if (!strcmp(scenario, "quit")) {
-        CHECK(susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
         CHECK(susanoo_run(0));
         CHECK(!susanoo_run(0)); // the core asked to close on frame 2
         CHECK(!susanoo_running());
         CHECK(!susanoo_run(0));
         susanoo_close();
     } else if (!strcmp(scenario, "dupe")) {
-        CHECK(susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
         for (int i = 0; i < 4; i++) CHECK(susanoo_run(0));
         CHECK(susanoo_frame_serial() == 2); // frames 2 and 4 were dupes: the picture stayed
         susanoo_close();
     } else if (!strcmp(scenario, "single_use")) {
-        CHECK(susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
         CHECK(susanoo_run(0));
         susanoo_close();
-        CHECK(!susanoo_open(core, ini, sys, sav, NULL)); // the process ends with its game
+        CHECK(!susanoo_open(core, ini, sys, sav, NULL, NULL)); // the process ends with its game
         CHECK(!susanoo_running());
     } else if (!strcmp(scenario, "close_without_game")) {
         susanoo_close();
@@ -125,18 +125,18 @@ int main(int argc, char **argv) {
         CHECK(!susanoo_running());
     } else if (!strcmp(scenario, "pixel_format")) {
         // the core asked for RGB565 (the log says so): the open still works, the host refused the format
-        CHECK(susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
         CHECK(susanoo_run(0));
         susanoo_close();
     } else if (!strcmp(scenario, "companion_protocol")) {
         CHECK(susanoo_companion_protocol() == 0); // no game open: no channel
-        CHECK(susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
         CHECK(susanoo_companion_protocol() == 1);
         for (int i = 0; i < 16; i++) CHECK(susanoo_run(0));
         susanoo_close();
         CHECK(susanoo_companion_protocol() == 0); // closed: nothing
     } else if (!strcmp(scenario, "companion_read")) {
-        CHECK(susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
         SusanooCompanionSnapshot snap;
         uint8_t buf[1024];
         CHECK(susanoo_companion_read(0, buf, sizeof buf, &snap) == SUSANOO_READ_NONE); // no frame yet
@@ -152,7 +152,7 @@ int main(int argc, char **argv) {
         CHECK(susanoo_companion_read(1, buf, sizeof buf, &snap) == SUSANOO_READ_COPIED && snap.seq == 2);
         susanoo_close();
     } else if (!strcmp(scenario, "companion_submit")) {
-        CHECK(susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
         for (int i = 0; i < 16; i++) CHECK(susanoo_run(0));
         SusanooCompanionPick pick = {SUSANOO_PICK_ACTION, 2, 0, SUSANOO_MENU_COMMAND, 77, 7};
         CHECK(susanoo_companion_submit(&pick) == 0);          /* the presented context: accepted */
@@ -175,7 +175,7 @@ int main(int argc, char **argv) {
         CHECK(susanoo_companion_submit(&fight) == SUSANOO_REFUSED_WRONG_MENU); /* a move from the command menu */
         susanoo_close();
     } else if (!strcmp(scenario, "companion_absent")) {
-        CHECK(susanoo_open(core, ini, sys, sav, NULL));
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
         CHECK(susanoo_companion_protocol() == 0);
         SusanooCompanionSnapshot snap;
         uint8_t buf[16];
@@ -198,10 +198,29 @@ int main(int argc, char **argv) {
         else if (!strcmp(scenario, "preload_bad_version")) { use = path; expect = SUSANOO_PRELOAD_BAD_VERSION; }
         else if (!strcmp(scenario, "preload_too_long")) { use = longPath; expect = SUSANOO_PRELOAD_PATH_TOO_LONG; }
         else { fprintf(stderr, "unknown scenario %s\n", scenario); return 2; }
-        CHECK(susanoo_open(core, ini, sys, sav, use));
+        CHECK(susanoo_open(core, ini, sys, sav, use, NULL));
         CHECK(susanoo_preload_status() == expect);
         CHECK(susanoo_running());
         CHECK(susanoo_run(0)); // the game plays with or without its companion
+        susanoo_close();
+    } else if (!strncmp(scenario, "data_", 5)) {
+        // The engine's data directory hand-over: the status, and the game opening whatever it is.
+        const char *path = "/data/user/0/com.pokedaisy.app/files";
+        char longPath[1100];
+        memset(longPath, 'a', sizeof longPath - 1);
+        longPath[0] = '/';
+        longPath[sizeof longPath - 1] = 0;
+        const char *use = path;
+        int expect = SUSANOO_DATA_DIR_HANDED;
+        if (!strcmp(scenario, "data_none")) { use = NULL; expect = SUSANOO_DATA_DIR_NOT_REQUESTED; }
+        else if (!strcmp(scenario, "data_no_setter")) expect = SUSANOO_DATA_DIR_NO_SETTER;
+        else if (!strcmp(scenario, "data_bad_version")) expect = SUSANOO_DATA_DIR_BAD_VERSION;
+        else if (!strcmp(scenario, "data_too_long")) { use = longPath; expect = SUSANOO_DATA_DIR_PATH_TOO_LONG; }
+        else if (strcmp(scenario, "data_handed")) { fprintf(stderr, "unknown scenario %s\n", scenario); return 2; }
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, use));
+        CHECK(susanoo_data_dir_status() == expect);
+        CHECK(susanoo_running());
+        CHECK(susanoo_run(0));
         susanoo_close();
     } else {
         fprintf(stderr, "unknown scenario %s\n", scenario);

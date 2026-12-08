@@ -36,6 +36,13 @@ object SusanooChannel {
     const val PICK_SWITCH = 2
     const val PICK_BACK = 3
 
+    // engine data directory statuses (SUSANOO_DATA_DIR_*)
+    const val DATA_DIR_NOT_REQUESTED = 0
+    const val DATA_DIR_HANDED = 1
+    const val DATA_DIR_NO_SETTER = 2
+    const val DATA_DIR_BAD_VERSION = 3
+    const val DATA_DIR_PATH_TOO_LONG = 4
+
     // preload hand-over statuses (SUSANOO_PRELOAD_*)
     const val PRELOAD_NOT_REQUESTED = 0
     const val PRELOAD_HANDED = 1
