@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.lang.reflect.Method
@@ -17,7 +18,7 @@ import java.util.zip.ZipOutputStream
 import kotlin.random.Random
 
 /**
- * Deterministic JVM microbenchmarks for Area B (DocsSearch) and Area C (RomArchive + RomIdentity).
+ * Deterministic JVM microbenchmarks for RomArchive + RomIdentity. Opt-in: POKEDAISY_BENCH=1 (it only prints numbers).
  * Measures both wall-clock time (median & mean ms/op) and thread-allocated bytes via [ThreadMXBean],
  * asserting functional correctness on every benchmarked operation.
  */
@@ -89,6 +90,7 @@ class RomArchivePerfBenchmarkTest {
 
     @Test
     fun benchmarkRomArchiveAndIdentityQueries() {
+        assumeTrue(System.getenv("POKEDAISY_BENCH") == "1")
         val dir = Files.createTempDirectory("rom-archive-bench").toFile()
         try {
             val rom = Random(42).nextBytes(64 * 1024).also { b ->

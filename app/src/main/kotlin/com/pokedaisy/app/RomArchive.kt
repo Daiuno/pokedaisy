@@ -106,41 +106,44 @@ object RomArchive {
         if (format == null || !archive.isFile) return null
         val key = EntryKey(archive.absolutePath, archive.length(), archive.lastModified(), format)
         entryCache[key]?.let { return it.entry }
-        val scanned = scanRomEntry(archive, format)
+        val scanned = scanRomEntry(archive, format) ?: return null
         entryCache[key] = scanned
         return scanned.entry
     }
 
-    private fun scanRomEntry(archive: File, format: Format): CachedRomEntry = when (format) {
+    /**
+     * What [archive] holds, or null when it couldn't be read this time (an I/O error, a card waking up, no access yet):
+     * that isn't kept, so the next ask tries again. A zip that's broken in both name encodings is kept as holding none.
+     */
+    private fun scanRomEntry(archive: File, format: Format): CachedRomEntry? = when (format) {
         Format.ZIP -> {
             try {
                 ZipFile(archive).use { z ->
                     val picked = pick(z.entries().asSequence().filter { !it.isDirectory }.map { Entry(it.name, it.size) })
                     CachedRomEntry(picked, cp437 = false)
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 if (e is java.util.zip.ZipException || e is IllegalArgumentException) {
-                    runCatching {
+                    try {
                         synchronized(cp437Lock) {
                             ZipFile(archive, CP437).use { z ->
                                 val picked = pick(z.entries().asSequence().filter { !it.isDirectory }.map { Entry(it.name, it.size) })
                                 CachedRomEntry(picked, cp437 = true)
                             }
                         }
-                    }.getOrElse { CachedRomEntry(null, cp437 = false) }
+                    } catch (e2: Throwable) {
+                        if (e2 is java.util.zip.ZipException || e2 is IllegalArgumentException) CachedRomEntry(null, cp437 = false) else null
+                    }
                 } else {
-                    CachedRomEntry(null, cp437 = false)
+                    null
                 }
             }
         }
-        Format.SEVEN_Z -> {
-            val picked = runCatching {
-                sevenZ(archive).use { z ->
-                    pick(z.entries.asSequence().filter { !it.isDirectory && it.hasStream() }.map { Entry(it.name, it.size) })
-                }
-            }.getOrNull()
-            CachedRomEntry(picked, cp437 = false)
-        }
+        Format.SEVEN_Z -> runCatching {
+            sevenZ(archive).use { z ->
+                CachedRomEntry(pick(z.entries.asSequence().filter { !it.isDirectory && it.hasStream() }.map { Entry(it.name, it.size) }), cp437 = false)
+            }
+        }.getOrNull()
     }
 
     /** Skips macOS's `__MACOSX/` and `._` junk and anything too small or big to be a ROM (GB carts start at 32 KB). */
@@ -229,8 +232,8 @@ object RomArchive {
     fun romSize(rom: File): Long =
         if (isArchive(rom)) romEntry(rom)?.size ?: -1 else rom.length()
 
-    @PublishedApi
-    internal fun getOrLoadHead512(rom: File): ByteArray? {
+    /** [rom]'s first 512 bytes, kept by path, size and time. Never handed out: [readAt] copies from it. */
+    private fun getOrLoadHead512(rom: File): ByteArray? {
         if (!rom.isFile) return null
         val key = FileKey(rom.absolutePath, rom.length(), rom.lastModified())
         headCache[key]?.let { return it }
@@ -247,18 +250,13 @@ object RomArchive {
         return loaded
     }
 
-    internal inline fun <T> withHead512(rom: File, block: (ByteArray) -> T): T? {
-        val head = getOrLoadHead512(rom) ?: return null
-        return block(head)
-    }
-
     /** Up to [len] bytes of [rom] from [offset] (cheap for an archive too: only its start is unpacked). */
     fun readAt(rom: File, offset: Long, len: Int): ByteArray? {
         if (offset < 0L || len < 0) return null
         if (len <= HEAD_CACHE_BYTES && offset <= HEAD_CACHE_BYTES - len) {
             val cached = getOrLoadHead512(rom) ?: return null
             if (len == 0) return if (offset <= cached.size) ByteArray(0) else null
-            if (offset >= cached.size) return null
+            if (offset > cached.size) return null // at the end: an empty answer, as a read from the file gives
             val start = offset.toInt()
             val end = minOf(start + len, cached.size)
             return cached.copyOfRange(start, end)

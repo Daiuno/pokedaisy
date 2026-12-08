@@ -24,9 +24,7 @@ import kotlin.math.min
 import kotlin.random.Random
 
 /**
- * Challenger Gate 2 regression suite for `app/` & `shared-ui/` (`DocsSearch`, `RomArchive`, `RomIdentity`):
- * - `DocsSearch.distance` & `search()` reference-differential and concurrency probes.
- * - `RomArchive` & `RomIdentity` cache invalidation (path+length+lastModified), defensive copy aliasing,
+ * `RomArchive` and `RomIdentity`'s caches: invalidation (path+length+lastModified), defensive copy aliasing,
  *   short files, boundary offsets, renamed `.gba` zips, and concurrent Cp437 zip access.
  */
 class RomArchiveRegressionTest {
@@ -146,7 +144,7 @@ class RomArchiveRegressionTest {
         assertNull(RomArchive.readAt(f0, -1, 4))
         assertNull(RomArchive.readAt(f0, 0, -1))
         assertArrayEquals(ByteArray(0), RomArchive.readAt(f0, 0, 0))
-        assertNull(RomArchive.readAt(f0, 0, 1))
+        assertArrayEquals(ByteArray(0), RomArchive.readAt(f0, 0, 1)) // at the end: empty, as the file read gives
         assertNull(RomArchive.readAt(f0, 1, 0))
         assertNull(RomIdentity.gameCode(f0))
         assertFalse(RomIdentity.looksLikeRom(f0))
@@ -154,12 +152,12 @@ class RomArchiveRegressionTest {
         val f1 = File(tmp.root, "one.gba").apply { writeBytes(byteArrayOf(0x5A)) }
         assertArrayEquals(byteArrayOf(0x5A), RomArchive.readAt(f1, 0, 1))
         assertArrayEquals(byteArrayOf(0x5A), RomArchive.readAt(f1, 0, 512))
-        assertNull(RomArchive.readAt(f1, 1, 1))
+        assertArrayEquals(ByteArray(0), RomArchive.readAt(f1, 1, 1))
         assertArrayEquals(ByteArray(0), RomArchive.readAt(f1, 1, 0))
 
         val f100 = File(tmp.root, "hundred.gba").apply { writeBytes(ByteArray(100) { it.toByte() }) }
         assertArrayEquals(ByteArray(10) { (90 + it).toByte() }, RomArchive.readAt(f100, 90, 20))
-        assertNull(RomArchive.readAt(f100, 100, 10))
+        assertArrayEquals(ByteArray(0), RomArchive.readAt(f100, 100, 10))
         assertNull(RomArchive.readAt(f100, 101, 10))
         assertArrayEquals(ByteArray(100) { it.toByte() }, RomArchive.readAt(f100, 0, 1024))
     }
