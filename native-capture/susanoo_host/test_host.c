@@ -1,0 +1,109 @@
+// test_host.c - drives the Susanoo libretro host (app/src/main/cpp/pk_susanoo.c) against a core, one scenario per process
+// (the host is single use per process, as the app's activity is). run.sh builds the cores and runs each scenario.
+//
+//   test_host <scenario> <core.so> <game dir> <system dir> <save dir>
+//
+// Exit 0 when every check of the scenario holds; the failures are printed.
+#include <stdio.h>
+#include <string.h>
+
+#include "pk_susanoo.h"
+
+static int failures;
+
+#define CHECK(cond)                                                                                                       \
+    do {                                                                                                                  \
+        if (!(cond)) {                                                                                                    \
+            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                                               \
+            failures++;                                                                                                   \
+        }                                                                                                                 \
+    } while (0)
+
+static int16_t sound[4096];
+
+int main(int argc, char **argv) {
+    if (argc != 6) {
+        fprintf(stderr, "usage: %s <scenario> <core.so> <game dir> <system dir> <save dir>\n", argv[0]);
+        return 2;
+    }
+    const char *scenario = argv[1], *core = argv[2], *game = argv[3], *sys = argv[4], *sav = argv[5];
+    char ini[1024];
+    snprintf(ini, sizeof ini, "%s/Game.ini", game);
+
+    if (!strcmp(scenario, "missing_file")) {
+        CHECK(!susanoo_open("/nonexistent/libsusanoo_libretro.so", ini, sys, sav));
+        CHECK(!susanoo_running());
+    } else if (!strcmp(scenario, "missing_symbol") || !strcmp(scenario, "api_mismatch")) {
+        CHECK(!susanoo_open(core, ini, sys, sav));
+        CHECK(!susanoo_running());
+        // a core that failed to open still uses up this process's one game
+        CHECK(!susanoo_open(core, ini, sys, sav));
+    } else if (!strcmp(scenario, "open_run")) {
+        CHECK(susanoo_open(core, ini, sys, sav));
+        CHECK(susanoo_running());
+        unsigned w = 0, h = 0;
+        double fps = 0, rate = 0;
+        susanoo_av(&w, &h, &fps, &rate);
+        CHECK(w == 320 && h == 240);
+        CHECK(fps == 60.0);
+        CHECK(rate == 32000.0);
+        CHECK(susanoo_serialize_size() == 0);
+        CHECK(susanoo_frame_serial() == 0);
+        CHECK(susanoo_frame(NULL, NULL) == NULL);
+        for (int i = 0; i < 3; i++) CHECK(susanoo_run(0x0141)); // B (bit 0), LEFT (6), A (8)
+        CHECK(susanoo_running());
+        CHECK(susanoo_frame_serial() == 3);
+        unsigned fw = 0, fh = 0;
+        const uint32_t *pic = susanoo_frame(&fw, &fh);
+        CHECK(pic != NULL && fw == 320 && fh == 240);
+        // the core writes its frame count into the first pixel (its own pitch, honoured by the host's copy)
+        CHECK(pic && pic[0] == 3);
+        CHECK(pic && pic[1] == (1u ^ 0 ^ 3)); // x = 1, y = 0 on frame 3
+        CHECK(pic && pic[320 + 2] == (unsigned) (2 ^ 1 ^ 3)); // x = 2, y = 1
+        // 100 stereo frames a run, the core's level rising each run: 1st run 10, 3rd 30
+        size_t got = susanoo_audio_read(sound, 4096);
+        CHECK(got == 600);
+        CHECK(sound[0] == 10 && sound[1] == 10);
+        CHECK(sound[2 * 100] == 20 && sound[2 * 200] == 30);
+        CHECK(susanoo_audio_read(sound, 4096) == 0);
+        susanoo_close();
+        CHECK(!susanoo_running());
+    } else if (!strcmp(scenario, "run_one")) {
+        CHECK(susanoo_open(core, ini, sys, sav));
+        CHECK(susanoo_run(0));
+        susanoo_close();
+    } else if (!strcmp(scenario, "quit")) {
+        CHECK(susanoo_open(core, ini, sys, sav));
+        CHECK(susanoo_run(0));
+        CHECK(!susanoo_run(0)); // the core asked to close on frame 2
+        CHECK(!susanoo_running());
+        CHECK(!susanoo_run(0));
+        susanoo_close();
+    } else if (!strcmp(scenario, "dupe")) {
+        CHECK(susanoo_open(core, ini, sys, sav));
+        for (int i = 0; i < 4; i++) CHECK(susanoo_run(0));
+        CHECK(susanoo_frame_serial() == 2); // frames 2 and 4 were dupes: the picture stayed
+        susanoo_close();
+    } else if (!strcmp(scenario, "single_use")) {
+        CHECK(susanoo_open(core, ini, sys, sav));
+        CHECK(susanoo_run(0));
+        susanoo_close();
+        CHECK(!susanoo_open(core, ini, sys, sav)); // the process ends with its game
+        CHECK(!susanoo_running());
+    } else if (!strcmp(scenario, "close_without_game")) {
+        susanoo_close();
+        susanoo_close();
+        CHECK(!susanoo_running());
+    } else if (!strcmp(scenario, "pixel_format")) {
+        // the core asked for RGB565 (the log says so): the open still works, the host refused the format
+        CHECK(susanoo_open(core, ini, sys, sav));
+        CHECK(susanoo_run(0));
+        susanoo_close();
+    } else {
+        fprintf(stderr, "unknown scenario %s\n", scenario);
+        return 2;
+    }
+    if (failures) fprintf(stderr, "%s: %d check(s) failed\n", scenario, failures);
+    else printf("%s: ok\n", scenario);
+    return failures ? 1 : 0;
+}

@@ -67,6 +67,14 @@ val nativeAbis = listOf("arm64-v8a") +
     (if (featureFlag("x86_64")) listOf("x86_64") else emptyList()) +
     (if (featureFlag("armv7")) listOf("armeabi-v7a") else emptyList())
 
+// The Susanoo PC backend's libretro core (docs/specs/susanoo-backend.md): an opt-in local artifact, never built here and never
+// a default build's input. `-Ppokedaisy.susanooCore=<dir>` (or local.properties) names a folder with `<abi>/libsusanoo_libretro.so`
+// for arm64-v8a and x86_64 (the Susanoo project's build output, copied there) and its `LICENSE`. The core goes into the APK's
+// native libraries for those ABIs only; the app refuses it below Android 9 and on armv7 (SusanooBackend).
+val susanooCoreDir: File? = (findProperty("pokedaisy.susanooCore") ?: localProps?.getProperty("pokedaisy.susanooCore"))
+    ?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { rootProject.file(it) }
+val susanooAbis = nativeAbis.filter { it == "arm64-v8a" || it == "x86_64" }
+
 android {
     namespace = "com.pokedaisy.app"
     compileSdk = 34
@@ -109,6 +117,9 @@ android {
         // PC fan games (the mkxp-z core, PcGameActivity): off, not in 1.7.0 beta 2 after all (the user's call, 2026-12-01;
         // FeatureFlags.pcGames, `-Ppokedaisy.pcGames=true` / marker `pc-games` turns them on).
         buildConfigField("boolean", "FEATURE_PC_GAMES", featureFlag("pcGames").toString())
+        // The Susanoo PC backend (SusanooBackend): on only in a build that carries its core (`-Ppokedaisy.susanooCore=<dir>`,
+        // see susanooCorePack below); never a default build's.
+        buildConfigField("boolean", "FEATURE_SUSANOO", (susanooCoreDir != null).toString())
         // CLOUD SYNC (saves in Firebase, invite only): off until it ships (FeatureFlags.cloudSync; `-Ppokedaisy.cloudSync=true`). Its
         // Firebase values come from local.properties / the release's secrets, never this repo; with no API key there's no
         // cloud at all (CloudConfig.enabled), so forks and PR builds stay off the project's quota.
@@ -219,6 +230,7 @@ android {
     sourceSets["main"].java.srcDirs("src/main/kotlin")
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/licenses"))
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/pcPreloads"))
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/susanooCore/lib")) // the Susanoo core, if staged
     sourceSets["test"].java.srcDirs("src/test/kotlin", "../server/coop-relay/src/main/kotlin", "../test-fixtures/kotlin")
     sourceSets["test"].resources.srcDir("../test-fixtures/resources")
 
@@ -303,6 +315,10 @@ val licensesAsset by tasks.registering {
             "inih (in Azahar) - BSD 3-Clause" to "third_party/azahar/externals/inih/inih/LICENSE.txt",
             "gamemode, JSON for Modern C++, glad (in Azahar)" to "third_party/licenses/Azahar-externals-notes.txt",
         ),
+    ).plus(
+        // The Susanoo core (the PC games' backend), only in a build that carries it (susanooCoreDir above).
+        susanooCoreDir?.let { listOf("Susanoo (its libretro core, the PC games' backend) - GNU GPL 3.0 or later" to it.resolve("LICENSE").path) }
+            ?: emptyList(),
     ).map { (name, path) -> name to rootProject.file(path) }
     inputs.files(parts.map { it.second })
     val out = layout.buildDirectory.file("generated/licenses/licenses.txt")
@@ -323,6 +339,26 @@ val pcPreloadsAsset by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/pcPreloads/pc_preload"))
 }
 tasks.named("preBuild") { dependsOn(pcPreloadsAsset) }
+
+// The Susanoo core, copied from the named folder into the build's native libraries (lib/<abi>/), so the APK packages it beside
+// the others. Nothing is copied without `pokedaisy.susanooCore`, and nothing here depends on the Susanoo project's sources.
+val susanooCorePack by tasks.registering {
+    val dir = susanooCoreDir
+    val out = layout.buildDirectory.dir("generated/susanooCore")
+    outputs.dir(out)
+    outputs.upToDateWhen { false }
+    doLast {
+        val root = out.get().asFile.apply { deleteRecursively(); mkdirs() }
+        if (dir == null) return@doLast
+        for (abi in susanooAbis) {
+            val lib = File(dir, "$abi/libsusanoo_libretro.so")
+            if (!lib.isFile) throw GradleException("pokedaisy.susanooCore: ${lib.path} is missing (the core for $abi)")
+            lib.copyTo(File(root, "lib/$abi/libsusanoo_libretro.so").apply { parentFile.mkdirs() }, overwrite = true)
+        }
+        if (!File(dir, "LICENSE").isFile) throw GradleException("pokedaisy.susanooCore: ${dir.path}/LICENSE is missing (the core's licence)")
+    }
+}
+tasks.named("preBuild") { dependsOn(susanooCorePack) }
 
 // 3DS games' core as a download (NativePacks.kt, the user's call for 1.7.0): release and benchmark builds leave
 // libpk_n3ds.so (35 MB) out of the APK and carry its name, size and SHA-256 instead (assets/native-packs/

@@ -193,6 +193,15 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:theme="@style/Theme.PokeDaisy" />
 
+        <!-- PC fan games on the Susanoo libretro core (SusanooBackend): in a process of its own, which ends with its game. -->
+        <activity
+            android:name=".SusanooGameActivity"
+            android:exported="false"
+            android:process=":susanoo"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@style/Theme.PokeDaisy" />
+
         <!-- PC fan games (FeatureFlags.pcGames, a prototype): one Pokemon Essentials game on the mkxp-z core. -->
         <activity
             android:name=".PcGameActivity"

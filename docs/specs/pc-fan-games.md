@@ -667,3 +667,8 @@ the core, drops the resume state and starts the activity again once the core is 
   (`PcLibrary.target`), nothing left behind when it fails or is cancelled. `.rar` isn't read.
 - **PC GAME BUTTONS** (`PcButtons`): a controller button -> a key the core can send (its RetroPad bit) or the app's QUICK MENU,
   ZOOM, COMPANION; the D-pad always the arrows. One set for every PC game, `Prefs.pcButtons` (`a=enter,b=esc,...`).
+
+## Susanoo backend (opt-in)
+
+A second PC backend, on the Susanoo libretro core in its own process, is specified in `docs/specs/susanoo-backend.md`. It runs only in a
+build that names the core (`-Ppokedaisy.susanooCore=<dir>`) on Android 9+ and 64-bit devices; the mkxp-z path described here stays the default and the fallback.

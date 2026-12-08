@@ -1,0 +1,305 @@
+// pk_susanoo.c - the libretro host for the Susanoo PC backend (pk_susanoo.h). Pure C: no JNI, no GL, no Android headers.
+//
+// The core's contract (docs/specs/susanoo-backend.md): it exports the standard libretro entry points below, takes the
+// Game.ini as its game (info.path, no data), draws XRGB8888 in software, sends its sound as int16 stereo batches, reads
+// the RetroPad from the joypad callback, and keeps its saves in GET_SAVE_DIRECTORY, never beside the game. Its save
+// states are not used (size zero, see susanoo_serialize_size).
+#include "pk_susanoo.h"
+
+#include <dlfcn.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "libretro.h"
+
+// The entry points a core must export (the mkxp-z host's list, pk_pc.c, plus the rest of the standard set a frontend
+// calls). A core missing one is refused before anything runs.
+static struct {
+    unsigned (*api_version)(void);
+    void (*get_system_info)(struct retro_system_info *);
+    void (*init)(void), (*deinit)(void), (*run)(void), (*reset)(void), (*unload)(void);
+    void (*set_env)(retro_environment_t), (*set_video)(retro_video_refresh_t), (*set_audio)(retro_audio_sample_t),
+        (*set_audio_batch)(retro_audio_sample_batch_t), (*set_poll)(retro_input_poll_t), (*set_state)(retro_input_state_t);
+    bool (*load)(const struct retro_game_info *);
+    void (*av)(struct retro_system_av_info *);
+    unsigned (*region)(void);
+    void (*cheat_reset)(void);
+    void (*cheat_set)(unsigned, bool, const char *);
+    size_t (*ser_size)(void);
+    bool (*ser)(void *, size_t), (*unser)(const void *, size_t);
+} core;
+
+#define MAX_SIDE 4096u
+#define AUDIO_CAP (48000 * 2) // interleaved int16: a second of stereo at 48 kHz
+
+static susanoo_log_fn logFn;
+static void *lib;
+static bool used;   // a core was opened in this process: the next game needs a new process
+static bool loaded; // retro_init ran and the game loaded
+static volatile bool running, quit;
+static char systemDir[512], saveDir[512];
+static unsigned baseW, baseH;
+static double fps = 60.0, sampleRate = 48000.0;
+static volatile uint32_t padMask;
+
+static uint32_t *frame;      // the last picture, w * h XRGB8888 pixels
+static unsigned frameW, frameH, frameCap;
+static uint32_t serial;
+
+static int16_t audioRing[AUDIO_CAP];
+static size_t audioHead, audioLen;
+
+static void defaultLog(int level, const char *msg) {
+    fprintf(stderr, "susanoo %s: %s\n", level >= 2 ? "error" : level == 1 ? "warn" : "info", msg);
+}
+
+static void say(int level, const char *fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    (logFn ? logFn : defaultLog)(level, buf);
+}
+
+void susanoo_set_log(susanoo_log_fn fn) { logFn = fn; }
+
+static void coreLog(enum retro_log_level level, const char *fmt, ...) {
+    if (level < RETRO_LOG_WARN) return; // the core's debug level traces every call
+    char buf[480];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    say(level >= RETRO_LOG_ERROR ? 2 : 1, "core: %s", buf);
+}
+
+static bool environment(unsigned cmd, void *data) {
+    switch (cmd & 0xFFFF) {
+    case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+        ((struct retro_log_callback *) data)->log = coreLog;
+        return true;
+    case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+        *(const char **) data = systemDir;
+        return true;
+    case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+        *(const char **) data = saveDir;
+        return true;
+    case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
+        return *(enum retro_pixel_format *) data == RETRO_PIXEL_FORMAT_XRGB8888;
+    case RETRO_ENVIRONMENT_SET_HW_RENDER:
+        return false; // software pictures only
+    case RETRO_ENVIRONMENT_GET_CAN_DUPE:
+        *(bool *) data = true;
+        return true;
+    case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
+        *(int *) data = 3;
+        return true;
+    case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+        return true; // the joypad callback answers RETRO_DEVICE_ID_JOYPAD_MASK too
+    case RETRO_ENVIRONMENT_GET_LANGUAGE:
+        *(unsigned *) data = RETRO_LANGUAGE_ENGLISH;
+        return true;
+    case RETRO_ENVIRONMENT_GET_TARGET_REFRESH_RATE:
+        *(float *) data = (float) fps;
+        return true;
+    case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
+    case RETRO_ENVIRONMENT_SET_GEOMETRY:
+    case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
+    case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
+    case RETRO_ENVIRONMENT_SET_VARIABLES:
+    case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
+    case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL:
+    case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
+    case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL:
+    case RETRO_ENVIRONMENT_SET_MESSAGE_EXT:
+    case RETRO_ENVIRONMENT_SET_MESSAGE:
+        return true; // no options yet: the core's defaults stand
+    case RETRO_ENVIRONMENT_GET_VARIABLE:
+        ((struct retro_variable *) data)->value = NULL;
+        return false;
+    case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+        *(bool *) data = false;
+        return true;
+    case RETRO_ENVIRONMENT_SHUTDOWN:
+        say(0, "the game asked to close");
+        quit = true;
+        return true;
+    default:
+        return false;
+    }
+}
+
+static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
+    if (!data) return; // a dupe: the last picture stands
+    if (w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE) return;
+    size_t n = (size_t) w * h;
+    if (n > frameCap) {
+        uint32_t *grown = realloc(frame, n * sizeof *grown);
+        if (!grown) return;
+        frame = grown;
+        frameCap = (unsigned) n;
+    }
+    const uint8_t *src = data;
+    for (unsigned y = 0; y < h; y++, src += pitch) memcpy(frame + (size_t) y * w, src, (size_t) w * 4);
+    frameW = w;
+    frameH = h;
+    serial++;
+}
+
+static void pushSamples(const int16_t *s, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if (audioLen == AUDIO_CAP) { // the device fell behind: drop the oldest
+            audioHead = (audioHead + 1) % AUDIO_CAP;
+            audioLen--;
+        }
+        audioRing[(audioHead + audioLen) % AUDIO_CAP] = s[i];
+        audioLen++;
+    }
+}
+
+static void audioOne(int16_t l, int16_t r) {
+    int16_t s[2] = {l, r};
+    pushSamples(s, 2);
+}
+
+static size_t audioBatch(const int16_t *d, size_t frames) {
+    pushSamples(d, frames * 2);
+    return frames;
+}
+
+static void poll(void) {}
+
+static int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id) {
+    (void) index;
+    if (port != 0 || device != RETRO_DEVICE_JOYPAD) return 0;
+    uint32_t mask = padMask;
+    if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return (int16_t) mask;
+    return id < 32 ? (int16_t) ((mask >> id) & 1) : 0;
+}
+
+// Releases what [susanoo_open] took, in the order a core needs: unload, deinit, then the library.
+static void teardown(void) {
+    if (loaded) {
+        core.unload();
+        core.deinit();
+    }
+    loaded = false;
+    running = false;
+    if (lib) dlclose(lib);
+    lib = NULL;
+}
+
+bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir, const char *sav) {
+    if (used) {
+        say(2, "a game already ran in this process: the Ruby VM is single use, the process must end first");
+        return false;
+    }
+    used = true; // any attempt counts, so a failed core doesn't leave a second try in this process
+    if (!corePath || !gamePath || !sysDir || !sav) return false;
+    snprintf(systemDir, sizeof systemDir, "%s", sysDir);
+    snprintf(saveDir, sizeof saveDir, "%s", sav);
+
+    lib = dlopen(corePath, RTLD_NOW | RTLD_LOCAL);
+    if (!lib) {
+        say(2, "core: cannot open it");
+        return false;
+    }
+#define SYM(field, name)                                                                                              \
+    if (!(*(void **) &core.field = dlsym(lib, name))) {                                                                \
+        say(2, "core: missing " name);                                                                                 \
+        dlclose(lib);                                                                                                  \
+        lib = NULL;                                                                                                    \
+        return false;                                                                                                  \
+    }
+    SYM(api_version, "retro_api_version") SYM(get_system_info, "retro_get_system_info")
+    SYM(init, "retro_init") SYM(deinit, "retro_deinit") SYM(run, "retro_run") SYM(reset, "retro_reset")
+    SYM(unload, "retro_unload_game") SYM(set_env, "retro_set_environment") SYM(set_video, "retro_set_video_refresh")
+    SYM(set_audio, "retro_set_audio_sample") SYM(set_audio_batch, "retro_set_audio_sample_batch")
+    SYM(set_poll, "retro_set_input_poll") SYM(set_state, "retro_set_input_state") SYM(load, "retro_load_game")
+    SYM(av, "retro_get_system_av_info") SYM(region, "retro_get_region") SYM(cheat_reset, "retro_cheat_reset")
+    SYM(cheat_set, "retro_cheat_set") SYM(ser_size, "retro_serialize_size") SYM(ser, "retro_serialize")
+    SYM(unser, "retro_unserialize")
+#undef SYM
+    if (core.api_version() != RETRO_API_VERSION) {
+        say(2, "core: a different libretro API version");
+        dlclose(lib);
+        lib = NULL;
+        return false;
+    }
+    struct retro_system_info info = {0};
+    core.get_system_info(&info);
+    say(0, "core %s %s", info.library_name ? info.library_name : "?", info.library_version ? info.library_version : "?");
+
+    core.set_env(environment);
+    core.set_video(video);
+    core.set_audio(audioOne);
+    core.set_audio_batch(audioBatch);
+    core.set_poll(poll);
+    core.set_state(inputState);
+    core.init();
+    loaded = true;
+
+    struct retro_game_info game = {gamePath, NULL, 0, NULL};
+    if (!core.load(&game)) {
+        say(2, "the core didn't load the game");
+        teardown();
+        return false;
+    }
+    struct retro_system_av_info av;
+    memset(&av, 0, sizeof av);
+    core.av(&av);
+    baseW = av.geometry.base_width;
+    baseH = av.geometry.base_height;
+    fps = av.timing.fps > 1 ? av.timing.fps : 60.0;
+    sampleRate = av.timing.sample_rate > 0 ? av.timing.sample_rate : 48000.0;
+    say(0, "loaded the game: %ux%u, %.2f fps, %.0f Hz", baseW, baseH, fps, sampleRate);
+    running = true;
+    return true;
+}
+
+bool susanoo_running(void) { return running && !quit; }
+
+bool susanoo_run(uint32_t mask) {
+    if (!running || quit) return false;
+    padMask = mask;
+    core.run();
+    return !quit;
+}
+
+uint32_t susanoo_frame_serial(void) { return serial; }
+
+const uint32_t *susanoo_frame(unsigned *w, unsigned *h) {
+    if (w) *w = frameW;
+    if (h) *h = frameH;
+    return frame;
+}
+
+void susanoo_av(unsigned *w, unsigned *h, double *f, double *rate) {
+    if (w) *w = baseW;
+    if (h) *h = baseH;
+    if (f) *f = fps;
+    if (rate) *rate = sampleRate;
+}
+
+size_t susanoo_audio_read(int16_t *dst, size_t samples) {
+    size_t n = audioLen < samples ? audioLen : samples;
+    n &= ~(size_t) 1; // whole stereo frames
+    for (size_t i = 0; i < n; i++) dst[i] = audioRing[(audioHead + i) % AUDIO_CAP];
+    audioHead = (audioHead + n) % AUDIO_CAP;
+    audioLen -= n;
+    return n;
+}
+
+size_t susanoo_serialize_size(void) { return 0; }
+
+void susanoo_close(void) {
+    teardown();
+    audioHead = audioLen = 0;
+    serial = 0;
+    frameW = frameH = 0;
+    quit = false;
+    padMask = 0;
+}

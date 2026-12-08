@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Tests the Susanoo libretro host (app/src/main/cpp/pk_susanoo.c) on this machine against fake cores (fake_core.c):
+# every scenario in its own process, as the app runs them. Needs a C compiler and libretro.h:
+#
+#   LIBRETRO_INCLUDE=<dir holding libretro.h> native-capture/susanoo_host/run.sh
+#
+# (default: third_party/mgba/src/platform/libretro, the submodule's copy, as the app builds with). Builds go to a
+# temporary directory; nothing is written into the repo.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+inc="${LIBRETRO_INCLUDE:-$root/third_party/mgba/src/platform/libretro}"
+[ -f "$inc/libretro.h" ] || { echo "no libretro.h in $inc (set LIBRETRO_INCLUDE)" >&2; exit 2; }
+cc="${CC:-cc}"
+work="$(mktemp -d "${TMPDIR:-/tmp}/susanoo-host.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+cflags=(-std=gnu11 -O1 -Wall -Wextra -Werror -I"$inc" -I"$root/app/src/main/cpp")
+
+build_core() { # name, extra flags...
+    local name="$1"; shift
+    "$cc" "${cflags[@]}" -fPIC -shared "$@" -o "$work/$name.so" "$here/fake_core.c"
+}
+build_core good
+build_core missing -Dretro_cheat_set=retro_cheat_set_gone
+build_core api2 -DFAKE_API=2
+build_core quit -DFAKE_QUIT_AFTER=2
+build_core dupe -DFAKE_DUPE
+build_core save -DFAKE_WRITE_SAVE
+build_core rgb565 -DFAKE_PIXEL_FORMAT=RETRO_PIXEL_FORMAT_RGB565
+"$cc" "${cflags[@]}" -o "$work/test_host" "$here/test_host.c" "$root/app/src/main/cpp/pk_susanoo.c" -ldl
+
+# A game folder with its Game.ini, a system and a save folder, all in the temp dir.
+game="$work/games/Pokemon Test"; sys="$work/system"; sav="$work/saves/Test"
+mkdir -p "$game" "$sys" "$sav"
+printf '[Game]\nRTP1=Standard\nLibrary=RGSS104E\nScripts=Data/Scripts.rxdata\nTitle=Test\n' > "$game/Game.ini"
+pass=0; fail=0
+ok() { echo "ok   $*"; pass=$((pass + 1)); }
+bad() { echo "FAIL $*"; fail=$((fail + 1)); }
+run() { # scenario core-name
+    local s="$1" c="$2" log="$work/$1.log"
+    rm -f "$log"
+    if FAKE_LOG="$log" "$work/test_host" "$s" "$work/$c.so" "$game" "$sys" "$sav" > "$work/$s.out" 2>&1; then
+        ok "$s"
+    else
+        bad "$s"; cat "$work/$s.out" >&2 || true
+    fi
+}
+before="$(cd "$game" && find . -type f | sort)"
+
+run open_run good
+grep -qx "init sys=$sys sav=$sav" "$work/open_run.log" && ok "open_run: the core got the system and save folders" || bad "open_run: folders"
+grep -q "^load path=$game/Game.ini " "$work/open_run.log" && ok "open_run: the core loaded the Game.ini" || bad "open_run: Game.ini"
+grep -qx "pf=1" "$work/open_run.log" && grep -qx "hw=0" "$work/open_run.log" && ok "open_run: XRGB8888 accepted, hardware rendering refused" || bad "open_run: pixel format / hw"
+grep -qx "mask=141" "$work/open_run.log" && ok "open_run: the pad mask reached the core" || bad "open_run: pad mask"
+grep -q "serialize" "$work/open_run.log" && bad "open_run: the core's serializer was called" || ok "open_run: save states never touched"
+u=$(grep -n "^unload$" "$work/open_run.log" | cut -d: -f1); d=$(grep -n "^deinit$" "$work/open_run.log" | cut -d: -f1)
+[ -n "$u" ] && [ -n "$d" ] && [ "$u" -lt "$d" ] && ok "open_run: unload before deinit" || bad "open_run: close order"
+[ "$before" = "$(cd "$game" && find . -type f | sort)" ] && ok "open_run: the game folder is unchanged" || bad "open_run: the game folder changed"
+
+run missing_file good
+run missing_symbol missing
+grep -q "missing retro_cheat_set" "$work/missing_symbol.out" && ok "missing_symbol: the host names the missing entry point" || bad "missing_symbol: no message"
+run api_mismatch api2
+run quit quit
+grep -qx "init sys=$sys sav=$sav" "$work/quit.log" && ok "quit: the core's shutdown call is honoured" || bad "quit: log"
+run dupe dupe
+run single_use good
+run close_without_game good
+run pixel_format rgb565
+grep -qx "pf=0" "$work/pixel_format.log" && ok "pixel_format: a 16-bit picture is refused" || bad "pixel_format: not refused"
+
+run run_one save
+[ -f "$sav/Save1.rxdata" ] && ok "save: the core's save went to the save folder" || bad "save: no save in the save folder"
+[ "$before" = "$(cd "$game" && find . -type f | sort)" ] && ok "save: nothing written into the game folder" || bad "save: game folder written"
+
+echo "$pass passed, $fail failed"
+[ "$fail" -eq 0 ]

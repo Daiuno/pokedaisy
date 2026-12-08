@@ -12,3 +12,19 @@ class PcGameActivity : androidx.activity.ComponentActivity() {
         const val EXTRA_GAME = "game"
     }
 }
+
+/** Stand-ins for the Susanoo PC backend (SusanooBackend.kt, SusanooProcess.kt, SusanooGameActivity.kt): off in the preview. */
+object SusanooBackend {
+    enum class Refusal { OFF, API_TOO_OLD, ABI_UNSUPPORTED, NOT_PACKAGED }
+    fun refusal(context: android.content.Context): Refusal? = Refusal.OFF
+}
+
+object SusanooProcess {
+    fun launch(activity: android.app.Activity, intent: android.content.Intent) {}
+}
+
+class SusanooGameActivity : androidx.activity.ComponentActivity() {
+    companion object {
+        const val EXTRA_GAME = "game"
+    }
+}

@@ -81,6 +81,13 @@ object FeatureFlags {
     fun pcGames(context: Context): Boolean = BuildConfig.FEATURE_PC_GAMES || marker(context, "pc-games")
 
     /**
+     * The Susanoo PC backend (SusanooBackend, docs/specs/susanoo-backend.md): PC fan games on the Susanoo libretro core in
+     * their own process, when the build carries the core (`-Ppokedaisy.susanooCore=<dir>`); marker `susanoo` for an APK that
+     * has it. Without the core it refuses (NOT_PACKAGED) and the mkxp-z backend plays as before.
+     */
+    fun susanoo(context: Context): Boolean = BuildConfig.FEATURE_SUSANOO || marker(context, "susanoo")
+
+    /**
      * CLOUD SYNC: every game's save in the project's Firebase, its Settings pages, the library's cloud tags and the check
      * before a game starts. Off by default (the user's call for 1.7.0: `-Ppokedaisy.cloudSync=true`); marker `cloudsync`.
      * Only hides the screens: the server lets in only the accounts on its invite list ([com.pokedaisy.app.cloud.CloudConfig]).

@@ -802,15 +802,20 @@ class LibraryActivity : ComponentActivity() {
             bump()
             return
         }
+        // The Susanoo backend when this build carries its core and the device runs it (SusanooBackend); else mkxp-z, as before.
+        val susanoo = SusanooBackend.refusal(this) == null
         val start = {
             secondScreen.dismiss()
             launcher.menu = null
             libraryPreferences.recordPlay(marker.absolutePath)
-            holdLookThen { startActivity(Intent(this, PcGameActivity::class.java).putExtra(PcGameActivity.EXTRA_GAME, ini.path)) }
+            holdLookThen {
+                if (susanoo) SusanooProcess.launch(this, Intent(this, SusanooGameActivity::class.java).putExtra(SusanooGameActivity.EXTRA_GAME, ini.path))
+                else startActivity(Intent(this, PcGameActivity::class.java).putExtra(PcGameActivity.EXTRA_GAME, ini.path))
+            }
         }
-        // No core of the player's own: the hosted one, downloaded once (NativePacks.PC_CORE).
-        val core = NativePacks.pack(this, NativePacks.PC_CORE)
-        if (!PcGames.hasOwnCore(this) && core != null && !NativePacks.ready(this, core)) askPack(core, tr("PC GAMES"), start)
+        // No core of the player's own: the hosted one, downloaded once (NativePacks.PC_CORE). Not needed for Susanoo.
+        val core = if (susanoo) null else NativePacks.pack(this, NativePacks.PC_CORE)
+        if (!susanoo && !PcGames.hasOwnCore(this) && core != null && !NativePacks.ready(this, core)) askPack(core, tr("PC GAMES"), start)
         else start()
     }
 

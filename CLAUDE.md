@@ -343,6 +343,13 @@ only in a PC game: `CompanionSettings.pcButtons`; `PcButtons` / `Prefs.pcButtons
 that carries it: `PcAction.coreBit`) or the app's QUICK MENU / ZOOM / COMPANION; by default START as B's keys (the game's menu) and SELECT as Alt (the
 speed-up; `pcGameMask`, the companion preload's `hook_speedup` for Infinite Fusion's AUX1), L3 QUICK MENU, R3 ZOOM; the companion's SETTINGS is `PcGameActivity.pcSettings` (`shownRows`: the rows that work in a PC game).
 
+**Susanoo PC backend** (opt-in, 2026-12; `docs/specs/susanoo-backend.md`): the PC fan games can also run on the Susanoo libretro core
+(`libsusanoo_libretro.so`, built by the Susanoo project), in their own `:susanoo` process (`SusanooGameActivity`, `SusanooProcess`: one game per
+process, the Ruby VM is single use). Only in a build with `-Ppokedaisy.susanooCore=<dir>` (a folder outside the repo with `<abi>/libsusanoo_libretro.so` for arm64-v8a /
+x86_64 and `LICENSE`): API 28+ and 64-bit only (`SusanooBackend.refusal`); otherwise the library plays on the mkxp-z core as before (the fallback, unchanged).
+Saves in `pc/susanoo/saves/<title>` (never the mkxp-z save folders), no save states yet, the companion not yet. `pk_susanoo.c` (the host, no JNI) is tested with
+`native-capture/susanoo_host/run.sh`. Its FEATURE flag is off in every default build; no submodule, no gitlink.
+
 ## Switch homebrew (`switch/`, a preview from the next first beta; docs/plans/switch-port.md)
 
 `pokedaisy.nro` (2026-11-30, the user's call: careful): the Linux host built with devkitA64 + libnx, its cores linked

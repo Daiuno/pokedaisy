@@ -64,8 +64,8 @@ endif()
 # ---------------------------------------------------------------------------
 # Our JNI bridge (plus the Android-only DS files: DSperate, BananaDS loader, GLES).
 # ---------------------------------------------------------------------------
-add_library(pokedaisy SHARED pokedaisy_jni.c pokedaisy_ra.c pk_coop_lock_jni.c pk_link_jni.c pk_pc.c pk_zstd_jni.c
-    nds/pk_nds_dsp.cpp nds/pk_nds_bnd_load.cpp)
+add_library(pokedaisy SHARED pokedaisy_jni.c pokedaisy_ra.c pk_coop_lock_jni.c pk_link_jni.c pk_pc.c pk_susanoo.c
+    pk_susanoo_jni.c pk_zstd_jni.c nds/pk_nds_dsp.cpp nds/pk_nds_bnd_load.cpp)
 # 7z patch sets (pk_7z.c): the LZMA SDK's decoder from mGBA's tree (public domain; mGBA's own copy stays off,
 # pk_api.cmake's USE_LZMA). Native, because their 384 MB dictionary doesn't fit in an app's Java heap.
 set(PK_LZMA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/mgba/src/third-party/lzma")
@@ -81,7 +81,9 @@ target_sources(pokedaisy PRIVATE pk_7z.c)
 set_target_properties(pokedaisy PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 # PC fan games (pk_pc.c): a libretro host for the mkxp-z core, which is loaded from the app's files, never linked.
 # libretro.h from mGBA's tree (the API header, the same in every core).
-set_source_files_properties(pk_pc.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/mgba/src/platform/libretro")
+# The Susanoo backend (pk_susanoo*.c, docs/specs/susanoo-backend.md) takes the same API header; its core is a separate
+# library, loaded from the APK's native libraries (libsusanoo_libretro.so), never linked.
+set_source_files_properties(pk_pc.c pk_susanoo.c pk_susanoo_jni.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/mgba/src/platform/libretro")
 # melonDS's headers test these (its own sources get them from its directory's add_definitions).
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
     target_compile_definitions(pokedaisy PRIVATE ARCHITECTURE_ARM64=1)

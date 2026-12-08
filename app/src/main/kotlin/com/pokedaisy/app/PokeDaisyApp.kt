@@ -23,6 +23,16 @@ class PokeDaisyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // A helper process (`:susanoo`, SusanooGameActivity: one PC game's core, its drawing and touch controls): the app's
+        // drawing pieces only. The rest below writes the app's shared files (the log, bug reports, the open count, the
+        // look), which only the main process does.
+        if (!isMainProcess()) {
+            com.pokedaisy.app.companion.ui.theme.AnimatedPictures.host = AndroidAnimatedPictures()
+            com.pokedaisy.app.companion.ui.theme.FontSource.current = AndroidFonts(this)
+            com.pokedaisy.app.companion.ui.PictureCodec.current = AndroidPictures
+            com.pokedaisy.app.companion.i18n.L10n.apply(Prefs(this).appLanguage, null)
+            return
+        }
         // Bug reports' log (Diagnostics): this process's log kept on the device from its first line.
         Diagnostics.start(this)
         // Debug builds: the main thread's stack logged whenever it stops for 300 ms or more.
@@ -102,5 +112,13 @@ class PokeDaisyApp : Application() {
         // BananaDS's library is AArch64 only and uses native ELF TLS (Android 10+): offered only where it can start.
         com.pokedaisy.app.companion.DsCore.bananaRuns = android.os.Process.is64Bit() &&
             android.os.Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a" && android.os.Build.VERSION.SDK_INT >= 29
+    }
+
+    /** The app's own process, not a helper one (`:susanoo`): the process name is the package's own. */
+    private fun isMainProcess(): Boolean {
+        val name = if (android.os.Build.VERSION.SDK_INT >= 28) android.app.Application.getProcessName()
+        else (getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)
+            ?.runningAppProcesses?.firstOrNull { it.pid == android.os.Process.myPid() }?.processName
+        return name == null || name == packageName
     }
 }

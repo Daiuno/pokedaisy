@@ -1,0 +1,263 @@
+// pk_susanoo_jni.c - the JNI and GL side of the Susanoo PC backend (SusanooCore.kt). The core's pictures come from
+// pk_susanoo.c (XRGB8888, software), go up to a texture on the GL thread, and are blitted onto the view at the largest
+// size that keeps the picture's shape, sharp (pk_pc_fit.h, as the mkxp-z host does). Everything here runs on
+// SusanooGameActivity's GL thread, except padMask (any thread).
+#include <GLES3/gl32.h>
+#include <android/log.h>
+#include <jni.h>
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "pk_pc_fit.h"
+#include "pk_susanoo.h"
+
+#define TAG "pokedaisy/susanoo"
+
+static atomic_uint padBits;
+
+static GLuint srcFbo, srcTex, upFbo, upTex;
+static unsigned srcW, srcH, upW, upH, refusedW, refusedH;
+static int maxTex;
+static uint32_t uploaded;       // the core's frame serial last uploaded
+static uint8_t *rgba;           // scratch: the picture as RGBA bytes for the texture
+static size_t rgbaCap;
+static double fps = 60.0, nextFrame;
+static volatile int lastPic[4]; // x, y from the view's top left, width, height (pictureSize)
+static bool opened;
+
+static double now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+static void androidLog(int level, const char *msg) {
+    __android_log_print(level >= 2 ? ANDROID_LOG_ERROR : level == 1 ? ANDROID_LOG_WARN : ANDROID_LOG_INFO, TAG, "%s", msg);
+}
+
+/** Makes the source texture and its framebuffer once (on the GL thread, with the context current). */
+static void makeSource(void) {
+    if (srcFbo) return;
+    glGenTextures(1, &srcTex);
+    glBindTexture(GL_TEXTURE_2D, srcTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, &srcFbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, srcFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, srcTex, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+/** The core's newest picture into the source texture, if it's a new one. */
+static void upload(void) {
+    uint32_t serial = susanoo_frame_serial();
+    if (serial == uploaded) return;
+    unsigned w = 0, h = 0;
+    const uint32_t *px = susanoo_frame(&w, &h);
+    if (!px || !w || !h) return;
+    size_t n = (size_t) w * h;
+    if (n * 4 > rgbaCap) {
+        uint8_t *grown = realloc(rgba, n * 4);
+        if (!grown) return;
+        rgba = grown;
+        rgbaCap = n * 4;
+    }
+    // XRGB8888 (0xXXRRGGBB) into RGBA bytes; the alpha is always opaque.
+    for (size_t i = 0; i < n; i++) {
+        uint32_t p = px[i];
+        rgba[4 * i] = (uint8_t) (p >> 16);
+        rgba[4 * i + 1] = (uint8_t) (p >> 8);
+        rgba[4 * i + 2] = (uint8_t) p;
+        rgba[4 * i + 3] = 255;
+    }
+    glBindTexture(GL_TEXTURE_2D, srcTex);
+    if (w != srcW || h != srcH) {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei) w, (GLsizei) h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+        srcW = w;
+        srcH = h;
+    } else {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei) w, (GLsizei) h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+    uploaded = serial;
+}
+
+/** [upFbo] at [w] x [h] for the sharp copy (made, or remade when the size changes); false if the GPU refuses it. */
+static bool upscaled(unsigned w, unsigned h) {
+    if (upFbo && upW == w && upH == h) return true;
+    if (refusedW == w && refusedH == h) return false; // refused at this size already: not asked again every frame
+    if (!upFbo) {
+        glGenFramebuffers(1, &upFbo);
+        glGenTextures(1, &upTex);
+    }
+    glBindTexture(GL_TEXTURE_2D, upTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei) w, (GLsizei) h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, upFbo);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, upTex, 0);
+    bool ok = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (!ok) {
+        __android_log_print(ANDROID_LOG_WARN, TAG, "sharp scaling's %ux%u copy refused: smoothed instead", w, h);
+        refusedW = w;
+        refusedH = h;
+        return false;
+    }
+    upW = w;
+    upH = h;
+    return true;
+}
+
+/** The picture onto the view: the largest shape-keeping size, hard pixels, smoothed only past a whole-number size. */
+static void draw(int viewW, int viewH) {
+    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glViewport(0, 0, viewW, viewH);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    if (srcFbo && srcW && srcH && viewW > 0 && viewH > 0) {
+        if (!maxTex) glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
+        PkPcFit f = pk_pc_fit((int) srcW, (int) srcH, viewW, viewH, maxTex > 0 ? maxTex : 2048);
+        lastPic[0] = f.x;
+        lastPic[1] = viewH - f.y - f.h;
+        lastPic[2] = f.w;
+        lastPic[3] = f.h;
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFbo);
+        if (f.exact || f.prescale <= 1 || !upscaled(srcW * f.prescale, srcH * f.prescale)) {
+            // The picture's rows come from the top (the core's), the texture's from the bottom: the blit flips them.
+            glBlitFramebuffer(0, 0, (GLint) srcW, (GLint) srcH, f.x, f.y + f.h, f.x + f.w, f.y, GL_COLOR_BUFFER_BIT,
+                              f.exact ? GL_NEAREST : GL_LINEAR);
+        } else {
+            // Sharp: hard pixels up to the whole-number size, then smoothed down the last step.
+            GLint uw = (GLint) (srcW * f.prescale), uh = (GLint) (srcH * f.prescale);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, upFbo);
+            glBlitFramebuffer(0, 0, (GLint) srcW, (GLint) srcH, 0, 0, uw, uh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, upFbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+            glBlitFramebuffer(0, 0, uw, uh, f.x, f.y + f.h, f.x + f.w, f.y, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        }
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    } else {
+        lastPic[0] = lastPic[1] = lastPic[2] = lastPic[3] = 0;
+    }
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+}
+
+JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_open(JNIEnv *env, jclass cls, jstring jcore, jstring jgame,
+                                                                  jstring jsys, jstring jsave) {
+    (void) cls;
+    susanoo_set_log(androidLog);
+    const char *core = (*env)->GetStringUTFChars(env, jcore, NULL);
+    const char *game = (*env)->GetStringUTFChars(env, jgame, NULL);
+    const char *sys = (*env)->GetStringUTFChars(env, jsys, NULL);
+    const char *sav = (*env)->GetStringUTFChars(env, jsave, NULL);
+    bool ok = susanoo_open(core, game, sys, sav);
+    (*env)->ReleaseStringUTFChars(env, jcore, core);
+    (*env)->ReleaseStringUTFChars(env, jgame, game);
+    (*env)->ReleaseStringUTFChars(env, jsys, sys);
+    (*env)->ReleaseStringUTFChars(env, jsave, sav);
+    if (ok) {
+        unsigned w = 0, h = 0;
+        double rate = 0;
+        susanoo_av(&w, &h, &fps, &rate);
+        nextFrame = 0;
+        uploaded = 0;
+        opened = true;
+    }
+    return ok;
+}
+
+/**
+ * One screen refresh: the frames due by the clock (at most two, so a slow frame never turns into a burst), then the
+ * picture. Returns the frames run, or -1 once the game has asked to close.
+ */
+JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_frame(JNIEnv *env, jclass cls, jint viewW, jint viewH) {
+    (void) env;
+    (void) cls;
+    if (!opened || !susanoo_running()) return -1;
+    double t = now();
+    if (nextFrame == 0 || t - nextFrame > 0.25) nextFrame = t; // first frame, or a long stall: don't catch up
+    int ran = 0;
+    bool quit = false;
+    while (ran < 2 && t >= nextFrame) {
+        if (!susanoo_run((uint32_t) atomic_load(&padBits))) {
+            quit = true;
+            break;
+        }
+        nextFrame += 1.0 / fps;
+        ran++;
+    }
+    if (quit) return -1;
+    makeSource();
+    upload();
+    draw(viewW, viewH);
+    return ran;
+}
+
+/** The core's picture in the view: x, y from the top left, width, height in pixels; zeros before the first one. */
+JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_SusanooCore_picture(JNIEnv *env, jclass cls) {
+    (void) cls;
+    jint pic[4] = {lastPic[0], lastPic[1], lastPic[2], lastPic[3]};
+    jintArray out = (*env)->NewIntArray(env, 4);
+    if (out) (*env)->SetIntArrayRegion(env, out, 0, 4, pic);
+    return out;
+}
+
+/** Up to buf.length int16 samples (stereo, interleaved); how many. */
+JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_audio(JNIEnv *env, jclass cls, jshortArray buf) {
+    (void) cls;
+    jsize cap = (*env)->GetArrayLength(env, buf);
+    if (cap <= 0) return 0;
+    jshort *out = (*env)->GetShortArrayElements(env, buf, NULL);
+    size_t n = susanoo_audio_read((int16_t *) out, (size_t) cap);
+    (*env)->ReleaseShortArrayElements(env, buf, out, 0);
+    return (jint) n;
+}
+
+/** The sound rate of the open game (0 before one). */
+JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_sampleRate(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    unsigned w = 0, h = 0;
+    double f = 0, rate = 0;
+    if (!opened) return 0;
+    susanoo_av(&w, &h, &f, &rate);
+    return (jint) rate;
+}
+
+/** The RetroPad bits held (bit = RETRO_DEVICE_ID_JOYPAD_*); any thread. */
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_input(JNIEnv *env, jclass cls, jint mask) {
+    (void) env;
+    (void) cls;
+    atomic_store(&padBits, (unsigned) mask);
+}
+
+/** Closes the game (the GL thread, context current): the core unloads, deinits, and the GL objects go. */
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_stop(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    susanoo_close();
+    if (srcFbo) glDeleteFramebuffers(1, &srcFbo);
+    if (srcTex) glDeleteTextures(1, &srcTex);
+    if (upFbo) glDeleteFramebuffers(1, &upFbo);
+    if (upTex) glDeleteTextures(1, &upTex);
+    srcFbo = srcTex = upFbo = upTex = 0;
+    srcW = srcH = upW = upH = refusedW = refusedH = 0;
+    uploaded = 0;
+    free(rgba);
+    rgba = NULL;
+    rgbaCap = 0;
+    opened = false;
+    atomic_store(&padBits, 0);
+    lastPic[0] = lastPic[1] = lastPic[2] = lastPic[3] = 0;
+}
