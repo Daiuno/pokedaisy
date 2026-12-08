@@ -81,5 +81,22 @@ run companion_submit companion
 build_core nochannel
 run companion_absent nochannel
 
+# The companion ABI's layout and constants against the AUTHORITATIVE header (Susanoo's susanoo_companion.h), when its
+# directory is given: SUSANOO_INCLUDE=<dir>. Without it this check is skipped, and the run says so.
+if [ -n "${SUSANOO_INCLUDE:-}" ]; then
+    [ -f "$SUSANOO_INCLUDE/susanoo_companion.h" ] || { echo "no susanoo_companion.h in $SUSANOO_INCLUDE" >&2; exit 2; }
+    "$cc" -std=c11 -Wall -Wextra -Werror -I"$SUSANOO_INCLUDE" -o "$work/abi_auth" "$here/abi_layout_auth.c"
+    "$cc" "${cflags[@]}" -o "$work/abi_host" "$here/abi_layout_host.c"
+    "$work/abi_auth" > "$work/abi_auth.txt"
+    "$work/abi_host" > "$work/abi_host.txt"
+    if diff -u "$work/abi_auth.txt" "$work/abi_host.txt" > "$work/abi.diff"; then
+        ok "abi: $(wc -l < "$work/abi_host.txt") layout and constant facts match the authoritative header"
+    else
+        bad "abi: the host's layouts differ from the authoritative header"; cat "$work/abi.diff" >&2
+    fi
+else
+    echo "skip abi: SUSANOO_INCLUDE unset (the authoritative header was not compared)"
+fi
+
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

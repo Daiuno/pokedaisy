@@ -128,18 +128,22 @@ int main(int argc, char **argv) {
         SusanooCompanionPick pick = {SUSANOO_PICK_ACTION, 2, 0, SUSANOO_MENU_COMMAND, 77, 7};
         CHECK(susanoo_companion_submit(&pick) == 0);          /* the presented context: accepted */
         pick.battle_id = 99;
-        CHECK(susanoo_companion_submit(&pick) == -23);        /* another battle: refused */
+        CHECK(susanoo_companion_submit(&pick) == SUSANOO_REFUSED_BATTLE_CHANGED); /* another battle: refused */
         pick.battle_id = 77;
         pick.menu = SUSANOO_MENU_FIGHT;
-        CHECK(susanoo_companion_submit(&pick) == -24);        /* the menu moved on */
+        CHECK(susanoo_companion_submit(&pick) == SUSANOO_REFUSED_MENU_CHANGED); /* the menu moved on */
         pick.menu = SUSANOO_MENU_COMMAND;
         pick.token = 8;
-        CHECK(susanoo_companion_submit(&pick) == -28);        /* another run's token */
+        CHECK(susanoo_companion_submit(&pick) == SUSANOO_REFUSED_INCARNATION); /* the menu incarnation moved on */
+        pick.token = 7;
+        pick.battler = 1;
+        CHECK(susanoo_companion_submit(&pick) == SUSANOO_REFUSED_BATTLER_CHANGED); /* another battler's menu */
+        pick.battler = 0;
         pick.token = 7;
         pick.index = 9;
-        CHECK(susanoo_companion_submit(&pick) == -26);        /* index out of range */
+        CHECK(susanoo_companion_submit(&pick) == SUSANOO_REFUSED_BAD_INDEX); /* index out of range */
         SusanooCompanionPick fight = {SUSANOO_PICK_FIGHT, 1, 0, SUSANOO_MENU_COMMAND, 77, 7};
-        CHECK(susanoo_companion_submit(&fight) == -25);       /* a move from the command menu */
+        CHECK(susanoo_companion_submit(&fight) == SUSANOO_REFUSED_WRONG_MENU); /* a move from the command menu */
         susanoo_close();
     } else if (!strcmp(scenario, "companion_absent")) {
         CHECK(susanoo_open(core, ini, sys, sav));

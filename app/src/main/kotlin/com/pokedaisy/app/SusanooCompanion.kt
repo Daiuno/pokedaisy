@@ -35,6 +35,11 @@ object SusanooChannel {
     const val PICK_FIGHT = 1
     const val PICK_SWITCH = 2
     const val PICK_BACK = 3
+
+    // submit results (SUSANOO_SUBMIT_ACCEPTED, SUSANOO_REFUSED_*): the ones the app's own logic names
+    const val SUBMIT_ACCEPTED = 0
+    const val REFUSED_INCARNATION = -31
+    const val REFUSED_BATTLER_CHANGED = -32
 }
 
 /** A read's header: what the JSON was read with, from the same call. */
@@ -51,8 +56,9 @@ data class SusanooHeader(
 /** The context a pick names: the snapshot's own token, battle, battler and menu. */
 data class PickContext(val seq: Long, val token: Long, val battleId: Long, val battler: Int, val menu: Int) {
     companion object {
+        /** The context of a battle menu on screen. Null without a battle, or between menus (menu 0): there's nothing to answer. */
         fun of(h: SusanooHeader): PickContext? =
-            if (h.hasBattle) PickContext(h.seq, h.token, h.battleId, h.battler, h.menu) else null
+            if (h.hasBattle && h.menu != SusanooChannel.MENU_NONE) PickContext(h.seq, h.token, h.battleId, h.battler, h.menu) else null
     }
 }
 
@@ -170,4 +176,21 @@ class SusanooPanel {
     fun clear() {
         context = null
     }
+}
+
+/**
+ * The app's copy of the PokeDaisy companion preload (assets/pc_preload/, built from linux/pc_games, so it's the same file the
+ * mkxp-z backend installs). Staged here, not yet passed anywhere: the core's preload setter (the opt-in before the game
+ * loads) is not named yet, and nothing is evaluated by the app. [source] reads the text the setter will take.
+ */
+object SusanooPreload {
+    const val ASSET = "pc_preload/pokedaisy_companion.rb"
+
+    /** The preload's text from the app's assets, or null if it isn't there. */
+    fun source(context: android.content.Context): String? =
+        runCatching { context.assets.open(ASSET).use { String(it.readBytes(), Charsets.UTF_8) } }.getOrNull()
+
+    /** The preload defines the channel side for [SusanooChannel.PROTOCOL] (its CHANNEL_PROTOCOL constant). */
+    fun speaksChannel(text: String): Boolean =
+        Regex("""(?m)^\s*CHANNEL_PROTOCOL\s*=\s*${SusanooChannel.PROTOCOL}\b""").containsMatchIn(text)
 }

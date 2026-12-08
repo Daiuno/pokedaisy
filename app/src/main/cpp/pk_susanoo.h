@@ -50,32 +50,36 @@ size_t susanoo_serialize_size(void);
 void susanoo_close(void);
 
 /*
- * The companion channel (docs/specs/susanoo-backend.md, "The companion channel"). The core exports it from its own library
- * (susanoo_companion_protocol / _read / _submit); the host resolves them after the core loads, optionally: a core without
- * them still plays, with no companion. The layouts below are the host's copy of the core's ABI. They must match the core's
- * header (crates/susanoo-app/include/susanoo_companion.h, or its successor) field for field; they are not checked against it
- * yet (see the spec's open issues).
+ * The companion channel (docs/specs/susanoo-backend.md, "The companion channel"). The core exports it from its own library:
+ * susanoo_companion_protocol / _read / _submit, all three or none; the host resolves them after the core loads, and a core
+ * without them still plays, with no companion.
+ *
+ * These layouts are the host's copy of the FINAL ABI: crates/susanoo-app/include/susanoo_companion.h at Susanoo commit
+ * ae934bc. Field order, sizes and values are checked against that header by native-capture/susanoo_host/run.sh (set
+ * SUSANOO_INCLUDE to the header's directory) and at compile time for 64-bit (static asserts in pk_susanoo.c): the
+ * snapshot is 48 bytes and the pick 32 on 64-bit. On a 32-bit build the companion is not used (it returns
+ * SUSANOO_READ_NO_COMPANION).
  */
 
-/* The header that comes with a snapshot: read atomically with its JSON. menu: SUSANOO_MENU_*. */
+/* The header that comes with a snapshot, written with its JSON by one read. */
 typedef struct SusanooCompanionSnapshot {
-    uint64_t seq;        /* the snapshot's sequence number; a reader passes the last one it kept */
-    uint64_t token;      /* the run's token: a pick names it */
-    int64_t battle_id;   /* the battle's id, when has_battle is 1 */
-    int32_t battler;     /* the battler whose menu is open (the snapshot's menuBattler), -1 none */
+    uint64_t seq;        /* sequence number: pass it as after_seq for the next read */
+    uint64_t token;      /* the menu incarnation: a pick must name it */
+    int64_t battle_id;   /* meaningful only when has_battle is 1 */
+    size_t len;          /* the JSON's length in bytes */
+    int32_t battler;     /* the battler whose menu this is, or SUSANOO_NO_BATTLER */
     uint32_t has_battle; /* 1 when the snapshot shows a battle */
-    uint32_t menu;       /* SUSANOO_MENU_*: the menu the panel was shown, 0 between menus */
-    size_t len;          /* the JSON's length in the caller's buffer */
+    uint32_t menu;       /* SUSANOO_MENU_* */
 } SusanooCompanionSnapshot;
 
-/* A typed pick. Every field is the snapshot's the panel read, not the newest one. kind: SUSANOO_PICK_*. */
+/* A typed pick: what the panel chose, in the snapshot it chose from. */
 typedef struct SusanooCompanionPick {
-    uint32_t kind;
-    int32_t index;
-    int32_t battler;
-    uint32_t menu;
-    int64_t battle_id;
-    uint64_t token;
+    uint32_t kind;     /* SUSANOO_PICK_* */
+    int32_t index;     /* the kind's index (0 for BACK) */
+    int32_t battler;   /* as the snapshot said, or SUSANOO_NO_BATTLER */
+    uint32_t menu;     /* as the snapshot said: SUSANOO_MENU_COMMAND..BAG */
+    int64_t battle_id; /* as the snapshot said */
+    uint64_t token;    /* as the snapshot said */
 } SusanooCompanionPick;
 
 #define SUSANOO_PICK_ACTION 0u /* command menu: 0 FIGHT, 1 BAG, 2 POKEMON, 3 RUN */
@@ -89,14 +93,30 @@ typedef struct SusanooCompanionPick {
 #define SUSANOO_MENU_PARTY 3u
 #define SUSANOO_MENU_BAG 4u
 
-/* Results of the read (the core's): copied, unchanged, too small (the size needed in *len), none, or a host error. */
-#define SUSANOO_READ_COPIED 0
-#define SUSANOO_READ_UNCHANGED 1
-#define SUSANOO_READ_TOO_SMALL 2
-#define SUSANOO_READ_NONE (-1)
-#define SUSANOO_READ_NO_COMPANION (-50) /* the core exports no companion channel */
+#define SUSANOO_NO_BATTLER (-1)
 
-/* The protocol the core speaks (1), or 0 when it has no companion channel. */
+/* susanoo_companion_read results (the core's), and the host's own error. */
+#define SUSANOO_READ_COPIED 0      /* buf holds the JSON; the header is the context of exactly those bytes */
+#define SUSANOO_READ_UNCHANGED 1   /* nothing newer than after_seq */
+#define SUSANOO_READ_TOO_SMALL 2   /* the size needed is in out->len; nothing copied */
+#define SUSANOO_READ_NONE (-1)     /* the game has published no snapshot yet */
+#define SUSANOO_READ_NO_COMPANION (-50) /* host: the core exports no channel (or this is a 32-bit build) */
+
+/* susanoo_companion_submit refusals (the core's), by name. 0 is accepted. */
+#define SUSANOO_SUBMIT_ACCEPTED 0
+#define SUSANOO_REFUSED_NO_SNAPSHOT (-20)
+#define SUSANOO_REFUSED_STALE (-21)
+#define SUSANOO_REFUSED_NO_BATTLE (-22)
+#define SUSANOO_REFUSED_BATTLE_CHANGED (-23)
+#define SUSANOO_REFUSED_MENU_CHANGED (-24)
+#define SUSANOO_REFUSED_WRONG_MENU (-25)
+#define SUSANOO_REFUSED_BAD_INDEX (-26)
+#define SUSANOO_REFUSED_PROTOCOL (-27)
+#define SUSANOO_REFUSED_INCARNATION (-31)
+#define SUSANOO_REFUSED_BATTLER_CHANGED (-32)
+
+/* The protocol this host speaks (SUSANOO_PROTOCOL); the core reports its own with susanoo_companion_protocol(), 0 when it has none. */
+#define SUSANOO_PROTOCOL 1u
 uint32_t susanoo_companion_protocol(void);
 
 /*
@@ -105,7 +125,7 @@ uint32_t susanoo_companion_protocol(void);
  */
 int32_t susanoo_companion_read(uint64_t after_seq, uint8_t *buf, size_t cap, SusanooCompanionSnapshot *out);
 
-/* Submits a pick; returns the core's result (0 accepted, a negative refusal), or SUSANOO_READ_NO_COMPANION. */
+/* Submits a pick; returns the core's result (SUSANOO_SUBMIT_ACCEPTED or a refusal above), or SUSANOO_READ_NO_COMPANION. */
 int32_t susanoo_companion_submit(const SusanooCompanionPick *pick);
 
 #endif

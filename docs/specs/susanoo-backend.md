@@ -110,8 +110,11 @@ part of this backend yet.
 
 ## The companion channel (PokeDaisy side)
 
-Status: the host and the Kotlin side are written and tested without a device; the core's channel is not built, the preload
-opt-in is not wired, and the PokeDaisy preload patch is not applied. Nothing here is end-to-end yet.
+Status: the ABI is the FINAL one (Susanoo commit `ae934bc`, `crates/susanoo-app/include/susanoo_companion.h`). The host
+layouts are checked against that header; the PokeDaisy preload patch (Susanoo's `tests/companion/pokedaisy/pokedaisy-channel.patch`)
+is applied to `linux/pc_games/pokedaisy_companion.rb`. The core side (the channel in libsusanoo / the libretro core) and the
+preload setter are not in yet: the host calls nothing that the core doesn't export, and the app never guesses a symbol. Nothing
+here is end-to-end until a core with the channel runs.
 
 The companion reads what the game's preload publishes (the same JSON the mkxp-z mailbox carries, parsed by the shared
 `PcCompanion`) and sends its picks back as typed values. Only the transport changes; the extractor, the parser, the model,
@@ -121,8 +124,11 @@ Layers:
 
 - **Native** (`pk_susanoo.c`, `pk_susanoo_jni.c`): after the core loads, the host resolves its optional
   `susanoo_companion_protocol`, `_read` and `_submit` (all three or none). Calls take a read lock that closing the core takes
-  for writing, so no call reaches an unloaded core. Layouts in `pk_susanoo.h` are the host's copy of the expected ABI:
-  snapshot `{seq, token, battle_id, battler, has_battle, menu, len}`, pick `{kind, index, battler, menu, battle_id, token}`.
+  for writing, so no call reaches an unloaded core. Layouts in `pk_susanoo.h` follow the final header: snapshot
+  `{seq, token, battle_id, len, battler, has_battle, menu}` (48 bytes on 64-bit), pick `{kind, index, battler, menu, battle_id,
+  token}` (32 bytes). Static asserts in `pk_susanoo.c` pin the offsets; `native-capture/susanoo_host/run.sh` with
+  `SUSANOO_INCLUDE=<dir of susanoo_companion.h>` compares every layout and constant with the authoritative header. A 32-bit
+  build has no companion. The header is not vendored (default builds don't need it).
 - **Feed** (`SusanooFeed`): one read per poll, newer than the last sequence kept; the JSON and its header come from the same
   read. A too-small buffer is grown once to the size asked for (at most 256 KiB, the core's bound).
 - **Panel** (`SusanooPanel`): the header of the snapshot the screen presents, set on the UI thread together with the
@@ -151,17 +157,14 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 
 Open items on this side, in order:
 
-1. **The core's final header.** The companion worktree's committed header (afce1e4) has a different read signature and a
-   `susanoo_companion_context` call; the layouts here are the expected ones. Check `pk_susanoo.h` field by field against the
-   core's header and the refusal codes, then add a compile-time check.
-2. **The preload opt-in.** The core needs a setter, called by the host before `retro_load_game`, that takes the app's own
-   preload text (from `assets/pc_preload/`, never a game path, never an eval). Not named yet; `SusanooCore` calls nothing.
-3. **The preload patch.** `tests/companion/pokedaisy/pokedaisy-channel.patch` (Susanoo's repo) passes its own check on a copy of
-   the current `linux/pc_games/pokedaisy_companion.rb` (channel mode and legacy mode, legacy byte-identical). It is not applied
-   to PokeDaisy: wait for its final format. Open question: whether the Susanoo path gets a channel-mode file by a build step
-   or the shared file takes the patch (legacy stays identical either way).
-4. **A real run.** Nothing has run against a real core or a device. The lead coordinates the emulator.
-5. **Shared glue.** `PcGameActivity` and `SusanooGameActivity` repeat the companion's glue (back handling, the settings
+1. **The preload opt-in.** The core needs a setter, called by the host before `retro_load_game`, that takes the app's preload
+   text. The core agent replies on its name and signature. `SusanooPreload.source(context)` reads the app's copy
+   (`assets/pc_preload/pokedaisy_companion.rb`, the patched file) and is not passed anywhere yet.
+2. **The patch is applied** (`linux/pc_games/pokedaisy_companion.rb`). The mkxp-z mailbox is byte-identical to the unpatched
+   file (checked), so the desktop and the mkxp-z path are unchanged. Channel mode runs only where `SusanooCompanionChannel`
+   is defined.
+3. **A real run.** Nothing has run against a real core or a device. The lead coordinates the emulator.
+4. **Shared glue.** `PcGameActivity` and `SusanooGameActivity` repeat the companion's glue (back handling, the settings
    object, the HUD and window wiring). Extracting it is a refactor of the legacy activity and is left for later.
 
 ## Seams still open
@@ -180,8 +183,11 @@ Open items on this side, in order:
 - JVM (`app/src/test/kotlin/com/pokedaisy/app/Susanoo*Test.kt`, `RetroPadKeysTest.kt`): refusal rules, save keys, backups,
   migration seam, the process wait, key mapping, the channel's decode, feed, presented-context pairing and picks (35 tests
   across these files, run with kotlinc on this machine, not Gradle).
-- The companion recipe (Susanoo's `tests/companion/pokedaisy/run.sh`) run on a temporary copy of the current PokeDaisy
-  preload, with the recipe applied to the copy only: channel mode and legacy mode pass (legacy mailbox byte-identical).
+- The companion recipe (Susanoo's `tests/companion/pokedaisy/run.sh`, final: ae934bc) run on the unpatched preload: channel,
+  legacy, byte-identical legacy mailbox, and the three variant fixtures (generic, reborn, classic) all pass. Then the same
+  checks run directly on the applied file in this checkout.
+- The companion ABI: `native-capture/susanoo_host/run.sh` with `SUSANOO_INCLUDE` set compares 41 layout and constant facts
+  with the authoritative header; a deliberately swapped copy of the header is rejected.
 - Cross-compile: NDK clang (API 28, arm64-v8a and x86_64) for `pk_susanoo.c`, `pk_susanoo_jni.c` and `pk_pc.c` with
   `-Wall -Wextra -Werror`.
 

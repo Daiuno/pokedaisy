@@ -70,6 +70,21 @@ class SusanooCompanionTest {
         assertEquals(PickContext(2, 7, 77, 1, SusanooChannel.MENU_FIGHT), ctx)
     }
 
+    @Test fun betweenMenusThereIsNothingToAnswer() {
+        // a battle with no menu open (menu 0): no pick context, so no pick is sent
+        assertNull(PickContext.of(SusanooHeader(4, 7, 77, 0, true, SusanooChannel.MENU_NONE, 10)))
+    }
+
+    @Test fun theShippedPreloadSpeaksTheChannel() {
+        // the preload the app ships (linux/pc_games, the same file the assets carry) names protocol 1 and takes the picks
+        val f = listOf(java.io.File("../linux/pc_games/pokedaisy_companion.rb"), java.io.File("linux/pc_games/pokedaisy_companion.rb"))
+            .firstOrNull { it.isFile } ?: return org.junit.Assume.assumeTrue("PokeDaisy checkout not next to the app", false)
+        val text = f.readText()
+        assertTrue(SusanooPreload.speaksChannel(text))
+        assertTrue(text.contains("take_channel_pick"))
+        assertFalse(SusanooPreload.speaksChannel("CHANNEL_PROTOCOL = 2"))
+    }
+
     @Test fun aPickCarriesTheContextItNamed() {
         val ctx = PickContext(5, 9, 77, 2, SusanooChannel.MENU_COMMAND)
         assertEquals(

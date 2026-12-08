@@ -202,16 +202,17 @@ int32_t susanoo_companion_read(uint64_t after, uint8_t *buf, size_t cap, Susanoo
 }
 
 int32_t susanoo_companion_submit(const SusanooCompanionPick *pick) {
-    if (snapSeq == 0) return -20;
-    if (pick->token != FAKE_TOKEN) return -28;            /* another run's pick */
-    if (pick->battle_id != FAKE_BATTLE) return -23;       /* battle changed */
-    if (pick->menu != snapMenu) return -24;               /* menu changed */
+    if (snapSeq == 0) return SUSANOO_REFUSED_NO_SNAPSHOT;
+    if (pick->token != FAKE_TOKEN) return SUSANOO_REFUSED_INCARNATION;  /* the menu incarnation moved on */
+    if (pick->battler != 0) return SUSANOO_REFUSED_BATTLER_CHANGED;     /* another battler's menu */
+    if (pick->battle_id != FAKE_BATTLE) return SUSANOO_REFUSED_BATTLE_CHANGED;
+    if (pick->menu != snapMenu) return SUSANOO_REFUSED_MENU_CHANGED;
     int allowed = (pick->kind == SUSANOO_PICK_ACTION || pick->kind == SUSANOO_PICK_SWITCH) ? snapMenu == SUSANOO_MENU_COMMAND
                   : snapMenu == SUSANOO_MENU_FIGHT;
-    if (!allowed) return -25;
-    if (pick->kind == SUSANOO_PICK_ACTION && (pick->index < 0 || pick->index > 3)) return -26;
-    if (pick->kind == SUSANOO_PICK_FIGHT && (pick->index < 0 || pick->index > 3)) return -26;
-    if (pick->kind == SUSANOO_PICK_SWITCH && (pick->index < 0 || pick->index > 5)) return -26;
+    if (!allowed) return SUSANOO_REFUSED_WRONG_MENU;
+    if (pick->kind == SUSANOO_PICK_ACTION && (pick->index < 0 || pick->index > 3)) return SUSANOO_REFUSED_BAD_INDEX;
+    if (pick->kind == SUSANOO_PICK_FIGHT && (pick->index < 0 || pick->index > 3)) return SUSANOO_REFUSED_BAD_INDEX;
+    if (pick->kind == SUSANOO_PICK_SWITCH && (pick->index < 0 || pick->index > 5)) return SUSANOO_REFUSED_BAD_INDEX;
     note("pick kind=%u index=%d battler=%d battle=%lld", pick->kind, pick->index, pick->battler, (long long) pick->battle_id);
     return 0;
 }

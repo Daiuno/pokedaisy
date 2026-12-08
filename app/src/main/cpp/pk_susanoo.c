@@ -8,6 +8,7 @@
 
 #include <dlfcn.h>
 #include <pthread.h>
+#include <stddef.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -328,10 +329,32 @@ void susanoo_close(void) {
     padMask = 0;
 }
 
+/* The ABI's layout (the final header, ae934bc), on 64-bit: a 32-bit build has no companion (see pk_susanoo.h). */
+#if UINTPTR_MAX == UINT64_MAX
+_Static_assert(sizeof(SusanooCompanionSnapshot) == 48, "snapshot is 48 bytes on 64-bit");
+_Static_assert(offsetof(SusanooCompanionSnapshot, seq) == 0, "snapshot.seq");
+_Static_assert(offsetof(SusanooCompanionSnapshot, token) == 8, "snapshot.token");
+_Static_assert(offsetof(SusanooCompanionSnapshot, battle_id) == 16, "snapshot.battle_id");
+_Static_assert(offsetof(SusanooCompanionSnapshot, len) == 24, "snapshot.len");
+_Static_assert(offsetof(SusanooCompanionSnapshot, battler) == 32, "snapshot.battler");
+_Static_assert(offsetof(SusanooCompanionSnapshot, has_battle) == 36, "snapshot.has_battle");
+_Static_assert(offsetof(SusanooCompanionSnapshot, menu) == 40, "snapshot.menu");
+_Static_assert(sizeof(SusanooCompanionPick) == 32, "pick is 32 bytes on 64-bit");
+_Static_assert(offsetof(SusanooCompanionPick, kind) == 0, "pick.kind");
+_Static_assert(offsetof(SusanooCompanionPick, index) == 4, "pick.index");
+_Static_assert(offsetof(SusanooCompanionPick, battler) == 8, "pick.battler");
+_Static_assert(offsetof(SusanooCompanionPick, menu) == 12, "pick.menu");
+_Static_assert(offsetof(SusanooCompanionPick, battle_id) == 16, "pick.battle_id");
+_Static_assert(offsetof(SusanooCompanionPick, token) == 24, "pick.token");
+#define COMPANION_ON_THIS_ABI 1
+#else
+#define COMPANION_ON_THIS_ABI 0
+#endif
+
 uint32_t susanoo_companion_protocol(void) {
     uint32_t p = 0;
     pthread_rwlock_rdlock(&companionLock);
-    if (companionProtocolFn) p = companionProtocolFn();
+    if (COMPANION_ON_THIS_ABI && companionProtocolFn) p = companionProtocolFn();
     pthread_rwlock_unlock(&companionLock);
     return p;
 }
@@ -339,7 +362,7 @@ uint32_t susanoo_companion_protocol(void) {
 int32_t susanoo_companion_read(uint64_t after, uint8_t *buf, size_t cap, SusanooCompanionSnapshot *out) {
     int32_t r = SUSANOO_READ_NO_COMPANION;
     pthread_rwlock_rdlock(&companionLock);
-    if (companionReadFn && out) r = companionReadFn(after, buf, cap, out);
+    if (COMPANION_ON_THIS_ABI && companionReadFn && out) r = companionReadFn(after, buf, cap, out);
     pthread_rwlock_unlock(&companionLock);
     return r;
 }
@@ -347,7 +370,7 @@ int32_t susanoo_companion_read(uint64_t after, uint8_t *buf, size_t cap, Susanoo
 int32_t susanoo_companion_submit(const SusanooCompanionPick *pick) {
     int32_t r = SUSANOO_READ_NO_COMPANION;
     pthread_rwlock_rdlock(&companionLock);
-    if (companionSubmitFn && pick) r = companionSubmitFn(pick);
+    if (COMPANION_ON_THIS_ABI && companionSubmitFn && pick) r = companionSubmitFn(pick);
     pthread_rwlock_unlock(&companionLock);
     return r;
 }
