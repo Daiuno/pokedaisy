@@ -601,6 +601,53 @@ class BoundlessBlack2Test {
     }
 
     @Test
+    fun `the Definitive Edition - v1_0's save loaded, on the lookout`() {
+        val t = read("boundless_black2_definitive", BoundlessBlack2.DEFINITIVE)
+        assertFalse(t.inBattle)
+        assertEquals(listOf(498), t.party.map { it.species })
+        val lead = t.party[0]
+        assertEquals(5 to (22 to 22), lead.level to (lead.hp to lead.maxHp))
+        assertEquals(427, t.mapNum)
+        assertEquals("Aspertia City", t.mapSecName)
+        assertEquals(setOf(498), t.pokedex!!.caught)
+        assertEquals("B2DEXEXT", FixtureMemoryReader.load("boundless_black2_definitive")
+            .readCoreMemory(BoundlessBlack2.DEFINITIVE.dexHeader, 8).decodeToString())
+    }
+
+    @Test
+    fun `the Definitive Edition - the rival's battle at the command menu`() {
+        val t = read("boundless_black2_definitive_battle", BoundlessBlack2.DEFINITIVE)
+        assertTrue(t.inBattle)
+        assertEquals(true, t.isTrainerBattle)
+        val me = t.battleMons[BATTLE_POS_PLAYER_LEFT]
+        val foe = t.battleMons[BATTLE_POS_OPPONENT_LEFT]
+        assertEquals(498 to 5, me.species to me.level)
+        assertEquals(22 to 22, me.hp to me.maxHp)
+        assertEquals(501 to 5, foe.species to foe.level)                    // Oshawott
+        assertEquals(foe.maxHp, foe.hp)
+        assertEquals(BATTLE_INPUT_ACTION_SELECT, t.battleInputState)
+    }
+
+    /** One of the add-on's own Pokemon walking Route 1's grass ran into the player, after PC and FLY (its README). The
+     * add-on catches in the field (a Ball thrown at a Pokemon there), and a Pokemon that runs into the player starts a
+     * battle the game sets up as a trainer's (BATTLE_SETUP_PARAM's competitor 1, no trainer: +8 / +C both 0; plain
+     * v1.0.9's grass battles are competitor 0), with no running: the app reads it as the game does. */
+    @Test
+    fun `the Definitive Edition - an overworld Pokemon's battle on Route 1 after PC and FLY`() {
+        val t = read("boundless_black2_definitive_wild", BoundlessBlack2.DEFINITIVE)
+        assertTrue(t.inBattle)
+        assertEquals(true, t.isTrainerBattle)
+        val foe = t.battleMons[BATTLE_POS_OPPONENT_LEFT]
+        assertEquals(139 to 76, foe.species to foe.level)                   // Omastar
+        assertEquals(foe.maxHp, foe.hp)
+        val me = t.battleMons[BATTLE_POS_PLAYER_LEFT]
+        assertEquals(498 to 5, me.species to me.level)
+        assertEquals(22 to 22, me.hp to me.maxHp)
+        assertEquals(BATTLE_INPUT_ACTION_SELECT, t.battleInputState)
+        assertEquals(317, t.mapNum)
+    }
+
+    @Test
     fun `the Definitive Edition's cart - its build, v1_0_8's tables, its ITCM window`() {
         assumeTrue("no Boundless Black 2 Definitive Edition ROM at $romDefinitive", romDefinitive.isFile)
         val path = romDefinitive.toOkioPath()
