@@ -59,6 +59,11 @@ class ZhHansTest {
         assertEquals("大葱鸭", speciesName(83))
         assertEquals("伤药", itemName(13))
         assertEquals("招式学习器01", itemName(289))
+        // Items the fork's list left out, seen in English on a device: a held EXP. SHARE, the bag's X DEFEND.
+        assertEquals("学习装置", itemName(182))
+        assertEquals("防御强化", itemName(76))
+        assertEquals("自行车", itemName(360))
+        assertEquals("GOGO护目镜", itemName(279))
         assertEquals("拍击", lookupMove(1).name)
         assertEquals("击掌奇袭", lookupMove(252).name)
         assertEquals("火", typeLabel("FIRE"))
