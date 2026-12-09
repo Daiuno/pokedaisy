@@ -676,7 +676,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
 
     val battleInput = if (inBattle) readNativeBattleInputFast(client, cfg) else null
 
-    val pokedex = cfg.pokedex?.let { runCatching { readPokedexState(client, cfg, it) }.getOrNull() }
+    val pokedex = cfg.pokedex?.let { runCatching { readPokedexState(client, cfg, ModernEmerald.dexFor(it)) }.getOrNull() }
     val progress = cfg.guideTables?.let { runCatching { readSaveProgress(client, cfg, it) }.getOrNull() }
     // MISSIONS: the game's own mission log (Unbound's), its words left in the ROM.
     val missions = cfg.missions?.takeIf { MissionLogs.enabled }?.let { t ->
@@ -1000,7 +1000,7 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
         scratch.copyOf(totalLen)
     }
     val statsFormula = if (arceus) ::hasepArceusStats else ::gen3Stats
-    val dex = cfg.pokedex
+    val dex = cfg.pokedex?.let(ModernEmerald::dexFor)
     val records = HashMap<Int, ByteArray?>()
     fun expansionRecord(species: Int): ByteArray? = expansion
         ?.takeIf { species in 1 until it.count }

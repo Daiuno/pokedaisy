@@ -222,6 +222,12 @@ kotlin = 'Map<Int, Int>'
 type = 'ref'
 default = { kotlin = 'emptyMap()' }
 
+# One var picks every map's header from its run (WildSetVar: Modern Emerald's VAR_ENCOUNTER_TABLE).
+[field.wildSetVar]
+kotlin = 'WildSetVar?'
+type = 'ref'
+default = 'none'
+
 # A map's second wild header, right after its first, is its night set, picked by the game's clock (Lazarus).
 [field.nightWild]
 kotlin = 'NightWild?'

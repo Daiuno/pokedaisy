@@ -564,8 +564,9 @@ class TelemetrySampler {
             // Modern Emerald's tables follow the save's settings (a few bytes a sample).
             emeraldHack = when {
                 kind.usesMappedExpansion -> mappedText
-                base === NATIVE_MODERN_EMERALD ->
-                    ModernEmerald.text(runCatching { ModernEmerald.read(reader, base) }.getOrDefault(ModernEmerald.Settings()))
+                base === NATIVE_MODERN_EMERALD -> ModernEmerald.text(
+                    runCatching { ModernEmerald.read(reader, base) }.getOrDefault(ModernEmerald.Settings()).also { ModernEmerald.current = it },
+                )
                 else -> emeraldHackFor(base)
             }
             // A kit's own names ([kitText]) in place of the base game's hack text.

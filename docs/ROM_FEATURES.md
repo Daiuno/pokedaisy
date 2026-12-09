@@ -126,7 +126,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
-| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | — | — | — | ✅ ⁸⁵ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
+| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ⁸⁵ | — | ✅ ⁹⁷ | ✅ ¹⁰¹ | — | — | — | — | — | ✅ | — |
 | Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
 | Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
 | Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
@@ -1795,3 +1795,14 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     without the write, none with it. LOW HP BEEP was found
     already. FREE FLIGHT needed no change: its record was right, flown and landed headless; TAKE OFF follows FLY's rule there,
     the fifth badge.
+101. Modern Emerald v3.6's field helpers (2026-12-08): its tag's build (`Release3.6`, Debian's arm-none-eabi-gcc 12 in a
+    container) is the map, the release's RAM equal to the build's, its functions found in the release by their bytes (calls
+    and literals masked) or beside their neighbours, each pinned by a CRC. USE / GIVE / TAKE (`FIELD_ITEMS_MODERN_EMERALD`):
+    its GetMonData is GetMonData3 and its MON_DATA ids are one higher than retail's (`monFieldShift`); a Potion on a
+    5 HP Pokemon healed it to 19 and a second said no effect, a Repel was given and Leftovers taken, an in-game save and a
+    reboot kept every change. PC anywhere: special 63 from the field, the menu then the boxes, out with the controls free.
+    FLY: the visited flag, GetMapsecType and SetUpFieldMove_Fly as the party menu asks, then the heal warp; landed outside
+    Oldale's Pokemon Center. FREE FLIGHT and the scenic FLY (`FLIGHT_MODERN_EMERALD`): expansion's ObjectEvent (spriteId
+    +0x23), the bird's template through gFieldEffectObjectTemplatePointers, its palette by LoadObjectEventPalette (it loads
+    object palettes on the fly), its following Pokemon removed at take off and brought back once down. Flown over Oldale and
+    Route 103, landed on the ground and on its pond on the surf blob (MUS_SURF is 337 there), taken off again from the water.

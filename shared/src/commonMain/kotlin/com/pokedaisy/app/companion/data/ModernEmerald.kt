@@ -23,8 +23,10 @@ object ModernEmerald {
 
     /** SaveBlock1 + this: tx_Random_Chaos bit 0, tx_Random_Type bit 5, tx_Random_TypeEffectiveness bit 6. */
     const val RANDOM_OFF = 0x3D9D
-    /** SaveBlock1 + this: tx_Mode_Modern_Types bit 5, tx_Mode_Fairy_Types bit 6 (tx_Mode_New_Stats bit 7). */
+    /** SaveBlock1 + this: tx_Mode_Modern_Types bit 5, tx_Mode_Fairy_Types bit 6, tx_Mode_New_Stats bit 7. */
     const val TYPES_OFF = 0x3DA5
+    /** SaveBlock1 + this: tx_Mode_Modern_Moves bit 1 (gLevelUpLearnsets, else gLevelUpLearnsets_Original). */
+    const val MOVES_OFF = 0x3DA6
     /** SaveBlock1 + this: tx_Mode_TypeEffectiveness bit 4 (1 = "Modern"). */
     const val CHART_OFF = 0x3DA7
     /** SaveBlock2 + this: playerTrainerId (GetTrainerId: little-endian u32). */
@@ -45,6 +47,10 @@ object ModernEmerald {
         val trainerId: Long = 0,
         /** sTypeEffectivenessList, read only with [randomChart] on. */
         val typePermutation: List<Int> = emptyList(),
+        /** NEW STATS: gSpeciesInfo's stats; off, its `_old` stats where it has them. */
+        val newStats: Boolean = false,
+        /** MODERN MOVES: gLevelUpLearnsets; off, gLevelUpLearnsets_Original. */
+        val modernMoves: Boolean = false,
     )
 
     /** The running save's settings, or the defaults (the Classic preset) when its save blocks can't be read. */
@@ -55,6 +61,7 @@ object ModernEmerald {
         val random = c.readCoreMemory(sb1 + RANDOM_OFF, 1)[0].toInt()
         val types = c.readCoreMemory(sb1 + TYPES_OFF, 1)[0].toInt()
         val chart = c.readCoreMemory(sb1 + CHART_OFF, 1)[0].toInt()
+        val moves = c.readCoreMemory(sb1 + MOVES_OFF, 1)[0].toInt()
         val randomChart = random and 0x40 != 0
         val id = c.readCoreMemory(sb2 + TRAINER_ID_OFF, 4)
         return Settings(
@@ -66,7 +73,37 @@ object ModernEmerald {
             chaos = random and 0x01 != 0,
             trainerId = (0..3).fold(0L) { acc, i -> acc or ((id[i].toLong() and 0xFF) shl (8 * i)) },
             typePermutation = if (randomChart) c.readCoreMemory(TYPE_PERMUTATION, TYPE_COUNT).map { it.toInt() and 0xFF } else emptyList(),
+            newStats = types and 0x80 != 0,
+            modernMoves = moves and 0x02 != 0,
         )
+    }
+
+    /** gLevelUpLearnsets (MODERN MOVES on); [POKEDEX_MODERN_EMERALD] carries gLevelUpLearnsets_Original. */
+    const val LEARNSETS_MODERN = 0x088F7480L
+
+    /** The settings the running save was last read with ([Poller]), for [dexFor]. */
+    @kotlin.concurrent.Volatile
+    var current: Settings = Settings()
+
+    private val dexes = HashMap<Pair<Boolean, Boolean>, PokedexTables>()
+
+    /**
+     * The DEX's tables as the running save plays them: [t] itself unless it's [POKEDEX_MODERN_EMERALD], whose stats and
+     * level-up moves follow NEW STATS and MODERN MOVES (pokemon.c's CalculateMonStats takes a `_old` stat where it isn't
+     * 0 with NEW STATS off; MonTryLearningNewMove reads gLevelUpLearnsets_Original with MODERN MOVES off). One object per
+     * pick, so the DEX's caches, keyed by their tables, never mix two.
+     */
+    fun dexFor(t: PokedexTables): PokedexTables {
+        if (t !== POKEDEX_MODERN_EMERALD) return t
+        val s = current
+        return synchronized(lock) {
+            dexes.getOrPut(s.newStats to s.modernMoves) {
+                t.copy(
+                    baseStats = if (s.newStats) t.baseStats.copy(oldStatsOff = -1) else t.baseStats,
+                    levelUpVanilla = if (s.modernMoves) LEARNSETS_MODERN else t.levelUpVanilla,
+                )
+            }
+        }
     }
 
     /** sOneTypeChallengeValidTypes: every type but "???", in the game's order. */
