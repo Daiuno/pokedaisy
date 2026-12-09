@@ -244,6 +244,7 @@ object GuideWebSheet {
 
     private fun setLabel(t: GuideTables, group: Int, num: Int, set: Int): String = when {
         (group shl 8 or num) in t.wildSetVars -> "SET ${set + 1}"
+        t.wildSetVar != null -> when (set) { t.wildSetVar.daySet -> "DAY"; t.wildSetVar.nightSet -> "NIGHT"; 0 -> "ORIGINAL"; else -> "SET ${set + 1}" }
         t.timeOfDayWild != null -> TIMES.getOrElse(set) { "SET ${set + 1}" }
         t.nightWild != null -> if (t.isNightSet(set)) "NIGHT" else "DAY"
         else -> "SET ${set + 1}"

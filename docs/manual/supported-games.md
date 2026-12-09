@@ -117,7 +117,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Quetzal | Alpha 9 v1 (DE v0.17) (party, bag, battle information, map and in-game PC) |
 | Moemon Quetzal | English and Spanish Alpha 0.8.4 Hotfix |
 | Super Mariomon | 1.2.1 to 1.3, 1.5.1 and 1.5.2 |
-| Pokémon Modern Emerald | 3.6 (types follow the settings you picked when you started your game) |
+| Pokémon Modern Emerald | 3.6 (types, base stats and moves follow the settings you picked when you started your game) |
 | Pokémon Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4 and 1.0.5 (a save from Emerald keeps working in all of them) |
 | Pokémon Elite Redux | 2.65.3b and 2.65.4.1b |
 | Pokémon Team Rocket Edition: Dragonsden Version | 1.5, and the 2026 edition's 3.0.9 and 3.1 in Spanish (its START menu shows the version) |

@@ -288,6 +288,11 @@ kotlin = 'Long'
 type = 'long'
 default = 0
 
+[field.levelUpVanilla]
+kotlin = 'Long'
+type = 'long'
+default = 0
+
 # sTMHMLearnsets (a u64 per species: TM01-TM50, then HM01-HM08) and sTMHMMoves (u16 x 58), for the
 # DEX's MOVES page; 0 = not located. Found by BULBASAUR's bits and FOCUS PUNCH, DRAGON CLAW, ...
 # (TM01-04); both are checked before use, so a port that copied English's addresses gets none.

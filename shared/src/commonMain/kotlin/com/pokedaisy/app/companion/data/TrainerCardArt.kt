@@ -174,7 +174,7 @@ object TrainerCardArt {
 
     private fun blobs(style: CardStyle) = when (style) {
         CardStyle.KANTO -> KANTO
-        CardStyle.HOENN -> HOENN
+        CardStyle.HOENN, CardStyle.MODERN_EMERALD -> HOENN
         CardStyle.UNBOUND -> UNBOUND
         CardStyle.GLAZED -> GLAZED
         CardStyle.IMPERIUM -> IMPERIUM
@@ -273,6 +273,12 @@ object TrainerCardArt {
             name = "Name: ", money = "Money", dex = "Pokédex", time = "Time", cardOf = "'s Trainer Card", hof = "Hall of Fame Debut  ",
             link = "Link Battles", trades = "Pokémon Trades", blocks = "S W/Friends", contests = "Won Contests W/Friends",
             points = "Battle Points Won", moneyDigits = 7, dexDigits = 4, white = true,
+        )
+        // Modern Emerald's strings.c and trainer_card.c (money in 7 digits).
+        CardStyle.MODERN_EMERALD -> Words(
+            name = "Name: ", money = "Money", dex = "Pokédex", time = "Time", cardOf = "'s Trainer Card", hof = "Hall of Fame Debut  ",
+            link = "Link Battles", trades = "Pokémon Trades", blocks = "s w/Friends", contests = "Won Contests w/Friends",
+            points = "Battle Points Won", moneyDigits = 7,
         )
         else -> Words()
     }

@@ -53,6 +53,7 @@ class ShinyVerifyTest {
         "QUETZAL_MOEMON_ES_084" to NATIVE_QUETZAL_MOEMON_V084_ES, "ROWE" to NATIVE_ROWE,
         "ELITE_REDUX" to NATIVE_ELITE_REDUX_V2_65_4_1B, "ELITE_REDUX_V2653" to NATIVE_ELITE_REDUX_V2_65_3B,
         "TEAM_ROCKET" to NATIVE_TEAM_ROCKET, "HEART_AND_SOUL" to NATIVE_HEART_AND_SOUL,
+        "MODERN_EMERALD" to NATIVE_MODERN_EMERALD, "MODERN_EMERALD_SC2" to NATIVE_MODERN_EMERALD,
     )
     // pokeemerald-expansion's: National Dex species ids.
     private val national = setOf(

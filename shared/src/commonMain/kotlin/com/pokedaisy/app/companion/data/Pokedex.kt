@@ -192,6 +192,9 @@ data class PokedexTables(
     /** A per-species pointer table of {u16 move, u16 level} level-up lists ending at move 0xFFFF, for
      * games whose [GuideTables] has none (Quetzal, R.O.W.E.); 0 = none. */
     val levelUpLearnsets: Long = 0,
+    /** gLevelUpLearnsets in vanilla's shape (a pointer per species to u16 level << 9 | move, ending 0xFFFF), read before
+     * [GuideTables.learnsets]: a game with two (Modern Emerald's, picked by the save's MODERN MOVES); 0 = none. */
+    val levelUpVanilla: Long = 0,
     /** sTMHMLearnsets (a u64 per species: TM01-TM50, then HM01-HM08) and sTMHMMoves (u16 x 58), for the
      * DEX's MOVES page; 0 = not located. Found by BULBASAUR's bits and FOCUS PUNCH, DRAGON CLAW, ...
      * (TM01-04); both are checked before use, so a port that copied English's addresses gets none. */
@@ -215,7 +218,17 @@ data class BaseStatsLayout(
     val catchRateOff: Int = 8,
     /** Both egg groups packed into the byte at [eggGroupsOff], a nibble each (Monomyth's), not a byte each. */
     val eggGroupsPacked: Boolean = false,
+    /** A second set of base stats at this offset, in the first set's order, each used where it isn't 0 (Modern Emerald's
+     * `baseHP_old` .. `baseSpDefense_old`, which its NEW STATS off plays by); -1 = none. */
+    val oldStatsOff: Int = -1,
 )
+
+/** The stat at [i] (0..5, the struct's order) of a vanilla-shaped record, its [BaseStatsLayout.oldStatsOff] one where set. */
+private fun BaseStatsLayout.stat(info: ByteArray, i: Int): Int {
+    if (statsU16) return (info[i * 2].toInt() and 0xFF) or ((info[i * 2 + 1].toInt() and 0xFF) shl 8)
+    val old = if (oldStatsOff >= 0) info[oldStatsOff + i].toInt() and 0xFF else 0
+    return if (old != 0) old else info[i].toInt() and 0xFF
+}
 
 val VANILLA_BASE_STATS = BaseStatsLayout()
 
@@ -1360,6 +1373,29 @@ val POKEDEX_RECHARGED_EMERALD_REBALANCED_V2_2_8 = rechargedEmeraldDex(
 )
 
 /**
+ * Pokémon Modern Emerald v3.6 (resetes12's pokeemerald, tag Release3.6): vanilla's tables, grown. Every address is its
+ * build's symbol found in the release by its bytes (ROM pointers masked; a pointer table by what its pointers point at):
+ * gPokedexEntries, gMonFootprintTable, gSpeciesInfo (0x28 bytes: the `_old` stats at +0x1A), sSpeciesToNationalPokedexNum,
+ * sHoennToNationalOrder, gEvolutionTable (8 of {method, param, target, pad} a species), gTMHMLearnsets_Old (the one its
+ * CanMonLearnTMHM reads) and gLevelUpLearnsets_Original; the GF ROM header names the pictures, palettes and abilities. Its
+ * dex numbers are its own (432: Deoxys' 386, then the Sinnoh evolutions, a few later ones and the Galar birds), its Hoenn
+ * dex 215; the flags sit in a struct Pokedex of 58-byte arrays at SaveBlock2 + 0x1C (the header's pokedexOffset), the
+ * seen copies at SaveBlock1 + 0xA78 / + 0x3B28 (its seen1Offset / seen2Offset). A save's NEW STATS and MODERN MOVES pick
+ * the stats and learnsets: [ModernEmerald.dexFor].
+ */
+val POKEDEX_MODERN_EMERALD = POKEDEX_EMERALD.copy(
+    entries = 0x088D6C04L, frontPics = 0x086D8528L, palettes = 0x086D0204L, speciesInfo = 0x088E5960L,
+    speciesToNational = 0x088E1DD8L, abilityNames = 0x086874D8L, footprints = 0x088DA328L, regionalOrder = 0x088E2174L,
+    baseStats = BaseStatsLayout(stride = 0x28, oldStatsOff = 0x1A),
+    speciesCount = 462, nationalCount = 432, regionalCount = 215,
+    categorySuffix = "Pokémon", probeCategory = "Seed",
+    flags = DexFlags(DexFlagBlock.SAVE_BLOCK_2, 0x66, 0x2C, 58, listOf(0xA78L, 0x3B28L)),
+    sb2DexOff = 0x1C,
+    evolutions = 0, evoLayout = EvoLayout(EvoScheme.MODERN_EMERALD, table = 0x088F0100L, perMon = 8, record = 8),
+    levelUpVanilla = 0x088F7BB8L, tmhmLearnsets = 0x088E3C24L, tmhmMoves = 0x088C4C58L,
+)
+
+/**
  * Pokémon Epsilon Emerald v1.0.0: Emerald's dex grown to its own 440 national numbers (1-386, its Gen 4 additions and
  * Galar forms from 387, its EVOLOTTO 440 in an old-unown slot; 423-439 unused) and a 241-entry Hoenn dex
  * (sHoennToNationalOrder 0x08C14EA4: TREECKO .. DEOXYS with its additions mixed in, then the rest). The front pics,
@@ -1901,8 +1937,8 @@ object PokedexSource {
         val bs = t.baseStats
         val stride = t.expansion?.stride ?: bs.stride
         return runCatching {
-            val info = rd(t.speciesInfo + species.toLong() * stride, 12)
-            IntArray(6) { if (t.expansion == null && bs.statsU16) u16le(info, it * 2) else info[it].toInt() and 0xFF }
+            val info = rd(t.speciesInfo + species.toLong() * stride, if (t.expansion == null) maxOf(12, bs.oldStatsOff + 6) else 12)
+            IntArray(6) { if (t.expansion == null) bs.stat(info, it) else info[it].toInt() and 0xFF }
         }.getOrNull()?.also { baseStats[species] = it }
     }
 
@@ -2168,7 +2204,7 @@ object PokedexSource {
             ).joinToString(" ") { Gen3Text.decode(rd(it, 200)) },
             type1 = b(bs.typesOff),
             type2 = b(bs.typesOff + 1),
-            baseStats = listOf(0, 1, 2, 4, 5, 3).map { if (bs.statsU16) u16le(info, it * 2) else b(it) },
+            baseStats = listOf(0, 1, 2, 4, 5, 3).map { bs.stat(info, it) },
             abilities = abilities,
             hiddenAbility = hidden,
             catchRate = b(bs.catchRateOff),
