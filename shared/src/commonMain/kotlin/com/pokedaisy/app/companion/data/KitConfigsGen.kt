@@ -876,7 +876,7 @@ internal fun kitBuildPokedexTables(t: KitNode, base: PokedexTables?): PokedexTab
         categorySeparator = t.string("categorySeparator", b.categorySeparator, null),
         decimalPoint = t.char("decimalPoint", b.decimalPoint, null),
         unitSpace = t.bool("unitSpace", b.unitSpace, null),
-        evoLayout = t.ref("evoLayout", b.evoLayout, true, null),
+        evoLayout = t.evoLayout("evoLayout", b.evoLayout, null),
         levelUpLearnsets = t.long("levelUpLearnsets", b.levelUpLearnsets, null),
         levelUpVanilla = t.long("levelUpVanilla", b.levelUpVanilla, null),
         tmhmLearnsets = t.long("tmhmLearnsets", b.tmhmLearnsets, null),

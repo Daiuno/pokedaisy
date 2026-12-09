@@ -276,6 +276,9 @@ class HackText(
     val randomized: RandomizedRetailRom? = null,
     /** And what its GUIDE area data names, as the ROM has it. */
     val randomizedGuide: RandomizedGuide? = null,
+    /** Its places' boxes on its own region map (a game kit's `[map]`, KitText.boxes), by section id: they replace the
+     * base game's sections, names and all. */
+    val mapSecBoxes: Map<Int, MapSecInfo> = emptyMap(),
 ) {
     val speciesMerged by lazy { speciesNames + species }
     val movesMerged by lazy { moveData + moves }
@@ -284,10 +287,10 @@ class HackText(
     val itemsGame: Map<Int, String> by lazy { itemNamesFireRedGame + if (ownCase) items else items.mapValues { it.value.uppercase() } }
     val typesMerged by lazy { speciesTypeData + types }
     val typeNamesMerged by lazy { com.pokedaisy.app.companion.data.typeNames + typeNames }
-    val mapSecsMerged by lazy { mapSecData + mapSecs.mapNotNull { (id, n) -> mapSecData[id]?.let { id to it.copy(name = n) } } }
+    val mapSecsMerged by lazy { mapSecData + mapSecs.mapNotNull { (id, n) -> mapSecData[id]?.let { id to it.copy(name = n) } } + mapSecBoxes }
     /** An Emerald hack's sections: Emerald's boxes, its own names ([emeraldHack]). */
     val emeraldMapSecsMerged by lazy {
-        mapSecDataEmerald + mapSecs.mapNotNull { (id, n) -> mapSecDataEmerald[id]?.let { id to it.copy(name = n) } }
+        mapSecDataEmerald + mapSecs.mapNotNull { (id, n) -> mapSecDataEmerald[id]?.let { id to it.copy(name = n) } } + mapSecBoxes
     }
 }
 
@@ -479,7 +482,7 @@ var teamRocketV3 = false
 // Odyssey reuses vanilla's unused "???" type (9) as Fairy (CLEFAIRY is 9/9).
 
 
-val activeSpeciesNames: Map<Int, String> get() = localText?.species ?: when {
+private val activeSpeciesNamesBase: Map<Int, String> get() = localText?.species ?: when {
     pmd -> if (pmdSky) speciesNamesPmdSky else if (pmdTd) speciesNamesPmdTd else speciesNamesPmdRed
     mercury -> runningFireRedHack?.species.orEmpty()
     black -> NdsArt.names?.speciesMerged ?: speciesNamesBlack
@@ -534,7 +537,7 @@ val activeSpeciesNames: Map<Int, String> get() = localText?.species ?: when {
 }
 internal var soulGoldGermanMoves: Map<Int, MoveInfo>? = null
 
-val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
+private val activeMoveDataBase: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     pmd -> if (pmdSky) moveDataPmdSky else if (pmdTd) moveDataPmdTd else moveDataPmdRed
     mercury -> runningFireRedHack?.moves.orEmpty()
     redux -> b2Hack?.moveData ?: NdsArt.names?.movesMerged ?: moveDataBlack
@@ -593,7 +596,7 @@ val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     odyssey -> fireRedHackOdyssey.movesMerged
     else -> frHack?.movesMerged ?: moveData
 }
-val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
+private val activeItemNamesBase: Map<Int, String> get() = localText?.items ?: when {
     pmd -> if (pmdSky) itemNamesPmdSky else if (pmdTd) itemNamesPmdTd else itemNamesPmdRed
     mercury -> runningFireRedHack?.items.orEmpty()
     black2 -> NdsArt.names?.itemsMerged(false) ?: (itemNamesBlack + itemNamesBlack2Added)
@@ -648,7 +651,7 @@ val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
     odyssey -> fireRedHackOdyssey.itemsMerged
     else -> frHack?.itemsMerged ?: itemNames
 }
-val activeSpeciesTypeData: Map<Int, SpeciesTypes> get() = when {
+private val activeSpeciesTypeDataBase: Map<Int, SpeciesTypes> get() = when {
     pmd -> if (pmdSky) speciesTypeDataPmdSky else if (pmdTd) speciesTypeDataPmdTd else speciesTypeDataPmdRed
     mercury -> runningFireRedHack?.types.orEmpty()
     redux -> b2Hack?.speciesTypes ?: speciesTypesBlack
@@ -804,7 +807,7 @@ val activeTypeNames: Map<Int, String> get() = when {
     monomyth -> typeNamesMonomyth
     else -> frHack?.typeNamesMerged ?: typeNames
 }
-val activeMapSecData: Map<Int, MapSecInfo> get() = localText?.mapSecData ?: when {
+private val activeMapSecDataBase: Map<Int, MapSecInfo> get() = localText?.mapSecData ?: when {
     pmd -> emptyMap()   // no region map: the place is the dungeon floor (Telemetry.mapSecName)
     mercury -> emptyMap()
     gen4 -> emptyMap()   // no region map yet: the place comes from the map header (Telemetry.mapSecName)
@@ -948,6 +951,8 @@ private val regionMapImagesSeaglass = arrayOf("seaglass")
 private val regionMapImagesRechargedEmerald = arrayOf("recharged_emerald")
 
 val activeRegionMapImages: Array<String> get() = when {
+    // A game kit's own map ([KitRegionMaps], drawn from the ROM), before its game's kind's.
+    KitRegionMaps.current != null -> arrayOf(KitRegionMaps.current!!.image)
     mercury || activeGame.usesMappedExpansion -> emptyArray()
     redBlue && gen1Gen2Graphics -> arrayOf(Gen1Art.RED_GEN2_GRAPHICS_TOWN_MAP_NAME)
     redBlue && gen1Shin -> arrayOf(Gen1Art.SHIN_RED_TOWN_MAP_NAME)
@@ -1143,4 +1148,58 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.PMD_SKY -> "Mystery Dungeon: Explorers of Sky"
     GameKind.PMD_TIME -> "Mystery Dungeon: Explorers of Time"
     GameKind.PMD_DARKNESS -> "Mystery Dungeon: Explorers of Darkness"
+}
+
+
+/**
+ * A game kit's own names and data ([KitText]) over a game whose kind has tables of its own (Super Mariomon, Elite Redux,
+ * Journey's Generation 3 Evolved): laid over that kind's, entry by entry. Set by the Poller while such a kit runs (a kit on
+ * FireRed or Emerald goes through [fireRedHack] / [emeraldHack] as before); null otherwise.
+ */
+@Volatile var kitOverlay: HackText? = null
+
+/** [top] over [base], kept while both are the same maps (the getters below run every frame). */
+private class KitOverlayCache<V> {
+    private var base: Map<Int, V>? = null
+    private var top: Any? = null
+    private var merged: Map<Int, V> = emptyMap()
+
+    @Synchronized fun of(base: Map<Int, V>, top: Any, merge: () -> Map<Int, V>): Map<Int, V> {
+        if (base !== this.base || top !== this.top) {
+            merged = merge()
+            this.base = base
+            this.top = top
+        }
+        return merged
+    }
+}
+
+private val kitSpecies = KitOverlayCache<String>()
+private val kitMoves = KitOverlayCache<MoveInfo>()
+private val kitItems = KitOverlayCache<String>()
+private val kitTypes = KitOverlayCache<SpeciesTypes>()
+private val kitPlaces = KitOverlayCache<MapSecInfo>()
+
+val activeSpeciesNames: Map<Int, String> get() = activeSpeciesNamesBase.let { b ->
+    val k = kitOverlay ?: return@let b
+    if (k.species.isEmpty()) b else kitSpecies.of(b, k) { b + k.species }
+}
+val activeMoveData: Map<Int, MoveInfo> get() = activeMoveDataBase.let { b ->
+    val k = kitOverlay ?: return@let b
+    if (k.moves.isEmpty()) b else kitMoves.of(b, k) { b + k.moves }
+}
+val activeItemNames: Map<Int, String> get() = activeItemNamesBase.let { b ->
+    val k = kitOverlay ?: return@let b
+    if (k.items.isEmpty()) b else kitItems.of(b, k) { b + k.items }
+}
+val activeSpeciesTypeData: Map<Int, SpeciesTypes> get() = activeSpeciesTypeDataBase.let { b ->
+    val k = kitOverlay ?: return@let b
+    if (k.types.isEmpty()) b else kitTypes.of(b, k) { b + k.types }
+}
+val activeMapSecData: Map<Int, MapSecInfo> get() = activeMapSecDataBase.let { b ->
+    val k = kitOverlay ?: return@let b
+    if (k.mapSecs.isEmpty() && k.mapSecBoxes.isEmpty()) b else kitPlaces.of(b, k) {
+        // A named place the base game has keeps its box; one it hasn't is off the map ([MapSecInfo]'s region -1).
+        b + k.mapSecs.mapValues { (id, n) -> b[id]?.copy(name = n) ?: MapSecInfo(n, -1, 0, 0, 0, 0) } + k.mapSecBoxes
+    }
 }

@@ -48,6 +48,26 @@ object BlazeBlack {
     /** [matches] on a plain ROM file. */
     fun matches(rom: Path): Boolean = runCatching { withRomFile(rom) { matches(it.cartReader()) } }.getOrDefault(false)
 
+    /**
+     * A game kit names this cart a hack of Black / White edited in place (`[cart] ownTables`, GameKit.ownTables): read like
+     * these builds, with its own tables from the cart, whatever its header's maker code. Set by the activity before the game
+     * starts (with the kit's DS cart), false otherwise.
+     */
+    @Volatile var kitCart = false
+
+    /** These builds, or a cart a kit names ([kitCart]) with Black's / White's header: read with its own tables. */
+    fun ownTables(read: (Long, Int) -> ByteArray?): Boolean = which(read) != null || (kitCart && retailHeader(read) != null)
+
+    /** [ownTables] on a plain ROM file. */
+    fun ownTables(rom: Path): Boolean = runCatching { withRomFile(rom) { ownTables(it.cartReader()) } }.getOrDefault(false)
+
+    /** [CODE_BLACK] / [CODE_WHITE] for a cart with that code at revision [REV], whatever else its header says. */
+    fun retailHeader(read: (Long, Int) -> ByteArray?): String? {
+        val code = read(0x0C, 4)?.takeIf { it.size == 4 }?.let { asciiString(it) } ?: return null
+        if (code != CODE_BLACK && code != CODE_WHITE) return null
+        return code.takeIf { read(0x1E, 1)?.firstOrNull()?.toInt() == REV }
+    }
+
     /** Their tables from the player's cart ([NdsArt.readBlazeBlack]) in the Redux hacks' shape (no chart, icons or item
      * icons: those are Black's); null until read, or for another game. */
     @Volatile var data: Black2Redux.Data? = null

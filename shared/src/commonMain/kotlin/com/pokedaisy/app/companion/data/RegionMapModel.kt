@@ -153,6 +153,7 @@ fun activeRegionMap(): RegionMapModel? {
     if (activeGame == GameKind.ODYSSEY) return null // see lookupLocation
     val images = activeRegionMapImages
     if (images.isEmpty()) return null
+    KitRegionMaps.current?.let { k -> return RegionMapModel(images, activeMapSecData, listOf(k.layout)) }
     val layouts = when (activeGame) {
         // Recharged Yellow keeps FireRed's region map screens and cursor grids.
         GameKind.FIRERED, GameKind.RECHARGED_YELLOW -> regionLayoutsFireRed

@@ -375,6 +375,34 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
     too); `gen5BoundlessConfig` makes a config for a ram shift no built-in build has, `isBoundless` goes by the extra
     dex's magic. Other supported DS carts stay refused for `[ds]` (a port row over a US cart isn't what that cart is).
 
+- **Kits for games that weren't possible** (2026-12-10, for 1.7.2; the user's request: extend kits so the games that
+  couldn't be kits can be). Each new section is proven by a real game written as a kit in `docs/game-kits/examples/`,
+  checked against the app's own support for it (`KitExamplesRomTest`, the ROMs needed); an older app refuses the new keys,
+  so a kit using them needs `minApp = '1.7.2'`.
+  - **`[names]` in any shape** (`KitNames`, `KitText`): names behind pointers or inside bigger records (species / move /
+    item strides and name offsets), base stats and move data of any record size, expansion's packed move u16, places
+    (`mapSections`: gRegionMapEntries' names and boxes) and `typeNames` (an id's type by the app's English name). Elite
+    Redux 2.65.5.2b and Journey's own names read as the app's generated tables do (an apostrophe aside: the app's tables
+    write ' or ’ by generator, a kit the ROM's own).
+  - **Names on any kind** (`kitOverlay`, ActiveTables): a kit's `HackText` used to reach only `fireRedHack` /
+    `emeraldHack`, so it did nothing on a kind with tables of its own (ELITE_REDUX, MARIOMON, GEN3_EVOLVED). The active
+    species / moves / items / types / places now merge base + the kit's overlay (a cache per base table and overlay).
+  - **`[map]`** (`KitMap`, `KitRegionMaps`): an Emerald-style region map screen from the ROM (tiles, tilemap, palette,
+    each LZ77 / smol / plain), drawn once by `RomArt.emeraldRegionMap` into `rom-art/regionmap/kit-<sha1>-<hash>.png`,
+    with its cursor grid as a `RegionLayout`; `activeRegionMapImages` / `activeRegionMap` take it first. Light Platinum+'s
+    and Super Mariomon 1.4.2's pictures equal RomArt's pixel for pixel, their grids the built-in ones.
+  - **`evoLayout` spelled out** (`KitNode.evoLayout`): `{ scheme, table, perMon, record, conditionsEnd, probeLevel }`.
+  - **`[cart] ownTables`** (DS, engine black, IRBO / IRAO rev 0): a Black / White hack on retail's header read with its
+    tables from the cart (`BlazeBlack.ownTables`, `kitCart`, which the activity sets for the kit's game): Blaze Black /
+    Volt White without their maker code.
+  - **The official kits for 1.7.1** (same day): Journey (`kits/official/journey/`, from 1.7.0), Boundless Black 2's
+    Overworld Encounters and Definitive Edition builds (`kits/official/boundless-black2/`, `[boundless]` over v1.0.9) and
+    Super Mariomon 1.4.2 (`kits/official/super-mariomon/`, over v1.5.1's records): `index.toml`'s `[minApp]` 1.7.1 for the
+    last two, all three `[retired]` in 1.7.2, which reads them itself. Not signed or published (the owner's).
+  - `kit_check.py` checks all of it (`[names]`' ranges and record bounds, `[map]`, `[cart]`, an inline evoLayout).
+  - Left out: a kit can't give a game a GUIDE of its own (its `guide` names Emerald's or LeafGreen's only), its own bag
+    item list (Elite Redux's) or a FireRed-style map.
+
 **Not done (follow-ups):**
 - Spelling out new layouts (WildLayout, BattleMonLayout, SaveBank, bag layouts) as tables; a kit names the built-in
   ones for now.

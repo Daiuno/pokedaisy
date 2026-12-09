@@ -186,7 +186,7 @@ object NdsArt {
                 .onFailure { Logs.w("NdsArt: Sacred Gold / Storm Silver's tables failed", it) }
             runCatching { Black2Redux.data = if (Black2Redux.matches(rom)) readRedux(rom) else null }
                 .onFailure { Logs.w("NdsArt: the Redux hacks' tables failed", it) }
-            runCatching { BlazeBlack.data = if (BlazeBlack.matches(rom)) readBlazeBlack(rom) else null }
+            runCatching { BlazeBlack.data = if (BlazeBlack.ownTables(rom)) readBlazeBlack(rom) else null }
                 .onFailure { Logs.w("NdsArt: Blaze Black / Volt White's tables failed", it) }
             runCatching { BoundlessBlack2.data = if (BoundlessBlack2.matches(rom)) readBoundless(rom) else null }
                 .onFailure { Logs.w("NdsArt: Boundless Black 2's tables failed", it) }
@@ -921,7 +921,8 @@ object NdsArt {
      */
     fun readBlazeBlack(rom: Path): Black2Redux.Data? = withRomFile(rom) { f ->
         val header = f.read(0, 0x200)
-        BlazeBlack.which { off, len -> f.read(off, len) } ?: return null
+        // These builds by their header, or a Black / White hack a game kit names ([BlazeBlack.kitCart]).
+        if (!BlazeBlack.ownTables { off, len -> f.read(off, len) }) return null
         val machines = gen5TmMoves(f, header) ?: tmMovesBlack
         hackTables(rom, f, header, null, BLACK_EGG - 1, machines, ByteArray(0), emptyMap(), encounters = "/a/1/2/6", noSet = 0xFFFF)
     }

@@ -37,7 +37,7 @@ object DsWildRates {
     fun isBattleHack(path: Path, code: String): Boolean = runCatching {
         code == RenegadePlatinum.CODE && RenegadePlatinum.matches(path) ||
             (code == Black2Redux.CODE_BLACK2 || code == Black2Redux.CODE_WHITE2) && Black2Redux.matches(path) ||
-            (code == BlazeBlack.CODE_BLACK || code == BlazeBlack.CODE_WHITE) && BlazeBlack.matches(path) ||
+            (code == BlazeBlack.CODE_BLACK || code == BlazeBlack.CODE_WHITE) && BlazeBlack.ownTables(path) ||
             code == HeartfeltGold.CODE && HeartfeltGold.matches(path) ||
             (code == SacredGold.CODE_SACRED_GOLD || code == SacredGold.CODE_STORM_SILVER) && SacredGold.matches(path)
     }.getOrDefault(true)
@@ -114,7 +114,7 @@ object DsWildRates {
                 return { (Black2Redux.data ?: NdsArt.readRedux(path))?.wildRateWords() ?: IntArray(0) }
             }
             if ((code == BlazeBlack.CODE_BLACK || code == BlazeBlack.CODE_WHITE) &&
-                runCatching { BlazeBlack.matches(path) }.getOrDefault(false)
+                runCatching { BlazeBlack.ownTables(path) }.getOrDefault(false)
             ) {
                 return { (BlazeBlack.data ?: NdsArt.readBlazeBlack(path))?.wildRateWords() ?: IntArray(0) }
             }

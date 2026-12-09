@@ -2,6 +2,43 @@
   "format": 1,
   "kits": [
     {
+      "id": "official.boundless-black2",
+      "version": 1,
+      "file": "official.boundless-black2-1.pdkit",
+      "name": "Boundless Black 2 add-ons",
+      "author": "PokeDaisy",
+      "title": "Boundless Black 2",
+      "platform": "nds",
+      "code": "IMWE",
+      "builds": [
+        {
+          "name": "definitive",
+          "version": "Definitive Edition v1.0.9",
+          "sha1": [
+            "ce5afaf57b246da29e7279cde92ec11bd1e94017",
+            "986b5dc338a483ee19a4d2d3a91eeb82bd1c9c10"
+          ],
+          "crc32": [
+            "ac6506fc",
+            "477667dd"
+          ]
+        },
+        {
+          "name": "overworld",
+          "version": "Overworld Encounters v1.0.9",
+          "sha1": [
+            "bae2a16b27cb1c2ca1451403aed379163ecb6e35"
+          ],
+          "crc32": [
+            "de403fea"
+          ]
+        }
+      ],
+      "parts": [],
+      "minApp": "1.7.1",
+      "retiredIn": "1.7.2"
+    },
+    {
       "id": "official.hyper-emerald",
       "version": 2,
       "file": "official.hyper-emerald-2.pdkit",
@@ -71,6 +108,35 @@
       ],
       "parts": [],
       "minApp": "1.7.0",
+      "retiredIn": "1.7.2"
+    },
+    {
+      "id": "official.super-mariomon",
+      "version": 1,
+      "file": "official.super-mariomon-1.pdkit",
+      "name": "Super Mariomon",
+      "author": "PokeDaisy",
+      "title": "Super Mariomon",
+      "platform": "gba",
+      "code": "BPEE",
+      "builds": [
+        {
+          "name": "v1-4-2",
+          "version": "1.4.2",
+          "sha1": [
+            "c2ee8cc6b0a80bde0f4fb0d4a2e1fb984bccec77"
+          ],
+          "crc32": [
+            "4dc11401"
+          ]
+        }
+      ],
+      "parts": [
+        "dex",
+        "guide",
+        "expand"
+      ],
+      "minApp": "1.7.1",
       "retiredIn": "1.7.2"
     }
   ]
