@@ -650,7 +650,7 @@ private fun EntryPage(
                     Spacer(Modifier.width(u * 5))
                 }
                 // A narrow column (a short screen's, the RG DS): the category takes a second line rather than being cut.
-                GbaText(e?.let { dexCategoryLine(t, it.category) } ?: "", OptionColors.label, OptionColors.labelShadow, small, maxLines = 2)
+                GbaText(e?.let { dexCategoryLine(t, it) } ?: "", OptionColors.label, OptionColors.labelShadow, small, maxLines = 2)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { e?.types?.forEach { TypeBadge(it) } }
             val height = @Composable { Stat(tr("HT"), e?.let { formatDexHeight(t, it) } ?: "", small) }
@@ -708,9 +708,9 @@ private fun DexInfoSection(e: DexEntry?, small: GbaTextMetrics, m: GbaTextMetric
             // Two names outrun a line in a wide game font (Polished Crystal's): one a line there.
             val wide = com.pokedaisy.app.companion.ui.theme.LocalGameFont.current != null
             if (e.abilities.isNotEmpty()) {
-                InfoLine(tr("ABILITY"), e.abilities.joinToString(if (wide) "\n" else " / "), small, maxLines = if (wide) e.abilities.size else 1)
+                InfoLine(tr("ABILITY"), e.abilitiesShown().joinToString(if (wide) "\n" else " / "), small, maxLines = if (wide) e.abilities.size else 1)
             }
-            e.hiddenAbility?.let { InfoLine(tr("HIDDEN|ability"), it, small) }
+            e.hiddenAbilityShown()?.let { InfoLine(tr("HIDDEN|ability"), it, small) }
             if (e.eggGroups.isNotEmpty()) InfoLine(tr("EGG GROUP"), e.eggGroups.joinToString(" / ") { dexCase(it) }, small)
             if (e.genderRatio >= 0) InfoLine(tr("GENDER"), genderLabel(e.genderRatio), small)
             InfoLine(tr("CATCH RATE"), "${e.catchRate}", small)

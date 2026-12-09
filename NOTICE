@@ -173,7 +173,9 @@ The app shows every license below in full under Settings > LICENSES.
 - Rubik Medium (website/public/fonts/Rubik-Medium.woff2: the website's buttons), Copyright 2015 The Rubik
   Project Authors (https://github.com/googlefonts/rubik), SIL Open Font License 1.1
   (website/public/fonts/LICENSE-Rubik.txt); the weight 500 instance, cut to Latin with fontTools.
-- PokeAPI (https://pokeapi.co), BSD 3-Clause: the National Dex species list
+- PokeAPI (https://pokeapi.co), BSD 3-Clause: the National Dex species list, and the Simplified Chinese
+  names (Pokemon, moves, items, abilities, types, places, Pokedex categories) gathered by kc4401cn
+  (shared/src/commonMain/kotlin/com/pokedaisy/app/companion/i18n/GameNamesZh.kt)
   (third_party/licenses/PokeAPI-BSD-3-Clause.txt).
 - AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines and Apache Commons
   Compress (with Commons IO, Codec and Lang), Apache License 2.0

@@ -224,6 +224,8 @@ No game came out in Portuguese, so on a phone or handheld set to Portuguese, `AU
 
 This only changes PokeDaisy's words (buttons, labels, hints). Pokémon, move and item names stay as your game has them, so a French game shows its French names whatever you pick, and an English game keeps its English ones.
 
+Chinese is the one exception: in Chinese the companion also shows Pokémon, move, item, ability, type and place names in Chinese, and the Pokédex's categories, the way the official Chinese games write them. That covers the Pokémon, moves and places of the first three generations of games; anything newer, or a ROM hack's own, keeps the game's name. Item descriptions and the Pokédex's text stay as your game has them. A Pokémon you never gave a nickname shows its Chinese name too.
+
 Some European DS games carry several languages and show the one the console is set to. PokeDaisy sets the DS to the language `LANGUAGE` shows (English for Portuguese and Korean), so such a game comes up in it when it starts. A game resumed from where you left it keeps the language it started in: use `RESTART GAME` once to switch.
 
 ## Closing and restarting

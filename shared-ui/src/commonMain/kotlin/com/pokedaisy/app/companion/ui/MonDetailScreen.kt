@@ -581,11 +581,12 @@ private fun individualAbility(mon: MonView, stats: MonStats, tables: PokedexTabl
     val slot = stats.abilityNum ?: return null
     if (!abilitySlotReadable(tables)) return null
     return rememberLoaded(
-        tables, mon.species, slot,
+        // The language too: a Chinese screen's name for it (DexEntry.abilitiesShown).
+        tables, mon.species, slot, com.pokedaisy.app.companion.i18n.L10n.language,
         cached = { null },
         load = {
             val national = PokedexSource.nationalOf(tables, mon.species)
-            if (national > 0) PokedexSource.entry(tables, national)?.abilities?.let { abilityForSlot(it, slot) } else null
+            if (national > 0) PokedexSource.entry(tables, national)?.abilitiesShown()?.let { abilityForSlot(it, slot) } else null
         },
     )
 }

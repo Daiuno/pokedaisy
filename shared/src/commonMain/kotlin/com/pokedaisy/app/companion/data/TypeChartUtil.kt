@@ -1,6 +1,7 @@
 package com.pokedaisy.app.companion.data
 
 import androidx.compose.runtime.Immutable
+import com.pokedaisy.app.companion.i18n.GameNamesZh
 import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -318,10 +319,15 @@ fun statusLabel(status: Long): String = when {
 
 fun speciesName(id: Int): String {
     if (id == 0) return "-"
-    return activeSpeciesNames[id]?.let(::gameCase) ?: "Species#$id"
+    val name = activeSpeciesNames[id] ?: return "Species#$id"
+    // A Chinese screen: the official name, found by the game's English one (GameNamesZh, null on any other language).
+    return GameNamesZh.species(name) ?: gameCase(name)
 }
 
-fun itemName(id: Int): String = activeItemNames[id]?.let(::gameCase) ?: "Item#$id"
+fun itemName(id: Int): String {
+    val name = activeItemNames[id] ?: return "Item#$id"
+    return GameNamesZh.item(name) ?: gameCase(name)
+}
 
 private val gameCaseCache = LockedLru<String, String>(2048)
 
@@ -428,7 +434,7 @@ data class MoveInfoLookup(val name: String, val type: Int, val power: Int = 0)
 fun lookupMove(id: Int): MoveInfoLookup {
     if (id == 0) return MoveInfoLookup("-", TYPE_NONE)
     val info = activeMoveData[id] ?: return MoveInfoLookup("Move#$id", TYPE_NONE)
-    return MoveInfoLookup(gameCase(info.name), info.type, info.power)
+    return MoveInfoLookup(GameNamesZh.move(info.name) ?: gameCase(info.name), info.type, info.power)
 }
 
 val directionNames = mapOf(

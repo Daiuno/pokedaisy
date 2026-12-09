@@ -182,8 +182,8 @@ fun MapScreen(
             }
             val sel = selection
             val (name, dungeon) = when {
-                sel != null -> sel.name to sel.dungeon
-                playerRegion == null || playerRegion == shown -> snapshot.location.mapSecName to null
+                sel != null -> placeText(sel.name) to sel.dungeon?.let(::placeText)
+                playerRegion == null || playerRegion == shown -> placeText(snapshot.location.mapSecName) to null
                 else -> "" to null
             }
             // The map fills the tab while that stretches it only a little (the Thor's
@@ -853,7 +853,7 @@ private fun PlacesList(model: RegionMapModel, onPick: (Int) -> Unit, onMe: () ->
                             val s = model.sections.getValue(id)
                             OptionLine(
                                 // Only places off the first map say which one (FireRed's Sevii Islands).
-                                gameCase(s.name), if (s.region > 0) regionName(model.images, s.region) else null,
+                                gameCase(placeText(s.name)), if (s.region > 0) regionName(model.images, s.region) else null,
                                 selected = false, m, labelWeight = 0.62f, divider = true,
                             ) { onPick(id) }
                         }
@@ -884,7 +884,7 @@ private fun FlyList(model: RegionMapModel?, targets: com.pokedaisy.app.companion
                         val ds = if (activeGame.isDsGame) com.pokedaisy.app.companion.data.gen4ConfigFor(activeGame)?.flySpotName(mapsec) else null
                         val s = if (ds != null) null else model?.sections?.get(mapsec)
                         OptionLine(
-                            gameCase(ds ?: s?.name ?: "#$mapsec"), s?.takeIf { it.region > 0 && model != null }?.let { regionName(model!!.images, it.region) },
+                            gameCase(placeText(ds ?: s?.name ?: "#$mapsec")), s?.takeIf { it.region > 0 && model != null }?.let { regionName(model!!.images, it.region) },
                             selected = false, m, labelWeight = 0.62f, divider = true,
                         ) { onPick(mapsec) }
                     }
@@ -914,6 +914,12 @@ private fun placesGroupTitle(title: String): String = when (title) {
     else -> title
 }
 
+/**
+ * A map section's name as drawn: a Chinese screen's own ([GameNamesZh.place], by the game's English name), else [name]. Only
+ * where a name is drawn: the GUIDE still matches places by the game's own names.
+ */
+internal fun placeText(name: String): String = com.pokedaisy.app.companion.i18n.GameNamesZh.place(name) ?: name
+
 /** [directionNames]' words in the app's language. */
 private fun directionText(dir: String): String = when (dir) {
     "South" -> tr("South")
@@ -941,7 +947,7 @@ private fun BoxScope.NoRegionMap(snapshot: SnapshotView) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         if (location.mapSecName.isNotEmpty()) {
-            Text(location.mapSecName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
+            Text(placeText(location.mapSecName), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
         }
         Text(
             tr("({0}, {1}) facing {2}", snapshot.x, snapshot.y, directionText(snapshot.facingDirection)),

@@ -270,7 +270,7 @@ private fun regionName(id: Int): String =
 /** A region map section's name, as the MAP tab has it ("MAP 3.43" for a map with no section table). */
 private fun placeName(mapsec: Int): String =
     if (mapsec < 0) tr("MAP {0}", "${(-1 - mapsec) shr 8}.${(-1 - mapsec) and 0xFF}")
-    else lookupLocation(mapsec).mapSecName.ifBlank { tr("AREA {0}", mapsec) }
+    else placeText(lookupLocation(mapsec).mapSecName).ifBlank { tr("AREA {0}", mapsec) }
 
 // ---- AREA --------------------------------------------------------------------
 

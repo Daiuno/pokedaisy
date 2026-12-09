@@ -83,7 +83,7 @@ internal fun HomeScreen(
     Column(modifier.testTag("home")) {
     // The status bar: where you are only when the MAP card doesn't say it.
     if (!statusBarShown) {
-        val place = snapshot.location.mapSecName.takeIf { HomeCard.MAP !in shown && it.isNotEmpty() }?.let { gameCase(it) }
+        val place = snapshot.location.mapSecName.takeIf { HomeCard.MAP !in shown && it.isNotEmpty() }?.let { gameCase(placeText(it)) }
         HomeStatusBar(gameName, place, money, Modifier.padding(bottom = u * HomeLayouts.GAP))
     }
     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -108,7 +108,7 @@ internal fun HomeScreen(
                 when (p.card) {
                     HomeCard.TRAINER -> TrainerCardContent(p.form, trainerCard, snapshot, small)
                     // No map picture for the game: where you are, on one line.
-                    HomeCard.MAP -> PlaceLine(snapshot.location.mapSecName, small)
+                    HomeCard.MAP -> PlaceLine(placeText(snapshot.location.mapSecName), small)
                     else -> {}
                 }
             }
@@ -258,7 +258,7 @@ private fun PlaceLine(name: String, small: GbaTextMetrics) {
 @Composable
 private fun HomeMap(snapshot: SnapshotView, mm: MiniMap, xyMap: XyMapSpot?, box: HomeLayouts.Box, small: GbaTextMetrics, modifier: Modifier, onOpen: (() -> Unit)?) {
     val u = small.u
-    val name = snapshot.location.mapSecName
+    val name = placeText(snapshot.location.mapSecName)
     OptionListWindow(small, modifier.homeClickable(u, onOpen).testTag("home-map")) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             val nameH = if (name.isNotEmpty()) small.lineHeight / u + 2f else 0f
