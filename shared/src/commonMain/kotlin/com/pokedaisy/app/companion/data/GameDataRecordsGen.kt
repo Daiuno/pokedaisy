@@ -1419,6 +1419,48 @@ val FLIGHT_SAPPHIRE: FlightFns by lazy {
     )
 }
 
+// The TM screen (TmTeach.kt) and FLASH (Flash.kt) in Modern Emerald v3.6: its tag's build (Release3.6) is the map, the
+// release's RAM equal to the build's; functions found in the release by their bytes (ItemUseCB_TMHM by its first 16, CB2_InitPartyMenu
+// as the one InitPartyMenu's pool names, SetUpFieldMove_Flash and its two callbacks by FieldCallback_Flash's place and the
+// function's own pool). FLASH's badge is retail's (FLAG_BADGE02_GET), FLAG_SYS_USE_FLASH 0x888, gMapHeader.cave +0x15;
+// MON_DATA_MOVE1 / IS_EGG one later than retail's (FIELD_ITEMS_MODERN_EMERALD).
+val TM_MODERN_EMERALD: TmFns by lazy {
+    TmFns(
+        specialVarItemId = 0x0200C2F0L,
+        itemUseCb = 0x03003788L,
+        itemUseCbTmhm = 0x0816E880L,
+        showPartyMenuForItemUse = 0x0816D92CL,
+        partyMenu = 0x0201D7BCL,
+        partyMenuSlotOff = 9,
+        initPartyMenu = 0x08166918L,
+        mainCallback2 = 0x03001578L,
+        setMainCallback2 = 0x080005A8L,
+        returnToField = 0x08161C30L,
+        cleanupOverworld = 0x08161374L,
+        fadeScreen = 0x0811B06CL,
+        lockControls = 0x081D9358L,
+        unlockControls = 0x081D9364L,
+        codeCrcs = listOf(0x4D29227FL, 0x08D14DBDL, 0xE9CBB80AL, 0x39434944L, 0x3E50E636L, 0xD12A94F2L, 0x082D8068L, 0x94F36DE4L, 0x2B080C5AL),
+    )
+}
+
+val FLASH_MODERN_EMERALD: FlashFns by lazy {
+    FlashFns(
+        flagGet = 0x080EE244L,
+        badgeFlag = 0x868, // FLAG_BADGE02_GET
+        litFlag = 0x888, // FLAG_SYS_USE_FLASH
+        setUpFieldMoveFlash = 0x081207ACL,
+        menuFieldCallback = 0x03003778L,
+        postMenuFieldCallback = 0x0201D7E0L,
+        fieldCallbacks = listOf(0x08120818L, 0x080B9470L), // FieldCallback_Flash, SetUpPuzzleEffectRegisteel
+        partyMenuSlotId = 0x0201D7C5L,
+        mapHeader = 0x0200C22CL,
+        codeCrcs = listOf(0xF7861D9EL, 0x292B6EB2L, 0xDF95532DL, 0x9F8B8CDBL),
+        monMoveField = 14,
+        monEggField = 46,
+    )
+}
+
 // FREE FLIGHT for Modern Emerald v3.6 (resetes12's pokeemerald fork, a gcc `make modern` build): retail Emerald's flight
 // with its own addresses. RAM from a build of its tag (Release3.6; the release's RAM is the build's), functions found in
 // the release by their bytes (calls and literals masked) or beside their neighbours, the bird's template through the

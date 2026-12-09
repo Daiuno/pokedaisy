@@ -1364,6 +1364,44 @@ musSurf = 365
 waterOk = [0x10, 0x11, 0x12, 0x14, 0x15]
 surfCrcs = [0xA2F19420, 0xAC4D17B2, 0x8E87CFC0, 0x80944D00, 0xB152F5BA]
 
+# The TM screen (TmTeach.kt) and FLASH (Flash.kt) in Modern Emerald v3.6: its tag's build (Release3.6) is the map, the
+# release's RAM equal to the build's; functions found in the release by their bytes (ItemUseCB_TMHM by its first 16, CB2_InitPartyMenu
+# as the one InitPartyMenu's pool names, SetUpFieldMove_Flash and its two callbacks by FieldCallback_Flash's place and the
+# function's own pool). FLASH's badge is retail's (FLAG_BADGE02_GET), FLAG_SYS_USE_FLASH 0x888, gMapHeader.cave +0x15;
+# MON_DATA_MOVE1 / IS_EGG one later than retail's (FIELD_ITEMS_MODERN_EMERALD).
+[record.TM_MODERN_EMERALD]
+schema = 'gen3_tm'
+specialVarItemId = 0x0200C2F0
+itemUseCb = 0x03003788
+itemUseCbTmhm = 0x0816E880
+showPartyMenuForItemUse = 0x0816D92C
+partyMenu = 0x0201D7BC
+partyMenuSlotOff = 9
+initPartyMenu = 0x08166918
+mainCallback2 = 0x03001578
+setMainCallback2 = 0x080005A8
+returnToField = 0x08161C30
+cleanupOverworld = 0x08161374
+fadeScreen = 0x0811B06C
+lockControls = 0x081D9358
+unlockControls = 0x081D9364
+codeCrcs = [0x4D29227F, 0x08D14DBD, 0xE9CBB80A, 0x39434944, 0x3E50E636, 0xD12A94F2, 0x082D8068, 0x94F36DE4, 0x2B080C5A]
+
+[record.FLASH_MODERN_EMERALD]
+schema = 'gen3_flash'
+flagGet = 0x080EE244
+badgeFlag = 0x868 # FLAG_BADGE02_GET
+litFlag = 0x888 # FLAG_SYS_USE_FLASH
+setUpFieldMoveFlash = 0x081207AC
+menuFieldCallback = 0x03003778
+postMenuFieldCallback = 0x0201D7E0
+fieldCallbacks = [0x08120818, 0x080B9470] # FieldCallback_Flash, SetUpPuzzleEffectRegisteel
+partyMenuSlotId = 0x0201D7C5
+mapHeader = 0x0200C22C
+codeCrcs = [0xF7861D9E, 0x292B6EB2, 0xDF95532D, 0x9F8B8CDB]
+monMoveField = 14
+monEggField = 46
+
 # FREE FLIGHT for Modern Emerald v3.6 (resetes12's pokeemerald fork, a gcc `make modern` build): retail Emerald's flight
 # with its own addresses. RAM from a build of its tag (Release3.6; the release's RAM is the build's), functions found in
 # the release by their bytes (calls and literals masked) or beside their neighbours, the bird's template through the

@@ -126,7 +126,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
-| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ⁸⁵ | ✅ ¹⁰¹ | ✅ ⁹⁷ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ¹⁰¹ | — | — | ✅ | ✅ ¹⁰¹ |
+| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ⁸⁵ | ✅ ¹⁰¹ | ✅ ⁹⁷ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ | ✅ ¹⁰¹ |
 | Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
 | Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
 | Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
@@ -1137,7 +1137,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
   in Rock Tunnel / Granite Cave. The hacks on retail's code (note 33) take FireRed rev 0's / Emerald's tables, the randomized
   carts their retail cart's. Checked headless on the user's saves: HM05 taught through the
   game's screens (a move forgotten on its summary, the field back after, the HM still in the bag), then FLASH in Rock Tunnel
-  1F / Granite Cave B1F (the cut-in, the cave lit, the field free after, a second FLASH refused).
+  1F / Granite Cave B1F (the cut-in, the cave lit, the field free after, a second FLASH refused). Modern Emerald (note 101):
+  `TM_MODERN_EMERALD` / `FLASH_MODERN_EMERALD`, offered beside Recharged Emerald's in the rebuild branch, the CRCs picking.
 - **FLY**: `FieldItemFns.fly`: the English FireRed rev 1, LeafGreen and Emerald tables, `FieldItemsPortsGen.kt`'s
   (`scripts/port_field_items.py`, FireRed rev 0 from rev 1) and the hacks using FireRed rev 0's (the 16-bit map
   section ones through `GET_MAPSEC_TYPE_U16`). Flown headless (party slot 0 given the move with SetMonData, the
@@ -1825,3 +1826,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     bits 4-7: shiny below 8 << chance, 1 in 8192 to 1 in 512), read each sample (`ModernEmerald.Settings.shinyBelow`, the
     Poller marking its config again when it moves). scripts/verify_shiny.py with probes on the Modern-preset save, at
     chance 0 and 2: the foe made shiny drawn shiny both times, and the game drew the probes shiny below 8 and below 32.
+    TMs from the bag and FLASH (2026-12-09, `TM_MODERN_EMERALD` / `FLASH_MODERN_EMERALD`): mapped from the build like the
+    bag's, ItemUseCB_TMHM by its first 16 bytes, CB2_InitPartyMenu as the one InitPartyMenu's pool names, SetUpFieldMove_Flash
+    and its two callbacks from FieldCallback_Flash's place and the function's own pool; retail's badge (FLAG_BADGE02_GET) and
+    lit flag (0x888). scripts/verify_tm_flash.py on the Modern-preset save: HM05 taught to TREECKO through the game's own
+    TM screen (it knew FLASH after, the field back), then FLASH in a dark cave (the cut-in, the cave lit, the controls free).

@@ -251,6 +251,19 @@ class ModernEmeraldDecodeTest {
     }
 
     @Test
+    fun `its ROM - TMs from the bag and FLASH pick its own tables by their code`() {
+        val path = RETAIL_ROM_DIR + "Pokemon Modern Emerald (v3.6).gba"
+        assumeTrue("Modern Emerald's ROM isn't here", java.io.File(path).isFile)
+        val b = java.io.File(path).readBytes()
+        val read = { addr: Long, len: Int -> b.copyOfRange((addr - 0x08000000).toInt(), (addr - 0x08000000).toInt() + len) }
+        // It runs as an Emerald hack (a rebuild): Recharged Emerald's three tables are offered beside its own, the CRCs decide.
+        assertEquals(TM_MODERN_EMERALD, tmCandidatesFor(GameKind.EMERALD, "BPEE", 0, rebuild = true).single { tmCodeMatches(it, read) })
+        val flash = flashCandidatesFor(GameKind.EMERALD, "BPEE", 0, rebuild = true).single { flashCodeMatches(it, read) }
+        assertEquals(FLASH_MODERN_EMERALD, flash)
+        assertEquals(flash, flashBadgeRule(flash, read))
+    }
+
+    @Test
     fun `its ROM - LEVEL CAP answers for its own cap routine`() {
         val path = RETAIL_ROM_DIR + "Pokemon Modern Emerald (v3.6).gba"
         assumeTrue("Modern Emerald's ROM isn't here", java.io.File(path).isFile)
