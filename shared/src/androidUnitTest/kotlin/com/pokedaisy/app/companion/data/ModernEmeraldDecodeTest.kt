@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.data
 
+import okio.Path.Companion.toPath
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -231,5 +232,17 @@ class ModernEmeraldDecodeTest {
         assertTrue(flightAllowed(GameKind.EMERALD, retail = false, flight = f))
         // mgba_dump's `flighton` line, for the headless flights.
         println("flighton " + f.words(water = true).joinToString(" ") { "0x%X".format(it) })
+    }
+
+    @Test
+    fun `its ROM - REUSABLE TMS turns its own finite-TMs check into a branch`() {
+        val path = RETAIL_ROM_DIR + "Pokemon Modern Emerald (v3.6).gba"
+        assumeTrue("Modern Emerald's ROM isn't here", java.io.File(path).isFile)
+        // Task_LearnedMove: `if (item < ITEM_HM01 && FlagGet(FLAG_FINITE_TMS) == TRUE) RemoveBagItem(item, 1)`; the bne
+        // after FlagGet made a b to the same place. Taught headless with flag 0x71 set: TM09 gone without, kept with it.
+        val site = ReusableTms.find(path.toPath()).single()
+        assertEquals(0x0816EA70L, site.at)
+        assertEquals(0x0816EA80L, site.branch)
+        assertEquals(listOf(0xC0, 0xE7), site.value.map { it.toInt() and 0xFF })
     }
 }

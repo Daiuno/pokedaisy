@@ -126,7 +126,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
-| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ⁸⁵ | — | ✅ ⁹⁷ | ✅ ¹⁰¹ | — | — | — | — | — | ✅ | — |
+| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ⁸⁵ | ✅ ¹⁰¹ | ✅ ⁹⁷ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | — | — | — | ✅ | — |
 | Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
 | Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
 | Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
@@ -1806,3 +1806,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     +0x23), the bird's template through gFieldEffectObjectTemplatePointers, its palette by LoadObjectEventPalette (it loads
     object palettes on the fly), its following Pokemon removed at take off and brought back once down. Flown over Oldale and
     Route 103, landed on the ground and on its pond on the surf blob (MUS_SURF is 337 there), taken off again from the water.
+    Bike / surf: gPlayerAvatar's flags through the EX family's field read, no change: GetOnOffBike called twice read riding
+    then not, and a landing on Route 103's pond read surfing. REUSABLE TMS (2026-12-09): its TMs are reusable unless the
+    save's FINITE TMS flag (0x71) is set, Task_LearnedMove's `if (item < ITEM_HM01 && FlagGet(FLAG_FINITE_TMS))` then
+    removing it; `ReusableTms.findFlagGated` finds that shape (gcc's: the HM bound, FlagGet, `cmp r0, #1; bne`, the
+    RemoveBagItem call) and turns the `bne` into a `b`. Headless with the flag set: TM09 used up without the patch, kept
+    at x1 with it after teaching the move.
