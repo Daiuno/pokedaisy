@@ -51,6 +51,14 @@ class RomArtTest {
         assertTrue("regionmap/hoenn.png" !in images)
     }
 
+    /** Light Platinum+ (retail Ruby rev 0 edited in place) drew its own region map, Zhery and Lauren on one screen: its
+     * tiles and tilemap repointed, its palette rewritten in place, so none of Ruby's region map fingerprints match. */
+    @Test fun lightPlatinumSuppliesItsRegionMap() {
+        val images = composed(System.getProperty("user.home") + "/Downloads/Game ROMs & Emulation/gba/Pokemon Light Platinum (Light Platinum+).gba")
+        assertEquals("aafc290d", pixels(images.getValue("regionmap/light_platinum.png")))
+        assertTrue("regionmap/hoenn.png" !in images)
+    }
+
     /** Imperium's region map: Emerald's with markers for its new places, on Emerald's palette. */
     @Test fun imperiumSuppliesItsRegionMap() {
         val images = composed(System.getProperty("user.home") + "/Downloads/Game ROMs & Emulation/gba/Pokemon Emerald Imperium (v1.3.1).gba")

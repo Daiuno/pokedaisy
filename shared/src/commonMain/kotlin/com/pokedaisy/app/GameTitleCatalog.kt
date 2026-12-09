@@ -268,6 +268,8 @@ object GameTitleCatalog {
         "25f8840ecb58e584edf18ffde35f845e94f3f17c" to "Pokémon GS Chronicles",
         // Royal Sapphire v1.7: retail Sapphire rev 1 edited in place, under retail's own AXPE header.
         "c4e74c4adbf161bc1f8584298f0030fe5fa81f1d" to "Pokémon Royal Sapphire",
+        // Light Platinum+: retail Ruby rev 0 edited in place, under retail's own AXVE header.
+        "06efa7979977e0020f38787b62077d1e4e2a7cfc" to "Pokémon Light Platinum",
         // Crystal Clear: v2.5.11 and v2.6.0, each in Standard Colors and Color Filter.
         "a1c4da6b0057c98fe4ebea45d6812a484fc69abd" to "Pokémon Crystal Clear",
         "6fc677bf7a9db103cb9ee11ac08d26782e69ae41" to "Pokémon Crystal Clear",

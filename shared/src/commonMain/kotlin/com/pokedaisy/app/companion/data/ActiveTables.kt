@@ -340,6 +340,9 @@ var emeraldHack: HackText? = null
 /** The running game is an Emerald hack with its own text ([emeraldHack]), laid over Emerald's. */
 val runningEmeraldHack: HackText? get() = emeraldHack?.takeIf { activeGame == GameKind.EMERALD }
 
+/** Pokémon Light Platinum+ is running ([NATIVE_LIGHT_PLATINUM]): Ruby's region map code with its own map, boxes and grid. */
+val runningLightPlatinum: Boolean get() = runningEmeraldHack === hackTextLightPlatinum
+
 internal val GameKind?.usesMappedExpansion: Boolean
     get() = this == GameKind.CRESTFALL || this == GameKind.PETALBURG_DYNASTY || this == GameKind.EXPANSION || this == GameKind.JOURNEY ||
         (this == GameKind.HEART_AND_SOUL && activeNativeConfig === NATIVE_HEART_AND_SOUL_DE)
@@ -377,6 +380,7 @@ val speciesTablesRandomized: Boolean get() = gameRandomized || ownRandomizedGuid
 /** The Emerald hack [cfg] is, or null. */
 fun emeraldHackFor(cfg: NativeConfig?): HackText? = when {
     cfg === NATIVE_ROYAL_SAPPHIRE -> hackTextRoyalSapphire
+    cfg === NATIVE_LIGHT_PLATINUM -> hackTextLightPlatinum
     cfg === NATIVE_RECHARGED_EMERALD_V2_2_5 || cfg === NATIVE_RECHARGED_EMERALD_V2_2_8 -> hackTextRechargedEmerald
     cfg === NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8 -> hackTextRechargedEmeraldRebalanced
     cfg === NATIVE_EPSILON_EMERALD || cfg === NATIVE_EPSILON_EMERALD_V1_0_3 -> hackTextEpsilonEmerald
@@ -812,6 +816,8 @@ val activeMapSecData: Map<Int, MapSecInfo> get() = localText?.mapSecData ?: when
     crystal -> mapSecDataCrystal
     unbound -> mapSecDataUnbound
     // Seaglass keeps vanilla Hoenn mapsec ids (0x00 = Littleroot, confirmed live).
+    // Light Platinum+'s own boxes on its own map (its regions at Ruby's section ids).
+    emerald && runningLightPlatinum -> mapSecDataLightPlatinum
     emerald -> runningEmeraldHack?.emeraldMapSecsMerged ?: mapSecDataEmerald
     seaglass || tmt2 -> mapSecDataEmerald
     // Own regions' names, text-only (no region-map image yet).
@@ -961,6 +967,8 @@ val activeRegionMapImages: Array<String> get() = when {
     seaglass -> regionMapImagesSeaglass
     // Recharged Emerald's own Hoenn (RomArt's RE_REGION_*), on Emerald's layout: Emerald's boxes and cursor grid.
     emerald && runningRechargedEmerald -> regionMapImagesRechargedEmerald
+    // Light Platinum+'s Zhery and Lauren (RomArt's LPT_REGION_*), on its own boxes and grid.
+    emerald && runningLightPlatinum -> regionMapImagesLightPlatinum
     emerald || tmt2 || eliteRedux -> regionMapImagesEmerald
     hns -> regionMapImagesHns
     lazarus -> regionMapImagesLazarus

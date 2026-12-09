@@ -37,6 +37,9 @@ class EditorRomSweepTest {
             if (rom.name.startsWith("Pokemon Elysium")) assertEquals(Gen3SaveFormat.ELYSIUM, format, rom.name)
             // Its bag isn't FireRed's: turned away (Gen3SaveReader.NOT_RETAIL_SAVES) until its layout is mapped.
             if (rom.name.startsWith("Pokemon FireRed & LeafGreen+")) assertNull(format, rom.name)
+            // Retail Ruby rev 0 edited in place with its own species and moves: turned away rather than read (and traded) as Ruby.
+            if (rom.name.startsWith("Pokemon Light Platinum")) assertNull(format, rom.name)
+            if (rom.name == "Pokemon - Ruby Version (USA, Europe).gba") assertEquals(Gen3SaveFormat.forGameCode("AXVE"), format, rom.name)
             format ?: continue
             val rules = Gen3SaveReader.rulesFor(reader, format, rom.path)
             // Each game's own pocket numbers: a Poké Ball in BALLS, TM01 in the TM pocket (FireRed numbers them otherwise).

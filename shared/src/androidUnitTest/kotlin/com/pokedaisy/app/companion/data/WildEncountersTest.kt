@@ -27,6 +27,8 @@ class WildEncountersTest {
         "Pokemon - Sapphire Version (USA, Europe) (Rev 2).gba" to 0x0202FF7CL,
         // Royal Sapphire: retail Sapphire rev 1 edited in place, so its switch is retail's, at retail's address.
         "Pokemon Royal Sapphire (v1.7).gba" to 0x0202FF7CL,
+        // Light Platinum+: retail Ruby rev 0 edited in place, its switch at retail's address.
+        "Pokemon Light Platinum (Light Platinum+).gba" to 0x0202FF7CL,
         "Pocket Monsters - Emerald (Japan).gba" to 0x020388A0L,
         "Pokemon - Smaragd-Edition (Germany).gba" to 0x02038C00L,
         "Pokemon Glazed (v9.2.0).gba" to 0x02038C00L,
