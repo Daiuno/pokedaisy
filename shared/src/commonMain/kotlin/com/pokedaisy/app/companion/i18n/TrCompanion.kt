@@ -269,7 +269,7 @@ internal val trCompanion: Map<String, Tr> = mapOf(
     "NO MATCHUP DATA" to Tr(ja = "あいしょうの データなし", fr = "PAS DE DONNÉES DE TYPES", de = "KEINE TYPDATEN", it = "NESSUN DATO SUI TIPI", es = "SIN DATOS DE TIPOS", br = "SEM DADOS DE TIPOS", pt = "SEM DADOS DE TIPOS", ko = "상성 데이터 없음", zh = "没有相克数据"),
 
     // Summary: level, bars, the STATS page (the games' own summary words).
-    "Lv" to Tr(ja = "Lv", fr = "N.", de = "Lv", it = "Lv", es = "Nv", br = "Nv.", pt = "Nv.", ko = "Lv.", zh = "等级"),
+    "Lv" to Tr(ja = "Lv", fr = "N.", de = "Lv", it = "Lv", es = "Nv", br = "Nv.", pt = "Nv.", ko = "Lv.", zh = "Lv"),
     "Lv{0}" to Tr(ja = "Lv{0}", fr = "N.{0}", de = "Lv{0}", it = "Lv{0}", es = "Nv{0}", br = "Nv.{0}", pt = "Nv.{0}", ko = "Lv{0}", zh = "{0} 级"),
     "EXP" to Tr(ja = "けいけん", fr = "EXP", de = "EP", it = "ESP", es = "EXP", br = "EXP.", pt = "EXP.", ko = "경험치", zh = "经验"),
     "MAX" to Tr(ja = "MAX", fr = "MAX", de = "MAX", it = "MAX", es = "MÁX", br = "MÁX.", pt = "MÁX.", ko = "최대", zh = "最大"),
