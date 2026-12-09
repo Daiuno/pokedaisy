@@ -51,6 +51,7 @@ class BattleCursorTest {
             "sapphire_rev1_battle" to NATIVE_SAPPHIRE,
             // Elite Redux's own menu: 0 is FIGHT there too.
             "elite_redux_battle" to NATIVE_ELITE_REDUX_V2_65_4_1B, "elite_redux_v2653_battle" to NATIVE_ELITE_REDUX_V2_65_3B,
+            "elite_redux_v2655_battle" to NATIVE_ELITE_REDUX_V2_65_5_2B,
             "team_rocket_battle" to NATIVE_TEAM_ROCKET, "team_rocket_trainer" to NATIVE_TEAM_ROCKET,
             "wishes_battle" to NATIVE_WISHES, "wishes_trainer" to NATIVE_WISHES,
             "ceruleum_battle" to NATIVE_CERULEUM, "ceruleum_alt_battle" to NATIVE_CERULEUM_ALT,

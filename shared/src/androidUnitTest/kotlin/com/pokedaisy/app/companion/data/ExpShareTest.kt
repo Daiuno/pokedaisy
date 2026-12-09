@@ -77,6 +77,7 @@ class ExpShareTest {
             Triple("Pokemon RecordKeepers (v1.2.1).gba", "020005C0", "recordkeepers_battle"),
             Triple("Pokemon Ceruleum (v1.1.1).gba", "02000428", "ceruleum_battle"),
             Triple("Pokemon Elite Redux (2.65.4.1b).gba", "0201CA2C", "elite_redux_battle"),
+            Triple("Pokemon Elite Redux (2.65.5.2b).gba", "0201CA40", "elite_redux_v2655_battle"),
             Triple("Pokemon Homestead (v1.0.1).gba", "02000394", null),
         )) {
             val rom = File(RETAIL_ROM_DIR + name).takeIf { it.isFile } ?: continue

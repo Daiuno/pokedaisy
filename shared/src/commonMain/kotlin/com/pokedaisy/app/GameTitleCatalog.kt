@@ -214,6 +214,7 @@ object GameTitleCatalog {
         "879133929202eb7adf6bd130e0dcf233c89c85f9" to "Pokémon Epsilon Emerald",
         "1ee631faecf8aad1c7c12fe12cdb96d6e308a21b" to "Pokémon Epsilon Emerald",
         "5b38a681b6924ef3e0bb9f6cfbf22426c4c4e523" to "Pokémon Elite Redux",
+        "2528d43021b28e71a11736cfbf2ae683100ffbc9" to "Pokémon Elite Redux",
         "2f3e17e55c6afe23da97ec0f96a067eeb142ad15" to "Pokémon Elite Redux",
         "40780347d0b4df6bf491eaf12603e5422caee677" to "Pokémon Team Rocket Edition: Dragonsden Version",
         "0d8bdaeeca0856175037a75679c1a2b73ad2b68a" to "Pokémon Team Rocket Edition 2026 (ES)",

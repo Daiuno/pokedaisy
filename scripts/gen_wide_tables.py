@@ -603,7 +603,12 @@ HACKS = [
            dict(OBJ_GFX_INFO=0x08A69538, OBJ_PALETTES=0x08A6E13C, OBJ_FACING=0x08A66E14, ELEVATION_PRIO=0x08A70EE8)),
           ("2.65.4.1b", "2f3e17e55c6afe23da97ec0f96a067eeb142ad15", "elite_redux", 0x081F3984, 0x020277C0, 0x091F54A0,
            0x02021DC4, 0x0203D220, 0x0203E7AC, 0x0203E3E4,
-           dict(OBJ_GFX_INFO=0x08A76A00, OBJ_PALETTES=0x08A7B604, OBJ_FACING=0x08A742DC, ELEVATION_PRIO=0x08A7E3B0))]],
+           dict(OBJ_GFX_INFO=0x08A76A00, OBJ_PALETTES=0x08A7B604, OBJ_FACING=0x08A742DC, ELEVATION_PRIO=0x08A7E3B0)),
+          # 2.65.5.2b: the sprites and the camera's EWRAM 0x18 later, the map's and object events' 0x14, its ROM tables
+          # found from 2.65.4.1b's by the code's words pointing at them and their contents.
+          ("2.65.5.2b", "2528d43021b28e71a11736cfbf2ae683100ffbc9", "elite_redux_v2655", 0x081F3D30, 0x020277D4, 0x0920BB94,
+           0x02021DD8, 0x0203D238, 0x0203E7C4, 0x0203E3FC,
+           dict(OBJ_GFX_INFO=0x08A83128, OBJ_PALETTES=0x08A87D2C, OBJ_FACING=0x08A80A04, ELEVATION_PRIO=0x08A8AAD8))]],
 ]
 FAMILY = {"BPR": "FR", "BPG": "FR", "BPE": "EM", "AXV": "RS", "AXP": "RS"}
 # Hacks under a game code of their own (only taken by SHA-1, as every hack).

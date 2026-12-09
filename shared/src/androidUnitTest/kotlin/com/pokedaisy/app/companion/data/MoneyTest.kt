@@ -69,6 +69,7 @@ class MoneyTest {
         // Elite Redux's save in both builds: plain (it zeroes the encryption key), its trainer card shows BP instead.
         assertEquals(999_900L, money("elite_redux", NATIVE_ELITE_REDUX_V2_65_4_1B))
         assertEquals(999_900L, money("elite_redux_v2653", NATIVE_ELITE_REDUX_V2_65_3B))
+        assertEquals(999_900L, money("elite_redux_v2655", NATIVE_ELITE_REDUX_V2_65_5_2B))
         // Monomyth's (the user's save): SaveBlock1 +0x494 XOR the key at SaveBlock2 +0x40.
         assertEquals(1968L, money("monomyth", NATIVE_MONOMYTH))
         assertEquals(1968L, money("monomyth_v1_1", NATIVE_MONOMYTH_V1_1))

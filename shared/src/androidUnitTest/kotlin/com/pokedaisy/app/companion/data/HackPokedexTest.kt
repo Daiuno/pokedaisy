@@ -521,7 +521,8 @@ class HackPokedexTest {
     @Test
     fun `Elite Redux entries - by dex number, its fakemon past Gen 9`() {
         for ((file, tables) in listOf("Pokemon Elite Redux (2.65.4.1b).gba" to POKEDEX_ELITE_REDUX_V2_65_4_1B,
-                "Pokemon Elite Redux (2.65.3b).gba" to POKEDEX_ELITE_REDUX_V2_65_3B)) {
+                "Pokemon Elite Redux (2.65.3b).gba" to POKEDEX_ELITE_REDUX_V2_65_3B,
+                "Pokemon Elite Redux (2.65.5.2b).gba" to POKEDEX_ELITE_REDUX_V2_65_5_2B)) {
             roms(file, GameKind.ELITE_REDUX, tables) { t ->
                 val lucineon = PokedexSource.entry(t, 1072)!!
                 assertEquals(1071 to "Bioluminescent", lucineon.species to lucineon.category)

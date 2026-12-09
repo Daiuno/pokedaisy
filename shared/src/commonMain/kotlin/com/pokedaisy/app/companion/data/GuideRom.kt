@@ -1417,6 +1417,14 @@ val GUIDE_TABLES_ELITE_REDUX_V2_65_3B = GUIDE_TABLES_ELITE_REDUX_V2_65_4_1B.copy
     mapGroups = 0x0917995CL,
 )
 
+/** 2.65.5.2b's: its trainers are 0x3C bytes (4 more at the end), the rest the same shapes at its own addresses. */
+val GUIDE_TABLES_ELITE_REDUX_V2_65_5_2B = GUIDE_TABLES_ELITE_REDUX_V2_65_4_1B.copy(
+    trainers = 0x089C2084L,
+    trainerStride = 0x3C,
+    wildHeaders = 0x08FE57C4L,
+    mapGroups = 0x0920BB94L,
+)
+
 /** Pokémon Ghost Grey: rev 0's gTrainers (414 is its first leader, ASTON), learnsets and gMapGroups, its own
  * gWildMonHeaders (0x09300100, all 14 literal-pool words); mixed-case text. */
 val GUIDE_TABLES_GHOST_GREY = GUIDE_TABLES_ULTRA_VIOLET.copy(
