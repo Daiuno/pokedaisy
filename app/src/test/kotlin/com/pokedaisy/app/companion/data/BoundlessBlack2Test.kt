@@ -12,7 +12,7 @@ import java.io.File
 import okio.Path.Companion.toOkioPath
 
 /**
- * Boundless Black 2 v1.0, v1.0.8 and v1.0.9 ([BoundlessBlack2]): Black 2's reader on its RAM (a new game played headless:
+ * Boundless Black 2 v1.0, v1.0.8, v1.0.9 and the Definitive Edition ([BoundlessBlack2]): Black 2's reader on its RAM (a new game played headless:
  * the boundless_black2* fixtures' READMEs; v1.0.8's and v1.0.9's, boundless_black2_v108* / _v109*, that game's save loaded
  * in each) and its tables
  * read from the cart (skips without the ROM: `-DromDir=`'s ../nds/).
@@ -22,6 +22,7 @@ class BoundlessBlack2Test {
     private val rom = File(nds, "Pokemon Boundless Black 2 (v1.0).nds")
     private val rom108 = File(nds, "Pokemon Boundless Black 2 (v1.0.8).nds")
     private val rom109 = File(nds, "Pokemon Boundless Black 2 (v1.0.9).nds")
+    private val romDefinitive = File(nds, "Pokemon Boundless Black 2 Definitive Edition (v1.0.9).nds")
 
     private fun read(fixture: String, build: BoundlessBlack2.Build = BoundlessBlack2.V1_0, reader: MemoryReader? = null): Telemetry {
         activeGame = GameKind.BLACK2
@@ -561,6 +562,68 @@ class BoundlessBlack2Test {
         assertEquals(listOf(0x200447B8L, 0x47B87E71L, 0x20410021L, 0x47984B0BL), (0 until 4).map { word(it * 4) })
         assertEquals(listOf(0x47A02003L, 0x20120029L), listOf(word(0x1FF8), word(0x1FFC)))
         assertEquals("Aspertia City", NdsArt.readNames(path)!!.place(d.zonePlaces.getValue(427)))
+        assertTrue(DsWildRates.itcmKeep(path, BoundlessBlack2.CODE)!!().contentEquals(d.itcm))
+    }
+
+    @Test
+    fun `the Definitive Edition - v1_0_8's tables and buffers, its own ARM9 size and ITCM place`() {
+        val b = BoundlessBlack2.DEFINITIVE
+        val v108 = BoundlessBlack2.V1_0_8
+        assertTrue(b in BoundlessBlack2.BUILDS)
+        assertEquals(0x93D90L to 0x4000, b.arm9Size to b.crcFrom)
+        assertEquals(BoundlessBlack2.SIG_ARM9_SIZE to 0, v108.arm9Size to v108.crcFrom)
+        assertEquals(
+            listOf(v108.chart, v108.newSpecies, v108.itemIconGaps, v108.itemIconGapCount, v108.newMachines),
+            listOf(b.chart, b.newSpecies, b.itemIconGaps, b.itemIconGapCount, b.newMachines),
+        )
+        assertEquals(v108.itcmInArm9 + 0x200, b.itcmInArm9)
+        // Its buffers are v1.0.8's, so it reads with v1.0.8's config.
+        assertEquals(v108.ramShift, b.ramShift)
+        assertEquals(v108.flagBanks.map { it.addr }, b.flagBanks.map { it.addr })
+        assertEquals(v108.dexHeader to v108.dexData, b.dexHeader to b.dexData)
+        assertEquals(GEN5_BLACK2_BOUNDLESS_V1_0_8, gen5BoundlessConfig(b))
+        assertEquals(GEN5_BLACK2_BOUNDLESS_V1_0_8, gen5BoundlessConfig(v108))
+        assertEquals(GEN5_BLACK2_BOUNDLESS, gen5BoundlessConfig(BoundlessBlack2.V1_0))
+        assertEquals(GEN5_BLACK2_BOUNDLESS, gen5BoundlessConfig(null))
+        // The header's ARM9 size picks the builds to try: its size with other code is none, and so is a size no build has.
+        fun cart(size: Long): (Long, Int) -> ByteArray? {
+            val head = ByteArray(0x30)
+            "POKEMON B2".encodeToByteArray().copyInto(head)
+            BoundlessBlack2.CODE.encodeToByteArray().copyInto(head, 0x0C)
+            for (i in 0 until 4) {
+                head[0x20 + i] = (BoundlessBlack2.SIG_ARM9_OFFSET ushr (8 * i)).toByte()
+                head[0x2C + i] = (size ushr (8 * i)).toByte()
+            }
+            return { off, len -> if (off == 0L) head.copyOf(len) else ByteArray(len) }
+        }
+        assertNull(BoundlessBlack2.buildOf(cart(b.arm9Size)))
+        assertNull(BoundlessBlack2.buildOf(cart(0x900A8L)))
+    }
+
+    @Test
+    fun `the Definitive Edition's cart - its build, v1_0_8's tables, its ITCM window`() {
+        assumeTrue("no Boundless Black 2 Definitive Edition ROM at $romDefinitive", romDefinitive.isFile)
+        val path = romDefinitive.toOkioPath()
+        assertEquals(BoundlessBlack2.DEFINITIVE, BoundlessBlack2.buildOf(path))
+        assertTrue(BoundlessBlack2.matches(path))
+        if (rom108.isFile) assertEquals(BoundlessBlack2.V1_0_8, BoundlessBlack2.buildOf(rom108.toOkioPath()))
+        val d = NdsArt.readBoundless(path)!!
+        assertEquals(BoundlessBlack2.DEFINITIVE, d.build)
+        val t = d.tables
+        // v1.0.8's chart (Fire defending), species and machines, at v1.0.8's offsets.
+        assertEquals(200, t.typeChart[11 * 100 + 10])
+        assertEquals(50, t.typeChart[12 * 100 + 10])
+        assertNull(t.typeChart[7 * 100 + 8])
+        assertEquals(656, d.national[710])
+        assertEquals(BoundlessBlack2.NEW_SPECIES_COUNT, d.national.size)
+        assertEquals(581, d.newMachines[1024])
+        assertEquals(431, d.newMachines[1178])
+        assertEquals(919, t.moveData.keys.max())                              // its move archive: 920 records, as v1.0.8's
+        // Its ITCM window 0x200 further into the ARM9 than v1.0.8's, holding v1.0.8's words.
+        fun word(at: Int) = (0..3).fold(0L) { v, i -> v or ((d.itcm[at + i].toLong() and 0xFF) shl (8 * i)) }
+        assertEquals(BoundlessBlack2.ITCM_KEEP_LEN, d.itcm.size)
+        assertEquals(listOf(0x200447B8L, 0x47B87E71L, 0x20410021L, 0x47984B0BL), (0 until 4).map { word(it * 4) })
+        assertEquals(listOf(0x47A02003L, 0x20120029L), listOf(word(0x1FF8), word(0x1FFC)))
         assertTrue(DsWildRates.itcmKeep(path, BoundlessBlack2.CODE)!!().contentEquals(d.itcm))
     }
 }
