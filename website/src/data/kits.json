@@ -47,6 +47,31 @@
         "guide"
       ],
       "minApp": "1.7.0"
+    },
+    {
+      "id": "official.journey",
+      "version": 1,
+      "file": "official.journey-1.pdkit",
+      "name": "Journey",
+      "author": "PokeDaisy",
+      "title": "Journey",
+      "platform": "gba",
+      "code": "BPRE",
+      "builds": [
+        {
+          "name": "v1-0-3",
+          "version": "1.0.3",
+          "sha1": [
+            "ad473f849b952efe224a8b968e523b49a8afad65"
+          ],
+          "crc32": [
+            "7c93b454"
+          ]
+        }
+      ],
+      "parts": [],
+      "minApp": "1.7.0",
+      "retiredIn": "1.7.2"
     }
   ]
 }

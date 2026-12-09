@@ -2,3 +2,5 @@
 revoked = []
 
 [retired]
+# Journey is built in from the release after 1.7.1 (NATIVE_JOURNEY, merged into dev during 1.7.1's betas).
+'official.journey' = '1.7.2'

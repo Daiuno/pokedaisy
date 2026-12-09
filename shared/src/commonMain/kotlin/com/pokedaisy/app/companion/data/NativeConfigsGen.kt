@@ -4353,6 +4353,82 @@ val NATIVE_IMPERIUM = NATIVE_EMERALD.copy(
     guideTables = GUIDE_TABLES_IMPERIUM,
 )
 
+// ---- gamedata/gen3/hacks/journey.toml ----
+
+// Pokémon Journey v1.0.3 (Strey; BPRE rev 0, 32 MB, sha1 ad473f84…): pokeemerald-expansion 1.17.2's FireRed build (its
+// RHHEXP block: 863 moves, 1573 species, 984 items), gcc, no source. Generation 3 Evolved's save reads as erased in it, so
+// `journey` is a new game played headless (its Features rules left as they come, Red, the starter, a Hoppip caught on
+// Route 1, saved in game there). Every RAM address below the battle cursors is a global the engine sites name in its code
+// (scripts/gen_engine_sites.py's fingerprints, and Generation 3 Evolved's code sites paired into it word for word where they
+// match: the party, gSaveBlock1Ptr, gBattlerControllerFuncs, gBattleStruct), each then read in its captures:
+// - gPlayerParty 0x02005564 (gEnemyParty 600 bytes on) with gPlayerPartyCount 0x02000058: vanilla's 100-byte encrypted mons
+//   with expansion's packing and 12-letter nicknames; the egg is species 1573 (gSpeciesInfo's last entry).
+// - gSaveBlock1Ptr / 2Ptr 0x03002780 / 0x0300277C; SaveBlock2 keeps vanilla's 7-letter name (playerGender +0x08, the key
+//   +0xAC); money SB1 +0x490 XOR it (5000 on a new game, its save screen). gMain 0x03002A90.
+// - gMapHeader 0x02000070 (mapsec 0x65 Route 1), gObjectEvents 0x02003278.
+// - The bag is one list of 180 {item, quantity XOR the key} slots at SB1 +0x560 (the starter's curries, an Exp. Share, the
+//   Poké Balls, in the order received), the first of gBagPockets' entries (0x020239F4: {slots*, capacity:10, id:6}); the
+//   other four point inside it, and the bag screen sorts the list into its own pockets by each item's data. Read as one
+//   pocket.
+// - Battle (`journey_battle`: a wild Hoppip met in Route 1's grass, its wild Pokémon walking there): gBattleTypeFlags
+//   0x02005F08, gBattlersCount 0x02000044, gBattlerPartyIndexes 0x02005F18, gBattlerPositions 0x02000094, gBattleMons
+//   0x02000848 ([GEN3_EVOLVED_BATTLE_MON]: 0x8C bytes, both battlers' species, levels, HP and moves read right). The menus'
+//   cursors 0x020235F8 / 0x02023544 by dump diffs (RIGHT walked the action cursor 0 -> 1, DOWN to 3; RIGHT in the moves 0 -> 1;
+//   a written 1 + A opened the bag, a written 2 + A the party, a written move cell + A used that move).
+//   gBattlerControllerFuncs 0x03003074: action / move / bag / party read live (0x08068EA5 / 0x08067195 / 0x08070985 /
+//   0x0807089D). gPartyMenu 0x02024B28 (slotId +9, FireRed's list: DOWN 0 -> 1, A + SHIFT sent the slot in).
+//   gBattleStruct's monToSwitchIntoId (a trainer's next Pokémon) isn't checked yet: gBattleStruct is left out.
+// - ROM (its GF header and ExpansionAuto's reading): gSpeciesInfo 0x08ABB51C (0x108-byte entries, iconSprite +0x68,
+//   iconPalIndex +0x8A), gMonIconPaletteTable 0x08A8A284, gItemsInfo 0x08AAF85C (0x30-byte entries, icon +0x24), gMovesInfo
+//   0x08B20C4C (0x40-byte entries), gRegionMapEntries 0x08EEBBC0. Names come from the player's ROM (MappedExpansionText).
+val NATIVE_JOURNEY = NATIVE_EMERALD.copy(
+    movesInfoBase = 0x08B20C4CL,
+    movesInfoStride = 0x40,
+    itemDescs = ItemDescTable(0x08AAF870L, 0x30, -8, count = 984),
+    playerParty = 0x02005564L,
+    playerPartyCount = 0x02000058L,
+    enemyParty = 0x020057BCL,
+    gMain = 0x03002A90L,
+    saveBlock1Ptr = 0x03002780L,
+    saveBlock2Ptr = 0x0300277CL,
+    encryptionKeyOff = 0xACL,
+    playerGenderOff = 0x08L,
+    moneyOff = 0x490L,
+    objectEvents = 0x02003278L,
+    mapHeader = 0x02000070L,
+    bagPockets = 0x020239F4L,
+    bagPocketCount = 1,
+    speciesMask = 0x07FF,
+    moveMask = 0x07FF,
+    ppMask = 0x7F,
+    heldItemMask = 0x3FF,
+    partyMonLayout = EXPANSION_LONG_NAME_PARTY_MON,
+    battleTypeFlags = 0x02005F08L,
+    battlersCount = 0x02000044L,
+    battlerPartyIndexes = 0x02005F18L,
+    battlerPositions = 0x02000094L,
+    battleMons = 0x02000848L,
+    battleMonLayout = GEN3_EVOLVED_BATTLE_MON,
+    actionCursor = 0x020235F8L,
+    moveCursor = 0x02023544L,
+    battlerControllerFuncs = 0x03003074L,
+    handleInputChooseAction = 0x08068EA5L,
+    handleInputChooseMove = 0x08067195L,
+    completeWhenChoseItem = 0x08070985L,
+    waitForMonSelection = 0x0807089DL,
+    partyMenu = 0x02024B28L,
+    eggSpecies = 1573,
+    monIconTable = 0x08ABB584L, // gSpeciesInfo[0].iconSprite
+    monIconStride = 0x108,
+    monIconPaletteIndices = 0x08ABB5A6L, // gSpeciesInfo[0].iconPalIndex
+    monPalIdxStride = 0x108,
+    monPalIdxMask = 0x07,
+    monIconPaletteTable = 0x08A8A284L,
+    itemIconTable = 0x08AAF880L, // gItemsInfo[0].icon
+    itemIconStride = 0x30,
+    itemPalCompressed = false,
+)
+
 // ---- gamedata/gen3/hacks/lazarus.toml ----
 
 // Lazarus v2.0 - no source access, so every address below was found
@@ -6990,6 +7066,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "hns_legends_m8_1b" -> NATIVE_HNS_LEGENDS_M8_1B
     "hns_legends_m9_17f" -> NATIVE_HNS_LEGENDS_M9_17F
     "imperium" -> NATIVE_IMPERIUM
+    "journey" -> NATIVE_JOURNEY
     "lazarus" -> NATIVE_LAZARUS
     "mariomon_v1_5_1" -> NATIVE_MARIOMON_V1_5_1
     "mariomon_v1_5_2" -> NATIVE_MARIOMON_V1_5_2
@@ -7137,6 +7214,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "hns_legends_m8_1b",
     "hns_legends_m9_17f",
     "imperium",
+    "journey",
     "lazarus",
     "mariomon_v1_5_1",
     "mariomon_v1_5_2",
