@@ -64,6 +64,7 @@ enum class SharedSetting {
     SHINY_ALERT,
     LOW_HP_BEEP,
     FIELD_POISON,
+    ALWAYS_CATCH,
     NUZLOCKE,
     FLY_STYLE,
     FLIGHT_AREA,

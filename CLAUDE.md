@@ -1351,6 +1351,10 @@ refused in co-op like any load).
 DoPoisonFieldEffect call made `movs r0, #0`. Found by agbcc's code; FIELD POISON also by gcc's (`QuietPatches.poisonNewer`: the map type
 `cmp #9` test, then a call whose answer is checked `cmp r0, #2`: Heart and Soul, Dreamstone Mysteries, Platinum Emerald,
 each walked headless with a poisoned lead); N/A elsewhere.
+**ALWAYS CATCH** (2026-12-09, GAMEPLAY > QUALITY OF LIFE, `Prefs.alwaysCatch` OFF, NEW tag; `AlwaysCatch.kt`): a game-option patch, the
+Master Ball test's `bne` in Cmd_handleballthrow made a `nop` (agbcc's and Modern Emerald's gcc shape), only where that function is a loaded
+command table's entry 0xEF (CFRU's Unbound / Amethyst run their own: N/A). Pauses RetroAchievements (`setAlwaysCatchActive`); left out
+during a Nuzlocke run (`GameOptions.wanted`, the row says OFF IN A NUZLOCKE RUN).
 **POKéMON CENTER anywhere** (2026-11-14; the summary's pink CENTER button + the QUICK MENU's HEAL, NEW tag `POKEMON_CENTER`; `PokemonCenter.kt`):
 HEAL THE PARTY / RELEARN A MOVE / FORGET A MOVE / NICKNAME, each the game's own special (HealPlayerParty, the Move Tutor's screen,
 MoveDeleterForgetMove, ChangePokemonNickname) on the summary's Pokémon (gSpecialVar_0x8004), run as a short script at 0x0203FFD8 like PC

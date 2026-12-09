@@ -36,7 +36,9 @@ class GameOptions internal constructor(
                          val tmsBuiltIn: Boolean = false,
                          /** A RANDOMIZE-made FireRed / LeafGreen: its evolutions past the first 151 before the National Dex
                           * ([EvolutionUnlock]), always in while found. */
-                         val evo: HmFree.Patch? = null)
+                         val evo: HmFree.Patch? = null,
+                         /** ALWAYS CATCH's patch ([AlwaysCatch]). */
+                         val catchAll: InstantText.Patch? = null)
     private data class Patches(val sites: List<ReusableTms.Site> = emptyList(), val tms: Boolean = false,
                                val text: InstantText.Patch? = null, val instant: Boolean = false,
                                val hm: HmFree.Patch? = null, val full: ExpShare.Found? = null,
@@ -44,7 +46,8 @@ class GameOptions internal constructor(
                                val beep: InstantText.Patch? = null, val poison: InstantText.Patch? = null,
                                val run: InstantText.Patch? = null,
                                /** WILD ENCOUNTERS OFF in a game with a gate function instead of a switch ([WildEncounters.Gate]). */
-                               val wildOff: InstantText.Patch? = null, val evo: HmFree.Patch? = null)
+                               val wildOff: InstantText.Patch? = null, val evo: HmFree.Patch? = null,
+                               val catchAll: InstantText.Patch? = null)
     private data class Inputs(val autoRun: Boolean = false, val indoors: Boolean = false, val wild: Int = 100)
     private val desired = atomic(Patches())
     private val inputs = atomic(Inputs())
@@ -65,6 +68,8 @@ class GameOptions internal constructor(
     private val capBusy = atomic(false)
     private var capAt: TimeMark? = null
     private val capEnabled = atomic(false)
+    /** ALWAYS CATCH's setting, kept for a discovery that lands after it ([start]). */
+    private val catchWanted = atomic(false)
     private val capNow = atomic<LevelCap.Cap?>(null)
     private val capBosses = atomic<Boolean?>(null)
     private val expMode = atomic(ExpShare.Mode.OFF)
@@ -96,6 +101,9 @@ class GameOptions internal constructor(
     val runningShoesSupported get() = allowed() && discovery.gbRun != null
     val lowHpBeepSupported get() = allowed() && (discovery.quiet?.beep ?: discovery.gbBeep) != null
     val fieldPoisonSupported get() = allowed() && (discovery.quiet?.poison ?: discovery.gbPoison) != null
+    val alwaysCatchSupported get() = allowed() && discovery.catchAll != null
+    /** ALWAYS CATCH is in (RetroAchievements idle meanwhile, like SHINY ODDS). */
+    val alwaysCatchActive get() = !closed.value && allowed() && desired.value.catchAll != null && !Nuzlocke.on
     val levelCapSupported get() = allowed() && discovery.cap != null && capBosses.value != false
     val levelCapNow: LevelCap.Cap? get() { revision; return capNow.value }
     /** A DS game's LEVEL CAP ([LevelCap.Found.ds]: its native side patches the battle's checks itself, each frame): the cap
@@ -103,9 +111,12 @@ class GameOptions internal constructor(
     val dsLevelCap: Int get() = if (!closed.value && allowed()) desired.value.takeIf { it.cap?.ds == true }?.level ?: 0 else 0
     val dirty get() = !closed.value && if (allowed()) wanted() != applied else appliedAny
 
-    /** [desired] with the wild gate's patch in while WILD ENCOUNTERS is OFF (it follows [inputs], not a setter). */
-    private fun wanted(): Patches =
-        desired.value.copy(wildOff = wildGate.value.takeIf { inputs.value.wild == 0 && !wildGateRefused.value })
+    /** [desired] with the wild gate's patch in while WILD ENCOUNTERS is OFF (it follows [inputs], not a setter), and ALWAYS
+     * CATCH's out during a Nuzlocke run (read each [tick], so starting or ending a run takes effect by itself). */
+    private fun wanted(): Patches = desired.value.let { d ->
+        d.copy(wildOff = wildGate.value.takeIf { inputs.value.wild == 0 && !wildGateRefused.value },
+            catchAll = d.catchAll.takeUnless { Nuzlocke.on })
+    }
 
     var autoRun: Boolean
         get() = inputs.value.autoRun
@@ -142,6 +153,12 @@ class GameOptions internal constructor(
                 poison = (metadata.quiet?.poison ?: metadata.gbPoison).takeUnless { poison },
             )
         }
+    }
+    /** ALWAYS CATCH: the ROM's patch ([Discovery.catchAll]) in while [on]. */
+    fun setAlwaysCatch(on: Boolean) {
+        catchWanted.value = on
+        val patch = found.value.catchAll
+        desired.update { it.copy(catchAll = patch.takeIf { on }) }
     }
     /** RUNNING SHOES: the cart's patch ([Discovery.gbRun]) in while [on]. */
     fun setRunningShoes(found: InstantText.Patch?, on: Boolean) {
@@ -248,6 +265,7 @@ class GameOptions internal constructor(
         setLevelCapEnabled(s.levelCap)
         setQuietOptions(s.lowHpBeep, s.fieldPoison)
         setRunningShoes(metadata.gbRun, s.runningShoes)
+        setAlwaysCatch(s.alwaysCatch)
     }
 
     /** Discovery reads files off-thread; publication, availability checks and host notifications use its UI dispatcher. */
@@ -264,12 +282,13 @@ class GameOptions internal constructor(
             val finds = if (gameBoy) null else KitFeatureFinds(path, runCatching(kit).getOrNull())
             val result = if (finds == null) Discovery(sites = gb?.tms.orEmpty(), text = gb?.text, hm = runCatching { HmFreeGb.find(path) }.getOrNull() ?: gb?.hm, exp = gb?.exp, cap = gb?.cap, gbBeep = gb?.beep, gbPoison = gb?.poison, gbRun = gb?.run) else Discovery(
                 finds.wild(), finds.tms(), finds.text(), finds.hm(), finds.exp(), finds.cap(), finds.center(), quiet = finds.quiet(), tmsBuiltIn = finds.tmsBuiltIn(),
-                evo = runCatching { EvolutionUnlock.find(path) }.getOrNull())
+                evo = runCatching { EvolutionUnlock.find(path) }.getOrNull(), catchAll = finds.catchAll())
             finds?.refused?.forEach { (f, why) -> Logs.i("game kit: ${f.key} not found at the kit's place: $why") }
             withContext(publish) {
                 if (closed.value || ticket != generation.value || !allowed()) return@withContext
                 found.value = result
-                desired.update { it.copy(sites = result.sites, text = result.text, evo = result.evo) }
+                desired.update { it.copy(sites = result.sites, text = result.text, evo = result.evo,
+                    catchAll = result.catchAll.takeIf { catchWanted.value }) }
                 wildAvailable.value = configureWild(result.wildFlag, wildEncounters == 0)
                 revision++
                 ready(result)
@@ -297,12 +316,12 @@ class GameOptions internal constructor(
         val before = applied
         if (gbBattling.value && before != null && !sameWrites(state.full, before.full)) return null
         val result = GameOptionPatches.apply(core, state.sites.takeIf { state.tms }.orEmpty(), state.text.takeIf { state.instant },
-            state.hm, state.full, state.cap?.takeUnless { it.ds }, state.level, state.beep, state.poison, state.run, state.wildOff, state.evo)
+            state.hm, state.full, state.cap?.takeUnless { it.ds }, state.level, state.beep, state.poison, state.run, state.wildOff, state.evo, state.catchAll)
         // A gate whose code isn't the config's: WILD ENCOUNTERS goes N/A rather than being retried every frame.
         val gateRefused = state.wildOff != null && !result.wild
         if (gateRefused) { wildGateRefused.value = true; revision++ }
         applied = if (gateRefused) state.copy(wildOff = null) else state
-        appliedAny = result.tms || result.text || result.hm || result.full || result.cap || result.beep || result.poison || result.run || result.wild || result.evo
+        appliedAny = result.tms || result.text || result.hm || result.full || result.cap || result.beep || result.poison || result.run || result.wild || result.evo || result.catchAll
         Logs.i("game-option patches: text=${result.text}, reusableTms=${result.tms}" +
             if (state.wildOff != null) ", wild gate=${result.wild}" else "")
         return result

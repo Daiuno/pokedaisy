@@ -1159,6 +1159,19 @@ private fun homeRows(
         ) {
             if (s.fieldPoisonSupported) { s.setFieldPoison(!s.fieldPoison); changed() }
         },
+        // ALWAYS CATCH: every ball thrown at a wild Pokémon catches it (AlwaysCatch.kt). Two values: a tap flips them. Off in a
+        // Nuzlocke run, like UNDO TURN (GameOptions leaves the patch out meanwhile).
+        SettingRow(
+            tk("ALWAYS CATCH"), when {
+                !s.alwaysCatchSupported -> tk("N/A")
+                Nuzlocke.on -> tk("OFF IN A NUZLOCKE RUN")
+                else -> onOff(s.alwaysCatch)
+            }, setting = SharedSetting.ALWAYS_CATCH,
+            enabled = s.alwaysCatchSupported && !Nuzlocke.on, labelBadge = NewFeatures.badge(NewFeatures.ALWAYS_CATCH),
+            subtitle = "Every ball catches a wild POKéMON",
+        ) {
+            if (s.alwaysCatchSupported && !Nuzlocke.on) { s.setAlwaysCatch(!s.alwaysCatch); changed() }
+        },
         // GAME CLOCK: the game's clock moved to a time of day (and Gen 5's season), kept per game (GameClock.kt).
         s.takeIf { it.hasGameClock }?.let {
             val off = s.gameClockOff
