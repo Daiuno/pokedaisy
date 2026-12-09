@@ -48,6 +48,8 @@ interface StoredCompanionSettings {
     fun setLowHpBeep(on: Boolean) {}
     val otherVersion: Boolean get() = false
     fun setOtherVersion(on: Boolean) {}
+    val alwaysCatch: Boolean get() = false
+    fun setAlwaysCatch(on: Boolean) {}
     val fieldPoison: Boolean get() = true
     fun setFieldPoison(on: Boolean) {}
     /** RUNNING SHOES (a Game Boy game): B held while walking moves at the bike's speed. Off by default. */

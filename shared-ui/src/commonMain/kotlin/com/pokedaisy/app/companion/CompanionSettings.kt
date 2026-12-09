@@ -123,6 +123,8 @@ interface CompanionSettings : StoredCompanionSettings {
     val otherVersionSupported: Boolean get() = false
     val lowHpBeepBadge: String? get() = null
     val fieldPoisonSupported: Boolean get() = false
+    /** ALWAYS CATCH - see [com.pokedaisy.app.Prefs.alwaysCatch]; supported = the ROM's catching code is known. */
+    val alwaysCatchSupported: Boolean get() = false
     /** GAMEPLAY > GAME CLOCK (companion.data.GameClock), this game's: the time of day it starts at ([GameClock.Time] id). */
     val gameClock: Int get() = 0
     fun setGameClock(id: Int) {}

@@ -44,6 +44,7 @@ object PerGameSettings {
         SharedSetting.UNDO_TURN to listOf("battle_undo"),
         SharedSetting.LOW_HP_BEEP to listOf("low_hp_beep"),
         SharedSetting.FIELD_POISON to listOf("field_poison"),
+        SharedSetting.ALWAYS_CATCH to listOf("always_catch"),
         SharedSetting.RUNNING_SHOES to listOf("running_shoes"),
         SharedSetting.FOLLOWER to listOf("follower"),
         SharedSetting.DAY_AND_NIGHT to listOf("day_night"),

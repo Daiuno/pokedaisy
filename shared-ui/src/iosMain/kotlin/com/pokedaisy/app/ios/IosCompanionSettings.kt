@@ -206,6 +206,7 @@ internal class IosCompanionSettings(
     override val lowHpBeepSupported get() = playback()?.options?.lowHpBeepSupported == true
     override val lowHpBeepBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_LOW_HP_BEEP)
     override val fieldPoisonSupported get() = playback()?.options?.fieldPoisonSupported == true
+    override val alwaysCatchSupported get() = playback()?.options?.alwaysCatchSupported == true
     override val fieldPoisonBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_FIELD_POISON)
     override val battleRetry get() = prefs.battleRetry
     override val battleRetryAsking get() = playback()?.battleRetry?.asking == true

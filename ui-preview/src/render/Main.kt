@@ -312,6 +312,10 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
     override val fieldPoison get() = poisonOn
     override fun setFieldPoison(on: Boolean) { poisonOn = on }
     override val fieldPoisonSupported get() = true
+    private var catchOn = true
+    override val alwaysCatch get() = catchOn
+    override fun setAlwaysCatch(on: Boolean) { catchOn = on }
+    override val alwaysCatchSupported get() = true
     // GAME CLOCK: NIGHT picked; SEASON in the Gen 5 games (-Pgame=BLACK).
     private var clockPick = com.pokedaisy.app.companion.data.GameClock.Time.NIGHT.id
     private var seasonPick = com.pokedaisy.app.companion.data.GameClock.Season.WINTER.id
@@ -2941,6 +2945,11 @@ fun main(args: Array<String>) {
         },
         Shot("$g-settings-qol", bw, bh, bd, companion("SETTINGS")) {
             onNodeWithText("QUALITY OF LIFE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        },
+        // ALWAYS CATCH on QUALITY OF LIFE.
+        Shot("$g-settings-qol-catch", bw, bh, bd, companion("SETTINGS")) {
+            onNodeWithText("QUALITY OF LIFE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText("ALWAYS CATCH").performScrollTo()
         },
         // GAME CLOCK on QUALITY OF LIFE (its pick-list open in the second).
         Shot("$g-settings-qol-clock", bw, bh, bd, companion("SETTINGS")) {
