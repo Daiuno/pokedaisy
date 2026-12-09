@@ -235,6 +235,16 @@ class ModernEmeraldDecodeTest {
     }
 
     @Test
+    fun `its ROM - LEVEL CAP answers for its own cap routine`() {
+        val path = RETAIL_ROM_DIR + "Pokemon Modern Emerald (v3.6).gba"
+        assumeTrue("Modern Emerald's ROM isn't here", java.io.File(path).isFile)
+        val found = LevelCap.find(path.toPath())!!
+        val w = LevelCap.writes(found, 15).single()
+        assertEquals(0x0820D684L, w.addr)
+        assertEquals(listOf(0x0F, 0x20, 0x70, 0x47), w.value.map { it.toInt() and 0xFF })
+    }
+
+    @Test
     fun `its ROM - REUSABLE TMS turns its own finite-TMs check into a branch`() {
         val path = RETAIL_ROM_DIR + "Pokemon Modern Emerald (v3.6).gba"
         assumeTrue("Modern Emerald's ROM isn't here", java.io.File(path).isFile)

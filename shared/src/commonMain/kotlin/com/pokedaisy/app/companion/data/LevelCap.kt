@@ -72,7 +72,12 @@ object LevelCap {
 
     /** [at] = Cmd_getexp's ROM offset from a game kit ([com.pokedaisy.app.companion.kits.KitFeatures]), else searched. */
     fun find(rom: LittleEndianReader, at: Int? = null): Found? {
-        val c = ExpShare.getexp(rom, at) ?: return if (at == null) findChallengeCap(rom) else null
+        val c = ExpShare.getexp(rom, at) ?: return if (at == null) findChallengeCap(rom) ?: findPartyLevelCap(rom) else null
+        return getexpChecks(rom, c) ?: if (at == null) findPartyLevelCap(rom) else null
+    }
+
+    /** getexp's two `cmp r0, #100` level checks from [c] (Cmd_getexp's ROM offset), or null. */
+    private fun getexpChecks(rom: LittleEndianReader, c: Int): Found? {
         val end = minOf(rom.limit() - 10, c + BODY)
         // `movs r1, #MON_DATA_LEVEL; bl GetMonData; cmp r0, #100; b<eq|ne>`: the level checks, both calling one GetMonData.
         val hits = ArrayList<Pair<Int, Int>>()
@@ -152,6 +157,40 @@ object LevelCap {
                 InstantText.Write(ROM_BASE + call, callNow, byteArrayOf(cap.toByte(), 0x20, 0xC0.toByte(), 0x46)),
             )
         }
+    }
+
+    /**
+     * A game whose every level check asks one routine of its own for the cap (Modern Emerald's GetCurrentPartyLevelCap:
+     * getexp, Rare Candies, the day care and the summary all call it; its LEVEL CAP challenge option picks a table by
+     * badges, else MAX_LEVEL). That routine is found by the option's test - the save's two bits read (`movs rA, #3; ands
+     * rA, rB; cmp rA, #1; beq`), `movs r0, #MAX_LEVEL`, then `cmp rA, #2; beq` - and its `push` at most 0x60 bytes before;
+     * its first instruction becomes `movs r0, #cap; bx lr`, so the game's own checks hold everything at ours. Only where the
+     * shape is in the ROM once. Modern Emerald v3.6: 0x0820D684.
+     */
+    internal fun findPartyLevelCap(rom: LittleEndianReader): Found? {
+        val n = rom.limit() and 1.inv()
+        fun h(at: Int) = if (at in 0 until n - 1) rom.getShort(at).toInt() and 0xFFFF else -1
+        val found = ArrayList<Int>()
+        var i = 0x60
+        while (i + 0x10 < n) {
+            val x = h(i)
+            // movs rA, #3; ands rA, rB; cmp rA, #1; beq; movs r0, #100; cmp rA, #2; beq
+            if (x and 0xF8FF == 0x2003) {
+                val ra = (x shr 8) and 7
+                if (h(i + 2) and 0xFFC7 == (0x4000 or ra) && h(i + 4) == (0x2801 or (ra shl 8)) && h(i + 6) and 0xFF00 == 0xD000 &&
+                    h(i + 8) == (0x2000 or MAX_LEVEL) && h(i + 10) == (0x2802 or (ra shl 8)) && h(i + 12) and 0xFF00 == 0xD000
+                ) {
+                    // The routine's `push {..., lr}`, with no other routine's return between it and here.
+                    var p = i - 2
+                    while (p >= i - 0x60 && h(p) and 0xFF00 != 0xB500 && h(p) != 0x4770 && h(p) and 0xFF00 != 0xBD00) p -= 2
+                    if (p >= i - 0x60 && h(p) and 0xFF00 == 0xB500) found += p
+                }
+            }
+            i += 2
+        }
+        val at = found.distinct().singleOrNull() ?: return null
+        val now = ByteArray(4) { rom.get(at + it) }
+        return Found(emptyList()) { cap -> listOf(InstantText.Write(ROM_BASE + at, now, byteArrayOf(cap.toByte(), 0x20, 0x70, 0x47))) }
     }
 
     /** [f]'s writes for a cap of [level] (1..99): each `cmp r0, #level` and its branch taken on "at or past it". */
