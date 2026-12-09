@@ -171,7 +171,7 @@ fun activeRegionMap(): RegionMapModel? {
         GameKind.MONOMYTH -> regionLayoutsMonomyth
         GameKind.QUETZAL -> if (quetzalV084) regionLayoutsEmerald else regionLayoutsQuetzal
         GameKind.ROWE -> regionLayoutsRowe
-        GameKind.MARIOMON -> if (mariomonV13) regionLayoutsMariomonV13 else regionLayoutsMariomon
+        GameKind.MARIOMON -> if (mariomonV13 || mariomonV14) regionLayoutsMariomonV13 else regionLayoutsMariomon
         else -> emptyList()
     }
     return RegionMapModel(images, activeMapSecData, layouts)

@@ -100,7 +100,7 @@ class RomArtTest {
 
     /** Super Mariomon's world map (MM_REGION_*, the same bytes in every release) and MARIO's head for it. */
     @Test fun mariomonSuppliesItsRegionMap() {
-        for (v in listOf("v1.2.1", "v1.2.2", "v1.3", "v1.5.1 Anniversary", "v1.5.2 Anniversary")) {
+        for (v in listOf("v1.2.1", "v1.2.2", "v1.3", "v1.4.2", "v1.5.1 Anniversary", "v1.5.2 Anniversary")) {
             val path = System.getProperty("user.home") + "/Downloads/Game ROMs & Emulation/gba/Super Mariomon ($v).gba"
             if (!File(path).isFile) continue
             val images = RomArt.compose(RomArt.find(File(path).readBytes()))

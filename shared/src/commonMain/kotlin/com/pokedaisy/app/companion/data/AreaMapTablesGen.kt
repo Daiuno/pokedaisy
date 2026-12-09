@@ -282,6 +282,8 @@ val AREA_MAP_TABLES: Map<Long, AreaMapTables> by lazy {
         0x57514c53L to AreaMapTables(0x086801D4L, 0x0L, listOf(5, 7, 29, 9, 10, 18, 47, 32, 22, 21, 11, 18, 7, 17, 17, 3, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 57), 512, 512, 6, -1, 16, 0x3FF, itemBallScript = 0x083030D4L, hiddenFlagBase = 500, hiddenIdWide = true),
         // Super Mariomon (v1.3).gba
         0xcc412549L to AreaMapTables(0x08680194L, 0x0L, listOf(5, 7, 29, 9, 10, 18, 47, 32, 22, 21, 11, 18, 7, 17, 17, 3, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 57), 512, 512, 6, -1, 16, 0x3FF, itemBallScript = 0x0830305AL, hiddenFlagBase = 500, hiddenIdWide = true),
+        // Super Mariomon (v1.4.2).gba
+        0x4dc11401L to AreaMapTables(0x0868438CL, 0x0L, listOf(5, 7, 29, 9, 10, 18, 47, 32, 22, 21, 11, 18, 7, 17, 17, 3, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 57), 512, 512, 6, -1, 16, 0x3FF, hiddenFlagBase = 500, hiddenIdWide = true),
         // Super Mariomon (v1.5.1 Anniversary).gba
         0x0aa91114L to AreaMapTables(0x0869821CL, 0x0L, listOf(6, 7, 30, 9, 10, 18, 47, 32, 22, 21, 11, 18, 7, 17, 17, 3, 3, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 57), 512, 512, 6, -1, 16, 0x3FF, itemBallScript = 0x0830DE99L, hiddenFlagBase = 500, hiddenIdWide = true),
         // Super Mariomon (v1.5.2 Anniversary).gba

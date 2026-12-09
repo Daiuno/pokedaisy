@@ -186,6 +186,7 @@ HACKS = [
     ("TMT2", "BPEE", 0, "tmt2", ("tmt2_battle.txt", True), 0x081DC369, 0x0203FF00, EXPANSION_WHOLE),
     ("MARIOMON_V1_5_2", "BPEE", 0, "mariomon_v1_5_2", ("mariomon_battle.txt", True), 0x080BEE71, 0x0203FF00, MARIOMON_WHOLE),
     ("MARIOMON_V1_5_1", "BPEE", 0, "mariomon_v1_5_1", ("mariomon_battle.txt", True), 0x080BED91, 0x0203FF00, MARIOMON_WHOLE),
+    ("MARIOMON_V1_4_2", "BPEE", 0, "mariomon_v1_4_2", ("mariomon_battle.txt", True), 0x080BCD99, 0x0203FF00, MARIOMON_WHOLE),
     ("MARIOMON_V1_3", "BPEE", 0, "mariomon_v1_3", ("mariomon_battle.txt", True), 0x080BCF15, 0x0203FF00, MARIOMON_WHOLE),
     ("MARIOMON_V1_2_2", "BPEE", 0, "mariomon_v1_2_2", ("mariomon_battle.txt", True), 0x080BCF95, 0x0203FF00, MARIOMON_WHOLE),
     ("MARIOMON_V1_2_1", "BPEE", 0, "mariomon_v1_2_1", ("mariomon_battle.txt", True), 0x080BCF95, 0x0203FF00, MARIOMON_WHOLE),

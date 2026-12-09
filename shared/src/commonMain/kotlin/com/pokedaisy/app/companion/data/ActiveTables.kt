@@ -403,6 +403,8 @@ val readsRomRegionMap: Boolean get() = when {
 /** Super Mariomon v1.2.1 / v1.2.2 / v1.3 share their tables, v1.5.x has its own (a species and seven
  * moves added, types and the cursor grid changed): set with [activeGame] by the Poller. */
 var mariomonV13 = false
+/** Super Mariomon v1.4.2: between the two (v1.5's species with five types of its own, v1.3's moves and map). */
+var mariomonV14 = false
 private inline val gaia get() = activeGame == GameKind.GAIA
 private inline val radicalRed get() = activeGame == GameKind.RADICAL_RED
 private inline val amethyst get() = activeGame == GameKind.AMETHYST
@@ -575,7 +577,7 @@ val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     azoth -> moveDataAzoth
     pisces -> moveDataPisces
     rechargedYellow -> moveDataRechargedYellow
-    mariomon -> if (mariomonV13) moveDataMariomonV13 else moveDataMariomon
+    mariomon -> if (mariomonV13 || mariomonV14) moveDataMariomonV13 else moveDataMariomon
     amethyst -> moveDataAmethyst   // both versions' (GitHub #96: past Gen 3's 354 they read "Move#N")
     gaia -> moveDataGaia   // past FireRed's 354 they read "Move#N" in battle (a website report)
     eliteRedux -> if (eliteRedux265_3) moveDataEliteRedux265_3 else if (eliteRedux265_5) moveDataEliteRedux265_5 else moveDataEliteRedux
@@ -686,7 +688,7 @@ val activeSpeciesTypeData: Map<Int, SpeciesTypes> get() = when {
     superDarkWorship -> speciesTypeDataSuperDarkWorship
     azoth -> speciesTypeDataAzoth
     pisces -> speciesTypeDataPisces
-    mariomon -> if (mariomonV13) speciesTypeDataMariomonV13 else speciesTypeDataMariomon
+    mariomon -> if (mariomonV13) speciesTypeDataMariomonV13 else if (mariomonV14) speciesTypeDataMariomonV14 else speciesTypeDataMariomon
     emeraldLegacy -> speciesTypeDataEmeraldLegacy
     eliteRedux -> if (eliteRedux265_3) speciesTypeDataEliteRedux265_3 else if (eliteRedux265_5) speciesTypeDataEliteRedux265_5 else speciesTypeDataEliteRedux
     teamRocket -> if (teamRocketV3) speciesTypeDataTeamRocketV3 else speciesTypeDataTeamRocket
@@ -841,7 +843,7 @@ val activeMapSecData: Map<Int, MapSecInfo> get() = localText?.mapSecData ?: when
     azoth -> mapSecDataAzoth
     pisces -> mapSecDataPisces
     rechargedYellow -> mapSecDataRechargedYellow
-    mariomon -> if (mariomonV13) mapSecDataMariomonV13 else mapSecDataMariomon
+    mariomon -> if (mariomonV13 || mariomonV14) mapSecDataMariomonV13 else mapSecDataMariomon
     // Emerald's Hoenn sections and rects (and its own few past them), on Emerald's map.
     eliteRedux -> mapSecDataEliteRedux
     // Its own sections' names; no map of its own is drawn yet (it has several), so none is "on the map".

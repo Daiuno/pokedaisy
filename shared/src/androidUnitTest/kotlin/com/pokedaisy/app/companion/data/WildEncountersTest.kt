@@ -61,6 +61,7 @@ class WildEncountersTest {
         "Pokemon Heart and Soul (v2.0.6).gba" to 0x0203C794L,
         "Pokemon R.O.W.E. (v2.1.9.1 Experimental).gba" to 0x02039B68L,
         "Super Mariomon (v1.2.1).gba" to 0x02039CC4L,
+        "Super Mariomon (v1.4.2).gba" to 0x02039CC4L,
         "Super Mariomon (v1.3).gba" to 0x02039CC4L,
         "Super Mariomon (v1.5.2 Anniversary).gba" to 0x0203A6ACL,
         // Elite Redux (its own gcc pokeemerald): 2.65.4.1b reads the player's coordinates before the header lookup's call.

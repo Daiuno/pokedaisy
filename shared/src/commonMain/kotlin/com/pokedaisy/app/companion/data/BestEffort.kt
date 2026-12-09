@@ -205,6 +205,7 @@ object BestEffort {
             Candidate("DREAMSTONE", GameKind.DREAMSTONE, NATIVE_DREAMSTONE, EMERALD, "Pokémon Dreamstone Mysteries"),
             Candidate("MARIOMON_V1_5_2", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_2, EMERALD, "Super Mariomon v1.5.2"),
             Candidate("MARIOMON_V1_5_1", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_1, EMERALD, "Super Mariomon v1.5.1"),
+            Candidate("MARIOMON_V1_4_2", GameKind.MARIOMON, NATIVE_MARIOMON_V1_4_2, EMERALD, "Super Mariomon v1.4.2"),
             Candidate("MARIOMON_V1_3", GameKind.MARIOMON, NATIVE_MARIOMON_V1_3, EMERALD, "Super Mariomon v1.3"),
             Candidate("MARIOMON_V1_2_2", GameKind.MARIOMON, NATIVE_MARIOMON_V1_2_2, EMERALD, "Super Mariomon v1.2.2"),
             Candidate("MARIOMON_V1_2_1", GameKind.MARIOMON, NATIVE_MARIOMON_V1_2_1, EMERALD, "Super Mariomon v1.2.1"),
@@ -537,15 +538,15 @@ object BestEffort {
     /** The globals the decoders read the running game's tables by ([activeGame] and friends). */
     private object Globals {
         class Saved(
-            val game: GameKind, val lang: Char, val code: String, val sg12: Boolean, val am141: Boolean, val mm13: Boolean, val frHack: HackText?,
+            val game: GameKind, val lang: Char, val code: String, val sg12: Boolean, val am141: Boolean, val mm13: Boolean, val mm14: Boolean, val frHack: HackText?,
             val q084: Boolean, val emHack: HackText?, val er3: Boolean, val er5: Boolean, val tr3: Boolean,
         )
 
-        fun save() = Saved(activeGame, romLanguage, romGameCode, soulGoldV12, amethystV141, mariomonV13, fireRedHack, quetzalV084, emeraldHack,
+        fun save() = Saved(activeGame, romLanguage, romGameCode, soulGoldV12, amethystV141, mariomonV13, mariomonV14, fireRedHack, quetzalV084, emeraldHack,
             eliteRedux265_3, eliteRedux265_5, teamRocketV3)
         fun restore(s: Saved) {
             activeGame = s.game; romLanguage = s.lang; romGameCode = s.code; soulGoldV12 = s.sg12; amethystV141 = s.am141
-            mariomonV13 = s.mm13; fireRedHack = s.frHack; quetzalV084 = s.q084; emeraldHack = s.emHack; eliteRedux265_3 = s.er3
+            mariomonV13 = s.mm13; mariomonV14 = s.mm14; fireRedHack = s.frHack; quetzalV084 = s.q084; emeraldHack = s.emHack; eliteRedux265_3 = s.er3
             eliteRedux265_5 = s.er5; teamRocketV3 = s.tr3
         }
         fun set(c: Candidate) {
@@ -558,6 +559,7 @@ object BestEffort {
             fireRedHack = fireRedHackFor(c.cfg)
             emeraldHack = emeraldHackFor(c.cfg)
             mariomonV13 = c.cfg === NATIVE_MARIOMON_V1_3 || c.cfg === NATIVE_MARIOMON_V1_2_2 || c.cfg === NATIVE_MARIOMON_V1_2_1
+            mariomonV14 = c.cfg === NATIVE_MARIOMON_V1_4_2
             quetzalV084 = c.cfg.quetzalV084
             eliteRedux265_3 = c.cfg === NATIVE_ELITE_REDUX_V2_65_3B
             eliteRedux265_5 = c.cfg === NATIVE_ELITE_REDUX_V2_65_5_2B

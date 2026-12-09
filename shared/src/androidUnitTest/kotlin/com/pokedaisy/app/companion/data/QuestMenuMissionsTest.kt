@@ -50,6 +50,7 @@ class QuestMenuMissionsTest {
         for ((file, cfg) in listOf(
             "Super Mariomon (v1.5.2 Anniversary).gba" to NATIVE_MARIOMON_V1_5_2,
             "Super Mariomon (v1.5.1 Anniversary).gba" to NATIVE_MARIOMON_V1_5_1,
+            "Super Mariomon (v1.4.2).gba" to NATIVE_MARIOMON_V1_4_2,
             "Super Mariomon (v1.3).gba" to NATIVE_MARIOMON_V1_3,
             "Super Mariomon (v1.2.2).gba" to NATIVE_MARIOMON_V1_2_2,
             "Super Mariomon (v1.2.1).gba" to NATIVE_MARIOMON_V1_2_1,

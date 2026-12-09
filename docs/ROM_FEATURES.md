@@ -147,7 +147,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Light Platinum | Light Platinum+ | ✅ ¹⁰⁴ | ✅ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | — |
 | SoulGold | 1.1.4, 1.2 (3 builds), 1.2.1 (2 builds) | ✅ | ✅ | ✅ | ✅ | ◐ ¹⁷ | ✅ ³⁴ | ✅ | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
-| Super Mariomon | 1.2.1-1.3, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
+| Super Mariomon | 1.2.1-1.4.2, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Sword and Shield Ultimate Plus | 1.2.1.2 + its 3 patches | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ◐ ³⁶ | — |
 | Team Rocket Dragonsden | 1.5 | ✅ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | ✅ ¹⁹ | — | — | ◐ ³⁶ | — |
 | Team Rocket Dragonsden | 2026 3.0.9, 3.1 (Spanish) | ◐ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ ⁹¹ | — | ◐ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
@@ -756,7 +756,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
     unlike a plain build of the tag: each function matched by its instruction sequence against 1.12.3's build, then checked by
     calls on known tiles, pool words and neighbours; FLY only). Both: Emerald's FLY rules (TMT2 adds map section 0x49 to heal
     location 21), seated on the bird, flown headless on their saves, every route landing, the game's own FLY too.
-    Then R.O.W.E. and Super Mariomon (1.5.1 / 1.5.2; ◐: its 1.2.x / 1.3 builds, the other RAM layout, aren't mapped), both
+    Then R.O.W.E. and Super Mariomon (1.5.1 / 1.5.2; ◐: its 1.2.x / 1.3 / 1.4.2 builds, the other RAM layout, aren't mapped), both
     pokeemerald forks: retail Emerald's verified table ported by masked code, callers and pool words (R.O.W.E.'s RAM landing on
     its ROM's own symbol table). Both load the bird's palette before CreateSprite (index 0x1A; `birdPaletteTag` bit 16 keeps
     the slot CreateSprite gives). R.O.W.E.'s CB_ExitFlyMap is a switch over map sections, decoded into `HealWarp.special`
@@ -1190,7 +1190,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
   SoulGold, Lazarus, Recharged Yellow, Seaglass, Imperium, Too Many Types 2, Heart and Soul, R.O.W.E., Super Mariomon).
   Each gcc one walked headless: warped onto grass (Seaglass and Imperium on water) with the `warp` script command, OFF
   gave 180 steps without a battle, NORMAL one within 80 (SoulGold v1.1.4 and v1.2, Recharged Yellow v1.8.0 and v1.9.7,
-  Mariomon v1.3 and v1.5.2). A game with no switch byte gets a game-option ROM patch instead, its StandardWildEncounter
+  Mariomon v1.3, v1.4.2 and v1.5.2). A game with no switch byte gets a game-option ROM patch instead, its StandardWildEncounter
   returning FALSE at once while OFF (`NativeConfig.wildGate`, `WildEncounters.Gate`: Monomyth 1.0 / 1.1 / 1.2, note 23).
   Not Emerald Rogue or Quetzal (their checks aren't found). Red, Blue, Yellow and Crystal:
   `GbField.kt`, held by the engine every frame while OFF (note 13).

@@ -152,7 +152,7 @@ class HackPokedexTest {
     /** Super Mariomon: SaveBlock1 dexSeen / dexCaught by dex number - its TATTLEDEX said SEEN 2 / OWN 1. */
     @Test
     fun `Super Mariomon - PIRANHA P seen, BOB-OMB owned`() {
-        for ((key, cfg) in listOf("mariomon_v1_5_1" to NATIVE_MARIOMON_V1_5_1, "mariomon_v1_3" to NATIVE_MARIOMON_V1_3)) {
+        for ((key, cfg) in listOf("mariomon_v1_5_1" to NATIVE_MARIOMON_V1_5_1, "mariomon_v1_4_2" to NATIVE_MARIOMON_V1_4_2, "mariomon_v1_3" to NATIVE_MARIOMON_V1_3)) {
             val dex = state(key, cfg)
             assertEquals(setOf(1, 7), dex.seen)
             assertEquals(setOf(7), dex.caught)
@@ -629,10 +629,11 @@ class HackPokedexTest {
     }
 
     @Test
-    fun `Super Mariomon v1_3, v1_2_2, v1_2_1, v1_5_2 entries`() {
-        for ((file, t) in listOf("Super Mariomon (v1.3).gba" to POKEDEX_MARIOMON_V1_3, "Super Mariomon (v1.2.2).gba" to POKEDEX_MARIOMON_V1_2_2,
+    fun `Super Mariomon v1_4_2, v1_3, v1_2_2, v1_2_1, v1_5_2 entries`() {
+        for ((file, t) in listOf("Super Mariomon (v1.4.2).gba" to POKEDEX_MARIOMON_V1_4_2, "Super Mariomon (v1.3).gba" to POKEDEX_MARIOMON_V1_3, "Super Mariomon (v1.2.2).gba" to POKEDEX_MARIOMON_V1_2_2,
                 "Super Mariomon (v1.2.1).gba" to POKEDEX_MARIOMON_V1_2_1, "Super Mariomon (v1.5.2 Anniversary).gba" to POKEDEX_MARIOMON_V1_5_2)) {
-            mariomonV13 = t !== POKEDEX_MARIOMON_V1_5_2
+            mariomonV14 = t === POKEDEX_MARIOMON_V1_4_2
+            mariomonV13 = t !== POKEDEX_MARIOMON_V1_5_2 && !mariomonV14
             roms(file, GameKind.MARIOMON, t) {
                 assertTrue(file, pokedexMatchesRom(PokedexSource.reader, t))
                 assertEquals("Explosive", PokedexSource.entry(t, 7)!!.category)

@@ -1519,6 +1519,14 @@ val POKEDEX_MARIOMON_V1_5_2 = POKEDEX_MARIOMON_V1_5_1.copy(
     evoLayout = EvoLayout(EvoScheme.EXPANSION, table = 0x08458C10L, perMon = 10), levelUpLearnsets = 0x08474230L,
 )
 
+/** v1.4.2: v1.5's species (TIPTRON, NUM_SPECIES 1402) and its 152-entry WORLD list, 154 dex pages (v1.5 has 155). */
+val POKEDEX_MARIOMON_V1_4_2 = POKEDEX_MARIOMON_V1_5_1.copy(
+    entries = 0x087D1A78L, frontPics = 0x083F9BCCL, palettes = 0x083E6E2CL, speciesInfo = 0x0842BA9CL,
+    speciesToNational = 0x0842911AL, abilityNames = 0x0841F6BAL, regionalOrder = 0x08429C0CL,
+    evoLayout = EvoLayout(EvoScheme.EXPANSION, table = 0x0844A7ACL, perMon = 10), levelUpLearnsets = 0x08465DCCL,
+    nationalCount = 154,
+)
+
 /** v1.3 / v1.2.x: one species fewer (no TIPTRON: NUM_SPECIES 1401), 153 dex numbers, 151 in the WORLD list. */
 val POKEDEX_MARIOMON_V1_3 = POKEDEX_MARIOMON_V1_5_1.copy(
     entries = 0x087CCE9CL, frontPics = 0x083F5B88L, palettes = 0x083E2E20L, speciesInfo = 0x08427A0CL,
