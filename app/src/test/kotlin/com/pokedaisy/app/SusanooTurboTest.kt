@@ -8,10 +8,10 @@ import org.junit.Test
  * (A held + turbo on = A pulsed, 2 game frames on and 2 off, the GBA engine's cadence in EmulatorEngine), not auto-fire.
  */
 class SusanooTurboTest {
-    private val b = 1 shl PcCore.B
+    private val b = 1 shl RetroPad.B
 
     @Test fun offChangesNothing() {
-        assertEquals(PcCore.A.let { SusanooTurbo.A or b } to 0, SusanooTurbo.split(SusanooTurbo.A or b, on = false))
+        assertEquals(RetroPad.A.let { SusanooTurbo.A or b } to 0, SusanooTurbo.split(SusanooTurbo.A or b, on = false))
         assertEquals(0 to 0, SusanooTurbo.split(0, on = false))
     }
 

@@ -237,8 +237,7 @@ class LibraryActivity : ComponentActivity() {
 
     private fun packText(pack: NativePacks.Pack): String {
         val size = com.pokedaisy.app.companion.ui.RomPatchFlow.sizeText(pack.gzipSize)
-        return if (pack.id == NativePacks.N3DS) tr("3DS games need one more part of the app, a {0} download. It's downloaded once for this version of the app and kept.", size)
-        else tr("PC games need their core, a {0} download. It's downloaded once and kept.", size)
+        return tr("3DS games need one more part of the app, a {0} download. It's downloaded once for this version of the app and kept.", size)
     }
 
     /** Asks to download [pack] under [title]; [then] runs once it's here. */
@@ -799,28 +798,23 @@ class LibraryActivity : ComponentActivity() {
         )
     }
 
-    /** A PC fan game from the library ([PcLibrary]'s marker): its own game screen, the core downloaded first if needed. */
+    /**
+     * A PC fan game from the library ([PcLibrary]'s marker): its own game screen, the Susanoo backend's. A build or device
+     * it can't run on gets that screen's own notice (SusanooGameActivity: no core in this build, too old, not 64-bit), so
+     * Play has one route only.
+     */
     private fun playPc(marker: File) {
         val ini = PcLibrary.iniOf(marker) ?: run {
             Toast.makeText(this, tr("NO GAME FOUND"), Toast.LENGTH_LONG).show()
             bump()
             return
         }
-        // The Susanoo backend when this build carries its core and the device runs it (SusanooBackend); else mkxp-z, as before.
-        val susanoo = SusanooBackend.refusal(this) == null
-        val start = {
-            secondScreen.dismiss()
-            launcher.menu = null
-            libraryPreferences.recordPlay(marker.absolutePath)
-            holdLookThen {
-                if (susanoo) SusanooProcess.launch(this, Intent(this, SusanooGameActivity::class.java).putExtra(SusanooGameActivity.EXTRA_GAME, ini.path))
-                else startActivity(Intent(this, PcGameActivity::class.java).putExtra(PcGameActivity.EXTRA_GAME, ini.path))
-            }
+        secondScreen.dismiss()
+        launcher.menu = null
+        libraryPreferences.recordPlay(marker.absolutePath)
+        holdLookThen {
+            SusanooProcess.launch(this, Intent(this, SusanooGameActivity::class.java).putExtra(SusanooGameActivity.EXTRA_GAME, ini.path))
         }
-        // No core of the player's own: the hosted one, downloaded once (NativePacks.PC_CORE). Not needed for Susanoo.
-        val core = if (susanoo) null else NativePacks.pack(this, NativePacks.PC_CORE)
-        if (!susanoo && !PcGames.hasOwnCore(this) && core != null && !NativePacks.ready(this, core)) askPack(core, tr("PC GAMES"), start)
-        else start()
     }
 
     /** Main thread: host metadata is cached once per game for the common projection. */

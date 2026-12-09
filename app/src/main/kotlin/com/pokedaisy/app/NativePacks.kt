@@ -14,10 +14,9 @@ import java.util.zip.GZIPInputStream
  *    file's name, size and SHA-256 in `assets/native-packs/n3ds.properties` (app/build.gradle.kts writes it from the
  *    library it leaves out) and the file sits beside the release's other files (dl.pokedaisy.com/<tag>/). A build that
  *    keeps the library in the APK (debug) has no such asset and loads it as before.
- *  - [PC_CORE]: the PC fan games' core (mkxp-z's libretro core, scripts/build_pc_core.sh): the same file across app
- *    versions until the core changes, so its name, size and hash are written here.
- * A download is a gzip, unpacked as it arrives, its SHA-256 checked before the file takes its place; nothing that
- * doesn't match is ever loaded. Files live in the app's private storage (`files/packs/`), where code may be loaded from.
+ * The PC fan games' mkxp-z core download is gone with the mkxp-z host (PcCore); only N3DS is left here. A download is a
+ * gzip, unpacked as it arrives, its SHA-256 checked before the file takes its place; nothing that doesn't match is ever
+ * loaded. Files live in the app's private storage (`files/packs/`), where code may be loaded from.
  */
 object NativePacks {
     private const val TAG = "pokedaisy/packs"
@@ -26,18 +25,8 @@ object NativePacks {
     class Pack(val id: String, val fileName: String, val url: String, val sha256: String, val size: Long, val gzipSize: Long)
 
     const val N3DS = "n3ds"
-    const val PC_CORE = "pc-core"
 
-    /** The PC core's hosted build (scripts/build_pc_core.sh; replace all four together when the core is rebuilt). */
-    private const val PC_CORE_FILE = "mkxp-z_libretro_android.so"
-    // Hosted with 1.7.0 beta 2's files (dist/pc-core/ on the release Mac, staged into website/release-files/v1.7.0-beta.2/);
-    // later releases keep pointing here until the core changes.
-    private const val PC_CORE_URL = "https://pokedaisy.com/dl/v1.7.0-beta.2/mkxp-z_libretro_android.so.gz"
-    private const val PC_CORE_SHA256 = "1b27cb701998ba9bb57756213aa9a09e962f1e72e47b6f7e243deaf04f276141"
-    private const val PC_CORE_SIZE = 46478584L
-    private const val PC_CORE_GZIP_SIZE = 20060609L
-
-    /** The pack [id] this build downloads, or null when it needs none (the code is in the APK, or none is hosted). */
+    /** The pack [id] this build downloads, or null when it needs none (the code is in the APK, or none is shipped). */
     fun pack(context: Context, id: String): Pack? = when (id) {
         N3DS -> runCatching {
             val p = java.util.Properties()
@@ -45,8 +34,6 @@ object NativePacks {
             Pack(N3DS, p.getProperty("file"), p.getProperty("url"), p.getProperty("sha256"),
                 p.getProperty("size").toLong(), p.getProperty("gzipSize").toLong())
         }.getOrNull()
-        PC_CORE -> if (PC_CORE_URL.isEmpty()) null
-            else Pack(PC_CORE, PC_CORE_FILE, PC_CORE_URL, PC_CORE_SHA256, PC_CORE_SIZE, PC_CORE_GZIP_SIZE)
         else -> null
     }
 

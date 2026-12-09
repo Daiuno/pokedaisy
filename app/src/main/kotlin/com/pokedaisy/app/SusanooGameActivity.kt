@@ -516,7 +516,7 @@ class SusanooGameActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
-        // The companion's look and lookups: a PC game's (its types, its bag's names), as PcGameActivity sets them.
+        // The companion's look and lookups: a PC game's (its types, its bag's names), as the PC games' screen always set them.
         activeGame = GameKind.ESSENTIALS
         OptionColors.inGame = true
         OwnItemNames.lookup = itemNames
@@ -667,7 +667,7 @@ class SusanooGameActivity : ComponentActivity() {
             // the game waits meanwhile.
             if (event.action == KeyEvent.ACTION_DOWN) {
                 when {
-                    event.keyCode == KeyEvent.KEYCODE_BACK || RetroPadKeys.bitFor(event.keyCode) == PcCore.L3 -> {
+                    event.keyCode == KeyEvent.KEYCODE_BACK || RetroPadKeys.bitFor(event.keyCode) == RetroPad.L3 -> {
                         quickMenu.close()
                         applyZoom()
                     }
@@ -676,7 +676,7 @@ class SusanooGameActivity : ComponentActivity() {
             }
             return true
         }
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && RetroPadKeys.bitFor(event.keyCode) == PcCore.R3 &&
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && RetroPadKeys.bitFor(event.keyCode) == RetroPad.R3 &&
             started && !windowOpen && !hudPanelOpen && !quickMenu.open
         ) {
             // R3 steps ZOOM (off, then the next whole-number scales), as the PC games' R3 does: on the field only ([applyZoom]).
@@ -685,7 +685,7 @@ class SusanooGameActivity : ComponentActivity() {
             applyZoom()
             return true
         }
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && RetroPadKeys.bitFor(event.keyCode) == PcCore.L3 &&
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && RetroPadKeys.bitFor(event.keyCode) == RetroPad.L3 &&
             started && !windowOpen && !hudPanelOpen && SusanooQuickMenu.tiles(quickShown, oneScreen = !secondScreen, field = fieldActions::offered).isNotEmpty()
         ) {
             // L3 (the pad's stick click) opens the QUICK MENU: the one trigger this backend has; PC GAME BUTTONS' mapping is mkxp-z's.
@@ -696,7 +696,7 @@ class SusanooGameActivity : ComponentActivity() {
             applyZoom()
             return true
         }
-        if (hudPanelOpen && !windowOpen && (event.keyCode == KeyEvent.KEYCODE_BACK || RetroPadKeys.bitFor(event.keyCode) == PcCore.B)) {
+        if (hudPanelOpen && !windowOpen && (event.keyCode == KeyEvent.KEYCODE_BACK || RetroPadKeys.bitFor(event.keyCode) == RetroPad.B)) {
             // A HUD panel over the game: BACK (or B) closes it, nothing else.
             if (event.action == KeyEvent.ACTION_UP) hudBack.back()
             return true
@@ -748,15 +748,15 @@ class SusanooGameActivity : ComponentActivity() {
         val x = event.getAxisValue(MotionEvent.AXIS_X).takeIf { kotlin.math.abs(it) > 0.5f } ?: event.getAxisValue(MotionEvent.AXIS_HAT_X)
         val y = event.getAxisValue(MotionEvent.AXIS_Y).takeIf { kotlin.math.abs(it) > 0.5f } ?: event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         var m = 0
-        if (x < -0.5f) m = m or (1 shl PcCore.LEFT)
-        if (x > 0.5f) m = m or (1 shl PcCore.RIGHT)
-        if (y < -0.5f) m = m or (1 shl PcCore.UP)
-        if (y > 0.5f) m = m or (1 shl PcCore.DOWN)
+        if (x < -0.5f) m = m or (1 shl RetroPad.LEFT)
+        if (x > 0.5f) m = m or (1 shl RetroPad.RIGHT)
+        if (y < -0.5f) m = m or (1 shl RetroPad.UP)
+        if (y > 0.5f) m = m or (1 shl RetroPad.DOWN)
         if (windowOpen) {
             // A push is one step of the window's cursor.
             val pushed = m and stickKeys.inv()
             stickKeys = m
-            for ((b, k) in listOf(PcCore.UP to MenuKey.UP, PcCore.DOWN to MenuKey.DOWN, PcCore.LEFT to MenuKey.LEFT, PcCore.RIGHT to MenuKey.RIGHT)) {
+            for ((b, k) in listOf(RetroPad.UP to MenuKey.UP, RetroPad.DOWN to MenuKey.DOWN, RetroPad.LEFT to MenuKey.LEFT, RetroPad.RIGHT to MenuKey.RIGHT)) {
                 if (pushed and (1 shl b) != 0) menuKey(k, false)
             }
             return true
@@ -768,18 +768,18 @@ class SusanooGameActivity : ComponentActivity() {
 
     /** A game button as the window reads it. */
     private fun menuKeyFor(code: Int): MenuKey? = when (RetroPadKeys.bitFor(code)) {
-        PcCore.UP -> MenuKey.UP
-        PcCore.DOWN -> MenuKey.DOWN
-        PcCore.LEFT -> MenuKey.LEFT
-        PcCore.RIGHT -> MenuKey.RIGHT
-        PcCore.A -> MenuKey.A
-        PcCore.B -> MenuKey.B
-        PcCore.L -> MenuKey.L
-        PcCore.R -> MenuKey.R
-        PcCore.START -> MenuKey.START
-        PcCore.SELECT -> MenuKey.SELECT
-        PcCore.X -> MenuKey.X
-        PcCore.Y -> MenuKey.Y
+        RetroPad.UP -> MenuKey.UP
+        RetroPad.DOWN -> MenuKey.DOWN
+        RetroPad.LEFT -> MenuKey.LEFT
+        RetroPad.RIGHT -> MenuKey.RIGHT
+        RetroPad.A -> MenuKey.A
+        RetroPad.B -> MenuKey.B
+        RetroPad.L -> MenuKey.L
+        RetroPad.R -> MenuKey.R
+        RetroPad.START -> MenuKey.START
+        RetroPad.SELECT -> MenuKey.SELECT
+        RetroPad.X -> MenuKey.X
+        RetroPad.Y -> MenuKey.Y
         else -> null
     }
 
@@ -811,9 +811,9 @@ class SusanooGameActivity : ComponentActivity() {
     }
 
     private val CORE_TO_PAD = listOf(
-        CoreKey.A to PcCore.A, CoreKey.B to PcCore.B, CoreKey.X to PcCore.X, CoreKey.Y to PcCore.Y,
-        CoreKey.SELECT to PcCore.SELECT, CoreKey.START to PcCore.START, CoreKey.UP to PcCore.UP, CoreKey.DOWN to PcCore.DOWN,
-        CoreKey.LEFT to PcCore.LEFT, CoreKey.RIGHT to PcCore.RIGHT, CoreKey.L to PcCore.L, CoreKey.R to PcCore.R,
+        CoreKey.A to RetroPad.A, CoreKey.B to RetroPad.B, CoreKey.X to RetroPad.X, CoreKey.Y to RetroPad.Y,
+        CoreKey.SELECT to RetroPad.SELECT, CoreKey.START to RetroPad.START, CoreKey.UP to RetroPad.UP, CoreKey.DOWN to RetroPad.DOWN,
+        CoreKey.LEFT to RetroPad.LEFT, CoreKey.RIGHT to RetroPad.RIGHT, CoreKey.L to RetroPad.L, CoreKey.R to RetroPad.R,
     )
 
     // ---- SETTINGS in this backend: the rows that do something here (SusanooCapabilities) ----
@@ -825,7 +825,7 @@ class SusanooGameActivity : ComponentActivity() {
             override val gameName get() = ini?.let { PcGames.displayTitle(PcGames.titleOf(it) ?: it.parentFile?.name.orEmpty()) }.orEmpty()
             override val romFileName get() = ini?.parentFile?.name.orEmpty()
             override val wideSupported get() = false
-            // PC GAME BUTTONS maps keys for mkxp-z's keyboard; this backend sends the RetroPad as it is.
+            // PC GAME BUTTONS maps keys for the removed mkxp-z keyboard; this backend sends the RetroPad as it is.
             override val pcButtons get() = null
             override fun setPcButtons(buttons: com.pokedaisy.app.companion.PcButtons) {}
             override fun gbaControlBindings(): Map<GbaControls.Btn, List<String>> = emptyMap()
@@ -866,7 +866,7 @@ class SusanooGameActivity : ComponentActivity() {
                     val bits = touchBits(gba or turbo)
                     if (hudPanelOpen) {
                         // A HUD panel is up: B closes it, as BACK does; the game waits.
-                        if (bits and (1 shl PcCore.B) != 0 && touchMask and (1 shl PcCore.B) == 0) runOnUiThread { hudBack.back() }
+                        if (bits and (1 shl RetroPad.B) != 0 && touchMask and (1 shl RetroPad.B) == 0) runOnUiThread { hudBack.back() }
                         touchMask = bits
                         return@TouchInput
                     }

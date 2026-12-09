@@ -114,8 +114,8 @@ android {
         buildConfigField("boolean", "FEATURE_RA_PROXY", featureFlag("raProxy", default = true).toString())
         // CO-OP (the connection to a paired partner): off until the feature ships (FeatureFlags.coop).
         buildConfigField("boolean", "FEATURE_COOP", featureFlag("coop").toString())
-        // PC fan games (the mkxp-z core, PcGameActivity): off, not in 1.7.0 beta 2 after all (the user's call, 2026-12-01;
-        // FeatureFlags.pcGames, `-Ppokedaisy.pcGames=true` / marker `pc-games` turns them on).
+        // PC fan games (the library's PC entries; the mkxp-z host is removed): the flag stays for old builds (FeatureFlags.pcGames,
+        // `-Ppokedaisy.pcGames=true` / marker `pc-games`).
         buildConfigField("boolean", "FEATURE_PC_GAMES", featureFlag("pcGames").toString())
         // The Susanoo PC backend (SusanooBackend): on only in a build that carries its core (`-Ppokedaisy.susanooCore=<dir>`,
         // see susanooCorePack below); never a default build's.
@@ -332,8 +332,8 @@ val licensesAsset by tasks.registering {
 }
 tasks.named("preBuild") { dependsOn(licensesAsset) }
 
-// PC fan games: our Ruby preloads for the mkxp-z core (the companion's mailbox, Ruby 3.2 shims), shared with the Linux
-// host, as assets/pc_preload/*.rb (PcGames.installPreloads puts them where the core reads them).
+// PC fan games: our Ruby preloads (the companion's channel, shared with the Linux host), as assets/pc_preload/*.rb. The
+// Susanoo backend stages the companion's preload from there (SusanooCompanion.ASSET).
 val pcPreloadsAsset by tasks.registering(Sync::class) {
     from(rootProject.file("linux/pc_games")) { include("*.rb") }
     into(layout.buildDirectory.dir("generated/pcPreloads/pc_preload"))

@@ -75,15 +75,15 @@ object FeatureFlags {
     fun coop(context: Context): Boolean = BuildConfig.FEATURE_COOP || marker(context, "coop")
 
     /**
-     * PC fan games (Pokemon Essentials on the mkxp-z core, docs/specs/pc-fan-games.md): the library's TOOLS card and
-     * [PcGameActivity]. Off: not launched yet (the user's call, 2026-12-01; `-Ppokedaisy.pcGames=true` builds with them); marker `pc-games`.
+     * PC fan games (Pokemon Essentials, played by the Susanoo backend, docs/specs/susanoo-backend.md): the library's
+     * TOOLS card and the PC games' library entries. Off: not launched yet (the user's call, 2026-12-01; `-Ppokedaisy.pcGames=true` builds with them); marker `pc-games`.
      */
     fun pcGames(context: Context): Boolean = BuildConfig.FEATURE_PC_GAMES || marker(context, "pc-games")
 
     /**
      * The Susanoo PC backend (SusanooBackend, docs/specs/susanoo-backend.md): PC fan games on the Susanoo libretro core in
      * their own process, when the build carries the core (`-Ppokedaisy.susanooCore=<dir>`); marker `susanoo` for an APK that
-     * has it. Without the core it refuses (NOT_PACKAGED) and the mkxp-z backend plays as before.
+     * has it. Without the core it refuses (NOT_PACKAGED) and the game's screen says so.
      */
     fun susanoo(context: Context): Boolean = BuildConfig.FEATURE_SUSANOO || marker(context, "susanoo")
 

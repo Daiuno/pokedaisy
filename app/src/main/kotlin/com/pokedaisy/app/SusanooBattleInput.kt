@@ -6,7 +6,7 @@ import com.pokedaisy.app.companion.BattleInput
 
 /**
  * The companion's battle buttons for a Susanoo PC game: each press is a typed pick ([SusanooPick]) for the snapshot the
- * panel shows ([SusanooPanel]), sent to the core ([send]). The mkxp-z backend's [PcBattleInput] is the same shape over Ruby
+ * panel shows ([SusanooPanel]), sent to the core ([send]). The mkxp-z backend's [PcBattleInput] (removed) had the same shape over Ruby
  * lines; this one is the Susanoo channel's.
  *
  * The shared overlay's move list is local: at the command menu it opens on tap and the move tap calls [selectMove] while the

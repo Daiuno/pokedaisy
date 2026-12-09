@@ -56,8 +56,8 @@ object SusanooQuickMenu {
  * [split] is the whole rule, pure, so the pattern is tested without a device.
  */
 object SusanooTurbo {
-    /** The bit of A on the RetroPad ([PcCore.A]). */
-    const val A = 1 shl PcCore.A
+    /** The bit of A on the RetroPad ([RetroPad.A]). */
+    const val A = 1 shl RetroPad.A
 
     /**
      * The masks for [held] (keys, stick and touch, as RetroPad bits) with TURBO A [on]: (steady, pulsed). A is in

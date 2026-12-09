@@ -52,7 +52,7 @@ object SusanooCore {
     /** The game's sound rate, after [open]; 0 before one. */
     @JvmStatic external fun sampleRate(): Int
 
-    /** The RetroPad bits held: bit = [PcCore]'s button numbers (libretro's RETRO_DEVICE_ID_JOYPAD_*). Any thread. */
+    /** The RetroPad bits held: bit = [RetroPad]'s button numbers (libretro's RETRO_DEVICE_ID_JOYPAD_*). Any thread. */
     @JvmStatic external fun input(mask: Int)
 
     /** Unloads the game and the core (GL thread, context current). */

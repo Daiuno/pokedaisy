@@ -9,22 +9,21 @@ import java.util.zip.ZipFile
 /**
  * The Susanoo PC backend (docs/specs/susanoo-backend.md): PC fan games on the Susanoo libretro core
  * (`libsusanoo_libretro.so`), in a process of its own ([SusanooGameActivity]). The core comes only in a build that names
- * it (`-Ppokedaisy.susanooCore=<dir>`); wherever this backend refuses, the library plays the game on the mkxp-z core as before.
+ * it (`-Ppokedaisy.susanooCore=<dir>`); wherever this backend refuses, the game's screen says why (SusanooGameActivity's notices).
  *
  * **Where the core is.** The APK carries the core as a native library, but PokeDaisy packages native libraries uncompressed
  * and unextracted (`extractNativeLibs` off, no `useLegacyPackaging`), so the installed app's `nativeLibraryDir` can be empty
  * and the loader takes the library from inside the APK. The core is found in this order ([locate]):
  *
- * 1. the app's own extracted copy, `filesDir/pc/susanoo/<abi>/libsusanoo_libretro.so` (internal storage, the way PcGames
- *    keeps the mkxp-z core; PcGames' own file is untouched), when its size matches the APK's entry;
+ * 1. the app's own extracted copy, `filesDir/pc/susanoo/<abi>/libsusanoo_libretro.so` (internal storage), when its size matches the APK's entry;
  * 2. else the entry `lib/<abi>/libsusanoo_libretro.so` is copied once out of the base APK (or the split that has it) into
  *    that folder, atomically, and the copy is used;
  * 3. else, if the copy failed, the library inside the APK, `<apk>!/lib/<abi>/libsusanoo_libretro.so` (the loader's own form);
- * 4. else nothing: the backend refuses ([Refusal.NOT_PACKAGED]) and the game plays on mkxp-z as before.
+ * 4. else nothing: the backend refuses ([Refusal.NOT_PACKAGED]) and the game's screen says the core isn't in this build.
  *
  * The path is passed to [SusanooCore.open] and `dlopen`ed there, unchanged. Only a build whose APK carries the entry gets
  * here at all ([FeatureFlags.susanoo]), and extraction happens only when a Susanoo game starts. Nothing global changes: no
- * `useLegacyPackaging`, and no other emulator or the mkxp-z path is touched.
+ * `useLegacyPackaging`, and no other emulator is touched.
  */
 object SusanooBackend {
     const val CORE_NAME = "libsusanoo_libretro.so"
@@ -126,7 +125,7 @@ object SusanooBackend {
         return CoreLocation.InApk(inApkPath(found.first, abi))
     }
 
-    /** The folder the app's own copy lives in: internal storage, beside (not over) PcGames' mkxp-z core. */
+    /** The folder the app's own copy lives in: internal storage. */
     fun copyDir(context: Context): File = File(context.filesDir, "pc/susanoo")
 
     /** The process's ABI, when the core is built for it. */
@@ -158,6 +157,6 @@ object SusanooBackend {
         corePresent = corePath(context) != null,
     )
 
-    /** Its files: `pc/susanoo/` under the app's storage, apart from the mkxp-z backend's `pc/saves` and `pc/states`. */
+    /** Its files: `pc/susanoo/` under the app's storage, apart from the removed mkxp-z host's `pc/saves` and `pc/states`, which stay on the device untouched. */
     fun root(context: Context): File = File(PcGames.root(context), "susanoo")
 }

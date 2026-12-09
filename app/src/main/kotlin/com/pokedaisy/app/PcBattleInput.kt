@@ -4,12 +4,14 @@ import android.os.SystemClock
 import com.pokedaisy.app.companion.BattleInput
 
 /**
- * The companion's battle buttons for a PC fan game (PcGameActivity): each pick is one line of Ruby for our preload
+ * The companion's battle buttons for a PC fan game: each pick is one line of Ruby for our preload
  * (linux/pc_games/pokedaisy_companion.rb's request), which the game's own menus then take - FIGHT and a move through the
  * game's command and fight windows, RUN as its RUN, a switch through the battle's own switch checks. [send] hands the
- * line to the core ([PcCore.pcRuby]); the battle's waiting menu comes back with the next snapshot.
+ * line to the game's core; the battle's waiting menu comes back with the next snapshot. The mkxp-z host that sent these
+ * lines is removed: no runtime uses this class now (the Susanoo backend has SusanooBattleInput), and the companion's
+ * screenshot tests still build it with a stub [send].
  */
-class PcBattleInput(private val send: (String) -> Boolean = PcCore::pcRuby) : BattleInput {
+class PcBattleInput(private val send: (String) -> Boolean) : BattleInput {
     /** When the last pick went out; null = none yet. */
     @Volatile private var sentAt: Long? = null
 

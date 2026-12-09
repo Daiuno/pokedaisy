@@ -1,6 +1,6 @@
 // pk_susanoo_jni.c - the JNI and GL side of the Susanoo PC backend (SusanooCore.kt). The core's pictures come from
 // pk_susanoo.c (XRGB8888, software), go up to a texture on the GL thread, and are blitted onto the view at the largest
-// size that keeps the picture's shape, sharp (pk_pc_fit.h, as the mkxp-z host does). Everything here runs on
+// size that keeps the picture's shape, sharp (pk_pc_fit.h). Everything here runs on
 // SusanooGameActivity's GL thread, except padMask (any thread).
 #include <GLES3/gl32.h>
 #include <android/log.h>
@@ -33,7 +33,7 @@ static uint32_t uploaded;       // the core's frame serial last uploaded
 static uint8_t *rgba;           // scratch: the picture as RGBA bytes for the texture
 static size_t rgbaCap;
 static double fps = 60.0, nextFrame;
-static double zoomScale; // eased toward the level's scale, as pk_pc.c does
+static double zoomScale; // eased toward the level's scale
 static volatile int lastPic[4]; // x, y from the view's top left, width, height (pictureSize)
 static bool opened;
 
@@ -136,7 +136,7 @@ static void draw(int viewW, int viewH) {
     if (srcFbo && srcW && srcH && viewW > 0 && viewH > 0) {
         if (!maxTex) glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
         PkPcFit f = pk_pc_fit((int) srcW, (int) srcH, viewW, viewH, maxTex > 0 ? maxTex : 2048);
-        // ZOOM: the scale eased toward the level's, a few frames a step (pk_pc.c's pcFrame).
+        // ZOOM: the scale eased toward the level's, a few frames a step.
         double fitScale = (double) f.w / srcW;
         double target = pk_pc_zoom_scale(fitScale, atomic_load(&zoomLevel));
         if (zoomScale <= 0) zoomScale = fitScale;

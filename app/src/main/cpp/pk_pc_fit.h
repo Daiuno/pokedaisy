@@ -1,4 +1,4 @@
-// pk_pc_fit.h - where a PC fan game's picture goes on the screen, and how it gets there sharp (pk_pc.c's pcFrame).
+// pk_pc_fit.h - where a PC fan game's picture goes on the screen, and how it gets there sharp (pk_susanoo_jni.c draws it that way).
 //
 // The picture keeps its shape at the largest size the view holds (Infinite Fusion's 512 x 384 on the Thor's 1920 x 1080:
 // 1440 x 1080, 2.81x). A smooth stretch by 2.81 blurs every pixel's edge, so the picture is first drawn [prescale]

@@ -16,7 +16,7 @@
 
 #include "libretro.h"
 
-// The entry points a core must export (the mkxp-z host's list, pk_pc.c, plus the rest of the standard set a frontend
+// The entry points a core must export (the libretro frontend's list, plus the rest of the standard set a frontend
 // calls). A core missing one is refused before anything runs.
 static struct {
     unsigned (*api_version)(void);

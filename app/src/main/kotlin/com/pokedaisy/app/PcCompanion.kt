@@ -40,7 +40,7 @@ import java.util.zip.CRC32
 
 /**
  * A PC fan game's companion data ([GameKind.ESSENTIALS]): the snapshot our preload sends from the game
- * (linux/pc_games/pokedaisy_companion.rb, through [PcCore.pcMailbox]) turned into the [SnapshotView] the real
+ * (linux/pc_games/pokedaisy_companion.rb, through the core's mailbox) turned into the [SnapshotView] the real
  * companion draws - PARTY with its summaries, the bag, the MAP ([PcTownMap]: the game's own Town Map picture and
  * places) and the GUIDE's HERE ([PcGuide]: the map's wild Pokémon), every name and type the game's own. Party and item icons are
  * the game's PNGs, rebuilt into the art cache the companion already reads ([iconDir]): a party icon as the companion's
