@@ -3174,8 +3174,10 @@ the device's region (`ofLocale`); no ROM is in Portuguese (`romLetter` null), so
 English game too. Both use the Brazilian games' terms (MOCHILA, GOLPES, PS, MT); PT only swaps everyday words (ECRÃ,
 GUARDAR, FICHEIRO, DEFINIÇÕES). **Korean** (KO, 2026-11-09): rom letter K, so the Korean DS carts pick it; the Korean games'
 terms (가방, 도감, 기술), labels as nouns, sentences in 해요체, no particle right after a `{0}`; GUIDE text stays English
-(`Tr.ko` optional there, like BR / PT). **Simplified Chinese** (ZH, 2026-12-03, kc4401cn's fork): the app's UI text
-only (no Chinese game names, Pokédex text or GUIDE pages); `Tr.zh` is optional everywhere (an entry without it shows the
+(`Tr.ko` optional there, like BR / PT). **Simplified Chinese** (ZH, 2026-12-03, kc4401cn's fork): the app's UI text,
+and on a Chinese screen only its game names (`GameNamesZh`, 2026-12-09: species / moves / items / abilities / types / places /
+dex categories, looked up by the game's English name, never by id; no Pokédex text, item descriptions or GUIDE pages;
+docs/DEVELOPMENT.md's "Chinese names"); `Tr.zh` is optional everywhere (an entry without it shows the
 English; check_translations.py / `TranslationsTest` still check one that's there, `--zh` lists the gaps); rom letter C, and a
 Chinese device's AUTO wins over an English game like Portuguese (`overEnglishGames`: its players play English carts and
 fan translations); the official Chinese games' words, no spaces, full-width punctuation. Japanese is kana only, like Gen 3's;

@@ -5028,6 +5028,33 @@ masked, from Black's RAM to Black 2's - and checked headless on the player's thr
   member's +0x19 its slot in BATTLE_SETUP_PARAM's party). The screen reads as up 11 frames after POKéMON but takes a
   panel only from about 72, so Gen 5 waits 75 (`Layout.partySettle`). Headless on the player's save: `black2_switched`.
 
+## Chinese names (`GameNamesZh`)
+
+kc4401cn's Simplified Chinese port (their fork, 2026-12) gave the app's own text a Chinese column (`zh` in the `Tr*.kt`
+tables, `AppLanguage.ZH`, the PixelCJK font). The game names came after it, in `i18n/GameNamesZh.kt`: Pokemon, moves, items,
+abilities, types, map sections and the Pokedex's categories, as the official Chinese games write them. Where they came from:
+PokeAPI's `zh-hans` names and `genera` (BSD 3-Clause, NOTICE), checked by kc4401cn against a Chinese translation of the games;
+the item descriptions and the Pokedex text the fork also had are the games' prose and stay out (the app never bundles it).
+
+How it's used, the rules that keep every other language as it was:
+
+- Only on a Chinese screen (`L10n.language == ZH`): every lookup answers null otherwise, so English, French and the rest show
+  the ROM's own names exactly as before (`ZhHansTest.nothingOnOtherLanguages`).
+- By the game's English name, never by id: `speciesName` / `itemName` / `lookupMove` / `typeLabel` look the running game's
+  English name up (`activeSpeciesNames` ...), so a DS, Game Boy or hack id that means something else never gets a Gen 3 name, and
+  a name these tables don't have (a hack's own Pokemon, Gen 4+) stays the ROM's. The ids in the file are the app's own (Gen 3's
+  internal species ids, Hoenn from 277), checked against the English tables by `ZhHansTest`.
+- Abilities: by the ROM's English text; where that doesn't read (`readsAsText`: a translated ROM's own character set), by Gen 3's
+  own ability id, in FireRed / Emerald only. PokeAPI numbers them one off from 76 on (Gen 3's 76 is CACOPHONY, 77 AIR LOCK).
+- Pokedex categories: the genus where the dex entry's species is the one these tables know by that National number, or where the
+  ROM's category doesn't read (`DexEntry.categoryShown`).
+- Places are translated where they're drawn (`placeText` in MapScreen.kt), never in the snapshot: the GUIDE matches its pages
+  by the game's English section names. Numbered routes are `N号道路`, sea routes `N号水路`.
+- A nickname that is just the species' English name (never given one) shows the Chinese species name (`MonView.shownNickname`).
+  The party slot draws a name the game's small font can't spell in the app's pixel font (`GbaPartySlot`'s `Px.name`).
+- Digits and Latin letters are half-width ("10号道路", "PP提升剂"), as the official games write them; PokeAPI has them full-width.
+  `ZhHansTest` fails on a full-width one, in the GUIDE's Chinese text too.
+
 ## Frame pacing (`EmulatorEngine`)
 
 At 1x a game frame runs on the game screen's refresh: `EmulatorView`'s GL thread calls `engine.onVsync()` once per
