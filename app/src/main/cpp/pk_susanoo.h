@@ -92,7 +92,7 @@ size_t susanoo_audio_read(int16_t *dst, size_t samples);
  *   another thread would race the VM). It is made between frames, under the lock susanoo_close takes;
  * - the core's size is what counts: 0 (a core without states) is refused, and so is a size over SUSANOO_STATE_MAX.
  */
-#define SUSANOO_STATE_MAX (512u * 1024u * 1024u) /* the largest blob the host accepts, in bytes */
+#define SUSANOO_STATE_MAX (1024u * 1024u * 1024u) /* the largest blob the host accepts, in bytes */
 
 /**
  * The open game's state size (the core's retro_serialize_size), or 0 when there are no states to take here: no game running, a
