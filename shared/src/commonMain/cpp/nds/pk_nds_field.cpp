@@ -412,8 +412,9 @@ int pk_nds_origin_heartgold(const uint8_t* rom, uint32_t romLen)
 // Boundless Black 2 (BoundlessBlack2.kt): Black 2 edited in place under the game code IMWE, its ARM9 stored again at
 // the cart's end with 167 KB of added code. Retail's ARM9 with hooks, every overlay and static where Black 2 has it (a
 // new game played headless: the field, a trainer battle's commands, PC anywhere, EXPAND's counts as retail's), so it
-// runs on Black 2's table. Told by the header's title, ARM9 offset and size (v1.0 / v1.0.8 0x900A4, v1.0.9 0x902A4, or a
-// game kit's build: pk_nds_field_set_kit_arm9): another size gets no table.
+// runs on Black 2's table. Told by the header's title, ARM9 offset and size (v1.0 / v1.0.8 0x900A4, v1.0.9 0x902A4, the
+// Definitive Edition 0x93D90 - its field overlays edited in place, StartMenuEvent, ScriptEvent, FldSkill_* and
+// FieldEventCheck at Black 2's addresses - or a game kit's build: pk_nds_field_set_kit_arm9): another size gets no table.
 static uint32_t kitArm9Size;
 
 void pk_nds_field_set_kit_arm9(uint32_t size)
@@ -429,7 +430,7 @@ int pk_nds_boundless_black2(const uint8_t* rom, uint32_t romLen)
     const uint8_t* z = rom + 0x2C;
     uint32_t size = (uint32_t) (z[0] | z[1] << 8 | z[2] << 16 | (uint32_t) z[3] << 24);
     return (uint32_t) (o[0] | o[1] << 8 | o[2] << 16 | (uint32_t) o[3] << 24) == 0x1D0DA000u &&
-        (size == 0x900A4u || size == 0x902A4u || (kitArm9Size != 0 && size == kitArm9Size));
+        (size == 0x900A4u || size == 0x902A4u || size == 0x93D90u || (kitArm9Size != 0 && size == kitArm9Size));
 }
 
 const PkNdsFieldGame* pk_nds_field_game_rom(const uint8_t* rom, uint32_t romLen)
