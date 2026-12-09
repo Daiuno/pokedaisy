@@ -8,6 +8,7 @@ import com.pokedaisy.app.companion.data.HeartfeltGold
 import com.pokedaisy.app.companion.data.SacredGold
 import com.pokedaisy.app.companion.data.RenegadePlatinum
 import com.pokedaisy.app.companion.data.Black2Redux
+import com.pokedaisy.app.companion.data.BlazeBlack
 import com.pokedaisy.app.companion.data.BoundlessBlack2
 import com.pokedaisy.app.companion.data.HasepSymbols
 import com.pokedaisy.app.companion.data.TelemetrySampler
@@ -188,6 +189,13 @@ class SiteDataExportTest {
                     "    {\"code\": ${q(Black2Redux.CODE_WHITE2)}, \"rev\": ${Black2Redux.REV}, \"offset\": ${Black2Redux.SIG_OFFSET}, " +
                     "\"word\": ${Black2Redux.SIG_WHITE2}, \"title\": ${q(GameTitles.BY_SHA1.getValue(Black2Redux.VOLT_WHITE2_V1_4_1_SHA1))}, " +
                     "\"version\": \"v1.4.1\"},\n" +
+                    // Blaze Black / Volt White v3.1 (BlazeBlack): the retail Black's / White's header, its maker code word.
+                    "    {\"code\": ${q(BlazeBlack.CODE_BLACK)}, \"rev\": ${BlazeBlack.REV}, \"offset\": ${BlazeBlack.SIG_OFFSET}, " +
+                    "\"word\": ${BlazeBlack.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(BlazeBlack.BLAZE_BLACK_V3_1_FULL_SHA1))}, " +
+                    "\"version\": \"v3.1\"},\n" +
+                    "    {\"code\": ${q(BlazeBlack.CODE_WHITE)}, \"rev\": ${BlazeBlack.REV}, \"offset\": ${BlazeBlack.SIG_OFFSET}, " +
+                    "\"word\": ${BlazeBlack.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(BlazeBlack.VOLT_WHITE_V3_1_FULL_SHA1))}, " +
+                    "\"version\": \"v3.1\"},\n" +
                     // Boundless Black 2 (BoundlessBlack2): a game code of its own, told by its header's ARM9 offset and
                     // that ARM9's CRC32 (over the build's own range of it), an entry a build (each build's code is its own).
                     BoundlessBlack2.BUILDS.joinToString(",\n") { b ->

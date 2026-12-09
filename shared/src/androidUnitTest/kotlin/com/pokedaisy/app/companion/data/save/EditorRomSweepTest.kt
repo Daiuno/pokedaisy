@@ -92,6 +92,10 @@ class EditorRomSweepTest {
                     assertEquals("redux", g5?.family, n)
                     assertEquals(202, g5?.tmMove(346), "$n: its TM19 is Giga Drain")
                 }
+                n.startsWith("Pokemon Blaze Black (") || n.startsWith("Pokemon Volt White (") -> {
+                    assertEquals("blaze-black", g5?.family, n)
+                    assertEquals(477, g5?.tmMove(346), "$n: its machines are Black's")
+                }
                 g4 != null -> assertEquals(RETAIL, g4.family, n)
                 g5 != null -> { assertEquals(RETAIL, g5.family, n); assertEquals(477, g5.tmMove(346), "$n: TM19 Telekinesis") }
             }

@@ -82,6 +82,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
 | Following Renegade Platinum (DS) | 1.2.0 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
 | Following Platinum (DS) | 1.1.3 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
+| Blaze Black (DS) | 3.1 Clean / Full | ✅ ¹⁰³ | ✅ ²⁷ | — | — | — | ✅ ¹⁰³ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰³ | ✅ ¹⁰³ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
+| Volt White (DS) | 3.1 Clean / Full | ✅ ¹⁰³ | ✅ ²⁷ | — | — | — | ✅ ¹⁰³ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰³ | ✅ ¹⁰³ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, Definitive | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
@@ -1849,3 +1851,14 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     bag and the party, RIGHT moved the move cursor, and the POKéMON switch (FireRed's list) sent party slot 1 in. Its bag is
     one 180-slot list the game splits into pockets on screen by item, so the BAG tab shows it as one list. Not mapped yet:
     gBattleStruct (no NEXT pill), EXPAND, the field reads, field items, FLY, DEX and GUIDE.
+103. Blaze Black / Volt White v3.1 (`BlazeBlack`, 2026-12-10): Drayano's xdelta patches over US / Europe Black and White, a
+    Clean build (wild Pokemon, trainers, evolutions, items) and a Full one (also the species' stats and types, learnsets,
+    46 moves). Retail's header (IRBO / IRAO rev 0) but for its maker code ("KX" at 0x10, `BlazeBlack.SIG`), every overlay
+    and the ARM7 retail's, the ARM9 changed elsewhere than any helper's code (`gen_ds_retail_code.py --hack`: EXP, CALLS,
+    BAG, EVO and HM all retail on both games). The player's retail Black save loads in all four builds; headless on it: the
+    field (the Gear Station, `blaze_black`, `volt_white`), PC anywhere (the PC's own boot line), FLY's check (indoors: not
+    here, as the game says), EXPAND's `widecheck` the same numbers as retail Black's on that map, and a Battle Subway
+    battle at its command menu (`blaze_black_trainer`). Their species' types, moves and the zones' wild rates are read from
+    the cart (`NdsArt.readBlazeBlack`); the machines, chart and icons are retail's. The bag's USE stays the game's own
+    (a Gen 5 hack's items aren't checked), SHINY ODDS is off for them, and there's no GUIDE (their own wild Pokemon and
+    trainers). Not tried: a flight outdoors and WILD ENCOUNTERS in grass (their code is retail's).

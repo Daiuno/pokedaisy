@@ -4539,6 +4539,18 @@ nds_dump's `script`) and ran the app's own FLY (to Twinleaf Town, map 411 at (11
 The field structs after the FieldSystem's player manager sit 0x24 later than retail's (the follower), which nothing read
 depends on. The Fairy Type build of Following Platinum (v1.1.2) retypes species and isn't told apart from Platinum yet.
 
+**Blaze Black / Volt White v3.1** (Drayano's; `BlazeBlack`, four SHA-1s, 2026-12-10): xdelta patches over the US / Europe
+Black and White, Clean and Full each (`xdelta3 -d -s`: the White dump on this machine is `[b]`, every window's Adler-32
+still passed). Their FAT is retail's with 12 files changed (text, `/a/0/1/6` species, `/a/0/1/8` learnsets, `/a/0/1/9`
+evolutions, `/a/0/2/1` moves, `/a/0/2/4` items, trainers, `/a/1/2/6` wild sets...; Clean leaves the species, learnsets and
+moves alone), the ARM9 changed but not where any helper's code is, every overlay and the ARM7 retail's: they run as
+`GameKind.BLACK` / `WHITE` on `GEN5_BLACK` / `GEN5_WHITE`, and the player's retail Black save loads in all four. Told apart
+by the header's maker code, "KX" where retail has "01" (`BlazeBlack.matches`: 0x10 holds 0x0002584B), the same in every
+build; no code word was needed, since the native side runs them as retail. `NdsArt.readBlazeBlack` reads Redux's way
+(`hackTables`, Black's wild sets `/a/1/2/6` with 0xFFFF for none) but keeps Black's chart, icons and item icons; the
+machines come from the cart's ARM9 (`gen5TmMoves`: retail's). Full retypes 18 species (EMBOAR Fire / Ground, SERPERIOR
+Grass / Dragon...) and changes 46 moves (Cut a Grass move of 60...). The save editor's family is `blaze-black`. No GUIDE.
+
 **Blaze Black 2 Redux / Volt White 2 Redux** (Drayano and AphexCubed's v1.4.1; `Black2Redux`, eight SHA-1s): xdelta patches
 on the US / Europe Black 2 and White 2, each with three more on top (Classic, EVless, Classic EVless). The headers stay
 the retail carts' (`IREO` / `IRDO` rev 0) and so do the RAM, the save and the code the native side calls (the PC's and

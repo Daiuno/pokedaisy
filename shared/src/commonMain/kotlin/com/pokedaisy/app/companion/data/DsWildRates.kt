@@ -37,6 +37,7 @@ object DsWildRates {
     fun isBattleHack(path: Path, code: String): Boolean = runCatching {
         code == RenegadePlatinum.CODE && RenegadePlatinum.matches(path) ||
             (code == Black2Redux.CODE_BLACK2 || code == Black2Redux.CODE_WHITE2) && Black2Redux.matches(path) ||
+            (code == BlazeBlack.CODE_BLACK || code == BlazeBlack.CODE_WHITE) && BlazeBlack.matches(path) ||
             code == HeartfeltGold.CODE && HeartfeltGold.matches(path) ||
             (code == SacredGold.CODE_SACRED_GOLD || code == SacredGold.CODE_STORM_SILVER) && SacredGold.matches(path)
     }.getOrDefault(true)
@@ -44,7 +45,7 @@ object DsWildRates {
     /**
      * Resolves which proved melonDS features ([DsBag], [DsHmFree], [DsTradeEvo]) apply to the cart at [path]. One of the
      * hacks on a retail header gets a helper only where its own file proves the helper's code is the retail cart's
-     * ([DsRetailCode]: Renegade Platinum, Sacred Gold / Storm Silver and the Redux pair all of them, Heartfelt Gold the party
+     * ([DsRetailCode]: Renegade Platinum, Sacred Gold / Storm Silver, the Redux pair and Blaze Black / Volt White all of them, Heartfelt Gold the party
      * move checks alone).
      */
     fun cartFeatures(path: Path?, code: String, revision: Int?): DsCartFeatures {
@@ -111,6 +112,11 @@ object DsWildRates {
                 runCatching { Black2Redux.matches(path) }.getOrDefault(false)
             ) {
                 return { (Black2Redux.data ?: NdsArt.readRedux(path))?.wildRateWords() ?: IntArray(0) }
+            }
+            if ((code == BlazeBlack.CODE_BLACK || code == BlazeBlack.CODE_WHITE) &&
+                runCatching { BlazeBlack.matches(path) }.getOrDefault(false)
+            ) {
+                return { (BlazeBlack.data ?: NdsArt.readBlazeBlack(path))?.wildRateWords() ?: IntArray(0) }
             }
             if (code == HeartfeltGold.CODE && runCatching { HeartfeltGold.matches(path) }.getOrDefault(false)) {
                 return { (HeartfeltGold.data ?: NdsArt.readHeartfelt(path))?.wildRates ?: IntArray(0) }
