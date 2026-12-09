@@ -70,6 +70,7 @@ const kinds = [
             <legend class="sr">{tr(FORMS[kind].title)}</legend>
             {kind === 'game' && (
               <p class="note small"><Pixel name="logo" scale={0.334} /> <Fragment set:html={tr('Support is added per exact version, found by the ROM\'s SHA-1. <a href="{check}">The ROM check</a> fills these in for you.', { check: tr.path('/compatibility/') })} /></p>
+              <p class="note small"><Pixel name="star" scale={0.5} /> <Fragment set:html={tr('Someone may have asked for it already: <a href="{games}">upvote it on the game requests</a>, so we see what players want most.', { games: tr.path('/game-requests/') })} /></p>
             )}
             {FORMS[kind].fields.map((f) => (<>
               <label class="field">

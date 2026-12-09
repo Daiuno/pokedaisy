@@ -15,7 +15,7 @@ const tr = trFor(Astro.url);
     <div class="section-head">
       <span class="eyebrow">{tr('ROADMAP')}</span>
       <h1 class="heading">{tr('What\'s coming to PokeDaisy')}</h1>
-      <p class="lead small" set:html={tr('What players ask for most, and what\'s planned, being built and on its way. Want something that isn\'t here? <a href="{ask}">Ask for it</a>. Bugs are on <a href="{issues}">the known issues</a>.', { ask: tr.path('/feedback/#feature'), issues: tr.path('/known-issues/') })} />
+      <p class="lead small" set:html={tr('What players ask for most, and what\'s planned, being built and on its way. Want something that isn\'t here? <a href="{ask}">Ask for it</a>. Bugs are on <a href="{issues}">the known issues</a>, and the games players want most on <a href="{games}">the game requests</a>.', { ask: tr.path('/feedback/#feature'), issues: tr.path('/known-issues/'), games: tr.path('/game-requests/') })} />
       {tr.lang !== 'en' && <p class="small muted">{tr('The entries are listed in English.')}</p>}
     </div>
     <Board page="roadmap" />

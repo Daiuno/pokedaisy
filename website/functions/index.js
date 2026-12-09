@@ -23,10 +23,16 @@ import { SHARDS, filesOrigin, parseDownload, filePath, fileKey, sumShards, parse
 import {
   MAX_BYTES, decodeMeta, cleanMeta, isZip, newCode, clientIp, limitKey, rateWindow, reportCutoff, limitCutoff, objectPath,
 } from './bug-reports.js';
+import {
+  parseVote, voteOriginAllowed, voteDocs, decideVote, voteAnswer, countsOf, publicList, ipCutoff, limitCutoff as voteLimitCutoff,
+} from './game-requests.js';
 
 initializeApp();
 
 const GITHUB_TOKEN = defineSecret('GITHUB_TOKEN');
+/** The game requests' vote salt (game-requests.js' ipKey): a long random value, set once with
+ *  `firebase functions:secrets:set VOTE_SALT`. Changing it lets every address vote again. */
+const VOTE_SALT = defineSecret('VOTE_SALT');
 const OWNER = 'lidor30';
 const NAME = 'pokedaisy';
 /** More links than this in one submission: held for a look in the console instead of posted. */
@@ -291,5 +297,89 @@ export const bugReportsCleanup = onSchedule(
       limits += snap.size;
     }
     logger.info('bug reports cleanup', { reports, files, limits });
+  },
+);
+
+// The most requested games (game-requests.js, website/README.md's "Game requests"): GET /api/game-requests/v1/list.json
+// lists them, POST /api/game-requests/v1/vote counts (or takes back) one visitor's vote. Both are Hosting rewrites to this
+// function (firebase.json). Every collection it uses is closed to clients (firestore.rules); the owner sets everything
+// but the votes with scripts/game-requests.mjs.
+export const gameRequests = onRequest(
+  { region: 'us-central1', maxInstances: 5, concurrency: 40, memory: '256MiB', secrets: [VOTE_SALT] },
+  async (req, res) => {
+    const db = getFirestore();
+    if (req.path === '/api/game-requests/v1/list.json') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.set('Allow', 'GET').status(405).json({ error: 'method_not_allowed' }); return; }
+      try {
+        const snap = await db.collection('gameRequests').get();
+        res.set('Cache-Control', 'public, max-age=30, s-maxage=60');
+        res.json(publicList(snap.docs.map((d) => [d.id, d.data()])));
+      } catch (e) {
+        logger.error('game requests: list', { error: String(e) });
+        res.set('Cache-Control', 'no-store').status(503).json({ error: 'unavailable' });
+      }
+      return;
+    }
+    res.set('Cache-Control', 'no-store');
+    if (!/^\/api\/game-requests\/v1\/vote\/?$/.test(req.path)) { res.status(404).json({ error: 'not_found' }); return; }
+    if (req.method === 'OPTIONS') { res.status(204).end(); return; }
+    if (req.method !== 'POST') { res.set('Allow', 'POST, OPTIONS').status(405).json({ error: 'method_not_allowed' }); return; }
+    if (!voteOriginAllowed(req.get('origin'))) { res.status(403).json({ error: 'forbidden' }); return; }
+    const vote = parseVote(req.body);
+    if (!vote) { res.status(400).json({ error: 'bad_request' }); return; }
+    const paths = voteDocs(vote.game, vote.device, clientIp(req.headers, req.ip), VOTE_SALT.value());
+    try {
+      const [status, body] = await db.runTransaction(async (t) => {
+        const [game, device, ip, limit] = await Promise.all(
+          [paths.game, paths.device, paths.ip, paths.limit].map((p) => t.get(db.doc(p))),
+        );
+        const g = game.exists ? game.data() : null;
+        const d = decideVote({
+          game: g, deviceVoted: device.exists, ipDoc: ip.exists ? ip.data() : null,
+          limitDoc: limit.exists ? limit.data() : null, undo: vote.undo,
+        });
+        let votes = countsOf(g?.counts).counts.votes;
+        const now = FieldValue.serverTimestamp();
+        if (d.result === 'added') {
+          t.create(db.doc(paths.device), { game: vote.game, at: now });
+          t.set(db.doc(paths.ip), { game: vote.game, count: d.ipCount, at: now });
+          t.set(db.doc(paths.limit), { ...d.limit, at: now });
+          t.update(db.doc(paths.game), { 'counts.votes': FieldValue.increment(1) });
+          votes += 1;
+        } else if (d.result === 'removed') {
+          t.delete(db.doc(paths.device));
+          if (ip.exists) t.set(db.doc(paths.ip), { game: vote.game, count: d.ipCount, at: now });
+          t.update(db.doc(paths.game), { 'counts.votes': FieldValue.increment(-1) });
+          votes = Math.max(0, votes - 1);
+        }
+        return voteAnswer(d.result, votes);
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      logger.error('game requests: vote', { game: vote.game, error: String(e) });
+      res.status(503).json({ error: 'unavailable' });
+    }
+  },
+);
+
+// Every day: the address markers older than IP_DAYS (so an address's votes are forgotten after a month: only the
+// device's stay) and the hour counters older than LIMIT_DAYS.
+export const gameRequestsCleanup = onSchedule(
+  { schedule: 'every day 04:45', timeZone: 'UTC', region: 'us-central1', timeoutSeconds: 540 },
+  async () => {
+    const db = getFirestore();
+    const now = Date.now();
+    let removed = 0;
+    for (const [name, cutoff] of [['gameRequestIpVotes', ipCutoff(now)], ['gameRequestLimits', voteLimitCutoff(now)]]) {
+      for (;;) {
+        const snap = await db.collection(name).where('at', '<', Timestamp.fromMillis(cutoff)).limit(400).get();
+        if (snap.empty) break;
+        const batch = db.batch();
+        for (const doc of snap.docs) batch.delete(doc.ref);
+        await batch.commit();
+        removed += snap.size;
+      }
+    }
+    logger.info('game requests cleanup', { removed });
   },
 );

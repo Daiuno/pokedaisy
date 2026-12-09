@@ -152,6 +152,7 @@ On the PokeDaisy website: the ROM check reads your file in your browser and neve
 - **Something went wrong in the app?** Open Settings > `SEND A BUG REPORT` (on the top screen, or in the companion's `SETTINGS` while you play), pick what went wrong and tap `SEND`. You get a short code like `PD-7KQ3MX`, already copied: paste it in your message on Discord or in the bug form on the feedback page, with what happened. See [Bug reports](#bug-reports) for what a report holds.
 - **Want help, or not sure it's a bug?** Ask on [PokeDaisy's Discord](https://discord.gg/vcmyKZZV5q) (Settings > `DISCORD` opens it). It's also the place for ideas and a chat.
 - **Report a bug, ask for a game or share an idea** on the [feedback page](https://pokedaisy.com/feedback/). No account needed.
+- **Want a game supported?** See if it's on the [game requests](https://pokedaisy.com/game-requests/) first and upvote it there: the games with the most votes, from the site, the request form, Discord, GitHub, GitLab and Reddit together, come first. No account needed, one vote per game.
 - **For a game the companion doesn't read,** `ASK FOR SUPPORT` on the companion's NOT SUPPORTED page (or in the game's library `INFO`) fills in the details we need.
 
 For a bug, it helps a lot to say which device you have, which game and version, what you did and what happened instead. Never attach a ROM: a file name and the SHA-1 from the game's `INFO` are enough.
