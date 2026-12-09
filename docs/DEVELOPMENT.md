@@ -4664,6 +4664,33 @@ on it (`boundless_black2_v109*`): the field read, EXPAND's `widecheck`, the riva
 to Accumula Town, WILD ENCOUNTERS OFF for 120 grass steps and a wild battle after. Headless, Bianca's last box before the rival's
 battle only moved on after a B press and a tap (v1.0.8 the same). Not tried: the battle buttons' taps, an in-game save.
 
+**Boundless Black 2 Definitive Edition** (SHA-1 `ce5afaf57b246da29e7279cde92ec11bd1e94017`; `BoundlessBlack2.DEFINITIVE`): Background_Border_33's English community add-on
+(moves from Radical Red 4.1's data, an EV / IV editor, a portable PC, Pokémon Center services, battle previews), a BPS on the
+clean English v1.0.9 cart (CRC32 `362B6CC1` in, `AC6506FC` out, patched SHA-256 `85482b740d46ff165ede3f190a9939822c4dceb8a60f700f98d3dd8ff1414341`; its web patcher checks both
+CRCs). Mapped from the BPS alone (no cart here): its header and all of its ARM9 but the first 0x4000 bytes are literal in
+the patch, so the packed part was unpacked and read as v1.0.8's was. The same header but the ARM9's size, 0x93D90 (the
+native `pk_nds_boundless_black2` takes both sizes); the build is told by the CRC32 of its ARM9 from 0x4000 on
+(`Build.crcFrom`; `4D66F901`), since the unpacked head is v1.0.9's bytes the patch copies. How each value was found:
+- the tables alone in the unpacked ARM9 (0xC7BD4 bytes), each at v1.0.8's offset: the Gen 6 chart at 0xADD26, the 376
+  species words (low 14 bits 650 .. 1025 once each, 656 for species 710) at 0xA3E46, the 287 sorted item ids at 0xB07C4,
+  the 25 machine records (1024 -> 581 .. 1178 -> 431) at 0xB0B52;
+- the buffers: of every shift from -0x8000 to 0x8000, only 0x74 has words pointing at all four of v1.0's dex header, dex
+  data and two flag banks (31 words; no other shift more than two), so `gen5BoundlessConfig` gives it v1.0.8's config
+  (it now picks by `ramShift`);
+- the ITCM: the autoload list (16-byte entries) loads the added code (0x22394 bytes at 0x021FD080) and then the ITCM's
+  second part (0x01FF93A0, 0x6A00 bytes), so the ITCM image sits at 0xBBBB4, 0x200 past v1.0.8's; 232 of the ARM9's 263
+  words pointing into the ITCM land on a `push` there (no other offset from 0xBB800 to 0xBBD00 gets more than 33), and the keep window's first
+  four and last two words are exactly v1.0.8's in `BoundlessBlack2Test`;
+- retail's part: SaveControl and GameSystem still in the code's pools; the patch changes overlays 12, 36, 165, 167, 168 and
+  287 (all six packed, read whole from the patch), and the field functions PC / FLY call are at Black 2's addresses with a
+  `push` each (overlay 12 at 0x021503C0: StartMenuEvent, ScriptEvent, ScriptEventCheck, FldSkill_*; overlay 36 at
+  0x0217F600: FieldEventCheck);
+- its move archive (`/a/0/2/1`) keeps 920 records, some of them changed: the companion reads them from the cart as ever.
+Not played headless (no cart, no fixtures): `BoundlessBlack2Test`'s Definitive cart test checks the build, the tables and the
+ITCM window once the cart is in the `nds/` ROM folder as `Pokemon Boundless Black 2 Definitive Edition (v1.0.9).nds`; then
+the field, a battle, PC anywhere and FLY as v1.0.8's were. Its cart's SHA-1 is its submitter's patched cart's
+(`BoundlessBlack2.DEFINITIVE_SHA1`), which names it in the library.
+
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and
 each version's own branch, surf, rock smash, rods and HG / SS's night fish), the bosses' teams, and HERE's item balls

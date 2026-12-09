@@ -4,7 +4,8 @@ import kotlin.concurrent.Volatile
 import okio.Path
 
 /**
- * Pokémon Boundless Black 2 (v1.0, v1.0.8, v1.0.9): US / Europe Black 2 (IREO rev 0) edited in place under a game code of its own,
+ * Pokémon Boundless Black 2 (v1.0, v1.0.8, v1.0.9, and the community Definitive Edition over v1.0.9: [DEFINITIVE]): US /
+ * Europe Black 2 (IREO rev 0) edited in place under a game code of its own,
  * **IMWE** (the header's title is still `POKEMON B2`). Its ARM9 is retail's with about 440 words of hooks and 167 KB of
  * code added past its end (loaded at 0x021FD0C0), every overlay at retail's RAM address: the save pointer, the
  * GameSystem, the field and the battle read as Black 2's ([GEN5_BLACK2]'s addresses, a new game played headless: the
@@ -35,6 +36,8 @@ object BoundlessBlack2 {
     const val V1_0_SHA1 = "1db491164c7d9475bfd19dfcf328a710489a1981"
     const val V1_0_8_SHA1 = "381dba947f2f8b9429ac31a816cd5e72313e2550"
     const val V1_0_9_SHA1 = "991eeed0106c972e325f1da3c90b2760769712ff"
+    /** The Definitive Edition's patched cart ([DEFINITIVE]), as its submitter's patcher made it. */
+    const val DEFINITIVE_SHA1 = "ce5afaf57b246da29e7279cde92ec11bd1e94017"
 
     /** The header's ARM9 offset and size (0x20, 0x2C): the ARM9 was stored again at the cart's end, with its added code.
      * [SIG_ARM9_SIZE] is v1.0's and v1.0.8's; v1.0.9's is 0x200 longer ([Build.arm9Size]). */
@@ -54,7 +57,7 @@ object BoundlessBlack2 {
     const val NEW_MACHINE_COUNT = 25
 
     /**
-     * One build's code: its ARM9 by CRC32 ([arm9Crc]: the [SIG_ARM9_SIZE] bytes at [SIG_ARM9_OFFSET]), where its added
+     * One build's code: its ARM9 by CRC32 ([arm9Crc]: the [arm9Size] bytes at [SIG_ARM9_OFFSET]), where its added
      * code keeps each table (offsets into the unpacked ARM9) and how far its static buffers sit past v1.0's ([ramShift]:
      * [dexHeader], [dexData], [flagBanks]). v1.0.8 rebuilt the added code over the same header and data: every table
      * byte for byte 0x74 / 0x78 later, the item icon list 0x7A later and one shorter (item 887 got an icon: the game's
@@ -74,8 +77,10 @@ object BoundlessBlack2 {
         /** Where 0x01FF8000 (the ITCM's image) sits in the unpacked ARM9 ([ITCM_KEEP_ADDR]). */
         val itcmInArm9: Int,
         val ramShift: Long,
-        /** The header's ARM9 size (0x2C), the bytes [arm9Crc] covers. */
+        /** The header's ARM9 size (0x2C), the bytes at [SIG_ARM9_OFFSET] [arm9Crc] is taken over. */
         val arm9Size: Long = SIG_ARM9_SIZE,
+        /** Where in those bytes [arm9Crc] starts: 0 the whole ARM9; [DEFINITIVE]'s from its packed part on ([buildOf]). */
+        val crcFrom: Int = 0,
     ) {
         /** "B2DEXEXT" as the game loaded its block: [dexData] - 0x100 ([Gen5ExtraDex]). Another copy 0x80 before the
          * bits is written only by its save code, so it's missing until the player saves in a session (both builds,
@@ -98,16 +103,40 @@ object BoundlessBlack2 {
         itemIconGapCount = 288, newMachines = 0xB0ADA, itcmInArm9 = 0xBB8DC, ramShift = 0)
     val V1_0_8 = Build("v1.0.8", V1_0_8_SHA1, 0x5790C029L, chart = 0xADD26, newSpecies = 0xA3E46, itemIconGaps = 0xB07C4,
         itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBB9B4, ramShift = 0x74)
+    /**
+     * Background_Border_33's English Definitive Edition, a community BPS over v1.0.9 (the clean cart CRC32 362B6CC1 in,
+     * the patched cart CRC32 AC6506FC out; its patcher checks both): v1.0.9's header and the same game code, its ARM9 at
+     * the same offset but 0x93D90 bytes (the add-on's code; the header's 0x2C). Every value here was read
+     * off the patch itself, which carries all of that ARM9 but the first 0x4000 bytes (stored unpacked, the BLZ footer's
+     * head; the patch copies 0x2F2C of them from v1.0.9 as they are): so [arm9Crc] is the CRC32 of the packed part
+     * ([crcFrom] 0x4000 .. [arm9Size]), what any cart the patcher accepts has, and the build's code all sits there.
+     * Unpacked (0xC7BD4 bytes) the added code keeps v1.0.8's tables at v1.0.8's offsets (the Gen 6 chart, the 376
+     * species' National Dex words, 656 for species 710, the 287 item ids without an icon, the 25 machines TM96 581 ..
+     * HM07 431) and v1.0.8's buffers ([ramShift] 0x74: 31 code words point at its dex header, dex data and both flag
+     * banks; no other shift gets more than two of them). Its ITCM image sits 0x200 later than v1.0.8's: the autoload list
+     * (0x020CBB34 .. 0x020CBBD4, 16-byte entries) loads the added code, 0x22394 bytes, at 0x021FD080 and the ITCM's
+     * second part (0x01FF93A0, 0x6A00 bytes, still to 0x01FFFDA0) after it, and the [ITCM_KEEP_LEN] window from
+     * [ITCM_KEEP_ADDR] there starts and ends with v1.0.8's test words; 232 of the 263 ARM9 words that point into the
+     * ITCM land on a `push` there (10 at v1.0.8's offset). Black 2's SaveControl (0x0209A338) and GameSystem
+     * (0x021410F4) are still the code's, and of the six overlays it changed (12, 36, 165, 167, 168, 287) field overlay
+     * 12 still has StartMenuEvent, ScriptEvent(Check) and FldSkill_* and overlay 36 FieldEventCheck at Black 2's
+     * addresses, each a `push` (PC and FLY's calls). Its cart's SHA-1 is [DEFINITIVE_SHA1], from its submitter's
+     * patched cart. Not played headless yet: no fixtures.
+     */
+    val DEFINITIVE = Build("Definitive Edition v1.0.9", DEFINITIVE_SHA1, 0x4D66F901L, chart = 0xADD26, newSpecies = 0xA3E46,
+        itemIconGaps = 0xB07C4, itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74,
+        arm9Size = 0x93D90L, crcFrom = 0x4000)
     val V1_0_9 = Build("v1.0.9", V1_0_9_SHA1, 0xE9603220L, chart = 0xADD26, newSpecies = 0xA3E46, itemIconGaps = 0xB07C4,
         itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74, arm9Size = 0x902A4L)
-    val BUILDS = listOf(V1_0, V1_0_8, V1_0_9)
+    val BUILDS = listOf(V1_0, V1_0_8, DEFINITIVE, V1_0_9)
 
     /** Builds the player's game kits describe (a kit's `[boundless]` table, GameKit.kt), looked at before [BUILDS]: a
      * kit naming the cart wins over the app's own row, like any kit for a game the app supports. Set by the activity when a
      * kit for the cart is found, emptied for any other game. */
     @Volatile var kitBuilds: List<Build> = emptyList()
 
-    /** The build [read] (cart offset, length) is, or null for anything else. */
+    /** The build [read] (cart offset, length) is, or null for anything else: the header's ARM9 size picks the builds
+     * to try, each its own CRC32 over its own range of that ARM9 ([Build.arm9Size], [Build.crcFrom]). */
     fun buildOf(read: (Long, Int) -> ByteArray?): Build? {
         val head = read(0, 0x30)?.takeIf { it.size == 0x30 } ?: return null
         if (asciiString(head, 0x0C, 4) != CODE || (head[0x1E].toInt() and 0xFF) != REV ||
@@ -116,8 +145,7 @@ object BoundlessBlack2 {
         val size = u32le(head, 0x2C)
         val sized = (kitBuilds + BUILDS).filter { it.arm9Size == size }.ifEmpty { return null }
         val arm9 = read(SIG_ARM9_OFFSET, size.toInt())?.takeIf { it.size == size.toInt() } ?: return null
-        val crc = crc32(arm9)
-        return sized.firstOrNull { it.arm9Crc == crc }
+        return sized.firstOrNull { it.crcFrom < arm9.size && crc32(arm9, it.crcFrom) == it.arm9Crc }
     }
 
     /** Whether [read] is Boundless Black 2 at all, any build: its game code and title. One that isn't one of [BUILDS]
