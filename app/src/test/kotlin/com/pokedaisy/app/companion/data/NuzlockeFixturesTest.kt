@@ -40,6 +40,7 @@ class NuzlockeFixturesTest {
         "recharged_emerald_rebalanced_battle" to NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8,
         "elite_redux_battle" to NATIVE_ELITE_REDUX_V2_65_4_1B, "elite_redux_v2653_battle" to NATIVE_ELITE_REDUX_V2_65_3B,
         "elite_redux_trainer" to NATIVE_ELITE_REDUX_V2_65_4_1B, "elite_redux_v2653_trainer" to NATIVE_ELITE_REDUX_V2_65_3B,
+        "elite_redux_v2655_battle" to NATIVE_ELITE_REDUX_V2_65_5_2B, "elite_redux_v2655_trainer" to NATIVE_ELITE_REDUX_V2_65_5_2B,
         "team_rocket_battle" to NATIVE_TEAM_ROCKET, "team_rocket_trainer" to NATIVE_TEAM_ROCKET,
         "monomyth_battle" to NATIVE_MONOMYTH, "monomyth_trainer" to NATIVE_MONOMYTH,
         "monomyth_v1_1_battle" to NATIVE_MONOMYTH_V1_1, "monomyth_v1_1_trainer" to NATIVE_MONOMYTH_V1_1,

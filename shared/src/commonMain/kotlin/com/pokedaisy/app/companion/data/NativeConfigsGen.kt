@@ -3368,6 +3368,36 @@ val NATIVE_ELITE_REDUX_V2_65_3B = NATIVE_ELITE_REDUX_V2_65_4_1B.copy(
     guideTables = GUIDE_TABLES_ELITE_REDUX_V2_65_3B,
 )
 
+// Pokémon Elite Redux 2.65.5.2b (sha1 2528d430…): 2.65.4.1b's layout again. The save above loads in it. IWRAM, the save
+// block pointers and the battle globals up to gBattlerPartyIndexes didn't move; the party globals sit 0x18 higher, the
+// rest of EWRAM 0x14 (each found by how many of the code's words point at it, the same count as 2.65.4.1b's, then read in
+// the dumps); the battle handlers are 8 bytes later, every ROM table moved. It adds moves 1032-1040 and items 440-441
+// (gen_elite_redux_tables.py), and its trainers are 0x3C bytes (4 more at the end).
+val NATIVE_ELITE_REDUX_V2_65_5_2B = NATIVE_ELITE_REDUX_V2_65_4_1B.copy(
+    playerParty = 0x02039928L,
+    playerPartyCount = 0x02039925L,
+    enemyParty = 0x02039AF0L,
+    battleMons = 0x0201C528L,
+    battleStructPtr = 0x0201CB24L,
+    actionCursor = 0x0201CB34L,
+    moveCursor = 0x0201CB38L,
+    handleInputChooseAction = 0x0805BE95L,
+    handleInputChooseMove = 0x0805CA09L,
+    handleInputChooseTarget = 0x0805C30DL,
+    waitForMonSelection = 0x0805E41DL,
+    partyMenu = 0x02039620L,
+    objectEvents = 0x02021DD8L,
+    mapHeader = 0x020277D4L,
+    itemFlagsBag = ItemFlagsBag(0x40AL, 442, itemPocketsEliteRedux265_5),
+    monIconTable = 0x08E4382CL,
+    monIconPaletteIndices = 0x08E492DCL,
+    monIconPaletteTable = 0x08E4A0D4L,
+    itemIconTable = 0x08AFE780L,
+    itemDescs = ItemDescTable(0x08AD32B0L, 40, 0x10, idOff = 4, count = 442),
+    pokedex = POKEDEX_ELITE_REDUX_V2_65_5_2B,
+    guideTables = GUIDE_TABLES_ELITE_REDUX_V2_65_5_2B,
+)
+
 // ---- gamedata/gen3/hacks/emerald_kaizo.toml ----
 
 // Pokémon Glazed 9.2.0 - BPEE, 32 MB, an in-place binary edit of retail
@@ -7045,6 +7075,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "dreamstone" -> NATIVE_DREAMSTONE
     "elite_redux_v2_65_4_1b" -> NATIVE_ELITE_REDUX_V2_65_4_1B
     "elite_redux_v2_65_3b" -> NATIVE_ELITE_REDUX_V2_65_3B
+    "elite_redux_v2_65_5_2b" -> NATIVE_ELITE_REDUX_V2_65_5_2B
     "emerald_kaizo" -> NATIVE_EMERALD_KAIZO
     "emerald_legacy" -> NATIVE_EMERALD_LEGACY
     "emerald_rogue" -> NATIVE_EMERALD_ROGUE
@@ -7193,6 +7224,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "dreamstone",
     "elite_redux_v2_65_4_1b",
     "elite_redux_v2_65_3b",
+    "elite_redux_v2_65_5_2b",
     "emerald_kaizo",
     "emerald_legacy",
     "emerald_rogue",

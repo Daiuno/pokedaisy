@@ -145,6 +145,7 @@ class HmFreeTest {
             "Pokemon Crestfall (v2.1.0).gba" to null,
             "Pokemon Recharged Emerald (v2.2.8).gba" to null,
             "Pokemon Elite Redux (2.65.4.1b).gba" to null,
+            "Pokemon Elite Redux (2.65.5.2b).gba" to null,
             "Pokemon Emerald Rogue (v2.2.1-EX).gba" to null,
         )
         fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }

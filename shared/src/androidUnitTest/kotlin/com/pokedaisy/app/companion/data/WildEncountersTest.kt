@@ -64,6 +64,7 @@ class WildEncountersTest {
         // Elite Redux (its own gcc pokeemerald): 2.65.4.1b reads the player's coordinates before the header lookup's call.
         "Pokemon Elite Redux (2.65.3b).gba" to 0x0203D214L,
         "Pokemon Elite Redux (2.65.4.1b).gba" to 0x0203D21CL,
+        "Pokemon Elite Redux (2.65.5.2b).gba" to 0x0203D234L,
         // Wishes of Tomorrow (expansion 1.15.3): +0xAC from an expansion 1.15.3 build's, like the globals around it. Paced
         // headless in its snowy route's grass since EXPAND's field read rolls it: OFF none in 60, NORMAL within two.
         "Pokemon Wishes of Tomorrow (v1.2.6).gba" to 0x0203788CL,

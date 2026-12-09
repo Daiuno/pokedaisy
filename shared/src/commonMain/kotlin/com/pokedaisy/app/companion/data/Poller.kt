@@ -553,6 +553,7 @@ class TelemetrySampler {
             amethystV141 = base === NATIVE_AMETHYST_V1_4_1 || base === NATIVE_AMETHYST_V1_4_3
             rhythmV160 = base === NATIVE_RHYTHM_V1_6_0
             eliteRedux265_3 = base === NATIVE_ELITE_REDUX_V2_65_3B
+            eliteRedux265_5 = base === NATIVE_ELITE_REDUX_V2_65_5_2B
             monomythV1_2 = base === NATIVE_MONOMYTH_V1_2
             teamRocketV3 = base === NATIVE_TEAM_ROCKET_V3 || base === NATIVE_TEAM_ROCKET_V3_1
             originHeartGold = dsOrigin
@@ -937,6 +938,7 @@ class TelemetrySampler {
                 MARIOMON_V1_2_1_SHA1 -> { kind = GameKind.MARIOMON; nativeCfg = NATIVE_MARIOMON_V1_2_1 }
                 ELITE_REDUX_V2_65_3B_SHA1 -> { kind = GameKind.ELITE_REDUX; nativeCfg = NATIVE_ELITE_REDUX_V2_65_3B }
                 ELITE_REDUX_V2_65_4_1B_SHA1 -> { kind = GameKind.ELITE_REDUX; nativeCfg = NATIVE_ELITE_REDUX_V2_65_4_1B }
+                ELITE_REDUX_V2_65_5_2B_SHA1 -> { kind = GameKind.ELITE_REDUX; nativeCfg = NATIVE_ELITE_REDUX_V2_65_5_2B }
                 TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1 -> { kind = GameKind.TEAM_ROCKET; nativeCfg = NATIVE_TEAM_ROCKET }
                 TEAM_ROCKET_2026_V3_0_9_ES_SHA1 -> { kind = GameKind.TEAM_ROCKET; nativeCfg = NATIVE_TEAM_ROCKET_V3 }
                 TEAM_ROCKET_2026_V3_1_ES_SHA1 -> { kind = GameKind.TEAM_ROCKET; nativeCfg = NATIVE_TEAM_ROCKET_V3_1 }
@@ -1564,10 +1566,11 @@ class TelemetrySampler {
         const val ASH_GRAY_V4_5_3_SHA1 = "1ee1557db1e4c2e0e94c6306efcc40506bc40cc9"
         const val ASH_GRAY_FORK_BUG_FIX_V1_0_SHA1 = "92ed82145c013069472153391c7aab1cfbf37b75"
 
-        // Pokémon Elite Redux 2.65.3b and 2.65.4.1b (BPEE, 32 MB; a pokeemerald rebuild of its own) - host-side masked
+        // Pokémon Elite Redux 2.65.3b, 2.65.4.1b and 2.65.5.2b (BPEE, 32 MB; a pokeemerald rebuild of its own) - host-side masked
         // hashes (GPIO bytes zero, so a plain `shasum`). Each its own build: RAM and ROM tables moved between them.
         const val ELITE_REDUX_V2_65_3B_SHA1 = "5b38a681b6924ef3e0bb9f6cfbf22426c4c4e523"
         const val ELITE_REDUX_V2_65_4_1B_SHA1 = "2f3e17e55c6afe23da97ec0f96a067eeb142ad15"
+        const val ELITE_REDUX_V2_65_5_2B_SHA1 = "2528d43021b28e71a11736cfbf2ae683100ffbc9"
         // Pokémon Team Rocket Edition: Dragonsden Version 1.5 (its START menu says so; BPEE, 32 MB; DragonsdenTV's own build)
         // - host-side masked hash (GPIO bytes zero, so a plain `shasum`).
         const val TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1 = "40780347d0b4df6bf491eaf12603e5422caee677"
@@ -1948,7 +1951,7 @@ class TelemetrySampler {
             FRLG_PLUS_V1_5_1_SHA1, AZOTH_BETA_33_EN_SHA1,
             GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, JOURNEY_V1_0_3_SHA1,
             LETS_GO_EEVEE_UNVERSIONED_SHA1, LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1,
-            ELITE_REDUX_V2_65_3B_SHA1, ELITE_REDUX_V2_65_4_1B_SHA1, TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1,
+            ELITE_REDUX_V2_65_3B_SHA1, ELITE_REDUX_V2_65_4_1B_SHA1, ELITE_REDUX_V2_65_5_2B_SHA1, TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1,
             TEAM_ROCKET_2026_V3_0_9_ES_SHA1, TEAM_ROCKET_2026_V3_1_ES_SHA1,
             CRESTFALL_V2_0_0_SHA1, PETALBURG_DYNASTY_V1_11_1_SHA1, MERCURY_DE_B28_SHA1,
             HEART_AND_SOUL_DE_SHA1, HNS_LEGENDS_M8_1B_SHA1, HNS_LEGENDS_M9_17F_SHA1,

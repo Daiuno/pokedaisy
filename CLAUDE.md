@@ -2218,6 +2218,8 @@ whose moves are a column (`BattleInputController.MenuCells.ELITE_REDUX`, picked 
 (`GuideTables.trainerNamePtr`). Its gym leaders have several teams levelled to the level cap: no NEXT BOSS, HERE only. Emerald's
 party slots (names in its mixed case), backdrop, bag and Hoenn map (RomArt finds them in its ROM). The builds differ: EWRAM past
 the battle globals +8 in 2.65.4.1b, every ROM table moved (`eliteRedux265_3`: 2.65.3b's few name / type / move differences).
+2.65.5.2b (2026-12-10, `eliteRedux265_5`, its added moves / items as differences too): each RAM global found by how many of the
+code's words point at it (the same count as 2.65.4.1b's, a shift apart), then read in dumps; do the next build that way.
 EXPAND / field reads / WILD ENCOUNTERS (2026-10-16): its own WIDE rows on the EX family (R.O.W.E.'s 12-bit metatiles / 2048
 primaries, object gfx ids 271+ from vars, no sprite palette tag list: SPRITE_PAL_TAGS 0 like Rogue), exact on both builds; its
 wild switch 0x0203D214 / 0x0203D21C (2.65.4.1b reads the player's coordinates before the header lookup: gccRead's call window is

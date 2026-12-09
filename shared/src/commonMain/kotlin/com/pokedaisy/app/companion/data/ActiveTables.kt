@@ -430,7 +430,7 @@ private inline val nationalDexSpecies get() =
 // "Lemonade").
 private inline val rogue get() = activeGame == GameKind.EMERALD_ROGUE
 // Pokémon Elite Redux: its own species / moves / items / map sections (gen_elite_redux_tables.py); 2.65.3b's few
-// differences over 2.65.4.1b's when [eliteRedux265_3] (set by the Poller).
+// differences over 2.65.4.1b's when [eliteRedux265_3], 2.65.5.2b's when [eliteRedux265_5] (set by the Poller).
 private inline val eliteRedux get() = activeGame == GameKind.ELITE_REDUX
 // Pokémon Team Rocket Edition: Dragonsden Version: its own species / moves / items / map sections (gen_team_rocket_tables.py);
 // the 2026 rebuild's (Spanish v3.0.9, gen_expansion_tables.py team_rocket_v3) when [teamRocketV3] (set by the Poller).
@@ -452,6 +452,10 @@ private inline val monomyth get() = activeGame == GameKind.MONOMYTH
 
 /** Elite Redux 2.65.3b is running (its few names / types / moves over 2.65.4.1b's). Set with [activeGame] by the Poller. */
 var eliteRedux265_3 = false
+
+/** Elite Redux 2.65.5.2b is running (its names / types / moves over 2.65.4.1b's, its added moves and items). Set with
+ * [activeGame] by the Poller. */
+var eliteRedux265_5 = false
 
 /** Monomyth v1.2 is running (v1.0's tables but one move's power: [moveDataMonomythV1_2]). Set with [activeGame] by the Poller. */
 var monomythV1_2 = false
@@ -504,7 +508,7 @@ val activeSpeciesNames: Map<Int, String> get() = localText?.species ?: when {
     pisces -> speciesNamesPisces
     rechargedYellow -> speciesNamesRechargedYellow
     mariomon -> if (mariomonV13) speciesNamesMariomonV13 else speciesNamesMariomon
-    eliteRedux -> if (eliteRedux265_3) speciesNamesEliteRedux265_3 else speciesNamesEliteRedux
+    eliteRedux -> if (eliteRedux265_3) speciesNamesEliteRedux265_3 else if (eliteRedux265_5) speciesNamesEliteRedux265_5 else speciesNamesEliteRedux
     teamRocket -> if (teamRocketV3) speciesNamesTeamRocketV3 else speciesNamesTeamRocket
     wishes -> speciesNamesWishes
     ceruleum -> speciesNamesCeruleum
@@ -563,7 +567,7 @@ val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     mariomon -> if (mariomonV13) moveDataMariomonV13 else moveDataMariomon
     amethyst -> moveDataAmethyst   // both versions' (GitHub #96: past Gen 3's 354 they read "Move#N")
     gaia -> moveDataGaia   // past FireRed's 354 they read "Move#N" in battle (a website report)
-    eliteRedux -> if (eliteRedux265_3) moveDataEliteRedux265_3 else moveDataEliteRedux
+    eliteRedux -> if (eliteRedux265_3) moveDataEliteRedux265_3 else if (eliteRedux265_5) moveDataEliteRedux265_5 else moveDataEliteRedux
     teamRocket -> if (teamRocketV3) moveDataTeamRocketV3 else moveDataTeamRocket
     wishes -> moveDataWishes
     ceruleum -> moveDataCeruleum
@@ -618,7 +622,7 @@ val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
     pisces -> itemNamesPisces
     rechargedYellow -> itemNamesRechargedYellow
     mariomon -> itemNamesMariomon
-    eliteRedux -> if (eliteRedux265_3) itemNamesEliteRedux265_3 else itemNamesEliteRedux
+    eliteRedux -> if (eliteRedux265_3) itemNamesEliteRedux265_3 else if (eliteRedux265_5) itemNamesEliteRedux265_5 else itemNamesEliteRedux
     teamRocket -> if (teamRocketV3) itemNamesTeamRocketV3 else itemNamesTeamRocket
     wishes -> itemNamesWishes
     ceruleum -> itemNamesCeruleum
@@ -672,7 +676,7 @@ val activeSpeciesTypeData: Map<Int, SpeciesTypes> get() = when {
     pisces -> speciesTypeDataPisces
     mariomon -> if (mariomonV13) speciesTypeDataMariomonV13 else speciesTypeDataMariomon
     emeraldLegacy -> speciesTypeDataEmeraldLegacy
-    eliteRedux -> if (eliteRedux265_3) speciesTypeDataEliteRedux265_3 else speciesTypeDataEliteRedux
+    eliteRedux -> if (eliteRedux265_3) speciesTypeDataEliteRedux265_3 else if (eliteRedux265_5) speciesTypeDataEliteRedux265_5 else speciesTypeDataEliteRedux
     teamRocket -> if (teamRocketV3) speciesTypeDataTeamRocketV3 else speciesTypeDataTeamRocket
     wishes -> speciesTypeDataWishes
     ceruleum -> speciesTypeDataCeruleum

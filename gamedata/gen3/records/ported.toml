@@ -968,6 +968,18 @@ trainers = 0x089A9DC0
 wildHeaders = 0x08FC13D4
 mapGroups = 0x0917995C
 
+# 2.65.5.2b's: its trainers are 0x3C bytes (4 more at the end), the rest the same shapes at its own addresses.
+#
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
+[record.GUIDE_TABLES_ELITE_REDUX_V2_65_5_2B]
+schema = 'gen3_guide'
+base = 'GUIDE_TABLES_ELITE_REDUX_V2_65_4_1B'
+kotlin = false
+trainers = 0x089C2084
+trainerStride = 0x3C
+wildHeaders = 0x08FE57C4
+mapGroups = 0x0920BB94
+
 # From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
 [record.GUIDE_TABLES_EMERALD_DE]
 schema = 'gen3_guide'
@@ -2262,6 +2274,20 @@ palettes = 0x0857D07C
 speciesInfo = 0x08BF5B84
 speciesToNational = 0x08BF2C4E
 abilityNames = 0x08FC6DE4
+
+# 2.65.5.2b: the same shapes at its own addresses (each found from 2.65.4.1b's by its code's words and its contents).
+#
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
+[record.POKEDEX_ELITE_REDUX_V2_65_5_2B]
+schema = 'gen3_pokedex'
+base = 'POKEDEX_ELITE_REDUX_V2_65_4_1B'
+kotlin = false
+entries = 0x08B4B580
+frontPics = 0x0896CC0C
+palettes = 0x085841CC
+speciesInfo = 0x08C0FEDC
+speciesToNational = 0x08C0CFA6
+abilityNames = 0x08FEB49C
 
 # From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
 [record.POKEDEX_EMERALD_DE]

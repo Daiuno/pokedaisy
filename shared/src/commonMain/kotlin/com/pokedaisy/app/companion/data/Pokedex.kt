@@ -1293,6 +1293,16 @@ val POKEDEX_ELITE_REDUX_V2_65_3B = POKEDEX_ELITE_REDUX_V2_65_4_1B.copy(
     abilityNames = 0x08FC6DE4L,
 )
 
+/** 2.65.5.2b: the same shapes at its own addresses (each found from 2.65.4.1b's by its code's words and its contents). */
+val POKEDEX_ELITE_REDUX_V2_65_5_2B = POKEDEX_ELITE_REDUX_V2_65_4_1B.copy(
+    entries = 0x08B4B580L,
+    frontPics = 0x0896CC0CL,
+    palettes = 0x085841CCL,
+    speciesInfo = 0x08C0FEDCL,
+    speciesToNational = 0x08C0CFA6L,
+    abilityNames = 0x08FEB49CL,
+)
+
 /**
  * Pokémon Recharged Yellow: FireRed's dex - Kanto (1-151) + National, FireRed's species ids -
  * with its own entry shape: categoryName[14] ("Seed"), height +0x0E, weight +0x10, the text
