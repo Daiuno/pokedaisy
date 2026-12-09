@@ -780,7 +780,7 @@ class Prefs(
         set(v) = p.edit().putBoolean("ds_cpu_boost", v).apply()
 
     /** DS 60 FPS: the DS games' 3D at 60, an in-between scene from a halfway camera every other frame (MgbaCore.pkNdsSmooth,
-     * nds/pk_nds_smooth.cpp; melonDS only, paused while EXPAND is on). Off by default. */
+     * nds/pk_nds_smooth.cpp; melonDS only). Off by default. */
     var dsSmooth: Boolean
         get() = p.getBoolean("ds_smooth", false)
         set(v) = p.edit().putBoolean("ds_smooth", v).apply()

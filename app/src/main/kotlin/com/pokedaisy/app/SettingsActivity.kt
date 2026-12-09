@@ -1087,14 +1087,10 @@ class SettingsActivity : ComponentActivity() {
                 prefs.dsCpuBoost = !prefs.dsCpuBoost
                 revision++
             }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
-            // DS games: the 30 fps 3D with an in-between scene every other frame (melonDS only, paused while EXPAND is on).
+            // DS games: the 30 fps 3D with an in-between scene every other frame (melonDS only).
             SettingRow(
                 tk("DS 60 FPS"), if (!dsSmooths) tk("N/A") else onOff(prefs.dsSmooth), enabled = dsSmooths,
-                subtitle = when {
-                    !dsSmooths -> dsUnavailable
-                    prefs.dsSmooth && prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE -> "Paused while EXPAND is on"
-                    else -> "Smoother 3D in DS games"
-                },
+                subtitle = if (!dsSmooths) dsUnavailable else "Smoother 3D in DS games",
                 labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_SMOOTH),
             ) {
                 if (!dsSmooths) return@SettingRow

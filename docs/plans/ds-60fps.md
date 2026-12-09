@@ -1,9 +1,10 @@
 # 60 fps DS 3D (in-between frames)
 
-Status (2026-12-10): steps 1 and 3 done, not committed yet; 2, 4 and 5 left. Checked headless (nds_dump `smooth 1/0`,
-`smoothcounts`) walking in HeartGold, Platinum and Black 2 on the software renderer and in HeartGold at DS RESOLUTION 2x
-(`NDS_DUMP_GL`, ANGLE): an in-between scene on most moving scenes, every real frame pixel for pixel as without it, no seams
-seen. The setting is DS 60 FPS (Android; iOS not yet). Nothing tried on a device yet. From the Discord suggestion "60 fps in game" (#suggestions, 2026-11-22: 18 upvotes,
+Status (2026-12-10): steps 1, 2 and 3 done (step 1 and 3 committed, 2 not yet); 4 and 5 left. Checked headless (nds_dump
+`smooth 1/0`, `smoothcounts`, `widecheck`) walking in HeartGold, Platinum and Black 2 on the software renderer and in
+HeartGold at DS RESOLUTION 2x (`NDS_DUMP_GL`, ANGLE), with and without EXPAND: an in-between scene on most moving scenes,
+every real frame pixel for pixel as without it, EXPAND's overlap check about the same with it as without. The setting is
+DS 60 FPS (Android; iOS not yet). Nothing tried on a device yet. From the Discord suggestion "60 fps in game" (#suggestions, 2026-11-22: 18 upvotes,
 Platinum, HG / SS, B / W and B2 / W2 named).
 
 The DS games draw their overworld's 3D at 30 fps: a new scene every other frame. Battles are already 60. The game can't
@@ -53,9 +54,10 @@ Its cost on their Fold: about 1 ms a scene on the emulator thread, 3.6 ms at wor
 
 1. Port the core: hooks, `pk_nds_smooth.cpp`, an nds_dump command (`smooth 1/0`), frames shot every frame while walking
    in HeartGold, Platinum, Black 2: every other frame in between, no seams, real frames unchanged pixel for pixel.
-2. EXPAND: the margins come from the polygons EXPAND's hooks saw (software: `WideSubmitHook`; GPU: its one-picture list).
-   The shadow's replay must feed them too, else the middle moves at 60 and the margins at 30. Until then the smoothing
-   pauses while EXPAND is on.
+2. Done: EXPAND. The shadow's replay goes through EXPAND's submit hook into lists of their own (`pk_nds_wide_mid_begin` /
+   `_end`: the slices' `mid*`, GPU mode's `gpuMidList`), used while the in-between scene is the one drawn
+   (`pk_nds_wide_mid_show`, from the smooth's show / restore). The replay keeps the wide view's box tests: the stream
+   already holds what the game drew for them.
 3. Done: DS 60 FPS (DS group, both screens, OFF by default, NEW tag `DS_SMOOTH`, per game, manual, translations,
    keywords), `pk_nds_set_smooth`. `N/A` on DSperate / BananaDS. iOS: its host still to add (`PkApiCore`, `IosCompanionSettings`).
 4. Pacing: the GL thread's 60 Hz frames already show each emulated frame; check nothing repeats (`unshown=` /
@@ -66,5 +68,4 @@ Its cost on their Fold: about 1 ms a scene on the emulator thread, 3.6 ms at wor
 ## Risks
 
 - Geometry the game culled for B (box tests) can be missing from the in-between scene at the screen's edges.
-- EXPAND widens the box tests: the replay must keep the wide view's results or the margins lose props.
 - Cost on weak devices: a second geometry pass every other frame and an extra 3D render.

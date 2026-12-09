@@ -1908,7 +1908,6 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (::engine.isInitialized) engine.ndsCpuBoost = on
         }
         override val dsSmooth get() = if (romIsNds) Prefs(this@PokeDaisyActivity).dsSmooth else null
-        override val dsSmoothExpand get() = Prefs(this@PokeDaisyActivity).gameAspect == GameAspect.WIDE
         override fun setDsSmooth(on: Boolean) {
             Prefs(this@PokeDaisyActivity).dsSmooth = on
             if (::engine.isInitialized) engine.ndsSmooth = on

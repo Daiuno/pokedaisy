@@ -4193,14 +4193,9 @@ fun main(args: Array<String>) {
             Prefs(android.content.Context()).dsCore = com.pokedaisy.app.companion.DsCore.DSPERATE
             SettingsActivity()
         }) { onNodeWithText("DS CPU BOOST").performScrollTo() },
-        // DS 60 FPS: on, then on with EXPAND (paused, its grey line says so)
+        // DS 60 FPS on
         Shot("settings-ds-smooth", tw, th, td, activity {
             Prefs(android.content.Context()).dsSmooth = true
-            SettingsActivity()
-        }) { onNodeWithText("DS 60 FPS").performScrollTo() },
-        Shot("settings-ds-smooth-expand", tw, th, td, activity {
-            Prefs(android.content.Context()).dsSmooth = true
-            Prefs(android.content.Context()).gameAspect = com.pokedaisy.app.companion.GameAspect.WIDE
             SettingsActivity()
         }) { onNodeWithText("DS 60 FPS").performScrollTo() },
         Shot("library-grid", tw, th, td, activity { LibraryActivity() }) {

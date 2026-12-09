@@ -127,8 +127,8 @@ A few things worth knowing:
   frame later than before, which you won't notice.
 - **It steps aside by itself** when there's nothing to fill: in battles (already 60), when the camera cuts to another
   place, when nothing moves, and for a moment after the game uses certain screen effects.
-- **It's paused while `EXPAND` is on** for now: the extra space at the sides would still move at 30. The row's grey line
-  says so.
+- **`EXPAND` moves with it.** The extra space at the sides gets its in-between pictures too, so the whole wide view
+  moves every frame.
 - **Your saves and save states never hold the in-between pictures.** A state you make with it on loads the same with it
   off.
 - It's melonDS only: `N/A` on DSperate and BananaDS. It works with `DS RESOLUTION` on or off, and costs your device a

@@ -7,12 +7,6 @@ namespace melonDS { class NDS; }
 /** On or off for this core. Off forgets everything recorded and puts the game's scene back. Emulator thread only. */
 void pk_nds_smooth_set(melonDS::NDS* nds, bool on);
 
-/**
- * Paused (EXPAND on, a state being made, ...): the game's own scenes only, nothing recorded. Unpausing needs three
- * swaps before the first in-between scene.
- */
-void pk_nds_smooth_pause(bool paused);
-
 /** Counts since the last call, for nds_dump and the fps line: scenes, in-between scenes shown, then each reason one wasn't. */
 enum PkNdsSmoothCount
 {

@@ -17,6 +17,7 @@
 // Never shown into display capture (the capture would put it in VRAM, which is game state), nor kept in a savestate.
 
 #include "pk_nds_smooth.h"
+#include "pk_nds_wide.h"
 
 #include <algorithm>
 #include <array>
@@ -242,7 +243,6 @@ struct Smooth
 {
     NDS* Nds = nullptr;
     GPU3D* Main = nullptr;
-    bool Paused = false;
 
     std::unique_ptr<GPU3D> Shadow;
     std::unique_ptr<RecordEntry[]> Records;
@@ -301,6 +301,7 @@ void RestoreRealScene()
     if (main.RenderNumPolygons == S->MidNumPolygons)
         main.RenderNumPolygons = S->RealNumPolygons;
     S->MidActive = false;
+    pk_nds_wide_mid_show(false);
 }
 
 void Invalidate()
@@ -857,6 +858,16 @@ bool Replay(const SceneInfo& current, const SceneInfo& previous)
     // camera follows half a step off
     u32 keepReadbackUntil = 0;
 
+    // EXPAND's margins of the in-between scene: the shadow's polygons through EXPAND's submit hook, into lists of their own
+    GPU3D& main = *S->Main;
+    const bool wide = main.WideSubmitHook != nullptr;
+    if (wide)
+    {
+        shadow.WideSubmitHook = main.WideSubmitHook;
+        shadow.WideHookUser = main.WideHookUser;
+        pk_nds_wide_mid_begin();
+    }
+
     u32 i = 0;
     while (i < S->NumRecords)
     {
@@ -897,6 +908,13 @@ bool Replay(const SceneInfo& current, const SceneInfo& previous)
         i += numWords;
     }
 
+    if (wide)
+    {
+        shadow.WideSubmitHook = nullptr;
+        if (!pk_nds_wide_mid_end(main.FlushAttributes))
+            return false;
+    }
+
     // a hole in the in-between scene would be worse than none: bit 13 is the polygon / vertex RAM overflow
     return shadow.NumPolygons > 0 && !(shadow.DispCnt & (1 << 13));
 }
@@ -926,6 +944,7 @@ bool ShowReplayedScene()
     main.RenderNumPolygons = shadow.NumPolygons;
     S->MidNumPolygons = shadow.NumPolygons;
     S->MidActive = true;
+    pk_nds_wide_mid_show(true);
     return true;
 }
 
@@ -933,8 +952,6 @@ bool ShowReplayedScene()
 
 void OnRecord(u8 command, u32 param, void*)
 {
-    if (S->Paused)
-        return;
     if (S->NumRecords < MaxRecords)
         S->Records[S->NumRecords++] = { param, command };
     else
@@ -965,8 +982,6 @@ bool OnVBlank(GPU3D& main, void*)
 
 void OnSwap(GPU3D& main, void*)
 {
-    if (S->Paused)
-        return;
     SceneInfo& current = *S->Scenes[S->Bank];
     const SceneInfo& previous = *S->Scenes[S->Bank ^ 1];
     S->Counts[PK_SMOOTH_SCENES]++;
@@ -998,8 +1013,6 @@ void OnSwap(GPU3D& main, void*)
 
 void OnSceneStart(GPU3D& main, void*)
 {
-    if (S->Paused)
-        return;
     CopyGeometry(S->Start, main);
     S->HasStart = true;
     S->NumRecords = 0;
@@ -1078,15 +1091,6 @@ void pk_nds_smooth_set(NDS* nds, bool on)
     S->IsExtra.reset(new bool[MaxBatches]);
     S->IsPartnerUsed.reset(new bool[MaxBatches]);
     Attach(*S->Main, true);
-}
-
-void pk_nds_smooth_pause(bool paused)
-{
-    if (!S || S->Paused == paused)
-        return;
-    if (paused)
-        Invalidate();
-    S->Paused = paused;
 }
 
 void pk_nds_smooth_counts(int out[PK_SMOOTH_COUNT])

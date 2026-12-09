@@ -1374,17 +1374,13 @@ private fun homeRows(
                 subtitle = if (boost) "Fewer slowdowns in DS games" else DsCore.unavailableOn(s.dsCoreRunning),
             ) { if (boost) { s.setDsCpuBoost(!on); changed() } }
         },
-        // A DS game: its 30 fps 3D with an in-between scene every other frame. melonDS only, paused while EXPAND is on.
+        // A DS game: its 30 fps 3D with an in-between scene every other frame. melonDS only.
         s.dsSmooth?.let { on ->
             val can = DsCore.smooths(s.dsCoreRunning)
             SettingRow(
                 tk("DS 60 FPS"), if (can) onOff(on) else tk("N/A"), setting = SharedSetting.DS_SMOOTH, enabled = can,
                 labelBadge = NewFeatures.badge(NewFeatures.DS_SMOOTH),
-                subtitle = when {
-                    !can -> DsCore.unavailableOn(s.dsCoreRunning)
-                    on && s.dsSmoothExpand -> "Paused while EXPAND is on"
-                    else -> "Smoother 3D in DS games"
-                },
+                subtitle = if (!can) DsCore.unavailableOn(s.dsCoreRunning) else "Smoother 3D in DS games",
             ) { if (can) { s.setDsSmooth(!on); changed() } }
         },
         // A DS game on two screens: its touch screen at its 4:3 with the COMPANION bar, or stretched over the second display.
