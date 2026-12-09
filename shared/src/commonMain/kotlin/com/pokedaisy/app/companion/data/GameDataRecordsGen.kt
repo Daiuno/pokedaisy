@@ -2785,6 +2785,18 @@ val MISSIONS_MARIOMON_V1_5_1: MissionTable by lazy {
     )
 }
 
+// Super Mariomon (v1.4.2).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_4_2: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E7CF58L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E7C979L,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
 // Super Mariomon (v1.3).gba: 30 quests.
 val MISSIONS_MARIOMON_V1_3: MissionTable by lazy {
     MissionTable(

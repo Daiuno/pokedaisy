@@ -2427,11 +2427,12 @@ Rebalanced has 4 more bytes in front of both save blocks (`saveBlock1PosOff`, `p
 game-clear flag moved to 0x863. Its art is recompressed and partly redrawn, so it has its own RomArt fingerprints (`RE_*`: `partyre/`, its backdrop, its Hoenn
 map and map heads, found by matching VRAM against the ROM's LZ77 streams). FIELD items come from its config
 (`NativeConfig.fieldItems`, see USE on a Pokémon below). No EXPAND (its overworld sprites load tiles at run time), FLY or CARD.
-**Super Mariomon (2026-10-11)**: five releases (`NATIVE_MARIOMON_*`, `GameKind.MARIOMON`), an old pokeemerald-expansion
+**Super Mariomon (2026-10-11)**: six releases (`NATIVE_MARIOMON_*`, `GameKind.MARIOMON`), an old pokeemerald-expansion
 built with agbcc - retail Emerald's code word for word where the expansion left it, so its RAM came from retail's literal
 pools (`pref`-style: the bytes before each pool word matched in the ROM) and was then checked in captures. Two RAM layouts
-(v1.5.x; v1.2.1-v1.3, most EWRAM 0x100-0xA00 lower) and two table sets (`mariomonV13`, set by the Poller like
-`amethystV141`; `gen_mariomon_tables.py`). Gotchas: its saves use 4084-byte sectors and v1.5 grew SaveBlock1 (a Medicine
+(v1.5.x; v1.2.1-v1.4.2, most EWRAM 0x100-0xA00 lower) and two table sets (`mariomonV13`, set by the Poller like
+`amethystV141`; `gen_mariomon_tables.py`); v1.4.2 (2026-12-10) mixes them (`mariomonV14`: v1.5's species and icons,
+five types of its own, v1.3's moves and map), so a table choice keyed on `mariomonV13` alone must ask it too. Gotchas: its saves use 4084-byte sectors and v1.5 grew SaveBlock1 (a Medicine
 pocket at its end), so v1.3 / v1.2.x call the v1.5.1 save corrupt - `scripts/trim_save_block1.py` cuts it to 0x3E28 and
 they load it with the same party (their fixtures). Species names 387-905 are blank (the Mario species start at 906: dex
 No. != species id); gTypeEffectiveness is u32 uq4.12 (not u16); struct Item has no itemId (0x28 bytes); struct Trainer is

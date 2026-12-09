@@ -135,6 +135,7 @@
     {"sha1": "43dd208b23eade69aa3384301e934ecafbf6c2b3", "title": "Super Mariomon", "version": "v1.2.1"},
     {"sha1": "08d1c275c0ba4d559b33427292702d61ad49fb5c", "title": "Super Mariomon", "version": "v1.2.2"},
     {"sha1": "043512c2497871c018df606fb90ffbd4c81430f4", "title": "Super Mariomon", "version": "v1.3"},
+    {"sha1": "c2ee8cc6b0a80bde0f4fb0d4a2e1fb984bccec77", "title": "Super Mariomon", "version": "v1.4.2"},
     {"sha1": "831fe0f97301f17b24a9cd4a64ef0520835c4dde", "title": "Super Mariomon", "version": "v1.5.1-Anniversary"},
     {"sha1": "06e79d12afa578db97c23c1f7ba771fe2f8fe905", "title": "Super Mariomon", "version": "v1.5.2-Anniversary"}
   ],
@@ -463,7 +464,7 @@
       {"game": "Quetzal", "version": "Alpha 9 v1 (DE v0.17)", "cells": ["yes", "yes", "part", "yes", "no", "no"]},
       {"game": "Quetzal", "version": "Alpha 0.8.4 (EN / ES)", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
       {"game": "Moemon Quetzal", "version": "Alpha 0.8.4 Hotfix (EN/ES)", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
-      {"game": "Super Mariomon", "version": "1.2.1-1.3, 1.5.1, 1.5.2", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
+      {"game": "Super Mariomon", "version": "1.2.1-1.4.2, 1.5.1, 1.5.2", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
       {"game": "Modern Emerald", "version": "3.6", "cells": ["yes", "yes", "part", "part", "yes", "yes"]},
       {"game": "Epsilon Emerald", "version": "1.0.0, 1.0.3, 1.0.4, 1.0.5", "cells": ["yes", "yes", "part", "part", "yes", "part"]},
       {"game": "Elite Redux", "version": "2.65.3b, 2.65.4.1b, 2.65.5.2b", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},

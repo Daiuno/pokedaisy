@@ -273,6 +273,7 @@ HACKS = [
            a=dict(SPRITE_ORDER=0x02021774, MAP_GROUPS=groups))
       for v, sha, groups in [("1.5.2", "06e79d12afa578db97c23c1f7ba771fe2f8fe905", 0x086986B0),
                              ("1.5.1", "831fe0f97301f17b24a9cd4a64ef0520835c4dde", 0x0869821C),
+                             ("1.4.2", "c2ee8cc6b0a80bde0f4fb0d4a2e1fb984bccec77", 0x0868438C),
                              ("1.3", "043512c2497871c018df606fb90ffbd4c81430f4", 0x08680194),
                              ("1.2.2", "08d1c275c0ba4d559b33427292702d61ad49fb5c", 0x086801D4),
                              ("1.2.1", "43dd208b23eade69aa3384301e934ecafbf6c2b3", 0x086801F4)]],

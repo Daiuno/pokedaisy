@@ -405,7 +405,7 @@ const val MARIOMON_EGG = 1402
 /** Every Super Mariomon release's config, newest first. Lazy: the configs live in NativeConfigsGen.kt,
  * whose vals read this file's (the bag pocket orders), so a plain val here could see them still null. */
 val NATIVE_MARIOMON_ALL by lazy {
-    listOf(NATIVE_MARIOMON_V1_5_2, NATIVE_MARIOMON_V1_5_1, NATIVE_MARIOMON_V1_3, NATIVE_MARIOMON_V1_2_2, NATIVE_MARIOMON_V1_2_1)
+    listOf(NATIVE_MARIOMON_V1_5_2, NATIVE_MARIOMON_V1_5_1, NATIVE_MARIOMON_V1_4_2, NATIVE_MARIOMON_V1_3, NATIVE_MARIOMON_V1_2_2, NATIVE_MARIOMON_V1_2_1)
 }
 
 private const val MAP_HEADER_REGION_MAPSEC_OFF = 0x14L

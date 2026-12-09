@@ -265,6 +265,7 @@ object GameTitleCatalog {
         "43dd208b23eade69aa3384301e934ecafbf6c2b3" to "Super Mariomon",
         "08d1c275c0ba4d559b33427292702d61ad49fb5c" to "Super Mariomon",
         "043512c2497871c018df606fb90ffbd4c81430f4" to "Super Mariomon",
+        "c2ee8cc6b0a80bde0f4fb0d4a2e1fb984bccec77" to "Super Mariomon",
         "831fe0f97301f17b24a9cd4a64ef0520835c4dde" to "Super Mariomon",
         "06e79d12afa578db97c23c1f7ba771fe2f8fe905" to "Super Mariomon",
         "25f8840ecb58e584edf18ffde35f845e94f3f17c" to "Pokémon GS Chronicles",

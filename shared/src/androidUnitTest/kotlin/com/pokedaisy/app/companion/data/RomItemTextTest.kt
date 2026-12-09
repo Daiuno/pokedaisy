@@ -111,6 +111,7 @@ class RomItemTextTest {
         // Its MUSHROOM (POTION) and PLUMBER CAP (POKé BALL); v1.5 added the VS. RECORDER (823).
         Case("Super Mariomon (v1.5.2 Anniversary).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_2, mapOf(28 to "fun fungus", 1 to "Gadd Science")),
         Case("Super Mariomon (v1.5.1 Anniversary).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_1, mapOf(28 to "by 20 points", 802 to "wooden")),
+        Case("Super Mariomon (v1.4.2).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_4_2, mapOf(28 to "by 20 points", 802 to "wooden")),
         Case("Super Mariomon (v1.3).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_3, mapOf(28 to "by 20 points", 802 to "wooden")),
         Case("Super Mariomon (v1.2.2).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_2_2, mapOf(28 to "by 20 points")),
         Case("Super Mariomon (v1.2.1).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_2_1, mapOf(28 to "by 20 points")),

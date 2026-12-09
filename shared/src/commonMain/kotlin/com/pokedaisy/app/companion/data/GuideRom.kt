@@ -1624,6 +1624,10 @@ val GUIDE_TABLES_MARIOMON_V1_5_2 = GUIDE_TABLES_MARIOMON_V1_5_1.copy(
     trainers = 0x084177F0L, learnsets = 0x08474230L, wildHeaders = 0x087CBEC4L, mapGroups = 0x086986B0L,
 )
 
+val GUIDE_TABLES_MARIOMON_V1_4_2 = GUIDE_TABLES_MARIOMON_V1_5_1.copy(
+    trainers = 0x08409F88L, learnsets = 0x08465DCCL, wildHeaders = 0x087B3B08L, mapGroups = 0x0868438CL,
+)
+
 val GUIDE_TABLES_MARIOMON_V1_3 = GUIDE_TABLES_MARIOMON_V1_5_1.copy(
     trainers = 0x08405F2CL, learnsets = 0x08461C10L, wildHeaders = 0x087AF0C8L, mapGroups = 0x08680194L,
 )

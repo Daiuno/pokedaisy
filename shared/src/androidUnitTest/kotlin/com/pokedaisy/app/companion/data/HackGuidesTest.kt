@@ -165,6 +165,7 @@ class HackGuidesTest {
     private val mariomon = listOf(
         Game("Super Mariomon (v1.5.2 Anniversary).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_2, "mariomon_v1_5_2"),
         Game("Super Mariomon (v1.5.1 Anniversary).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_1, "mariomon_v1_5_1"),
+        Game("Super Mariomon (v1.4.2).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_4_2, "mariomon_v1_4_2"),
         Game("Super Mariomon (v1.3).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_3, "mariomon_v1_3"),
         Game("Super Mariomon (v1.2.2).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_2_2, "mariomon_v1_2_2"),
         Game("Super Mariomon (v1.2.1).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_2_1, "mariomon_v1_2_1"),
@@ -174,7 +175,8 @@ class HackGuidesTest {
         val progress = readSaveProgress(FixtureMemoryReader.load(g.fixture), g.cfg, g.t)!!
         assertEquals("STAR 1 PEACH", GUIDE_MARIOMON.bosses.first { !it.isDone(progress) }.title)
         val rom = load(g) ?: return@forEach
-        mariomonV13 = g.cfg.guideTables !== GUIDE_TABLES_MARIOMON_V1_5_1 && g.cfg.guideTables !== GUIDE_TABLES_MARIOMON_V1_5_2
+        mariomonV14 = g.cfg === NATIVE_MARIOMON_V1_4_2
+        mariomonV13 = g.cfg.guideTables !== GUIDE_TABLES_MARIOMON_V1_5_1 && g.cfg.guideTables !== GUIDE_TABLES_MARIOMON_V1_5_2 && !mariomonV14
         assertTrue(g.rom, guideTablesMatchRom(rom, g.t))
         val levels = GUIDE_MARIOMON.bosses.map { boss ->
             val team = GuideRomSource.party(g.t, boss.trainer(noProgress))!!

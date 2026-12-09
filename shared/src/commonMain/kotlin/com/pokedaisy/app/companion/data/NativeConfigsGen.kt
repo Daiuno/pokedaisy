@@ -4657,7 +4657,8 @@ val NATIVE_LIGHT_PLATINUM = NATIVE_PORT_AXVE0.copy(
 // same literal-pool route, the same checks) and v1.2.1 / v1.2.2 the same code addresses. Their
 // save is v1.5's minus the Medicine pocket (SaveBlock1 0x3E28 bytes, not 0x3F08): the
 // fixtures boot the v1.5.1 save cut to that size, which they load as their own.
-// Tables: scripts/gen_mariomon_tables.py (two sets: v1.5.x and v1.2.1-v1.3).
+// v1.4.2 sits between: v1.3's RAM and bag, v1.5's species (its own config below).
+// Tables: scripts/gen_mariomon_tables.py (two sets: v1.5.x and v1.2.1-v1.3; v1.4.2 mixes them).
 //
 val NATIVE_MARIOMON_V1_5_1 = NATIVE_EMERALD.copy(
     // gItems: 0x28-byte struct Item (name[14], price +0xE, description +0x14), ITEMS_COUNT 824.
@@ -4759,6 +4760,29 @@ val NATIVE_MARIOMON_V1_3 = NATIVE_MARIOMON_V1_5_1.copy(
     guideTables = GUIDE_TABLES_MARIOMON_V1_3,
     // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
     missions = MISSIONS_MARIOMON_V1_3,
+)
+
+// v1.4.2 (MARIOMON 1.4 in the header): v1.3's RAM word for word (every RAM global the same count of code references
+// as v1.3's) and its 5-pocket bag (ITEMS_COUNT 822: + MUSIC PLAYER), but v1.5's species (TIPTRON, the egg 1402, its
+// icons), 154 dex pages and a 152-entry WORLD list. Its ROM sits a little later than v1.3's (the battle handlers
+// 0x174 earlier, the tables +0x4000..+0x5000): every address paired with v1.3's by the code around it, the icon tables
+// from its GF header. The v1.3 save cut to SaveBlock1 0x3E28 loads in it (`mariomon_v1_4_2*`).
+val NATIVE_MARIOMON_V1_4_2 = NATIVE_MARIOMON_V1_3.copy(
+    eggSpecies = MARIOMON_EGG,
+    itemDescs = ItemDescTable(0x087F2E04L, 0x28, 0x14, count = 822),
+    handleInputChooseAction = 0x0807A8A5L,
+    handleInputChooseMove = 0x0807B3CDL,
+    completeWhenChoseItem = 0x0807CFF1L,
+    waitForMonSelection = 0x0807CF39L,
+    handleInputChooseTarget = 0x0807AC59L,
+    monIconTable = 0x087E2C68L,
+    monIconPaletteIndices = 0x087E5840L,
+    monIconPaletteTable = 0x087E61A8L,
+    itemIconTable = 0x088ADE1CL,
+    pokedex = POKEDEX_MARIOMON_V1_4_2,
+    guideTables = GUIDE_TABLES_MARIOMON_V1_4_2,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_4_2,
 )
 
 // v1.2.2 and v1.2.1: v1.3's RAM; the battle handlers 0x9C later than v1.3's, the same in both.
@@ -7125,6 +7149,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "mariomon_v1_5_1" -> NATIVE_MARIOMON_V1_5_1
     "mariomon_v1_5_2" -> NATIVE_MARIOMON_V1_5_2
     "mariomon_v1_3" -> NATIVE_MARIOMON_V1_3
+    "mariomon_v1_4_2" -> NATIVE_MARIOMON_V1_4_2
     "mariomon_v1_2_2" -> NATIVE_MARIOMON_V1_2_2
     "mariomon_v1_2_1" -> NATIVE_MARIOMON_V1_2_1
     "mercury_de_b28" -> NATIVE_MERCURY_DE_B28
@@ -7275,6 +7300,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "mariomon_v1_5_1",
     "mariomon_v1_5_2",
     "mariomon_v1_3",
+    "mariomon_v1_4_2",
     "mariomon_v1_2_2",
     "mariomon_v1_2_1",
     "mercury_de_b28",
