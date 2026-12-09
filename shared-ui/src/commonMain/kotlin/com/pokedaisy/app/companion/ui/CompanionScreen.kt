@@ -570,6 +570,15 @@ private fun CompanionScreenBody(
             if (title == "BATTLE") { battleShowControls = opensOnButtons; showSuggestions = opensOnSuggestions }
             if (title == "BOXES") boxesUi.reset()
         }
+        // The HUD's WILD: an icon tapped there opens its entry here ([DexJump]); BACK from it goes back to the list.
+        val dexJump = DexJump.request
+        LaunchedEffect(dexJump, dex != null) {
+            if (dexJump == null || dex == null) return@LaunchedEffect
+            val national = DexJump.take(dexJump) ?: return@LaunchedEffect
+            openTab("DEX")
+            dexUi.lastOpened = national
+            dexUi.open = national
+        }
         // The window over the game (one screen): L / R step along the bar (round, like the game's own pages), from the gear
         // when a tab opened from MORE is up. Under everything a tab registers, so a page of its own can take them.
         val stepTab: (Int) -> Unit = { step ->

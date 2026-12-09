@@ -5369,6 +5369,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 clearTop = hudClear.value.first, clearBottom = hudClear.value.second,
                 itemUse = itemUse, fly = flyAction,
                 onOpenCompanion = if (panelClosed && companionButtonShown.value) ({ sidePanel.openPanel() }) else null,
+                // WILD's icons: the companion takes the entry where it is (the other screen, docked upright); on one screen
+                // held sideways the side panel / window opens on it, and a window over the game closes the HUD's panel.
+                // Not a DS game: its touch screen can hold the other screen, where the jump wouldn't show.
+                onOpenDex = if (romIsNds) null else { national ->
+                    com.pokedaisy.app.companion.ui.DexJump.open(national)
+                    if (::sidePanel.isInitialized && sidePanel.enabled) {
+                        sidePanel.openPanel()
+                        sidePanel.windowMode
+                    } else false
+                },
                 onTouchScreen = if (romIsNds && dsFloats.value) ::toggleDsTouch else null,
                 dsCorner = dsCornerTaken.value,
                 dsClearBottom = dsHudClear.value,
