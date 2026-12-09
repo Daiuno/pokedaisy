@@ -126,6 +126,10 @@ class N3dsSession(
             val result = N3dsNative.run(rom.absolutePath, ONE_SURFACE_LAYOUT, !oneSurface)
             running = false
             Log.i(TAG, "game ended: $result")
+            if (result == N3dsNative.STATUS_DEVICE_LOST) {
+                Log.w("pokedaisy/diag", "3ds: the GPU driver lost the device, the game stopped")
+                com.pokedaisy.app.CrashReports.nonFatal("3DS: GPU device lost")
+            }
             ui.post { onEnded(result) }
         }, "pokedaisy-n3ds").also { it.start() }
         pump.start()

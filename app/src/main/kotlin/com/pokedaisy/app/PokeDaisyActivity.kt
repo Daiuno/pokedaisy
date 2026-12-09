@@ -4678,7 +4678,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             this, romFile, header.titleId, input,
             // SPOILERS counts what the companion read as seen (the shared sampler does it for the other games).
             onSnapshot = { telemetry.publish(it); n3dsSpoilers?.let { g -> com.pokedaisy.app.companion.Spoilers.onSample(g, it) }; n3dsShinyAlert(it) },
-            onEnded = { status -> if (status != 0 && n3ds != null) { startCover.hide(); showHud(com.pokedaisy.app.companion.i18n.tr("The 3DS game stopped.")) } },
+            onEnded = { status ->
+                if (status != 0 && n3ds != null) {
+                    startCover.hide()
+                    val lost = status == com.pokedaisy.app.n3ds.N3dsNative.STATUS_DEVICE_LOST
+                    showHud(com.pokedaisy.app.companion.i18n.tr(
+                        if (lost) "The graphics driver stopped the 3DS game. Open it again to go on." else "The 3DS game stopped."),
+                        if (lost) 6000L else 1800L)
+                }
+            },
             // The touch screen's surface is laid out where DS LAYOUT places it or on the second display; elsewhere
             // (upright phones, for now) Azahar draws both screens on the one surface.
             wantsTouchSurface = { dsStageOn || n3dsTouchOnSecond },

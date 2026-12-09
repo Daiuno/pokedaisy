@@ -43,6 +43,12 @@
 #include "video_core/gpu.h"
 #include "video_core/renderer_base.h"
 
+// From video_core/renderer_vulkan/vk_common.h (our Azahar patch), declared here: this target doesn't see Vulkan's headers.
+namespace Vulkan {
+bool DeviceLost() noexcept;
+void ClearDeviceLost() noexcept;
+} // namespace Vulkan
+
 #define PKLOG(...) __android_log_print(ANDROID_LOG_INFO, "pokedaisy/n3ds", __VA_ARGS__)
 
 namespace {
@@ -327,7 +333,8 @@ void runRequests(Core::System& system) {
 
 bool request(bool save, const std::string& path) {
     std::unique_lock lock(requestMutex);
-    if (!Core::System::GetInstance().IsPoweredOn()) return false;
+    // A lost GPU: a state would hold whatever the dead device left in the cache's surfaces, not the game.
+    if (!Core::System::GetInstance().IsPoweredOn() || Vulkan::DeviceLost()) return false;
     (save ? saveStateRequest : loadStateRequest) = path;
     requestPending = true;
     pauseCv.notify_all(); // a paused game still serves requests
@@ -405,7 +412,9 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setSurface(JNIEnv*
     }
 }
 
-// Boots path and runs it on this thread until stop(); returns Core::System::ResultStatus (0 = stopped normally).
+// Boots path and runs it on this thread until stop(); returns Core::System::ResultStatus (0 = stopped normally), or
+// RESULT_DEVICE_LOST when the GPU driver gave up on the device (the app says so and writes no resume state).
+constexpr jint RESULT_DEVICE_LOST = 100;
 JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, jclass, jstring jpath,
                                                                  jint oneSurfaceLayout, jboolean useSecond) {
     std::scoped_lock runLock(runMutex);
@@ -413,6 +422,7 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
     auto& system = Core::System::GetInstance();
     stopRun = false;
     paused = false;
+    Vulkan::ClearDeviceLost(); // a new device for this game
     // The surface lock is held through the boot (as Azahar's own front end does): a surface released meanwhile (the
     // screen waking, a lock screen closing) would leave Vulkan making its swapchain from a window that's gone. Vulkan
     // can't make one from no window either: wait for the main one, up to a few seconds.
@@ -460,6 +470,11 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
     jint result = 0;
     auto lastPerf = std::chrono::steady_clock::now();
     while (!stopRun) {
+        if (Vulkan::DeviceLost()) {
+            PKLOG("the GPU driver lost the device: the game stops");
+            result = RESULT_DEVICE_LOST;
+            break;
+        }
         runRequests(system);
         runReads(system);
         if (paused) {
@@ -471,7 +486,17 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
             });
             continue;
         }
-        const auto r = system.RunLoop();
+        Core::System::ResultStatus r;
+        try {
+            r = system.RunLoop();
+        } catch (const std::exception& e) {
+            // A Vulkan call the device-lost checks don't cover throws out of the frame (vk::DeviceLostError): end the
+            // game like a lost device rather than taking the app down. Anything else is still a crash.
+            if (!Vulkan::DeviceLost()) throw;
+            PKLOG("run loop threw after the device was lost: %s", e.what());
+            result = RESULT_DEVICE_LOST;
+            break;
+        }
         // The speed line every 5 s (logcat pokedaisy/n3ds): what to read first when a game runs slow.
         if (const auto now = std::chrono::steady_clock::now(); now - lastPerf > std::chrono::seconds(5)) {
             lastPerf = now;

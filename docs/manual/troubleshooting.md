@@ -49,6 +49,12 @@ On a Chromebook with an Intel or AMD processor, every DS game stayed on a white 
 
 If PokeDaisy says `INCOMPLETE DS ROM` when you start it, the file is smaller than the game it holds: part of the game was cut off when it was copied or patched, and the game stops on a black screen once it needs that part. Get a complete copy of your game. A trimmed copy, cut to the end of the game's own data, plays fine and doesn't get this warning.
 
+## A 3DS game stops and says the graphics driver stopped it
+
+Sometimes your device's graphics driver gives up partway through a 3DS game. Before version 1.7.1 the whole app closed when that happened. Now the game stops and PokeDaisy says so, and you can open the game again from the library.
+
+Anything you saved inside the game is kept. Progress since your last in-game save or save state isn't, because the game's picture at that moment can't be trusted, so no resume state is made then. If it happens often in one place, try a lower `3DS RESOLUTION` (see [3DS games](3ds-games.md)).
+
 ## My saves didn't carry over after updating from an old version
 
 Early versions of PokeDaisy had a different app id (the name Android knows an app by). It changed twice, from `com.pokedaisey.PokeDaiseyApp` to `com.pokedaisey.app` and then to `com.pokedaisy.app`, when the "Daisey" misspelling was fixed. To Android each of those is a different app, so a version with a new id starts empty, and your old games, saves, states and settings stay where the old one left them.

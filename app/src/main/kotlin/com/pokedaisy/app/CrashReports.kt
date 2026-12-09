@@ -149,6 +149,13 @@ object CrashReports {
         runCatching { FirebaseCrashlytics.getInstance().log(text) }
     }
 
+    /** A problem the app got through without crashing that we still want to count (a 3DS game's GPU device lost):
+     * a non-fatal report with [message], when crash reports are on. */
+    fun nonFatal(message: String) {
+        if (!available) return
+        runCatching { FirebaseCrashlytics.getInstance().recordException(IllegalStateException(message)) }
+    }
+
     /** [gameStarted]'s launchedFrom for a game opened from the library (the list, the grid, RECENTLY PLAYED, the launcher). */
     const val LAUNCHED_FROM_LIBRARY = "library"
 

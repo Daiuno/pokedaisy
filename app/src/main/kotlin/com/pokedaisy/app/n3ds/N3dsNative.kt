@@ -62,6 +62,10 @@ object N3dsNative {
 
     const val STATUS_ENCRYPTED = 8
 
+    /** [run]'s answer when the GPU driver lost the device mid-game (VK_ERROR_DEVICE_LOST): the game ended without a
+     * resume state, the app still running (Azahar aborted the process there before 1.7.1-beta.3). */
+    const val STATUS_DEVICE_LOST = 100
+
     /** The 3DS buttons' bits for [setButtons] (Azahar's Settings::NativeButton). */
     object Button {
         const val A = 1 shl 0
