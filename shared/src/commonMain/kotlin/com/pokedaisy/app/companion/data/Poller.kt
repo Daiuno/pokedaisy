@@ -46,7 +46,11 @@ class TelemetrySampler {
 
     /** [c] with its hack's own shiny check when the ROM's hash is a verified hack's (ShinyOdds.HACK_SHINY_BELOW). */
     private fun shinyMarked(c: NativeConfig): NativeConfig =
-        ShinyOdds.HACK_SHINY_BELOW[romSha1]?.takeIf { c.shinyBelow == 0 }?.let { c.copy(shinyBelow = it) } ?: c
+        if (c === NATIVE_MODERN_EMERALD) c.copy(shinyBelow = modernEmeraldShinyBelow)
+        else ShinyOdds.HACK_SHINY_BELOW[romSha1]?.takeIf { c.shinyBelow == 0 }?.let { c.copy(shinyBelow = it) } ?: c
+
+    /** Modern Emerald's shiny check follows the save's SHINY CHANCE ([ModernEmerald.Settings.shinyBelow], read each sample). */
+    private var modernEmeraldShinyBelow = 8
 
     // English Unbound reads through a fallback config (nativeCfg stays null): that one marked too.
     private val unboundCfg: NativeConfig get() = shinyMarked(NATIVE_UNBOUND_WITH_DEX)
@@ -565,7 +569,14 @@ class TelemetrySampler {
             emeraldHack = when {
                 kind.usesMappedExpansion -> mappedText
                 base === NATIVE_MODERN_EMERALD -> ModernEmerald.text(
-                    runCatching { ModernEmerald.read(reader, base) }.getOrDefault(ModernEmerald.Settings()).also { ModernEmerald.current = it },
+                    runCatching { ModernEmerald.read(reader, base) }.getOrDefault(ModernEmerald.Settings()).also {
+                        ModernEmerald.current = it
+                        // Its shiny marks and SHINY ODDS at the save's SHINY CHANCE: the config marked again when it moves.
+                        if (it.shinyBelow != modernEmeraldShinyBelow) {
+                            modernEmeraldShinyBelow = it.shinyBelow
+                            if (unmarkedCfg === NATIVE_MODERN_EMERALD) nativeCfg = unmarkedCfg
+                        }
+                    },
                 )
                 else -> emeraldHackFor(base)
             }

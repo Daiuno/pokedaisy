@@ -126,7 +126,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
-| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ⁸⁵ | ✅ ¹⁰¹ | ✅ ⁹⁷ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | — | — | — | ✅ | — |
+| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ⁸⁵ | ✅ ¹⁰¹ | ✅ ⁹⁷ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ¹⁰¹ | — | — | ✅ | — |
 | Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
 | Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
 | Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
@@ -1812,3 +1812,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     removing it; `ReusableTms.findFlagGated` finds that shape (gcc's: the HM bound, FlagGet, `cmp r0, #1; bne`, the
     RemoveBagItem call) and turns the `bne` into a `b`. Headless with the flag set: TM09 used up without the patch, kept
     at x1 with it after teaching the move.
+    SHINY ODDS / SHINY ALERT and the shiny marks: its shiny check follows the save's SHINY CHANCE (SaveBlock1 + 0x3DA4,
+    bits 4-7: shiny below 8 << chance, 1 in 8192 to 1 in 512), read each sample (`ModernEmerald.Settings.shinyBelow`, the
+    Poller marking its config again when it moves). scripts/verify_shiny.py with probes on the Modern-preset save, at
+    chance 0 and 2: the foe made shiny drawn shiny both times, and the game drew the probes shiny below 8 and below 32.

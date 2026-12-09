@@ -23,6 +23,8 @@ object ModernEmerald {
 
     /** SaveBlock1 + this: tx_Random_Chaos bit 0, tx_Random_Type bit 5, tx_Random_TypeEffectiveness bit 6. */
     const val RANDOM_OFF = 0x3D9D
+    /** SaveBlock1 + this: tx_Features_ShinyChance in bits 4-7 (0 = 1 in 8192 ... 4 = 1 in 512). */
+    const val SHINY_OFF = 0x3DA4
     /** SaveBlock1 + this: tx_Mode_Modern_Types bit 5, tx_Mode_Fairy_Types bit 6, tx_Mode_New_Stats bit 7. */
     const val TYPES_OFF = 0x3DA5
     /** SaveBlock1 + this: tx_Mode_Modern_Moves bit 1 (gLevelUpLearnsets, else gLevelUpLearnsets_Original). */
@@ -51,7 +53,13 @@ object ModernEmerald {
         val newStats: Boolean = false,
         /** MODERN MOVES: gLevelUpLearnsets; off, gLevelUpLearnsets_Original. */
         val modernMoves: Boolean = false,
-    )
+        /** SHINY CHANCE: 0 = 1 in 8192, then 4096, 2048, 1024, 512. */
+        val shinyChance: Int = 0,
+    ) {
+        /** The game's own shiny check, shiny below this shiny value (pokemon.c's IsShinyOtIdPersonality: SHINY_ODDS 8,
+         * then 16 / 32 / 64 / 128 by [shinyChance]; the menu offers no other value). */
+        val shinyBelow: Int get() = if (shinyChance in 1..4) 8 shl shinyChance else 8
+    }
 
     /** The running save's settings, or the defaults (the Classic preset) when its save blocks can't be read. */
     fun read(c: MemoryReader, cfg: NativeConfig): Settings {
@@ -62,6 +70,7 @@ object ModernEmerald {
         val types = c.readCoreMemory(sb1 + TYPES_OFF, 1)[0].toInt()
         val chart = c.readCoreMemory(sb1 + CHART_OFF, 1)[0].toInt()
         val moves = c.readCoreMemory(sb1 + MOVES_OFF, 1)[0].toInt()
+        val shiny = c.readCoreMemory(sb1 + SHINY_OFF, 1)[0].toInt()
         val randomChart = random and 0x40 != 0
         val id = c.readCoreMemory(sb2 + TRAINER_ID_OFF, 4)
         return Settings(
@@ -75,6 +84,7 @@ object ModernEmerald {
             typePermutation = if (randomChart) c.readCoreMemory(TYPE_PERMUTATION, TYPE_COUNT).map { it.toInt() and 0xFF } else emptyList(),
             newStats = types and 0x80 != 0,
             modernMoves = moves and 0x02 != 0,
+            shinyChance = (shiny shr 4) and 0x0F,
         )
     }
 
