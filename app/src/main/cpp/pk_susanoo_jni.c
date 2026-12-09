@@ -17,6 +17,7 @@
 #include "pk_pc_fit.h"
 #include "pk_susanoo.h"
 #include "pk_susanoo_pace.h"
+#include "pk_susanoo_state_file.h"
 
 #define TAG "pokedaisy/susanoo"
 
@@ -218,6 +219,60 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_dataDirStatus(JNIEnv *
     (void) env;
     (void) cls;
     return (jint) susanoo_data_dir_status();
+}
+
+/*
+ * Save states, the app's side: the blob never crosses into Java. The size is the capability probe; a save writes the core's blob
+ * straight into its file (the wrapper of pk_susanoo_state_file.h, atomically), and a load reads it into native memory, bounded by
+ * the core's current size, and hands it back at its own length. All three are called on the GL thread (the core's), between
+ * frames; pk_susanoo.c refuses anything else.
+ */
+
+/** The open game's state size (the core's retro_serialize_size), or 0 when there are no states here. GL thread. */
+JNIEXPORT jlong JNICALL Java_com_pokedaisy_app_SusanooCore_stateSize(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    return (jlong) susanoo_state_size();
+}
+
+/**
+ * Takes the game's state and writes it to [path]; false when the core has no states, refuses, or the file can't be written. An
+ * existing state at [path] is only replaced by a complete one. GL thread, between frames.
+ */
+JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_stateSave(JNIEnv *env, jclass cls, jstring jpath) {
+    (void) cls;
+    size_t size = susanoo_state_size();
+    if (size == 0) return JNI_FALSE;
+    void *blob = malloc(size);
+    if (!blob) {
+        __android_log_print(ANDROID_LOG_WARN, TAG, "state save: no memory for %zu bytes", size);
+        return JNI_FALSE;
+    }
+    size_t len = 0;
+    bool ok = susanoo_state_save(blob, size, &len);
+    const char *path = ok ? (*env)->GetStringUTFChars(env, jpath, NULL) : NULL;
+    ok = ok && path && susanoo_state_file_write(path, blob, len);
+    if (path) (*env)->ReleaseStringUTFChars(env, jpath, path);
+    free(blob);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+/** Loads the state at [path] into the running game; false when the file is damaged, too long for this game or refused. GL thread. */
+JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_stateLoad(JNIEnv *env, jclass cls, jstring jpath) {
+    (void) cls;
+    size_t cap = susanoo_state_size();
+    if (cap == 0) return JNI_FALSE;
+    void *blob = malloc(cap);
+    if (!blob) {
+        __android_log_print(ANDROID_LOG_WARN, TAG, "state load: no memory for %zu bytes", cap);
+        return JNI_FALSE;
+    }
+    size_t len = 0;
+    const char *path = (*env)->GetStringUTFChars(env, jpath, NULL);
+    bool ok = path && susanoo_state_file_read(path, blob, cap, &len) && susanoo_state_load(blob, len);
+    if (path) (*env)->ReleaseStringUTFChars(env, jpath, path);
+    free(blob);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 /** The preload hand-over's status of the last open (SUSANOO_PRELOAD_*). */

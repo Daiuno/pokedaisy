@@ -483,12 +483,15 @@ bool susanoo_state_load(const void *buf, size_t len) {
     if (!stateGuard("load")) return false;
     size_t size = susanoo_state_size();
     if (size == 0) return false;
-    if (len != size) { // the blob is opaque: only the core's own size is a state it can take
+    // The blob is opaque and its length is the core's own: libretro lets retro_serialize_size change during a run (a game's heap
+    // grows, or shrinks back), so a state made while the size was larger is still offered, at ITS length, to a core whose size is
+    // now that much or more. Never the other way round: more bytes than the core says it can take now is a refusal, not a trim.
+    if (len > size) {
         say(1, "state load: %zu bytes for a %zu-byte state: refused", len, size);
         return false;
     }
     pthread_rwlock_wrlock(&companionLock);
-    bool ok = core.unser && core.unser(buf, size);
+    bool ok = core.unser && core.unser(buf, len);
     pthread_rwlock_unlock(&companionLock);
     if (!ok) say(1, "state load: the core didn't take the state");
     return ok;

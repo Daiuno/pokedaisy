@@ -110,9 +110,10 @@ size_t susanoo_serialize_size(void);
 bool susanoo_state_save(void *buf, size_t cap, size_t *outLen);
 
 /**
- * The state in [buf] back into the game: [len] must be exactly the open game's state size (the blob is opaque, so a blob of
- * another length is not a state this core can take). False on a refusal or when the core doesn't take it. The core's thread,
- * between frames.
+ * The state in [buf] back into the game, at its own [len] (the length susanoo_state_save returned): the blob is opaque, so the
+ * core gets exactly the bytes it wrote. A core's size may change during a run (retro_serialize_size is not promised constant),
+ * so [len] at most the current size is accepted; more than the core says it can take now is refused, never trimmed. False on a
+ * refusal or when the core doesn't take it. The core's thread, between frames.
  */
 bool susanoo_state_load(const void *buf, size_t len);
 

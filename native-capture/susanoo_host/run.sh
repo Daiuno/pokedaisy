@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Tests the Susanoo libretro host (app/src/main/cpp/pk_susanoo.c) on this machine against fake cores (fake_core.c):
-# every scenario in its own process, as the app runs them. Needs a C compiler and libretro.h:
+# Tests the Susanoo libretro host (app/src/main/cpp/pk_susanoo.c and pk_susanoo_state_file.c) on this machine against fake
+# cores (fake_core.c): every scenario in its own process, as the app runs them. Needs a C compiler, libretro.h and zlib:
 #
 #   LIBRETRO_INCLUDE=<dir holding libretro.h> native-capture/susanoo_host/run.sh
+#   (ZLIB_INCLUDE / ZLIB_LIB point at zlib's headers and library when they aren't found otherwise)
 #
-# (default: third_party/mgba/src/platform/libretro, the submodule's copy, as the app builds with). Builds go to a
+# LIBRETRO_INCLUDE defaults to third_party/mgba/src/platform/libretro (the submodule's copy, as the app builds with); zlib is
+# taken from pkg-config, else from this machine's Nix store (a *-zlib-*-dev output and the library beside it). Builds go to a
 # temporary directory; nothing is written into the repo.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -12,9 +14,35 @@ root="$(cd "$here/../.." && pwd)"
 inc="${LIBRETRO_INCLUDE:-$root/third_party/mgba/src/platform/libretro}"
 [ -f "$inc/libretro.h" ] || { echo "no libretro.h in $inc (set LIBRETRO_INCLUDE)" >&2; exit 2; }
 cc="${CC:-cc}"
+# zlib, for the state file's wrapper: the caller's paths, else pkg-config, else the newest Nix store zlib with headers.
+zlib_inc="${ZLIB_INCLUDE:-}"
+zlib_lib="${ZLIB_LIB:-}"
+if [ -z "$zlib_inc" ] && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists zlib 2>/dev/null; then
+    zlib_inc="$(pkg-config --variable=includedir zlib)"
+    zlib_lib="$(pkg-config --variable=libdir zlib)"
+fi
+if [ -z "$zlib_inc" ] && command -v nix >/dev/null 2>&1; then
+    # the matching pair of outputs (headers live in -dev, the library in the package itself)
+    zdev="$(nix eval --raw 'nixpkgs#zlib.dev' --option builders '' 2>/dev/null || true)"
+    zpkg="$(nix eval --raw 'nixpkgs#zlib' --option builders '' 2>/dev/null || true)"
+    if [ -n "$zdev" ] && [ -f "$zdev/include/zlib.h" ]; then zlib_inc="$zdev/include"; fi
+    if [ -n "$zpkg" ] && [ -e "$zpkg/lib/libz.so" ]; then zlib_lib="$zpkg/lib"; fi
+fi
+if [ -z "$zlib_inc" ]; then
+    dev="$(ls -d /nix/store/*-zlib-*-dev 2>/dev/null | sort -V | tail -1 || true)"
+    if [ -n "$dev" ]; then
+        zlib_inc="$dev/include"
+        ver="$(basename "$dev" | sed -E 's/^[a-z0-9]+-zlib-([^-]+)-dev$/\1/')"
+        for lib in /nix/store/*-zlib-"$ver" /nix/store/*-zlib-"${ver%%.*}" /nix/store/*-zlib-*; do
+            if [ -f "$lib/lib/libz.so" ] || [ -f "$lib/lib/libz.a" ]; then zlib_lib="$lib/lib"; break; fi
+        done
+    fi
+fi
+[ -f "${zlib_inc:-/nonexistent}/zlib.h" ] || { echo "no zlib.h (set ZLIB_INCLUDE/ZLIB_LIB)" >&2; exit 2; }
 work="$(mktemp -d "${TMPDIR:-/tmp}/susanoo-host.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-cflags=(-std=gnu11 -O1 -Wall -Wextra -Werror -I"$inc" -I"$root/app/src/main/cpp")
+cflags=(-std=gnu11 -O1 -Wall -Wextra -Werror -I"$inc" -I"$root/app/src/main/cpp" -I"$zlib_inc")
+ldflags=(-L"$zlib_lib" -lz)
 
 build_core() { # name, extra flags...
     local name="$1"; shift
@@ -36,8 +64,10 @@ build_core requests -DFAKE_REQUESTS
 build_core states -DFAKE_STATES
 build_core states_fail -DFAKE_STATES -DFAKE_SERIALIZE_FAIL
 build_core states_over -DFAKE_STATES -DFAKE_STATES_SIZE=600000000
+build_core states_changing -DFAKE_STATES -DFAKE_STATES_SETTABLE
 build_core requests_notnow -DFAKE_REQUESTS -DFAKE_REQUEST_CODE=-1
-"$cc" "${cflags[@]}" -o "$work/test_host" "$here/test_host.c" "$root/app/src/main/cpp/pk_susanoo.c" -ldl
+"$cc" "${cflags[@]}" -o "$work/test_host" "$here/test_host.c" "$root/app/src/main/cpp/pk_susanoo.c" \
+    "$root/app/src/main/cpp/pk_susanoo_state_file.c" "${ldflags[@]}" -ldl
 
 # A game folder with its Game.ini, a system and a save folder, all in the temp dir.
 game="$work/games/Pokemon Test"; sys="$work/system"; sav="$work/saves/Test"
@@ -118,9 +148,15 @@ run requests_absent good
 run state_ok states
 run state_refusals states
 run state_wrong_thread states
+run state_size_changes states_changing
 run state_zero good            # a core without states
 run state_over states_over     # a core asking for more than the host's ceiling
 run state_serialize_fail states_fail
+
+# The state file's wrapper (no core): opaque bytes round trip, damage refused, a failed save keeps the old state.
+run state_file good
+run state_file_damage good
+run state_file_keeps_old good
 
 # The pure pacing and zoom maths (no core).
 run pace_and_zoom good

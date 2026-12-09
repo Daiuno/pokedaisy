@@ -19,6 +19,21 @@ object SusanooCore {
      */
     @JvmStatic external fun open(core: String, game: String, system: String, save: String, preload: String?, dataDir: String?): Boolean
 
+    /**
+     * The open game's save state size (the core's `retro_serialize_size`), or 0 when there are no states here (no game, a core
+     * without states, a size over the host's ceiling). The capability probe; GL thread, between frames.
+     */
+    @JvmStatic external fun stateSize(): Long
+
+    /**
+     * Takes the game's state into the file at [path] (the blob is written natively, compressed and atomically: an existing state
+     * is replaced only by a complete one). False when there are no states, the core refuses or the write fails. GL thread.
+     */
+    @JvmStatic external fun stateSave(path: String): Boolean
+
+    /** Loads the state at [path] into the running game; false when it's damaged, shorter than its own length or too long. GL thread. */
+    @JvmStatic external fun stateLoad(path: String): Boolean
+
     /** The preload hand-over's status of the last [open] (SUSANOO_PRELOAD_*). */
     @JvmStatic external fun preloadStatus(): Int
 

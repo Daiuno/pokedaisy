@@ -171,7 +171,22 @@ void retro_get_system_av_info(struct retro_system_av_info *info) {
 #define FAKE_STATES_SIZE 64
 #endif
 #define FAKE_STATE_MAGIC "FAKESTAT"
-static size_t fakeStateSize(void) { return (size_t) FAKE_STATES_SIZE; }
+#ifdef FAKE_STATES_SETTABLE
+static size_t fakeStateSizeNow;
+#endif
+static size_t fakeStateSize(void) {
+#ifdef FAKE_STATES_SETTABLE
+    return fakeStateSizeNow; // what the test set (libretro lets a core's size change during a run)
+#else
+    return (size_t) FAKE_STATES_SIZE;
+#endif
+}
+#ifdef FAKE_STATES_SETTABLE
+/* state_size_changes: the test sets what the core reports, as a game's heap growing or shrinking would change it. */
+#include <stddef.h>
+static size_t fakeStateSizeNow = FAKE_STATES_SIZE;
+void fake_states_set_size(size_t n) { fakeStateSizeNow = n; }
+#endif
 size_t retro_serialize_size(void) {
     note("serialize_size");
     return fakeStateSize();
@@ -192,7 +207,14 @@ bool retro_serialize(void *data, size_t size) {
 }
 bool retro_unserialize(const void *data, size_t size) {
     note("unserialize");
-    if (!data || size != fakeStateSize() || memcmp(data, FAKE_STATE_MAGIC, 8) != 0) return false; // another blob: refused
+#ifdef FAKE_STATES_SETTABLE
+    // A blob of its own saved length is taken while the core's size is at least that (the state's, not the query's, is what
+    // counts: libretro hands unserialize the caller's length).
+    bool fits = size >= 16 && size <= fakeStateSize();
+#else
+    bool fits = size == fakeStateSize();
+#endif
+    if (!data || !fits || memcmp(data, FAKE_STATE_MAGIC, 8) != 0) return false; // another blob: refused
     unsigned f = 0;
     memcpy(&f, (const char *) data + 8, sizeof(f) <= size - 8 ? sizeof(f) : size - 8);
     frames = f;

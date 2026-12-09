@@ -65,7 +65,7 @@ endif()
 # Our JNI bridge (plus the Android-only DS files: DSperate, BananaDS loader, GLES).
 # ---------------------------------------------------------------------------
 add_library(pokedaisy SHARED pokedaisy_jni.c pokedaisy_ra.c pk_coop_lock_jni.c pk_link_jni.c pk_pc.c pk_susanoo.c
-    pk_susanoo_jni.c pk_zstd_jni.c nds/pk_nds_dsp.cpp nds/pk_nds_bnd_load.cpp)
+    pk_susanoo_state_file.c pk_susanoo_jni.c pk_zstd_jni.c nds/pk_nds_dsp.cpp nds/pk_nds_bnd_load.cpp)
 # 7z patch sets (pk_7z.c): the LZMA SDK's decoder from mGBA's tree (public domain; mGBA's own copy stays off,
 # pk_api.cmake's USE_LZMA). Native, because their 384 MB dictionary doesn't fit in an app's Java heap.
 set(PK_LZMA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/mgba/src/third-party/lzma")

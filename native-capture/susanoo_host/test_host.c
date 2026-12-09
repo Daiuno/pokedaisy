@@ -4,12 +4,15 @@
 //   test_host <scenario> <core.so> <game dir> <system dir> <save dir>
 //
 // Exit 0 when every check of the scenario holds; the failures are printed.
+#include <dlfcn.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "pk_susanoo.h"
+#include "pk_susanoo_state_file.h"
 #include "pk_susanoo_pace.h"
 #include "pk_pc_fit.h"
 
@@ -94,6 +97,102 @@ int main(int argc, char **argv) {
         CHECK(susanoo_running());
         CHECK(susanoo_run(0));
         susanoo_close();
+    } else if (!strcmp(scenario, "state_file")) {
+        // The state file's wrapper (pk_susanoo_state_file.c): opaque bytes in, the same bytes out, and its refusals.
+        char path[1024];
+        snprintf(path, sizeof path, "%s/ok.state", sys);
+        unsigned char blob[4096];
+        for (size_t i = 0; i < sizeof blob; i++) blob[i] = (unsigned char) (i * 31 + 7); // opaque: not text, not zeros
+        CHECK(susanoo_state_file_write(path, blob, sizeof blob));
+        unsigned char back[4096];
+        size_t len = 0;
+        CHECK(susanoo_state_file_read(path, back, sizeof back, &len));
+        CHECK(len == sizeof blob && memcmp(blob, back, len) == 0);
+        // an incompressible blob too (the wrapper must not assume it compresses)
+        unsigned char rnd[1024];
+        unsigned x = 12345;
+        for (int i = 0; i < 1024; i++) { x = x * 1103515245u + 12345u; rnd[i] = (unsigned char) (x >> 16); }
+        char rp[1024];
+        snprintf(rp, sizeof rp, "%s/rnd.state", sys);
+        CHECK(susanoo_state_file_write(rp, rnd, sizeof rnd));
+        CHECK(susanoo_state_file_read(rp, back, sizeof back, &len) && len == sizeof rnd && memcmp(rnd, back, len) == 0);
+        // a buffer smaller than the blob: refused, and nothing written into it
+        memset(back, 0xEE, sizeof back);
+        CHECK(!susanoo_state_file_read(path, back, sizeof blob - 1, &len));
+        CHECK(back[0] == 0xEE);
+        // an empty blob and a path that can't be written: false
+        char empty[1024];
+        snprintf(empty, sizeof empty, "%s/empty.state", sys);
+        CHECK(!susanoo_state_file_write(empty, blob, 0));
+        CHECK(!susanoo_state_file_read(empty, back, sizeof back, &len));
+        char nodir[1024];
+        snprintf(nodir, sizeof nodir, "%s/no/such/dir/x.state", sys);
+        CHECK(!susanoo_state_file_write(nodir, blob, 16));
+    } else if (!strcmp(scenario, "state_file_damage")) {
+        // Only a whole state file is read: a wrong magic or version, a truncated stream, bytes after it, a corrupt stream and a
+        // length over the buffer are all refused. The test damages the bytes itself.
+        char path[1024];
+        snprintf(path, sizeof path, "%s/a.state", sav);
+        unsigned char blob[512];
+        for (size_t i = 0; i < sizeof blob; i++) blob[i] = (unsigned char) (i * 7 + 1);
+        CHECK(susanoo_state_file_write(path, blob, sizeof blob));
+        FILE *f = fopen(path, "rb");
+        CHECK(f != NULL);
+        unsigned char file[8192];
+        size_t n = f ? fread(file, 1, sizeof file, f) : 0;
+        if (f) fclose(f);
+        CHECK(n > 32 && n < sizeof file);
+        unsigned char back[512];
+        size_t len = 0;
+#define REWRITE(mutate) do { \
+            unsigned char dmg[8192]; memcpy(dmg, file, n); mutate; \
+            char tp[1100]; snprintf(tp, sizeof tp, "%s.dmg", path); FILE *g = fopen(tp, "wb"); \
+            bool okw = g && fwrite(dmg, 1, n, g) == n; if (g) fclose(g); \
+            CHECK(okw && !susanoo_state_file_read(tp, back, sizeof back, &len)); unlink(tp); } while (0)
+        REWRITE(dmg[0] = 'X');       // a wrong magic
+        REWRITE(dmg[8] = 9);         // a version this host doesn't read
+        REWRITE(dmg[16] = 0xFF);     // a length nothing matches (over the buffer)
+        REWRITE(dmg[n - 1] ^= 0xFF); // a corrupt stream (its adler32 no longer fits)
+#undef REWRITE
+        // a truncated file: every prefix that cuts the stream is refused
+        for (size_t cut = 24; cut < n; cut += (n - 24) / 5 + 1) {
+            char tp[1100];
+            snprintf(tp, sizeof tp, "%s.cut", path);
+            FILE *g = fopen(tp, "wb");
+            bool okw = g && fwrite(file, 1, cut, g) == cut;
+            if (g) fclose(g);
+            CHECK(okw && !susanoo_state_file_read(tp, back, sizeof back, &len));
+            unlink(tp);
+        }
+        // bytes after the stream (a damaged file, not a bigger blob)
+        {
+            char tp[1100];
+            snprintf(tp, sizeof tp, "%s.trail", path);
+            FILE *g = fopen(tp, "wb");
+            bool okw = g && fwrite(file, 1, n, g) == n && fwrite("JUNK", 1, 4, g) == 4;
+            if (g) fclose(g);
+            CHECK(okw && !susanoo_state_file_read(tp, back, sizeof back, &len));
+            unlink(tp);
+        }
+        // and the good file still reads
+        CHECK(susanoo_state_file_read(path, back, sizeof back, &len) && len == sizeof blob && memcmp(blob, back, len) == 0);
+    } else if (!strcmp(scenario, "state_file_keeps_old")) {
+        // A failed save never replaces or removes the state that is there: the write goes to a temporary and is renamed in.
+        char path[1024];
+        snprintf(path, sizeof path, "%s/keep.state", sav);
+        unsigned char old[256];
+        memset(old, 0x11, sizeof old);
+        CHECK(susanoo_state_file_write(path, old, sizeof old));
+        unsigned char back[256];
+        size_t len = 0;
+        CHECK(susanoo_state_file_read(path, back, sizeof back, &len) && back[0] == 0x11);
+        // a write that can't publish (a path under a file, so its temporary can't be made) leaves the old file alone
+        char blocked[1024];
+        snprintf(blocked, sizeof blocked, "%s/keep.state/x.state", sav);
+        unsigned char next[256];
+        memset(next, 0x22, sizeof next);
+        CHECK(!susanoo_state_file_write(blocked, next, sizeof next));
+        CHECK(susanoo_state_file_read(path, back, sizeof back, &len) && back[0] == 0x11);
     } else if (!strcmp(scenario, "state_ok")) {
         // A core with states: the blob comes back opaque, and a load puts the game where the save was (the fake's frame counter).
         CHECK(susanoo_state_size() == 0); // no game yet
@@ -142,6 +241,26 @@ int main(int argc, char **argv) {
         CHECK(susanoo_state_load(blob, size));
         CHECK(susanoo_running());
         CHECK(susanoo_run(0)); // the game goes on after every refusal
+        susanoo_close();
+    } else if (!strcmp(scenario, "state_size_changes")) {
+        // libretro doesn't promise a constant retro_serialize_size: a state saved while the core asked for more is still offered
+        // at ITS length while the core asks for that much or more, and refused (not trimmed) when the core asks for less.
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        void *lib = dlopen(core, RTLD_NOW | RTLD_LOCAL); // the fake's own size hook, not a libretro entry point
+        void (*setSize)(size_t) = lib ? (void (*)(size_t)) dlsym(lib, "fake_states_set_size") : NULL;
+        CHECK(setSize != NULL);
+        for (int i = 0; i < 3; i++) CHECK(susanoo_run(0));
+        CHECK(susanoo_state_size() == 64);
+        uint8_t blob[64];
+        size_t len = 0;
+        CHECK(susanoo_state_save(blob, sizeof blob, &len) && len == 64);
+        if (setSize) setSize(128);
+        CHECK(susanoo_state_size() == 128); // the query grew
+        CHECK(susanoo_state_load(blob, len)); // the older state, at its own length
+        if (setSize) setSize(32);
+        CHECK(susanoo_state_size() == 32); // the query shrank under the state
+        CHECK(!susanoo_state_load(blob, len)); // refused, never trimmed
+        if (lib) dlclose(lib);
         susanoo_close();
     } else if (!strcmp(scenario, "state_wrong_thread")) {
         // The state calls belong to the core's thread: another one is refused while the game keeps running.
