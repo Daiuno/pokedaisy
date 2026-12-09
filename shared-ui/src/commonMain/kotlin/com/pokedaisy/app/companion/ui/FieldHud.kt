@@ -561,6 +561,9 @@ fun FieldHud(
     itemUse: ItemUse? = null,
     fly: FlyAction? = null,
     onOpenCompanion: (() -> Unit)? = null,
+    /** WILD: a seen Pokémon's icon tapped opens its DEX entry on the companion (its dex number); true = the companion now
+     * covers the game (one screen), so the panel closes. Null = the icons don't open anything. */
+    onOpenDex: ((Int) -> Boolean)? = null,
     /** A DS game whose touch screen floats in (DS LAYOUT): TOUCH opens it by hand ([DsTouchWindow]); null = no button. */
     onTouchScreen: (() -> Unit)? = null,
     /** A DS game's touch screen is in the screen's bottom right corner (DS LAYOUT's LARGE + SMALL, PICTURE IN PICTURE): the
@@ -742,7 +745,7 @@ fun FieldHud(
             when (panel) {
                 FieldHudPanel.MAP -> HudMapPanel(snapshot, m, fly, close)
                 FieldHudPanel.BAG -> HudBagPanel(snapshot, m, itemUse, dock, top, inset, bagPocket, close)
-                FieldHudPanel.WILD -> HudWildPanel(snapshot, wildHere.orEmpty(), m, dock, top, inset, wildKept, { wildKept = !wildKept }) { wildKept = false; close() }
+                FieldHudPanel.WILD -> HudWildPanel(snapshot, wildHere.orEmpty(), m, dock, top, inset, wildKept, { wildKept = !wildKept }, onOpenDex) { wildKept = false; close() }
                 FieldHudPanel.SUMMARY -> HudSummaryPanel(snapshot, summary, { summary = it }, m, itemUse, close)
                 null -> Unit
             }
@@ -2161,7 +2164,8 @@ private fun HudBagPanel(
  * how often, a ball once caught.
  */
 @Composable
-private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaTextMetrics, dock: Boolean, top: Boolean, inset: PaddingValues, kept: Boolean, onKeep: () -> Unit, onClose: () -> Unit) {
+private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaTextMetrics, dock: Boolean, top: Boolean, inset: PaddingValues, kept: Boolean, onKeep: () -> Unit,
+    onOpenDex: ((Int) -> Boolean)?, onClose: () -> Unit) {
     val u = m.u
     val small = rememberGbaTextMetrics(0.75f)
     val icon = hudIconSize(m)
@@ -2191,9 +2195,16 @@ private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaText
                         val tap = if (w.seen) Modifier else Modifier.soundClickable {
                             if (w.species in revealed) revealed.remove(w.species) else revealed.add(w.species)
                         }
+                        // A shown one's icon opens its DEX entry (not a PC fan game's: its species aren't the dex's): a seen
+                        // one's, and with SPOILERS on SHOW one tapped open here too (the DEX shows unseen pages then; on
+                        // HIDE it opens nothing, as before). The rest of a tapped-open row hides it again.
+                        val national = if (onOpenDex != null && w.name == null && (w.seen || (shown && !com.pokedaisy.app.companion.Spoilers.hiding))) {
+                            snapshot.pokedex?.let { PokedexSource.nationalOf(it.tables, w.species) } ?: 0
+                        } else 0
+                        val toDex = if (national > 0) Modifier.soundClickable { if (onOpenDex!!(national)) onClose() } else Modifier
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().then(tap)) {
                             // An unseen Pokémon stays hidden until tapped, like GUIDE > HERE's.
-                            Box(Modifier.size(icon), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(icon).then(toDex), contentAlignment = Alignment.Center) {
                                 if (shown) { if (w.icon != null) HudSpecies(w.icon, icon) else if (LocalPokemonPictures.current != null) SpeciesPicture(w.species, null, icon, fit = true) else HudSpecies(spriteAsset("pokemon", w.species), icon) } else GbaText("?", c.muted, c.shadow, m)
                             }
                             Spacer(Modifier.width(u * 2))
