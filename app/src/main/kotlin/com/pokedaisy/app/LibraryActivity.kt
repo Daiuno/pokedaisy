@@ -1408,17 +1408,7 @@ class LibraryActivity : ComponentActivity() {
      * like the save-state screenshots. */
     @Composable
     private fun CoverThumb(rom: File, m: GbaTextMetrics, modifier: Modifier = Modifier) {
-        val key = "${rom.absolutePath}#$revision"
-        val hasCover = factsFor(rom).hasCover
-        // From the cache at once when it's been decoded before; else decoded off the UI thread (the placeholder meanwhile).
-        val bitmap by produceKeyedState(if (hasCover) coverBitmaps.get(key) else null, key, hasCover) {
-            if (value == null && hasCover) {
-                val file = coverFile(rom)
-                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull()
-                }?.also { coverBitmaps.put(key, it) }
-            }
-        }
+        val bitmap = rememberCover(rom)
         com.pokedaisy.app.companion.ui.LibraryCover(bitmap, factsFor(rom).category, m, modifier, randomized = factsFor(rom).randomized)
     }
 
@@ -1441,18 +1431,33 @@ class LibraryActivity : ComponentActivity() {
         menu = { rom, open, dismiss -> RomOptionsMenu(open, dismiss, rom, m, onRename = { renaming = rom }, onDelete = { deleting = rom }) },
     )
 
-    /** A game's cover, decoded off the UI thread once per revision ([CoverThumb]'s, without its box). */
+    /** The [revision] each game's newest decoded cover in [coverBitmaps] is keyed by (UI thread only). */
+    private val lastCoverKey = HashMap<String, String>()
+
+    /**
+     * A game's cover ([CoverThumb]'s, without its box): from [coverBitmaps] at once when it's been decoded before, else
+     * decoded off the UI thread once per [revision]. Meanwhile the game's last decoded cover stays up: every [bump] (a
+     * cover or cloud sync, the games being named, a long folder scan's saves) changes each key, and the cards showed
+     * their placeholder until their covers decoded again, the whole library flashing (PD-AVYWVF, 1.7.1-beta.2: "every
+     * 20 seconds or so ... hack with a red background").
+     */
     @Composable
     private fun rememberCover(rom: File): androidx.compose.ui.graphics.ImageBitmap? {
-        val key = "${rom.absolutePath}#$revision"
+        val path = rom.absolutePath
+        val key = "$path#$revision"
         val hasCover = factsFor(rom).hasCover
-        val bitmap by produceKeyedState(if (hasCover) coverBitmaps.get(key) else null, key, hasCover) {
-            if (value == null && hasCover) {
+        val shown = if (!hasCover) null else coverBitmaps.get(key) ?: lastCoverKey[path]?.let { coverBitmaps.get(it) }
+        val bitmap by produceKeyedState(shown, key, hasCover) {
+            if (hasCover && coverBitmaps.get(key) == null) {
                 val file = coverFile(rom)
-                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull()
-                }?.also { coverBitmaps.put(key, it) }
-            }
+                }?.let {
+                    coverBitmaps.put(key, it)
+                    lastCoverKey[path] = key
+                    value = it
+                }
+            } else if (hasCover) lastCoverKey[path] = key
         }
         return bitmap
     }
