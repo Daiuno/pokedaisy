@@ -764,6 +764,40 @@ private const val HUD_SCALE = 1.125f
  * minimap over its balls and buttons, with their margins. */
 private const val HUD_MIN_ROOM = 150
 
+/** Touch-controls constraints for [FieldHud] (in the HUD's coordinates): edge clearances, middle-column frame and button boxes. */
+data class HudTouchInsets(
+    val clearTop: Int = 0,
+    val clearBottom: Int = 0,
+    val frame: Rect? = null,
+    val avoid: List<Rect> = emptyList(),
+)
+
+/**
+ * Translates the touch controls' edge clearances, middle columns ([columns]) and [buttons] (all in the controls' own
+ * coordinates) into the HUD's coordinates when [touchBounds] overlaps [hudBounds] (both in the same coordinate space,
+ * e.g. stage or window px). When the controls live in a separate region — e.g. a foldable's bottom half in tabletop
+ * mode — they don't overlap the game's HUD, so the HUD keeps the whole game area (full corners with EXPAND and ZOOM).
+ */
+fun hudTouchInsets(
+    touchBounds: Rect,
+    hudBounds: Rect,
+    clearTop: Int,
+    clearBottom: Int,
+    columns: Pair<Float, Float>?,
+    buttons: List<Rect>,
+): HudTouchInsets {
+    val overlaps = touchBounds.width > 0f && touchBounds.height > 0f &&
+        hudBounds.width > 0f && hudBounds.height > 0f &&
+        touchBounds.left < hudBounds.right && touchBounds.right > hudBounds.left &&
+        touchBounds.top < hudBounds.bottom && touchBounds.bottom > hudBounds.top
+    if (!overlaps) return HudTouchInsets()
+    val dx = touchBounds.left - hudBounds.left
+    val dy = touchBounds.top - hudBounds.top
+    val frame = columns?.let { (l, r) -> Rect(l + dx, 0f, r + dx, Float.MAX_VALUE) }
+    val avoid = buttons.map { Rect(it.left + dx, it.top + dy, it.right + dx, it.bottom + dy) }
+    return HudTouchInsets(clearTop, clearBottom, frame, avoid)
+}
+
 /**
  * The room the HUD keeps clear at the top and bottom of the picture (px, past its own insets [inT] / [inB]) for touch
  * controls reaching [clearTop] / [clearBottom] down / up from the box's edges: both cut back by the same share where

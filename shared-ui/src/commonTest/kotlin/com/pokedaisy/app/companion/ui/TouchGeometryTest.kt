@@ -139,6 +139,53 @@ class TouchGeometryTest {
             hudCornerPlaces(items, box, emptyList(), gap = 4f))
     }
 
+    /** Touch controls in a separate half of the screen (foldable tabletop with controls below) must not constrain the HUD. */
+    @Test fun hudTouchInsetsIgnoresNonOverlappingControls() {
+        val hud = androidx.compose.ui.geometry.Rect(0f, 0f, 1024f, 493f)
+        val buttons = listOf(androidx.compose.ui.geometry.Rect(20f, 20f, 180f, 180f))
+        val cols = 187f to 837f
+
+        // Controls in the bottom half (touching or below the hinge): no clearance, no middle-column frame, no avoidance.
+        assertEquals(
+            HudTouchInsets(),
+            hudTouchInsets(androidx.compose.ui.geometry.Rect(0f, 493f, 1024f, 926f), hud, 60, 80, cols, buttons),
+        )
+        assertEquals(
+            HudTouchInsets(),
+            hudTouchInsets(androidx.compose.ui.geometry.Rect(0f, 500f, 1024f, 987f), hud, 60, 80, cols, buttons),
+        )
+        // Unlaid-out bounds: ignored.
+        assertEquals(
+            HudTouchInsets(),
+            hudTouchInsets(androidx.compose.ui.geometry.Rect(0f, 0f, 0f, 0f), hud, 60, 80, cols, buttons),
+        )
+        assertEquals(
+            HudTouchInsets(),
+            hudTouchInsets(androidx.compose.ui.geometry.Rect(0f, 0f, 1024f, 493f), androidx.compose.ui.geometry.Rect.Zero, 60, 80, cols, buttons),
+        )
+        // Overlapping (controls over the game, with a 48 px status bar above the HUD): translated into HUD coordinates.
+        val over = hudTouchInsets(
+            androidx.compose.ui.geometry.Rect(0f, 0f, 2460f, 1080f),
+            androidx.compose.ui.geometry.Rect(0f, 48f, 2460f, 1080f),
+            clearTop = 90, clearBottom = 110, columns = 420f to 2040f, buttons = buttons,
+        )
+        assertEquals(90, over.clearTop)
+        assertEquals(110, over.clearBottom)
+        assertEquals(androidx.compose.ui.geometry.Rect(420f, 0f, 2040f, Float.MAX_VALUE), over.frame)
+        assertEquals(listOf(androidx.compose.ui.geometry.Rect(20f, -28f, 180f, 132f)), over.avoid)
+
+        // Foldable tabletop frames from gameScreenFrames: BOTTOM SIDES leaves the wide top HUD unconstrained, ON GAME constrains it.
+        val below = gameScreenFrames(1024, 987, 682, 0, SidePanelState(),
+            PortraitPanelState(enabled = true, hinge = 493..500, controlsBelowHinge = true))
+        assertEquals(HudTouchInsets(), hudTouchInsets(below.controls, below.game, 60, 80, cols, buttons))
+        val onGame = gameScreenFrames(1024, 987, 682, 0, SidePanelState(),
+            PortraitPanelState(enabled = true, hinge = 493..500, controlsBelowHinge = false))
+        assertEquals(
+            HudTouchInsets(60, 80, androidx.compose.ui.geometry.Rect(187f, 0f, 837f, Float.MAX_VALUE), buttons),
+            hudTouchInsets(onGame.controls, onGame.game, 60, 80, cols, buttons),
+        )
+    }
+
     @Test fun positionMovesTheBlockUpright() {
         // UNDER GAME on a tall phone: a big gap at the screen's bottom.
         val stage = simulateTouchStage(1080f, 2400f, dp, underGame = true)
