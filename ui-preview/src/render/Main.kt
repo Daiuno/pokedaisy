@@ -1835,10 +1835,10 @@ fun fakeMedia(ctx: android.content.Context) {
  * cart label): drawn shapes with BOX ART on them, never a game's real art. The immersive views crop them to their
  * frames; a cover that isn't square once ran over its frame.
  */
-fun fakeCovers(ctx: android.content.Context) {
+fun fakeCovers(ctx: android.content.Context, frontSize: Pair<Int, Int> = 320 to 480) {
     val dir = File(com.pokedaisy.app.AppStorage.root(ctx), "covers").apply { mkdirs() }
     listOf(
-        Triple("Pokemon - Emerald Version (USA, Europe).gba", java.awt.Color(0x30, 0x90, 0x60), 320 to 480),
+        Triple("Pokemon - Emerald Version (USA, Europe).gba", java.awt.Color(0x30, 0x90, 0x60), frontSize),
         Triple("Pokemon Unbound (v2.1.1.1).gba", java.awt.Color(0x60, 0x40, 0xB0), 640 to 360),
         Triple("firered-hack.gba", java.awt.Color(0xD8, 0x50, 0x30), 400 to 400),
         Triple("1636 - Pokemon Radical Red.gba", java.awt.Color(0xB0, 0x20, 0x30), 300 to 500),
@@ -4630,6 +4630,10 @@ fun main(args: Array<String>) {
         },
         Shot("library-cartridges-phone", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity() }) { pickLibraryView("CARTRIDGES"); mainClock.advanceTimeBy(800) },
         // The same with covers of every shape and ScreenScraper's (stand-in) fanart behind the game in front.
+        Shot("library-carousel-art-square", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c, 480 to 480); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CAROUSEL"); mainClock.advanceTimeBy(800) },
+        Shot("library-spotlight-art-square", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c, 480 to 480); withScreenScraper { LibraryActivity() } }) { pickLibraryView("SPOTLIGHT"); mainClock.advanceTimeBy(800) },
+        Shot("library-cartridges-art-square", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c, 480 to 480); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CARTRIDGES"); mainClock.advanceTimeBy(800) },
+        Shot("library-grid-art", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("GRID"); mainClock.advanceTimeBy(800) },
         Shot("library-cartridges-art", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CARTRIDGES"); mainClock.advanceTimeBy(800) },
         Shot("library-carousel-art", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CAROUSEL"); mainClock.advanceTimeBy(800) },
         Shot("library-spotlight-art", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("SPOTLIGHT"); mainClock.advanceTimeBy(800) },

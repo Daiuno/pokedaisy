@@ -74,6 +74,24 @@ fun LookPictureImage(picture: LookPicture, modifier: Modifier = Modifier.fillMax
 /** [image] filling the area, cropped to its shape, centred, [scrim] of night over it. Clipped to the area: a Canvas
  * doesn't clip, and a cover that isn't square ran over its frame in the library's views (CAROUSEL, SPOTLIGHT, a
  * cartridge's label). */
+/**
+ * [image] whole, never cut: centred at the largest size that fits; where the area's shape differs from the picture's,
+ * the room beside it gets the same picture cropped and dimmed (a cover on a cartridge label or a square tile).
+ */
+fun DrawScope.drawWhole(image: ImageBitmap) {
+    val a = image.width.toFloat() / image.height
+    val area = size.width / size.height
+    if (kotlin.math.abs(a / area - 1f) < 0.03f) { drawCropped(image); return }
+    drawCropped(image, scrim = 0.55f)
+    val k = minOf(size.width / image.width, size.height / image.height)
+    val w = (image.width * k).roundToInt()
+    val h = (image.height * k).roundToInt()
+    drawImage(
+        image, dstOffset = IntOffset(((size.width - w) / 2f).roundToInt(), ((size.height - h) / 2f).roundToInt()),
+        dstSize = IntSize(w, h), filterQuality = FilterQuality.Medium,
+    )
+}
+
 fun DrawScope.drawCropped(image: ImageBitmap, scrim: Float = 0f) {
     val k = maxOf(size.width / image.width, size.height / image.height)
     val w = (image.width * k).roundToInt()

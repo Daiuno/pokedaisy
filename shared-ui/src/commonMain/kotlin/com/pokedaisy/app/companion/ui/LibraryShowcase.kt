@@ -39,6 +39,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.key
@@ -73,6 +75,7 @@ import com.pokedaisy.app.companion.LibraryLayout
 import com.pokedaisy.app.companion.data.RomCategory
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.drawCropped
+import com.pokedaisy.app.companion.ui.theme.drawWhole
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -253,7 +256,8 @@ private fun <T> CartridgeRack(
                                     .background(Color(0xFFE8E8EE)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (cover != null) Canvas(Modifier.fillMaxSize()) { drawCropped(cover) }
+                                // The whole cover, never cut to the label's shape.
+                                if (cover != null) Canvas(Modifier.fillMaxSize()) { drawWhole(cover) }
                                 else if (category != null) CategoryArt(category, Modifier.fillMaxSize(0.8f))
                             }
                             Canvas(Modifier.fillMaxSize()) {
@@ -399,14 +403,17 @@ private fun <T> CoverCarousel(
             Spacer(Modifier.weight(0.25f))
             LazyRow(
                 state = list, modifier = Modifier.fillMaxWidth().height(coverW * 1.08f),
-                contentPadding = PaddingValues(horizontal = (fullW - itemW) / 2),
+                // Each item is a whole cover wide (a narrower one cut a square cover's sides off), pulled over its
+                // neighbours so they're [itemW] apart.
+                contentPadding = PaddingValues(horizontal = (fullW - coverW) / 2),
+                horizontalArrangement = Arrangement.spacedBy(itemW - coverW),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 itemsIndexed(games, key = { _, g -> key(g) }) { i, g ->
                     var menu by remember { mutableStateOf(false) }
                     val cover = showcase.cover(g)
                     Box(
-                        Modifier.width(itemW).height(coverW)
+                        Modifier.size(coverW).zIndex(if (i == selected) 1f else 0f)
                             .graphicsLayer {
                                 // How far from the middle, in covers: turned and shrunk the further it is, like a flip-through.
                                 val info = list.layoutInfo
@@ -424,7 +431,7 @@ private fun <T> CoverCarousel(
                             .showcaseCard(i, i == selected, g, showcase, select, { menu = true }, nav),
                         contentAlignment = Alignment.Center,
                     ) {
-                        ShowcaseCover(cover, showcase.shape(g), Modifier.size(coverW), shadow = true)
+                        ShowcaseCover(cover, showcase.shape(g), Modifier.fillMaxSize(), shadow = true)
                         showcase.menu(g, menu) { menu = false }
                     }
                 }
@@ -512,18 +519,24 @@ private fun <T> Spotlight(
     }
 }
 
-/** A game's cover square, or its console's tile while it has none; a drop [shadow], a [ring] round the one in front. */
+/**
+ * A game's cover in a frame of its own shape, as big as fits [modifier]'s room (a square cover square, a box's taller):
+ * never cut. Its console's tile, square, while it has none. A drop [shadow], a [ring] round the one in front.
+ */
 @Composable
 private fun ShowcaseCover(cover: ImageBitmap?, shape: RomCategory?, modifier: Modifier, shadow: Boolean = false, ring: Boolean = false) {
-    Box(modifier.drawBehind {
-        if (shadow) drawRect(Color.Black.copy(alpha = 0.35f), Offset(size.width * 0.03f, size.height * 0.04f), size)
-    }.background(Color(0xFFE8E8EE)).drawWithContent {
-        drawContent()
-        drawRect(if (ring) com.pokedaisy.app.companion.ui.theme.AppColors.focusRing else Color.White.copy(alpha = 0.5f),
-            style = Stroke(if (ring) maxOf(2f, size.width / 30f) else maxOf(1f, size.width / 120f)))
-    }, contentAlignment = Alignment.Center) {
-        if (cover != null) Canvas(Modifier.fillMaxSize()) { drawCropped(cover) }
-        else if (shape != null) CategoryArt(shape, Modifier.fillMaxSize(0.8f))
+    val ratio = cover?.let { it.width.toFloat() / it.height }?.coerceIn(0.4f, 2.5f) ?: 1f
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Box(Modifier.aspectRatio(ratio).drawBehind {
+            if (shadow) drawRect(Color.Black.copy(alpha = 0.35f), Offset(size.width * 0.03f, size.height * 0.04f), size)
+        }.background(Color(0xFFE8E8EE)).drawWithContent {
+            drawContent()
+            drawRect(if (ring) com.pokedaisy.app.companion.ui.theme.AppColors.focusRing else Color.White.copy(alpha = 0.5f),
+                style = Stroke(if (ring) maxOf(2f, size.minDimension / 30f) else maxOf(1f, size.minDimension / 120f)))
+        }, contentAlignment = Alignment.Center) {
+            if (cover != null) Canvas(Modifier.fillMaxSize()) { drawWhole(cover) }
+            else if (shape != null) CategoryArt(shape, Modifier.fillMaxSize(0.8f))
+        }
     }
 }
 

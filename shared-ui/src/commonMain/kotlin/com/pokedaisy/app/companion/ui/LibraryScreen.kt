@@ -358,11 +358,21 @@ fun LibraryCover(
     ) {
         val shown = bitmap
         if (shown != null) {
+            // The whole cover, never cut to the square: one of another shape (a box's art) gets the room beside it
+            // filled by itself, cropped and dimmed.
+            val square = kotlin.math.abs(shown.width.toFloat() / shown.height - 1f) < 0.03f
+            if (!square) Image(
+                bitmap = shown,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().drawWithContent { drawContent(); drawRect(Color.Black.copy(alpha = 0.55f)) },
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.None,
+            )
             Image(
                 bitmap = shown,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
+                contentScale = if (square) ContentScale.Crop else ContentScale.Fit,
                 filterQuality = FilterQuality.None,
             )
         } else {
