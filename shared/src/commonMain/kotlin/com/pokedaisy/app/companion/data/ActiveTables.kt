@@ -231,6 +231,12 @@ private inline val boundless get() = boundlessBlack2 && activeGame == GameKind.B
 private inline val redux get() = (black2Redux || boundlessBlack2) && activeGame.isBw2
 private inline val b2Hack: Black2Redux.Data? get() = if (boundlessBlack2) BoundlessBlack2.data?.tables else Black2Redux.data
 
+/** Blaze Black or Volt White v3.1 is running ([BlazeBlack]: they run as BLACK / WHITE, their species' types, moves and
+ * machines from their cart). Set with [activeGame] by the Poller. */
+@Volatile
+var blazeBlack = false
+private inline val blaze get() = blazeBlack && (activeGame == GameKind.BLACK || activeGame == GameKind.WHITE)
+
 /** SoulGold v1.2 runs on v1.1.4's tables (byte for byte the same) but for one TM: its
  * TM75 teaches Agility, not Swords Dance. Set with [activeGame] by the Poller. */
 var soulGoldV12 = false
@@ -526,6 +532,7 @@ val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     pmd -> if (pmdSky) moveDataPmdSky else if (pmdTd) moveDataPmdTd else moveDataPmdRed
     mercury -> runningFireRedHack?.moves.orEmpty()
     redux -> b2Hack?.moveData ?: NdsArt.names?.movesMerged ?: moveDataBlack
+    blaze -> BlazeBlack.data?.moveData ?: NdsArt.names?.movesMerged ?: moveDataBlack
     black -> NdsArt.names?.movesMerged ?: moveDataBlack
     origin -> OriginHeartGold.data?.moveData ?: NdsArt.names?.movesMerged ?: moveDataPlatinum
     heartfelt -> HeartfeltGold.data?.moveData ?: NdsArt.names?.movesMerged ?: moveDataPlatinum
@@ -639,6 +646,7 @@ val activeSpeciesTypeData: Map<Int, SpeciesTypes> get() = when {
     pmd -> if (pmdSky) speciesTypeDataPmdSky else if (pmdTd) speciesTypeDataPmdTd else speciesTypeDataPmdRed
     mercury -> runningFireRedHack?.types.orEmpty()
     redux -> b2Hack?.speciesTypes ?: speciesTypesBlack
+    blaze -> BlazeBlack.data?.speciesTypes ?: speciesTypesBlack
     black -> speciesTypesBlack
     origin -> OriginHeartGold.data?.speciesTypes ?: speciesTypesPlatinum
     heartfelt -> HeartfeltGold.data?.speciesTypes ?: speciesTypesPlatinum

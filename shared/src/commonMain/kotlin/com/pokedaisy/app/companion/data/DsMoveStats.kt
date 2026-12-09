@@ -39,7 +39,7 @@ object DsMoveStats {
 
     /** The running game's file, or null where there's no advice (not a DS game, a hack). */
     private fun path(): String? = when {
-        renegadePlatinum || black2Redux || boundlessBlack2 || originHeartGold || heartfeltGold || sacredGold -> null
+        renegadePlatinum || black2Redux || boundlessBlack2 || originHeartGold || heartfeltGold || sacredGold || blazeBlack -> null
         activeGame == GameKind.PLATINUM -> PLATINUM
         activeGame.isHgss -> HEARTGOLD
         activeGame.isBw2 -> BLACK2
@@ -76,7 +76,7 @@ object DsMoveStats {
     fun effect(id: Int): Effect? {
         val b = when {
             originHeartGold -> null
-            renegadePlatinum || black2Redux || boundlessBlack2 || heartfeltGold || sacredGold -> hackEffects
+            renegadePlatinum || black2Redux || boundlessBlack2 || heartfeltGold || sacredGold || blazeBlack -> hackEffects
             else -> file()?.let { f -> effects?.takeIf { it.first == f }?.second }
         } ?: return null
         if (id <= 0 || id * 4 + 3 >= b.size) return null

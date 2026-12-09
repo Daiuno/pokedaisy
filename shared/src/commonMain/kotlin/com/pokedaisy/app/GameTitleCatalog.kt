@@ -42,6 +42,7 @@ object GameTitleCatalog {
     ) + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S + com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S +
         com.pokedaisy.app.companion.data.SacredGold.SACRED_GOLD_SHA1S + com.pokedaisy.app.companion.data.SacredGold.STORM_SILVER_SHA1S +
         com.pokedaisy.app.companion.data.Black2Redux.BLAZE_BLACK2_SHA1S + com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S +
+        com.pokedaisy.app.companion.data.BlazeBlack.BLAZE_BLACK_SHA1S + com.pokedaisy.app.companion.data.BlazeBlack.VOLT_WHITE_SHA1S +
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_SHA1 + com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_8_SHA1 +
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_9_SHA1 + com.pokedaisy.app.companion.data.BoundlessBlack2.DEFINITIVE_SHA1 +
         com.pokedaisy.app.companion.data.BoundlessBlack2.DEFINITIVE_V1_0_9_3_SHA1 +
@@ -88,7 +89,10 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.SacredGold.STORM_SILVER_SHA1S.associateWith { "Pokémon Storm Silver" } +
         // Blaze Black 2 / Volt White 2 Redux v1.4.1 (and their Classic / EVless patches), Black 2 / White 2 edited in place (Black2Redux).
         com.pokedaisy.app.companion.data.Black2Redux.BLAZE_BLACK2_SHA1S.associateWith { "Pokémon Blaze Black 2 Redux" } +
-        com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S.associateWith { "Pokémon Volt White 2 Redux" } + mapOf(
+        com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S.associateWith { "Pokémon Volt White 2 Redux" } +
+        // Blaze Black / Volt White v3.1 (Clean and Full), Black / White edited in place (BlazeBlack).
+        com.pokedaisy.app.companion.data.BlazeBlack.BLAZE_BLACK_SHA1S.associateWith { "Pokémon Blaze Black" } +
+        com.pokedaisy.app.companion.data.BlazeBlack.VOLT_WHITE_SHA1S.associateWith { "Pokémon Volt White" } + mapOf(
         // Boundless Black 2 v1.0 / v1.0.8: Black 2 edited in place under its own game code (BoundlessBlack2).
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_SHA1 to "Pokémon Boundless Black 2",
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_8_SHA1 to "Pokémon Boundless Black 2",

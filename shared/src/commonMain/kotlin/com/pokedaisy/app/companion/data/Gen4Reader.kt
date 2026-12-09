@@ -494,7 +494,7 @@ val GameKind?.isDsGame: Boolean get() = this == GameKind.PLATINUM || isHgss || i
 /** A retail DS cart running (Gen 4 / 5 kept Gen 3's Hidden Power rule, [hiddenPowerPower]): not Origin HeartGold, Renegade
  * Platinum or the Redux builds, whose engines may use Gen 6's flat 60. */
 internal val retailDsGame: Boolean
-    get() = activeGame.isDsGame && !originHeartGold && !renegadePlatinum && !black2Redux && !boundlessBlack2
+    get() = activeGame.isDsGame && !originHeartGold && !renegadePlatinum && !black2Redux && !boundlessBlack2 && !blazeBlack
 
 /** Gen 5 (Black, White, Black 2, White 2): [readGen5Telemetry], their own tables (Black's for the species and moves of
  * all four; the sequels' places, items and Town Map their own: [isBw2]). */

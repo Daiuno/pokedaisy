@@ -168,6 +168,7 @@ object NdsArt {
         HeartfeltGold.data = null
         SacredGold.data = null
         Black2Redux.data = null
+        BlazeBlack.data = null
         BoundlessBlack2.data = null
         DsMoveStats.hackEffects = null
         DsBoxes.reset()
@@ -185,6 +186,8 @@ object NdsArt {
                 .onFailure { Logs.w("NdsArt: Sacred Gold / Storm Silver's tables failed", it) }
             runCatching { Black2Redux.data = if (Black2Redux.matches(rom)) readRedux(rom) else null }
                 .onFailure { Logs.w("NdsArt: the Redux hacks' tables failed", it) }
+            runCatching { BlazeBlack.data = if (BlazeBlack.matches(rom)) readBlazeBlack(rom) else null }
+                .onFailure { Logs.w("NdsArt: Blaze Black / Volt White's tables failed", it) }
             runCatching { BoundlessBlack2.data = if (BoundlessBlack2.matches(rom)) readBoundless(rom) else null }
                 .onFailure { Logs.w("NdsArt: Boundless Black 2's tables failed", it) }
             runCatching { DsMoveStats.hackEffects = readHackMoveEffects(rom) }
@@ -474,7 +477,7 @@ object NdsArt {
         val (path, gen5) = when {
             RenegadePlatinum.data != null -> "/poketool/waza/pl_waza_tbl.narc" to false
             SacredGold.data != null || HeartfeltGold.data != null -> "/a/0/1/1" to false
-            Black2Redux.data != null || BoundlessBlack2.data != null -> "/a/0/2/1" to true
+            Black2Redux.data != null || BoundlessBlack2.data != null || BlazeBlack.data != null -> "/a/0/2/1" to true
             else -> return null
         }
         moveEffects(Narc(file(f, header, path) ?: return null), gen5)
@@ -911,11 +914,24 @@ object NdsArt {
             readReduxItemIcons(f, white2))
     }
 
-    /** A Black 2 / White 2 hack's tables ([readRedux], [readBoundless]): the species' types to [lastSpecies], the moves,
-     * the 18 x 18 [chart] and the zones' wild rates from the cart's files, with what its ARM9 gave. */
+    /**
+     * Blaze Black / Volt White v3.1's tables from their cart ([BlazeBlack]): Black's shapes, read as [readRedux] reads Black
+     * 2's (the species' types, the moves, the zones' wild rates: Black's wild sets are `/a/1/2/6`, 0xFFFF none) and the
+     * machines from its ARM9. No chart (Black's own: overlay 21's table is retail's), icons or item icons (unchanged).
+     */
+    fun readBlazeBlack(rom: Path): Black2Redux.Data? = withRomFile(rom) { f ->
+        val header = f.read(0, 0x200)
+        BlazeBlack.which { off, len -> f.read(off, len) } ?: return null
+        val machines = gen5TmMoves(f, header) ?: tmMovesBlack
+        hackTables(rom, f, header, null, BLACK_EGG - 1, machines, ByteArray(0), emptyMap(), encounters = "/a/1/2/6", noSet = 0xFFFF)
+    }
+
+    /** A Black 2 / White 2 hack's tables ([readRedux], [readBoundless]), or Black's ([readBlazeBlack]): the species' types
+     * to [lastSpecies], the moves, the 18 x 18 [chartBytes] (none: an empty chart) and the zones' wild rates from the cart's
+     * files ([encounters], [noSet] a zone with none), with what its ARM9 gave. */
     private fun hackTables(
-        rom: Path, f: FileHandle, header: ByteArray, chartBytes: ByteArray, lastSpecies: Int, machines: IntArray,
-        iconPalettes: ByteArray, itemIcons: Map<Int, Int>,
+        rom: Path, f: FileHandle, header: ByteArray, chartBytes: ByteArray?, lastSpecies: Int, machines: IntArray,
+        iconPalettes: ByteArray, itemIcons: Map<Int, Int>, encounters: String = "/a/1/2/7", noSet: Int = 0x1FFF,
     ): Black2Redux.Data? {
         val personal = Narc(file(f, header, "/a/0/1/6") ?: return null)
         val types = HashMap<Int, SpeciesTypes>()
@@ -937,16 +953,16 @@ object NdsArt {
         }
         val n = Black2Redux.CHART_TYPES
         val chart = HashMap<Int, Int>()
-        for (atk in 0 until n) for (def in 0 until n) {
+        if (chartBytes != null) for (atk in 0 until n) for (def in 0 until n) {
             val pct = u8(chartBytes, atk * n + def) * 25
             if (pct != 100) chart[Black2Redux.type(atk) * 100 + Black2Redux.type(def)] = pct
         }
         val zones = file(f, header, "/a/0/1/2")?.let { Narc(it).member(0) } ?: ByteArray(0)
-        val encounters = file(f, header, "/a/1/2/7")?.let { Narc(it) }
+        val wildSets = file(f, header, encounters)?.let { Narc(it) }
         val seasons = List(4) { ArrayList<Int>() }
         for (zone in 0 until zones.size / 48) {
-            val set = u16(zones, zone * 48 + 0x14) and 0x1FFF
-            val e = if (set == 0x1FFF) null else encounters?.member(set) ?: continue
+            val set = u16(zones, zone * 48 + 0x14) and noSet
+            val e = if (set == noSet) null else wildSets?.member(set) ?: continue
             if (e == null || e.size < 0xE8) continue
             for (season in 0 until 4) {
                 val b = if (e.size >= 0xE8 * 4) season * 0xE8 else 0
@@ -1693,7 +1709,11 @@ object NdsArt {
                 gameLanguage = when (code[3]) { 'J' -> 1; 'F' -> 3; 'I' -> 4; 'D' -> 5; 'S' -> 7; 'K' -> 8; else -> 2 },
                 layout = layout, levelUp = levelUp, evolutions = evos, movePp = movePp, itemPockets = pockets, regional = regional,
                 tmMoves = gen5TmMoves(f, header) ?: tmMovesBlack,
-                family = if (Black2Redux.matches(f.cartReader())) "redux" else com.pokedaisy.app.companion.data.save.RETAIL,
+                family = when {
+                    Black2Redux.matches(f.cartReader()) -> "redux"
+                    BlazeBlack.matches(f.cartReader()) -> "blaze-black"
+                    else -> com.pokedaisy.app.companion.data.save.RETAIL
+                },
             )
         }
     }

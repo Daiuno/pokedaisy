@@ -55,6 +55,7 @@ The companion shows each game's Pokémon, moves, items and places in your cart's
 - Pokémon Renegade Platinum, the hack: versions 1.2.0 and 1.3.0, and 1.3.0 with its add-on patches (Classic, the two shiny rates, Speed Up).
 - Pokémon Following Renegade Platinum, the hack: version 1.2.0 (some call it 2.0).
 - Pokémon Following Platinum, the hack: version 1.1.3.
+- Pokémon Blaze Black and Volt White, the hacks: version 3.1, both the Clean and the Full patch.
 - Pokémon Blaze Black 2 Redux and Volt White 2 Redux, the hacks: version 1.4.1, also with their Classic, EVless and Classic EVless patches.
 - Pokémon Boundless Black 2, the hack: versions 1.0, 1.0.8 and 1.0.9, and the English Definitive Edition, a community patch for version 1.0.9. Another version (1.0.4, 1.0.6) plays, but the companion says it isn't supported and names the ones that are: make 1.0.9 from a clean Black 2 with `PATCH A ROM`.
 
@@ -198,7 +199,7 @@ Some DS hacks change a game's data (its Pokémon, trainers, items and maps) and 
 | Hack | What it gets |
 |---|---|
 | Renegade Platinum, Sacred Gold, Storm Silver | `EXP SHARE`, `NO HMS NEEDED`, `TRADE EVOS` and the bag's `USE`, `GIVE` and `TAKE`, like the cart they're built on |
-| Blaze Black 2 Redux, Volt White 2 Redux | `EXP SHARE`, `NO HMS NEEDED` and `TRADE EVOS`. The bag stays the game's own, because these hacks may have changed what items do |
+| Blaze Black, Volt White, Blaze Black 2 Redux, Volt White 2 Redux | `EXP SHARE`, `NO HMS NEEDED` and `TRADE EVOS`. The bag stays the game's own, because these hacks may have changed what items do |
 | Heartfelt Gold | `NO HMS NEEDED`. It rewrote the rest, so those rows stay `N/A` |
 
 ### Newer hacks PokeDaisy has never seen

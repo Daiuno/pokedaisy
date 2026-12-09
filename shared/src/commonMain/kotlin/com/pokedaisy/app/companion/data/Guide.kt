@@ -230,8 +230,9 @@ fun guideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when
     // So do Sacred Gold / Storm Silver (Drayano's: their own wild Pokémon and trainers).
     GameKind.HEARTGOLD -> if (originHeartGold || heartfeltGold || sacredGold) null else GuideId.HEARTGOLD
     GameKind.SOULSILVER -> if (sacredGold) null else GuideId.SOULSILVER
-    GameKind.BLACK -> GuideId.BLACK
-    GameKind.WHITE -> GuideId.WHITE
+    // Blaze Black / Volt White run as BLACK / WHITE, but their wild Pokémon and trainers are their own: no guide.
+    GameKind.BLACK -> if (blazeBlack) null else GuideId.BLACK
+    GameKind.WHITE -> if (blazeBlack) null else GuideId.WHITE
     // Blaze Black 2 / Volt White 2 Redux run as BLACK2 / WHITE2, but their wild Pokémon and trainers are their own: no guide.
     // Nor has Boundless Black 2 (its own, and regions of its own).
     GameKind.BLACK2 -> if (black2Redux || boundlessBlack2) null else GuideId.BLACK2

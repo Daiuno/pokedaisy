@@ -98,6 +98,7 @@ class TelemetrySampler {
     /** The Game Boy cart is Shin Pokémon Red ([gen1Shin]). */
     private var gbShin = false
     private var dsRedux = false
+    private var dsBlaze = false
     private var dsBoundless = false
     /** The DS cart's language letter before its text is read: its header's, but English for Origin HeartGold. */
     private val dsLanguage: Char? get() = if (dsOrigin) 'E' else dsGameCode.getOrNull(3)
@@ -562,6 +563,7 @@ class TelemetrySampler {
             heartfeltGold = dsHeartfelt
             sacredGold = dsSacredGold
             black2Redux = dsRedux
+            blazeBlack = dsBlaze
             boundlessBlack2 = dsBoundless
             fireRedHack = if (kind == GameKind.MERCURY) {
                 mappedText ?: readMercuryRomText(reader).also { mappedText = it }
@@ -1127,6 +1129,8 @@ class TelemetrySampler {
             SacredGold.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsRedux = (code == Black2Redux.CODE_BLACK2 || code == Black2Redux.CODE_WHITE2) &&
             Black2Redux.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
+        dsBlaze = (code == BlazeBlack.CODE_BLACK || code == BlazeBlack.CODE_WHITE) &&
+            BlazeBlack.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         val boundlessBuild = if (code == BoundlessBlack2.CODE) {
             BoundlessBlack2.buildOf { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         } else null
@@ -1320,7 +1324,7 @@ class TelemetrySampler {
      * nor Renegade Platinum / the Redux builds, whose shiny rules are their own). */
     private val dsShinyTarget: ShinyOdds.DsTarget?
         get() {
-            if (dsOrigin || dsHeartfelt || dsSacredGold || dsRenegade || dsRedux || dsBoundless || "$dsGameCode$dsRevision" !in ShinyOdds.DS_VERIFIED) return null
+            if (dsOrigin || dsHeartfelt || dsSacredGold || dsRenegade || dsRedux || dsBlaze || dsBoundless || "$dsGameCode$dsRevision" !in ShinyOdds.DS_VERIFIED) return null
             // By the game's kind: the other generation's config can be left over from an earlier cart.
             return if (kind.isGen5) gen5Cfg?.battle?.let { ShinyOdds.DsTarget(gen5 = true, systemPtr = it.gameSystemPtr, battleOverlay = it.battleOverlay) }
                 else gen4Cfg?.battle?.let { ShinyOdds.DsTarget(gen5 = false, systemPtr = it.fieldSystemPtr, battleTemplate = it.battleTemplate) }
