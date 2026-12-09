@@ -1460,8 +1460,10 @@ fun withMyLook(picture: Boolean = false, companion: Boolean = false, wearTheme: 
 
 /** The library's view pick-list (the header's view button), then [label]'s view. */
 fun androidx.compose.ui.test.SkikoComposeUiTest.pickLibraryView(label: String) {
-    onNodeWithContentDescription("Library view").performClick()
-    onNodeWithText(label).performClick()
+    onNodeWithContentDescription("Library view").performSemanticsAction(SemanticsActions.OnClick)
+    // By its action, not a pointer: in MODERN and upright the pick-list's row could be outside the window's input area.
+    // MODERN writes its pick-lists in mixed case ("Spotlight").
+    onNodeWithText(label, ignoreCase = true).performSemanticsAction(SemanticsActions.OnClick)
 }
 
 /** A landscape drawn in code (a dusk sky, a sun, two rows of hills): MY LOOK's stand-in for a player's photo. */
@@ -1826,6 +1828,44 @@ fun fakeMedia(ctx: android.content.Context) {
                 .toString(),
         )
     }
+}
+
+/**
+ * Stand-in covers for the preview library's games in the shapes real ones come in (a tall box, a wide one, a square
+ * cart label): drawn shapes with BOX ART on them, never a game's real art. The immersive views crop them to their
+ * frames; a cover that isn't square once ran over its frame.
+ */
+fun fakeCovers(ctx: android.content.Context) {
+    val dir = File(com.pokedaisy.app.AppStorage.root(ctx), "covers").apply { mkdirs() }
+    listOf(
+        Triple("Pokemon - Emerald Version (USA, Europe).gba", java.awt.Color(0x30, 0x90, 0x60), 320 to 480),
+        Triple("Pokemon Unbound (v2.1.1.1).gba", java.awt.Color(0x60, 0x40, 0xB0), 640 to 360),
+        Triple("firered-hack.gba", java.awt.Color(0xD8, 0x50, 0x30), 400 to 400),
+        Triple("1636 - Pokemon Radical Red.gba", java.awt.Color(0xB0, 0x20, 0x30), 300 to 500),
+        Triple("Pokemon Gaia (v3.2).gba", java.awt.Color(0x30, 0x70, 0xC0), 600 to 300),
+    ).forEach { (rom, tint, size) ->
+        val (w, h) = size
+        val img = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
+        val g = img.createGraphics()
+        g.paint = java.awt.GradientPaint(0f, 0f, tint.brighter(), w.toFloat(), h.toFloat(), tint.darker().darker())
+        g.fillRect(0, 0, w, h)
+        // A frame at the picture's own edges: cut off by the view's crop, it shows where the crop went.
+        g.color = java.awt.Color.YELLOW
+        g.stroke = java.awt.BasicStroke(10f)
+        g.drawRect(5, 5, w - 10, h - 10)
+        g.color = java.awt.Color(255, 255, 255, 200)
+        val r = minOf(w, h) / 2
+        g.fillOval((w - r) / 2, (h - r) / 2, r, r)
+        g.color = java.awt.Color.WHITE
+        g.font = java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, minOf(w, h) / 9)
+        g.drawString("BOX ART", w / 10, h / 6)
+        g.dispose()
+        javax.imageio.ImageIO.write(img, "png", File(dir, "$rom.png"))
+    }
+    // The game in front (Emerald) with ScreenScraper's stand-in media too: its wheel logo makes SPOTLIGHT's title its tallest.
+    val media = File(ctx.filesDir, "media")
+    File(media, "firered-hack.gba").takeIf { it.isDirectory }
+        ?.copyRecursively(File(media, "Pokemon - Emerald Version (USA, Europe).gba"), overwrite = true)
 }
 
 /** Presses [code] (a KeyEvent.KEYCODE_*) on the activity the shot made. */
@@ -4589,6 +4629,19 @@ fun main(args: Array<String>) {
             pickLibraryView("SPOTLIGHT"); mainClock.advanceTimeBy(800)
         },
         Shot("library-cartridges-phone", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity() }) { pickLibraryView("CARTRIDGES"); mainClock.advanceTimeBy(800) },
+        // The same with covers of every shape and ScreenScraper's (stand-in) fanart behind the game in front.
+        Shot("library-cartridges-art", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CARTRIDGES"); mainClock.advanceTimeBy(800) },
+        Shot("library-carousel-art", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CAROUSEL"); mainClock.advanceTimeBy(800) },
+        Shot("library-spotlight-art", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("SPOTLIGHT"); mainClock.advanceTimeBy(800) },
+        Shot("library-spotlight-art-modern", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); com.pokedaisy.app.companion.ui.theme.AppViews.override = com.pokedaisy.app.companion.ui.theme.AppView.MODERN; withScreenScraper { LibraryActivity() } }) { pickLibraryView("SPOTLIGHT"); mainClock.advanceTimeBy(800) },
+        Shot("library-carousel-art-modern", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); com.pokedaisy.app.companion.ui.theme.AppViews.override = com.pokedaisy.app.companion.ui.theme.AppView.MODERN; withScreenScraper { LibraryActivity() } }) { pickLibraryView("CAROUSEL"); mainClock.advanceTimeBy(800) },
+        Shot("library-cartridges-art-phone", 1080, 2400, 2.625f, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CARTRIDGES"); mainClock.advanceTimeBy(800) },
+        Shot("library-carousel-art-phone", 1080, 2400, 2.625f, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CAROUSEL"); mainClock.advanceTimeBy(800) },
+        Shot("library-spotlight-art-short", 1280, 720, 2f, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("SPOTLIGHT"); mainClock.advanceTimeBy(800) },
+        Shot("library-spotlight-art-rgds", 640, 480, 1.5f, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("SPOTLIGHT"); mainClock.advanceTimeBy(800) },
+        Shot("library-carousel-art-short", 1280, 720, 2f, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CAROUSEL"); mainClock.advanceTimeBy(800) },
+        Shot("library-cartridges-art-short", 1280, 720, 2f, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CARTRIDGES"); mainClock.advanceTimeBy(800) },
+        Shot("library-spotlight-art-phone", 1080, 2400, 2.625f, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("SPOTLIGHT"); mainClock.advanceTimeBy(800) },
         // MY LOOK > a theme's page (EDIT THEME), made with CREATE A THEME.
         Shot("settings-theme-edit", tw, th, td, activity { withMyLook(); SettingsActivity() }) {
             onNodeWithText("MY LOOK").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

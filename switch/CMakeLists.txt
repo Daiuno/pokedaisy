@@ -55,7 +55,7 @@ string(REPLACE "\"" "" PD_VERSION_TEXT "${POCKET_VERSION}")
 # No web.c: the web companion is a server, and this build opens no socket (web_off.c answers "off").
 add_executable(pokedaisy ../linux/main.c ../linux/library.c ../linux/test_runs.c ../linux/cover_png.c ../linux/rom_zip.c
   ../linux/shared_save.c ../linux/status_bar.c ../linux/web_off.c ../linux/static_cores.c ../linux/switch_host.c ../3ds/desktop/pd_png.c
-  ${PD_CORE})
+  rename.c ${PD_CORE})
 target_include_directories(pokedaisy PRIVATE ../3ds/core ../linux ../third_party/mgba/src/platform/libretro)
 target_compile_definitions(pokedaisy PRIVATE PD_SWITCH POCKET_STATIC_CORES POCKET_STATIC_DS POCKET_STATIC_DS_FALLBACK
   _GNU_SOURCE)
@@ -63,6 +63,8 @@ if(POCKET_VERSION)
   target_compile_definitions(pokedaisy PRIVATE POCKET_VERSION=${POCKET_VERSION})
 endif()
 target_compile_options(pokedaisy PRIVATE -Wall -Wextra)
+# Every rename in the .nro (the cores' too) replaces a file that's there: the SD card's own refuses to (rename.c).
+target_link_options(pokedaisy PRIVATE -Wl,--wrap=rename)
 target_link_libraries(pokedaisy PRIVATE ${PD_STATIC_CORE_OBJECTS} ${PD_STATIC_CORE_LIBS} pd_puff pd_inflate PkgConfig::SDL2 m)
 add_dependencies(pokedaisy ${PD_STATIC_CORE_TARGETS})
 set_target_properties(pokedaisy PROPERTIES LINKER_LANGUAGE CXX) # the DS core is C++

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.pokedaisy.app.companion.data.isFile
@@ -70,15 +71,19 @@ fun LookPictureImage(picture: LookPicture, modifier: Modifier = Modifier.fillMax
     Canvas(modifier) { still?.let { drawCropped(it, scrim) } }
 }
 
-/** [image] filling the area, cropped to its shape, centred, [scrim] of night over it. */
+/** [image] filling the area, cropped to its shape, centred, [scrim] of night over it. Clipped to the area: a Canvas
+ * doesn't clip, and a cover that isn't square ran over its frame in the library's views (CAROUSEL, SPOTLIGHT, a
+ * cartridge's label). */
 fun DrawScope.drawCropped(image: ImageBitmap, scrim: Float = 0f) {
     val k = maxOf(size.width / image.width, size.height / image.height)
     val w = (image.width * k).roundToInt()
     val h = (image.height * k).roundToInt()
-    drawImage(
-        image, dstOffset = IntOffset(((size.width - w) / 2f).roundToInt(), ((size.height - h) / 2f).roundToInt()),
-        dstSize = IntSize(w, h), filterQuality = FilterQuality.Medium,
-    )
+    clipRect {
+        drawImage(
+            image, dstOffset = IntOffset(((size.width - w) / 2f).roundToInt(), ((size.height - h) / 2f).roundToInt()),
+            dstSize = IntSize(w, h), filterQuality = FilterQuality.Medium,
+        )
+    }
     if (scrim > 0f) drawRect(NIGHT.copy(alpha = scrim))
 }
 
