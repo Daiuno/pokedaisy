@@ -260,8 +260,19 @@ JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_stateSave(JNIEnv *
 /** Loads the state at [path] into the running game; false when the file is damaged, too long for this game or refused. GL thread. */
 JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_SusanooCore_stateLoad(JNIEnv *env, jclass cls, jstring jpath) {
     (void) cls;
-    size_t cap = susanoo_state_size();
+    size_t cap = susanoo_state_load_cap();
     if (cap == 0) return JNI_FALSE;
+    {
+        // The blob's own length from the file's header: a buffer that size, not the core's whole limit.
+        const char *p = (*env)->GetStringUTFChars(env, jpath, NULL);
+        size_t stored = p ? susanoo_state_file_length(p) : 0;
+        if (p) (*env)->ReleaseStringUTFChars(env, jpath, p);
+        if (stored == 0 || stored > cap) {
+            __android_log_print(ANDROID_LOG_WARN, TAG, "state load: a %zu-byte state for at most %zu: refused", stored, cap);
+            return JNI_FALSE;
+        }
+        cap = stored;
+    }
     void *blob = malloc(cap);
     if (!blob) {
         __android_log_print(ANDROID_LOG_WARN, TAG, "state load: no memory for %zu bytes", cap);

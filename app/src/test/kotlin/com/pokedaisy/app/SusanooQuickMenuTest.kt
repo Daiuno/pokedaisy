@@ -18,7 +18,10 @@ class SusanooQuickMenuTest {
         assertFalse(SusanooQuickMenu.offered(QuickAction.COMPANION, oneScreen = false))
         assertTrue(SusanooQuickMenu.offered(QuickAction.FF, oneScreen = false))
         assertTrue(SusanooQuickMenu.offered(QuickAction.TURBO, oneScreen = false))
-        assertEquals(setOf(QuickAction.COMPANION, QuickAction.FF, QuickAction.TURBO), SusanooQuickMenu.IMPLEMENTED)
+        assertEquals(
+            setOf(QuickAction.COMPANION, QuickAction.FF, QuickAction.TURBO, QuickAction.SAVE_STATE, QuickAction.LOAD_STATE),
+            SusanooQuickMenu.IMPLEMENTED,
+        )
     }
 
     @Test fun engineActionsAreNotOffered() {
@@ -28,11 +31,12 @@ class SusanooQuickMenuTest {
         }
     }
 
-    @Test fun thereAreNoStateTiles() {
-        // Susanoo games have no emulator save states: no SAVE STATE / LOAD STATE tile, whatever the core says.
+    @Test fun stateTilesFollowTheCore() {
+        // The WASM core snapshots a frame, so SAVE STATE and LOAD STATE are offered; the core refuses them itself when it has no
+        // states (a native build: `retro_serialize_size` 0), which the tile's action reports as a failed slot.
         for (a in listOf(QuickAction.SAVE_STATE, QuickAction.LOAD_STATE)) {
-            assertFalse(SusanooQuickMenu.offered(a, oneScreen = true))
-            assertFalse(SusanooQuickMenu.offered(a, oneScreen = false))
+            assertEquals(SusanooCapabilities.SAVE_STATES, SusanooQuickMenu.offered(a, oneScreen = true))
+            assertEquals(SusanooCapabilities.SAVE_STATES, SusanooQuickMenu.offered(a, oneScreen = false))
         }
     }
 
@@ -47,11 +51,13 @@ class SusanooQuickMenuTest {
 
     @Test fun theMenuKeepsItsTilesWhenOthersAreAbsent() {
         val shown = QuickAction.entries.toSet()
-        assertEquals(
-            listOf(QuickAction.FF, QuickAction.TURBO, QuickAction.COMPANION),
-            SusanooQuickMenu.tiles(shown, oneScreen = true),
-        )
-        assertEquals(listOf(QuickAction.FF, QuickAction.TURBO), SusanooQuickMenu.tiles(shown, oneScreen = false))
+        // The menu's own order (QuickAction.entries): the states come before FF, COMPANION last.
+        val expected = buildList {
+            if (SusanooCapabilities.SAVE_STATES) addAll(listOf(QuickAction.SAVE_STATE, QuickAction.LOAD_STATE))
+            addAll(listOf(QuickAction.FF, QuickAction.TURBO))
+        }
+        assertEquals(expected + QuickAction.COMPANION, SusanooQuickMenu.tiles(shown, oneScreen = true))
+        assertEquals(expected, SusanooQuickMenu.tiles(shown, oneScreen = false))
     }
 
     @Test fun noMenuWhenNothingRunsHere() {

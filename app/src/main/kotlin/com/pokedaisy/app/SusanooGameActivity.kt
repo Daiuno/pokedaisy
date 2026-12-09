@@ -123,6 +123,15 @@ class SusanooGameActivity : ComponentActivity() {
     private var restoreFrom: File? = null
     /** The core's game requests exist (SAVE NOW), read once the game is open. */
     @Volatile private var requestsAvailable = false
+    /**
+     * A save state asked for on the UI thread and taken on the GL thread: the core's serializer may only run between frames,
+     * on the thread that runs them. [savesNow] is the game's saves fingerprint read when the player asked, so a state and the
+     * saves it belongs to are one decision.
+     */
+    private class StateRequest(val save: Boolean, val slot: Int, val savesNow: String, val statesDir: File)
+    private val stateRequest = java.util.concurrent.atomic.AtomicReference<StateRequest?>(null)
+    /** The game's save folder and its states, for the QUICK MENU's SAVE STATE / LOAD STATE. */
+    private var savesDir: File? = null
     /** SAVES' list while it's open: the choices, and the one the player picked (its LOAD confirmation). */
     private var savesChoices by mutableStateOf<List<SusanooSavesHost.Choice>?>(null)
     private var savesConfirm by mutableStateOf<SusanooSavesHost.Choice?>(null)
@@ -249,6 +258,7 @@ class SusanooGameActivity : ComponentActivity() {
             val preload = SusanooPreload.stage(this)
             runOnUiThread {
                 preloadFile = preload
+                savesDir = saves
                 if (!backedUp) showNotice(tr("COULDN'T BACK UP THE SAVES: the game stays closed"))
                 else startGame(root, corePath, ini, system, saves)
             }
@@ -305,6 +315,8 @@ class SusanooGameActivity : ComponentActivity() {
 
             override fun onDrawFrame(unused: GL10?) {
                 if (!started || closing) return
+                // A state is taken or restored between frames, on this thread (the core's own rule).
+                stateRequest.getAndSet(null)?.let(::applyStateRequest)
                 if (SusanooCore.frame(w, h) < 0) {
                     closeGame()
                     return
@@ -585,6 +597,8 @@ class SusanooGameActivity : ComponentActivity() {
                 if (started) SusanooCore.fastForward(fastForwardOn)
                 say(if (fastForwardOn) tr("FAST FORWARD ON") else tr("FAST FORWARD OFF"))
             }
+            QuickAction.SAVE_STATE -> requestState(save = true)
+            QuickAction.LOAD_STATE -> requestState(save = false)
             QuickAction.TURBO -> {
                 turboOn = !turboOn
                 sendInput() // A held from the next frame, as PokeDaisy's TURBO A latch
@@ -595,6 +609,42 @@ class SusanooGameActivity : ComponentActivity() {
                 Log.i(TAG, "field action $action -> $result")
                 if (result == SusanooChannel.NOT_SUPPORTED_BY_CORE) say(tr("THIS CORE DOESN'T DO THAT YET"))
             }
+        }
+    }
+
+    /**
+     * SAVE STATE / LOAD STATE on the QUICK MENU: slot 0, the companion's own slot numbering ([SusanooStates.SLOTS]). The request
+     * carries the saves fingerprint read now, so a state is never restored over saves it was not taken with; the core's blob is
+     * written (and its sidecar published) on the GL thread, between frames.
+     */
+    private fun requestState(save: Boolean) {
+        val saves = savesDir ?: return say(tr("THE GAME ISN'T READY YET"))
+        val ini = ini ?: return
+        val slot = SusanooStates.SLOTS.first
+        val savesNow = SusanooStates.fingerprint(saves)
+        stateRequest.set(StateRequest(save, slot, savesNow, SusanooStates.dirFor(this, ini)))
+    }
+
+    /** On the GL thread, between frames: the core's blob in or out, published by [SusanooStates] with its sidecar. */
+    private fun applyStateRequest(request: StateRequest) {
+        val ok = if (request.save) {
+            SusanooStates.publish(
+                request.statesDir, request.slot, request.savesNow, SusanooStates.nextGeneration(request.statesDir),
+            ) { file -> SusanooCore.stateSave(file.absolutePath) }
+        } else {
+            val file = SusanooStates.mayLoad(request.statesDir, request.slot, request.savesNow)
+            file != null && SusanooCore.stateLoad(file.absolutePath)
+        }
+        Log.i(TAG, "state ${if (request.save) "save" else "load"} slot ${request.slot}: $ok")
+        runOnUiThread {
+            say(
+                when {
+                    ok && request.save -> tr("SAVED SLOT {0}", request.slot)
+                    ok -> tr("LOADED SLOT {0}", request.slot)
+                    request.save -> tr("SLOT {0}: SAVE FAILED", request.slot)
+                    else -> tr("SLOT {0}: NO STATE THAT MATCHES THESE SAVES", request.slot)
+                },
+            )
         }
     }
 
@@ -1004,8 +1054,11 @@ object SusanooCapabilities {
         SharedSetting.LANGUAGE, SharedSetting.HELP,
     )
 
-    /** Emulator save states: none, by design. A Susanoo game's own saves are the save feature (SAVES, SAVE NOW). */
-    const val SAVE_STATES = false
+    /**
+     * Save states: the WASM core snapshots a frame (its guest memory and the native bitmaps and picture), and a load starts a
+     * fresh guest from it ([SusanooStates]). A game's own saves stay its own feature (SAVES, SAVE NOW).
+     */
+    const val SAVE_STATES = true
     /** FF (the host's fast forward, a QUICK MENU toggle) and ZOOM (R3, on the field): host-side, no engine function. */
     const val FAST_FORWARD = true
     const val ZOOM = true

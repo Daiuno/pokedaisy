@@ -117,6 +117,12 @@ bool susanoo_state_save(void *buf, size_t cap, size_t *outLen);
  */
 bool susanoo_state_load(const void *buf, size_t len);
 
+/**
+ * The most bytes [susanoo_state_load] takes now: the core's optional susanoo_libretro_state_load_limit when it is larger than the
+ * current size (a compressed state is not the same length every frame), capped at SUSANOO_STATE_MAX; 0 without states.
+ */
+size_t susanoo_state_load_cap(void);
+
 /** retro_unload_game, retro_deinit, then the library is closed. Safe to call without a game. */
 void susanoo_close(void);
 

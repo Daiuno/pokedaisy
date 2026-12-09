@@ -29,6 +29,9 @@
  */
 bool susanoo_state_file_write(const char *path, const void *blob, size_t len);
 
+/** The blob length [path]'s header names (what susanoo_state_file_read would return), or 0 for a missing or damaged header. */
+size_t susanoo_state_file_length(const char *path);
+
 /**
  * Reads the blob in [path] into [buf] ([cap] bytes; at most SUSANOO_STATE_MAX), its length into [outLen]. False (and [outLen]
  * untouched) for a missing file, a wrong magic or version, a length over [cap], a truncated or corrupt stream, or bytes after

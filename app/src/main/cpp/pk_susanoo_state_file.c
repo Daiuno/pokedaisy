@@ -86,6 +86,18 @@ bool susanoo_state_file_write(const char *path, const void *blob, size_t len) {
     return true;
 }
 
+size_t susanoo_state_file_length(const char *path) {
+    if (!path) return 0;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    unsigned char head[24];
+    bool header = fread(head, 1, sizeof head, f) == sizeof head &&
+                  memcmp(head, MAGIC, 8) == 0 && get32(head + 8) == SUSANOO_STATE_FILE_VERSION && get32(head + 12) == 0;
+    fclose(f);
+    uint64_t len = header ? get64(head + 16) : 0;
+    return len > SUSANOO_STATE_MAX ? 0 : (size_t) len;
+}
+
 bool susanoo_state_file_read(const char *path, void *buf, size_t cap, size_t *outLen) {
     if (!path || !buf || !outLen || cap == 0) return false;
     if (cap > SUSANOO_STATE_MAX) cap = SUSANOO_STATE_MAX; // the host's ceiling, never moved by a file

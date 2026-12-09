@@ -24,7 +24,11 @@ object SusanooQuickMenu {
      * The actions this backend runs itself: COMPANION opens the window; FF is the host's fast forward; TURBO holds A on the
      * pad (PokeDaisy's TURBO A latch). None needs an engine function.
      */
-    val IMPLEMENTED: Set<QuickAction> = setOf(QuickAction.COMPANION, QuickAction.FF, QuickAction.TURBO)
+    val IMPLEMENTED: Set<QuickAction> = setOf(
+        QuickAction.COMPANION, QuickAction.FF, QuickAction.TURBO,
+        // The WASM core's own states (SusanooStates, the core's frame snapshot).
+        QuickAction.SAVE_STATE, QuickAction.LOAD_STATE,
+    )
 
     /**
      * Offered now: [oneScreen] is a one-screen device (COMPANION's window exists there), [field] the field actions the port
@@ -38,6 +42,8 @@ object SusanooQuickMenu {
     ): Boolean = when (action) {
         QuickAction.COMPANION -> oneScreen
         QuickAction.FF, QuickAction.TURBO -> true
+        // States are the WASM core's (`retro_serialize_size` is 0 without one).
+        QuickAction.SAVE_STATE, QuickAction.LOAD_STATE -> SusanooCapabilities.SAVE_STATES
         else -> action in FIELD_ACTIONS && field(action)
     }
 

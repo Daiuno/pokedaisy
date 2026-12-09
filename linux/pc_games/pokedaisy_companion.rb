@@ -1742,13 +1742,19 @@ module PokeDaisyClassic
 end
 
 module Graphics
-  class << self
-    unless method_defined?(:__pokedaisy_update)
-      alias_method :__pokedaisy_update, :update
-      def update(*args)
-        r = __pokedaisy_update(*args)
-        PokeDaisyCompanion.tick
-        r
+  # Susanoo's native hook keeps the Ruby wrapper out of a WASI frame boundary.
+  # Other hosts (including the Ruby fixture runner) retain the alias fallback.
+  if respond_to?(:__susanoo_after_update)
+    __susanoo_after_update { PokeDaisyCompanion.tick }
+  else
+    class << self
+      unless method_defined?(:__pokedaisy_update)
+        alias_method :__pokedaisy_update, :update
+        def update(*args)
+          r = __pokedaisy_update(*args)
+          PokeDaisyCompanion.tick
+          r
+        end
       end
     end
   end

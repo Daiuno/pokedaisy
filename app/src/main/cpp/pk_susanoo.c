@@ -62,6 +62,8 @@ static int32_t (*companionReadFn)(uint64_t, uint8_t *, size_t, SusanooCompanionS
 static int32_t (*companionSubmitFn)(const SusanooCompanionPick *);
 static int32_t (*companionRequestFn)(uint32_t, int32_t, uint64_t *);
 static int32_t (*companionRequestResultFn)(uint64_t, int32_t *);
+/* Optional: the largest blob the core takes back (a compressed state's size changes frame to frame). NULL = the size. */
+static size_t (*stateLoadLimitFn)(void);
 // Companion calls (any thread) hold the read side; closing the core takes the write side, so no call reaches a closed core.
 static pthread_rwlock_t companionLock = PTHREAD_RWLOCK_INITIALIZER;
 
@@ -333,6 +335,7 @@ bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir
     core.get_system_info(&info);
     say(0, "core %s %s", info.library_name ? info.library_name : "?", info.library_version ? info.library_version : "?");
 
+    stateLoadLimitFn = (size_t (*)(void)) dlsym(lib, "susanoo_libretro_state_load_limit");
     pthread_rwlock_wrlock(&companionLock);
     companionProtocolFn = (uint32_t (*)(void)) dlsym(lib, "susanoo_companion_protocol");
     companionReadFn = (int32_t (*)(uint64_t, uint8_t *, size_t, SusanooCompanionSnapshot *)) dlsym(lib, "susanoo_companion_read");
@@ -478,10 +481,22 @@ bool susanoo_state_save(void *buf, size_t cap, size_t *outLen) {
     return true;
 }
 
+size_t susanoo_state_load_cap(void) {
+    size_t size = susanoo_state_size();
+    if (size == 0) return 0;
+    if (stateLoadLimitFn) {
+        pthread_rwlock_rdlock(&companionLock);
+        size_t limit = stateLoadLimitFn();
+        pthread_rwlock_unlock(&companionLock);
+        if (limit > size) size = limit;
+    }
+    return size > SUSANOO_STATE_MAX ? SUSANOO_STATE_MAX : size;
+}
+
 bool susanoo_state_load(const void *buf, size_t len) {
     if (!buf) return false;
     if (!stateGuard("load")) return false;
-    size_t size = susanoo_state_size();
+    size_t size = susanoo_state_load_cap();
     if (size == 0) return false;
     // The blob is opaque and its length is the core's own: libretro lets retro_serialize_size change during a run (a game's heap
     // grows, or shrinks back), so a state made while the size was larger is still offered, at ITS length, to a core whose size is
@@ -508,6 +523,7 @@ void susanoo_close(void) {
     teardown();
     audioHead = audioLen = 0;
     serial = 0;
+    stateLoadLimitFn = NULL;
     frameW = frameH = 0;
     quit = false;
     padMask = 0;
