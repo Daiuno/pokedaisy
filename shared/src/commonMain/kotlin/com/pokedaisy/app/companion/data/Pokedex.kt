@@ -1,6 +1,7 @@
 package com.pokedaisy.app.companion.data
 
 import androidx.compose.runtime.Immutable
+import com.pokedaisy.app.companion.i18n.GameNamesZh
 import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -1794,8 +1795,27 @@ data class DexEntry(
     val weightLbs10: Int? = null,
     /** Too Many Types 2's third type; TYPE_NONE elsewhere. */
     val type3: Int = TYPE_NONE,
+    /** [abilities]' ids, in the same order, and [hiddenAbility]'s (0 = none), for [abilitiesShown]. */
+    val abilityIds: List<Int> = emptyList(),
+    val hiddenAbilityId: Int = 0,
 ) {
     val types: List<String> get() = monTypes(type1, type2, type3)
+
+    /** [abilities] as drawn: in Chinese on a Chinese screen ([abilityText]), else as the ROM has them. */
+    fun abilitiesShown(): List<String> = abilities.mapIndexed { i, name -> abilityText(name, abilityIds.getOrElse(i) { 0 }) }
+    fun hiddenAbilityShown(): String? = hiddenAbility?.let { abilityText(it, hiddenAbilityId) }
+
+    /** The category line's word as drawn: the Chinese genus on a Chinese screen ([GameNamesZh.genus]), else the ROM's. */
+    fun categoryShown(): String = GameNamesZh.genus(national, activeSpeciesNames[species], category) ?: category
+}
+
+/**
+ * Ability [id]'s name as drawn: on a Chinese screen the official Chinese one, by the ROM's English [name] or, where the
+ * ROM's text doesn't read (a translated ROM), by Gen 3's own id in a game that numbers them so; elsewhere [name].
+ */
+fun abilityText(name: String, id: Int): String {
+    val gen3 = activeGame == GameKind.FIRERED || activeGame == GameKind.EMERALD
+    return GameNamesZh.ability(name.trim(), if (gen3) id else 0) ?: name
 }
 
 /**
@@ -2151,9 +2171,11 @@ object PokedexSource {
         val info = rd(t.speciesInfo + species.toLong() * bs.stride, bs.stride)
         fun b(i: Int) = info[i].toInt() and 0xFF
         fun abilityAt(off: Int) = if (bs.abilityU16) u16le(info, off) else b(off)
-        val abilities = listOf(abilityAt(bs.abilitiesOff), abilityAt(bs.abilitiesOff + if (bs.abilityU16) 2 else 1))
-            .filter { it != 0 }.distinct().map { ability(t, it) }
-        val hidden = t.hiddenAbilityOff.takeIf { it >= 0 }?.let { abilityAt(it) }?.takeIf { it != 0 }?.let { ability(t, it) }
+        val abilityIds = listOf(abilityAt(bs.abilitiesOff), abilityAt(bs.abilitiesOff + if (bs.abilityU16) 2 else 1))
+            .filter { it != 0 }.distinct()
+        val abilities = abilityIds.map { ability(t, it) }
+        val hiddenId = t.hiddenAbilityOff.takeIf { it >= 0 }?.let { abilityAt(it) }?.takeIf { it != 0 }
+        val hidden = hiddenId?.let { ability(t, it) }
         val category = if (t.entryCategoryPtr) Gfx.u32(e, 0).takeIf(Gfx::inRom)?.let { Gen3Text.decode(rd(it, t.entryCategoryLen + 1)) }.orEmpty()
             else Gen3Text.decode(e, 0, t.entryCategoryLen)
         return DexEntry(
@@ -2171,6 +2193,8 @@ object PokedexSource {
             baseStats = listOf(0, 1, 2, 4, 5, 3).map { if (bs.statsU16) u16le(info, it * 2) else b(it) },
             abilities = abilities,
             hiddenAbility = hidden,
+            abilityIds = abilityIds,
+            hiddenAbilityId = hiddenId ?: 0,
             catchRate = b(bs.catchRateOff),
             genderRatio = b(bs.genderOff),
             eggGroups = (if (bs.eggGroupsPacked) listOf(b(bs.eggGroupsOff) shr 4, b(bs.eggGroupsOff) and 0x0F)
@@ -2197,6 +2221,8 @@ object PokedexSource {
             baseStats = listOf(b(0), b(1), b(2), b(4), b(5), b(3)),
             abilities = ids.take(2).filter { it != 0 }.distinct().map { ability(t, it) },
             hiddenAbility = ids[2].takeIf { it != 0 }?.let { ability(t, it) },
+            abilityIds = ids.take(2).filter { it != 0 }.distinct(),
+            hiddenAbilityId = ids[2],
             catchRate = b(x.catchRateOff),
             genderRatio = b(x.genderOff),
             eggGroups = listOf(b(x.eggGroupsOff), b(x.eggGroupsOff + 1)).distinct().mapNotNull { EGG_GROUP_NAMES.getOrNull(it) },
@@ -2227,6 +2253,10 @@ private val EGG_GROUP_NAMES = listOf(
 /** The dex page's category line, worded as [t]'s game does: "SEED POKéMON", "KÜKEN", "POKéMON POLLUELO". */
 fun dexCategoryLine(t: PokedexTables, category: String): String =
     listOf(t.categoryPrefix, category, t.categorySuffix).filter { it.isNotEmpty() }.joinToString(t.categorySeparator)
+
+/** [e]'s category line as drawn: a Chinese screen's genus is the whole line already ("种子宝可梦"), else [dexCategoryLine]. */
+fun dexCategoryLine(t: PokedexTables, e: DexEntry): String =
+    e.categoryShown().takeIf { it != e.category } ?: dexCategoryLine(t, e.category)
 
 /** HT as [t]'s game prints it: "2'04"" or, in the European releases, "0,7 m". */
 /** HT / WT for [e] - a Gen 1 page's own feet / inches and pounds when it has them. */

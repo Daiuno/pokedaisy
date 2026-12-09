@@ -60,6 +60,8 @@ private fun rememberTypeTags(): androidx.compose.ui.graphics.ImageBitmap? {
     val game = com.pokedaisy.app.companion.data.activeGame
     val path = when {
         com.pokedaisy.app.companion.data.romLanguage != 'E' -> null
+        // A Chinese screen draws the tag with the Chinese word (GameNamesZh): the ROM's tags are English.
+        com.pokedaisy.app.companion.i18n.L10n.language == com.pokedaisy.app.companion.i18n.AppLanguage.ZH -> null
         com.pokedaisy.app.companion.data.runningFireRedHack != null || com.pokedaisy.app.companion.data.runningEmeraldHack != null -> null
         game == com.pokedaisy.app.companion.data.GameKind.FIRERED -> com.pokedaisy.app.companion.data.RomArt.TYPE_TAGS_FIRERED
         game == com.pokedaisy.app.companion.data.GameKind.EMERALD -> com.pokedaisy.app.companion.data.RomArt.TYPE_TAGS_EMERALD

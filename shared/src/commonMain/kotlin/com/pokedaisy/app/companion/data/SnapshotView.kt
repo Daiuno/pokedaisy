@@ -1,6 +1,7 @@
 package com.pokedaisy.app.companion.data
 
 import androidx.compose.runtime.Immutable
+import com.pokedaisy.app.companion.i18n.GameNamesZh
 import com.pokedaisy.app.companion.i18n.tr
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -75,10 +76,18 @@ data class MonView(
      * What the game's party menu prints: the nickname where it was read, else the species ([name]). A translated ROM
      * keeps its names in its own character set, which decodes to junk here: the species reads better ([readsAsText]).
      */
-    val shownName: String get() = nickname?.takeIf { it.readsAsText() } ?: name
+    val shownName: String get() = shownNickname ?: name
+
+    /**
+     * The nickname to print, or null for the species' name: one that doesn't read ([readsAsText]), and on a Chinese screen
+     * one that is only the species' English name (never renamed, so the Chinese name stands in: [GameNamesZh]).
+     */
+    val shownNickname: String? get() = nickname?.takeIf { it.readsAsText() && !speciesOwnName(it) }
 
     /** The nickname is the player's own, not the species' name (the summary adds the species then). */
-    val renamed: Boolean get() = nickname != null && !nickname.equals(name, ignoreCase = true)
+    val renamed: Boolean get() = nickname != null && !nickname.equals(name, ignoreCase = true) && !speciesOwnName(nickname)
+
+    private fun speciesOwnName(nick: String): Boolean = GameNamesZh.isSpeciesName(nick, activeSpeciesNames[species])
 }
 
 /**

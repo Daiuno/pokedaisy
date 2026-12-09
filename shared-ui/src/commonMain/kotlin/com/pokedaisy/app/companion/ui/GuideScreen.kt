@@ -485,7 +485,7 @@ private fun herePage(
     otherTime: MapEncounters? = null,
     otherIsNight: Boolean = false,
 ): GuidePage {
-    val place = snapshot.location.mapSecName.ifEmpty { tk("THIS MAP") }.uppercase()
+    val place = placeText(snapshot.location.mapSecName).ifEmpty { tk("THIS MAP") }.uppercase()
     fun national(species: Int) = dex?.let { PokedexSource.nationalOf(it.tables, guideDexSpecies(species)) } ?: 0
     fun rows(slots: List<EncounterSlot>, pin: WildPin.Method? = null) = slots.map { s ->
         val n = national(s.species)

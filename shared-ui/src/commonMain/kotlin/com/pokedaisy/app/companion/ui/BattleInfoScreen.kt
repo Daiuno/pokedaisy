@@ -431,13 +431,13 @@ internal fun evYieldText(yields: List<Int>): String? =
     listOf("HP", "ATTACK", "DEFENSE", "SPEED", "SP. ATK", "SP. DEF").zip(yields).filter { it.second > 0 }
         .joinToString(", ") { (stat, n) -> "$n ${tr(stat)}" }.ifEmpty { null }
 
-/** The ability's name, read from the ROM if the battle didn't give one. */
+/** The ability's name, read from the ROM if the battle didn't give one; a Chinese screen's own ([abilityText]). */
 @Composable
 internal fun rememberFoeAbility(foe: MonView, dexTables: PokedexTables?): String? = rememberLoaded(
     foe.abilityName, dexTables, foe.abilityId,
     cached = { foe.abilityName ?: dexTables?.let { PokedexSource.cachedAbilityName(it, foe.abilityId) } },
     load = { dexTables?.let { PokedexSource.abilityName(it, foe.abilityId) } },
-)
+)?.let { com.pokedaisy.app.companion.data.abilityText(it, foe.abilityId) }
 
 @Composable
 private fun FactPair(label: String, value: String, small: GbaTextMetrics, modifier: Modifier) {
