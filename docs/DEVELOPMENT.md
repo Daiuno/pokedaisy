@@ -5070,7 +5070,9 @@ kc4401cn's Simplified Chinese port (their fork, 2026-12) gave the app's own text
 tables, `AppLanguage.ZH`, the PixelCJK font). The game names came after it, in `i18n/GameNamesZh.kt`: Pokemon, moves, items,
 abilities, types, map sections and the Pokedex's categories, as the official Chinese games write them. Where they came from:
 PokeAPI's `zh-hans` names and `genera` (BSD 3-Clause, NOTICE), checked by kc4401cn against a Chinese translation of the games;
-the item descriptions and the Pokedex text the fork also had are the games' prose and stay out (the app never bundles it).
+the item descriptions and the Pokedex text the fork also had are the games' prose and stay out (the app never bundles it). The fork's
+item list skipped 19 Gen 3 items (EXP. SHARE, X DEFEND, BICYCLE, ...); they were filled in from PokeAPI's `item_names.csv` and
+from names the fork had kept among its places.
 
 How it's used, the rules that keep every other language as it was:
 
