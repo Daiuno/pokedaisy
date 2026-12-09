@@ -144,6 +144,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Recharged Emerald (blocked ¹¹) | 2.2.5, 2.2.8, Rebalanced 2.2.8 | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | ✅ ¹⁹ | ✅ ³³ | ✅ ³³ | ✅ | — |
 | Recharged Yellow (blocked ¹¹) | 1.8.0, 1.9.0, 1.9.4, 1.9.7 | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Royal Sapphire | 1.7 | ✅ ⁹⁹ | ✅ | ✅ | ✅ | ✅ | ✅ ⁹⁹ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — ⁹⁹ | ✅ ¹⁹ | ✅ ⁵³ | ✅ ⁹⁹ | ✅ | ✅ ⁶³ |
+| Light Platinum | Light Platinum+ | ✅ ¹⁰⁴ | ✅ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | — |
 | SoulGold | 1.1.4, 1.2 (3 builds), 1.2.1 (2 builds) | ✅ | ✅ | ✅ | ✅ | ◐ ¹⁷ | ✅ ³⁴ | ✅ | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Super Mariomon | 1.2.1-1.3, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
@@ -1862,3 +1863,18 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     the cart (`NdsArt.readBlazeBlack`); the machines, chart and icons are retail's. The bag's USE stays the game's own
     (a Gen 5 hack's items aren't checked), SHINY ODDS is off for them, and there's no GUIDE (their own wild Pokemon and
     trainers). Not tried: a flight outdoors and WILD ENCOUNTERS in grass (their code is retail's).
+104. Light Platinum+ (`NATIVE_LIGHT_PLATINUM`, 2026-12-10): WesleyFG's Light Platinum with its "+" patch, an IPS over retail
+    Ruby rev 0, edited in place at retail's 16 MB under retail's own header (AXVE rev 0), so it is found by its SHA-1 in detect()'s
+    `OTHER_RETAIL_CODES` branch (`rubySapphireHackConfig`, now asked whatever the size) and reads on Ruby rev 0's config
+    (`port_axve0`). Its own text over Ruby's ids (`hackTextLightPlatinum`, `gen_light_platinum_tables.py`): every species slot
+    renamed in mixed case, 137 re-typed, its moves repointed and grown to 511, its items and places; its own region map (Zhery
+    and Lauren on one screen: RomArt's `LPT_REGION_*`, its boxes and cursor grid in `MapSecDataLightPlatinum.kt`). gWildMonHeaders
+    moved to 0x08ACED20 (`GUIDE_TABLES_LIGHT_PLATINUM`, HERE only: its own guide id, Ruby's pages are Hoenn's). No save of its own:
+    retail Ruby rev 1's save loads in it on retail's layout (`light_platinum`, on one of its own maps). Headless on it: a scripted
+    wild battle (`light_platinum_battle`), a written move cell + A spending that move's PP, POKéMON / DOWN / A / SHIFT sending slot 1
+    in (the R / S switch gate names the config, `BattleInputController`), and EXPAND on retail Ruby rev 0's WIDE row through
+    `retailTablesCrc` (every ROM table the row names is still at rev 0's address): a town walk 757 / 758 exact (the first frame
+    after `wideon`), a battle 807 / 807. The bag's USE, PC anywhere, FLY, the TM screen and FLASH are gated on rev 0's code
+    CRCs, which all match (`LightPlatinumDecodeTest`); FLY and FLASH weren't tried in the game. The save editor turns its
+    saves away (`Gen3SaveReader.NOT_RETAIL_SAVES`): its species aren't Ruby's, so they mustn't trade as Ruby's. Left off:
+    PLAYER LOOK, FREE FLIGHT, QUICK HATCH, the WILD PIN, an AREA map row and NEXT BOSS (its gyms aren't traced).

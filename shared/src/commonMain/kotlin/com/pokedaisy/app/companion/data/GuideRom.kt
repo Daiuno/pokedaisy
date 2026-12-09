@@ -275,6 +275,21 @@ val GUIDE_TABLES_SAPPHIRE = GUIDE_TABLES_RUBY.copy(
 // Lv5 grass and 0/1 Slateport City's Lv14, and 40 of its 61 grass maps match species for species.
 val GUIDE_TABLES_ROYAL_SAPPHIRE = GUIDE_TABLES_SAPPHIRE.copy(wildHeaders = 0x0859E840L)
 
+// Pokémon Light Platinum+: retail Ruby rev 0 edited in place, so its trainers, learnsets and map groups are rev 0's tables
+// at rev 0's addresses with their contents rewritten (port_axve0's). Only gWildMonHeaders moved, to 0x08ACED20: all twelve
+// literal-pool sites that load it point there, retail's 20-byte header shape. Its trainers are its own (trainer 1 is
+// DIAMOND, its rival; rev 0's ROXANNE slot is blank), so the probe is trainer 1. Its own guide id: Ruby's hand-written pages
+// and area data are Hoenn's.
+val GUIDE_TABLES_LIGHT_PLATINUM = GUIDE_TABLES_RUBY.copy(
+    trainers = 0x081F04FCL,
+    learnsets = 0x08207BC8L,
+    wildHeaders = 0x08ACED20L,
+    mapGroups = 0x08308588L,
+    probeTrainer = 1,
+    probeName = "Diamond",
+    guide = GuideId.LIGHT_PLATINUM,
+)
+
 private const val TRAINER_PARTY_CUSTOM_MOVESET = 1
 private const val TRAINER_PARTY_HELD_ITEM = 2
 private const val WILD_SET_SIZE = 16 // four WildPokemonInfo pointers (+ expansion's hidden one, see below)

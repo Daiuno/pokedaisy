@@ -43,4 +43,24 @@ class BattleSwitchAddrsTest {
             com.pokedaisy.app.companion.data.activeNativeConfig = cfg
         }
     }
+
+    /** Light Platinum+ is retail Ruby rev 0 edited in place, run as an Emerald hack: Ruby's cursor sprite steers it too. */
+    @Test fun lightPlatinumSteersLikeRuby() {
+        val game = com.pokedaisy.app.companion.data.activeGame
+        val hack = com.pokedaisy.app.companion.data.emeraldHack
+        val cfg = com.pokedaisy.app.companion.data.activeNativeConfig
+        try {
+            com.pokedaisy.app.companion.data.activeGame = GameKind.EMERALD
+            com.pokedaisy.app.companion.data.emeraldHack =
+                com.pokedaisy.app.companion.data.emeraldHackFor(com.pokedaisy.app.companion.data.NATIVE_LIGHT_PLATINUM)
+            com.pokedaisy.app.companion.data.activeNativeConfig = com.pokedaisy.app.companion.data.NATIVE_LIGHT_PLATINUM
+            val rs = battleSwitchAddrsFor(telemetry, GameKind.EMERALD, "AXVE", 0)!!
+            assertEquals(0x08001211L, rs.cursorSpriteCallback)
+            assertEquals(com.pokedaisy.app.companion.data.NATIVE_LIGHT_PLATINUM.playerParty, rs.party)
+        } finally {
+            com.pokedaisy.app.companion.data.activeGame = game
+            com.pokedaisy.app.companion.data.emeraldHack = hack
+            com.pokedaisy.app.companion.data.activeNativeConfig = cfg
+        }
+    }
 }

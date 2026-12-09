@@ -699,17 +699,17 @@ class TelemetrySampler {
             val rev = runCatching { reader.readCoreMemory(0x080000BCL, 1)[0].toInt() and 0xFF }.getOrDefault(-1)
             val cfg = otherRetailConfig(code, rev)
             kind = if (code.startsWith("BPR") || code.startsWith("BPG")) GameKind.FIRERED else GameKind.EMERALD
-            // A Ruby / Sapphire hack edited in place keeps retail's header but outgrows retail's 16 MB, so it is
-            // looked up by its hash before the size turns it away (Royal Sapphire). Only such a ROM is hashed here:
-            // a retail-sized one goes down the retail path below, which hashes it itself.
-            val inPlace = if (size > 0x1000000L) {
-                rubySapphireHackConfig(runCatching { romHash(reader, size) }.getOrNull())
-            } else null
+            // A Ruby / Sapphire hack edited in place keeps retail's header, and may outgrow retail's 16 MB (Royal
+            // Sapphire) or not (Light Platinum+), so it is looked up by its hash before the size or the retail path
+            // takes it. The retail path below hashes the ROM anyway: one hash for both.
+            val hash = runCatching { romHash(reader, size) }.getOrNull()
+            val inPlace = rubySapphireHackConfig(hash)
             when {
                 inPlace != null -> {
                     // Its RAM, save and battle code are retail's, so the battle cursors and the POKéMON switch go
                     // out as for a hash-matched hack (`ramVerified`), and its PC storage stays (every box record's
-                    // checksum held on the user's save). `shinyBelow` is its own, raised threshold.
+                    // checksum held on the save each was checked on). `shinyBelow` is the config's: Royal Sapphire's raised
+                    // threshold, Light Platinum+'s retail one.
                     nativeCfg = withCheckedTables(reader, inPlace)
                     ramVerified = true
                 }
@@ -719,7 +719,6 @@ class TelemetrySampler {
                 else -> {
                     // The shiny marks, shiny icons and SHINY ODDS: only on a ROM whose hash is retail's (ShinyOdds.RETAIL_SHA1S).
                     // BOXES too: the configs' storage was checked on retail captures only (every box record's checksum held).
-                    val hash = runCatching { romHash(reader, size) }.getOrNull()
                     // A cart the library's RANDOMIZE made from retail counts as retail: it changes data only, never code or RAM.
                     val made = if (size == 0x1000000L && hash !in ShinyOdds.RETAIL_SHA1S) runCatching {
                         readRom(reader, size.toInt()).let { b ->
@@ -1514,12 +1513,20 @@ class TelemetrySampler {
         private const val ROYAL_SAPPHIRE_V1_7_CRC = 0xfde50ad2.toInt()
         private const val SAPPHIRE_REV1_RETAIL_CRC = 0xbafedae5.toInt()
 
+        // Light Platinum+'s CRC32 and retail Ruby rev 0's: every ROM table WIDE's row names (gMapGroups, the object
+        // graphics / palette tables) is still at rev 0's address, its maps and art rewritten in place. Checked headless
+        // with `wideon 22 f0815ee7` + `widecheck`: a walk round one of its towns with BG0 off is exact on 757 of 758 map
+        // frames (the first after `wideon`), and a scripted wild battle (`layers 0x18`) on all 807 battle frames.
+        private const val LIGHT_PLATINUM_PLUS_CRC = 0x6f3d0145
+        private const val RUBY_REV0_RETAIL_CRC = 0xf0815ee7.toInt()
+
         /** Retail's CRC32 for a ROM that is retail with a patch leaving its code, RAM, maps and sprites alone
-         * ([EMERALD_MWISBEST_V1_0_SHA1], [ROYAL_SAPPHIRE_V1_7_SHA1]), else null - for
+         * ([EMERALD_MWISBEST_V1_0_SHA1], [ROYAL_SAPPHIRE_V1_7_SHA1], [LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1]), else null - for
          * [com.pokedaisy.app.WideScreen.tablesCrc]. */
         fun retailTablesCrc(crc: Int): Int? = when (crc) {
             EMERALD_MWISBEST_V1_0_CRC -> EMERALD_RETAIL_CRC
             ROYAL_SAPPHIRE_V1_7_CRC -> SAPPHIRE_REV1_RETAIL_CRC
+            LIGHT_PLATINUM_PLUS_CRC -> RUBY_REV0_RETAIL_CRC
             else -> null
         }
         // Pokémon Emerald Legacy v1.1.4 (BPEE, 16 MB) - its source at tag V1.1.4 built with agbcc is this file byte for byte.
@@ -1622,6 +1629,9 @@ class TelemetrySampler {
         // own header (AXPE rev 1). The first Ruby / Sapphire hack, so it comes in through OTHER_RETAIL_CODES rather
         // than the BPRE / BPEE hash checks (gamedata/gen3/hacks/royal_sapphire.toml).
         const val ROYAL_SAPPHIRE_V1_7_SHA1 = "c4e74c4adbf161bc1f8584298f0030fe5fa81f1d"
+        // Pokémon Light Platinum+: retail Ruby rev 0 edited in place at retail's 16 MB, under retail's own header (AXVE
+        // rev 0); it holds zeros at 0xC4-0xC9 like retail, so the bus hash is the file's (gamedata/gen3/hacks/light_platinum.toml).
+        const val LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1 = "06efa7979977e0020f38787b62077d1e4e2a7cfc"
 
         /** The config of a Ruby / Sapphire hack edited in place that runs on retail's RAM (Royal Sapphire), or null.
          * Its ROM is bigger than retail's, so [detect] and [RomSupportClassifier] ask this before turning a
@@ -1633,6 +1643,7 @@ class TelemetrySampler {
          * ([PmdReader.SHA1_RTC]). */
         fun rubySapphireHackConfig(hash: String?): NativeConfig? = when (hash) {
             ROYAL_SAPPHIRE_V1_7_SHA1 -> NATIVE_ROYAL_SAPPHIRE
+            LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1 -> NATIVE_LIGHT_PLATINUM
             else -> null
         }
 
@@ -1970,7 +1981,7 @@ class TelemetrySampler {
             EpsilonEmerald.V1_0_0_SHA1, EpsilonEmerald.V1_0_3_SHA1, EpsilonEmerald.V1_0_4_SHA1, EpsilonEmerald.V1_0_5_SHA1,
             MARIOMON_V1_2_1_SHA1, MARIOMON_V1_2_2_SHA1, MARIOMON_V1_3_SHA1, MARIOMON_V1_5_1_Anniversary_SHA1,
             MARIOMON_V1_5_2_Anniversary_SHA1, PISCES_V1_5_4_SHA1, PLATINUM_EMERALD_V0_52_1_SHA1,
-            GS_CHRONICLES_V2_7_6_SHA1, ROYAL_SAPPHIRE_V1_7_SHA1,
+            GS_CHRONICLES_V2_7_6_SHA1, ROYAL_SAPPHIRE_V1_7_SHA1, LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1,
         )
     }
 }

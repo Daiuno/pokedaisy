@@ -4600,6 +4600,28 @@ val NATIVE_LAZARUS = NATIVE_EMERALD.copy(
     missions = MISSIONS_LAZARUS,
 )
 
+// ---- gamedata/gen3/hacks/light_platinum.toml ----
+
+// Pokémon Light Platinum+ (sha1 06efa797…, 16 MB under retail Ruby's own header: AXVE rev 0): WesleyFG's Light Platinum with
+// its "+" patch, an IPS over retail Ruby rev 0, edited in place, so it runs on Ruby rev 0's config. 99.5% of the code
+// region's words are retail's; the party in IWRAM, the static save blocks, the bag, the icon and dex tables, the battle
+// globals and the battle input handlers are rev 0's, at rev 0's addresses (retail Ruby rev 1's save loads in it and
+// decodes on this layout: `light_platinum`).
+//
+// What it does change, and where that lives:
+//   - gWildMonHeaders moved to 0x08ACED20 (the twelve literal-pool sites that load it all point there) and its trainers
+//     are its own -> GUIDE_TABLES_LIGHT_PLATINUM (HERE only, its own guide id: Ruby's pages are Hoenn's).
+//   - gMoveNames / gBattleMoves repointed (0x08B1EED0 / 0x08B193D0) and grown to 511 moves; every species slot renamed
+//     and retyped in place, its items and places renamed in place, all mixed case -> LightPlatinumGen.kt (ActiveTables'
+//     emeraldHack), from scripts/gen_light_platinum_tables.py. Its type chart and type names are retail's byte for byte.
+//   - its base stats, evolutions, learnsets, TM / HM sets, dex pages, species-to-national table and icons are rewritten
+//     at rev 0's addresses, which the POKéDEX and the party read from the ROM as they are.
+val NATIVE_LIGHT_PLATINUM = NATIVE_PORT_AXVE0.copy(
+    guideTables = GUIDE_TABLES_LIGHT_PLATINUM,
+    // Its shiny check is retail's: every `cmp r1, #7` of rev 0's code region is still there (22, the same as retail's).
+    shinyBelow = 8,
+)
+
 // ---- gamedata/gen3/hacks/mariomon.toml ----
 
 // Super Mariomon (Too Many Productions; BPEE, 32 MB, no source): every release is an old
@@ -7099,6 +7121,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "imperium" -> NATIVE_IMPERIUM
     "journey" -> NATIVE_JOURNEY
     "lazarus" -> NATIVE_LAZARUS
+    "light_platinum" -> NATIVE_LIGHT_PLATINUM
     "mariomon_v1_5_1" -> NATIVE_MARIOMON_V1_5_1
     "mariomon_v1_5_2" -> NATIVE_MARIOMON_V1_5_2
     "mariomon_v1_3" -> NATIVE_MARIOMON_V1_3
@@ -7248,6 +7271,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "imperium",
     "journey",
     "lazarus",
+    "light_platinum",
     "mariomon_v1_5_1",
     "mariomon_v1_5_2",
     "mariomon_v1_3",
