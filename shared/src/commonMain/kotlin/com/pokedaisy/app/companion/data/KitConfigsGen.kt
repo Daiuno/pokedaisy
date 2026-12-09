@@ -83,6 +83,7 @@ internal fun kitBaseTrainerCardSave(name: String): TrainerCardSave = when (name)
     "TRAINER_CARD_LAZARUS" -> TRAINER_CARD_LAZARUS
     "TRAINER_CARD_LEAFGREEN_ES" -> TRAINER_CARD_LEAFGREEN_ES
     "TRAINER_CARD_LEAFGREEN_IT" -> TRAINER_CARD_LEAFGREEN_IT
+    "TRAINER_CARD_MODERN_EMERALD" -> TRAINER_CARD_MODERN_EMERALD
     "TRAINER_CARD_SOULGOLD" -> TRAINER_CARD_SOULGOLD
     "TRAINER_CARD_SOULGOLD_V1_2" -> TRAINER_CARD_SOULGOLD_V1_2
     "TRAINER_CARD_UNBOUND" -> TRAINER_CARD_UNBOUND
@@ -295,6 +296,7 @@ internal fun kitBaseFieldItemFns(name: String): FieldItemFns = when (name) {
     "FIELD_ITEMS_FIRERED_REV1" -> FIELD_ITEMS_FIRERED_REV1
     "FIELD_ITEMS_LEAFGREEN_REV0" -> FIELD_ITEMS_LEAFGREEN_REV0
     "FIELD_ITEMS_LEAFGREEN_REV1" -> FIELD_ITEMS_LEAFGREEN_REV1
+    "FIELD_ITEMS_MODERN_EMERALD" -> FIELD_ITEMS_MODERN_EMERALD
     "FIELD_ITEMS_MONOMYTH" -> FIELD_ITEMS_MONOMYTH
     "FIELD_ITEMS_MONOMYTH_V1_1" -> FIELD_ITEMS_MONOMYTH_V1_1
     "FIELD_ITEMS_MONOMYTH_V1_2" -> FIELD_ITEMS_MONOMYTH_V1_2
@@ -435,6 +437,7 @@ internal fun kitBaseFlightFns(name: String): FlightFns = when (name) {
     "FLIGHT_LETS_GO" -> FLIGHT_LETS_GO
     "FLIGHT_MARIOMON_V1_5" -> FLIGHT_MARIOMON_V1_5
     "FLIGHT_MARIOMON_V1_5_2" -> FLIGHT_MARIOMON_V1_5_2
+    "FLIGHT_MODERN_EMERALD" -> FLIGHT_MODERN_EMERALD
     "FLIGHT_ODYSSEY" -> FLIGHT_ODYSSEY
     "FLIGHT_ORANGE_ISLANDS" -> FLIGHT_ORANGE_ISLANDS
     "FLIGHT_QUETZAL" -> FLIGHT_QUETZAL
@@ -558,6 +561,7 @@ internal fun kitBuildGuideTables(t: KitNode, base: GuideTables?): GuideTables {
         altMapSecGroups = t.intRangeOrNull("altMapSecGroups", b.altMapSecGroups, null),
         trainerHardPartyOff = t.int("trainerHardPartyOff", b.trainerHardPartyOff, null),
         wildSetVars = t.ref("wildSetVars", b.wildSetVars, false, null),
+        wildSetVar = t.ref("wildSetVar", b.wildSetVar, true, null),
         nightWild = t.ref("nightWild", b.nightWild, true, null),
         timeOfDayWild = t.ref("timeOfDayWild", b.timeOfDayWild, true, null),
         trainerIdVar = t.bool("trainerIdVar", b.trainerIdVar, null),
@@ -608,6 +612,7 @@ internal fun kitBaseGuideTables(name: String): GuideTables = when (name) {
     "GUIDE_TABLES_MARIOMON_V1_3" -> GUIDE_TABLES_MARIOMON_V1_3
     "GUIDE_TABLES_MARIOMON_V1_5_1" -> GUIDE_TABLES_MARIOMON_V1_5_1
     "GUIDE_TABLES_MARIOMON_V1_5_2" -> GUIDE_TABLES_MARIOMON_V1_5_2
+    "GUIDE_TABLES_MODERN_EMERALD" -> GUIDE_TABLES_MODERN_EMERALD
     "GUIDE_TABLES_MONOMYTH" -> GUIDE_TABLES_MONOMYTH
     "GUIDE_TABLES_MONOMYTH_V1_1" -> GUIDE_TABLES_MONOMYTH_V1_1
     "GUIDE_TABLES_MONOMYTH_V1_2" -> GUIDE_TABLES_MONOMYTH_V1_2
@@ -869,6 +874,7 @@ internal fun kitBuildPokedexTables(t: KitNode, base: PokedexTables?): PokedexTab
         unitSpace = t.bool("unitSpace", b.unitSpace, null),
         evoLayout = t.ref("evoLayout", b.evoLayout, true, null),
         levelUpLearnsets = t.long("levelUpLearnsets", b.levelUpLearnsets, null),
+        levelUpVanilla = t.long("levelUpVanilla", b.levelUpVanilla, null),
         tmhmLearnsets = t.long("tmhmLearnsets", b.tmhmLearnsets, null),
         tmhmMoves = t.long("tmhmMoves", b.tmhmMoves, null),
     )
@@ -915,6 +921,7 @@ internal fun kitBasePokedexTables(name: String): PokedexTables = when (name) {
     "POKEDEX_MARIOMON_V1_3" -> POKEDEX_MARIOMON_V1_3
     "POKEDEX_MARIOMON_V1_5_1" -> POKEDEX_MARIOMON_V1_5_1
     "POKEDEX_MARIOMON_V1_5_2" -> POKEDEX_MARIOMON_V1_5_2
+    "POKEDEX_MODERN_EMERALD" -> POKEDEX_MODERN_EMERALD
     "POKEDEX_MONOMYTH" -> POKEDEX_MONOMYTH
     "POKEDEX_MONOMYTH_V1_1" -> POKEDEX_MONOMYTH_V1_1
     "POKEDEX_MONOMYTH_V1_2" -> POKEDEX_MONOMYTH_V1_2
@@ -1125,6 +1132,7 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_MARIOMON_V1_3" -> POKEDEX_MARIOMON_V1_3
     "POKEDEX_MARIOMON_V1_5_1" -> POKEDEX_MARIOMON_V1_5_1
     "POKEDEX_MARIOMON_V1_5_2" -> POKEDEX_MARIOMON_V1_5_2
+    "POKEDEX_MODERN_EMERALD" -> POKEDEX_MODERN_EMERALD
     "POKEDEX_MONOMYTH" -> POKEDEX_MONOMYTH
     "POKEDEX_MONOMYTH_V1_1" -> POKEDEX_MONOMYTH_V1_1
     "POKEDEX_MONOMYTH_V1_2" -> POKEDEX_MONOMYTH_V1_2
@@ -1203,6 +1211,7 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
     "GUIDE_TABLES_MARIOMON_V1_3" -> GUIDE_TABLES_MARIOMON_V1_3
     "GUIDE_TABLES_MARIOMON_V1_5_1" -> GUIDE_TABLES_MARIOMON_V1_5_1
     "GUIDE_TABLES_MARIOMON_V1_5_2" -> GUIDE_TABLES_MARIOMON_V1_5_2
+    "GUIDE_TABLES_MODERN_EMERALD" -> GUIDE_TABLES_MODERN_EMERALD
     "GUIDE_TABLES_MONOMYTH" -> GUIDE_TABLES_MONOMYTH
     "GUIDE_TABLES_MONOMYTH_V1_1" -> GUIDE_TABLES_MONOMYTH_V1_1
     "GUIDE_TABLES_MONOMYTH_V1_2" -> GUIDE_TABLES_MONOMYTH_V1_2
@@ -1254,6 +1263,7 @@ private fun kitRefNativeConfigFieldItems(name: String): FieldItemFns? = when (na
     "FIELD_ITEMS_FIRERED_REV1" -> FIELD_ITEMS_FIRERED_REV1
     "FIELD_ITEMS_LEAFGREEN_REV0" -> FIELD_ITEMS_LEAFGREEN_REV0
     "FIELD_ITEMS_LEAFGREEN_REV1" -> FIELD_ITEMS_LEAFGREEN_REV1
+    "FIELD_ITEMS_MODERN_EMERALD" -> FIELD_ITEMS_MODERN_EMERALD
     "FIELD_ITEMS_MONOMYTH" -> FIELD_ITEMS_MONOMYTH
     "FIELD_ITEMS_MONOMYTH_V1_1" -> FIELD_ITEMS_MONOMYTH_V1_1
     "FIELD_ITEMS_MONOMYTH_V1_2" -> FIELD_ITEMS_MONOMYTH_V1_2
@@ -1284,6 +1294,7 @@ private fun kitRefNativeConfigTrainerCard(name: String): TrainerCardSave? = when
     "TRAINER_CARD_LAZARUS" -> TRAINER_CARD_LAZARUS
     "TRAINER_CARD_LEAFGREEN_ES" -> TRAINER_CARD_LEAFGREEN_ES
     "TRAINER_CARD_LEAFGREEN_IT" -> TRAINER_CARD_LEAFGREEN_IT
+    "TRAINER_CARD_MODERN_EMERALD" -> TRAINER_CARD_MODERN_EMERALD
     "TRAINER_CARD_SOULGOLD" -> TRAINER_CARD_SOULGOLD
     "TRAINER_CARD_SOULGOLD_V1_2" -> TRAINER_CARD_SOULGOLD_V1_2
     "TRAINER_CARD_UNBOUND" -> TRAINER_CARD_UNBOUND
@@ -1393,6 +1404,7 @@ private fun kitRefFieldItemFnsFlight(name: String): FlightFns? = when (name) {
     "FLIGHT_LETS_GO" -> FLIGHT_LETS_GO
     "FLIGHT_MARIOMON_V1_5" -> FLIGHT_MARIOMON_V1_5
     "FLIGHT_MARIOMON_V1_5_2" -> FLIGHT_MARIOMON_V1_5_2
+    "FLIGHT_MODERN_EMERALD" -> FLIGHT_MODERN_EMERALD
     "FLIGHT_ODYSSEY" -> FLIGHT_ODYSSEY
     "FLIGHT_ORANGE_ISLANDS" -> FLIGHT_ORANGE_ISLANDS
     "FLIGHT_QUETZAL" -> FLIGHT_QUETZAL

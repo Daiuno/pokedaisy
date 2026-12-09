@@ -195,6 +195,7 @@ enum class GuideId {
     ELYSIUM,
     RECHARGED_EMERALD,
     EMERALD_LEGACY,
+    MODERN_EMERALD,
     EPSILON_EMERALD,
     POLISHED_CRYSTAL,
     // The DS games: HeartGold and SoulSilver share their text, not their wild Pokémon.
@@ -291,6 +292,7 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
     GuideId.MARIOMON -> GUIDE_MARIOMON
     GuideId.RECHARGED_EMERALD -> GUIDE_RECHARGED_EMERALD
     GuideId.EMERALD_LEGACY -> GUIDE_EMERALD_LEGACY
+    GuideId.MODERN_EMERALD -> GUIDE_MODERN_EMERALD
     GuideId.POLISHED_CRYSTAL -> GUIDE_POLISHED_CRYSTAL
     GuideId.PLATINUM -> GUIDE_PLATINUM
     GuideId.HEARTGOLD -> GUIDE_HEARTGOLD

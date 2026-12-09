@@ -87,8 +87,55 @@ object ReusableTms {
             siteAt(rom, o)?.let { sites += it }
             o += 2
         }
-        return sites.takeIf { it.size == want && it.map { s -> s.calls }.distinct().size == 1 } ?: findNewer(rom)
+        return sites.takeIf { it.size == want && it.map { s -> s.calls }.distinct().size == 1 }
+            ?: findNewer(rom).ifEmpty { findFlagGated(rom) }
     }
+
+    /**
+     * A build whose TMs run out only behind a flag of its own (Modern Emerald: Task_LearnedMove removes a taught TM
+     * `if (item < ITEM_HM01 && FlagGet(FLAG_FINITE_TMS) == TRUE)`, the flag an option its clerk sets). gcc's shape:
+     * `movs rA, #0xA9; lsls rA, rA, #1; cmp rI, rA; bhi X; movs r0, #flag; bl FlagGet; cmp r0, #1; bne X; movs r1, #1;
+     * movs r0, rI; bl RemoveBagItem`, at one place only. The `bne` becomes a `b` to X: the TM stays, flag or not.
+     */
+    internal fun findFlagGated(rom: LittleEndianReader): List<Site> {
+        val code = asciiString(ByteArray(4) { rom.get(0xAC + it) })
+        if (!code.startsWith("BPE")) return emptyList()
+        fun h(at: Int) = rom.getShort(at).toInt() and 0xFFFF
+        val hits = ArrayList<Site>()
+        var o = 0
+        val end = rom.limit() - FLAG_GATED_LEN
+        while (o <= end) {
+            val m = h(o)
+            if (m and 0xF8FF == 0x20A9) {
+                val a = (m shr 8) and 7
+                val cmp = h(o + 4)
+                val i = cmp and 7
+                val bhi = h(o + 6)
+                val shapeOk = h(o + 2) == (0x0040 or (a shl 3) or a) &&                    // lsls rA, rA, #1
+                    cmp and 0xFFC0 == 0x4280 && (cmp shr 3) and 7 == a &&                    // cmp rI, rA
+                    bhi and 0xFF00 == 0xD800 && h(o + 8) and 0xFF00 == 0x2000 &&             // bhi X; movs r0, #flag
+                    h(o + 10) and 0xF800 == 0xF000 && h(o + 12) and 0xF800 == 0xF800 &&      // bl FlagGet
+                    h(o + 14) == 0x2801 && h(o + 16) and 0xFF00 == 0xD100 &&                 // cmp r0, #1; bne X
+                    h(o + 18) == 0x2101 && h(o + 20) == (i shl 3) &&                         // movs r1, #1; movs r0, rI
+                    h(o + 22) and 0xF800 == 0xF000 && h(o + 24) and 0xF800 == 0xF800          // bl RemoveBagItem
+                if (shapeOk) {
+                    fun target(at: Int, off: Int) = at + 4 + off * 2
+                    val bhiTo = target(o + 6, (bhi and 0xFF).toByte().toInt())
+                    val bneOff = (h(o + 16) and 0xFF).toByte().toInt()
+                    if (target(o + 16, bneOff) == bhiTo) {
+                        val b = 0xE000 or (bneOff and 0x7FF)
+                        hits += Site(ROM_BASE + o, ByteArray(FLAG_GATED_LEN) { rom.get(o + it) }, patchAt = ROM_BASE + o + 16,
+                            patchValue = byteArrayOf((b and 0xFF).toByte(), (b shr 8).toByte()))
+                    }
+                }
+            }
+            o += 2
+        }
+        return hits.singleOrNull()?.let { listOf(it) } ?: emptyList()
+    }
+
+    /** [findFlagGated]'s site: the compare through the RemoveBagItem call. */
+    private const val FLAG_GATED_LEN = 26
 
     /** What [readNewer] finds: the bytes to change, or that the game's TMs already stay ([builtIn]). */
     class Newer(val sites: List<Site>, val builtIn: Boolean)

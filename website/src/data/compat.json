@@ -453,7 +453,7 @@
       {"game": "Quetzal", "version": "Alpha 0.8.4 (EN / ES)", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
       {"game": "Moemon Quetzal", "version": "Alpha 0.8.4 Hotfix (EN/ES)", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
       {"game": "Super Mariomon", "version": "1.2.1-1.3, 1.5.1, 1.5.2", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
-      {"game": "Modern Emerald", "version": "3.6", "cells": ["yes", "yes", "part", "part", "no", "no"]},
+      {"game": "Modern Emerald", "version": "3.6", "cells": ["yes", "yes", "part", "part", "yes", "yes"]},
       {"game": "Epsilon Emerald", "version": "1.0.0, 1.0.3, 1.0.4, 1.0.5", "cells": ["yes", "yes", "part", "part", "yes", "part"]},
       {"game": "Elite Redux", "version": "2.65.3b, 2.65.4.1b", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
       {"game": "Team Rocket Dragonsden", "version": "1.5", "cells": ["yes", "yes", "part", "part", "no", "part"]},
