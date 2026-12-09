@@ -1997,7 +1997,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             get() = Prefs(this@PokeDaisyActivity).let { p -> if (p.foldSeen && secondScreen() == null && p.foldLayout) p.tabletopControlsBottom else null }
         override fun setTabletopControlsBottom(on: Boolean) {
             Prefs(this@PokeDaisyActivity).tabletopControlsBottom = on
-            runOnUiThread { if (::sidePanel.isInitialized) syncSingleScreen(singleScreen) }
+            runOnUiThread {
+                if (::portraitPanel.isInitialized) portraitPanel.refresh()
+                if (::sidePanel.isInitialized) syncSingleScreen(singleScreen)
+            }
         }
         override val touchSkins get() = skinStore.list()
         override fun touchPreviewShot() = newestStateShot()
@@ -2467,13 +2470,25 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             }
         }
         root.onCompanionHidden = { setBottomFocus(false) }
+        // Moving either region (e.g. toggling tabletop controls above / below the hinge, or EXPAND resizing the game)
+        // can change whether the touch controls overlap the HUD even when the controls keep the same size.
+        var lastHudBounds = androidx.compose.ui.geometry.Rect.Zero
+        var lastTouchBounds = androidx.compose.ui.geometry.Rect.Zero
         root.install(touchControls, dsBackdropView, dsTouchView, playClick,
             underlay = { DsWindowContent() }, gameOverlay = { FieldHudContent() },
             screenOverlay = { PerformanceContent() },
             editorOverlay = { touchEditor.Content() },
             pictureOverlay = { if (keyCaptureShown) com.pokedaisy.app.companion.ui.KeyCapturePopup(keyCapture) },
             message = hud,
-            onPicture = { fieldHudBounds = it },
+            onPicture = {
+                fieldHudBounds = it
+                val controls = root.frames?.controls ?: androidx.compose.ui.geometry.Rect.Zero
+                if (it != lastHudBounds || controls != lastTouchBounds) {
+                    lastHudBounds = it
+                    lastTouchBounds = controls
+                    androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { syncHudClear() }
+                }
+            },
             // WINGS' panels fill the sides where the buttons are: the buttons above them (a 1.7.1-beta.1 report: on a
             // Galaxy, whose touch input windows are off, the wings took every tap and only a controller played). Not while
             // the HUD has something open over the game (a summary, the bag, the quick menu, a battle list): that stays on top.
@@ -5476,23 +5491,26 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun syncHudClear() {
         // EDIT LAYOUT hides the controls while their stand-ins move: the HUD stays where it was until DONE (GitHub #493).
         if (touchEditor.isOpen) return
-        if (!::touchControls.isInitialized) return
-        hudClear.value = touchControls.clearTop to touchControls.clearBottom
-        // EXPAND held sideways: the HUD keeps to the game's middle columns, where the clearance is measured, not under
-        // the buttons in the margins beside them (GitHub #493). In the HUD's own coordinates.
-        if (!::stage.isInitialized) return
-        val at = IntArray(2).also(touchControls::getLocationInWindow)
-        val hudAt = IntArray(2).also(stage::getLocationInWindow).also {
-            it[0] += fieldHudBounds.left.toInt(); it[1] += fieldHudBounds.top.toInt()
+        if (!::touchControls.isInitialized || !::stage.isInitialized) return
+        if (touchControls.visibility != View.VISIBLE) {
+            hudClear.value = 0 to 0
+            hudTouchFrame.value = null
+            hudAvoid.value = emptyList()
+            return
         }
-        val dx = (at[0] - hudAt[0]).toFloat()
-        val dy = (at[1] - hudAt[1]).toFloat()
-        hudTouchFrame.value = touchControls.hudColumns()?.let { (l, r) ->
-            // Top to bottom: only its sides matter (the HUD's box may not be measured yet).
-            androidx.compose.ui.geometry.Rect(l + dx, 0f, r + dx, Float.MAX_VALUE)
-        }
-        // And each button, for the HUD's parts to step off (a CUSTOM layout's, RAISED's, a big D-pad on 16:9).
-        hudAvoid.value = touchControls.buttonRects().map { androidx.compose.ui.geometry.Rect(it.left + dx, it.top + dy, it.right + dx, it.bottom + dy) }
+        // Only apply touch-control clearance / middle-column framing / button avoidance when the controls actually
+        // overlap the HUD (e.g. not in foldable tabletop mode when controls sit below the hinge beside the companion).
+        val touchBounds = stage.frames?.controls ?: androidx.compose.ui.geometry.Rect.Zero
+        val hudBounds = fieldHudBounds
+        val buttons = touchControls.buttonRects().map { androidx.compose.ui.geometry.Rect(it.left, it.top, it.right, it.bottom) }
+        val insets = com.pokedaisy.app.companion.ui.hudTouchInsets(
+            touchBounds, hudBounds,
+            touchControls.clearTop, touchControls.clearBottom,
+            touchControls.hudColumns(), buttons,
+        )
+        hudClear.value = insets.clearTop to insets.clearBottom
+        hudTouchFrame.value = insets.frame
+        hudAvoid.value = insets.avoid
     }
 
     /** The same status bar over the companion's tabs (SETTINGS > STATUS BAR > COMPANION). */
