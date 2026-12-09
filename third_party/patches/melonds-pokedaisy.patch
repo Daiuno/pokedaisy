@@ -73,10 +73,43 @@ index fd5ad820..0dd4f3ce 100644
  
      std::unique_ptr<GPU2D::Renderer2D> GPU2D_Renderer = nullptr;
 diff --git a/src/GPU3D.cpp b/src/GPU3D.cpp
-index 1204741d..89b06922 100644
+index 1204741d..5a370d22 100644
 --- a/src/GPU3D.cpp
 +++ b/src/GPU3D.cpp
-@@ -942,6 +942,11 @@ int ClipPolygon(GPU3D& gpu, Vertex* vertices, int nverts, int clipstart)
+@@ -187,6 +187,10 @@ void GPU3D::ResetRenderingState() noexcept
+ 
+ void GPU3D::Reset() noexcept
+ {
++    // PokeDaisy (DS 60 FPS): nothing recorded before a reset counts
++    if (SmoothStateHook)
++        SmoothStateHook(*this, false, nullptr, nullptr, SmoothHookUser);
++
+     CmdFIFO.Clear();
+     CmdPIPE.Clear();
+ 
+@@ -510,11 +514,19 @@ void GPU3D::DoSavestate(Savestate* file) noexcept
+         CurPolygonRAM = &PolygonRAM[CurRAMBank ? 2048 : 0];
+     }
+ 
+-    file->Var32(&RenderNumPolygons);
++    // PokeDaisy (DS 60 FPS): never its in-between scene, the state holds the game's own. A load first forgets what
++    // was recorded, which also puts the game's list back before the state replaces it.
++    Polygon* const* stateList = RenderPolygonRAM.data();
++    u32 stateNumPolygons = RenderNumPolygons;
++    if (SmoothStateHook)
++        SmoothStateHook(*this, file->Saving, &stateList, &stateNumPolygons, SmoothHookUser);
++
++    file->Var32(file->Saving ? &stateNumPolygons : &RenderNumPolygons);
+     if (file->Saving)
+     {
+-        for (const Polygon* p : RenderPolygonRAM)
++        for (size_t i = 0; i < RenderPolygonRAM.size(); ++i)
+         {
++            const Polygon* p = stateList[i];
+             u32 index = p ? (p - &PolygonRAM[0]) : UINT32_MAX;
+ 
+             file->Var32(&index);
+@@ -942,6 +954,11 @@ int ClipPolygon(GPU3D& gpu, Vertex* vertices, int nverts, int clipstart)
      return nverts;
  }
  
@@ -88,7 +121,7 @@ index 1204741d..89b06922 100644
  bool ClipCoordsEqual(Vertex* a, Vertex* b)
  {
      return a->Position[0] == b->Position[0] &&
-@@ -1081,6 +1086,10 @@ void GPU3D::SubmitPolygon() noexcept
+@@ -1081,6 +1098,10 @@ void GPU3D::SubmitPolygon() noexcept
          // TODO
      }
  
@@ -99,7 +132,7 @@ index 1204741d..89b06922 100644
      // clipping
  
      nverts = ClipPolygon<true>(*this, clippedvertices, nverts, clipstart);
-@@ -1552,6 +1561,7 @@ void GPU3D::BoxTest(const u32* params) noexcept
+@@ -1552,6 +1573,7 @@ void GPU3D::BoxTest(const u32* params) noexcept
      Vertex cube[8];
      Vertex face[10];
      int res;
@@ -107,7 +140,7 @@ index 1204741d..89b06922 100644
  
      AddCycles(254);
      GXStat &= ~(1<<1);
-@@ -1589,6 +1599,7 @@ void GPU3D::BoxTest(const u32* params) noexcept
+@@ -1589,6 +1611,7 @@ void GPU3D::BoxTest(const u32* params) noexcept
          cube[i].Position[3] = ((s64)x*ClipMatrix[3] + (s64)y*ClipMatrix[7] + (s64)z*ClipMatrix[11] + (s64)0x1000*ClipMatrix[15]) >> 12;
      }
  
@@ -115,7 +148,7 @@ index 1204741d..89b06922 100644
      // front face (-Z)
      face[0] = cube[0]; face[1] = cube[1]; face[2] = cube[2]; face[3] = cube[3];
      res = ClipPolygon<false>(*this, face, 4, 0);
-@@ -1642,6 +1653,14 @@ void GPU3D::BoxTest(const u32* params) noexcept
+@@ -1642,6 +1665,14 @@ void GPU3D::BoxTest(const u32* params) noexcept
          GXStat |= (1<<1);
          return;
      }
@@ -130,7 +163,46 @@ index 1204741d..89b06922 100644
  }
  
  void GPU3D::PosTest() noexcept
-@@ -2520,6 +2539,10 @@ void GPU3D::VBlank() noexcept
+@@ -1752,6 +1783,17 @@ GPU3D::CmdFIFOEntry GPU3D::CmdFIFORead() noexcept
+ void GPU3D::ExecuteCommand() noexcept
+ {
+     CmdFIFOEntry entry = CmdFIFORead();
++    // PokeDaisy (DS 60 FPS)
++    if (SmoothRecordHook)
++        SmoothRecordHook(entry.Command, entry.Param, SmoothHookUser);
++    RunEntry(entry.Command, entry.Param);
++}
++
++void GPU3D::RunEntry(u8 command, u32 param) noexcept
++{
++    CmdFIFOEntry entry {};
++    entry.Command = command;
++    entry.Param = param;
+ 
+     //printf("FIFO: processing %02X %08X. Levels: FIFO=%d, PIPE=%d\n", entry.Command, entry.Param, CmdFIFO->Level(), CmdPIPE->Level());
+ 
+@@ -2458,6 +2500,9 @@ bool YSort(Polygon* a, Polygon* b)
+ 
+ void GPU3D::VBlank() noexcept
+ {
++    // PokeDaisy (DS 60 FPS): an in-between scene shown since the last VBlank goes, the game's list comes back
++    bool smoothRedraw = SmoothVBlankHook && SmoothVBlankHook(*this, SmoothHookUser);
++
+     if (GeometryEnabled)
+     {
+         if (RenderingEnabled)
+@@ -2516,10 +2561,21 @@ void GPU3D::VBlank() noexcept
+ 
+             RenderClearAttr1 = ClearAttr1;
+             RenderClearAttr2 = ClearAttr2;
++
++            // PokeDaisy (DS 60 FPS): the picture on screen was the in-between one, so the game's must be drawn even
++            // with nothing changed; and a scene just finished may be shown halfway from the last one first
++            if (smoothRedraw)
++                RenderFrameIdentical = false;
++            if (FlushRequest && SmoothSwapHook)
++                SmoothSwapHook(*this, SmoothHookUser);
+         }
  
          if (FlushRequest)
          {
@@ -141,11 +213,31 @@ index 1204741d..89b06922 100644
              CurRAMBank = CurRAMBank?0:1;
              CurVertexRAM = &VertexRAM[CurRAMBank ? 6144 : 0];
              CurPolygonRAM = &PolygonRAM[CurRAMBank ? 2048 : 0];
+@@ -2529,12 +2585,19 @@ void GPU3D::VBlank() noexcept
+             NumOpaquePolygons = 0;
+ 
+             FlushRequest = 0;
++
++            // PokeDaisy (DS 60 FPS): the next scene's words start here
++            if (SmoothSceneStartHook)
++                SmoothSceneStartHook(*this, SmoothHookUser);
+         }
+     }
+ }
+ 
+ void GPU3D::VCount215(GPU& gpu) noexcept
+ {
++    // PokeDaisy (DS 60 FPS): a display capture armed by now gets the game's scene, never the in-between one
++    if (SmoothBeforeRenderHook)
++        SmoothBeforeRenderHook(*this, SmoothHookUser);
+     CurrentRenderer->RenderFrame(gpu);
+ }
+ 
 diff --git a/src/GPU3D.h b/src/GPU3D.h
-index 08c2208c..6819ede1 100644
+index 08c2208c..ed9ab02e 100644
 --- a/src/GPU3D.h
 +++ b/src/GPU3D.h
-@@ -327,6 +327,35 @@ public:
+@@ -327,6 +327,51 @@ public:
      u32 FlushRequest = 0;
      u32 FlushAttributes = 0;
      u32 ScrolledLine[256]; // not part of the hardware state, don't serialize
@@ -161,6 +253,22 @@ index 08c2208c..6819ede1 100644
 +    void* WideHookUser = nullptr;
 +    // The clipper the polygons go through (Z, Y, then X planes), for the hook's own copies.
 +    int ClipPolygonForHook(Vertex* vertices, int nverts) noexcept;
++
++    // PokeDaisy (DS 60 FPS, app's nds/pk_nds_smooth.cpp): each geometry FIFO word as it starts running; VBlank's start
++    // (returns true when the render list it changed back must be drawn again), the finished scene just before the
++    // polygon RAM banks swap and the next scene's start just after; line 215's render; a savestate being written (the hook gives the real
++    // render list) or read. Not part of the hardware state.
++    void (*SmoothRecordHook)(u8 command, u32 param, void* user) = nullptr;
++    bool (*SmoothVBlankHook)(GPU3D& gpu, void* user) = nullptr;
++    void (*SmoothSwapHook)(GPU3D& gpu, void* user) = nullptr;
++    void (*SmoothSceneStartHook)(GPU3D& gpu, void* user) = nullptr;
++    void (*SmoothBeforeRenderHook)(GPU3D& gpu, void* user) = nullptr;
++    void (*SmoothStateHook)(GPU3D& gpu, bool saving, Polygon* const** list, u32* numPolygons, void* user) = nullptr;
++    void* SmoothHookUser = nullptr;
++    // A GPU3D that only replays recorded words: runs one as ExecuteCommand would, without the FIFO, its timing or the
++    // NDS; and the clip matrix as it is now.
++    void RunEntry(u8 command, u32 param) noexcept;
++    void UpdateClipMatrixForHook() noexcept { UpdateClipMatrix(); }
 +};
 +
 +// PokeDaisy (app/src/main/cpp/nds/pk_nds_wide.cpp, pk_nds_gl.cpp): EXPAND on the GPU renderer. A polygon list of

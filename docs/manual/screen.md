@@ -70,7 +70,7 @@ PokeDaisy has three DS emulators. melonDS has every DS feature. DSperate needs f
 
 A few things worth knowing:
 
-- **Some features are melonDS only for now.** On DSperate, `EXPAND`, `DS RESOLUTION` and `DS CPU BOOST` are greyed out, the companion's `PC` and `FLY` don't show for DS games. `FF MUSIC`'s `STEADY` works there as on melonDS. On BananaDS, `EXPAND` and `DS CPU BOOST` work, but `DS RESOLUTION` is greyed out, the companion's `PC` and `FLY` don't show for DS games and fast-forward plays the music sped up (`STEADY` needs melonDS or DSperate, so in a DS game there it shows `SPED-UP` and offers only `SPED-UP` and `OFF`; your pick comes back on the other two). The companion's tabs, the touch screen, `DS LAYOUT`, `BATTLE BUTTONS`, cheats, achievements and your saves all work the same on all three.
+- **Some features are melonDS only for now.** On DSperate, `EXPAND`, `DS RESOLUTION`, `DS CPU BOOST` and `DS 60 FPS` are greyed out, the companion's `PC` and `FLY` don't show for DS games. `FF MUSIC`'s `STEADY` works there as on melonDS. On BananaDS, `EXPAND` and `DS CPU BOOST` work, but `DS RESOLUTION` and `DS 60 FPS` are greyed out, the companion's `PC` and `FLY` don't show for DS games and fast-forward plays the music sped up (`STEADY` needs melonDS or DSperate, so in a DS game there it shows `SPED-UP` and offers only `SPED-UP` and `OFF`; your pick comes back on the other two). The companion's tabs, the touch screen, `DS LAYOUT`, `BATTLE BUTTONS`, cheats, achievements and your saves all work the same on all three.
 
 > [!NOTE]
 > The Linux handhelds open DS games on DSperate to start with, the fast core. There `EXPAND` fills the screen with the
@@ -113,6 +113,29 @@ It costs your device more work, so it starts on only where the device has the sp
 ### When your device can't keep up
 
 On a device that can't run a DS game at full speed, PokeDaisy keeps the game at the DS's own speed by drawing fewer pictures: it draws one frame and skips drawing the next one (or up to three) while the game itself keeps running. The music, walking and battles stay at their real pace, and the picture is a little less smooth. It happens by itself, only when it's needed, and stops when the game is light enough again. On a device so slow that skipping wouldn't bring the speed back, every frame is drawn and the game simply runs slower. Fast-forward does its own skipping, so none of this applies while it's on.
+
+## DS 60 FPS: smoother 3D
+
+The DS games draw their 3D world 30 times a second, every other frame: walking around a town looks a little choppy next
+to a battle, which runs at 60. `DS 60 FPS` fills the gaps. On every frame the game skipped, PokeDaisy draws the game's
+world once more from a camera halfway between the two pictures the game drew, so the town, the people walking and the
+camera move every frame.
+
+A few things worth knowing:
+
+- **Only the 3D world changes.** Menus, text boxes and the touch screen stay as the game draws them. The 3D is shown one
+  frame later than before, which you won't notice.
+- **It steps aside by itself** when there's nothing to fill: in battles (already 60), when the camera cuts to another
+  place, when nothing moves, and for a moment after the game uses certain screen effects.
+- **It's paused while `EXPAND` is on** for now: the extra space at the sides would still move at 30. The row's grey line
+  says so.
+- **Your saves and save states never hold the in-between pictures.** A state you make with it on loads the same with it
+  off.
+- It's melonDS only: `N/A` on DSperate and BananaDS. It works with `DS RESOLUTION` on or off, and costs your device a
+  little extra work while you walk around.
+
+It starts off. On the companion, the row only shows while a DS game is running. The idea and much of how it works come
+from melonadeDS, a player's version of melonDS.
 
 ## Status bar
 

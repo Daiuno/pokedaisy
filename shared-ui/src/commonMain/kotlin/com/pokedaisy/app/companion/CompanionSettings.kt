@@ -188,6 +188,12 @@ interface CompanionSettings : StoredCompanionSettings {
     val dsCpuBoostBadge: String? get() = null
     fun setDsCpuBoost(on: Boolean) {}
 
+    /** DS 60 FPS ([com.pokedaisy.app.Prefs.dsSmooth]): null when the game isn't a DS one (no row). [dsSmoothExpand]: EXPAND
+     * is on, which pauses it (its margins come from the game's own scenes). */
+    val dsSmooth: Boolean? get() = null
+    val dsSmoothExpand: Boolean get() = false
+    fun setDsSmooth(on: Boolean) {}
+
     /** DS TOUCH SCREEN ([com.pokedaisy.app.Prefs.dsTouchPlace]): null when there's no row (not a DS game on two screens). */
     val dsTouchPlace: DsTouchPlace? get() = null
     fun setDsTouchPlace(place: DsTouchPlace) {}

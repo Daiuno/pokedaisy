@@ -15,6 +15,7 @@
 #include "pk_nds_field.h"
 #include "pk_nds_call.h"
 #include "pk_nds_wide.h"
+#include "pk_nds_smooth.h"
 #include "pk_nds_music.h"
 #ifdef PK_NDS_GL
 #include "pk_nds_gl.h"
@@ -108,6 +109,7 @@ struct Ds {
     int levelCap = 0;                        // LEVEL CAP: 1..99, 0 = none (levelCapTick)
     int levelCapIn = 0;                      // the cap the battle's checks hold now (0 = the game's own)
     bool hmFree = false;                     // NO HMS NEEDED (pk_nds_call_hm_free_frame: its hooks in or out)
+    bool smooth = false;                     // DS 60 FPS on (pk_nds_set_smooth; paused while EXPAND is on)
     bool cpuBoost = false;                   // DS CPU BOOST: the ARM9 at twice the DS's clock (setArm9Shift)
     int menuLitFrames = 0;                   // frames this menu screen has been lit (its closing fade comes after)
     int scaleWant = 1;                       // DS RESOLUTION: 1 = the software renderer, 2-8 the GPU's (pk_nds_gl.h)
@@ -398,6 +400,7 @@ void pk_ndsm_deinit(void)
         pk_ndsm_flush_save();
         ds->flusher.shutdown();
         pk_nds_wide_set(nullptr, false);
+        pk_nds_smooth_set(nullptr, false);
 #ifdef PK_NDS_GL
         pk_nds_gl_end(ds->nds);
 #endif
@@ -976,6 +979,16 @@ void pk_ndsm_set_clock_offset(int64_t seconds)
     if (ds) setClock();
 }
 
+void pk_ndsm_set_smooth(bool on)
+{
+    if (!ds || !ds->nds || ds->smooth == on) return;
+    ds->smooth = on;
+    pk_nds_smooth_set(on ? ds->nds : nullptr, on);
+    // EXPAND's margins are built from the game's own scenes (its hooks): with them on, the middle would move at 60 and
+    // the margins at 30
+    pk_nds_smooth_pause(ds->wide);
+}
+
 void pk_ndsm_set_cpu_boost(bool on)
 {
     if (!ds || ds->cpuBoost == on) return;
@@ -1053,6 +1066,7 @@ void pk_ndsm_wide_enable(bool on)
     if (!ds || ds->wide == on) return;
     ds->wide = on;
     pk_nds_wide_set(ds->nds, on);
+    pk_nds_smooth_pause(on);
 }
 
 bool pk_ndsm_wide_draw(uint32_t* out, int x, int y, int w, int h)

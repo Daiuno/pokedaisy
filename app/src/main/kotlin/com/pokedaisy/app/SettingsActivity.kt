@@ -249,6 +249,7 @@ class SettingsActivity : ComponentActivity() {
     private val dsBoosts get() = com.pokedaisy.app.companion.DsCore.boosts(prefs.dsCore.runs())
     /** DS RESOLUTION runs on the DS CORE picked (melonDS, BananaDS). */
     private val dsResOk get() = com.pokedaisy.app.companion.DsCore.hasResolution(prefs.dsCore.runs())
+    private val dsSmooths get() = com.pokedaisy.app.companion.DsCore.smooths(prefs.dsCore.runs())
     private val dsUnavailable get() = com.pokedaisy.app.companion.DsCore.unavailableOn(prefs.dsCore.runs())
 
     private val updates by lazy { AppUpdateFlow(this) }
@@ -1084,6 +1085,20 @@ class SettingsActivity : ComponentActivity() {
             ) {
                 if (!dsBoosts) return@SettingRow
                 prefs.dsCpuBoost = !prefs.dsCpuBoost
+                revision++
+            }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
+            // DS games: the 30 fps 3D with an in-between scene every other frame (melonDS only, paused while EXPAND is on).
+            SettingRow(
+                tk("DS 60 FPS"), if (!dsSmooths) tk("N/A") else onOff(prefs.dsSmooth), enabled = dsSmooths,
+                subtitle = when {
+                    !dsSmooths -> dsUnavailable
+                    prefs.dsSmooth && prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE -> "Paused while EXPAND is on"
+                    else -> "Smoother 3D in DS games"
+                },
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_SMOOTH),
+            ) {
+                if (!dsSmooths) return@SettingRow
+                prefs.dsSmooth = !prefs.dsSmooth
                 revision++
             }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
             // A DS game on two screens: its touch screen at its 4:3 with the COMPANION bar, or stretched over the second display.

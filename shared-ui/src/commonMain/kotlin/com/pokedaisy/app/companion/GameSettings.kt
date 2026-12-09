@@ -58,6 +58,7 @@ object PerGameSettings {
         SharedSetting.DS_RESOLUTION to listOf("ds_resolution"),
         SharedSetting.N3DS_RESOLUTION to listOf("n3ds_resolution"),
         SharedSetting.DS_CPU_BOOST to listOf("ds_cpu_boost"),
+        SharedSetting.DS_SMOOTH to listOf("ds_smooth"),
         SharedSetting.DS_LAYOUT to listOf("ds_layout"),
         SharedSetting.BATTLE_STYLE to listOf("battle_style"),
         SharedSetting.ONE_TAP_MOVES to listOf("one_tap_moves"),

@@ -102,6 +102,9 @@ void pk_nds_set_hm_free(bool on);
 void pk_nds_set_hm_owned(uint32_t mask);
 /** DS CPU BOOST: the ARM9 at twice the DS's clock (fewer of a game's own slow frames). Emu thread, between frames. */
 void pk_nds_set_cpu_boost(bool on);
+/** DS 60 FPS (melonDS only, pk_nds_smooth.cpp): the 30 fps 3D's in-between scenes; paused while EXPAND is on. Emu thread,
+ * between frames. */
+void pk_nds_set_smooth(bool on);
 /** GAME CLOCK: the DS clock [seconds] off the device's, from now and at every boot / state load (melonDS only: DSperate
  * and BananaDS keep the device's time). Any thread before the game starts; the emu thread while it runs. */
 void pk_nds_set_clock_offset(int64_t seconds);

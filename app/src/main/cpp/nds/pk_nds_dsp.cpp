@@ -609,6 +609,7 @@ void pk_ndsd_set_keep_start_menu(bool on)
 }
 
 void pk_ndsd_set_cpu_boost(bool) {}
+void pk_ndsd_set_smooth(bool) {}   // DS 60 FPS: melonDS only
 
 // EXP SHARE: melonDS's alone (its FULL EXP patches the battle overlay's code, which DSperate's recompiler wouldn't see).
 void pk_ndsd_set_exp_share(int, uint32_t) {}

@@ -1907,6 +1907,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).dsCpuBoost = on
             if (::engine.isInitialized) engine.ndsCpuBoost = on
         }
+        override val dsSmooth get() = if (romIsNds) Prefs(this@PokeDaisyActivity).dsSmooth else null
+        override val dsSmoothExpand get() = Prefs(this@PokeDaisyActivity).gameAspect == GameAspect.WIDE
+        override fun setDsSmooth(on: Boolean) {
+            Prefs(this@PokeDaisyActivity).dsSmooth = on
+            if (::engine.isInitialized) engine.ndsSmooth = on
+        }
         override val dsTouchPlace get() = if (romIsNds && secondScreen() != null) Prefs(this@PokeDaisyActivity).dsTouchPlace else null
         override fun setDsTouchPlace(place: com.pokedaisy.app.companion.DsTouchPlace) {
             Prefs(this@PokeDaisyActivity).dsTouchPlace = place
@@ -3140,6 +3146,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         e.surfSpeed = p.surfSpeed
         e.ndsScale = p.dsResolution
         e.ndsCpuBoost = p.dsCpuBoost
+        e.ndsSmooth = p.dsSmooth
         applyGameOptions(e.gameOptions, e)
     }
 

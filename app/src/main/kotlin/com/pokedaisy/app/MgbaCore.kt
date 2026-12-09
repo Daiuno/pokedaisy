@@ -300,6 +300,9 @@ object MgbaCore {
     /** DS CPU BOOST: the emulated ARM9 at twice the DS's clock - a game's own slow frames (HeartGold walking) go. Emu thread. */
     external fun pkNdsCpuBoost(on: Boolean)
 
+    /** DS 60 FPS: the 30 fps 3D's in-between scenes (nds/pk_nds_smooth.cpp; melonDS, paused while EXPAND is on). Emu thread. */
+    external fun pkNdsSmooth(on: Boolean)
+
     /** DS CORE (companion.DsCore): the DS core the next [pkInit] of a DS cart starts, companion.DsCore.CORE_*. Emu thread. */
     external fun pkNdsSetCore(core: Int)
     /** The console's language the next DS game boots with: 0 Japanese, 1 English, 2 French, 3 German, 4 Italian, 5 Spanish

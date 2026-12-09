@@ -552,6 +552,8 @@ class EmulatorEngine(
 
     /** DS CPU BOOST ([Prefs.dsCpuBoost]): the emulated ARM9 at twice the DS's clock, set between frames. */
     @Volatile var ndsCpuBoost = true
+    /** DS 60 FPS ([Prefs.dsSmooth]): in-between 3D scenes, set between frames. */
+    @Volatile var ndsSmooth = false
     /** DS CORE ([com.pokedaisy.app.companion.DsCore]): the core the next DS game starts on (DsCore.CORE_*). */
     @Volatile var ndsCore = DsCore.CORE_MELONDS
 
@@ -1299,6 +1301,7 @@ class EmulatorEngine(
         var rewindingSent = false
         var dsKeepStartMenuSent: Boolean? = null
         var ndsCpuBoostSent: Boolean? = null
+        var ndsSmoothSent: Boolean? = null
         var dsExpShareModeSent = -1
         var dsExpShareMaskSent = -1
         var dsLevelCapSent = -1
@@ -1700,6 +1703,7 @@ class EmulatorEngine(
                     dsSettingsDirty = false
                     dsKeepStartMenuSent = null
                     ndsCpuBoostSent = null
+                    ndsSmoothSent = null
                     dsExpShareModeSent = -1
                     dsExpShareMaskSent = -1
                     dsLevelCapSent = -1
@@ -1715,6 +1719,11 @@ class EmulatorEngine(
                 if (boost != ndsCpuBoostSent) {
                     MgbaCore.pkNdsCpuBoost(boost)
                     ndsCpuBoostSent = boost
+                }
+                val smooth = ndsSmooth
+                if (smooth != ndsSmoothSent) {
+                    MgbaCore.pkNdsSmooth(smooth)
+                    ndsSmoothSent = smooth
                 }
                 // EXP SHARE (Gen 4 / 5): the native side marks the battle's party and patches FULL EXP's division.
                 val expMode = gameOptions.dsExpShareMode
