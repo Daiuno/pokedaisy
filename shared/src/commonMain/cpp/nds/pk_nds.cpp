@@ -20,6 +20,7 @@
 #include "pk_nds_gl.h"
 #endif
 #include "pk_nds_save.h"
+#include "pk_nds_language.h"
 
 #include <NDS.h>
 #include <NDSCart.h>
@@ -253,6 +254,11 @@ bool pk_nds_is_rom(const char* path)
     return ok && h[0x15C] == 0x56 && h[0x15D] == 0xCF;
 }
 
+// The console's language for the next pk_ndsm_init's firmware (pk_nds_set_language; -1 = the generated firmware's English).
+static std::atomic<int> firmwareLanguage {-1};
+
+void pk_ndsm_set_language(int language) { firmwareLanguage.store(language); }
+
 bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
 {
     pk_ndsm_deinit();
@@ -363,6 +369,7 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
     }
     ds->nds->SetNDSCart(std::move(cart));
     ds->nds->Reset();
+    pk_nds_firmware_language(*ds->nds, firmwareLanguage.load());
     ds->nds->SetupDirectBoot("rom.nds");
     // The 3D on melonDS's render thread, beside the emulation (HeartGold's overworld, headless: a quarter less time a
     // frame). From 2026-10-20 to 2026-11-09 it ran on the emulation thread: with fast-forward's frame skip, a frame

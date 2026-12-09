@@ -319,7 +319,8 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
     fun publishFrame() {
         try {
             // A fast-forward frame the window wasn't drawn for: the screen keeps the last one (never a plain frame between).
-            if (wide && MgbaCore.pkWideSkipped()) { publishSkipped++; return }
+            // A DS game's undrawn frames too, EXPAND or not (pokedaisy_jni.c's pkRunFrame flags them).
+            if ((wide || gpuFrames) && MgbaCore.pkWideSkipped()) { publishSkipped++; return }
             if (gpuFrames && MgbaCore.pkNdsGlPresented()) {
                 // The core put it into the SurfaceTexture: the window it shows (EXPAND's), or the plain screen.
                 renderer.publishGpu(if (wide) camera.current else null)

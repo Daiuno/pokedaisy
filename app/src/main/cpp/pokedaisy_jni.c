@@ -157,8 +157,11 @@ Java_com_pokedaisy_app_MgbaCore_pkRunFrame(JNIEnv* env, jobject thiz) {
         g.audioAvail = 2 * pk_nds_read_audio(g.audio, PK_AUDIO_SCRATCH_SAMPLES);
         // EXPAND: the camera's window around the frame (the margins drawn on the overworld only)
         g.wideSkipped = false;
-        // Not drawn (fast-forward's unseen frames, or one whose 3D the frame before skipped): nothing new to show.
-        if (g.wide && g.wideCrc && g.viewW > 0 && g.viewH > 0 && (g.wideSkipNext || !pk_nds_frame_drawn())) {
+        // Not drawn (fast-forward's unseen frames, or one whose 3D the frame before skipped): nothing new to show, with
+        // EXPAND or without. Only EXPAND's were kept back once: without it, DS RESOLUTION's unseen frames went out as the
+        // plain 1x copy between the GPU path's, the picture flipping between the two at every fast-forward speed
+        // (Discord, 1.7.1-beta.2: Diamond at 4x and 6x "a constant visual stutter"; Platinum, with EXPAND, was fine).
+        if (!pk_nds_frame_drawn() || (g.wide && g.wideCrc && g.viewW > 0 && g.viewH > 0 && g.wideSkipNext)) {
             g.wideSkipped = true;
         } else if (pk_nds_scale() <= 1 && g.wide && g.wideCrc && g.viewW > 0 && g.viewH > 0 &&
                    pk_nds_wide_draw(g.wide, g.viewX, g.viewY, g.viewW, g.viewH)) {

@@ -27,7 +27,11 @@ void applyLanguage()
 
 } // namespace
 
-extern "C" void pk_nds_set_language(int lang) { language.store(lang); }
+extern "C" void pk_nds_set_language(int lang)
+{
+    language.store(lang);
+    pk_ndsm_set_language(lang);   // and in melonDS's firmware, which some games read instead
+}
 
 #ifdef PK_NDS_MULTI_CORE
 

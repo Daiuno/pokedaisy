@@ -19,6 +19,7 @@
 #include "pk_nds_call.h"
 #include "pk_nds_wide.h"
 #include "pk_nds_music.h"
+#include "pk_nds_language.h"
 #ifdef NDS_DUMP_GL
 #include "pk_nds_gl.h"
 #endif
@@ -572,6 +573,8 @@ int main(int argc, char** argv)
     if (!cart) { fprintf(stderr, "not a DS ROM\n"); return 1; }
     nds->SetNDSCart(std::move(cart));
     nds->Reset();
+    // NDS_LANG=0..5: the console's language, as the app sets it (pk_nds_language.h)
+    if (const char* lang = getenv("NDS_LANG")) pk_nds_firmware_language(*nds, atoi(lang));
     nds->SetupDirectBoot("rom.nds");
     // The 3D on its own thread, as the app runs it (pk_nds_init); `threaded 0` puts it on this one
     static_cast<SoftRenderer&>(nds->GPU.GetRenderer3D()).SetThreaded(true, nds->GPU);
