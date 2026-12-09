@@ -17,6 +17,8 @@ export const EVENTS = {
   feedback_sent: { kind: ['game', 'bug', 'feature'], ok: ['yes', 'no'] },
   // An official game kit's DOWNLOAD (/dl/kits/<id>-<version>.pdkit): which kit (official ids are public) and where.
   kit_download: { kit: /^official\.[a-z0-9._-]{1,60}$/, where: ['kits', 'home', 'check', 'page', 'nav', 'footer'] },
+  // An UPVOTE on /game-requests/ (or taking one back): never which game.
+  game_vote: { action: ['vote', 'undo'], ok: ['yes', 'no'] },
   link_click: { to: ['gitlab', 'reddit', 'discord', 'kofi', 'patreon', 'coffee'], where: ['hero', 'latest', 'releases', 'nav', 'footer', 'page'] },
 };
 

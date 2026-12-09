@@ -167,6 +167,42 @@ entries; `node test/fixtures/make-board.mjs` writes it again):
 PD_BOARD_FIXTURE=test/fixtures/board.json npm run dev
 ```
 
+## Game requests
+
+`/game-requests/` (every language) ranks the games players asked PokeDaisy to support, with an UPVOTE that needs no
+account (docs/plans/game-requests.md has the design). Each game is a Firestore document, `gameRequests/<id>`:
+`{ name, system (gba / gb / nds / 3ds / pc / other), counts: { votes, form, discord, github, gitlab, reddit },
+plannedIn, links: { game, kit, page }, hidden }`. Every platform's count is kept apart and the page shows their sum;
+a platform is added in `functions/game-requests.js`' `PLATFORMS` and `src/lib/gameRequests.js`' `PLATFORM_LABELS`.
+
+- `GET /api/game-requests/v1/list.json` and `POST /api/game-requests/v1/vote` (`{ game, device, undo? }`) are Hosting
+  rewrites to the `gameRequests` function (`functions/index.js`, pure parts in `functions/game-requests.js`,
+  `test/game-requests.test.js`). Only it changes `counts.votes`.
+- A vote: one per device (the page's random id in localStorage `pd-voter`, stored as its SHA-256 in
+  `gameRequestVotes`), at most `PER_IP_PER_GAME` (3) per address and game and `PER_HOUR` (30) an hour per address
+  (`gameRequestIpVotes` / `gameRequestLimits`, keyed by an HMAC of the address under the `VOTE_SALT` secret: never the
+  address). Address markers go after 30 days, hour counters after 2 (`gameRequestsCleanup`, daily). Someone who clears
+  their browser and changes address can vote again: it stops casual repeat votes, not a determined bot.
+- A game linked to a supported title (`links.game`, a title in this build's `compat.json` or the newest beta's) or an
+  official kit (`links.kit`, checked against the live catalog) leaves the ranking for NOW SUPPORTED and stops taking
+  votes; `plannedIn` shows as PLANNED FOR v<x>, then SUPPORTED IN v<x>. `links.page` links a game page (`/g/<slug>/`).
+- Blocked games (the app's `BlockedGames.kt` titles) are refused by the script and left off the page.
+- The build reads the live list for the static page (any failure: an empty list), the browser reads it again. Look at
+  the page with invented games: `PD_GAME_REQUESTS_FIXTURE=test/fixtures/game-requests.json npm run dev`.
+
+The owner sets everything but the votes with `node scripts/game-requests.mjs` (as themselves: gcloud application
+default credentials, firebase-admin from `functions/`, `npm ci --prefix functions` once): `list`, `add "<name>" --system
+gba`, `set <id> --discord 40 --github +2 --planned 1.7.2`, `link <id> --game "<title>" | --kit <id> | --page <slug>`,
+`sync [--write]` (links games whose name is a supported title or a kit), `import <file.json> [--write]`, `hide` /
+`show`, `merge <from> <into>`. The hub's numbers come in by hand: Claude reads the project hub (the form's game
+requests by game, Discord / GitHub / GitLab / Reddit threads and their upvotes), writes an import file, shows it, and
+imports it on the owner's OK.
+
+Deploying it (with a release): `firebase functions:secrets:set VOTE_SALT` once (a long random value; changing it lets
+every address vote again), then `firebase deploy --only functions:default` and the site. The explicit closed rules for
+its collections in `firestore.rules` change nothing (the catch-all already closes them): the cloud repo picks them up
+with its next rules deploy.
+
 ## Bug reports
 
 The app's SEND A BUG REPORT (docs/plans/bug-reports.md, phase 2) zips its logs and sends them here; the player gets a

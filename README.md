@@ -363,7 +363,7 @@ The guides were written from each game's own data and may contain mistakes.
 
 </details>
 
-Want another game supported? Ask on the [feedback page](https://pokedaisy.com/feedback/#game).
+Want another game supported? Upvote it on the [game requests](https://pokedaisy.com/game-requests/), or ask on the [feedback page](https://pokedaisy.com/feedback/#game) if it isn't there yet.
 
 ## Privacy
 
