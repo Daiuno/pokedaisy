@@ -160,12 +160,52 @@ void retro_get_system_av_info(struct retro_system_av_info *info) {
 }
 
 /* No emulator save states (by design): the size is zero and the serializer is never meant to be called. */
+/*
+ * Save states, opt-in (-DFAKE_STATES): a core that HAS states, whose blob is opaque to the host. It writes a magic and the frame
+ * counter, so a load can put the frames back and the test can see it in the picture's first pixel. -DFAKE_STATES_SIZE=<n> makes
+ * it ask for another size (a test uses one over the host's ceiling); -DFAKE_SERIALIZE_FAIL makes the serialize fail.
+ * Without -DFAKE_STATES the core has none: size 0, as a core without states must report.
+ */
+#ifdef FAKE_STATES
+#ifndef FAKE_STATES_SIZE
+#define FAKE_STATES_SIZE 64
+#endif
+#define FAKE_STATE_MAGIC "FAKESTAT"
+static size_t fakeStateSize(void) { return (size_t) FAKE_STATES_SIZE; }
 size_t retro_serialize_size(void) {
     note("serialize_size");
-    return 0;
+    return fakeStateSize();
+}
+bool retro_serialize(void *data, size_t size) {
+    note("serialize");
+#ifdef FAKE_SERIALIZE_FAIL
+    (void) data;
+    (void) size;
+    return false;
+#else
+    if (!data || size != fakeStateSize()) return false;
+    memset(data, 0, size);
+    memcpy(data, FAKE_STATE_MAGIC, 8);
+    memcpy((char *) data + 8, &frames, sizeof(frames) <= size - 8 ? sizeof(frames) : size - 8);
+    return true;
+#endif
+}
+bool retro_unserialize(const void *data, size_t size) {
+    note("unserialize");
+    if (!data || size != fakeStateSize() || memcmp(data, FAKE_STATE_MAGIC, 8) != 0) return false; // another blob: refused
+    unsigned f = 0;
+    memcpy(&f, (const char *) data + 8, sizeof(f) <= size - 8 ? sizeof(f) : size - 8);
+    frames = f;
+    return true;
+}
+#else
+size_t retro_serialize_size(void) {
+    note("serialize_size");
+    return 0; // a core without save states
 }
 bool retro_serialize(void *data, size_t size) { note("serialize"); (void) data; (void) size; return false; }
 bool retro_unserialize(const void *data, size_t size) { note("unserialize"); (void) data; (void) size; return false; }
+#endif
 void *retro_get_memory_data(unsigned id) { (void) id; return NULL; }
 size_t retro_get_memory_size(unsigned id) { (void) id; return 0; }
 void retro_cheat_reset(void) {}

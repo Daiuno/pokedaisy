@@ -2,8 +2,8 @@
 //
 // The core's contract (docs/specs/susanoo-backend.md): it exports the standard libretro entry points below, takes the
 // Game.ini as its game (info.path, no data), draws XRGB8888 in software, sends its sound as int16 stereo batches, reads
-// the RetroPad from the joypad callback, and keeps its saves in GET_SAVE_DIRECTORY, never beside the game. There are no
-// emulator save states: the serializer is never called (size zero, see susanoo_serialize_size).
+// the RetroPad from the joypad callback, and keeps its saves in GET_SAVE_DIRECTORY, never beside the game. Save states are the
+// core's own blob, opaque here (see susanoo_state_size / _save / _load): nothing in this host parses it.
 #include "pk_susanoo.h"
 
 #include <dlfcn.h>
@@ -41,6 +41,10 @@ static void *lib;
 static bool used;   // a core was opened in this process: the next game needs a new process
 static bool loaded; // retro_init ran and the game loaded
 static volatile bool running, quit;
+// The core's own thread: the one that ran the first frame (libretro's callbacks and the VM live there, so the state calls must
+// come from it, between frames). Set on that frame, cleared with the game.
+static pthread_t frameThread;
+static bool haveFrameThread;
 static char systemDir[512], saveDir[512];
 static unsigned baseW, baseH;
 static double fps = 60.0, sampleRate = 48000.0;
@@ -383,6 +387,10 @@ void susanoo_set_turbo(uint32_t mask) { turboMask = mask; }
 
 bool susanoo_run(uint32_t mask) {
     if (!running || quit) return false;
+    if (!haveFrameThread) { // the first frame names the core's thread
+        frameThread = pthread_self();
+        haveFrameThread = true;
+    }
     padMask = mask;
     // TURBO: pulsed per game frame, 2 on / 2 off, as the GBA engine pulses it (a held button would be one edge).
     uint32_t pulsed = turboMask && susanoo_turbo_pulse(framesRun) ? turboMask : 0;
@@ -416,8 +424,75 @@ size_t susanoo_audio_read(int16_t *dst, size_t samples) {
     return n;
 }
 
-/* No emulator save states (by design): the core's serializer is never called, and the size is always zero. */
-size_t susanoo_serialize_size(void) { return 0; }
+/* Replaces the "never called, always 0" probe: the core's own size, under the rules pk_susanoo.h lists. */
+size_t susanoo_serialize_size(void) { return susanoo_state_size(); }
+
+/* The checks every state call makes, in order: a game running, the core's thread, the lock that keeps close and the companion's
+ * reads away. The caller unlocks. None of them changes the game. */
+static bool stateGuard(const char *what) {
+    if (!running || quit || !loaded) {
+        say(1, "state %s: no game running", what);
+        return false;
+    }
+    if (!haveFrameThread) {
+        say(1, "state %s: no frame yet, the core's thread is unknown", what);
+        return false;
+    }
+    if (!pthread_equal(pthread_self(), frameThread)) {
+        say(1, "state %s: not the core's thread (the game's frames run on another)", what);
+        return false;
+    }
+    return true;
+}
+
+size_t susanoo_state_size(void) {
+    if (!stateGuard("size")) return 0;
+    pthread_rwlock_rdlock(&companionLock);
+    size_t n = core.ser_size ? core.ser_size() : 0;
+    pthread_rwlock_unlock(&companionLock);
+    if (n == 0) return 0; // a core without states
+    if (n > SUSANOO_STATE_MAX) {
+        say(1, "state size: the core asks %zu bytes, over the host's %u: no states here", n, (unsigned) SUSANOO_STATE_MAX);
+        return 0;
+    }
+    return n;
+}
+
+bool susanoo_state_save(void *buf, size_t cap, size_t *outLen) {
+    if (!buf || !outLen) return false;
+    if (!stateGuard("save")) return false;
+    size_t size = susanoo_state_size();
+    if (size == 0) return false;
+    if (cap < size) {
+        say(1, "state save: %zu bytes of buffer for a %zu-byte state: refused", cap, size);
+        return false;
+    }
+    pthread_rwlock_wrlock(&companionLock);
+    bool ok = core.ser && core.ser(buf, size);
+    pthread_rwlock_unlock(&companionLock);
+    if (!ok) {
+        say(1, "state save: the core didn't take the state");
+        return false;
+    }
+    *outLen = size;
+    return true;
+}
+
+bool susanoo_state_load(const void *buf, size_t len) {
+    if (!buf) return false;
+    if (!stateGuard("load")) return false;
+    size_t size = susanoo_state_size();
+    if (size == 0) return false;
+    if (len != size) { // the blob is opaque: only the core's own size is a state it can take
+        say(1, "state load: %zu bytes for a %zu-byte state: refused", len, size);
+        return false;
+    }
+    pthread_rwlock_wrlock(&companionLock);
+    bool ok = core.unser && core.unser(buf, size);
+    pthread_rwlock_unlock(&companionLock);
+    if (!ok) say(1, "state load: the core didn't take the state");
+    return ok;
+}
 
 void susanoo_close(void) {
     pthread_rwlock_wrlock(&companionLock);
@@ -435,6 +510,7 @@ void susanoo_close(void) {
     padMask = 0;
     turboMask = 0;
     framesRun = 0;
+    haveFrameThread = false;
 }
 
 /* The ABI's layout (the final header, ae934bc), on 64-bit: a 32-bit build has no companion (see pk_susanoo.h). */

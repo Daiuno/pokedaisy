@@ -80,11 +80,41 @@ void susanoo_av(unsigned *w, unsigned *h, double *fps, double *sampleRate);
 /** Copies up to [samples] queued int16 samples (interleaved stereo) into [dst]; how many (even). */
 size_t susanoo_audio_read(int16_t *dst, size_t samples);
 
-/**
- * Always 0: there are no emulator save states for Susanoo games (the game's own saves are the save feature). The core's
- * serializer is never called, so the mkxp-z backend's resume and quick states are never touched either.
+/*
+ * Real save states, as libretro gives them: the core's own retro_serialize_size / retro_serialize / retro_unserialize, called
+ * through the host. The blob is OPAQUE to the host: it is never parsed, trimmed or given a format of its own, so whatever a core
+ * writes is what comes back to it, byte for byte. The app's UI does not offer states yet (SusanooCapabilities.SAVE_STATES is
+ * false): this is the native bridge only, and nothing outside these calls takes a state.
+ *
+ * Rules (a refused call returns false / 0, logs why, and touches nothing):
+ * - a game has to be open and running;
+ * - the call must come from the core's own thread, the one that ran the first frame (libretro's callbacks live there; a call from
+ *   another thread would race the VM). It is made between frames, under the lock susanoo_close takes;
+ * - the core's size is what counts: 0 (a core without states) is refused, and so is a size over SUSANOO_STATE_MAX.
  */
+#define SUSANOO_STATE_MAX (512u * 1024u * 1024u) /* the largest blob the host accepts, in bytes */
+
+/**
+ * The open game's state size (the core's retro_serialize_size), or 0 when there are no states to take here: no game running, a
+ * core without states, a size over SUSANOO_STATE_MAX, or a call from a thread that isn't the core's.
+ */
+size_t susanoo_state_size(void);
+
+/** The old name of [susanoo_state_size] (the quick menu's capability probe); same rules. */
 size_t susanoo_serialize_size(void);
+
+/**
+ * The game's state into [buf] (at most [cap] bytes), its length into [outLen]: false and nothing written when the game has no
+ * states, the buffer is too small, the core refuses, or the call isn't the core's thread. The core's own thread, between frames.
+ */
+bool susanoo_state_save(void *buf, size_t cap, size_t *outLen);
+
+/**
+ * The state in [buf] back into the game: [len] must be exactly the open game's state size (the blob is opaque, so a blob of
+ * another length is not a state this core can take). False on a refusal or when the core doesn't take it. The core's thread,
+ * between frames.
+ */
+bool susanoo_state_load(const void *buf, size_t len);
 
 /** retro_unload_game, retro_deinit, then the library is closed. Safe to call without a game. */
 void susanoo_close(void);

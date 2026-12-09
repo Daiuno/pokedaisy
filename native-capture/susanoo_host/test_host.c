@@ -4,6 +4,7 @@
 //   test_host <scenario> <core.so> <game dir> <system dir> <save dir>
 //
 // Exit 0 when every check of the scenario holds; the failures are printed.
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +24,18 @@ static int failures;
     } while (0)
 
 static int16_t sound[4096];
+
+/* state_wrong_thread: what a call from a thread that isn't the core's answers. */
+static size_t wrongThreadSize;
+static bool wrongThreadSaved;
+static void *stateFromAnotherThread(void *arg) {
+    (void) arg;
+    wrongThreadSize = susanoo_state_size();
+    uint8_t blob[64];
+    size_t len = 0;
+    wrongThreadSaved = susanoo_state_save(blob, sizeof blob, &len);
+    return NULL;
+}
 
 int main(int argc, char **argv) {
     if (argc != 6) {
@@ -80,6 +93,101 @@ int main(int argc, char **argv) {
         CHECK(susanoo_companion_request_result(1, &code) == SUSANOO_READ_NO_COMPANION);
         CHECK(susanoo_running());
         CHECK(susanoo_run(0));
+        susanoo_close();
+    } else if (!strcmp(scenario, "state_ok")) {
+        // A core with states: the blob comes back opaque, and a load puts the game where the save was (the fake's frame counter).
+        CHECK(susanoo_state_size() == 0); // no game yet
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        CHECK(susanoo_state_size() == 0); // opened, but no frame yet: the core's thread is unknown, so nothing is offered
+        uint8_t blob[128];
+        size_t len = 0;
+        CHECK(!susanoo_state_save(blob, sizeof blob, &len)); // no frame yet: the core's thread is unknown
+        for (int i = 0; i < 3; i++) CHECK(susanoo_run(0));
+        CHECK(susanoo_state_size() == 64);
+        memset(blob, 0xAA, sizeof blob);
+        CHECK(susanoo_state_save(blob, sizeof blob, &len));
+        CHECK(len == 64);
+        CHECK(blob[0] != 0xAA); // the core wrote it
+        uint8_t copy[64];
+        memcpy(copy, blob, sizeof copy);
+        for (int i = 0; i < 5; i++) CHECK(susanoo_run(0)); // frame 8
+        unsigned w = 0, h = 0;
+        CHECK(susanoo_frame(&w, &h)[0] == 8);
+        CHECK(susanoo_state_load(copy, sizeof copy)); // back to frame 3
+        CHECK(susanoo_run(0));
+        CHECK(susanoo_frame(&w, &h)[0] == 4); // 3 restored, then one more
+        susanoo_close();
+        CHECK(susanoo_state_size() == 0); // closed: nothing to take
+    } else if (!strcmp(scenario, "state_refusals")) {
+        // Every refusal is a false / 0 with nothing written, and the game keeps running.
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        for (int i = 0; i < 3; i++) CHECK(susanoo_run(0));
+        size_t size = susanoo_state_size();
+        CHECK(size == 64);
+        uint8_t blob[64];
+        size_t len = 12345;
+        memset(blob, 0x5A, sizeof blob);
+        CHECK(!susanoo_state_save(blob, size - 1, &len)); // a buffer one byte short
+        CHECK(len == 12345); // nothing written, not even the length
+        CHECK(blob[0] == 0x5A); // and the buffer untouched
+        CHECK(!susanoo_state_save(NULL, size, &len));
+        CHECK(!susanoo_state_save(blob, size, NULL));
+        CHECK(susanoo_state_save(blob, size, &len));
+        CHECK(!susanoo_state_load(blob, size - 1)); // the blob is opaque: only the core's size is a state it can take
+        CHECK(!susanoo_state_load(blob, size + 1));
+        CHECK(!susanoo_state_load(NULL, size));
+        uint8_t other[64];
+        memset(other, 0, sizeof other); // not the core's blob: the core itself refuses it
+        CHECK(!susanoo_state_load(other, size));
+        CHECK(susanoo_state_load(blob, size));
+        CHECK(susanoo_running());
+        CHECK(susanoo_run(0)); // the game goes on after every refusal
+        susanoo_close();
+    } else if (!strcmp(scenario, "state_wrong_thread")) {
+        // The state calls belong to the core's thread: another one is refused while the game keeps running.
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        for (int i = 0; i < 3; i++) CHECK(susanoo_run(0));
+        pthread_t th;
+        CHECK(pthread_create(&th, NULL, stateFromAnotherThread, NULL) == 0);
+        pthread_join(th, NULL);
+        CHECK(wrongThreadSize == 0);   // the size refused: 0
+        CHECK(!wrongThreadSaved);      // and the save refused
+        uint8_t blob[64]; // the core's own thread still can
+        size_t len = 0;
+        CHECK(susanoo_state_save(blob, sizeof blob, &len) && len == 64);
+        susanoo_close();
+    } else if (!strcmp(scenario, "state_zero")) {
+        // A core without states: nothing to take, and the calls say so.
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        for (int i = 0; i < 3; i++) CHECK(susanoo_run(0));
+        CHECK(susanoo_state_size() == 0);
+        uint8_t blob[64];
+        size_t len = 0;
+        CHECK(!susanoo_state_save(blob, sizeof blob, &len));
+        CHECK(!susanoo_state_load(blob, 0));
+        CHECK(susanoo_running());
+        CHECK(susanoo_run(0));
+        susanoo_close();
+    } else if (!strcmp(scenario, "state_over")) {
+        // A core asking for more than the host's ceiling: no states, and the calls refuse without allocating anything.
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        for (int i = 0; i < 3; i++) CHECK(susanoo_run(0));
+        CHECK(susanoo_state_size() == 0);
+        uint8_t blob[8];
+        size_t len = 0;
+        CHECK(!susanoo_state_save(blob, sizeof blob, &len));
+        CHECK(susanoo_running());
+        susanoo_close();
+    } else if (!strcmp(scenario, "state_serialize_fail")) {
+        // The core's own serialize fails: the save is a false (and the length isn't written).
+        CHECK(susanoo_open(core, ini, sys, sav, NULL, NULL));
+        for (int i = 0; i < 3; i++) CHECK(susanoo_run(0));
+        CHECK(susanoo_state_size() == 64);
+        uint8_t blob[64];
+        size_t len = 777;
+        CHECK(!susanoo_state_save(blob, sizeof blob, &len));
+        CHECK(len == 777);
+        CHECK(susanoo_running());
         susanoo_close();
     } else if (!strcmp(scenario, "turbo")) {
         // TURBO A: a held A reaches the core as pulses (2 frames on, 2 off), never as one steady hold.

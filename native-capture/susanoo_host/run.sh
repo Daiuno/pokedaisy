@@ -33,6 +33,9 @@ build_core ext_api2 -DFAKE_LIBRETRO_EXT -DFAKE_LIBRETRO_API=2
 build_core ext_nodata -DFAKE_LIBRETRO_EXT -DFAKE_NO_DATA_DIR
 build_core ext_api0 -DFAKE_LIBRETRO_EXT -DFAKE_LIBRETRO_API=0
 build_core requests -DFAKE_REQUESTS
+build_core states -DFAKE_STATES
+build_core states_fail -DFAKE_STATES -DFAKE_SERIALIZE_FAIL
+build_core states_over -DFAKE_STATES -DFAKE_STATES_SIZE=600000000
 build_core requests_notnow -DFAKE_REQUESTS -DFAKE_REQUEST_CODE=-1
 "$cc" "${cflags[@]}" -o "$work/test_host" "$here/test_host.c" "$root/app/src/main/cpp/pk_susanoo.c" -ldl
 
@@ -110,6 +113,14 @@ grep -o "mask=[0-9a-f]*" "$work/turbo.log" | tr '\n' ' ' | grep -q "mask=1 mask=
 run requests_present requests
 run requests_notnow requests_notnow
 run requests_absent good
+
+# Save states: the core's own blob, opaque to the host, with its refusals.
+run state_ok states
+run state_refusals states
+run state_wrong_thread states
+run state_zero good            # a core without states
+run state_over states_over     # a core asking for more than the host's ceiling
+run state_serialize_fail states_fail
 
 # The pure pacing and zoom maths (no core).
 run pace_and_zoom good
