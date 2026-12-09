@@ -104,7 +104,7 @@ The games' own rules stay: an egg gets none of these, a Pokémon keeps at least 
 
 Tap `STATS` to swap the moves for the numbers behind them, including the ones the game never shows you:
 
-- Each stat's current value, its **IV** (0 to 31, as a bar that turns gold at a perfect 31) and its **EV**, with totals underneath.
+- Each stat's current value, its **IV** (0 to 31, as a bar coloured like an HP bar: green over half, yellow under, red at a fifth or less, and a full blue bar with a blue star at a perfect 31) and its **EV**, with totals underneath.
 - `NATURE`, with the stat it raises marked in red and the one it lowers in blue. Monomyth names its own natures, which raise and lower nothing, so none is marked there.
 - `ABILITY`: the ability this individual has, in FireRed, LeafGreen, Ruby, Sapphire and Emerald. Games with hidden abilities leave the row out.
 - `HIDDEN POWER`: the type that move would have for this Pokémon, and its power in the original games, from FireRed and Emerald to the DS games.
