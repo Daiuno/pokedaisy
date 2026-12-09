@@ -245,6 +245,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         syncDsHmFree(host)
         syncExpShareAchievements(options.expShareActive)
+        runCatching { RetroAchievements.setAlwaysCatchActive(options.alwaysCatchActive) }
     }
 
     /** NO HMS NEEDED on a DS cart ([com.pokedaisy.app.companion.data.DsHmFree]): hooks of ours rather than a ROM patch, so
@@ -1811,6 +1812,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (!coopRefuses()) stored.setFieldPoison(on)
         }
         override val fieldPoisonSupported get() = currentGameOptions()?.fieldPoisonSupported == true
+        override fun setAlwaysCatch(on: Boolean) {
+            if (!coopRefuses()) stored.setAlwaysCatch(on)
+        }
+        override val alwaysCatchSupported get() = currentGameOptions()?.alwaysCatchSupported == true
         override fun setRunningShoes(on: Boolean) {
             if (!coopRefuses()) stored.setRunningShoes(on)
         }
@@ -2689,6 +2694,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         fieldGame = if (!gba || romBlocked != null) WideScreen.OFF else WideScreen.fieldGameFor(tablesCrc)
         currentGameOptions()?.resetMetadata()
         syncExpShareAchievements(false)
+        runCatching { RetroAchievements.setAlwaysCatchActive(false) }
         if (::engine.isInitialized) engine.shiny.observe(null)
         syncShinyAchievements()
         gbBoxCache = null
@@ -2898,6 +2904,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 // NO HMS NEEDED in Gen 5: stands in only for the HMs the bag holds (the games have no badge check).
                 if (romIsNds && snap.connected) updateDsHmOwned(snap)
                 playback.battleRetry.observe(snap, !CoopGuards.battleActive(), ::captureRetry)
+                // ALWAYS CATCH's pause follows a Nuzlocke run starting or ending too (its patch is left out meanwhile).
+                currentGameOptions()?.let { runCatching { RetroAchievements.setAlwaysCatchActive(it.alwaysCatchActive) } }
                 // WILD ENCOUNTERS on a Game Boy game is held by the engine, frame by frame.
                 if (snap.connected && romIsGameBoy) gameBoyFields()
                 // party.isNotEmpty(), not just connected: `connected` flips true as

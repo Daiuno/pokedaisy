@@ -120,6 +120,8 @@ class PrefsCompanionSettings(
     override fun setOtherVersion(on: Boolean) { prefs.otherVersion = on; changed(Change.FIELD_OPTIONS) }
     override val lowHpBeep get() = prefs.lowHpBeep
     override fun setLowHpBeep(on: Boolean) { prefs.lowHpBeep = on; changed(Change.FIELD_OPTIONS) }
+    override val alwaysCatch get() = prefs.alwaysCatch
+    override fun setAlwaysCatch(on: Boolean) { prefs.alwaysCatch = on; changed(Change.FIELD_OPTIONS) }
     override val fieldPoison get() = prefs.fieldPoison
     override fun setFieldPoison(on: Boolean) { prefs.fieldPoison = on; changed(Change.FIELD_OPTIONS) }
     override val runningShoes get() = prefs.runningShoes

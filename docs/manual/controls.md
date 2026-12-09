@@ -8,7 +8,7 @@ keywords: [flash, dark cave, light up cave, remap, rebind, keybind, reset contro
 
 PokeDaisy works out of the box on handhelds like the AYN Thor: the face buttons, shoulders, START and SELECT are the GBA's, and a few button combinations do emulator things like saving a state. Everything here is about changing that: which button presses what, which shortcuts exist, and what happens when you plug in a controller or play by touch.
 
-The button settings live in the `CONTROLS` group, on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS`. `AUTO-RUN`, `RUN INDOORS`, `RUNNING SHOES`, `WILD ENCOUNTERS`, `SHINY ODDS`, `SHINY ALERT`, `LOW HP BEEP`, `FIELD POISON`, `BOSS RETRY`, `UNDO TURN`, `EXP SHARE`, `LEVEL CAP` and `NO HMS NEEDED` change the game itself, so they're in the companion's `GAMEPLAY` group, near the top.
+The button settings live in the `CONTROLS` group, on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS`. `AUTO-RUN`, `RUN INDOORS`, `RUNNING SHOES`, `WILD ENCOUNTERS`, `SHINY ODDS`, `SHINY ALERT`, `ALWAYS CATCH`, `LOW HP BEEP`, `FIELD POISON`, `BOSS RETRY`, `UNDO TURN`, `EXP SHARE`, `LEVEL CAP` and `NO HMS NEEDED` change the game itself, so they're in the companion's `GAMEPLAY` group, near the top.
 
 ## Game buttons
 
@@ -358,6 +358,18 @@ It works in single battles of the Game Boy Advance games. It's off during a [Nuz
 While it's on, the row shows the count so far. It starts from 0 when you turn it on and again after each shiny, and each game keeps its own. Trainers' battles don't count. It works in the Game Boy Advance games the companion knows the shiny rule of, and in Gold, Silver, Crystal, the DS games, and X, Y, Omega Ruby and Alpha Sapphire too.
 
 It goes well with `SHINY ODDS`. Elsewhere it shows `N/A`.
+
+## ALWAYS CATCH
+
+With `ALWAYS CATCH` on, in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, every ball you throw at a wild Pokémon catches it, whatever its health and whichever ball it is: it shakes three times and it's yours, as with the game's best ball. It's `OFF` (the game's own odds) until you turn it on, and the change applies at once.
+
+The rest of the game stays as it is: a trainer's Pokémon still can't be caught, and you still need a free spot in your party or a box. The Pokémon gets its Pokédex entry and the game asks about a nickname, as with any catch.
+
+While it's on, [achievements](achievements.md) are paused, since some sets reward catching.
+
+It's off during a [Nuzlocke](nuzlocke.md) run, since a sure catch would break the run's rules: the row says so, and your choice comes back once the run ends.
+
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks that kept their catching code, such as Royal Sapphire, Crystal Advance Redux and Modern Emerald. Hacks that catch their own way (Unbound, Amethyst and most hacks rebuilt from newer source code), the Game Boy games and the DS games show `N/A`.
 
 ## EXP SHARE
 

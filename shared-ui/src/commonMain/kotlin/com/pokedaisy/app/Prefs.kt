@@ -310,6 +310,10 @@ class Prefs(
         get() = p.getBoolean("running_shoes", false)
         set(v) = p.edit().putBoolean("running_shoes", v).apply()
 
+    /** ALWAYS CATCH (GAMEPLAY > QUALITY OF LIFE): every ball thrown at a wild Pokémon catches it ([com.pokedaisy.app.companion.data.AlwaysCatch]). Off by default. */
+    var alwaysCatch: Boolean
+        get() = p.getBoolean("always_catch", false)
+        set(v) = p.edit().putBoolean("always_catch", v).apply()
     var fieldPoison: Boolean
         get() = p.getBoolean("field_poison", true)
         set(v) = p.edit().putBoolean("field_poison", v).apply()

@@ -1097,6 +1097,7 @@ object PokeDaisyHost {
                 if (gba && IosCoopHost.enabled) currentCoop.start(code, revision) { currentCheats.hasEnabledCheats }
                 ra.setShinyOddsActive(p.shiny?.active == true)
                 ra.setExpShareActive(currentOptions.expShareActive)
+                ra.setAlwaysCatchActive(currentOptions.alwaysCatchActive)
                 ra.setFlightAnywhere(false)
                 achievementsAttached = true
                 IosAchievements.attach(romPath.toPath(), restoredProgress, track = !blocked)
@@ -1153,6 +1154,7 @@ object PokeDaisyHost {
             ra.onFrame(g.completedFrameWork) {
                 ra.setShinyOddsActive(p.shiny?.active == true)
                 ra.setExpShareActive(currentOptions.expShareActive)
+                ra.setAlwaysCatchActive(currentOptions.alwaysCatchActive)
                 if (flewAnywhere && currentSettings.flightArea == com.pokedaisy.app.companion.FlightAreaMode.SEEN) {
                     flewAnywhere = false
                     ra.setFlightAnywhere(false)
