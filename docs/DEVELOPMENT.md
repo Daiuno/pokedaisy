@@ -4696,7 +4696,7 @@ native `pk_nds_boundless_black2` takes both sizes); the build is told by the CRC
   0x0217F600: FieldEventCheck);
 - its move archive (`/a/0/2/1`) keeps 920 records, some of them changed: the companion reads them from the cart as ever.
 Not played headless (no cart, no fixtures): `BoundlessBlack2Test`'s Definitive cart test checks the build, the tables and the
-ITCM window once the cart is in the `nds/` ROM folder as `Pokemon Boundless Black 2 Definitive Edition (v1.0.9).nds`; then
+ITCM window once the cart is in the `nds/` ROM folder as `Pokemon Boundless Black 2 (v1.0.9) (Definitive Edition).nds`; then
 the field, a battle, PC anywhere and FLY as v1.0.8's were. Its cart's SHA-1 is its submitter's patched cart's
 (`BoundlessBlack2.DEFINITIVE_SHA1`), which names it in the library.
 

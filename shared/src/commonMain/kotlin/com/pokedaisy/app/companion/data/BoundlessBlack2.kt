@@ -158,9 +158,8 @@ object BoundlessBlack2 {
 
     /** The NOT SUPPORTED page's line for a build [isAnyBuild] but not [buildOf]. */
     val UNSUPPORTED_BUILD: String get() =
-        "this Boundless Black 2 build isn't supported: ${BUILDS.dropLast(1).joinToString(", ") { it.version }} and " +
-            "${BUILDS.last().version} are " +
-            "(PATCH A ROM makes ${BUILDS.last().version} from a clean Black 2)"
+        "this Boundless Black 2 build isn't supported: ${BUILDS.filter { it !== DEFINITIVE }.joinToString(", ") { it.version }} " +
+            "and the Definitive Edition are (PATCH A ROM makes ${V1_0_9.version} from a clean Black 2)"
 
     /** Whether [read] (cart offset, length) is one of its builds ([buildOf]). */
     fun matches(read: (Long, Int) -> ByteArray?): Boolean = buildOf(read) != null

@@ -22,7 +22,7 @@ class BoundlessBlack2Test {
     private val rom = File(nds, "Pokemon Boundless Black 2 (v1.0).nds")
     private val rom108 = File(nds, "Pokemon Boundless Black 2 (v1.0.8).nds")
     private val rom109 = File(nds, "Pokemon Boundless Black 2 (v1.0.9).nds")
-    private val romDefinitive = File(nds, "Pokemon Boundless Black 2 Definitive Edition (v1.0.9).nds")
+    private val romDefinitive = File(nds, "Pokemon Boundless Black 2 (v1.0.9) (Definitive Edition).nds")
 
     private fun read(fixture: String, build: BoundlessBlack2.Build = BoundlessBlack2.V1_0, reader: MemoryReader? = null): Telemetry {
         activeGame = GameKind.BLACK2
@@ -203,8 +203,8 @@ class BoundlessBlack2Test {
             assertFalse(BoundlessBlack2.matches(read))
             // ... but still Boundless Black 2, so NOT SUPPORTED names it and the builds that are.
             assertTrue(BoundlessBlack2.isAnyBuild(read))
-            assertEquals("this Boundless Black 2 build isn't supported: v1.0, v1.0.8 and v1.0.9 are " +
-                "(PATCH A ROM makes v1.0.9 from a clean Black 2)", BoundlessBlack2.UNSUPPORTED_BUILD)
+            assertEquals("this Boundless Black 2 build isn't supported: v1.0, v1.0.8, v1.0.9 and the Definitive Edition " +
+                "are (PATCH A ROM makes v1.0.9 from a clean Black 2)", BoundlessBlack2.UNSUPPORTED_BUILD)
         }
         assertTrue(BoundlessBlack2.isAnyBuild { off, len -> java.io.RandomAccessFile(rom, "r").use { f -> ByteArray(len).also { f.seek(off); f.readFully(it) } } })
         for (other in listOf("Pokemon - Black Version 2 (USA, Europe) (NDSi Enhanced) [b].nds", "Pokemon Blaze Black 2 Redux (v1.4.1).nds")) {
