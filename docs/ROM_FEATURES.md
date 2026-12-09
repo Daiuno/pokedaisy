@@ -126,7 +126,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
-| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ⁸⁵ | ✅ ¹⁰¹ | ✅ ⁹⁷ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ¹⁰¹ | — | — | ✅ | ✅ ¹⁰¹ |
+| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ⁸⁵ | ✅ ¹⁰¹ | ✅ ⁹⁷ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ¹⁰¹ | — | — | ✅ | ✅ ¹⁰¹ |
 | Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
 | Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
 | Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
@@ -1816,7 +1816,11 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     GetCurrentPartyLevelCap (0x0820D684) answers the cap (`LevelCap.findPartyLevelCap`); a Lv 5 TREECKO beat a Lv 2 wild
     foe and gained 15 EXP without it, and no EXP line at all with the cap at 5. WILD PIN: vanilla's 20-byte headers, the
     one its ENCOUNTERS var picks (`wildSetOf`): Route 101 on NEW (header 1), its land slots all EEVEE Lv 3 (its 1% slot);
-    the same walk met a Lv 2 POOCHYENA without the block and the EEVEE with it.
+    the same walk met a Lv 2 POOCHYENA without the block and the EEVEE with it. CARD: retail's card code over its own
+    save (`TRAINER_CARD_MODERN_EMERALD`: flags, vars and stats past its bigger bag, a 432-number Pokedex, its Hoenn dex of
+    215 all counted by the star), offsets by `offsetof` with the release's `-mabi=apcs-gnu`, its own mixed-case
+    words and 7 money digits (`CardStyle.MODERN_EMERALD`); the Modern-preset save's card (IDNo.49849, 3000, Pokedex 5,
+    eight badges) drawn like the game's own headless screenshots, front and back, pixel for pixel (`TrainerCardTest`).
     SHINY ODDS / SHINY ALERT and the shiny marks: its shiny check follows the save's SHINY CHANCE (SaveBlock1 + 0x3DA4,
     bits 4-7: shiny below 8 << chance, 1 in 8192 to 1 in 512), read each sample (`ModernEmerald.Settings.shinyBelow`, the
     Poller marking its config again when it moves). scripts/verify_shiny.py with probes on the Modern-preset save, at

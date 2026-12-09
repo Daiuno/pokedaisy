@@ -235,6 +235,22 @@ class ModernEmeraldDecodeTest {
     }
 
     @Test
+    fun `the Modern-preset save's trainer card, as the game draws it`() {
+        // The game's own card for this save (headless, START > its name): IDNo.49849, ₽3000, Pokédex 5, 0:00, all eight
+        // badges, the green card (no stars), an empty back.
+        val c = readTrainerCard(FixtureMemoryReader.load("modern_emerald_modern"), NATIVE_MODERN_EMERALD)!!
+        assertEquals(CardStyle.MODERN_EMERALD, c.style)
+        assertEquals("Aaaaaaa", c.nameText)
+        assertEquals(49849, c.trainerId)
+        assertEquals(3000L, c.money)
+        assertEquals(5, c.dexCaught)
+        assertEquals(0 to 0, c.hours to c.minutes)
+        assertEquals(0xFF, c.badges)
+        assertEquals(0, c.stars)
+        assertEquals(0 to 0, c.linkWins to c.trades)
+    }
+
+    @Test
     fun `its ROM - LEVEL CAP answers for its own cap routine`() {
         val path = RETAIL_ROM_DIR + "Pokemon Modern Emerald (v3.6).gba"
         assumeTrue("Modern Emerald's ROM isn't here", java.io.File(path).isFile)

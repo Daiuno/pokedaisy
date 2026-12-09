@@ -4737,6 +4737,8 @@ val NATIVE_MODERN_EMERALD = NativeConfig(
     moveCursor = 0x02001874L,
     partyMenu = 0x0201D7BCL,
     eggSpecies = 462,
+    // CARD: retail's card over its own save's offsets (TrainerCard.kt's TRAINER_CARD_MODERN_EMERALD).
+    trainerCard = TRAINER_CARD_MODERN_EMERALD,
     // HERE / NEXT BOSS / the HUD's WILD: its own tables (GuideRom.kt's GUIDE_TABLES_MODERN_EMERALD).
     guideTables = GUIDE_TABLES_MODERN_EMERALD,
     // DEX: its own tables, its stats and level-up moves by the save's NEW STATS / MODERN MOVES (Pokedex.kt, ModernEmerald.dexFor).
