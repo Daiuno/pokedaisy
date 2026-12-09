@@ -14,13 +14,6 @@
 #include "pd_tr.h"
 #include "status_bar.h"
 #include "test_runs.h"
-#ifdef POCKET_PC_GAMES
-#include "hw_gl.h"
-#include "pc_companion.h"
-#include "pc_mailbox.h"
-#include "pc_state.h"
-#include "pc_preloads.h"
-#endif
 #include "web.h"
 #ifdef POCKET_CLOUD
 #include "cloud_host.h"
@@ -1978,117 +1971,6 @@ static bool core_open(const char *path) {
 #undef SYM
   return true;
 }
-#ifdef POCKET_PC_GAMES
-/* A hardware-rendered core (mkxp-z) runs in its own GL context (hw_gl.c): every call into it is bracketed so the
- * SDL renderer's context is current again afterwards, and the frame it read back goes into the frame texture. */
-static void frame_upload(const void *data, unsigned w, unsigned h, size_t pitch);
-static struct {
-  void (*run)(void);
-  bool (*serialize)(void *, size_t);
-  bool (*unserialize)(const void *, size_t);
-  size_t (*serialize_size)(void);
-  void (*unload_game)(void);
-  void (*deinit)(void);
-} glReal;
-static void pc_companion_poll(void);
-static void gl_run(void) {
-  hwgl_begin();
-  glReal.run();
-  hwgl_end();
-  unsigned w, h;
-  size_t pitch;
-  const uint32_t *px = hwgl_frame(&w, &h, &pitch);
-  if (px)
-    frame_upload(px, w, h, pitch);
-  pc_companion_poll();
-}
-/* The companion's snapshot from the game (pc_mailbox.c), handed to the companion (pc_companion.c) whenever it
- * changes; with POCKET_PC_LOG also written to DATA/pc-companion.json, at most once a second. */
-static void pc_companion_poll(void) {
-  static uint64_t lastWrite;
-  const uint8_t *mem = core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
-  size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM), len = 0;
-  uint32_t seq = 0;
-  const char *json = pc_mailbox_read(mem, size, &len, &seq);
-  if (!json)
-    return;
-  pc_companion_update(json, len);
-  uint64_t now = SDL_GetTicks64();
-  if (!getenv("POCKET_PC_LOG") || now - lastWrite < 1000)
-    return;
-  lastWrite = now;
-  char path[PATH_MAX * 2], tmp[PATH_MAX * 2 + 8];
-  snprintf(path, sizeof path, "%s/pc-companion.json", root);
-  snprintf(tmp, sizeof tmp, "%s.tmp", path);
-  FILE *f = fopen(tmp, "wb");
-  if (!f)
-    return;
-  bool ok = fwrite(json, 1, len, f) == len;
-  if (fclose(f) == 0 && ok)
-    rename(tmp, path);
-  fprintf(stderr, "pc companion: snapshot %u, %zu bytes\n", seq, len);
-}
-// The companion over a PC game: a lone tap of the MODIFIER (SELECT) opens and closes it; while it's up the game runs
-// on without input and the buttons are the companion's.
-static bool pcGame, pcOpen;
-/* POCKET_PC_CHEAT="FRAME:ruby": for tests, a line of Ruby run in the game at that frame through the core's cheats
- * (retro_cheat_set: mkxp-z runs a cheat as Ruby), e.g. giving a party to look at. */
-static void pc_test_cheat(int frame) {
-  const char *spec = getenv("POCKET_PC_CHEAT"), *colon = spec ? strchr(spec, ':') : NULL;
-  if (!colon || atoi(spec) != frame)
-    return;
-  void (*cheat_set)(unsigned, bool, const char *) = NULL;
-  *(void **)&cheat_set = dlsym(core.dl, "retro_cheat_set");
-  if (cheat_set) {
-    cheat_set(0, true, colon + 1);
-    fprintf(stderr, "pc companion: test cheat at frame %d\n", frame);
-  }
-}
-static bool gl_serialize(void *d, size_t n) {
-  hwgl_begin();
-  bool ok = glReal.serialize(d, n);
-  hwgl_end();
-  return ok;
-}
-static bool gl_unserialize(const void *d, size_t n) {
-  hwgl_begin();
-  bool ok = glReal.unserialize(d, n);
-  hwgl_end();
-  return ok;
-}
-static size_t gl_serialize_size(void) {
-  hwgl_begin();
-  size_t n = glReal.serialize_size();
-  hwgl_end();
-  return n;
-}
-static void gl_unload_game(void) {
-  hwgl_context_destroy();
-  hwgl_begin();
-  glReal.unload_game();
-  hwgl_end();
-}
-static void gl_deinit(void) {
-  hwgl_begin();
-  glReal.deinit();
-  hwgl_end();
-  hwgl_stop();
-}
-static void core_wrap_gl(void) {
-  glReal.run = core.run;
-  glReal.serialize = core.serialize;
-  glReal.unserialize = core.unserialize;
-  glReal.serialize_size = core.serialize_size;
-  glReal.unload_game = core.unload_game;
-  glReal.deinit = core.deinit;
-  core.run = gl_run;
-  core.serialize = gl_serialize;
-  core.unserialize = gl_unserialize;
-  core.serialize_size = gl_serialize_size;
-  core.unload_game = gl_unload_game;
-  core.deinit = gl_deinit;
-}
-#endif
 
 /* The core's options: their defaults as it declares them, and the panel this host has. */
 static struct {
@@ -2532,16 +2414,6 @@ static bool environment(unsigned cmd, void *data) {
     // ASPECT is the companion's own (the app's SETTINGS > SCREEN): auto leaves its file's setting be.
     if (!strcmp(v->key, "pokedaisy_aspect"))
       v->value = "auto";
-#ifdef POCKET_PC_GAMES
-    // mkxp-z: our preload scripts on (their option is "mkxp-z_preload-" + the file name in hex; "pokedaisy_" is
-    // 706f6b6564616973795f), threaded audio off (save states and rewind need it off), states up to 512 MB.
-    if (!strncmp(v->key, "mkxp-z_preload-706f6b6564616973795f", 35))
-      v->value = "enabled";
-    if (!strcmp(v->key, "mkxp-z_threadedAudio"))
-      v->value = "disabled";
-    if (!strcmp(v->key, "mkxp-z_saveStateSize"))
-      v->value = "512";
-#endif
     // The DOLPHIN CORE page can change these while the game runs: answer with the current choice, not the one read at load.
     if (coreIsDolphin && !strcmp(v->key, "dolphin_widescreen_hack"))
       v->value = gcActiveAspect && !gcGameIsXD ? "enabled" : "disabled";
@@ -2644,10 +2516,6 @@ static bool environment(unsigned cmd, void *data) {
   case RETRO_ENVIRONMENT_GET_CAN_DUPE:
     *(bool *)data = true;
     return true;
-#ifdef POCKET_PC_GAMES
-  case RETRO_ENVIRONMENT_SET_HW_RENDER:
-    return hwgl_set_hw_render(data);
-#endif
   case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
     return true;
   case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
@@ -2897,12 +2765,6 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
     hudActive = hudPending;
   hudPending = hudHave = false;
   if (data == RETRO_HW_FRAME_BUFFER_VALID) {
-#ifdef POCKET_PC_GAMES
-    if (hwgl_active()) { // read back now (our context is current); uploaded after the run
-      hwgl_capture(w, h);
-      return;
-    }
-#endif
     if (hwOn) { // a hardware core's frame, in this host's own framebuffer
       (void)pitch;
       static unsigned shownW, shownH;
@@ -2910,7 +2772,7 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
         fprintf(stderr, "GameCube: frame %ux%u\n", w, h);
         shownW = w, shownH = h;
       }
-#if PD_HW_RENDER // the GameCube core's frame: every build that can run it, PC games or not
+#if PD_HW_RENDER // the GameCube core's frame: every build that can run it
       hw_frame((int)w, (int)h);
 #endif
       frameW = (int)w;
@@ -2944,9 +2806,6 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
   frameW = (int)w;
   frameH = (int)h;
 }
-#ifdef POCKET_PC_GAMES
-static void frame_upload(const void *data, unsigned w, unsigned h, size_t pitch) { video_refresh(data, w, h, pitch); }
-#endif
 /* The frame centred, at the largest scale the screen holds. The core sizes its canvas to the panel, so this is a whole
  * scale normally; where a whole one would leave the picture short of the screen (a canvas whose aspect isn't the
  * window's, or an odd panel) it fits instead, so the picture fills the screen rather than sitting in bars. The status
@@ -3440,17 +3299,6 @@ static void present_game(const struct pd_menu *menu) {
   }
   bool any = false;
   overlay_begin();
-#ifdef POCKET_PC_GAMES
-  if (pcOpen && !menu) {
-    pc_companion_draw(&overlay);
-    overlay_notice();
-    overlay_draw(true);
-    uint64_t t0 = SDL_GetPerformanceCounter();
-    SDL_RenderPresent(renderer);
-    presentMs += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / SDL_GetPerformanceFrequency();
-    return;
-  }
-#endif
   if (menu) {
     pd_menu_draw((struct pd_menu *)menu, &overlay);
     any = true;
@@ -3961,55 +3809,22 @@ static void panel_follow(void) {
   }
 }
 static bool state_file(const char *ss, bool save) {
-#ifdef POCKET_PC_GAMES
-  // A PC game's state is the whole Ruby heap (512 MB): compressed, and taken that big (pc_state.c).
-  const bool big = pcGame;
-#else
-  const bool big = false;
-#endif
   if (save) {
     size_t n = core.serialize_size();
     void *d = n ? malloc(n) : NULL;
-    Uint64 t0 = SDL_GetPerformanceCounter();
     bool ok = d && core.serialize(d, n);
-    Uint64 t1 = SDL_GetPerformanceCounter();
-#ifdef POCKET_PC_GAMES
-    if (big)
-      ok = ok && pc_state_write(ss, d, n);
-    else
-#endif
-      ok = ok && write_file(ss, d, n, false);
+    ok = ok && write_file(ss, d, n, false);
     free(d);
-    if (big) {
-      double f = (double)SDL_GetPerformanceFrequency() / 1000.0;
-      struct stat st;
-      fprintf(stderr, "state: saved %zu MB in %.0f ms (core %.0f ms), file %lld MB\n", n >> 20,
-              (double)(SDL_GetPerformanceCounter() - t0) / f, (double)(t1 - t0) / f,
-              stat(ss, &st) == 0 ? (long long)st.st_size >> 20 : -1LL);
-    }
 #ifdef PD_RETROACHIEVEMENTS
     if (ok)
       pd_ra_save_progress(ss);
 #endif
     return ok;
   }
-  Uint64 t0 = SDL_GetPerformanceCounter();
   size_t n;
-  unsigned char *d;
-#ifdef POCKET_PC_GAMES
-  if (big)
-    d = pc_state_read(ss, &n, (size_t)1 << 30);
-  else
-#endif
-    d = read_file(ss, &n, 512u << 20); // a GameCube state runs past 64 MB
-  Uint64 t1 = SDL_GetPerformanceCounter();
+  unsigned char *d = read_file(ss, &n, 512u << 20); // a GameCube state runs past 64 MB
   bool ok = d && core.unserialize(d, n);
   free(d);
-  if (big) {
-    double f = (double)SDL_GetPerformanceFrequency() / 1000.0;
-    fprintf(stderr, "state: loaded %zu MB in %.0f ms (read %.0f ms)%s\n", n >> 20,
-            (double)(SDL_GetPerformanceCounter() - t0) / f, (double)(t1 - t0) / f, ok ? "" : ", failed");
-  }
   if (ok) {
     rewind_clear(); // its differences lead back from another history
 #ifdef PD_RETROACHIEVEMENTS
@@ -4173,13 +3988,6 @@ static const char *core_for(const char *path) {
       return DS_CORE_MELON;
     return "pokedaisy_ds_libretro" PD_CORE_EXT;
   }
-#ifdef POCKET_PC_GAMES
-  // A PC fan game (Pokemon Essentials on RPG Maker XP): its Game.ini / mkxp.json, or the game folder zipped as .mkxpz.
-  const char *base = strrchr(path, '/');
-  base = base ? base + 1 : path;
-  if (!strcasecmp(base, "Game.ini") || !strcasecmp(base, "mkxp.json") || (ext && !strcasecmp(ext, ".mkxpz")))
-    return "mkxp-z_libretro" PD_CORE_EXT;
-#endif
   // GameCube discs (Dolphin): a plain dump, or one of Dolphin's compressed forms.
   if (ext && (!strcasecmp(ext, ".iso") || !strcasecmp(ext, ".gcm") || !strcasecmp(ext, ".ciso") || !strcasecmp(ext, ".rvz") ||
               !strcasecmp(ext, ".gcz") || !strcasecmp(ext, ".wbfs") || !strcasecmp(ext, ".wia") || !strcasecmp(ext, ".tgc")))
@@ -4495,17 +4303,6 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     name = back;
 #endif
   name = name ? name + 1 : path;
-#ifdef POCKET_PC_GAMES
-  // Every PC game is a Game.ini: its states and saves are named after its folder instead.
-  char folderName[256];
-  if (!strcasecmp(name, "Game.ini") || !strcasecmp(name, "mkxp.json")) {
-    const char *end = name > path ? name - 1 : path, *start = end; // end: the '/' before the file name
-    while (start > path && start[-1] != '/')
-      start--;
-    snprintf(folderName, sizeof folderName, "%.*s", (int)(end - start), start);
-    name = *folderName ? folderName : "pc-game";
-  }
-#endif
   memset(&gameStatus, 0, sizeof gameStatus);
   gameStatus.money = -1;
   snprintf(statusFallbackTitle, sizeof statusFallbackTitle, "%s", name);
@@ -4579,16 +4376,6 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     if (exists(old) && !exists(ss))
       notice("Your older save state doesn't load in this version");
   }
-#ifdef POCKET_PC_GAMES
-  // A PC game keeps its saves in the core's folder under the saves folder, not in a .sav.
-  if (!strcmp(coreName, "mkxp-z_libretro" PD_CORE_EXT) && !pc_saves_backup(savesDir, backups)) {
-    free(rom);
-    dlclose(core.dl);
-    appError = 1;
-    notice("Save backup failed; game not opened");
-    return;
-  }
-#endif
   if (coreIsDolphin && !gc_cards_backup(savesDir, backups)) {
     free(rom);
     dlclose(core.dl);
@@ -4630,31 +4417,12 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   core.set_audio_sample_batch(audio_batch);
   core.set_input_poll(input_poll);
   core.set_input_state(input_state);
-#ifdef POCKET_PC_GAMES
-  if (!strcmp(coreName, "mkxp-z_libretro" PD_CORE_EXT)) {
-    // The core reads preload scripts from <system dir>/mkxp-z/Scripts/Preload: put ours there (rewritten each launch).
-    char dir[PATH_MAX * 2], file[PATH_MAX * 3];
-    snprintf(dir, sizeof dir, "%s/mkxp-z", root);
-    mkdir(dir, 0755);
-    snprintf(dir, sizeof dir, "%s/mkxp-z/Scripts", root);
-    mkdir(dir, 0755);
-    snprintf(dir, sizeof dir, "%s/mkxp-z/Scripts/Preload", root);
-    mkdir(dir, 0755);
-    for (size_t i = 0; i < sizeof pcPreloads / sizeof pcPreloads[0]; i++) {
-      snprintf(file, sizeof file, "%s/%s", dir, pcPreloads[i].name);
-      write_file(file, pcPreloads[i].data, pcPreloads[i].size, false);
-    }
-  }
-#endif
   struct retro_game_info info = {path, rom, romSize, NULL};
   ra_memory_forget(); // a map from the last game must not outlive it
   coreCheats = coreCheatsSaid = false; // the new game's core says its own (during load_game)
   if (!core.load_game(&info)) {
     hw_close(); // a hardware core may have made its context before the disc failed
     core.deinit();
-#ifdef POCKET_PC_GAMES
-    hwgl_stop();
-#endif
     dlclose(core.dl);
     coreIsDolphin = false;
     free(rom);
@@ -4677,33 +4445,6 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   }
 #endif
   core.get_system_av_info(&av);
-#ifdef POCKET_PC_GAMES
-  if (hwgl_active()) {
-    if (!hwgl_start(av.geometry.max_width, av.geometry.max_height)) {
-      core.unload_game();
-      core.deinit();
-      hwgl_stop();
-      dlclose(core.dl);
-      free(rom);
-      appError = 1;
-      notice("OpenGL setup failed");
-      return;
-    }
-    core_wrap_gl();
-    pc_mailbox_reset();
-  }
-  pcGame = !strcmp(coreName, "mkxp-z_libretro" PD_CORE_EXT);
-  pcOpen = false;
-  if (pcGame) {
-    // Icons are read from the game's folder: a Game.ini's (a zipped .mkxpz game has none to read).
-    char dir[PATH_MAX];
-    const char *slash = strrchr(path, '/');
-    snprintf(dir, sizeof dir, "%.*s", slash ? (int)(slash - path) : 1, slash ? path : ".");
-    pc_companion_start(strstr(path, ".mkxpz") ? "" : dir);
-    // POCKET_PC_COMPANION=1 opens it from the start (headless shots: --frames N --shot).
-    pcOpen = getenv("POCKET_PC_COMPANION") != NULL;
-  }
-#endif
   coreAspect = coreIsDolphin ? gc_aspect_value() : av.geometry.aspect_ratio;
   hw_resize((int)av.geometry.max_width, (int)av.geometry.max_height);
 #ifdef PD_RETROACHIEVEMENTS
@@ -4758,12 +4499,6 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   int rewindMB = getenv("POCKET_REWIND_MB") ? atoi(getenv("POCKET_REWIND_MB")) : 32;
   rewindBudget = (size_t)(rewindMB > 0 ? rewindMB : 32) << 20; // a bad value (negative, 0) is the default
   rewindTick = 0;
-  // A PC game's state is 512 MB: a step back every other frame can't be kept.
-#ifdef POCKET_PC_GAMES
-  const bool noRewind = pcGame;
-#else
-  const bool noRewind = false;
-#endif
   bool menuOpen = false, leave = false;
   struct pd_menu menu = {0}, hkMenu = {0};
   static char rows[M_COUNT][40], hkRows[HK_ACTIONS + 1][40];
@@ -4958,12 +4693,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       modifierUsed |= !!(latched & hotkeyMask) || dsStylus;
       if (!(held & modifier)) {
         if (modifierPending && !modifierUsed) {
-#ifdef POCKET_PC_GAMES
-          if (pcGame)
-            pcOpen = !pcOpen; // the tap is the companion's, not the game's (Essentials maps nothing to SELECT)
-          else
-#endif
-            pulseLeft = MODIFIER_TAP_FRAMES;
+          pulseLeft = MODIFIER_TAP_FRAMES;
         }
         modifierPending = modifierUsed = false;
       } else
@@ -5481,7 +5211,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       continue;
     }
     muted = false;
-    bool rewinding = (hkOn & (1u << HK_REWIND)) && hostSet.rewind && !noRewind;
+    bool rewinding = (hkOn & (1u << HK_REWIND)) && hostSet.rewind;
     bool ff = !rewinding && ((hkOn & (1u << HK_FF)) || ffQuick || (web_running() && web_ff_on()));
     int runs = 1;
     // GAME SPEED: 1.5x..4x run more than one frame a turn; 0.5x / 0.25x run one every 2 / 4 turns and repeat the
@@ -5520,24 +5250,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     pointerDown = pointerHeld || pointerPulse > 0;
     if (pointerPulse > 0)
       pointerPulse--;
-#ifdef POCKET_PC_GAMES
-    if (pcOpen) {
-      static const struct {
-        int key;
-        enum pc_key pc;
-      } pcKeys[] = {{UP, PC_KEY_UP},       {DOWN, PC_KEY_DOWN}, {LEFT, PC_KEY_LEFT}, {RIGHT, PC_KEY_RIGHT}, {A, PC_KEY_A},
-                    {B, PC_KEY_B},         {X, PC_KEY_X},       {L, PC_KEY_L},       {R, PC_KEY_R}};
-      for (size_t i = 0; i < sizeof pcKeys / sizeof pcKeys[0] && pcOpen; i++)
-        if (down(pcKeys[i].key) && !(hotkeyMask & (1u << pcKeys[i].key)) && !pc_companion_key(pcKeys[i].pc))
-          pcOpen = false;
-      if (down(START))
-        pcOpen = false;
-      if (!pcOpen)
-        menuConsumed |= held; // the button that closed it stays away from the game until let go
-      gameKeys = 0;
-    } else
-#endif
-      gameKeys = joypad((held & ~hotkeyMask & ~((1u << MENU) | (1u << FFKEY) | (1u << RWKEY))) | modifierPulse) |
+    gameKeys = joypad((held & ~hotkeyMask & ~((1u << MENU) | (1u << FFKEY) | (1u << RWKEY))) | modifierPulse) |
                  (web_running() ? web_game_buttons() : 0);
     // The core's memory only exists once its emulation thread has started, so switch XD's code on at the first frame
     // that can take it (the local game INI holds it; retro_cheat_set finds it by its lines). Once a game: gcCheatApplied
@@ -5581,7 +5294,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
           gameKeys &= ~joypad(modifierPulse);
           modifierPulse = 0;
         }
-        if (hostSet.rewind && !noRewind && ++rewindTick >= rewindEvery) { // rewind_push sets the spacing from its cost
+        if (hostSet.rewind && ++rewindTick >= rewindEvery) { // rewind_push sets the spacing from its cost
           rewindTick = 0;
           rewind_push();
         }
@@ -5654,10 +5367,6 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       pd_switch_ds_running(); // 10 s in: the core got going
     if (dsGame && frames % 600 == 0)
       pd_switch_boost_check(); // docking sets the clocks again
-#endif
-#ifdef POCKET_PC_GAMES
-    if (pcGame)
-      pc_test_cheat(frames);
 #endif
     present_game(NULL);
     char testShot[PATH_MAX + 128];

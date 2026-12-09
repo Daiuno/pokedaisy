@@ -215,10 +215,9 @@ The app shows every license below in full under Settings > LICENSES.
 - Builds made with a flag only, in no release so far: Dolphin (third_party/dolphin, Wii
   games, the wii module), Copyright Dolphin Emulator Project, GNU GPL 2.0 or later (used here under the GPL 3.0;
   its Externals under their own licenses, listed in its LICENSES folder) - https://github.com/dolphin-emu/dolphin,
-  with third_party/patches/dolphin-pokedaisy.patch. mkxp-z's libretro core (PC fan games; fetched and built
-  apart, never in this repository or the APK), GNU GPL 2.0 or later - https://github.com/mkxp-z/mkxp-z (white-axe's libretro branch), with
-  third_party/patches/mkxp-z-libretro-pokedaisy.patch. A build that ships any of them adds its license texts
-  to the LICENSES page first.
+  with third_party/patches/dolphin-pokedaisy.patch. A build that ships it adds its license texts
+  to the LICENSES page first. (mkxp-z, the RPG Maker engine that PokeDaisy's PC fan games used to run on, is no longer
+  used: Susanoo is the only backend for those games. Its patch is removed from this repository.)
 - Some decoders and layouts follow the community decompilations of the games
   (pret's pokered / pokeyellow / pokegold / pokecrystal / pokefirered /
   pokeemerald / pokeruby / pokeplatinum / pokeheartgold, pokeemerald-expansion,

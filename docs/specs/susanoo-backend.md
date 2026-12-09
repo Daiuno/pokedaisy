@@ -3,8 +3,10 @@
 Status: **opt-in, behind a build property, not in any release.** Everything it needs exists: Susanoo builds the core for both
 Android ABIs (`crates/susanoo-libretro`, Susanoo's `docs/libretro.md`), and the app side is written, host-checked and run on
 `emulator-5554` (see "Evidence and tests" and "What was run where"). The device runs so far are x86_64; the arm64-v8a core is
-built and its exports checked, but not yet run on a device. The mkxp-z backend (`PcGameActivity`, `pk_pc.c`,
-docs/specs/pc-fan-games.md) stays the default and the fallback wherever this one refuses.
+built and its exports checked, but not yet run on a device. **The mkxp-z backend is removed (2026-12-09, the user's call):
+Susanoo is the only RPG Maker backend, so a game this one refuses is not played (there is no fallback).** Desktop (Linux and
+Windows) RPG Maker launch is unavailable until a Susanoo desktop host exists. Mentions of mkxp-z below are comparisons with, or
+history of, the removed host (`docs/specs/pc-fan-games.md`, marked historical).
 
 Susanoo (`~/Projects/android/susanoo`, GPL-3.0-or-later) is an RPG Maker XP / VX / VX Ace player. Its Android side is the
 libretro core `libsusanoo_libretro.so` (`crates/susanoo-libretro`), which PokeDaisy loads from a folder it is given at build
@@ -81,12 +83,10 @@ and this is the route from a fresh clone of either repository (no submodule, not
    The path is quoted with `$HOME`, not `~`: a tilde after the embedded `=` isn't expanded by the shell.
 
    Without `pokedaisy.susanooCore` the build is unchanged: no artifact is read, `FEATURE_SUSANOO` is off and the library takes
-   the mkxp-z path. The property can live in `local.properties` instead (`pokedaisy.susanooCore=...`).
+   no PC game is played. The property can live in `local.properties` instead (`pokedaisy.susanooCore=...`).
 
-**The fallback's own pack is not hosted.** A default build (no Susanoo core) still needs the mkxp-z PC core, downloaded once
-(`NativePacks.PC_CORE`: `pokedaisy.com/dl/v1.7.0-beta.2/mkxp-z_libretro_android.so.gz`). That artifact is not on the site today, so
-such a build reaches the pack prompt and cannot boot a PC game until it is hosted again; the Susanoo route above is the one that
-runs. Hosting it, or moving the pointer, is a release decision, not a build change.
+**No mkxp-z pack any more.** `NativePacks.PC_CORE` and `scripts/build_pc_core.sh` are removed (2026-12-09): a default build has no
+PC game backend at all, and the Susanoo core is the one that runs.
 
 ## The core's contract (libretro)
 
@@ -122,8 +122,7 @@ Behaviour the host relies on:
 
 Used only when all hold: the flag is on (`FEATURE_SUSANOO`, or the marker file `features/susanoo` in the app's storage, as the
 other flags do), Android 9 (API 28) or newer, the primary ABI is arm64-v8a or x86_64, and the core can be found (below).
-Otherwise the library plays the game on the mkxp-z core as before: the mkxp-z path is the fallback and is untouched
-(`LibraryActivity.playPc` only branches on the refusal).
+A refused game is not played (`LibraryActivity.playPc` only branches on the refusal; there is no mkxp-z path to fall back to).
 
 ### Where the core is found (`SusanooBackend.locate`)
 
@@ -142,7 +141,7 @@ the core as not packaged and every PC game fell back to mkxp-z. The core is now 
    previous install is not used.
 3. **The library inside the APK**, `<apk>!/lib/<abi>/libsusanoo_libretro.so` (the loader's own form, API 23+): only when the
    copy could not be made (a full disk, an odd `filesDir`).
-4. **Nothing**: `SusanooBackend.Refusal.NOT_PACKAGED`, and mkxp-z plays as before.
+4. **Nothing**: `SusanooBackend.Refusal.NOT_PACKAGED`: the game is not played.
 
 The path from any of these goes to the existing `susanoo_open` (`dlopen`), unchanged. Extraction happens only when a Susanoo
 game starts, never at install or launch, and no global packaging setting changes. The decision is in
@@ -514,13 +513,15 @@ What each action still needs, for the few that are not offered (nothing here is 
 Earlier builds' emulator runs also covered SAVE NOW, PC, the HUD and the battle panel; the rows above name what was recorded
 per build. Nothing was run on a physical device. The arm64-v8a core is built and its exports checked, but only x86_64 has been run.
 
+After the mkxp-z removal (the Android host in `2c4f724ef`, the Linux slice in `1bcf0bfc2`, branch `susanoo-remove-mkxp-desktop`), the
+lead verified on Android that the Susanoo core fixture boots, that a build without a core shows the no-core notice, and that both
+Gradle builds pass. Those runs are the lead's and were not repeated in the removal slice; the Linux slice's own checks are in its
+commit message and were headless only (no Gradle, no emulator, no desktop window).
+
 ## Open issues
 
-- **The fallback's pack is not hosted.** A build without a Susanoo core takes the mkxp-z path, which needs
-  `NativePacks.PC_CORE` (`pokedaisy.com/dl/v1.7.0-beta.2/mkxp-z_libretro_android.so.gz`). That URL answers 302 → 404 today, so
-  such a build reaches the pack prompt and cannot boot a PC game. Even hosted, `scripts/build_pc_core.sh` builds arm64 only, so
-  the x86_64 emulator could not test that artifact; hosting it (or moving the pointer) is a release decision, not a build change.
-  The Susanoo route is the one that runs.
+- **No fallback (closed 2026-12-09).** The mkxp-z host, its core pack (`NativePacks.PC_CORE`) and `scripts/build_pc_core.sh` are
+  removed; a build without a Susanoo core plays no PC game. Whether to host a desktop Susanoo build is a later decision.
 - **RESTART is device-verified for the fixture only**, and the launch gate's edge cases (a second tap while the first waits, a
   finishing activity) are JVM tests; Infinite Fusion's own restart has not been tried.
 - **REPEL's kind in the bag's list**: the fixture and Infinite Fusion both had one kind per bag in the runs above; the list with

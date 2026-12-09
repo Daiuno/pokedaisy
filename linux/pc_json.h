@@ -1,4 +1,4 @@
-// A small JSON reader for the PC games' companion snapshot (pc_games/pokedaisy_companion.rb): a tree in one block,
+// A small JSON reader for CLOUD SYNC's answers (cloud.c): a tree in one block,
 // strings decoded to UTF-8. Depth and size are capped; anything malformed is NULL.
 #pragma once
 #include <stdbool.h>

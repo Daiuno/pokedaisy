@@ -44,7 +44,7 @@ import java.util.zip.CRC32
  * companion draws - PARTY with its summaries, the bag, the MAP ([PcTownMap]: the game's own Town Map picture and
  * places) and the GUIDE's HERE ([PcGuide]: the map's wild Pokémon), every name and type the game's own. Party and item icons are
  * the game's PNGs, rebuilt into the art cache the companion already reads ([iconDir]): a party icon as the companion's
- * 32 x 64 two-frame sheet, a fusion's put together the way Infinite Fusion's createFusionIcon does (linux/pc_companion.c).
+ * 32 x 64 two-frame sheet, a fusion's put together the way Infinite Fusion's createFusionIcon does (the removed Linux host's pc_companion.c).
  *
  * Read [snapshot] off the UI thread: it decodes PNGs the first time it meets them. [GameKind.ESSENTIALS] must be the
  * [com.pokedaisy.app.companion.data.activeGame] while it runs ([PcGameTypes] backs the type lookups then).

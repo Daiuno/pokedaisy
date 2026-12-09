@@ -4,7 +4,7 @@
 // 1440 x 1080, 2.81x). A smooth stretch by 2.81 blurs every pixel's edge, so the picture is first drawn [prescale]
 // times as big with hard pixels (3x: 1536 x 1152), then smoothed down the last step to its size - each pixel's edge
 // blends over one screen pixel at most ("sharp bilinear"). A whole-number scale needs no second step ([exact]).
-// Pure maths, no GL: native-capture/pc_probe/pc_fit_test.c checks it.
+// Pure maths, no GL: native-capture/pk_pc_fit/pc_fit_test.c checks it.
 #ifndef PK_PC_FIT_H
 #define PK_PC_FIT_H
 

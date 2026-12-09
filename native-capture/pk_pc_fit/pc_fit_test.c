@@ -1,5 +1,5 @@
 // Checks app/src/main/cpp/pk_pc_fit.h, the PC game screen's sharp scaling:
-//   cc -I app/src/main/cpp -o /tmp/pc_fit_test native-capture/pc_probe/pc_fit_test.c && /tmp/pc_fit_test
+//   cc -I app/src/main/cpp -o /tmp/pc_fit_test native-capture/pk_pc_fit/pc_fit_test.c && /tmp/pc_fit_test
 #include <stdio.h>
 #include "pk_pc_fit.h"
 

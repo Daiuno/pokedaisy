@@ -34,8 +34,7 @@ source archive is made from its tag.
 out and carries its name, size and SHA-256 (`assets/native-packs/n3ds.properties`, app/build.gradle.kts' `n3dsPack`); the library's
 first 3DS game downloads it (`PackDownloadWindow`) from `pokedaisy.com/dl/v<versionName>/libpk_n3ds-arm64-<hash>.so.gz`, so every
 release must stage that file beside its APK (`scripts/ci/android_release.sh` / `stage_files.sh` check). Debug builds keep it inside. The
-PC games' core is the same kind of pack (`NativePacks.PC_CORE`, built by `scripts/build_pc_core.sh`, its URL / hash in the code once
-hosted). The site's counter counts `.so.gz` downloads apart from its public total (`packs` in `/api/downloads/v1/count.json`).
+(The PC games had a mkxp-z core pack too; it is gone with the mkxp-z host: Susanoo is the only RPG Maker backend.) The site's counter counts `.so.gz` downloads apart from its public total (`packs` in `/api/downloads/v1/count.json`).
 **Blocked games** (`companion/data/BlockedGames.kt`, 2026-11-12; Ghost Grey, at its developer's request): a list by SHA-1 and CRC32,
 each with its reason and an optional link button. In a release a listed game plays as a plain game: the companion shows `BlockedView`
 (no picker, no BEST EFFORT, no ASK FOR SUPPORT), the activity turns off EXPAND, the field reads, the game-option patches, the makeover
@@ -300,23 +299,15 @@ companion (`companion.cpp`, Gen4Reader.kt's rules), the shared quick menu and pa
 from the Kotlin (Gen4Reader / Gen4TablesPlatinum / Gen4TownMapPlatinum / NdsArt / Gen4Dex ...) by `gen_data.py`: after
 changing those, run it (`--check` fails in `.github/workflows/linux-ds-experiment.yml`). DSperate states carry the save;
 loading one keeps the battery save in memory (`load_state_keeping_save`), like the GBA host.
-**PC fan games on Linux** (spike, opt-in `-DPOCKET_PC_GAMES=ON`, 2026-11-17; `docs/specs/pc-fan-games.md`): Pokemon Essentials games
-(Infinite Fusion first; Reborn / Rejuvenation on their own engine through the preload's `PokeDaisyReborn`) on the mkxp-z libretro core (white-axe's `libretro` branch + `third_party/patches/mkxp-z-libretro-pokedaisy.patch`,
-built per `native-capture/pc_probe/README.md`; never in the repo). The core draws with OpenGL: `hw_gl.c` (offscreen EGL + FBO, read back
-into the host's frame texture, every core call bracketed so SDL's context comes back). The companion's data comes from our Ruby preloads
-(`linux/pc_games/*.rb`, built into the binary and installed into the core's `Scripts/Preload`): a JSON mailbox in the Ruby heap that
-`pc_mailbox.c` finds by its magic, never by address. Run a frame before loading a state; call `retro_unload_game` before `retro_deinit`. Essentials v16 / v17 games written for Ruby 1.8
-(GS Vitro) run through `pokedaisy_ruby18_compat.rb` (only for a game with a `when x:` line: each script read the 1.8 way as it loads)
-and the companion's `PokeDaisyClassic`; hooks on game methods are alias chains (`PokeDaisyCompanion.wrap`: a game's own alias of a
-method we `prepend` over loops forever). Our core patch keeps the run-time function table, mega bitmaps (their children, their drawn pixels) and the draw order of what a game makes after a load across states, passes `Marshal.load`'s proc on and reads the `Input.*ex?` methods' numbers as Windows key codes (desktop mkxp-z's way; Pokemon Insurgence needs both). Insurgence's H-Mode7 maps (a native library) are drawn flat (`PokeDaisyFlatMode7`).
-`native-capture/pc_probe` drives the core headless (frames, states, mailbox, `cheat` = Ruby run in the game). The companion over it
-(`pc_companion.c`: PARTY / summary / BAG / TRAINER, a lone SELECT tap) is the shared `3ds/core` views fed from the snapshot through their
-sources (`pd_party_source` / `pd_summary_view` / `pd_bag_source`, as `linux/dsperate/party_view.cpp`), names and type table the game's own,
-icons from its folder (`pc_png.c`); `pc-companion-shot` draws its pages from a saved snapshot. Test hooks: `POCKET_PC_CHEAT="FRAME:ruby"`,
-`POCKET_PC_COMPANION=1`, `POCKET_PC_LOG` (with `POCKET_KEYS`; `save` / `load` press the state keys). A PC game's state is the 512 MB heap:
-`pc_state.c` writes it zstd-compressed (libzstd optional; ~100 MB), reads up to 1 GB, and REWIND is off for it; before it opens,
-`<saves>/mkxp-z/Saves/<game>/` is backed up into `pokedaisy-backups/mkxp-z/` (newest 10 distinct; a failed copy keeps it closed).
-**PC fan games in the app** (2026-11-17; `FeatureFlags.pcGames` **off**: not launched yet, the user's call 2026-12-01, after it was on for beta 2 a day; `-Ppokedaisy.pcGames=true` / marker `pc-games`; the core downloads once, `NativePacks.PC_CORE`, which points at beta 2's files: move it to the release that launches them):
+**PC fan games on Linux: removed** (2026-12-09, the user's call: Susanoo is the sole RPG Maker backend; `docs/specs/pc-fan-games.md` keeps
+the history, marked as such). The mkxp-z host (`-DPOCKET_PC_GAMES`, `hw_gl.c`, `pc_companion.c`, `pc_mailbox.c`, `pc_state.c`, `pc_png.c`, the
+preloads other than the companion's, `native-capture/pc_probe`, `scripts/build_pc_core.sh`, `third_party/patches/mkxp-z-libretro-pokedaisy.patch`)
+is deleted. Desktop RPG Maker launch is unavailable until a Susanoo desktop host exists. Kept on purpose: `linux/pc_games/pokedaisy_companion.rb`
+(the preload Android and Susanoo use, unchanged), `linux/pc_json.c` (CLOUD SYNC's answers), `native-capture/pk_pc_fit/pc_fit_test.c` (the sharp-scale test of `pk_pc_fit.h`).
+**PC fan games in the app: the mkxp-z host is removed** (2c4f724ef; Susanoo is the only backend). Everything in this paragraph and the
+next that names `PcGameActivity`, `pk_pc.c`, `PcCore`, the mkxp-z core in `pc/cores/`, `PcGames.installPreloads`, `pcSaveState` / `pcLoadState`,
+`pc/states/` or `NativePacks.PC_CORE` is history, kept for the record. The library entries and the Susanoo backend (below) are current.
+(Original text, 2026-11-17; `FeatureFlags.pcGames` **off**: not launched yet, the user's call 2026-12-01, after it was on for beta 2 a day; `-Ppokedaisy.pcGames=true` / marker `pc-games`; the core downloads once, `NativePacks.PC_CORE`, which points at beta 2's files: move it to the release that launches them):
 `PcGameActivity` (its own screen, like LINK PLAY: no EmulatorEngine or HUD yet) runs the core on its GLSurfaceView's
 thread through `cpp/pk_pc.c` (libretro host, GLES 3.2 into our FBO, blitted to the view sharp: whole-number hard pixels, then smoothed the last step, `pk_pc_fit.h`; the mailbox read under the core lock) and `PcCore`.
 `PcGames`: the core from `<external files>/pc/cores/` copied into private files before `dlopen` (never bundled), games in `pc/games/`
@@ -346,7 +337,7 @@ speed-up; `pcGameMask`, the companion preload's `hook_speedup` for Infinite Fusi
 **Susanoo PC backend** (opt-in, 2026-12; `docs/specs/susanoo-backend.md`): the PC fan games can also run on the Susanoo libretro core
 (`libsusanoo_libretro.so`, built by the Susanoo project), in their own `:susanoo` process (`SusanooGameActivity`, `SusanooProcess`: one game per
 process, the Ruby VM is single use). Only in a build with `-Ppokedaisy.susanooCore=<dir>` (a folder outside the repo with `<abi>/libsusanoo_libretro.so` for arm64-v8a /
-x86_64 and `LICENSE`): API 28+ and 64-bit only (`SusanooBackend.refusal`); otherwise the library plays on the mkxp-z core as before (the fallback, unchanged).
+x86_64 and `LICENSE`): API 28+ and 64-bit only (`SusanooBackend.refusal`); a refused game is not played (there is no mkxp-z fallback any more).
 The companion is the app's own through the core's channel (`SusanooFeed`, `SusanooPanel`, `SusanooBattleInput`; the same `PcCompanion` parser and
 screens), its Quick Menu tiles working on the symbols the channel preload adds (`PcGameIds`); SAVE NOW, HEAL, PC, FLY, FLASH, REPEL, BIKE and ROD are
 the game's own routines through the core's requests, and an action it refuses stops being offered. **No emulator save states** (by design): a game's

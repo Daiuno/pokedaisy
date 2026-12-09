@@ -1,5 +1,12 @@
 # PC fan games (Pokemon Essentials): feasibility spike
 
+> **HISTORICAL (removed 2026-12-09).** This is the research record of the mkxp-z route: the Linux spike (`-DPOCKET_PC_GAMES`),
+> the Android `PcGameActivity` host and its core download. Both are deleted; the user's call made Susanoo the sole RPG Maker
+> backend (`docs/specs/susanoo-backend.md`). Read it for the findings, not as the current state. File names it mentions
+> (`linux/hw_gl.c`, `linux/pc_companion.c`, `native-capture/pc_probe`, `scripts/build_pc_core.sh`, the mkxp-z patch) no longer
+> exist; the git history before `2026-12-09`'s removal commit has them. Kept as they are: `linux/pc_games/pokedaisy_companion.rb`,
+> `linux/pc_json.c` and `native-capture/pk_pc_fit/pc_fit_test.c`.
+
 Working notes, 2026-11-17: whether and how, then the first spike's results (Linux, "Spike results" below). Not player-facing (no manual / NEW tags).
 
 ## Verdict

@@ -67,8 +67,8 @@ The first start of a game takes a while, as the game gets its own code ready. Af
 A game's menu in the library (`⋮`, or a long press) has `FAVORITE`, `RENAME`, `SET COVER`, `HIDE` and, for a game
 `ADD A PC GAME` put in place, `DELETE`, which removes the game's folder. Its saves stay.
 
-If you'd rather use a game core of your own, put `mkxp-z_libretro_android.so` in `Android/data/com.pokedaisy.app/files/pc/cores/`
-and PokeDaisy uses that one instead.
+<!-- Drafted before the mkxp-z host was removed (2026-12-09): a game core of your own is no longer read. Susanoo is the only
+     PC game backend; say how a game is played on it when the feature ships. -->
 
 ## Playing
 
