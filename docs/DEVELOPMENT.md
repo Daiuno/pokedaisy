@@ -4696,10 +4696,17 @@ native `pk_nds_boundless_black2` takes both sizes); the build is told by the CRC
   `push` each (overlay 12 at 0x021503C0: StartMenuEvent, ScriptEvent, ScriptEventCheck, FldSkill_*; overlay 36 at
   0x0217F600: FieldEventCheck);
 - its move archive (`/a/0/2/1`) keeps 920 records, some of them changed: the companion reads them from the cart as ever.
-Not played headless (no cart, no fixtures): `BoundlessBlack2Test`'s Definitive cart test checks the build, the tables and the
-ITCM window once the cart is in the `nds/` ROM folder as `Pokemon Boundless Black 2 (v1.0.9) (Definitive Edition).nds`; then
-the field, a battle, PC anywhere and FLY as v1.0.8's were. Its cart's SHA-1 is its submitter's patched cart's
-(`BoundlessBlack2.DEFINITIVE_SHA1`), which names it in the library.
+Its site has updated the patch since (four earlier builds, CRC32 `67DC8C0C`, `AC6506FC`, `AD3C1924`, `AF686E89`; v1.0.9.3 of
+8 December 2026 makes `477667DD`, SHA-1 `986b5dc3...`, `BoundlessBlack2.DEFINITIVE_V1_0_9_3_SHA1`, which names it in the library
+beside `DEFINITIVE_SHA1`). v1.0.9.3's ARM9 is the mapped one byte for byte (0x93D90 bytes, `4D66F901` from 0x4000), so `buildOf`
+takes it as `DEFINITIVE`. Played headless on it (2026-12-09, the `nds/` ROM folder's `Pokemon Boundless Black 2 (v1.0.9)
+(Definitive Edition).nds`; the fixtures `boundless_black2_definitive`, `_battle`, `_wild`): v1.0's save loads with CONTINUE;
+the party, place and the hack's Pokédex read as on v1.0.9; the rival's battle at the command menu, where the battle buttons'
+taps (FIGHT, a move, POKéMON, RUN) land on the add-on's restyled panel, Black 2's places; PC anywhere and FLY (to Accumula Town)
+with the cart's ITCM window kept, unchanged after both. The add-on's wild Pokémon walk the grass and are caught there with a
+thrown Ball; one that runs into the player starts a battle the game sets up as a trainer's with no trainer (competitor 1,
++8 / +C 0) and no running, so the companion reads it as a trainer battle. WILD ENCOUNTERS OFF (the zone's rates zeroed) stops
+them appearing: 80 steps in Route 1's grass with none, three or four with it on.
 
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and

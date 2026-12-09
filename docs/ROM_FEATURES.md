@@ -1557,7 +1557,10 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     one within 30). Not tried on v1.0.9: the battle buttons' taps, an in-game save, Johto's FLY.
     Definitive Edition (`BoundlessBlack2.DEFINITIVE`, the English community add-on on v1.0.9): the same header with a
     bigger ARM9 (told apart by the CRC32 of its packed part), v1.0.8's tables and buffers, its ITCM image 0x200 later.
-    Mapped from its patch, not played headless yet (docs/DEVELOPMENT.md): every column as v1.0.8's until it is.
+    Mapped from its patch, then played headless on its v1.0.9.3 (the same ARM9; 2026-12-09, docs/DEVELOPMENT.md): v1.0's
+    save on the lookout, the rival's battle (the battle buttons' taps land on its restyled panel), PC anywhere, FLY to
+    Accumula Town, and WILD ENCOUNTERS OFF also keeping the add-on's own Pokemon out of Route 1's grass. Its wild battles
+    start when one of those runs into the player, set up by the game as a trainer's (no running): catching is in the field.
 72. The 3DS games (Azahar, the `n3ds` module; Android only, not the Linux, Windows, iOS or 3DS homebrew builds;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,
     which tap the game's own touch screen (`N3dsBattleTaps`: X / Y and the Legacy hacks, ORAS, Sun / Moon's column of

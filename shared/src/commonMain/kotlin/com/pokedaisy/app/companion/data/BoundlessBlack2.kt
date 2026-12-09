@@ -38,6 +38,9 @@ object BoundlessBlack2 {
     const val V1_0_9_SHA1 = "991eeed0106c972e325f1da3c90b2760769712ff"
     /** The Definitive Edition's patched cart ([DEFINITIVE]), as its submitter's patcher made it. */
     const val DEFINITIVE_SHA1 = "ce5afaf57b246da29e7279cde92ec11bd1e94017"
+    /** Its v1.0.9.3 (8 December 2026, the site's patch over a clean v1.0.9, CRC32 477667dd): the same ARM9 as
+     * [DEFINITIVE_SHA1]'s cart ([DEFINITIVE] goes by it), other files changed. */
+    const val DEFINITIVE_V1_0_9_3_SHA1 = "986b5dc338a483ee19a4d2d3a91eeb82bd1c9c10"
 
     /** The header's ARM9 offset and size (0x20, 0x2C): the ARM9 was stored again at the cart's end, with its added code.
      * [SIG_ARM9_SIZE] is v1.0's and v1.0.8's; v1.0.9's is 0x200 longer ([Build.arm9Size]). */
@@ -121,7 +124,9 @@ object BoundlessBlack2 {
      * (0x021410F4) are still the code's, and of the six overlays it changed (12, 36, 165, 167, 168, 287) field overlay
      * 12 still has StartMenuEvent, ScriptEvent(Check) and FldSkill_* and overlay 36 FieldEventCheck at Black 2's
      * addresses, each a `push` (PC and FLY's calls). Its cart's SHA-1 is [DEFINITIVE_SHA1], from its submitter's
-     * patched cart. Not played headless yet: no fixtures.
+     * patched cart. Played headless on v1.0.9.3 ([DEFINITIVE_V1_0_9_3_SHA1], the same ARM9): the
+     * boundless_black2_definitive* fixtures (v1.0's save on the lookout, the rival's battle, PC and FLY, then an overworld
+     * Pokemon's battle on Route 1).
      */
     val DEFINITIVE = Build("Definitive Edition v1.0.9", DEFINITIVE_SHA1, 0x4D66F901L, chart = 0xADD26, newSpecies = 0xA3E46,
         itemIconGaps = 0xB07C4, itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74,
