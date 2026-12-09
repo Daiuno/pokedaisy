@@ -1219,6 +1219,10 @@ fun battleSwitchAddrsFor(
     // POKéMON cell + A opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.GEN3_EVOLVED ->
         BattleInputController.SwitchAddrs(partyMenu = 0x020335C0L, party = 0x02033664L)
+    // Journey: FireRed's list at its own gPartyMenu (NATIVE_JOURNEY). Headless: a written POKéMON cell + A opened it, DOWN
+    // walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+    game == com.pokedaisy.app.companion.data.GameKind.JOURNEY ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x02024B28L, party = 0x02005564L)
     game == com.pokedaisy.app.companion.data.GameKind.AMETHYST ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L, grid = true)
     // Unbound (EN / FR): FireRed's gPartyMenu / gPlayerParty (CFRU keeps its EWRAM) under CFRU's two-column party

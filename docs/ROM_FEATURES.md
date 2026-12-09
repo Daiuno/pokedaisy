@@ -119,6 +119,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
+| Journey | 1.0.3 ¹⁰² | — | ✅ ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 ¹⁰⁰ | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | ✅ | — | ✅ ³³ | ✅ | — |
 | Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
@@ -1835,3 +1836,11 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     and its two callbacks from FieldCallback_Flash's place and the function's own pool; retail's badge (FLAG_BADGE02_GET) and
     lit flag (0x888). scripts/verify_tm_flash.py on the Modern-preset save: HM05 taught to TREECKO through the game's own
     TM screen (it knew FLASH after, the field back), then FLASH in a dark cave (the cut-in, the cave lit, the controls free).
+102. Journey v1.0.3 (`NATIVE_JOURNEY`, `GameKind.JOURNEY`, 2026-12-09): pokeemerald-expansion 1.17.2's FireRed build (32 MB,
+    BPRE rev 0), its names read from the ROM like Crestfall's (`JOURNEY_ROM_TEXT`: its GF ROM header's species, moves and
+    items, gRegionMapEntries' places). RAM from its own code (`EngineSites`) and checked on a new game played headless
+    (retail FireRed's save reads as erased): party, money, place, then a wild battle on Route 1 (its wild Pokemon walk the
+    grass, so no scripted battle): the action, move, bag and party handlers read live, a written action cell + A opened the
+    bag and the party, RIGHT moved the move cursor, and the POKéMON switch (FireRed's list) sent party slot 1 in. Its bag is
+    one 180-slot list the game splits into pockets on screen by item, so the BAG tab shows it as one list. Not mapped yet:
+    gBattleStruct (no NEXT pill), EXPAND, the field reads, field items, FLY, DEX and GUIDE.
