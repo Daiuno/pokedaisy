@@ -4743,6 +4743,19 @@ with the cart's ITCM window kept, unchanged after both. The add-on's wild Pokém
 thrown Ball; one that runs into the player starts a battle the game sets up as a trainer's with no trainer (competitor 1,
 +8 / +C 0) and no running, so the companion reads it as a trainer battle. WILD ENCOUNTERS OFF (the zone's rates zeroed) stops
 them appearing: 80 steps in Route 1's grass with none, three or four with it on.
+**Boundless Black 2 Overworld Encounters** (SHA-1 `bae2a16b27cb1c2ca1451403aed379163ecb6e35`; `BoundlessBlack2.OVERWORLD`,
+2026-12-10): the Definitive Edition's maker's smaller add-on, only the walking wild Pokemon, a BPS on the clean v1.0.9 (CRC32
+`362B6CC1` in, `DE403FEA` out). Its header is v1.0.9's but the ARM9's size, 0x91564 (the native check takes it; the build is told
+by the CRC32 of the whole ARM9, `15CCAF85`). Unpacked (0xC4DC8 bytes against v1.0.9's 0xC39B4) the two ARM9s are equal byte for
+byte but for four runs: the module params (0xFB0), one 4-byte call in the added code (0xAB2B6, RAM 0x0220EB16), the ITCM image's
+last 0x60 bytes (ITCM 0x01FFFDA0 .. 0x01FFFE00, above the keep window) and 0x1414 bytes after it. So every table, the buffers
+(ramShift 0x74) and the ITCM image (0xBBBB4) are v1.0.9's, and the 8 KB keep window is v1.0.9's bytes, equal to the running game's
+ITCM. The only overlay it changed is the field's, 36: three 4-byte calls (0x0218022C, 0x021815E6, 0x021A18CA), none at a
+function PC or FLY call or check. Played headless (the `nds/` ROM folder's `Pokemon Boundless Black 2 (v1.0.9) (Overworld
+Encounters).nds`; the fixtures `boundless_black2_overworld`, `_battle`, `_wild`) the same way as the Definitive Edition, with the
+same results: v1.0's save with CONTINUE, the rival's battle, PC anywhere and FLY with the window kept, an OMASTAR Lv 76 that ran
+into the player on Route 1 (a trainer's battle: its RUN says there's no running), and WILD ENCOUNTERS OFF keeping the walking
+Pokemon out of the grass.
 
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and
