@@ -87,12 +87,18 @@ void susanoo_set_log(susanoo_log_fn fn) { logFn = fn; }
 
 static void coreLog(enum retro_log_level level, const char *fmt, ...) {
     if (level < RETRO_LOG_WARN) return; // the core's debug level traces every call
-    char buf[480];
+    char buf[16384];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
-    say(level >= RETRO_LOG_ERROR ? 2 : 1, "core: %s", buf);
+    for (const char *line = buf; *line;) {
+        size_t n = strcspn(line, "\n");
+        if (n > 470) n = 470;
+        if (n) say(level >= RETRO_LOG_ERROR ? 2 : 1, "core: %.*s", (int) n, line);
+        line += n;
+        if (*line == '\n') line++;
+    }
 }
 
 static bool environment(unsigned cmd, void *data) {

@@ -1062,6 +1062,27 @@ module PokeDaisyCompanion
     nil
   end
 
+  # Infinite Fusion's sprite updater writes its rate log into the game before attempting HTTP.
+  # The WASI guest has neither a writable game directory nor network access. Skip that update
+  # path, but leave the game's local sheets, custom sprites and fallback selection alone.
+  def self.hook_fusion_offline_sprites
+    return if @fusion_offline_hooked
+    return unless defined?(::Susanoo) && ::Susanoo.respond_to?(:guest?) && ::Susanoo.guest?
+    return unless defined?(::PIFSpriteExtracter) && ::PIFSpriteExtracter.is_a?(Class)
+    return unless ::PIFSpriteExtracter.method_defined?(:download_new_spritesheet)
+
+    wrap(::PIFSpriteExtracter, :download_new_spritesheet) { false }
+    [:check_for_spritepack_update, :checkEnableSpritesDownload].each do |method|
+      private_method = Object.private_method_defined?(method)
+      next unless wrap(Object, method) {
+        $updated_spritesheets ||= [] if method == :check_for_spritepack_update
+        nil
+      }
+      Object.send(:private, method) if private_method
+    end
+    @fusion_offline_hooked = true
+  end
+
   def self.tick
     return if @ticking # the nested call returns here, and leaves the flag to the outer tick
     begin
@@ -1074,6 +1095,7 @@ module PokeDaisyCompanion
 
   def self.tick_once
     @frame += 1
+    hook_fusion_offline_sprites
     hook_battle
     hook_scene
     hook_map_menu
