@@ -711,6 +711,9 @@ class SusanooGameActivity : ComponentActivity() {
         }.getOrElse { error -> Log.w(TAG, "state operation failed", error); false }
         Log.i(TAG, "state ${request.action.name.lowercase()} slot $slot: $ok")
         runOnUiThread {
+            // A load starts a fresh guest: the game's own speed-up stage it was running is gone with the old one, so FF
+            // goes off rather than leaving the tile on while the world runs at 1x.
+            if (ok && request.action == StateAction.LOAD) fastForwardOn = false
             if (ok && request.action != StateAction.LOAD) stateRevision++
             when (request.action) {
                 StateAction.SAVE -> say(if (ok) tr("SAVED SLOT {0}", slot) else tr("SLOT {0}: SAVE FAILED", slot))
