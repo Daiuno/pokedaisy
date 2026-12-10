@@ -426,6 +426,20 @@ open class CompanionScreenshotTest {
 
     @Test fun performanceOverlayOpen() = performanceShot(open = true)
 
+    /** SPEED ON SCREEN under FPS / CPU: FF at 4x (gold), then a slowed game (0.5x) and FF uncapped. */
+    @Test fun speedOnScreen() = snapshot {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6E3C)),
+        ) {
+            androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                PerformanceOverlay(PerfReading(fps = 240f, cpu = 31)) { SpeedChip(4f, fastForward = true) }
+                SpeedChip(0.5f, fastForward = false)
+                SpeedChip(Float.POSITIVE_INFINITY, fastForward = true)
+                SpeedChip(1f, fastForward = false)   // nothing at 1x
+            }
+        }
+    }
+
     private fun performanceShot(open: Boolean) = snapshot {
         androidx.compose.foundation.layout.Box(
             androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6E3C)),

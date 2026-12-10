@@ -1245,6 +1245,12 @@ class SettingsActivity : ComponentActivity() {
                 prefs.showPerformance = !prefs.showPerformance
                 revision++
             },
+            // The game's speed in its corner while it isn't 1x.
+            SettingRow(tk("SPEED ON SCREEN"), onOff(prefs.showSpeed), subtitle = "The game's speed in its corner when it isn't 1x",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SPEED_ON_SCREEN)) {
+                prefs.showSpeed = !prefs.showSpeed
+                revision++
+            },
             groupTitle(tk("LIBRARY")),
             // On: a game opens where it was left. Off: at its title screen, from the save.
             SettingRow(tk("RESUME GAMES"), onOff(prefs.autoResume), subtitle = "Open a game right where you left it") {

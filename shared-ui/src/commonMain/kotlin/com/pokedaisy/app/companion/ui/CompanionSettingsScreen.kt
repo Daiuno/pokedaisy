@@ -1509,6 +1509,9 @@ private fun homeRows(
         // The game's frames per second and the app's CPU share, in the game's corner.
         SettingRow(tk("FPS / CPU"), onOff(s.showPerformance), setting = SharedSetting.FPS_CPU, labelBadge = s.performanceBadge,
             subtitle = "Speed and CPU use in the game's corner") { s.setShowPerformance(!s.showPerformance); changed() },
+        // The game's speed in its corner while it isn't 1x (FF on, GAME SPEED, a scene's speed).
+        SettingRow(tk("SPEED ON SCREEN"), onOff(s.showSpeed), labelBadge = NewFeatures.badge(NewFeatures.SPEED_ON_SCREEN),
+            subtitle = "The game's speed in its corner when it isn't 1x") { s.setShowSpeed(!s.showSpeed); changed() }.takeIf { s.hasSpeedChip },
         groupTitle(tk("COMPANION"), requiresGameSupport = true),
         // Crystal: every Pokémon in the companion and the HUD shows its front picture instead of the shared party icons.
         SettingRow(

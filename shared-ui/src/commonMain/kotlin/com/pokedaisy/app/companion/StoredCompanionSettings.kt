@@ -156,6 +156,9 @@ interface StoredCompanionSettings {
     /** Shows the FPS / CPU readout over the game. */
     val showPerformance: Boolean get() = false
     fun setShowPerformance(on: Boolean) {}
+    /** SPEED ON SCREEN: the game's speed in its corner while it isn't 1x. */
+    val showSpeed: Boolean get() = false
+    fun setShowSpeed(on: Boolean) {}
     /** SOUND > GAME VOLUME, in percent of the device's volume (100 = the device's) - see [Prefs.gameVolume]. */
     val gameVolume: Int get() = 100
     fun setGameVolume(percent: Int) {}

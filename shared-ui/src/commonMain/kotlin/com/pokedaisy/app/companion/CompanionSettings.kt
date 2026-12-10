@@ -439,6 +439,8 @@ interface CompanionSettings : StoredCompanionSettings {
 
 
     val performanceBadge: String? get() = null
+    /** The host draws SPEED ON SCREEN's chip on its game screen (the row shows only then). */
+    val hasSpeedChip: Boolean get() = false
 
     /** The RAOfflineProxy row ([com.pokedaisy.app.companion.RaProxy.Choice]): null = no row (its app isn't installed, the
      * flag is off, or no host has it). Read from Compose state the host refreshes off the UI thread: never a provider call. */

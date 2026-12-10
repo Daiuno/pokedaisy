@@ -1715,6 +1715,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setGameClock(id: Int) { Prefs(this@PokeDaisyActivity).setGameClockFor(romKey, id); applyGameClock() }
         override val gameSeason get() = Prefs(this@PokeDaisyActivity).gameSeasonFor(romKey)
         override fun setGameSeason(id: Int) { Prefs(this@PokeDaisyActivity).setGameSeasonFor(romKey, id); applyGameClock() }
+        override val hasSpeedChip get() = true
         override fun setFfMaxSpeed(v: Float) {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF_SPEED, true)) return
             stored.setFfMaxSpeed(v)
@@ -2100,6 +2101,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         override fun setShowPerformance(on: Boolean) {
             stored.setShowPerformance(on)
+            runOnUiThread { syncGameScreen() }
+        }
+        override fun setShowSpeed(on: Boolean) {
+            stored.setShowSpeed(on)
             runOnUiThread { syncGameScreen() }
         }
         override val raProxy get() = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value
@@ -4376,6 +4381,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // STATUS BAR > COMPANION: the strip goes over the companion's tabs instead.
         statusBar.visibility = if (prefs.statusBar && !prefs.statusBarOnCompanion && !wings) View.VISIBLE else View.GONE
         performanceShown.value = prefs.showPerformance
+        speedShown.value = prefs.showSpeed
         hudOn.value = prefs.fieldHud
         hudStyle.value = prefs.fieldHudStyle
         itemToastOn.value = prefs.itemPopups
@@ -5292,9 +5298,38 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** FPS / CPU is on: off, the overlay composes nothing (its half-second readings went on behind a hidden view). */
     private val performanceShown = androidx.compose.runtime.mutableStateOf(false)
 
+    /** SPEED ON SCREEN is on: the game's speed in the corner while it isn't 1x. */
+    private val speedShown = androidx.compose.runtime.mutableStateOf(true)
+
+    /** FPS / CPU and SPEED ON SCREEN, down the game's top-left corner. */
     @androidx.compose.runtime.Composable
     private fun PerformanceContent() {
-        if (!performanceShown.value) return
+        if (!performanceShown.value && !speedShown.value) return
+        // The view fills the stage, and Compose hands its root that whole size as the least it may take: a Box
+        // takes it, so the overlay inside keeps its own size (else its tap, FPS / CPU's open / close, was everywhere).
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            if (performanceShown.value) PerformanceReadout(under = { if (speedShown.value) SpeedContent() })
+            else SpeedContent()
+        }
+    }
+
+    /** SPEED ON SCREEN: the speed the player asked for (FF, GAME SPEED, a scene's), not SMART's 1x in a menu. */
+    @androidx.compose.runtime.Composable
+    private fun SpeedContent() {
+        val speed by produceState(1f to false) {
+            while (true) {
+                if (::engine.isInitialized && engine.running) {
+                    val p = engine.playback
+                    value = p.requestedSpeedNow() to p.fastForward
+                } else value = 1f to false
+                delay(250)
+            }
+        }
+        com.pokedaisy.app.companion.ui.SpeedChip(speed.first, speed.second)
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun PerformanceReadout(under: @androidx.compose.runtime.Composable () -> Unit) {
         val reading by produceState(com.pokedaisy.app.companion.ui.PerfReading()) {
             val cpu = CpuUsage()
             val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
@@ -5333,11 +5368,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 late = currentLate
             }
         }
-        // The view fills the stage, and Compose hands its root that whole size as the least it may take: a Box
-        // takes it, so the overlay inside keeps its own size (else its tap, FPS / CPU's open / close, was everywhere).
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-            com.pokedaisy.app.companion.ui.PerformanceOverlay(reading)
-        }
+        com.pokedaisy.app.companion.ui.PerformanceOverlay(reading, under = under)
     }
 
     /**
@@ -5908,6 +5939,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         noteKeyDelay(event)
+        noteModeKey(event)
         // The companion's rebind waiting for keys: they're its alone - not the game's, the hotkeys' or BACK's.
         if (keyCapture.onKey(event)) return true
         // CUSTOMIZE over the game: every button is its (the game is paused under it).
@@ -5934,7 +5966,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         // A controller's HOME / guide button (unbound): a BACK tap - the companion's back, or the side panel.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
-            if (!down && !event.isCanceled) companionBackTap()
+            if (!down && !event.isCanceled) modeBackTap()
             return true
         }
         if (down && event.repeatCount == 0 && event.keyCode != KeyEvent.KEYCODE_BACK) {
@@ -6008,7 +6040,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             for (e in hotkeys.onKey(code, down)) if (!e.pressed || e.action == Hotkeys.Action.COMPANION) handleHotkey(e)
         }
         if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
-            if (!down && !event.isCanceled) companionBackTap()
+            if (!down && !event.isCanceled) modeBackTap()
             return true
         }
         val x = input.isCompanion(code)
@@ -6111,7 +6143,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             for (e in hotkeys.onKey(code, down)) if (!e.pressed) handleHotkey(e)
         }
         if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
-            if (!down && !event.isCanceled) companionBackTap()
+            if (!down && !event.isCanceled) modeBackTap()
             return true
         }
         val key = menuKeyFor(input.buttonFor(code) ?: 0) ?: triggerMenuKey(code) ?: return super.dispatchKeyEvent(event)
@@ -6500,6 +6532,28 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             portraitPanel.toggleHidden()
             if (portraitPanel.hidden) setBottomFocus(false)
         }
+    }
+
+    /** The controller's MODE (HOME / guide) is down, and a hotkey chord it's part of fired meanwhile ([modeBackTap]). */
+    private var modeHeld = false
+    private var modeSpent = false
+
+    /** Before each key: a chord with MODE in it that the last keys completed spends MODE's BACK (a player's report,
+     * 2026-11-30: MODE + X as a hotkey, X let go first, and MODE's release still opened the companion). */
+    private fun noteModeKey(event: KeyEvent) {
+        if (modeHeld && ::hotkeys.isInitialized && hotkeys.isInActiveChord(KeyEvent.KEYCODE_BUTTON_MODE)) modeSpent = true
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            modeHeld = true
+            modeSpent = false
+        }
+    }
+
+    /** MODE let go unbound: a BACK tap ([companionBackTap]) - unless a hotkey with MODE in it fired while it was held. */
+    private fun modeBackTap() {
+        val tap = !modeSpent
+        modeHeld = false
+        modeSpent = false
+        if (tap) companionBackTap()
     }
 
     private fun handleHotkey(e: Hotkeys.Event) {

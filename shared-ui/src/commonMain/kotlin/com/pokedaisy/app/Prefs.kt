@@ -635,6 +635,11 @@ class Prefs(
         get() = p.getBoolean("show_performance", false)
         set(v) = p.edit().putBoolean("show_performance", v).apply()
 
+    /** SETTINGS > SPEED ON SCREEN: the game's speed in its corner while it isn't 1x (FF, GAME SPEED, a scene's speed). */
+    var showSpeed: Boolean
+        get() = p.getBoolean("show_speed", true)
+        set(v) = p.edit().putBoolean("show_speed", v).apply()
+
     /** When each NEW-tagged feature was first seen (companion.NewFeatures), by id: "id:millis,id:millis". */
     var newFeatureSince: Map<String, Long>
         get() = p.getString("new_feature_since", null).orEmpty().split(',').mapNotNull { e ->
