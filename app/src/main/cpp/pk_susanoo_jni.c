@@ -57,9 +57,6 @@ static void makeSource(void) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glGenFramebuffers(1, &srcFbo);
-    glBindFramebuffer(GL_FRAMEBUFFER, srcFbo);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, srcTex, 0);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
@@ -88,6 +85,11 @@ static void upload(void) {
     glBindTexture(GL_TEXTURE_2D, srcTex);
     if (w != srcW || h != srcH) {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei) w, (GLsizei) h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+        // Adreno can leave the framebuffer unattached if level zero has no storage yet.
+        // Attach after allocating the image, and repeat when the core changes resolution.
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFbo);
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, srcTex, 0);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
         srcW = w;
         srcH = h;
     } else {
