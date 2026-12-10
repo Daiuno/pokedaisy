@@ -211,7 +211,11 @@ internal fun areaPlacement(room: Offset, imgW: Int, imgH: Int, scale: Float?, pa
  * a map bigger than the tab; a zoomed map follows the player, the drag kept as an offset from them.
  */
 @Composable
-fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit, modifier: Modifier = Modifier) {
+fun AreaMapPane(
+    area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit, modifier: Modifier = Modifier,
+    /** Another place's name (opened from the region map's pick card); null = the player's place. */
+    title: String? = null,
+) {
     val m = rememberGbaTextMetrics(1f)
     val u = m.u
     val here = AreaMap.MapId(snapshot.mapGroup, snapshot.mapNum)
@@ -244,8 +248,8 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(u * 4)) {
         // The place and floor, REGION MAP, ZOOM: a bar over the map (the map stays whole under it).
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 4)) {
-            OptionTitleWindow(gameCase(placeText(snapshot.location.mapSecName)).ifEmpty { " " }, m, Modifier.weight(1f), trailing = picked?.let { markerLabel(it, AreaMarkers.collected(it, snapshot.progress)) } ?: floor.label.ifEmpty { null })
-            if (!onFloor) OptionButton(tr("ME"), m, emphasis = true, onClick = { area.indexOf(here).takeIf { it >= 0 }?.let { shown = it } })
+            OptionTitleWindow((title ?: gameCase(placeText(snapshot.location.mapSecName))).ifEmpty { " " }, m, Modifier.weight(1f), trailing = picked?.let { markerLabel(it, AreaMarkers.collected(it, snapshot.progress)) } ?: floor.label.ifEmpty { null })
+            if (!onFloor && area.indexOf(here) >= 0) OptionButton(tr("ME"), m, emphasis = true, onClick = { area.indexOf(here).takeIf { it >= 0 }?.let { shown = it } })
             OptionButton(tr("REGION MAP"), m, onClick = onRegion)
             OptionButton(
                 null, rememberGbaTextMetrics(), onClick = { AreaMapChoice.zoom = if (zoomed) null else 1f; pan = Offset.Zero },

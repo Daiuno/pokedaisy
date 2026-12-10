@@ -80,4 +80,17 @@ class RegionMapModelTest {
         assertTrue("Mt Moon" in groups.getValue("OTHER PLACES").map(name))
         assertEquals("Littleroot Town", mapSecDataEmerald.getValue(emerald.places().first().second.first()).name)
     }
+
+    @Test fun flyTownsMakeTheTownsGroup() {
+        // The game's FLY towns, in its order, are TOWNS & CITIES; a place only named like a town goes with the others.
+        val byName = { n: String -> mapSecDataEmerald.entries.first { it.value.name == n }.key }
+        val name = { id: Int -> mapSecDataEmerald.getValue(id).name }
+        // A route in the list (a game that flies to one) stays with the routes.
+        val fly = listOf("Littleroot Town", "Oldale Town", "Route 104", "Pacifidlog Town", "Petalburg City").map(byName)
+        val groups = emerald.places(fly).toMap()
+        assertEquals(listOf("Littleroot Town", "Oldale Town", "Pacifidlog Town", "Petalburg City"), groups.getValue("TOWNS & CITIES").map(name))
+        assertTrue("Mirage Island" in groups.getValue("OTHER PLACES").map(name))
+        assertTrue("Dewford Town" in groups.getValue("OTHER PLACES").map(name))
+        assertTrue("Route 104" in groups.getValue("ROUTES").map(name))
+    }
 }

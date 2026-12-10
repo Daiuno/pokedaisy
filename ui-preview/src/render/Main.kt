@@ -631,6 +631,8 @@ fun companion(
     plainIcons: Boolean = false,
     tabPlace: com.pokedaisy.app.companion.ui.theme.TabBarPlace = com.pokedaisy.app.companion.ui.theme.TabBarPlace.BOTTOM,
     tabCompact: Boolean = false,
+    /** The MAP's FLY ([PreviewFly]). */
+    fly: com.pokedaisy.app.companion.FlyAction? = null,
     snap: () -> SnapshotView = ::snapshot,
 ): () -> (@Composable () -> Unit) = {
     previewCapture = com.pokedaisy.app.companion.KeyCapture()
@@ -642,7 +644,7 @@ fun companion(
     val content: @Composable () -> Unit = {
         CompanionScreen(
             sv, FakeSlots(), FakeSettings(hints, initialTabs = barTabs, oneTap = oneTap, expandOffer = expandOffer, expand = expand, battleFocus = battleFocus, coop = coop, coopPairList = coopPairList, lock = lock, style = style, dsperate = dsperate, n3ds = n3ds), FakeBattleInput(busy), initialTab = tab,
-            initialMonIndex = mon, initialCardBack = cardBack, back = back, initialSettingsRow = settingsRow, itemUse = if (items) PreviewItemUse(sv.party, bagFull, partyStorage, pcItems) else null,
+            initialMonIndex = mon, initialCardBack = cardBack, back = back, initialSettingsRow = settingsRow, itemUse = if (items) PreviewItemUse(sv.party, bagFull, partyStorage, pcItems) else null, fly = fly,
         )
     }
     content
@@ -2003,6 +2005,23 @@ fun areaSnapshot(spot: AreaSpot, pickArea: Boolean = false): SnapshotView {
     )
 }
 
+/** FLY on the MAP: [towns] are its destinations; a flight does nothing. */
+class PreviewFly(private val towns: List<Int>, private val all: List<Int> = towns) : com.pokedaisy.app.companion.FlyAction {
+    override fun canFly() = true
+    override fun towns(done: (List<Int>) -> Unit) = done(all)
+    override fun targets(done: (com.pokedaisy.app.companion.data.FlyTargets) -> Unit) =
+        done(com.pokedaisy.app.companion.data.FlyTargets(com.pokedaisy.app.companion.data.FlyResult.OK, towns, flyerSlot = 0))
+    override fun fly(mapsec: Int, targets: com.pokedaisy.app.companion.data.FlyTargets, done: (com.pokedaisy.app.companion.data.FlyResult) -> Unit) {}
+}
+
+/** The game's towns, FLY's destinations in the map shots: Hoenn's 16, Kanto's 11. */
+fun flyTowns(game: GameKind) = if (game == GameKind.EMERALD) (0x00..0x0F).toList() else (0x58..0x62).toList()
+
+/** A party whose first knows FLY, for the MAP's FLY buttons. */
+fun snapshotWithFlyer(): SnapshotView = snapshot().let { s ->
+    s.copy(party = s.party.mapIndexed { i, m -> if (i == 0) m.copy(moves = m.moves.take(3) + MoveView("Fly", "Flying", 15, 90, id = 19)) else m })
+}
+
 fun homeMapsec(game: GameKind) = when (game) {
     GameKind.EMERALD, GameKind.EMERALD_ROGUE -> 0x00 // MAPSEC_LITTLEROOT_TOWN
     GameKind.LAZARUS -> 0x5A // Acrisia City
@@ -2564,6 +2583,25 @@ fun main(args: Array<String>) {
                 x = if (game == GameKind.EMERALD) 10 else 40, y = if (game == GameKind.EMERALD) 25 else 8,
             )
         }),
+        // FLY on the map: six of the towns visited (FireRed's first six, Emerald's), the rest greyed. A town picked in
+        // PLACES (FireRed's Cerulean, Emerald's Fortree) gets its card by it.
+        *(if (game == GameKind.FIRERED || game == GameKind.EMERALD) {
+            val town = if (game == GameKind.EMERALD) "Fortree City" else "Cerulean City"
+            val flyer = { PreviewFly(flyTowns(game).take(6), flyTowns(game)) }
+            // Only the first three visited: the picked town's FLY greyed.
+            val early = { PreviewFly(flyTowns(game).take(3), flyTowns(game)) }
+            fun pick(name: String): SkikoComposeUiTest.() -> Unit = {
+                onNodeWithText("PLACES", ignoreCase = true).performClick()
+                mainClock.advanceTimeBy(300)
+                onNodeWithText(name, ignoreCase = true).performClick()
+                mainClock.advanceTimeBy(400)
+            }
+            arrayOf(
+                Shot("$g-map-pick-card", bw, bh, bd, companion("MAP", fly = flyer(), snap = ::snapshotWithFlyer)) { pick(town)() },
+                Shot("$g-map-pick-card-greyed", bw, bh, bd, companion("MAP", fly = early(), snap = ::snapshotWithFlyer)) { pick(town)() },
+                Shot("$g-map-fly", bw, bh, bd, companion("MAP", fly = flyer(), snap = ::snapshotWithFlyer)),
+            )
+        } else emptyArray()),
         // A tap on the map: FireRed's Mt. Moon tile on Route 4 (two names), Emerald's Fortree City.
         Shot("$g-map-tap", bw, bh, bd, companion("MAP") {
             val sec = homeMapsec(game)

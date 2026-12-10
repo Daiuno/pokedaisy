@@ -206,6 +206,19 @@ private fun flySections(fly: FlyFns, g: GameCalls): List<Int> {
 /** The map sections FLY could ever offer (visited or not): FLIGHT AREA's towns ([FlightArea]). */
 fun flyTownSections(fly: FlyFns, g: GameCalls): List<Int> = flySections(fly, g)
 
+/**
+ * The map sections FLY lands in (visited or not): the table's rows with a heal location (routes have a row too, with
+ * none) and [FlyFns.extraMapsecs]; a game of fly spots, every spot's section. The MAP's towns and its greyed FLY.
+ */
+fun flyLandingSections(fly: FlyFns, g: GameCalls): List<Int> {
+    if (fly.spots != null) return flySections(fly, g)
+    val table = g.read(fly.destinations, fly.count * 3)
+    val landing = (0 until fly.count).filter { i ->
+        (table[i * 3].toInt() or table[i * 3 + 1].toInt()) != 0 && table[i * 3 + 2].toInt() != 0
+    }.map { fly.firstMapsec + it }
+    return if (landing.isEmpty()) flySections(fly, g) else landing + fly.extraMapsecs
+}
+
 /** The towns the game's own Fly map would list now ([FlyFns.flyTypes]), with no party or badge gate: FLIGHT AREA's start. */
 fun flyVisitedTowns(fly: FlyFns, g: GameCalls): List<Int> =
     flySections(fly, g).filter { g.call(fly.getMapsecType, it).toInt() in fly.flyTypes }
