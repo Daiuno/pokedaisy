@@ -805,24 +805,29 @@ private fun MapButtons(
     } }
 }
 
-/** FLY in the party menu's field-move blue, at the companion's full text size (the other map buttons are the denser
- * 1x): the button that does something in the game. */
+/** FLY in the party menu's field-move blue: the button that does something in the game. The style's own key (its edge
+ * and shadow, like the map's other buttons) with a blue label; the blue frame only where the style has no key (CLASSIC).
+ * The map's other buttons' text size, a little wider than its label. */
 @Composable
-private fun FlyButton(onFly: () -> Unit, modifier: Modifier = Modifier, badge: String? = null, m: GbaTextMetrics? = null) {
-    val big = m ?: rememberGbaTextMetrics()
-    OptionButton(
-        tr("FLY"), big, onClick = onFly, modifier = modifier.widthIn(min = big.u * 56), labelBadge = badge,
-        labelColors = OptionColors.fieldMove to OptionColors.fieldMoveShadow, frameLayers = OptionColors.fieldMoveLayers,
-    )
-}
+private fun FlyButton(onFly: () -> Unit, modifier: Modifier = Modifier, badge: String? = null, m: GbaTextMetrics? = null) =
+    FieldMoveButton(tr("FLY"), onFly, modifier, badge = badge, m = m)
 
-/** FREE FLIGHT's TAKE OFF (LAND while up), FLY's blue at its size. */
+/** FREE FLIGHT's TAKE OFF (LAND while up), FLY's look. */
 @Composable
-private fun TakeOffButton(onClick: () -> Unit, flying: Boolean, modifier: Modifier = Modifier, m: GbaTextMetrics? = null) {
-    val big = m ?: rememberGbaTextMetrics()
+private fun TakeOffButton(onClick: () -> Unit, flying: Boolean, modifier: Modifier = Modifier, m: GbaTextMetrics? = null) =
+    FieldMoveButton(if (flying) tr("LAND") else tr("TAKE OFF"), onClick, modifier, m = m)
+
+@Composable
+private fun FieldMoveButton(
+    label: String, onClick: () -> Unit, modifier: Modifier, badge: String? = null, m: GbaTextMetrics? = null,
+    enabled: Boolean = true, verticalPadding: Int = 4,
+) {
+    val mm = m ?: rememberGbaTextMetrics(1f)
     OptionButton(
-        if (flying) tr("LAND") else tr("TAKE OFF"), big, onClick = onClick, modifier = modifier.widthIn(min = big.u * 56),
-        labelColors = OptionColors.fieldMove to OptionColors.fieldMoveShadow, frameLayers = OptionColors.fieldMoveLayers,
+        label, mm, onClick = onClick, modifier = modifier.widthIn(min = mm.u * 40), labelBadge = badge,
+        enabled = enabled, verticalPadding = verticalPadding,
+        labelColors = OptionColors.fieldMove to OptionColors.fieldMoveShadow,
+        frameLayers = if (OptionColors.buttonKey == null) OptionColors.fieldMoveLayers else null,
     )
 }
 
