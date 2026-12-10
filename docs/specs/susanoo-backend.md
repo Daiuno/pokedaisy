@@ -52,6 +52,24 @@ and this is the route from a fresh clone of either repository (no submodule, not
    git clone --no-hardlinks ~/Projects/Android/susanoo /tmp/susanoo-core-build
    git -C /tmp/susanoo-core-build checkout a02d406
    ```
+
+   The pin's **build script** is not the one in that commit: at `a02d406` `build-android.sh` still greps for the native
+   CRuby's extension marker (`cgi/escape.so`), which a guest-only core does not carry, and refuses its own correct artifact.
+   The guard is fixed in **Susanoo `5732d3c`** ("libretro core: check the guest it runs, not the CRuby it dropped", on
+   `agent/wasm-android-jni`); the engine sources are untouched by it, so the pin is *runtime `a02d406`, build script
+   `5732d3c`* and the library stays the one the checks below were made against (`System::VERSION` is still `2.4.2/a02d406`).
+   Take that one file, nothing else, and check it:
+
+   ```sh
+   git -C /tmp/susanoo-core-build checkout 5732d3c -- crates/susanoo-libretro/build-android.sh
+   sha256sum /tmp/susanoo-core-build/crates/susanoo-libretro/build-android.sh
+   # 0143116062992c6222ab58005091b6c5151ebf7b60b55d904ca2637bd7bde13d
+   ```
+
+   Building the whole tree at `5732d3c` is equivalent for the engine, but it also rebuilds the guest, so both halves are
+   stamped `2.4.2/5732d3c` and the library then differs from the one recorded below in exactly 14 bytes (two copies of that
+   id string). Build from this one file when the recorded hashes must match.
+
 2. **Build Ruby for each ABI first, then both ABIs of the core**, in Susanoo's checkout and inside its Nix shell (its
    `docs/libretro.md` has the details). At `1af5be5` the core linked the Ruby of its target ABI statically; at `a02d406` the
    guest-only core no longer links it (the linker drops the unreachable native engine), but `build-android.sh` still *requires*
@@ -80,8 +98,9 @@ and this is the route from a fresh clone of either repository (no submodule, not
    `ABIS=… ./crates/susanoo-libretro/build-android.sh`); a rebuilt Ruby is picked up by rebuilding rb-sys, which the script does
    by noticing the new archive.
 
-   The script refuses an artifact that doesn't export every libretro entry point, that needs a non-system shared library, or
-   that lost its extensions: the **five companion functions** (`susanoo_companion_protocol`, `_read`, `_submit`, `_request`,
+   The script refuses an artifact that links the native CRuby, that does not embed its ABI's WASI guest (the AOT module and
+   the Ruby archive, byte for byte), that needs a non-system shared library, or that lost its extensions: the **five
+   companion functions** (`susanoo_companion_protocol`, `_read`, `_submit`, `_request`,
    `_request_result`) and the **libretro extension functions** (`susanoo_libretro_api_version`, `_set_preload`, `_set_data_dir`),
    checked with `nm -D` in both Android libraries.
 
@@ -99,9 +118,14 @@ and this is the route from a fresh clone of either repository (no submodule, not
    ```
 
    At `a02d406` the game runs only in the WASI guest, so the linker no longer pulls the native CRuby into the core: the
-   libraries carry no `rb_*` symbols and need no `libz`, and `build-android.sh`'s older `cgi/escape.so` guard refuses its own
-   correct artifact. The final-pin build patched that guard in its own build copy only (report the change to Susanoo; never
-   edit its checkout): the guard still runs when `ruby_init` is linked, and is skipped with a log line otherwise.
+   libraries carry no `rb_*` symbols, no statically linked Ruby extension marker, and need no `libz`. `5732d3c`'s guard
+   checks exactly that and the guest's presence (the two checks `build-apk.sh` makes on the release APK), so the pin needs
+   no local patch. A rebuild of the pinned tree with that committed script, in a staging of its own presented at the same
+   build path, produced the two libraries above **byte for byte** (188,855,264 / 174,499,888 B, the same SHA-256s), so the
+   emulator run recorded below applies to them unchanged; the runs, logs and ELF comparison are in
+   `~/.local/state/android-handoff/desktop-pokedaisy-final-pin-libretro-guard/`. The artifact's bytes do record the build
+   path (`SUSANOO_GUEST_AOT_PATH`/`…_STDLIB_PATH`) and the commit its build script ran under, which is why the pin records
+   both.
 
    Both exports 24 `retro_*` entry points and the nine extension / companion symbols (`susanoo_libretro_api_version`,
    `_set_preload`, `_set_data_dir`, `_state_load_limit`, `susanoo_companion_protocol`, `_read`, `_submit`, `_request`,
