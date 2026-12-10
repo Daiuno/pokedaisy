@@ -35,7 +35,7 @@ Then follow the tag's pipeline on GitLab (**Build > Pipelines**). Everything run
 a while (about an hour: CI, the ROM tests, every platform). When it's green, the release is a **draft**: the
 `stage-files` job's artifacts (**Browse**) hold `website/release-files/v1.2.0/` with every file
 (`PokeDaisy-1.2.0.apk`, since 1.7.0 the 3DS games' core it downloads, `libpk_n3ds-arm64-<hash>.so.gz`, which must sit beside
-it under this exact tag and name or no 3DS game starts, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the Switch's `pokedaisy.nro` (left out by `make release SWITCH=0`: the tag goes up
+it under this exact tag and name or no 3DS game starts, since 1.7.2 the second 3DS core, `libpk_n3ds_rf-arm64-<hash>.so.gz`, the same way, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the Switch's `pokedaisy.nro` (left out by `make release SWITCH=0`: the tag goes up
 with `-o ci.variable="SHIP_SWITCH=false"`, so the `switch` job doesn't run and `stage_files.sh` skips it; the site's
 SWITCH card keeps the newest release that has one), the source archive, the iOS IPA and AltStore `source.json`) and the `release-files.json` that lists them. Nothing is public yet. Look at them,
 then press **PUBLISH** (the `publish` job's play button). It:

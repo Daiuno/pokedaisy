@@ -32,6 +32,8 @@ class PokeDaisyApp : Application() {
         GpuClocks.init(this)
         // The 3DS core may be a download (NativePacks): where to look for it.
         com.pokedaisy.app.n3ds.N3dsNative.attach(this)
+        // 3DS CORE's AZAHAR RF: built in, and a Snapdragon (its Adreno GPU), the only GPU the fork is made for.
+        com.pokedaisy.app.companion.N3dsCore.rfRuns = FeatureFlags.n3dsRf() && com.pokedaisy.app.n3ds.N3dsNative.adrenoGpu()
         // Before anything reads the settings the next release's batches change.
         FeatureFlags.applyBatches(this)
         // The data code reads the emulator through MgbaCore (companion/data/EmulatorCore.kt).

@@ -157,7 +157,9 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
                    coopPairList: List<com.pokedaisy.app.companion.coop.CoopPair> = emptyList(),
                    lock: com.pokedaisy.app.companion.coop.lock.CoopLockUi? = null,
                    style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN4,
-                   private val dsperate: Boolean = false) : CompanionSettings {
+                   private val dsperate: Boolean = false,
+                   /** A 3DS game on an Adreno device: 3DS RESOLUTION and 3DS CORE (AZAHAR RF picked, Azahar running). */
+                   private val n3ds: Boolean = false) : CompanionSettings {
     private var battleFocusOn = battleFocus
     // LOOK > CUSTOMIZE over the game: its row shows (the shots of the wizard in a game draw it themselves).
     override val customize: (() -> Unit)? get() = {}
@@ -171,6 +173,11 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
         override val overridden = setOf(com.pokedaisy.app.companion.SharedSetting.FF_SPEED, com.pokedaisy.app.companion.SharedSetting.REWIND)
         override fun reset() {}
     }
+    // A 3DS game: its two rows (`*-settings-3ds-core`); AZAHAR RF picked while the game runs on Azahar (restart line).
+    init { if (n3ds) com.pokedaisy.app.companion.N3dsCore.rfRuns = true } // an Adreno device
+    override val n3dsResolution get() = if (n3ds) 3 else null
+    override val n3dsCore get() = if (n3ds) com.pokedaisy.app.companion.N3dsCore.AZAHAR_RF else null
+    override val n3dsCoreRunning get() = com.pokedaisy.app.companion.N3dsCore.AZAHAR
     // A DS game on DS CORE DSPERATE (no EXPAND): the `*-settings-expand-dsperate` shot.
     override val dsCore get() = if (dsperate) com.pokedaisy.app.companion.DsCore.DSPERATE else null
     override val dsMelonDs get() = !dsperate
@@ -613,6 +620,8 @@ fun companion(
     coopPairList: List<com.pokedaisy.app.companion.coop.CoopPair> = emptyList(),
     lock: com.pokedaisy.app.companion.coop.lock.CoopLockUi? = null,
     dsperate: Boolean = false,
+    /** A 3DS game's rows in SETTINGS (3DS RESOLUTION, 3DS CORE). */
+    n3ds: Boolean = false,
     partyStorage: Boolean = false,
     /** With [items]: the PC's items (a Game Boy game's): the bag's PC button switches the list to them. */
     pcItems: Boolean = false,
@@ -632,7 +641,7 @@ fun companion(
     val back = com.pokedaisy.app.companion.ui.CompanionBack().also { previewBack = it }
     val content: @Composable () -> Unit = {
         CompanionScreen(
-            sv, FakeSlots(), FakeSettings(hints, initialTabs = barTabs, oneTap = oneTap, expandOffer = expandOffer, expand = expand, battleFocus = battleFocus, coop = coop, coopPairList = coopPairList, lock = lock, style = style, dsperate = dsperate), FakeBattleInput(busy), initialTab = tab,
+            sv, FakeSlots(), FakeSettings(hints, initialTabs = barTabs, oneTap = oneTap, expandOffer = expandOffer, expand = expand, battleFocus = battleFocus, coop = coop, coopPairList = coopPairList, lock = lock, style = style, dsperate = dsperate, n3ds = n3ds), FakeBattleInput(busy), initialTab = tab,
             initialMonIndex = mon, initialCardBack = cardBack, back = back, initialSettingsRow = settingsRow, itemUse = if (items) PreviewItemUse(sv.party, bagFull, partyStorage, pcItems) else null,
         )
     }
@@ -2967,6 +2976,13 @@ fun main(args: Array<String>) {
         // A DS game on DSPERATE: ASPECT's EXPAND says it's unavailable there, not NOT YET (GitHub #1064).
         Shot("$g-settings-expand-dsperate", bw, bh, bd, companion("SETTINGS", expand = true, dsperate = true)) {
             onNodeWithText("ASPECT").performScrollTo()
+        },
+        // A 3DS game on an Adreno device: 3DS CORE (AZAHAR RF picked, the game on Azahar until it restarts), then its pick-list.
+        Shot("$g-settings-3ds-core", bw, bh, bd, companion("SETTINGS", n3ds = true)) {
+            onNodeWithText("3DS CORE").performScrollTo()
+        },
+        Shot("$g-settings-3ds-core-pick", bw, bh, bd, companion("SETTINGS", n3ds = true)) {
+            onNodeWithText("3DS CORE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },
         // SETTINGS > ZOOM's pick-list (no right stick needed).
         Shot("$g-settings-zoom", bw, bh, bd, companion("SETTINGS", expand = true)) {

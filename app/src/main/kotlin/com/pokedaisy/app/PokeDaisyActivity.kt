@@ -1892,6 +1892,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (::engine.isInitialized) engine.ndsScale = scale
         }
         override val n3dsResolution get() = if (romIs3ds) Prefs(this@PokeDaisyActivity).n3dsResolution else null
+        override val n3dsCore get() =
+            if (romIs3ds && com.pokedaisy.app.companion.N3dsCore.rfRuns) Prefs(this@PokeDaisyActivity).n3dsCore else null
+        override fun setN3dsCore(core: com.pokedaisy.app.companion.N3dsCore) {
+            Prefs(this@PokeDaisyActivity).n3dsCore = core
+        }
+        override val n3dsCoreRunning get() = n3ds?.core ?: com.pokedaisy.app.companion.N3dsCore.AZAHAR
         override fun setN3dsResolution(scale: Int) {
             Prefs(this@PokeDaisyActivity).n3dsResolution = scale
             n3ds?.setResolution(scale)
@@ -4732,6 +4738,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             onFieldShot = { n3dsFieldShot.value = it.asImageBitmap() },
             wantsFieldShots = { n3dsStageOn },
             onFieldHeld = { n3dsFieldHeld.value = it },
+            core = com.pokedaisy.app.n3ds.N3dsNative.chosen(this),
         )
         session.setResolution(Prefs(this).n3dsResolution)
         engine.restoreSpeedIndex(Prefs(this).speedIndexFor(key))
@@ -5029,16 +5036,26 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         engine.cycleSlot(slot - engine.currentSlot)
         session.saveState(st.stateFile(slot)) { ok ->
             if (ok) session.writeThumb(st.thumbFile(slot))
+            // Which 3DS core made it: states don't cross cores (Azahar refuses another build's), and a failed load says so.
+            if (ok) runCatching { n3dsCoreMark(st.stateFile(slot)).writeText(session.core.name) }
             showHud(if (ok) tr("Saved slot {0}", slot) else tr("Slot {0}: save failed", slot))
         }
     }
+
+    /** Beside a 3DS game's state: the 3DS CORE that made it (N3dsCore's name). */
+    private fun n3dsCoreMark(state: File) = File(state.path + ".core")
 
     private fun n3dsLoadSlot(slot: Int) {
         val session = n3ds ?: return
         val st = states ?: return
         engine.cycleSlot(slot - engine.currentSlot)
         session.loadState(st.stateFile(slot)) { ok ->
-            showHud(if (ok) tr("Loaded slot {0}", slot) else tr("Slot {0}: nothing to load", slot))
+            val madeOn = if (ok) null else runCatching { n3dsCoreMark(st.stateFile(slot)).readText().trim() }.getOrNull()
+            showHud(when {
+                ok -> tr("Loaded slot {0}", slot)
+                madeOn != null && madeOn != session.core.name -> tr("Slot {0} was saved on the other 3DS core", slot)
+                else -> tr("Slot {0}: nothing to load", slot)
+            })
         }
     }
 

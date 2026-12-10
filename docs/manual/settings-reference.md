@@ -109,6 +109,7 @@ The `SHADERS` page:
 | `DS TOUCH SCREEN` | **`TOP`**, `MIDDLE`, `BOTTOM`, `STRETCH` | Only on a device with two screens: where a DS game's touch screen sits on the bottom screen at its own shape, with the `COMPANION` bar in the room it leaves, or stretched over the whole bottom screen with a small tab for the switch. | [Devices](devices.md#ds-games) |
 | `DS RESOLUTION` | **`ORIGINAL`**, `2x` to `8x` | The DS games' 3D drawn sharper by your device's graphics chip (OpenGL ES on Android, Metal through ANGLE on iPhone and iPad). `N/A` on a device that can't, or on DSperate or BananaDS. | [Screen](screen.md#ds-resolution-sharper-3d) |
 | `3DS RESOLUTION` | `ORIGINAL`, `2x`, **`3x`**, `4x`, `5x` | How sharp a 3DS game is drawn: this many times the console's own picture. Starts on `ORIGINAL` on a device with less power. Lower it if a 3DS game runs slow. Android only. | [3DS games](3ds-games.md) |
+| `3DS CORE` | **`AZAHAR`**, `AZAHAR RF` | Which emulator runs 3DS games. `AZAHAR RF` is an experimental version made for Adreno graphics chips, a download of its own the first time a game starts on it. Shown only on a device with an Adreno chip. Android only. | [3DS games](3ds-games.md#two-3ds-cores) |
 | `DS CPU BOOST` | `OFF`, **`ON`** (**`OFF`** on slower devices) | The DS's processor twice as fast, so the games' own slow frames go. `N/A` on DSperate. | [Screen](screen.md#ds-cpu-boost-fewer-slowdowns) |
 | `DS CORE` | **`AUTO`**, `MELONDS`, `DSPERATE`, `BANANADS` | Which emulator runs DS games: melonDS has every feature, DSperate needs far less from your device, BananaDS is the one from BananaOS. `AUTO` picks DSperate on a weak device. iPhone and iPad use melonDS. | [Screen](screen.md#ds-core-ds-games-on-weaker-devices) |
 
@@ -325,6 +326,7 @@ The `DISPLAY OPTIONS` page:
 | `DS TOUCH SCREEN` | as on the top screen | Only while a DS game is running on two screens. Changes the game straight away. | [Devices](devices.md#ds-games) |
 | `DS RESOLUTION` | as on the top screen | Only while a DS game is running. Changes the game straight away. | [Screen](screen.md#ds-resolution-sharper-3d) |
 | `3DS RESOLUTION` | as on the top screen | Only while a 3DS game is running. Changes the game straight away. | [3DS games](3ds-games.md) |
+| `3DS CORE` | as on the top screen | Only while a 3DS game is running, on a device with an Adreno chip. Takes effect at `RESTART GAME` or the game's next start. | [3DS games](3ds-games.md#two-3ds-cores) |
 | `DS CPU BOOST` | as on the top screen | Only while a DS game is running. Changes the game straight away. | [Screen](screen.md#ds-cpu-boost-fewer-slowdowns) |
 | `DS CORE` | as on the top screen | Only while a DS game is running. Takes effect at `RESTART GAME` or the game's next start. | [Screen](screen.md#ds-core-ds-games-on-weaker-devices) |
 

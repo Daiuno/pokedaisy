@@ -8,6 +8,8 @@ rm -rf "$dir" && mkdir -p "$dir"
 cp dist/PokeDaisy-*.apk "$dir/"
 # The 3DS core the APK downloads (NativePacks.kt): it must be beside the APK under this tag, by this exact name.
 cp dist/libpk_n3ds-arm64-*.so.gz "$dir/"
+# The second 3DS core (Azahar RF, 3DS CORE), downloaded the same way the first time a game starts on it.
+cp dist/libpk_n3ds_rf-arm64-*.so.gz "$dir/"
 cp linux-artifacts/*.zip windows-out/*.zip "$dir/"
 cp 3ds-out/pokedaisy.cia 3ds-out/pokedaisy.3dsx 3ds-out/pokedaisy-cia-qr.png "$dir/"
 # The Switch homebrew program (the switch job; docs/manual/switch.md), unless the tag was pushed without it

@@ -34,6 +34,9 @@ source archive is made from its tag.
 out and carries its name, size and SHA-256 (`assets/native-packs/n3ds.properties`, app/build.gradle.kts' `n3dsPack`); the library's
 first 3DS game downloads it (`PackDownloadWindow`) from `pokedaisy.com/dl/v<versionName>/libpk_n3ds-arm64-<hash>.so.gz`, so every
 release must stage that file beside its APK (`scripts/ci/android_release.sh` / `stage_files.sh` check). Debug builds keep it inside. The
+second 3DS core (1.7.2, 3DS CORE `AZAHAR RF`, Adreno only: `N3dsCore`, the `n3dsrf` module over `third_party/azahar-rf` + `azahar-rf-pokedaisy.patch`,
+docs/plans/azahar-rf-core.md) is a pack of its own the same way (`NativePacks.N3DS_RF`, `libpk_n3ds_rf-arm64-<hash>.so.gz`). Both libraries
+export only their bind function (`n3ds/src/main/cpp/exports.map`): `N3dsNative.use(core)` registers the natives to one, on the game thread. The
 PC games' core is the same kind of pack (`NativePacks.PC_CORE`, built by `scripts/build_pc_core.sh`, its URL / hash in the code once
 hosted). The site's counter counts `.so.gz` downloads apart from its public total (`packs` in `/api/downloads/v1/count.json`).
 **Blocked games** (`companion/data/BlockedGames.kt`, 2026-11-12; Ghost Grey, at its developer's request): a list by SHA-1 and CRC32,

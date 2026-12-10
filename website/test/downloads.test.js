@@ -15,6 +15,8 @@ test('a release file counts, anything else is refused or let through uncounted',
   const core = parseDownload('/dl/v1.7.0-beta.1/libpk_n3ds-arm64-0123456789ab.so.gz');
   assert.equal(core.counts, true);
   assert.equal(core.pack, true);
+  // The second 3DS core (Azahar RF) is a pack too.
+  assert.equal(parseDownload('/dl/v1.7.2/libpk_n3ds_rf-arm64-0123456789ab.so.gz').pack, true);
   assert.equal(parseDownload('/dl/v1.6.2.2/PokeDaisy-1.6.2.2.apk').pack, false);
   for (const bad of ['/dl/latest/x.apk', '/dl/v1.6/x.apk', '/dl/v1.6.2.2/../x.apk', '/dl/v1.6.2.2/a%2Fb.apk', '/dl/v1.6.2.2/.hidden.zip',
     '/dl/v1.6.2.2/', '/downloads/v1.6.2.2/x.apk', '/dl/v1.6.2.2/x.apk/y', '/dl/v1.6.2.2/%E0%A4%A.apk']) {

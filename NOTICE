@@ -214,6 +214,10 @@ The app shows every license below in full under Settings > LICENSES.
   GPL 3.0) - https://github.com/azahar-emu/azahar, with third_party/patches/azahar-pokedaisy.patch; its
   built-in console key blob is forced off (n3ds/src/main/cpp/CMakeLists.txt). Its externals that the build
   links keep their own licenses, each on the LICENSES page.
+- Azahar RF (third_party/azahar-rf, the second 3DS core since 1.7.2, the n3dsrf module, libpk_n3ds_rf.so),
+  rfandango's experimental fork of Azahar for Adreno GPUs, GNU GPL 3.0 - https://github.com/rfandango/azahar-rf,
+  with third_party/patches/azahar-rf-pokedaisy.patch; its key blob is forced off the same way
+  (n3dsrf/src/main/cpp/CMakeLists.txt). Its dynarmic is its own fork (0BSD); its other externals are Azahar's.
 - Builds made with a flag only, in no release so far: Dolphin (third_party/dolphin, Wii
   games, the wii module), Copyright Dolphin Emulator Project, GNU GPL 2.0 or later (used here under the GPL 3.0;
   its Externals under their own licenses, listed in its LICENSES folder) - https://github.com/dolphin-emu/dolphin,
