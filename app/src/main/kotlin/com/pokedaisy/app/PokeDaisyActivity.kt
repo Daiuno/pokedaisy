@@ -1822,6 +1822,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (!coopRefuses()) stored.setAlwaysCatch(on)
         }
         override val alwaysCatchSupported get() = currentGameOptions()?.alwaysCatchSupported == true
+        override fun setEasyFishing(on: Boolean) {
+            if (!coopRefuses()) stored.setEasyFishing(on)
+        }
+        override val easyFishingSupported get() = currentGameOptions()?.easyFishingSupported == true
         override fun setRunningShoes(on: Boolean) {
             if (!coopRefuses()) stored.setRunningShoes(on)
         }

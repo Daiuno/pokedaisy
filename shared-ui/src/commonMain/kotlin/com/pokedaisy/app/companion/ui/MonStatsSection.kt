@@ -78,8 +78,9 @@ internal fun MonStatsSection(
     stats: MonStats,
     m: GbaTextMetrics,
     modifier: Modifier = Modifier,
-    /** The individual's ability, when the summary read the data for it; null = no row. */
-    ability: String? = null,
+    /** The individual's ability and what it does (null when the game's text isn't read), when the summary read the data
+     * for it; null = no row. */
+    ability: Pair<String, String?>? = null,
 ) {
     val u = m.u
     // A table sized to its lines: the game font at its own size, not set larger (Gen 1's 9/7 crushed the DV bars), like battle INFO.
@@ -125,18 +126,12 @@ internal fun MonStatsSection(
         StatTable(rows, gap = u * 4)
         val hiddenPower = hasHiddenPower(stats)
         if (stats.nature != NO_NATURE || ability != null || hiddenPower) Separator(m, Modifier.fillMaxWidth())
-        // NATURE / HIDDEN POWER: labels as wide as the longer one, the values after them.
+        // NATURE / HIDDEN POWER / ABILITY: labels as wide as the longer one, the values after them.
         val info = buildList<List<@Composable RowScope.() -> Unit>> {
             if (stats.nature != NO_NATURE) add(listOf(
                 { GbaText(tr("NATURE"), optionLook.label, optionLook.labelShadow, small) },
                 { GbaText(natureName(stats.nature), optionLook.value, optionLook.valueShadow, small) },
             ))
-            ability?.let { a ->
-                add(listOf(
-                    { GbaText(tr("ABILITY"), optionLook.label, optionLook.labelShadow, small) },
-                    { GbaText(a, optionLook.value, optionLook.valueShadow, small) },
-                ))
-            }
             if (hiddenPower) add(listOf(
                 { GbaText(tr("HIDDEN POWER"), optionLook.label, optionLook.labelShadow, small) },
                 {
@@ -146,8 +141,17 @@ internal fun MonStatsSection(
                         ?.let { Spacer(Modifier.width(u * 4)); Stat(tr("PWR"), "$it", small) }
                 },
             ))
+            // Last, so what it does follows it under the table.
+            ability?.let { a ->
+                add(listOf(
+                    { GbaText(tr("ABILITY"), optionLook.label, optionLook.labelShadow, small) },
+                    { GbaText(a.first, optionLook.value, optionLook.valueShadow, small) },
+                ))
+            }
         }
         if (info.isNotEmpty()) CellTable(info, flex = 1, endAligned = emptySet(), header = false, gap = u * 4)
+        // What the ability does, the game's own words under the table.
+        ability?.second?.let { GbaText(it, optionLook.label, optionLook.labelShadow, small, maxLines = 3) }
     }
 }
 

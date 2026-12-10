@@ -2208,6 +2208,54 @@ object PokedexSource {
             ?.also { abilityNames[t to id] = it }
     }
 
+    private val abilityTexts = LockedMap<PokedexTables, Map<String, String>>()
+
+    /**
+     * What ability [name] does, in the running game's own words (gAbilityDescriptionPointers, read from the ROM, never
+     * bundled), for the summary's ABILITY row; null where it can't be read. The games keep the description pointers
+     * beside the names table: right before it (FireRed, LeafGreen, Ruby, Sapphire) or right after it (Emerald), so a run
+     * of ROM pointers at either end is taken, its first entries checked to be text. Games whose names sit behind pointers
+     * or in a struct of their own (the expansion's) get none.
+     */
+    fun abilityDescription(t: PokedexTables, name: String): String? {
+        if (t.abilityNames == 0L || t.abilityNamePtr || t.expansion != null) return null
+        val texts = abilityTexts[t] ?: runCatching { readAbilityTexts(t) }.getOrDefault(emptyMap()).also { abilityTexts[t] = it }
+        return texts[name.trim().uppercase()]
+    }
+
+    private fun readAbilityTexts(t: PokedexTables): Map<String, String> {
+        val stride = (if (t.abilityNameStride > 0) t.abilityNameStride else t.abilityNameLength).toLong()
+        val names = t.abilityNames
+        fun word(at: Long) = Gfx.u32(rd(at, 4), 0)
+        // Before the names: pointers ending where they begin.
+        val end = names and 3L.inv()
+        var before = 0
+        while (before < 512 && Gfx.inRom(word(end - 4L * (before + 1)))) before++
+        val (start, count) = if (before >= 40) (end - 4L * before) to before else {
+            // After the names: the first run of ROM pointers past them, its length at least the names counted to it.
+            var at = (names + 40 * stride + 3) and 3L.inv()
+            val stop = names + 512 * stride
+            while (at < stop && !(Gfx.inRom(word(at)) && !Gfx.inRom(word(at - 4)))) at += 4
+            if (at >= stop) return emptyMap()
+            var n = 0
+            while (n < 512 && Gfx.inRom(word(at + 4L * n))) n++
+            at to minOf(n, ((at - names) / stride).toInt())
+        }
+        if (count < 40) return emptyMap()
+        val out = HashMap<String, String>()
+        for (id in 1 until count) {
+            val name = runCatching { ability(t, id) }.getOrNull()?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: continue
+            val ptr = word(start + 4L * id).takeIf(Gfx::inRom) ?: continue
+            val bytes = rd(ptr, 96)
+            val stopAt = bytes.indexOf(0xFF.toByte()).takeIf { it > 0 } ?: continue
+            val text = Gen3Text.decode(bytes.copyOf(stopAt)).replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+            if (text.isEmpty() || Gen3Text.UNKNOWN in text) continue
+            out.putIfAbsent(name, text)
+        }
+        // Too few readable: not the table.
+        return if (out.size >= count / 2) out else emptyMap()
+    }
+
     private fun ability(t: PokedexTables, id: Int): String {
         val stride = if (t.abilityNameStride > 0) t.abilityNameStride else t.abilityNameLength
         val at = t.abilityNames + id.toLong() * stride

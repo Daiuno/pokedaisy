@@ -24,7 +24,7 @@ A short message on the game screen tells you what speed you're at whenever it ch
 
 ## How fast: FF SPEED
 
-`FF SPEED` sets how fast fast-forward goes: `1.5×`, `2×` (the default), `3×`, `4×`, `5×`, `6×`, `8×` or `10×`. `INFINITE` takes the cap off and runs as fast as your device can manage.
+`FF SPEED` sets how fast fast-forward goes: `1.25×`, `1.5×`, `2×` (the default), `3×`, `4×`, `5×`, `6×`, `8×` or `10×`. `INFINITE` takes the cap off and runs as fast as your device can manage.
 
 ![The FF SPEED pick-list open over the companion's SETTINGS, with speeds from INFINITE to 10×](shots/companion-settings-ffspeed.png "Picking a fast-forward speed")
 

@@ -52,6 +52,9 @@ interface StoredCompanionSettings {
     fun setAlwaysCatch(on: Boolean) {}
     val fieldPoison: Boolean get() = true
     fun setFieldPoison(on: Boolean) {}
+    /** EASY FISHING - see [com.pokedaisy.app.Prefs.easyFishing]. Off by default. */
+    val easyFishing: Boolean get() = false
+    fun setEasyFishing(on: Boolean) {}
     /** RUNNING SHOES (a Game Boy game): B held while walking moves at the bike's speed. Off by default. */
     val runningShoes: Boolean get() = false
     fun setRunningShoes(on: Boolean) {}
