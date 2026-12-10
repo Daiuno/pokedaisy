@@ -26,8 +26,14 @@ the build with the version AGP asked for.
 nix develop .#default          # Android toolchain + host tooling (git, python3, make, curl)
 nix develop .#android          # the Android toolchain alone
 nix develop .#tools            # host tooling alone
-nix develop .#ci               # SDK 34 + JDK 17 without the NDK/CMake: JVM tasks only
+nix develop .#ci               # SDK 34 + JDK 17 without the NDK/CMake: not usable for Gradle today (below)
 ```
+
+`.#ci` has no NDK, and Gradle configures `:app` (whose `externalNativeBuild` asks for NDK
+28.2.13676358) before it runs any task, so **every** `./gradlew` task fails there with
+`NDK not configured. Download it with SDK manager.` Use `.#android` for JVM tasks too
+(`nix develop .#android --option builders '' -c android-gradle :app:testDebugUnitTest`),
+until `:app`'s native build is configured lazily or `.#ci` carries the NDK as well.
 
 Profiles are directories under `nix/devshells/` (`android.nix`, `tools.nix`, `default.nix`,
 `ci.nix`), and `pkgs.nix` is the nixpkgs instance they share. On a host that needs it, add
@@ -118,9 +124,10 @@ GitHub.
   emulator is not part of this flake.
 - **No device work.** `adb` comes with `platform-tools` (the SDK needs it), but no command here
   installs, launches or tests anything.
-- **No tests, no releases.** `nix develop .#ci` exists for JVM-only tasks such as
-  `android-gradle :app:testDebugUnitTest`; release signing still needs the untracked
-  `keystore.properties` and `google-services.json`, exactly as in `docs/RELEASING.md`.
+- **No releases.** Release signing still needs the untracked `keystore.properties` and `google-services.json`,
+  exactly as in `docs/RELEASING.md`. The `ci` profile (SDK 34 + JDK 17, no NDK/CMake) cannot run a Gradle task at
+  all: configuring `:app` needs the NDK, so even `:app:testDebugUnitTest` / `:shared:testDebugUnitTest` stop with
+  `NDK not configured` (checked 2026-12-10). Build and test from `.#android`.
 - The Paparazzi screenshot tests and the `ui-preview` desktop module were not exercised from this
   shell.
 

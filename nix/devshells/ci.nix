@@ -1,9 +1,9 @@
 # A deliberate subset of `android`: the SDK platform, build-tools, platform-tools and the JDK, with
-# the NDK and the SDK's CMake left out. That is all a JVM-only job needs (Kotlin/unit tests through
-# `./gradlew :app:testDebugUnitTest`), and it is roughly a gigabyte less than a full profile.
+# the NDK and the SDK's CMake left out. In practice Gradle configures `:app` (whose
+# externalNativeBuild asks for NDK 28.2.13676358) before any task runs, so every `./gradlew` task
+# here stops with "NDK not configured" - this profile is a placeholder until withNdk is added or the
+# app's native build is made lazy. Use `nix develop .#android` (or `.#default`) for build AND tests.
 #
-# It cannot build the APK: `:app:assembleDebug` runs the externalNativeBuild step, which needs the
-# NDK 28.2.13676358 and CMake 3.22.1. Use `nix develop .#android` (or `.#default`) for that.
 { ... }:
 {
   perSystem =
