@@ -508,6 +508,12 @@ open class CompanionScreenshotTest {
         AppTheme { MonDetailScreen(SampleCompanion.snapshot.party, 0, {}, {}, initialShowStats = true) }
     }
 
+    /** The summary's DEX button (where the game has a Pokédex: [onOpenDex]), after STATS. */
+    @Test
+    fun partyDetailDex() = snapshot {
+        AppTheme { MonDetailScreen(SampleCompanion.snapshot.party, 0, {}, {}, onOpenDex = {}) }
+    }
+
     /** A Game Boy game's font, size and width over [content], as CompanionScreen provides them. */
     @androidx.compose.runtime.Composable
     private fun InGameFont(game: GameKind, content: @androidx.compose.runtime.Composable () -> Unit) =

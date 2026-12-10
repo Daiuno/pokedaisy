@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -115,6 +116,12 @@ fun CompanionSettingsScreen(
     onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val m = rememberGbaTextMetrics()
+    // L2 / R2 step HOME's group tabs (the top-screen Settings' L / R, which the companion's window gives to the tab bar).
+    val groupStep = remember { GroupStep() }
+    CompanionKeyHandler { key, repeat ->
+        if (repeat || key != MenuKey.L2 && key != MenuKey.R2) return@CompanionKeyHandler false
+        groupStep.step?.invoke(if (key == MenuKey.R2) 1 else -1) ?: false
+    }
     var page by ui::page
     // Settings aren't Compose state: bump this after each change to redraw the values.
     var tick by remember { mutableStateOf(0) }
@@ -500,45 +507,47 @@ fun CompanionSettingsScreen(
                         // The row the page was opened for (SWAP SCREENS after the swap): the cursor onto it, scrolled to.
                         val reveal = if (page == Page.HOME) ui.revealRow?.let { r -> rows.indexOfFirst { !it.header && it.label == r } } ?: -1 else -1
                         if (reveal >= 0 && homeCursor != reveal) SideEffect { homeCursor = reveal }
-                        GroupedRows(rows, m, cursor, onClick = { i -> moveCursor(i); rows[i].onClick() }, scroll = if (page == Page.HOME) homeScroll else rememberScrollState(),
-                            // Cheat names are the player's own, often long: more room before ON / OFF.
-                            labelWeight = when (page) { Page.TWEAKS -> 0.8f; Page.CHEATS -> 0.75f; else -> 0.58f }, reveal = reveal, onRevealed = { ui.revealRow = null },
-                            onFocused = ::moveCursor, groupTabs = page == Page.HOME, lazy = ui.homeList.takeIf { page == Page.HOME }) {
-                            // Actions, not settings: the list's last line, out of the way of the options.
-                            if (page == Page.HOME && settings != null && settings.hasRunningGame) {
-                                // A summary-window line sets them apart from the last group.
-                                Separator(m, Modifier.fillMaxWidth().padding(start = m.u * 4, end = m.u * 4, top = m.u * 8))
-                                // Room around them, so they don't read as one more row of the list.
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(m.u * 8),
-                                    modifier = Modifier.padding(start = m.u * 10, end = m.u * 10, top = m.u * 10, bottom = if (settings.canCloseCompanion) m.u * 8 else m.u * 10),
-                                ) {
-                                    OptionButton(tk("CLOSE GAME"), m, modifier = Modifier.weight(1f), onClick = {
-                                        confirm = Confirm(
-                                            tk("CLOSE GAME?"),
-                                            if (settings.autoResume) tr("Returns to the ROM list. Progress is saved automatically.")
-                                            else tr("Returns to the ROM list. RESUME GAMES is off: progress since your last in-game save will be lost."),
-                                            tk("CLOSE"), settings::closeGame,
+                        CompositionLocalProvider(LocalGroupStep provides groupStep) {
+                            GroupedRows(rows, m, cursor, onClick = { i -> moveCursor(i); rows[i].onClick() }, scroll = if (page == Page.HOME) homeScroll else rememberScrollState(),
+                                // Cheat names are the player's own, often long: more room before ON / OFF.
+                                labelWeight = when (page) { Page.TWEAKS -> 0.8f; Page.CHEATS -> 0.75f; else -> 0.58f }, reveal = reveal, onRevealed = { ui.revealRow = null },
+                                onFocused = ::moveCursor, groupTabs = page == Page.HOME, lazy = ui.homeList.takeIf { page == Page.HOME }) {
+                                // Actions, not settings: the list's last line, out of the way of the options.
+                                if (page == Page.HOME && settings != null && settings.hasRunningGame) {
+                                    // A summary-window line sets them apart from the last group.
+                                    Separator(m, Modifier.fillMaxWidth().padding(start = m.u * 4, end = m.u * 4, top = m.u * 8))
+                                    // Room around them, so they don't read as one more row of the list.
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(m.u * 8),
+                                        modifier = Modifier.padding(start = m.u * 10, end = m.u * 10, top = m.u * 10, bottom = if (settings.canCloseCompanion) m.u * 8 else m.u * 10),
+                                    ) {
+                                        OptionButton(tk("CLOSE GAME"), m, modifier = Modifier.weight(1f), onClick = {
+                                            confirm = Confirm(
+                                                tk("CLOSE GAME?"),
+                                                if (settings.autoResume) tr("Returns to the ROM list. Progress is saved automatically.")
+                                                else tr("Returns to the ROM list. RESUME GAMES is off: progress since your last in-game save will be lost."),
+                                                tk("CLOSE"), settings::closeGame,
+                                            )
+                                        })
+                                        OptionButton(tk("RESTART GAME"), m, emphasis = true, modifier = Modifier.weight(1f), onClick = {
+                                            confirm = Confirm(
+                                                tk("RESTART GAME?"),
+                                                if (settings.autoResume) tr("Reboots the game and reloads its save from disk. Unsaved progress is lost.")
+                                                else tr("Reboots the game and reloads its save from disk. Progress since your last in-game save will be lost."),
+                                                tk("RESTART"), settings::restartGame,
+                                            )
+                                        })
+                                    }
+                                    // Its screen for other apps while the game keeps running; BACK on the game reopens it. Closed while
+                                    // swapped, this companion is the one over the game: OPEN COMPANION puts it back on its own screen.
+                                    if (settings.canCloseCompanion) {
+                                        val closed = settings.companionClosed
+                                        OptionButton(
+                                            tk(if (closed) "OPEN COMPANION" else "CLOSE COMPANION"), m,
+                                            modifier = Modifier.fillMaxWidth().padding(start = m.u * 10, end = m.u * 10, bottom = m.u * 10),
+                                            onClick = if (closed) settings::openCompanion else settings::closeCompanion,
                                         )
-                                    })
-                                    OptionButton(tk("RESTART GAME"), m, emphasis = true, modifier = Modifier.weight(1f), onClick = {
-                                        confirm = Confirm(
-                                            tk("RESTART GAME?"),
-                                            if (settings.autoResume) tr("Reboots the game and reloads its save from disk. Unsaved progress is lost.")
-                                            else tr("Reboots the game and reloads its save from disk. Progress since your last in-game save will be lost."),
-                                            tk("RESTART"), settings::restartGame,
-                                        )
-                                    })
-                                }
-                                // Its screen for other apps while the game keeps running; BACK on the game reopens it. Closed while
-                                // swapped, this companion is the one over the game: OPEN COMPANION puts it back on its own screen.
-                                if (settings.canCloseCompanion) {
-                                    val closed = settings.companionClosed
-                                    OptionButton(
-                                        tk(if (closed) "OPEN COMPANION" else "CLOSE COMPANION"), m,
-                                        modifier = Modifier.fillMaxWidth().padding(start = m.u * 10, end = m.u * 10, bottom = m.u * 10),
-                                        onClick = if (closed) settings::openCompanion else settings::closeCompanion,
-                                    )
+                                    }
                                 }
                             }
                         }

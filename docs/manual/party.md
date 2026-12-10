@@ -56,7 +56,7 @@ Tap a move in the summary and its page opens in the same window. The four moves 
 
 Down the right side is a column with every Pokémon in your party, the one on show framed in red: tap another one to switch to its summary. The page you're on (moves, stats or learn) stays put while you switch, so you can compare the whole team's IVs one after another. The blue button under the column, or BACK, returns to the party.
 
-Tap the highlighted Pokémon again to open its Pokédex entry. That page's blue button, or BACK, returns to this summary; opening the `DEX` tab itself still starts at the list.
+`DEX`, the red button under the summary, opens its Pokédex entry (so does tapping the highlighted Pokémon again). With a full row of buttons it sits under `MORE`. That page's blue button, or BACK, returns to this summary; opening the `DEX` tab itself still starts at the list.
 
 ## DEPOSIT: into a PC box
 

@@ -22,7 +22,7 @@ Many rows are on both. They're the same setting, so changing it on one screen ch
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
 | `DESCRIPTIONS` | **`SHOWN`**, `HIDDEN` | The grey line under each setting. Also on the companion's SETTINGS, the same switch. | [Companion](companion.md) |
-| `GROUP TABS` | **`SHOWN`**, `HIDDEN` | The group buttons beside the list. Hidden, the list takes the whole width. Also on the companion's SETTINGS. With a controller, L and R step to the previous or next group, and after tapping one the D-pad starts on its first setting. | [Companion](companion.md) |
+| `GROUP TABS` | **`SHOWN`**, `HIDDEN` | The group buttons beside the list. Hidden, the list takes the whole width. Also on the companion's SETTINGS. With a controller, L and R step to the previous or next group (L2 and R2 in the companion's window), and after tapping one the D-pad starts on its first setting. | [Companion](companion.md) |
 
 ### FF and speed
 

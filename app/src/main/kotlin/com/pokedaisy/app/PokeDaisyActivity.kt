@@ -6013,7 +6013,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         val x = input.isCompanion(code)
         // TO COMPANION's key goes back whatever it presses in the game (START 2, by default).
-        val key = if (x) MenuKey.X else menuKeyFor(input.buttonFor(code) ?: 0) ?: return super.dispatchKeyEvent(event)
+        val key = if (x) MenuKey.X else menuKeyFor(input.buttonFor(code) ?: 0) ?: triggerMenuKey(code) ?: return super.dispatchKeyEvent(event)
         if (!down) {
             menuHeld.remove(code)
             return true
@@ -6114,7 +6114,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (!down && !event.isCanceled) companionBackTap()
             return true
         }
-        val key = menuKeyFor(input.buttonFor(code) ?: 0) ?: return super.dispatchKeyEvent(event)
+        val key = menuKeyFor(input.buttonFor(code) ?: 0) ?: triggerMenuKey(code) ?: return super.dispatchKeyEvent(event)
         if (!down) {
             menuHeld.remove(code)
             return true
@@ -6241,6 +6241,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         quickHat = bits
         menuKeyFor(pressed)?.let { quickMenu.key(it) }
         return true
+    }
+
+    /** L2 / R2 that no game button is bound to: the companion's own (SETTINGS' group tabs). */
+    private fun triggerMenuKey(code: Int): MenuKey? = when (code) {
+        KeyEvent.KEYCODE_BUTTON_L2 -> MenuKey.L2
+        KeyEvent.KEYCODE_BUTTON_R2 -> MenuKey.R2
+        else -> null
     }
 
     /** The window's key for a GBA button bit (a diagonal counts as its up / down). */
@@ -6397,7 +6404,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // The window over the game: a trigger only lets go of a hold (FF held on it as the window opened).
         if (::sidePanel.isInitialized && sidePanel.windowOpen) {
             if (!down) hotkeyTakes(keyCode, false)
+            else if (input.buttonFor(keyCode) == null) triggerMenuKey(keyCode)?.let { sidePanel.menuKey(it) }
             return
+        }
+        // The buttons on the other screen's companion (TO COMPANION): a trigger steps its SETTINGS' tabs there too.
+        if (bottomFocus.value && down && input.buttonFor(keyCode) == null) {
+            triggerMenuKey(keyCode)?.let { bottomKeys.key(it, repeat = false); return }
         }
         if (!hotkeyTakes(keyCode, down)) input.onKey(keyCode, down)
     }
@@ -6509,8 +6521,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Hotkeys.Action.FREE_FLIGHT -> if (e.pressed) toggleFlight()
             Hotkeys.Action.TOUCH_SCREEN -> if (e.pressed) { com.pokedaisy.app.companion.FeatureTips.used(TipId.DS_TRIGGERS); toggleDsTouch() }
             Hotkeys.Action.DS_LAYOUT -> if (e.pressed) { com.pokedaisy.app.companion.FeatureTips.used(TipId.DS_TRIGGERS); nextDsLayout() }
+            Hotkeys.Action.EXPAND -> if (e.pressed) toggleExpand()
             else -> Unit
         }
+    }
+
+    /** The EXPAND hotkey: ASPECT between EXPAND and ORIGINAL (STRETCH goes to EXPAND), said on the game. */
+    private fun toggleExpand() {
+        val s = companionSettings
+        if (!s.wideSupported) { showHud(com.pokedaisy.app.companion.i18n.tr("No EXPAND for this game yet")); return }
+        val next = if (s.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE) com.pokedaisy.app.companion.GameAspect.ORIGINAL
+            else com.pokedaisy.app.companion.GameAspect.WIDE
+        s.setGameAspect(next)
+        showHud(com.pokedaisy.app.companion.i18n.tr(next.label))
     }
 
     /** SOUND > GAME VOLUME / MUTE GAME, and the MUTE hotkey: kept, and heard at once (GameVolume). */
