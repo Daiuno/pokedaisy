@@ -156,6 +156,9 @@ interface StoredCompanionSettings {
     /** Shows the FPS / CPU readout over the game. */
     val showPerformance: Boolean get() = false
     fun setShowPerformance(on: Boolean) {}
+    /** DISPLAY OPTIONS > CAMERA NOTCH: AVOID keeps the game clear of the front camera. */
+    val avoidNotch: Boolean get() = false
+    fun setAvoidNotch(on: Boolean) {}
     /** SPEED ON SCREEN: the game's speed in its corner while it isn't 1x. */
     val showSpeed: Boolean get() = false
     fun setShowSpeed(on: Boolean) {}

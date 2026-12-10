@@ -635,6 +635,12 @@ class Prefs(
         get() = p.getBoolean("show_performance", false)
         set(v) = p.edit().putBoolean("show_performance", v).apply()
 
+    /** DISPLAY OPTIONS > CAMERA NOTCH AVOID: the game's screen kept clear of a phone's front camera (its cutout's safe
+     * insets as black margins); off, the game runs under it as before. */
+    var avoidNotch: Boolean
+        get() = p.getBoolean("avoid_notch", false)
+        set(v) = p.edit().putBoolean("avoid_notch", v).apply()
+
     /** SETTINGS > SPEED ON SCREEN: the game's speed in its corner while it isn't 1x (FF, GAME SPEED, a scene's speed). */
     var showSpeed: Boolean
         get() = p.getBoolean("show_speed", true)

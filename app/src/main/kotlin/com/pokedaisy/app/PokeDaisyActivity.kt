@@ -1716,6 +1716,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val gameSeason get() = Prefs(this@PokeDaisyActivity).gameSeasonFor(romKey)
         override fun setGameSeason(id: Int) { Prefs(this@PokeDaisyActivity).setGameSeasonFor(romKey, id); applyGameClock() }
         override val hasSpeedChip get() = true
+        override val hasNotch get() = notchInsets(ignorePref = true) != null
+        override fun setAvoidNotch(on: Boolean) {
+            stored.setAvoidNotch(on)
+            runOnUiThread { syncNotch() }
+        }
         override fun setFfMaxSpeed(v: Float) {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF_SPEED, true)) return
             stored.setFfMaxSpeed(v)
@@ -4382,6 +4387,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         statusBar.visibility = if (prefs.statusBar && !prefs.statusBarOnCompanion && !wings) View.VISIBLE else View.GONE
         performanceShown.value = prefs.showPerformance
         speedShown.value = prefs.showSpeed
+        syncNotch()
         hudOn.value = prefs.fieldHud
         hudStyle.value = prefs.fieldHudStyle
         itemToastOn.value = prefs.itemPopups
@@ -5297,6 +5303,42 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** FPS / CPU is on: off, the overlay composes nothing (its half-second readings went on behind a hidden view). */
     private val performanceShown = androidx.compose.runtime.mutableStateOf(false)
+
+    /** The front camera's cutout on this window, as margins (null = none, or CAMERA NOTCH is IGNORE unless [ignorePref]). */
+    private fun notchInsets(ignorePref: Boolean = false): android.graphics.Rect? {
+        if (android.os.Build.VERSION.SDK_INT < 28 || !ignorePref && !Prefs(this).avoidNotch) return null
+        val c = window?.decorView?.rootWindowInsets?.displayCutout ?: return null
+        return android.graphics.Rect(c.safeInsetLeft, c.safeInsetTop, c.safeInsetRight, c.safeInsetBottom)
+            .takeIf { it.left or it.top or it.right or it.bottom != 0 }
+    }
+
+    /** Whether the content view's cutout listener is on (it redoes [syncNotch] as the screen turns). */
+    private var notchListening = false
+
+    /**
+     * CAMERA NOTCH AVOID: the window's content (the game's stage, its HUD, the touch controls, a companion over it) padded
+     * clear of the cutout, black there. The window itself stays edge to edge, so the touch windows' places
+     * (TouchInputWindows, in the window's own coordinates) keep matching the buttons.
+     */
+    private fun syncNotch() {
+        val content = findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
+        if (!notchListening && android.os.Build.VERSION.SDK_INT >= 28) {
+            notchListening = true
+            content.setOnApplyWindowInsetsListener { v, insets ->
+                v.post { syncNotch() }
+                v.onApplyWindowInsets(insets)
+            }
+        }
+        val r = notchInsets()
+        if (r == null) {
+            if (content.paddingLeft or content.paddingTop or content.paddingRight or content.paddingBottom != 0) content.setPadding(0, 0, 0, 0)
+            return
+        }
+        if (content.paddingLeft != r.left || content.paddingTop != r.top || content.paddingRight != r.right || content.paddingBottom != r.bottom) {
+            content.setBackgroundColor(android.graphics.Color.BLACK)
+            content.setPadding(r.left, r.top, r.right, r.bottom)
+        }
+    }
 
     /** SPEED ON SCREEN is on: the game's speed in the corner while it isn't 1x. */
     private val speedShown = androidx.compose.runtime.mutableStateOf(true)

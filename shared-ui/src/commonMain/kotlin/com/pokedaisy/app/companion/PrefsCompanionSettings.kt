@@ -72,6 +72,8 @@ class PrefsCompanionSettings(
     private var performanceRevision by mutableIntStateOf(0)
     override val showPerformance get() = performanceRevision.let { prefs.showPerformance }
     override fun setShowPerformance(on: Boolean) { prefs.showPerformance = on; performanceRevision++ }
+    override val avoidNotch get() = performanceRevision.let { prefs.avoidNotch }
+    override fun setAvoidNotch(on: Boolean) { prefs.avoidNotch = on; performanceRevision++ }
     override val showSpeed get() = performanceRevision.let { prefs.showSpeed }
     override fun setShowSpeed(on: Boolean) { prefs.showSpeed = on; performanceRevision++ }
     override val gbaColors get() = prefs.gbaColors

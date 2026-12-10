@@ -415,6 +415,10 @@ Hacks that run on one of these games wear its colors. Other games get the app's 
 
 Pick `MY THEME` to keep your theme while you play too, in every game, X and Y included: the companion then looks just like the library. The HUD's own `LOOK` setting picks `GAME` for the game's style or one of the app's looks; see [HUD](hud.md).
 
+## Camera notch
+
+On a phone whose front camera sits in the screen, the game runs right up to the edge, so the camera can hide part of it, or the HUD's party when it's on that side. Set `CAMERA NOTCH` (on the `DISPLAY OPTIONS` page) to `AVOID` and the game, its HUD and the touch controls keep clear of the camera, with black where it is. The row only shows on a screen with a camera in it.
+
 ## Light companion for slow devices
 
 On a slower handheld, the companion can keep the device so busy that your button presses reach the game late: you press a button and nothing happens for a moment, often right after `FIGHT` while the companion draws your moves. `LIGHT COMPANION` makes the companion easier on the device:

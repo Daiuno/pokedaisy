@@ -1811,6 +1811,8 @@ private fun displayRows(s: CompanionSettings, changed: () -> Unit, navigate: (Pa
                 })
             }
         },
+        // A phone's front camera in the screen: the game kept clear of it, or under it as before.
+        cameraNotchRow(s.avoidNotch) { s.setAvoidNotch(it); changed() }.takeIf { s.hasNotch },
         // A slow device: the companion redrawn less, without animations, so the game's buttons don't wait on it.
         lightCompanionRow({ title, choices, current, onPick -> select(Selector(title, choices, current) { onPick(it); changed() }) }) { s.setLightCompanion(it) },
         // A phone upright: the companion along the screen's bottom, or right under the game (the touch controls below it).
