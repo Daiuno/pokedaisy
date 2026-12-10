@@ -8,8 +8,7 @@ import java.util.zip.CRC32
 /**
  * Where a Susanoo game's save states live and when one may be loaded (docs/specs/susanoo-backend.md). Native code writes and
  * reads the blob ([SusanooCore.stateSave] / [stateLoad], opaque, compressed, atomic); this holds the names, the publication of a
- * blob with its sidecar, and the rule that keeps a state from bringing older progress back over newer saves. Nothing in the app
- * calls it yet: no screen offers states and no game resumes from one.
+ * blob with its sidecar, and the rule that keeps a state from bringing older progress back over newer saves.
  *
  * A state is a pair, published under a generation and committed by ONE atomic step:
  *
@@ -145,6 +144,23 @@ object SusanooStates {
     fun nextGeneration(statesDir: File): Int =
         (statesDir.listFiles().orEmpty().mapNotNull { generationOf(it) }.maxOrNull() ?: 0) + 1
 
+    /** Remove the commit point first, then clean only this slot's files. Called between frames, like [publish]. */
+    fun delete(statesDir: File, slot: Int): Boolean {
+        val pointer = pointerFor(statesDir, slot) ?: return false
+        if (pointer.exists() && !pointer.delete()) return false
+        prune(statesDir, slot)
+        return true
+    }
+
+    private fun prune(statesDir: File, slot: Int, keep: Int? = null) {
+        statesDir.listFiles().orEmpty()
+            .filter { it.name.startsWith("slot$slot.") && generationOf(it)?.let { g -> g != keep } == true }
+            .forEach { old ->
+                runCatching { old.delete() }
+                runCatching { sidecarFor(old).delete() }
+            }
+    }
+
     /**
      * Publishes [slot] as a new generation. [writeBlob] writes the core's blob to the path it is given (the native save, atomic
      * itself); then the blob is hashed, its sidecar written, and the pointer replaced in one atomic rename. False, and the
@@ -190,13 +206,8 @@ object SusanooStates {
             }
             return fail() // the older pair is untouched and still loads
         }
-        // committed: the older generations are no longer reachable
-        statesDir.listFiles().orEmpty()
-            .filter { generationOf(it)?.let { g -> g != generation } == true }
-            .forEach { old ->
-                runCatching { old.delete() }
-                runCatching { sidecarFor(old).delete() }
-            }
+        // Only this slot's older generations are no longer reachable.
+        prune(statesDir, slot, keep = generation)
         return true
     }
 }

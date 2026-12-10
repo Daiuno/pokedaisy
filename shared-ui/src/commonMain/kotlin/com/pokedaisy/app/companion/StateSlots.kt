@@ -22,6 +22,12 @@ interface StateSlots {
     /** The slot the hardware save/load hotkeys currently target. */
     val currentIndex: Int
 
+    /** Whether this backend keeps undo snapshots. */
+    val supportsUndo: Boolean get() = true
+
+    /** Optional observable revision for backends that notify the UI after disk operations complete. */
+    val revision: Long? get() = null
+
     fun requestSave(index: Int)
     fun requestLoad(index: Int)
 

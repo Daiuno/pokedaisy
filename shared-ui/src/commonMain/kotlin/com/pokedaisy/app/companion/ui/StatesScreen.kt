@@ -70,15 +70,17 @@ fun StatesScreen(slots: StateSlots?, tick: Long) {
     // Listing the slots stats ~50 files on shared storage: once on the way in, then off
     // the main thread whenever the sample ticks (every second while this tab is open).
     var list by remember(slots) { mutableStateOf(slots.list()) }
-    val firstTick = remember(slots) { tick }
-    LaunchedEffect(slots, tick) {
-        if (tick != firstTick) list = withContext(Dispatchers.IO) { slots.list() }
+    val revision = slots.revision
+    val refresh = revision ?: tick
+    val firstTick = remember(slots) { refresh }
+    LaunchedEffect(slots, refresh) {
+        if (refresh != firstTick) list = withContext(Dispatchers.IO) { slots.list() }
     }
     // A SAVE / LOAD tap: re-list a few times over the next ~2 s rather than waiting for the
     // sample tick, so the new screenshot shows as soon as the emulator has written it.
     var requests by remember(slots) { mutableStateOf(0) }
     LaunchedEffect(slots, requests) {
-        if (requests == 0) return@LaunchedEffect
+        if (requests == 0 || revision != null) return@LaunchedEffect
         for (wait in longArrayOf(250, 500, 750, 1000)) {
             kotlinx.coroutines.delay(wait)
             list = withContext(Dispatchers.IO) { slots.list() }
@@ -99,11 +101,13 @@ fun StatesScreen(slots: StateSlots?, tick: Long) {
     Column(modifier = Modifier.fillMaxSize()) {
         OptionTitleWindow(tr("SAVE STATES"), m, trailing = tr("SLOT {0}", slots.currentIndex))
         Spacer(Modifier.height(m.u * 4))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
-            OptionButton(tr("UNDO SAVE"), m, onClick = { slots.requestUndoSave(); requests++ }, enabled = deleting == null, rainbow = false, modifier = Modifier.weight(1f))
-            OptionButton(tr("UNDO LOAD"), m, onClick = { slots.requestUndoLoad() }, enabled = deleting == null, rainbow = false, modifier = Modifier.weight(1f))
+        if (slots.supportsUndo) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
+                OptionButton(tr("UNDO SAVE"), m, onClick = { slots.requestUndoSave(); requests++ }, enabled = deleting == null, rainbow = false, modifier = Modifier.weight(1f))
+                OptionButton(tr("UNDO LOAD"), m, onClick = { slots.requestUndoLoad() }, enabled = deleting == null, rainbow = false, modifier = Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(m.u * 4))
         }
-        Spacer(Modifier.height(m.u * 4))
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // A whole row of cards in view, SAVE / LOAD included: the thumbnails are 3:2 where that
             // fits and flatter where it doesn't (a 4:3 screen - the Retroid Pocket Duo Lite's 1280x960 -

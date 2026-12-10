@@ -75,7 +75,8 @@ import kotlin.concurrent.thread
  * fed through the core's channel ([SusanooFeed], [SusanooPanel], [SusanooBattleInput]) instead of the mkxp-z mailbox: the
  * same parser ([PcCompanion]), the same screens ([CompanionScreen] on a second screen, [PcCompanionWindow] over the game
  * on one), the same HUD ([FieldHud]), the QUICK MENU's tiles this backend runs, FAST FORWARD and ZOOM (host-side), and RESTART
- * (a new process, [SusanooRelaunchActivity]). Not here: emulator save states (none, by design) and EXPAND (the engine can't do them yet;
+ * (a new process, [SusanooRelaunchActivity]). WASM states are available in the second-screen Companion and the Quick Menu.
+ * Not here: EXPAND (the engine can't do it yet;
  * [SusanooCapabilities]). BACK held closes the game, and closing ends the process.
  *
  * Its saves are in `pc/susanoo/saves/<game>` ([SusanooSaves]), backed up before each start.
@@ -128,8 +129,28 @@ class SusanooGameActivity : ComponentActivity() {
      * on the thread that runs them. [savesNow] is the game's saves fingerprint read when the player asked, so a state and the
      * saves it belongs to are one decision.
      */
-    private class StateRequest(val save: Boolean, val slot: Int, val savesNow: String, val statesDir: File)
+    private enum class StateAction { SAVE, LOAD, DELETE }
+    private class StateRequest(val action: StateAction, val slot: Int, val saves: File, val statesDir: File)
     private val stateRequest = java.util.concurrent.atomic.AtomicReference<StateRequest?>(null)
+    private var stateRevision by mutableStateOf(0L)
+
+    private val stateSlots = object : com.pokedaisy.app.companion.StateSlots {
+        override val currentIndex get() = SusanooStates.SLOTS.first // Quick Menu targets this slot.
+        override val supportsUndo get() = false
+        override val revision get() = stateRevision
+        override fun list(): List<com.pokedaisy.app.companion.StateSlots.Slot> {
+            val dir = ini?.let { SusanooStates.dirFor(this@SusanooGameActivity, it) }
+            return SusanooStates.SLOTS.map { index ->
+                val state = dir?.let { SusanooStates.current(it, index)?.state }
+                com.pokedaisy.app.companion.StateSlots.Slot(index, state != null, state?.lastModified() ?: 0L, null)
+            }
+        }
+        override fun requestSave(index: Int) = requestState(StateAction.SAVE, index)
+        override fun requestLoad(index: Int) = requestState(StateAction.LOAD, index)
+        override fun requestDelete(index: Int) = requestState(StateAction.DELETE, index)
+        override fun requestUndoSave() = Unit
+        override fun requestUndoLoad() = Unit
+    }
     /** The game's save folder and its states, for the QUICK MENU's SAVE STATE / LOAD STATE. */
     private var savesDir: File? = null
     /** SAVES' list while it's open: the choices, and the one the player picked (its LOAD confirmation). */
@@ -597,8 +618,8 @@ class SusanooGameActivity : ComponentActivity() {
                 if (started) SusanooCore.fastForward(fastForwardOn)
                 say(if (fastForwardOn) tr("FAST FORWARD ON") else tr("FAST FORWARD OFF"))
             }
-            QuickAction.SAVE_STATE -> requestState(save = true)
-            QuickAction.LOAD_STATE -> requestState(save = false)
+            QuickAction.SAVE_STATE -> stateSlots.requestSave(stateSlots.currentIndex)
+            QuickAction.LOAD_STATE -> stateSlots.requestLoad(stateSlots.currentIndex)
             QuickAction.TURBO -> {
                 turboOn = !turboOn
                 sendInput() // A held from the next frame, as PokeDaisy's TURBO A latch
@@ -613,38 +634,36 @@ class SusanooGameActivity : ComponentActivity() {
     }
 
     /**
-     * SAVE STATE / LOAD STATE on the QUICK MENU: slot 0, the companion's own slot numbering ([SusanooStates.SLOTS]). The request
-     * carries the saves fingerprint read now, so a state is never restored over saves it was not taken with; the core's blob is
-     * written (and its sidecar published) on the GL thread, between frames.
+     * Queue a state operation from either Companion or Quick Menu. The GL thread runs it between frames,
+     * including the save-file fingerprint, so the game cannot write its saves during the check.
      */
-    private fun requestState(save: Boolean) {
-        val saves = savesDir ?: return say(tr("THE GAME ISN'T READY YET"))
+    private fun requestState(action: StateAction, slot: Int) {
+        if (slot !in SusanooStates.SLOTS) return
+        val saves = savesDir?.takeIf { started } ?: return say(tr("THE GAME ISN'T READY YET"))
         val ini = ini ?: return
-        val slot = SusanooStates.SLOTS.first
-        val savesNow = SusanooStates.fingerprint(saves)
-        stateRequest.set(StateRequest(save, slot, savesNow, SusanooStates.dirFor(this, ini)))
+        stateRequest.compareAndSet(null, StateRequest(action, slot, saves, SusanooStates.dirFor(this, ini)))
     }
 
-    /** On the GL thread, between frames: the core's blob in or out, published by [SusanooStates] with its sidecar. */
     private fun applyStateRequest(request: StateRequest) {
-        val ok = if (request.save) {
-            SusanooStates.publish(
-                request.statesDir, request.slot, request.savesNow, SusanooStates.nextGeneration(request.statesDir),
-            ) { file -> SusanooCore.stateSave(file.absolutePath) }
-        } else {
-            val file = SusanooStates.mayLoad(request.statesDir, request.slot, request.savesNow)
-            file != null && SusanooCore.stateLoad(file.absolutePath)
-        }
-        Log.i(TAG, "state ${if (request.save) "save" else "load"} slot ${request.slot}: $ok")
+        val (dir, slot) = request.statesDir to request.slot
+        val ok = runCatching {
+            when (request.action) {
+                StateAction.SAVE -> SusanooStates.publish(
+                    dir, slot, SusanooStates.fingerprint(request.saves), SusanooStates.nextGeneration(dir),
+                ) { file -> SusanooCore.stateSave(file.absolutePath) }
+                StateAction.LOAD -> SusanooStates.mayLoad(dir, slot, SusanooStates.fingerprint(request.saves))
+                    ?.let { SusanooCore.stateLoad(it.absolutePath) } == true
+                StateAction.DELETE -> SusanooStates.delete(dir, slot)
+            }
+        }.getOrElse { error -> Log.w(TAG, "state operation failed", error); false }
+        Log.i(TAG, "state ${request.action.name.lowercase()} slot $slot: $ok")
         runOnUiThread {
-            say(
-                when {
-                    ok && request.save -> tr("SAVED SLOT {0}", request.slot)
-                    ok -> tr("LOADED SLOT {0}", request.slot)
-                    request.save -> tr("SLOT {0}: SAVE FAILED", request.slot)
-                    else -> tr("SLOT {0}: NO STATE THAT MATCHES THESE SAVES", request.slot)
-                },
-            )
+            if (ok && request.action != StateAction.LOAD) stateRevision++
+            when (request.action) {
+                StateAction.SAVE -> say(if (ok) tr("SAVED SLOT {0}", slot) else tr("SLOT {0}: SAVE FAILED", slot))
+                StateAction.LOAD -> say(if (ok) tr("LOADED SLOT {0}", slot) else tr("SLOT {0}: NO STATE THAT MATCHES THESE SAVES", slot))
+                StateAction.DELETE -> if (!ok) say(tr("DELETE FAILED"))
+            }
         }
     }
 
@@ -684,7 +703,7 @@ class SusanooGameActivity : ComponentActivity() {
         if (presentation != null) return
         val display = (if (Prefs(this).singleScreen) null else Screens.second(this)) ?: return
         presentation = DualScreenPresentation(this, display) { ctx: Context ->
-            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, settings = companionSettings, back = companionBack, battleInput = battleInput) } } }
+            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, slots = stateSlots, settings = companionSettings, back = companionBack, battleInput = battleInput) } } }
         }.also { runCatching { it.show() } }
         secondScreen = true
         closeWindow()

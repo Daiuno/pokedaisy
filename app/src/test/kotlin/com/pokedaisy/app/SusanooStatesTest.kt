@@ -200,6 +200,20 @@ class SusanooStatesTest {
         assertEquals(3, SusanooStates.nextGeneration(dir))
     }
 
+    @Test fun overwritingOrDeletingASlotLeavesOtherSlotsIntact() {
+        val dir = tmp.newFolder()
+        val fp = "saves"
+        assertTrue(SusanooStates.publish(dir, 0, fp, 1, writer("quick slot")))
+        assertTrue(SusanooStates.publish(dir, 1, fp, 2, writer("second slot")))
+        assertTrue(SusanooStates.publish(dir, 1, fp, 3, writer("replacement")))
+        assertEquals("quick slot", SusanooStates.mayLoad(dir, 0, fp)?.readText())
+        assertEquals("replacement", SusanooStates.mayLoad(dir, 1, fp)?.readText())
+        assertTrue(SusanooStates.delete(dir, 1))
+        assertNull(SusanooStates.current(dir, 1))
+        assertNull(SusanooStates.stateFile(dir, 1, 3)?.takeIf { it.exists() })
+        assertEquals("quick slot", SusanooStates.mayLoad(dir, 0, fp)?.readText())
+    }
+
     @Test fun anUncommittedGenerationIsNotCurrent() {
         // files of a generation the pointer doesn't name (a crash before the commit): the pointer's pair is what counts
         saves.put("File A.rxdata", "slot A")

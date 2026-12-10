@@ -403,7 +403,7 @@ private fun CompanionScreenBody(
             // Its MAP once the game's Town Map has the player's region (PcTownMap).
             // Its GUIDE once the map's wild Pokémon have come (PcGuide).
             if (game.isPcGame) return@filter id in PC_GAME_TABS || id == "MAP" && com.pokedaisy.app.companion.data.PcTownMap.model != null ||
-                id == "GUIDE" && guide != null
+                id == "GUIDE" && guide != null || id == "STATES" && slots != null
             // Mystery Dungeon: its own TEAM / DUNGEON over the toolbox, no main-series tabs.
             // (JOBS: Red's and Sky's so far - Time / Darkness keep their missions in a layout not read yet.)
             if (game.isPmd) return@filter id in PMD_TABS && (id != "JOBS" || game == GameKind.PMD_RED || game == GameKind.PMD_SKY)

@@ -23,6 +23,12 @@ class PokeDaisyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Both processes draw save-state timestamps. Use the device's time format.
+        val app = this
+        com.pokedaisy.app.companion.ui.DeviceDates.current = object : com.pokedaisy.app.companion.ui.DeviceDates by JvmDeviceDates {
+            override fun shortTime(epochMillis: Long): String =
+                android.text.format.DateFormat.getTimeFormat(app).format(java.util.Date(epochMillis))
+        }
         // A helper process (`:susanoo`, SusanooGameActivity: one PC game's core, its drawing and touch controls): the app's
         // drawing pieces only. The rest below writes the app's shared files (the log, bug reports, the open count, the
         // look), which only the main process does.
@@ -70,13 +76,6 @@ class PokeDaisyApp : Application() {
         com.pokedaisy.app.companion.ui.theme.FontSource.current = AndroidFonts(this)
         // The screens' pictures: Bitmaps made from pixels, image files decoded by BitmapFactory.
         com.pokedaisy.app.companion.ui.PictureCodec.current = AndroidPictures
-        // Dates and times the device's way (STATES' save times).
-        // The clock (HOME's) follows the device's 12 / 24-hour setting, like the status bar's.
-        val app = this
-        com.pokedaisy.app.companion.ui.DeviceDates.current = object : com.pokedaisy.app.companion.ui.DeviceDates by JvmDeviceDates {
-            override fun shortTime(epochMillis: Long): String =
-                android.text.format.DateFormat.getTimeFormat(app).format(java.util.Date(epochMillis))
-        }
         // Cheat codes checked by mGBA's own parser.
         com.pokedaisy.app.cheats.CheatParser.current = com.pokedaisy.app.cheats.MgbaCheatParser
         // COMPANION > MAP OPENS ON / the AREA map's zoom and items, kept across launches.

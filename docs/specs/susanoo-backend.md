@@ -327,16 +327,16 @@ The save feature of a Susanoo game is the game's own saves, kept on the host (`S
 ## SAVE STATE / LOAD STATE (the guest's snapshot)
 
 A Susanoo game can snapshot the running frame and come back to it (`SusanooStates`, `pk_susanoo_state_file.c`; the core's
-side is its own, `docs/libretro.md`'s "Save states"). Both are QUICK MENU tiles (SAVE STATE / LOAD STATE) and work on the GL
-thread between two frames, the only place the core's serializer may run:
+side is its own, `docs/libretro.md`'s "Save states"). Both the second-screen STATES tab and QUICK MENU run state operations on
+the GL thread between two frames, the only place the core's serializer may run:
 
 - **A state is a pair plus a commit point**, in `pc/susanoo/states/s-<key>/`: `slot<N>.<gen>.state` (the core's opaque,
   compressed blob), `slot<N>.<gen>.txt` (the sidecar: the saves' fingerprint, the blob's SHA-256, the slot and the
   generation) and `slot<N>.cur` (`<gen>`), the only file renamed into place, so a crash leaves the previous complete pair as
   the current one and a blob edited after the fact fails its sidecar's hash. `<key>` is the game's identity, the same one its
   save folder has, so two games never share states and a retitled game keeps them.
-- **One slot** (0; the companion's numbering is 0..9 and the QUICK MENU asks for the first), and the saves guard the load: the
-  sidecar records the game saves' fingerprint at the moment of the save, and LOAD only restores a state whose fingerprint is
+- **Ten slots** (0–9) in the second-screen STATES tab. QUICK MENU still targets slot 0. Susanoo does not offer undo or
+  thumbnails here. The saves guard the load: the sidecar records the game saves' fingerprint at the moment of the save, and LOAD only restores a state whose fingerprint is
   the saves the game has now. A state never brings older progress back over newer saves; the message says so ("NO STATE THAT
   MATCHES THESE SAVES").
 - **Any length is accepted**, not the core's current `retro_serialize_size`: a compressed blob is a different size every
@@ -531,7 +531,7 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | FLIGHT (TAKE OFF) | no, by design | PokeDaisy's own free-flight overlay over a GBA game: it has no Essentials equivalent (the games fly through their own map) |
 | WILD (QUICK MENU) | no, by design | PokeDaisy's WILD ENCOUNTERS is a GBA/DS encounter-rate toggle written into game memory; there is no safe, version-independent Essentials call for it (the mkxp-z PC host doesn't offer it either) |
 | SOFT RESET | no, by design | a GBA/DS engine reset; the core has none (RESTART GAME covers restarting a PC game) |
-| Emulator save states (SAVE / LOAD STATE) | yes: the QUICK MENU's SAVE STATE / LOAD STATE, one slot (0) | the WASM guest's own snapshot (`SusanooStates`, `pk_susanoo_state_file.c`; the core's serializer and `susanoo_libretro_state_load_limit`): a pair per generation under `pc/susanoo/states/s-<key>/`, published by one rename, and a load only over the saves the state was taken with |
+| Emulator save states (SAVE / LOAD STATE) | yes: second-screen STATES (0–9) and QUICK MENU SAVE STATE / LOAD STATE (slot 0) | the WASM guest's own snapshot (`SusanooStates`, `pk_susanoo_state_file.c`; the core's serializer and `susanoo_libretro_state_load_limit`): a pair per generation under `pc/susanoo/states/s-<key>/`, published by one rename, and a load only over the saves the state was taken with |
 | SAVES: the game's save files and backups, restore and restart | yes: a list in the game's SETTINGS (HOME, running game) and the library's PC game menu | the game's own save folder (`pc/susanoo/saves/s-<key>/`) and its backups; see "SAVES" |
 | SAVE NOW (the game saves through its own routine) | yes, where the core exports the game requests; hidden otherwise | the core's `susanoo_companion_request` / `_request_result`, and the preload's taker (see "SAVE NOW") |
 | Resume on pause | no | never taken on the host's own initiative; the mkxp-z backend's resume stays its own |
