@@ -14,6 +14,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.FrameLayout
+import kotlin.math.roundToInt
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
@@ -114,8 +115,36 @@ class SusanooGameActivity : ComponentActivity() {
     private var touchStyle by mutableStateOf(com.pokedaisy.app.companion.TouchControlsStyle())
     /** The on-screen controls are up ([Touch]). */
     private var shownTouch by mutableStateOf(false)
-    /** FAST FORWARD is on (the host runs more frames; the sound is dropped meanwhile). */
+    /** FAST FORWARD is on (the host runs at [ffSpeed]; the sound is dropped meanwhile). */
     @Volatile private var fastForwardOn = false
+
+    /** FF SPEED as a percentage of the game's rate (0 = unlimited), SETTINGS > FF SPEED. */
+    @Volatile private var ffSpeed = 300
+
+    /** The game's own speed-up stages (Marin's plugin: 3 for Infinite Fusion), 0 when it has none. */
+    @Volatile private var speedupStages = 0
+
+    /**
+     * FAST FORWARD: on a game with its own speed-up stages (its snapshot says so) the *game* runs faster and the host keeps
+     * pacing at the game's rate; the game then draws 40 frames a second and runs three game frames per drawn one, so the
+     * picture stays smooth while the world moves three times as fast. Otherwise the host paces itself: it runs several
+     * steps per refresh (the previous behaviour).
+     */
+    private fun applyFastForward() {
+        val stage = when {
+            !fastForwardOn -> 1
+            ffSpeed == 0 -> speedupStages.coerceAtLeast(2)
+            else -> (ffSpeed / 100).coerceIn(1, maxOf(speedupStages, 1))
+        }
+        if (speedupStages > 1) {
+            SusanooCore.fastForward(100) // the game's own pacing: the host does not multiply on top
+            requestField(QuickAction.FF, SusanooFieldRequests.REQUEST_SPEEDUP, stage) { ok ->
+                if (!ok && fastForwardOn) SusanooCore.fastForward(ffSpeed) // no stages after all: the host paces
+            }
+        } else {
+            SusanooCore.fastForward(if (fastForwardOn) ffSpeed else 100)
+        }
+    }
     /** ZOOM's level (R3 steps it, as PC games do); the picture zooms on the field only ([applyZoom]). */
     private var zoomLevel = 0
     /** A restart was asked (RESTART GAME, or a restore from SAVES): the game closes, and [SusanooRelaunchActivity] starts it again. */
@@ -323,6 +352,8 @@ class SusanooGameActivity : ComponentActivity() {
                 runOnUiThread {
                     if (ok) {
                         notice = null
+                        ffSpeed = Prefs(this@SusanooGameActivity).ffMaxSpeed.let { if (it <= 0f) 0 else (it * 100).roundToInt().coerceAtLeast(100) }
+                        applyFastForward()
                         startAudio(SusanooCore.sampleRate())
                         if (gap == null) startCompanionFeed() else companionGapNotice(gap)
                     } else notice = tr("THE GAME DIDN'T START")
@@ -404,6 +435,12 @@ class SusanooGameActivity : ComponentActivity() {
                                     applyZoom()
                                 }
                                 if (hudWild != wild) hudWild = wild
+                                val stages = c.speedupStages
+                                if (stages != speedupStages) {
+                                    speedupStages = stages
+                                    // The game's own stages arrived (or went): FF's way of running follows it.
+                                    if (started) applyFastForward()
+                                }
                             }
                         }
                     }
@@ -467,21 +504,30 @@ class SusanooGameActivity : ComponentActivity() {
      * A game request (SAVE NOW, HEAL, PC): sent and polled off the UI thread, then the answer told. [action] names the tile for
      * the notice's wording ([SusanooFieldRequests.notice]); SAVE NOW's wording is its own ([SusanooSaveNow]).
      */
-    private fun requestField(action: QuickAction, code: Int, arg: Int = SusanooFieldRequests.arg(action)) {
+    private fun requestField(
+        action: QuickAction,
+        code: Int,
+        arg: Int = SusanooFieldRequests.arg(action),
+        done: ((Boolean) -> Unit)? = null,
+    ) {
         if (!started || !requestsAvailable) return
         thread(name = "susanoo-request-$code") {
             val outcome = runRequest(code, arg)
-            Log.i(TAG, "request ${SusanooFieldRequests.name(code)}: ${SusanooSaveNow.label(outcome)}")
+            Log.i(TAG, "request ${SusanooFieldRequests.name(code)} arg=$arg: ${SusanooSaveNow.label(outcome)} (raw ${lastAnswerCode})")
             // A game that can't do this from here isn't offered it again this session (the mkxp-z host's absent tiles).
             if (outcome == SusanooSaveNow.Outcome.UNSUPPORTED && code != SusanooRequestCodes.SAVE) {
                 refusedActions = refusedActions + action
             }
             runOnUiThread {
+                done?.invoke(outcome == SusanooSaveNow.Outcome.OK)
                 if (code == SusanooRequestCodes.SAVE) say(saveNowText(outcome))
                 else SusanooFieldRequests.notice(action, outcome)?.let { say(fieldText(it)) }
             }
         }
     }
+
+    /** The last answer's raw code, for the log line (0 when answered OK). */
+    @Volatile private var lastAnswerCode = Int.MIN_VALUE
 
     /** Sends one request and polls its answer to an outcome (blocking: called off the UI thread). */
     private fun runRequest(code: Int, arg: Int = 0): SusanooSaveNow.Outcome {
@@ -492,6 +538,7 @@ class SusanooGameActivity : ComponentActivity() {
             var result: SusanooSaveNow.Outcome? = null
             while (result == null) {
                 val r = SusanooCore.companionRequestResult(id)
+                if (r != null && r.size > 1) lastAnswerCode = r[1].toInt()
                 val step = SusanooSaveNow.step(
                     r?.get(0)?.toInt() ?: SusanooRequestCodes.UNKNOWN_ID,
                     r?.get(1)?.toInt() ?: 0,
@@ -597,6 +644,12 @@ class SusanooGameActivity : ComponentActivity() {
         if (battleButtonsOn != p.battleButtons) battleButtonsOn = p.battleButtons
         if (battleHints != (p.showHints && p.battleInfo)) battleHints = p.showHints && p.battleInfo
         BattleStyle.of(p.battleStyle).let { if (it != battleStyle) battleStyle = it }
+        // FF SPEED: the game's rate times this, as SETTINGS > FF SPEED has it now (0 = unlimited).
+        val speed = if (p.ffMaxSpeed <= 0f) 0 else (p.ffMaxSpeed * 100).roundToInt().coerceAtLeast(100)
+        if (speed != ffSpeed) {
+            ffSpeed = speed
+            if (started && fastForwardOn) applyFastForward()
+        }
         quickMenu.ring = p.quickMenuStyle == com.pokedaisy.app.companion.QuickMenuStyle.RING
         quickMenu.labels = p.quickMenuLabels
         p.quickMenuActions.let { if (it != quickShown) quickShown = it }
@@ -615,7 +668,7 @@ class SusanooGameActivity : ComponentActivity() {
             QuickAction.COMPANION -> openWindow()
             QuickAction.FF -> {
                 fastForwardOn = !fastForwardOn
-                if (started) SusanooCore.fastForward(fastForwardOn)
+                if (started) applyFastForward()
                 say(if (fastForwardOn) tr("FAST FORWARD ON") else tr("FAST FORWARD OFF"))
             }
             QuickAction.SAVE_STATE -> stateSlots.requestSave(stateSlots.currentIndex)
@@ -1070,6 +1123,8 @@ object SusanooCapabilities {
         SharedSetting.THEME, SharedSetting.DARK_MODE, SharedSetting.TAB_BAR, SharedSetting.HUD,
         SharedSetting.TOUCH_CONTROLS, SharedSetting.BATTLE_HINTS, SharedSetting.BATTLE_STYLE, SharedSetting.BATTLE_BUTTONS,
         SharedSetting.CLICK_SOUND,
+        // FF and FF SPEED: the host's pacing, at the game's rate times the chosen speed.
+        SharedSetting.FF, SharedSetting.FF_SPEED,
         SharedSetting.LANGUAGE, SharedSetting.HELP,
     )
 

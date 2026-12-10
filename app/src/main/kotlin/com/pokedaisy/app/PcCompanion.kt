@@ -70,6 +70,9 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
 
     /** The map's wild Pokémon as the HUD's WILD lists them ([PcGuide]'s headings, the game's names and icons); null = the
      * game sends none (no encounter tables: no WILD button). */
+    /** The game's own FAST FORWARD stages (Marin's plugin), from the snapshot; 0 when it has none. */
+    @Volatile var speedupStages: Int = 0
+
     @Volatile var hudWild: List<com.pokedaisy.app.companion.ui.HudWild>? = null
         private set
 
@@ -101,6 +104,10 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
                 lastTypes = raw
                 PcGameTypes.set((0 until t.length()).mapNotNull { i -> t.optJSONObject(i)?.let(::type) })
             }
+        }
+        speedupStages = o.optJSONObject("speedup")?.optInt("stages")?.takeIf { it > 1 } ?: 0
+        o.optString("speedupError").takeIf { it.isNotEmpty() && it != "null" }?.let {
+            android.util.Log.w("pokedaisy/susanoo", "speedup: $it")
         }
         val trainer = o.optJSONObject("trainer")
         val party = o.optJSONArray("party")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { mon(it, i) } } }

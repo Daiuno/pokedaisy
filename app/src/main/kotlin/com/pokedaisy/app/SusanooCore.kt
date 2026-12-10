@@ -67,8 +67,8 @@ object SusanooCore {
      */
     @JvmStatic external fun companionRead(afterSeq: Long, buf: ByteArray): LongArray?
 
-    /** FAST FORWARD on or off: the host runs more frames a refresh (any thread). The sound is the caller's to drop. */
-    @JvmStatic external fun fastForward(on: Boolean)
+    /** Requested speed in percent (100 = normal, 0 = unlimited). The caller handles audio. */
+    @JvmStatic external fun fastForward(percent: Int)
 
     /** TURBO's buttons: pulsed by the host two game frames on, two off (the GBA engine's cadence). Any thread. */
     @JvmStatic external fun inputTurbo(mask: Int)

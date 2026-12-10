@@ -324,6 +324,26 @@ The save feature of a Susanoo game is the game's own saves, kept on the host (`S
   engine's own). Those are never listed, never backed up, never restored over and never removed (`SusanooGameSaves.isGameSave`).
   The engine's other files (settings, the path cache, save identities) are in the separate data directory, not here.
 
+## FAST FORWARD
+
+The QUICK MENU's FF tile is a toggle at the speed SETTINGS > FF SPEED names (1.5× to 10×, or unlimited). On a game whose own
+scripts have a speed-up with stages — Infinite Fusion's "Better Fast-forward Mode" (`SPEEDUP_STAGES = [1, 2, 3]`) — the host
+takes that path: request `REQUEST_SPEEDUP` (10) with the stage as its argument, the preload sets the plugin's `$GameSpeed` and
+its TOGGLE mode (`$PokemonSystem.speedup`, the player's own value comes back when FF stops; `$GameSpeed` is not saved). The
+game then runs three game frames per drawn frame, so the picture keeps the game's 40 frames a second (no stutter) while the
+world — movement, events, battle phases, the game's own clock — moves three times as fast: a step of the core takes three
+times as long (about 20 ms against 12.9 ms on an AYN Thor) and covers three game frames, while the picture stays at the game's
+40 frames a second. Measured on the Thor in Vermillion City: FF at stage 3, `request REQUEST 10 arg=3: OK`, and the same
+two-second hold of RIGHT covered about three times the ground of the 1× run.
+
+A game without such stages keeps the earlier behaviour: the host paces itself, running four frames per refresh (or the
+unlimited count), and the panel shows about one picture per batch. The two never multiply: when the game's stages take the
+request the host stays at 100%.
+
+Why the game's path and not only host pacing: skipping the presentation *inside* the game avoids the per-frame scene cost of
+a drawn frame, which is what made a host-only 3× impossible (a step costs ~13 ms on the Thor, and 3 steps a frame would need
+39 ms).
+
 ## SAVE STATE / LOAD STATE (the guest's snapshot)
 
 A Susanoo game can snapshot the running frame and come back to it (`SusanooStates`, `pk_susanoo_state_file.c`; the core's
@@ -452,7 +472,8 @@ already carry them); the legacy mailbox stays byte-identical (checked).
 
 `RetroPadKeys.bitFor` maps keys and controller buttons to RetroPad bits (the numbers are PcCore's = libretro's). The
 on-screen controls send the same bits. The QUICK MENU (L3: the tiles the game's requests answer), ZOOM (R3, on the field),
-FAST FORWARD, TURBO A and the COMPANION window are part of this backend; PC GAME BUTTONS is not, by design: the RetroPad goes to
+FAST FORWARD runs the game's own speed-up when it has one (see "FAST FORWARD" below); TURBO A and the COMPANION window are part
+of this backend; PC GAME BUTTONS is not, by design: the RetroPad goes to
 the core as it is and the core maps it to RGSS itself.
 
 ## The companion channel (PokeDaisy side)
@@ -535,7 +556,7 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | SAVES: the game's save files and backups, restore and restart | yes: a list in the game's SETTINGS (HOME, running game) and the library's PC game menu | the game's own save folder (`pc/susanoo/saves/s-<key>/`) and its backups; see "SAVES" |
 | SAVE NOW (the game saves through its own routine) | yes, where the core exports the game requests; hidden otherwise | the core's `susanoo_companion_request` / `_request_result`, and the preload's taker (see "SAVE NOW") |
 | Resume on pause | no | never taken on the host's own initiative; the mkxp-z backend's resume stays its own |
-| FF (speed-up) | yes: host-side, a QUICK MENU toggle | the host runs four frames a refresh; the sound is dropped meanwhile |
+| FF (speed-up) | yes: a QUICK MENU toggle at SETTINGS > FF SPEED | a game with its own speed-up stages (Infinite Fusion's Marin plugin: `SPEEDUP_STAGES`) runs them through `REQUEST_SPEEDUP`, so its world moves 3× while it still draws 40 frames a second; a game without them has the host run several frames a refresh (four per refresh unlimited). The sound is dropped meanwhile |
 | ZOOM | yes: host-side, R3, on the field only | the zoom from `pk_pc_fit.h`, the companion's `onField` decides the field; every change is logged with the flags that decided it |
 | EXPAND (the wide picture) | no | a preload's job in the mkxp-z host; not in the core |
 | RESTART GAME | yes: a new process | `SusanooRelaunchActivity`, once the old process is gone |

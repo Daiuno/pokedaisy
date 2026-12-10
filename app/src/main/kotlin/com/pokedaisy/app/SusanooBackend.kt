@@ -74,17 +74,28 @@ object SusanooBackend {
     /** The app's own copy for [abi], in [dir] (internal: `filesDir/pc/susanoo`). */
     fun copyFile(dir: File, abi: String): File = File(File(dir, abi), CORE_NAME)
 
+    /**
+     * The copy for exactly the APK entry with CRC [crc]: the file's name carries it. Two builds can produce a core of the
+     * same size, so the name — not the size — decides which one a stale copy is, and a new build extracts beside it.
+     */
+    fun copyForEntry(dir: File, abi: String, crc: Long): File =
+        File(File(dir, abi), "${CORE_NAME.substringBeforeLast(".so")}-${java.lang.Long.toHexString(crc)}.so")
+
     /** The size of [entry] in [apk] (its uncompressed size), or null when it isn't there or the APK can't be read. */
-    fun entrySize(apk: String, entry: String): Long? = runCatching {
-        ZipFile(apk).use { zip -> zip.getEntry(entry)?.size }
+    fun entrySize(apk: String, entry: String): Long? = entryFact(apk, entry)?.first
+
+    /** A zip entry's [size] and CRC-32 from the APK's central directory: two builds of a core can have the same size. */
+    fun entryFact(apk: String, entry: String): Pair<Long, Long>? = runCatching {
+        ZipFile(apk).use { zip -> zip.getEntry(entry)?.let { e -> e.size to e.crc } }
     }.getOrNull()
+
 
     /**
      * Copies [entry] from [apk] to [dst] in one step (a temporary file beside it, then a rename), checking the copied size
      * against [expected]. False (and nothing left behind) when the APK, the entry or the folder can't be used, or the size
      * doesn't match.
      */
-    fun extract(apk: String, entry: String, dst: File, expected: Long?): Boolean {
+    fun extract(apk: String, entry: String, dst: File, expected: Pair<Long, Long>?): Boolean {
         val tmp = File(dst.parentFile, "${dst.name}.tmp")
         return try {
             dst.parentFile?.mkdirs()
@@ -92,7 +103,7 @@ object SusanooBackend {
             ZipFile(apk).use { zip ->
                 val e = zip.getEntry(entry) ?: return false
                 zip.getInputStream(e).use { input -> tmp.outputStream().use { out -> input.copyTo(out) } }
-                if (expected != null && tmp.length() != expected) return false
+                if (expected != null && tmp.length() != expected.first) return false
             }
             check(tmp.renameTo(dst)) { "rename failed" }
             true
@@ -107,8 +118,8 @@ object SusanooBackend {
 
     /**
      * Where the core is, from the install's facts: [dir] is the app's own folder (internal), [abi] the process's ABI, [apks]
-     * the base APK then its splits. A copy whose size matches the APK's entry is kept (idempotent: a game started again
-     * doesn't copy it again); a missing or size-changed copy is extracted through [extract]; when that fails, the library
+     * the base APK then its splits. A copy stamped with the APK entry's size and CRC is kept (idempotent: a game started
+     * again doesn't copy it again, and a core from another build of the same size is not mistaken for this one); a missing or size-changed copy is extracted through [extract]; when that fails, the library
      * inside the APK is named; when no APK has the entry, the core is missing. Pure enough to test with plain folders.
      */
     fun locate(dir: File, abi: String, apks: List<String>): CoreLocation {
@@ -116,13 +127,27 @@ object SusanooBackend {
         val entry = zipEntry(abi)
         // The base APK first, then the splits that carry this ABI (a config split by ABI is where the library may live).
         val found = apks.filter { it.isNotBlank() }
-            .mapNotNull { apk -> entrySize(apk, entry)?.let { apk to it } }
+            .mapNotNull { apk -> entryFact(apk, entry)?.let { apk to it } }
             .firstOrNull()
             ?: return CoreLocation.Missing // no APK carries it: this build has no core (a stale copy is not used)
-        val dst = copyFile(dir, abi)
-        if (dst.isFile && dst.length() == found.second) return CoreLocation.Copy(dst.path)
-        if (extract(found.first, entry, dst, found.second)) return CoreLocation.Copy(dst.path)
+        val dst = copyForEntry(dir, abi, found.second.second)
+        if (dst.isFile && dst.length() == found.second.first) {
+            // Only a download/disk fault can damage a copy named after the entry's CRC; its size is the cheap check.
+            removeOtherCopies(dir, abi, keep = dst.name)
+            return CoreLocation.Copy(dst.path)
+        }
+        if (extract(found.first, entry, dst, found.second)) {
+            removeOtherCopies(dir, abi, keep = dst.name)
+            return CoreLocation.Copy(dst.path)
+        }
         return CoreLocation.InApk(inApkPath(found.first, abi))
+    }
+
+    /** Deletes the copies of other builds, once [keep] is there: one core, the current one. */
+    fun removeOtherCopies(dir: File, abi: String, keep: String) {
+        File(dir, abi).listFiles().orEmpty()
+            .filter { it.name.startsWith("libsusanoo_libretro") && it.name != keep }
+            .forEach { it.delete() }
     }
 
     /** The folder the app's own copy lives in: internal storage. */

@@ -319,18 +319,26 @@ int main(int argc, char **argv) {
     } else if (!strcmp(scenario, "pace_and_zoom")) {
         // Pure maths, no core: the pacing (the clock's, FAST FORWARD's) and the zoom crop the picture takes.
         double next = 0;
-        CHECK(susanoo_frames_due(1.0, &next, 60.0, 0) == 1);      // the first refresh: the frame due now
-        CHECK(susanoo_frames_due(1.0, &next, 60.0, 0) == 0);      // nothing else due in the same instant
-        CHECK(susanoo_frames_due(1.02, &next, 60.0, 0) == 1);     // one frame came due in 20 ms
+        CHECK(susanoo_frames_due(1.0, &next, 60.0, 1.0) == 1);      // the first refresh: the frame due now
+        CHECK(susanoo_frames_due(1.0, &next, 60.0, 1.0) == 0);      // nothing else due in the same instant
+        CHECK(susanoo_frames_due(1.02, &next, 60.0, 1.0) == 1);     // one frame came due in 20 ms
         double ff = 0;
-        CHECK(susanoo_frames_due(5.0, &ff, 60.0, 1) == SUSANOO_FF_FRAMES_PER_REFRESH); // FF: no waiting
-        CHECK(susanoo_frames_due(5.0, &ff, 60.0, 1) == SUSANOO_FF_FRAMES_PER_REFRESH); // the same instant again
+        CHECK(susanoo_frames_due(5.0, &ff, 60.0, 0.0) == SUSANOO_FF_FRAMES_PER_REFRESH); // FF: no waiting
+        CHECK(susanoo_frames_due(5.0, &ff, 60.0, 0.0) == SUSANOO_FF_FRAMES_PER_REFRESH); // the same instant again
         // FF off: the clock restarts at once (no debt from FF), one frame, not a burst
-        CHECK(susanoo_frames_due(5.001, &ff, 60.0, 0) == 1);
+        CHECK(susanoo_frames_due(5.001, &ff, 60.0, 1.0) == 1);
         double clock = 5.0;
-        CHECK(susanoo_frames_due(5.0, &clock, 60.0, 0) == 1);     // the frame due at 5.0
-        CHECK(susanoo_frames_due(5.0, &clock, 60.0, 0) == 0);     // then none until the next
-        CHECK(susanoo_frames_due(20.0, &clock, 60.0, 0) == 1);    // a stall of 15 s: restarts, runs one, no catch-up burst
+        CHECK(susanoo_frames_due(5.0, &clock, 60.0, 1.0) == 1);     // the frame due at 5.0
+        CHECK(susanoo_frames_due(5.0, &clock, 60.0, 1.0) == 0);     // then none until the next
+        CHECK(susanoo_frames_due(20.0, &clock, 60.0, 1.0) == 1);    // a stall of 15 s: restarts, runs one, no catch-up burst
+        double x3 = 0;
+        int perSecond = 0;
+        for (int i = 0; i < 60; i++) perSecond += susanoo_frames_due(9.0 + i / 60.0, &x3, 60.0, 3.0);
+        CHECK(perSecond >= 178 && perSecond <= 182);                 // 3x: three game frames a refresh, steady state 180
+        double half = 0;
+        int perHalf = 0;
+        for (int i = 0; i < 60; i++) perHalf += susanoo_frames_due(9.0 + i / 60.0, &half, 60.0, 1.5);
+        CHECK(perHalf >= 89 && perHalf <= 91);                       // and 1.5x one and a half
         // zoom: the scale steps past the fit to the next whole number, each level, clamped to the picture
         CHECK(pk_pc_zoom_scale(2.81, 0) == 2.81);
         CHECK(pk_pc_zoom_scale(2.81, 1) == 3.0);

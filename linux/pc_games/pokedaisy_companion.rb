@@ -377,6 +377,10 @@ module PokeDaisyCompanion
   # The core answers -4 (expired) itself. PC is a blocking scene: it is answered 0 before it opens, so the host isn't left pending.
   # Only the channel's; the mailbox path never reaches this.
   REQUEST_SAVE = 1
+  # FAST FORWARD on a game with its own speed-up stages (Infinite Fusion's Marin plugin): the argument is the stage the
+  # FF SPEED setting asks for, 1..3. Answered OK when the game took it, NOT_NOW when it has no such speed-up, FAILED when
+  # the game could not (no $PokemonSystem yet: its own update reads it before it exists).
+  REQUEST_SPEEDUP = 10
   REQUEST_HEAL = 2
   REQUEST_PC = 3
   REQUEST_FLY = 4
@@ -416,15 +420,16 @@ module PokeDaisyCompanion
       ::SusanooCompanionChannel.answer_request(id, code)
       plan[1].call if code == ANSWER_OK # after the answer: the host has its 0 before the game's own screen or message
     else
-      ::SusanooCompanionChannel.answer_request(id, request_code(request))
+      ::SusanooCompanionChannel.answer_request(id, request_code(request, arg))
     end
   rescue Exception
     nil
   end
 
-  def self.request_code(request)
+  def self.request_code(request, arg = 0)
     case request
     when REQUEST_SAVE then field_gate { save_now_code }
+    when REQUEST_SPEEDUP then speedup_code(arg)
     when REQUEST_HEAL then field_gate { heal_code }
     else ANSWER_UNSUPPORTED
     end
@@ -438,6 +443,39 @@ module PokeDaisyCompanion
     yield
   rescue Exception
     ANSWER_FAILED
+  end
+
+  # The game's own FAST FORWARD (Marin's "Better Fast-forward Mode", SPEEDUP_STAGES): stage 1 keeps its normal pace, a
+  # higher stage runs that many game frames per drawn frame. `$GameSpeed` is the plugin's index and is not saved; the
+  # plugin only reads it in its TOGGLE mode, so that mode is set for as long as FF runs and the player's own choice comes
+  # back when FF stops. The plugin's header documents writing `$GameSpeed` itself.
+  def self.speedup_code(stage)
+    return fail_speedup("no SPEEDUP_STAGES") unless defined?(::SPEEDUP_STAGES)
+    return fail_speedup("no $PokemonSystem") unless defined?($PokemonSystem) && $PokemonSystem
+    stages = ::SPEEDUP_STAGES
+    return fail_speedup("stages #{stages.inspect}") unless stages.is_a?(Array) && stages.size > 1
+    index = [[stage.to_i, 1].max, stages.size].min - 1
+    unless $PokemonSystem.respond_to?(:speedup) && $PokemonSystem.respond_to?(:speedup=)
+      return fail_speedup("no speedup accessor: #{$PokemonSystem.class}")
+    end
+    @speedup_saved ||= $PokemonSystem.speedup
+    if index.zero?
+      $PokemonSystem.speedup = @speedup_saved
+      $GameSpeed = 0
+      @speedup_saved = nil
+    else
+      $PokemonSystem.speedup = 1 # TOGGLE: the plugin reads $GameSpeed then
+      $GameSpeed = index
+    end
+    @speedup_error = nil
+    ANSWER_OK
+  rescue Exception => e
+    fail_speedup("#{e.class}: #{e.message}")
+  end
+
+  def self.fail_speedup(why)
+    @speedup_error = why
+    ANSWER_UNSUPPORTED
   end
 
   # HEAL: the party healed. Essentials v20 and up: $player.heal_party; older: $Trainer.heal_party, else pbHealAll.
@@ -950,6 +988,11 @@ module PokeDaisyCompanion
   def self.snapshot(with_syms = false)
     @with_syms = with_syms
     out = { "v" => VERSION, "frame" => (Graphics.frame_count rescue 0), "typeTable" => type_table }
+    # The game's own FAST FORWARD stages (Marin's plugin), when it has them: the host drives them instead of pacing itself.
+    if defined?(::SPEEDUP_STAGES) && ::SPEEDUP_STAGES.is_a?(Array) && ::SPEEDUP_STAGES.size > 1
+      out["speedup"] = { "stages" => ::SPEEDUP_STAGES.size, "index" => (defined?($GameSpeed) ? $GameSpeed.to_i : 0) }
+    end
+    out["speedupError"] = @speedup_error if @speedup_error
     t = (defined?($Trainer) && $Trainer) || (defined?($player) && $player)
     if t
       out["trainer"] = {

@@ -58,6 +58,9 @@ object SusanooFieldRequests {
     const val REQUEST_ROD = 8
     const val REQUEST_WILD = 9
 
+    /** FAST FORWARD on a game with its own speed-up stages: the argument is the stage (1..3). */
+    const val REQUEST_SPEEDUP = 10
+
     /** The request code of a field action, or null when there is none (WILD's has no safe use here: it isn't offered). */
     fun code(action: QuickAction): Int? = when (action) {
         QuickAction.HEAL -> REQUEST_HEAL

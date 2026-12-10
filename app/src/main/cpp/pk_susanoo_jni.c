@@ -23,7 +23,8 @@
 
 static atomic_uint padBits;
 /* FAST FORWARD (the pacing) and ZOOM (0 = the whole picture, 1 / 2 = the next whole-number scales; the Kotlin side sends 0 off the field). */
-static atomic_bool fastForward;
+static atomic_int speedPercent = 100; /* 0 is unlimited. */
+static int presentedSpeedPercent;
 static atomic_int zoomLevel;
 
 static GLuint srcFbo, srcTex, upFbo, upTex;
@@ -304,7 +305,12 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_frame(JNIEnv *env, jcl
     (void) cls;
     if (!opened || !susanoo_running()) return -1;
     double t = now();
-    int ran = susanoo_frames_due(t, &nextFrame, fps, atomic_load(&fastForward) ? 1 : 0);
+    int rate = atomic_load(&speedPercent);
+    if (presentedSpeedPercent != rate) {
+        presentedSpeedPercent = rate;
+        nextFrame = t;
+    }
+    int ran = susanoo_frames_due(t, &nextFrame, fps, rate / 100.0);
     bool quit = false;
     for (int i = 0; i < ran && !quit; i++) {
         if (!susanoo_run((uint32_t) atomic_load(&padBits))) quit = true;
@@ -348,10 +354,10 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_sampleRate(JNIEnv *env
 }
 
 /** FAST FORWARD on or off (any thread): the pacing runs more frames a refresh; the sound is the Kotlin side's to drop. */
-JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_fastForward(JNIEnv *env, jclass cls, jboolean on) {
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_fastForward(JNIEnv *env, jclass cls, jint percent) {
     (void) env;
     (void) cls;
-    atomic_store(&fastForward, on == JNI_TRUE);
+    atomic_store(&speedPercent, percent == 0 ? 0 : percent < 100 ? 100 : percent > 1000 ? 1000 : percent);
 }
 
 /** TURBO's buttons (A): pulsed two game frames on, two off, as the GBA engine pulses it. Any thread. */
@@ -392,7 +398,7 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_stop(JNIEnv *env, jcla
     rgbaCap = 0;
     opened = false;
     atomic_store(&padBits, 0);
-    atomic_store(&fastForward, false);
+    atomic_store(&speedPercent, 100);
     atomic_store(&zoomLevel, 0);
     zoomScale = 0;
     lastPic[0] = lastPic[1] = lastPic[2] = lastPic[3] = 0;

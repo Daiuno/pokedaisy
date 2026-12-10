@@ -62,29 +62,39 @@ class SusanooCoreDiscoveryTest {
         val where = SusanooBackend.locate(dir, abi, listOf(apk.path))
         assertTrue(where is CoreLocation.Copy)
         val copy = File((where as CoreLocation.Copy).path)
-        assertEquals(SusanooBackend.copyFile(dir, abi), copy)
+        assertEquals(SusanooBackend.copyForEntry(dir, abi, SusanooBackend.entryFact(apk.path, entry)!!.second), copy)
         assertEquals("core-bytes", copy.readText())
         assertTrue(copy.path.startsWith(tmp.root.path)) // not the (empty) nativeLibraryDir, not external storage
-        assertFalse(File(dir, "$abi/${SusanooBackend.CORE_NAME}.tmp").exists())
+        assertFalse(File(dir, "$abi/${copy.name}.tmp").exists())
     }
 
-    @Test fun aCopyThatMatchesTheEntryIsKeptNotRewritten() {
+    @Test fun aCopyOfThisEntryIsKeptNotRewritten() {
         val apk = apkWithCore()
-        SusanooBackend.locate(dir, abi, listOf(apk.path))
-        val copy = SusanooBackend.copyFile(dir, abi)
-        assertFalse(copy.readText() == "other-copy") // still the extracted bytes
-        copy.writeText("other-copy") // ten bytes too, as the entry: nothing to re-extract
-        val where = SusanooBackend.locate(dir, abi, listOf(apk.path))
-        assertEquals("other-copy", File((where as CoreLocation.Copy).path).readText())
+        val first = SusanooBackend.locate(dir, abi, listOf(apk.path)) as CoreLocation.Copy
+        val stamp = File(first.path).lastModified()
+        val again = SusanooBackend.locate(dir, abi, listOf(apk.path)) as CoreLocation.Copy
+        assertEquals(first.path, again.path)
+        assertEquals(stamp, File(again.path).lastModified()) // found its own copy: nothing rewritten
+    }
+
+    /** Two builds can produce a core of exactly the same size: the name carries the entry's CRC, so both are kept apart. */
+    @Test fun anotherBuildsCoreOfTheSameSizeIsNotMistakenForThisOne() {
+        val old = apk("base-old.apk", mapOf(entry to "core-bytes"))
+        val fresh = apkWithCore(content = "core-BYTES") // same ten bytes, another entry
+        SusanooBackend.locate(dir, abi, listOf(old.path))
+        val where = SusanooBackend.locate(dir, abi, listOf(fresh.path)) as CoreLocation.Copy
+        assertEquals("core-BYTES", File(where.path).readText())
+        assertEquals(1, File(dir, abi).listFiles().orEmpty().count { it.name.startsWith("libsusanoo_libretro") })
     }
 
     @Test fun aCopyOfAnotherSizeIsReplaced() {
         val apk = apkWithCore()
         SusanooBackend.locate(dir, abi, listOf(apk.path))
-        SusanooBackend.copyFile(dir, abi).writeText("short")
+        val stale = SusanooBackend.locate(dir, abi, listOf(apk.path)) as CoreLocation.Copy
+        File(stale.path).writeText("short")
         val where = SusanooBackend.locate(dir, abi, listOf(apk.path))
         assertTrue(where is CoreLocation.Copy)
-        assertEquals("core-bytes", SusanooBackend.copyFile(dir, abi).readText())
+        assertEquals("core-bytes", File((where as CoreLocation.Copy).path).readText())
     }
 
     @Test fun theSplitThatCarriesTheAbiIsUsed() {
@@ -92,14 +102,14 @@ class SusanooCoreDiscoveryTest {
         val split = apkWithCore("split_config.x86_64.apk")
         val where = SusanooBackend.locate(dir, abi, listOf(base.path, split.path))
         assertTrue(where is CoreLocation.Copy)
-        assertEquals("core-bytes", SusanooBackend.copyFile(dir, abi).readText())
+        assertEquals("core-bytes", File((where as CoreLocation.Copy).path).readText())
     }
 
     @Test fun theBaseApkIsPreferredToASplit() {
         val base = apkWithCore(content = "from-base1")
         val split = apkWithCore("split.apk", content = "from-split")
-        SusanooBackend.locate(dir, abi, listOf(base.path, split.path))
-        assertEquals("from-base1", SusanooBackend.copyFile(dir, abi).readText())
+        val where = SusanooBackend.locate(dir, abi, listOf(base.path, split.path))
+        assertEquals("from-base1", File((where as CoreLocation.Copy).path).readText())
     }
 
     @Test fun noApkCarryingItIsMissingEvenWithAnOldCopyLeft() {
