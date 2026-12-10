@@ -10,6 +10,7 @@ import com.pokedaisy.app.badge
 import kotlin.time.Clock
 import com.pokedaisy.app.companion.SkinSystem
 import com.pokedaisy.app.companion.DsCore
+import com.pokedaisy.app.companion.N3dsCore
 import com.pokedaisy.app.companion.NewFeatures
 import com.pokedaisy.app.companion.Nuzlocke
 import com.pokedaisy.app.companion.zoomLabel
@@ -1348,6 +1349,19 @@ private fun homeRows(
             ) {
                 val labels = n3dsResolutionLabels()
                 select(Selector(tk("3DS RESOLUTION"), labels, dsResolutionLabel(scale)) { l -> s.setN3dsResolution(labels.indexOf(l) + 1); changed() })
+            }
+        },
+        // A 3DS game: which build of Azahar runs it (AZAHAR RF, for Adreno GPUs, only where it can run); taken at the
+        // game's next start.
+        s.n3dsCore?.let { core ->
+            val pending = core.runs() != s.n3dsCoreRunning
+            SettingRow(
+                tk("3DS CORE"), core.label, setting = SharedSetting.N3DS_CORE, labelBadge = NewFeatures.badge(NewFeatures.N3DS_CORE_RF),
+                subtitle = if (pending) "Takes effect when the game restarts" else "AZAHAR RF is made for Adreno GPUs",
+            ) {
+                select(Selector(tk("3DS CORE"), N3dsCore.offered().map { it.label }, core.label) { l ->
+                    s.setN3dsCore(N3dsCore.offered().first { it.label == l }); changed()
+                })
             }
         },
         // A DS game: its CPU at twice the DS's clock, so the game's own slow frames go (HeartGold walking). melonDS only.

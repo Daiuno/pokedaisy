@@ -238,6 +238,7 @@ class LibraryActivity : ComponentActivity() {
     private fun packText(pack: NativePacks.Pack): String {
         val size = com.pokedaisy.app.companion.ui.RomPatchFlow.sizeText(pack.gzipSize)
         return if (pack.id == NativePacks.N3DS) tr("3DS games need one more part of the app, a {0} download. It's downloaded once for this version of the app and kept.", size)
+        else if (pack.id == NativePacks.N3DS_RF) tr("3DS CORE is on AZAHAR RF, which needs its own part of the app, a {0} download. It's downloaded once for this version of the app and kept.", size)
         else tr("PC games need their core, a {0} download. It's downloaded once and kept.", size)
     }
 
@@ -1828,7 +1829,10 @@ class LibraryActivity : ComponentActivity() {
                 return
             }
             // A release build downloads the 3DS core on the first 3DS game (NativePacks).
-            com.pokedaisy.app.n3ds.N3dsNative.missingPack(this)?.let { askPack(it, tr("3DS GAMES")) { launch(rom) }; return }
+            // AZAHAR RF (3DS CORE) is a download of its own, asked for the first time a game starts on it.
+            com.pokedaisy.app.n3ds.N3dsNative.missingPack(this)?.let {
+                askPack(it, tr(if (it.id == NativePacks.N3DS_RF) "3DS CORE" else "3DS GAMES")) { launch(rom) }; return
+            }
             launch(rom)
             return
         }

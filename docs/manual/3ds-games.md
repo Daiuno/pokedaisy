@@ -105,6 +105,17 @@ it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4
 `3DS RESOLUTION` (in the settings on either screen) picks how sharp the game is drawn: `ORIGINAL` is the console's own
 picture, and `2x` to `5x` draw it that many times finer. It starts on `3x`, or on `ORIGINAL` on a device with less power. If a game runs slow on your device, lower it.
 
+### Two 3DS cores
+
+`3DS CORE` (in the settings on either screen) picks which emulator plays your 3DS games. `AZAHAR` is the one every
+device uses. `AZAHAR RF` is an experimental version of it made only for phones and handhelds with an Adreno graphics
+chip (the ones with a Snapdragon inside), so the row only shows up on those. Try it if a game runs slow for you on
+`AZAHAR`, and go back if something looks wrong.
+
+The first time a game starts on `AZAHAR RF`, the app asks to download it, the same way it did for your first 3DS game.
+Changing the core while a game runs takes effect when the game restarts. Your saves are the same on both, but a save
+state made on one core doesn't load on the other: the app tells you so when you try.
+
 ## The screens
 
 **With two screens**, the 3DS's top screen fills your top screen and its touch screen your bottom one, with the

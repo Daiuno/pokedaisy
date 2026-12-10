@@ -45,6 +45,8 @@ class N3dsSession(
     private val wantsFieldShots: () -> Boolean = { true },
     /** [fieldHeld] changed (the UI thread). */
     private val onFieldHeld: (Boolean) -> Unit = {},
+    /** The core it runs on (3DS CORE, [N3dsNative.chosen]): bound on the game thread before the boot. */
+    val core: com.pokedaisy.app.companion.N3dsCore = com.pokedaisy.app.companion.N3dsCore.AZAHAR,
 ) {
     val topView = SurfaceView(context)
     /** Over the top screen when it floats in (ONE SCREEN): drawn above the other surfaces. */
@@ -53,8 +55,8 @@ class N3dsSession(
     private val ui = Handler(Looper.getMainLooper())
     private val userDir = N3dsSaves.root(context).absolutePath
     private val appFiles = context.filesDir
-    private var topReady = false
-    private var touchReady = false
+    @Volatile private var topReady = false
+    @Volatile private var touchReady = false
     private var thread: Thread? = null
     @Volatile private var running = false
     @Volatile private var paused = false
@@ -114,6 +116,19 @@ class N3dsSession(
         thread = Thread({
             // The game before this one may still be shutting down ([stop]): Azahar is one per process.
             runCatching { stopping?.join(STOP_WAIT_MS) }
+            // 3DS CORE: this game's core gets the natives (docs/plans/azahar-rf-core.md). The surfaces went to the core
+            // bound before (surfaceChanged on the UI thread): that one lets them go, this one takes them.
+            if (N3dsNative.bound != core) {
+                if (N3dsNative.bound != null) { N3dsNative.setSurface(0, null); N3dsNative.setSurface(1, null) }
+                if (!N3dsNative.use(core)) {
+                    running = false
+                    Log.w(TAG, "${core.label} isn't here")
+                    ui.post { onEnded(CORE_MISSING) }
+                    return@Thread
+                }
+                if (topReady) N3dsNative.setSurface(0, topView.holder.surface)
+                if (touchReady) N3dsNative.setSurface(1, touchView.holder.surface)
+            }
             N3dsNative.init(userDir)
             N3dsNative.setResolution(resolution)
             N3dsNative.setSpeed(speed)
@@ -1061,6 +1076,8 @@ class N3dsSession(
         /** The last game's shutdown, which the next game's thread waits for. */
         @Volatile private var stopping: Thread? = null
         private const val STOP_WAIT_MS = 5000L
+        /** [onEnded]'s status when the game's core couldn't be bound (its library missing or not loading). */
+        const val CORE_MISSING = -1
         /** Free reads (100 ms each) before the HUD's bottom row comes back. */
         private const val FIELD_FREE_READS = 3
         /** The camera's ease: this much of the factor a frame (about a quarter second from 1x to the farthest step). */

@@ -4,6 +4,12 @@
 // Screens: with two surfaces, the main one shows the top screen alone and the second one the touch screen alone (the
 // Thor's two displays, or ONE SCREEN's floating touch window); with one, the main surface shows both in the layout the
 // app asks for. Which it is is decided at boot, from the surfaces there are.
+//
+// Built twice: against Azahar (n3ds/, libpk_n3ds.so) and against Azahar RF (n3dsrf/, libpk_n3ds_rf.so, PK_N3DS_RF). Both
+// can be loaded in one process (3DS CORE switched between games), so neither exports its JNI functions by name: ART binds
+// a native method to the first library that has the symbol, and the second core would never run. Each exports one
+// function, N3dsNative.bindAzahar / bindAzaharRf (the version script, exports.map), which registers every N3dsNative
+// method to its own library; the app calls it before the core's first use and on every switch.
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
@@ -25,7 +31,12 @@
 
 #include "audio_core/sink_details.h"
 #include "common/android_utils.h"
+// Azahar keeps it in its own folder; Azahar RF moved it up a level.
+#if __has_include("common/dynamic_library/dynamic_library.h")
 #include "common/dynamic_library/dynamic_library.h"
+#else
+#include "common/dynamic_library.h"
+#endif
 #include "common/file_util.h"
 #include "common/logging/backend.h"
 #include "common/logging/filter.h"
@@ -356,7 +367,11 @@ JNIEXPORT jstring JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_probe(JNIEnv* e
     u64 programId = 0;
     const Loader::ResultStatus status = loader->ReadProgramId(programId);
     std::string title;
+#ifdef PK_N3DS_RF
+    if (status == Loader::ResultStatus::Success) loader->ReadTitle(title, false); // the cart's own, not an update's
+#else
     if (status == Loader::ResultStatus::Success) loader->ReadTitle(title);
+#endif
     char id[17] = "";
     if (status == Loader::ResultStatus::Success) snprintf(id, sizeof id, "%016llx", (unsigned long long)programId);
     const std::string out = std::to_string(static_cast<int>(status)) + "\t" + id + "\t" + title;
@@ -372,6 +387,12 @@ JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_init(JNIEnv* e
     const std::string dir = fromJava(env, userDir);
     AndroidUtils::InitJNI(env, static_cast<jclass>(env->NewGlobalRef(utils)));
     FileUtil::SetUserPath(); // first: Azahar sets its paths once; on Android they're "/..." under the user folder
+#ifdef PK_N3DS_RF
+    // Azahar RF builds its pipelines its own way: its shader caches stay apart from Azahar's (the saves are shared).
+    const std::string rfShaders = FileUtil::GetUserPath(FileUtil::UserPath::UserDir) + "shaders-rf/";
+    FileUtil::CreateFullPath(rfShaders);
+    FileUtil::UpdateUserPath(FileUtil::UserPath::ShaderDir, rfShaders);
+#endif
     Common::Log::Initialize();
     Common::Log::Start();
     Common::Log::Filter filter;
@@ -745,4 +766,46 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_wri
     pauseCv.notify_all();
     requestDone.wait(lock, [] { return !readJob.pending || stopRun; });
     return readJob.pending ? JNI_FALSE : JNI_TRUE;
+}
+
+// ---- The one exported function: N3dsNative's methods registered to this library ---------------------------------
+
+#ifdef PK_N3DS_RF
+#define PK_N3DS_BIND Java_com_pokedaisy_app_n3ds_N3dsNative_bindAzaharRf
+#else
+#define PK_N3DS_BIND Java_com_pokedaisy_app_n3ds_N3dsNative_bindAzahar
+#endif
+
+#define PK_N3DS_FN(name) reinterpret_cast<void*>(&Java_com_pokedaisy_app_n3ds_N3dsNative_##name)
+
+extern "C" JNIEXPORT jboolean JNICALL PK_N3DS_BIND(JNIEnv* env, jclass cls) {
+    static const JNINativeMethod methods[] = {
+        {"probe", "(Ljava/lang/String;)Ljava/lang/String;", PK_N3DS_FN(probe)},
+        {"init", "(Ljava/lang/String;Ljava/lang/Class;)Z", PK_N3DS_FN(init)},
+        {"setSurface", "(ILandroid/view/Surface;)V", PK_N3DS_FN(setSurface)},
+        {"run", "(Ljava/lang/String;IZ)I", PK_N3DS_FN(run)},
+        {"stop", "()V", PK_N3DS_FN(stop)},
+        {"setPaused", "(Z)V", PK_N3DS_FN(setPaused)},
+        {"setButtons", "(I)V", PK_N3DS_FN(setButtons)},
+        {"setStick", "(FF)V", PK_N3DS_FN(setStick)},
+        {"touch", "(IIII)V", PK_N3DS_FN(touch)},
+        {"saveState", "(Ljava/lang/String;)Z", PK_N3DS_FN(saveState)},
+        {"loadState", "(Ljava/lang/String;)Z", PK_N3DS_FN(loadState)},
+        {"setResolution", "(I)V", PK_N3DS_FN(setResolution)},
+        {"setCustomTextures", "(Z)V", PK_N3DS_FN(setCustomTextures)},
+        {"readMemory", "([I)[B", PK_N3DS_FN(readMemory)},
+        {"setSpeed", "(I)V", PK_N3DS_FN(setSpeed)},
+        {"setVolume", "(I)V", PK_N3DS_FN(setVolume)},
+        {"frames", "()J", PK_N3DS_FN(frames)},
+        {"gameFps", "()D", PK_N3DS_FN(gameFps)},
+        {"screenshot", "(IIZ)[I", PK_N3DS_FN(screenshot)},
+        {"writeMemory", "(I[B)Z", PK_N3DS_FN(writeMemory)},
+        {"modules", "(I)Ljava/lang/String;", PK_N3DS_FN(modules)},
+    };
+    if (env->RegisterNatives(cls, methods, sizeof methods / sizeof methods[0]) != JNI_OK) {
+        env->ExceptionClear();
+        PKLOG("bind: RegisterNatives failed");
+        return JNI_FALSE;
+    }
+    return JNI_TRUE;
 }

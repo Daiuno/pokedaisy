@@ -1064,6 +1064,18 @@ class SettingsActivity : ComponentActivity() {
                     prefs.n3dsResolution = labels.indexOf(it) + 1
                 }
             }.takeIf { FeatureFlags.n3ds() },
+            // 3DS games: which build of Azahar runs them (companion.N3dsCore); AZAHAR RF only on an Adreno GPU, and its
+            // own download the first time a game starts on it.
+            SettingRow(
+                tk("3DS CORE"), prefs.n3dsCore.runs().label, subtitle = "AZAHAR RF is made for Adreno GPUs",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.N3DS_CORE_RF),
+            ) {
+                val cores = com.pokedaisy.app.companion.N3dsCore.offered()
+                selector = Selector(tk("3DS CORE"), cores.map { it.label }, prefs.n3dsCore.runs().label) { l ->
+                    prefs.n3dsCore = cores.first { it.label == l }
+                    revision++
+                }
+            }.takeIf { FeatureFlags.n3ds() && com.pokedaisy.app.companion.N3dsCore.rfRuns },
             // DS games: the emulated CPU at twice the DS's clock, so a game's own slow frames go.
             SettingRow(
                 tk("DS CPU BOOST"), if (!dsBoosts) tk("N/A") else onOff(prefs.dsCpuBoost), enabled = dsBoosts,
