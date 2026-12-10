@@ -405,8 +405,11 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
 
     /** [sb1] (a copy of SaveBlock1 on its way to the file) with the empty slots of every pocket that holds an item as
      * the game writes them (see [writePocket]): mends a save an older editor wrote, so its BERRIES / TM CASE show again.
-     * Only empty slots change; a pocket with nothing in it shows nothing either way and is left as it is. */
+     * Only empty slots change; a pocket with nothing in it shows nothing either way and is left as it is. Retail saves
+     * only: a hack's pocket table may list more slots than its game keeps, and this runs on every write (a PC move, a
+     * trade), so the bytes past a pocket would change with no bag edit. */
     private fun mendEmptySlots(sb1: ByteArray): ByteArray {
+        if (rules.family != RETAIL) return sb1
         val empty = 0 xor key16
         for (l in f.pockets) {
             if ((0 until l.slots).none { u16(sb1, l.off + it * 4) != 0 }) continue

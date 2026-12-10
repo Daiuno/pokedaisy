@@ -16,6 +16,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -46,6 +47,7 @@
 // From video_core/renderer_vulkan/vk_common.h (our Azahar patch), declared here: this target doesn't see Vulkan's headers.
 namespace Vulkan {
 bool DeviceLost() noexcept;
+void SetDeviceLost(const char* where) noexcept;
 void ClearDeviceLost() noexcept;
 } // namespace Vulkan
 
@@ -492,6 +494,9 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
         } catch (const std::exception& e) {
             // A Vulkan call the device-lost checks don't cover throws out of the frame (vk::DeviceLostError): end the
             // game like a lost device rather than taking the app down. Anything else is still a crash.
+            // vk::DeviceLostError's what() ends in its result's name ("...: ErrorDeviceLost"); this target can't name
+            // the type, so the flag may not be set yet when one comes from a call the patch doesn't check.
+            if (!Vulkan::DeviceLost() && std::strstr(e.what(), "ErrorDeviceLost")) Vulkan::SetDeviceLost("run loop");
             if (!Vulkan::DeviceLost()) throw;
             PKLOG("run loop threw after the device was lost: %s", e.what());
             result = RESULT_DEVICE_LOST;

@@ -764,7 +764,7 @@ index 96fe552d4..67c82b2ad 100644
                                               null_surface.ImageView(), null_sampler.Handle());
                  break;
 diff --git a/src/video_core/renderer_vulkan/vk_swapchain.cpp b/src/video_core/renderer_vulkan/vk_swapchain.cpp
-index 14b9a5783..abf972bc3 100644
+index 14b9a5783..762dc6e54 100644
 --- a/src/video_core/renderer_vulkan/vk_swapchain.cpp
 +++ b/src/video_core/renderer_vulkan/vk_swapchain.cpp
 @@ -7,6 +7,7 @@
@@ -784,4 +784,15 @@ index 14b9a5783..abf972bc3 100644
 +        return false;
      default:
          LOG_CRITICAL(Render_Vulkan, "Swapchain acquire returned unknown result {}", result);
+         UNREACHABLE();
+@@ -136,6 +140,10 @@ void Swapchain::Present() {
+     } catch (vk::SurfaceLostKHRError&) {
+         needs_recreation = true;
+         return;
++    } catch (vk::DeviceLostError&) {
++        // The device can go between the present submit and here (on the present thread with async presentation).
++        SetDeviceLost("present");
++        return;
+     } catch (const vk::SystemError& err) {
+         LOG_CRITICAL(Render_Vulkan, "Swapchain presentation failed {}", err.what());
          UNREACHABLE();

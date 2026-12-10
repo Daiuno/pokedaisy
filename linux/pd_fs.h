@@ -37,24 +37,13 @@ static inline int pd_rename(const char *from, const char *to) {
 static inline int pd_mkdir(const char *path) {
   return mkdir(path, 0755);
 }
-/* The Switch's SD card (libnx's fsdev) may refuse to rename onto a file that is already there, so every write after the
- * first (a battery save, a state, host.ini) would fail. The file in place steps aside as <to>.old first and goes only
- * once the new one is in; a failed second step puts it back. Cut off between the two (the console switched off), the
- * save is <to>.old, which pd_rename_recover brings back before the file is next read. */
+/* The Switch's SD card (libnx's fsdev) refuses to rename onto a file that is already there. rename() itself is wrapped
+ * for the whole .nro (switch/rename.c, -Wl,--wrap=rename): the file in place steps aside as <to>.old and goes only once
+ * the new one is in. Stepping aside here too would undo that: when both of the wrapper's renames failed it returns -1
+ * with the only copy back at <to> (or at <to>.old), and a second step aside here removed <to>.old first. Cut off between
+ * the two (the console switched off), the save is <to>.old, which pd_rename_recover brings back before it's next read. */
 static inline int pd_rename(const char *from, const char *to) {
-  if (!rename(from, to))
-    return 0;
-  char old[4200];
-  snprintf(old, sizeof old, "%s.old", to);
-  remove(old);
-  if (rename(to, old))
-    return -1;
-  if (rename(from, to)) {
-    rename(old, to);
-    return -1;
-  }
-  remove(old);
-  return 0;
+  return rename(from, to);
 }
 static inline void pd_rename_recover(const char *path) {
   char old[4200];

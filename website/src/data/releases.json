@@ -3,6 +3,13 @@
   "downloadsOnGitHub": 128079,
   "releases": [
     {
+      "tag": "v1.7.1-beta.3",
+      "name": "v1.7.1-beta.3",
+      "date": "2026-12-10T19:30:00Z",
+      "prerelease": true,
+      "body": "PokeDaisy 1.7.1 beta 3 is the third test build of 1.7.1. It's a beta, so expect a few rough edges. Install the APK over your PokeDaisy: your games, saves and settings stay, and with Settings > APP > BETA UPDATES on the app offers it by itself.\n\nThis beta has the Android APK, the iPhone and iPad IPA, the Windows zip, the Linux and PortMaster zips, the 3DS .3dsx and CIA, and pokedaisy.nro for a Nintendo Switch that runs homebrew.\n\n## Please test\n\n- On a Switch: change a DS game's settings from its companion, close the game and open it again. They should still be there.\n- The library's CAROUSEL, SPOTLIGHT and CARTRIDGES views with a controller: the D-pad moves between the games, B goes up to the tabs, and every cover shows whole.\n- DS games at DS RESOLUTION 2x or more with fast-forward on and EXPAND off.\n- Mystery Dungeon Explorers (Europe) on a phone set to French, German, Italian or Spanish: the game should start in that language.\n- The SAVE EDITOR's bag in Emerald, FireRed or LeafGreen, BERRIES and TM CASE in particular.\n\n## Changes since beta 2\n\n### Fixes\n\n- SWITCH: settings saved in a game stick, so the DS companion no longer says \"Could not save settings\".\n- LIBRARY VIEWS: covers stay in their frames and show whole, square ones too, and PLAY isn't cut off at the bottom. The big art runs up behind the tabs. With a controller the D-pad stays on the games, and B goes up to the tabs.\n- LIBRARY: game covers no longer flash to the placeholder for a moment every so often.\n- DS GAMES: a European cart that reads the console's language from its settings (Mystery Dungeon Explorers) starts in your phone's language.\n- DS GAMES: no more stutter in fast-forward at DS RESOLUTION 2x and up when EXPAND is off.\n- 3DS GAMES: when the graphics driver gives up, the game closes with a message instead of the whole app closing.\n- SAVE EDITOR: a bag edited in Emerald, FireRed or LeafGreen keeps its BERRIES and TM CASE pockets in the game, and saves edited with an earlier version get them back on their next edit.\n\n## Known issues\n\n- Mystery Dungeon Explorers (Europe) still starts in English on the DSPERATE and BANANADS cores. MELONDS has the fix.\n- Switching between 3DS games holds the screen for about a second while the next game starts.\n- Mystery Dungeon Red Rescue Team: the team's portraits are empty in the companion.\n\nFound a bug? Post it in the Discord's #beta-feedback with your device and the game."
+    },
+    {
       "tag": "v1.7.1-beta.2",
       "name": "v1.7.1-beta.2",
       "date": "2026-12-08T18:30:00Z",
