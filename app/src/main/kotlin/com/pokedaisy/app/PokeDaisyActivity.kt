@@ -3943,7 +3943,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         SecondScreenHolder.close()
         ffMusicPlayer.release()
         // A 3DS game holds between two frames (its own thread, its surfaces may go meanwhile); it stops in onDestroy.
-        n3ds?.let { it.setPaused(true); view.onPause(); return }
+        n3ds?.let { it.setPaused(true); exportN3dsSave(it.titleId, n3dsSaveCopy); view.onPause(); return }
         if (::engine.isInitialized && romKey.isNotEmpty()) {
             Prefs(this).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
         }
@@ -4680,6 +4680,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             showHud(com.pokedaisy.app.companion.i18n.tr("This 3DS game can't start here."))
             return
         }
+        // The save's copy with the player's other saves (N3dsSaves.copyFor): one edited there comes in before the boot.
+        n3dsSaveCopy = com.pokedaisy.app.n3ds.N3dsSaves.copyFor(this, romFile)
+        n3dsSaveCopy?.let { copy ->
+            when (val r = com.pokedaisy.app.n3ds.N3dsSaves.importIfNewer(com.pokedaisy.app.n3ds.N3dsSaves.root(this), header.titleId, copy)) {
+                is GameSaves.Result.Loaded -> showHud(com.pokedaisy.app.companion.i18n.tr("Save loaded from {0}", copy.name))
+                is GameSaves.Result.Failed -> showHud(r.reason)
+                null -> Unit
+            }
+        }
         when (val ready = com.pokedaisy.app.n3ds.N3dsSaves.prepare(this, header.titleId)) {
             is com.pokedaisy.app.n3ds.N3dsSaves.Ready.Refused -> { startCover.hide(); showHud(ready.reason); return }
             com.pokedaisy.app.n3ds.N3dsSaves.Ready.Ok -> Unit
@@ -4780,6 +4789,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** [com.pokedaisy.app.companion.Spoilers]' handle for the running 3DS game (null = none, or SPOILERS off the build). */
     private var n3dsSpoilers: Int? = null
 
+    /** [load3ds]'s [com.pokedaisy.app.n3ds.N3dsSaves.copyFor]: where the 3DS game's save is copied at a pause and the close. */
+    private var n3dsSaveCopy: File? = null
+
+    /** The 3DS game's save copied out to [dest] (its [n3dsSaveCopy]), off the UI thread. */
+    private fun exportN3dsSave(titleId: Long, dest: File?) {
+        dest ?: return
+        val root = com.pokedaisy.app.n3ds.N3dsSaves.root(this)
+        Thread({ com.pokedaisy.app.n3ds.N3dsSaves.exportTo(root, titleId, dest) }, "pokedaisy-n3ds-save").start()
+    }
+
     /** The 3DS game stopped and its views gone (another game, the activity leaving). */
     private fun endN3ds() {
         val session = n3ds ?: return
@@ -4796,7 +4815,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         n3dsFieldHeld.value = false
         n3dsTopRect.value = null
         // The views go once Azahar has let go of their surfaces (stop waits for it off the UI thread).
+        val copy = n3dsSaveCopy
+        n3dsSaveCopy = null
         session.stop {
+            // Azahar is down, its save written: the copy with the player's saves catches up.
+            exportN3dsSave(session.titleId, copy)
             (session.topView.parent as? android.view.ViewGroup)?.removeView(session.topView)
             (session.touchView.parent as? android.view.ViewGroup)?.removeView(session.touchView)
         }

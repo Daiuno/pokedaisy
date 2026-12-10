@@ -86,6 +86,17 @@ lists them by date, and the save you have now is backed up first.
 
 A 3DS game's library menu has no `SAVE FOLDER`, `CHEATS`, `LINK PLAY` or `SAVE EDITOR`: none of them work for 3DS games yet.
 
+### A copy you can edit
+
+If the 3DS folder stays in the app's own files, you can still reach a save another way. When you've picked a saves folder (Settings > `FOLDERS` > `GAME SAVES`) or the game has its own (`SAVE FOLDER` in its
+library menu), PokeDaisy keeps a copy of the save there too, as `<game name>.sav`, the way it does for every other game.
+The copy is brought up to date when you leave the game or go to the home screen.
+
+To edit the save with another tool, close the game first, change that `.sav` and start the game again: a copy newer
+than the game's own save is brought in before the game starts, and the game's save is kept in `n3ds/backups/` first.
+You can also put a `main` from another emulator there under that name, and it comes in the same way. Editing it while
+the game is still open doesn't work: the game's own save wins when it saves.
+
 Save states work as in every other game: the save and load hotkeys, the quick menu and the companion's `STATES` tab. A
 state never carries your save with it, so loading one can't write over newer progress in the save file. Fast forward
 works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed while you hold
