@@ -95,6 +95,7 @@ The `SHADERS` page:
 | `COMPANION BUTTON` | **`ON`**, `OFF` | Where `COMPANION VIEW` shows: the buttons on the game screen that open the companion: the small one at the bottom of the screen's right edge and the HUD's `COMPANION` (in a DS game, also the touch screen's `COMPANION` / `GAME SCREEN` switch). Off, `BACK`, the `COMPANION` hotkey and the quick menu still do. | [Devices](devices.md) |
 | `SWAP SCREENS` | `ON`, **`OFF`** | Only on a device with two screens: the game on the second screen and the companion on the main one. With a TV as the second screen it starts `ON`: the game on the TV. | [Devices](devices.md) |
 | `SINGLE SCREEN` | `ON`, **`OFF`** | Only on a device with two screens: play on one, the second screen free for other apps and the companion as a window over the game. | [Devices](devices.md#single-screen) |
+| `ROTATION` | **`AUTO`**, `SIDEWAYS`, `UPRIGHT` | Only on a device with one screen (or with `SINGLE SCREEN` on): the game turns with the device, or stays sideways or upright however you hold it. | [Devices](devices.md#rotating-the-device) |
 | `FOLD LAYOUT` | **`HALF OPEN`**, `ALWAYS`, `OFF` | Only on a folding phone: the game goes on one side of the fold and the companion on the other, while it's half open or (`ALWAYS`) unfolded flat too. | [Devices](devices.md#folding-phones) |
 | `TABLETOP CONTROLS` | **`ON GAME`**, `BOTTOM SIDES` | Only on a folding phone, with `FOLD LAYOUT` on: with the fold across the screen, the touch controls beside the game or on the bottom half, either side of the companion. | [Devices](devices.md#folding-phones) |
 
@@ -103,7 +104,7 @@ The `SHADERS` page:
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
 | `DS LAYOUT` | **`ONE SCREEN`**, `SIDE BY SIDE`, `LARGE + SMALL`, `PICTURE IN PICTURE`, `STACKED` | Only on a device with one screen (or with `SINGLE SCREEN` on): where a DS game's two screens go when you hold it sideways. Opens a list with a picture of each. | [Devices](devices.md#ds-layout-two-screens-on-one) |
-| `DS TOUCH SCREEN` | **`ORIGINAL`**, `STRETCH` | Only on a device with two screens: a DS game's touch screen at its own shape with the `COMPANION` bar under it, or stretched over the whole bottom screen with a small tab for the switch. | [Devices](devices.md#ds-games) |
+| `DS TOUCH SCREEN` | **`TOP`**, `MIDDLE`, `BOTTOM`, `STRETCH` | Only on a device with two screens: where a DS game's touch screen sits on the bottom screen at its own shape, with the `COMPANION` bar in the room it leaves, or stretched over the whole bottom screen with a small tab for the switch. | [Devices](devices.md#ds-games) |
 | `DS RESOLUTION` | **`ORIGINAL`**, `2x` to `8x` | The DS games' 3D drawn sharper by your device's graphics chip (OpenGL ES on Android, Metal through ANGLE on iPhone and iPad). `N/A` on a device that can't, or on DSperate or BananaDS. | [Screen](screen.md#ds-resolution-sharper-3d) |
 | `3DS RESOLUTION` | `ORIGINAL`, `2x`, **`3x`**, `4x`, `5x` | How sharp a 3DS game is drawn: this many times the console's own picture. Starts on `ORIGINAL` on a device with less power. Lower it if a 3DS game runs slow. Android only. | [3DS games](3ds-games.md) |
 | `DS CPU BOOST` | `OFF`, **`ON`** (**`OFF`** on slower devices) | The DS's processor twice as fast, so the games' own slow frames go. `N/A` on DSperate. | [Screen](screen.md#ds-cpu-boost-fewer-slowdowns) |
@@ -308,6 +309,7 @@ The `DISPLAY OPTIONS` page:
 | `COMPANION BUTTON` | as on the top screen | With `COMPANION VIEW`, and in a DS game on two screens. Switches right away. | [Devices](devices.md) |
 | `SWAP SCREENS` | as on the top screen | Only with two screens. | [Devices](devices.md) |
 | `SINGLE SCREEN` | as on the top screen | Only with two screens. Switches right away, and the companion opens over the game. | [Devices](devices.md#single-screen) |
+| `ROTATION` | as on the top screen | Only on one screen (or with `SINGLE SCREEN` on). Turns the game right away. | [Devices](devices.md#rotating-the-device) |
 | `FOLD LAYOUT` | as on the top screen | Only on a folding phone. Switches right away. | [Devices](devices.md#folding-phones) |
 | `TABLETOP CONTROLS` | as on the top screen | Only on a folding phone, with `FOLD LAYOUT` on. Switches right away. | [Devices](devices.md#folding-phones) |
 
@@ -343,6 +345,7 @@ The `DISPLAY OPTIONS` page:
 | `HOME TAB` | a page | What the `HOME` tab shows: CARDS (`PARTY`, `MAP`, `TRAINER`, each **`SHOWN`** or `HIDDEN`, moved up or down) and six SHORTCUTS, each a tab or `EMPTY`. | [The companion](companion.md#home) |
 | `MAP OPENS ON` | **`AUTO`**, `AREA MAP`, `REGION MAP` | Which map the `MAP` tab and the HUD's minimap start on where a place has a map of its own. `AUTO`: a big cave or building's own map, the region map in towns, on routes and in small rooms. `AREA MAP`: the place's own map wherever there is one, towns, routes and every building included. `REGION MAP`: always the region map. On both settings screens. | [Map](map.md#caves-and-buildings-the-area-map) |
 | `MAP ITEMS` | **`OFF`**, `ON` | The items lying on the ground and the hidden ones on the AREA map, and as dots on the HUD's minimap, grey once picked up. With `MAP OPENS ON` at `AUTO`, a small room with an item left in it starts on its AREA map. On both settings screens. | [Map](map.md#items-on-the-area-map) |
+| `GUIDE HINTS` | **`ON`**, `OFF` | `ON`: a `GUIDE` entry's first tap shows its hint and the next its answer. `OFF`: the first tap shows the answer straight away. On the top screen's Settings too. | [Guide](guide.md#hints-first-answers-second) |
 | `CLICK SOUND` | **`ON`**, `OFF` | The game's own menu click on every companion button. | [The companion](companion.md) |
 | `POKéMON PICTURES` | **`GAME`**, `DETAILED` | Pokémon Red, Blue, Yellow, Gold, Silver and Crystal only: `DETAILED` shows each Pokémon's own picture instead of the game's shared icons, on the `PARTY` tab and everywhere else the companion and the HUD draw one. | [Party](party.md) |
 | `ITEM POPUPS` | **`ON`**, `OFF` | The `OBTAINED` card over the game when your bag gains an item. | [Bag](bag.md#item-gains) |

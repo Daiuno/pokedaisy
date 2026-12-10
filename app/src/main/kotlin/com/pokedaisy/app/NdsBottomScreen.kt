@@ -162,11 +162,13 @@ object NdsBottomFrame {
  * pick, Prefs.dsBottomCompanion). One button switches them, in the same place for both: centred in the bar the touch
  * screen's 4:3 leaves under it (COMPANION, or GAME SCREEN back), the companion taking the touch screen's area above it.
  * BACK with nothing left to go back from also returns to the touch screen (PokeDaisyActivity.companionBackTap).
- * DS TOUCH SCREEN > FILL ([fill], Prefs.dsTouchFill): the touch screen stretched over the whole display, the companion
+ * DS TOUCH SCREEN ([place], Prefs.dsTouchPlace, DsTouchPlace): TOP is the above; MIDDLE centres the touch screen, the bar
+ * in the room under it (a bar that needs more takes it from the gap above); BOTTOM puts the bar over it. STRETCH: the
+ * touch screen stretched over the whole display, the companion
  * too, and the switch a small see-through tab on the right edge halfway down - DS touch screens keep their buttons in
  * the corners and along the bottom, and a tab running off the edge is the side panel's way of opening the companion.
- * COMPANION BUTTON off ([switchShown], Prefs.companionTab) hides the switch, bar and tab alike: the touch screen then has
- * the display, and the COMPANION hotkey / BACK still switch.
+ * COMPANION BUTTON off ([switchShown], Prefs.companionTab) hides the switch, bar and tab alike: the touch screen then sits
+ * where its place says on black (MIDDLE: centred), and the COMPANION hotkey / BACK still switch.
  */
 @SuppressLint("ViewConstructor")
 class NdsBottomHost(
@@ -175,7 +177,7 @@ class NdsBottomHost(
     showCompanion: Boolean,
     /** The player switched: true = the companion now. */
     private val onSwitch: (Boolean) -> Unit,
-    fill: Boolean = false,
+    place: com.pokedaisy.app.companion.DsTouchPlace = com.pokedaisy.app.companion.DsTouchPlace.TOP,
     /** SETTINGS > COMPANION BUTTON: the switch shown at all. */
     switchShown: Boolean = true,
     /** A 3DS game's touch screen (its own SurfaceView, drawn by Azahar at its 4:3) in place of the DS picture. It stays
@@ -192,7 +194,7 @@ class NdsBottomHost(
     }
     private val companionView = companion()
     private var label by mutableStateOf(showCompanion)
-    private var tabbed by mutableStateOf(fill)
+    private var tabbed by mutableStateOf(place == com.pokedaisy.app.companion.DsTouchPlace.STRETCH)
     private var switchOn by mutableStateOf(switchShown)
     private val button = CompanionColors.track(ComposeView(context)).apply {
         setContent {
@@ -212,15 +214,16 @@ class NdsBottomHost(
     var showingCompanion = showCompanion
         private set
 
-    /** DS TOUCH SCREEN > FILL: the touch screen and the companion over the whole display, the switch a tab. */
-    var fill = fill
+    /** DS TOUCH SCREEN: where the touch screen goes; STRETCH = it and the companion over the whole display, the switch a tab. */
+    var place = place
         set(v) {
             if (field == v) return
             field = v
-            tabbed = v
-            touchView?.stretch = v
+            tabbed = fill
+            touchView?.stretch = fill
             relayout(width, height)
         }
+    private val fill get() = place == com.pokedaisy.app.companion.DsTouchPlace.STRETCH
 
     /** SETTINGS > COMPANION BUTTON: off, no switch and no bar for it. */
     var switchShown = switchShown
@@ -234,7 +237,7 @@ class NdsBottomHost(
 
     init {
         setBackgroundColor(Color.BLACK)
-        touchView?.stretch = fill
+        touchView?.stretch = place == com.pokedaisy.app.companion.DsTouchPlace.STRETCH
         addView(touch, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(companionView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.TOP))
         addView(button, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
@@ -256,8 +259,8 @@ class NdsBottomHost(
                 else minOf(h, (minOf(w.toFloat() / NdsBottomFrame.W, h.toFloat() / NdsBottomFrame.H) * NdsBottomFrame.H).toInt())
             }
             if (fill) {
-                touch.layoutParams = (touch.layoutParams as LayoutParams).apply { height = LayoutParams.MATCH_PARENT }
-                companionView.layoutParams = (companionView.layoutParams as LayoutParams).apply { height = LayoutParams.MATCH_PARENT }
+                touch.layoutParams = (touch.layoutParams as LayoutParams).apply { height = LayoutParams.MATCH_PARENT; topMargin = 0; gravity = Gravity.TOP }
+                companionView.layoutParams = (companionView.layoutParams as LayoutParams).apply { height = LayoutParams.MATCH_PARENT; gravity = Gravity.TOP }
                 button.layoutParams = (button.layoutParams as LayoutParams).apply {
                     width = LayoutParams.WRAP_CONTENT
                     height = LayoutParams.WRAP_CONTENT
@@ -270,13 +273,17 @@ class NdsBottomHost(
                 val screenH = minOf(h, (minOf(w.toFloat() / NdsBottomFrame.W, h.toFloat() / NdsBottomFrame.H) * NdsBottomFrame.H).toInt())
                 // With the switch hidden (COMPANION BUTTON off) there's no bar to keep: the touch screen as large as fits.
                 val minBar = if (switchShown) (resources.displayMetrics.density * 56).toInt() else 0
-                val bar = maxOf(h - screenH, minBar)
-                touch.layoutParams = (touch.layoutParams as LayoutParams).apply { height = h - bar; gravity = Gravity.TOP }
-                companionView.layoutParams = (companionView.layoutParams as LayoutParams).apply { height = h - bar }
+                val a = com.pokedaisy.app.companion.DsTouchPlace.arrange(place, h, screenH, minBar)
+                touch.layoutParams = (touch.layoutParams as LayoutParams).apply { height = a.touchH; topMargin = a.top; gravity = Gravity.TOP }
+                // The companion takes everything but the bar.
+                companionView.layoutParams = (companionView.layoutParams as LayoutParams).apply {
+                    height = h - a.bar
+                    gravity = if (a.barOnTop) Gravity.BOTTOM else Gravity.TOP
+                }
                 button.layoutParams = (button.layoutParams as LayoutParams).apply {
                     width = LayoutParams.MATCH_PARENT
-                    height = bar
-                    gravity = Gravity.BOTTOM
+                    height = a.bar.coerceAtLeast(1)
+                    gravity = if (a.barOnTop) Gravity.TOP else Gravity.BOTTOM
                 }
             }
             requestLayout()

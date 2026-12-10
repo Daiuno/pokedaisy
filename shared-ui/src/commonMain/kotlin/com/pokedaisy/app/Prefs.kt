@@ -721,7 +721,9 @@ class Prefs(
                 look = pick(com.pokedaisy.app.companion.FieldHudLook.values(), "field_hud_look", d.look),
                 size = pick(com.pokedaisy.app.companion.FieldHudSize.values(), "field_hud_size", d.size),
                 hidden = p.getString("field_hud_hidden", null).orEmpty().split(',')
-                    .mapNotNull { n -> com.pokedaisy.app.companion.FieldHudPart.values().firstOrNull { it.name == n } }.toSet(),
+                    .mapNotNull { n -> com.pokedaisy.app.companion.FieldHudPart.values().firstOrNull { it.name == n } }.toSet()
+                    // HEAL shows only once the player has turned it on (field_hud_heal).
+                    .let { if (p.getBoolean("field_hud_heal", false)) it - com.pokedaisy.app.companion.FieldHudPart.HEAL else it + com.pokedaisy.app.companion.FieldHudPart.HEAL },
                 customs = p.getString("field_hud_layouts", null).orEmpty().lines().mapNotNull(com.pokedaisy.app.companion.HudCustom::decode),
             ).let { it.copy(custom = p.getInt("field_hud_custom", -1).takeIf { i -> com.pokedaisy.app.companion.FlaggedFeatures.modernLook && i in it.customs.indices } ?: -1) }
         }
@@ -729,7 +731,8 @@ class Prefs(
             .putString("field_hud_layout", v.layout.name)
             .putString("field_hud_look", v.look.name)
             .putString("field_hud_size", v.size.name)
-            .putString("field_hud_hidden", v.hidden.joinToString(",") { it.name })
+            .putString("field_hud_hidden", (v.hidden - com.pokedaisy.app.companion.FieldHudPart.HEAL).joinToString(",") { it.name })
+            .putBoolean("field_hud_heal", com.pokedaisy.app.companion.FieldHudPart.HEAL !in v.hidden)
             .putString("field_hud_layouts", v.customs.joinToString("\n") { it.encode() })
             .putInt("field_hud_custom", v.custom)
             .apply()
@@ -899,8 +902,31 @@ class Prefs(
     /** DS TOUCH SCREEN: a DS game's touch screen on the second display at its own 4:3 with the COMPANION bar under it
      *  (ORIGINAL, false), or stretched over the whole display with a tab for the switch (STRETCH, true). */
     var dsTouchFill: Boolean
-        get() = p.getBoolean("ds_touch_fill", false)
-        set(v) = p.edit().putBoolean("ds_touch_fill", v).apply()
+        get() = dsTouchPlace == com.pokedaisy.app.companion.DsTouchPlace.STRETCH
+        set(v) { dsTouchPlace = if (v) com.pokedaisy.app.companion.DsTouchPlace.STRETCH else com.pokedaisy.app.companion.DsTouchPlace.TOP }
+
+    /** DS TOUCH SCREEN's four places (DsTouchPlace, 1.7.2): TOP / MIDDLE / BOTTOM / STRETCH. A player who picked STRETCH
+     *  before ([dsTouchFill]'s old "ds_touch_fill") keeps it. */
+    var dsTouchPlace: com.pokedaisy.app.companion.DsTouchPlace
+        get() = if (p.contains("ds_touch_place")) com.pokedaisy.app.companion.DsTouchPlace.of(p.getInt("ds_touch_place", 0))
+            else if (p.getBoolean("ds_touch_fill", false)) com.pokedaisy.app.companion.DsTouchPlace.STRETCH
+            else com.pokedaisy.app.companion.DsTouchPlace.TOP
+        set(v) = p.edit().putInt("ds_touch_place", v.id).apply()
+
+    /** GUIDE HINTS (companion.ui.GuideHints): ON = a GUIDE entry's hint before its answer. */
+    var guideHints: Boolean
+        get() = p.getBoolean("guide_hints", true)
+        set(v) = p.edit().putBoolean("guide_hints", v).apply()
+
+    /** The HUD's WILD POKéMON window on NOT CAUGHT (companion.ui.WildUncaughtOnly). */
+    var wildUncaughtOnly: Boolean
+        get() = p.getBoolean("wild_uncaught_only", false)
+        set(v) = p.edit().putBoolean("wild_uncaught_only", v).apply()
+
+    /** ROTATION (GameRotation): which way a game turns on one screen. AUTO = the device's rotation. */
+    var gameRotation: com.pokedaisy.app.companion.GameRotation
+        get() = com.pokedaisy.app.companion.GameRotation.of(p.getInt("game_rotation", 0))
+        set(v) = p.edit().putInt("game_rotation", v.id).apply()
 
     /** Single-screen devices: the companion's side panel is locked beside the game (see [SidePanel]). */
     var sidePanelDocked: Boolean

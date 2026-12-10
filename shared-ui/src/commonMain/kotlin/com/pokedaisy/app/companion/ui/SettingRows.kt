@@ -172,7 +172,8 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "AUTO ZOOM: BATTLES" to "auto zoom in expand wide battle battles fight transition pull in keep zoom no expand original automatic",
     "AUTO ZOOM: TITLE / OTHER" to "auto zoom in expand wide title screen other screens pull in keep zoom no expand original automatic",
     "EXPAND MENUS" to "expand wide menu menus bag pokedex trainer card black bars stripes edges glitch",
-    "DS TOUCH SCREEN" to "bottom screen touch screen stretch fill full fullscreen bar black bar companion button game screen dual screen thor nintendo ds",
+    "ROTATION" to "rotation rotate turn orientation portrait landscape upright sideways lock auto rotate screen direction vertical horizontal",
+    "DS TOUCH SCREEN" to "bottom screen touch screen middle centre center centred top move position stretch fill full fullscreen bar black bar companion button game screen dual screen thor nintendo ds",
     "DS CORE" to "emulator core engine melonds dsperate bananads banana bananaos weak slow slower old cheap low end budget performance speed faster lag laggy stutter 32-bit 32bit armv7 tablet retroid pocket duo lite anbernic rg ds nintendo ds heartgold soulsilver platinum black white",
     "DS CPU BOOST" to "overclock cpu clock speed boost faster lag slowdown slow stutter stuttering smooth smoother frame rate fps 30fps 60fps choppy laggy nintendo ds heartgold soulsilver platinum black white",
     "3DS RESOLUTION" to "internal resolution upscale upscaling scale scaling hd sharp sharper crisp blurry jaggies slow lag performance speed 2x 3x 4x 5x nintendo 3ds citra azahar x y omega ruby alpha sapphire sun moon",
@@ -223,6 +224,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "TAB BAR" to "tabs layout bar order",
     "HOME TAB" to "home dashboard overview shortcuts cards widgets start page",
     "BATTLE HINTS" to "suggestions recommendations best move tips",
+    "GUIDE HINTS" to "guide hint answer answers spoiler reveal tap twice straight away show answer walkthrough",
     "MAP OPENS ON" to "area map region map town map cave map building map default start first",
     "MAP ITEMS" to "item ball hidden item marker area map dots spoiler",
     "ONE-TAP MOVES" to "one tap moves one-tap onetap fast moves quick moves battle cockpit skip fight",
@@ -309,13 +311,13 @@ val SETTINGS_GROUPS: List<Pair<String, List<String>>> = listOf(
     "GAMEPLAY" to listOf(QOL_PAGE, "FLY STYLE", "FLIGHT AREA", "NUZLOCKE", "CHEATS"),
     "GAME SCREEN" to listOf("ASPECT", "SIDE BARS", "ZOOM", "AUTO ZOOM IN", "AUTO ZOOM: TEXT / SIGNS", "AUTO ZOOM: FULL MENUS", "AUTO ZOOM: BATTLES", "AUTO ZOOM: TITLE / OTHER", "EXPAND MENUS", "LOOK AROUND", "DISPLAY OPTIONS", "FPS / CPU"),
     "ON THE GAME" to listOf("HUD", "BATTLE BUTTONS", "HIDE BATTLE MENU"),
-    "SCREENS" to listOf("COMPANION VIEW", "COMPANION BUTTON", "SWAP SCREENS", "SINGLE SCREEN", "FOLD LAYOUT", "TABLETOP CONTROLS"),
+    "SCREENS" to listOf("COMPANION VIEW", "COMPANION BUTTON", "SWAP SCREENS", "SINGLE SCREEN", "ROTATION", "FOLD LAYOUT", "TABLETOP CONTROLS"),
     "DS" to listOf("DS LAYOUT", "DS TOUCH SCREEN", "DS RESOLUTION", "3DS RESOLUTION", "DS CPU BOOST", "DS CORE"),
     "LOOK" to listOf("CUSTOMIZE", "VIEW", "THEME", "IN GAME", "DARK MODE", "FONT TYPE", "FONT SIZE", "MY LOOK", "MENU BAR", "MENU BAR SIZE", "COMPANION BACKGROUND"),
     "BATTLE" to listOf(
         "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "ONE-TAP MOVES", "BATTLE COACH", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
     ),
-    "COMPANION" to listOf(BATTLE_PAGE, "SPOILERS", "TAB BAR", "HOME TAB", "MAP OPENS ON", "MAP ITEMS", "CLICK SOUND", "POKéMON PICTURES", "ITEM POPUPS", "TWEAKS"),
+    "COMPANION" to listOf(BATTLE_PAGE, "SPOILERS", "GUIDE HINTS", "TAB BAR", "HOME TAB", "MAP OPENS ON", "MAP ITEMS", "CLICK SOUND", "POKéMON PICTURES", "ITEM POPUPS", "TWEAKS"),
     "ACHIEVEMENTS" to listOf("RetroAchievements", "CHALLENGE ICONS", "ACHIEVEMENT POPUPS", "PROGRESS POPUPS", "RAOfflineProxy"),
     "LIBRARY" to emptyList(),
     "CONTROLS" to emptyList(),
@@ -1047,6 +1049,26 @@ fun mapItemsRow(changed: () -> Unit): SettingRow = SettingRow(
     tk("MAP ITEMS"), if (AreaMapChoice.items) tk("ON") else tk("OFF"), subtitle = "Item balls and hidden items on the AREA map",
     labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.MAP_ITEMS),
 ) { AreaMapChoice.pickItems(!AreaMapChoice.items); changed() }
+
+/** COMPANION > GUIDE HINTS, on both screens ([GuideHints]): OFF, a GUIDE entry's first tap shows its answer. */
+fun guideHintsRow(changed: () -> Unit): SettingRow = SettingRow(
+    tk("GUIDE HINTS"), if (GuideHints.on) tk("ON") else tk("OFF"), subtitle = "A hint first, the answer on the next tap",
+    labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GUIDE_HINTS),
+) { GuideHints.set(!GuideHints.on); changed() }
+
+/**
+ * GUIDE HINTS (com.pokedaisy.app.Prefs.guideHints, 1.7.2, a player's ask): ON = hints first, a GUIDE entry's first tap its
+ * hint and the next its answer (GuideUiState.tap); OFF = the first tap opens the answer (with the hint), the next closes it.
+ * Compose state, loaded at start (SharedStartup) like [SettingsLook].
+ */
+object GuideHints {
+    var on by mutableStateOf(true)
+    var onChange: ((Boolean) -> Unit)? = null
+    fun set(on: Boolean) {
+        this.on = on
+        onChange?.invoke(on)
+    }
+}
 
 /** APP > TIPS, on both screens ([com.pokedaisy.app.companion.FeatureTips]): now and then a card about a feature the
  *  player hasn't found yet. */

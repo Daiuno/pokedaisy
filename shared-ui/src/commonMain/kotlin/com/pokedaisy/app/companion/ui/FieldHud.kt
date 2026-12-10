@@ -239,6 +239,7 @@ fun fieldHudRows(
     ) + FieldHudPart.entries.filter { it != FieldHudPart.HUNT || com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt }.map { p ->
         SettingRow(p.label, onOff(style.shows(p)), enabled = on, labelBadge = when (p) {
             FieldHudPart.PC -> NewFeatures.badge(NewFeatures.HUD_PC)
+            FieldHudPart.HEAL -> NewFeatures.badge(NewFeatures.HUD_HEAL)
             FieldHudPart.REPEL -> NewFeatures.badge(NewFeatures.HUD_REPEL)
             FieldHudPart.MOVE_ADVICE -> NewFeatures.badge(NewFeatures.HUD_MOVE_ADVICE)
             FieldHudPart.HUNT -> NewFeatures.badge(NewFeatures.SHINY_HUNT)
@@ -262,6 +263,7 @@ private fun hudPartIcon(part: FieldHudPart): @Composable () -> Unit = {
         FieldHudPart.BALLS -> TabIcons.forTab("PARTY")?.let { PixelArt(it.bitmap, it.palette, fill) }
         FieldHudPart.REPEL -> PixelArt(REPEL_ROW_ICON, REPEL_ROW_COLORS, fill)
         FieldHudPart.PC -> PixelArt(PC_ICON, PC_COLORS, fill)
+        FieldHudPart.HEAL -> PixelArt(HEAL_ICON, HEAL_COLORS, fill)
         FieldHudPart.BAG -> PixelArt(BAG_ICON, BAG_COLORS, fill)
         FieldHudPart.WILD -> PixelArt(GRASS_ICON, GRASS_COLORS, fill)
         FieldHudPart.MOVE_ADVICE -> TabIcons.forTab("PARTY")?.let { PixelArt(it.bitmap, it.palette, fill) }
@@ -604,6 +606,8 @@ fun FieldHud(
     var bagPocket by remember { mutableStateOf(-1) }
     // PC: why the game's PC didn't open (not now, in a battle), over the HUD for a moment.
     var pcNotice by remember { mutableStateOf<ItemNotice?>(null) }
+    // HEAL: asking whether to heal the party (YES / NO over the game).
+    var healAsk by remember { mutableStateOf(false) }
     // Gone (the game closed): SETTINGS no longer hears of a screen too small for it.
     DisposableEffect(Unit) { onDispose { FieldHudFit.tight = false } }
     // WILD's KEEP OPEN: no dim, the game plays on under it, and it's back after a battle.
@@ -663,7 +667,9 @@ fun FieldHud(
                 var repelFull by remember { mutableStateOf(0) }
                 if (repel <= 0) repelFull = 0
                 else if (repel > repelFull) repelFull = com.pokedaisy.app.companion.REPEL_KINDS.firstOrNull { it.second >= repel }?.second ?: repel
-                val parts = HudParts(snapshot, style, wildHere, m, onOpenCompanion, pc, repel, repelFull, onTouchScreen) { p, i ->
+                // HEAL: the POKéMON CENTER's heal, where the game has it; asked first, as the QUICK MENU does.
+                val heal = itemUse?.takeIf { it.center()?.heal == true }?.let { { onTap(); healAsk = true } }
+                val parts = HudParts(snapshot, style, wildHere, m, onOpenCompanion, pc, repel, repelFull, onTouchScreen, healOpen = heal) { p, i ->
                     onTap()
                     if (p == FieldHudPanel.SUMMARY) summary = i
                     if (p == FieldHudPanel.BAG) bagPocket = i
@@ -742,6 +748,17 @@ fun FieldHud(
             }
             if (editing) HudEditorBar(m, Modifier.align(Alignment.TopCenter).padding(inset).padding(top = m.u * 6))
             ItemNoticeHost(pcNotice, m, Modifier.align(Alignment.TopCenter).padding(inset).padding(top = m.u * 6, start = m.u * 8, end = m.u * 8)) { pcNotice = null }
+            if (healAsk) OptionConfirm(
+                tk("HEAL"), tr("Heal all your POKéMON?"), tk("YES"), m,
+                onConfirm = {
+                    healAsk = false
+                    itemUse?.centerHeal { r ->
+                        pcNotice = if (r == com.pokedaisy.app.companion.data.CenterResult.OK) ItemNotice(0, tr("Your POKéMON are fully healed."))
+                        else ItemNotice(0, centerMessage(r, ""), ok = false)
+                    }
+                },
+                onDismiss = { healAsk = false }, cancelLabel = tk("NO"),
+            )
             when (panel) {
                 FieldHudPanel.MAP -> HudMapPanel(snapshot, m, fly, close)
                 FieldHudPanel.BAG -> HudBagPanel(snapshot, m, itemUse, dock, top, inset, bagPocket, close)
@@ -847,6 +864,8 @@ internal class HudParts(
     val repelFull: Int,
     /** Opens a DS game's touch screen over the game (DS LAYOUT); null = no button for it. */
     val touch: (() -> Unit)?,
+    /** Asks to heal the party (the POKéMON CENTER's HEAL); null = this game can't. */
+    healOpen: (() -> Unit)? = null,
     /** Opens a panel; the index is the party member for SUMMARY, the pocket for BAG (-1: the first). */
     val open: (FieldHudPanel, Int) -> Unit,
 ) {
@@ -856,6 +875,7 @@ internal class HudParts(
     val wildButton = style.shows(FieldHudPart.WILD) && wild != null
     val map = style.shows(FieldHudPart.MAP)
     val pc = pcOpen?.takeIf { style.shows(FieldHudPart.PC) }
+    val heal = healOpen?.takeIf { style.shows(FieldHudPart.HEAL) }
     /** The balls' window shows. */
     val ballsRow = balls.isNotEmpty()
     /** Someone has a status tag (or fainted): the party's tiles get a row for the tags over their icons, and the party's
@@ -1233,7 +1253,7 @@ private fun DockLayout(p: HudParts) {
 private fun DockBar(p: HudParts, party: Boolean, modifier: Modifier) {
     val u = p.m.u
     val mons = if (party) p.party else emptyList()
-    val buttons = p.bag || p.wildButton || p.companion != null || p.pc != null || p.touch != null
+    val buttons = p.bag || p.wildButton || p.companion != null || p.pc != null || p.heal != null || p.touch != null
     if (mons.isEmpty() && !p.ballsRow && p.repel <= 0 && !buttons) return
     Row(
         modifier.hudPanel(u).padding(horizontal = u * 5, vertical = u * 4),
@@ -1573,6 +1593,7 @@ internal fun HudButtons(
     val buttons = buildList<@Composable () -> Unit> {
         // Left of BAG: the game's own PC, not a HUD panel: the corner arrow says it leaves for the game ([PixelIcons.inGame]).
         p.pc?.let { openPc -> add { HudButton(PC_ICON, PC_COLORS, tk("PC"), null, p.m, framed, inGame = true, onClick = openPc) } }
+        p.heal?.let { askHeal -> add { HudButton(HEAL_ICON, HEAL_COLORS, tk("HEAL"), null, p.m, framed, onClick = askHeal) } }
         // The game's own word for its bag (CUBE, PACK, ITEM...), as the tab chip has it.
         if (p.bag) add { HudButton(BAG_ICON, BAG_COLORS, companionTabLabel("ITEMS"), null, p.m, framed) { p.open(FieldHudPanel.BAG, -1) } }
         if (p.wildButton) {
@@ -2159,6 +2180,17 @@ private fun HudBagPanel(
     }
 }
 
+/** The WILD POKéMON window's NOT CAUGHT (com.pokedaisy.app.Prefs.wildUncaughtOnly, 1.7.2): only the species not caught yet.
+ * Compose state, loaded at start (SharedStartup). */
+object WildUncaughtOnly {
+    var on by mutableStateOf(false)
+    var onChange: ((Boolean) -> Unit)? = null
+    fun set(on: Boolean) {
+        this.on = on
+        onChange?.invoke(on)
+    }
+}
+
 /**
  * WILD: this map's wild Pokémon by method - icon, name (??? until seen, a tap shows it, like GUIDE > HERE's), levels,
  * how often, a ball once caught.
@@ -2183,11 +2215,15 @@ private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaText
             PanelHeading(GRASS_ICON, GRASS_COLORS, tk("WILD POKéMON"), m, onClose) {
                 // On: the party screen's orange, like a picked pocket.
                 HudPanelButton(tr("KEEP OPEN"), m, selected = kept, onClick = onKeep)
+                // NOT CAUGHT: the species the player hasn't caught yet, alone (kept across maps and games: WildUncaughtOnly).
+                HudPanelButton(tr("NOT CAUGHT"), m, selected = WildUncaughtOnly.on, onClick = { WildUncaughtOnly.set(!WildUncaughtOnly.on) })
             }
             GbaText(gameCase(placeText(snapshot.location.mapSecName)).uppercase().replace('É', 'é'), c.muted, c.shadow, small)
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(u)) {
                 if (wild.isEmpty()) GbaText(tr("No wild POKéMON on this map."), c.text, c.shadow, small)
-                wild.groupBy { it.method }.forEach { (method, list) ->
+                val listed = if (WildUncaughtOnly.on) wild.filter { !it.caught } else wild
+                if (wild.isNotEmpty() && listed.isEmpty()) GbaText(tr("You've caught every POKéMON here."), c.text, c.shadow, small)
+                listed.groupBy { it.method }.forEach { (method, list) ->
                     GbaText(tr(method), c.accent, c.accentShadow, small, Modifier.padding(top = u * 2))
                     if (pinWhy != null && method == pinWhyAt) GbaText(tr("PIN: {0}", pinWhy), c.muted, c.shadow, small)
                     list.forEach { w ->

@@ -1343,11 +1343,15 @@ private fun homeRows(
             ) { if (boost) { s.setDsCpuBoost(!on); changed() } }
         },
         // A DS game on two screens: its touch screen at its 4:3 with the COMPANION bar, or stretched over the second display.
-        s.dsTouchFill?.let { on ->
+        s.dsTouchPlace?.let { place ->
             SettingRow(
-                tk("DS TOUCH SCREEN"), if (on) tk("STRETCH") else tk("ORIGINAL"), labelBadge = NewFeatures.badge(NewFeatures.DS_TOUCH_FILL),
+                tk("DS TOUCH SCREEN"), place.label, labelBadge = NewFeatures.badge(NewFeatures.DS_TOUCH_PLACE),
                 subtitle = "The touch screen on your second screen",
-            ) { s.setDsTouchFill(!on); changed() }
+            ) {
+                select(Selector(tk("DS TOUCH SCREEN"), com.pokedaisy.app.companion.DsTouchPlace.entries.map { it.label }, place.label) { l ->
+                    s.setDsTouchPlace(com.pokedaisy.app.companion.DsTouchPlace.entries.first { it.label == l }); changed()
+                })
+            }
         },
         // A DS game on one screen held sideways: where its two screens go (DsLayout), picked from miniatures.
         s.dsLayout?.let { layout ->
@@ -1405,6 +1409,17 @@ private fun homeRows(
             tk("SINGLE SCREEN"), onOff(s.singleScreen), subtitle = "Second screen free; companion over the game",
             labelBadge = NewFeatures.badge(NewFeatures.SINGLE_SCREEN),
         ) { s.setSingleScreen(!s.singleScreen); changed() }.takeIf { s.hasSecondScreen },
+        // One screen: which way the game turns (the device's rotation, or held one way).
+        s.gameRotation?.let { rotation ->
+            SettingRow(
+                tk("ROTATION"), rotation.label, subtitle = "Turn with the device, or stay one way",
+                labelBadge = NewFeatures.badge(NewFeatures.GAME_ROTATION),
+            ) {
+                select(Selector(tk("ROTATION"), com.pokedaisy.app.companion.GameRotation.entries.map { it.label }, rotation.label) { l ->
+                    s.setGameRotation(com.pokedaisy.app.companion.GameRotation.entries.first { it.label == l }); changed()
+                })
+            }
+        },
         // CUSTOMIZE: the look's settings below one step at a time, over the game (paused), the companion itself the preview.
         s.customize?.let { open ->
             SettingRow(
@@ -1558,6 +1573,7 @@ private fun homeRows(
         },
         // Item balls and hidden items on the AREA map and the minimap (AreaMapChoice.items, kept by the app; OFF by default).
         mapItemsRow { changed() },
+        guideHintsRow { changed() },
         // HOME's cards and shortcuts (docs/plans/companion-home.md).
         SettingRow(
             tk("HOME TAB"), tr("{0} CARDS", com.pokedaisy.app.companion.HomeTab.cards(s.homeCards).size), opensPage = true, setting = SharedSetting.HOME_TAB,

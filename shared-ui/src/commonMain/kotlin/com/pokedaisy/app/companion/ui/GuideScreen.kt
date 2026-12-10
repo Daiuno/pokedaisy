@@ -148,11 +148,12 @@ class GuideUiState {
 
     fun levelOf(key: String) = if (open == key) level else 0
 
-    /** One tap: the next step of this entry (closing any other), or closed again after the answer. */
+    /** One tap: the next step of this entry (closing any other), or closed again after the answer; with GUIDE HINTS off
+     * ([GuideHints]) straight to the answer. */
     fun tap(key: String, steps: Int) {
         if (steps == 0) return
         val now = levelOf(key)
-        if (now >= steps) { open = null; level = 0 } else { open = key; level = now + 1 }
+        if (now >= steps) { open = null; level = 0 } else { open = key; level = if (GuideHints.on) now + 1 else steps }
     }
 }
 
@@ -446,7 +447,7 @@ private fun EntryRow(e: GuideEntry, level: Int, owned: Boolean, m: GbaTextMetric
             }
             val next = when {
                 e.steps == 0 || showAnswer -> null
-                e.hint != null && !showHint -> tr("HINT")
+                e.hint != null && !showHint && GuideHints.on -> tr("HINT")
                 else -> tr("ANSWER")
             }
             next?.let { GbaText(it, OptionColors.muted, OptionColors.mutedShadow, small, Modifier.padding(start = u * 6)) }

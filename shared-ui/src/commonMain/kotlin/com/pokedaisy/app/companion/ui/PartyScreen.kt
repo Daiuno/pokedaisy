@@ -1186,8 +1186,8 @@ private fun PartySlot(palette: PartyPalette, mon: MonView?, selected: Boolean, o
                 drawPixelBitmap(bitmap, mapOf('1' to color), x, y, u.toFloat())
             }
         }
-        // A shiny one: INFO's gold sparkle left of the gender sign (the games whose icons don't show it: the Game Boy's).
-        if (mon.shiny && activeGame.isGameBoyGame) {
+        // A shiny one: INFO's gold sparkle left of the gender sign (party icons look the same shiny or not).
+        if (mon.shiny && !mon.isEgg) {
             Canvas(Modifier.fillMaxSize()) {
                 val x = g.fx + g.fw - 24 * u
                 val y = g.levelMid - 4 * u

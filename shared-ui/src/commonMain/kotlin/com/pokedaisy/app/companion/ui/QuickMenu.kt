@@ -970,7 +970,7 @@ const val FLASH_MOVE = 148
 
 /** FLASH: a burst of light, K outline, Y its glow, W the white middle. */
 /** HEAL: a heart in the POKéMON CENTER's pink, a highlight on its left lobe. */
-private val HEAL_ICON = listOf(
+internal val HEAL_ICON = listOf(
     "............",
     "..KKK..KKK..",
     ".KHHPKKPPPK.",
@@ -985,7 +985,7 @@ private val HEAL_ICON = listOf(
     "............",
 )
 
-private val HEAL_COLORS = mapOf(
+internal val HEAL_COLORS = mapOf(
     'K' to Color(0xFF602030), 'P' to Color(0xFFE8687C), 'H' to Color(0xFFF8A8B8), 'W' to Color(0xFFFFFFFF),
 )
 
