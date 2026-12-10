@@ -1071,11 +1071,14 @@ class SettingsActivity : ComponentActivity() {
             }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
             // A DS game on two screens: its touch screen at its 4:3 with the COMPANION bar, or stretched over the second display.
             SettingRow(
-                tk("DS TOUCH SCREEN"), if (prefs.dsTouchFill) tk("STRETCH") else tk("ORIGINAL"), subtitle = "The touch screen on your second screen",
-                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_TOUCH_FILL),
+                tk("DS TOUCH SCREEN"), prefs.dsTouchPlace.label, subtitle = "The touch screen on your second screen",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_TOUCH_PLACE),
             ) {
-                prefs.dsTouchFill = !prefs.dsTouchFill
-                revision++
+                val places = com.pokedaisy.app.companion.DsTouchPlace.entries
+                selector = Selector(tk("DS TOUCH SCREEN"), places.map { it.label }, prefs.dsTouchPlace.label) { l ->
+                    prefs.dsTouchPlace = places.first { it.label == l }
+                    revision++
+                }
             }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT && usesSecondScreen },
             // A DS game on one screen held sideways: where its two screens go (DsLayout), picked from miniatures.
             SettingRow(
@@ -1140,6 +1143,17 @@ class SettingsActivity : ComponentActivity() {
                 prefs.singleScreen = !prefs.singleScreen
                 revision++
             }.takeIf { hasSecondScreen },
+            // One screen: which way a game turns (the device's rotation, or held one way).
+            SettingRow(
+                tk("ROTATION"), prefs.gameRotation.label, subtitle = "Turn with the device, or stay one way",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_ROTATION),
+            ) {
+                val all = com.pokedaisy.app.companion.GameRotation.entries
+                selector = Selector(tk("ROTATION"), all.map { it.label }, prefs.gameRotation.label) { l ->
+                    prefs.gameRotation = all.first { it.label == l }
+                    revision++
+                }
+            }.takeIf { !usesSecondScreen },
             // CUSTOMIZE: the look's settings below one step at a time, a preview companion beside them (or on the second screen).
             SettingRow(
                 tk("CUSTOMIZE"), null, subtitle = "Every look setting, step by step, with a preview", opensPage = true,
@@ -1318,6 +1332,8 @@ class SettingsActivity : ComponentActivity() {
             },
             // Item balls and hidden items on the AREA map and the minimap (AreaMapChoice.items; OFF by default).
             com.pokedaisy.app.companion.ui.mapItemsRow { revision++ },
+            // A GUIDE entry's hint before its answer, or the answer on the first tap (regrouped under COMPANION).
+            com.pokedaisy.app.companion.ui.guideHintsRow { revision++ },
             groupTitle(tk("CONTROLS")),
             SettingRow(tk("GAME BUTTONS"), null, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { screen = Screen.CONTROLS },
             SettingRow(tk("HOTKEYS"), onOff(prefs.hotkeysEnabled), opensPage = true, subtitle = "Button combos for states, FF and more") { screen = Screen.HOTKEYS },

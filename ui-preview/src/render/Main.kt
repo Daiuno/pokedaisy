@@ -2843,6 +2843,8 @@ fun main(args: Array<String>) {
                 blocked = com.pokedaisy.app.companion.data.BlockedGames.GHOST_GREY)
         }),
         Shot("$g-settings", bw, bh, bd, companion("SETTINGS")),
+        // 1.7.2's rows: GUIDE HINTS (COMPANION) and the DS TOUCH SCREEN pick-list.
+        Shot("$g-settings-guide-hints", bw, bh, bd, companion("SETTINGS")) { onNodeWithText("GUIDE HINTS").performScrollTo() },
         // SETTINGS FOR flipped to THIS GAME: only the settings a game can have its own value of.
         Shot("$g-settings-thisgame", bw, bh, bd, companion("SETTINGS")) { onNodeWithText("SETTINGS FOR").performClick() },
         Shot("$g-settings-thisgame-ff", bw, bh, bd, companion("SETTINGS")) {
@@ -3333,8 +3335,10 @@ fun main(args: Array<String>) {
         }.toTypedArray(),
         // The HUD's WILD (WildPins.preview): its panel with a PIN on every grass, surfing and rod row, one pinned (a grass
         // one, then a fishing one: both rods' rows), NUZLOCKE greyed (its reason once); and the WILD button wearing the pin.
-        *listOf("pin" to 0, "pinned" to 1, "pin-nuzlocke" to 2, "pinned-button" to 3, "pinned-rod" to 4, "dock" to 5).map { (name, mode) ->
+        *listOf("pin" to 0, "pinned" to 1, "pin-nuzlocke" to 2, "pinned-button" to 3, "pinned-rod" to 4, "dock" to 5, "not-caught" to 6).map { (name, mode) ->
             Shot("hud-wild-$name", tw, th, td, {
+                // NOT CAUGHT (WildUncaughtOnly): the caught ones left out.
+                com.pokedaisy.app.companion.ui.WildUncaughtOnly.on = mode == 6
                 val wild = listOf(
                     com.pokedaisy.app.companion.ui.HudWild("GRASS / CAVE", 16, 2, 4, 45, seen = true, caught = true),
                     com.pokedaisy.app.companion.ui.HudWild("GRASS / CAVE", 19, 2, 4, 45, seen = true, caught = false),
@@ -3366,6 +3370,29 @@ fun main(args: Array<String>) {
                 }
                 content
             })
+        }.toTypedArray(),
+        // HUD > SHOW > HEAL on: the HEAL button by PC, then its YES / NO.
+        *listOf("hud-heal" to false, "hud-heal-ask" to true).map { (name, ask) ->
+            Shot(name, tw, th, td, {
+                com.pokedaisy.app.companion.ui.WildUncaughtOnly.on = false
+                val s = snapshot()
+                val content: @Composable () -> Unit = {
+                    com.pokedaisy.app.companion.ui.theme.AppTheme {
+                        androidx.compose.foundation.layout.Box(
+                            androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6A48)),
+                        ) {
+                            com.pokedaisy.app.companion.ui.FieldHud(
+                                // HEAL is off until turned on (FieldHudStyle's default): on here.
+                                s, shown = true, com.pokedaisy.app.companion.FieldHudStyle(hidden = emptySet()), itemUse = PreviewItemUse(s.party, false, false, false),
+                            )
+                        }
+                    }
+                }
+                content
+            }) {
+                // The HUD is drawn scaled (a mouse click can't be injected there) and measured twice (two HEALs): the first one's click.
+                if (ask) onAllNodesWithText("HEAL")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            }
         }.toTypedArray(),
         // A PC fan game's HUD (PcGameActivity): the invented PC game's party, Town Map and bag over a 4:3 stand-in for the
         // game's picture, its WILD from the game's own names and icons (HudWild.name / icon), then its panels.

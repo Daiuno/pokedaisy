@@ -1891,10 +1891,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).dsCpuBoost = on
             if (::engine.isInitialized) engine.ndsCpuBoost = on
         }
-        override val dsTouchFill get() = if (romIsNds && secondScreen() != null) Prefs(this@PokeDaisyActivity).dsTouchFill else null
-        override fun setDsTouchFill(on: Boolean) {
-            Prefs(this@PokeDaisyActivity).dsTouchFill = on
-            dsBottom?.fill = on
+        override val dsTouchPlace get() = if (romIsNds && secondScreen() != null) Prefs(this@PokeDaisyActivity).dsTouchPlace else null
+        override fun setDsTouchPlace(place: com.pokedaisy.app.companion.DsTouchPlace) {
+            Prefs(this@PokeDaisyActivity).dsTouchPlace = place
+            dsBottom?.place = place
         }
         override val dsLayout get() = if (romIsNds && secondScreen() == null) Prefs(this@PokeDaisyActivity).dsLayout else null
         override fun setDsLayout(layout: com.pokedaisy.app.companion.DsLayout) {
@@ -2178,6 +2178,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // SWAP SCREENS until the page was rebuilt.
         override val hasSecondScreen get() = Screens.second(this@PokeDaisyActivity) != null
         override val singleScreen get() = Prefs(this@PokeDaisyActivity).singleScreen
+        override val gameRotation get() = if (secondScreen() == null && !debugMirror) Prefs(this@PokeDaisyActivity).gameRotation else null
+        override fun setGameRotation(rotation: com.pokedaisy.app.companion.GameRotation) {
+            Prefs(this@PokeDaisyActivity).gameRotation = rotation
+            runOnUiThread { syncOrientation(secondScreen() != null) }
+        }
         override fun setSingleScreen(on: Boolean) {
             Prefs(this@PokeDaisyActivity).singleScreen = on
             // Off again: the companion that comes back on the second screen opens on SETTINGS, on this row.
@@ -4197,10 +4202,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         get() = ::portraitPanel.isInitialized && portraitPanel.enabled &&
             (!portraitPanel.tabletop || resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT)
 
-    /** Locked to landscape with a second screen (the Thor's top one); else the device's rotation decides. */
+    /** Locked to landscape with a second screen (the Thor's top one); else ROTATION decides (AUTO: the device's rotation). */
     private fun syncOrientation(twoScreens: Boolean) {
         val want = if (twoScreens || debugMirror) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER
+        else when (Prefs(this).gameRotation) {
+            com.pokedaisy.app.companion.GameRotation.SIDEWAYS -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            com.pokedaisy.app.companion.GameRotation.UPRIGHT -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            com.pokedaisy.app.companion.GameRotation.AUTO -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER
+        }
         if (requestedOrientation != want) requestedOrientation = want
     }
 
@@ -4319,7 +4328,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ctx, companion,
             if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion,
             onSwitch = { on -> if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on },
-            fill = Prefs(this).dsTouchFill, switchShown = Prefs(this).companionTab, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
+            place = Prefs(this).dsTouchPlace, switchShown = Prefs(this).companionTab, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
         ).also { dsBottom = it; dsBottomBattle = DsBottomBattle() }
     }
 

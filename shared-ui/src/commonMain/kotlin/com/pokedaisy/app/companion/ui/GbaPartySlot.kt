@@ -138,6 +138,7 @@ fun GbaPartySlot(
         px.ball(assets, selected)
         sheetImg?.let { px.monIcon(it, mon, selected, phase) }
         px.heldItem(assets, mon)
+        if (mon.shiny && !mon.isEgg) px.shinySparkle()
     }
 }
 
@@ -219,6 +220,16 @@ private class Px(
         if (mon.heldItemId == 0) return
         val mail = com.pokedaisy.app.companion.data.isMailItem(mon.heldItemId)
         image(icons, 0, if (mail) 8 else 0, st.iconX + 16, st.iconY + 22 + stretchTop, 8, 8)
+    }
+
+    /** A shiny one: battle INFO's gold sparkle in the icon's top-right corner, still while the icon bounces (the game's
+     * party icons look the same shiny or not). */
+    fun shinySparkle() {
+        val x = (ox + (st.iconX + 24) * scale).toFloat()
+        val y = (oy + (st.iconY + 2 + stretchTop) * scale).toFloat()
+        val c = scale.toFloat()
+        scope.drawPixelBitmap(PixelIcons.sparkle, mapOf('1' to ShinyAmber), x + c, y + c, c)
+        scope.drawPixelBitmap(PixelIcons.sparkle, mapOf('1' to ShinyGold), x, y, c)
     }
 
     /** The party icon, animated like the game (see PartySlotLayout.ICON_*). */

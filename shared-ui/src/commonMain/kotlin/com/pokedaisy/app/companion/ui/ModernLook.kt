@@ -248,6 +248,8 @@ fun ModernPartySlot(mon: MonView?, selected: Boolean, onClick: () -> Unit, modif
                             Spacer(Modifier.width(m.u * 3))
                             GbaText(sign, color, Color.Transparent, m, bold = true)
                         }
+                        // A shiny one: battle INFO's gold sparkle after its name.
+                        if (mon.shiny && !mon.isEgg) ShinySparkle(m, Modifier.padding(start = m.u * 3))
                         if (!compact && !mon.isEgg) {
                             if (status.isNotEmpty()) {
                                 Spacer(Modifier.width(m.u * 3))

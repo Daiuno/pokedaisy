@@ -22,6 +22,8 @@ The left column lists the pages. The right column shows the one you picked, spli
 
 Only one entry is open at a time. Opening another one closes the last, so you can't spoil a whole page by accident. Some entries have no hint, and the first tap goes straight to the answer.
 
+Rather skip the hints? Turn `GUIDE HINTS` off in SETTINGS (`COMPANION` group, on either screen): the first tap then shows the answer, with the hint above it, and the next tap closes it.
+
 The guide remembers which page you were on and where you'd scrolled, even when you switch to another tab and come back.
 
 ## HERE: the area you're in

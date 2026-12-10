@@ -180,9 +180,9 @@ interface CompanionSettings : StoredCompanionSettings {
     val dsCpuBoostBadge: String? get() = null
     fun setDsCpuBoost(on: Boolean) {}
 
-    /** DS TOUCH SCREEN ([com.pokedaisy.app.Prefs.dsTouchFill]): null when there's no row (not a DS game on two screens). */
-    val dsTouchFill: Boolean? get() = null
-    fun setDsTouchFill(on: Boolean) {}
+    /** DS TOUCH SCREEN ([com.pokedaisy.app.Prefs.dsTouchPlace]): null when there's no row (not a DS game on two screens). */
+    val dsTouchPlace: DsTouchPlace? get() = null
+    fun setDsTouchPlace(place: DsTouchPlace) {}
 
     /** Host override for a specific hotkey action's NEW badge (e.g. iOS DS layout/touch hotkeys). */
     fun hotkeyBadge(action: Hotkeys.Action): String? = null
@@ -541,6 +541,10 @@ interface CompanionSettings : StoredCompanionSettings {
     /** A second screen played on one anyway - see [com.pokedaisy.app.Prefs.singleScreen]. */
     val singleScreen: Boolean get() = false
     fun setSingleScreen(on: Boolean) {}
+
+    /** ROTATION ([com.pokedaisy.app.Prefs.gameRotation]): null where there's no row (the game on two screens). */
+    val gameRotation: GameRotation? get() = null
+    fun setGameRotation(rotation: GameRotation) {}
 
     /** The companion is on the second screen (there is one, and SINGLE SCREEN is off): SWAP SCREENS shows, the
      * one-screen rows (BATTLE BUTTONS, COMPANION VIEW) don't. */
