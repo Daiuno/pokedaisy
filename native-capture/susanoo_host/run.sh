@@ -63,7 +63,7 @@ build_core ext_api0 -DFAKE_LIBRETRO_EXT -DFAKE_LIBRETRO_API=0
 build_core requests -DFAKE_REQUESTS
 build_core states -DFAKE_STATES
 build_core states_fail -DFAKE_STATES -DFAKE_SERIALIZE_FAIL
-build_core states_over -DFAKE_STATES -DFAKE_STATES_SIZE=600000000
+build_core states_over -DFAKE_STATES -DFAKE_STATES_SIZE=1200000000   # over SUSANOO_STATE_MAX (1 GiB: a large game's ~760 MB fits)
 build_core states_changing -DFAKE_STATES -DFAKE_STATES_SETTABLE
 build_core requests_notnow -DFAKE_REQUESTS -DFAKE_REQUEST_CODE=-1
 "$cc" "${cflags[@]}" -o "$work/test_host" "$here/test_host.c" "$root/app/src/main/cpp/pk_susanoo.c" \

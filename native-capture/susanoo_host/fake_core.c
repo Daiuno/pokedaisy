@@ -159,7 +159,7 @@ void retro_get_system_av_info(struct retro_system_av_info *info) {
     info->timing.sample_rate = 32000.0;
 }
 
-/* No emulator save states (by design): the size is zero and the serializer is never meant to be called. */
+/* A core without states (-DFAKE_STATES off, the default): size 0, and the serializer is only ever called on a request. */
 /*
  * Save states, opt-in (-DFAKE_STATES): a core that HAS states, whose blob is opaque to the host. It writes a magic and the frame
  * counter, so a load can put the frames back and the test can see it in the picture's first pixel. -DFAKE_STATES_SIZE=<n> makes

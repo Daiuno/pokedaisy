@@ -340,7 +340,7 @@ process, the Ruby VM is single use). Only in a build with `-Ppokedaisy.susanooCo
 x86_64 and `LICENSE`): API 28+ and 64-bit only (`SusanooBackend.refusal`); a refused game is not played (there is no mkxp-z fallback any more).
 The companion is the app's own through the core's channel (`SusanooFeed`, `SusanooPanel`, `SusanooBattleInput`; the same `PcCompanion` parser and
 screens), its Quick Menu tiles working on the symbols the channel preload adds (`PcGameIds`); SAVE NOW, HEAL, PC, FLY, FLASH, REPEL, BIKE and ROD are
-the game's own routines through the core's requests, and an action it refuses stops being offered. **No emulator save states** (by design): a game's
+the game's own routines through the core's requests, and an action it refuses stops being offered. **Save states are the WASM guest's snapshot** (SAVE STATE / LOAD STATE in the QUICK MENU, one slot through `SusanooStates`: a compressed blob whose length changes per frame, a sidecar naming the saves it was taken with, and a load refused over newer saves; the preload hooks the frame with `Graphics.__susanoo_after_update`). A game's
 saves are its own, in `pc/susanoo/saves/s-<key>/` with host backups, SAVES listing them (restore = backup, copy in, restart in a new process). `pk_susanoo.c`
 (the host, no JNI) is tested with `native-capture/susanoo_host/run.sh`; the preload's takers and snapshot fields with the `scripts/check_*_taker.rb` /
 `check_snapshot_symbols.rb` stubs. Its FEATURE flag is off in every default build; no submodule, no gitlink.

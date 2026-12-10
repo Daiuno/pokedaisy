@@ -6,8 +6,8 @@ import com.pokedaisy.app.companion.QuickAction
  * The QUICK MENU in a Susanoo game (docs/specs/susanoo-backend.md, "Capabilities"). The menu is the shared one
  * ([com.pokedaisy.app.companion.ui.QuickMenu]); what it offers is this backend's: an action is a tile only when it does
  * something here. Absent engine functions remove their tiles, not the menu: with one screen the COMPANION tile is there
- * even though the field moves are not. There are no SAVE / LOAD STATE tiles: Susanoo games have no emulator states (the
- * game's own saves are kept in the SAVES list instead).
+ * even though the field moves are not. SAVE STATE / LOAD STATE are the WASM core's own frame snapshots ([SusanooStates]),
+ * one slot; a game's own saves stay its own feature (the SAVES list and SAVE NOW).
  *
  * Pure (no Android, no Compose), so the rule is tested without a device.
  */
