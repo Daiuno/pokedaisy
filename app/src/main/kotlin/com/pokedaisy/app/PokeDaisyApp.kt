@@ -27,6 +27,8 @@ class PokeDaisyApp : Application() {
         // drawing pieces only. The rest below writes the app's shared files (the log, bug reports, the open count, the
         // look), which only the main process does.
         if (!isMainProcess()) {
+            // PcCompanion writes game icons under filesDir/rom-art; GameArt resolves them in this process.
+            com.pokedaisy.app.companion.data.RomArt.filesDir = filesDir.toOkioPath()
             com.pokedaisy.app.companion.ui.theme.AnimatedPictures.host = AndroidAnimatedPictures()
             com.pokedaisy.app.companion.ui.theme.FontSource.current = AndroidFonts(this)
             com.pokedaisy.app.companion.ui.PictureCodec.current = AndroidPictures
