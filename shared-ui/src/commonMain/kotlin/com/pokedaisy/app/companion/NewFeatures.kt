@@ -458,6 +458,15 @@ object NewFeatures {
     /** GAMEPLAY > GAME CLOCK / SEASON: the game's clock moved to a time of day and a season (companion.data.GameClock). */
     const val GAME_CLOCK = "game_clock"
 
+    /** A Pokémon's summary: its DEX button (the entry, as a tap on it in the party column opens it). */
+    const val SUMMARY_DEX = "summary_dex"
+    /** DISPLAY OPTIONS > CAMERA NOTCH: the game kept clear of a phone's front camera. */
+    const val CAMERA_NOTCH = "camera_notch"
+    /** SETTINGS > SPEED ON SCREEN: the game's speed in its corner while it isn't 1x. */
+    const val SPEED_ON_SCREEN = "speed_on_screen"
+    /** HOTKEYS > EXPAND: flips ASPECT between EXPAND and ORIGINAL in a game. */
+    const val EXPAND_HOTKEY = "expand_hotkey"
+
     /** The iPad game loop now supports fast-forward and per-game speed. */
     const val IPAD_PLAYBACK = "ipad_playback"
 
@@ -542,7 +551,7 @@ object NewFeatures {
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, CLOUD_COVERS, CLOUD_LIVE_VIEW, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
         SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HUD_WINGS, RANDOMIZER,
-        N3DS_FOLDER, GAME_CLOCK,
+        N3DS_FOLDER, GAME_CLOCK, SUMMARY_DEX, EXPAND_HOTKEY, SPEED_ON_SCREEN, CAMERA_NOTCH,
     )
 
     private const val DAYS = 7

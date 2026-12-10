@@ -3311,6 +3311,10 @@ fun main(args: Array<String>) {
         Shot("$g-guide-stuck", bw, bh, bd, companion("GUIDE") { live?.invoke(snapshot()) ?: snapshot() }) {
             onNodeWithText("STUCK?").performClick()
         },
+        // EVOLUTIONS: the vanilla table, or the DEX's own evolution reader for a hack's scheme (-Prom: Unbound's CFRU table).
+        Shot("$g-guide-evolutions", bw, bh, bd, companion("GUIDE", barTabs = listOf("GUIDE", "PARTY")) { live?.invoke(snapshot()) ?: snapshot() }) {
+            onAllNodesWithText("EVOLUTIONS").let { if (it.fetchSemanticsNodes().isNotEmpty()) it[0].performClick() }
+        },
         // WILD PIN (WildPins.preview): HERE's GRASS / CAVE rows with a PIN each, the rarest one pinned, and greyed with the
         // NUZLOCKE tracker on. The wild lists need -Prom; the list is scrolled to them.
         *listOf("pin" to 0, "pinned" to 1, "pin-nuzlocke" to 2).map { (name, mode) ->

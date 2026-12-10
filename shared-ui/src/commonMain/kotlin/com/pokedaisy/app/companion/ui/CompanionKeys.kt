@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
 
 /** The game's buttons as the companion's window reads them (through the player's own GAME BUTTONS bindings); X / Y
  * only for a DS game. */
-enum class MenuKey { UP, DOWN, LEFT, RIGHT, A, B, L, R, START, SELECT, X, Y }
+/** [L2] / [R2]: the pad's triggers (keys, or analog past half way) when no game button is bound to them. */
+enum class MenuKey { UP, DOWN, LEFT, RIGHT, A, B, L, R, START, SELECT, X, Y, L2, R2 }
 
 /**
  * The game's buttons for the companion while it's open as a window over the game (one screen, SidePanel):

@@ -99,8 +99,9 @@ When SELECT or START is part of a chord, the game gets it when you let go rather
 | `MUTE` | Mutes the game, or brings its sound back (`MUTE GAME` in [SOUND](fast-forward.md#game-volume-and-mute-sound)) | | |
 | `TOUCH SCREEN` | In a DS game on one screen: brings its touch screen up over the game, or closes it (see [DS layout](devices.md#ds-layout-two-screens-on-one)) | L2 | T |
 | `DS LAYOUT` | In a DS game on one screen held sideways: steps to the next `DS LAYOUT` (`ONE SCREEN`, `SIDE BY SIDE`, `LARGE + SMALL`, `PICTURE IN PICTURE`, `STACKED`, then round again), its name showing on the game for a moment | R2 | |
+| `EXPAND` | Switches `ASPECT` between `EXPAND` and `ORIGINAL` in a game that has `EXPAND`, its name showing on the game for a moment | | |
 
-`RESTART GAME`, `CLOSE APP`, `COMPANION`, `FREE FLIGHT` and `MUTE` have no buttons until you give them some. `TOUCH SCREEN` and `DS LAYOUT` share L2 and R2 with `SPEED CYCLE` and `FF HOLD`: in a DS game on one screen the triggers are theirs, and everywhere else they're speed's, so changing one never asks you to move the other.
+`RESTART GAME`, `CLOSE APP`, `COMPANION`, `FREE FLIGHT`, `MUTE` and `EXPAND` have no buttons until you give them some. `TOUCH SCREEN` and `DS LAYOUT` share L2 and R2 with `SPEED CYCLE` and `FF HOLD`: in a DS game on one screen the triggers are theirs, and everywhere else they're speed's, so changing one never asks you to move the other.
 
 On a handheld whose sticks can't be pushed in, or that has no sticks at all (like the Retroid Pocket Classic), L3 is a button you can't press, so `QUICK MENU` starts on Y and `COMPANION` on X instead, and `START 2` and `SELECT 2` start with no button. In a DS game, X and Y stay the game's own.
 

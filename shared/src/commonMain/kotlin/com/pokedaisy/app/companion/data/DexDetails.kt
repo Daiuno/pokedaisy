@@ -215,6 +215,9 @@ object DexDetails {
         return familyOf(species, table, parents!!)
     }
 
+    /** Already-loaded links only (no ROM read): GUIDE's EVOLUTIONS starts from them. */
+    fun cachedEvolutions(t: PokedexTables): Map<Int, List<EvoLink>>? = if (evoFor == t) evoTable else null
+
     /** Every species' outgoing links, read once per ROM; null if [t] has no table or it doesn't check out. */
     fun evolutions(t: PokedexTables): Map<Int, List<EvoLink>>? {
         if (evoFor == t) return evoTable

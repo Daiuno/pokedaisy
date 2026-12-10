@@ -8,7 +8,7 @@ keywords: [customize, customise, personalize, wizard, walkthrough, make it yours
 
 The top screen is wider than a GBA, so there's a choice to make about the space around the game. You can keep the GBA's own shape, stretch it, or let PokeDaisy draw more of the world into the gaps. On top of that you can run the picture through a filter, put a frame around it and give the app's windows a theme or a dark look.
 
-Everything on this page is on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS` tab. `ASPECT`, the zoom and `FPS / CPU` are in the `GAME SCREEN` group, with `STATUS BAR`, `SHADERS`, `OVERLAY` and `LIGHT COMPANION` on its `DISPLAY OPTIONS` page. The DS games' settings are in the `DS` group, and `CUSTOMIZE`, `VIEW`, `THEME`, `IN GAME`, `DARK MODE`, `FONT TYPE` and `FONT SIZE` in the `LOOK` group (with `MY LOOK` on the top screen and `COMPANION BACKGROUND` on the companion). A change made on the companion shows on the game straight away.
+Everything on this page is on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS` tab. `ASPECT`, the zoom, `FPS / CPU` and `SPEED ON SCREEN` are in the `GAME SCREEN` group, with `STATUS BAR`, `SHADERS`, `OVERLAY` and `LIGHT COMPANION` on its `DISPLAY OPTIONS` page. The DS games' settings are in the `DS` group, and `CUSTOMIZE`, `VIEW`, `THEME`, `IN GAME`, `DARK MODE`, `FONT TYPE` and `FONT SIZE` in the `LOOK` group (with `MY LOOK` on the top screen and `COMPANION BACKGROUND` on the companion). A change made on the companion shows on the game straight away.
 
 ## Aspect: how the game fills the screen
 
@@ -51,7 +51,7 @@ In a game that doesn't support it yet, `EXPAND` shows as `ORIGINAL` and the comp
 
 ### Zoom and looking around
 
-With `EXPAND` on, the `ZOOM` hotkey steps the view out so you see further around you. It's R3 (clicking the right stick) by default, or `C` on a keyboard; you can move it to any button under `HOTKEYS` (see [Controls](controls.md)). No right stick? Pick the zoom from a list in the companion's Settings: `ZOOM`, in the `GAME SCREEN` group, while a game is running. Each game keeps the zoom you picked: open it again and, once you're back on the field, the view eases out to it.
+With `EXPAND` on, the `ZOOM` hotkey steps the view out so you see further around you. It's R3 (clicking the right stick) by default, or `C` on a keyboard; you can move it to any button under `HOTKEYS` (see [Controls](controls.md)). No right stick? Pick the zoom from a list in the companion's Settings: `ZOOM`, in the `GAME SCREEN` group, while a game is running. Each game keeps the zoom you picked: open it again and, once you're back on the field, the view eases out to it. To switch `EXPAND` on and off without opening Settings, give the `EXPAND` hotkey a button under `HOTKEYS`.
 
 Under `ZOOM`, four rows decide what each kind of screen does with your zoom: `AUTO ZOOM: TEXT / SIGNS`, `AUTO ZOOM: FULL MENUS`, `AUTO ZOOM: BATTLES` and `AUTO ZOOM: TITLE / OTHER`. Each is `1x` (pull in to EXPAND's closest step, the default), `KEEP ZOOM` (stay at your chosen step) or `NO EXPAND` (the game's own picture with no map past its edges, like `ORIGINAL`, while the field goes back to EXPAND). At `ZOOM` `1x`, `KEEP ZOOM` does the same as `1x`, so in a game the companion offers it only once you pick a step above `1x`; the top screen's Settings always lists it. Some games draw their START menu over the field, so it follows `TEXT / SIGNS`; a full-screen party or bag screen, in a battle too, follows `FULL MENUS`. In a Game Boy game the title screen counts as a menu and follows `FULL MENUS`. A picture over the field never moves the camera. A DS game on Android has one row instead, `AUTO ZOOM IN`: turn it off to keep your zoom through conversations and signs, while battles and menus still ease in.
 
@@ -391,6 +391,10 @@ Every file is checked by what's in it, not its name, before anything is kept. A 
 
 Tap the readout to open a longer panel with frame times, late frames, the screen's refresh and pacing, audio underruns, battery temperature, thermal state and memory. It's useful when a game feels choppy; see [Troubleshooting](troubleshooting.md#the-game-feels-choppy-or-the-device-runs-hot).
 
+## SPEED ON SCREEN
+
+`SPEED ON SCREEN` puts the game's speed in its top-left corner whenever it isn't running at `1x`: `FF` and its speed in gold while fast-forward is on, or the speed itself (`2x`, `0.5x`) when `GAME SPEED` or a scene's speed has changed it. At `1x` nothing shows, and with `FPS / CPU` on it sits under that readout. It's on unless you turn it off, in the `GAME SCREEN` group.
+
 ## In game: the game's colors
 
 `IN GAME`, right under `THEME`, picks the colors while you play. On `GAME COLORS` (the default), the companion keeps your `VIEW` and font but wears the game's colors in place of your theme, the same colors as the game's own menus and the HUD over the game, and the HUD takes on the game's own windows:
@@ -410,6 +414,10 @@ Tap the readout to open a longer panel with frame times, late frames, the screen
 Hacks that run on one of these games wear its colors. Other games get the app's own blue, never your theme: on `GAME COLORS` the theme stays out of every game's screens, so `THEME` is greyed out in the companion while you play. Your theme is still there for the library and the top screen's Settings. `DARK MODE` still turns the windows dark.
 
 Pick `MY THEME` to keep your theme while you play too, in every game, X and Y included: the companion then looks just like the library. The HUD's own `LOOK` setting picks `GAME` for the game's style or one of the app's looks; see [HUD](hud.md).
+
+## Camera notch
+
+On a phone whose front camera sits in the screen, the game runs right up to the edge, so the camera can hide part of it, or the HUD's party when it's on that side. Set `CAMERA NOTCH` (on the `DISPLAY OPTIONS` page) to `AVOID` and the game, its HUD and the touch controls keep clear of the camera, with black where it is. The row only shows on a screen with a camera in it.
 
 ## Light companion for slow devices
 

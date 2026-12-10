@@ -87,7 +87,7 @@ Some hacks give a boss more than one team, for example one per difficulty in Unb
 
 ## EVOLUTIONS
 
-EVOLUTIONS answers "how does this one evolve?" from the game's own data. Your party is listed first. Under it, `SPECIAL EVOLUTIONS` lists every Pokémon that evolves some way other than levelling up (an item, a trade, friendship and so on). The hint tells you the kind of evolution; the answer tells you what it becomes and exactly how.
+EVOLUTIONS answers "how does this one evolve?" from the game's own data. Your party is listed first. Under it, `SPECIAL EVOLUTIONS` lists every Pokémon that evolves some way other than levelling up (an item, a trade, friendship and so on). The hint tells you the kind of evolution; the answer tells you what it becomes and exactly how. Hacks that bring their own ways to evolve (Unbound's, Radical Red's and the like) and the DS games get the page too, read the same way their Pokédex's `EVOLVE` reads them.
 
 For the whole family and every method, see a Pokémon's EVOLVE section in the [Pokédex](dex.md).
 

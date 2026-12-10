@@ -85,6 +85,7 @@ import com.pokedaisy.app.companion.ItemUse
 import com.pokedaisy.app.companion.NewFeatures
 import com.pokedaisy.app.companion.data.GuideRomSource
 import com.pokedaisy.app.companion.data.wildSetOf
+import com.pokedaisy.app.companion.data.otherTimeSetOf
 import com.pokedaisy.app.companion.data.ItemUseOutcome
 import com.pokedaisy.app.companion.data.ItemUseResult
 import com.pokedaisy.app.companion.data.ItemView
@@ -145,6 +146,8 @@ data class HudWild(
     /** A PC fan game's own name and party icon for it (its species aren't Dex numbers); null = [species]'. */
     val name: String? = null,
     val icon: String? = null,
+    /** The time of day its list is for (a grass row of a game whose GUIDE follows the clock: "NIGHT", a season), an English word. */
+    val clock: String? = null,
 )
 
 /** The player's map's wild Pokémon ([hudWild]), read off the UI thread; null = no tables for this game. The HUD's WILD and
@@ -162,34 +165,54 @@ internal fun rememberWildHere(snapshot: SnapshotView): List<HudWild>? {
             GuideRomSource.encounters(live, snapshot.mapGroup, snapshot.mapNum, wildSet)
         }
     }
+    // The map's other time-of-day set (Lazarus's night headers): what only it has goes under AT NIGHT / BY DAY, like GUIDE > HERE.
+    val otherSet = live?.otherTimeSetOf(snapshot.mapGroup, snapshot.mapNum, snapshot.progress)
+    val other by produceState(
+        if (live != null && otherSet != null) GuideRomSource.cachedEncounters(live, snapshot.mapGroup, snapshot.mapNum, otherSet) else null,
+        live, snapshot.mapGroup, snapshot.mapNum, otherSet,
+    ) {
+        value = if (live != null && otherSet != null) withContext(Dispatchers.IO) {
+            GuideRomSource.encounters(live, snapshot.mapGroup, snapshot.mapNum, otherSet)
+        } else null
+    }
     // A game whose guide has its own tables (a DS game, Polished Crystal): GUIDE > HERE's world, for the save and clock.
     val world = if (live == null) remember(snapshot.game) { gameGuide(guideId(snapshot.game, null))?.world } else null
     val worldHere = remember(world, snapshot.mapGroup, snapshot.mapNum, snapshot.progress) {
         world?.encounters(snapshot.mapGroup, snapshot.mapNum, snapshot.progress)
     }
+    val clock = remember(world, snapshot.progress) { world?.clockNote(snapshot.progress) }
     return when {
-        live != null -> remember(read, snapshot.pokedex) { hudWild(read, snapshot.pokedex) }
-        world != null -> remember(worldHere, snapshot.pokedex) { hudWild(worldHere, snapshot.pokedex) }
+        live != null -> remember(read, other, snapshot.pokedex) {
+            hudWild(read, snapshot.pokedex, other = other.takeIf { otherSet != null }, otherIsNight = wildSet != 1)
+        }
+        world != null -> remember(worldHere, clock, snapshot.pokedex) { hudWild(worldHere, snapshot.pokedex, clock = clock) }
         else -> null
     }
 }
 
-/** [enc]'s slots merged per species and method, most common first; seen / caught from [dex] (null = all seen). */
-fun hudWild(enc: MapEncounters?, dex: PokedexState?): List<HudWild> {
+/** [enc]'s slots merged per species and method, most common first; seen / caught from [dex] (null = all seen). [other]: the map's
+ * other time-of-day set, whose own Pokémon follow under AT NIGHT ([otherIsNight]) or BY DAY. [clock]: the grass list's time. */
+fun hudWild(enc: MapEncounters?, dex: PokedexState?, other: MapEncounters? = null, otherIsNight: Boolean = false, clock: String? = null): List<HudWild> {
     if (enc == null) return emptyList()
     fun national(species: Int) = dex?.let { PokedexSource.nationalOf(it.tables, species) } ?: 0
-    return listOf(
-        tk("GRASS / CAVE") to enc.grass, tk("SAND") to enc.sand, tk("SURFING") to enc.water, tk("DIVING") to enc.dive, tk("ROCK SMASH") to enc.rockSmash,
-        tk("OLD ROD") to enc.oldRod, tk("GOOD ROD") to enc.goodRod, tk("SUPER ROD") to enc.superRod,
-    ).flatMap { (method, slots) ->
+    fun methods(e: MapEncounters) = listOf(
+        tk("GRASS / CAVE") to e.grass, tk("SAND") to e.sand, tk("SURFING") to e.water, tk("DIVING") to e.dive, tk("ROCK SMASH") to e.rockSmash,
+        tk("OLD ROD") to e.oldRod, tk("GOOD ROD") to e.goodRod, tk("SUPER ROD") to e.superRod,
+    )
+    fun rows(method: String, slots: List<com.pokedaisy.app.companion.data.EncounterSlot>, clock: String? = null) =
         slots.groupBy { it.species }.map { (species, s) ->
             val n = national(species)
             HudWild(
                 method, species, s.minOf { it.minLevel }, s.maxOf { it.maxLevel }, s.sumOf { it.percent },
                 seen = com.pokedaisy.app.companion.Spoilers.seenNational(n, species, dex), caught = dex != null && n in dex.caught,
+                clock = clock,
             )
         }.sortedByDescending { it.percent }
-    }
+    val now = methods(enc).flatMap { (method, slots) -> rows(method, slots, clock.takeIf { slots === enc.grass }) }
+    // The other time's Pokémon the lists above don't have, each once (its first method's odds), as GUIDE > HERE lists them.
+    val seenNow = now.map { it.species }.toSet()
+    val onlyThen = other?.let { o -> methods(o).flatMap { it.second }.filter { it.species !in seenNow }.distinctBy { it.species } }.orEmpty()
+    return now + rows(if (otherIsNight) tk("AT NIGHT") else tk("BY DAY"), onlyThen)
 }
 
 /** SETTINGS > HUD's page, the same on both screens: the switch, LAYOUT / LOOK / SIZE, then which parts show. */
@@ -2225,6 +2248,8 @@ private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaText
                 if (wild.isNotEmpty() && listed.isEmpty()) GbaText(tr("You've caught every POKéMON here."), c.text, c.shadow, small)
                 listed.groupBy { it.method }.forEach { (method, list) ->
                     GbaText(tr(method), c.accent, c.accentShadow, small, Modifier.padding(top = u * 2))
+                    // The list's time (a game whose wild Pokémon follow its clock), as GUIDE > HERE says it.
+                    list.firstNotNullOfOrNull { it.clock }?.let { GbaText(tr("For your game's clock: {0}.", tr(it)), c.muted, c.shadow, small) }
                     if (pinWhy != null && method == pinWhyAt) GbaText(tr("PIN: {0}", pinWhy), c.muted, c.shadow, small)
                     list.forEach { w ->
                         val shown = w.seen || w.species in revealed

@@ -196,6 +196,8 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "DISPLAY OPTIONS" to "status bar shaders filter overlay border frame companion position portrait",
     "THEME" to "colors colours look background skin style themes cherry rainbow ocean mint lavender sunset forest lemon navigator nav orange holiday seasonal christmas halloween easter valentine lunar new year limited",
     "FPS / CPU" to "fps frame rate framerate cpu usage performance speed overlay counter 60",
+    "CAMERA NOTCH" to "notch cutout punch hole camera island front camera covered hidden cut off safe area",
+    "SPEED ON SCREEN" to "speed indicator fast forward ff turbo game speed chip corner overlay 2x 4x slow",
     "DARK MODE" to "dark night black theme light colors appearance auto system",
     "FONT TYPE" to "font text letters typeface readable reading pixel smooth bold system small legible modern",
     "FONT SIZE" to "font size text size bigger smaller larger small medium large zoom readable scale letters more sizes custom percent slider tiny huge",
@@ -309,7 +311,7 @@ val SETTINGS_GROUPS: List<Pair<String, List<String>>> = listOf(
     "FF / SPEED" to emptyList(),
     "SOUND" to emptyList(),
     "GAMEPLAY" to listOf(QOL_PAGE, "FLY STYLE", "FLIGHT AREA", "NUZLOCKE", "CHEATS"),
-    "GAME SCREEN" to listOf("ASPECT", "SIDE BARS", "ZOOM", "AUTO ZOOM IN", "AUTO ZOOM: TEXT / SIGNS", "AUTO ZOOM: FULL MENUS", "AUTO ZOOM: BATTLES", "AUTO ZOOM: TITLE / OTHER", "EXPAND MENUS", "LOOK AROUND", "DISPLAY OPTIONS", "FPS / CPU"),
+    "GAME SCREEN" to listOf("ASPECT", "SIDE BARS", "ZOOM", "AUTO ZOOM IN", "AUTO ZOOM: TEXT / SIGNS", "AUTO ZOOM: FULL MENUS", "AUTO ZOOM: BATTLES", "AUTO ZOOM: TITLE / OTHER", "EXPAND MENUS", "LOOK AROUND", "DISPLAY OPTIONS", "FPS / CPU", "SPEED ON SCREEN"),
     "ON THE GAME" to listOf("HUD", "BATTLE BUTTONS", "HIDE BATTLE MENU"),
     "SCREENS" to listOf("COMPANION VIEW", "COMPANION BUTTON", "SWAP SCREENS", "SINGLE SCREEN", "ROTATION", "FOLD LAYOUT", "TABLETOP CONTROLS"),
     "DS" to listOf("DS LAYOUT", "DS TOUCH SCREEN", "DS RESOLUTION", "3DS RESOLUTION", "DS CPU BOOST", "DS CORE"),
@@ -1203,6 +1205,13 @@ fun fontSubtitle(): String =
     if (OptionColors.gen1 && com.pokedaisy.app.companion.ui.theme.AppFonts.current.pixel)
         "This game draws the pixel fonts in its own letters"
     else "Pixel letters or smooth ones"
+
+/** DISPLAY OPTIONS > CAMERA NOTCH, on both screens (only where the screen has a camera cutout): IGNORE lets the game
+ * run under the front camera, AVOID keeps it clear (black margins where the camera is). Flips on a tap. */
+fun cameraNotchRow(avoid: Boolean, set: (Boolean) -> Unit): SettingRow = SettingRow(
+    tk("CAMERA NOTCH"), if (avoid) tk("AVOID") else tk("IGNORE"), subtitle = "Keep the game clear of the front camera",
+    labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.CAMERA_NOTCH),
+) { set(!avoid) }
 
 /**
  * DISPLAY OPTIONS > LIGHT COMPANION, on both screens ([com.pokedaisy.app.companion.LightCompanion]): AUTO / ON / OFF

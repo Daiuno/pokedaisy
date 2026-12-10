@@ -183,6 +183,10 @@ class DexDetailsTest {
         assertTrue(links(t, "Venusaur").isEmpty())
         assertEquals(listOf(LevelMove(1, 33), LevelMove(1, 45)), DexDetails.levelUp(t, GUIDE_TABLES_UNBOUND, 1)!!.take(2))
         assertNull(DexDetails.teachable(t, GUIDE_TABLES_UNBOUND, 1))
+        // GUIDE's EVOLUTIONS: no vanilla table, so the page comes from these links (GuideScreen's linkWays).
+        assertEquals(0L, t.evolutions)
+        assertTrue(hasEvolutions(t))
+        assertTrue(DexDetails.cachedEvolutions(t).orEmpty().size > 100)
     }
 
     /** Super Mariomon: an old expansion's 10-row evolution table and {move, level} learnsets (its TATTLEDEX's EVO

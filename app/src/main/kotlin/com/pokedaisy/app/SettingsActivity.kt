@@ -925,6 +925,9 @@ class SettingsActivity : ComponentActivity() {
     private fun themeEditRows(): List<SettingRow> =
         com.pokedaisy.app.companion.ui.myLookThemeEditRows(myLook, myLookHost) { screen = Screen.MY_LOOK }
 
+    /** The main screen has a camera cutout (CAMERA NOTCH's row shows only then). */
+    private fun hasNotch(): Boolean = Screens.hasNotch(this)
+
     private fun displayRows(): List<SettingRow> {
         fun onOff(on: Boolean) = if (on) tk("ON") else tk("OFF")
         return listOfNotNull(
@@ -940,6 +943,8 @@ class SettingsActivity : ComponentActivity() {
             SettingRow(tk("SHADERS"), prefs.screenFilter.label, opensPage = true, subtitle = "LCD, CRT and scanline looks, smoothing") { screen = Screen.SHADERS },
             // A frame around the game: the built-in ones and imported RetroArch overlays, on their own page.
             SettingRow(tk("OVERLAY"), overlayLabel(overlayChoices(overlayStore), prefs.overlay), opensPage = true, subtitle = "A frame around the game") { screen = Screen.OVERLAYS },
+            // A phone's front camera in the screen: the game kept clear of it, or under it as before.
+            com.pokedaisy.app.companion.ui.cameraNotchRow(prefs.avoidNotch) { prefs.avoidNotch = it; revision++ }.takeIf { hasNotch() },
             // A slow device: the companion redrawn less, without animations, so the game's buttons don't wait on it.
             com.pokedaisy.app.companion.ui.lightCompanionRow({ title, choices, current, onPick -> selector = Selector(title, choices, current) { onPick(it); revision++ } }) {
                 com.pokedaisy.app.companion.LightCompanion.mode = it
@@ -1243,6 +1248,12 @@ class SettingsActivity : ComponentActivity() {
             // The game's frames per second and the app's CPU share, in the game's corner.
             SettingRow(tk("FPS / CPU"), onOff(prefs.showPerformance), subtitle = "Speed and CPU use in the game's corner") {
                 prefs.showPerformance = !prefs.showPerformance
+                revision++
+            },
+            // The game's speed in its corner while it isn't 1x.
+            SettingRow(tk("SPEED ON SCREEN"), onOff(prefs.showSpeed), subtitle = "The game's speed in its corner when it isn't 1x",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SPEED_ON_SCREEN)) {
+                prefs.showSpeed = !prefs.showSpeed
                 revision++
             },
             groupTitle(tk("LIBRARY")),

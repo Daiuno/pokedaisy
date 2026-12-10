@@ -324,7 +324,9 @@ fun MonDetailScreen(
         val evolve = evolves != null && evoTarget != null && !showLearn
         val centers = center != null && centerMon != null && !showLearn
         val hatch = hatches != null && party.getOrNull(index)?.isEgg == true && !showLearn
-        if (stats || learns || evolve || hatch || centers || reorders != null || onDeposit != null || onWithdraw != null || onMove != null) {
+        // Its DEX entry (also a tap on it in the party column): last, so a full row puts it under MORE first.
+        val dexes = onOpenDex != null && party.getOrNull(index)?.isEgg == false && !showLearn
+        if (stats || learns || evolve || hatch || centers || dexes || reorders != null || onDeposit != null || onWithdraw != null || onMove != null) {
             val actions = buildList {
                 if (stats) add(SummaryAction(if (showStats) tr("MOVES") else tr("STATS"), StatsPurple, StatsPurpleDark) { showStats = !showStats })
                 if (learns) add(SummaryAction(if (showLearn) tr("MOVES") else tr("LEARN"), SuggestGold, SuggestGoldDark) { showLearn = !showLearn; learnPick = 0 })
@@ -336,6 +338,8 @@ fun MonDetailScreen(
                 if (onWithdraw != null) add(SummaryAction(tr("WITHDRAW"), PcGreen, PcGreenDark, partyBadge, onWithdraw))
                 if (onMove != null) add(SummaryAction(tr("MOVE"), PcGreen, PcGreenDark,
                     com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BOX_TO_BOX), onMove))
+                if (dexes) add(SummaryAction(tr("DEX"), DexRed, DexRedDark,
+                    com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SUMMARY_DEX)) { onOpenDex?.invoke(index) })
             }
             SummaryButtons(actions, SummaryButtonSize, m, Modifier.fillMaxWidth().height(SummaryButtonSize))
         }
@@ -747,6 +751,9 @@ private val EvolveBlue = Color(0xFF5878E8)
 private val EvolveBlueDark = Color(0xFF3152CD)
 
 /** The POKéMON CENTER's button: its roof's pink. */
+/** The DEX button: the Pokédex's red. */
+private val DexRed = Color(0xFFD84838)
+private val DexRedDark = Color(0xFF982818)
 private val CenterPink = Color(0xFFE8687C)
 private val CenterPinkDark = Color(0xFFB03850)
 
