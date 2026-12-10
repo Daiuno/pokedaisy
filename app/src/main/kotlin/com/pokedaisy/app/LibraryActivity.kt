@@ -3070,6 +3070,18 @@ class LibraryActivity : ComponentActivity() {
             Toast.makeText(this, ClosedSaveEdits.recoveryError(), Toast.LENGTH_LONG).show()
             return
         }
+        // A 3DS game's save stays in Azahar's folder: the new folder gets the copy the player can reach (N3dsSaves.copyFor).
+        n3dsTitleId(rom)?.let { id ->
+            prefs.setRomSaveDir(rom, path)
+            val copy = com.pokedaisy.app.n3ds.N3dsSaves.copyFor(this, rom)
+            if (copy != null && !copy.exists() && File(com.pokedaisy.app.n3ds.N3dsSaves.saveFolder(this, id), "main").isFile) {
+                if (com.pokedaisy.app.n3ds.N3dsSaves.exportTo(com.pokedaisy.app.n3ds.N3dsSaves.root(this), id, copy))
+                    Toast.makeText(this, tr("Save copied to {0}", copy.parent ?: ""), Toast.LENGTH_LONG).show()
+                else Toast.makeText(this, tr("Can't write the save to {0}", copy.parent ?: ""), Toast.LENGTH_LONG).show()
+            }
+            revision++
+            return
+        }
         val before = SavesLocation.saveFor(this, prefs, rom)
         prefs.setRomSaveDir(rom, path)
         val after = SavesLocation.saveFor(this, prefs, rom)
