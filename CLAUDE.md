@@ -1969,7 +1969,7 @@ sends rcheevos' requests to `http://127.0.0.1:<port>` while it runs (`RaProxy.ro
 device; `network_security_config.xml` allows plain HTTP to 127.0.0.1 alone). The player's choice is pinned to the proxy app's package
 and signing certificate (`Prefs.raProxyPin`). Row: Settings > RetroAchievements > OFFLINE and the companion's ACHIEVEMENTS group
 (`RaProxy.Choice`, Compose state `RaOfflineProxy.choice`, never a provider call in composition); the Library asks once (`raProxyAsk`).
-Their proxy starts only with an emulator it knows installed: the manual says to install RetroArch too until their release takes our PR.
+Their proxy starts with PokeDaisy alone from RAOfflineProxy 3.3.0 (our PR misantronic/RAOfflineProxy#301: a read-only PokeDaisy row in its emulator list); older versions need an emulator they know installed, so the manual asks for 3.3.0 or newer.
 
 **Button clicks, no haptics**: companion buttons play the game's own menu click (SE_SELECT = song 5
 in every Gen 3 song table), rendered once per ROM by `FfMusicRenderer` (after MUS_DUMMY silences the
