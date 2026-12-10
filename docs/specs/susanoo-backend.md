@@ -3,9 +3,9 @@
 Status: **opt-in, behind a build property, not in any release.** Everything it needs exists: Susanoo builds the core for both
 Android ABIs (`crates/susanoo-libretro`, Susanoo's `docs/libretro.md`), and the app side is written, host-checked and run on
 `emulator-5554` (see "Evidence and tests" and "What was run where"). Save states (the WASM guest's, SAVE STATE / LOAD STATE)
-arrived with Susanoo `1af5be5`; the checks in this document were made against that pin. The device runs so far are x86_64; the
-arm64-v8a core is
-built and its exports checked, but not yet run on a device. **The mkxp-z backend is removed (2026-12-09, the user's call):
+arrived with Susanoo `1af5be5`; the final checks in this document are against `a02d406` (the tip of `agent/susanoo-unify`,
+fast-forwarded into `agent/wasm-android-jni` after the branch itself was removed). The device runs are x86_64; the arm64-v8a
+core is built and its exports checked, but not yet run on a device. **The mkxp-z backend is removed (2026-12-09, the user's call):
 Susanoo is the only RPG Maker backend, so a game this one refuses is not played (there is no fallback).** Desktop (Linux and
 Windows) RPG Maker launch is unavailable until a Susanoo desktop host exists. Mentions of mkxp-z below are comparisons with, or
 history of, the removed host (`docs/specs/pc-fan-games.md`, marked historical).
@@ -40,19 +40,22 @@ PokeDaisy never builds the Susanoo core, and its default build never needs one; 
 and this is the route from a fresh clone of either repository (no submodule, nothing vendored):
 
 1. **Pin the Susanoo commit.** Build from one commit, not from a working tree, and write it down with the release (the app
-   stores a path only, so the commit is the record of what shipped). The pin this document's states, preload and core checks
-   were made against is **Susanoo `1af5be5`** ("Make the WASI guest the core's only game runtime", branch
-   `laptop-handoff/main` of this machine's `~/Projects/Android/susanoo-wasm`); the earlier device runs used `dc5efe1` (the
-   fixture run at PokeDaisy `5ef816753`). Susanoo's `main` moves, so check `git -C <checkout> rev-parse HEAD` of the tree the
-   artifact came from. A commit is built from a copy of its own, never in another checkout's working tree:
+   stores a path only, so the commit is the record of what shipped). The pin this document's final states, preload and core
+   checks were made against is **Susanoo `a02d406`** ("SANITY: measure the game folder itself, and check the guest's offline
+   HTTP", the tip of `agent/susanoo-unify`, fast-forwarded into `agent/wasm-android-jni`); it sits on the earlier `1af5be5`
+   pin ("Make the WASI guest the core's only game runtime", `laptop-handoff/main` of `~/Projects/Android/susanoo-wasm`), and
+   the device runs before it used `dc5efe1` (the fixture run at PokeDaisy `5ef816753`). Susanoo's `main` moves, so check
+   `git -C <checkout> rev-parse HEAD` of the tree the artifact came from. A commit is built from a copy of its own, never in
+   another checkout's working tree:
 
    ```sh
-   git clone --no-hardlinks ~/Projects/Android/susanoo-wasm /tmp/susanoo-core-build
-   git -C /tmp/susanoo-core-build checkout 1af5be5
+   git clone --no-hardlinks ~/Projects/Android/susanoo /tmp/susanoo-core-build
+   git -C /tmp/susanoo-core-build checkout a02d406
    ```
 2. **Build Ruby for each ABI first, then both ABIs of the core**, in Susanoo's checkout and inside its Nix shell (its
-   `docs/libretro.md` has the details). The core links the Ruby of its target ABI statically, so the core needs no other
-   Susanoo library beside it, but `build-android.sh` *requires* that Ruby to be built already: it stops with
+   `docs/libretro.md` has the details). At `1af5be5` the core linked the Ruby of its target ABI statically; at `a02d406` the
+   guest-only core no longer links it (the linker drops the unreachable native engine), but `build-android.sh` still *requires*
+   the Ruby to be built already, because the engine crate compiles against it: it stops with
    `no Ruby for <abi>: run 'ABI=<abi> runtime/ruby-android/build.sh all'` when `runtime/ruby-android/install/<abi>` is missing:
 
    ```sh
@@ -82,8 +85,8 @@ and this is the route from a fresh clone of either repository (no submodule, not
    `_request_result`) and the **libretro extension functions** (`susanoo_libretro_api_version`, `_set_preload`, `_set_data_dir`),
    checked with `nm -D` in both Android libraries.
 
-   **The build this document's last checks used** (2026-12-10, Susanoo `1af5be5`, from a clone at `/tmp/susanoo-core-build`
-   so no other checkout was touched), inside `nix develop .#default --option builders ''`:
+   **The build this document's last checks used** (2026-12-10, Susanoo `a02d406`, from a copy of the earlier build clone at
+   `/tmp/susanoo-final-pin/build` so no other checkout was touched), inside `nix develop .#default --option builders ''`:
 
    ```sh
    runtime/ruby-host/build.sh all                  # host Ruby (the core script's rbconfig wrapper)
@@ -91,13 +94,19 @@ and this is the route from a fresh clone of either repository (no submodule, not
    ABI=arm64-v8a runtime/ruby-android/build.sh all
    ABIS="x86_64 arm64-v8a" ./crates/susanoo-libretro/build-android.sh
    # android/out/libretro/<abi>/libsusanoo_libretro.so, then, beside it in a folder the build reads:
-   #   x86_64/libsusanoo_libretro.so      145,016,184 B  sha256 76b2554c…6251fe5e
-   #   arm64-v8a/libsusanoo_libretro.so   136,582,232 B  sha256 a614aaef…9dff29c5
+   #   x86_64/libsusanoo_libretro.so      188,855,264 B  sha256 4d0b7634…efe791a0
+   #   arm64-v8a/libsusanoo_libretro.so   174,499,888 B  sha256 2150282c…4405361c
    ```
+
+   At `a02d406` the game runs only in the WASI guest, so the linker no longer pulls the native CRuby into the core: the
+   libraries carry no `rb_*` symbols and need no `libz`, and `build-android.sh`'s older `cgi/escape.so` guard refuses its own
+   correct artifact. The final-pin build patched that guard in its own build copy only (report the change to Susanoo; never
+   edit its checkout): the guard still runs when `ruby_init` is linked, and is skipped with a log line otherwise.
 
    Both exports 24 `retro_*` entry points and the nine extension / companion symbols (`susanoo_libretro_api_version`,
    `_set_preload`, `_set_data_dir`, `_state_load_limit`, `susanoo_companion_protocol`, `_read`, `_submit`, `_request`,
-   `_request_result`) and needs only Android's own libraries (`libandroid, libz, libdl, libaaudio, liblog, libm, libc`).
+   `_request_result`) and needs only Android's own libraries (`libandroid, libdl, libaaudio, liblog, libm, libc`; the
+   native-Ruby build also needed `libz`, this guest-only one does not).
 3. **Stage what the build reads** in a folder outside PokeDaisy's tree (what "What a build needs" describes), adding the licence
    text the APK lists:
 
@@ -577,12 +586,19 @@ What each action still needs, for the few that are not offered (nothing here is 
 | `emulator-5554`, APK `93f28041f` | REPEL (100 steps, the bag's count 1 → 0) and BIKE reading GET OFF while riding; RESTART GAME in the companion's SETTINGS, confirmed, ended the `:susanoo` process (pid 13343 → 13693) and the fixture booted again (`PKFIX: BOOT`) |
 | `emulator-5554`, Infinite Fusion | the companion's PARTY, the battle panel, SAVE NOW (the field saved and its file rewritten in `pc/susanoo/saves/`), its refusal during a message, a SAVES restore the game's own Continue picked up, HEAL (OK on the free field; the party was already full, so no HP change was observed), PC (the game's built-in screen opened), and the HUD hiding while a message was up |
 | `emulator-5554` (API 35, x86_64), this integration: PokeDaisy `1f641fe9f` + `9b1b5d84c` / `a66afd44d`, Susanoo `1af5be5`, x86_64 core (145,016,184 B) | the fixture game imported from `pc/games/PokeDaisyFixture`: SAVE STATE on the free field (the block at game x 31.6), a held RIGHT moving it to x 223.6, LOAD STATE back to x 31.6 with the game running on (the yellow frame bar still animating, the block movable again). A second state came out at a different length (generation 2, 40,935,596 B, against generation 1's 41,112,220 B: a compressed state's size is not the same every frame) and a load of either was accepted at its own length. A load was refused (`state load slot 0: false`) once a file was added to the game's save folder, and accepted again once the folder matched the state's fingerprint. Core log: `core Susanoo 0.1.1 (libretro)`, `preload: handed to the core before the game loads`, `data dir: …/files`, `loaded … via WASM: 640x480 at 40 fps`; app log: `state save slot 0: true`, `state load slot 0: true` / `false`; the screen's own notices SAVED SLOT 0 / LOADED SLOT 0 |
-| `emulator-5554`, this build's arm64-v8a core (136,582,232 B) | built and its exports checked with the NDK's `llvm-nm -D` (24 `retro_*` and the nine extension / companion symbols, `llvm-readelf` needing only Android's own libraries); **not run**: the emulator is x86_64 |
+| `emulator-5554` (API 35, x86_64), final pin: PokeDaisy `6467fa74d`, Susanoo `a02d406` (`agent/susanoo-unify`, merged into `agent/wasm-android-jni`), x86_64 core (188,855,264 B) | the fixture booted through the WASI guest with the preload (`preload: handed to the core before the game loads`, `loaded … via WASM: 640x480 at 40 fps`); SAVE STATE at about 3,920 fixture frames (`state save slot 0: true`, 40,918,875 B), a held RIGHT moved the block x 79.6 → 271.6, LOAD STATE back to 79.6 (`state load slot 0: true`); a file added to the save folder made the app refuse a load (`state load slot 0: false`, then `true` once removed); the fixture's own save (pad X) was written from the guest with `frames=5014`; an old `1af5be5` state (41,128,429 B, sidecar `saves=e492465a`) was refused by the new core (`WASM load state: invalid or incompatible WASM state`, `state load slot 0: false`) while the game kept running |
+| `emulator-5554`, this build's arm64-v8a core (174,499,888 B) | built and its exports checked with the NDK's `llvm-nm -D` (24 `retro_*` and the nine extension / companion symbols, `llvm-readelf` needing only Android's own libraries); **not run**: the emulator is x86_64 |
 | Host, the packaged APK | its `lib/x86_64` and `lib/arm64-v8a` `libsusanoo_libretro.so` carry the staged artifacts' SHA-256s (76b2554c… / a614aaef…), and `assets/pc_preload/pokedaisy_companion.rb` is the repo's `linux/pc_games/pokedaisy_companion.rb` byte for byte (sha256 a7df477a…), its `__susanoo_after_update` frame hook included |
+| Host, the final APK | the same two entries with the final core's SHA-256s (x86_64 `4d0b7634…efe791a0`, 188,855,264 B stored; arm64-v8a `2150282c…4405361c`, 174,499,888 B stored), the same preload (`a7df477a…`), APK sha256 `ab93d10a…b2a04f` (427,230,211 B), and `BuildConfig.FEATURE_SUSANOO` / `FEATURE_PC_GAMES` both true |
 | Susanoo's checkout | both Android libraries built (arm64-v8a and x86_64), five host exports checked in each with `nm -D`; the companion fixtures and variants |
 
 Earlier builds' emulator runs also covered SAVE NOW, PC, the HUD and the battle panel; the rows above name what was recorded
 per build. Nothing was run on a physical device. The arm64-v8a core is built and its exports checked, but only x86_64 has been run.
+
+**States do not cross core builds.** A state's identity covers the embedded AOT image and Ruby archive, so a state taken with
+`1af5be5` is refused by `a02d406` (the app passes it when the save folder matches, and the core answers `WASM load state:
+invalid or incompatible WASM state`); take fresh states after replacing the core. The separate app-side guard (a sidecar's
+`saves=` fingerprint) still refuses a state once the game's save folder changes, and is checked above.
 
 After the mkxp-z removal (the Android host in `2c4f724ef`, the Linux slice in `1bcf0bfc2`, branch `susanoo-remove-mkxp-desktop`), the
 lead verified on Android that the Susanoo core fixture boots, that a build without a core shows the no-core notice, and that both
