@@ -799,6 +799,9 @@ def kit_arg(s, n, refs, fns, required):
         rcls = load_schema(f["record"])["class"]
         expr = (f"t.record{tparam}(\"{n}\", {default}, {nullable}, {ref_fn}) {{ node, base, current -> "
                 f"{kit_fn('kitBuild', rcls)}(node, base?.let {{ {kit_fn('kitBase', rcls)}(it) }} ?: current) }}")
+    elif f["type"] == "ref" and bare(f["kotlin"]) == "EvoLayout" and not required:
+        # Written out as an inline table too (KitNode.evoLayout, since 1.7.2).
+        expr = f"t.evoLayout(\"{n}\", {default}, {ref_fn})"
     elif f["type"] == "ref":
         expr = f"t.ref{tparam}(\"{n}\", {default}, {nullable}, {ref_fn})"
     else:

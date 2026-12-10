@@ -102,7 +102,7 @@ object CompanionSupport {
             val size = RomArchive.romSize(rom)
             if (!reg.mayMatch(size, code)) return null
             val crc = crc32 ?: runCatching { SaveStates.crc32(rom) }.getOrNull() ?: return null
-            return reg.forRom(null, crc, size, code, RomIdentity.ndsRevision(rom))?.takeIf { it.ds != null || it.boundless != null }
+            return reg.forRom(null, crc, size, code, RomIdentity.ndsRevision(rom))?.takeIf { it.ds != null || it.boundless != null || it.ownTables }
         }
         val code = RomIdentity.gameCode(rom) ?: return null
         val size = RomArchive.romSize(rom)

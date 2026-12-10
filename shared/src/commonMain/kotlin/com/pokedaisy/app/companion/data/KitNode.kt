@@ -249,6 +249,28 @@ class KitNode internal constructor(
         return (refs ?: fail(name, "can't name a value")).invoke(n)
     }
 
+    /**
+     * An [EvoLayout] (a Pokedex record's `evoLayout`): named like [ref], `'none'`, or since 1.7.2 written out as an inline
+     * table, `{ scheme = 'EXPANSION', table = 0x08..., perMon = 10 }` (scheme one of [EvoScheme]'s; the rest default as the
+     * class does: record 8, conditionsEnd 39, probeLevel 16). The table must be in the ROM; the sizes stay small.
+     */
+    fun evoLayout(name: String, def: EvoLayout?, refs: ((String) -> EvoLayout?)?): EvoLayout? {
+        val v = get(name) ?: return def
+        if (v == NONE) return null
+        val t = v as? KitValue.Inline ?: return ref(name, def, true, refs)
+        val allowed = setOf("scheme", "table", "perMon", "record", "conditionsEnd", "probeLevel")
+        t.entries.keys.firstOrNull { it !in allowed }?.let { fail(name, "has no $it (${allowed.joinToString()})") }
+        val scheme = (t.entries["scheme"] as? KitValue.Str)?.value ?: fail(name, "needs a scheme (${EvoScheme.entries.joinToString { it.name }})")
+        val s = EvoScheme.entries.firstOrNull { it.name == scheme } ?: fail(name, "has no scheme $scheme (${EvoScheme.entries.joinToString { it.name }})")
+        fun n(k: String, d: Long, range: LongRange): Long = when (val x = t.entries[k]) {
+            null -> d
+            else -> num(name, x).also { if (it !in range) fail(name, "$k is ${range.first} to ${range.last}") }
+        }
+        val table = n("table", 0, 0L..0x09FFFFFFL).also { if (it != 0L && it < 0x08000000L) fail(name, "table isn't in the ROM") }
+        return EvoLayout(s, table = table, perMon = n("perMon", 5, 1L..32L).toInt(), record = n("record", 8, 4L..64L).toInt(),
+            conditionsEnd = n("conditionsEnd", 39, 0L..255L).toInt(), probeLevel = n("probeLevel", 16, 1L..100L).toInt())
+    }
+
     /** A record: named like [ref], or spelled out as the table under this one (`[config.pokedex]`). */
     fun <T> record(name: String, def: T, nullable: Boolean, refs: ((String) -> T)?, build: (KitNode, String?, T?) -> T): T {
         val sub = doc.table("${table.name}.$name")

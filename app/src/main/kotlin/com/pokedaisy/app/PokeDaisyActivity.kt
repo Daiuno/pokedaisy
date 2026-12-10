@@ -2997,6 +2997,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         com.pokedaisy.app.companion.data.BoundlessBlack2.kitBuilds = listOfNotNull(build)
         runCatching { MgbaCore.pkNdsKitArm9(build?.arm9Size?.toInt() ?: 0) }
         if (build != null) com.pokedaisy.app.companion.kits.GameKitRegistry.active = kit
+        // A hack of Black / White edited in place ([cart] ownTables): read with its own tables, as Blaze Black's builds are.
+        com.pokedaisy.app.companion.data.BlazeBlack.kitCart = kit?.ownTables == true
+        if (kit?.ownTables == true) com.pokedaisy.app.companion.kits.GameKitRegistry.active = kit
         val ds = kit?.ds
         val port = ds?.port(kit.game, kit.kind)
         val ok = runCatching {

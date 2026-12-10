@@ -510,7 +510,7 @@ object RomArt {
      * there, under the game's own text box) stays transparent. [firstColour]: where the game loads the palette (Team
      * Rocket Edition 2026's Johto and Sevii maps load theirs at BG palette 0).
      */
-    private fun emeraldRegionMap(tiles: ByteArray, pal: IntArray, map: ByteArray, firstColour: Int = 112): Image {
+    internal fun emeraldRegionMap(tiles: ByteArray, pal: IntArray, map: ByteArray, firstColour: Int = 112): Image {
         val img = Image(240, 160)
         for (ty in 0 until 20) for (tx in 0 until 30) {
             val t = map[ty * 64 + tx].toInt() and 0xFF

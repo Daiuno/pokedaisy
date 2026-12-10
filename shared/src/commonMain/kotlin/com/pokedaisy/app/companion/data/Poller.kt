@@ -284,6 +284,7 @@ class TelemetrySampler {
     // The game kit the game is read with (useKit), and what the companion says of it.
     private var kitInUse: com.pokedaisy.app.companion.kits.GameKit? = null
     private var kitText: HackText? = null
+    private var kitMap: KitRegionMap? = null
 
     /** A kit for this ROM ([com.pokedaisy.app.companion.kits.GameKitRegistry]): read with its config, as BEST EFFORT reads
      * a match (its base config as [baseCfg], so the base game's own tables come with it). GBA only. */
@@ -315,7 +316,9 @@ class TelemetrySampler {
         mappedText = null
         kitInUse = kit
         // Its own names (Hyper Emerald's 1,200 species): read from the ROM once, laid over the base game's every sample.
-        kitText = kit.names?.let { n -> runCatching { KitText.read(reader, n) }.getOrNull() }
+        kitText = kit.names?.let { n -> runCatching { KitText.read(reader, n, kit.map) }.getOrNull() }
+        // Its own region map ([map], since 1.7.2): drawn into rom-art once, its cursor grid read every start.
+        kitMap = kit.map?.let { m -> runCatching { KitRegionMaps.build(reader, m, sha1 ?: registry.romCrc ?: "rom") }.getOrNull() }
         registry.active = kit
         itemTextChosen = false
         moveSplitChosen = false
@@ -583,8 +586,12 @@ class TelemetrySampler {
                 )
                 else -> emeraldHackFor(base)
             }
-            // A kit's own names ([kitText]) in place of the base game's hack text.
-            kitText?.let { if (fireRedEngine) fireRedHack = it else emeraldHack = it }
+            // A kit's own names ([kitText]): in place of the base game's hack text on FireRed / Emerald, over the kind's own
+            // tables on a game that has them (kitOverlay, since 1.7.2: before, names on such a kind did nothing).
+            val plainKind = kind == GameKind.FIRERED || kind == GameKind.EMERALD
+            kitText?.let { if (!plainKind) Unit else if (fireRedEngine) fireRedHack = it else emeraldHack = it }
+            kitOverlay = kitText?.takeIf { !plainKind }
+            KitRegionMaps.current = kitMap
             randomizedRetail = randomizedText
             mariomonV13 = base === NATIVE_MARIOMON_V1_3 || base === NATIVE_MARIOMON_V1_2_2 || base === NATIVE_MARIOMON_V1_2_1
             mariomonV14 = base === NATIVE_MARIOMON_V1_4_2
@@ -1131,7 +1138,9 @@ class TelemetrySampler {
         dsRedux = (code == Black2Redux.CODE_BLACK2 || code == Black2Redux.CODE_WHITE2) &&
             Black2Redux.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsBlaze = (code == BlazeBlack.CODE_BLACK || code == BlazeBlack.CODE_WHITE) &&
-            BlazeBlack.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
+            BlazeBlack.ownTables { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
+        // A game kit's hack of Black / White ([BlazeBlack.kitCart]): INFO names the kit.
+        if (dsBlaze && BlazeBlack.kitCart) kitInUse = com.pokedaisy.app.companion.kits.GameKitRegistry.active
         val boundlessBuild = if (code == BoundlessBlack2.CODE) {
             BoundlessBlack2.buildOf { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         } else null
