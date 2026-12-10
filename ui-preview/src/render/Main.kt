@@ -2,6 +2,8 @@
 
 package render
 
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.swipeUp
 import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.ui.RomPatchFlow
 import okio.Path.Companion.toPath
@@ -325,6 +327,10 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
     override fun setGameClock(id: Int) { clockPick = id }
     override val gameSeason get() = seasonPick
     override fun setGameSeason(id: Int) { seasonPick = id }
+    private var fishOn = false
+    override val easyFishing get() = fishOn
+    override fun setEasyFishing(on: Boolean) { fishOn = on }
+    override val easyFishingSupported get() = true
     private var battleRetryOn = false
     override val battleRetry get() = battleRetryOn
     override fun setBattleRetry(on: Boolean) { battleRetryOn = on }
@@ -2413,6 +2419,14 @@ fun main(args: Array<String>) {
                 onAllNodesWithText(label, ignoreCase = true).onFirst().assertIsDisplayed()
             }
         },
+        // STATS: NATURE / ABILITY, the ability's own text under them (read from the ROM: -Prom).
+        Shot("$g-party-detail-stats", bw, bh + 500, bd, companion("PARTY", mon = 1, snap = { snapshot().let { s -> s.copy(
+            pokedex = com.pokedaisy.app.companion.data.PokedexState(
+                if (activeGame == GameKind.EMERALD) com.pokedaisy.app.companion.data.POKEDEX_EMERALD else com.pokedaisy.app.companion.data.POKEDEX_FIRERED_REV1,
+                emptySet(), emptySet(), true),
+            party = s.party.map { m -> m.copy(stats = com.pokedaisy.app.companion.data.MonStats(List(6) { 20 }, List(6) { 0 }, 3, List(6) { 30 }, abilityNum = 0)) }) } })) {
+            onAllNodesWithText("STATS", ignoreCase = true).onFirst().performClick()
+        },
         Shot("$g-party-deposit-pick", bw, bh, bd, companion("PARTY", mon = 1, items = true, snap = ::boxesSnapshot)) {
             onAllNodesWithText("DEPOSIT", ignoreCase = true).onFirst().performClick()
         },
@@ -2974,6 +2988,11 @@ fun main(args: Array<String>) {
         // GAMEPLAY's helpers on their own page.
         Shot("$g-settings-qol", bw, bh, bd, companion("SETTINGS")) {
             onNodeWithText("QUALITY OF LIFE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        },
+        // EASY FISHING, further down the page.
+        Shot("$g-settings-qol-catch", bw, bh, bd, companion("SETTINGS")) {
+            onNodeWithText("QUALITY OF LIFE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText("EASY FISHING").performScrollTo()
         },
         Shot("$g-settings-touch", bw, bh, bd, companion("SETTINGS")) {
             onNodeWithText("TOUCH CONTROLS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

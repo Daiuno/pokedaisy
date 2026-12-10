@@ -46,7 +46,7 @@ Each move card shows its name, type, an icon for physical, special or status whe
 | `NEUTRAL 1x` | Normal damage. |
 | `RESISTED ½x` | Not very effective. |
 | `IMMUNE 0x` | It won't affect the foe at all. |
-| `STATUS` | A move that doesn't deal damage. |
+| `STATUS` | A move that doesn't deal damage. In FireRed, LeafGreen, Ruby, Sapphire and Emerald it says what the move does instead: `SLEEP`, `POISON`, `BAD POISON`, `PARALYZE`, `CONFUSE`, a stat it raises for you (`ATK +1`, `SPD +2`, ...) or lowers for the foe (`FOE DEF -1`, ...), `HEAL 1/2`, `SLEEP, FULL HP` or `PROTECT`. |
 | `NO PP` | Out of uses. You can't pick it. |
 
 ![The move grid: PAW SWIPE, WARY GLARE, CINDER SPIT and IRON NIP, each with its type, power, PP and verdict, and a CANCEL bar below](shots/companion-battle-moves.png "Picking a move")

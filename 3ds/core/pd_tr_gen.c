@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[990] = {
+const struct pd_tr_entry pd_tr_table[992] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -609,6 +609,7 @@ const struct pd_tr_entry pd_tr_table[990] = {
     { "PLAY still starts it.", { "PLAY still starts it.", "JOUER le lance quand même.", "SPIELEN startet es trotzdem.", "GIOCA lo avvia comunque.", "JUGAR lo inicia igualmente.", "JOGAR ainda inicia o jogo.", "JOGAR continua a iniciá-lo." } },
     { "PLAYER", { "PLAYER", "JOUEUR", "SPIELER", "GIOCATORE", "JUGADOR", "JOGADOR", "JOGADOR" } },
     { "POCKET FULL", { "POCKET FULL", "POCHE PLEINE", "TASCHE VOLL", "TASCA PIENA", "BOLSILLO LLENO", "BOLSO CHEIO", "BOLSO CHEIO" } },
+    { "POISON", { "POISON", NULL, "GIFT", "VELENO", "VENENO", "VENENO", "VENENO" } },
     { "POKé BALLS", { "POKé BALLS", NULL, "BÄLLE", "POKé BALL", NULL, "POKé BOLAS", "POKé BOLAS" } },
     { "POKé TRANSFER", { "POKé TRANSFER", "POKé TRANSFERT", "POKé-TRANSFER", "POKéTRASFERIMENTO", "POKéTRANSFER", NULL, NULL } },
     { "POKéDAISY CLOSED UNEXPECTEDLY", { "POKéDAISY CLOSED UNEXPECTEDLY", "POKéDAISY S'EST FERMÉ D'UN COUP", "POKéDAISY WURDE UNERWARTET BEENDET", "POKéDAISY SI È CHIUSO DI COLPO", "POKéDAISY SE CERRÓ DE REPENTE", "O POKéDAISY FECHOU DE REPENTE", "O POKéDAISY FECHOU DE REPENTE" } },
@@ -740,6 +741,7 @@ const struct pd_tr_entry pd_tr_table[990] = {
     { "SINGLE SCREEN", { "SINGLE SCREEN", "UN SEUL ÉCRAN", "EIN BILDSCHIRM", "SCHERMO SINGOLO", "UNA PANTALLA", "TELA ÚNICA", "ECRÃ ÚNICO" } },
     { "SINNOH", { "SINNOH", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "SIZE", { "SIZE", "TAILLE", "GRÖSSE", "DIMENSIONE", "TAMAÑO", "TAMANHO", "TAMANHO" } },
+    { "SLEEP", { "SLEEP", "SOMMEIL", "SCHLAF", "SONNO", "SUEÑO", "SONO", "SONO" } },
     { "SLOT %d", { "SLOT %d", "EMPLACEMENT %d", "PLATZ %d", NULL, "RANURA %d", "ESPAÇO %d", "ESPAÇO %d" } },
     { "SMALL", { "SMALL", "PETIT", "KLEIN", "PICCOLO", "PEQUEÑO", "PEQUENO", "PEQUENO" } },
     { "SMART", { "SMART", "INTELLIGENT", NULL, NULL, "INTELIGENTE", "INTELIGENTE", "INTELIGENTE" } },
@@ -994,4 +996,4 @@ const struct pd_tr_entry pd_tr_table[990] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 990;
+const int pd_tr_table_count = 992;

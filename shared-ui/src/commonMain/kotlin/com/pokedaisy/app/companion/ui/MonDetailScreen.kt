@@ -293,8 +293,9 @@ fun MonDetailScreen(
                             val stats = mon.stats
                             if (showStats && stats != null) {
                                 if (cells != null) HeadedBlock(tr("STATS"), small, side, minBody = u * SUMMARY_STATS_MIN) { headed ->
-                                    MonStatsSection(stats, m, Modifier.fillMaxWidth().weight(1f).headedBody(headed, u), ability = individualAbility(mon, stats, dexTables))
-                                } else MonStatsSection(stats, m, side, ability = individualAbility(mon, stats, dexTables))
+                                    MonStatsSection(stats, m, Modifier.fillMaxWidth().weight(1f).headedBody(headed, u), ability = individualAbility(mon, stats, dexTables)
+                                        .let { a -> a?.let { it to abilityText(it, dexTables) } })
+                                } else MonStatsSection(stats, m, side, ability = individualAbility(mon, stats, dexTables).let { a -> a?.let { it to abilityText(it, dexTables) } })
                             } else MovesSection(
                                 mon, m, small, side, onMoveClick = { openMove = it },
                                 // Not an egg's: the game's summary doesn't move those either.
@@ -610,6 +611,13 @@ internal fun rememberDexNumber(mon: MonView?, tables: PokedexTables?): String? {
         else -> null
     }
     return number?.takeIf { it > 0 }?.toString()?.padStart(3, '0')
+}
+
+/** What [ability] does, in the game's own words ([PokedexSource.abilityDescription]); null where the ROM's table isn't read. */
+@Composable
+private fun abilityText(ability: String, tables: PokedexTables?): String? {
+    tables ?: return null
+    return rememberLoaded(tables, ability, cached = { null }, load = { PokedexSource.abilityDescription(tables, ability) })
 }
 
 /** The party as a column of slots on the right, like battle INFO's foe team: the one shown framed in red, a tap on

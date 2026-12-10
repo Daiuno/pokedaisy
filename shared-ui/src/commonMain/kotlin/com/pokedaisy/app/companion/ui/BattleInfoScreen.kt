@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
+import com.pokedaisy.app.companion.data.moveStats
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -820,7 +821,8 @@ internal fun MoveVerdict(mv: MoveView, foeCount: Int, short: Boolean = false, th
     fun color(pct: Int) = if (threat) threatColor(pct) else verdictColor(pct)
     when {
         mv.pp == 0 -> VerdictPill(tr("NO PP"), VerdictGrey)
-        mv.power == 0 -> if (!short) VerdictPill(tr("STATUS"), VerdictGrey)   // short: its "PWR -" says it
+        // A status move says what it does where its effect is known (the original games' moves), else STATUS.
+        mv.power == 0 -> if (!short) VerdictPill(moveStats(mv.id)?.let { statusMoveTag(it.effect) } ?: tr("STATUS"), VerdictGrey)   // short: its "PWR -" says it
         mv.vs.isEmpty() -> {}
         foeCount > 1 || mv.vs.size > 1 -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             mv.vs.forEach { v -> VerdictPill("${v.vsName} ${v.label}", color(v.pct)) }
@@ -837,6 +839,35 @@ internal fun MoveVerdict(mv: MoveView, foeCount: Int, short: Boolean = false, th
             VerdictPill(words, color(v.pct))
         }
     }
+}
+
+/** A status move's effect in a few words for its verdict pill (the move page says it in full: [moveEffectWords]); null for
+ * effects without a short word. The user's own stats with +, the foe's with -. */
+internal fun statusMoveTag(effect: String): String? = when (effect) {
+    "SLEEP" -> tr("SLEEP")
+    "POISON" -> tr("POISON")
+    "TOXIC" -> tr("BAD POISON")
+    "PARALYZE" -> tr("PARALYZE")
+    "CONFUSE" -> tr("CONFUSE")
+    "ATTACK_UP" -> tr("ATK +1")
+    "ATTACK_UP_2" -> tr("ATK +2")
+    "DEFENSE_UP" -> tr("DEF +1")
+    "DEFENSE_UP_2" -> tr("DEF +2")
+    "SPEED_UP" -> tr("SPD +1")
+    "SPEED_UP_2" -> tr("SPD +2")
+    "SPECIAL_ATTACK_UP" -> tr("SP. ATK +1")
+    "SPECIAL_ATTACK_UP_2" -> tr("SP. ATK +2")
+    "SPECIAL_DEFENSE_UP" -> tr("SP. DEF +1")
+    "SPECIAL_DEFENSE_UP_2" -> tr("SP. DEF +2")
+    "EVASION_UP" -> tr("EVASION +1")
+    "ATTACK_DOWN" -> tr("FOE ATK -1")
+    "DEFENSE_DOWN" -> tr("FOE DEF -1")
+    "SPEED_DOWN" -> tr("FOE SPD -1")
+    "ACCURACY_DOWN" -> tr("FOE ACC -1")
+    "RESTORE_HP" -> tr("HEAL 1/2")
+    "REST" -> tr("SLEEP, FULL HP")
+    "PROTECT" -> tr("PROTECT")
+    else -> null
 }
 
 @Composable

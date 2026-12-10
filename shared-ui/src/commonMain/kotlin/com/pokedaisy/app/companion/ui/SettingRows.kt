@@ -282,6 +282,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "ALWAYS CATCH" to "always catch never miss poke ball pokeball catch rate capture guaranteed sure catch break free",
     "GAME CLOCK" to "clock time day night morning rtc time of day evolution berries hour change time",
     "SEASON" to "season spring summer autumn fall winter month deerling sawsbuck",
+    "EASY FISHING" to "fishing rod bite always bites nibble firered style fish easier hooked one round",
     "DESCRIPTIONS" to "descriptions subtitles explanations help text grey line under setting compact clean shorter list",
     "GROUP TABS" to "group tabs side buttons rail categories left column sections hide tabs wider list",
     "LEVEL CAP" to "level cap max level limit hard mode harder overlevel over leveled gym leader boss ace stop exp",
@@ -338,7 +339,7 @@ val SETTINGS_PAGES: Map<String, List<String>> = mapOf(
     // helper of that kind goes here.
     QOL_PAGE to listOf(
         "WILD ENCOUNTERS", "INSTANT TEXT", "AUTO-RUN", "RUN INDOORS", "AUTO REFILL", "REUSABLE TMS", "NO HMS NEEDED",
-        "EXP SHARE", "LEVEL CAP", "LEVEL UP ALL", "TRADE EVOS", "QUICK HATCH", "WILD PIN", "OTHER VERSION", "SHINY ODDS", "SHINY ALERT", "ALWAYS CATCH", "BOSS RETRY", "UNDO TURN", "LOW HP BEEP",
+        "EXP SHARE", "LEVEL CAP", "LEVEL UP ALL", "TRADE EVOS", "QUICK HATCH", "WILD PIN", "OTHER VERSION", "SHINY ODDS", "SHINY ALERT", "ALWAYS CATCH", "EASY FISHING", "BOSS RETRY", "UNDO TURN", "LOW HP BEEP",
         "FIELD POISON", "GAME CLOCK", "SEASON",
     ),
 )

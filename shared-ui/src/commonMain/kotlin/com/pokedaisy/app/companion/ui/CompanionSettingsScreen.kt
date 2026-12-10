@@ -211,7 +211,7 @@ fun CompanionSettingsScreen(
             val textOptions = if (page == Page.HOME) settings?.textLooks else null
             val shinyAlertSupported = if (page == Page.HOME) settings?.shinyAlertSupported else null
             val shinyHuntCount = if (page == Page.HOME && settings?.shinyAlert == true) settings.shinyHuntCount else null
-            val quietOptions = if (page == Page.HOME) settings?.let { it.lowHpBeepSupported to it.fieldPoisonSupported } else null
+            val quietOptions = if (page == Page.HOME) settings?.let { listOf(it.lowHpBeepSupported, it.fieldPoisonSupported, it.alwaysCatchSupported, it.easyFishingSupported) } else null
             val nuzlockeSupported = if (page == Page.HOME) settings?.nuzlockeSupported else null
             val refillSupported = if (page == Page.HOME) settings?.repelRefillSupported else null
             val pageRows = remember(settings, page, tick, availableTabs, playsAs, kit, capturing, capturedKeys, touchRevision,
@@ -1206,6 +1206,14 @@ private fun homeRows(
                     changed()
                 })
             }
+        },
+        // A rod always bites with one round of dots (EasyFishing.kt).
+        SettingRow(
+            tk("EASY FISHING"), if (s.easyFishingSupported) onOff(s.easyFishing) else tk("N/A"), setting = SharedSetting.EASY_FISHING,
+            enabled = s.easyFishingSupported, labelBadge = NewFeatures.badge(NewFeatures.EASY_FISHING),
+            subtitle = "A rod always bites, one press reels in",
+        ) {
+            if (s.easyFishingSupported) { s.setEasyFishing(!s.easyFishing); changed() }
         },
         // A state as each trainer battle starts; after a loss the card asks to go back to it (BattleRetryAsk).
         SettingRow(

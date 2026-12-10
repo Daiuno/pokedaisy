@@ -65,6 +65,7 @@ enum class SharedSetting {
     LOW_HP_BEEP,
     FIELD_POISON,
     ALWAYS_CATCH,
+    EASY_FISHING,
     NUZLOCKE,
     FLY_STYLE,
     FLIGHT_AREA,

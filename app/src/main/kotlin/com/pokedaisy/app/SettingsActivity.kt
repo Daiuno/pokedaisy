@@ -2805,7 +2805,7 @@ class SettingsActivity : ComponentActivity() {
 
     companion object {
         private val FOLDER_PAGES = setOf(Screen.ROMS_FOLDERS, Screen.SAVES_FOLDER, Screen.SAVE_SEARCH, Screen.STATES_FOLDER, Screen.BACKUPS, Screen.N3DS_FOLDER)
-        val RATES = floatArrayOf(0f, 1.5f, 2f, 3f, 4f, 5f, 6f, 8f, 10f)
+        val RATES = com.pokedaisy.app.companion.FF_SPEEDS.toFloatArray() // (0f, 1.25f, 1.5f, 2f, 3f, 4f, 5f, 6f, 8f, 10f)
         const val SITE_URL = com.pokedaisy.app.companion.ui.AppLinks.SITE_URL
         /** A ROM path: open straight on that game's CHEATS (its library menu). */
         const val EXTRA_CHEATS_ROM = "cheats_rom"

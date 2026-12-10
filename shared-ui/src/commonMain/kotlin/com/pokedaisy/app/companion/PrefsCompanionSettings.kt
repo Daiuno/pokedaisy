@@ -128,6 +128,8 @@ class PrefsCompanionSettings(
     override fun setAlwaysCatch(on: Boolean) { prefs.alwaysCatch = on; changed(Change.FIELD_OPTIONS) }
     override val fieldPoison get() = prefs.fieldPoison
     override fun setFieldPoison(on: Boolean) { prefs.fieldPoison = on; changed(Change.FIELD_OPTIONS) }
+    override val easyFishing get() = prefs.easyFishing
+    override fun setEasyFishing(on: Boolean) { prefs.easyFishing = on; changed(Change.FIELD_OPTIONS) }
     override val runningShoes get() = prefs.runningShoes
     override fun setRunningShoes(on: Boolean) { prefs.runningShoes = on; changed(Change.FIELD_OPTIONS) }
     override val instantText get() = prefs.instantText

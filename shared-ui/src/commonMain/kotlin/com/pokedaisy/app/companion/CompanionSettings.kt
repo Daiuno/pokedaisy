@@ -138,6 +138,8 @@ interface CompanionSettings : StoredCompanionSettings {
     /** The game has seasons (Black / White and their sequels): the SEASON row. */
     val gameSeasons: Boolean get() = false
     val fieldPoisonBadge: String? get() = null
+    /** EASY FISHING - supported = the ROM's code is known ([com.pokedaisy.app.companion.data.EasyFishing]). */
+    val easyFishingSupported: Boolean get() = false
     val runningShoesSupported: Boolean get() = false
     /** AUTO REFILL - see [com.pokedaisy.app.Prefs.repelRefill]; [repelRefillSupported]: the game can take a REPEL from the
      * companion (the quick menu's REPEL). */
@@ -681,7 +683,7 @@ enum class FfMode(val label: String) {
 
 
 /** SCENE SPEEDS' choices, SAME (0: GAME SPEED's) first. */
-val FF_SPEEDS = listOf(0f, 1.5f, 2f, 3f, 4f, 5f, 6f, 8f, 10f)
+val FF_SPEEDS = listOf(0f, 1.25f, 1.5f, 2f, 3f, 4f, 5f, 6f, 8f, 10f)
 
 val SCENE_SPEEDS = listOf(0f, 1f, 1.5f, 2f, 3f, 4f)
 

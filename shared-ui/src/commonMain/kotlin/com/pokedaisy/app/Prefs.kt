@@ -318,6 +318,11 @@ class Prefs(
         get() = p.getBoolean("field_poison", true)
         set(v) = p.edit().putBoolean("field_poison", v).apply()
 
+    /** EASY FISHING: a rod always bites where there's something to fish, one round of dots (EasyFishing.kt). Off. */
+    var easyFishing: Boolean
+        get() = p.getBoolean("easy_fishing", false)
+        set(v) = p.edit().putBoolean("easy_fishing", v).apply()
+
     /** AUTO REFILL: another REPEL of the kind working goes on before it runs out (RepelRefill.kt). */
     var repelRefill: Boolean
         get() = p.getBoolean("repel_refill", false)
