@@ -136,7 +136,7 @@ class SusanooGameActivity : ComponentActivity() {
             ffSpeed == 0 -> speedupStages.coerceAtLeast(2)
             else -> (ffSpeed / 100).coerceIn(1, maxOf(speedupStages, 1))
         }
-        if (speedupStages > 1) {
+        if (speedupStages > 1 && Prefs(this).ffGameSpeedup) {
             SusanooCore.fastForward(100) // the game's own pacing: the host does not multiply on top
             requestField(QuickAction.FF, SusanooFieldRequests.REQUEST_SPEEDUP, stage) { ok ->
                 if (!ok && fastForwardOn) SusanooCore.fastForward(ffSpeed) // no stages after all: the host paces

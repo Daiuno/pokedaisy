@@ -459,18 +459,37 @@ module PokeDaisyCompanion
       return fail_speedup("no speedup accessor: #{$PokemonSystem.class}")
     end
     @speedup_saved ||= $PokemonSystem.speedup
-    if index.zero?
-      $PokemonSystem.speedup = @speedup_saved
-      $GameSpeed = 0
-      @speedup_saved = nil
-    else
-      $PokemonSystem.speedup = 1 # TOGGLE: the plugin reads $GameSpeed then
-      $GameSpeed = index
-    end
+    @speedup_index = index
+    apply_speedup
     @speedup_error = nil
     ANSWER_OK
   rescue Exception => e
     fail_speedup("#{e.class}: #{e.message}")
+  end
+
+  # Writes the game's own fast-forward state for the stage the host asked for, on the map only.
+  def self.apply_speedup
+    return unless defined?($PokemonSystem) && $PokemonSystem
+    return unless $PokemonSystem.respond_to?(:speedup) && $PokemonSystem.respond_to?(:speedup=)
+    index = fast_scene? ? @speedup_index.to_i : 0
+    if index.zero?
+      $PokemonSystem.speedup = @speedup_index.to_i.zero? ? (@speedup_saved || 0) : 0
+      $GameSpeed = 0
+    else
+      $PokemonSystem.speedup = 1 # TOGGLE: the plugin reads $GameSpeed then
+      $GameSpeed = index
+    end
+  rescue Exception
+    nil
+  end
+
+  # Whether the game is somewhere the fast-forward may run: the map, and only the map. A battle, a menu or a transition
+  # runs at the game's own pace — with a skipped Graphics.update the guest's heap gets corrupted there (repeated wild
+  # battles at stage 2 and 3 trap in about a third of the runs; the map at the same stage was stable for minutes).
+  def self.fast_scene?
+    defined?(::Scene_Map) && defined?($scene) && $scene.is_a?(::Scene_Map)
+  rescue Exception
+    false
   end
 
   def self.fail_speedup(why)
@@ -1138,6 +1157,14 @@ module PokeDaisyCompanion
 
   def self.tick_once
     @frame += 1
+    # The game's own fast-forward follows the field: a battle gets it back to the game's pace (see apply_speedup).
+    if @speedup_index
+      fast = fast_scene?
+      if fast != @speedup_fast
+        @speedup_fast = fast
+        apply_speedup
+      end
+    end
     hook_fusion_offline_sprites
     hook_battle
     hook_scene

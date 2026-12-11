@@ -326,23 +326,19 @@ The save feature of a Susanoo game is the game's own saves, kept on the host (`S
 
 ## FAST FORWARD
 
-The QUICK MENU's FF tile is a toggle at the speed SETTINGS > FF SPEED names (1.5× to 10×, or unlimited). On a game whose own
-scripts have a speed-up with stages — Infinite Fusion's "Better Fast-forward Mode" (`SPEEDUP_STAGES = [1, 2, 3]`) — the host
-takes that path: request `REQUEST_SPEEDUP` (10) with the stage as its argument, the preload sets the plugin's `$GameSpeed` and
-its TOGGLE mode (`$PokemonSystem.speedup`, the player's own value comes back when FF stops; `$GameSpeed` is not saved). The
-game then runs three game frames per drawn frame, so the picture keeps the game's 40 frames a second (no stutter) while the
-world — movement, events, battle phases, the game's own clock — moves three times as fast: a step of the core takes three
-times as long (about 20 ms against 12.9 ms on an AYN Thor) and covers three game frames, while the picture stays at the game's
-40 frames a second. Measured on the Thor in Vermillion City: FF at stage 3, `request REQUEST 10 arg=3: OK`, and the same
-two-second hold of RIGHT covered about three times the ground of the 1× run.
+The QUICK MENU's FF tile is a toggle at the speed SETTINGS > FF SPEED names (1.5× to 10×, or unlimited). The host paces
+itself: it runs the steps that are due, up to a batch, and the panel shows about one picture per batch.
 
-A game without such stages keeps the earlier behaviour: the host paces itself, running four frames per refresh (or the
-unlimited count), and the panel shows about one picture per batch. The two never multiply: when the game's stages take the
-request the host stays at 100%.
-
-Why the game's path and not only host pacing: skipping the presentation *inside* the game avoids the per-frame scene cost of
-a drawn frame, which is what made a host-only 3× impossible (a step costs ~13 ms on the Thor, and 3 steps a frame would need
-39 ms).
+**The game's own speed-up (`REQUEST_SPEEDUP`, 10) is implemented but off by default** (`Prefs.ffGameSpeedup`). On a game with
+Marin's "Better Fast-forward Mode" (Infinite Fusion: `SPEEDUP_STAGES = [1, 2, 3]`) it sets the plugin's `$GameSpeed` and its
+TOGGLE mode for as long as FF runs on the map, so the game runs three game frames per drawn frame and the picture keeps its
+40 frames a second: a step costs about 20 ms against 12.9 ms and covers three game frames. It is not shipped on because **a
+skipped `Graphics.update` corrupts the WASI guest's heap**: repeated wild battles at stage 2 or 3 trap in about a third of
+2000-frame runs (`memory fault … out of bounds` in `dlmalloc`, `bitmap_host`, `rb_io_s_open`), and the map at stage 3 traps
+within ~2000 frames too, while the same runs at stage 1 never do. The corruption is the engine's to fix (its per-frame
+bookkeeping expects one `Graphics.update` per game loop iteration); until then FF stays on the host's pacing, which never
+skips a frame. `request REQUEST 10 arg=3: OK` was confirmed on an AYN Thor, and the same hold of RIGHT covered about three
+times the ground — the mechanism works, its engine support does not yet.
 
 ## SAVE STATE / LOAD STATE (the guest's snapshot)
 

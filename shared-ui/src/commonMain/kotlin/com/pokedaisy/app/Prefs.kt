@@ -133,6 +133,15 @@ class Prefs(
         get() = p.getBoolean("ra_progress_popups", true)
         set(v) = p.edit().putBoolean("ra_progress_popups", v).apply()
 
+    /**
+     * FAST FORWARD through the game's own speed-up stages (Infinite Fusion's Marin plugin) instead of the host's pacing.
+     * Off by default: a skipped `Graphics.update` corrupts the WASI guest's heap (measured: repeated wild battles at
+     * stage 3 trap about one run in three, the map within ~2000 frames), so this waits for the engine fix.
+     */
+    var ffGameSpeedup: Boolean
+        get() = p.getBoolean("ff_game_speedup", false)
+        set(v) = p.edit().putBoolean("ff_game_speedup", v).apply()
+
     /** Fast-forward speed cap. 0 = unlimited. */
     var ffMaxSpeed: Float
         get() = p.getFloat("ff_max_speed", 2f)
