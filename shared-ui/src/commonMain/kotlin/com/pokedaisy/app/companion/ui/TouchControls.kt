@@ -373,7 +373,7 @@ fun TouchControls(
     val density = LocalDensity.current
     var measured by remember { mutableStateOf(IntSize.Zero) }
     val fit = remember(skin, portrait, measured) { skinFit(skin, measured.width.toFloat(), measured.height.toFloat(), portrait) }
-    val placed = remember(style, portrait, measured, gameAspect, gameBoy, ds, density.density, fit, unavailable) {
+    val placed = remember(style, portrait, measured, gameAspect, gameBoy, ds, n3ds, density.density, fit, unavailable) {
         fit?.let { skinPlaced(it, density.density) }
             ?: TouchGeometry.place(style, measured.width.toFloat(), measured.height.toFloat(), density.density, portrait, gameAspect, gameBoy, ds = ds, unavailable = unavailable, n3ds = n3ds)
     }
