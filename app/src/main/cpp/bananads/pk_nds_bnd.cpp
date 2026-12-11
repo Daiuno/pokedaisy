@@ -881,6 +881,7 @@ void pk_ndsb_set_keep_start_menu(bool on)
 void pk_ndsb_set_exp_share(int, uint32_t) {}
 void pk_ndsb_set_level_cap(int) {}
 void pk_ndsb_set_smooth(bool) {}   // DS 60 FPS: its melonDS has none of our hooks
+void pk_ndsb_set_battle_zoom(int) {}   // BATTLE ZOOM: the same
 
 void pk_ndsb_set_cpu_boost(bool on)
 {

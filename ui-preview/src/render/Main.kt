@@ -4198,6 +4198,14 @@ fun main(args: Array<String>) {
             Prefs(android.content.Context()).dsSmooth = true
             SettingsActivity()
         }) { onNodeWithText("DS 60 FPS").performScrollTo() },
+        // BATTLE ZOOM at 1.5x, and its pick-list
+        Shot("settings-battle-zoom", tw, th, td, activity {
+            Prefs(android.content.Context()).battleZoom = 150
+            SettingsActivity()
+        }) { onNodeWithText("BATTLE ZOOM").performScrollTo() },
+        Shot("settings-battle-zoom-pick", tw, th, td, activity { SettingsActivity() }) {
+            onNodeWithText("BATTLE ZOOM").performScrollTo().performClick()
+        },
         Shot("library-grid", tw, th, td, activity { LibraryActivity() }) {
             pickLibraryView("GRID")
         },

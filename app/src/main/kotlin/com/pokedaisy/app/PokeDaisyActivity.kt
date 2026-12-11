@@ -1912,6 +1912,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).dsSmooth = on
             if (::engine.isInitialized) engine.ndsSmooth = on
         }
+        override val battleZoom get() = if (romIsNds || romIs3ds) Prefs(this@PokeDaisyActivity).battleZoom else null
+        override val battleZoomWhy: String? get() = when {
+            romIs3ds -> null
+            !com.pokedaisy.app.companion.DsCore.battleZooms(dsCoreId) -> com.pokedaisy.app.companion.DsCore.unavailableOn(dsCoreId)
+            // Gen 4's battles are 2D backdrops with the Pokemon in 3D: zooming them alone would lift them off their ground.
+            com.pokedaisy.app.companion.data.activeGame.let { it.isDsGame && !it.isGen5 } -> "Black, White and their sequels only"
+            else -> null
+        }
+        override fun setBattleZoom(percent: Int) {
+            Prefs(this@PokeDaisyActivity).battleZoom = percent
+            if (::engine.isInitialized) engine.ndsBattleZoom = percent
+            n3ds?.battleZoom = percent
+        }
         override val dsTouchPlace get() = if (romIsNds && secondScreen() != null) Prefs(this@PokeDaisyActivity).dsTouchPlace else null
         override fun setDsTouchPlace(place: com.pokedaisy.app.companion.DsTouchPlace) {
             Prefs(this@PokeDaisyActivity).dsTouchPlace = place
@@ -2137,7 +2150,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (aspect == com.pokedaisy.app.companion.GameAspect.WIDE) com.pokedaisy.app.companion.FeatureTips.used(TipId.EXPAND)
             stored.setGameAspect(aspect)
         }
-        override val wideSupported get() = wideGame != WideScreen.OFF
+        override val wideSupported get() = romIs3ds || wideGame != WideScreen.OFF
+        override val expandExtras get() = !romIs3ds
+        override val pictureBadge get() = if (romIs3ds) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.N3DS_EXPAND) else null
         // SETTINGS > QUICK MENU lists only what this game's menu can show (GitHub #1086: HEAL switched on in Emerald
         // Seaglass, which has no POKéMON CENTER call, and no tile). FLASH comes and goes with the party, so it stays.
         override val quickMenuSupportedActions: Set<com.pokedaisy.app.companion.QuickAction>
@@ -3146,6 +3161,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         e.ndsScale = p.dsResolution
         e.ndsCpuBoost = p.dsCpuBoost
         e.ndsSmooth = p.dsSmooth
+        e.ndsBattleZoom = p.battleZoom
         applyGameOptions(e.gameOptions, e)
     }
 
@@ -4572,9 +4588,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // the touch screen over the top one (whose 4:3 left bars beside it in EXPAND).
         val layout = if (dsMenuUp && chosen.floats) com.pokedaisy.app.companion.DsLayout.SIDE_BY_SIDE else chosen
         // EXPAND / STRETCH fill the screen only where EXPAND has the scene to widen; elsewhere the backdrop's beside it.
-        val fill = aspect != GameAspect.ORIGINAL && (dsWide || aspect == GameAspect.STRETCH)
+        // (A 3DS game's EXPAND widens its whole top screen: native, from the surface it gets.)
+        val fill = aspect != GameAspect.ORIGINAL && (dsWide || aspect == GameAspect.STRETCH || romIs3ds)
         stage.viewport.dsArrange = if (on) dsArranger(layout, fill) else null
-        if (romIs3ds) { syncN3dsStage(on, layout); return }
+        if (romIs3ds) {
+            n3ds?.expand = aspect == GameAspect.WIDE
+            syncN3dsStage(on, layout)
+            return
+        }
         // PICTURE IN PICTURE's inset stands off the game behind a white edge.
         val pip = layout == com.pokedaisy.app.companion.DsLayout.PICTURE_IN_PICTURE
         val frame = if (on && pip) dp(2) else 0
@@ -4755,6 +4776,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             core = com.pokedaisy.app.n3ds.N3dsNative.chosen(this),
         )
         session.setResolution(Prefs(this).n3dsResolution)
+        // EXPAND (ASPECT) and BATTLE ZOOM, before the boot: the native side reads them as the game starts.
+        session.expand = Prefs(this).gameAspect == GameAspect.WIDE
+        session.battleZoom = Prefs(this).battleZoom
         engine.restoreSpeedIndex(Prefs(this).speedIndexFor(key))
         // FF left on by the 3DS game before this one stays on (its button still shows it), at FF SPEED.
         session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())

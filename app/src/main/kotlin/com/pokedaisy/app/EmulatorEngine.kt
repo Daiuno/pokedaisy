@@ -554,6 +554,8 @@ class EmulatorEngine(
     @Volatile var ndsCpuBoost = true
     /** DS 60 FPS ([Prefs.dsSmooth]): in-between 3D scenes, set between frames. */
     @Volatile var ndsSmooth = false
+    /** BATTLE ZOOM ([Prefs.battleZoom], percent): a Gen 5 battle's 3D further back (melonDS), set between frames. */
+    @Volatile var ndsBattleZoom = 100
     /** DS CORE ([com.pokedaisy.app.companion.DsCore]): the core the next DS game starts on (DsCore.CORE_*). */
     @Volatile var ndsCore = DsCore.CORE_MELONDS
 
@@ -1302,6 +1304,7 @@ class EmulatorEngine(
         var dsKeepStartMenuSent: Boolean? = null
         var ndsCpuBoostSent: Boolean? = null
         var ndsSmoothSent: Boolean? = null
+        var ndsBattleZoomSent = -1
         var dsExpShareModeSent = -1
         var dsExpShareMaskSent = -1
         var dsLevelCapSent = -1
@@ -1704,6 +1707,7 @@ class EmulatorEngine(
                     dsKeepStartMenuSent = null
                     ndsCpuBoostSent = null
                     ndsSmoothSent = null
+                    ndsBattleZoomSent = -1
                     dsExpShareModeSent = -1
                     dsExpShareMaskSent = -1
                     dsLevelCapSent = -1
@@ -1724,6 +1728,11 @@ class EmulatorEngine(
                 if (smooth != ndsSmoothSent) {
                     MgbaCore.pkNdsSmooth(smooth)
                     ndsSmoothSent = smooth
+                }
+                val battleZoom = ndsBattleZoom
+                if (battleZoom != ndsBattleZoomSent) {
+                    MgbaCore.pkNdsBattleZoom(battleZoom)
+                    ndsBattleZoomSent = battleZoom
                 }
                 // EXP SHARE (Gen 4 / 5): the native side marks the battle's party and patches FULL EXP's division.
                 val expMode = gameOptions.dsExpShareMode

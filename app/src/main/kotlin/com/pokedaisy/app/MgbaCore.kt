@@ -302,6 +302,8 @@ object MgbaCore {
 
     /** DS 60 FPS: the 30 fps 3D's in-between scenes (nds/pk_nds_smooth.cpp; melonDS only, EXPAND's margins too). Emu thread. */
     external fun pkNdsSmooth(on: Boolean)
+    /** BATTLE ZOOM: a Gen 5 battle's 3D [percent] / 100 times further back (melonDS's GPU3D::PkZoom, eased). Emu thread. */
+    external fun pkNdsBattleZoom(percent: Int)
 
     /** DS CORE (companion.DsCore): the DS core the next [pkInit] of a DS cart starts, companion.DsCore.CORE_*. Emu thread. */
     external fun pkNdsSetCore(core: Int)

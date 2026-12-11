@@ -59,6 +59,7 @@ static inline bool pk_nds_abi_translated(void)
     X(void, set_hm_free, (bool on), (on)) \
     X(void, set_cpu_boost, (bool on), (on)) \
     X(void, set_smooth, (bool on), (on)) \
+    X(void, set_battle_zoom, (int percent), (percent)) \
     X(int, set_cheats, (const uint32_t* words, int nWords, const int32_t* lengths, int nCheats), (words, nWords, lengths, nCheats)) \
     X(int, bgm, (void), ()) \
     X(int, bgm_state, (void), ()) \

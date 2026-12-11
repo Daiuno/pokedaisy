@@ -53,6 +53,7 @@
 #include "core/loader/loader.h"
 #include "core/perf_stats.h"
 #include "video_core/gpu.h"
+#include "video_core/pk_wide.h"
 #include "video_core/renderer_base.h"
 
 // From video_core/renderer_vulkan/vk_common.h (our Azahar patch), declared here: this target doesn't see Vulkan's headers.
@@ -91,6 +92,9 @@ public:
     }
 };
 
+// EXPAND (video_core/pk_wide.h): the main surface's shape when it shows the top screen alone. Defined below.
+void applyWide();
+
 // One Android surface. Vulkan presents from the game thread itself, so there's no context to make current.
 class PkWindow final : public Frontend::EmuWindow {
 public:
@@ -106,7 +110,14 @@ public:
         window_info.type = Frontend::WindowSystemType::Android;
         window_info.render_surface = surface;
         UpdateCurrentFramebufferLayout(std::max(w, 1), std::max(h, 1), false);
+        if (!isSecondary()) applyWide();
         return true;
+    }
+    int Width() const {
+        return width;
+    }
+    int Height() const {
+        return height;
     }
     void PollEvents() override {
         ++frames;
@@ -125,6 +136,12 @@ private:
 };
 
 std::mutex surfaceMutex;
+
+// EXPAND and BATTLE ZOOM (setWide): what the app asks; the widening itself comes from the main surface.
+std::atomic_bool wideExpand{false};
+std::atomic<float> wideZoom{1.f};
+std::atomic<float> wideShown{1.f}; // the top screen's widening now (1 = 5:3)
+bool wideTwoSurfaces = false;      // this game's main surface shows the top screen alone (set at boot)
 std::condition_variable surfaceCv;         // a surface came (setSurface)
 ANativeWindow* surfaces[2] = {};           // [0] main, [1] second
 std::unique_ptr<PkWindow> windows[2];     // live while a game runs
@@ -133,6 +150,28 @@ std::unique_ptr<PkWindow> windows[2];     // live while a game runs
 // never shuts down (2026-11-29: the next 3DS game never started). Its frames are read and dropped so it never fills.
 AImageReader* standIns[2] = {};
 std::vector<AImageReader*> oldStandIns;    // replaced by a real surface mid-shutdown: deleted with the rest
+
+// The top screen widened to the main surface's shape (EXPAND: only while that surface shows the top screen alone and is
+// wider than 5:3), the top screen stretched to fill it, and the zoom passed on. Any thread.
+void applyWide() {
+    float widen = 1.f;
+    PkWindow* main = windows[0].get();
+    if (wideExpand && wideTwoSurfaces && main && main->Width() > 0 && main->Height() > 0) {
+        const float aspect = static_cast<float>(main->Width()) / main->Height();
+        widen = std::clamp(aspect / (400.f / 240.f), 1.f, 2.5f);
+        if (widen < 1.01f) widen = 1.f; // a hair over 5:3: not worth a stretched picture
+    }
+    const bool stretch = widen > 1.f;
+    if (Settings::values.screen_top_stretch.GetValue() != stretch) {
+        Settings::values.screen_top_stretch = stretch;
+        Settings::values.screen_top_leftright_padding = 0;
+        Settings::values.screen_top_topbottom_padding = 0;
+        if (main && main->Width() > 0 && main->Height() > 0)
+            main->UpdateCurrentFramebufferLayout(main->Width(), main->Height(), false);
+    }
+    wideShown = widen;
+    VideoCore::PkWide::Set(widen, wideZoom);
+}
 
 void dropStandInImage(void*, AImageReader* reader) {
     AImage* image = nullptr;
@@ -468,8 +507,10 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
                                          : static_cast<Settings::LayoutOption>(std::clamp(oneSurfaceLayout, 0, 3));
     Settings::values.secondary_display_layout = Settings::SecondaryDisplayLayout::BottomScreenOnly;
     Settings::values.swap_screen = false;
-    windows[0] = std::make_unique<PkWindow>(surfaces[0], false);
+    wideTwoSurfaces = two;
     windows[1] = two ? std::make_unique<PkWindow>(surfaces[1], true) : nullptr;
+    windows[0] = std::make_unique<PkWindow>(surfaces[0], false);
+    applyWide();
     FileUtil::SetCurrentRomPath(path);
     Frontend::RegisterDefaultApplets(system);
     system.ApplySettings();
@@ -612,6 +653,19 @@ JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_loadState(JNIE
 
 // The 3D picture's resolution, a multiple of the 3DS's own (1 = 400 x 240 on top); 0 = the window's size. Takes effect
 // on the next boot.
+// EXPAND (the top screen widened to the main surface when it shows it alone) and BATTLE ZOOM's zoom wanted now (1 = the
+// game's own; the session sets it in a battle). Any thread.
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setWide(JNIEnv*, jclass, jboolean expand, jfloat zoom) {
+    wideExpand = expand == JNI_TRUE;
+    wideZoom = std::clamp(static_cast<float>(zoom), 1.f, 2.f);
+    applyWide();
+}
+
+// How much wider than 5:3 the top screen is shown now (1 = not widened).
+JNIEXPORT jfloat JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_wideFactor(JNIEnv*, jclass) {
+    return wideShown.load();
+}
+
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setResolution(JNIEnv*, jclass, jint factor) {
     Settings::values.resolution_factor = static_cast<u32>(std::clamp(factor, 0, 10));
 }
@@ -697,6 +751,10 @@ bool shotInvert = false;
 extern "C" JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_screenshot(JNIEnv* env, jclass, jint w, jint h,
                                                                              jboolean bottom) {
     if (w <= 0 || h <= 0 || w > 4096 || h > 4096) return nullptr;
+    // EXPAND: the top screen drawn as shown (widened), the middle [w] columns kept, so a picture keeps its proportions.
+    const float widen = bottom == JNI_TRUE ? 1.f : wideShown.load();
+    const jint sw = std::min<jint>(4096, static_cast<jint>(w * widen + 0.5f));
+    const jint cut = (sw - w) / 2;
     auto& system = Core::System::GetInstance();
     std::unique_lock lock(shotMutex);
     {
@@ -704,7 +762,7 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_sc
         if (!system.IsPoweredOn() || stopRun || paused) return nullptr;
         auto& renderer = system.GPU().Renderer();
         if (renderer.IsScreenshotPending()) return nullptr;
-        shotBuf.assign(static_cast<size_t>(w) * h, 0);
+        shotBuf.assign(static_cast<size_t>(sw) * h, 0);
         shotDone = false;
         renderer.RequestScreenshot(
             shotBuf.data(),
@@ -714,12 +772,12 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_sc
                 shotDone = true;
                 shotCv.notify_all();
             },
-            Layout::SingleFrameLayout(static_cast<u32>(w), static_cast<u32>(h), bottom == JNI_TRUE, false));
+            Layout::SingleFrameLayout(static_cast<u32>(sw), static_cast<u32>(h), bottom == JNI_TRUE, false));
     }
     if (!shotCv.wait_for(lock, std::chrono::seconds(1), [] { return shotDone; })) return nullptr;
-    std::vector<jint> out(shotBuf.size());
+    std::vector<jint> out(static_cast<size_t>(w) * h);
     for (jint y = 0; y < h; y++) {
-        const size_t from = static_cast<size_t>(shotInvert ? h - 1 - y : y) * w;
+        const size_t from = static_cast<size_t>(shotInvert ? h - 1 - y : y) * sw + cut;
         for (jint x = 0; x < w; x++)
             out[static_cast<size_t>(y) * w + x] = static_cast<jint>(shotBuf[from + x] | 0xFF000000u);
     }

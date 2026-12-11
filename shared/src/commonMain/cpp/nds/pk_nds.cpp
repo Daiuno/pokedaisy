@@ -110,6 +110,8 @@ struct Ds {
     int levelCapIn = 0;                      // the cap the battle's checks hold now (0 = the game's own)
     bool hmFree = false;                     // NO HMS NEEDED (pk_nds_call_hm_free_frame: its hooks in or out)
     bool smooth = false;                     // DS 60 FPS on (pk_nds_set_smooth)
+    int battleZoom = 100;                    // BATTLE ZOOM, percent (pk_nds_set_battle_zoom)
+    s32 zoomShown = 0x1000;                  // the 3D's view as drawn now (GPU3D::PkZoom), eased toward the wanted one
     bool cpuBoost = false;                   // DS CPU BOOST: the ARM9 at twice the DS's clock (setArm9Shift)
     int menuLitFrames = 0;                   // frames this menu screen has been lit (its closing fade comes after)
     int scaleWant = 1;                       // DS RESOLUTION: 1 = the software renderer, 2-8 the GPU's (pk_nds_gl.h)
@@ -518,6 +520,15 @@ static void runFrame(bool flushSave, bool releaseMemLock)
     }
 #endif
     ds->fieldBits = pk_ndsm_field_bits();
+    // BATTLE ZOOM: a battle that's all 3D (Black's) stands back from the next frame, a step a frame (about a quarter of
+    // a second); its boxes, text and the touch screen are 2D and stay as they are.
+    {
+        const bool zoomed = ds->battleZoom > 100 && (ds->fieldBits & PK_NDS_FIELD_BATTLE) && pk_nds_battle_3d(ds->field);
+        const s32 want = zoomed ? (0x1000 * 100 + ds->battleZoom / 2) / ds->battleZoom : 0x1000;
+        constexpr s32 step = 0x1000 * 20 / 1000;
+        ds->zoomShown = std::abs(want - ds->zoomShown) <= step ? want : ds->zoomShown + (want > ds->zoomShown ? step : -step);
+        nds->GPU.GPU3D.PkZoom = ds->zoomShown;
+    }
     expShareTick();
     levelCapTick();
     pk_nds_call_frame(nds, ds->field);
@@ -984,6 +995,12 @@ void pk_ndsm_set_smooth(bool on)
     if (!ds || !ds->nds || ds->smooth == on) return;
     ds->smooth = on;
     pk_nds_smooth_set(on ? ds->nds : nullptr, on);
+}
+
+void pk_ndsm_set_battle_zoom(int percent)
+{
+    if (!ds) return;
+    ds->battleZoom = std::clamp(percent, 100, 200);
 }
 
 void pk_ndsm_set_cpu_boost(bool on)

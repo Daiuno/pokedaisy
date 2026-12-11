@@ -93,6 +93,7 @@ enum class SharedSetting {
     N3DS_CORE,
     DS_CPU_BOOST,
     DS_SMOOTH,
+    BATTLE_ZOOM,
     DS_LAYOUT,
     HIDE_BATTLE_MENU,
     QUICK_HATCH,

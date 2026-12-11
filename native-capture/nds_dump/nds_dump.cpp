@@ -611,6 +611,13 @@ int main(int argc, char** argv)
         } else if (!strcmp(cmd, "smooth")) {
             // smooth 1/0: SMOOTH 3D's in-between scenes (pk_nds_smooth.cpp) on or off
             pk_nds_smooth_set(nds, num(a) != 0);
+        } else if (!strcmp(cmd, "zoom3d")) {
+            // zoom3d PERCENT: BATTLE ZOOM's view (GPU3D::PkZoom) from now on, as the app sets it in a Gen 5 battle:
+            // the 3D drawn PERCENT / 100 times further back (100 = the game's own)
+            const int pct = std::max(100, (int) num(a));
+            nds->GPU.GPU3D.PkZoom = (0x1000 * 100 + pct / 2) / pct;
+            printf("zoom3d %d (0x%X)\n", pct, (unsigned) nds->GPU.GPU3D.PkZoom);
+            fflush(stdout);
         } else if (!strcmp(cmd, "smoothcounts")) {
             // smoothcounts: what SMOOTH 3D did since the last time asked
             int c[PK_SMOOTH_COUNT];

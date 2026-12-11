@@ -30,6 +30,9 @@ On iPhone and iPad, use `SETTINGS` > `ASPECT` to pick `ORIGINAL`, `STRETCH` or `
 
 With `EXPAND` you see more of the route around you instead of black bars. The strips beside the game aren't stretched or made up: they're rebuilt every frame from the game's own map, tiles and characters, so people walk in from the edges, water moves and the lighting matches. On a phone held upright the extra map goes above and below the game instead.
 
+In a 3DS game `EXPAND` works its own way: the game's 3D world is drawn wider to fill your screen (see
+[EXPAND in 3DS games](3ds-games.md#expand-the-whole-screen)).
+
 A few things worth knowing:
 
 - **Battles are wide too.** The battle scenery carries on past the edges, and Pokémon, trainers and health boxes slide in from off screen. Some hacks only draw their battle scenes as wide as the screen; there the scene is mirrored out from its edges so it still flows on. The dark band behind the text and the battle menu runs right across.
@@ -136,6 +139,21 @@ A few things worth knowing:
 
 It starts off. On the companion, the row only shows while a DS game is running. The idea and much of how it works come
 from melonadeDS, a player's version of melonDS.
+
+## Battle zoom: see more of the battle
+
+`BATTLE ZOOM` draws a battle from further back: `1.25x` or `1.5x`, or `OFF` for the game's own view. The Pokémon stand
+smaller and more of the battlefield shows around them, while the battle's boxes, the text and the menus keep their size
+and place. It eases in as a battle starts and back out when it ends.
+
+- **DS games:** Black, White, Black 2 and White 2 (and the ROM hacks built on them), whose battles are all 3D. The
+  older DS games draw their battle backgrounds flat, so the row reads `N/A` there. It's melonDS only: `N/A` on DSperate
+  and BananaDS. It works with `EXPAND`, `DS RESOLUTION` and `DS 60 FPS`.
+- **3DS games:** every 3DS game PokeDaisy plays, with or without [EXPAND](3ds-games.md#expand-the-whole-screen).
+- Some of a move's effects are drawn flat on top of the 3D (weather, a few flashes): those keep the game's own size.
+- Your saves and save states never hold the zoom.
+
+It starts off. On the companion, the row only shows while a DS or 3DS game is running.
 
 ## Status bar
 

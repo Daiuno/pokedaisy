@@ -54,6 +54,7 @@ X Y`, joined with commas (`A,UP`), or `NONE`.
 | `trace N` | N frames, each one's field bits as the app gets them (the screens' own included: `pk_nds_field_screen_bits`), master brightness, DISPCNT and BG3's tiles. |
 | `battlemenu N` | The battle controller's command (`pk_nds_battle_command`) each frame for N frames, as it changes. |
 | `smooth 1/0` | DS 60 FPS (`pk_nds_smooth.cpp`): the in-between scenes on or off. `shots PREFIX 1 N` then shows them every other frame while walking. |
+| `zoom3d PERCENT` | BATTLE ZOOM (`GPU3D::PkZoom`): the 3D's clip x / y scaled by 100 / PERCENT from now on (100 = the game's own; the app only does it in a Gen 5 battle, eased). |
 | `smoothcounts` | What DS 60 FPS did since the last time asked: scenes, in-between ones shown, and why the rest weren't. |
 | `wide MX [MY]` | EXPAND with MX DS pixels left and right, MY above and below (0 = off). |
 | `look DX DY` | From here on the window moves DX, DY DS pixels a frame before each frame, as the look-around moves it (`look 0 0` leaves it where it is); `ffmode` records that window. |

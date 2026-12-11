@@ -700,6 +700,8 @@ void ResetShadow()
 {
     GPU3D& shadow = *S->Shadow;
     CopyGeometry(shadow, S->Start);
+    // BATTLE ZOOM's view, as the real scenes are drawn with it.
+    shadow.PkZoom = S->Main->PkZoom;
     shadow.ClipMatrixDirty = true;
     shadow.LastStripPolygon = nullptr;
     shadow.DispCnt = 0;

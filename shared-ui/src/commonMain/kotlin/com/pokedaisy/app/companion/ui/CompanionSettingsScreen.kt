@@ -9,6 +9,7 @@ import com.pokedaisy.app.companion.GameSettingsControl
 import com.pokedaisy.app.badge
 import kotlin.time.Clock
 import com.pokedaisy.app.companion.SkinSystem
+import com.pokedaisy.app.companion.BattleZoom
 import com.pokedaisy.app.companion.DsCore
 import com.pokedaisy.app.companion.N3dsCore
 import com.pokedaisy.app.companion.NewFeatures
@@ -715,7 +716,7 @@ private fun autoZoomRows(
     changed: () -> Unit,
     select: (Selector) -> Unit,
 ): List<SettingRow> {
-    if (s.gameAspect != GameAspect.WIDE) return emptyList()
+    if (s.gameAspect != GameAspect.WIDE || !s.expandExtras) return emptyList()
     if (!s.autoZoomScreens) return listOf(
         SettingRow(tk("AUTO ZOOM IN"), if (s.expandZoomOnText) tk("ON") else tk("OFF"), setting = SharedSetting.AUTO_ZOOM_IN, labelBadge = s.pictureBadge) {
             s.setExpandZoomOnText(!s.expandZoomOnText); changed()
@@ -1283,7 +1284,7 @@ private fun homeRows(
             }
         },
         // EXPAND only: the zoom step from a list, for a device with no right stick (R3 is the ZOOM hotkey).
-        s.zoomSteps.takeIf { s.gameAspect == GameAspect.WIDE && it.size > 1 }?.let { steps ->
+        s.zoomSteps.takeIf { s.gameAspect == GameAspect.WIDE && s.expandExtras && it.size > 1 }?.let { steps ->
             val labels = steps.map(::zoomLabel)
             val now = labels.getOrElse(s.zoomLevel) { labels[0] }
             SettingRow(
@@ -1308,13 +1309,13 @@ private fun homeRows(
         // EXPAND only: the game's menu screens wide too, or (off, the default) plain bars beside them.
         SettingRow(tk("EXPAND MENUS"), onOff(s.expandMenus), subtitle = "Off: plain bars beside the game's menus",
             labelBadge = NewFeatures.badge(NewFeatures.EXPAND_MENUS)) { s.setExpandMenus(!s.expandMenus); changed() }
-            .takeIf { s.gameAspect == GameAspect.WIDE && s.expandMenusOffered },
+            .takeIf { s.gameAspect == GameAspect.WIDE && s.expandExtras && s.expandMenusOffered },
         // EXPAND only: the right stick moves the view.
         SettingRow(
             tk("LOOK AROUND"), onOff(s.lookAround), setting = SharedSetting.LOOK_AROUND, subtitle = "The right stick moves the view",
             labelBadge = s.pictureBadge ?: NewFeatures.badge(NewFeatures.LOOK_AROUND),
         ) { s.setLookAround(!s.lookAround); changed() }
-            .takeIf { s.gameAspect == GameAspect.WIDE },
+            .takeIf { s.gameAspect == GameAspect.WIDE && s.expandExtras },
         // A DS game: which emulator runs it (melonDS, or DSperate for weak devices); taken at the game's next start.
         s.dsCore?.let { core ->
             val now = core.valueLabel()
@@ -1382,6 +1383,18 @@ private fun homeRows(
                 labelBadge = NewFeatures.badge(NewFeatures.DS_SMOOTH),
                 subtitle = if (!can) DsCore.unavailableOn(s.dsCoreRunning) else "Smoother 3D in DS games",
             ) { if (can) { s.setDsSmooth(!on); changed() } }
+        },
+        // A DS or 3DS game: a battle's 3D further back, the boxes and menus as they are (DS: Black, White and their sequels).
+        s.battleZoom?.let { percent ->
+            val why = s.battleZoomWhy
+            SettingRow(
+                tk("BATTLE ZOOM"), if (why == null) BattleZoom.label(percent) else tk("N/A"), setting = SharedSetting.BATTLE_ZOOM,
+                enabled = why == null, labelBadge = NewFeatures.badge(NewFeatures.BATTLE_ZOOM),
+                subtitle = why ?: "Battles seen from further back",
+            ) {
+                if (why != null) return@SettingRow
+                select(Selector(tk("BATTLE ZOOM"), BattleZoom.labels(), BattleZoom.label(percent)) { l -> s.setBattleZoom(BattleZoom.fromLabel(l)); changed() })
+            }
         },
         // A DS game on two screens: its touch screen at its 4:3 with the COMPANION bar, or stretched over the second display.
         s.dsTouchPlace?.let { place ->
