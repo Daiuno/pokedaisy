@@ -196,6 +196,8 @@ interface CompanionSettings : StoredCompanionSettings {
      * [battleZoomWhy]: why it does nothing in this game (the row greyed with it), null when it works. */
     val battleZoom: Int? get() = null
     val battleZoomWhy: String? get() = null
+    /** The row's NEW tag where it's not [NewFeatures.BATTLE_ZOOM]'s (iOS: its own date). */
+    val battleZoomBadge: String? get() = null
     fun setBattleZoom(percent: Int) {}
 
     /** DS TOUCH SCREEN ([com.pokedaisy.app.Prefs.dsTouchPlace]): null when there's no row (not a DS game on two screens). */

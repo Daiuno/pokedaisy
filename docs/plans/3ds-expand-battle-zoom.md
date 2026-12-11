@@ -60,10 +60,22 @@ so the row reads `N/A` there.
 - Black 2 on Route 1, a wild battle at its command menu (nds_dump `zoom3d 125` / `150`): the Pokemon, platforms and
   backdrop further back, the HP boxes and the text box pixel-identical, the backdrop still filling the screen.
 
+## Checked on a device (Retroid Pocket 6, 16:9, Vulkan, 2026-12-11)
+
+- X on its field and title fills the screen edge to edge (a 3DS game kept ASPECT's EXPAND only after `effectiveAspect`
+  stopped turning it to ORIGINAL for games without GBA EXPAND tables).
+- BATTLE ZOOM in X's and Black's (DS RESOLUTION 8x) wild battles: the same camera shot OFF and at 1.5x, the 3D further
+  back, the 2D boxes and menus unchanged. The ZOOM hotkey (R3) steps it in Black's battle: 1.25x, 1.5x, OFF, saved.
+
+## iOS
+
+DS games: BATTLE ZOOM's row (NEW tag `IOS_BATTLE_ZOOM`) and the ZOOM hotkey's step in a Gen 5 battle, sent each frame it
+changes (`GameViewController.ndsBattleZoom`, `PkApiCore.ndsBattleZoom`; `IosDsGameplayTest`). iOS has no 3DS games.
+
 ## Not yet
 
-- A device run (Vulkan's shader path, the Thor's 16:9 top display, a 20:9 phone on ONE SCREEN, the HUD and battle corner
-  over a widened top screen).
-- 3DS battles checked headless (Moon on Poni Wilds was being walked for one).
-- iOS (`PkApiCore`): neither feature is wired there.
+- R3 in a 3DS battle on a device (the same scene check as the setting, which works there).
+- The Thor's two displays, and a 20:9 phone on ONE SCREEN (the rendering at 1.33x was checked headless; the layout is
+  the RP6's path with other numbers).
+- iOS on a device or in the simulator's app (its option sync is tested in the simulator).
 - The game culls what it thinks is off screen: at the widest a thing at the very edge can show a moment late.

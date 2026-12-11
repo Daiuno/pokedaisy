@@ -35,6 +35,7 @@ object NewFeatures {
     const val IOS_SAVE_COLLECTION = "ios_save_collection"
     const val IOS_DS_LAYOUT = "ios_ds_layout"
     const val IOS_DS_CPU_BOOST = "ios_ds_cpu_boost"
+    const val IOS_BATTLE_ZOOM = "ios_battle_zoom"
     const val IOS_DS_SAVE_TOOLS = "ios_ds_save_tools"
     const val IOS_PAL_PARK = "ios_pal_park"
     const val IOS_POKE_TRANSFER = "ios_poke_transfer"
@@ -518,6 +519,7 @@ object NewFeatures {
         IOS_SAVE_COLLECTION,
         IOS_DS_LAYOUT,
         IOS_DS_CPU_BOOST,
+        IOS_BATTLE_ZOOM,
         IOS_DS_SAVE_TOOLS,
         IOS_PAL_PARK,
         IOS_POKE_TRANSFER,

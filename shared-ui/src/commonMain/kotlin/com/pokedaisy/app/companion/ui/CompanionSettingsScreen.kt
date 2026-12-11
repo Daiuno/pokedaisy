@@ -1389,7 +1389,7 @@ private fun homeRows(
             val why = s.battleZoomWhy
             SettingRow(
                 tk("BATTLE ZOOM"), if (why == null) BattleZoom.label(percent) else tk("N/A"), setting = SharedSetting.BATTLE_ZOOM,
-                enabled = why == null, labelBadge = NewFeatures.badge(NewFeatures.BATTLE_ZOOM),
+                enabled = why == null, labelBadge = s.battleZoomBadge ?: NewFeatures.badge(NewFeatures.BATTLE_ZOOM),
                 subtitle = why ?: "Battles seen from further back",
             ) {
                 if (why != null) return@SettingRow
