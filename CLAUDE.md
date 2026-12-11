@@ -2608,7 +2608,7 @@ the RK3568's A55s top out at 2.0) or a button handled 150 ms+ late 3 times in a 
 `pokedaisy/perf`; remembered in `Prefs.lightCompanionMeasured`). ui-preview's `stress` times the BATTLE tab's samples and menu
 flips with it off and on. **Touch controls' fingers are off the UI thread** (`TouchInputWindows`, 2026-11-08, a Galaxy Tab A: a
 companion tab switch held the UI thread 150-850 ms and the pad's presses waited behind it): see-through windows of their own
-over the buttons' clusters, added from the `pokedaisy-touch` thread, the drawn pad's hit test (`touchHits`) into one
+over each button's reach (`reaches`: never one box round several, its empty corners took the HUD's taps), added from the `pokedaisy-touch` thread, the drawn pad's hit test (`touchHits`) into one
 `TouchPressTracker` with the drawn pad's; they let every touch through (`NOT_TOUCHABLE`) while anything is open over the game
 (`PokeDaisyActivity.touchWindowsAllowed`: a HUD panel, the QUICK MENU, the companion window, a tip, the editor...), and the
 drawn pad takes the fingers as before - a new overlay over the game goes on that list. Physical keys still arrive on the UI

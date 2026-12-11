@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
@@ -78,6 +79,39 @@ object WingsRoom {
 
     /** [MIN_WING_GBA] in screen pixels at a HUD GBA pixel of [k] screen pixels (FieldHud's SIZE step included). */
     fun minWingPx(k: Int): Int = (MIN_WING_GBA * k * 1.125f).roundToInt()
+
+    /** The height a wing keeps for itself between the touch controls' rows (HUD GBA pixels, before its 12.5%): a one-line
+     * card for each of the party, the right wing's small map over its buttons. */
+    const val MIN_ROOM_GBA = 110
+
+    /** [MIN_ROOM_GBA] in screen pixels at a HUD GBA pixel of [k] screen pixels. */
+    fun minRoomPx(k: Int): Float = MIN_ROOM_GBA * k * 1.125f
+
+    /** How far past a touch button's drawing a wing keeps (px at [density]): a press reaches past it. */
+    fun marginPx(density: Float): Float = 10f * density
+
+    /**
+     * The room a wing across the columns [l, r) of a [h] tall box keeps clear at its top and bottom (px) for the touch
+     * controls' buttons over it ([buttons], their drawn boxes, the box's px): down to the lowest of those in its upper half,
+     * up to the highest of those in its lower half, each [margin] further. Null when that leaves the wing less than
+     * [minRoom]: then WINGS gives way to CORNERS ([fits]). The touch controls are over the wings and take every tap on
+     * their buttons, so a HUD button left under one could never be pressed (a Discord report, 1.7.0-beta.3: BAG and
+     * COMPANION under a DS game's Y and B on a phone).
+     */
+    fun clears(buttons: List<Rect>, l: Float, r: Float, h: Float, margin: Float, minRoom: Float): Pair<Float, Float>? {
+        var top = 0f
+        var bottom = 0f
+        for (b in buttons) {
+            if (b.right <= l || b.left >= r || b.bottom <= 0f || b.top >= h) continue
+            if (b.center.y < h / 2) top = maxOf(top, b.bottom + margin)
+            else bottom = maxOf(bottom, h - b.top + margin)
+        }
+        return (top to bottom).takeIf { h - top - bottom >= minRoom }
+    }
+
+    /** Both wings beside [game] in a [w] x [h] box have their room between the touch controls' rows ([clears]). */
+    fun fits(buttons: List<Rect>, w: Float, h: Float, game: Rect, margin: Float, minRoom: Float): Boolean =
+        clears(buttons, 0f, game.left, h, margin, minRoom) != null && clears(buttons, game.right, w, h, margin, minRoom) != null
 }
 
 /**
@@ -88,12 +122,18 @@ object WingsRoom {
  * foe, its best answer and how a ball would do).
  */
 @Composable
-internal fun WingsLayout(p: HudParts, left: Dp, top: Dp, right: Dp, bottom: Dp, clockText: ((Long) -> String)?) {
+internal fun WingsLayout(
+    p: HudParts, left: Dp, top: Dp, right: Dp, bottom: Dp, clockText: ((Long) -> String)?,
+    /** Each wing's room kept clear at its top and bottom for the touch controls' buttons over it ([WingsRoom.clears]). */
+    leftClear: Pair<Dp, Dp> = 0.dp to 0.dp, rightClear: Pair<Dp, Dp> = 0.dp to 0.dp,
+) {
     val u = p.m.u
     val battle = p.snapshot.inBattle
     Box(Modifier.fillMaxSize()) {
-        WingParty(p, battle, Modifier.align(Alignment.TopStart).width(left).fillMaxHeight().padding(u * 3))
-        Box(Modifier.align(Alignment.TopEnd).width(right).fillMaxHeight().padding(u * 3)) {
+        WingParty(p, battle, Modifier.align(Alignment.TopStart).width(left).fillMaxHeight()
+            .padding(top = leftClear.first, bottom = leftClear.second).padding(u * 3))
+        Box(Modifier.align(Alignment.TopEnd).width(right).fillMaxHeight()
+            .padding(top = rightClear.first, bottom = rightClear.second).padding(u * 3)) {
             if (battle) WingBattle(p) else WingField(p)
         }
         val barRoom = p.m.lineHeight + u * 6
@@ -247,18 +287,31 @@ private fun WingParty(p: HudParts, battle: Boolean, modifier: Modifier) {
 @Composable
 private fun WingMonCard(mon: MonView, m: GbaTextMetrics, small: GbaTextMetrics, modifier: Modifier) {
     val u = m.u
-    Row(modifier.padding(horizontal = u * 2, vertical = u), verticalAlignment = Alignment.CenterVertically) {
-        HudMonIcon(mon, hudIconSize(m), u)
-        Column(Modifier.padding(start = u * 2).weight(1f), verticalArrangement = Arrangement.spacedBy(u)) {
-            GbaText(if (mon.isEgg) tr("EGG") else mon.name, ink.text, ink.shadow, small)
-            if (!mon.isEgg) {
-                GbaText(tr("Lv{0}", mon.level), ink.muted, ink.shadow, small)
-                HudHpBar(mon.hp, mon.maxHp, Modifier.fillMaxWidth().height(u * 5))
-                GbaText("${mon.hp}/${mon.maxHp}", ink.text, ink.shadow, small, modifier = Modifier.align(Alignment.End))
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        // A card the touch controls' rows left short ([WingsRoom.clears]): the name and the HP bar, no more.
+        val short = maxHeight < u * FULL_CARD_GBA
+        Row(Modifier.fillMaxSize().padding(horizontal = u * 2, vertical = u), verticalAlignment = Alignment.CenterVertically) {
+            HudMonIcon(mon, hudIconSize(m), u)
+            Column(Modifier.padding(start = u * 2).weight(1f), verticalArrangement = Arrangement.spacedBy(u)) {
+                GbaText(if (mon.isEgg) tr("EGG") else mon.name, ink.text, ink.shadow, small)
+                if (!mon.isEgg) {
+                    if (!short) GbaText(tr("Lv{0}", mon.level), ink.muted, ink.shadow, small)
+                    HudHpBar(mon.hp, mon.maxHp, Modifier.fillMaxWidth().height(u * if (short) 3 else 5))
+                    if (!short) GbaText("${mon.hp}/${mon.maxHp}", ink.text, ink.shadow, small, modifier = Modifier.align(Alignment.End))
+                }
             }
         }
     }
 }
+
+/** A party card's height (HUD GBA pixels) with its level and HP numbers; under it, only the name and the bar. */
+private const val FULL_CARD_GBA = 34
+
+/** The minimap's frame and its name's two lines (HUD GBA pixels), round its picture. */
+private const val MAP_FRAME_GBA = 34
+
+/** The smallest minimap picture's width (HUD GBA pixels): under it a map tells nothing. */
+private const val MIN_MAP_GBA = 32
 
 /** A free place in the party: a ball's outline in the cell's middle. */
 @Composable
@@ -286,8 +339,12 @@ private fun WingField(p: HudParts) {
         val inner = ((maxWidth / u).toInt() - 12).coerceAtLeast(24)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(u * 3)) {
           // The map and the wild kinds take what the foot leaves; the list as long as it fits, cut at its window's edge.
-          Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(u * 3)) {
-            if (p.map) HudMiniMap(p.snapshot, mapW = inner, mapH = inner * 3 / 4, m = p.m, nameLines = 2) { p.open(FieldHudPanel.MAP, 0) }
+          androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+          // The map as wide as the wing, smaller where the touch controls' rows leave the wing short ([WingsRoom.clears]):
+          // its picture and its name's two lines within the room.
+          val mapW = minOf(inner, (((maxHeight / u).toInt() - MAP_FRAME_GBA) * 4 / 3).coerceAtLeast(MIN_MAP_GBA))
+          Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(u * 3)) {
+            if (p.map) HudMiniMap(p.snapshot, mapW = mapW, mapH = mapW * 3 / 4, m = p.m, nameLines = 2) { p.open(FieldHudPanel.MAP, 0) }
             val wild = p.wild.orEmpty().distinctBy { it.species }
             if (wild.isNotEmpty() && p.style.shows(FieldHudPart.WILD)) {
                 Column(
@@ -313,6 +370,7 @@ private fun WingField(p: HudParts) {
                     }
                 }
             }
+          }
           }
             HudStatus(p, narrow = true)
             if (p.ballsRow) HudBalls(p, vertical = true)

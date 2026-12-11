@@ -68,6 +68,8 @@ The wings stay up in a battle and in the game's menus too. In a battle the right
 
 `WINGS` takes the place of `EXPAND` while it's on: the game shows in its own shape, and `ASPECT` and `OVERLAY` wait until you pick another layout. The status bar steps aside too, since the bar above the game says the same. It works held sideways on a GBA or Game Boy game. On a screen without room for the wings beside the game, or held upright, the HUD lays out as `RAILS` instead, and DS and 3DS games keep their own [DS layouts](devices.md#ds-layout-two-screens-on-one).
 
+With the touch controls on screen, each wing sits between their rows, so none of the HUD's buttons is under one of theirs. A short wing shows each party card's name and HP bar alone, and a smaller minimap. Where the controls leave a wing too little room (`A` and `B` halfway up the side, as on most phones), the game keeps its full size and the HUD lays out as `CORNERS` until the controls go away, for example when you pick up a controller.
+
 ## Your own layout
 
 `EDIT LAYOUT` (in the companion's `SETTINGS` > `HUD`, while you play) puts the HUD over the game with a yellow frame round each of its four parts: your party, the minimap, the balls with the steps left, and the buttons. Drag each one where you want it; it stays whole on the screen, at any `SIZE`. `DONE` keeps it, `CORNERS` puts every part back where `CORNERS` has it, and `CANCEL` (or `BACK`) leaves things as they were. While you edit, a tap on a part moves it rather than opening it.

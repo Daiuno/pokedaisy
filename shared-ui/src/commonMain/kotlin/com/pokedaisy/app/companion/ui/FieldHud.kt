@@ -698,6 +698,11 @@ fun FieldHud(
                     if (p == FieldHudPanel.BAG) bagPocket = i
                     panel = p
                 }
+                // WINGS: room beside the picture, and each wing's room between the touch controls' rows (else CORNERS).
+                val wingsRoom = style.layout == FieldHudLayout.WINGS && minOf(inL, inR) / scale >= WingsRoom.MIN_WING_GBA * k
+                val wingMargin = WingsRoom.marginPx(base.density)
+                val leftClear = if (wingsRoom) WingsRoom.clears(avoid, 0f, inL, boxH, wingMargin, WingsRoom.minRoomPx(k)) else null
+                val rightClear = if (wingsRoom) WingsRoom.clears(avoid, boxW - inR, boxW, boxH, wingMargin, WingsRoom.minRoomPx(k)) else null
                 with(hudDensity) {
                     // Too narrow for the party beside its buttons (a docked side panel's game): every LAYOUT gives way to
                     // the compact HUD, and SETTINGS > HUD > LAYOUT says why it's off ([FieldHudFit]). Decided in the
@@ -723,12 +728,16 @@ fun FieldHud(
                                     CustomHudLayout(parts, if (editing) HudEditor.places else style.currentCustom!!.places, editing)
                                 }
                             }
-                        } else if (style.layout == FieldHudLayout.WINGS && minOf(inL, inR) / scale >= WingsRoom.MIN_WING_GBA * k) {
-                            // WINGS: the stage left room round the picture (WingsRoom), filled edge to edge.
+                        } else if (wingsRoom && leftClear != null && rightClear != null) {
+                            // WINGS: the stage left room round the picture (WingsRoom), filled edge to edge, each wing
+                            // between the touch controls' rows over it (they take every tap on their buttons).
+                            val (lt, lb) = leftClear
+                            val (rt, rb) = rightClear
                             Box(Modifier.fillMaxSize().hudScale(scale)) {
-                                WingsLayout(parts, (inL / scale).toDp(), (inT / scale).toDp(), (inR / scale).toDp(), (inB / scale).toDp(), clockText)
+                                WingsLayout(parts, (inL / scale).toDp(), (inT / scale).toDp(), (inR / scale).toDp(), (inB / scale).toDp(), clockText,
+                                    leftClear = (lt / scale).toDp() to (lb / scale).toDp(), rightClear = (rt / scale).toDp() to (rb / scale).toDp())
                             }
-                        } else if (style.layout == FieldHudLayout.RAILS || style.layout == FieldHudLayout.WINGS) {
+                        } else if (style.layout == FieldHudLayout.RAILS || style.layout == FieldHudLayout.WINGS && !wingsRoom) {
                             // (WINGS with no room beside the picture - a narrow screen, a docked side panel: RAILS over it.)
                             // RAILS use the room beside the picture: the whole box, told where the picture's sides are.
                             Box(Modifier.fillMaxSize().padding(top = railT.toDp(), bottom = railB.toDp()).hudScale(scale)) {
@@ -746,7 +755,8 @@ fun FieldHud(
                                 val obstacles = avoid.map { Rect((it.left - inL) / scale, (it.top - oy) / scale, (it.right - inL) / scale, (it.bottom - oy) / scale) }
                                 Box(Modifier.fillMaxSize().hudScale(scale)) {
                                     when (style.layout) {
-                                        FieldHudLayout.CORNERS -> if (dsCorner) DsCornerLayout(parts, dsClearBottom, obstacles) else CornersLayout(parts, swapped = false, obstacles)
+                                        // (WINGS whose wings have no room between the touch controls' rows: CORNERS, clear of them.)
+                                        FieldHudLayout.CORNERS, FieldHudLayout.WINGS -> if (dsCorner) DsCornerLayout(parts, dsClearBottom, obstacles) else CornersLayout(parts, swapped = false, obstacles)
                                         FieldHudLayout.CORNERS_2 -> if (dsCorner) DsCornerLayout(parts, dsClearBottom, obstacles) else CornersLayout(parts, swapped = true, obstacles)
                                         else -> DockLayout(parts)
                                     }

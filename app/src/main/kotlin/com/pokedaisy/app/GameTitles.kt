@@ -42,11 +42,11 @@ object GameTitles {
 
     /** The game's name, if [identify] has already recognised this exact file. Cheap. */
     fun title(context: Context, rom: File): String? =
-        cache(context)[rom.absolutePath]?.takeIf { it.matches(rom) }?.title?.let { GameTitleCatalog.shown(it, GameTitleCatalog.seedIn(RomArchive.baseName(rom))) }
+        cache(context)[rom.absolutePath]?.takeIf { it.matches(rom, RomFolder.scannedStat(context, rom.absolutePath)) }?.title?.let { GameTitleCatalog.shown(it, GameTitleCatalog.seedIn(RomArchive.baseName(rom))) }
 
     /** [rom] is read as a randomized game (UPR's or the library's RANDOMIZE's), if [identify] has looked at this exact file. Cheap. */
     fun isRandomized(context: Context, rom: File): Boolean =
-        GameTitleCatalog.isRandomizedTitle(cache(context)[rom.absolutePath]?.takeIf { it.matches(rom) }?.title)
+        GameTitleCatalog.isRandomizedTitle(cache(context)[rom.absolutePath]?.takeIf { it.matches(rom, RomFolder.scannedStat(context, rom.absolutePath)) }?.title)
 
     /**
      * [rom]'s name as a randomized retail cart, or null. Blocking. Universal Pokémon Randomizer ZX's FireRed / Emerald
@@ -91,12 +91,12 @@ object GameTitles {
 
     /** What kind of game [rom] is, if [identify] has looked at this exact file. Cheap. */
     fun category(context: Context, rom: File): RomCategory? =
-        cache(context)[rom.absolutePath]?.takeIf { it.matches(rom) }?.category
+        cache(context)[rom.absolutePath]?.takeIf { it.matches(rom, RomFolder.scannedStat(context, rom.absolutePath)) }?.category
 
     /** Which console [rom] runs on (GB / GBC / GBA / NDS, never HACK: a hack is its base game's), if [identify] has
      * looked at this exact file. Cheap. The library's quick views filter on it. */
     fun platform(context: Context, rom: File): RomCategory? =
-        cache(context)[rom.absolutePath]?.takeIf { it.matches(rom) }?.platform
+        cache(context)[rom.absolutePath]?.takeIf { it.matches(rom, RomFolder.scannedStat(context, rom.absolutePath)) }?.platform
 
     /** A 3DS cart image (NCSD header), never hashed: they're gigabytes. */
     private fun is3ds(rom: File) =
@@ -213,7 +213,12 @@ object GameTitles {
         val size: Long, val modified: Long, val title: String?, val category: RomCategory?,
         val platform: RomCategory? = category?.takeIf { it != RomCategory.HACK },
     ) {
-        fun matches(rom: File) = size == rom.length() && modified == rom.lastModified()
+        /** Still this file: by the size and date the folder scan recorded for it when it has them ([RomFolder.scannedStat]:
+         * the library asks for every game's name on the UI thread, and two stats a game on a slow SD card froze it), else
+         * by the file's own. */
+        fun matches(rom: File, scanned: Pair<Long, Long>? = null) =
+            if (scanned != null) size == scanned.first && modified == scanned.second
+            else size == rom.length() && modified == rom.lastModified()
     }
 
     private var loaded: MutableMap<String, Entry>? = null

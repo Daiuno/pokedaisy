@@ -824,6 +824,8 @@ struct Compose {
         // Covers the screen's whole outline: a sheet over all of it (fog), carried on as it tiles. Otherwise only the
         // rows it reaches the screen's side on, in that edge pixel's colour (edge[side][y], 0 where it's clear).
         bool full = false;
+        // Blended onto the 3D (BLDCNT's alpha, a first target), else drawn over it as it is (a weather sheet).
+        bool blend = true;
         u16 edge[2][H3D] = {};
         std::vector<u16> rows;   // the BG's pixels, w x h, filled a row at a time as the margins need them
         std::vector<u8> rowDone;
@@ -840,6 +842,29 @@ bool isOverlay(const Compose& k, int bg)
 {
     for (int i = 0; i < k.count; i++) if (k.layers[i].bg == bg) return true;
     return false;
+}
+
+// Whether text BG [bg] is a sheet over the whole screen: a tile with something drawn in nearly every cell of its map
+// (7 in 8). Platinum's blizzard on Route 217 is one (BG2 over the 3D, not blended, scrolling): a text box, a name sign
+// or a menu leaves most of its map clear.
+bool sheetLayer(NDS* nds, const Shown2D& u, int bg)
+{
+    const GPU& gpu = nds->GPU;
+    u16 cnt = u.BGCnt[bg];
+    u32 disp = u.DispCnt;
+    u32 mapBase = 0x06000000u + ((disp >> 27) & 7) * 0x10000u + ((cnt >> 8) & 0x1F) * 0x800u;
+    u32 charBase = 0x06000000u + ((disp >> 24) & 7) * 0x10000u + ((cnt >> 2) & 0xF) * 0x4000u;
+    int size = cnt >> 14, blocks = ((size & 1) ? 2 : 1) * ((size & 2) ? 2 : 1);
+    u32 tileBytes = (cnt & 0x80) ? 64u : 32u;
+    int cells = blocks * 1024, clear = 0, allowed = cells / 8;
+    for (int i = 0; i < cells; i++) {
+        u16 e = gpu.ReadVRAM_BG<u16>(mapBase + (u32) i * 2u);
+        u32 addr = charBase + (e & 0x3FF) * tileBytes;
+        bool drawn = false;
+        for (u32 b = 0; b < tileBytes && !drawn; b += 4) drawn = gpu.ReadVRAM_BG<u32>(addr + b) != 0;
+        if (!drawn && ++clear > allowed) return false;
+    }
+    return true;
 }
 
 // [k] for the frame on screen now; [threeD]: the 3D is what the margins show (no layers over it otherwise).
@@ -865,13 +890,20 @@ void setupCompose(Compose& k, NDS* nds, bool threeD)
     }
     // The windows aren't followed (the 3D past the screen never is): the margins go on through a window's wipe as
     // they do on any map.
-    if (!threeD || ((k.blendCnt >> 6) & 3) != 1 || !(k.blendCnt & 0x100)) return;
+    // A layer over the 3D that isn't blended onto it is carried on only when it's a sheet (sheetLayer): drawn over the
+    // margins as it tiles, not its edge pixels streaked across them (a Discord report on 1.7.0 beta 3: Route 217's
+    // snow stopped at the screen's sides, white lines across them).
+    if (!threeD) return;
+    bool alpha = ((k.blendCnt >> 6) & 3) == 1 && (k.blendCnt & 0x100);
     int mode = (int) (u.DispCnt & 7), basePrio = u.BGCnt[0] & 3;
     int order[3], n = 0;
+    bool blended[4] = {};
     for (int bg = 1; bg <= 3; bg++) {
         bool text = mode == 0 || (mode == 1 && bg < 3) || (mode == 2 && bg < 2);
         if (!text || !(u.DispCnt & (1 << (8 + bg)))) continue;
-        if ((u.BGCnt[bg] & 3) >= basePrio || !(k.blendCnt & (1 << bg))) continue;
+        if ((u.BGCnt[bg] & 3) >= basePrio) continue;
+        blended[bg] = alpha && (k.blendCnt & (1 << bg));
+        if (!blended[bg] && !sheetLayer(nds, u, bg)) continue;
         order[n++] = bg;
     }
     // Topmost first: the lower priority number, then the lower BG.
@@ -879,12 +911,19 @@ void setupCompose(Compose& k, NDS* nds, bool threeD)
     for (int i = 0; i < n; i++) {
         Compose::Layer& l = k.layers[k.count++];
         l.bg = order[i];
+        l.blend = blended[l.bg];
         l.sx = u.BGXPos[l.bg];
         l.sy = u.BGYPos[l.bg];
         int size = u.BGCnt[l.bg] >> 14;
         l.w = (size & 1) ? 512 : 256;
         l.h = (size & 2) ? 512 : 256;
         l.full = true;
+        if (!l.blend) {
+            // A sheet tiles on whatever its edges hold (sheetLayer said it covers the screen).
+            l.rows.resize((size_t) l.w * l.h);
+            l.rowDone.assign(l.h, 0);
+            continue;
+        }
         for (int y = 0; y < H3D; y++)
             for (int side = 0; side < 2; side++) {
                 l.edge[side][y] = pk_nds_bg_pixel(nds, l.bg, (side ? W3D - 1 : 0) + l.sx, y + l.sy);
@@ -932,8 +971,8 @@ void decodeRow(NDS* nds, const Compose::Layer& l, int by, u16* out)
     }
 }
 
-// The overlays' colour at wide-frame pixel (x, y) (0: none there).
-inline u16 overlayPixel(Compose& k, int x, int y)
+// The overlays' colour at wide-frame pixel (x, y) (0: none there); [blend]: whether that layer is blended onto the 3D.
+inline u16 overlayPixel(Compose& k, int x, int y, bool* blend = nullptr)
 {
     bool inX = x >= 0 && x < W3D, inY = y >= 0 && y < H3D;
     for (int i = 0; i < k.count; i++) {
@@ -952,7 +991,10 @@ inline u16 overlayPixel(Compose& k, int x, int y)
         } else if (inY) {
             c = l.edge[x < 0 ? 0 : 1][y];
         }
-        if (c) return c;
+        if (c) {
+            if (blend) *blend = l.blend;
+            return c;
+        }
     }
     return 0;
 }
@@ -1053,9 +1095,10 @@ inline u32 composed(Compose& k, int x, int y, u32 c)
 {
     bool has3D = c != NONE && (c >> 24);
     u32 under = has3D ? c & 0x3F3F3F : k.backdrop, out = under;
-    u16 o = k.count ? overlayPixel(k, x, y) : 0;
+    bool blend = true;
+    u16 o = k.count ? overlayPixel(k, x, y, &blend) : 0;
     if (o) {
-        bool target2 = (k.blendCnt & (has3D ? 0x100 : 0x2000)) != 0;
+        bool target2 = blend && (k.blendCnt & (has3D ? 0x100 : 0x2000)) != 0;
         out = target2 ? blend4(widen(o), under, k.eva, k.evb) : widen(o);
     } else if (has3D && (k.blendCnt & 0x2000)) {
         out = blend5(c, k.backdrop);   // the 3D on top, see-through onto the backdrop
@@ -1731,8 +1774,12 @@ bool pk_nds_wide_frame(NDS* nds, const uint32_t* top, bool draw, bool margins, b
                     return;
                 }
                 if (threeDOnTop && planning) {
-                    u16 o = compose.count ? overlayPixel(compose, x, y) : 0;
-                    row[x] = o ? PK_NDS_PLAN_3D_OVER << 24 | widen(o) : PK_NDS_PLAN_3D << 24;
+                    bool blend = true;
+                    u16 o = compose.count ? overlayPixel(compose, x, y, &blend) : 0;
+                    // (A sheet drawn over the 3D as it is: its colour through the master brightness, as composed() puts it.)
+                    row[x] = !o ? PK_NDS_PLAN_3D << 24
+                        : blend ? PK_NDS_PLAN_3D_OVER << 24 | widen(o)
+                        : color(compose.finish(widen(o)));
                     return;
                 }
                 row[x] = threeDOnTop ? composed(compose, x, y, marginPixel(x, y)) : color(off);

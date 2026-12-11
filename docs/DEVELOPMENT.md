@@ -4786,6 +4786,13 @@ sky's colours that the game never shows. The left margin reads that block, so `m
 pixel only where the screen shows its colour on the same row (the platform's) and otherwise reflects the background in
 about the block's edge (2026-11-30, HeartGold and Origin HeartGold; 2026-12-02, Platinum, which keeps the same block;
 `nds_dump`'s `bgdump 3` shows the block).
+A text BG over the field's 3D is carried into the margins as it tiles when it's blended onto the 3D (Platinum's fog: a white
+BG2 at EVA 9 / EVB 7) or, unblended, when it's a sheet: something drawn in 7 of every 8 cells of its map (`sheetLayer`:
+Platinum's blizzard on Route 217 and sandstorm on Route 228, BG2 over the 3D with BLDCNT 0). Before (2026-12-11, a Discord
+report on 1.7.0 beta 3) the snow stopped at the screen's sides and every row it happened to cover edge to edge was streaked
+across them in its edge pixel. Twinleaf, Route 210's fog, Route 216, the X menu and HeartGold's field gave the same wide
+frames byte for byte before and after (`nds_dump` warping with the game's own `Warp` script command, 0xBE: map header,
+x, z). Weather sprites (Route 216's snowflakes, rain) are still drawn only over the screen.
 
 **DS LAYOUT (one screen).** With no second screen, held sideways, `GameViewportView.dsArrange` places the two screens by
 `DsLayouts.arrange` (the game in the top box, `NdsTouchScreenView` in the touch box, edge to edge; behind both the game's own

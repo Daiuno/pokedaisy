@@ -4485,9 +4485,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun wingsBox(prefs: Prefs): (Int, Int) -> android.graphics.Rect? {
         val k = (kotlin.math.round(resources.displayMetrics.density * 20f / 16f).toInt().coerceAtLeast(2) + prefs.fieldHudStyle.size.step).coerceAtLeast(2)
         val minWing = com.pokedaisy.app.companion.ui.WingsRoom.minWingPx(k)
+        val density = resources.displayMetrics.density
         return { w, h ->
-            com.pokedaisy.app.companion.ui.WingsRoom.gameRect(w, h, stage.viewport.aspect, minWing)
-                ?.let { android.graphics.Rect(it.left, it.top, it.right, it.bottom) }
+            com.pokedaisy.app.companion.ui.WingsRoom.gameRect(w, h, stage.viewport.aspect, minWing)?.takeIf {
+                // The touch controls over the wings: each wing between their rows, or no wings (the HUD's CORNERS).
+                val buttons = if (::touchControls.isInitialized) touchControls.buttonsIn(w.toFloat(), h.toFloat()) else emptyList()
+                com.pokedaisy.app.companion.ui.WingsRoom.fits(buttons, w.toFloat(), h.toFloat(),
+                    androidx.compose.ui.geometry.Rect(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()),
+                    com.pokedaisy.app.companion.ui.WingsRoom.marginPx(density), com.pokedaisy.app.companion.ui.WingsRoom.minRoomPx(k))
+            }?.let { android.graphics.Rect(it.left, it.top, it.right, it.bottom) }
         }
     }
 
@@ -5666,6 +5672,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         hudClear.value = insets.clearTop to insets.clearBottom
         hudTouchFrame.value = insets.frame
         hudAvoid.value = insets.avoid
+        // WINGS' room depends on where the buttons are ([wingsBox]).
+        if (stage.viewport.wings != null) stage.viewport.requestLayout()
     }
 
     /** The same status bar over the companion's tabs (SETTINGS > STATUS BAR > COMPANION). */
@@ -5704,7 +5712,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (romIs3ds) touchControls.ffOn = n3dsFfOn
         // A co-op shared speed lights it while past 1x (the player's own FF doesn't run meanwhile).
         else if (::engine.isInitialized) touchControls.ffOn = engine.sharedSpeed?.let { it > 1f } ?: engine.fastForwardToggled
+        val wasShown = touchControls.visibility == View.VISIBLE
         touchControls.visibility = if (show) View.VISIBLE else View.GONE
+        // WINGS asks where the buttons are as the stage is laid out ([wingsBox]): shown or hidden, it asks again.
+        if (show != wasShown && ::stage.isInitialized && stage.viewport.wings != null) stage.viewport.requestLayout()
         syncTouchSkin(style, show)
         // UNDER GAME upright: the controls' own strip under the companion (none while they're hidden), so they never lie
         // over the game - with EXPAND, or where nothing is left under the companion (a tablet, a DS game's 4:3).

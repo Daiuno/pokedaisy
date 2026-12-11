@@ -121,9 +121,22 @@ object RomFolder {
         val roots = folder?.let(::listOf) ?: prefs.romsFolders
         if (roots.isEmpty()) return emptyList()
         val hidden = prefs.hiddenRoms
-        return load(context).filter { (path, e) -> e.listed && roots.any { under(path, it) } && path !in hidden }
-            .map { File(it.key) }.filter { it.isFile }
+        // A folder that's gone (an SD card taken out) is checked once, never each game in it: the library asks for this on
+        // the UI thread, and a stat per game on a slow card a scan was reading at full speed froze it (Crashlytics,
+        // 1.7.1-beta.2: an ANR on a SHARP phone, the scan hashing a hack). A file deleted by hand goes with the next scan.
+        return foundPaths(load(context).mapValues { it.value.listed }, roots, hidden) { File(it).isDirectory }.map(::File)
     }
+
+    /** [found]'s rule on the cache's (path to listed) answers: listed, under a linked folder that's [present] (asked once
+     * a folder), not hidden. */
+    internal fun foundPaths(listed: Map<String, Boolean>, roots: List<String>, hidden: Set<String>, present: (String) -> Boolean): List<String> {
+        val here = roots.filter(present)
+        return listed.filter { (path, ok) -> ok && here.any { under(path, it) } && path !in hidden }.keys.toList()
+    }
+
+    /** The size and date the last scan (or [checkImported]) saw [path] at, from the cache: no read of the file itself
+     * (the library's names, [GameTitles.title], ask for every game on the UI thread). Null for a file it doesn't know. */
+    fun scannedStat(context: Context, path: String): Pair<Long, Long>? = load(context)[path]?.let { it.size to it.modified }
 
     /** Every ROM file the app knows, whatever its verdict: imported ones and the linked folders' from the last scan,
      * hidden ones too - where PATCH A ROM looks for a patch's base ROM ([RomPatcher.findBase]). Cheap, the cache only. */
