@@ -216,6 +216,11 @@ typedef struct SusanooCompanionPick {
 #define SUSANOO_ANSWER_FAILED (-3)
 #define SUSANOO_ANSWER_EXPIRED (-4)
 
+/* A host-driven fast-forward: draw one step in [present_every], running the rest without a picture (0 turns it off). The
+ * game's own loop, its input and its clock still run every step; only the picture is thinned out. -1 when the core has no
+ * such export. */
+int32_t susanoo_fast(int32_t present_every);
+
 /* Whether the core exports both request symbols (resolved when the core loads). */
 bool susanoo_companion_requests_available(void);
 

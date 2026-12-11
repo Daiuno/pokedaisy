@@ -357,7 +357,14 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_sampleRate(JNIEnv *env
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_fastForward(JNIEnv *env, jclass cls, jint percent) {
     (void) env;
     (void) cls;
-    atomic_store(&speedPercent, percent == 0 ? 0 : percent < 100 ? 100 : percent > 1000 ? 1000 : percent);
+    int rate = percent == 0 ? 0 : percent < 100 ? 100 : percent > 1000 ? 1000 : percent;
+    atomic_store(&speedPercent, rate);
+    // The engine draws one step in `ratio` and runs the rest without a picture: the world moves faster, the panel keeps
+    // its rate, and nothing inside the game is skipped.
+    int ratio = rate <= 100 ? 0 : (rate + 99) / 100;
+    if (ratio > 1 && susanoo_fast(ratio) < 0) {
+        // A core without the export: pace the steps only (the picture then shows one step per batch).
+    }
 }
 
 /** TURBO's buttons (A): pulsed two game frames on, two off, as the GBA engine pulses it. Any thread. */

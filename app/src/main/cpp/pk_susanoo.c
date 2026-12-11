@@ -64,6 +64,8 @@ static int32_t (*companionRequestFn)(uint32_t, int32_t, uint64_t *);
 static int32_t (*companionRequestResultFn)(uint64_t, int32_t *);
 /* Optional: the largest blob the core takes back (a compressed state's size changes frame to frame). NULL = the size. */
 static size_t (*stateLoadLimitFn)(void);
+// The host-driven fast-forward (one drawn step in N), when the core has it.
+static int32_t (*fastFn)(int32_t);
 // Companion calls (any thread) hold the read side; closing the core takes the write side, so no call reaches a closed core.
 static pthread_rwlock_t companionLock = PTHREAD_RWLOCK_INITIALIZER;
 
@@ -342,6 +344,7 @@ bool susanoo_open(const char *corePath, const char *gamePath, const char *sysDir
     say(0, "core %s %s", info.library_name ? info.library_name : "?", info.library_version ? info.library_version : "?");
 
     stateLoadLimitFn = (size_t (*)(void)) dlsym(lib, "susanoo_libretro_state_load_limit");
+    fastFn = (int32_t (*)(int32_t)) dlsym(lib, "susanoo_libretro_fast");
     pthread_rwlock_wrlock(&companionLock);
     companionProtocolFn = (uint32_t (*)(void)) dlsym(lib, "susanoo_companion_protocol");
     companionReadFn = (int32_t (*)(uint64_t, uint8_t *, size_t, SusanooCompanionSnapshot *)) dlsym(lib, "susanoo_companion_read");
@@ -530,6 +533,7 @@ void susanoo_close(void) {
     audioHead = audioLen = 0;
     serial = 0;
     stateLoadLimitFn = NULL;
+    fastFn = NULL;
     frameW = frameH = 0;
     quit = false;
     padMask = 0;
@@ -582,6 +586,11 @@ bool susanoo_companion_requests_available(void) {
     yes = companionRequestFn != NULL && companionRequestResultFn != NULL;
     pthread_rwlock_unlock(&companionLock);
     return yes;
+}
+
+int32_t susanoo_fast(int32_t present_every) {
+    if (!fastFn) return -1;
+    return fastFn(present_every);
 }
 
 int32_t susanoo_companion_request(uint32_t request, int32_t arg, uint64_t *outId) {
