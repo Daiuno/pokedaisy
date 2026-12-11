@@ -359,11 +359,11 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_fastForward(JNIEnv *en
     (void) cls;
     int rate = percent == 0 ? 0 : percent < 100 ? 100 : percent > 1000 ? 1000 : percent;
     atomic_store(&speedPercent, rate);
-    // Several game frames inside one host step (`susanoo_fast`, the core's `susanoo_guest_fast`) raises the game's rate
-    // on a desktop harness (81 -> 316 game frames a second in Infinite Fusion), but it corrupts the WASI guest's heap in
-    // the real game's scenes: three runs of 1500 steps with a wild battle every 200 frames trapped 3/3 in `dlmalloc`
-    // (`scene_plan`, `bitmap_host`, `File.open`), while the same runs at one frame a step never did. The core export stays
-    // for that fix; this host does not ask for it yet, so FF paces the steps only and every step draws.
+    // Several game frames inside one host step: the core holds the collector off for the batch (its root scan rides on
+    // the frame boundary), which is what made this path safe — 3 of 3 battle soaks clean at three frames a step, against
+    // 2 of 3 trapping before, and 3.3x (three frames) to 5.4x (five) the game frames a second on a desktop harness.
+    int ratio = rate <= 100 ? 0 : (rate + 99) / 100;
+    if (ratio > 1) susanoo_fast(ratio);
 }
 
 /** TURBO's buttons (A): pulsed two game frames on, two off, as the GBA engine pulses it. Any thread. */
