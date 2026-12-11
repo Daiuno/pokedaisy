@@ -340,6 +340,10 @@ bookkeeping expects one `Graphics.update` per game loop iteration); until then F
 skips a frame. `request REQUEST 10 arg=3: OK` was confirmed on an AYN Thor, and the same hold of RIGHT covered about three
 times the ground — the mechanism works, its engine support does not yet.
 
+### A state's thumbnail
+
+A save also writes `slot<N>.png` beside the slot's generations: the core's picture at the moment of the save (`SusanooCore.pictureSize`/`picturePixels`, the frame the frontend was handed, not a screenshot of the view), scaled to 240 pixels wide and written by the app's own encoder. The STATES screen reads it through `StateSlots.Slot.thumbPath` and keys the card on the state's and the thumbnail's write times; deleting a slot deletes its thumbnail.
+
 ## SAVE STATE / LOAD STATE (the guest's snapshot)
 
 A Susanoo game can snapshot the running frame and come back to it (`SusanooStates`, `pk_susanoo_state_file.c`; the core's
@@ -548,13 +552,13 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | FLIGHT (TAKE OFF) | no, by design | PokeDaisy's own free-flight overlay over a GBA game: it has no Essentials equivalent (the games fly through their own map) |
 | WILD (QUICK MENU) | no, by design | PokeDaisy's WILD ENCOUNTERS is a GBA/DS encounter-rate toggle written into game memory; there is no safe, version-independent Essentials call for it (the mkxp-z PC host doesn't offer it either) |
 | SOFT RESET | no, by design | a GBA/DS engine reset; the core has none (RESTART GAME covers restarting a PC game) |
-| Emulator save states (SAVE / LOAD STATE) | yes: second-screen STATES (0–9) and QUICK MENU SAVE STATE / LOAD STATE (slot 0) | the WASM guest's own snapshot (`SusanooStates`, `pk_susanoo_state_file.c`; the core's serializer and `susanoo_libretro_state_load_limit`): a pair per generation under `pc/susanoo/states/s-<key>/`, published by one rename, and a load only over the saves the state was taken with |
+| Emulator save states (SAVE / LOAD STATE) | yes: STATES (0–9) on the second screen and in the one-screen window, thumbnails included, and QUICK MENU SAVE STATE / LOAD STATE (slot 0) | the WASM guest's own snapshot (`SusanooStates`, `pk_susanoo_state_file.c`; the core's serializer and `susanoo_libretro_state_load_limit`): a pair per generation under `pc/susanoo/states/s-<key>/`, published by one rename, and a load only over the saves the state was taken with |
 | SAVES: the game's save files and backups, restore and restart | yes: a list in the game's SETTINGS (HOME, running game) and the library's PC game menu | the game's own save folder (`pc/susanoo/saves/s-<key>/`) and its backups; see "SAVES" |
 | SAVE NOW (the game saves through its own routine) | yes, where the core exports the game requests; hidden otherwise | the core's `susanoo_companion_request` / `_request_result`, and the preload's taker (see "SAVE NOW") |
 | Resume on pause | no | never taken on the host's own initiative; the mkxp-z backend's resume stays its own |
 | FF (speed-up) | yes: a QUICK MENU toggle at SETTINGS > FF SPEED | a game with its own speed-up stages (Infinite Fusion's Marin plugin: `SPEEDUP_STAGES`) runs them through `REQUEST_SPEEDUP`, so its world moves 3× while it still draws 40 frames a second; a game without them has the host run several frames a refresh (four per refresh unlimited). The sound is dropped meanwhile |
 | ZOOM | yes: host-side, R3, on the field only | the zoom from `pk_pc_fit.h`, the companion's `onField` decides the field; every change is logged with the flags that decided it |
-| EXPAND (the wide picture) | no | a preload's job in the mkxp-z host; not in the core |
+| EXPAND (the wide picture) | yes: SETTINGS > ASPECT > EXPAND | `REQUEST_EXPAND` (11) calls the game's own `Graphics.resize_screen(856, 480)`, so the engine draws past its 640x480 and the map shows more beside it; the picture's aspect follows, and the touch layout's stage with it. A scene drawn for 640x480 (the title, some menus) leaves the extra width black — the field, which lays out on `Graphics.width`, fills it |
 | RESTART GAME | yes: a new process | `SusanooRelaunchActivity`, once the old process is gone |
 | QUICK MENU (the shared menu, on L3; BACK or L3 closes it) | yes: COMPANION (one screen), FF, TURBO, SAVE STATE, LOAD STATE, SAVE NOW (a request), and the field actions HEAL, PC, FLY, FLASH, REPEL, BIKE, ROD | each tile is offered only when the game answers it; the menu isn't disabled because some are absent. The states are the guest's (`SusanooCapabilities.SAVE_STATES`); there is no separate SAVE tile: SAVE NOW is the SETTINGS button, not a tile |
 

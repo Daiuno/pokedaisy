@@ -350,6 +350,34 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_frame(JNIEnv *env, jcl
     return ran;
 }
 
+/** The core's picture's size, { width, height }, or null before the first one. */
+JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_SusanooCore_pictureSize(JNIEnv *env, jclass cls) {
+    (void) cls;
+    uint32_t w = 0, h = 0;
+    if (!susanoo_picture_size(&w, &h)) return NULL;
+    jint v[2] = {(jint) w, (jint) h};
+    jintArray out = (*env)->NewIntArray(env, 2);
+    if (out) (*env)->SetIntArrayRegion(env, out, 0, 2, v);
+    return out;
+}
+
+/** The picture's pixels, ARGB, into `out` (its length must hold width*height); { width, height, count } or null. */
+JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_SusanooCore_picturePixels(JNIEnv *env, jclass cls, jintArray out) {
+    (void) cls;
+    if (!out) return NULL;
+    jsize cap = (*env)->GetArrayLength(env, out);
+    jint *buf = (*env)->GetIntArrayElements(env, out, NULL);
+    if (!buf) return NULL;
+    uint32_t w = 0, h = 0;
+    int32_t n = susanoo_picture_pixels((uint32_t *) buf, (size_t) cap, &w, &h);
+    (*env)->ReleaseIntArrayElements(env, out, buf, 0);
+    if (n <= 0) return NULL;
+    jint v[3] = {(jint) w, (jint) h, (jint) n};
+    jintArray meta = (*env)->NewIntArray(env, 3);
+    if (meta) (*env)->SetIntArrayRegion(env, meta, 0, 3, v);
+    return meta;
+}
+
 /** The core's picture in the view: x, y from the top left, width, height in pixels; zeros before the first one. */
 JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_SusanooCore_picture(JNIEnv *env, jclass cls) {
     (void) cls;

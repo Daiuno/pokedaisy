@@ -61,6 +61,9 @@ object SusanooFieldRequests {
     /** FAST FORWARD on a game with its own speed-up stages: the argument is the stage (1..3). */
     const val REQUEST_SPEEDUP = 10
 
+    /** EXPAND: the picture's width (0 restores the game's own), through the game's `Graphics.resize_screen`. */
+    const val REQUEST_EXPAND = 11
+
     /** The request code of a field action, or null when there is none (WILD's has no safe use here: it isn't offered). */
     fun code(action: QuickAction): Int? = when (action) {
         QuickAction.HEAL -> REQUEST_HEAL

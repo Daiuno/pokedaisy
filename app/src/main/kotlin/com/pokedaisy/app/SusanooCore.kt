@@ -46,6 +46,12 @@ object SusanooCore {
     /** Where the last [frame] put the picture in the view: x, y from its top left, width, height (zeros before one). */
     @JvmStatic external fun picture(): IntArray
 
+    /** The core's picture's size (width, height), or null before the first one. */
+    @JvmStatic external fun pictureSize(): IntArray?
+
+    /** The picture's pixels as ARGB into [out] (width*height ints); (width, height, count) or null. */
+    @JvmStatic external fun picturePixels(out: IntArray): IntArray?
+
     /** Up to buf.size int16 samples (stereo, interleaved); how many. */
     @JvmStatic external fun audio(buf: ShortArray): Int
 

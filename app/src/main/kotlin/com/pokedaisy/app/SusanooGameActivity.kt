@@ -171,7 +171,12 @@ class SusanooGameActivity : ComponentActivity() {
             val dir = ini?.let { SusanooStates.dirFor(this@SusanooGameActivity, it) }
             return SusanooStates.SLOTS.map { index ->
                 val state = dir?.let { SusanooStates.current(it, index)?.state }
-                com.pokedaisy.app.companion.StateSlots.Slot(index, state != null, state?.lastModified() ?: 0L, null)
+                val thumb = dir?.let { SusanooStates.thumbFor(it, index) }?.takeIf { it.isFile }
+                com.pokedaisy.app.companion.StateSlots.Slot(
+                    index, state != null, state?.lastModified() ?: 0L, thumb?.absolutePath,
+                    // The thumbnail lands just after the state: the card keys on both, so a re-save redraws it.
+                    thumbModifiedMillis = thumb?.lastModified() ?: 0L,
+                )
             }
         }
         override fun requestSave(index: Int) = requestState(StateAction.SAVE, index)
@@ -189,8 +194,10 @@ class SusanooGameActivity : ComponentActivity() {
     private var touchRects by mutableStateOf<List<androidx.compose.ui.geometry.Rect>>(emptyList())
     /** The game's own picture in the view ([SusanooCore.picture]): the HUD keeps to it. */
     private var picture by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
-    /** EXPAND is not in this backend: the touch layout gets the game's own 4:3. */
-    private val gameAspect = 4f / 3f
+    /** The picture's own aspect, for the touch layout's stage: the game's 4:3, or EXPAND's wider one. */
+    private var gameAspect by mutableStateOf(4f / 3f)
+    /** The picture's width the engine was last asked for (0 = the game's own), so a toggle is sent once. */
+    @Volatile private var expandWidth = -1
 
     // ---- the companion ----
     /** The app's staged preload (SusanooPreload.stage), handed to the core when the game opens; null if none could be staged. */
@@ -354,6 +361,8 @@ class SusanooGameActivity : ComponentActivity() {
                         notice = null
                         ffSpeed = Prefs(this@SusanooGameActivity).ffMaxSpeed.let { if (it <= 0f) 0 else (it * 100).roundToInt().coerceAtLeast(100) }
                         applyFastForward()
+                        expandWidth = -1 // a fresh guest draws at the game's own size
+                        applyExpand()
                         startAudio(SusanooCore.sampleRate())
                         if (gap == null) startCompanionFeed() else companionGapNotice(gap)
                     } else notice = tr("THE GAME DIDN'T START")
@@ -435,6 +444,7 @@ class SusanooGameActivity : ComponentActivity() {
                                     applyZoom()
                                 }
                                 if (hudWild != wild) hudWild = wild
+                                if (expandWidth == -1) applyExpand()
                                 val stages = c.speedupStages
                                 if (stages != speedupStages) {
                                     speedupStages = stages
@@ -697,13 +707,76 @@ class SusanooGameActivity : ComponentActivity() {
         stateRequest.compareAndSet(null, StateRequest(action, slot, saves, SusanooStates.dirFor(this, ini)))
     }
 
+    /** EXPAND's picture width (the game's own height, so the picture is 16:9 rather than taller). */
+    private val WIDE_WIDTH = 856
+
+    /** A state thumbnail's width: the GBA states' cards are 240x160, and a PC game's 640x480 scales down to it. */
+    private val thumbWidth = 240
+
+    /**
+     * EXPAND: the engine draws past the game's own 640x480 (its own `Graphics.resize_screen`, through
+     * [SusanooFieldRequests.REQUEST_EXPAND]), so the map shows more beside it. The picture's aspect follows, and the touch
+     * layout's stage with it; SETTINGS > ASPECT > EXPAND is the switch.
+     */
+    private fun applyExpand(retry: Int = 0) {
+        val wide = PrefsCompanionSettings(Prefs(this)).gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE
+        val width = if (wide) WIDE_WIDTH else 0
+        gameAspect = if (width == 0) 4f / 3f else width.toFloat() / 480f
+        // A request sent before the game's preload has taken one is refused: retry a few times, a couple of seconds apart.
+        if (!started || !requestsAvailable || width == expandWidth) return
+        expandWidth = width
+        thread(name = "susanoo-expand") {
+            val outcome = runRequest(SusanooFieldRequests.REQUEST_EXPAND, width)
+            Log.i(TAG, "expand width $width: ${SusanooSaveNow.label(outcome)}")
+            if (outcome != SusanooSaveNow.Outcome.OK && retry < 5) {
+                Thread.sleep(2000)
+                expandWidth = -1
+                runOnUiThread { if (!isDestroyed) applyExpand(retry + 1) }
+            }
+        }
+    }
+
+    /** The core's picture as ARGB (width, height, pixels), or null: read on the GL thread, before the frame moves on. */
+    private fun capturePicture(): Triple<Int, Int, IntArray>? = runCatching {
+        val size = SusanooCore.pictureSize() ?: return null
+        val (w, h) = size[0] to size[1]
+        if (w <= 0 || h <= 0) return null
+        val pixels = IntArray(w * h)
+        val meta = SusanooCore.picturePixels(pixels) ?: return null
+        Triple(meta[0], meta[1], pixels)
+    }.getOrNull()
+
+    /**
+     * A slot's thumbnail, from the picture its save was taken with: the card the STATES screen draws. Scaled to
+     * [thumbWidth] (the GBA states' own 240x160 fits the same cards), written beside the state's generations.
+     */
+    private fun writeThumbnail(dir: File, slot: Int, shot: Triple<Int, Int, IntArray>?) {
+        val target = SusanooStates.thumbFor(dir, slot) ?: return
+        val (w, h, pixels) = shot ?: return
+        runCatching {
+            val full = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            full.setPixels(pixels, 0, w, 0, 0, w, h)
+            val scaled = if (w > thumbWidth) {
+                val th = (h.toLong() * thumbWidth / w).toInt().coerceAtLeast(1)
+                android.graphics.Bitmap.createScaledBitmap(full, thumbWidth, th, true)
+            } else {
+                full
+            }
+            java.io.FileOutputStream(target).use { out ->
+                scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            }
+        }.onFailure { Log.w(TAG, "state thumbnail: ${it.message}") }
+    }
+
     private fun applyStateRequest(request: StateRequest) {
         val (dir, slot) = request.statesDir to request.slot
+        // The picture as it is before the state is taken: the slot's thumbnail (the core's own frame, not the view's).
+        val shot = if (request.action == StateAction.SAVE) capturePicture() else null
         val ok = runCatching {
             when (request.action) {
                 StateAction.SAVE -> SusanooStates.publish(
                     dir, slot, SusanooStates.fingerprint(request.saves), SusanooStates.nextGeneration(dir),
-                ) { file -> SusanooCore.stateSave(file.absolutePath) }
+                ) { file -> SusanooCore.stateSave(file.absolutePath) }.also { ok -> if (ok) writeThumbnail(dir, slot, shot) }
                 StateAction.LOAD -> SusanooStates.mayLoad(dir, slot, SusanooStates.fingerprint(request.saves))
                     ?.let { SusanooCore.stateLoad(it.absolutePath) } == true
                 StateAction.DELETE -> SusanooStates.delete(dir, slot)
@@ -713,7 +786,12 @@ class SusanooGameActivity : ComponentActivity() {
         runOnUiThread {
             // A load starts a fresh guest: the game's own speed-up stage it was running is gone with the old one, so FF
             // goes off rather than leaving the tile on while the world runs at 1x.
-            if (ok && request.action == StateAction.LOAD) fastForwardOn = false
+            if (ok && request.action == StateAction.LOAD) {
+                fastForwardOn = false
+                // A load starts a fresh guest at the game's own size: EXPAND is asked for again.
+                expandWidth = -1
+                applyExpand()
+            }
             if (ok && request.action != StateAction.LOAD) stateRevision++
             when (request.action) {
                 StateAction.SAVE -> say(if (ok) tr("SAVED SLOT {0}", slot) else tr("SLOT {0}: SAVE FAILED", slot))
@@ -949,7 +1027,12 @@ class SusanooGameActivity : ComponentActivity() {
             override val shownRows get() = SusanooCapabilities.SETTINGS_ROWS
             override val gameName get() = ini?.let { PcGames.displayTitle(PcGames.titleOf(it) ?: it.parentFile?.name.orEmpty()) }.orEmpty()
             override val romFileName get() = ini?.parentFile?.name.orEmpty()
-            override val wideSupported get() = false
+            // EXPAND: the engine's own `Graphics.resize_screen`, through the companion channel.
+            override val wideSupported get() = requestsAvailable
+            override fun setGameAspect(aspect: com.pokedaisy.app.companion.GameAspect) {
+                stored.setGameAspect(aspect)
+                applyExpand()
+            }
             // PC GAME BUTTONS maps keys for the removed mkxp-z keyboard; this backend sends the RetroPad as it is.
             override val pcButtons get() = null
             override fun setPcButtons(buttons: com.pokedaisy.app.companion.PcButtons) {}
@@ -1062,6 +1145,7 @@ class SusanooGameActivity : ComponentActivity() {
         val dm = resources.displayMetrics
         PcCompanionWindow(
             settings = companionSettings,
+            slots = stateSlots,
             open = windowOpen, snapshot = snapshot, back = companionBack, keys = companionKeys, battleInput = battleInput,
             onOpen = ::openWindow, onClose = ::closeWindow, onCloseGame = { closeGame() },
             focusKeys = { key, repeat, start -> sendFocusKey(view, key, repeat, start) },
@@ -1128,6 +1212,8 @@ object SusanooCapabilities {
         SharedSetting.CLICK_SOUND,
         // FF and FF SPEED: the host's pacing, at the game's rate times the chosen speed.
         SharedSetting.FF, SharedSetting.FF_SPEED,
+        // ASPECT (EXPAND): the engine's picture, wider through the game's own resize.
+        SharedSetting.ASPECT,
         SharedSetting.LANGUAGE, SharedSetting.HELP,
     )
 
@@ -1139,8 +1225,8 @@ object SusanooCapabilities {
     /** FF (the host's fast forward, a QUICK MENU toggle) and ZOOM (R3, on the field): host-side, no engine function. */
     const val FAST_FORWARD = true
     const val ZOOM = true
-    /** EXPAND (the wide picture): a preload's job in the mkxp-z host; not in the core yet. */
-    const val EXPAND = false
+    /** EXPAND (the wide picture): the engine's own `Graphics.resize_screen`, wider and not taller. */
+    const val EXPAND = true
     /** RESTART GAME: the game closes and [SusanooRelaunchActivity] starts it in a new process, once this one has ended. */
     const val RESTART = true
 }

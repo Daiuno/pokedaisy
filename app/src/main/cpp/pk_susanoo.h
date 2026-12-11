@@ -216,6 +216,11 @@ typedef struct SusanooCompanionPick {
 #define SUSANOO_ANSWER_FAILED (-3)
 #define SUSANOO_ANSWER_EXPIRED (-4)
 
+/* The picture the core last handed over, for a save state's thumbnail: its size, then its ARGB words. 0 when the core
+ * has no picture yet, or the caller's buffer is smaller than it. */
+int32_t susanoo_picture_size(uint32_t *w, uint32_t *h);
+int32_t susanoo_picture_pixels(uint32_t *out, size_t cap, uint32_t *w, uint32_t *h);
+
 /* A host-driven fast-forward: draw one step in [present_every], running the rest without a picture (0 turns it off). The
  * game's own loop, its input and its clock still run every step; only the picture is thinned out. -1 when the core has no
  * such export. */

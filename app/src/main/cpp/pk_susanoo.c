@@ -176,6 +176,28 @@ static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
     serial++;
 }
 
+/* The picture's size, for a save state's thumbnail: 0 when the core has none yet. */
+int32_t susanoo_picture_size(uint32_t *w, uint32_t *h) {
+    if (!w || !h || !frame || frameW == 0 || frameH == 0) return 0;
+    *w = frameW;
+    *h = frameH;
+    return 1;
+}
+
+/* The picture the core last handed over as ARGB words (w*h of them, `cap` available): its length, or 0. */
+int32_t susanoo_picture_pixels(uint32_t *out, size_t cap, uint32_t *w, uint32_t *h) {
+    if (!out || !w || !h || !frame || frameW == 0 || frameH == 0) return 0;
+    size_t n = (size_t) frameW * (size_t) frameH;
+    if (n > cap) return 0;
+    for (size_t i = 0; i < n; i++) {
+        /* The frontend hands XRGB8888; an Android bitmap wants opaque alpha. */
+        out[i] = 0xff000000u | (frame[i] & 0x00ffffffu);
+    }
+    *w = frameW;
+    *h = frameH;
+    return (int32_t) n;
+}
+
 static void pushSamples(const int16_t *s, size_t n) {
     for (size_t i = 0; i < n; i++) {
         if (audioLen == AUDIO_CAP) { // the device fell behind: drop the oldest

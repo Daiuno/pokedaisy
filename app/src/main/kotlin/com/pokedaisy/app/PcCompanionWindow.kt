@@ -34,6 +34,8 @@ fun PcCompanionWindow(
     battleInput: BattleInput?,
     /** The companion's SETTINGS (the PC games' rows); null = no SETTINGS tab. */
     settings: com.pokedaisy.app.companion.CompanionSettings? = null,
+    /** The save states' slots, for the STATES tab (null = the backend has none). */
+    slots: com.pokedaisy.app.companion.StateSlots? = null,
     onOpen: () -> Unit,
     onClose: () -> Unit,
     onCloseGame: () -> Unit,
@@ -50,7 +52,7 @@ fun PcCompanionWindow(
     }
     Box(Modifier.fillMaxSize()) {
         SidePanelHost(window = true, onClose = onClose, keys = keys, focusKeys = focusKeys, compactText = compactText) {
-            CompanionScreen(snapshot = snapshot, settings = settings, back = back, battleInput = battleInput, keys = keys)
+            CompanionScreen(snapshot = snapshot, slots = slots, settings = settings, back = back, battleInput = battleInput, keys = keys)
         }
         // Over the dim, so its tap is its own (the dim's closes the window).
         OptionButton(tr("CLOSE GAME"), rememberGbaTextMetrics(), onClick = onCloseGame, modifier = Modifier.align(Alignment.TopStart).padding(12.dp))

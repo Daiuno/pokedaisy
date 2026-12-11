@@ -44,6 +44,9 @@ object SusanooStates {
     fun stateFile(statesDir: File, slot: Int, generation: Int): File? =
         if (slot in SLOTS && generation > 0) File(statesDir, "slot$slot.$generation.state") else null
 
+    /** A slot's thumbnail (`slot<N>.png`), beside the generations: what the STATES screen draws. */
+    fun thumbFor(statesDir: File, slot: Int): File? = if (slot in SLOTS) File(statesDir, "slot$slot.png") else null
+
     /** That blob's sidecar, beside it. */
     fun sidecarFor(state: File): File = File(state.parentFile, state.nameWithoutExtension + ".txt")
 
@@ -149,6 +152,7 @@ object SusanooStates {
         val pointer = pointerFor(statesDir, slot) ?: return false
         if (pointer.exists() && !pointer.delete()) return false
         prune(statesDir, slot)
+        runCatching { thumbFor(statesDir, slot)?.delete() }
         return true
     }
 
