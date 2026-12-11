@@ -375,8 +375,18 @@ internal class IosCompanionSettings(
     override val touchBadge get() = touchSkinsBadge ?: touchXyBadge ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_SCREEN)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IPAD_TOUCH)
     override val companionViewBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_SCREEN)
-    override val companionWindow get() = gameScreen()?.takeUnless { it.portrait }?.window
+    override val companionWindow get() = gameScreen()?.takeUnless { it.portrait || it.state.side.windowOverride }?.window
     override fun setCompanionWindow(on: Boolean) { gameScreen()?.window = on }
+    override val foldMode get() = if (prefs.foldSeen) prefs.foldMode else null
+    override fun setFoldMode(mode: com.pokedaisy.app.companion.FoldMode) {
+        prefs.foldMode = mode
+        gameScreen()?.refreshFold()
+    }
+    override val tabletopControlsBottom get() = if (prefs.foldSeen && prefs.foldLayout) prefs.tabletopControlsBottom else null
+    override fun setTabletopControlsBottom(on: Boolean) {
+        prefs.tabletopControlsBottom = on
+        gameScreen()?.refreshFold()
+    }
     override val touchStage get() = readTouchStage()
     override val touchStageInOtherOrientation get() = touchStage?.let {
         gameScreen()?.previewStage(otherOrientation = true) ?:

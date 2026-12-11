@@ -337,13 +337,15 @@ fun TouchControls(
     covered: androidx.compose.ui.geometry.Rect? = null,
     /** When laid over a DS touch screen in Compose, touches starting outside any button pass through unconsumed to siblings underneath. */
     passMisses: Boolean = false,
+    /** Explicit left/right margin (px) for Tabletop BOTTOM SIDES so controls stay clear of the centered panel. */
+    sideMarginPx: Float = 0f,
 ) {
     val density = LocalDensity.current
     var measured by remember { mutableStateOf(IntSize.Zero) }
     val fit = remember(skin, portrait, measured) { skinFit(skin, measured.width.toFloat(), measured.height.toFloat(), portrait) }
-    val placed = remember(style, portrait, measured, gameAspect, gameBoy, ds, density.density, fit, unavailable) {
+    val placed = remember(style, portrait, measured, gameAspect, gameBoy, ds, density.density, fit, unavailable, sideMarginPx) {
         fit?.let { skinPlaced(it, density.density) }
-            ?: TouchGeometry.place(style, measured.width.toFloat(), measured.height.toFloat(), density.density, portrait, gameAspect, gameBoy, ds = ds, unavailable = unavailable)
+            ?: TouchGeometry.place(style, measured.width.toFloat(), measured.height.toFloat(), density.density, portrait, gameAspect, gameBoy, ds = ds, unavailable = unavailable, sideMarginPx = sideMarginPx)
     }
     LaunchedEffect(placed) { onPlaced(placed) }
     // What's drawn and pressed: [placed] less the buttons over [covered] (the HUD still keeps clear of all of [placed],

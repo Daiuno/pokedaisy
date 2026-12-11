@@ -151,8 +151,12 @@ use the original frame's bounds. State changes, rewind edges and drawable resizi
 The shared `ASPECT`, `ZOOM`, `AUTO ZOOM IN`, `LOOK AROUND` and `DS RESOLUTION` (1x to 8x GPU 3D via Metal-backed ANGLE
 and zero-copy `IOSurface` textures) settings are available on iOS for supported GB, GBC, GBA and Nintendo DS games. Zoom
 is kept per ROM; the touch `ZOOM` button and hotkey cycle its steps, and the right stick looks around. Captured
-right-stick movement stays suppressed until centred after overlays close. `DS CORE` switching and fold/device-window
-features remain Android-only.
+right-stick movement stays suppressed until centred after overlays close. On iPhone Duo (iOS 27.1+), `HingeContainerViewController`
+observes `UIHingeInteraction` and `UIView.reservedRegions(kind: .division, options: [.includeInactive])` to use the
+top-and-bottom `TABLETOP` split (`FOLD LAYOUT` and `TABLETOP CONTROLS`, defaulting to `BOTTOM SIDES` on iOS) in
+unfolded portrait (both half-open and flat), standard landscape mode in landscape (both half-open and flat, with no
+Book side-by-side split), and single-screen Window mode (Companion + auto-floating DS touch window, with the Field HUD
+hidden) on the closed 5.4-inch cover screen. `DS CORE` switching and Android multi-display device windows remain Android-only.
 
 ## Nintendo DS
 

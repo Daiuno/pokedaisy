@@ -23,7 +23,8 @@ class Prefs(
     /** Existing host defaults where the installed apps differ. An explicitly saved value always wins. */
     data class Defaults(val hotkeysEnabled: Boolean = true, val sidePanelDocked: Boolean = false,
                         val companionWindow: Boolean = true, val battleStyleNames: Boolean = false,
-                        val libraryListsJson: Boolean = false, val ffMusicMode: FfMusicMode = FfMusicMode.STEADY)
+                        val libraryListsJson: Boolean = false, val ffMusicMode: FfMusicMode = FfMusicMode.STEADY,
+                        val tabletopControlsBottom: Boolean = false)
 
     private fun libraryList(raw: String?): List<String> = if (defaults.libraryListsJson) runCatching {
         (raw?.let(Json::parseToJsonElement) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
@@ -942,7 +943,7 @@ class Prefs(
     /** SETTINGS > TABLETOP CONTROLS: a foldable half open like a laptop puts the touch controls on the bottom half, either side
      * of a narrower companion (BOTTOM SIDES, true), or on the top half beside the game (ON GAME, false: the default). */
     var tabletopControlsBottom: Boolean
-        get() = p.getBoolean("tabletop_controls_bottom", false)
+        get() = p.getBoolean("tabletop_controls_bottom", defaults.tabletopControlsBottom)
         set(v) = p.edit().putBoolean("tabletop_controls_bottom", v).apply()
 
     /** This device has reported a hinge (a foldable): FOLD LAYOUT's row shows on both screens. */
