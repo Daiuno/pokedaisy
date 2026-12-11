@@ -161,6 +161,12 @@ object N3dsNative {
     @JvmStatic external fun loadState(path: String): Boolean
     /** The 3D picture at [factor] x the 3DS's own resolution (0 = the window's size); from the next boot. */
     @JvmStatic external fun setResolution(factor: Int)
+    /** EXPAND: the top screen widened to the main surface's shape while that surface shows it alone (the 3D drawn wider,
+     * the 2D kept in the middle: Azahar's video_core/pk_wide.h); BATTLE ZOOM's [zoom] wanted now (1 = the game's own).
+     * Any thread, before or during a game. */
+    @JvmStatic external fun setWide(expand: Boolean, zoom: Float)
+    /** How much wider than 5:3 the top screen is shown now (1 = not widened). */
+    @JvmStatic external fun wideFactor(): Float
     /** Whether the next boot swaps in the game's texture pack ([N3dsTexturePack]). */
     @JvmStatic external fun setCustomTextures(on: Boolean)
         /** The game's memory: [ranges] as (address, length) pairs, copied one after another between two frames; null without

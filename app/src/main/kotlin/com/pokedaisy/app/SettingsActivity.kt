@@ -249,6 +249,7 @@ class SettingsActivity : ComponentActivity() {
     private val dsBoosts get() = com.pokedaisy.app.companion.DsCore.boosts(prefs.dsCore.runs())
     /** DS RESOLUTION runs on the DS CORE picked (melonDS, BananaDS). */
     private val dsResOk get() = com.pokedaisy.app.companion.DsCore.hasResolution(prefs.dsCore.runs())
+    private val dsSmooths get() = com.pokedaisy.app.companion.DsCore.smooths(prefs.dsCore.runs())
     private val dsUnavailable get() = com.pokedaisy.app.companion.DsCore.unavailableOn(prefs.dsCore.runs())
 
     private val updates by lazy { AppUpdateFlow(this) }
@@ -1086,6 +1087,28 @@ class SettingsActivity : ComponentActivity() {
                 prefs.dsCpuBoost = !prefs.dsCpuBoost
                 revision++
             }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
+            // DS games: the 30 fps 3D with an in-between scene every other frame (melonDS only).
+            SettingRow(
+                tk("DS 60 FPS"), if (!dsSmooths) tk("N/A") else onOff(prefs.dsSmooth), enabled = dsSmooths,
+                subtitle = if (!dsSmooths) dsUnavailable else "Smoother 3D in DS games",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_SMOOTH),
+            ) {
+                if (!dsSmooths) return@SettingRow
+                prefs.dsSmooth = !prefs.dsSmooth
+                revision++
+            }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
+            // DS and 3DS games: a battle's 3D further back, its boxes and menus as they are (DS: Black, White and their
+            // sequels on melonDS; the companion's row says where it can't).
+            SettingRow(
+                tk("BATTLE ZOOM"), com.pokedaisy.app.companion.BattleZoom.label(prefs.battleZoom),
+                subtitle = "Battles seen from further back",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BATTLE_ZOOM),
+            ) {
+                val labels = com.pokedaisy.app.companion.BattleZoom.labels()
+                selector = Selector(tk("BATTLE ZOOM"), labels, com.pokedaisy.app.companion.BattleZoom.label(prefs.battleZoom)) {
+                    prefs.battleZoom = com.pokedaisy.app.companion.BattleZoom.fromLabel(it)
+                }
+            }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT || FeatureFlags.n3ds() },
             // A DS game on two screens: its touch screen at its 4:3 with the COMPANION bar, or stretched over the second display.
             SettingRow(
                 tk("DS TOUCH SCREEN"), prefs.dsTouchPlace.label, subtitle = "The touch screen on your second screen",

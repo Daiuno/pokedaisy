@@ -1907,6 +1907,24 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).dsCpuBoost = on
             if (::engine.isInitialized) engine.ndsCpuBoost = on
         }
+        override val dsSmooth get() = if (romIsNds) Prefs(this@PokeDaisyActivity).dsSmooth else null
+        override fun setDsSmooth(on: Boolean) {
+            Prefs(this@PokeDaisyActivity).dsSmooth = on
+            if (::engine.isInitialized) engine.ndsSmooth = on
+        }
+        override val battleZoom get() = if (romIsNds || romIs3ds) Prefs(this@PokeDaisyActivity).battleZoom else null
+        override val battleZoomWhy: String? get() = when {
+            romIs3ds -> if (n3dsOnRf) "Unavailable on AZAHAR RF" else null
+            !com.pokedaisy.app.companion.DsCore.battleZooms(dsCoreId) -> com.pokedaisy.app.companion.DsCore.unavailableOn(dsCoreId)
+            // Gen 4's battles are 2D backdrops with the Pokemon in 3D: zooming them alone would lift them off their ground.
+            com.pokedaisy.app.companion.data.activeGame.let { it.isDsGame && !it.isGen5 } -> "Black, White and their sequels only"
+            else -> null
+        }
+        override fun setBattleZoom(percent: Int) {
+            Prefs(this@PokeDaisyActivity).battleZoom = percent
+            if (::engine.isInitialized) engine.ndsBattleZoom = percent
+            n3ds?.battleZoom = percent
+        }
         override val dsTouchPlace get() = if (romIsNds && secondScreen() != null) Prefs(this@PokeDaisyActivity).dsTouchPlace else null
         override fun setDsTouchPlace(place: com.pokedaisy.app.companion.DsTouchPlace) {
             Prefs(this@PokeDaisyActivity).dsTouchPlace = place
@@ -2132,7 +2150,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (aspect == com.pokedaisy.app.companion.GameAspect.WIDE) com.pokedaisy.app.companion.FeatureTips.used(TipId.EXPAND)
             stored.setGameAspect(aspect)
         }
-        override val wideSupported get() = wideGame != WideScreen.OFF
+        override val wideSupported get() = romIs3ds && !n3dsOnRf || wideGame != WideScreen.OFF
+        override val expandExtras get() = !romIs3ds
+        override val pictureBadge get() = if (romIs3ds) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.N3DS_EXPAND) else null
         // SETTINGS > QUICK MENU lists only what this game's menu can show (GitHub #1086: HEAL switched on in Emerald
         // Seaglass, which has no POKéMON CENTER call, and no tile). FLASH comes and goes with the party, so it stays.
         override val quickMenuSupportedActions: Set<com.pokedaisy.app.companion.QuickAction>
@@ -3140,6 +3160,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         e.surfSpeed = p.surfSpeed
         e.ndsScale = p.dsResolution
         e.ndsCpuBoost = p.dsCpuBoost
+        e.ndsSmooth = p.dsSmooth
+        e.ndsBattleZoom = p.battleZoom
         applyGameOptions(e.gameOptions, e)
     }
 
@@ -4466,8 +4488,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** ASPECT as the stage takes it: WIDE on a game EXPAND doesn't know is ORIGINAL. */
+    /** A 3DS game on Azahar RF, whose patch doesn't have EXPAND / BATTLE ZOOM yet (pk_n3ds_jni.cpp's PK_N3DS_RF). */
+    private val n3dsOnRf get() = romIs3ds && n3ds?.core == com.pokedaisy.app.companion.N3dsCore.AZAHAR_RF
+
     private fun effectiveAspect(): GameAspect = Prefs(this).let { p ->
-        p.gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF || wingsWanted(p)) GameAspect.ORIGINAL else it }
+        p.gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF && !(romIs3ds && !n3dsOnRf) || wingsWanted(p)) GameAspect.ORIGINAL else it }
     }
 
     /**
@@ -4566,9 +4591,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // the touch screen over the top one (whose 4:3 left bars beside it in EXPAND).
         val layout = if (dsMenuUp && chosen.floats) com.pokedaisy.app.companion.DsLayout.SIDE_BY_SIDE else chosen
         // EXPAND / STRETCH fill the screen only where EXPAND has the scene to widen; elsewhere the backdrop's beside it.
-        val fill = aspect != GameAspect.ORIGINAL && (dsWide || aspect == GameAspect.STRETCH)
+        // (A 3DS game's EXPAND widens its whole top screen: native, from the surface it gets.)
+        val fill = aspect != GameAspect.ORIGINAL && (dsWide || aspect == GameAspect.STRETCH || romIs3ds)
         stage.viewport.dsArrange = if (on) dsArranger(layout, fill) else null
-        if (romIs3ds) { syncN3dsStage(on, layout); return }
+        if (romIs3ds) {
+            n3ds?.expand = aspect == GameAspect.WIDE
+            syncN3dsStage(on, layout)
+            return
+        }
         // PICTURE IN PICTURE's inset stands off the game behind a white edge.
         val pip = layout == com.pokedaisy.app.companion.DsLayout.PICTURE_IN_PICTURE
         val frame = if (on && pip) dp(2) else 0
@@ -4749,6 +4779,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             core = com.pokedaisy.app.n3ds.N3dsNative.chosen(this),
         )
         session.setResolution(Prefs(this).n3dsResolution)
+        // EXPAND (ASPECT) and BATTLE ZOOM, before the boot: the native side reads them as the game starts.
+        session.expand = Prefs(this).gameAspect == GameAspect.WIDE
+        session.battleZoom = Prefs(this).battleZoom
         engine.restoreSpeedIndex(Prefs(this).speedIndexFor(key))
         // FF left on by the 3DS game before this one stays on (its button still shows it), at FF SPEED.
         session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
@@ -5081,7 +5114,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
                 if (::touchControls.isInitialized) touchControls.ffOn = n3dsFfOn
             }
-            Hotkeys.Action.ZOOM -> if (e.pressed) n3dsZoomNext()
+            Hotkeys.Action.ZOOM -> if (e.pressed && !battleZoomStep()) n3dsZoomNext()
             // Half speed while held; let go: back to the toggle's speed.
             Hotkeys.Action.SLOWMO_HOLD -> session.setSpeed(if (e.pressed) 50 else if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
             // The GBA games' steps (1x, 1.5x ... 4x and round), kept per game like GAME SPEED; FF, when on, still wins.
@@ -6665,7 +6698,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             return
         }
         when (e.action) {
-            Hotkeys.Action.ZOOM -> if (e.pressed) zoomStep()
+            Hotkeys.Action.ZOOM -> if (e.pressed && !battleZoomStep()) zoomStep()
             Hotkeys.Action.SOFT_RESET -> if (e.pressed && !coopRefuses()) {
                 engine.softReset()
                 showHud(com.pokedaisy.app.companion.i18n.tr("Soft reset"))
@@ -6696,6 +6729,26 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         prefs.gameVolume = percent
         prefs.gameMuted = muted
         GameVolume.set(percent, muted)
+    }
+
+    /**
+     * The ZOOM hotkey in a battle BATTLE ZOOM works in (a 3DS battle; a Gen 5 DS battle on melonDS): BATTLE ZOOM's next
+     * step (OFF, 1.25x, 1.5x, round again), kept as that setting, so the field's ZOOM keeps its own step. False when
+     * this isn't such a battle: the hotkey is the field's ZOOM then.
+     */
+    private fun battleZoomStep(): Boolean {
+        val inBattle = when {
+            romIs3ds -> n3ds?.scene == com.pokedaisy.app.n3ds.Gen6Reader.Scene.BATTLE
+            romIsNds -> companionSettings.battleZoomWhy == null &&
+                (::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_BATTLE != 0 || telemetry.snapshot.value.inBattle)
+            else -> false
+        }
+        if (!inBattle) return false
+        val steps = com.pokedaisy.app.companion.BattleZoom.STEPS
+        val next = steps[(steps.indexOf(Prefs(this).battleZoom).coerceAtLeast(0) + 1) % steps.size]
+        companionSettings.setBattleZoom(next)
+        showHud(tr("BATTLE ZOOM") + ": " + tr(com.pokedaisy.app.companion.BattleZoom.label(next)))
+        return true
     }
 
     /** ZOOM (its hotkey, or a tip's SHOW ME): EXPAND's next zoom step. */

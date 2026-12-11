@@ -158,6 +158,7 @@ add_library(pokedaisy_ds_libretro ${PD_CORE_KIND}
     ${APP}/pk_nds_call.cpp
     ${APP}/pk_nds_call_melonds.cpp
     ${APP}/pk_nds_wide.cpp
+    ${APP}/pk_nds_smooth.cpp
     ${APP}/pk_nds_music.cpp)
 
 target_include_directories(pokedaisy_ds_libretro PRIVATE

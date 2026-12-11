@@ -138,6 +138,8 @@ class N3dsSession(
             coreReady = true
             // A pause asked for while the core was loading.
             if (paused) N3dsNative.setPaused(true)
+            // EXPAND and BATTLE ZOOM, set before the core was bound (held until now: applyWide waits for coreReady).
+            applyWide()
             // The helpers call the core from their first pass (the pump's buttons, the reads): only once it's bound.
             pump.start()
             sampler.start()
@@ -426,6 +428,7 @@ class N3dsSession(
                     if (now != null && (now != scene || !sceneTold) && streak >= needed) {
                         scene = now
                         sceneTold = true
+                        applyWide()
                         Log.i(TAG, "scene: $now")
                         ui.post { onScene(now) }
                     }
@@ -519,6 +522,23 @@ class N3dsSession(
     /** How far the field camera stands back, as a factor of the game's own distance (1 = the game's): ZOOM's steps,
      * set by the activity. Applied on the field only ([zoomable]), eased by [camera]. */
     @Volatile var cameraZoom = 1f
+
+    // ---- EXPAND and BATTLE ZOOM (Azahar's video_core/pk_wide.h, docs/plans/3ds-expand-battle-zoom.md) ---------------
+
+    /** EXPAND: the top screen widened to the screen (native works the widening out from the main surface's shape). */
+    @Volatile var expand = false
+        set(v) { field = v; applyWide() }
+
+    /** BATTLE ZOOM, percent ([com.pokedaisy.app.Prefs.battleZoom]): a battle's 3D this much further back while [scene]
+     * reads a battle; eased natively. */
+    @Volatile var battleZoom = 100
+        set(v) { field = v; applyWide() }
+
+    private fun applyWide() {
+        if (!coreReady) return // sent once the core is bound ([maybeStart])
+        val zoom = if (scene == Gen6Reader.Scene.BATTLE && battleZoom > 100) battleZoom / 100f else 1f
+        N3dsNative.setWide(expand, zoom)
+    }
 
     /** The right stick, -1..1 (right and up positive): turns and tilts the field camera ([camera]). */
     @Volatile private var lookX = 0f

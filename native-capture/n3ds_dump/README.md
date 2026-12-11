@@ -30,6 +30,9 @@ only turns the player), joined with commas (`A,UP`, `CUP,CRIGHT`), or `NONE`. A 
 | `press K` / `hold K N` | K for one frame (or N), then one frame without. |
 | `touch X Y [N]` | The stylus at (X, Y) on the bottom screen (320x240) for N frames (default 2), then up. |
 | `shot FILE` / `shots PREFIX EVERY COUNT` | Top screen over the bottom one, as a 400x480 PNG. |
+| `pkwide WIDEN ZOOM` | EXPAND and BATTLE ZOOM (Azahar's `video_core/pk_wide.h`): the top screen's 3D drawn WIDEN times wider and ZOOM times further back, its 2D kept in the middle (`1 1` = off; the zoom eases over ~0.25 s). |
+| `wshot FILE` | The top screen alone at the width `pkwide` asked for (400 x WIDEN by 240), as the app shows it. |
+| `pktargets` | Prints each viewport size the game draws into (once each), to tell the top screen's draws from the rest. |
 | `regions` / `dump DIR` | The game process's mapped memory (base, size, permissions); `dump` writes each as `<base>.bin`. |
 | `peek8/16/32 ADDR`, `poke8/16/32 ADDR V` | The game process's memory. |
 | `savestate FILE` / `loadstate FILE` | An Azahar state. |

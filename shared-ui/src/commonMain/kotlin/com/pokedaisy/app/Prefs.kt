@@ -779,6 +779,19 @@ class Prefs(
         get() = if (p.contains("ds_cpu_boost")) p.getBoolean("ds_cpu_boost", true) else dsCpuBoostDefault()
         set(v) = p.edit().putBoolean("ds_cpu_boost", v).apply()
 
+    /** DS 60 FPS: the DS games' 3D at 60, an in-between scene from a halfway camera every other frame (MgbaCore.pkNdsSmooth,
+     * nds/pk_nds_smooth.cpp; melonDS only). Off by default. */
+    var dsSmooth: Boolean
+        get() = p.getBoolean("ds_smooth", false)
+        set(v) = p.edit().putBoolean("ds_smooth", v).apply()
+
+    /** BATTLE ZOOM: a battle's 3D this many percent further back (100 = the game's own, then 125 / 150), its boxes and
+     * menus kept as they are: the DS games whose battles are all 3D (Black, White and their sequels, on melonDS) and the
+     * 3DS games ([com.pokedaisy.app.companion.BattleZoom]). */
+    var battleZoom: Int
+        get() = p.getInt("battle_zoom", 100).let { if (it in com.pokedaisy.app.companion.BattleZoom.STEPS) it else 100 }
+        set(v) = p.edit().putInt("battle_zoom", v).apply()
+
     /** SCREEN > DS CORE: which emulator runs a DS game (companion.DsCore: AUTO, the default, MELONDS, DSPERATE). */
     var dsCore: com.pokedaisy.app.companion.DsCore
         get() = com.pokedaisy.app.companion.DsCore.of(p.getInt("ds_core", 0))

@@ -110,6 +110,8 @@ The `SHADERS` page:
 | `DS RESOLUTION` | **`ORIGINAL`**, `2x` to `8x` | The DS games' 3D drawn sharper by your device's graphics chip (OpenGL ES on Android, Metal through ANGLE on iPhone and iPad). `N/A` on a device that can't, or on DSperate or BananaDS. | [Screen](screen.md#ds-resolution-sharper-3d) |
 | `3DS RESOLUTION` | `ORIGINAL`, `2x`, **`3x`**, `4x`, `5x` | How sharp a 3DS game is drawn: this many times the console's own picture. Starts on `ORIGINAL` on a device with less power. Lower it if a 3DS game runs slow. Android only. | [3DS games](3ds-games.md) |
 | `3DS CORE` | **`AZAHAR`**, `AZAHAR RF` | Which emulator runs 3DS games. `AZAHAR RF` is an experimental version made for Adreno graphics chips, a download of its own the first time a game starts on it. Shown only on a device with an Adreno chip. Android only. | [3DS games](3ds-games.md#two-3ds-cores) |
+| `DS 60 FPS` | **`OFF`**, `ON` | The DS games' 3D world drawn 60 times a second instead of 30, a picture from a halfway camera on every frame the game skipped. `EXPAND`'s extra space moves with it. `N/A` on DSperate and BananaDS. | [Screen](screen.md#ds-60-fps-smoother-3d) |
+| `BATTLE ZOOM` | **`OFF`**, `1.25x`, `1.5x` | A battle drawn from further back, its boxes and menus as they are: Black, White and their sequels on melonDS, and the 3DS games. | [Screen](screen.md#battle-zoom-see-more-of-the-battle) |
 | `DS CPU BOOST` | `OFF`, **`ON`** (**`OFF`** on slower devices) | The DS's processor twice as fast, so the games' own slow frames go. `N/A` on DSperate. | [Screen](screen.md#ds-cpu-boost-fewer-slowdowns) |
 | `DS CORE` | **`AUTO`**, `MELONDS`, `DSPERATE`, `BANANADS` | Which emulator runs DS games: melonDS has every feature, DSperate needs far less from your device, BananaDS is the one from BananaOS. `AUTO` picks DSperate on a weak device. iPhone and iPad use melonDS. | [Screen](screen.md#ds-core-ds-games-on-weaker-devices) |
 
@@ -279,7 +281,7 @@ The `SPEED OPTIONS` page:
 
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
-| `ASPECT` | as on the top screen | A pick-list here. `EXPAND` is tagged `NOT YET` in a game that doesn't have it. | [Screen](screen.md) |
+| `ASPECT` | as on the top screen | A pick-list here. `EXPAND` is tagged `NOT YET` in a game that doesn't have it. In a 3DS game, `EXPAND` widens the top screen to yours. | [Screen](screen.md) |
 | `ZOOM` | **`1x`**, then each step out (`1.4x`, `1.7x`...) | Only with `ASPECT` on `EXPAND`: how much of the map you see, the same steps as the `ZOOM` hotkey. Each game keeps its own. | [Screen](screen.md) |
 | `SIDE BARS` | as on the top screen | The pictures are picked on the top screen, under `MY LOOK`. | [Screen](screen.md#side-bars) |
 | `AUTO ZOOM: TEXT / SIGNS`, `AUTO ZOOM: FULL MENUS`, `AUTO ZOOM: BATTLES`, `AUTO ZOOM: TITLE / OTHER` | as on the top screen | Only with `ASPECT` on `EXPAND`. `KEEP ZOOM` shows once a `ZOOM` step above `1x` is picked. This game's own values with `SETTINGS FOR` on `THIS GAME`. | [Screen](screen.md) |
@@ -328,6 +330,8 @@ The `DISPLAY OPTIONS` page:
 | `3DS RESOLUTION` | as on the top screen | Only while a 3DS game is running. Changes the game straight away. | [3DS games](3ds-games.md) |
 | `3DS CORE` | as on the top screen | Only while a 3DS game is running, on a device with an Adreno chip. Takes effect at `RESTART GAME` or the game's next start. | [3DS games](3ds-games.md#two-3ds-cores) |
 | `DS CPU BOOST` | as on the top screen | Only while a DS game is running. Changes the game straight away. | [Screen](screen.md#ds-cpu-boost-fewer-slowdowns) |
+| `DS 60 FPS` | as on the top screen | Only while a DS game is running. Changes the game straight away. | [Screen](screen.md#ds-60-fps-smoother-3d) |
+| `BATTLE ZOOM` | as on the top screen | Only while a DS or 3DS game is running. `N/A` in the older DS games and on DSperate and BananaDS. Changes the game straight away. | [Screen](screen.md#battle-zoom-see-more-of-the-battle) |
 | `DS CORE` | as on the top screen | Only while a DS game is running. Takes effect at `RESTART GAME` or the game's next start. | [Screen](screen.md#ds-core-ds-games-on-weaker-devices) |
 
 ### Look

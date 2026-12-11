@@ -1299,6 +1299,18 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsCpuBoost(JNIEnv* env, jobject thiz, jboolea
     if (pk_nds_active()) pk_nds_set_cpu_boost(on == JNI_TRUE);
 }
 
+// DS 60 FPS: the DS games' 30 fps 3D with in-between scenes (melonDS). Emu thread, between frames.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsSmooth(JNIEnv* env, jobject thiz, jboolean on) {
+    if (pk_nds_active()) pk_nds_set_smooth(on == JNI_TRUE);
+}
+
+// BATTLE ZOOM: a Gen 5 battle's 3D drawn [percent] / 100 times further back (melonDS). Emu thread, between frames.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsBattleZoom(JNIEnv* env, jobject thiz, jint percent) {
+    if (pk_nds_active()) pk_nds_set_battle_zoom(percent);
+}
+
 // DS CORE: which DS core the next pkInit of a DS cart starts (companion.DsCore.CORE_*: 0 melonDS, 1 DSperate, 2 BananaDS). Emu thread.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsSetCore(JNIEnv* env, jobject thiz, jint core) {

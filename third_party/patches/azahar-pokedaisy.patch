@@ -220,6 +220,180 @@ index b5eb9b829..510efceb5 100644
  
      constexpr std::array memory_areas = {
          std::make_pair(VRAM_PADDR, VRAM_SIZE),
+diff --git a/src/video_core/gpu.cpp b/src/video_core/gpu.cpp
+index 40f29fea0..a530375d5 100644
+--- a/src/video_core/gpu.cpp
++++ b/src/video_core/gpu.cpp
+@@ -11,6 +11,7 @@
+ #include "core/hle/service/plgldr/plgldr.h"
+ #include "core/loader/loader.h"
+ #include "video_core/debug_utils/debug_utils.h"
++#include "video_core/pk_wide.h"
+ #include "video_core/gpu.h"
+ #include "video_core/gpu_debugger.h"
+ #include "video_core/gpu_impl.h"
+@@ -493,6 +494,9 @@ void GPU::VBlankCallback(std::uintptr_t user_data, s64 cycles_late) {
+     // Present renderered frame.
+     impl->renderer->SwapBuffers();
+ 
++    // PokeDaisy: BATTLE ZOOM eases a step a frame (video_core/pk_wide.h).
++    PkWide::Tick();
++
+     // Reschedule recurrent event
+     impl->timing.ScheduleEvent(FRAME_TICKS - cycles_late, impl->vblank_event);
+ }
+diff --git a/src/video_core/pk_wide.h b/src/video_core/pk_wide.h
+new file mode 100644
+index 000000000..8db9749c0
+--- /dev/null
++++ b/src/video_core/pk_wide.h
+@@ -0,0 +1,119 @@
++// PokeDaisy: EXPAND and BATTLE ZOOM for 3DS games (docs/plans/3ds-expand-battle-zoom.md).
++//
++// The top screen's draws are moved in clip space just before the host clips them, by the draw's kind:
++//  - a 3D draw (clip w not 1: a perspective projection) along the screen's width by 1 / (widen * zoom) and along its height
++//    by 1 / zoom, so what lay past the screen's sides comes in and, with a zoom, the scene stands further back;
++//  - a 2D draw (clip w 1: an orthographic projection, the game's boxes and text) along the width by 1 / widen only, so it
++//    keeps its size and place in the middle; one of its corners on the screen's very edge stays there (fades, backdrops
++//    that fill the screen fill the wide one).
++// The app then shows the top screen `widen` times wider than 5:3. The top screen's colour buffer is upright on the 3DS
++// (240 wide, 400 tall), so the screen's width is clip y. Nothing else is touched: the bottom screen and any other
++// target (shadow maps, the game's own captures) draw as before.
++#pragma once
++
++#include <algorithm>
++#include <atomic>
++#include <cmath>
++#include <cstdio>
++#include <mutex>
++#include <set>
++#include <utility>
++
++#include "common/common_types.h"
++#include "video_core/pica_types.h"
++
++namespace VideoCore::PkWide {
++
++struct Scales {
++    float persp_x = 1.f; // a 3D draw's clip x (the screen's height)
++    float persp_y = 1.f; // a 3D draw's clip y (the screen's width)
++    float ortho_y = 1.f; // a 2D draw's clip y
++    float keep_edges = 0.f; // 1: a 2D corner on the screen's edge stays there
++
++    bool Identity() const {
++        return persp_x == 1.f && persp_y == 1.f && ortho_y == 1.f;
++    }
++};
++
++namespace Detail {
++inline std::atomic<float> widen{1.f};       // the app's: the top screen shown this many times wider than 5:3
++inline std::atomic<float> zoom_target{1.f}; // the app's: how far back battles stand (1 = the game's own)
++inline std::atomic<float> zoom_shown{1.f};  // eased toward zoom_target each frame (Tick)
++} // namespace Detail
++
++/// Set from the host (any thread): the top screen's widening (1 = off) and the zoom wanted now (1 = the game's).
++inline void Set(float widen, float zoom) {
++    Detail::widen.store(std::clamp(widen, 1.f, 2.5f), std::memory_order_relaxed);
++    Detail::zoom_target.store(std::clamp(zoom, 1.f, 2.f), std::memory_order_relaxed);
++}
++
++/// Once a frame (the GPU's VBlank): the zoom eases toward the wanted one over about a quarter of a second.
++inline void Tick() {
++    const float want = Detail::zoom_target.load(std::memory_order_relaxed);
++    float shown = Detail::zoom_shown.load(std::memory_order_relaxed);
++    constexpr float step = 0.035f;
++    shown = std::fabs(want - shown) <= step ? want : shown + (want > shown ? step : -step);
++    Detail::zoom_shown.store(shown, std::memory_order_relaxed);
++}
++
++/// The zoom as it is now (what the next draws use).
++inline float Zoom() {
++    return Detail::zoom_shown.load(std::memory_order_relaxed);
++}
++
++/// The viewport's half size as the PICA keeps it (float24 bits) to whole pixels across.
++inline u32 ViewportPixels(u32 half_f24) {
++    const float half = Pica::f24::FromRaw(half_f24).ToFloat32();
++    return half > 0.f ? static_cast<u32>(half * 2.f + 0.5f) : 0;
++}
++
++/// A draw onto the top screen: a viewport of 240 x 400, or a whole multiple of it (the games draw into a larger
++/// buffer, Pokemon X into 256 x 512, so the buffer's size doesn't tell).
++inline bool IsTopScreen(u32 width, u32 height) {
++    return width != 0 && height != 0 && width * 400 == height * 240;
++}
++
++/// Headless runs (native-capture/n3ds_dump's `pktargets`): each viewport size drawn through, printed once.
++inline std::atomic<bool> log_targets{false};
++
++inline void NoteTarget(u32 width, u32 height) {
++    static std::mutex m;
++    static std::set<std::pair<u32, u32>> seen;
++    std::scoped_lock lock{m};
++    if (seen.emplace(width, height).second) {
++        std::fprintf(stderr, "pkwide: viewport %ux%u%s\n", width, height,
++                     IsTopScreen(width, height) ? " (top screen)" : "");
++    }
++}
++
++/// The scales for a draw through a viewport of these half sizes (the PICA's float24 registers).
++inline Scales For(u32 half_x_f24, u32 half_y_f24) {
++    const u32 width = ViewportPixels(half_x_f24);
++    const u32 height = ViewportPixels(half_y_f24);
++    if (log_targets.load(std::memory_order_relaxed)) {
++        NoteTarget(width, height);
++    }
++    Scales s;
++    if (!IsTopScreen(width, height)) {
++        return s;
++    }
++    const float widen = Detail::widen.load(std::memory_order_relaxed);
++    const float zoom = Zoom();
++    s.persp_x = 1.f / zoom;
++    s.persp_y = 1.f / (widen * zoom);
++    s.ortho_y = 1.f / widen;
++    s.keep_edges = widen > 1.f ? 1.f : 0.f;
++    return s;
++}
++
++/// The same move on the CPU (the software renderer): clip-space x, y and w of one vertex.
++inline void Apply(const Scales& s, float& x, float& y, float w) {
++    if (std::fabs(w - 1.f) > 0.0001f) {
++        x *= s.persp_x;
++        y *= s.persp_y;
++    } else if (s.keep_edges == 0.f || std::fabs(y) < 0.999f * std::fabs(w)) {
++        y *= s.ortho_y;
++    }
++}
++
++} // namespace VideoCore::PkWide
+diff --git a/src/video_core/rasterizer_accelerated.cpp b/src/video_core/rasterizer_accelerated.cpp
+index d094b6719..35b37e337 100644
+--- a/src/video_core/rasterizer_accelerated.cpp
++++ b/src/video_core/rasterizer_accelerated.cpp
+@@ -7,6 +7,7 @@
+ #include "core/memory.h"
+ #include "video_core/pica/pica_core.h"
+ #include "video_core/rasterizer_accelerated.h"
++#include "video_core/pk_wide.h"
+ 
+ namespace VideoCore {
+ 
+@@ -150,6 +151,14 @@ void RasterizerAccelerated::SyncDrawUniforms() {
+     const bool prev_flipped = std::exchange(vs_data.flip_viewport, is_flipped);
+     vs_data_dirty = is_flipped != prev_flipped;
+ 
++    // PokeDaisy: EXPAND and BATTLE ZOOM's scales for this colour buffer (video_core/pk_wide.h).
++    const auto pk = PkWide::For(regs.rasterizer.viewport_size_x, regs.rasterizer.viewport_size_y);
++    const Common::Vec4f pk_wide{pk.persp_x, pk.persp_y, pk.ortho_y, pk.keep_edges};
++    if (pk_wide != vs_data.pk_wide) {
++        vs_data.pk_wide = pk_wide;
++        vs_data_dirty = true;
++    }
++
+     // Sync clip plane uniforms
+     if (dirty.CheckClipping()) {
+         const auto raw_clip_coef = regs.rasterizer.GetClipCoef();
 diff --git a/src/video_core/rasterizer_cache/rasterizer_cache.h b/src/video_core/rasterizer_cache/rasterizer_cache.h
 index d90c63821..2f4ee3f7d 100644
 --- a/src/video_core/rasterizer_cache/rasterizer_cache.h
@@ -283,10 +457,38 @@ index e5bab2260..e695ef2fb 100644
  
  } // namespace VideoCore
 diff --git a/src/video_core/renderer_software/sw_rasterizer.cpp b/src/video_core/renderer_software/sw_rasterizer.cpp
-index a64c9513e..36989f3c6 100644
+index a64c9513e..7d69870c9 100644
 --- a/src/video_core/renderer_software/sw_rasterizer.cpp
 +++ b/src/video_core/renderer_software/sw_rasterizer.cpp
-@@ -561,6 +561,16 @@ std::array<Common::Vec4<u8>, 4> RasterizerSoftware::TextureColor(
+@@ -14,6 +14,7 @@
+ #include "video_core/renderer_software/sw_lighting.h"
+ #include "video_core/renderer_software/sw_proctex.h"
+ #include "video_core/renderer_software/sw_rasterizer.h"
++#include "video_core/pk_wide.h"
+ #include "video_core/renderer_software/sw_texturing.h"
+ #include "video_core/texture/texture_decode.h"
+ 
+@@ -118,6 +119,19 @@ void RasterizerSoftware::AddTriangle(const Pica::OutputVertex& v0, const Pica::O
+     boost::container::static_vector<Vertex, MAX_VERTICES> buffer_a = {v0, v1, v2};
+     boost::container::static_vector<Vertex, MAX_VERTICES> buffer_b;
+ 
++    // PokeDaisy: EXPAND and BATTLE ZOOM (video_core/pk_wide.h), as the hardware path's vertex shader does.
++    const auto pk = VideoCore::PkWide::For(regs.rasterizer.viewport_size_x,
++                                           regs.rasterizer.viewport_size_y);
++    if (!pk.Identity()) {
++        for (auto& v : buffer_a) {
++            float x = v.pos.x.ToFloat32();
++            float y = v.pos.y.ToFloat32();
++            VideoCore::PkWide::Apply(pk, x, y, v.pos.w.ToFloat32());
++            v.pos.x = f24::FromFloat32(x);
++            v.pos.y = f24::FromFloat32(y);
++        }
++    }
++
+     FlipQuaternionIfOpposite(buffer_a[1].quat, buffer_a[0].quat);
+     FlipQuaternionIfOpposite(buffer_a[2].quat, buffer_a[0].quat);
+ 
+@@ -561,6 +575,16 @@ std::array<Common::Vec4<u8>, 4> RasterizerSoftware::TextureColor(
              const u8* texture_data = memory.GetPhysicalPointer(texture_address);
              const auto info = TextureInfo::FromPicaRegister(texture.config, texture.format);
  
@@ -796,3 +998,71 @@ index 14b9a5783..762dc6e54 100644
      } catch (const vk::SystemError& err) {
          LOG_CRITICAL(Render_Vulkan, "Swapchain presentation failed {}", err.what());
          UNREACHABLE();
+diff --git a/src/video_core/shader/generator/glsl_shader_gen.cpp b/src/video_core/shader/generator/glsl_shader_gen.cpp
+index 6de5f96b9..8663b5643 100644
+--- a/src/video_core/shader/generator/glsl_shader_gen.cpp
++++ b/src/video_core/shader/generator/glsl_shader_gen.cpp
+@@ -35,8 +35,21 @@ layout (binding = 1, std140) uniform vs_data {
+     bool enable_clip1;
+     bool flip_viewport;
+     vec4 clip_coef;
++    vec4 pk_wide;
+ };
+ 
++// PokeDaisy: EXPAND and BATTLE ZOOM (video_core/pk_wide.h): a 3D draw (w not 1) scaled by .x / .y, a 2D one's y by .z
++// unless .w is set and the vertex sits on the screen's edge.
++vec4 PkWide(vec4 p) {
++    if (abs(p.w - 1.0) > 0.0001) {
++        p.x *= pk_wide.x;
++        p.y *= pk_wide.y;
++    } else if (pk_wide.w == 0.0 || abs(p.y) < 0.999 * abs(p.w)) {
++        p.y *= pk_wide.z;
++    }
++    return p;
++}
++
+ const vec2 EPSILON_Z = vec2(0.000001f, -1.00001f);
+ 
+ vec4 SanitizeVertex(vec4 vtx_pos) {
+@@ -123,7 +136,7 @@ void main() {
+     if (flip_viewport) {
+         vtx_pos.y = -vtx_pos.y;
+     }
+-    gl_Position = vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w);
++    gl_Position = PkWide(vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w));
+ )";
+     if (use_clip_planes) {
+         out += R"(
+@@ -245,7 +258,7 @@ std::string GenerateVertexShader(const ShaderSetup& setup, const PicaVSConfig& c
+         out += "    if (flip_viewport) {\n";
+         out += "        vtx_pos.y = -vtx_pos.y;\n";
+         out += "    }\n";
+-        out += "    gl_Position = vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w);\n";
++        out += "    gl_Position = PkWide(vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w));\n";
+         if (extra.use_clip_planes) {
+             out += "    gl_ClipDistance[0] = -vtx_pos.z;\n"; // fixed PICA clipping plane z <= 0
+             out += "    if (enable_clip1) {\n";
+@@ -347,7 +360,7 @@ struct Vertex {
+     out += "    if (flip_viewport) {\n";
+     out += "        vtx_pos.y = -vtx_pos.y;\n";
+     out += "    }\n";
+-    out += "    gl_Position = vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w);\n";
++    out += "    gl_Position = PkWide(vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w));\n";
+     if (extra.use_clip_planes) {
+         out += "    gl_ClipDistance[0] = -vtx_pos.z;\n"; // fixed PICA clipping plane z <= 0
+         out += "    if (enable_clip1) {\n";
+diff --git a/src/video_core/shader/generator/shader_uniforms.h b/src/video_core/shader/generator/shader_uniforms.h
+index 3487e2a8f..af1d050d8 100644
+--- a/src/video_core/shader/generator/shader_uniforms.h
++++ b/src/video_core/shader/generator/shader_uniforms.h
+@@ -72,8 +72,9 @@ struct VSUniformData {
+     u32 enable_clip1;
+     u32 flip_viewport;
+     alignas(16) Common::Vec4f clip_coef;
++    alignas(16) Common::Vec4f pk_wide{1.f, 1.f, 1.f, 0.f}; // PokeDaisy: video_core/pk_wide.h's scales
+ };
+-static_assert(sizeof(VSUniformData) == 32,
++static_assert(sizeof(VSUniformData) == 48,
+               "The size of the VSUniformData does not match the structure in the shader");
+ static_assert(sizeof(VSUniformData) < 16384,
+               "VSUniformData structure must be less than 16kb as per the OpenGL spec");

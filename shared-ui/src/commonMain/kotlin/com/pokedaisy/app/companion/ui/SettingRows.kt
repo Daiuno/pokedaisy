@@ -176,6 +176,8 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "DS TOUCH SCREEN" to "bottom screen touch screen middle centre center centred top move position stretch fill full fullscreen bar black bar companion button game screen dual screen thor nintendo ds",
     "DS CORE" to "emulator core engine melonds dsperate bananads banana bananaos weak slow slower old cheap low end budget performance speed faster lag laggy stutter 32-bit 32bit armv7 tablet retroid pocket duo lite anbernic rg ds nintendo ds heartgold soulsilver platinum black white",
     "DS CPU BOOST" to "overclock cpu clock speed boost faster lag slowdown slow stutter stuttering smooth smoother frame rate fps 30fps 60fps choppy laggy nintendo ds heartgold soulsilver platinum black white",
+    "DS 60 FPS" to "60fps 60 fps smooth smoother 3d frame rate framerate fps 30fps choppy stutter judder frame interpolation interpolate in-between motion overworld walking camera nintendo ds heartgold soulsilver platinum black white",
+    "BATTLE ZOOM" to "battle zoom zoom out zoomed further back camera distance field of view fov wider view see more pokemon smaller battle camera 3d nintendo ds 3ds black white x y omega ruby alpha sapphire sun moon",
     "3DS CORE" to "emulator core engine azahar rf azahar-rf rfandango fork adreno snapdragon qualcomm turnip faster speed performance lag slow nintendo 3ds citra x y omega ruby alpha sapphire sun moon",
     "3DS RESOLUTION" to "internal resolution upscale upscaling scale scaling hd sharp sharper crisp blurry jaggies slow lag performance speed 2x 3x 4x 5x nintendo 3ds citra azahar x y omega ruby alpha sapphire sun moon",
     "DS RESOLUTION" to "internal resolution upscale upscaling scale scaling hd high definition sharp sharper crisp 3d render renderer gpu opengl 2x 4x 6x 8x jaggies jagged blurry nintendo ds platinum heartgold soulsilver",
@@ -316,7 +318,7 @@ val SETTINGS_GROUPS: List<Pair<String, List<String>>> = listOf(
     "GAME SCREEN" to listOf("ASPECT", "SIDE BARS", "ZOOM", "AUTO ZOOM IN", "AUTO ZOOM: TEXT / SIGNS", "AUTO ZOOM: FULL MENUS", "AUTO ZOOM: BATTLES", "AUTO ZOOM: TITLE / OTHER", "EXPAND MENUS", "LOOK AROUND", "DISPLAY OPTIONS", "FPS / CPU", "SPEED ON SCREEN"),
     "ON THE GAME" to listOf("HUD", "BATTLE BUTTONS", "HIDE BATTLE MENU"),
     "SCREENS" to listOf("COMPANION VIEW", "COMPANION BUTTON", "SWAP SCREENS", "SINGLE SCREEN", "ROTATION", "FOLD LAYOUT", "TABLETOP CONTROLS"),
-    "DS" to listOf("DS LAYOUT", "DS TOUCH SCREEN", "DS RESOLUTION", "3DS RESOLUTION", "DS CPU BOOST", "DS CORE", "3DS CORE"),
+    "DS" to listOf("DS LAYOUT", "DS TOUCH SCREEN", "DS RESOLUTION", "3DS RESOLUTION", "DS CPU BOOST", "DS 60 FPS", "BATTLE ZOOM", "DS CORE", "3DS CORE"),
     "LOOK" to listOf("CUSTOMIZE", "VIEW", "THEME", "IN GAME", "DARK MODE", "FONT TYPE", "FONT SIZE", "MY LOOK", "MENU BAR", "MENU BAR SIZE", "COMPANION BACKGROUND"),
     "BATTLE" to listOf(
         "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "ONE-TAP MOVES", "BATTLE COACH", "LAST BALL", "FOE IVS", "BATTLE FOCUS",

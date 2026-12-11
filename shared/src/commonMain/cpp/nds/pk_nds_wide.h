@@ -92,6 +92,14 @@ void pk_nds_wide_gpu_want(bool threeD);
 /** EXPAND's margins draw another area's untextured ground in the field's colour (HeartGold / SoulSilver, Platinum). */
 void pk_nds_wide_ground_fill(bool on);
 
+// DS 60 FPS (pk_nds_smooth.cpp): its in-between scene's margins. Between _begin and _end the polygons submitted (the
+// scene replayed into its second GPU3D, with this file's submit hook) go into lists of their own; _end sorts them (the
+// flush's attributes, as the swap sorts) and says whether they're whole (GPU mode's list can't take every scene). While
+// _show is on the margins are drawn from them: from the swap that shows the scene until the frame after.
+void pk_nds_wide_mid_begin();
+bool pk_nds_wide_mid_end(uint32_t flushAttributes);
+void pk_nds_wide_mid_show(bool on);
+
 /** A margin pixel's plan, the word's top byte: PLAN_COLOR = its colour as is (RGB in the low bytes); PLAN_3D / PLAN_3D_OVER
  * = the 3D there, put on the screen as the 2D engine would (alone, or under the 2D colour in the low bytes - 6 bits a
  * channel - blended by BLDCNT); PLAN_SCREEN = the screen's own pixel at (low byte | bit 16's 256, byte 1); PLAN_3D_ON =

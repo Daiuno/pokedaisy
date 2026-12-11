@@ -414,6 +414,34 @@ class IosDsGameplayTest {
     }
 
     @Test
+    fun syncDsOptionsPushesBattleZoomOncePerChange() {
+        val gvc = GameViewController("/Documents/roms/Black.nds", null)
+        try {
+            val zooms = mutableListOf<Int>()
+            gvc.setNdsActiveForTest(true)
+            gvc.ndsCpuBoostSink = {}
+            gvc.ndsWildOffSink = {}
+            gvc.ndsExpShareSink = { _, _ -> }
+            gvc.ndsHmFreeSink = {}
+            gvc.ndsHmOwnedSink = {}
+            gvc.ndsCodeReadSource = { _, len -> ByteArray(len) }
+            gvc.ndsCodeWriteSink = { _, _ -> true }
+            gvc.ndsBattleZoomSink = { zooms += it }
+
+            // The first frame sends the game's own view (a game before may have left a zoom on), then only changes.
+            gvc.syncDsOptionsOnEmuThread()
+            gvc.syncDsOptionsOnEmuThread()
+            assertEquals(listOf(100), zooms)
+            gvc.ndsBattleZoom = 150
+            gvc.syncDsOptionsOnEmuThread()
+            gvc.syncDsOptionsOnEmuThread()
+            assertEquals(listOf(100, 150), zooms)
+        } finally {
+            gvc.close()
+        }
+    }
+
+    @Test
     fun syncDsOptionsPushesCpuBoostWildOffAndExpShareWithDedup() {
         val gvc = GameViewController("/Documents/roms/Platinum.nds", null)
         try {

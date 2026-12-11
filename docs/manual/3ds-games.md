@@ -139,6 +139,22 @@ On the field you can move the game's own camera:
 - The right stick turns and tilts the camera. It stays where you leave it, and up on the circle pad walks away from
   the camera. A new map starts again from the game's own angle.
 
+### EXPAND: the whole screen
+
+The 3DS top screen is a little narrower than most handhelds and phones. Set `ASPECT` to `EXPAND` (in the SCREEN
+settings) and the game's world is drawn past the top screen's sides to fill yours: more of the map on the left and the
+right, in battles too, with nothing stretched.
+
+- **The game's boxes stay in the middle.** Text, battle boxes and menus on the top screen keep their size and their
+  place in the middle of the screen; only the world around them reaches the edges.
+- **It's on `AZAHAR`, not `AZAHAR RF` yet** (`3DS CORE`): there `EXPAND` reads `NOT YET`.
+- **It's for the top screen on its own:** `ONE SCREEN`, or a device with two displays. With both screens on one display
+  (side by side, stacked) the top screen keeps its shape.
+- On a 16:9 screen it adds a little at each side; a long phone held sideways gains the most. Now and then something at
+  the very edge shows up a moment late, because the game only draws what it expects you to see.
+
+`BATTLE ZOOM` works in 3DS games too: see [Battle zoom](screen.md#battle-zoom-see-more-of-the-battle).
+
 ## The companion
 
 The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD` and `STATES` for 3DS games, drawn in each game's own colours.

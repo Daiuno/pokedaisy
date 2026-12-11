@@ -18,6 +18,7 @@
 #include "pk_nds_field.h"
 #include "pk_nds_call.h"
 #include "pk_nds_wide.h"
+#include "pk_nds_smooth.h"
 #include "pk_nds_music.h"
 #include "pk_nds_language.h"
 #ifdef NDS_DUMP_GL
@@ -607,6 +608,25 @@ int main(int argc, char** argv)
             runFrames(n > 3 ? (int) num(c) : 2, heldKeys);
             touching = false;
             runFrames(1, heldKeys);
+        } else if (!strcmp(cmd, "smooth")) {
+            // smooth 1/0: SMOOTH 3D's in-between scenes (pk_nds_smooth.cpp) on or off
+            pk_nds_smooth_set(nds, num(a) != 0);
+        } else if (!strcmp(cmd, "zoom3d")) {
+            // zoom3d PERCENT: BATTLE ZOOM's view (GPU3D::PkZoom) from now on, as the app sets it in a Gen 5 battle:
+            // the 3D drawn PERCENT / 100 times further back (100 = the game's own)
+            const int pct = std::max(100, (int) num(a));
+            nds->GPU.GPU3D.PkZoom = (0x1000 * 100 + pct / 2) / pct;
+            printf("zoom3d %d (0x%X)\n", pct, (unsigned) nds->GPU.GPU3D.PkZoom);
+            fflush(stdout);
+        } else if (!strcmp(cmd, "smoothcounts")) {
+            // smoothcounts: what SMOOTH 3D did since the last time asked
+            int c[PK_SMOOTH_COUNT];
+            pk_nds_smooth_counts(c);
+            printf("smooth scenes=%d shown=%d nolock=%d capture=%d stream=%d share=%d far=%d still=%d empty=%d full=%d "
+                   "paired=%d unpaired=%d\n", c[PK_SMOOTH_SCENES], c[PK_SMOOTH_SHOWN], c[PK_SMOOTH_NOT_LOCKED],
+                   c[PK_SMOOTH_CAPTURE], c[PK_SMOOTH_STREAM], c[PK_SMOOTH_SHARE], c[PK_SMOOTH_FAR], c[PK_SMOOTH_STILL],
+                   c[PK_SMOOTH_EMPTY], c[PK_SMOOTH_FULL], c[PK_SMOOTH_PAIRED], c[PK_SMOOTH_UNPAIRED]);
+            fflush(stdout);
         } else if (!strcmp(cmd, "shot")) {
             shot(a);
         } else if (!strcmp(cmd, "shots")) {

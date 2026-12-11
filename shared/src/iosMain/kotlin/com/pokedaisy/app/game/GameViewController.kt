@@ -138,6 +138,8 @@ class GameViewController(
         }
     /** DS CPU BOOST (2x ARM9 clock, `PkApiCore.ndsCpuBoost`). */
     @Volatile var ndsCpuBoost: Boolean = true
+    /** BATTLE ZOOM, percent (`PkApiCore.ndsBattleZoom`): 100 = the game's own view. */
+    @Volatile var ndsBattleZoom: Int = 100
     /** DS RESOLUTION (1 = 1x software 3D, 2-8 = ANGLE Metal GPU 3D). */
     @Volatile var ndsScale: Int = 1
     /** Invoked on the emulator thread right after a frame confirms `PkApiCore.ndsScale <= 1` (software 3D active). */
@@ -168,6 +170,7 @@ class GameViewController(
     internal var ndsWideDrawSink: (IntArray, Int, Int, Int, Int) -> Boolean = PkApiCore::ndsWideDraw
     internal var ndsWideSceneSource: () -> Int = { PkApiCore.ndsWideScene }
     internal var ndsCpuBoostSink: (Boolean) -> Unit = PkApiCore::ndsCpuBoost
+    internal var ndsBattleZoomSink: (Int) -> Unit = PkApiCore::ndsBattleZoom
     internal var ndsWildOffSink: (Boolean) -> Unit = PkApiCore::ndsSetWildOff
     internal var ndsExpShareSink: (Int, Int) -> Unit = PkApiCore::ndsExpShare
     internal var ndsHmFreeSink: (Boolean) -> Unit = PkApiCore::ndsHmFree
@@ -177,6 +180,7 @@ class GameViewController(
 
     private var keepStartMenuApplied: Boolean? = null
     private var cpuBoostApplied: Boolean? = null
+    private var battleZoomApplied: Int = -1
     private var ndsScaleApplied: Int = 1
     private var dsSoftwareModePending: Boolean = false
     private var wildOffApplied: Boolean? = null
@@ -200,6 +204,11 @@ class GameViewController(
         if (boost != cpuBoostApplied) {
             ndsCpuBoostSink(boost)
             cpuBoostApplied = boost
+        }
+        val battleZoom = ndsBattleZoom
+        if (battleZoom != battleZoomApplied) {
+            ndsBattleZoomSink(battleZoom)
+            battleZoomApplied = battleZoom
         }
         val scale = ndsScale.coerceIn(1, 8)
         if (scale != ndsScaleApplied) {

@@ -111,6 +111,7 @@ import com.pokedaisy.app.core.pkapi.pk_nds_rom_revision
 import com.pokedaisy.app.core.pkapi.pk_nds_scale
 import com.pokedaisy.app.core.pkapi.pk_nds_set_cheats
 import com.pokedaisy.app.core.pkapi.pk_nds_set_cpu_boost
+import com.pokedaisy.app.core.pkapi.pk_nds_set_battle_zoom
 import com.pokedaisy.app.core.pkapi.pk_nds_set_draw
 import com.pokedaisy.app.core.pkapi.pk_nds_set_exp_share
 import com.pokedaisy.app.core.pkapi.pk_nds_set_hm_free
@@ -430,6 +431,11 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     /** DS CPU BOOST (2x ARM9 clock). Emu thread. */
     fun ndsCpuBoost(on: Boolean) {
         if (pk_nds_active()) pk_nds_set_cpu_boost(on)
+    }
+
+    /** BATTLE ZOOM, percent: a Gen 5 battle's 3D further back (melonDS's GPU3D::PkZoom, eased by the core). Emu thread. */
+    fun ndsBattleZoom(percent: Int) {
+        if (pk_nds_active()) pk_nds_set_battle_zoom(percent)
     }
 
     /** Action Replay DS cheat codes; returns count loaded or -1 when no DS game is up. Emu thread. */

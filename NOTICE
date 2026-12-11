@@ -125,6 +125,11 @@ The app shows every license below in full under Settings > LICENSES.
   BananaDS pins, with BananaDS's patches and PokeDaisy's
   app/src/main/cpp/bananads/melonds-expand.patch applied to a build copy (the
   same bundled libraries as below).
+- melonadeDS, NeytotheNey's fork of melonDS Android, GNU GPL 3.0 -
+  https://github.com/NeytotheNey/melonadeDS (its core: melonDS-android-lib,
+  branch melonade). DS 60 FPS (shared/src/commonMain/cpp/nds/pk_nds_smooth.cpp)
+  is a port of its GPU3D_HalfCamera.cpp's halfway camera, onto PokeDaisy's own
+  hooks in melonDS.
 - melonDS (third_party/melonds), Copyright (c) melonDS team, GNU GPL 3.0 -
   https://github.com/melonDS-emu/melonDS (source: the submodule's pinned commit,
   with PokeDaisy's changes in third_party/patches/melonds-pokedaisy.patch). Built

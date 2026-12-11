@@ -188,6 +188,18 @@ interface CompanionSettings : StoredCompanionSettings {
     val dsCpuBoostBadge: String? get() = null
     fun setDsCpuBoost(on: Boolean) {}
 
+    /** DS 60 FPS ([com.pokedaisy.app.Prefs.dsSmooth]): null when the game isn't a DS one (no row). */
+    val dsSmooth: Boolean? get() = null
+    fun setDsSmooth(on: Boolean) {}
+
+    /** BATTLE ZOOM ([com.pokedaisy.app.Prefs.battleZoom], percent): null when the game isn't a DS or 3DS one (no row).
+     * [battleZoomWhy]: why it does nothing in this game (the row greyed with it), null when it works. */
+    val battleZoom: Int? get() = null
+    val battleZoomWhy: String? get() = null
+    /** The row's NEW tag where it's not [NewFeatures.BATTLE_ZOOM]'s (iOS: its own date). */
+    val battleZoomBadge: String? get() = null
+    fun setBattleZoom(percent: Int) {}
+
     /** DS TOUCH SCREEN ([com.pokedaisy.app.Prefs.dsTouchPlace]): null when there's no row (not a DS game on two screens). */
     val dsTouchPlace: DsTouchPlace? get() = null
     fun setDsTouchPlace(place: DsTouchPlace) {}
@@ -461,6 +473,9 @@ interface CompanionSettings : StoredCompanionSettings {
     /** Whether WIDE knows the running game (WideScreen.gameFor); it shows as ORIGINAL otherwise. */
     val wideSupported: Boolean get() = false
     val pictureBadge: String? get() = null
+    /** EXPAND's own rows (ZOOM, AUTO ZOOM, EXPAND MENUS, LOOK AROUND) go with it; false where EXPAND is only the wider
+     * picture (a 3DS game: its ZOOM is the hotkey's, its right stick the camera's). */
+    val expandExtras: Boolean get() = true
 
     /** EXPAND's LOOK AROUND - see [com.pokedaisy.app.Prefs.lookAround]. */
     val lookAround: Boolean get() = true

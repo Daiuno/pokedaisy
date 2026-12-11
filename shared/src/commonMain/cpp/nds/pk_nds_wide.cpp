@@ -115,6 +115,14 @@ struct Slice {
     // drawn and shown with [image] / [shown]
     std::vector<u32> hi, hiShown;
     bool hiValid = false, hiShownValid = false;
+    // DS 60 FPS (pk_nds_smooth.cpp): the in-between scene's polygons, replayed at the swap (pk_nds_wide_mid_begin / _end),
+    // and whether the drawing under way draws them (the main renderer draws that scene next) instead of [render]
+    std::vector<Vertex> midVerts;
+    std::vector<melonDS::Polygon> midPolys;
+    u32 midNumVerts = 0, midNumPolys = 0, midNumOpaque = 0;
+    std::array<melonDS::Polygon*, MAX_POLYS> midRender {};
+    u32 midRenderNum = 0;
+    bool drawMid = false;
 };
 
 // A renderer of its own and its scratch: one per helper thread.
@@ -192,6 +200,15 @@ struct Wide {
     u16 fill[2][H3D / 8];
     u32 groundLit = 0xFFFFFFFF; // the lit colour of the last repeating unbound material (unboundGround)
     bool fillReady = false;
+    // DS 60 FPS: the in-between scene's submissions go into the mid lists ([midCollect]: Slice::mid*, GPU mode's gpuMid*),
+    // and the renderer is about to draw that scene ([midShow]: the slices draw the mid lists, gpuList is gpuMidList)
+    bool midCollect = false, midShow = false, midReady = false;
+    std::vector<Vertex> gpuMidVerts;
+    std::vector<melonDS::Polygon> gpuMidPolys;
+    u32 gpuMidNumVerts = 0, gpuMidNumPolys = 0, gpuMidNumOpaque = 0;
+    bool gpuMidComplete = true;
+    std::vector<melonDS::Polygon*> gpuMidRender;
+    WidePolygonList gpuRealList, gpuMidList;   // what gpuList is a copy of (publishGpu)
 };
 
 constexpr u16 NO_FILL = 0xFFFF;
@@ -284,7 +301,8 @@ void updateCrop();
 
 void addPolygon(GPU3D& g, Slice& s, Vertex* cv, int nverts, bool facingview, int polytype)
 {
-    if (s.numPolys >= MAX_POLYS || s.numVerts + (u32) nverts > MAX_VERTS) return;
+    if (wide.midCollect ? s.midNumPolys >= MAX_POLYS || s.midNumVerts + (u32) nverts > MAX_VERTS
+                        : s.numPolys >= MAX_POLYS || s.numVerts + (u32) nverts > MAX_VERTS) return;
 
     // compute screen coordinates
     for (int i = 0; i < nverts; i++) {
@@ -316,6 +334,12 @@ void addPolygon(GPU3D& g, Slice& s, Vertex* cv, int nverts, bool facingview, int
             vtx->HiresPosition[0] = posX & 0x1FFF;
             vtx->HiresPosition[1] = posY & 0xFFF;
         }
+    }
+    if (wide.midCollect) {
+        storePolygon(g, Store {s.midVerts.data(), s.midPolys.data(), s.midNumVerts, s.midNumPolys, s.midNumOpaque, H3D, false,
+            s.sx * (W3D - OVERLAP), s.sy * (H3D - OVERLAP)},
+            cv, nverts, facingview, polytype);
+        return;
     }
     storePolygon(g, Store {s.verts[s.bank].data(), s.polys[s.bank].data(), s.numVerts, s.numPolys, s.numOpaque, H3D, false,
         s.sx * (W3D - OVERLAP), s.sy * (H3D - OVERLAP)},
@@ -486,10 +510,11 @@ void storePolygon(GPU3D& g, const Store& st, Vertex* cv, int nverts, bool facing
 // once, and placed in the view's own pixels (no 9-bit wrap: the view is wider than the DS's 512).
 void submitGpu(GPU3D& g, const Vertex* in, int nverts, bool facingview, int polytype)
 {
-    if (!wide.gpuBuilding || !wide.gpuComplete) return;
+    bool& complete = wide.midCollect ? wide.gpuMidComplete : wide.gpuComplete;
+    if (!wide.gpuBuilding || !complete) return;
     // A viewport that isn't the whole screen (a picture in a corner): the list can't hold it - the game's own is drawn.
     if (g.Viewport[0] != 0 || g.Viewport[4] != 256 || g.Viewport[3] != 0 || g.Viewport[5] != 192) {
-        wide.gpuComplete = false;
+        complete = false;
         return;
     }
     s64 l = wide.gpuL, r = wide.gpuR, t = wide.gpuT, b = wide.gpuB;
@@ -515,8 +540,10 @@ void submitGpu(GPU3D& g, const Vertex* in, int nverts, bool facingview, int poly
     if (allL || allR || allT || allB) return;
     int n = g.ClipPolygonForHook(cv, nverts);
     if (n <= 0) return;
-    if (wide.gpuNumPolys >= GPU_MAX_POLYS || wide.gpuNumVerts + (u32) n > GPU_MAX_VERTS) {
-        wide.gpuComplete = false;
+    u32& numPolys = wide.midCollect ? wide.gpuMidNumPolys : wide.gpuNumPolys;
+    u32& numVerts = wide.midCollect ? wide.gpuMidNumVerts : wide.gpuNumVerts;
+    if (numPolys >= GPU_MAX_POLYS || numVerts + (u32) n > GPU_MAX_VERTS) {
+        complete = false;
         return;
     }
     for (int i = 0; i < n; i++) {
@@ -532,8 +559,12 @@ void submitGpu(GPU3D& g, const Vertex* in, int nverts, bool facingview, int poly
         vtx->FinalPosition[0] = vtx->HiresPosition[0] >> 4;
         vtx->FinalPosition[1] = vtx->HiresPosition[1] >> 4;
     }
-    storePolygon(g, Store {wide.gpuVerts[wide.gpuBank].data(), wide.gpuPolys[wide.gpuBank].data(), wide.gpuNumVerts,
-        wide.gpuNumPolys, wide.gpuNumOpaque, (int) vh, true, -wide.gpuL, -wide.gpuT}, cv, n, facingview, polytype);
+    if (wide.midCollect)
+        storePolygon(g, Store {wide.gpuMidVerts.data(), wide.gpuMidPolys.data(), wide.gpuMidNumVerts, wide.gpuMidNumPolys,
+            wide.gpuMidNumOpaque, (int) vh, true, -wide.gpuL, -wide.gpuT}, cv, n, facingview, polytype);
+    else
+        storePolygon(g, Store {wide.gpuVerts[wide.gpuBank].data(), wide.gpuPolys[wide.gpuBank].data(), wide.gpuNumVerts,
+            wide.gpuNumPolys, wide.gpuNumOpaque, (int) vh, true, -wide.gpuL, -wide.gpuT}, cv, n, facingview, polytype);
 }
 
 // A material that wanted a texture the game didn't load: no format, no address (NNS fills them when it binds the
@@ -660,12 +691,20 @@ void updateCrop()
     list.Scale = gpuViewScale(list.CropW, list.CropH, list.ViewW, list.ViewH);
 }
 
+// GPU mode: what the renderer draws next, the game's scene's list or (DS 60 FPS) the in-between scene's, cropped for the
+// window now.
+void publishGpu()
+{
+    wide.gpuList = wide.midShow && wide.gpuMidList.Active ? wide.gpuMidList : wide.gpuRealList;
+    updateCrop();
+}
+
 // GPU mode's swap: the list built over this flush becomes what the renderer draws (if it holds every polygon), and the
 // next flush's is set up for the margins the window needs now.
 void swapGpu(GPU3D& g, bool rendering)
 {
     if (rendering) {
-        WidePolygonList& list = wide.gpuList;
+        WidePolygonList& list = wide.gpuRealList;
         list.Active = wide.gpuBuilding && wide.gpuComplete;
         if (list.Active) {
             melonDS::Polygon* polys = wide.gpuPolys[wide.gpuBank].data();
@@ -685,15 +724,15 @@ void swapGpu(GPU3D& g, bool rendering)
             list.ViewH = H3D + wide.gpuT + wide.gpuB;
             list.OffX = wide.gpuL;
             list.OffY = wide.gpuT;
-            updateCrop();
         }
     } else {
         // The game's lists don't move on (rendering off): its own is drawn, ours is about to be written over.
-        wide.gpuList.Active = false;
+        wide.gpuRealList.Active = false;
     }
+    publishGpu();
     if (getenv("PK_WIDE_DEBUG"))
         fprintf(stderr, "swapGpu: rendering %d want %d building %d complete %d polys %u verts %u -> active %d\n", rendering,
-            wide.gpuWant, wide.gpuBuilding, wide.gpuComplete, wide.gpuNumPolys, wide.gpuNumVerts, wide.gpuList.Active);
+            wide.gpuWant, wide.gpuBuilding, wide.gpuComplete, wide.gpuNumPolys, wide.gpuNumVerts, wide.gpuRealList.Active);
     wide.gpuBank ^= 1;
     wide.gpuNumVerts = wide.gpuNumPolys = wide.gpuNumOpaque = 0;
     wide.gpuComplete = true;
@@ -1162,8 +1201,9 @@ void drawSlice(Slice& s, Drawer& d)
     r.RowMax = std::clamp(y1 - oy, 0, H3D);
     // Polygons wholly outside those cost their per-line set-up all the same: left out (the order kept).
     d.visible.clear();
-    for (u32 i = 0; i < s.renderNum; i++) {
-        melonDS::Polygon* p = s.render[i];
+    const u32 num = s.drawMid ? s.midRenderNum : s.renderNum;
+    for (u32 i = 0; i < num; i++) {
+        melonDS::Polygon* p = s.drawMid ? s.midRender[i] : s.render[i];
         if (p->YBottom < r.RowMin || p->YTop >= r.RowMax) continue;
         s32 lo = 512, hi = -1;
         for (u32 v = 0; v < p->NumVertices; v++) {
@@ -1281,8 +1321,9 @@ void pk_nds_wide_set(NDS* nds, bool on)
     shown2D.valid = false;
     wide.nds = nds;
     wide.on = nds && on;
-    wide.gpuList = WidePolygonList();
+    wide.gpuList = wide.gpuRealList = wide.gpuMidList = WidePolygonList();
     wide.gpuBuilding = false;
+    wide.midCollect = wide.midShow = wide.midReady = false;
     wide.plan = PkNdsWidePlan();
     for (int i = 0; i < 15; i++) {
         wide.slices[i] = Slice();
@@ -1323,13 +1364,14 @@ void pk_nds_wide_gpu(bool on, int scale, int maxTexture)
     wide.gpuMaxTexture = std::max(256, maxTexture);
     if (on == wide.gpu) return;
     wide.gpu = on;
-    wide.gpuList = WidePolygonList();
+    wide.gpuList = wide.gpuRealList = wide.gpuMidList = WidePolygonList();
+    wide.midReady = false;
     wide.gpuBuilding = false;
     wide.gpuNumVerts = wide.gpuNumPolys = wide.gpuNumOpaque = 0;
     wide.plan = PkNdsWidePlan();
     for (Slice& s : wide.slices) {
         s.image.valid = s.shown.valid = false;
-        s.renderNum = 0;
+        s.renderNum = s.midRenderNum = 0;
     }
     applyNeed();
 }
@@ -1382,6 +1424,80 @@ static void applyNeed()
             s.shown.px.assign(W3D * H3D, 0);
         }
     }
+}
+
+void pk_nds_wide_mid_begin()
+{
+    if (!wide.on) return;
+    waitSlices();   // drawings of the last in-between scene read these lists
+    wide.midCollect = true;
+    wide.midReady = false;
+    for (Slice& s : wide.slices) {
+        if (s.active && s.midVerts.empty()) {
+            s.midVerts.resize(MAX_VERTS);
+            s.midPolys.resize(MAX_POLYS);
+        }
+        s.midNumVerts = s.midNumPolys = s.midNumOpaque = 0;
+        s.midRenderNum = 0;
+    }
+    if (wide.gpu && wide.gpuBuilding && wide.gpuMidVerts.empty()) {
+        wide.gpuMidVerts.resize(GPU_MAX_VERTS);
+        wide.gpuMidPolys.resize(GPU_MAX_POLYS);
+    }
+    wide.gpuMidNumVerts = wide.gpuMidNumPolys = wide.gpuMidNumOpaque = 0;
+    wide.gpuMidComplete = true;
+    wide.gpuMidList.Active = false;
+}
+
+bool pk_nds_wide_mid_end(uint32_t flushAttributes)
+{
+    if (!wide.on || !wide.midCollect) return true;
+    wide.midCollect = false;
+    // GPU3D::VBlank's steps, as onSwap / swapGpu take them: translucent polygons after the opaque ones, then Y-sorting
+    auto order = [&](melonDS::Polygon* polys, u32 num, u32 numOpaque, melonDS::Polygon** out) {
+        u32 io = 0, it = numOpaque;
+        for (u32 i = 0; i < num; i++) {
+            melonDS::Polygon* poly = &polys[i];
+            if (poly->Translucent) out[it++] = poly;
+            else out[io++] = poly;
+        }
+        std::stable_sort(out, out + ((flushAttributes & 0x1) ? numOpaque : num),
+            [](melonDS::Polygon* a, melonDS::Polygon* b) { return a->SortKey < b->SortKey; });
+    };
+    if (wide.gpu) {
+        // No list being built (no margins): the renderer draws the game's list, the in-between one then. One it
+        // couldn't take whole would leave the margins without their 3D for a frame: not shown
+        if (!wide.gpuBuilding) {
+            wide.midReady = true;
+            return true;
+        }
+        if (!wide.gpuMidComplete) return false;
+        wide.gpuMidRender.resize(wide.gpuMidNumPolys);
+        order(wide.gpuMidPolys.data(), wide.gpuMidNumPolys, wide.gpuMidNumOpaque, wide.gpuMidRender.data());
+        WidePolygonList& list = wide.gpuMidList;
+        list.Active = true;
+        list.Polygons = wide.gpuMidRender.data();
+        list.NumPolygons = (int) wide.gpuMidNumPolys;
+        list.ViewW = W3D + wide.gpuL + wide.gpuR;
+        list.ViewH = H3D + wide.gpuT + wide.gpuB;
+        list.OffX = wide.gpuL;
+        list.OffY = wide.gpuT;
+    } else {
+        for (Slice& s : wide.slices) {
+            if (s.midVerts.empty()) continue;
+            order(s.midPolys.data(), s.midNumPolys, s.midNumOpaque, s.midRender.data());
+            s.midRenderNum = s.midNumPolys;
+        }
+    }
+    wide.midReady = true;
+    return true;
+}
+
+void pk_nds_wide_mid_show(bool on)
+{
+    if (wide.midShow == on) return;
+    wide.midShow = on;
+    if (wide.on && wide.gpu) publishGpu();
 }
 
 namespace {
@@ -1856,6 +1972,7 @@ bool pk_nds_wide_frame(NDS* nds, const uint32_t* top, bool draw, bool margins, b
         std::swap(s.hi, s.hiShown);
         s.hiShownValid = s.hiValid;
         s.hiValid = false;
+        s.drawMid = wide.midShow && wide.midReady;
         if (drawNext && s.active) wide.pool.jobs.push_back(&s);
     }
     drawSlices();
