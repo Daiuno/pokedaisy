@@ -4,6 +4,7 @@
 // SusanooGameActivity's GL thread, except padMask (any thread).
 #include <GLES3/gl32.h>
 #include <android/log.h>
+#include <sys/system_properties.h>
 #include <jni.h>
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -34,6 +35,12 @@ static uint32_t uploaded;       // the core's frame serial last uploaded
 static uint8_t *rgba;           // scratch: the picture as RGBA bytes for the texture
 static size_t rgbaCap;
 static double fps = 60.0, nextFrame;
+/* `debug.susanoo.pace`: the steps and pictures a second, for FAST FORWARD's own arithmetic. */
+static bool paceOn;
+static double paceFrom;
+static int paceSteps, paceDraws;
+/* The game frames one step carries (`susanoo_fast`): 1 until FAST FORWARD asks for more. */
+static atomic_int framesPerStep = 1;
 static double zoomScale; // eased toward the level's scale
 static volatile int lastPic[4]; // x, y from the view's top left, width, height (pictureSize)
 static bool opened;
@@ -311,11 +318,32 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_frame(JNIEnv *env, jcl
         nextFrame = t;
     }
     int ran = susanoo_frames_due(t, &nextFrame, fps, rate / 100.0);
+    if (!paceOn && now() - paceFrom > 3.0) {
+        // Read once every few seconds: a property read per refresh would be a syscall per frame.
+        char value[PROP_VALUE_MAX];
+        paceOn = __system_property_get("debug.susanoo.pace", value) > 0;
+        paceFrom = now();
+        paceSteps = paceDraws = 0;
+    }
     bool quit = false;
     for (int i = 0; i < ran && !quit; i++) {
         if (!susanoo_run((uint32_t) atomic_load(&padBits))) quit = true;
     }
     if (quit) return -1;
+    if (paceOn) {
+        paceSteps += ran;
+        paceDraws += ran > 0 ? 1 : 0;
+        double since = now() - paceFrom;
+        if (since >= 2.0) {
+            int every = atomic_load(&framesPerStep);
+            __android_log_print(ANDROID_LOG_INFO, TAG,
+                                "pace steps/s=%.1f draws/s=%.1f rate=%d%% every=%d game/s=%.1f",
+                                paceSteps / since, paceDraws / since, rate, every,
+                                paceSteps * every / since);
+            paceFrom = now();
+            paceSteps = paceDraws = 0;
+        }
+    }
     makeSource();
     upload();
     draw(viewW, viewH);
@@ -363,6 +391,7 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_fastForward(JNIEnv *en
     // the frame boundary), which is what made this path safe — 3 of 3 battle soaks clean at three frames a step, against
     // 2 of 3 trapping before, and 3.3x (three frames) to 5.4x (five) the game frames a second on a desktop harness.
     int ratio = rate <= 100 ? 0 : (rate + 99) / 100;
+    atomic_store(&framesPerStep, ratio > 1 ? ratio : 1);
     if (ratio > 1) susanoo_fast(ratio);
 }
 
