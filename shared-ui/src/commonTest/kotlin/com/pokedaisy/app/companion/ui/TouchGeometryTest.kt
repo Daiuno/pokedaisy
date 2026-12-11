@@ -42,6 +42,67 @@ class TouchGeometryTest {
         }
     }
 
+    /** A 3DS game's circle pad (3DS GAMES): in the D-pad's place, or over it, fits every preset, size and screen without
+     * overlaps, the stick above the D-pad in BOTH. */
+    @Test fun aThreeDsGamesStickFitsEveryPreset() {
+        for (pad in com.pokedaisy.app.companion.N3dsPad.entries) for ((w, h) in screens) for (preset in TouchPreset.entries) for (size in TouchSize.entries)
+            for (extras in listOf(TouchControlsStyle().extras, allExtras.extras)) for (position in TouchPosition.entries) for (under in listOf(false, true)) {
+            if (w > h && (position != TouchPosition.MIDDLE || under)) continue
+            val style = TouchControlsStyle(preset = preset, size = size, extras = extras, position = position, n3dsPad = pad)
+            val stage = simulateTouchStage(w, h, dp, underGame = under)
+            val p = TouchGeometry.place(style, stage.area.width, stage.area.height, dp, stage.portrait, ds = true, n3ds = true)
+            val what = "$pad $preset $size ${w.toInt()}x${h.toInt()} extras=${extras.size} $position under=$under"
+            val shown = p.items.map { it.button }.toSet()
+            assertEquals(style.shown(false, true, n3ds = true).toSet(), shown, what)
+            assertEquals(pad != com.pokedaisy.app.companion.N3dsPad.DPAD, TouchButton.STICK in shown, what)
+            assertEquals(pad != com.pokedaisy.app.companion.N3dsPad.STICK, TouchButton.DPAD in shown, what)
+            for (item in p.items) {
+                assertTrue(item.left >= -1 && item.top >= -1 && item.right <= p.w + 1 && item.bottom <= p.h + 1, "$what: ${item.button} off the area")
+            }
+            for (i in p.items.indices) for (j in i + 1 until p.items.size) {
+                val a = p.items[i]; val b = p.items[j]
+                assertFalse(overlap(a, b), "$what: ${a.button} overlaps ${b.button}")
+            }
+            if (pad == com.pokedaisy.app.companion.N3dsPad.BOTH) {
+                val stick = p.item(TouchButton.STICK)!!; val dpad = p.item(TouchButton.DPAD)!!
+                assertTrue(stick.cy < dpad.cy, "$what: the stick over the D-pad")
+                assertTrue(kotlin.math.abs(stick.cx - dpad.cx) < 1f, "$what: in one column")
+            }
+        }
+        // Not a 3DS game: no stick, whatever 3DS GAMES says.
+        val gba = TouchGeometry.place(TouchControlsStyle(n3dsPad = com.pokedaisy.app.companion.N3dsPad.BOTH), 2400f, 1080f, dp, false)
+        assertNull(gba.item(TouchButton.STICK))
+        assertNotNull(gba.item(TouchButton.DPAD))
+    }
+
+    /** The stick's push: nothing near its middle, full at [TouchGeometry.STICK_FULL] of its radius and past it, the way the
+     * thumb pushes; a touch on its disc is the stick's alone, past it what else is there wins. */
+    @Test fun theStickPushesTheWayTheThumbDoes() {
+        val r = 100f
+        assertEquals(0f to 0f, TouchGeometry.stickPush(5f, 5f, r))
+        val (x, y) = TouchGeometry.stickPush(r, 0f, r)
+        assertEquals(1f, x, 0.001f); assertEquals(0f, y, 0.001f)
+        val (dx, dy) = TouchGeometry.stickPush(-r * 2, -r * 2, r)
+        assertEquals(1f, kotlin.math.hypot(dx, dy), 0.001f)
+        assertTrue(dx < 0f && dy < 0f)
+        val (hx, _) = TouchGeometry.stickPush(r * 0.45f, 0f, r)
+        assertTrue(hx in 0.3f..0.7f, "halfway: $hx")
+        val style = TouchControlsStyle(n3dsPad = com.pokedaisy.app.companion.N3dsPad.BOTH)
+        val p = TouchGeometry.place(style, 2400f, 1080f, dp, false, ds = true, n3ds = true)
+        val stick = p.item(TouchButton.STICK)!!; val dpad = p.item(TouchButton.DPAD)!!
+        val model = TouchHitModel(p, null, true)
+        fun at(x: Float, y: Float) = touchHits(model, floatArrayOf(x), floatArrayOf(y), 1)
+        val up = at(stick.cx, stick.top + stick.h * 0.1f)
+        assertEquals(1 shl TouchButton.STICK.ordinal, up.held)
+        assertTrue(up.stickY < -0.5f)
+        val down = at(dpad.cx, dpad.bottom - dpad.h * 0.1f)
+        assertEquals(1 shl TouchButton.DPAD.ordinal, down.held, "the D-pad under the stick is the D-pad's")
+        assertEquals(0f, down.stickX); assertEquals(0f, down.stickY)
+        // Off its rim on the open side, the stick keeps pushing.
+        val off = at(stick.left - stick.w * 0.2f, stick.cy)
+        assertTrue(off.stickX < -0.9f)
+    }
+
     @Test fun sidesKeepsOffThePictureOnWidePhones() {
         for (w in listOf(2400f, 2340f)) {
             val stage = simulateTouchStage(w, 1080f, dp)

@@ -267,6 +267,7 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
             } else for (item in p.items) {
                 val (rx, ry) = when (item.shape) {
                     TouchGeometry.Shape.CROSS -> item.w / 2 * 1.4f to item.w / 2 * 1.4f
+                    TouchGeometry.Shape.STICK -> item.w / 2 * TouchGeometry.STICK_REACH to item.w / 2 * TouchGeometry.STICK_REACH
                     TouchGeometry.Shape.ROUND -> (item.w / 2 * 1.25f + slop * 0.25f).let { it to it }
                     TouchGeometry.Shape.PILL -> item.w / 2 + slop to item.h / 2 + slop
                 }
