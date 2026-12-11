@@ -1914,7 +1914,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         override val battleZoom get() = if (romIsNds || romIs3ds) Prefs(this@PokeDaisyActivity).battleZoom else null
         override val battleZoomWhy: String? get() = when {
-            romIs3ds -> null
+            romIs3ds -> if (n3dsOnRf) "Unavailable on AZAHAR RF" else null
             !com.pokedaisy.app.companion.DsCore.battleZooms(dsCoreId) -> com.pokedaisy.app.companion.DsCore.unavailableOn(dsCoreId)
             // Gen 4's battles are 2D backdrops with the Pokemon in 3D: zooming them alone would lift them off their ground.
             com.pokedaisy.app.companion.data.activeGame.let { it.isDsGame && !it.isGen5 } -> "Black, White and their sequels only"
@@ -2150,7 +2150,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (aspect == com.pokedaisy.app.companion.GameAspect.WIDE) com.pokedaisy.app.companion.FeatureTips.used(TipId.EXPAND)
             stored.setGameAspect(aspect)
         }
-        override val wideSupported get() = romIs3ds || wideGame != WideScreen.OFF
+        override val wideSupported get() = romIs3ds && !n3dsOnRf || wideGame != WideScreen.OFF
         override val expandExtras get() = !romIs3ds
         override val pictureBadge get() = if (romIs3ds) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.N3DS_EXPAND) else null
         // SETTINGS > QUICK MENU lists only what this game's menu can show (GitHub #1086: HEAL switched on in Emerald
@@ -4488,8 +4488,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** ASPECT as the stage takes it: WIDE on a game EXPAND doesn't know is ORIGINAL. */
+    /** A 3DS game on Azahar RF, whose patch doesn't have EXPAND / BATTLE ZOOM yet (pk_n3ds_jni.cpp's PK_N3DS_RF). */
+    private val n3dsOnRf get() = romIs3ds && n3ds?.core == com.pokedaisy.app.companion.N3dsCore.AZAHAR_RF
+
     private fun effectiveAspect(): GameAspect = Prefs(this).let { p ->
-        p.gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF && !romIs3ds || wingsWanted(p)) GameAspect.ORIGINAL else it }
+        p.gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF && !(romIs3ds && !n3dsOnRf) || wingsWanted(p)) GameAspect.ORIGINAL else it }
     }
 
     /**

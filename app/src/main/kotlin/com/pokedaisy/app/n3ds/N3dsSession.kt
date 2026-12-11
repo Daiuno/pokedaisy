@@ -138,6 +138,8 @@ class N3dsSession(
             coreReady = true
             // A pause asked for while the core was loading.
             if (paused) N3dsNative.setPaused(true)
+            // EXPAND and BATTLE ZOOM, set before the core was bound (held until now: applyWide waits for coreReady).
+            applyWide()
             // The helpers call the core from their first pass (the pump's buttons, the reads): only once it's bound.
             pump.start()
             sampler.start()
@@ -533,8 +535,9 @@ class N3dsSession(
         set(v) { field = v; applyWide() }
 
     private fun applyWide() {
+        if (!coreReady) return // sent once the core is bound ([maybeStart])
         val zoom = if (scene == Gen6Reader.Scene.BATTLE && battleZoom > 100) battleZoom / 100f else 1f
-        runCatching { N3dsNative.setWide(expand, zoom) }
+        N3dsNative.setWide(expand, zoom)
     }
 
     /** The right stick, -1..1 (right and up positive): turns and tilts the field camera ([camera]). */

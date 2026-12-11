@@ -147,6 +147,7 @@ right, in battles too, with nothing stretched.
 
 - **The game's boxes stay in the middle.** Text, battle boxes and menus on the top screen keep their size and their
   place in the middle of the screen; only the world around them reaches the edges.
+- **It's on `AZAHAR`, not `AZAHAR RF` yet** (`3DS CORE`): there `EXPAND` reads `NOT YET`.
 - **It's for the top screen on its own:** `ONE SCREEN`, or a device with two displays. With both screens on one display
   (side by side, stacked) the top screen keeps its shape.
 - On a 16:9 screen it adds a little at each side; a long phone held sideways gains the most. Now and then something at

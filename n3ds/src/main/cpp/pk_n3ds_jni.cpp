@@ -53,7 +53,9 @@
 #include "core/loader/loader.h"
 #include "core/perf_stats.h"
 #include "video_core/gpu.h"
-#include "video_core/pk_wide.h"
+#ifndef PK_N3DS_RF
+#include "video_core/pk_wide.h" // EXPAND / BATTLE ZOOM: our Azahar patch only (not Azahar RF's yet)
+#endif
 #include "video_core/renderer_base.h"
 
 // From video_core/renderer_vulkan/vk_common.h (our Azahar patch), declared here: this target doesn't see Vulkan's headers.
@@ -154,6 +156,12 @@ std::vector<AImageReader*> oldStandIns;    // replaced by a real surface mid-shu
 // The top screen widened to the main surface's shape (EXPAND: only while that surface shows the top screen alone and is
 // wider than 5:3), the top screen stretched to fill it, and the zoom passed on. Any thread.
 void applyWide() {
+#ifdef PK_N3DS_RF
+    // Azahar RF's patch has no pk_wide.h yet: the top screen keeps its shape and its battles their camera (the app says
+    // so on the rows: N3dsCore.AZAHAR_RF).
+    wideShown = 1.f;
+    return;
+#endif
     float widen = 1.f;
     PkWindow* main = windows[0].get();
     if (wideExpand && wideTwoSurfaces && main && main->Width() > 0 && main->Height() > 0) {
@@ -170,7 +178,9 @@ void applyWide() {
             main->UpdateCurrentFramebufferLayout(main->Width(), main->Height(), false);
     }
     wideShown = widen;
+#ifndef PK_N3DS_RF
     VideoCore::PkWide::Set(widen, wideZoom);
+#endif
 }
 
 void dropStandInImage(void*, AImageReader* reader) {
@@ -849,6 +859,8 @@ extern "C" JNIEXPORT jboolean JNICALL PK_N3DS_BIND(JNIEnv* env, jclass cls) {
         {"touch", "(IIII)V", PK_N3DS_FN(touch)},
         {"saveState", "(Ljava/lang/String;)Z", PK_N3DS_FN(saveState)},
         {"loadState", "(Ljava/lang/String;)Z", PK_N3DS_FN(loadState)},
+        {"setWide", "(ZF)V", PK_N3DS_FN(setWide)},
+        {"wideFactor", "()F", PK_N3DS_FN(wideFactor)},
         {"setResolution", "(I)V", PK_N3DS_FN(setResolution)},
         {"setCustomTextures", "(Z)V", PK_N3DS_FN(setCustomTextures)},
         {"readMemory", "([I)[B", PK_N3DS_FN(readMemory)},
