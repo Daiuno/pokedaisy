@@ -151,6 +151,8 @@ and place. It eases in as a battle starts and back out when it ends.
   and BananaDS. It works with `EXPAND`, `DS RESOLUTION` and `DS 60 FPS`.
 - **3DS games:** every 3DS game PokeDaisy plays, with or without [EXPAND](3ds-games.md#expand-the-whole-screen).
 - Some of a move's effects are drawn flat on top of the 3D (weather, a few flashes): those keep the game's own size.
+- **The `ZOOM` hotkey changes it in a battle** (R3 to start with): `OFF`, `1.25x`, `1.5x` and round again, saved as
+  `BATTLE ZOOM`. On the field the hotkey is the map's own zoom, as before, and keeps its own step.
 - Your saves and save states never hold the zoom.
 
 It starts off. On the companion, the row only shows while a DS or 3DS game is running.

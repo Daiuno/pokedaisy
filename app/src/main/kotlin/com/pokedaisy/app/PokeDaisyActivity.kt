@@ -4489,7 +4489,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** ASPECT as the stage takes it: WIDE on a game EXPAND doesn't know is ORIGINAL. */
     private fun effectiveAspect(): GameAspect = Prefs(this).let { p ->
-        p.gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF || wingsWanted(p)) GameAspect.ORIGINAL else it }
+        p.gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF && !romIs3ds || wingsWanted(p)) GameAspect.ORIGINAL else it }
     }
 
     /**
@@ -5111,7 +5111,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
                 if (::touchControls.isInitialized) touchControls.ffOn = n3dsFfOn
             }
-            Hotkeys.Action.ZOOM -> if (e.pressed) n3dsZoomNext()
+            Hotkeys.Action.ZOOM -> if (e.pressed && !battleZoomStep()) n3dsZoomNext()
             // Half speed while held; let go: back to the toggle's speed.
             Hotkeys.Action.SLOWMO_HOLD -> session.setSpeed(if (e.pressed) 50 else if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
             // The GBA games' steps (1x, 1.5x ... 4x and round), kept per game like GAME SPEED; FF, when on, still wins.
@@ -6695,7 +6695,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             return
         }
         when (e.action) {
-            Hotkeys.Action.ZOOM -> if (e.pressed) zoomStep()
+            Hotkeys.Action.ZOOM -> if (e.pressed && !battleZoomStep()) zoomStep()
             Hotkeys.Action.SOFT_RESET -> if (e.pressed && !coopRefuses()) {
                 engine.softReset()
                 showHud(com.pokedaisy.app.companion.i18n.tr("Soft reset"))
@@ -6726,6 +6726,26 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         prefs.gameVolume = percent
         prefs.gameMuted = muted
         GameVolume.set(percent, muted)
+    }
+
+    /**
+     * The ZOOM hotkey in a battle BATTLE ZOOM works in (a 3DS battle; a Gen 5 DS battle on melonDS): BATTLE ZOOM's next
+     * step (OFF, 1.25x, 1.5x, round again), kept as that setting, so the field's ZOOM keeps its own step. False when
+     * this isn't such a battle: the hotkey is the field's ZOOM then.
+     */
+    private fun battleZoomStep(): Boolean {
+        val inBattle = when {
+            romIs3ds -> n3ds?.scene == com.pokedaisy.app.n3ds.Gen6Reader.Scene.BATTLE
+            romIsNds -> companionSettings.battleZoomWhy == null &&
+                (::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_BATTLE != 0 || telemetry.snapshot.value.inBattle)
+            else -> false
+        }
+        if (!inBattle) return false
+        val steps = com.pokedaisy.app.companion.BattleZoom.STEPS
+        val next = steps[(steps.indexOf(Prefs(this).battleZoom).coerceAtLeast(0) + 1) % steps.size]
+        companionSettings.setBattleZoom(next)
+        showHud(tr("BATTLE ZOOM") + ": " + tr(com.pokedaisy.app.companion.BattleZoom.label(next)))
+        return true
     }
 
     /** ZOOM (its hotkey, or a tip's SHOW ME): EXPAND's next zoom step. */
