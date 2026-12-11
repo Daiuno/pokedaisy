@@ -62,6 +62,9 @@ class N3dsSession(
     @Volatile private var paused = false
 
     val started get() = thread != null
+    /** This game's core is bound ([N3dsNative.use], on the game thread): its natives can be called. Until then (a 3DS
+     * game opened straight into a new process loads the library first) a call to one would crash. */
+    @Volatile private var coreReady = false
 
     /** Booted with the main surface alone ([wantsTouchSurface] false: a phone held upright): Azahar draws both screens on
      * [topView], one over the other, and the touch screen is its lower part. Set as the game starts; fixed until it stops. */
@@ -83,13 +86,16 @@ class N3dsSession(
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             // A stopped session's views go after it's down, while the next game may already own the native surfaces.
             if (retired) return
-            N3dsNative.setSurface(which, holder.surface)
+            // Only to this game's core once it's bound: before that the natives aren't registered (a 3DS game opened
+            // straight into a new process crashed here) and the game thread hands the surfaces over after binding.
+            // Ready first, so one of the two always does.
             ready(true)
+            if (N3dsNative.bound == core) N3dsNative.setSurface(which, holder.surface)
             maybeStart()
         }
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             ready(false)
-            if (!retired) N3dsNative.setSurface(which, null)
+            if (!retired && N3dsNative.bound == core) N3dsNative.setSurface(which, null)
         }
     }
 
@@ -129,6 +135,14 @@ class N3dsSession(
                 if (topReady) N3dsNative.setSurface(0, topView.holder.surface)
                 if (touchReady) N3dsNative.setSurface(1, touchView.holder.surface)
             }
+            coreReady = true
+            // A pause asked for while the core was loading.
+            if (paused) N3dsNative.setPaused(true)
+            // The helpers call the core from their first pass (the pump's buttons, the reads): only once it's bound.
+            pump.start()
+            sampler.start()
+            scenes.start()
+            camera.start()
             N3dsNative.init(userDir)
             N3dsNative.setResolution(resolution)
             N3dsNative.setSpeed(speed)
@@ -147,10 +161,6 @@ class N3dsSession(
             }
             ui.post { onEnded(result) }
         }, "pokedaisy-n3ds").also { it.start() }
-        pump.start()
-        sampler.start()
-        scenes.start()
-        camera.start()
     }
 
     /** Paused by the activity ([setPaused]): it's in the background. */
@@ -158,7 +168,7 @@ class N3dsSession(
 
     fun setPaused(p: Boolean) {
         paused = p
-        if (started) N3dsNative.setPaused(p)
+        if (coreReady) N3dsNative.setPaused(p)
     }
 
     /** Stops the game for good (the activity leaves it); blocks until Azahar has shut down, a few seconds at most. */
@@ -179,7 +189,11 @@ class N3dsSession(
         // and a key press meanwhile was an ANR). The next game's thread waits for it ([stopping]); [after] (dropping
         // the views it draws into) runs on the UI thread once it's down.
         stopping = Thread({
-            N3dsNative.stop()
+            // Left while the core was still loading: its natives come with the bind, so wait for it (or the game
+            // thread giving up) before asking it to stop.
+            val until = android.os.SystemClock.uptimeMillis() + STOP_WAIT_MS
+            while (!coreReady && game.isAlive && android.os.SystemClock.uptimeMillis() < until) runCatching { Thread.sleep(10) }
+            if (coreReady) N3dsNative.stop()
             runCatching { game.join(STOP_WAIT_MS) }
             ui.post(after)
         }, "pokedaisy-n3ds-stop").also { it.start() }
@@ -271,7 +285,7 @@ class N3dsSession(
     }, "pokedaisy-n3ds-input")
 
     private fun touch(e: MotionEvent, which: Int = 1) {
-        if (!started) return
+        if (!coreReady) return
         val action = when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> N3dsNative.TOUCH_DOWN
             MotionEvent.ACTION_MOVE -> N3dsNative.TOUCH_MOVE
@@ -283,7 +297,7 @@ class N3dsSession(
 
     /** A finger left down on the touch screen when it went away would stay down in the game. */
     fun releaseTouch() {
-        if (started) N3dsNative.touch(1, 0, 0, N3dsNative.TOUCH_UP)
+        if (coreReady) N3dsNative.touch(1, 0, 0, N3dsNative.TOUCH_UP)
     }
 
     // ---- speed and states ----------------------------------------------------------------------------------------
@@ -295,7 +309,7 @@ class N3dsSession(
 
     fun setResolution(scale: Int) {
         resolution = scale
-        if (started) N3dsNative.setResolution(scale)
+        if (coreReady) N3dsNative.setResolution(scale)
     }
 
     /** SOUND > GAME VOLUME / MUTE GAME reach Azahar's own output (the GBA / DS engine's audio track isn't playing). A
@@ -308,7 +322,7 @@ class N3dsSession(
     /** Fast-forward at [percent] of real time (100 = normal, 0 = flat out). */
     fun setSpeed(percent: Int) {
         speed = percent
-        if (started) N3dsNative.setSpeed(percent)
+        if (coreReady) N3dsNative.setSpeed(percent)
     }
 
     /** The speed asked for last, which a game that hasn't started yet takes as it starts (GAME SPEED is kept per game). */
@@ -316,7 +330,7 @@ class N3dsSession(
 
     /** Off the UI thread: Azahar takes / loads it between two frames. [done] on the UI thread. */
     fun saveState(file: File, done: (Boolean) -> Unit) {
-        if (!started) return done(false)
+        if (!coreReady) return done(false)
         file.parentFile?.mkdirs()
         Thread {
             // A state keeps the game's own camera: the pulled-back distance comes off for the save and goes back after.
@@ -332,7 +346,7 @@ class N3dsSession(
      * Azahar's own screenshot of the next frame, off the UI thread. (A PixelCopy of the surface came out see-through:
      * Azahar's frames carry alpha 0.) */
     fun writeThumb(dest: File, width: Int = 160) {
-        if (!started) return
+        if (!coreReady) return
         Thread {
             val h = width * 3 / 5
             val px = screenshot(width, h) ?: return@Thread
@@ -345,7 +359,7 @@ class N3dsSession(
     }
 
     fun loadState(file: File, done: (Boolean) -> Unit) {
-        if (!started || !file.isFile) return done(false)
+        if (!coreReady || !file.isFile) return done(false)
         Thread { val ok = N3dsNative.loadState(file.absolutePath); ui.post { done(ok) } }.start()
     }
 
@@ -357,7 +371,7 @@ class N3dsSession(
             val until = android.os.SystemClock.uptimeMillis() + BOOT_WAIT_MS
             var ok = false
             while (!ok && !retired && android.os.SystemClock.uptimeMillis() < until) {
-                ok = started && running && N3dsNative.loadState(file.absolutePath)
+                ok = coreReady && running && N3dsNative.loadState(file.absolutePath)
                 if (!ok) Thread.sleep(RETRY_MS)
             }
             ui.post { done(ok) }
@@ -854,7 +868,7 @@ class N3dsSession(
 
     /** The touch screen pressed at ([x], [y]) of its 320 x 240 (or let go), wherever its surface is laid out. */
     private fun touchScreen(down: Boolean, x: Int, y: Int) {
-        if (!started) return
+        if (!coreReady) return
         if (!down) { N3dsNative.touch(1, 0, 0, N3dsNative.TOUCH_UP); return }
         val w = touchView.width.takeIf { it > 0 } ?: return
         val h = touchView.height.takeIf { it > 0 } ?: return
