@@ -134,6 +134,10 @@ object NdsArt {
         val russian: Boolean = false,
         /** Ability names by id (battle INFO / BATTLE FOCUS); empty where the cart's bank wasn't read. */
         val abilities: List<String> = emptyList(),
+        /** Each move's power in the cart's own move records (a Gen 4 cart's; -1 where unread): a hack not recognised as
+         * one keeps its own powers (a Discord report, 1.7.1-beta.3: a Following Platinum build showed TACKLE 35 and
+         * COVET 40, retail's, where the game has 40 and 60). Empty = the app's tables. */
+        val movePowers: IntArray = IntArray(0),
     ) {
         fun species(id: Int) = species.getOrNull(id)?.takeIf { it.isNotBlank() }
         fun ability(id: Int) = abilities.getOrNull(id)?.trim()?.takeIf { it.isNotEmpty() && id > 0 }
@@ -149,7 +153,12 @@ object NdsArt {
         val speciesMerged: Map<Int, String> by lazy {
             (if (gen5) speciesNamesBlack else speciesNamesPlatinum) + species.indices.mapNotNull { id -> species(id)?.takeIf { id > 0 }?.let { id to it } }
         }
-        val movesMerged: Map<Int, MoveInfo> by lazy { (if (gen5) moveDataBlack else moveDataPlatinum).mapValues { (id, m) -> move(id)?.let { m.copy(name = it) } ?: m } }
+        val movesMerged: Map<Int, MoveInfo> by lazy {
+            (if (gen5) moveDataBlack else moveDataPlatinum).mapValues { (id, m) ->
+                val power = movePowers.getOrNull(id)?.takeIf { it >= 0 } ?: m.power
+                (move(id)?.let { m.copy(name = it) } ?: m).copy(power = power)
+            }
+        }
         private val itemsHg by lazy { itemNamesHeartGold + items.indices.mapNotNull { id -> item(id)?.takeIf { id > 0 }?.let { id to it } } }
         private val itemsPt by lazy { (if (bw2) itemNamesBlack + itemNamesBlack2Added else if (gen5) itemNamesBlack else itemNamesPlatinum) + items.indices.mapNotNull { id -> item(id)?.takeIf { id > 0 }?.let { id to it } } }
         fun itemsMerged(heartGold: Boolean) = if (heartGold) itemsHg else itemsPt
@@ -1657,11 +1666,23 @@ object NdsArt {
         fun lines(bank: Int) = msg.member(bank)?.let { Gen4Text.lines(it) }.orEmpty()
         val types = lines(banks.types)
         val items = lines(banks.items); val moves = lines(banks.moves)
+        // The cart's move records (power at +3): a hack's own powers, retail's own on retail.
+        val wazaPath = when (banks) {
+            NAMES_PLATINUM -> "/poketool/waza/pl_waza_tbl.narc"
+            NAMES_DIAMOND -> "/poketool/waza/waza_tbl.narc"
+            NAMES_ORIGIN -> null
+            else -> "/a/0/1/1"
+        }
+        val powers = runCatching {
+            wazaPath?.let { path -> file(f, header, path) }?.let { Narc(it) }?.let { narc ->
+                IntArray(narc.size) { id -> narc.member(id)?.takeIf { it.size >= 5 }?.let { u8(it, 3) } ?: -1 }
+            }
+        }.getOrNull() ?: IntArray(0)
         Names(lines(banks.species), moves, items, lines(banks.places),
             FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E',
             itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
             moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty(),
-            abilities = lines(banks.abilities))
+            abilities = lines(banks.abilities), movePowers = powers)
     }
 
     /**

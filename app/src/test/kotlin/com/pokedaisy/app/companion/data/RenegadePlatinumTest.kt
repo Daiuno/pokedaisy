@@ -198,6 +198,30 @@ class RenegadePlatinumTest {
         }
     }
 
+    /** A Gen 4 cart's move powers come from its own records ([NdsArt.Names.movePowers]): retail Platinum, Diamond and
+     * HeartGold read exactly the app's table, and a hack the app doesn't know as one keeps its own (a Discord report,
+     * 1.7.1-beta.3: a Following Platinum build showed retail's TACKLE 35 and COVET 40). */
+    @Test
+    fun `the cart's own move powers`() {
+        val nds = File(RETAIL_ROM_DIR).parentFile.resolve("nds")
+        for (name in listOf("Pokemon - Platinum Version (USA) (Rev 1).nds", "Pokemon - HeartGold Version (USA).nds",
+            "Pokemon - Diamond Version (USA) (Rev 5).nds")) {
+            val f = File(nds, name)
+            if (!f.isFile) continue
+            val names = NdsArt.readNames(f.toOkioPath())!!
+            assertTrue(name, names.movePowers.size > 400)
+            val off = moveDataPlatinum.filter { (id, m) -> names.movesMerged.getValue(id).power != m.power }
+            assertEquals("$name: ${off.keys.take(10)}", emptyMap<Int, MoveInfo>(), off)
+        }
+        // A Renegade build the app doesn't recognise reads like any other Platinum cart: its names' read alone must give
+        // its own TACKLE 40 and COVET 60 (retail: 35 and 40).
+        assumeTrue("no Renegade Platinum ROM at $rom", rom.isFile)
+        val names = NdsArt.readNames(rom.toOkioPath())!!
+        assertEquals(40 to 60, names.movesMerged.getValue(33).power to names.movesMerged.getValue(343).power)
+        assertEquals(NdsArt.readRenegade(rom.toOkioPath())!!.moveData.mapValues { it.value.power },
+            names.movesMerged.filterKeys { it in NdsArt.readRenegade(rom.toOkioPath())!!.moveData }.mapValues { it.value.power })
+    }
+
     /** Following Renegade Platinum (its patch's v1.2.0): its header says rev 0 and its chart sits in a file of its own, but
      * every table the companion reads is v1.3.0's (Mismagius Ghost / Fairy, Flygon Bug / Dragon). */
     @Test

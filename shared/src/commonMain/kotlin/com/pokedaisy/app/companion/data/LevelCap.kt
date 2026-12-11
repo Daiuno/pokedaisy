@@ -219,12 +219,21 @@ object LevelCap {
         // A Game Boy game's teams come from its guide's world; a GBA game's from the ROM's trainer table.
         if (live == null && guide.world == null) return null
         val bosses = guide.bossesFor?.invoke(snap.mapGroup) ?: guide.bosses
-        val boss = bosses.firstOrNull { !it.isDone(p) } ?: return null
-        val top = boss.trainers(p).mapNotNull { id ->
+        val ahead = bosses.dropWhile { it.isDone(p) }
+        val boss = ahead.firstOrNull() ?: return null
+        fun topOf(b: Boss): Int? = b.trainers(p).mapNotNull { id ->
             (guide.world?.party(id, p) ?: live?.let { GuideRomSource.party(it, id) })?.maxOfOrNull { it.level }
-        }.maxOrNull() ?: return null
-        return if (top in 1 until MAX_LEVEL) Cap(top, boss.title) else null
+        }.maxOrNull()
+        // The League is one run (no way out between the Elite Four's rooms): its cap is the highest level of what's
+        // still ahead there, the champion's in the end, not the first member's (a 1.7.0 report: FireRed's cap after the
+        // eighth badge was Lorelei's, so the team couldn't grow for the champion).
+        val run = if (boss.where in LEAGUE) ahead.takeWhile { it.where == boss.where && !it.isDone(p) } else listOf(boss)
+        val (top, title) = run.mapNotNull { b -> topOf(b)?.let { it to b.title } }.maxByOrNull { it.first } ?: return null
+        return if (top in 1 until MAX_LEVEL) Cap(top, title) else null
     }
+
+    /** Where the guides put a League run's bosses: the Elite Four and the champion, fought one after another. */
+    private val LEAGUE = setOf("POKéMON LEAGUE", "POKéMON LEAGUE REMATCH")
 
     /** Whether [snap]'s game has a NEXT BOSS list for the cap to follow (null = not known yet: no save read). */
     fun hasBosses(snap: SnapshotView): Boolean? {

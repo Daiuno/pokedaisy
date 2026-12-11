@@ -164,9 +164,16 @@ data class TouchLayout(
 ) {
     val isEmpty get() = places.isEmpty() && ds.isEmpty()
 
-    /** The places a game uses: a DS game's A, B, X and Y from [ds] alone (the preset's until moved in a DS game). */
-    fun forGame(dsGame: Boolean): Map<TouchButton, TouchPlace> =
-        if (!dsGame) places else places.filterKeys { it !in DS_OWN } + ds
+    /** The places a game uses: a DS game's A, B, X and Y from [ds], the preset's until moved in a DS game. With none of
+     * its own, a DS game takes the other games' A, B, X and Y when all four are placed and shown there: a whole layout,
+     * like one made in SETTINGS' EDIT LAYOUT (which edits the GBA games'), never lands among the diamond out of place,
+     * and the DS games went back to the preset (Discord, 1.7.1-beta.3: "A, B, X and Y keep resetting when I launch the
+     * game"). A part of one (B alone moved) still leaves the DS game the preset's diamond. */
+    fun forGame(dsGame: Boolean): Map<TouchButton, TouchPlace> {
+        if (!dsGame) return places
+        val own = if (ds.isEmpty() && DS_OWN.all { places[it]?.hidden == false }) places.filterKeys { it in DS_OWN } else ds
+        return places.filterKeys { it !in DS_OWN } + own
+    }
 
     /** [game] ([forGame]'s, edited) put back: in a DS game its A, B, X and Y go to [ds], the rest are shared. */
     fun withGame(dsGame: Boolean, game: Map<TouchButton, TouchPlace>): TouchLayout =

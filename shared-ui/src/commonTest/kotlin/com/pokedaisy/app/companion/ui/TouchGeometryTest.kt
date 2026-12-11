@@ -374,6 +374,38 @@ class TouchGeometryTest {
         assertEquals(setOf(TouchButton.B), TouchLayout.decode(text).ds.keys)
     }
 
+    /** Discord, 1.7.1-beta.3: a layout made in SETTINGS (the GBA games' editor) with A, B, X and Y all placed went back to
+     * the preset in a DS game. A whole set of the four is the DS game's too until it has places of its own. */
+    @Test fun aDsGameTakesAWholeFaceButtonSet() {
+        val style = TouchControlsStyle()
+        val gba = TouchGeometry.place(style, 2400f, 1080f, dp, false)
+        val ds = TouchGeometry.place(style, 2400f, 1080f, dp, false, ds = true)
+        fun at(b: TouchButton, dx: Float, dy: Float): TouchPlace {
+            val i = (gba.item(b) ?: ds.item(b))!!
+            return TouchGeometry.placeOf(i.copy(cx = 400f + dx, cy = 300f + dy), gba.w, gba.h, dp, 1f)
+        }
+        val four = mapOf(TouchButton.A to at(TouchButton.A, 120f, 0f), TouchButton.B to at(TouchButton.B, 0f, 120f),
+            TouchButton.X to at(TouchButton.X, 0f, -120f), TouchButton.Y to at(TouchButton.Y, -120f, 0f))
+        val custom = style.withLayout(false, TouchLayout(four))
+        val inDs = TouchGeometry.place(custom, 2400f, 1080f, dp, false, ds = true)
+        assertEquals(520f, inDs.item(TouchButton.A)!!.cx, 0.5f)
+        assertEquals(420f, inDs.item(TouchButton.B)!!.cy, 0.5f)
+        assertEquals(180f, inDs.item(TouchButton.X)!!.cy, 0.5f)
+        assertEquals(280f, inDs.item(TouchButton.Y)!!.cx, 0.5f)
+        // X hidden in the GBA games (where it's the device's X key): not a set, the DS game keeps its diamond.
+        val xHidden = style.withLayout(false, TouchLayout(four + (TouchButton.X to four.getValue(TouchButton.X).copy(hidden = true))))
+        val diamond = TouchGeometry.place(xHidden, 2400f, 1080f, dp, false, ds = true)
+        for (b in TouchLayout.DS_OWN) assertEquals(ds.item(b)!!.cx, diamond.item(b)!!.cx, 0.5f, "$b")
+        // Once one is moved in the DS game, the DS game's own places win, the rest the preset's.
+        val dsB = TouchGeometry.placeOf(ds.item(TouchButton.B)!!.copy(cy = 200f), ds.w, ds.h, dp, 1f)
+        val layout = custom.layoutFor(false)
+        val edited = custom.withLayout(false, layout.withGame(true, layout.forGame(true) + (TouchButton.B to dsB)))
+        val after = TouchGeometry.place(edited, 2400f, 1080f, dp, false, ds = true)
+        assertEquals(200f, after.item(TouchButton.B)!!.cy, 0.5f)
+        assertEquals(520f, after.item(TouchButton.A)!!.cx, 0.5f) // the edit kept the four it started from
+        assertEquals(520f, TouchGeometry.place(edited, 2400f, 1080f, dp, false).item(TouchButton.A)!!.cx, 0.5f)
+    }
+
     @Test fun layoutEncodesAndDecodes() {
         val layout = TouchLayout(mapOf(
             TouchButton.A to TouchPlace(TouchPlace.Anchor.END, 52.5f, TouchPlace.Anchor.END, 80f, 1.25f),

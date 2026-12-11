@@ -243,7 +243,7 @@ While you edit, the [HUD](hud.md) stays where it is. It makes room only for butt
 
 A phone held upright and held sideways each get their own layout: you edit the one for the way you're holding the phone, so turn it to edit the other. A layout stays put on another phone or with the status bar on: each button keeps its distance from the nearest edge.
 
-A DS game puts A, B, X and Y round each other the way the DS does, so they keep their own places there: move them in a DS game and the GBA and Game Boy games keep theirs, and the other way round. Every other button is shared, so moving START or the D-pad moves it in every game.
+A DS game puts A, B, X and Y round each other the way the DS does, so they keep their own places there: move them in a DS game and the GBA and Game Boy games keep theirs, and the other way round. Every other button is shared, so moving START or the D-pad moves it in every game. Until you move one of them in a DS game, a DS game uses the places you gave all four elsewhere (in `EDIT LAYOUT` from Settings, say), as long as none of the four is hidden; if you only moved some of them, it keeps the DS's own arrangement.
 
 ## Running: AUTO-RUN and RUN INDOORS
 
@@ -399,7 +399,7 @@ In hacks built on newer code (SoulGold, Lazarus, Emerald Seaglass, Wishes of Tom
 
 A level cap keeps your team from outgrowing the story, the way many hard-mode hacks do. Turn on `LEVEL CAP` in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and no Pokémon goes past the highest level on the next boss's team: the same boss the guide's [NEXT BOSS](guide.md#next-boss-the-next-gym-leader) page shows. The row says the cap now, like `LV 14`.
 
-A Pokémon at the cap gains nothing from a win until you beat that boss. One that reaches the cap during a win stops there, and the rest of that win's EXP is lost. Beat the boss and the cap moves up to the next one's top level by itself. Once every boss is beaten there's no cap.
+A Pokémon at the cap gains nothing from a win until you beat that boss. One that reaches the cap during a win stops there, and the rest of that win's EXP is lost. Beat the boss and the cap moves up to the next one's top level by itself. The Elite Four and the champion count as one run, since you face them one after another: from the first of them, the cap is the highest level still ahead there. Once every boss is beaten there's no cap.
 
 Only EXP from battles is capped: items that raise a level and the day care still work. Pair it with `EXP SHARE` to keep the whole team at the cap.
 

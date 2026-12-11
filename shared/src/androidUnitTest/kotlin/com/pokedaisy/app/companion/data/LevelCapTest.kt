@@ -112,6 +112,40 @@ class LevelCapTest {
         }
     }
 
+    /** A 1.7.0 report (FireRed): with eight badges the cap was Lorelei's, so the team couldn't grow for the champion. The
+     * League is one run: its cap is the highest level still ahead there, the champion's. */
+    @Test
+    fun theLeagueIsCappedAsOneRun() {
+        val reader = RomFileReader.load(RETAIL_ROM_DIR + "Pokemon - FireRed Version (USA, Europe) (Rev 1).gba")
+        assumeTrue("FireRed rev 1 not here", reader != null)
+        activeGame = GameKind.FIRERED
+        PokedexSource.reader = reader!!
+        val t = NATIVE_FIRERED_REV1.guideTables!!
+        val guide = gameGuide(guideId(GameKind.FIRERED, t))!!
+        val league = guide.bosses.filter { it.where == "POKéMON LEAGUE" }
+        assertEquals(5, league.size)
+        fun progress(done: List<Boss>): SaveProgress {
+            val flags = ByteArray(0x200)
+            for (b in done) flags[b.done / 8] = (flags[b.done / 8].toInt() or (1 shl (b.done % 8))).toByte()
+            return SaveProgress(flags, ByteArray(0x400))
+        }
+        fun top(b: Boss, p: SaveProgress) = b.trainers(p).maxOf { GuideRomSource.party(t, it)!!.maxOf { m -> m.level } }
+        val gyms = guide.bosses - league.toSet()
+        val eightBadges = progress(gyms)
+        val champion = league.last()
+        val cap = LevelCap.next(SnapshotView(connected = true, game = GameKind.FIRERED, guideTables = t, progress = eightBadges))
+        assertEquals(LevelCap.Cap(league.maxOf { top(it, eightBadges) }, champion.title), cap)
+        assertTrue("the champion's team is above Lorelei's", cap!!.level > top(league.first(), eightBadges))
+        // Halfway through, the same: what's ahead.
+        val half = progress(gyms + league.take(2))
+        assertEquals(LevelCap.Cap(league.drop(2).maxOf { top(it, half) }, champion.title),
+            LevelCap.next(SnapshotView(connected = true, game = GameKind.FIRERED, guideTables = t, progress = half)))
+        // A gym ahead is still capped alone.
+        val oneBadge = progress(gyms.take(1))
+        assertEquals(LevelCap.Cap(top(gyms[1], oneBadge), gyms[1].title),
+            LevelCap.next(SnapshotView(connected = true, game = GameKind.FIRERED, guideTables = t, progress = oneBadge)))
+    }
+
     /** The Game Boy saves: no GBA tables, the teams from the guide's world (Red's and Crystal's first gym ahead). */
     @Test
     fun capFromTheGameBoySaves() {
