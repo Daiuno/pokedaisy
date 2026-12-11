@@ -381,6 +381,9 @@ module PokeDaisyCompanion
   # FF SPEED setting asks for, 1..3. Answered OK when the game took it, NOT_NOW when it has no such speed-up, FAILED when
   # the game could not (no $PokemonSystem yet: its own update reads it before it exists).
   REQUEST_SPEEDUP = 10
+  # EXPAND: the engine draws past the game's own 640x480, so the map shows more beside it. The argument is the picture's
+  # width (0 restores the game's own), through the game's own `Graphics.resize_screen` — the same call a script makes.
+  REQUEST_EXPAND = 11
   REQUEST_HEAL = 2
   REQUEST_PC = 3
   REQUEST_FLY = 4
@@ -430,6 +433,7 @@ module PokeDaisyCompanion
     case request
     when REQUEST_SAVE then field_gate { save_now_code }
     when REQUEST_SPEEDUP then speedup_code(arg)
+    when REQUEST_EXPAND then expand_code(arg)
     when REQUEST_HEAL then field_gate { heal_code }
     else ANSWER_UNSUPPORTED
     end
@@ -465,6 +469,26 @@ module PokeDaisyCompanion
     ANSWER_OK
   rescue Exception => e
     fail_speedup("#{e.class}: #{e.message}")
+  end
+
+  # EXPAND: a wider picture through the game's own resize. The game's own size is remembered the first time, and the
+  # height stays its own (a wider picture, not a taller one).
+  def self.expand_code(width)
+    unless defined?(::Graphics) && ::Graphics.respond_to?(:resize_screen)
+      @speedup_error = "expand: no Graphics.resize_screen (Graphics=#{defined?(::Graphics).inspect})"
+      return ANSWER_UNSUPPORTED
+    end
+    @expand_own ||= [::Graphics.width.to_i, ::Graphics.height.to_i]
+    w = width.to_i
+    if w <= 0
+      ::Graphics.resize_screen(@expand_own[0], @expand_own[1])
+    else
+      ::Graphics.resize_screen(w, @expand_own[1])
+    end
+    ANSWER_OK
+  rescue Exception => e
+    @speedup_error = "expand: #{e.class}: #{e.message}"
+    ANSWER_FAILED
   end
 
   # Writes the game's own fast-forward state for the stage the host asked for, on the map only.
