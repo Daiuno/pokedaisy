@@ -391,6 +391,7 @@ fun CompanionSettingsScreen(
                         skinSystem = settings.touchStage?.let { if (it.ds) SkinSystem.DS else if (it.gameBoy) SkinSystem.GB else SkinSystem.GBA } ?: SkinSystem.GBA,
                         feel = settings::feelVibration,
                         buttons = settings.touchButtons, xyBadge = settings.touchXyBadge,
+                        n3dsRow = settings.touchStage?.n3ds == true,
                     ) + SettingRow(tk("CANCEL"), null) { page = Page.HOME }
                     // BATTLE and QUALITY OF LIFE: HOME's own rows, on a page of their own (SETTINGS_PAGES).
                     Page.BATTLE, Page.QOL -> settingsPageRows(

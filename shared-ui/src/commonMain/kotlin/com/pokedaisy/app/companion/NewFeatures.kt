@@ -444,6 +444,8 @@ object NewFeatures {
     const val ZOOM_SETTING = "zoom_setting"
     /** TOUCH CONTROLS > VIBRATION as a switch with its STRENGTH under it (TouchHaptics). */
     const val TOUCH_VIBRATION = "touch_vibration"
+    /** TOUCH CONTROLS > 3DS GAMES: the circle pad on the touch controls (STICK / D-PAD / BOTH). */
+    const val TOUCH_STICK = "touch_stick"
     /** TOUCH CONTROLS' ZOOM / REWIND extras and X AND Y for GBA / Game Boy games. */
     const val TOUCH_MORE_BUTTONS = "touch_more_buttons"
     /** GAME LOOK: the companion and the HUD in each game's own look (CompanionSkins), and HUD > LOOK GAME. */
@@ -554,7 +556,7 @@ object NewFeatures {
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, CLOUD_COVERS, CLOUD_LIVE_VIEW, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
         SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HUD_WINGS, RANDOMIZER,
-        N3DS_FOLDER, GAME_CLOCK, SUMMARY_DEX, EXPAND_HOTKEY, SPEED_ON_SCREEN, CAMERA_NOTCH,
+        N3DS_FOLDER, GAME_CLOCK, SUMMARY_DEX, EXPAND_HOTKEY, SPEED_ON_SCREEN, CAMERA_NOTCH, TOUCH_STICK,
     )
 
     private const val DAYS = 7

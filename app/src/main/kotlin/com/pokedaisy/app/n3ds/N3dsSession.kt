@@ -260,8 +260,10 @@ class N3dsSession(
             val turn = Math.toRadians((stickTurn * STICK_TURN_SIGN).toDouble())
             val c = kotlin.math.cos(turn).toFloat()
             val sn = kotlin.math.sin(turn).toFloat()
-            val px = stickX * c - stickY * sn
-            val py = stickX * sn + stickY * c
+            // A controller's stick, else the touch controls' (their y runs down).
+            val (sx, sy) = if (stickX != 0f || stickY != 0f) stickX to stickY else input.touchStickX to -input.touchStickY
+            val px = sx * c - sy * sn
+            val py = sx * sn + sy * c
             if (px != lastPadX || py != lastPadY) { N3dsNative.setStick(px, py); lastPadX = px; lastPadY = py }
             if (now != 0 || px != 0f || py != 0f) inputActiveAt = android.os.SystemClock.uptimeMillis()
             try { Thread.sleep(4) } catch (_: InterruptedException) { break }

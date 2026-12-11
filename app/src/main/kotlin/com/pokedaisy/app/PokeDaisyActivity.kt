@@ -2453,6 +2453,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         touchControls = TouchControlsView(this).apply {
             onMask = ::onTouchKeysAnyThread
+            onStick = { x, y -> input.setTouchStick(x, y) }
             onAction = ::onTouchAction
             inputAllowed = ::touchWindowsAllowed
             onPlaced = { syncHudClear() }
@@ -2852,6 +2853,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                         stage.viewport.aspect = w.toFloat() / h   // 3:2, or a Game Boy's 10:9
                         touchControls.shoulders = !gameBoy
                         touchControls.dsButtons = romIsNds
+                        touchControls.n3dsButtons = false
                         syncTouchControls()   // a Game Boy's controls (no L / R) are shorter: EXPAND's strip follows
                     }
                 }
@@ -4771,6 +4773,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (::touchControls.isInitialized) {
             touchControls.shoulders = true
             touchControls.dsButtons = true
+            touchControls.n3dsButtons = true
             syncTouchControls()
         }
         telemetry.reset()
@@ -5723,7 +5726,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             val prefs = Prefs(this)
             val w = stage.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
             portraitPanel.padStrip = if (show && portraitPanel.enabled && prefs.portraitCompanionUnderGame)
-                com.pokedaisy.app.companion.ui.TouchGeometry.naturalHeight(style, w.toFloat(), resources.displayMetrics.density, !touchControls.shoulders, touchControls.dsButtons)
+                com.pokedaisy.app.companion.ui.TouchGeometry.naturalHeight(style, w.toFloat(), resources.displayMetrics.density, !touchControls.shoulders, touchControls.dsButtons, touchControls.n3dsButtons)
             else 0
         }
         syncTouchExtras()
@@ -5869,7 +5872,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return com.pokedaisy.app.companion.TouchStage(
             w, h, resources.displayMetrics.density, portrait, game, area,
             companion = if (portrait) portraitPanel.companionBounds() else null,
-            gameAspect = aspect, gameBoy = !touchControls.shoulders, ds = touchControls.dsButtons,
+            gameAspect = aspect, gameBoy = !touchControls.shoulders, ds = touchControls.dsButtons, n3ds = touchControls.n3dsButtons,
         )
     }
 

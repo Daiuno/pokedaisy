@@ -1527,6 +1527,7 @@ class SettingsActivity : ComponentActivity() {
             expand = prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE, touchShown = touchWouldShow(style),
             skins = skins, skinUi = touchSkinUi, onImportSkin = { pickSkin.launch(arrayOf("*/*")) },
             feel = { TouchHaptics.buzz(this, it) },
+            n3dsRow = FeatureFlags.n3ds(),
         ), "TOUCH")
         val shot by produceState<ImageBitmap?>(null) {
             value = withContext(Dispatchers.IO) {

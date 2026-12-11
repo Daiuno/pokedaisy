@@ -95,6 +95,8 @@ class TouchInput(
     val onAction: (TouchButton, Boolean) -> Unit = { _, _ -> },
     /** Something newly pressed: VIBRATION's tick. */
     val onPress: () -> Unit = {},
+    /** A 3DS game's circle pad ([TouchButton.STICK]): its push, -1..1 a side (y down), 0 / 0 let go; whenever it changes. */
+    val onStick: (x: Float, y: Float) -> Unit = { _, _ -> },
 )
 
 /**
@@ -207,11 +209,15 @@ class TouchPressed {
     var dpad by mutableIntStateOf(0)
     /** A skin's items held, by index. */
     var skinItems by mutableStateOf(0L)
+    /** The circle pad's push (-1..1 a side, y down): where its knob is drawn. */
+    var stickX by androidx.compose.runtime.mutableFloatStateOf(0f)
+    var stickY by androidx.compose.runtime.mutableFloatStateOf(0f)
     fun has(b: TouchButton) = buttons and (1 shl b.ordinal) != 0
 }
 
-/** What the fingers on the controls hold: [TouchButton] bits ([held]), the D-pad's directions, a skin's items. */
-class TouchHits(val held: Int, val dpad: Int, val skin: Long) {
+/** What the fingers on the controls hold: [TouchButton] bits ([held]), the D-pad's directions, a skin's items, the
+ * circle pad's push ([stickX], [stickY]: -1..1, y down). */
+class TouchHits(val held: Int, val dpad: Int, val skin: Long, val stickX: Float = 0f, val stickY: Float = 0f) {
     companion object { val NONE = TouchHits(0, 0, 0L) }
 }
 
@@ -229,6 +235,8 @@ fun touchHits(model: TouchHitModel, xs: FloatArray, ys: FloatArray, n: Int): Tou
     var held = 0
     var dpad = 0
     var skinHeld = 0L
+    var stickX = 0f
+    var stickY = 0f
     val sf = model.fit
     for (k in 0 until n) {
         val x = xs[k]
@@ -243,14 +251,26 @@ fun touchHits(model: TouchHitModel, xs: FloatArray, ys: FloatArray, n: Int): Tou
             }
             continue
         }
-        for (item in TouchGeometry.hits(p, x, y, slop)) {
+        var hits = TouchGeometry.hits(p, x, y, slop)
+        // The circle pad reaches far past its rim (a thumb pushed off it keeps pushing), but only where nothing else is:
+        // on its own disc it's the stick's alone, elsewhere what else is there wins (BOTH's D-pad under it, SELECT).
+        val stick = hits.firstOrNull { it.button == TouchButton.STICK }
+        if (stick != null && hits.size > 1) {
+            hits = if (kotlin.math.hypot(x - stick.cx, y - stick.cy) <= stick.w / 2) listOf(stick) else hits - stick
+        }
+        for (item in hits) {
             held = held or (1 shl item.button.ordinal)
             if (item.button == TouchButton.DPAD) {
                 dpad = dpad or TouchGeometry.dpadBits(x - item.cx, y - item.cy, item.w / 2, model.eightWay)
             }
+            if (item.button == TouchButton.STICK) {
+                // Two fingers on it: the farther push.
+                val (px, py) = TouchGeometry.stickPush(x - item.cx, y - item.cy, item.w / 2)
+                if (px * px + py * py > stickX * stickX + stickY * stickY) { stickX = px; stickY = py }
+            }
         }
     }
-    return TouchHits(held, dpad, skinHeld)
+    return TouchHits(held, dpad, skinHeld, stickX, stickY)
 }
 
 /**
@@ -268,6 +288,8 @@ class TouchPressTracker(val pressed: TouchPressed) {
     private var turboWas = 0
     private var heldWas = 0
     private var dpadWas = 0
+    private var stickXWas = 0f
+    private var stickYWas = 0f
     private val lock = SynchronizedObject()
 
     fun update(source: Int, hits: TouchHits) = synchronized(lock) {
@@ -289,6 +311,14 @@ class TouchPressTracker(val pressed: TouchPressed) {
         if (pressed.buttons != held) pressed.buttons = held
         if (pressed.dpad != dpad) pressed.dpad = dpad
         if (pressed.skinItems != skin) pressed.skinItems = skin
+        // The circle pad: whichever source has a finger on it (both: the farther push).
+        val a = bySource[0]; val c = bySource[1]
+        val stick = if (a.stickX * a.stickX + a.stickY * a.stickY >= c.stickX * c.stickX + c.stickY * c.stickY) a else c
+        if (stick.stickX != stickXWas || stick.stickY != stickYWas) {
+            stickXWas = stick.stickX; stickYWas = stick.stickY
+            pressed.stickX = stick.stickX; pressed.stickY = stick.stickY
+            input.onStick(stick.stickX, stick.stickY)
+        }
         var gba = dpad
         var turbo = 0
         for (b in TouchButton.entries) if (held and (1 shl b.ordinal) != 0) {
@@ -323,6 +353,8 @@ fun TouchControls(
     ffOn: Boolean = false,
     /** A DS game: X and Y join A and B. */
     ds: Boolean = false,
+    /** A 3DS game: the circle pad ([TouchControlsStyle.n3dsPad]). */
+    n3ds: Boolean = false,
     /** A Delta skin in place of the drawn buttons (SKIN), when it has a picture for the way the phone is held. */
     skin: InstalledSkin? = null,
     onPlaced: (TouchGeometry.Placed) -> Unit = {},
@@ -343,7 +375,7 @@ fun TouchControls(
     val fit = remember(skin, portrait, measured) { skinFit(skin, measured.width.toFloat(), measured.height.toFloat(), portrait) }
     val placed = remember(style, portrait, measured, gameAspect, gameBoy, ds, density.density, fit, unavailable) {
         fit?.let { skinPlaced(it, density.density) }
-            ?: TouchGeometry.place(style, measured.width.toFloat(), measured.height.toFloat(), density.density, portrait, gameAspect, gameBoy, ds = ds, unavailable = unavailable)
+            ?: TouchGeometry.place(style, measured.width.toFloat(), measured.height.toFloat(), density.density, portrait, gameAspect, gameBoy, ds = ds, unavailable = unavailable, n3ds = n3ds)
     }
     LaunchedEffect(placed) { onPlaced(placed) }
     // What's drawn and pressed: [placed] less the buttons over [covered] (the HUD still keeps clear of all of [placed],
@@ -466,7 +498,7 @@ fun TouchControls(
         // The first frame draws before onSizeChanged's size has come round: place from the canvas's own.
         val sameSize = placed.w == size.width && placed.h == size.height
         val p = if (sameSize) active
-        else TouchGeometry.place(style, size.width, size.height, density.density, portrait, gameAspect, gameBoy, ds = ds, unavailable = unavailable)
+        else TouchGeometry.place(style, size.width, size.height, density.density, portrait, gameAspect, gameBoy, ds = ds, unavailable = unavailable, n3ds = n3ds)
         val cache = if (sameSize) drawCache else null
         drawTouchControls(p, cache?.paint ?: PadPaint(style), pressed, ffOn, measurer, font, cache = cache)
     }
@@ -569,6 +601,7 @@ private fun DrawScope.drawTouchControls(
         for (item in placed.items) {
             val on = pressed?.has(item.button) == true
             if (item.shape == TouchGeometry.Shape.CROSS) drawSmoothCross(item, paint, placed.dp, pressed?.dpad ?: 0, cache?.smoothCross)
+            else if (item.shape == TouchGeometry.Shape.STICK) drawStick(item, paint, placed.dp, pressed, smooth = true)
             else {
                 val b = item.button
                 val stroke = max(1f, 1.5f * placed.dp)
@@ -597,6 +630,7 @@ private fun DrawScope.drawTouchControls(
         val on = pressed?.has(item.button) == true
         when (item.shape) {
             TouchGeometry.Shape.CROSS -> drawCross(item, paint, step, pressed?.dpad ?: 0, cache?.pixelCross)
+            TouchGeometry.Shape.STICK -> drawStick(item, paint, step, pressed, smooth = false)
             TouchGeometry.Shape.ROUND, TouchGeometry.Shape.PILL -> {
                 val r = min(item.w, item.h) / 2
                 val b = item.button
@@ -829,6 +863,41 @@ private fun DrawScope.drawCachedLabel(cached: CachedLabel, lit: Boolean, dyOffse
     drawText(layout, color = color, topLeft = Offset(x, y))
 }
 
+/**
+ * A 3DS game's circle pad: a faint well, and over it a knob about half as wide where the thumb pushes it ([pressed]'s
+ * push, as far as [TouchGeometry.STICK_FULL] of the well), lit while held. [smooth]: MODERN's round shapes ([unit] =
+ * the dp), else the pixel look's ([unit] = its pixel) with CONSOLE's shade under the knob.
+ */
+private fun DrawScope.drawStick(item: TouchGeometry.Item, paint: PadPaint, unit: Float, pressed: TouchPressed?, smooth: Boolean) {
+    val r = item.w / 2
+    val held = pressed?.has(TouchButton.STICK) == true
+    val travel = r * TouchGeometry.STICK_FULL - r * KNOB
+    val kx = item.cx + (pressed?.stickX ?: 0f) * travel
+    val ky = item.cy + (pressed?.stickY ?: 0f) * travel
+    val knob = r * KNOB
+    if (smooth) {
+        val stroke = max(1f, 1.5f * unit)
+        drawCircle(paint.disc, r, Offset(item.cx, item.cy))
+        drawCircle(paint.edge, r - stroke / 2, Offset(item.cx, item.cy), style = Stroke(stroke))
+        drawCircle(paint.fill(TouchButton.STICK, held), knob, Offset(kx, ky))
+        drawCircle(paint.edge, knob - stroke / 2, Offset(kx, ky), style = Stroke(stroke))
+        return
+    }
+    val step = unit
+    // Whole pixels, so the knob moves a pixel at a time.
+    val x = ((kx - knob) / step).roundToInt() * step
+    val y = ((ky - knob) / step).roundToInt() * step
+    val d = (2 * knob / step).roundToInt() * step
+    drawPixelRoundRect(paint.disc, Offset(item.left, item.top), Size(item.w, item.h), r, step)
+    drawPixelRoundFrame(paint.edge, Offset(item.left, item.top), Size(item.w, item.h), r, step, step)
+    if (paint.raised) drawPixelRoundRect(paint.depth(TouchButton.STICK), Offset(x, y + 2 * step), Size(d, d), d / 2, step)
+    drawPixelRoundRect(paint.fill(TouchButton.STICK, held), Offset(x, y), Size(d, d), d / 2, step)
+    drawPixelRoundFrame(paint.edge, Offset(x, y), Size(d, d), d / 2, if (paint.outline) 2 * step else step, step)
+}
+
+/** The knob's radius, of the well's. */
+private const val KNOB = 0.48f
+
 /** MODERN's D-pad: a smooth rounded cross over a faint disc, smooth arrows, a held arm lit. */
 private fun DrawScope.drawSmoothCross(item: TouchGeometry.Item, paint: PadPaint, dp: Float, dirs: Int, cached: CachedSmoothCross? = null) {
     val d = item.w
@@ -959,7 +1028,7 @@ fun TouchControlsPreview(
     val fit = remember(stage, skin) { skinFit(skin, stage.area.width, stage.area.height, stage.portrait) }
     val skinImage by rememberSkinImage(skin, fit)
     val placed = remember(stage, style) {
-        TouchGeometry.place(style, stage.area.width, stage.area.height, stage.dp, stage.portrait, stage.gameAspect, stage.gameBoy, ds = stage.ds)
+        TouchGeometry.place(style, stage.area.width, stage.area.height, stage.dp, stage.portrait, stage.gameAspect, stage.gameBoy, ds = stage.ds, n3ds = stage.n3ds)
     }
     Canvas(modifier) {
         val px = gbaPixelPx()
@@ -1075,7 +1144,7 @@ fun TouchLayoutEditor(
     var dragging by remember { mutableStateOf(false) }
     val editStyle = style.withLayout(portrait, layout)
     val placed = remember(editStyle, stage) {
-        TouchGeometry.place(editStyle, area.width, area.height, stage.dp, portrait, stage.gameAspect, stage.gameBoy, ds = stage.ds)
+        TouchGeometry.place(editStyle, area.width, area.height, stage.dp, portrait, stage.gameAspect, stage.gameBoy, ds = stage.ds, n3ds = stage.n3ds)
     }
     val currentPlaced by rememberUpdatedState(placed)
     // In a DS game its own A, B, X and Y are edited ([TouchLayout.ds]), the rest are every game's.
