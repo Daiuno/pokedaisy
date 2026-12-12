@@ -302,7 +302,8 @@ private fun PlayerStripSprites(
             Column(horizontalAlignment = Alignment.Start) {
                 if (i == 0) SideLabel(tk("YOU"), nameLine, small, sideColor, sideShadow)
                 Box(
-                    Modifier.size(u * icon).clip(PixelRoundedShape(u * 4)).background(OptionColors.listFill),
+                    Modifier.dexLink(mon.species, mon.name, PixelRoundedShape(u * 4))
+                        .size(u * icon).clip(PixelRoundedShape(u * 4)).background(OptionColors.listFill),
                     contentAlignment = Alignment.Center,
                 ) { MonIcon(mon, size = u * (icon - 4), fit = true) }
             }
@@ -518,7 +519,12 @@ internal fun BattlerCard(
         // At least the icon's width; wider when the side's word is (GEGNER, ENEMIGO).
         Column(Modifier.widthIn(min = u * icon)) {
             if (side != null) SideLabel(side, nameLine, small, sideColor, sideShadow)
-            Box(Modifier.monIconBox(u * icon, u, mon.shiny, OptionColors.listFill), contentAlignment = Alignment.Center) {
+            // A tap opens its DEX entry ([LocalDexLink]).
+            Box(
+                Modifier.dexLink(if (mon.isEgg) 0 else mon.species, mon.name, PixelRoundedShape(u * 4))
+                    .monIconBox(u * icon, u, mon.shiny, OptionColors.listFill),
+                contentAlignment = Alignment.Center,
+            ) {
                 MonIcon(mon, size = u * (icon - 4), fit = true)
             }
         }
@@ -527,7 +533,10 @@ internal fun BattlerCard(
             Row(Modifier.heightIn(min = nameLine), verticalAlignment = Alignment.CenterVertically) {
                 // The name takes what the state pill leaves.
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    GbaText(mon.name, OptionColors.label, OptionColors.labelShadow, if (compact) small else m, modifier = Modifier.weight(1f, fill = false))
+                    GbaText(
+                        mon.name, OptionColors.label, OptionColors.labelShadow, if (compact) small else m,
+                        modifier = Modifier.weight(1f, fill = false).dexNameLink(if (mon.isEgg) 0 else mon.species, mon.name),
+                    )
                     GenderMark(mon.genderSymbol, if (compact) small else m, Modifier.padding(start = u * 2))
                     if (mon.shiny) ShinySparkle(if (compact) small else m, Modifier.padding(start = u * 3))
                     if (caught) PixelArt(PixelIcons.pokeBall, caughtBall, Modifier.padding(start = u * 3).size(u * 9))

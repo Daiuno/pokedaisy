@@ -434,7 +434,11 @@ private fun EntryRow(e: GuideEntry, level: Int, owned: Boolean, m: GbaTextMetric
                 SpeciesIcon(e.iconAsset, size = u * 24)
                 Spacer(Modifier.width(u * 4))
             } else if (e.icon != 0 && (e.steps == 0 || showAnswer)) {
-                SpeciesPicture(e.icon, spriteAsset("pokemon", e.icon), size = u * 24, fit = true)
+                // A tap on the picture opens its DEX entry ([LocalDexLink]); the rest of the row stays the row's.
+                SpeciesPicture(
+                    e.icon, spriteAsset("pokemon", e.icon), size = u * 24, fit = true,
+                    modifier = Modifier.dexLink(e.icon, speciesName(e.icon), PixelRoundedShape(u * 4)),
+                )
                 Spacer(Modifier.width(u * 4))
             }
             if (pin != null) {
