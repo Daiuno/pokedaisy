@@ -2427,6 +2427,8 @@ RETRO_API void retro_set_input_state(retro_input_state_t i) {
  * shown (Discord, 1.7.1-beta.3: on PortMaster every FF MUSIC choice played the sound sped up). */
 static retro_audio_sample_batch_t realAudio;
 static bool audioQuiet;
+/* Fast-forward as the frontend runs it: the companion's FF row and chip show it (held or toggled). */
+static bool ffShown;
 static size_t quiet_audio(const int16_t *d, size_t frames) {
   if (!realAudio)
     return frames;
@@ -3095,7 +3097,7 @@ static void draw_web_companion(const struct pd_web_companion *web) {
   if (host.hasStates && statesOpen && (!stateTabWas || frames % 30 == 0))
     state_refresh();
   stateTabWas = statesOpen;
-  host.ffOn = false;
+  host.ffOn = ffShown;
   host.hasState = false;
   host.flightReady = freeFlight && fly_flyer(&snap) >= 0;
   host.flying = freeFlight && pk_flight_state() != PK_FLIGHT_IDLE;
@@ -3704,6 +3706,14 @@ RETRO_API void retro_run(void) {
       else if (polishedActions)
         notice("Potion unavailable");
       break;
+    case PD_ACTION_TOGGLE_FF:
+      // SETTINGS' FF row and the tab bar's FF chip: the quick menu's toggle (Discord, 1.7.1-beta.2 on Switch: the row
+      // stayed OFF and did nothing; only holding the FF button worked).
+      if (quick_ff_set(!quickFf))
+        ffShown = quickFf;
+      else
+        notice("Fast forward unavailable");
+      break;
     case PD_ACTION_FLIGHT:
       // MAP's TAKE OFF / LAND: run between two frames, the companion closed so the field is what's flown over.
       if (freeFlight) {
@@ -3793,6 +3803,7 @@ RETRO_API void retro_run(void) {
     rewinding = got && th.mode == RETRO_THROTTLE_REWINDING;
   }
   audioQuiet = ff && settings.ffMusicOff;
+  ffShown = ff;
   if (polishedActions && companion && pd_binput_busy(&polishedInput))
     companion = false; // The native battle / Bag / party resumes with the selected action.
   // The companion as a window keeps the game running under it, as the app's does (its keys stay the companion's).
@@ -4155,7 +4166,7 @@ RETRO_API void retro_run(void) {
       state_refresh();
     stateTabWas = statesOpen;
     ui.focusId = focusId;
-    host.ffOn = false;
+    host.ffOn = ffShown;
     host.hasState = false;
     host.flightReady = freeFlight && fly_flyer(&snap) >= 0; // MAP's TAKE OFF / LAND
     host.flying = freeFlight && pk_flight_state() != PK_FLIGHT_IDLE;
