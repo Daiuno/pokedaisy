@@ -37,6 +37,7 @@ import com.pokedaisy.app.companion.FieldHudLook
 import com.pokedaisy.app.companion.FieldHudPart
 import com.pokedaisy.app.companion.FieldHudSize
 import com.pokedaisy.app.companion.FieldHudStyle
+import com.pokedaisy.app.companion.TouchControlsStyle
 import com.pokedaisy.app.companion.data.DecompIconSource
 import com.pokedaisy.app.companion.data.GUIDE_TABLES_FIRERED_REV1
 import com.pokedaisy.app.companion.data.GameKind
@@ -146,7 +147,12 @@ class FieldHudScreenshotTest {
 
     @Test fun wingsBattleWhiteGlass() = wingsShot(FieldHudStyle(FieldHudLayout.WINGS, FieldHudLook.WHITE_GLASS), battleSnapshot)
 
-    private fun wingsShot(style: FieldHudStyle, snap: SnapshotView) = paparazzi.snapshot {
+    /** WINGS with a DS game's touch controls over the wings (X and Y on the right): the right wing short between their
+     * rows, the minimap as wide as the wing and shorter (a Discord report, 1.7.1-beta.4: shrunk both ways in Boundless
+     * Black 2, it showed one town's icon). */
+    @Test fun wingsFieldDsButtons() = wingsShot(FieldHudStyle(FieldHudLayout.WINGS), snapshot, dsButtons = true)
+
+    private fun wingsShot(style: FieldHudStyle, snap: SnapshotView, dsButtons: Boolean = false) = paparazzi.snapshot {
         val k = with(LocalDensity.current) { kotlin.math.round(20.dp.toPx() / 16f).toInt() }
         val box = WingsRoom.gameRect(1920, 1080, 1.5f, WingsRoom.minWingPx(k))!!
         val rect = Rect(box.left.toFloat(), box.top.toFloat(), box.right.toFloat(), box.bottom.toFloat())
@@ -154,7 +160,11 @@ class FieldHudScreenshotTest {
             val px = LocalDensity.current
             FakeGame(Modifier.offset(with(px) { box.left.toDp() }, with(px) { box.top.toDp() })
                 .size(with(px) { box.width.toDp() }, with(px) { box.height.toDp() }))
-            FieldHud(snap, shown = true, style, wild = wild, frame = rect, clockText = { "23:36" })
+            val dp = LocalDensity.current.density
+            val avoid = if (!dsButtons) emptyList() else TouchGeometry.place(TouchControlsStyle(), 1920f, 1080f, dp, false, ds = true)
+                .items.map { Rect(it.left, it.top, it.right, it.bottom) }
+            FieldHud(snap, shown = true, style, wild = wild, frame = rect, avoid = avoid, clockText = { "23:36" })
+            if (dsButtons) TouchControls(TouchControlsStyle(), false, TouchInput(), Modifier.fillMaxSize(), ds = true)
         }
     }
 
