@@ -3,9 +3,9 @@
   "kits": [
     {
       "id": "official.boundless-black2",
-      "version": 1,
-      "file": "official.boundless-black2-1.pdkit",
-      "name": "Boundless Black 2 add-ons",
+      "version": 2,
+      "file": "official.boundless-black2-2.pdkit",
+      "name": "Boundless Black 2 builds",
       "author": "PokeDaisy",
       "title": "Boundless Black 2",
       "platform": "nds",
@@ -31,6 +31,16 @@
           ],
           "crc32": [
             "de403fea"
+          ]
+        },
+        {
+          "name": "v1010",
+          "version": "v1.0.10",
+          "sha1": [
+            "816de7f31deb7a487a78c0584fdab5cf836a00af"
+          ],
+          "crc32": [
+            "244b8704"
           ]
         }
       ],

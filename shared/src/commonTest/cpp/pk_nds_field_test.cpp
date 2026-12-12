@@ -486,7 +486,8 @@ void testKeptItcmPutBackAfterAJob() {
 }
 
 // Boundless Black 2's header (pk_nds_boundless_black2): Black 2's table for each of its builds' ARM9 sizes (v1.0 / v1.0.8's
-// 0x900A4, the Definitive Edition's 0x93D90, the Overworld Encounters add-on's 0x91564), none for another size, offset, code or title.
+// 0x900A4, the Definitive Edition's 0x93D90, the Overworld Encounters add-on's 0x91564, v1.0.10's 0x910A4), none for another size,
+// offset, code or title.
 void testBoundlessBuildsByArm9Size() {
     uint8_t head[0x30];
     auto make = [&](const char* code, uint32_t off, uint32_t size) {
@@ -498,7 +499,7 @@ void testBoundlessBuildsByArm9Size() {
     };
     const PkNdsFieldGame* black2 = pk_nds_field_game("IREO", 0);
     CHECK(black2 != nullptr, "expected Black 2's field game");
-    static const uint32_t sizes[] = {0x900A4u, 0x93D90u, 0x91564u};
+    static const uint32_t sizes[] = {0x900A4u, 0x93D90u, 0x91564u, 0x910A4u};
     for (uint32_t size : sizes) {
         CHECK(pk_nds_boundless_black2(make("IMWE", 0x1D0DA000u, size), sizeof(head)) == 1, "expected Boundless with ARM9 size 0x%X", size);
         CHECK(pk_nds_field_game_rom(head, sizeof(head)) == black2, "expected Black 2's table with ARM9 size 0x%X", size);
@@ -562,6 +563,8 @@ void testBoundlessKitBuildsArm9Size() {
     put(0x20, 0x1D0DA000u);
     put(0x2C, 0x902A4u);
     CHECK(pk_nds_boundless_black2(head, sizeof head), "v1.0.9's ARM9 size is a build's");
+    put(0x2C, 0x910A4u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "v1.0.10's ARM9 size is a build's");
     put(0x2C, 0x90400u);
     CHECK(!pk_nds_boundless_black2(head, sizeof head), "an ARM9 size no build has gets no table");
     pk_nds_field_set_kit_arm9(0x90400u);

@@ -4757,6 +4757,30 @@ same results: v1.0's save with CONTINUE, the rival's battle, PC anywhere and FLY
 into the player on Route 1 (a trainer's battle: its RUN says there's no running), and WILD ENCOUNTERS OFF keeping the walking
 Pokemon out of the grass.
 
+**Boundless Black 2 v1.0.10** (SHA-1 `816de7f31deb7a487a78c0584fdab5cf836a00af`, 2026-12-12; `BoundlessBlack2.V1_0_10`): the hack's
+own xdelta over the clean cart (its site lists the patched SHA-256 `0461a6c1...`, which ours matched). The same header but the
+stored ARM9 0x910A4 bytes (CRC32 `11BBA091`; the native `pk_nds_boundless_black2` takes the size), 0xC4DDC unpacked, the added code
+0x237BC bytes from 0x021FD080 (v1.0.9's 0x22394). A real rebuild, not an edit: unlike v1.0.9 over v1.0.8 nothing past retail's
+part sits where it was, and 38 overlays changed: words and calls pointing into the added code, plus four calls that go there
+now (overlay 12 at 0x0216823A and an ARM branch at 0x0215E660, overlay 36 at 0x021A0AA6, overlay 259 at 0x0219F2D4) and one byte
+of overlay 259's data; none at the functions PC and FLY call (Black 2's `pk_nds_call` table checks their first words anyway).
+How each value was found, the two unpacked ARM9s side by side (`scripts/port_nds.py`'s `Cart` unpacks both):
+- the tables, each alone and byte for byte: the chart 0xADD26 -> 0xAE396, the item icon list 0xB07C4 -> 0xB0E34 and the
+  machines 0xB0B52 -> 0xB11C2 (all 0x670 later), the species words 0xA3E46 -> 0xA3ED2 (0x8C); the one function that loads the
+  item icon list's address is v1.0.9's byte for byte, its `movs r4, #0x20; adds r4, #0xFF` (287) included;
+- the buffers: of every shift from -0x10000 to 0x10000 over the ARM9 and every overlay, only +0x5AC from v1.0.9's has words
+  pointing at all four of the dex header, dex data and two flag banks (31, as v1.0.9's), so ramShift 0x620 and a config of its
+  own (`GEN5_BLACK2_BOUNDLESS_V1_0_10`); in the running game "B2DEXEXT" is at 0x02208E24;
+- the ITCM: still the ARM9's last 0x7E00 bytes, now at 0xBCFDC; 230 of the 272 ARM9 words pointing into the ITCM land on a
+  `push` there (v1.0.9's 230 at its own; no other offset over 40). Its keep window differs from v1.0.9's in 75 bytes and equals
+  the running game's ITCM after CONTINUE, after PC anywhere's job and after FLY's;
+- retail's part: Black 2's SaveControl keeps its four references, and the field read, PC and FLY ran as on v1.0.9.
+v1.0.10 has the Overworld Encounters add-on's walking wild Pokemon of its own (one ran into the player on Route 1, set up as a
+trainer's battle with BAG greyed). Played headless on v1.0's save (`boundless_black2_v1010`, `_battle`, `_wild`): CONTINUE to the
+lookout, PC anywhere, FLY to Accumula Town, EXPAND's `widecheck` with the same counts as v1.0.9 on the same walk (both run by one
+script), the walking OMASTAR's battle where a FIGHT tap (128, 80) then a card tap (63, 56) used Tackle, and WILD ENCOUNTERS OFF
+keeping Route 1's grass empty for 40 steps (on, a wild BOLTUND came). Not tried: the rival's battle, an in-game save, Johto's FLY.
+
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and
 each version's own branch, surf, rock smash, rods and HG / SS's night fish), the bosses' teams, and HERE's item balls

@@ -37,6 +37,7 @@ object BoundlessBlack2 {
     const val V1_0_SHA1 = "1db491164c7d9475bfd19dfcf328a710489a1981"
     const val V1_0_8_SHA1 = "381dba947f2f8b9429ac31a816cd5e72313e2550"
     const val V1_0_9_SHA1 = "991eeed0106c972e325f1da3c90b2760769712ff"
+    const val V1_0_10_SHA1 = "816de7f31deb7a487a78c0584fdab5cf836a00af"
     /** The Definitive Edition's patched cart ([DEFINITIVE]), as its submitter's patcher made it. */
     const val DEFINITIVE_SHA1 = "ce5afaf57b246da29e7279cde92ec11bd1e94017"
     /** Its v1.0.9.3 (8 December 2026, the site's patch over a clean v1.0.9, CRC32 477667dd): the same ARM9 as
@@ -47,7 +48,7 @@ object BoundlessBlack2 {
     const val OVERWORLD_SHA1 = "bae2a16b27cb1c2ca1451403aed379163ecb6e35"
 
     /** The header's ARM9 offset and size (0x20, 0x2C): the ARM9 was stored again at the cart's end, with its added code.
-     * [SIG_ARM9_SIZE] is v1.0's and v1.0.8's; v1.0.9's is 0x200 longer ([Build.arm9Size]). */
+     * [SIG_ARM9_SIZE] is v1.0's and v1.0.8's; v1.0.9's is 0x200 longer, v1.0.10's 0x1000 ([Build.arm9Size]). */
     const val SIG_OFFSET = 0x20L
     const val SIG_ARM9_OFFSET = 0x1D0DA000L
     const val SIG_ARM9_SIZE = 0x900A4L
@@ -149,7 +150,25 @@ object BoundlessBlack2 {
         arm9Size = 0x91564L)
     val V1_0_9 = Build("v1.0.9", V1_0_9_SHA1, 0xE9603220L, chart = 0xADD26, newSpecies = 0xA3E46, itemIconGaps = 0xB07C4,
         itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74, arm9Size = 0x902A4L)
-    val BUILDS = listOf(V1_0, V1_0_8, DEFINITIVE, OVERWORLD, V1_0_9)
+    /**
+     * v1.0.10 (the hack's own xdelta over the clean cart; its site lists the patched SHA-256 0461a6c1...): the added code
+     * rebuilt again under the same header, its stored ARM9 0x910A4 bytes ([arm9Size], CRC32 11BBA091), 0xC4DDC unpacked
+     * (v1.0.9's 0xC39B4: the added code 0x237BC bytes from 0x021FD080, 0x1428 more). Mapped against v1.0.9's unpacked
+     * ARM9: the chart, the item icon list and the machines each alone and byte for byte 0x670 later, the 376 species
+     * words 0x8C later; the function walking the item icon list is v1.0.9's byte for byte (`movs r4, #0x20; adds r4,
+     * #0xFF`: 287). The buffers moved 0x5AC past v1.0.9's ([ramShift] 0x620): of every shift from -0x10000 to 0x10000
+     * only that one has code words pointing at all four of the dex header, dex data and both flag banks (31, as v1.0.9's
+     * have). Its ITCM image sits 0x1428 later ([itcmInArm9] 0xBCFDC, still the ARM9's last 0x7E00 bytes): 230 of the 272
+     * ARM9 words pointing into the ITCM land on a `push` there, as on v1.0.9 at its own (no other offset gets over 40).
+     * Black 2's SaveControl keeps its four references. Played headless on v1.0's save (the boundless_black2_v1010*
+     * fixtures): CONTINUE, "B2DEXEXT" at 0x02208E24, the running ITCM's [ITCM_KEEP_LEN] window equal to the cart's
+     * after CONTINUE, PC anywhere's job and FLY's (to Accumula Town); EXPAND's `widecheck` counts as v1.0.9's on the same
+     * walk; a walking OMASTAR's battle on Route 1 (v1.0.10 has the walking wild Pokemon of its own) where FIGHT and a move
+     * tap at Black 2's places used the move; WILD ENCOUNTERS OFF kept Route 1's grass empty for 40 steps, on a BOLTUND came.
+     */
+    val V1_0_10 = Build("v1.0.10", V1_0_10_SHA1, 0x11BBA091L, chart = 0xAE396, newSpecies = 0xA3ED2, itemIconGaps = 0xB0E34,
+        itemIconGapCount = 287, newMachines = 0xB11C2, itcmInArm9 = 0xBCFDC, ramShift = 0x620, arm9Size = 0x910A4L)
+    val BUILDS = listOf(V1_0, V1_0_8, DEFINITIVE, OVERWORLD, V1_0_9, V1_0_10)
 
     /** Builds the player's game kits describe (a kit's `[boundless]` table, GameKit.kt), looked at before [BUILDS]: a
      * kit naming the cart wins over the app's own row, like any kit for a game the app supports. Set by the activity when a
@@ -180,7 +199,7 @@ object BoundlessBlack2 {
     /** The NOT SUPPORTED page's line for a build [isAnyBuild] but not [buildOf]. */
     val UNSUPPORTED_BUILD: String get() =
         "this Boundless Black 2 build isn't supported: ${BUILDS.filter { it !== DEFINITIVE && it !== OVERWORLD }.joinToString(", ") { it.version }}, " +
-            "the Definitive Edition and the Overworld Encounters add-on are (PATCH A ROM makes ${V1_0_9.version} from a clean Black 2)"
+            "the Definitive Edition and the Overworld Encounters add-on are (PATCH A ROM makes ${V1_0_10.version} from a clean Black 2)"
 
     /** Whether [read] (cart offset, length) is one of its builds ([buildOf]). */
     fun matches(read: (Long, Int) -> ByteArray?): Boolean = buildOf(read) != null

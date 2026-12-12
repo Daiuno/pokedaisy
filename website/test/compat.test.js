@@ -171,12 +171,14 @@ test('DS: Boundless Black 2 by its code word and its ARM9\'s CRC-32', () => {
   const other = code.slice();
   other[10] ^= 1;
   assert.equal(dsHackOf(small, readHeader(cart(other)), cart(other)), undefined);
-  // Builds under one header (v1.0, v1.0.8, the Definitive Edition, Overworld Encounters, v1.0.9): each its own entry, told
+  // Builds under one header (v1.0, v1.0.8, the Definitive Edition, Overworld Encounters, v1.0.9, v1.0.10): each its own entry, told
   // apart by the CRC alone.
   const builds = data.dsHacks.filter((h) => h.code === 'IMWE');
   assert.deepEqual(builds.map((h) => h.version),
-    ['v1.0', 'v1.0.8', 'Definitive Edition v1.0.9', 'Overworld Encounters v1.0.9', 'v1.0.9']);
-  assert.equal(new Set(builds.map((h) => h.crc.value)).size, 5);
+    ['v1.0', 'v1.0.8', 'Definitive Edition v1.0.9', 'Overworld Encounters v1.0.9', 'v1.0.9', 'v1.0.10']);
+  assert.equal(new Set(builds.map((h) => h.crc.value)).size, 6);
+  // v1.0.10's CRC covers its whole 0x910A4-byte ARM9.
+  assert.equal(builds[5].crc.size, 0x910a4);
   // Overworld Encounters' CRC covers its whole 0x91564-byte ARM9.
   assert.equal(builds[3].crc.offset, boundless.word);
   assert.equal(builds[3].crc.size, 0x91564);
