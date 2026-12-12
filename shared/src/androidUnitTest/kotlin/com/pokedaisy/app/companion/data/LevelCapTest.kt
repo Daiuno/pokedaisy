@@ -106,8 +106,13 @@ class LevelCapTest {
             val boss = guide.bosses.firstOrNull { !it.isDone(progress) }
             val cap = LevelCap.next(snap)
             if (boss == null) { assertNull(fixture, cap); continue }
-            val top = boss.trainers(progress).maxOf { GuideRomSource.party(t, it)!!.maxOf { m -> m.level } }
-            assertEquals(fixture, LevelCap.Cap(top, boss.title), cap)
+            fun top(b: Boss) = b.trainers(progress).maxOf { GuideRomSource.party(t, it)!!.maxOf { m -> m.level } }
+            // The League is one run (theLeagueIsCappedAsOneRun): from its first boss the cap is the highest one ahead there.
+            val run = if (boss.where.startsWith("POKéMON LEAGUE")) {
+                guide.bosses.dropWhile { it.isDone(progress) }.takeWhile { it.where == boss.where && !it.isDone(progress) }
+            } else listOf(boss)
+            val highest = run.maxBy { top(it) }
+            assertEquals(fixture, LevelCap.Cap(top(highest), highest.title), cap)
             println("$fixture: cap ${cap!!.level} (${cap.boss})")
         }
     }
