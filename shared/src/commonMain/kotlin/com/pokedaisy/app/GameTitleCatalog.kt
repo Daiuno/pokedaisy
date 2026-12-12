@@ -46,7 +46,7 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_SHA1 + com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_8_SHA1 +
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_9_SHA1 + com.pokedaisy.app.companion.data.BoundlessBlack2.DEFINITIVE_SHA1 +
         com.pokedaisy.app.companion.data.BoundlessBlack2.DEFINITIVE_V1_0_9_3_SHA1 +
-        com.pokedaisy.app.companion.data.BoundlessBlack2.OVERWORLD_SHA1 +
+        com.pokedaisy.app.companion.data.BoundlessBlack2.OVERWORLD_SHA1 + com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_10_SHA1 +
         com.pokedaisy.app.companion.data.NDS_PORTS.map { it.sha1 }
 
     private val RETAIL: Map<String, String> = mapOf(
@@ -94,13 +94,14 @@ object GameTitleCatalog {
         // Blaze Black / Volt White v3.1 (Clean and Full), Black / White edited in place (BlazeBlack).
         com.pokedaisy.app.companion.data.BlazeBlack.BLAZE_BLACK_SHA1S.associateWith { "Pokémon Blaze Black" } +
         com.pokedaisy.app.companion.data.BlazeBlack.VOLT_WHITE_SHA1S.associateWith { "Pokémon Volt White" } + mapOf(
-        // Boundless Black 2 v1.0 / v1.0.8: Black 2 edited in place under its own game code (BoundlessBlack2).
+        // Boundless Black 2 v1.0 .. v1.0.10: Black 2 edited in place under its own game code (BoundlessBlack2).
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_SHA1 to "Pokémon Boundless Black 2",
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_8_SHA1 to "Pokémon Boundless Black 2",
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_9_SHA1 to "Pokémon Boundless Black 2",
         com.pokedaisy.app.companion.data.BoundlessBlack2.DEFINITIVE_SHA1 to "Pokémon Boundless Black 2",
         com.pokedaisy.app.companion.data.BoundlessBlack2.DEFINITIVE_V1_0_9_3_SHA1 to "Pokémon Boundless Black 2",
         com.pokedaisy.app.companion.data.BoundlessBlack2.OVERWORLD_SHA1 to "Pokémon Boundless Black 2",
+        com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_10_SHA1 to "Pokémon Boundless Black 2",
         // Black and White (USA, Europe): the No-Intro dumps (no decomp builds them).
         "26ad0b9967aa279c4a266ee69f52b9b2332399a5" to "Pokémon Black",
         "bc696a0dfb448c7b3a8a206f0f8214411a039208" to "Pokémon White",
