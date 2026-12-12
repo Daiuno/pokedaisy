@@ -84,7 +84,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Following Platinum (DS) | 1.1.3 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
-| Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10 | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
+| Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, Definitive, Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | X / Y (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Sun / Moon (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
@@ -1552,10 +1552,22 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     rival's battle read at the command menu; PC anywhere opened the game's PC and the ITCM window held v1.0.9's own bytes
     after it; FLY flew to Accumula Town; WILD ENCOUNTERS OFF walked 120 grass steps on Route 1 without a battle (back on,
     one within 30). Not tried on v1.0.9: the battle buttons' taps, an in-game save, Johto's FLY.
+    Definitive Edition (`BoundlessBlack2.DEFINITIVE`, the English community add-on on v1.0.9): the same header with a
+    bigger ARM9 (told apart by the CRC32 of its packed part), v1.0.8's tables and buffers, its ITCM image 0x200 later.
+    Mapped from its patch, then played headless on its v1.0.9.3 (the same ARM9; 2026-12-09, docs/DEVELOPMENT.md): v1.0's
+    save on the lookout, the rival's battle (the battle buttons' taps land on its restyled panel), PC anywhere, FLY to
+    Accumula Town, and WILD ENCOUNTERS OFF also keeping the add-on's own Pokemon out of Route 1's grass. Its wild battles
+    start when one of those runs into the player, set up by the game as a trainer's (no running): catching is in the field.
+    Overworld Encounters (`BoundlessBlack2.OVERWORLD`, 2026-12-10, a community add-on on v1.0.9 by the Definitive Edition's
+    maker: Pokemon walking the grass and nothing else): v1.0.9's code but a few calls (its ARM9 0x91564 bytes, told apart by
+    its CRC32), every table, buffer and the ITCM image at v1.0.9's offsets, the keep window v1.0.9's bytes. Played headless on
+    v1.0's save (`boundless_black2_overworld*`): the lookout, the rival's battle at the command menu, PC anywhere and FLY to
+    Accumula Town with the ITCM window kept, an overworld Pokemon's battle on Route 1 (a trainer's battle, as the Definitive
+    Edition's: "no running"), and WILD ENCOUNTERS OFF keeping them out of the grass. Not tried: the battle buttons' taps.
     v1.0.10 (`BoundlessBlack2.V1_0_10`, 2026-12-12): the same header, its added code rebuilt again (its ARM9 0x910A4 bytes, told
     apart by its CRC32): every table at its own offset (the chart, the item icon list and the machines 0x670 past v1.0.9's,
-    the species words 0x8C), its buffers 0x5AC past v1.0.9's, its ITCM image 0x1428 later (docs/DEVELOPMENT.md). It has walking wild
-    Pokemon of its own. Played headless on v1.0's save (`boundless_black2_v1010*`):
+    the species words 0x8C), its buffers 0x5AC past v1.0.9's, its ITCM image 0x1428 later (docs/DEVELOPMENT.md). It has the
+    walking wild Pokemon of the Overworld Encounters add-on in it. Played headless on v1.0's save (`boundless_black2_v1010*`):
     the lookout, the hack's Pokedex block at its new place, PC anywhere and FLY to Accumula Town with the ITCM window kept,
     EXPAND's `widecheck` counts as v1.0.9's on the same walk, a walking Pokemon's battle on Route 1 (a trainer's battle, BAG
     greyed) where the battle buttons' FIGHT and move taps used the move, and WILD ENCOUNTERS OFF keeping Route 1's grass

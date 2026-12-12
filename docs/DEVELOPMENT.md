@@ -4664,6 +4664,53 @@ on it (`boundless_black2_v109*`): the field read, EXPAND's `widecheck`, the riva
 to Accumula Town, WILD ENCOUNTERS OFF for 120 grass steps and a wild battle after. Headless, Bianca's last box before the rival's
 battle only moved on after a B press and a tap (v1.0.8 the same). Not tried: the battle buttons' taps, an in-game save.
 
+**Boundless Black 2 Definitive Edition** (SHA-1 `ce5afaf57b246da29e7279cde92ec11bd1e94017`; `BoundlessBlack2.DEFINITIVE`): Background_Border_33's English community add-on
+(moves from Radical Red 4.1's data, an EV / IV editor, a portable PC, Pokémon Center services, battle previews), a BPS on the
+clean English v1.0.9 cart (CRC32 `362B6CC1` in, `AC6506FC` out, patched SHA-256 `85482b740d46ff165ede3f190a9939822c4dceb8a60f700f98d3dd8ff1414341`; its web patcher checks both
+CRCs). Mapped from the BPS alone (no cart here): its header and all of its ARM9 but the first 0x4000 bytes are literal in
+the patch, so the packed part was unpacked and read as v1.0.8's was. The same header but the ARM9's size, 0x93D90 (the
+native `pk_nds_boundless_black2` takes both sizes); the build is told by the CRC32 of its ARM9 from 0x4000 on
+(`Build.crcFrom`; `4D66F901`), since the unpacked head is v1.0.9's bytes the patch copies. How each value was found:
+- the tables alone in the unpacked ARM9 (0xC7BD4 bytes), each at v1.0.8's offset: the Gen 6 chart at 0xADD26, the 376
+  species words (low 14 bits 650 .. 1025 once each, 656 for species 710) at 0xA3E46, the 287 sorted item ids at 0xB07C4,
+  the 25 machine records (1024 -> 581 .. 1178 -> 431) at 0xB0B52;
+- the buffers: of every shift from -0x8000 to 0x8000, only 0x74 has words pointing at all four of v1.0's dex header, dex
+  data and two flag banks (31 words; no other shift more than two), so `gen5BoundlessConfig` gives it v1.0.8's config
+  (it now picks by `ramShift`);
+- the ITCM: the autoload list (16-byte entries) loads the added code (0x22394 bytes at 0x021FD080) and then the ITCM's
+  second part (0x01FF93A0, 0x6A00 bytes), so the ITCM image sits at 0xBBBB4, 0x200 past v1.0.8's; 232 of the ARM9's 263
+  words pointing into the ITCM land on a `push` there (no other offset from 0xBB800 to 0xBBD00 gets more than 33), and the keep window's first
+  four and last two words are exactly v1.0.8's in `BoundlessBlack2Test`;
+- retail's part: SaveControl and GameSystem still in the code's pools; the patch changes overlays 12, 36, 165, 167, 168 and
+  287 (all six packed, read whole from the patch), and the field functions PC / FLY call are at Black 2's addresses with a
+  `push` each (overlay 12 at 0x021503C0: StartMenuEvent, ScriptEvent, ScriptEventCheck, FldSkill_*; overlay 36 at
+  0x0217F600: FieldEventCheck);
+- its move archive (`/a/0/2/1`) keeps 920 records, some of them changed: the companion reads them from the cart as ever.
+Its site has updated the patch since (four earlier builds, CRC32 `67DC8C0C`, `AC6506FC`, `AD3C1924`, `AF686E89`; v1.0.9.3 of
+8 December 2026 makes `477667DD`, SHA-1 `986b5dc3...`, `BoundlessBlack2.DEFINITIVE_V1_0_9_3_SHA1`, which names it in the library
+beside `DEFINITIVE_SHA1`). v1.0.9.3's ARM9 is the mapped one byte for byte (0x93D90 bytes, `4D66F901` from 0x4000), so `buildOf`
+takes it as `DEFINITIVE`. Played headless on it (2026-12-09, the `nds/` ROM folder's `Pokemon Boundless Black 2 (v1.0.9)
+(Definitive Edition).nds`; the fixtures `boundless_black2_definitive`, `_battle`, `_wild`): v1.0's save loads with CONTINUE;
+the party, place and the hack's Pokédex read as on v1.0.9; the rival's battle at the command menu, where the battle buttons'
+taps (FIGHT, a move, POKéMON, RUN) land on the add-on's restyled panel, Black 2's places; PC anywhere and FLY (to Accumula Town)
+with the cart's ITCM window kept, unchanged after both. The add-on's wild Pokémon walk the grass and are caught there with a
+thrown Ball; one that runs into the player starts a battle the game sets up as a trainer's with no trainer (competitor 1,
++8 / +C 0) and no running, so the companion reads it as a trainer battle. WILD ENCOUNTERS OFF (the zone's rates zeroed) stops
+them appearing: 80 steps in Route 1's grass with none, three or four with it on.
+**Boundless Black 2 Overworld Encounters** (SHA-1 `bae2a16b27cb1c2ca1451403aed379163ecb6e35`; `BoundlessBlack2.OVERWORLD`,
+2026-12-10): the Definitive Edition's maker's smaller add-on, only the walking wild Pokemon, a BPS on the clean v1.0.9 (CRC32
+`362B6CC1` in, `DE403FEA` out). Its header is v1.0.9's but the ARM9's size, 0x91564 (the native check takes it; the build is told
+by the CRC32 of the whole ARM9, `15CCAF85`). Unpacked (0xC4DC8 bytes against v1.0.9's 0xC39B4) the two ARM9s are equal byte for
+byte but for four runs: the module params (0xFB0), one 4-byte call in the added code (0xAB2B6, RAM 0x0220EB16), the ITCM image's
+last 0x60 bytes (ITCM 0x01FFFDA0 .. 0x01FFFE00, above the keep window) and 0x1414 bytes after it. So every table, the buffers
+(ramShift 0x74) and the ITCM image (0xBBBB4) are v1.0.9's, and the 8 KB keep window is v1.0.9's bytes, equal to the running game's
+ITCM. The only overlay it changed is the field's, 36: three 4-byte calls (0x0218022C, 0x021815E6, 0x021A18CA), none at a
+function PC or FLY call or check. Played headless (the `nds/` ROM folder's `Pokemon Boundless Black 2 (v1.0.9) (Overworld
+Encounters).nds`; the fixtures `boundless_black2_overworld`, `_battle`, `_wild`) the same way as the Definitive Edition, with the
+same results: v1.0's save with CONTINUE, the rival's battle, PC anywhere and FLY with the window kept, an OMASTAR Lv 76 that ran
+into the player on Route 1 (a trainer's battle: its RUN says there's no running), and WILD ENCOUNTERS OFF keeping the walking
+Pokemon out of the grass.
+
 **Boundless Black 2 v1.0.10** (SHA-1 `816de7f31deb7a487a78c0584fdab5cf836a00af`, 2026-12-12; `BoundlessBlack2.V1_0_10`): the hack's
 own xdelta over the clean cart (its site lists the patched SHA-256 `0461a6c1...`, which ours matched). The same header but the
 stored ARM9 0x910A4 bytes (CRC32 `11BBA091`; the native `pk_nds_boundless_black2` takes the size), 0xC4DDC unpacked, the added code
@@ -4682,7 +4729,7 @@ How each value was found, the two unpacked ARM9s side by side (`scripts/port_nds
   `push` there (v1.0.9's 230 at its own; no other offset over 40). Its keep window differs from v1.0.9's in 75 bytes and equals
   the running game's ITCM after CONTINUE, after PC anywhere's job and after FLY's;
 - retail's part: Black 2's SaveControl keeps its four references, and the field read, PC and FLY ran as on v1.0.9.
-v1.0.10 has walking wild Pokemon of its own (one ran into the player on Route 1, set up as a
+v1.0.10 has the Overworld Encounters add-on's walking wild Pokemon of its own (one ran into the player on Route 1, set up as a
 trainer's battle with BAG greyed). Played headless on v1.0's save (`boundless_black2_v1010`, `_battle`, `_wild`): CONTINUE to the
 lookout, PC anywhere, FLY to Accumula Town, EXPAND's `widecheck` with the same counts as v1.0.9 on the same walk (both run by one
 script), the walking OMASTAR's battle where a FIGHT tap (128, 80) then a card tap (63, 56) used Tackle, and WILD ENCOUNTERS OFF

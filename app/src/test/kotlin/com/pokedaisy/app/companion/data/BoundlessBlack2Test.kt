@@ -12,8 +12,8 @@ import java.io.File
 import okio.Path.Companion.toOkioPath
 
 /**
- * Boundless Black 2 v1.0, v1.0.8 and v1.0.9 ([BoundlessBlack2]): Black 2's reader on its RAM (a new game played headless:
- * the boundless_black2* fixtures' READMEs; v1.0.8's and v1.0.9's, boundless_black2_v108* / _v109*, that game's save loaded
+ * Boundless Black 2 v1.0, v1.0.8, v1.0.9, v1.0.10 and the add-ons ([BoundlessBlack2]): Black 2's reader on its RAM (a new game played headless:
+ * the boundless_black2* fixtures' READMEs; v1.0.8's, v1.0.9's and v1.0.10's, boundless_black2_v108* / _v109* / _v1010*, that game's save loaded
  * in each) and its tables
  * read from the cart (skips without the ROM: `-DromDir=`'s ../nds/).
  */
@@ -22,6 +22,8 @@ class BoundlessBlack2Test {
     private val rom = File(nds, "Pokemon Boundless Black 2 (v1.0).nds")
     private val rom108 = File(nds, "Pokemon Boundless Black 2 (v1.0.8).nds")
     private val rom109 = File(nds, "Pokemon Boundless Black 2 (v1.0.9).nds")
+    private val romDefinitive = File(nds, "Pokemon Boundless Black 2 (v1.0.9) (Definitive Edition).nds")
+    private val romOverworld = File(nds, "Pokemon Boundless Black 2 (v1.0.9) (Overworld Encounters).nds")
     private val rom1010 = File(nds, "Pokemon Boundless Black 2 (v1.0.10).nds")
 
     private fun read(fixture: String, build: BoundlessBlack2.Build = BoundlessBlack2.V1_0, reader: MemoryReader? = null): Telemetry {
@@ -203,8 +205,8 @@ class BoundlessBlack2Test {
             assertFalse(BoundlessBlack2.matches(read))
             // ... but still Boundless Black 2, so NOT SUPPORTED names it and the builds that are.
             assertTrue(BoundlessBlack2.isAnyBuild(read))
-            assertEquals("this Boundless Black 2 build isn't supported: v1.0, v1.0.8, v1.0.9 and v1.0.10 are " +
-                "(PATCH A ROM makes v1.0.10 from a clean Black 2)", BoundlessBlack2.UNSUPPORTED_BUILD)
+            assertEquals("this Boundless Black 2 build isn't supported: v1.0, v1.0.8, v1.0.9, v1.0.10, the Definitive Edition and the " +
+                "Overworld Encounters add-on are (PATCH A ROM makes v1.0.10 from a clean Black 2)", BoundlessBlack2.UNSUPPORTED_BUILD)
         }
         assertTrue(BoundlessBlack2.isAnyBuild { off, len -> java.io.RandomAccessFile(rom, "r").use { f -> ByteArray(len).also { f.seek(off); f.readFully(it) } } })
         for (other in listOf("Pokemon - Black Version 2 (USA, Europe) (NDSi Enhanced) [b].nds", "Pokemon Blaze Black 2 Redux (v1.4.1).nds")) {
@@ -566,11 +568,212 @@ class BoundlessBlack2Test {
     }
 
     @Test
+    fun `the Definitive Edition - v1_0_8's tables and buffers, its own ARM9 size and ITCM place`() {
+        val b = BoundlessBlack2.DEFINITIVE
+        val v108 = BoundlessBlack2.V1_0_8
+        assertTrue(b in BoundlessBlack2.BUILDS)
+        assertEquals(0x93D90L to 0x4000, b.arm9Size to b.crcFrom)
+        assertEquals(BoundlessBlack2.SIG_ARM9_SIZE to 0, v108.arm9Size to v108.crcFrom)
+        assertEquals(
+            listOf(v108.chart, v108.newSpecies, v108.itemIconGaps, v108.itemIconGapCount, v108.newMachines),
+            listOf(b.chart, b.newSpecies, b.itemIconGaps, b.itemIconGapCount, b.newMachines),
+        )
+        assertEquals(v108.itcmInArm9 + 0x200, b.itcmInArm9)
+        // Its buffers are v1.0.8's, so it reads with v1.0.8's config.
+        assertEquals(v108.ramShift, b.ramShift)
+        assertEquals(v108.flagBanks.map { it.addr }, b.flagBanks.map { it.addr })
+        assertEquals(v108.dexHeader to v108.dexData, b.dexHeader to b.dexData)
+        assertEquals(GEN5_BLACK2_BOUNDLESS_V1_0_8, gen5BoundlessConfig(b))
+        assertEquals(GEN5_BLACK2_BOUNDLESS_V1_0_8, gen5BoundlessConfig(v108))
+        assertEquals(GEN5_BLACK2_BOUNDLESS, gen5BoundlessConfig(BoundlessBlack2.V1_0))
+        assertEquals(GEN5_BLACK2_BOUNDLESS, gen5BoundlessConfig(null))
+        // The header's ARM9 size picks the builds to try: its size with other code is none, and so is a size no build has.
+        fun cart(size: Long): (Long, Int) -> ByteArray? {
+            val head = ByteArray(0x30)
+            "POKEMON B2".encodeToByteArray().copyInto(head)
+            BoundlessBlack2.CODE.encodeToByteArray().copyInto(head, 0x0C)
+            for (i in 0 until 4) {
+                head[0x20 + i] = (BoundlessBlack2.SIG_ARM9_OFFSET ushr (8 * i)).toByte()
+                head[0x2C + i] = (size ushr (8 * i)).toByte()
+            }
+            return { off, len -> if (off == 0L) head.copyOf(len) else ByteArray(len) }
+        }
+        assertNull(BoundlessBlack2.buildOf(cart(b.arm9Size)))
+        assertNull(BoundlessBlack2.buildOf(cart(0x900A8L)))
+    }
+
+    @Test
+    fun `the Definitive Edition - v1_0's save loaded, on the lookout`() {
+        val t = read("boundless_black2_definitive", BoundlessBlack2.DEFINITIVE)
+        assertFalse(t.inBattle)
+        assertEquals(listOf(498), t.party.map { it.species })
+        val lead = t.party[0]
+        assertEquals(5 to (22 to 22), lead.level to (lead.hp to lead.maxHp))
+        assertEquals(427, t.mapNum)
+        assertEquals("Aspertia City", t.mapSecName)
+        assertEquals(setOf(498), t.pokedex!!.caught)
+        assertEquals("B2DEXEXT", FixtureMemoryReader.load("boundless_black2_definitive")
+            .readCoreMemory(BoundlessBlack2.DEFINITIVE.dexHeader, 8).decodeToString())
+    }
+
+    @Test
+    fun `the Definitive Edition - the rival's battle at the command menu`() {
+        val t = read("boundless_black2_definitive_battle", BoundlessBlack2.DEFINITIVE)
+        assertTrue(t.inBattle)
+        assertEquals(true, t.isTrainerBattle)
+        val me = t.battleMons[BATTLE_POS_PLAYER_LEFT]
+        val foe = t.battleMons[BATTLE_POS_OPPONENT_LEFT]
+        assertEquals(498 to 5, me.species to me.level)
+        assertEquals(22 to 22, me.hp to me.maxHp)
+        assertEquals(501 to 5, foe.species to foe.level)                    // Oshawott
+        assertEquals(foe.maxHp, foe.hp)
+        assertEquals(BATTLE_INPUT_ACTION_SELECT, t.battleInputState)
+    }
+
+    /** One of the add-on's own Pokemon walking Route 1's grass ran into the player, after PC and FLY (its README). The
+     * add-on catches in the field (a Ball thrown at a Pokemon there), and a Pokemon that runs into the player starts a
+     * battle the game sets up as a trainer's (BATTLE_SETUP_PARAM's competitor 1, no trainer: +8 / +C both 0; plain
+     * v1.0.9's grass battles are competitor 0), with no running: the app reads it as the game does. */
+    @Test
+    fun `the Definitive Edition - an overworld Pokemon's battle on Route 1 after PC and FLY`() {
+        val t = read("boundless_black2_definitive_wild", BoundlessBlack2.DEFINITIVE)
+        assertTrue(t.inBattle)
+        assertEquals(true, t.isTrainerBattle)
+        val foe = t.battleMons[BATTLE_POS_OPPONENT_LEFT]
+        assertEquals(139 to 76, foe.species to foe.level)                   // Omastar
+        assertEquals(foe.maxHp, foe.hp)
+        val me = t.battleMons[BATTLE_POS_PLAYER_LEFT]
+        assertEquals(498 to 5, me.species to me.level)
+        assertEquals(22 to 22, me.hp to me.maxHp)
+        assertEquals(BATTLE_INPUT_ACTION_SELECT, t.battleInputState)
+        assertEquals(317, t.mapNum)
+    }
+
+    @Test
+    fun `the Definitive Edition's cart - its build, v1_0_8's tables, its ITCM window`() {
+        assumeTrue("no Boundless Black 2 Definitive Edition ROM at $romDefinitive", romDefinitive.isFile)
+        val path = romDefinitive.toOkioPath()
+        assertEquals(BoundlessBlack2.DEFINITIVE, BoundlessBlack2.buildOf(path))
+        assertTrue(BoundlessBlack2.matches(path))
+        if (rom108.isFile) assertEquals(BoundlessBlack2.V1_0_8, BoundlessBlack2.buildOf(rom108.toOkioPath()))
+        val d = NdsArt.readBoundless(path)!!
+        assertEquals(BoundlessBlack2.DEFINITIVE, d.build)
+        val t = d.tables
+        // v1.0.8's chart (Fire defending), species and machines, at v1.0.8's offsets.
+        assertEquals(200, t.typeChart[11 * 100 + 10])
+        assertEquals(50, t.typeChart[12 * 100 + 10])
+        assertNull(t.typeChart[7 * 100 + 8])
+        assertEquals(656, d.national[710])
+        assertEquals(BoundlessBlack2.NEW_SPECIES_COUNT, d.national.size)
+        assertEquals(581, d.newMachines[1024])
+        assertEquals(431, d.newMachines[1178])
+        assertEquals(919, t.moveData.keys.max())                              // its move archive: 920 records, as v1.0.8's
+        // Its ITCM window 0x200 further into the ARM9 than v1.0.8's, holding v1.0.8's words.
+        fun word(at: Int) = (0..3).fold(0L) { v, i -> v or ((d.itcm[at + i].toLong() and 0xFF) shl (8 * i)) }
+        assertEquals(BoundlessBlack2.ITCM_KEEP_LEN, d.itcm.size)
+        assertEquals(listOf(0x200447B8L, 0x47B87E71L, 0x20410021L, 0x47984B0BL), (0 until 4).map { word(it * 4) })
+        assertEquals(listOf(0x47A02003L, 0x20120029L), listOf(word(0x1FF8), word(0x1FFC)))
+        assertTrue(DsWildRates.itcmKeep(path, BoundlessBlack2.CODE)!!().contentEquals(d.itcm))
+    }
+
+    @Test
+    fun `the Overworld Encounters add-on - v1_0_9's tables, buffers and ITCM place, its own ARM9`() {
+        val b = BoundlessBlack2.OVERWORLD
+        val v109 = BoundlessBlack2.V1_0_9
+        assertTrue(b in BoundlessBlack2.BUILDS)
+        assertEquals(0x91564L to 0, b.arm9Size to b.crcFrom)
+        assertEquals(
+            listOf(v109.chart, v109.newSpecies, v109.itemIconGaps, v109.itemIconGapCount, v109.newMachines, v109.itcmInArm9),
+            listOf(b.chart, b.newSpecies, b.itemIconGaps, b.itemIconGapCount, b.newMachines, b.itcmInArm9),
+        )
+        assertEquals(v109.ramShift, b.ramShift)
+        assertEquals(v109.dexHeader to v109.dexData, b.dexHeader to b.dexData)
+        assertEquals(GEN5_BLACK2_BOUNDLESS_V1_0_8, gen5BoundlessConfig(b))
+        // NOT SUPPORTED names it with the Definitive Edition, not as a version.
+        assertFalse("Overworld" in BoundlessBlack2.UNSUPPORTED_BUILD.substringBefore(", the Definitive"))
+    }
+
+    @Test
+    fun `the Overworld Encounters add-on - v1_0's save loaded, on the lookout`() {
+        val t = read("boundless_black2_overworld", BoundlessBlack2.OVERWORLD)
+        assertFalse(t.inBattle)
+        assertEquals(listOf(498), t.party.map { it.species })
+        val lead = t.party[0]
+        assertEquals(5 to (22 to 22), lead.level to (lead.hp to lead.maxHp))
+        assertEquals(427, t.mapNum)
+        assertEquals("Aspertia City", t.mapSecName)
+        assertEquals(setOf(498), t.pokedex!!.caught)
+        assertEquals("B2DEXEXT", FixtureMemoryReader.load("boundless_black2_overworld")
+            .readCoreMemory(BoundlessBlack2.OVERWORLD.dexHeader, 8).decodeToString())
+    }
+
+    @Test
+    fun `the Overworld Encounters add-on - the rival's battle at the command menu`() {
+        val t = read("boundless_black2_overworld_battle", BoundlessBlack2.OVERWORLD)
+        assertTrue(t.inBattle)
+        assertEquals(true, t.isTrainerBattle)
+        val me = t.battleMons[BATTLE_POS_PLAYER_LEFT]
+        val foe = t.battleMons[BATTLE_POS_OPPONENT_LEFT]
+        assertEquals(498 to 5, me.species to me.level)
+        assertEquals(22 to 22, me.hp to me.maxHp)
+        assertEquals(501 to 5, foe.species to foe.level)                    // Oshawott
+        assertEquals(foe.maxHp, foe.hp)
+        assertEquals(BATTLE_INPUT_ACTION_SELECT, t.battleInputState)
+    }
+
+    /** One of the add-on's Pokemon walking Route 1's grass ran into the player, after PC and FLY (its README). As on the
+     * Definitive Edition, the game sets that battle up as a trainer's: its RUN answers "No! There's no running from a
+     * Trainer battle!", and the app reads it so. */
+    @Test
+    fun `the Overworld Encounters add-on - an overworld Pokemon's battle on Route 1 after PC and FLY`() {
+        val t = read("boundless_black2_overworld_wild", BoundlessBlack2.OVERWORLD)
+        assertTrue(t.inBattle)
+        val foe = t.battleMons[BATTLE_POS_OPPONENT_LEFT]
+        assertEquals(139 to 76, foe.species to foe.level)                   // Omastar
+        assertEquals(foe.maxHp, foe.hp)
+        val me = t.battleMons[BATTLE_POS_PLAYER_LEFT]
+        assertEquals(498 to 5, me.species to me.level)
+        assertEquals(22 to 22, me.hp to me.maxHp)
+        assertEquals(BATTLE_INPUT_ACTION_SELECT, t.battleInputState)
+        assertEquals(317, t.mapNum)
+        assertEquals(true, t.isTrainerBattle)
+    }
+
+    @Test
+    fun `the Overworld Encounters add-on's cart - its build, v1_0_9's tables, its ITCM window`() {
+        assumeTrue("no Boundless Black 2 Overworld Encounters ROM at $romOverworld", romOverworld.isFile)
+        val path = romOverworld.toOkioPath()
+        assertEquals(BoundlessBlack2.OVERWORLD, BoundlessBlack2.buildOf(path))
+        assertTrue(BoundlessBlack2.matches(path))
+        val d = NdsArt.readBoundless(path)!!
+        assertEquals(BoundlessBlack2.OVERWORLD, d.build)
+        val t = d.tables
+        assertEquals(200, t.typeChart[11 * 100 + 10])
+        assertEquals(656, d.national[710])
+        assertEquals(BoundlessBlack2.NEW_SPECIES_COUNT, d.national.size)
+        assertEquals(581, d.newMachines[1024])
+        assertEquals(431, d.newMachines[1178])
+        assertNotNull(t.itemIcons[887])
+        if (rom109.isFile) {
+            val old = NdsArt.readBoundless(rom109.toOkioPath())!!
+            assertEquals(old.national, d.national)
+            assertEquals(old.newMachines, d.newMachines)
+            assertEquals(old.tables.typeChart, t.typeChart)
+            assertEquals(old.tables.itemIcons, t.itemIcons)
+            assertEquals(old.flySpots, d.flySpots)
+            // The ITCM window is v1.0.9's: the add-on's own ITCM bytes sit past it.
+            assertTrue(old.itcm.contentEquals(d.itcm))
+        }
+        assertEquals(BoundlessBlack2.ITCM_KEEP_LEN, d.itcm.size)
+        assertTrue(DsWildRates.itcmKeep(path, BoundlessBlack2.CODE)!!().contentEquals(d.itcm))
+    }
+
+    @Test
     fun `v1_0_10 - its own tables, buffers, ITCM place and config`() {
         val b = BoundlessBlack2.V1_0_10
         val v109 = BoundlessBlack2.V1_0_9
         assertTrue(b in BoundlessBlack2.BUILDS)
-        assertEquals(0x910A4L, b.arm9Size)
+        assertEquals(0x910A4L to 0, b.arm9Size to b.crcFrom)
         // Rebuilt: the chart, item icon list and machines 0x670 past v1.0.9's, the species words 0x8C, the list's length kept.
         assertEquals(listOf(v109.chart, v109.itemIconGaps, v109.newMachines).map { it + 0x670 }, listOf(b.chart, b.itemIconGaps, b.newMachines))
         assertEquals(v109.newSpecies + 0x8C, b.newSpecies)
