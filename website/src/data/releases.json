@@ -3,6 +3,13 @@
   "downloadsOnGitHub": 128079,
   "releases": [
     {
+      "tag": "v1.7.1-beta.4",
+      "name": "v1.7.1-beta.4",
+      "date": "2026-12-12T21:30:00Z",
+      "prerelease": true,
+      "body": "PokeDaisy 1.7.1 beta 4 is out. It's the fourth test build of 1.7.1, so expect a few rough edges. Install the APK over your PokeDaisy: your games, saves and settings stay, and with Settings > APP > BETA UPDATES on the app offers it by itself.\n\nThis beta has the Android APK, the iPhone and iPad IPA, the Windows zip, the Linux and PortMaster zips, the 3DS .3dsx and CIA, and pokedaisy.nro for a Nintendo Switch that runs homebrew.\n\n## Please test\n\n- Boundless Black 2 v1.0.10, the Definitive Edition and Overworld Encounters without the game kit: the party, bag, battles, Pokedex, map, PC and FLY.\n- Pokemon X and Y battles: if BAG, POKEMON or RUN stop bringing the touch screen in, send a bug report from SETTINGS right after. This beta writes down what the battle was doing.\n- A DS game on a phone with the touch controls: the HUD's COMPANION button, and an A / B / X / Y layout of your own.\n- HUD > LAYOUT > WINGS with the touch controls on.\n- LEVEL CAP after the eighth badge, on the way through the League.\n\n## Changes since beta 3\n\n### New\n\n- BOUNDLESS BLACK 2: v1.0.10, the Definitive Edition and Overworld Encounters no longer need the game kit.\n\n### Fixes\n\n- TOUCH CONTROLS: a DS game keeps your own A / B / X / Y layout instead of going back to the preset.\n- TOUCH CONTROLS: the HUD's COMPANION button works in a DS game on a phone.\n- HUD: WINGS sits between the touch controls' rows, so BAG and COMPANION can be pressed. Where there's no room it uses CORNERS.\n- LEVEL CAP: the League counts as one run, capped at the highest level still ahead there, so your team can grow for the champion.\n- DS GAMES: Gen 4 hacks like Following Renegade Platinum show their own move powers.\n- EXPAND: Platinum's snow and sandstorm now reach the sides of the screen, so the weather no longer stops short or streaks across the margins.\n- LIBRARY: no freezes on a slow SD card.\n- OPENING FILES: PokeDaisy is offered only for games, archives, patches and game kits, not for contacts.\n\n## Known issues\n\n- Mystery Dungeon Explorers (Europe) still starts in English on the DSPERATE and BANANADS cores. MELONDS has the fix.\n- Switching between 3DS games holds the screen for about a second while the next game starts.\n- Mystery Dungeon Red Rescue Team: the team's portraits are empty in the companion.\n\nFound a bug? Post it in the Discord's #beta-feedback with your device and the game."
+    },
+    {
       "tag": "v1.7.1-beta.3",
       "name": "v1.7.1-beta.3",
       "date": "2026-12-10T19:30:00Z",
