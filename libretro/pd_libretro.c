@@ -2422,6 +2422,28 @@ RETRO_API void retro_set_input_state(retro_input_state_t i) {
   realInput = i;
   mgba_retro_set_input_state(masked_input);
 }
+/* FF MUSIC OFF: the game's sound goes on as silence while fast-forward runs (the 3DS mutes it the same way), so the
+ * frontend keeps its pace; SPED-UP passes it on. Every frontend, the SDL hosts included: the setting was only kept and
+ * shown (Discord, 1.7.1-beta.3: on PortMaster every FF MUSIC choice played the sound sped up). */
+static retro_audio_sample_batch_t realAudio;
+static bool audioQuiet;
+static size_t quiet_audio(const int16_t *d, size_t frames) {
+  if (!realAudio)
+    return frames;
+  if (!audioQuiet)
+    return realAudio(d, frames);
+  static const int16_t zeros[2 * 1024];
+  for (size_t done = 0; done < frames;) {
+    size_t n = frames - done > 1024 ? 1024 : frames - done;
+    realAudio(zeros, n);
+    done += n;
+  }
+  return frames;
+}
+RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t a) {
+  realAudio = a;
+  mgba_retro_set_audio_sample_batch(quiet_audio);
+}
 RETRO_API void retro_get_system_info(struct retro_system_info *info) {
   mgba_retro_get_system_info(info);
   info->library_name = "PokeDaisy";
@@ -3770,6 +3792,7 @@ RETRO_API void retro_run(void) {
       ff = false;
     rewinding = got && th.mode == RETRO_THROTTLE_REWINDING;
   }
+  audioQuiet = ff && settings.ffMusicOff;
   if (polishedActions && companion && pd_binput_busy(&polishedInput))
     companion = false; // The native battle / Bag / party resumes with the selected action.
   // The companion as a window keeps the game running under it, as the app's does (its keys stay the companion's).
