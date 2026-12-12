@@ -3,9 +3,8 @@
 Status: **opt-in, behind a build property, not in any release.** Everything it needs exists: Susanoo builds the core for both
 Android ABIs (`crates/susanoo-libretro`, Susanoo's `docs/libretro.md`), and the app side is written, host-checked and run on
 `emulator-5554` (see "Evidence and tests" and "What was run where"). Save states (the WASM guest's, SAVE STATE / LOAD STATE)
-arrived with Susanoo `1af5be5`; the final checks in this document are against `a02d406` (the tip of `agent/susanoo-unify`,
-fast-forwarded into `agent/wasm-android-jni` after the branch itself was removed). The device runs are x86_64; the arm64-v8a
-core is built and its exports checked, but not yet run on a device. **The mkxp-z backend is removed (2026-12-09, the user's call):
+arrived with Susanoo `1af5be5`. The original emulator checks used `a02d406`; the integration draft uses the pin below and
+has been tested on an ARM64 AYN Thor with Infinite Fusion. **The mkxp-z backend is removed (2026-12-09, the user's call):
 Susanoo is the only RPG Maker backend, so a game this one refuses is not played (there is no fallback).** Desktop (Linux and
 Windows) RPG Maker launch is unavailable until a Susanoo desktop host exists. Mentions of mkxp-z below are comparisons with, or
 history of, the removed host (`docs/specs/pc-fan-games.md`, marked historical).
@@ -34,7 +33,35 @@ time (below); this document covers the host side and the contract between them.
 - The core must link only against system libraries and `libc++_shared.so` (which the app already packages). Anything else
   has to be put in the APK by the owner, which this document does not cover.
 
-## Packaging the core (a fresh clone)
+## Integration draft: current core pin
+
+Build Susanoo **`12ce7ed1c55460f138b7c10718821fe305ca512e`** (`agent/wasm-android-jni`) as a whole; no individual build-script
+checkout or local source patches are needed. This pin contains the GC/pacing fixes and the `susanoo_libretro_audio_more`
+export for FAST FORWARD audio. The revision is local until the Susanoo dependency is published. Do not silently substitute
+`main` or the historical `a02d406` core. In a clean Susanoo checkout at the pinned revision:
+
+```sh
+nix develop .#default --option builders '' -c bash -c '
+  set -e
+  ./runtime/ruby-host/build.sh all
+  ABI=arm64-v8a ./runtime/ruby-android/build.sh all
+  ABIS=arm64-v8a ./crates/susanoo-libretro/build-android.sh
+  cp LICENSE android/out/libretro/LICENSE
+'
+```
+
+In PokeDaisy (with `SUSANOO_SRC` set to the absolute path of that checkout):
+
+```sh
+nix develop .#android --option builders '' -c android-gradle :app:assembleDev \
+  -Ppokedaisy.susanooCore="$SUSANOO_SRC/android/out/libretro" \
+  -Ppokedaisy.pcGames=true -Ppokedaisy.n3ds=false -Ppokedaisy.x86_64=false -Ppokedaisy.armv7=false
+```
+
+The default Android CI job does not supply `pokedaisy.susanooCore` and does not exercise the opt-in backend.
+For x86_64, also build `ABI=x86_64` Ruby and the x86_64 core, and enable `pokedaisy.x86_64` in the APK build.
+
+## Historical packaging and checks (`a02d406`)
 
 PokeDaisy never builds the Susanoo core, and its default build never needs one; producing the artifact is Susanoo's own build,
 and this is the route from a fresh clone of either repository (no submodule, nothing vendored):
