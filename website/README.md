@@ -124,30 +124,31 @@ carries the sums as `kits` (by id: site / app / auto / total), never in the site
 ## Feedback form (no GitHub account)
 
 `/feedback/` (`src/pages/feedback.astro`) lets anyone request a game, report a bug or suggest a feature. The
-fields, limits and the GitHub post's layout live in one file, `functions/feedback-form.js`, which mirrors
+fields and limits live in one file, `functions/feedback-form.js`, which mirrors
 `.github/DISCUSSION_TEMPLATE/*.yml` and `.github/ISSUE_TEMPLATE/bug_report.yml`; `firestore.rules` holds the same limits (`test/feedback.test.js` fails if they
 drift). A submission is written straight to Firestore's `feedback` collection (write-only: nobody can read one
-back through the API) and the Cloud Function in `functions/index.js` posts it on GitHub - a game request or an idea
-as a discussion (Game requests / Ideas), a bug as an issue - then notes the number on the document. The optional
-contact (email / Discord) stays in Firestore; it's never on the post.
-A submission with more than 3 links is held (`status: 'held'`) for a look in the Firebase console.
+back through the API) and the Cloud Function `feedbackToGithub` in `functions/index.js` checks it and stamps it:
+`status` `received`, `held` (more than 3 links) or `invalid`, plus `processedAt`, which the project hub's sync reads
+new submissions by. Nothing is posted anywhere: the project hub shows them. The optional contact (email / Discord)
+stays in Firestore.
 The bug form's optional "Bug report code" (`report_code`, `PD-` + 6 of the codes' letters, typed in any case) is the
 code from the app's SEND A BUG REPORT (see Bug reports below).
+
+Until 2026-12 the function posted each submission on GitHub (a discussion or an issue) with a personal token. That
+went with the old account: never post under a personal account again. If posting comes back, it's a GitHub App with
+access to the one repository (`toPost` in `feedback-form.js` still writes the layout). The export keeps its old name
+so a deploy replaces the running function in place.
 
 One-time setup (none of it goes through the website workflow, which deploys hosting only):
 
 1. Firebase console > Firestore: create the database if it isn't there yet.
-2. Switch the project to the **Blaze** plan (Cloud Functions and Secret Manager need it; this traffic stays
-   within the free tier).
-3. Make a GitHub **fine-grained token**: repository access *only* `lidor30/pokedaisy`, permission
-   *Issues: Read and write* and *Discussions: Read and write*, nothing else. Then, from `website/`:
-   `npx firebase-tools functions:secrets:set GITHUB_TOKEN` (paste the token).
-4. Deploy the function: `npx firebase-tools deploy --only functions:default` (redo after changing `functions/`).
+2. Switch the project to the **Blaze** plan (Cloud Functions need it; this traffic stays within the free tier).
+3. Deploy the function: `npx firebase-tools deploy --only functions:default` (redo after changing `functions/`).
    Firestore's rules are deployed from the private cloud repo, which puts its own block in at `firestore.rules`'
    `// @cloud-rules` line: after changing this file, bump its `pokedaisy` submodule and deploy the rules from there.
 
-Without step 2-4's function, submissions still land in Firestore (rules deployed) - read them in the console.
-Rotate the token by setting the secret again and redeploying the function. Test the rules locally with
+Without the function, submissions still land in Firestore (rules deployed), but the project hub's sync only sees
+them on its periodic full read. Test the rules locally with
 `npx firebase-tools emulators:exec --only firestore "<script>"` (no project needed).
 
 ## Known issues and roadmap
