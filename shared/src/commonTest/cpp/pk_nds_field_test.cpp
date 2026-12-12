@@ -563,6 +563,8 @@ void testBoundlessKitBuildsArm9Size() {
     put(0x20, 0x1D0DA000u);
     put(0x2C, 0x902A4u);
     CHECK(pk_nds_boundless_black2(head, sizeof head), "v1.0.9's ARM9 size is a build's");
+    put(0x2C, 0x910A4u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "v1.0.10's ARM9 size is a build's");
     put(0x2C, 0x90400u);
     CHECK(!pk_nds_boundless_black2(head, sizeof head), "an ARM9 size no build has gets no table");
     pk_nds_field_set_kit_arm9(0x90400u);
