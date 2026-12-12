@@ -4833,9 +4833,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * screens, so the touch screen floats in for them (and goes once they close); the strip stands for the rest. */
     private fun onN3dsBattle(battle: com.pokedaisy.app.n3ds.Gen6Reader.Battle?) {
         if (n3ds != null) syncDsBottomForBattle(battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE)
-        if (n3ds == null || !n3dsBattle.value) return
         val input = battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
         val screen = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN || input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
+        // The bug report's side of it (see N3dsSession.logBattleInput): what the touch screen did with the bag / party.
+        if (n3ds != null && screen) Diagnostics.note(android.util.Log.INFO, Diagnostics.TAG,
+            "3ds battle: screen $input, buttons ${n3dsBattle.value}, floats $n3dsFloats, floating ${n3dsFloating.value}, scene ${n3ds?.scene}")
+        if (n3ds == null || !n3dsBattle.value) return
         if (screen && !n3dsFloating.value) {
             setN3dsFloating(true)
             n3dsAutoFloat = true
