@@ -635,7 +635,8 @@ class N3dsSession(
 
     /** The battle strip's picks: the game's touch-screen buttons pressed ([N3dsBattleTaps]). */
     val battleTaps = N3dsBattleTaps(
-        { battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE }, ::touchScreen, N3dsBattleTaps.forTitle(titleId))
+        { battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE }, ::touchScreen, N3dsBattleTaps.forTitle(titleId),
+        log = { com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, it) })
 
     /** The scene thread's battle read: its controller, then (with a command panel) the two battlers' records; Sun /
      * Moon's from their menu bytes and their battler pointers ([Gen6Reader.Config.battleMenu]). */
@@ -659,7 +660,9 @@ class N3dsSession(
                 val panel = Gen6Reader.commandPanel(ui)
                 val (player, foe) = if (panel != 0) battlers(config, panel + config.panelPlayer, panel + config.panelFoe)
                     else battle?.player to battle?.foe
-                Gen6Reader.Battle(Gen6Reader.battleInput(ui, config.bagUiAt, config.screensAt), player, foe)
+                val input = Gen6Reader.battleInput(ui, config.bagUiAt, config.screensAt)
+                if (input != battle?.input) logBattleInput(input, ui, config)
+                Gen6Reader.Battle(input, player, foe)
             }
             config.battleMenu != 0 -> {
                 val menuAt = Gen6Reader.chained(config.battleMenu, config.battleMenuPath, ::readInt)
@@ -668,6 +671,8 @@ class N3dsSession(
                 val input = if (bytes != null && bytes.size >= 2)
                     Gen6Reader.battleInputSm(bytes[0].toInt() and 0xFF, bytes[1].toInt() and 0xFF)
                     else com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
+                if (input != battle?.input) com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG,
+                    "3ds battle: state $input (menu bytes ${bytes?.joinToString(" ") { "%02x".format(it) }})")
                 val (player, foe) = battlers(config, config.battlerPlayer, config.battlerFoe)
                 Gen6Reader.Battle(input, player, foe)
             }
@@ -691,6 +696,23 @@ class N3dsSession(
         battle = now
         ui.post { onBattle(now) }
         publishBattle()
+    }
+
+    /**
+     * A bug report's line for a change of the battle's state ([Gen6Reader.battleInput]'s answer) with what it came from: the
+     * controller's address and whether it's trusted yet, the panels, +0x10 / +0x17 and the bag's and the other screens'
+     * pointers. On a 1.7.1 beta an Odin 3's BAG / POKEMON stopped floating the touch screen in after a battle's first turn
+     * (Discord, Pokemon X), which headless reads of the same controller never showed: this says which side failed.
+     */
+    private fun logBattleInput(input: Int, ui: ByteArray?, config: Gen6Reader.Config) {
+        val line = StringBuilder("3ds battle: state $input, controller 0x%08X %s".format(battleUiAt, if (battleUiSure) "sure" else "not found yet"))
+        if (ui != null && ui.size >= Gen6Reader.BATTLE_UI_BYTES) {
+            val b = java.nio.ByteBuffer.wrap(ui).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            line.append(", panels %08x %08x up %08x, +10 %d, +17 %d".format(b.getInt(0), b.getInt(4), b.getInt(0xC), b.getInt(0x10), ui[0x17].toInt()))
+            if (config.bagUiAt != 0 && ui.size >= config.bagUiAt + 4) line.append(", bag %08x".format(b.getInt(config.bagUiAt)))
+            for (at in config.screensAt) if (ui.size >= at + 4) line.append(", +%x %08x".format(at, b.getInt(at)))
+        } else line.append(", no read")
+        com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, line.toString())
     }
 
     /** Where the battle's controller is read ([Gen6Reader.Config.battleUi], or where [findBattleUi] found it: kept for the
