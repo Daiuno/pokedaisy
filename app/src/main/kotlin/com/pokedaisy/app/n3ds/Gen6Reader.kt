@@ -450,7 +450,10 @@ object Gen6Reader {
             1 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
             2 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
             else -> if (screenUp()) com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
-            else if (b.getInt(0) == 0 && b.getInt(4) == 0 && b.getInt(0xC) == 0) when (b.getInt(0x10)) {
+            // The pick is the byte at +0x10 alone: +0x11 turns 2 after the battle's first move, which read POKEMON as 514
+            // and BAG as 513, and the touch screen stopped coming in after the first turn (bug reports, 1.7.1-beta.4:
+            // Pokemon X on an Odin 3, X and Omega Ruby on a OnePlus).
+            else if (b.getInt(0) == 0 && b.getInt(4) == 0 && b.getInt(0xC) == 0) when (ui[0x10].toInt() and 0xFF) {
                 1 -> if (bagUp()) com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN else com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
                 2 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
                 else -> com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
@@ -460,7 +463,8 @@ object Gen6Reader {
 
     /**
      * [ui] (from [at]) is the battle's controller at a menu, as nothing else in the heap reads: the command and move
-     * panels two heap pointers apart, +8 zero, +0xC the one up (or none), +0x10 to +0x16 zero and +0x17 1 or 2. Until a
+     * panels two heap pointers apart, +8 zero, +0xC the one up (or none), +0x10 and +0x12 to +0x16 zero (+0x11 is 2
+     * after a battle's first move) and +0x17 1 or 2. Until a
      * battle has shown this at [Config.battleUi], the address isn't trusted ([findBattleUi]).
      */
     fun battleUiAtMenu(ui: ByteArray?, at: Int = 0): Boolean {
@@ -471,7 +475,7 @@ object Gen6Reader {
         val up = b.getInt(at + 0xC)
         val menu = ui[at + 0x17].toInt()
         return inHeap(command) && inHeap(moves) && command != moves && b.getInt(at + 8) == 0 &&
-            (up == 0 || up == command || up == moves) && b.getInt(at + 0x10) == 0 &&
+            (up == 0 || up == command || up == moves) && ui[at + 0x10].toInt() == 0 && b.getShort(at + 0x12).toInt() == 0 &&
             ui[at + 0x14].toInt() == 0 && ui[at + 0x15].toInt() == 0 && ui[at + 0x16].toInt() == 0 && (menu == 1 || menu == 2)
     }
 

@@ -624,6 +624,13 @@ class Gen6Test {
             input(0x10 to 0x00000100, *tail, 0x1C8 to 0x00020000, 0x1E8 to 0x00000700))
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN,
             input(0x10 to 0x00000002, *tail, 0x1C8 to 0x00020000, 0x1E8 to 0x00000700))
+        // After the battle's first move +0x11 is 2: POKEMON reads 514, still the party (bug reports, 1.7.1-beta.4: an Odin
+        // 3 and a OnePlus, the touch screen never came in after the first turn), and the command menu is still the menu.
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN,
+            input(0x10 to 0x00000202, *tail, 0x1C8 to 0x00020000, 0x1E8 to 0x00000700))
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE,
+            input(0x10 to 0x00000200, *tail, 0x1C8 to 0x00020000, 0x1E8 to 0x00000700))
+        assertTrue(Gen6Reader.battleUiAtMenu(ui(0x0 to 0x0856BF94, 0x4 to 0x0856C0F0, 0xC to 0x0856BF94, 0x10 to 0x00000200, 0x14 to 0x01000000)))
         // The faint: USE NEXT POKéMON / RUN, then the party ("Battle using which Pokémon?") and a Pokemon's SWITCH page.
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN,
             input(0x10 to 0x00000100, *tail, 0x1C0 to 0x0853C170, 0x1C4 to 0x0853C170, 0x1C8 to 0x00020001, 0x1CC to 0x00000001, 0x1E8 to 0x00000700))
@@ -673,6 +680,9 @@ class Gen6Test {
         // The party has no such screen: its 2 as before.
         val party = ByteArray(Gen6Reader.battleUiBytes(c)).also { it[0x10] = 2 }
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN, Gen6Reader.battleInput(party, c.bagUiAt))
+        // The bag after the battle's first move: +0x11's 2 beside its 1.
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN,
+            Gen6Reader.battleInput(controller("01 00 00 00 34 bf 56 08").also { it[0x11] = 2 }, c.bagUiAt))
         assertEquals(Gen6Reader.Scene.SCREEN,
             Gen6Reader.sceneOf("DllCaptureRegister\nDllBattle\nDllTownmap\nDllZukan\nDllBackGround\nDllStrInput", null, c))
         assertEquals(Gen6Reader.Scene.BATTLE,

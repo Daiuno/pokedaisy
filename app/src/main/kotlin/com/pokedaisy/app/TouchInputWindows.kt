@@ -180,13 +180,23 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
     private fun apply(token: IBinder?, model: TouchHitModel?, rects: List<Rect>, x: Int, y: Int, on: Boolean,
                       manager: WindowManager, context: Context) {
         this.model = model
-        if (manager !== wm || token != this.token || rects != pads.map { it.rect }) {
+        if (manager !== wm || token != this.token) {
             removeAll()
             wm = manager
             this.token = token
             if (token != null) for (r in rects) add(Pad(context, Rect(r)), token, x, y, on)
         } else if (token != null) {
-            for (pad in pads) runCatching { wm.updateViewLayout(pad, params(pad.rect, token, x, y, on)) }
+            // The windows the controls have are moved, and only the difference added or removed: every window added hands
+            // the system new binders, and remaking them all whenever a reach moved (a DS battle's strip, every few frames)
+            // passed Android 15's limit, which ends the app (a bug report, 1.7.1-beta.4: Black 2 on a Xiaomi closed twice
+            // mid-battle, "EXCESSIVE BINDER OBJECTS: Too many Binders sent to SYSTEM").
+            while (pads.size > rects.size) runCatching { wm.removeViewImmediate(pads.removeAt(pads.lastIndex)) }
+            for ((i, r) in rects.withIndex()) {
+                if (i >= pads.size) { add(Pad(context, Rect(r)), token, x, y, on); continue }
+                val pad = pads[i]
+                if (pad.rect != r) { pad.rect.set(r); pad.n = 0 }
+                runCatching { wm.updateViewLayout(pad, params(pad.rect, token, x, y, on)) }
+            }
         }
         if (this.on != on) {
             this.on = on
