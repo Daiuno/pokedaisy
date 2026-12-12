@@ -381,8 +381,8 @@ module PokeDaisyCompanion
   # FF SPEED setting asks for, 1..3. Answered OK when the game took it, NOT_NOW when it has no such speed-up, FAILED when
   # the game could not (no $PokemonSystem yet: its own update reads it before it exists).
   REQUEST_SPEEDUP = 10
-  # EXPAND: the engine draws past the game's own 640x480, so the map shows more beside it. The argument is the picture's
-  # width (0 restores the game's own), through the game's own `Graphics.resize_screen` — the same call a script makes.
+  # EXPAND: the picture as wide as the screen (the argument: its aspect x 1000, 0 = the game's own), the map opened to
+  # it and everything else kept in the middle (PokeDaisyWide).
   REQUEST_EXPAND = 11
   REQUEST_HEAL = 2
   REQUEST_PC = 3
@@ -471,20 +471,12 @@ module PokeDaisyCompanion
     fail_speedup("#{e.class}: #{e.message}")
   end
 
-  # EXPAND: a wider picture through the game's own resize. The game's own size is remembered the first time, and the
-  # height stays its own (a wider picture, not a taller one).
-  def self.expand_code(width)
-    unless defined?(::Graphics) && ::Graphics.respond_to?(:resize_screen)
-      @speedup_error = "expand: no Graphics.resize_screen (Graphics=#{defined?(::Graphics).inspect})"
-      return ANSWER_UNSUPPORTED
-    end
-    @expand_own ||= [::Graphics.width.to_i, ::Graphics.height.to_i]
-    w = width.to_i
-    if w <= 0
-      ::Graphics.resize_screen(@expand_own[0], @expand_own[1])
-    else
-      ::Graphics.resize_screen(w, @expand_own[1])
-    end
+  # EXPAND: the argument is the screen's aspect x 1000 (1778 for 16:9; 0 turns it off). PokeDaisyWide makes the picture
+  # that wide at the game's own height and opens the map to it; the game's layouts keep their own width.
+  def self.expand_code(aspect_milli)
+    return ANSWER_UNSUPPORTED unless defined?(::PokeDaisyWide)
+    a = aspect_milli.to_i
+    ::PokeDaisyWide.aspect = a > 0 ? a / 1000.0 : nil
     ANSWER_OK
   rescue Exception => e
     @speedup_error = "expand: #{e.class}: #{e.message}"
@@ -1857,11 +1849,409 @@ module PokeDaisyClassic
   end
 end
 
+# EXPAND (PokeDaisyWide): the field drawn past the game's own 4:3 picture, to the screen's aspect.
+#
+# The app asks for it through REQUEST_EXPAND (and writes the aspect to ASPECT_FILE, so a game starts wide):
+# - the screen the game asks for (Graphics.resize_screen, or its own size) is made wider by a margin each side, at the
+#   game's own height, while Graphics.width keeps answering the game's own width, so every layout stays the game's;
+# - everything the game puts on the screen is moved right by that margin (viewports, and the sprites and windows that
+#   have none), so menus, text boxes and battles sit in the middle as before;
+# - the map's own viewports (Spriteset_Map's: tiles, characters, fog, weather, pictures, the screen's tone) alone are
+#   opened to the whole width, their contents moved by the same margin, and the map renderer is made for the whole
+#   width, so the player stays in the middle with more of the map round them.
+# The class wrappers go on top of the game's own methods, so they wait for the first frame with a margin (every one of
+# the game's scripts has run by then), and cost nothing while EXPAND is off. A change while the map is up makes the
+# map's sprites again at the new width. Nothing here writes game state.
+module PokeDaisyWide
+  # The screen's aspect when EXPAND is on as the game starts: the app writes it to ASPECT_FILE in the engine's data
+  # folder (the preload's text stays the same either way, so a state's identity doesn't change with EXPAND).
+  ASPECT_FILE = "/data/pokedaisy-wide.txt"
+  WIDE_ASPECT = begin
+    a = File.exist?(ASPECT_FILE) ? File.read(ASPECT_FILE).to_f : 0.0
+    a > 1.0 ? a : nil
+  rescue StandardError
+    nil
+  end
+  # A game's own native tilemap (older Essentials) draws a fixed 22 columns of 32 px (21 tiles always covered); newer
+  # Essentials' TilemapRenderer (Infinite Fusion) sizes its own grid and isn't held to it.
+  NATIVE_TILEMAP_W = 21 * 32
+
+  @m = 0
+  @full_scope = 0
+  @aspect = WIDE_ASPECT
+  class << self
+    attr_reader :m, :base_w, :base_h, :full_w, :aspect
+
+    # Graphics.width inside the block: the whole wide screen (a map renderer sizing its tile grid, the game setting its
+    # map viewports each frame), not the game's.
+    def full_width
+      @full_scope += 1
+      yield
+    ensure
+      @full_scope -= 1
+    end
+
+    def width_now
+      full_now? ? full_w : @base_w
+    end
+
+    def full_now?
+      @full_scope > 0 && @m > 0
+    end
+
+    # Essentials' SpriteResizer (Reborn, Rejuvenation, Insurgence) replaces Viewport#initialize and Sprite#x; there the
+    # margin goes in where it writes the real position.
+    def resizer?
+      ::Viewport.private_method_defined?(:_recteq_SpriteResizer) || ::Viewport.method_defined?(:_recteq_SpriteResizer)
+    end
+
+    # The game's own size -> the wide one: @m pixels added each side, the whole width even.
+    def size_for(w, h)
+      @base_w = w
+      @base_h = h
+      full = @aspect ? ((h * @aspect).round / 2) * 2 : w
+      # Before the game's scripts load nothing tells which map renderer it has: the native limit is put in once they ran.
+      full = [full, NATIVE_TILEMAP_W].min if @aspect && @scripts_ran && !defined?(::TilemapRenderer)
+      @m = full > w ? (full - w) / 2 : 0
+      @full_w = w + 2 * @m
+    end
+
+    # The game's own size (what it asked for last, or the screen's before any margin).
+    def own_size
+      [@base_w || ::Graphics.pd_wide_width, @base_h || ::Graphics.height]
+    end
+
+    # EXPAND on (the screen's aspect) or off (nil): the screen resized at once, the map's sprites made again next frame.
+    def aspect=(a)
+      raise NotImplementedError, "no resizable screen" unless ::Graphics.respond_to?(:pd_wide_resize)
+      a = a && a > 1.0 ? a.round(3) : nil
+      return if a.nil? && @aspect.nil? && @m == 0
+      return if a == (@aspect && @aspect.round(3)) && @base_w
+      @aspect = a
+      w, h = own_size
+      size_for(w, h)
+      ::Graphics.pd_wide_resize(@full_w, @base_h)
+      @rebuild = true
+    end
+
+    # After every frame (Susanoo's after-update hook): the wrappers once a margin is wanted, the map's sprites made again
+    # after a change.
+    def after_update
+      return unless ::Graphics.respond_to?(:pd_wide_resize)
+      unless @scripts_ran
+        # The first frame: the game's scripts have run, so its map renderer is known (see size_for).
+        @scripts_ran = true
+        if @m > 0 && !defined?(::TilemapRenderer) && @full_w > NATIVE_TILEMAP_W
+          size_for(@base_w, @base_h)
+          ::Graphics.pd_wide_resize(@full_w, @base_h)
+        end
+      end
+      if @m > 0
+        install
+        map_ready
+      end
+      return unless @rebuild
+      @rebuild = false
+      rebuild_map
+    end
+
+    # The map's renderer and spritesets made again at the screen's new width (Scene_Map's own create/dispose).
+    def rebuild_map
+      sc = $scene
+      return unless defined?(::Scene_Map) && sc.is_a?(::Scene_Map)
+      return unless sc.respond_to?(:createSpritesets) && sc.respond_to?(:disposeSpritesets)
+      # The spritesets first: their dispose takes their tilesets off the renderer.
+      sc.disposeSpritesets
+      renderer = sc.instance_variable_get(:@map_renderer)
+      if renderer && !renderer.disposed?
+        renderer.dispose
+        sc.instance_variable_set(:@map_renderer, nil)
+      end
+      sc.createSpritesets
+      reset_map_viewports
+    rescue Exception => e
+      System.puts("pokedaisy wide: rebuild: #{e.class}: #{e.message}") if defined?(::System) && ::System.respond_to?(:puts)
+    end
+
+    # The map's class viewports (made once, as the scripts load) back to the game's own when the margin is gone.
+    def reset_map_viewports
+      return if @m > 0 || !defined?(::Spriteset_Map)
+      ::Spriteset_Map.class_variables.each do |cv|
+        v = ::Spriteset_Map.class_variable_get(cv)
+        close_map(v) if v.is_a?(::Viewport)
+      end
+    end
+
+    # The first frame with a margin: the game's scripts have all run, so these go on top of its own.
+    def install
+      return if @installed
+      @installed = true
+      ::Graphics.singleton_class.class_eval do
+        alias_method :pd_wide_game_width, :width
+        def width
+          PokeDaisyWide.full_now? ? PokeDaisyWide.full_w : pd_wide_game_width
+        end
+      end
+      if resizer?
+        ::Viewport.class_eval do
+          alias_method :pd_wide_real_rect=, :_recteq_SpriteResizer
+          def _recteq_SpriteResizer(r)
+            m = PokeDaisyWide.m
+            self.pd_wide_real_rect = m > 0 && !@pd_wide_open ? Rect.new(r.x + m, r.y, r.width, r.height) : r
+          end
+        end
+        ::Sprite.class_eval do
+          alias_method :pd_wide_real_x=, :_xeq_SpriteResizer
+          def _xeq_SpriteResizer(v)
+            self.pd_wide_real_x = viewport || PokeDaisyWide.m <= 0 ? v : v + PokeDaisyWide.m
+          end
+
+          alias_method :pd_wide_rinit, :initialize
+          def initialize(*a)
+            pd_wide_rinit(*a)
+            self.x = x if !viewport && PokeDaisyWide.m > 0
+          end
+        end
+        install_window
+        return
+      end
+      ::Viewport.class_eval do
+        alias_method :pd_wide_vinit, :initialize
+        def initialize(*a)
+          m = PokeDaisyWide.m
+          if m > 0
+            if a.size == 4 then a = [a[0] + m, a[1], a[2], a[3]]
+            elsif a.size == 1 && a[0].is_a?(Rect) then a = [Rect.new(a[0].x + m, a[0].y, a[0].width, a[0].height)]
+            end
+          end
+          pd_wide_vinit(*a)
+        end
+      end
+      install_window(::Sprite)
+    end
+
+    # The screen's own windows and sprites without a viewport: moved by the margin they were made with.
+    def install_window(*more)
+      ([::Window] + more).each do |k|
+        k.class_eval do
+          alias_method :pd_raw_x, :x
+          alias_method :pd_raw_x=, :x=
+          alias_method :pd_wide_init, :initialize
+          def initialize(*a)
+            pd_wide_init(*a)
+            self.pd_raw_x = pd_raw_x + PokeDaisyWide.m if !viewport && PokeDaisyWide.m > 0
+          end
+
+          def x
+            v = pd_raw_x
+            viewport ? v : v - PokeDaisyWide.m
+          end
+
+          def x=(v)
+            self.pd_raw_x = viewport ? v : v + PokeDaisyWide.m
+          end
+        end
+      end
+    end
+
+    # Essentials' LargePlane (fog, panoramas, menu backdrops): drawn over the whole wide screen, tiled to match.
+    def large_plane
+      ::LargePlane.class_eval do
+        alias_method :pd_wide_lp_refresh, :refresh
+        def refresh
+          m = PokeDaisyWide.m
+          return pd_wide_lp_refresh if m <= 0 || @__sprite.nil? || @__sprite.disposed?
+          @__ox = (@__ox || 0) - m
+          begin
+            PokeDaisyWide.full_width { pd_wide_lp_refresh }
+          ensure
+            @__ox += m
+          end
+          @__sprite.x = -m
+        end
+      end
+    end
+
+    # Spriteset_Map is the game's: wrapped once it exists, its viewports put in place after each of its updates.
+    def map_ready
+      return if @map_done || !defined?(::Spriteset_Map)
+      @map_done = true
+      ::Spriteset_Map.class_eval do
+        alias_method :pd_wide_sinit, :initialize
+        def initialize(*a)
+          PokeDaisyWide.full_width { pd_wide_sinit(*a) }
+          PokeDaisyWide.open_spriteset(self)
+        end
+
+        alias_method :pd_wide_update, :update
+        def update(*a)
+          return pd_wide_update(*a) if PokeDaisyWide.m <= 0
+          r = PokeDaisyWide.full_width { pd_wide_update(*a) }
+          PokeDaisyWide.open_spriteset(self)
+          r
+        end
+      end
+      tilemap_renderer if defined?(::TilemapRenderer)
+      large_plane if defined?(::LargePlane)
+    end
+
+    # Newer Essentials' TilemapRenderer: made for the whole wide screen, run with the camera a margin further left and
+    # its tiles put back by that margin (the map's viewport moves them on by it, as the characters).
+    def tilemap_renderer
+      ::TilemapRenderer.class_eval do
+        alias_method :pd_wide_rinit, :initialize
+        def initialize(*a)
+          PokeDaisyWide.full_width { pd_wide_rinit(*a) }
+        end
+
+        alias_method :pd_wide_rupdate, :update
+        def update(*a)
+          d = PokeDaisyWide.m * Game_Map::X_SUBPIXELS
+          return pd_wide_rupdate(*a) if d <= 0
+          maps = ($MapFactory.maps rescue nil) || [$game_map]
+          maps = maps.compact.select { |mp| mp.instance_variable_defined?(:@display_x) }
+          maps.each { |mp| mp.instance_variable_set(:@display_x, mp.instance_variable_get(:@display_x) - d) }
+          begin
+            pd_wide_rupdate(*a)
+          ensure
+            maps.each { |mp| mp.instance_variable_set(:@display_x, mp.instance_variable_get(:@display_x) + d) }
+          end
+        end
+
+        # The tiles put back by the margin through the renderer's own pixel offset (tile.x = column * 32 - offset), kept
+        # with the margin in it between frames and compared without it, so a still camera stays still. One call a frame
+        # rather than one per tile: the tile loop is the map's heaviest Ruby.
+        if private_method_defined?(:check_if_screen_moved) || method_defined?(:check_if_screen_moved)
+          alias_method :pd_wide_moved, :check_if_screen_moved
+          def check_if_screen_moved(*a)
+            m = PokeDaisyWide.m
+            had = @pd_wide_px || 0
+            @pixel_offset_x -= had if @pixel_offset_x
+            r = pd_wide_moved(*a)
+            @pixel_offset_x += m if @pixel_offset_x
+            @pd_wide_px = m
+            # The margin changed (EXPAND on or off): every tile's x moves.
+            @screen_moved = true if had != m
+            r
+          end
+        else
+          alias_method :pd_wide_rcoords, :refresh_tile_coordinates
+          def refresh_tile_coordinates(tile, *a)
+            r = pd_wide_rcoords(tile, *a)
+            tile.x -= PokeDaisyWide.m
+            r
+          end
+        end
+      end
+    end
+
+    # Every viewport a map spriteset has: over the whole width, their contents where the game put them.
+    def open_spriteset(ss)
+      return if @m <= 0
+      ss.instance_variables.each do |iv|
+        v = ss.instance_variable_get(iv)
+        open_map(v) if v.is_a?(Viewport)
+      end
+      k = ss.class
+      k.class_variables.each do |cv|
+        v = k.class_variable_get(cv)
+        open_map(v) if v.is_a?(Viewport)
+      end
+    end
+
+    # A map viewport over the whole width, its contents moved by the margin. The game's own ox is the one this didn't
+    # set last.
+    def open_map(v)
+      return if @m <= 0 || v.nil? || v.disposed?
+      r = v.rect
+      w = @full_w
+      if v.respond_to?(:pd_wide_real_rect=)
+        v.instance_variable_set(:@pd_wide_open, true)
+        real = v.send(:_rect_ViewportResizer)
+        v.pd_wide_real_rect = Rect.new(0, real.y, w, real.height) if real.x != 0 || real.width != w
+      else
+        v.rect = Rect.new(0, r.y, w, r.height) if r.x != 0 || r.width != w
+      end
+      own = v.ox
+      own = v.instance_variable_get(:@pd_wide_own) if own == v.instance_variable_get(:@pd_wide_set)
+      set = own - @m
+      v.ox = set
+      v.instance_variable_set(:@pd_wide_own, own)
+      v.instance_variable_set(:@pd_wide_set, set)
+    end
+
+    # A map viewport this opened, back to the game's own width and ox.
+    def close_map(v)
+      return if v.nil? || v.disposed? || !v.instance_variable_defined?(:@pd_wide_set)
+      r = v.rect
+      if v.respond_to?(:pd_wide_real_rect=)
+        v.instance_variable_set(:@pd_wide_open, false)
+        v.pd_wide_real_rect = Rect.new(0, r.y, @base_w, r.height)
+      else
+        v.rect = Rect.new(0, r.y, @base_w, r.height)
+      end
+      v.ox = v.instance_variable_get(:@pd_wide_own) if v.ox == v.instance_variable_get(:@pd_wide_set)
+      v.remove_instance_variable(:@pd_wide_own)
+      v.remove_instance_variable(:@pd_wide_set)
+    end
+  end
+end
+
+module Graphics
+  class << self
+    # Only on an engine with a resizable screen (the fixture runners' Graphics has none).
+    if !method_defined?(:pd_wide_resize) && method_defined?(:resize_screen) && method_defined?(:width) &&
+       method_defined?(:snap_to_bitmap)
+      alias_method :pd_wide_width, :width
+      alias_method :pd_wide_resize, :resize_screen
+      alias_method :pd_wide_snap, :snap_to_bitmap
+
+      def resize_screen(w, h)
+        PokeDaisyWide.size_for(w.to_i, h.to_i)
+        pd_wide_resize(PokeDaisyWide.full_w, PokeDaisyWide.base_h)
+      end
+
+      # A window resize makes the core send that size as its picture: the wide size is put back after it.
+      if method_defined?(:resize_window)
+        alias_method :pd_wide_resize_window, :resize_window
+        def resize_window(*a)
+          r = pd_wide_resize_window(*a)
+          pd_wide_resize(PokeDaisyWide.full_w, PokeDaisyWide.base_h) if PokeDaisyWide.m > 0
+          r
+        end
+      end
+
+      def width
+        PokeDaisyWide.width_now || pd_wide_width
+      end
+
+      # The game's own picture, as the game would have it (its transitions put it back at x 0).
+      def snap_to_bitmap(*a)
+        b = pd_wide_snap(*a)
+        m = PokeDaisyWide.m
+        return b if m <= 0 || b.width <= PokeDaisyWide.base_w
+        c = Bitmap.new(PokeDaisyWide.base_w, b.height)
+        c.blt(0, 0, b, Rect.new(m, 0, PokeDaisyWide.base_w, b.height))
+        b.dispose
+        c
+      end
+    end
+  end
+end
+
+# A game that starts wide (the app wrote ASPECT_FILE) and never asks for a size: its own made wide now.
+if PokeDaisyWide.aspect && !PokeDaisyWide.base_w && Graphics.respond_to?(:pd_wide_resize)
+  Graphics.resize_screen(Graphics.pd_wide_width, Graphics.height)
+end
+
 module Graphics
   # Susanoo's native hook keeps the Ruby wrapper out of a WASI frame boundary.
   # Other hosts (including the Ruby fixture runner) retain the alias fallback.
   if respond_to?(:__susanoo_after_update)
-    __susanoo_after_update { PokeDaisyCompanion.tick }
+    __susanoo_after_update do
+      PokeDaisyCompanion.tick
+      PokeDaisyWide.after_update
+    end
   else
     class << self
       unless method_defined?(:__pokedaisy_update)
@@ -1869,6 +2259,7 @@ module Graphics
         def update(*args)
           r = __pokedaisy_update(*args)
           PokeDaisyCompanion.tick
+          PokeDaisyWide.after_update
           r
         end
       end

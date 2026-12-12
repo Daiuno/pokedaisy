@@ -326,8 +326,20 @@ The save feature of a Susanoo game is the game's own saves, kept on the host (`S
 
 ## FAST FORWARD
 
-The QUICK MENU's FF tile is a toggle at the speed SETTINGS > FF SPEED names (1.5× to 10×, or unlimited). The host paces
-itself: it runs the steps that are due, up to a batch, and the panel shows about one picture per batch.
+The QUICK MENU's FF tile is a toggle at the speed SETTINGS > FF SPEED names (rounded to whole game frames per step, 1–5;
+unlimited is 5). The game runs that many frames inside each host step (`susanoo_libretro_fast`; the core holds Ruby's
+collector off for the batch), and **the host keeps stepping at the game's own rate**: the picture comes at 40 a second as
+at 1×, and every step's sound is one game frame of real time, so the music keeps playing at its own pitch while the world
+moves faster. FF off sends `susanoo_fast(1)` — before, it only reset the host's rate and left the core batching, so the game
+kept running fast with FF off — and the sound was dropped while FF ran (`!fastForwardOn` around the write).
+
+The sound follows the clock, not the steps (`topUpAudio` in `pk_susanoo_jni.c`): a step mixes one game frame of sound, so
+steps that fall behind (a heavy batch, the wide map on a handheld) left the device short and the music stuttered. What the
+time since the last refresh wants beyond what the steps gave is mixed on top through the core's
+`susanoo_libretro_audio_more`, the refresh drains the whole ring (it used to read 4096 samples and leave the rest), and the
+`AudioTrack` holds ~250 ms. A batched step runs once a refresh, never as a catch-up pair. Measured on the AYN Thor walking
+in Vermillion: at 1× 40 steps a second and no underrun, wide or not; FF 3× 90–97 game frames a second (52–94 wide) with
+~25 ms of underrun in 12 s; after FF 40 a second again and no underrun.
 
 **The game's own speed-up (`REQUEST_SPEEDUP`, 10) is implemented but off by default** (`Prefs.ffGameSpeedup`). On a game with
 Marin's "Better Fast-forward Mode" (Infinite Fusion: `SPEEDUP_STAGES = [1, 2, 3]`) it sets the plugin's `$GameSpeed` and its
@@ -339,6 +351,34 @@ within ~2000 frames too, while the same runs at stage 1 never do. The corruption
 bookkeeping expects one `Graphics.update` per game loop iteration); until then FF stays on the host's pacing, which never
 skips a frame. `request REQUEST 10 arg=3: OK` was confirmed on an AYN Thor, and the same hold of RIGHT covered about three
 times the ground — the mechanism works, its engine support does not yet.
+
+### EXPAND
+
+`ASPECT > EXPAND` makes the picture the screen's aspect (`wideAspectOrNull`: the window's real size, 4:3 to 21:9) at the
+game's own height, so it fills the whole screen. It is the mkxp-z host's EXPAND preload (`pokedaisy_wide.rb`, removed with
+that host) brought into the companion preload as `PokeDaisyWide`:
+
+- `Graphics.resize_screen(w, h)` is wrapped: the engine gets `w + 2m`, and `Graphics.width` keeps answering `w`, so every
+  layout stays the game's. Viewports, and sprites and windows without one, are moved right by `m`: menus, text, battles and
+  the title sit in the middle (black beside them, as before).
+- The map alone is opened: `Spriteset_Map`'s viewports (Infinite Fusion keeps them in class variables) get the whole width
+  with their contents moved by `m`, and the `TilemapRenderer` is made for the whole width and run with the camera `m`
+  further left.
+- The aspect comes from `/data/pokedaisy-wide.txt` (the app writes it before the game starts, so it boots wide) or from
+  `REQUEST_EXPAND` (11, the aspect × 1000; 0 = off) while it runs; a change there makes the map's renderer and spritesets
+  again at the new width. The preload's text is the same with EXPAND on or off, so a state's identity doesn't change.
+
+The previous version only called `Graphics.resize_screen(856, 480)`: the game then drew everything at 856x480 laid out for
+640x480 — the map's viewports stayed 640 wide (black around it, characters only), and the touch layout took the picture's
+856:480 aspect, shorter than the screen.
+
+### Starting faster
+
+A state's identity hashes every file in the game's folder (Infinite Fusion: 5.6 GB on an SD card): that was ~20 of the ~24 s
+between the tap and the first picture on the Thor. The core now remembers it (`Artifact::identity_cached`, the data root's
+`.susanoo-identity`) under a key of the same inputs with each file's name, size and modification time instead of its bytes;
+the identity itself is unchanged, so states keep loading, and a changed file misses the key and is hashed again. Measured on
+the Thor: `boot: guest 25139 ms` the first time, `3269 ms` after.
 
 ### A state's thumbnail
 
@@ -558,7 +598,7 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | Resume on pause | no | never taken on the host's own initiative; the mkxp-z backend's resume stays its own |
 | FF (speed-up) | yes: a QUICK MENU toggle at SETTINGS > FF SPEED | a game with its own speed-up stages (Infinite Fusion's Marin plugin: `SPEEDUP_STAGES`) runs them through `REQUEST_SPEEDUP`, so its world moves 3× while it still draws 40 frames a second; a game without them has the host run several frames a refresh (four per refresh unlimited). The sound is dropped meanwhile |
 | ZOOM | yes: host-side, R3, on the field only | the zoom from `pk_pc_fit.h`, the companion's `onField` decides the field; every change is logged with the flags that decided it |
-| EXPAND (the wide picture) | yes: SETTINGS > ASPECT > EXPAND | `REQUEST_EXPAND` (11) calls the game's own `Graphics.resize_screen(856, 480)`, so the engine draws past its 640x480 and the map shows more beside it; the picture's aspect follows, and the touch layout's stage with it. A scene drawn for 640x480 (the title, some menus) leaves the extra width black — the field, which lays out on `Graphics.width`, fills it |
+| EXPAND (the wide picture) | yes: SETTINGS > ASPECT > EXPAND | the preload's `PokeDaisyWide` (see "EXPAND" below): the picture as wide as the screen at the game's own height (852x480 on a 16:9 screen), the map opened to the whole width and everything else kept in the middle |
 | RESTART GAME | yes: a new process | `SusanooRelaunchActivity`, once the old process is gone |
 | QUICK MENU (the shared menu, on L3; BACK or L3 closes it) | yes: COMPANION (one screen), FF, TURBO, SAVE STATE, LOAD STATE, SAVE NOW (a request), and the field actions HEAL, PC, FLY, FLASH, REPEL, BIKE, ROD | each tile is offered only when the game answers it; the menu isn't disabled because some are absent. The states are the guest's (`SusanooCapabilities.SAVE_STATES`); there is no separate SAVE tile: SAVE NOW is the SETTINGS button, not a tile |
 

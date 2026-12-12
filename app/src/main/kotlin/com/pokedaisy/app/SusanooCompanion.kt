@@ -230,6 +230,22 @@ object SusanooPreload {
     fun stage(context: android.content.Context): java.io.File? =
         source(context)?.let { stageText(stagingDir(context), it) }
 
+    /** The file the preload reads EXPAND's aspect from as the game starts (the engine's data root is mounted at /data). */
+    const val WIDE_FILE = "pokedaisy-wide.txt"
+
+    /**
+     * EXPAND from the first frame: the screen's aspect written where the preload reads it as it loads ([WIDE_FILE] in the
+     * engine's data root), or the file removed when EXPAND is off. The preload's own text doesn't change, so a state's
+     * identity (which covers the preload) is the same with EXPAND on or off.
+     */
+    fun writeWideAspect(dataDir: java.io.File, aspect: Float?) {
+        val f = java.io.File(dataDir, WIDE_FILE)
+        runCatching {
+            if (aspect == null || aspect <= 4f / 3f + 0.01f) f.delete()
+            else f.writeText("%.3f".format(java.util.Locale.ROOT, aspect))
+        }
+    }
+
     /**
      * Writes [text] as dir/[FILE_NAME]: into a temporary file first, then moved over the old copy in one step, so the core never
      * reads a half-written script. Refused (null, nothing written, the old copy kept) when it's empty, over [MAX_BYTES], or not a

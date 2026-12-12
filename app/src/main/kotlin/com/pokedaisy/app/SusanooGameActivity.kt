@@ -115,7 +115,7 @@ class SusanooGameActivity : ComponentActivity() {
     private var touchStyle by mutableStateOf(com.pokedaisy.app.companion.TouchControlsStyle())
     /** The on-screen controls are up ([Touch]). */
     private var shownTouch by mutableStateOf(false)
-    /** FAST FORWARD is on (the host runs at [ffSpeed]; the sound is dropped meanwhile). */
+    /** FAST FORWARD is on (the game runs [ffSpeed] / 100 frames a step; the sound plays on at its own speed). */
     @Volatile private var fastForwardOn = false
 
     /** FF SPEED as a percentage of the game's rate (0 = unlimited), SETTINGS > FF SPEED. */
@@ -196,7 +196,7 @@ class SusanooGameActivity : ComponentActivity() {
     private var picture by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
     /** The picture's own aspect, for the touch layout's stage: the game's 4:3, or EXPAND's wider one. */
     private var gameAspect by mutableStateOf(4f / 3f)
-    /** The picture's width the engine was last asked for (0 = the game's own), so a toggle is sent once. */
+    /** EXPAND's aspect x 1000 the preload was last asked for (0 = off, -1 = not yet), so a toggle is sent once. */
     @Volatile private var expandWidth = -1
 
     // ---- the companion ----
@@ -313,6 +313,7 @@ class SusanooGameActivity : ComponentActivity() {
             val backedUp = SusanooSaves.backup(saves, SusanooSaves.backupsOf(base, key), SusanooSaves.stampNow())
             // The app's own copy of the companion preload, staged in private storage (a failure is a game without its companion).
             val preload = SusanooPreload.stage(this)
+            SusanooPreload.writeWideAspect(filesDir, wideAspectOrNull())
             runOnUiThread {
                 preloadFile = preload
                 savesDir = saves
@@ -383,9 +384,15 @@ class SusanooGameActivity : ComponentActivity() {
                     return
                 }
                 val a = audio ?: return
-                if (buf.size != 4096) buf = ShortArray(4096)
-                val n = SusanooCore.audio(buf) // drained every refresh, so no backlog builds up
-                if (n > 0 && !fastForwardOn) a.write(buf, 0, n, AudioTrack.WRITE_NON_BLOCKING)
+                // Drained whole every refresh: a slow refresh (FAST FORWARD's batch, a heavy map) carries more than one
+                // game frame of sound, and a 4096-sample read left the rest behind every time, so the device ran dry.
+                // FF too: a step's sound is one game frame of real time however many frames it ran (SusanooCore.fastForward).
+                if (buf.size != 16384) buf = ShortArray(16384)
+                while (true) {
+                    val n = SusanooCore.audio(buf)
+                    if (n > 0) a.write(buf, 0, n, AudioTrack.WRITE_NON_BLOCKING)
+                    if (n < buf.size) break
+                }
             }
         })
         root.addView(view, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -399,8 +406,9 @@ class SusanooGameActivity : ComponentActivity() {
         audio = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAudioFormat(AudioFormat.Builder().setSampleRate(r).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-            .setBufferSizeInBytes(maxOf(min, r / 10 * 4)) // ~100 ms
-            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            // ~250 ms: a heavy step (FAST FORWARD's batch, a wide map on a handheld) can hold the frame thread past 100 ms,
+            // and the device ran dry; the sound is topped up by the clock (pk_susanoo_jni.c topUpAudio), so it stays full.
+            .setBufferSizeInBytes(maxOf(min, r / 4 * 4))
             .build()
             .also { if (resumed) it.play() }
     }
@@ -452,6 +460,13 @@ class SusanooGameActivity : ComponentActivity() {
                                     if (started) applyFastForward()
                                 }
                             }
+                        }
+                    }
+                    // The picture's own aspect (EXPAND's wider one, or the game's): the touch layout's stage follows it.
+                    SusanooCore.pictureSize()?.let { sz ->
+                        if (sz.size >= 2 && sz[0] > 0 && sz[1] > 0) {
+                            val a = sz[0].toFloat() / sz[1]
+                            runOnUiThread { if (!isDestroyed && kotlin.math.abs(a - gameAspect) > 0.001f) gameAspect = a }
                         }
                     }
                     val p = SusanooCore.picture()
@@ -707,29 +722,49 @@ class SusanooGameActivity : ComponentActivity() {
         stateRequest.compareAndSet(null, StateRequest(action, slot, saves, SusanooStates.dirFor(this, ini)))
     }
 
-    /** EXPAND's picture width (the game's own height, so the picture is 16:9 rather than taller). */
-    private val WIDE_WIDTH = 856
-
     /** A state thumbnail's width: the GBA states' cards are 240x160, and a PC game's 640x480 scales down to it. */
     private val thumbWidth = 240
 
     /**
-     * EXPAND: the engine draws past the game's own 640x480 (its own `Graphics.resize_screen`, through
-     * [SusanooFieldRequests.REQUEST_EXPAND]), so the map shows more beside it. The picture's aspect follows, and the touch
-     * layout's stage with it; SETTINGS > ASPECT > EXPAND is the switch.
+     * EXPAND's aspect: the game's screen (the display the picture is on, landscape) from 4:3 up to 21:9, or null when
+     * ASPECT isn't EXPAND. The picture is made that wide at the game's own height, so it fills the screen's height too.
+     */
+    private fun wideAspectOrNull(): Float? {
+        val wide = PrefsCompanionSettings(Prefs(this)).gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE
+        if (!wide) return null
+        // The whole window the game fills (the same before and after it starts, so the staged preload and the request agree):
+        // displayMetrics leaves the system bars out, which made a 16:9 screen look 2:1 and the picture shorter than the screen.
+        val (vw, vh) = if (android.os.Build.VERSION.SDK_INT >= 30) {
+            windowManager.currentWindowMetrics.bounds.let { it.width() to it.height() }
+        } else {
+            val pt = android.graphics.Point()
+            @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealSize(pt)
+            pt.x to pt.y
+        }
+        val (w, h) = maxOf(vw, vh) to minOf(vw, vh).coerceAtLeast(1)
+        // Rounded as the request sends it, so the staged preload and the request name the same aspect.
+        return ((w.toFloat() / h).coerceIn(4f / 3f, 21f / 9f) * 1000).roundToInt() / 1000f
+    }
+
+    /**
+     * EXPAND: the game's preload widens the picture to the screen's aspect at the game's own height and opens the map to
+     * it, menus and text staying in the middle ([SusanooFieldRequests.REQUEST_EXPAND], the aspect x 1000; 0 = off). A
+     * game started with EXPAND on is already wide (the staged preload's WIDE_ASPECT); this is the switch while it runs,
+     * and the setting again after a state load (the state holds the preload's own). SETTINGS > ASPECT > EXPAND.
      */
     private fun applyExpand(retry: Int = 0) {
-        val wide = PrefsCompanionSettings(Prefs(this)).gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE
-        val width = if (wide) WIDE_WIDTH else 0
-        gameAspect = if (width == 0) 4f / 3f else width.toFloat() / 480f
-        // A request sent before the game's preload has taken one is refused: retry a few times, a couple of seconds apart.
-        if (!started || !requestsAvailable || width == expandWidth) return
-        expandWidth = width
+        val aspect = wideAspectOrNull()
+        val milli = aspect?.let { (it * 1000).roundToInt() } ?: 0
+        // The next start begins at this aspect too.
+        SusanooPreload.writeWideAspect(filesDir, aspect)
+        // A request sent before the game's preload has taken one is refused: retry a few times, a second apart.
+        if (!started || !requestsAvailable || milli == expandWidth) return
+        expandWidth = milli
         thread(name = "susanoo-expand") {
-            val outcome = runRequest(SusanooFieldRequests.REQUEST_EXPAND, width)
-            Log.i(TAG, "expand width $width: ${SusanooSaveNow.label(outcome)}")
-            if (outcome != SusanooSaveNow.Outcome.OK && retry < 5) {
-                Thread.sleep(2000)
+            val outcome = runRequest(SusanooFieldRequests.REQUEST_EXPAND, milli)
+            Log.i(TAG, "expand aspect $milli: ${SusanooSaveNow.label(outcome)}")
+            if (outcome != SusanooSaveNow.Outcome.OK && retry < 10) {
+                Thread.sleep(1000)
                 expandWidth = -1
                 runOnUiThread { if (!isDestroyed) applyExpand(retry + 1) }
             }

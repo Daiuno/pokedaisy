@@ -226,6 +226,10 @@ int32_t susanoo_picture_pixels(uint32_t *out, size_t cap, uint32_t *w, uint32_t 
  * such export. */
 int32_t susanoo_fast(int32_t present_every);
 
+/* More sound than the steps gave: `frames` stereo frames mixed now and queued (the core's susanoo_libretro_audio_more),
+ * when the steps fell behind the clock. -1 when the core has no such export; on the frame thread only. */
+int32_t susanoo_audio_more(uint32_t frames);
+
 /* Whether the core exports both request symbols (resolved when the core loads). */
 bool susanoo_companion_requests_available(void);
 

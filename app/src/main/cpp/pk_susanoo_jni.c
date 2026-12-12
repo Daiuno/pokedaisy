@@ -44,6 +44,8 @@ static atomic_int framesPerStep = 1;
 static double zoomScale; // eased toward the level's scale
 static volatile int lastPic[4]; // x, y from the view's top left, width, height (pictureSize)
 static bool opened;
+/* The sound's clock (frame()): the stereo frames the time since [audioFrom] wants, less those the steps gave. */
+static double audioFrom, audioDebt;
 
 static double now(void) {
     struct timespec t;
@@ -304,6 +306,36 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_preloadStatus(JNIEnv *
 }
 
 /**
+ * The sound follows the clock, not the steps: each step mixes one game frame's worth (rate / fps), so steps that fall
+ * behind it (a fast-forward step of several game frames, a wide picture on a slow GPU) left the device short and the
+ * music stuttered. What the time since the last refresh wants beyond what the steps gave is mixed on top; a step ahead
+ * of the clock (a catch-up pair) is taken off the next debt. Bounded both ways, so a pause doesn't come back as a burst.
+ */
+static void topUpAudio(double t, int ran) {
+    unsigned w = 0, h = 0;
+    double f = 0, rate = 0;
+    susanoo_av(&w, &h, &f, &rate);
+    if (rate <= 0 || f <= 0) return;
+    if (audioFrom == 0 || t - audioFrom > 0.25) {
+        audioFrom = t;
+        audioDebt = 0;
+        return;
+    }
+    audioDebt += (t - audioFrom) * rate - ran * (rate / f);
+    audioFrom = t;
+    if (audioDebt < -rate / 10) audioDebt = -rate / 10;
+    if (audioDebt > rate / 4) audioDebt = rate / 4;
+    // Whole 5 ms pieces, so the mixer isn't called for a handful of samples every refresh.
+    unsigned piece = (unsigned) (rate / 200);
+    if (audioDebt >= piece) {
+        unsigned n = (unsigned) audioDebt / piece * piece;
+        int32_t got = susanoo_audio_more(n);
+        if (got > 0) audioDebt -= got;
+        else if (got < 0) audioDebt = 0; // a core without it: the steps' own sound only
+    }
+}
+
+/**
  * One screen refresh: the frames due by the clock (at most two, so a slow frame never turns into a burst), then the
  * picture. Returns the frames run, or -1 once the game has asked to close.
  */
@@ -318,6 +350,12 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_frame(JNIEnv *env, jcl
         nextFrame = t;
     }
     int ran = susanoo_frames_due(t, &nextFrame, fps, rate / 100.0);
+    // A batched step (FAST FORWARD) is several game frames already: one a refresh, never a catch-up pair, so the sound
+    // and the picture come between every step. Behind the clock it runs slower rather than in bursts.
+    if (ran > 1 && atomic_load(&framesPerStep) > 1) {
+        ran = 1;
+        nextFrame = t + 1.0 / fps;
+    }
     if (!paceOn && now() - paceFrom > 3.0) {
         // Read once every few seconds: a property read per refresh would be a syscall per frame.
         char value[PROP_VALUE_MAX];
@@ -330,6 +368,7 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_frame(JNIEnv *env, jcl
         if (!susanoo_run((uint32_t) atomic_load(&padBits))) quit = true;
     }
     if (quit) return -1;
+    topUpAudio(t, ran);
     if (paceOn) {
         paceSteps += ran;
         paceDraws += ran > 0 ? 1 : 0;
@@ -409,18 +448,29 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_sampleRate(JNIEnv *env
     return (jint) rate;
 }
 
-/** FAST FORWARD on or off (any thread): the pacing runs more frames a refresh; the sound is the Kotlin side's to drop. */
+/**
+ * FAST FORWARD on or off (any thread). The game runs `percent / 100` frames inside each host step (the core holds the
+ * collector off for the batch: its root scan rides on the frame boundary — 3 of 3 battle soaks clean at three frames a
+ * step), while the host keeps stepping at the game's own rate. So the picture comes at 40 a second as always and every
+ * step's sound is one game frame's worth of real time: the music plays on at its own pitch and speed while the world
+ * moves faster. 0 (unlimited) is the most frames a step takes, five. Back at 100 the core is told 1, so the game runs one
+ * frame a step again — without that, FF's batch stayed on and the game kept running fast with FF off.
+ */
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_fastForward(JNIEnv *env, jclass cls, jint percent) {
     (void) env;
     (void) cls;
-    int rate = percent == 0 ? 0 : percent < 100 ? 100 : percent > 1000 ? 1000 : percent;
-    atomic_store(&speedPercent, rate);
-    // Several game frames inside one host step: the core holds the collector off for the batch (its root scan rides on
-    // the frame boundary), which is what made this path safe — 3 of 3 battle soaks clean at three frames a step, against
-    // 2 of 3 trapping before, and 3.3x (three frames) to 5.4x (five) the game frames a second on a desktop harness.
-    int ratio = rate <= 100 ? 0 : (rate + 99) / 100;
-    atomic_store(&framesPerStep, ratio > 1 ? ratio : 1);
-    if (ratio > 1) susanoo_fast(ratio);
+    int rate = percent == 0 ? 500 : percent < 100 ? 100 : percent > 1000 ? 1000 : percent;
+    int ratio = (rate + 50) / 100;
+    if (ratio < 1) ratio = 1;
+    if (ratio > 5) ratio = 5;
+    atomic_store(&framesPerStep, ratio);
+    // The host's own pace stays the game's rate: the batch is the speed-up.
+    atomic_store(&speedPercent, 100);
+    if (susanoo_fast(ratio) < 0 && ratio > 1) {
+        // A core without the batch: the host paces several steps a refresh instead (the sound then runs ahead).
+        atomic_store(&framesPerStep, 1);
+        atomic_store(&speedPercent, rate);
+    }
 }
 
 /** TURBO's buttons (A): pulsed two game frames on, two off, as the GBA engine pulses it. Any thread. */
@@ -462,6 +512,8 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_stop(JNIEnv *env, jcla
     opened = false;
     atomic_store(&padBits, 0);
     atomic_store(&speedPercent, 100);
+    atomic_store(&framesPerStep, 1);
+    audioFrom = audioDebt = 0;
     atomic_store(&zoomLevel, 0);
     zoomScale = 0;
     lastPic[0] = lastPic[1] = lastPic[2] = lastPic[3] = 0;
