@@ -42,6 +42,9 @@ static double paceFrom;
 static int paceSteps, paceDraws;
 /* The game frames one step carries (`susanoo_fast`): 1 until FAST FORWARD asks for more. */
 static atomic_int framesPerStep = 1;
+/* FAST FORWARD is set from the view's thread and reaches the guest only in `frame()`: `susanoo_fast` writes the guest's
+ * own state (and asks its graphics for the new pace), which is not safe to touch while the guest is stepping. */
+static atomic_int fastPending = 0;
 static double zoomScale; // eased toward the level's scale
 static volatile int lastPic[4]; // x, y from the view's top left, width, height (pictureSize)
 static bool opened;
@@ -345,6 +348,15 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_SusanooCore_frame(JNIEnv *env, jcl
     (void) env;
     (void) cls;
     if (!opened || !susanoo_running()) return -1;
+    // FAST FORWARD asked for a batch: the guest learns it here, between steps.
+    if (atomic_exchange(&fastPending, 0)) {
+        int ratio = atomic_load(&framesPerStep);
+        if (susanoo_fast(ratio) < 0 && ratio > 1) {
+            // A core without the batch: the host paces several steps a refresh instead (the sound then runs ahead).
+            atomic_store(&framesPerStep, 1);
+            atomic_store(&speedPercent, 100 * ratio);
+        }
+    }
     double t = now();
     int rate = atomic_load(&speedPercent);
     if (presentedSpeedPercent != rate) {
@@ -468,11 +480,8 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_fastForward(JNIEnv *en
     atomic_store(&framesPerStep, ratio);
     // The host's own pace stays the game's rate: the batch is the speed-up.
     atomic_store(&speedPercent, 100);
-    if (susanoo_fast(ratio) < 0 && ratio > 1) {
-        // A core without the batch: the host paces several steps a refresh instead (the sound then runs ahead).
-        atomic_store(&framesPerStep, 1);
-        atomic_store(&speedPercent, rate);
-    }
+    // The guest is told by `frame()`, on the thread that steps it (`susanoo_fast` writes the guest's state).
+    atomic_store(&fastPending, 1);
 }
 
 /** TURBO's buttons (A): pulsed two game frames on, two off, as the GBA engine pulses it. Any thread. */
@@ -522,6 +531,7 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_stop(JNIEnv *env, jcla
     atomic_store(&padBits, 0);
     atomic_store(&speedPercent, 100);
     atomic_store(&framesPerStep, 1);
+    atomic_store(&fastPending, 1); // the next frame tells the guest one a step again
     audioFrom = audioDebt = 0;
     atomic_store(&zoomLevel, 0);
     atomic_store(&fitExpandedPicture, false);
