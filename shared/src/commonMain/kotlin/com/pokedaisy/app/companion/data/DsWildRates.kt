@@ -97,7 +97,15 @@ object DsWildRates {
      * or null when the cart is unknown. Hack detection runs here; the returned lambda loads/reads the rate table lazily
      * when the emulator core starts (preserving Android's lazy rate loading while sharing one resolver across hosts).
      */
-    fun resolver(path: Path?, code: String, isOrigin: Boolean? = null): (() -> IntArray)? {
+    fun resolver(path: Path?, code: String, isOrigin: Boolean? = null): (() -> IntArray)? =
+        hackOrRetailResolver(path, code, isOrigin)?.let { load ->
+            // A cart the hack's reader can't read (a build that moved a file it opens) has no rates, it doesn't end the
+            // game: the loader runs on the emulator thread as the game starts (Crashlytics, 1.7.1-beta.3 / 4: "not a NARC"
+            // from Following Renegade Platinum and two other Renegade Platinum dumps closed the app at every start).
+            { runCatching(load).getOrElse { IntArray(0) } }
+        }
+
+    private fun hackOrRetailResolver(path: Path?, code: String, isOrigin: Boolean?): (() -> IntArray)? {
         if (code.isEmpty()) return null
         if (path != null) {
             val origin = isOrigin ?: isOriginHeartGold(path, code)
@@ -134,7 +142,7 @@ object DsWildRates {
      */
     fun itcmKeep(path: Path?, code: String): (() -> ByteArray)? =
         if (path != null && code == BoundlessBlack2.CODE && BoundlessBlack2.matches(path)) {
-            { (BoundlessBlack2.data ?: NdsArt.readBoundless(path))?.itcm ?: ByteArray(0) }
+            { runCatching { (BoundlessBlack2.data ?: NdsArt.readBoundless(path))?.itcm }.getOrNull() ?: ByteArray(0) }
         } else null
 
     /**

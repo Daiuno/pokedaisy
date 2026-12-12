@@ -110,7 +110,7 @@ object ShinyHunts {
         // The game reset itself (its own A + B + START + SELECT): its frame counter starts over, as after a state load.
         // (A battle try still waiting is judged as it goes: [HuntCounter.reset]'s tries.)
         val settled = if (HuntCounter.resetBetween(lastFrames, s.frameCounter)) counter.reset() else 0
-        lastFrames = s.frameCounter
+        lastFrames = HuntCounter.framesKept(lastFrames, s.frameCounter)
         // [reads]: the game's shinies are read (SHINY ALERT's games); else only the time and the buttons count.
         val step = if (reads) counter.sample(h.method, s.inBattle, ShinyHunt.wild(s), s.battleOpponent, s.party) else HuntCounter.Step(0, null)
         var next = h.copy(count = h.count + settled + step.add, playMillis = h.playMillis + gap)

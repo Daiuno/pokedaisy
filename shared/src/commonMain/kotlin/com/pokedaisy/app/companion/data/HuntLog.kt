@@ -256,6 +256,11 @@ class HuntCounter {
         /** The game reset itself between two samples: its frame counter (the GBA's gMain one, Gen 1 / 2's play time) went
          * back by more than [RESET_FRAMES]. 0 = not read (the DS games), never a reset. */
         fun resetBetween(before: Long, now: Long): Boolean = before > 0 && now > 0 && now + RESET_FRAMES < before
+        /** The frame counter the next sample's [resetBetween] is judged against: a 0 (not read: a DS game's play time on its
+         *  title screen, before the save is read again) keeps the last one. Taken, it hid every DS reset: the drop from the
+         *  play time to the saved time was judged from 0 (Discord, 1.7.1-beta.4: HeartGold and Platinum hunts never counted
+         *  RESTART GAME or a soft reset). */
+        fun framesKept(last: Long, now: Long): Long = if (now > 0) now else last
         /** Samples (about a second each) after a battle in which a new party member is taken as caught there. */
         const val JUST_CAUGHT_SAMPLES = 20
     }
