@@ -54,10 +54,29 @@ module PokeDaisyCompanion
     @battle_hooked = true
     wrap(cls, :pbStartBattle) do |orig, args, blk|
       PokeDaisyCompanion.battle = self
+      # In the WASM guest a collection inside a battle can corrupt the guest's heap: CRuby's collector spills the C stack
+      # with Asyncify, and a spill that lands on top of an unwind the same state machine is already doing replays a frame
+      # in the wrong state (CRuby aborts with "unexpected state" when its asserts are on; without them the heap comes back
+      # corrupted and the game traps later). A battle allocates the most and is where it shows. Held off for the battle,
+      # let go after it - the map collects as usual, so the heap stays where it was (measured: 570 MB across battles).
+      held_off = guest? && begin
+        GC.disable
+        true
+      rescue Exception
+        false
+      end
       orig.(*args, &blk)
     ensure
+      GC.enable if held_off
       PokeDaisyCompanion.battle = nil
     end
+  end
+
+  # Whether the scripts run in Susanoo's WASM guest rather than the native engine.
+  def self.guest?
+    defined?(::Susanoo) && ::Susanoo.respond_to?(:guest?) && ::Susanoo.guest? ? true : false
+  rescue Exception
+    false
   end
 
   # The map's pause menu: every engine opens it from Scene_Map#call_menu and stays in there until it closes (the bag, the
