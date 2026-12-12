@@ -116,7 +116,14 @@ class SusanooGameActivity : ComponentActivity() {
     /** The on-screen controls are up ([Touch]). */
     private var shownTouch by mutableStateOf(false)
     /** FAST FORWARD is on (the game runs [ffSpeed] / 100 frames a step; the sound plays on at its own speed). */
-    @Volatile private var fastForwardOn = false
+    private var fastForwardOn by mutableStateOf(false)
+
+    /** Settings and the quick menu change the same session state, not the console backend's preference. */
+    private fun setFastForward(on: Boolean) {
+        if (fastForwardOn == on) return
+        fastForwardOn = on
+        if (started) applyFastForward()
+    }
 
     /** FF SPEED as a percentage of the game's rate (0 = unlimited), SETTINGS > FF SPEED. */
     @Volatile private var ffSpeed = 300
@@ -692,8 +699,7 @@ class SusanooGameActivity : ComponentActivity() {
         when (action) {
             QuickAction.COMPANION -> openWindow()
             QuickAction.FF -> {
-                fastForwardOn = !fastForwardOn
-                if (started) applyFastForward()
+                setFastForward(!fastForwardOn)
                 say(if (fastForwardOn) tr("FAST FORWARD ON") else tr("FAST FORWARD OFF"))
             }
             QuickAction.SAVE_STATE -> stateSlots.requestSave(stateSlots.currentIndex)
@@ -755,6 +761,7 @@ class SusanooGameActivity : ComponentActivity() {
     private fun applyExpand(retry: Int = 0) {
         val aspect = wideAspectOrNull()
         val milli = aspect?.let { (it * 1000).roundToInt() } ?: 0
+        SusanooCore.fitExpandedPicture(milli > 0)
         // The next start begins at this aspect too.
         SusanooPreload.writeWideAspect(filesDir, aspect)
         // A request sent before the game's preload has taken one is refused: retry a few times, a second apart.
@@ -823,6 +830,7 @@ class SusanooGameActivity : ComponentActivity() {
             // goes off rather than leaving the tile on while the world runs at 1x.
             if (ok && request.action == StateAction.LOAD) {
                 fastForwardOn = false
+                applyFastForward()
                 // A load starts a fresh guest at the game's own size: EXPAND is asked for again.
                 expandWidth = -1
                 applyExpand()
@@ -1060,6 +1068,12 @@ class SusanooGameActivity : ComponentActivity() {
         val stored = PrefsCompanionSettings(Prefs(this))
         object : CompanionSettings, StoredCompanionSettings by stored {
             override val shownRows get() = SusanooCapabilities.SETTINGS_ROWS
+            override val ffToggled get() = fastForwardOn
+            override fun setFfToggled(on: Boolean) = setFastForward(on)
+            override fun setFfMaxSpeed(v: Float) {
+                stored.setFfMaxSpeed(v)
+                refreshPrefs()
+            }
             override val gameName get() = ini?.let { PcGames.displayTitle(PcGames.titleOf(it) ?: it.parentFile?.name.orEmpty()) }.orEmpty()
             override val romFileName get() = ini?.parentFile?.name.orEmpty()
             // EXPAND: the engine's own `Graphics.resize_screen`, through the companion channel.

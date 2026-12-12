@@ -82,6 +82,9 @@ object SusanooCore {
     /** ZOOM's level: 0 the whole picture, 1 or 2 the next whole-number scales (clamped; any thread). */
     @JvmStatic external fun zoom(level: Int)
 
+    /** In EXPAND, an even source width can leave a few screen pixels empty; fill that rounding gap. */
+    @JvmStatic external fun fitExpandedPicture(expand: Boolean)
+
     /** Whether the core exports the game requests (SAVE NOW). Hidden when it doesn't. */
     @JvmStatic external fun companionRequestsAvailable(): Boolean
 

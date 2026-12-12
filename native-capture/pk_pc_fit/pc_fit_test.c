@@ -16,6 +16,10 @@ static void check(const char *what, PkPcFit f, int x, int y, int w, int h, int p
 int main(void) {
     // Infinite Fusion on the Thor: 2.81x, drawn 3x with hard pixels then smoothed down.
     check("thor", pk_pc_fit(512, 384, 1920, 1080, 16384), 240, 0, 1440, 1080, 3, 0);
+    check("expand rounds down", pk_pc_fit_picture(852, 480, 1920, 1080, 16384, 1), 0, 0, 1920, 1080, 3, 0);
+    check("expand rounds up", pk_pc_fit_picture(854, 480, 1920, 1080, 16384, 1), 0, 0, 1920, 1080, 3, 0);
+    check("expand capped by tilemap", pk_pc_fit_picture(672, 480, 1920, 1080, 16384, 1), 204, 0, 1512, 1080, 3, 0);
+    check("ordinary fit keeps aspect", pk_pc_fit(852, 480, 1920, 1080, 16384), 1, 0, 1917, 1080, 3, 0);
     // A whole-number fit: hard pixels, one step.
     check("exact", pk_pc_fit(640, 480, 1280, 960, 16384), 0, 0, 1280, 960, 2, 1);
     check("same size", pk_pc_fit(640, 480, 640, 480, 16384), 0, 0, 640, 480, 1, 1);

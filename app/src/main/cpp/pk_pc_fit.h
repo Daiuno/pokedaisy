@@ -14,15 +14,20 @@ typedef struct {
     int exact;       // 1: the view size is prescale times the picture: one hard-pixel draw, no smoothing
 } PkPcFit;
 
-/** [w] x [h] into [viewW] x [viewH], with [maxTex] the largest texture side the GPU takes (its prescaled copy). */
-static inline PkPcFit pk_pc_fit(int w, int h, int viewW, int viewH, int maxTex) {
+/** Fit normally, or absorb EXPAND's rounding to an even source width (up to two source pixels). */
+static inline PkPcFit pk_pc_fit_picture(int w, int h, int viewW, int viewH, int maxTex, int expand) {
     PkPcFit f = {0, 0, viewW, viewH, 1, 0};
     if (w <= 0 || h <= 0 || viewW <= 0 || viewH <= 0) return f;
     // Largest size with the picture's shape: as wide as the view, else as tall.
-    long outW = viewW, outH = (long) viewW * h / w;
-    if (outH > viewH) {
-        outH = viewH;
-        outW = (long) viewH * w / h;
+    long long delta = (long long) viewW * h - (long long) viewH * w;
+    long outW = viewW, outH = viewH;
+    // Don't stretch an original picture or a tilemap whose width was capped by the preload.
+    if (!expand || delta < -2LL * viewH || delta > 2LL * viewH) {
+        outH = (long) viewW * h / w;
+        if (outH > viewH) {
+            outH = viewH;
+            outW = (long) viewH * w / h;
+        }
     }
     f.w = (int) outW;
     f.h = (int) outH;
@@ -38,6 +43,10 @@ static inline PkPcFit pk_pc_fit(int w, int h, int viewW, int viewH, int maxTex) 
     while (k > 1 && (w * k > maxTex || h * k > maxTex)) k--;
     f.prescale = k < 1 ? 1 : k;
     return f;
+}
+
+static inline PkPcFit pk_pc_fit(int w, int h, int viewW, int viewH, int maxTex) {
+    return pk_pc_fit_picture(w, h, viewW, viewH, maxTex, 0);
 }
 
 /*

@@ -27,6 +27,7 @@ static atomic_uint padBits;
 static atomic_int speedPercent = 100; /* 0 is unlimited. */
 static int presentedSpeedPercent;
 static atomic_int zoomLevel;
+static atomic_bool fitExpandedPicture;
 
 static GLuint srcFbo, srcTex, upFbo, upTex;
 static unsigned srcW, srcH, upW, upH, refusedW, refusedH;
@@ -147,7 +148,8 @@ static void draw(int viewW, int viewH) {
     glClear(GL_COLOR_BUFFER_BIT);
     if (srcFbo && srcW && srcH && viewW > 0 && viewH > 0) {
         if (!maxTex) glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
-        PkPcFit f = pk_pc_fit((int) srcW, (int) srcH, viewW, viewH, maxTex > 0 ? maxTex : 2048);
+        PkPcFit f = pk_pc_fit_picture((int) srcW, (int) srcH, viewW, viewH, maxTex > 0 ? maxTex : 2048,
+                                     atomic_load(&fitExpandedPicture));
         // ZOOM: the scale eased toward the level's, a few frames a step.
         double fitScale = (double) f.w / srcW;
         double target = pk_pc_zoom_scale(fitScale, atomic_load(&zoomLevel));
@@ -480,6 +482,13 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_inputTurbo(JNIEnv *env
     susanoo_set_turbo((uint32_t) mask);
 }
 
+/** Whether to absorb EXPAND's rounding at the screen edges (any thread). */
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_fitExpandedPicture(JNIEnv *env, jclass cls, jboolean expand) {
+    (void) env;
+    (void) cls;
+    atomic_store(&fitExpandedPicture, expand != JNI_FALSE);
+}
+
 /** ZOOM's level: 0 the whole picture, 1 or 2 the next whole-number scales (any thread; clamped to the levels). */
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_zoom(JNIEnv *env, jclass cls, jint level) {
     (void) env;
@@ -515,6 +524,7 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_SusanooCore_stop(JNIEnv *env, jcla
     atomic_store(&framesPerStep, 1);
     audioFrom = audioDebt = 0;
     atomic_store(&zoomLevel, 0);
+    atomic_store(&fitExpandedPicture, false);
     zoomScale = 0;
     lastPic[0] = lastPic[1] = lastPic[2] = lastPic[3] = 0;
 }
