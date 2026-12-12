@@ -171,10 +171,12 @@ test('DS: Boundless Black 2 by its code word and its ARM9\'s CRC-32', () => {
   const other = code.slice();
   other[10] ^= 1;
   assert.equal(dsHackOf(small, readHeader(cart(other)), cart(other)), undefined);
-  // Builds under one header (v1.0, v1.0.8, v1.0.9): each its own entry, told apart by the CRC alone.
+  // Builds under one header (v1.0, v1.0.8, v1.0.9, v1.0.10): each its own entry, told apart by the CRC alone.
   const builds = data.dsHacks.filter((h) => h.code === 'IMWE');
-  assert.deepEqual(builds.map((h) => h.version), ['v1.0', 'v1.0.8', 'v1.0.9']);
-  assert.equal(new Set(builds.map((h) => h.crc.value)).size, 3);
+  assert.deepEqual(builds.map((h) => h.version), ['v1.0', 'v1.0.8', 'v1.0.9', 'v1.0.10']);
+  assert.equal(new Set(builds.map((h) => h.crc.value)).size, 4);
+  // v1.0.10's CRC covers its whole 0x910A4-byte ARM9.
+  assert.equal(builds[3].crc.size, 0x910a4);
   const newer = { ...hack, version: 'v1.0.8', crc: { ...hack.crc, value: crc32(other) } };
   const both = { ...data, dsHacks: [hack, newer] };
   assert.equal(dsHackOf(both, readHeader(cart(code)), cart(code)).version, boundless.version);
