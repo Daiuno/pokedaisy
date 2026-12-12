@@ -6459,6 +6459,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         when (e.action) {
             Hotkeys.Action.ZOOM -> if (e.pressed) zoomStep()
             Hotkeys.Action.SOFT_RESET -> if (e.pressed && !coopRefuses()) {
+                // SHINY HUNT: not over a shiny, as RESTART GAME and LOAD STATE (the hotkey and the QUICK MENU's tile both come
+                // here; a soft reset went through over a shiny: Discord, 1.7.1-beta.4, HeartGold and Platinum on a Thor).
+                if (engine.playback.loadHeldForShiny()) {
+                    showHud(com.pokedaisy.app.companion.i18n.tr("A shiny is out: SOFT RESET waits a moment"))
+                    return
+                }
                 engine.softReset()
                 showHud(com.pokedaisy.app.companion.i18n.tr("Soft reset"))
             }
