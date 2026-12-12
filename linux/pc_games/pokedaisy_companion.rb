@@ -54,22 +54,55 @@ module PokeDaisyCompanion
     @battle_hooked = true
     wrap(cls, :pbStartBattle) do |orig, args, blk|
       PokeDaisyCompanion.battle = self
-      # In the WASM guest a collection inside a battle can corrupt the guest's heap: CRuby's collector spills the C stack
-      # with Asyncify, and a spill that lands on top of an unwind the same state machine is already doing replays a frame
-      # in the wrong state (CRuby aborts with "unexpected state" when its asserts are on; without them the heap comes back
-      # corrupted and the game traps later). A battle allocates the most and is where it shows. Held off for the battle,
-      # let go after it - the map collects as usual, so the heap stays where it was (measured: 570 MB across battles).
-      held_off = guest? && begin
-        GC.disable
-        true
-      rescue Exception
-        false
-      end
-      orig.(*args, &blk)
+      # `self` is the battle here (the wrapper runs with `instance_exec`), so the companion is named.
+      PokeDaisyCompanion.holding_collector { orig.(*args, &blk) }
     ensure
-      GC.enable if held_off
       PokeDaisyCompanion.battle = nil
     end
+  end
+
+  # In the WASM guest a collection while a battle runs can corrupt the guest's heap: CRuby's collector spills the C stack
+  # with Asyncify, and a spill that lands on top of an unwind the same state machine is already doing replays a frame in
+  # the wrong state (CRuby aborts with "unexpected state" when its asserts are on; without them the heap comes back
+  # corrupted and the game traps later, always in dlmalloc - on the Thor under rb_str_scan, on the desktop under the
+  # engine's own bitmap and file caches). Measured: four runs of a wild battle every ~120 frames without this trapped
+  # every time, at ~500 MB; with it, none, and the heap stays where it was.
+  #
+  # The whole battle is covered, not just its `pbStartBattle`: the entry that leads to it (the transition, and the
+  # backdrops it loads) allocates just as much, and it runs first. Nesting is what `GC.disable`'s answer is: whichever
+  # wrapper finds the collector already off leaves it off.
+  def self.holding_collector
+    return yield unless guest?
+    was_off = begin
+      GC.disable
+    rescue Exception
+      true
+    end
+    begin
+      yield
+    ensure
+      GC.enable unless was_off
+    end
+  end
+
+  # The game's battle entries: every engine's own name for "start a wild/trainer battle" (Essentials' pbWildBattle and
+  # friends), plus the transition all of them go through. Anything that leads into a battle allocates its backdrops
+  # before `pbStartBattle` is reached.
+  BATTLE_ENTRIES = %i[pbWildBattle pbTrainerBattle pbDoubleBattle pbTripleBattle pbBattleAnimation].freeze
+
+  def self.hook_battle_entries
+    # The game's scripts define these as they load, so each name is attempted until it exists (cheap: one lookup a name
+    # per tick until the whole list is in).
+    @battle_entry_hooked ||= {}
+    BATTLE_ENTRIES.each do |name|
+      next if @battle_entry_hooked[name]
+      private_method = Object.private_method_defined?(name)
+      next unless private_method || Object.method_defined?(name)
+      next unless wrap(Object, name) { |orig, args, blk| PokeDaisyCompanion.holding_collector { orig.(*args, &blk) } }
+      Object.send(:private, name) if private_method
+      @battle_entry_hooked[name] = true
+    end
+    nil
   end
 
   # Whether the scripts run in Susanoo's WASM guest rather than the native engine.
@@ -1202,6 +1235,7 @@ module PokeDaisyCompanion
     end
     hook_fusion_offline_sprites
     hook_battle
+    hook_battle_entries
     hook_scene
     hook_map_menu
     hook_pad_cancel
