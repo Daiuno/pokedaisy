@@ -1136,6 +1136,12 @@ class EmulatorEngine(
             if (resume != null) onResumeResult?.invoke(false)
             return
         }
+        // A save the core could only open read-only plays, but nothing the game saves reaches the file (Discord, 1.7.1-beta:
+        // a save folder picked and filled by hand never changed). Say so at the start instead of letting the progress go.
+        if (MgbaCore.pkSaveReadOnly()) {
+            startNotice = tr("Can't write the save to {0}", save.parentFile?.name ?: save.path)
+            Diagnostics.note(Log.WARN, Diagnostics.TAG, "save opened read-only: ${save.name} (folder ${if (save.parentFile?.canWrite() == true) "writable" else "not writable"})")
+        }
         vw = MgbaCore.pkVideoWidth()
         vh = MgbaCore.pkVideoHeight()
         videoBuf = MgbaCore.pkVideoBuffer()
