@@ -44,6 +44,19 @@ module PokeDaisyCompanion
     true
   end
 
+  # The last word on the collector: if the heap has grown past [HIGH_HEAP] the collector is let go, whoever held it off
+  # (a battle whose wrapper never returned, a script of the game's). An out-of-memory stop is certain, and the engine
+  # keeps a collection from landing on an unwind in flight, so this is the smaller risk. `GC.enable` is a no-op when the
+  # collector is already on.
+  def self.keep_the_heap_in_hand
+    return unless guest?
+    return unless Susanoo::Guest.__memory_size > HIGH_HEAP
+    @heap_noticed ||= System.puts("companion: heap past #{HIGH_HEAP / 1048576} MiB, the collector is let go")
+    GC.enable
+  rescue Exception
+    nil
+  end
+
   # The game's battle class gets a wrapper round pbStartBattle (the whole battle, start to end) once the game's scripts
   # have defined it: our preload runs before them. Essentials v19 calls it PokeBattle_Battle, v20+ Battle.
   def self.hook_battle
@@ -71,8 +84,13 @@ module PokeDaisyCompanion
   # The whole battle is covered, not just its `pbStartBattle`: the entry that leads to it (the transition, and the
   # backdrops it loads) allocates just as much, and it runs first. Nesting is what `GC.disable`'s answer is: whichever
   # wrapper finds the collector already off leaves it off.
+  # The heap past which a battle stops holding the collector off: an out-of-memory stop is certain, a collection is
+  # only a risk (and the engine keeps the collector's stack scan from landing on an unwind in flight).
+  HIGH_HEAP = 1200 * 1024 * 1024
+
   def self.holding_collector
     return yield unless guest?
+    return yield if Susanoo::Guest.__memory_size > HIGH_HEAP
     was_off = begin
       GC.disable
     rescue Exception
@@ -1233,6 +1251,7 @@ module PokeDaisyCompanion
         apply_speedup
       end
     end
+    keep_the_heap_in_hand
     hook_fusion_offline_sprites
     hook_battle
     hook_battle_entries
