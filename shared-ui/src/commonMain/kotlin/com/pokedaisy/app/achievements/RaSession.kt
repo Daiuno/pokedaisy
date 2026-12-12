@@ -687,6 +687,7 @@ class RaSession(
                 // Shown now only when unreadable; a rise shows once the list confirms it (refreshList).
                 progressGate.offer(e.id, e.extra, gameFrames,
                     AchievementPopup(AchievementPopup.Kind.PROGRESS, e.title.orEmpty(), e.extra, e.badgeUrl, achievementId = e.id))
+                    .also { if (it == null) report("progress ${e.id} at ${e.extra}: ${progressGate.describe(e.id)}") }
             }
             RaEvent.LEADERBOARD_STARTED -> AchievementPopup(AchievementPopup.Kind.LEADERBOARD, e.title.orEmpty(), tr("LEADERBOARD ATTEMPT STARTED"))
             RaEvent.LEADERBOARD_FAILED -> AchievementPopup(AchievementPopup.Kind.LEADERBOARD, e.title.orEmpty(), tr("LEADERBOARD ATTEMPT FAILED"))
@@ -766,6 +767,11 @@ internal class ProgressGate<T : Any> {
     private var baseline = true
 
     fun reset() = synchronized(lock) { settled.clear(); lastListed.clear(); shown.clear(); held.clear(); baseline = true }
+
+    /** What the gate knows of [id], for a bug report's line on a progress event it didn't show at once. */
+    fun describe(id: Int): String = synchronized(lock) {
+        "settled ${settled[id]}, last listed ${lastListed[id]}, held ${held[id]?.fraction}, shown ${shown[id]?.sorted()}"
+    }
 
     /** Rises waiting for the list to confirm them: the list should be read again. */
     val waiting: Boolean get() = synchronized(lock) { held.isNotEmpty() }

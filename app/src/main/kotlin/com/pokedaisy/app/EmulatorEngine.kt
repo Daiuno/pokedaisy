@@ -563,6 +563,7 @@ class EmulatorEngine(
 
     /** The last frame's EXPAND scene ([WideCamera.SCENE_FIELD] ...), -1 without EXPAND. Emu thread. */
     private var wideScene = -1
+    private var gbSceneLogged = Int.MIN_VALUE
 
     /** Emu thread: what's on screen for SCENE SPEEDS, and the field reads' last bits ([MgbaCore.pkFieldState]). */
     private var scene = Scene.FIELD
@@ -1639,6 +1640,11 @@ class EmulatorEngine(
                 if (dsMenuApp.value) dsMenuApp.value = false
             }
             if (wideApplied == WideScreen.OFF || (wideCamera == null && !probeOnly)) wideScene = -1
+            // A bug report's Game Boy field read: the scene each time it changes (NOT NOW and no HUD on the field, beta reports).
+            if (!gba && !nds && wideScene != gbSceneLogged) {
+                gbSceneLogged = wideScene
+                Diagnostics.note(Log.INFO, Diagnostics.TAG, "gb scene $wideScene (EXPAND row ${if (wideApplied == WideScreen.OFF) "none" else if (probeOnly) "probe" else "drawn"})")
+            }
             // A text box or the START menu (the field read's TEXT: controls locked, a window up) isn't the field: EXPAND's
             // scene says so by itself, and without EXPAND (ORIGINAL / STRETCH: the HUD sits on the game's own picture,
             // over those windows - GitHub #1208) the field read does. FREE FLIGHT locks the controls too: not while flying.
