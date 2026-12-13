@@ -99,6 +99,9 @@ enum {
     HIT_HUNT_TARGET = 42298,
     HIT_HUNT_YES = 42299,
     HIT_HUNT_NO = 42300,
+    HIT_MISSION_ROW = 43000,  // + a MISSIONS list row (the story -1 = the filter's next id below)
+    HIT_MISSION_LIST = 43290, // its list (a drag scrolls it)
+    HIT_MISSION_FILTER = 43291,
     HIT_ACH_ROW = 41000,   // + a filtered ACHIEVEMENTS row
     HIT_ACH_LIST = 41090,  // its list (a drag scrolls it)
     HIT_ACH_FILTER = 41091, // the ALL / LOCKED / UNLOCKED filter
@@ -243,7 +246,7 @@ int ui_settings_follow(int scroll, int y, int height);
 void ui_settings_group(struct pd_ui* ui, int i);
 
 // The tabs TAB BAR offers, in the bar's order.
-#define UI_BAR_CHOICES 11
+#define UI_BAR_CHOICES 12
 extern const enum pd_tab UI_BAR_CHOICE[UI_BAR_CHOICES];
 const char* ui_tab_label(enum pd_tab t);
 
@@ -345,6 +348,9 @@ void ui_hunt_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
                  const struct pd_host_info* host);
 bool ui_hunt_act(struct pd_ui* ui, int id);
 bool ui_hunt_back(struct pd_ui* ui);
+// MISSIONS (pd_ui_missions.c): the tab and a tap on it.
+void ui_missions_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g);
+bool ui_missions_act(struct pd_ui* ui, int id);
 bool ui_spoil_act(struct pd_ui* ui, int id);
 void ui_dex_pick_overlay(struct pd_ui* ui, struct pd_canvas* c);
 // NUZLOCKE (pd_ui_nuzlocke.c): the tab, its pick / confirm, a tap on them.

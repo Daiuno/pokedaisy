@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1105] = {
+const struct pd_tr_entry pd_tr_table[1114] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -408,6 +408,7 @@ const struct pd_tr_entry pd_tr_table[1105] = {
     { "IMMUNE TO", { "IMMUNE TO", "IMMUNISÉ CONTRE", "IMMUN GEGEN", "IMMUNE A", "INMUNE A", "IMUNE A", "IMUNE A" } },
     { "IMPORT", { "IMPORT", "IMPORTER", "IMPORTIEREN", "IMPORTA", "IMPORTAR", "IMPORTAR", "IMPORTAR" } },
     { "IN THE BAG", { "IN THE BAG", "DANS LE SAC", "IM BEUTEL", "NELLA BORSA", "EN LA MOCHILA", "NA MOCHILA", "NA MOCHILA" } },
+    { "INACTIVE", { "INACTIVE", "INACTIFS", "INAKTIV", "INATTIVE", "INACTIVAS", "INATIVOS", "INATIVAS" } },
     { "INFO", { "INFO", "INFOS", NULL, NULL, NULL, NULL, NULL } },
     { "INFO and SUGGESTIONS beside the buttons.", { "INFO and SUGGESTIONS beside the buttons.", "INFO et SUGGESTIONS à côté des boutons.", "INFO und VORSCHLÄGE neben den Tasten.", "INFO e SUGGERIMENTI accanto ai pulsanti.", "INFO y SUGERENCIAS junto a los botones.", "INFO e SUGESTÕES ao lado dos botões.", "INFO e SUGESTÕES ao lado dos botões." } },
     { "INSTANT TEXT", { "INSTANT TEXT", "TEXTE INSTANTANÉ", "SOFORTTEXT", "TESTO ISTANTANEO", "TEXTO INSTANTÁNEO", "TEXTO INSTANTÂNEO", "TEXTO INSTANTÂNEO" } },
@@ -423,6 +424,7 @@ const struct pd_tr_entry pd_tr_table[1105] = {
     { "IVs, EVs, item and moves, the bag, money and", { "IVs, EVs, item and moves, the bag, money and", "IV, EV, objet et capacités, le sac, l'argent et", "DVs, FP, Item und Attacken, Beutel, Geld und", "IV, EV, strumento e mosse, borsa, soldi e", "IV, EV, objeto y movimientos, mochila, dinero y", "IV, EV, item e golpes, mochila, dinheiro e", "IV, EV, item e golpes, mochila, dinheiro e" } },
     { "If one can't be written, neither is.", { "If one can't be written, neither is.", "Si l'une ne peut pas être écrite, aucune ne l'est.", "Lässt sich einer nicht schreiben, wird keiner geschrieben.", "Se uno non si può scrivere, nessuno viene scritto.", "Si una no se puede escribir, no se escribe ninguna.", "Se um não puder ser gravado, nenhum é.", "Se um não puder ser gravado, nenhum é." } },
     { "In %s.", { "In %s.", "Dans %s.", NULL, NULL, "En %s.", "Em %s.", "Em %s." } },
+    { "Indoors", { "Indoors", "Intérieur", "Drinnen", "Al chiuso", "Interior", "Interior", "Interior" } },
     { "It can't be used here.", { "It can't be used here.", "Impossible de l'utiliser ici.", "Kann hier nicht eingesetzt werden.", "Non si può usare qui.", "No se puede usar aquí.", "Não pode ser usado aqui.", "Não pode ser usado aqui." } },
     { "It hits %d%% of the time.", { "It hits %d%% of the time.", "Il touche %d %% du temps.", "Er trifft in %d %% der Fälle.", "Colpisce il %d%% delle volte.", "Acierta el %d %% de las veces.", "Acerta %d%% das vezes.", "Acerta %d%% das vezes." } },
     { "It isn't dark here", { "It isn't dark here", "Il ne fait pas noir ici", "Hier ist es nicht dunkel", "Qui non è buio", "Aquí no está oscuro", "Aqui não está escuro", "Aqui não está escuro" } },
@@ -517,6 +519,7 @@ const struct pd_tr_entry pd_tr_table[1105] = {
     { "MISSED", { "MISSED", "RATÉ", "VERPASST", "PERSO", "PERDIDO", "PERDIDO", "PERDIDO" } },
     { "MISSING", { "MISSING", "ABSENT", "FEHLT", "ASSENTE", "AUSENTE", "AUSENTE", "AUSENTE" } },
     { "MISSING  %d NOT CAUGHT", { "MISSING  %d NOT CAUGHT", "MANQUANTS  %d NON CAPTURÉS", "FEHLEND  %d NICHT GEFANGEN", "MANCANTI  %d NON CATTURATI", "FALTAN  %d SIN CAPTURAR", "FALTAM  %d NÃO CAPTURADOS", "EM FALTA  %d NÃO CAPTURADOS" } },
+    { "MISSIONS", { "MISSIONS", NULL, "MISSIONEN", "MISSIONI", "MISIONES", "MISSÕES", "MISSÕES" } },
     { "MODIFIER", { "MODIFIER", "MODIFICATEUR", "UMSCHALTTASTE", "MODIFICATORE", "MODIFICADOR", "MODIFICADOR", "MODIFICADOR" } },
     { "MONEY", { "MONEY", "ARGENT", "GELD", "SOLDI", "DINERO", "DINHEIRO", "DINHEIRO" } },
     { "MORNING", { "MORNING", "MATIN", "MORGEN", "MATTINA", "MAÑANA", "MANHÃ", "MANHÃ" } },
@@ -618,6 +621,7 @@ const struct pd_tr_entry pd_tr_table[1105] = {
     { "No learnset data.", { "No learnset data.", "Pas de données de capacités.", "Keine Attackendaten.", "Nessun dato sulle mosse.", "No hay datos de movimientos.", "Sem dados de golpes.", "Sem dados de golpes." } },
     { "No level-up moves.", { "No level-up moves.", "Aucune capacité par niveau.", "Keine Attacken durch Levelaufstieg.", "Nessuna mossa per livello.", "No aprende movimientos por nivel.", "Nenhum golpe por nível.", "Nenhum golpe por nível." } },
     { "No matching entries.", { "No matching entries.", "Aucune entrée trouvée.", "Keine passenden Einträge.", "Nessuna voce trovata.", "No hay entradas.", "Nenhuma entrada encontrada.", "Nenhuma entrada encontrada." } },
+    { "No missions yet. Help someone who asks, and their mission shows up here.", { "No missions yet. Help someone who asks, and their mission shows up here.", "Pas encore de mission. Aidez quelqu'un qui vous le demande et sa mission s'affiche ici.", "Noch keine Missionen. Hilf jemandem, der dich bittet, und seine Mission erscheint hier.", "Ancora nessuna missione. Aiuta chi te lo chiede e la sua missione compare qui.", "Aún no hay misiones. Ayuda a quien te lo pida y su misión aparecerá aquí.", "Ainda não há missões. Ajude quem pedir e a missão dessa pessoa aparece aqui.", "Ainda não há missões. Ajuda quem pedir e a missão dessa pessoa aparece aqui." } },
     { "No one in your party knows FLASH", { "No one in your party knows FLASH", "Personne dans l'équipe ne connaît FLASH", "Niemand im Team kann BLITZ", "Nessuno in squadra conosce FLASH", "Nadie del equipo sabe DESTELLO", "Ninguém na equipe sabe FLASH", "Ninguém na equipa sabe FLASH" } },
     { "No one in your party knows FLY", { "No one in your party knows FLY", "Personne dans l'équipe ne connaît VOL", "Niemand im Team kann FLIEGEN", "Nessuno in squadra conosce VOLO", "Nadie del equipo sabe VUELO", "Ninguém na equipe sabe VOAR", "Ninguém na equipa sabe VOAR" } },
     { "No save read yet.", { "No save read yet.", "Aucune sauvegarde lue.", "Noch kein Spielstand gelesen.", "Nessun salvataggio letto.", "Aún no se ha leído la partida.", "Nenhum save lido ainda.", "Ainda sem jogo guardado lido." } },
@@ -627,6 +631,7 @@ const struct pd_tr_entry pd_tr_table[1105] = {
     { "Nobody in the party knows FLY.", { "Nobody in the party knows FLY.", "Aucun POKéMON de l'équipe ne connaît VOL.", "Kein POKéMON im Team beherrscht FLIEGEN.", "Nessun POKéMON della squadra conosce VOLO.", "Ningún POKéMON del equipo sabe VUELO.", "Nenhum POKéMON da equipe conhece VOAR.", "Nenhum POKéMON da equipe conhece VOAR." } },
     { "Nobody yet", { "Nobody yet", "Personne pour l'instant", "Noch niemand", "Ancora nessuno", "Nadie todavía", "Ninguém ainda", "Ninguém ainda" } },
     { "None", { "None", "Aucun", "Keine", "Nessuno", "Ninguno", "Nenhum", "Nenhum" } },
+    { "None here.", { "None here.", "Rien ici.", "Hier ist nichts.", "Niente qui.", "Nada por aquí.", "Nada aqui.", "Nada aqui." } },
     { "None left in the bag.", { "None left in the bag.", "Il n'y en a plus dans le sac.", "Keins mehr im Beutel.", "Non ce ne sono più nella borsa.", "No quedan en la mochila.", "Não sobrou nenhum na mochila.", "Não resta nenhum na mochila." } },
     { "None of your other GBA saves has one, or one that evolves into it by trading.", { "None of your other GBA saves has one, or one that evolves into it by trading.", "Aucune autre sauvegarde GBA n'en a, ni de Pokémon qui évolue en lui par échange.", "Keiner deiner anderen GBA-Spielstände hat eines oder eines, das sich durch Tausch dazu entwickelt.", "Nessun altro salvataggio GBA ne ha uno, né uno che si evolve in lui con lo scambio.", "Ninguna otra partida de GBA tiene uno ni uno que evolucione a él al cambiarlo.", "Nenhum outro save de GBA tem um, nem um que evolua para ele por troca.", "Nenhum outro jogo de GBA tem um, nem um que evolua para ele por troca." } },
     { "None yet", { "None yet", "Aucun pour l'instant", "Noch keine", "Ancora nessuno", "Ninguno aún", "Nenhuma ainda", "Ainda nenhuma" } },
@@ -726,6 +731,7 @@ const struct pd_tr_entry pd_tr_table[1105] = {
     { "Put your games in", { "Put your games in", "Mettez vos jeux dans", "Leg deine Spiele in", "Metti i giochi in", "Pon tus juegos en", "Coloque seus jogos em", "Coloca os teus jogos em" } },
     { "Puts %s back in the run, for a faint that shouldn't count.", { "Puts %s back in the run, for a faint that shouldn't count.", "Remet %s dans la partie, pour un K.O. qui ne compte pas.", "Holt %s zurück in den Lauf, für eine Niederlage, die nicht zählt.", "Rimette %s in partita, per un esausto che non conta.", "Devuelve a %s a la partida, por un debilitamiento que no cuenta.", "Volta %s à jornada, por um desmaio que não conta.", "Volta %s à jornada, por um desmaio que não conta." } },
     { "QUANTITY", { "QUANTITY", "QUANTITÉ", "ANZAHL", "QUANTITÀ", "CANTIDAD", "QUANTIDADE", "QUANTIDADE" } },
+    { "QUESTS", { "QUESTS", "QUÊTES", NULL, "MISSIONI", "MISIONES", "MISSÕES", "MISSÕES" } },
     { "QUICK BAG", { "QUICK BAG", "SAC RAPIDE", "SCHNELLBEUTEL", "ZAINO RAPIDO", "MOCHILA RÁPIDA", "MOCHILA RÁPIDA", "MOCHILA RÁPIDA" } },
     { "QUICK HATCH", { "QUICK HATCH", "ÉCLOSION RAPIDE", "SCHNELL SCHLÜPFEN", "SCHIUSA RAPIDA", "ECLOSIÓN RÁPIDA", "CHOCAR RÁPIDO", "CHOCAR RÁPIDO" } },
     { "QUICK MENU", { "QUICK MENU", "MENU RAPIDE", "SCHNELLMENÜ", "MENU RAPIDO", "MENÚ RÁPIDO", "MENU RÁPIDO", "MENU RÁPIDO" } },
@@ -756,6 +762,7 @@ const struct pd_tr_entry pd_tr_table[1105] = {
     { "RESUME GAMES", { "RESUME GAMES", "REPRENDRE", "FORTSETZEN", "RIPRENDI", "REANUDAR", "RETOMAR JOGOS", "RETOMAR JOGOS" } },
     { "RETRO", { "RETRO", "RÉTRO", NULL, "RETRÒ", NULL, "RETRÔ", NULL } },
     { "REUSABLE TMS", { "REUSABLE TMS", "CT ILLIMITÉES", "TM BLEIBEN", "MT ILLIMITATE", "MT ILIMITADAS", "MT ILIMITADOS", "MT ILIMITADOS" } },
+    { "REWARD", { "REWARD", "RÉCOMPENSE", "BELOHNUNG", "RICOMPENSA", "RECOMPENSA", "RECOMPENSA", "RECOMPENSA" } },
     { "REWIND", { "REWIND", "RETOUR ARRIÈRE", "ZURÜCKSPULEN", "RIAVVOLGI", "REBOBINAR", "REBOBINAR", "REBOBINAR" } },
     { "REWIND is off: turn it on in the menu", { "REWIND is off: turn it on in the menu", "RETOUR ARRIÈRE est désactivé : activez-le dans le menu", "ZURÜCKSPULEN ist aus: schalte es im Menü an", "RIAVVOLGI è spento: attivalo nel menu", "REBOBINAR está desactivado: actívalo en el menú", "REBOBINAR está desligado: ligue no menu", "REBOBINAR está desligado: liga-o no menu" } },
     { "RIGHT", { "RIGHT", "DROITE", "RECHTS", "DESTRA", "DERECHA", "DIREITA", "DIREITA" } },
@@ -869,6 +876,7 @@ const struct pd_tr_entry pd_tr_table[1105] = {
     { "STATUS BAR", { "STATUS BAR", "BARRE D'ÉTAT", "STATUSLEISTE", "BARRA DI STATO", "BARRA DE ESTADO", "BARRA DE STATUS", "BARRA DE ESTADO" } },
     { "STEP", { "STEP", "PAS", "SCHRITT", "PASSO", "PASO", "PASSO", "PASSO" } },
     { "STILL AHEAD", { "STILL AHEAD", "ENCORE À VENIR", "NOCH VOR DIR", "ANCORA DA AFFRONTARE", "AÚN POR DELANTE", "AINDA PELA FRENTE", "AINDA PELA FRENTE" } },
+    { "STORY", { "STORY", "HISTOIRE", "GESCHICHTE", "STORIA", "HISTORIA", "HISTÓRIA", "HISTÓRIA" } },
     { "STRETCH", { "STRETCH", "ÉTIRÉ", "GESTRECKT", "ESTESO", "ESTIRADO", "ESTICAR", "ESTICAR" } },
     { "STRONG", { "STRONG", "FORT", "STARK", "FORTE", "FUERTE", "FORTE", "FORTE" } },
     { "STUCK?", { "STUCK?", "BLOQUÉ ?", "HILFE?", "BLOCCATO?", "¿ATASCADO?", "TRAVADO?", "BLOQUEADO?" } },
@@ -1107,6 +1115,7 @@ const struct pd_tr_entry pd_tr_table[1105] = {
     { "the game.", { "the game.", "dans le jeu.", "im Spiel ab.", "nel gioco.", "en el juego.", "no jogo.", "no jogo." } },
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
+    { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA" } },
 };
-const int pd_tr_table_count = 1105;
+const int pd_tr_table_count = 1114;

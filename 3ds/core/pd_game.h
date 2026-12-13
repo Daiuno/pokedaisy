@@ -370,6 +370,23 @@ struct pd_config {
     int extraStarFlag; // a flag worth one more star (Legacy's FLAG_CAUGHT_MEW); 0 = none
     uint32_t museumWinnersOff, frontierBpOff; // in SaveBlock1 / SaveBlock2
 
+    // MISSIONS (Missions.kt's MissionTable, the config's `missions` record, pd_missions.h): the table, its size and how the
+    // save keeps the states (0 Unbound's vars, 1 the quest menu's bits, 2 a flag pair a quest), CFRU's expanded flags / vars
+    // in EWRAM, SaveBlock1's flags / vars / game stats / owned flags / rival's name, the game's "Remaining:" and reward
+    // lines, the story line's GetStory / VarGet / FlagGet, the quest menu's bits in SaveBlock2, a flag list's records and its
+    // more lists with their headings. missionTable 0 = none. Before FLY: pd_game.c's overlay copies from flyFlagGet on.
+    uint32_t missionTable;
+    int missionMax, missionLayout;
+    uint32_t missionFlagsAddr, missionVarsAddr;
+    int missionFlagsFirst, missionFlagsCount, missionVarsFirst, missionVarsCount;
+    uint32_t missionLowFlagsOff, missionLowVarsOff, missionGameStatsOff, missionCaughtOff, missionRivalNameOff;
+    uint32_t missionRemainingText, missionRewardText, missionStoryFn, missionVarGet, missionFlagGet;
+    uint32_t missionQuestBitsOff, missionSubBitsOff;
+    int missionStride, missionNameOff, missionTextOff, missionUnlockOff, missionDoneOff;
+    uint32_t missionMoreTables[2];
+    int missionMoreCounts[2];
+    uint32_t missionCategoryNames[3];
+
     // FLY (the app's FlyFns / HealWarp, Fly.kt): the game's own functions, called between frames (the Linux host's
     // quick menu). FlagGet, SetUpFieldMove_Fly, GetMapsecType, FadeScreen, Lock- / UnlockPlayerFieldControls and
     // SetFlyWarpDestination - or, Emerald's way (flyHealTo set), SetWarpDestinationToHealLocation /

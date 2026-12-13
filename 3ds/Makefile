@@ -27,7 +27,7 @@ test-old3ds:
 	cmake --build $(BUILD)/old3ds-tests -j4
 	ctest --test-dir $(BUILD)/old3ds-tests --output-on-failure
 
-.PHONY: ds-bench-host preview library-preview docs-shots test-scroll test-save test-lib-saves 3ds-dev cia test-shiny test-roms test-gbguide test-gbdex test-dex test-font test-card-scale test-tr 3ds decomps fixture-roms azahar-test azahar-battle-test tables clean
+.PHONY: ds-bench-host preview library-preview docs-shots test-scroll test-save test-missions test-lib-saves 3ds-dev cia test-shiny test-roms test-gbguide test-gbdex test-dex test-font test-card-scale test-tr 3ds decomps fixture-roms azahar-test azahar-battle-test tables clean
 
 $(BUILD)/pd_font_test: core/pd_canvas.c core/pd_canvas.h core/pd_font.h core/pd_font_gen.c test/font_test.c
 	@mkdir -p $(BUILD)
@@ -79,6 +79,16 @@ $(BUILD)/pd_rom_ids_test: $(CORE_SRC) $(wildcard core/*.h) test/rom_ids_test.c
 # make test-roms ROMS=<dir>: every ROM in the folders under <dir> is recognised.
 test-roms: $(BUILD)/pd_rom_ids_test
 	$(BUILD)/pd_rom_ids_test $(ROMS)
+
+$(BUILD)/pd_missions_test: $(CORE_SRC) $(wildcard core/*.h) test/missions_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/missions_test.c -lm
+
+# make test-missions ROMS=<dir with the ROMs>: MISSIONS (pd_missions.c) vs the app's MissionsTest / QuestMenuMissionsTest on
+# the same saves (Unbound, Lazarus, Super Mariomon, Odyssey; a ROM that isn't there is skipped). FIXTURES may list several
+# folders, ':' between them.
+test-missions: $(BUILD)/pd_missions_test
+	$(BUILD)/pd_missions_test "$(FIXTURES)" "$(ROMS)"
 
 $(BUILD)/pd_shiny_test: $(CORE_SRC) $(wildcard core/*.h) test/shiny_test.c
 	@mkdir -p $(BUILD)

@@ -40,6 +40,7 @@
 #include "pd_env.h"
 #include "wild.h"
 #include "pd_boxes.h"
+#include "pd_missions.h"
 #include "pd_dex.h"
 #include "pd_font.h"
 #include "pd_gb.h"
@@ -1562,6 +1563,9 @@ static bool itemsOk, pcOk, bikeOk;
  * can be called in - the 3DS host's ui.boxes / boxAsk / pd_items. */
 static struct pd_boxes boxes;
 static bool boxesOk, boxMovesOk;
+// MISSIONS (pd_missions.h): the game's own mission log, read while its tab is open.
+static struct pd_mission_log missionLog;
+static bool missionsOk;
 static int boxAsk;
 static enum { JOB_NONE, JOB_PC, JOB_REPEL, JOB_BIKE, JOB_BIKE_WAIT, JOB_BIKE_RESTORE } job;
 static int jobItem, jobFrames, jobTries, repelSel, repelKinds[REPEL_KINDS], repelKindCount;
@@ -2985,6 +2989,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   if (itemsOk)
     pd_items_setup(game.cfg, rom, len);
   boxesOk = game.cfg && pd_boxes_supported(&game);
+  missionsOk = pd_missions_supported(&game);
+  memset(&missionLog, 0, sizeof missionLog);
   boxMovesOk = boxesOk && itemsOk && pd_box_moves_ok(game.cfg, game.entry ? game.entry->boxSwap : NULL, rom, len);
   gbf = !gba && game.cfg ? gb_field_find(rom, len) : NULL;
   polishedActions = !gba && game.cfg && polished_field_supported(game.sha1);
@@ -3002,6 +3008,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
     ovScratch = calloc(canvasCap, sizeof *ovScratch);
   pd_ui_init(&ui, &settings);
   ui.boxes = boxesOk ? &boxes : NULL;
+  ui.missions = missionsOk ? &missionLog : NULL;
   ui.boxMoves = boxMovesOk;
   ui.boxMoveTo = box_move_to;
   ui.boxMoveToCtx = core;
@@ -4600,6 +4607,9 @@ RETRO_API void retro_run(void) {
   if (settings.autoRefill && frames % 30 == 0)
     auto_refill_tick();
   // BOXES reads only while it's open, or a DEPOSIT wants the boxes' names (the 3DS's pd_session frame).
+  // MISSIONS reads while it's open (a story line runs the game's own code on the side: not every frame).
+  if (missionsOk && ui.tab == PD_TAB_MISSIONS && (frames % 30 == 0 || !missionLog.valid))
+    pd_missions_read(&missionLog, &game, pd_lr_read_memory, core);
   if (boxesOk && (ui.tab == PD_TAB_BOXES || ui.overlay == PD_OVERLAY_PICK_BOX) &&
       (frames % 30 == 0 || ui.boxShown != boxes.shown))
     pd_boxes_read(&boxes, &game, pd_lr_read_memory, core, ui.boxShown);

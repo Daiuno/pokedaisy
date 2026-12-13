@@ -41,6 +41,7 @@ enum pd_tab {
     PD_TAB_NUZLOCKE,
     PD_TAB_ACHIEVEMENTS,
     PD_TAB_HUNT, // SHINY HUNT (pd_hunt.h): under MORE, on the bar while a hunt is going
+    PD_TAB_MISSIONS, // a game's own mission log (pd_missions.h): under MORE where the host reads one
     PD_TAB_HOME, // the house chip's page, first on the bar when the host shows one (not in TAB BAR's list)
     PD_TAB_COUNT,
 };
@@ -179,6 +180,7 @@ struct pd_settings {
 // NUZLOCKE's changes from its tab (PD_ACTION_NUZLOCKE_EDIT).
 enum pd_nuz_edit { PD_NUZ_EDIT_OUTCOME = 1, PD_NUZ_EDIT_DEAD, PD_NUZ_EDIT_ALIVE, PD_NUZ_EDIT_NEW_RUN, PD_NUZ_EDIT_DUPES, PD_NUZ_EDIT_WARNINGS };
 struct pd_nuz_run;
+struct pd_mission_log;
 
 // SCENE SPEEDS' choices (the app's SCENE_SPEEDS): SAME = GAME SPEED's, then the speeds.
 #define PD_SCENE_SPEED_COUNT 6
@@ -642,6 +644,10 @@ struct pd_ui {
     const char* const* zoomLabels;
     // BOXES: what the host read (NULL = the tab isn't here), the box asked for, the picked slot and the box summary.
     const struct pd_boxes* boxes;
+    // MISSIONS: the log the host read (NULL = the tab isn't here), its list's scroll, the mission opened (-1 = none) and the
+    // filter (0 ALL, 1 ACTIVE, 2 REWARD, 3 DONE).
+    const struct pd_mission_log* missions;
+    int missionScroll, missionOpen, missionFilter;
     bool boxMoves;   // WITHDRAW / DEPOSIT / SWAP work here
     int boxShown, boxSlot, boxSummary, boxPartySlot, boxTarget;
     bool boxSwapPick, boxDepositing;

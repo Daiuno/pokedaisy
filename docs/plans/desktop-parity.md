@@ -33,8 +33,8 @@ sides), or generated from the Kotlin / gamedata like `pd_configs_gen.h`.
 So nobody ports what exists: the GB / GBA companion has PARTY, BAG, MAP, GUIDE, DEX, BATTLE (INFO, SUGGESTIONS, FOE
 DETAILS, ONE-TAP MOVES), CARD, STATES, BOXES, NUZLOCKE, ACHIEVEMENTS and HOME; HUD, QUICK MENU, EXPAND with ZOOM and the
 four AUTO ZOOM rows, FREE FLIGHT and FLY ON, PC anywhere, the GBA QoL rows (WILD ENCOUNTERS, INSTANT TEXT, AUTO-RUN, RUN
-INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, LEVEL CAP, TRADE EVOS, SHINY ODDS, SHINY ALERT, BOSS RETRY,
-LOW HP BEEP, FIELD POISON), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
+INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, TRADE EVOS, SHINY ALERT, LOW HP BEEP, FIELD POISON; not LEVEL CAP,
+SHINY ODDS, BOSS RETRY, LAST BALL or HEAL THE PARTY, whose rows say `N/A`: qol-parity.md), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
 off as on Android), TOOLS (SAVE EDITOR and TRADE SAVES for GBA saves, PATCH A ROM, COLLECTION, PAL PARK, POKé TRANSFER,
 LINK PLAY), SDL controllers with gamecontrollerdb. The DS core has its own companion with SWAP SCREENS, SINGLE SCREEN,
 DS RESOLUTION, COMPANION VIEW, the battle strip (DSperate only), and the QoL rows that are its own (WILD ENCOUNTERS,
@@ -214,7 +214,13 @@ asked for:
         moves and unsent POKéMON, FREE FLIGHT over seen maps only. Checked headless on Emerald (mGBA) and in
         host_display_test. Not here: the HUD's WILD names (the desktop HUD shows a count), the early-save question over the
         game (it waits for the companion), the 3DS port (no host keeps it: UNANSWERED).
-- [ ] **MISSIONS tab** (`Missions.kt`, `MissionLogs.read`, `ThumbEval`): Unbound, Lazarus, Mariomon, Odyssey, Rhythm.
+- [x] **MISSIONS tab** (`Missions.kt`, `MissionLogs.read`, `ThumbEval`; 2026-12-13): `3ds/core/pd_missions.c` (the reader, the
+      ROM's words, ThumbEval for Unbound's story line) and `pd_ui_missions.c` (the tab), the tables a `missions` part of the
+      3DS target's configs (`gamedata/targets/3ds.toml`; pd_config's mission* fields sit before FLY's, which pd_game.c's
+      overlay copies over). Unbound (EN / FR / IT / ES), Lazarus, Odyssey, Mariomon 1.2.1 / 1.2.2 / 1.3 / 1.5.1 / 1.5.2, read
+      by the GBA core while the tab is open. `make -C 3ds test-missions` checks it against MissionsTest /
+      QuestMenuMissionsTest's saves and answers. Left: Rhythm and Mariomon 1.4.2 (no C config yet); the filter steps on a
+      press (the app's is a pick-list).
       ThumbEval is the big part; the tables are gamedata already.
 - [ ] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): a second core instance rendering each
       song alone, then the clip player. The biggest item here; SPED-UP and OFF exist.
