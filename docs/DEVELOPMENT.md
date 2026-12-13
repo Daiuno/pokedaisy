@@ -3170,6 +3170,19 @@ Gen II Graphics patches on Red's / Yellow's.
   "HP:" - Crystal's 0x60 0x61 at (2, 2) / 0x61 at (11, 9), Gen 1's one tile 0x71 before the bar's 0x62, yours by the bar's
   right end 0x6D at (18, 9) and the bracket's 0x77 at (18, 11) (the TYPE box covers its "HP:"). OPTION, SAVE and the START
   menu keep the map, as above; the field and `widecheck` don't change. Checked headless on Yellow, Red and Crystal.
+- **Gold / Silver / Crystal's Pokédex is a wider device** (the user's call, 2026-12-13; `gbDeviceScreen` / `gbDeviceLayout`):
+  bars in the panels' black made it a narrow device in a black box. Told by the picture alone (Gen 2, off the field, no
+  battle): both of the frame's outer columns one saturated colour on 130 of 144 rows, and the bars that would have been
+  (`gbFillRow`) black or that colour - Crystal's trainer card has a one-colour border too, round white paper, and keeps its
+  white bars. Per side a cut column (2..12 in, the one where most rows hold 10 px of one colour: past the case's edge, a
+  panel's border, the list's scroll bar and the cursor's bracket end) moves out to a dialogue box's distance from the
+  view's side (11/128 of it), the case's colour beyond; the room between is each row's background at the cut, or where a
+  glyph or the picture stands there, the nearest plain row's above or below (the one the row holds more of): never a
+  stretched glyph. A narrow panel (16+ rows, its content ending within 72 px: the list page's picture and SEEN / OWN, the
+  entry's white card) has its content moved to the middle of the widened panel. Rows above and below the frame take the
+  case's colour. Checked headless on English Crystal: list, entry, OPTION, SEARCH and the opening; party, PACK, POKéGEAR,
+  trainer card, SAVE, OPTION and the AREA page came out byte for byte as before. Not tried: Gold / Silver, a picture that
+  touches its panel's side.
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
   (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
   battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)
