@@ -77,11 +77,12 @@ import kotlin.concurrent.thread
  * fed through the core's channel ([SusanooFeed], [SusanooPanel], [SusanooBattleInput]) instead of the mkxp-z mailbox: the
  * same parser ([PcCompanion]), the same screens ([CompanionScreen] on a second screen, [PcCompanionWindow] over the game
  * on one), the same HUD ([FieldHud]), the QUICK MENU's tiles this backend runs, FAST FORWARD and ZOOM (host-side), and RESTART
- * (a new process, [SusanooRelaunchActivity]). WASM states are available in the second-screen Companion and the Quick Menu.
- * Not here: EXPAND (the engine can't do it yet;
+ * (a new process, [SusanooRelaunchActivity]). Not here: EXPAND (the engine can't do it yet;
  * [SusanooCapabilities]). BACK held closes the game, and closing ends the process.
  *
- * Its saves are in `pc/susanoo/saves/<game>` ([SusanooSaves]), backed up before each start.
+ * Its saves are its own, in `pc/susanoo/saves/<game>` ([SusanooSaves]), backed up before each start: the companion's STATES
+ * tab is that list (labelled SAVES, [SaveFiles]), SAVE goes through the game's own routine and LOAD restores a file and
+ * starts the game again. There are no save states here ([SusanooCapabilities.SAVE_STATES]).
  */
 class SusanooGameActivity : ComponentActivity() {
 

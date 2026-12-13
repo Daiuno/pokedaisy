@@ -24,6 +24,10 @@ import java.util.zip.CRC32
  *
  * `<key>` is the game's identity ([SusanooSaves.key], the same one its save folder has), so two games never share states and a
  * retitled game keeps them.
+ *
+ * **Nothing calls this any more** (2026-12-13): a PC game's companion tab is its own SAVES ([SaveFiles], the game's save files),
+ * and a state is a copy of the emulated memory taken and put back behind the game's save system. This stays as the core's
+ * capability, with its tests, for a core that has a real serializer of its own.
  */
 object SusanooStates {
     /** PokeDaisy's state slots (the companion's 0..9). */
