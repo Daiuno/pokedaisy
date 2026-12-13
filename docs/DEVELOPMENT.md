@@ -3182,6 +3182,13 @@ Gen II Graphics patches on Red's / Yellow's.
   content ending within 72 px, some rows plain up to that side and one colour past it: the list page's picture and
   SEEN / OWN, the entry's white card; not the card's trainer picture) has its content moved to the middle of the widened
   panel. Rows above and below the frame take the case's colour.
+- **The PACK** (`gbPackColumn` / `gbPackLayout`, 2026-12-13): its pocket column (24+ rows that are a 2 px dither from the
+  frame's left edge to one column, paper after it) moves out to a dialogue box's distance from the view's side, drawn
+  over the bars, and the header band above it goes on to both sides. A frame with that column is never the field: the
+  Balls pocket leaves the START menu's cursor byte at OPTION's value, so OPTION's rule (the field's strips stay) took it
+  and its bars showed the field, dimmed. The trainer card's rules (same day): a row's own edge is everything up to its
+  first two paper pixels (corners move out with the border, the trainer 2 px from it stays whole), and the STATUS /
+  BADGES strip takes the border's pattern and its line on the label's side by what the other end does.
 - **Whole rows go on in the bars** (`gbWholeRows`, same day, Gen 2's menu screens): rows of the frame that are one colour
   right across (the line under the stats screen's header, the black band across the Pokégear's clock page) are drawn
   across the bars too - but only between rows whose bars already are their sides' colour, or the top line of a header band

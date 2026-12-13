@@ -2247,6 +2247,59 @@ static void gbWholeRows(const uint32_t* frame, uint32_t* out, struct PkWideView 
     }
 }
 
+/** Gen 2's PACK: the pocket column down the frame's left (a dithered strip with the bag's picture and the pocket's
+ * name, paper right of it) moves out to a dialogue box's distance from the view's side, like the Pokédex's panels, and
+ * the header band above it goes on to both sides. Told by the picture: 24+ rows that are a 2 px dither from the frame's
+ * left edge to the same column, paper after it. Drawn over the bars already in `out`. */
+/** The PACK's pocket column: its width, 0 when the frame has none. */
+static int gbPackColumn(const uint32_t* frame, uint8_t* width) {
+    if (gbGen != 2) return 0;
+    int count[GBW / 2 + 1] = {0}, W = 0;
+    for (int Y = 0; Y < GBH; Y++) {
+        const uint32_t* f = frame + Y * GBW;
+        int x = 0;
+        if (f[0] != f[1]) while (x + 2 < GBW / 2 && f[x + 2] == f[x]) x++;
+        width[Y] = (uint8_t) (x ? x + 2 : 0);
+        if (width[Y] >= 16 && width[Y] <= 64) count[width[Y]]++;
+    }
+    for (int w = 16; w <= 64; w++) if (count[w] > count[W]) W = w;
+    return W && count[W] >= 24 ? W : 0;
+}
+
+static void gbPackLayout(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
+    static uint8_t width[GBH];
+    int W = gbPackColumn(frame, width);
+    if (!W) return;
+    int room = -v.x - v.w * 11 / 128;
+    int y0 = 0;
+    while (width[y0] != W) y0++;
+    uint32_t paper = frame[y0 * GBW + W];
+    #define GB_PACK_ROW(Y) (frame[(Y) * GBW + W] == paper && frame[(Y) * GBW + W + 1] == paper && \
+                            frame[(Y) * GBW + W - 1] != paper && frame[(Y) * GBW] != frame[(Y) * GBW + GBW - 1])
+    int y1 = y0;
+    while (y0 > 0 && GB_PACK_ROW(y0 - 1)) y0--;
+    while (y1 + 1 < GBH && GB_PACK_ROW(y1 + 1)) y1++;
+    #undef GB_PACK_ROW
+    // The header: the rows above the column, their two ends one colour.
+    for (int Y = 0; Y < y0; Y++) {
+        const uint32_t* f = frame + Y * GBW;
+        int j = Y - v.y;
+        if (j < 0 || j >= v.h || f[0] != f[GBW - 1] || f[0] != frame[0]) continue;
+        for (int i = 0; i < v.w; i++) if (v.x + i < 0 || v.x + i >= GBW) out[j * v.w + i] = f[0];
+    }
+    if (room < GB_TILE / 2) return;
+    for (int Y = y0; Y <= y1; Y++) {
+        const uint32_t* f = frame + Y * GBW;
+        int j = Y - v.y;
+        if (j < 0 || j >= v.h) continue;
+        for (int i = 0; i < v.w; i++) {
+            int X = v.x + i;
+            if (X >= W) break;
+            out[j * v.w + i] = X + room >= 0 && X + room < W ? f[X + room] : paper;
+        }
+    }
+}
+
 /** A frame shown without its window (fast-forward): the frame over the ambient glow, no map read.
  * The RAM history is the caller's (pk_wide_skip). */
 int pk_wide_gb_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, struct PkWideView v) {
@@ -2274,6 +2327,7 @@ int pk_wide_gb_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         if (gbScreenMap < GB_MIN_MAP_TILES && !gbLastBattle) {
             if (gbDeviceLayout(frame, out, v)) return 1;
             gbWholeRows(frame, out, v);
+            gbPackLayout(frame, out, v);
         }
         gbFindBoxes(gbScreenMap < GB_MIN_MAP_TILES);
         gbBattleLayout(frame, out, v);
@@ -3185,7 +3239,10 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         // A box over a blanked field - SAVE's prompt clears the screen behind its boxes but for a corner of the map: too
         // few map tiles to place the screen by, but every one of them is where the field last was, so it's still the
         // field (the strips keep the map). A menu screen has none of those tiles, or not there.
-        if (best < 0 && gbScreenMap >= GB_OVERLAY_TILES && gbGood.ok && !gbSnaps[cur].battle && gbExact(&gbGood, gbGoodTx, gbGoodTy)) {
+        static uint8_t packRows[GBH];
+        bool pack = gbPackColumn(frame, packRows) != 0;
+        if (best < 0 && gbScreenMap >= GB_OVERLAY_TILES && gbGood.ok && !gbSnaps[cur].battle && gbExact(&gbGood, gbGoodTx, gbGoodTy) &&
+            !pack) {
             best = 1000;
             bestTx = gbGoodTx;
             bestTy = gbGoodTy;
@@ -3194,8 +3251,10 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         // OPTION from the START menu: a screen of its own, but the field's strips stay (the user's call) - the field where
         // it last was. The START menu has to have been what was up (its box at the top right), so a later screen with
         // the same row remembered (a naming screen after a gift) doesn't pass for it.
+        // Not the PACK, opened from the START menu too: its Balls pocket leaves the cursor's byte at OPTION's value, and
+        // its bars showed the field, dimmed.
         if (best < GB_MIN_SCORE && gbFromStart && gbGood.ok && !gbSnaps[cur].battle && gbSnaps[cur].ok &&
-            gbSnaps[cur].startItem == GB_START_OPTION) {
+            gbSnaps[cur].startItem == GB_START_OPTION && !pack) {
             best = 1000;
             bestTx = gbGoodTx;
             bestTy = gbGoodTy;
@@ -3326,6 +3385,7 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
                 return gbMix;
             }
             gbWholeRows(frame, out, v);
+            gbPackLayout(frame, out, v);
         }
         gbFindBoxes(true);
         if (valid) {
