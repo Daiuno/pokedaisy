@@ -59,10 +59,14 @@ internal object OriginCatchRules {
         return crit * shake + (1 - crit) * four
     }
 
-    /** The routine at 0x0222B164: the foe's catch rate worked into a 4.12 number the shake bar takes. */
+    /**
+     * The routine at 0x0222B164: the foe's catch rate worked into a 4.12 number the shake bar takes. Worked in 64 bits; a step
+     * past what the game's 32-bit registers hold (a big HP total, a high rate and a strong ball) is null: the game's own
+     * answer there isn't known, so no number rather than a wrapped one.
+     */
     fun modifiedRate(ball: Int, read: CatchRead, caught: Boolean?): Int? {
-        val hp3 = 3 * read.maxHp
-        var x = (hp3 - 2 * read.hp) shl 12
+        val hp3 = 3L * read.maxHp
+        if (hp3 <= 0) return null
         var rate = read.catchRate
         if (ball == HEAVY_BALL) {
             val weight = read.weightHg.takeIf { it >= 0 } ?: return null
@@ -74,17 +78,25 @@ internal object OriginCatchRules {
             }
             if (rate <= 0) rate = 1
         }
-        x *= rate
-        var t = fx(fx(x, ballMultiplier(ball, read, caught) ?: return null), levelPenalty(read.level, read.badges))
+        val left = s32((hp3 - 2L * read.hp) shl 12) ?: return null
+        val x = s32(left * rate) ?: return null
+        val balled = fx(x, ballMultiplier(ball, read, caught) ?: return null) ?: return null
+        var t = fx(balled, levelPenalty(read.level, read.badges)) ?: return null
         t /= hp3
-        if (read.level in 0..13) t = (36 - 2 * read.level) * t / 10
+        if (read.level in 0..13) t = (s32((36L - 2 * read.level) * t) ?: return null) / 10
         t = when (read.statusSlot) {
-            2, 3 -> fx(t, 0x2800)
-            1, 4, 5 -> fx(t, 0x1800)
+            2, 3 -> fx(t, 0x2800) ?: return null
+            1, 4, 5 -> fx(t, 0x1800) ?: return null
             else -> t
         }
-        return fx(t, if (read.playerLevel < read.level) TENTH else ONE)
+        return fx(t, if (read.playerLevel < read.level) TENTH else ONE)?.toInt()
     }
+
+    /** [v] where a 32-bit register holds it, else null. */
+    private fun s32(v: Long): Long? = v.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }
+
+    /** One 4.12 multiply as the game does it (a 64-bit product, rounded), null where the result leaves 32 bits. */
+    private fun fx(v: Long, m: Int): Long? = s32((v * m + 0x800) shr 12)
 
     /** The routine at 0x0222B3C8 over 0x0222B3F4. */
     fun ballMultiplier(ball: Int, read: CatchRead, caught: Boolean?): Int? {
@@ -141,7 +153,7 @@ internal object OriginCatchRules {
             else -> return 0
         }
         if (charm) m *= 2
-        return (fx(minOf(a, CAUGHT_AT), m) / 6) shr 12
+        return (fx32(minOf(a, CAUGHT_AT), m) / 6) shr 12
     }
 
     /** The routine at 0x0222B6C8: 65536 / (255 / a)^(1/4) through the DS's divider and square root, for `Random(65536) <`. */
@@ -160,8 +172,8 @@ internal object OriginCatchRules {
         return (r + 0x200) shr 10
     }
 
-    /** One 4.12 multiply as the game does it: a 64-bit product, rounded, back to 32 bits. */
-    private fun fx(v: Int, m: Int): Int = ((v.toLong() * m + 0x800) shr 12).toInt()
+    /** One 4.12 multiply as the game does it: a 64-bit product, rounded, back to 32 bits (small values only). */
+    private fun fx32(v: Int, m: Int): Int = ((v.toLong() * m + 0x800) shr 12).toInt()
 
     /** The routine at 0x020723FC: one of the species' evolutions uses the Moon Stone. */
     private fun evolvesByMoonStone(species: Int): Boolean? {

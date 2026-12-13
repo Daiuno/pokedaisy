@@ -942,21 +942,29 @@ private fun readGen4Battle(r: MemoryReader, b: Gen4Battle, maxSpecies: Int): Gen
         val foeRaw = r.readCoreMemory(foeParty + 8, PARTY_SIZE * GEN4_MON_SIZE)
         (0 until count).mapNotNull { decodeGen4PartyMon(foeRaw, it * GEN4_MON_SIZE, maxSpecies) }
     } else emptyList()
-    val throwState = b.catchFamily?.let { family ->
-        val sys = r.readCoreMemory(bs + b.offTerrain, b.offSafariBalls + 4 - b.offTerrain)
-        val fishing = if (b.offFishing >= 0) (u32(r.readCoreMemory(bs + b.offFishing, 4), 0) and 0x8L) != 0L else null
-        Gen4ThrowState(
-            family, type.toInt(),
-            totalTurns = u32(r.readCoreMemory(ctx + b.offTotalTurns, 4), 0).toInt(),
-            safariStage = u8(r.readCoreMemory(ctx + b.offSafariStage, 1), 0),
-            terrain = u32(sys, 0).toInt(),
-            timeOfDay = u32(sys, b.offTimeOfDay - b.offTerrain).toInt(),
-            safariBalls = u32(sys, b.offSafariBalls - b.offTerrain).toInt(),
-            fishing = fishing,
-        )
-    }
+    val throwState = b.catchFamily?.takeIf { DsCatchCode.proven(r, it) }?.let { family -> readThrowState(r, b, family, bs, ctx, type) }
     return Gen4BattleRead(
         mons, personalities, foes, type and GEN4_BATTLE_TRAINER != 0L, type and GEN4_BATTLE_DOUBLES != 0L, throwState = throwState,
+    )
+}
+
+/**
+ * What the retail throw reads beside the battlers, or null when a number is outside what the games use (the line is left
+ * out rather than guessed): the terrain (TERRAIN_MAX 24 in both), the time of day (0..4), the turn count and, in a Safari
+ * battle, the foe's stage (0..12) and the balls left (the zones hand out 30). Outside the Safari Zone those two aren't used.
+ */
+private fun readThrowState(r: MemoryReader, b: Gen4Battle, family: CatchFamily, bs: Long, ctx: Long, type: Long): Gen4ThrowState? {
+    val sys = r.readCoreMemory(bs + b.offTerrain, b.offSafariBalls + 4 - b.offTerrain)
+    val terrain = u32(sys, 0).takeIf { it < 24 } ?: return null
+    val time = u32(sys, b.offTimeOfDay - b.offTerrain).takeIf { it <= 4 } ?: return null
+    val turns = u32(r.readCoreMemory(ctx + b.offTotalTurns, 4), 0).takeIf { it <= 0xFFFF } ?: return null
+    val safari = type and Gen4CatchRules.BATTLE_TYPE_SAFARI.toLong() != 0L
+    val stage = if (safari) u8(r.readCoreMemory(ctx + b.offSafariStage, 1), 0).takeIf { it <= 12 } ?: return null else -1
+    val balls = if (safari) u32(sys, b.offSafariBalls - b.offTerrain).takeIf { it <= 30 } ?: return null else -1L
+    val fishing = if (b.offFishing >= 0) (u32(r.readCoreMemory(bs + b.offFishing, 4), 0) and 0x8L) != 0L else null
+    return Gen4ThrowState(
+        family, type.toInt(), totalTurns = turns.toInt(), safariStage = stage, terrain = terrain.toInt(), timeOfDay = time.toInt(),
+        safariBalls = balls.toInt(), fishing = fishing,
     )
 }
 
@@ -1235,6 +1243,8 @@ internal fun gen4CatchRead(cfg: Gen4Config, battle: Gen4BattleRead): CatchRead? 
     val state = battle.throwState ?: return null
     val tables = cfg.pokedexTables?.gen4 ?: return null
     val foe = battle.mons.getOrNull(BATTLE_POS_OPPONENT_LEFT)?.takeIf { it.species > 0 } ?: return null
+    // The throw's own foe object (Origin HeartGold's) must be the battler shown: both are the objects' raw species ids.
+    if (state.foe != null && state.foe.species != foe.species) return null
     val page = Gen4Dex.entry(tables, foe.species) ?: return null
     val mine = battle.mons.getOrNull(BATTLE_POS_PLAYER_LEFT)?.takeIf { it.species > 0 }
     fun gender(species: Int, personality: Long): Int {

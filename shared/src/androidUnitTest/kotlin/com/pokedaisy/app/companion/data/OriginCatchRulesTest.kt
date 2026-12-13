@@ -80,4 +80,19 @@ class OriginCatchRulesTest {
         assertNull(OriginCatchRules.chance(CatchRules.POKE_BALL, pidgey(), false, null, false))
         assertNull(OriginCatchRules.chance(CatchRules.SAFARI_BALL, pidgey(), false, 3, false))
     }
+
+    @Test
+    fun `a throw past 32 bits is no number`() {
+        // A foe of 700 HP at full health, rate 255, a Level Ball at x8 (the foe a quarter of the player's level): the x8 step
+        // leaves 32 bits, where the game's own answer isn't known.
+        val big = pidgey(level = 10).copy(hp = 700, maxHp = 700, playerLevel = 40)
+        assertEquals(0x8000, OriginCatchRules.ballMultiplier(493, big, false))
+        assertNull(OriginCatchRules.modifiedRate(493, big, false))
+        assertNull(OriginCatchRules.chance(493, big, false, 3, false))
+        // 999 HP at 1: the rate times the HP term is already past 32 bits.
+        assertNull(OriginCatchRules.modifiedRate(CatchRules.POKE_BALL, big.copy(hp = 1, maxHp = 999), false))
+        // The same foe with a plain ball stays inside and gets its number.
+        val a = OriginCatchRules.modifiedRate(CatchRules.POKE_BALL, big, false)!!
+        assertEquals(true, a > 0)
+    }
 }

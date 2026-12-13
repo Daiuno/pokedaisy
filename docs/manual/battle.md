@@ -143,7 +143,7 @@ Origin HeartGold has a throw of its own, and the line follows it. Your badges ma
 
 When there are more kinds of ball than fit on the line, a tag says how many more (`+4`): tap the line to see them all, and tap it again to fold it back. A ball whose rule needs something the companion can't read right now (your Pokédex, or the kind of place you're in) is left off rather than guessed.
 
-`CATCH` works in the original FireRed, LeafGreen, Ruby, Sapphire and Emerald in every language, their randomized versions, and the ROM hacks that kept the original games' throw. On the DS it works in HeartGold, SoulSilver and Platinum, in every language PokeDaisy plays them in, and in Origin HeartGold, but not yet in Diamond and Pearl, the fifth generation's games or the other DS ROM hacks. It doesn't show in a trainer battle, with two foes, when you have no room for another Pokémon, or in ROM hacks with their own catching rules, where the numbers would be wrong.
+`CATCH` works in the original FireRed, LeafGreen, Ruby, Sapphire and Emerald in every language, their randomized versions, and the ROM hacks that kept the original games' throw. On the DS it works in HeartGold, SoulSilver and Platinum, in Origin HeartGold and in some of the DS ROM hacks that kept those games' throw, but not yet in Diamond and Pearl or the fifth generation's games. It doesn't show in a trainer battle, with two foes, when you have no room for another Pokémon, or in ROM hacks with their own catching rules, where the numbers would be wrong.
 
 ### Shiny foes
 

@@ -2107,6 +2107,17 @@ fact about the hack's code, so it's proven from the player's file:
 
 Rerun the generator after changing a native table (it needs the retail carts, so it isn't in `make gen-check`).
 
+**The DS CATCH line** (Platinum, HeartGold / SoulSilver: `Gen4CatchRules`) goes by the header like the rest, so an unknown hack
+on a retail header would get the retail numbers whatever its throw does. It's proven in RAM instead, on every sample in a battle
+(`DsCatchCode.proven`, from `readGen4Battle`): the battle overlay must hold a retail cart's shake routine (pokeplatinum's
+`BattleScript_CalcCatchShakes` in overlay 16, pokeheartgold's `BattleSystem_CalculateBallShakes` in overlay 12, from its `push`
+to the end of its literal pool) and the three / four tables it reads (the basic balls, the Safari Zone's stages, HG / SS's Moon
+Ball species), byte for byte at that cart's addresses. `scripts/gen_ds_catch_code.py` writes them from the retail carts at hand
+(`DsCatchCodeGen.kt`: every Platinum / HG / SS cart PokeDaisy plays but German Platinum, which wasn't at hand: it gets no line
+until it's added). On 2026-12-13 Sacred Gold / Storm Silver, Following Platinum and Renegade Platinum kept the retail throw byte
+for byte, Heartfelt Gold and Origin HeartGold didn't (`DsCatchCodeTest`); Renegade and Heartfelt stay off by their configs. The numbers that go in (terrain, time of day, turns, the Safari stage and balls)
+are range-checked too: one out of range and there's no line.
+
 ## NO HMS NEEDED on the other Gen 4 carts
 
 `pk_nds_call.cpp` has the helper's table (`HmFns`) for US Platinum rev 1 and US HeartGold / SoulSilver: the two party
