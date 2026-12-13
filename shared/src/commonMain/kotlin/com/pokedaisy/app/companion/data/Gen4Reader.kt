@@ -179,6 +179,18 @@ data class Gen4Battle(
      * swaps two). pokeplatinum's `partyOrder`, pokeheartgold's `unk_312C`: the same place in both, found headless on HeartGold
      * (a SHIFT to slot 2 turned battler 0's 0 1 2 3 4 5 into 1 0 2 3 4 5). */
     val offPartyOrder: Int = 0x312C,
+    /** Whose ball throw the battle runs, null = the CATCH line isn't offered (a hack whose throw isn't checked). */
+    val catchFamily: CatchFamily? = null,
+    /** BattleContext.totalTurns and .safariCatchStage (the Timer / Quick Balls', the Safari Ball's). */
+    val offTotalTurns: Int = 0x150,
+    val offSafariStage: Int = 0x311C,
+    /** BattleSystem.terrain, .time and .safariBalls, at the same places in both games (headless wild battles in each:
+     * Platinum's bedroom battle reads terrain 9, BUILDING). */
+    val offTerrain: Int = 0x2400,
+    val offTimeOfDay: Int = 0x2410,
+    val offSafariBalls: Int = 0x2414,
+    /** HeartGold's BattleSystem word whose bit 3 says the battle came from a rod; -1 = none (Platinum has no Lure Ball). */
+    val offFishing: Int = -1,
 )
 
 /**
@@ -318,7 +330,9 @@ val GEN4_PLATINUM_US = Gen4Config(
     flySpots = flySpotsPlatinum,
     // battleInput: BattleSystem.battleSubscreen, HeartGold's place (its first font OAM at 0x4D0 too: headless, set at the
     // commands and the moves, NULL while the turn plays; battler 0's steps 1 / 4 / 8 / 10 at the commands, moves, bag, party).
-    battle = Gen4Battle(fieldSystemPtr = 0x021C07DC, battleTemplate = 0x020EA358, offBattleInput = 0x19C),
+    battle = Gen4Battle(
+        fieldSystemPtr = 0x021C07DC, battleTemplate = 0x020EA358, offBattleInput = 0x19C, catchFamily = CatchFamily.PLATINUM,
+    ),
     townMap = Gen4TownMap(
         fieldSystemPtr = 0x021C07DC,
         mainMatrixHeaders = mainMatrixHeadersPlatinum,
@@ -365,7 +379,11 @@ val GEN4_PEARL_US = GEN4_DIAMOND_US
  * place, Pokédex and a wild battle read headless on a new game, also after an in-game save and a reboot). Only its DEX
  * differs: its pages, pictures and machines from its own cart ([POKEDEX_RENEGADE]).
  */
-val GEN4_RENEGADE_PLATINUM = GEN4_PLATINUM_US.copy(pokedexTables = POKEDEX_RENEGADE)
+val GEN4_RENEGADE_PLATINUM = GEN4_PLATINUM_US.copy(
+    pokedexTables = POKEDEX_RENEGADE,
+    // Its throw isn't checked against the retail one.
+    battle = GEN4_PLATINUM_US.battle?.copy(catchFamily = null),
+)
 
 /**
  * Pokémon HeartGold / SoulSilver (USA; pret/pokeheartgold builds both byte for byte, sha1 4fcded0e… / f8dc38ea…). The save
@@ -407,7 +425,10 @@ internal fun gen4HeartGoldFamily(
     pokegearWordOff = 0xBAE4,
     // gOverlayTemplate_Battle; BattleSystem / BattleContext laid out as Platinum's (battleMons at 0x2D40, 0xC0 each:
     // headless dumps of a wild battle), its touch panels behind BattleSystem.battleInput (0x19C).
-    battle = Gen4Battle(fieldSystemPtr = fieldSystemPtr, battleTemplate = battleTemplate, offBattleInput = 0x19C),
+    battle = Gen4Battle(
+        fieldSystemPtr = fieldSystemPtr, battleTemplate = battleTemplate, offBattleInput = 0x19C,
+        catchFamily = CatchFamily.HEARTGOLD, offFishing = 0x2474,
+    ),
     pokegear = Gen4Pokegear(
         fieldSystemPtr = fieldSystemPtr,   // sFieldSysPtr
         mainMatrixHeaders = mainMatrixHeadersHeartGold,
@@ -478,6 +499,8 @@ val GEN4_HEARTFELT_GOLD = gen4HeartGoldFamily(saveDataPtr = HEARTGOLD_SAVE_DATA_
     varsFlagsOff = 0xFD4,
     pokegearWordOff = 0xC458 + 4,
     maxSpecies = HeartfeltGold.LAST_SPECIES,
+    // hg-engine throws by its own rules.
+    battle = gen4HeartGoldFamily(saveDataPtr = HEARTGOLD_SAVE_DATA_PTR).battle?.copy(catchFamily = null),
 )
 
 /** German SoulSilver rev 0 shares HeartGold's globals and save layout (IPGD, SHA-1 576cdb7e…). */
@@ -758,6 +781,14 @@ internal class Gen4BattleRead(
     val mons: List<BattleMon>, val personalities: List<Long>, val foes: List<Mon>, val trainer: Boolean, val doubles: Boolean,
     /** The player's battler the game is asking about, where the engine says ([BATTLE_POS_PLAYER_LEFT] / [BATTLE_POS_PLAYER_RIGHT]). */
     val asking: Int? = null,
+    /** What the ball throw reads beside the battlers, where [Gen4Battle.catchFamily] is set. */
+    val throwState: Gen4ThrowState? = null,
+)
+
+/** The BattleSystem / BattleContext numbers a Gen 4 ball throw reads ([CatchRead]'s DS fields). */
+internal class Gen4ThrowState(
+    val family: CatchFamily, val battleType: Int, val totalTurns: Int, val safariStage: Int, val terrain: Int,
+    val timeOfDay: Int, val safariBalls: Int, val fishing: Boolean?,
 )
 
 /**
@@ -885,7 +916,22 @@ private fun readGen4Battle(r: MemoryReader, b: Gen4Battle, maxSpecies: Int): Gen
         val foeRaw = r.readCoreMemory(foeParty + 8, PARTY_SIZE * GEN4_MON_SIZE)
         (0 until count).mapNotNull { decodeGen4PartyMon(foeRaw, it * GEN4_MON_SIZE, maxSpecies) }
     } else emptyList()
-    return Gen4BattleRead(mons, personalities, foes, type and GEN4_BATTLE_TRAINER != 0L, type and GEN4_BATTLE_DOUBLES != 0L)
+    val throwState = b.catchFamily?.let { family ->
+        val sys = r.readCoreMemory(bs + b.offTerrain, b.offSafariBalls + 4 - b.offTerrain)
+        val fishing = if (b.offFishing >= 0) (u32(r.readCoreMemory(bs + b.offFishing, 4), 0) and 0x8L) != 0L else null
+        Gen4ThrowState(
+            family, type.toInt(),
+            totalTurns = u32(r.readCoreMemory(ctx + b.offTotalTurns, 4), 0).toInt(),
+            safariStage = u8(r.readCoreMemory(ctx + b.offSafariStage, 1), 0),
+            terrain = u32(sys, 0).toInt(),
+            timeOfDay = u32(sys, b.offTimeOfDay - b.offTerrain).toInt(),
+            safariBalls = u32(sys, b.offSafariBalls - b.offTerrain).toInt(),
+            fishing = fishing,
+        )
+    }
+    return Gen4BattleRead(
+        mons, personalities, foes, type and GEN4_BATTLE_TRAINER != 0L, type and GEN4_BATTLE_DOUBLES != 0L, throwState = throwState,
+    )
 }
 
 /** A [Gen4ManagedBattle]'s battle now, or null outside one. */
@@ -1118,6 +1164,54 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
         progress = readGen4Progress(r, cfg, body),
         pcBoxes = DsBoxes.gen4Boxes(r, body),
         trainerGlance = gen4TrainerGlance(trainer, cfg.pokegear != null),
+        catchRead = battle?.let { gen4CatchRead(cfg, it) },
+    )
+}
+
+/**
+ * What the game's throw reads at the foe on the left ([Gen4CatchRules]), or null where the line isn't offered or the cart's
+ * pages (the catch rate, base Speed, weight, gender ratio) aren't in yet. The species ids here are National Dex numbers.
+ */
+internal fun gen4CatchRead(cfg: Gen4Config, battle: Gen4BattleRead): CatchRead? {
+    val state = battle.throwState ?: return null
+    val tables = cfg.pokedexTables?.gen4 ?: return null
+    val foe = battle.mons.getOrNull(BATTLE_POS_OPPONENT_LEFT)?.takeIf { it.species > 0 } ?: return null
+    val page = Gen4Dex.entry(tables, foe.species) ?: return null
+    val mine = battle.mons.getOrNull(BATTLE_POS_PLAYER_LEFT)?.takeIf { it.species > 0 }
+    fun gender(species: Int, personality: Long): Int {
+        val ratio = (if (species == foe.species) page else Gen4Dex.entry(tables, species))?.genderRatio ?: return -1
+        return when (ratio) {
+            0 -> 0
+            254 -> 1
+            255 -> 2
+            else -> if ((personality and 0xFF) < ratio) 1 else 0
+        }
+    }
+    return CatchRead(
+        battleTypeFlags = state.battleType,
+        refused = Gen4CatchRules.REFUSED,
+        species = foe.species,
+        level = foe.level,
+        hp = foe.hp,
+        maxHp = foe.maxHp,
+        status1 = foe.status1.toInt(),
+        type1 = foe.type1,
+        type2 = foe.type2,
+        catchRate = page.catchRate,
+        turnCounter = state.totalTurns,
+        family = state.family,
+        terrain = state.terrain,
+        timeOfDay = state.timeOfDay,
+        safariStage = state.safariStage,
+        safariBalls = state.safariBalls,
+        fishing = state.fishing,
+        gender = gender(foe.species, battle.personalities.getOrElse(BATTLE_POS_OPPONENT_LEFT) { 0L }),
+        playerSpecies = mine?.species ?: 0,
+        playerLevel = mine?.level ?: 0,
+        playerGender = mine?.let { gender(it.species, battle.personalities.getOrElse(BATTLE_POS_PLAYER_LEFT) { 0L }) } ?: -1,
+        // The page's order: HP, Attack, Defense, Sp. Atk, Sp. Def, Speed.
+        baseSpeed = page.baseStats.getOrElse(5) { -1 },
+        weightHg = page.weightHg,
     )
 }
 
