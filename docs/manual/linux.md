@@ -325,6 +325,13 @@ takes a moment, and the list says so). Its save goes by the name of the game ins
 the zip's own name (`My Pack.sav`) is used when there's none under the game's. A game that's there both loose and zipped
 is listed once. `.7z` files have to be unpacked first.
 
+A FireRed, LeafGreen, Emerald, Ruby or Sapphire ROM hack (or a new version of one) that PokeDaisy doesn't know yet asks
+[**WHICH GAME IS THIS?**](supported-games.md#which-game-is-this) in the GBA games here too, in place of `NOT SUPPORTED`.
+Pick the game it's a version of; `LIKELY` marks the ones your party reads as, once you're in the game. The pick is kept
+for that ROM, and `SETTINGS` > `PLAYS AS` opens the list again. Your party, bag and map show at once; `FLY`, the bag's
+`USE` and the battle buttons come the next time you start the game. Unlike the app, nothing here picks a game by itself
+yet, and there's no `WRONG GAME?` check.
+
 ## The game list
 
 The game list is the app's library: `GAMES`, `TOOLS` and `SETTINGS` down the left, your games as covers (or a list)

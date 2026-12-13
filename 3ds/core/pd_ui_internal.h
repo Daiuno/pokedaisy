@@ -102,6 +102,9 @@ enum {
     HIT_MISSION_ROW = 43000,  // + a MISSIONS list row (the story -1 = the filter's next id below)
     HIT_MISSION_LIST = 43290, // its list (a drag scrolls it)
     HIT_MISSION_FILTER = 43291,
+    HIT_GAME_OPTION = 44000, // + a WHICH GAME IS THIS? row (PD_GAME_OPTIONS_MAX)
+    HIT_GAME_NONE = 44100,   // its NONE OF THESE
+    HIT_GAME_LIST = 44101,   // its list (a drag scrolls it)
     HIT_ACH_ROW = 41000,   // + a filtered ACHIEVEMENTS row
     HIT_ACH_LIST = 41090,  // its list (a drag scrolls it)
     HIT_ACH_FILTER = 41091, // the ALL / LOCKED / UNLOCKED filter
@@ -236,6 +239,7 @@ enum setting_row {
     SETTING_BATTLE_COACH, // hosts with battleCoachSupported: ON / OFF, under ONE-TAP MOVES
     SETTING_ALWAYS_CATCH, // hosts with alwaysCatchSupported: ON / OFF (OFF IN A NUZLOCKE RUN while one runs)
     SETTING_EASY_FISHING, // hosts with easyFishingSupported: ON / OFF
+    SETTING_PLAYS_AS,     // hosts with gameOptions: the game an unknown build is read as (WHICH GAME IS THIS?)
     // ZOOM must stay out of SETTING_SCENE's block: its rows are SETTING_SCENE + i, so a setting sat inside it read
     // as a scene row (ZOOM's tap opened a scene's pick-list instead and the step never changed).
     SETTING_FRONT,      // + i: the frontend's own rows (pd_host_info.front*), 8 of them at most
@@ -282,6 +286,9 @@ void ui_hp_bar(struct pd_canvas* c, int x, int y, int barW, int hp, int maxHp);
 void ui_status_badge(struct pd_canvas* c, int x, int y, uint32_t status);
 // A message in a list window across the content area.
 void ui_notice(struct pd_canvas* c, const char* title, const char* line1, const char* line2);
+// WHICH GAME IS THIS? (pd_ui_picker.c): the tab area's page, or [overlay] over the companion; its taps.
+void ui_game_picker(struct pd_ui* ui, struct pd_canvas* c, const struct pd_host_info* host, bool overlay);
+bool ui_game_picker_act(struct pd_ui* ui, int id, int count);
 // A LABEL  VALUE row, the value from ~42% across (OptionLine).
 void ui_row(struct pd_canvas* c, int x, int y, int w, const char* label, const char* value, bool selected);
 // ui_row with the value column at [valuePct] of the width (the app's labelWeight).

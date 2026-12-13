@@ -563,6 +563,13 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
     ui->zoomCount = host ? host->zoomCount : 0;
     ui->zoomLabels = host ? host->zoomLabels : NULL;
     if (full) group(c, ix, &y, "GAME");
+    if (host && host->gameOptionCount > 0) {
+        // PLAYS AS (the app's SETTINGS > GAME): an unknown build's game, picked in WHICH GAME IS THIS?
+        int cur = host->gameOptionCurrent;
+        const char* v = cur >= 0 && cur < host->gameOptionCount ? host->gameOptions[cur] : "NONE";
+        if (!strncmp(v, "Pokémon ", strlen("Pokémon "))) v += strlen("Pokémon ");
+        setting(ui, c, ix, &y, iw, SETTING_PLAYS_AS, "PLAYS AS", v);
+    }
     if (s->valid) {
         const char* place = pd_mapsec_name(g, s->mapsec);
         ui_row(c, ix, y, iw, "PLACE", *place ? place : "-", false);

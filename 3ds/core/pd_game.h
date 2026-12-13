@@ -515,6 +515,10 @@ struct pd_game {
     // Matched to a neighbour's config by guess (KNOWN_ROMS' "unverified" builds): what can be read from the ROM itself
     // is read there instead (pd_icon.c: the party icons' tables from the Game Freak header).
     bool guessed;
+    // An unknown build of a Gen 3 game (a hack or a rebuild PokeDaisy doesn't know): WHICH GAME IS THIS? offers the configs
+    // of its base game (pd_game_candidates), and [picked] is the one the player chose (pd_game_use), else NULL.
+    bool pickable;
+    const struct pd_candidate* picked;
     // A Game Boy game: no map-section names yet (the GBA hacks' come from pd_text.mapsecs / the ROM).
     bool hackMaps;
     // What the app shows of this ROM beyond its config (pd_games_gen.c, by SHA-1): its look, its PC's moves; NULL = none.
@@ -552,4 +556,19 @@ void pd_game_detect(struct pd_game* g, const uint8_t* header, size_t romSize);
 // retail's addresses.
 void pd_game_identify(struct pd_game* g);
 
+// BEST EFFORT's configs (the app's BestEffort.candidates, by the same ids): what an unknown build of a Gen 3 game can be
+// read as. [families]: the header codes' first three letters it's offered for, space-separated.
+struct pd_candidate {
+    const char* id;
+    const char* families;
+    const char* title;
+    const struct pd_config* cfg;
+    enum pd_guide_id guide; // retail's own; a hack's comes from its known build
+};
+// The configs offered for [g] (pickable: an unknown build), in the app's order; 0 for any other game.
+int pd_game_candidates(const struct pd_game* g, const struct pd_candidate** out, int max);
+const struct pd_candidate* pd_candidate_by_id(const char* id);
+// Read [g] as [k] from now on: its config, look and guide, as a guess (g->guessed). The field items' and the PC's
+// addresses are the known build's, so they stay off (another build's data sits elsewhere).
+void pd_game_use(struct pd_game* g, const struct pd_candidate* k);
 #endif

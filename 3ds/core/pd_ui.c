@@ -461,6 +461,7 @@ void pd_ui_warm(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g) 
 void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
                 const struct pd_snapshot* s, const struct pd_host_info* host) {
     const bool dexFont = ui->handheldDex && ui->tab == PD_TAB_DEX;
+    ui->pickerShown = false; // set again by WHICH GAME IS THIS? if it's the tab area's page this time
     const struct pd_glyph* glyphs;
     int glyphCount;
     if (dexFont) {
@@ -532,6 +533,8 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
         ui_home_tab(ui, c, g, s, host);
     } else if (ui->tab == PD_TAB_SETTINGS) {
         ui_settings_tab(ui, c, g, s, host);
+    } else if (!g->cfg && host && host->gameOptionCount > 0 && !host->gamePickDeclined) {
+        ui_game_picker(ui, c, host, false); // an unknown build: which game is it a version of?
     } else if (!g->cfg) {
         ui_notice(c, "NOT SUPPORTED", g->unsupported ? g->unsupported : "", "SETTINGS has what was detected.");
     } else if (ui->tab == PD_TAB_PARTY) {
@@ -567,6 +570,8 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
         ui_dex_pick_overlay(ui, c);
     } else if (ui->overlay == PD_OVERLAY_NUZ_PICK || ui->overlay == PD_OVERLAY_NUZ_CONFIRM) {
         ui_nuzlocke_overlay(ui, c);
+    } else if (ui->overlay == PD_OVERLAY_PICK_GAME) {
+        ui_game_picker(ui, c, host, true);
     } else if (ui->overlay != PD_OVERLAY_MORE) {
         ui_overlay(ui, c);
     }
@@ -577,6 +582,7 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
 // The list a drag scrolls right now.
 static int* scroll_target(struct pd_ui* ui) {
     if (ui->overlay == PD_OVERLAY_PLACES || ui->overlay == PD_OVERLAY_FLY) return &ui->placesScroll;
+    if (ui->overlay == PD_OVERLAY_PICK_GAME || (ui->overlay == PD_OVERLAY_NONE && ui->pickerShown)) return &ui->pickerScroll;
     switch (ui->tab) {
     case PD_TAB_BAG: return &ui->bagScroll;
     case PD_TAB_DEX: return ui->dexOpen && ui->dexSection ? &ui->dexPageScroll : &ui->dexScroll;
@@ -615,6 +621,9 @@ bool ui_summary_learn(struct pd_ui* ui) {
 
 static void act(struct pd_ui* ui, int id) {
     ui->settingsRail = -1;
+    if ((ui->overlay == PD_OVERLAY_PICK_GAME || (ui->overlay == PD_OVERLAY_NONE && ui->pickerShown)) &&
+        ui_game_picker_act(ui, id, ui->pickerCount))
+        return;
     if (ui_spoil_act(ui, id) || ui_hunt_act(ui, id) || ui_missions_act(ui, id) || ui_map_act(ui, id) || ui_dex_act(ui, id) || ui_nuzlocke_act(ui, id) || ui_achievements_act(ui, id) || ui_guide_act(ui, id) || ui_battle_act(ui, id) || ui_card_act(ui, id) ||
         ui_battle_controls_act(ui, id, ui->drawn) || ui_states_act(ui, id) || ui_boxes_act(ui, id, ui->drawn) ||
         ui_bag_act(ui, id, ui->drawn)) {
@@ -737,6 +746,9 @@ static void act(struct pd_ui* ui, int id) {
         ui->overlay = PD_OVERLAY_PICK_FLY_ON;
     } else if (id == HIT_SETTING + SETTING_SHINY_ODDS) {
         ui->overlay = PD_OVERLAY_PICK_SHINY_ODDS;
+    } else if (id == HIT_SETTING + SETTING_PLAYS_AS) {
+        ui->overlay = PD_OVERLAY_PICK_GAME;
+        ui->pickerScroll = 0;
     } else if (id == HIT_SETTING + SETTING_LANGUAGE) {
         ui->overlay = PD_OVERLAY_PICK_LANGUAGE;
     } else if (id == HIT_SETTING + SETTING_RESUME) {

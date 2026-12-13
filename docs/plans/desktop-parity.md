@@ -266,9 +266,18 @@ asked for:
 
 ### 3. Games the desktop doesn't recognise
 
-- [ ] **BEST EFFORT / PLAYS AS / WHICH GAME IS THIS?** (`BestEffort.kt`, `RomNames`, `EngineSites.kt`,
-      `ExpansionAuto.kt`): an unknown hack plays with no companion on the desktop. Port the picker first (the player
-      picks a config), then the automatic match.
+- [x] **WHICH GAME IS THIS? / PLAYS AS, the picker** (2026-12-13), GBA core: an unknown build of a Gen 3 game (a big
+      BPRE / BPEE / AXVE hack, a retail-sized one with an unknown hash, a port past 16 MB, Ultra Violet's PUV code) offers
+      `BestEffort.candidates`' configs by the same ids (`pd_game.c`'s CANDIDATES, Ghost Grey left out: keep the two in
+      step); LIKELY = its party reads through the config (`pd_party_fits`, the app's Fit.party; the app's is by the ROM's
+      names). The pick is kept by SHA-1 in `game-picks.ini` beside settings.ini (`NONE` for NONE OF THESE) and read
+      before anything is set up from the config, so a start with a pick gets FLY / USE / battle input (each checks its
+      code); a pick made while playing reads at once and the rest follows from the next start. The picked config's
+      known build gives its look but no field items or PC moves (`twin_entry`'s rule). Headless: an Emerald with one byte
+      changed asked, Emerald LIKELY, the pick read the party at once and again from a new start.
+- [ ] **BEST EFFORT's automatic match** (`BestEffort.kt`, `RomNames`, `EngineSites.kt`, `ExpansionAuto.kt`): SURE by
+      the ROM's names (species / moves / items / map sections at their ids), the ROM-side parts switched off where they
+      don't hold, WRONG GAME? after a pick, the moved builds and the self-read expansion hacks.
 - [ ] **Game kits** (`.pdkit`, docs/manual/game-kits.md): the kit's config read by the C side, its signature checked
       the same way. Gives new hacks to the desktop without a release.
 - [ ] **DS ROM hacks and Diamond / Pearl** play without the companion on the desktop (linux.md); Android has Renegade

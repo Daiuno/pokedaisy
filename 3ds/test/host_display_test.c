@@ -841,6 +841,73 @@ static void test_catch_fishing_rows(void) {
     puts("PASS ALWAYS CATCH / EASY FISHING: the rows, a tap, OFF IN A NUZLOCKE RUN, N/A without the code");
 }
 
+// WHICH GAME IS THIS?: an unknown build's options by its header code, a pick, the page, PLAYS AS and NONE OF THESE.
+static int options_for(const char* code, size_t size, const struct pd_candidate** out, struct pd_game* g) {
+    uint8_t header[0xC0] = {0};
+    memcpy(header + 0xAC, code, 4);
+    pd_game_detect(g, header, size);
+    return pd_game_candidates(g, out, PD_GAME_OPTIONS_MAX);
+}
+static void test_game_picker(void) {
+    const struct pd_candidate* k[PD_GAME_OPTIONS_MAX];
+    struct pd_game game;
+    int n = options_for("BPEE", 0x2000000, k, &game);
+    assert(game.pickable && !game.cfg && n > 20 && !strcmp(k[0]->id, "EMERALD"));
+    for (int i = 0; i < n; i++) assert(strcmp(k[i]->id, "FIRERED_REV1") && strcmp(k[i]->id, "RUBY"));
+    n = options_for("BPRE", 0x2000000, k, &game);
+    assert(n > 20 && !strcmp(k[0]->id, "FIRERED_REV1"));
+    n = options_for("AXVE", 0x2000000, k, &game);
+    assert(n == 2 && !strcmp(k[0]->id, "RUBY") && !strcmp(k[1]->id, "SAPPHIRE"));
+    n = options_for("PUVV", 0x1000000, k, &game);
+    assert(n == 1 && !strcmp(k[0]->id, "ULTRA_VIOLET"));
+    assert(options_for("BPEE", 0x1000000, k, &game) == 0); // retail's own size: identify decides (a known hash or a hack)
+    assert(options_for("AXVE", 0x1000000, k, &game) == 0); // retail Ruby
+    n = options_for("BPEE", 0x2000000, k, &game);
+    pd_game_use(&game, pd_candidate_by_id("RUBY")); // not one of its options: nothing changes
+    assert(!game.cfg && !game.picked);
+    pd_game_use(&game, k[0]);
+    assert(game.cfg && game.picked == k[0] && game.guessed && !game.unsupported && game.kind == PD_GAME_EMERALD &&
+           !strcmp(game.title, "Pokémon Emerald"));
+
+    // The page in the tab area, a pick, PLAYS AS's overlay, NONE OF THESE.
+    struct pd_settings settings;
+    pd_settings_defaults(&settings);
+    struct pd_ui ui;
+    pd_ui_init(&ui, &settings);
+    ui.tab = PD_TAB_PARTY;
+    struct pd_game unknown;
+    options_for("BPEE", 0x2000000, k, &unknown);
+    static const char* names[] = {"Pokémon Emerald", "Pokémon Lazarus", "Emerald Rogue"};
+    static const bool likely[] = {true, false, true};
+    struct pd_host_info host = {.batteryPct = -1, .gameOptions = names, .gameLikely = likely, .gameOptionCount = 3,
+                                .gameOptionCurrent = -1};
+    struct pd_snapshot snap = {0};
+    struct pd_canvas canvas;
+    pd_canvas_init(&canvas, 320, 240, pixels);
+    pd_ui_draw(&ui, &canvas, &unknown, &snap, &host);
+    if (getenv("PD_SHOT_DIR")) shot(&canvas, "game-picker.ppm");
+    assert(ui.pickerShown && has(&ui, HIT_GAME_OPTION + 2) && has(&ui, HIT_GAME_NONE));
+    tap(&ui, HIT_GAME_OPTION + 1);
+    assert(pd_ui_take_action(&ui) == PD_ACTION_GAME_PICK && ui.gamePick == 1);
+    pd_ui_draw(&ui, &canvas, &unknown, &snap, &host);
+    tap(&ui, HIT_GAME_NONE);
+    assert(pd_ui_take_action(&ui) == PD_ACTION_GAME_PICK && ui.gamePick == -1);
+    host.gamePickDeclined = true; // NONE OF THESE: NOT SUPPORTED again, the picker from PLAYS AS
+    pd_ui_draw(&ui, &canvas, &unknown, &snap, &host);
+    assert(!ui.pickerShown && !has(&ui, HIT_GAME_OPTION));
+    ui.tab = PD_TAB_SETTINGS;
+    host.gameOptionCurrent = 2;
+    pd_ui_draw(&ui, &canvas, &unknown, &snap, &host);
+    assert(has(&ui, HIT_SETTING + SETTING_PLAYS_AS));
+    tap(&ui, HIT_SETTING + SETTING_PLAYS_AS);
+    assert(ui.overlay == PD_OVERLAY_PICK_GAME);
+    pd_ui_draw(&ui, &canvas, &unknown, &snap, &host);
+    if (getenv("PD_SHOT_DIR")) shot(&canvas, "game-picker-overlay.ppm");
+    tap(&ui, HIT_GAME_OPTION);
+    assert(pd_ui_take_action(&ui) == PD_ACTION_GAME_PICK && ui.gamePick == 0 && ui.overlay == PD_OVERLAY_NONE);
+    puts("PASS WHICH GAME IS THIS?: options by header code, a pick, the page, PLAYS AS, NONE OF THESE");
+}
+
 int main(void) {
     test_battle_numbers();
     test_hunt();
@@ -851,6 +918,7 @@ int main(void) {
     test_battle_foe_details();
     test_shiny_odds_pick();
     test_catch_fishing_rows();
+    test_game_picker();
     struct pd_settings settings={.ffSpeed=2};struct pd_ui ui;
     pd_ui_init(&ui,&settings);ui.tab=PD_TAB_SETTINGS;
     struct pd_snapshot snap={0};struct pd_game game={0};

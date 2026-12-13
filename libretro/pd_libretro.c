@@ -2869,6 +2869,126 @@ RETRO_API void retro_get_system_info(struct retro_system_info *info) {
 #endif
 }
 /* Linked games (a subsystem): the companion follows one game, loaded by retro_load_game. */
+/* WHICH GAME IS THIS? (the app's BEST EFFORT picker, without its automatic match): an unknown build of a Gen 3 game is
+ * read as the game the player picks, kept per ROM by SHA-1 in game-picks.ini beside settings.ini. A pick made while the
+ * game runs reads its party, bag and map at once; FLY, the bag's USE and the battle buttons follow from the next start,
+ * which sets them up with the picked config, its code checked first. LIKELY: the configs the party reads through. */
+static const struct pd_candidate *pickOptions[PD_GAME_OPTIONS_MAX];
+static const char *pickNames[PD_GAME_OPTIONS_MAX];
+static bool pickLikely[PD_GAME_OPTIONS_MAX];
+static int pickCount, pickCheckAt;
+static bool pickDeclined, pickAtStart; // NONE OF THESE; a pick the game started with
+
+static void picks_path(char *out, size_t n) {
+  snprintf(out, n, "%s/game-picks.ini", *pdDir ? pdDir : ".");
+}
+
+static bool pick_read(const char *sha1, char *id, size_t n) {
+  char path[1100], line[256];
+  picks_path(path, sizeof path);
+  FILE *f = fopen(path, "r");
+  if (!f)
+    return false;
+  bool found = false;
+  size_t k = strlen(sha1);
+  while (fgets(line, sizeof line, f)) {
+    if (strncmp(line, sha1, k) || line[k] != '=')
+      continue;
+    char *v = line + k + 1;
+    v[strcspn(v, "\r\n")] = 0;
+    snprintf(id, n, "%s", v);
+    found = true;
+  }
+  fclose(f);
+  return found;
+}
+
+static void pick_write(const char *sha1, const char *id) {
+  char path[1100], tmp[1110], line[256];
+  picks_path(path, sizeof path);
+  snprintf(tmp, sizeof tmp, "%s.tmp", path);
+  FILE *out = fopen(tmp, "w");
+  if (!out)
+    return;
+  size_t k = strlen(sha1);
+  FILE *in = fopen(path, "r");
+  if (in) {
+    while (fgets(line, sizeof line, in))
+      if (strncmp(line, sha1, k) || line[k] != '=')
+        fputs(line, out);
+    fclose(in);
+  }
+  fprintf(out, "%s=%s\n", sha1, id);
+  if (fclose(out) != 0) {
+    remove(tmp);
+    return;
+  }
+  remove(path); // Windows' rename won't replace a file
+  rename(tmp, path);
+}
+
+/* At load, before anything is set up from the config: the options for this ROM and the pick it keeps. */
+static void pick_setup(void) {
+  pickCount = pickCheckAt = 0;
+  pickDeclined = pickAtStart = false;
+  memset(pickLikely, 0, sizeof pickLikely);
+  if (!PD_BE_IS_GBA())
+    return;
+  pickCount = pd_game_candidates(&game, pickOptions, PD_GAME_OPTIONS_MAX);
+  for (int i = 0; i < pickCount; i++)
+    pickNames[i] = pickOptions[i]->title;
+  char id[64];
+  if (!pickCount || !pick_read(game.sha1, id, sizeof id))
+    return;
+  if (!strcmp(id, "NONE")) {
+    pickDeclined = true;
+    return;
+  }
+  const struct pd_candidate *k = pd_candidate_by_id(id);
+  if (k) {
+    pd_game_use(&game, k);
+    pickAtStart = game.picked == k;
+    fprintf(stderr, "pokedaisy: read as %s (picked)\n", k->title);
+  }
+}
+
+static void pick_host(void) {
+  host.gameOptions = pickNames;
+  host.gameLikely = pickLikely;
+  host.gameOptionCount = pickCount;
+  host.gameOptionCurrent = -1;
+  for (int i = 0; i < pickCount; i++)
+    if (pickOptions[i] == game.picked)
+      host.gameOptionCurrent = i;
+  host.gamePickDeclined = pickDeclined;
+}
+
+static void pick_apply(int i) {
+  const struct pd_candidate *k = i >= 0 && i < pickCount ? pickOptions[i] : NULL;
+  pick_write(game.sha1, k ? k->id : "NONE");
+  pickDeclined = !k;
+  if (pickAtStart || game.picked) {
+    // Everything was set up with the game it started as: another game takes over at the next start.
+    if (k != game.picked)
+      notice("Close and open the game again to read it as that");
+  } else if (k) {
+    pd_game_use(&game, k);
+    pd_look_apply(&game, &settings);
+    memset(&snap, 0, sizeof snap);
+    notice("FLY, USE and the battle buttons come at the next start");
+  }
+  pick_host();
+}
+
+/* LIKELY, about once a second while the picker can be seen. */
+static void pick_tick(void) {
+  if (!pickCount || frames < pickCheckAt || (game.cfg && ui.overlay != PD_OVERLAY_PICK_GAME))
+    return;
+  pickCheckAt = frames + 60;
+  for (int i = 0; i < pickCount; i++)
+    pickLikely[i] = pd_party_fits(pickOptions[i]->cfg, pd_lr_read_memory, core);
+}
+
 RETRO_API bool retro_load_game_special(unsigned type, const struct retro_game_info *info, size_t n) {
   (void)type;
   (void)info;
@@ -2963,6 +3083,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
     snprintf(pdStateRoot, sizeof pdStateRoot, ".");
   }
   pd_settings_load(&settings, settingsPath);
+  pick_setup(); // WHICH GAME IS THIS?'s pick, before the config sets anything up
   side_bars_load(*pdDir ? pdDir : "."); // SIDE BARS' MY PICTURES
   sideBarPictures = settings.sideBars == SIDE_BARS_PICTURES;
   side_bars_send();
@@ -3138,6 +3259,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.shinyAlertSupported = PD_BE_IS_GBA() && pd_shiny_supported(&game);
   // BATTLE COACH: the original games' moves (their effects and Gen 3's rules); it stays quiet where a battler's stats aren't read.
   host.battleCoachSupported = PD_BE_IS_GBA() && game.cfg && pd_move_effect_name(&game, 1) != NULL;
+  pick_host();
   refillKind = refillPrevSteps = 0;
   shiny_hunt_setup();
   game_clock_setup();
@@ -4768,6 +4890,9 @@ RETRO_API void retro_run(void) {
     case PD_ACTION_LAST_BALL:
       ball_throw(); // the companion closes as the pick starts, as for BAG
       break;
+    case PD_ACTION_GAME_PICK:
+      pick_apply(ui.gamePick);
+      break;
     case PD_ACTION_BOSS_RETRY:
       if (boss_retry()) companion = false;
       else notice("State load failed");
@@ -4961,6 +5086,7 @@ RETRO_API void retro_run(void) {
   ball_tick();
   shiny_tick();
   catch_tick();
+  pick_tick();
   if (frames % 120 == 0) // LEVEL CAP: worked out every two seconds, as the app's level-cap thread does
     level_cap_tick();
   wild_pin_tick();
