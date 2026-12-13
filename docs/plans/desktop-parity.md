@@ -103,7 +103,11 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
 
 (2026-12-13: the GBA rows below were built and run headless on the mGBA build of `libretro/pd_libretro.c`, the core the
 Switch runs GBA games on; the armGBA build, which Linux and Windows run them on, compiles but can't load a game on a
-Mac (its recompiler), so they still want a run on Linux: `linux-host-test` or the Deck.)
+Mac (its recompiler), so they still want a run on Linux: `linux-host-test` or the Deck. Windows: all three cores
+cross-built on the Mac with Homebrew's `mingw-w64` (a CMake toolchain file naming `x86_64-w64-mingw32-gcc`, the armGBA
+core with `-DARMGBA_JIT=OFF` as CI builds it, the DS core over the repo's zlib built the same way) and every changed host
+file compiled as Windows code with the build's `-include windows/include/pd_win_compat.h`; the host itself wasn't linked
+(no MinGW SDL2 here) or run.)
 
 All Kotlin on Android, none in `3ds/core` / `linux` today. In order of how many games they reach and how much they're
 asked for:
