@@ -3186,6 +3186,49 @@ Gen II Graphics patches on Red's / Yellow's.
   cut in two, its half over the HUD carried along): a frame pixel inside an OAM object that isn't the BG's colour there is
   a sprite's, stays where the game drew it and goes over whatever moved, and the moved HUD takes the BG's own pixel
   under it (`gbBgPx`). Checked headless on a ball thrown in Crystal (`widerec`, before and after).
+  A battle's opening slide (`gbBattleSlide`, 2026-12-13, the user's ask: the pictures came out of the frame's edges in the middle
+  of the view): the game brings the foe in from the left and your trainer from the right by scrolling their lines
+  (SCX per line, down to 0 / up to 256). Before the HUDs are up, each line scrolled further than a shake is drawn from the
+  BG map unwrapped (columns 0-159 the picture, the rest the bars' colour) and scrolled further by the margin, scaled so a
+  picture starts past the view's side and arrives on the frame the game's does: nothing waits. A line's side comes from
+  how its scroll moved since last frame. The sprites a picture is partly made of (the top of your trainer's, which
+  reaches into the foe's lines) are told by a step of a few pixels, drawn from OAM and VRAM shifted with their side, and
+  only on frames that have lines of that side. Checked headless on a wild battle in Crystal (frames 263-328 change,
+  run against the branch's head back to back: Crystal's clock makes runs a minute apart differ); a ball thrown and the
+  menus came out byte for byte the same. Your trainer leaving (`gbPicOut`): no scroll there, the game redraws the
+  picture a tile further left each step and what passes column 0 is gone. Before your HUD is up, the picture's band
+  (lines 32-95 under the foe's HUD, columns 0-71 left of your HUD's line) is kept as it stood; while the frame shows it
+  moved left by whole tiles (exactly, against the kept copy) it's drawn from the copy, further by the margin, so it
+  leaves the view when the game's leaves the screen. Checked the same way (15 frames change).
+  The foe trainer leaving to the right at a trainer battle's start (`gbFoeOut`) is the same, mirrored: lines 0-55,
+  columns 96-159 (right of the foe's HUD), before the foe's HUD is up. Both generations redraw a step over two frames,
+  some tile rows first, so each tile row is matched against the copy on its own and the whole copy drawn at the furthest
+  step (a row already off the screen matches no further than the picture went). At rest the picture keeps column 152-159
+  free, which keeps a flash's white band in Gen 1's way into a battle from passing for it (it did, three frames on the
+  German Red). Trainer battles started headless (Gen 1: wCurOpponent = 200 + a class, wTrainerNo; Gold: wOtherTrainerClass
+  / ID poked before walking into the grass; Crystal: a `loadtrainer` / `startbattle` script run by wMapReentryScript):
+  Gold, Crystal, Yellow and the German Red change only the leaving frames (11-13), and every wild battle came out byte for
+  byte the same.
+  The foe trainer coming back after a win (`gbFoeIn`, Gen 2; Gen 1 puts the picture down at once): the game places it
+  a tile column further left each step from the screen's last column, and only the columns on the screen are in the BG
+  map. The picture is PlaceGraphic's layout, tiles numbered down each column then across (base + row + 7 * column), so
+  from its first column on the screen the rest is known and the whole picture is drawn from VRAM, scaled to come in
+  from the view's right side and arrive with the game's. Told from the way out by direction (its first column moving
+  left, or showing up in column 19); not while a line is scrolled. Checked headless on Crystal (FALKNER, won with his
+  Pokémon's HP poked to 1 each turn): the picture comes in from the view's edge in 14 px steps; Yellow's win, every
+  trainer battle's start and the wild battles came out byte for byte the same. Gold / Silver not tried (no HP address).
+  Neither runs while the way into the battle does (`gbTrKind` not NONE): the forest's / cave's wave moves its lines by
+  the scroll too, and the slide took it for its own, painting the screen's lines in the bars' white (checked headless on
+  the German cart's forest at night, the user's own state: the wave's frames equal the build before the slide again).
+  Only the way to black itself counts (`gbTrOutro`): Gen 1 reads FIELD all through a battle, and a check for no transition
+  at all had turned the slide off there. Checked headless against `dev` on Gold and Silver (Route 29's grass), Yellow and
+  the German Red (a wild battle poked in): the slide in, your trainer leaving and the flight back as on Crystal.
+  Back from a battle (a flight, a win) the game cuts from its white to the field in one frame; the strips used to fade in
+  from the bars over GB_MIX_STEP's 16 frames, showing the screen's 4:3 between them (the user's report). A battle since
+  the field last matched now snaps them in on Gen 2 (`gbFromBattle`); a menu's way back still fades, and so does Gen 1's,
+  which fades its own palettes in over a few frames (snapped, the strips stood out against the still pale screen). Checked headless on the
+  German cart: the flight's frames differ only in those 12, the wave, a route's battle start, the ball throw and the
+  menus are byte for byte the same.
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
   (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
   battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)

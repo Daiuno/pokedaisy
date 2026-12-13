@@ -1466,6 +1466,7 @@ static bool gbFaded(const uint32_t* frame) {
 static int gbSinceField = 1000;   // frames since the field (or a whole black / white frame) last showed
 static bool gbMixSnap; // pk_wide_gb_snap
 static int gbMix, gbLastScore = -1, gbLastMode = PK_WIDE_MODE_NONE, gbLastClose = 1, gbLastScene = PK_WIDE_SCENE_OFF;
+static bool gbFromBattle;   // a battle since the field last matched: the field comes back at once
 static int gbLastBattle, gbLastMenu;   // AUTO ZOOM IN's per-screen rows
 
 int pk_wide_gb_knows(uint32_t crc) {
@@ -1526,6 +1527,7 @@ void pk_wide_gb_reset(void) {
     gbLastClose = 1;
     gbLastScene = PK_WIDE_SCENE_OFF;
     gbLastBattle = gbLastMenu = 0;
+    gbFromBattle = false;
     gbSinceField = 1000;
     gbFromStart = false;
     gbEdgeAccOk = false;
@@ -1739,6 +1741,342 @@ static void gbFindBoxes(bool offField) {
 
 static int gbIntroFound(void);
 static void gbIntro(int kind, uint32_t* out, struct PkWideView v, uint32_t alpha);
+
+/** A battle's opening slide: the game brings the foe in from the left and your trainer from the right by scrolling
+ * their lines of the BG (SCX per line, back to 0 as they arrive). Drawn as the game does, they came out of the frame's
+ * edges in the middle of the view. Each such line is drawn from the BG map here, unwrapped (map columns 0-159 are the
+ * picture, everything else the bars' colour) and scrolled further by the margin on its way in, so a picture starts
+ * past the view's side and arrives where and when the game's does. The way a line moves tells its side: the scroll
+ * runs down to 0 from the left, up to 256 from the right. A shake (a move's, up to 6 px) is left alone. The sprites a
+ * picture is partly made of (the top of your trainer's) go with its side. Nothing waits: the pictures only move faster. */
+#define GB_SLIDE_MIN 12
+static uint8_t gbSlidePrev[GBH];
+static int8_t gbSlideDir[GBH];
+static int gbSlideFrom[2];   // the slide's largest scroll so far, coming from the left / right; 0 none running
+
+static uint8_t gbSlideObjX[40];
+
+static void gbBattleSlide(const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t alpha) {
+    // Only before the battle's HUDs are up: a move's effect that scrolls lines (a wave) is left as the game draws it.
+    bool hud = gbHudFoe;
+    for (int t = 0; t < 5; t++) hud = hud || gbHudMine[t] >= 0;
+    bool on = !hud && (gbLcdc & 0x80) && (gbCgb || (gbLcdc & 0x01));
+    int base = (gbLcdc & 0x08) ? 0x1C00 : 0x1800, any = 0;
+    int val[GBH];
+    for (int Y = 0; Y < GBH; Y++) {
+        uint8_t raw = gbLineScx[Y];
+        int d = (int8_t) (uint8_t) (raw - gbSlidePrev[Y]);
+        gbSlidePrev[Y] = raw;
+        val[Y] = 0;
+        if (!on || ((int8_t) raw > -GB_SLIDE_MIN && (int8_t) raw < GB_SLIDE_MIN) || (gbWinPart && Y >= gbWinY)) {
+            gbSlideDir[Y] = 0;
+            continue;
+        }
+        if (d < 0) gbSlideDir[Y] = 1;
+        else if (d > 0) gbSlideDir[Y] = -1;
+        if (!gbSlideDir[Y]) continue;
+        val[Y] = gbSlideDir[Y] > 0 ? raw : raw - 256;
+        int k = gbSlideDir[Y] > 0 ? 0 : 1, m = val[Y] > 0 ? val[Y] : -val[Y];
+        if (m > gbSlideFrom[k]) gbSlideFrom[k] = m;
+        any = 1;
+    }
+    // The sprites a picture is partly made of (the top of your trainer's: it reaches into the foe's lines), told by how
+    // they move this frame, before the lines are drawn over: each goes with its side, as far again as that side's lines.
+    int tall = (gbLcdc & 0x04) ? 16 : 8;
+    int8_t objSide[40];
+    for (int i = 0; i < 40; i++) {
+        const uint8_t* o = &gbB->video.oam.raw[i * 4];
+        int d = (int) o[1] - gbSlideObjX[i];
+        // A step of a few pixels: the slide's. A jump is an entry put somewhere else (a sprite of the screen before).
+        objSide[i] = !any || !(gbLcdc & 0x02) || !d || d > 8 || d < -8 ? -1 : d > 0 ? 0 : 1;
+        gbSlideObjX[i] = o[1];
+    }
+    if (!any) {
+        gbSlideFrom[0] = gbSlideFrom[1] = 0;
+        return;
+    }
+    int margin[2] = { -v.x, v.x + v.w - GBW }, ext[2] = { 0, 0 };
+    bool has[2] = { false, false };   // a side's sprites go only with lines of that side in this frame
+    for (int Y = 0; Y < GBH; Y++)
+        if (val[Y]) {
+            int k = val[Y] > 0 ? 0 : 1, from = gbSlideFrom[k], m = margin[k] > 0 ? margin[k] : 0;
+            ext[k] = (from ? val[Y] * (from + m) / from : val[Y]) - val[Y];
+            has[k] = true;
+        }
+    for (int j = 0; j < v.h; j++) {
+        int Y = v.y + j;
+        if (Y < 0 || Y >= GBH || !val[Y]) continue;
+        int k = val[Y] > 0 ? 0 : 1, from = gbSlideFrom[k], m = margin[k] > 0 ? margin[k] : 0;
+        int eff = from ? val[Y] * (from + m) / from : val[Y];
+        int my = (Y + gbLineScy[Y]) & 255;
+        uint32_t fill = gbFillRow[Y] | alpha;
+        for (int i = 0; i < v.w; i++) {
+            int u = v.x + i + eff;
+            if (u < 0 || u >= GBW) {
+                out[j * v.w + i] = fill;
+                continue;
+            }
+            int at = base + (my >> 3) * 32 + (u >> 3);
+            uint8_t attr = gbCgb ? gbVram[0x2000 + at] : 0;
+            int px = u & 7, py = my & 7;
+            if (attr & 0x20) px = 7 - px;
+            if (attr & 0x40) py = 7 - py;
+            int idx = gbTilePixel(gbBgTileBase(gbVram[at], attr), px, py);
+            out[j * v.w + i] = gbOpaque(gbLiveRaw(gbCgb ? (attr & 7) * 4 + idx : idx), alpha);
+        }
+    }
+    // Drawn from VRAM, not from the frame: a sprite still past the frame's edge has to show in the margin too. The first
+    // entry over the later ones, as the hardware draws them.
+    for (int e = 39; e >= 0; e--) {
+        if (objSide[e] < 0 || !has[objSide[e]]) continue;
+        const uint8_t* o = &gbB->video.oam.raw[e * 4];
+        int y0 = o[0] - 16, x0 = o[1] - 8, k = objSide[e];
+        uint8_t attr = o[3];
+        for (int r = 0; r < tall; r++) {
+            int Y = y0 + r, j = Y - v.y;
+            if (Y < 0 || Y >= GBH || !val[Y] || j < 0 || j >= v.h) continue;
+            int row = (attr & 0x40) ? tall - 1 - r : r;
+            int t = tall == 16 ? (o[2] & 0xFE) + (row >> 3) : o[2];
+            uint32_t base = (uint32_t) t * 16 + ((gbCgb && (attr & 8)) ? 0x2000u : 0u);
+            for (int xx = 0; xx < 8; xx++) {
+                int i = x0 + xx - ext[k] - v.x;
+                if (i < 0 || i >= v.w) continue;
+                int idx = gbTilePixel(base, (attr & 0x20) ? 7 - xx : xx, row & 7);
+                if (!idx) continue;
+                int pi = 0x20 + (gbCgb ? (attr & 7) * 4 : ((attr >> 4) & 1) * 4) + idx;
+                out[j * v.w + i] = gbOpaque(gbLiveRaw(pi), alpha);
+            }
+        }
+    }
+}
+
+/** Your trainer leaving at a battle's start: the game redraws the picture a tile further left each step (no scroll), so
+ * what passes the frame's left edge is gone and it vanished there, in the middle of the view. The picture as it stood is
+ * kept (gbOutSnap) and, while the frame shows it moved left by whole tiles, drawn from that copy instead, moved further
+ * by the margin so it leaves the view on the frame the game's leaves the screen. Only before your HUD is up (a move
+ * that shifts your Pokémon's picture is left as the game draws it). */
+#define GB_OUT_Y0 32              // under the foe's HUD (its line does not move)
+#define GB_OUT_Y1 96
+#define GB_OUT_X1 72              // left of your HUD's line
+static uint32_t gbOutSnap[GBH * GBW];
+static bool gbOutHave, gbOutGoing;   // a copy; the picture is leaving (the copy frozen as it stood)
+
+static void gbPicOut(const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t alpha) {
+    bool mine = false;
+    for (int t = 0; t < 5; t++) mine = mine || gbHudMine[t] >= 0;
+    if (mine || !(gbLcdc & 0x80)) {
+        gbOutHave = gbOutGoing = false;
+        return;
+    }
+    // The picture's columns in the copy (anything not the bars' colour of its line).
+    int cr = 0;
+    bool content = false, now = false;
+    for (int Y = GB_OUT_Y0; Y < GB_OUT_Y1; Y++) {
+        uint32_t fill = gbFillRow[Y] | alpha;
+        for (int X = 0; X < GB_OUT_X1; X++) {
+            if (gbOutHave && gbOutSnap[Y * GBW + X] != fill) {
+                content = true;
+                if (X + 1 > cr) cr = X + 1;
+            }
+            if (frame[Y * GBW + X] != fill) now = true;
+        }
+    }
+    // How far the frame shows the copy moved left, in whole tiles (a step, then a few frames as it is: the copy stays as
+    // the picture stood until it has gone). Before it goes, only a step counts.
+    int dx = -1;
+    if (gbOutHave && content && now)
+        for (int d = gbOutGoing ? 0 : GB_TILE; d <= cr && dx < 0; d += GB_TILE) {
+            bool ok = true;
+            for (int Y = GB_OUT_Y0; Y < GB_OUT_Y1 && ok; Y++) {
+                uint32_t fill = gbFillRow[Y] | alpha;
+                for (int X = 0; X < GB_OUT_X1 && ok; X++)
+                    ok = frame[Y * GBW + X] == (X + d < GB_OUT_X1 ? gbOutSnap[Y * GBW + X + d] : fill);
+            }
+            if (ok) dx = d;
+        }
+    if (dx < 0 || (dx == 0 && !gbOutGoing)) {   // at rest, something else, or gone: the copy follows the frame
+        for (int Y = GB_OUT_Y0; Y < GB_OUT_Y1; Y++)
+            memcpy(&gbOutSnap[Y * GBW], &frame[Y * GBW], GB_OUT_X1 * sizeof(uint32_t));
+        gbOutHave = true;
+        gbOutGoing = false;
+        return;
+    }
+    gbOutGoing = true;
+    if (!dx) return;
+    int m = -v.x > 0 ? -v.x : 0, eff = dx * (cr + m) / cr;
+    for (int Y = GB_OUT_Y0; Y < GB_OUT_Y1; Y++) {
+        int j = Y - v.y;
+        if (j < 0 || j >= v.h) continue;
+        uint32_t fill = gbFillRow[Y] | alpha;
+        bool any = false;
+        for (int X = 0; X < GB_OUT_X1 && !any; X++) any = gbOutSnap[Y * GBW + X] != fill;
+        if (!any) continue;
+        for (int X = v.x; X < GB_OUT_X1; X++) {
+            int i = X - v.x;
+            if (i >= 0 && i < v.w) out[j * v.w + i] = fill;
+        }
+        for (int X = 0; X < GB_OUT_X1; X++) {
+            uint32_t c = gbOutSnap[Y * GBW + X];
+            int i = X - eff - v.x;
+            if (c != fill && i >= 0 && i < v.w) out[j * v.w + i] = c;
+        }
+    }
+}
+
+/** The foe trainer leaving to the right at a trainer battle's start, as gbPicOut does for yours: the game redraws the
+ * picture a tile further right each step and it vanished at the frame's right edge. Both generations redraw a step over
+ * two frames (some tile rows, then the rest), so each tile row is matched on its own and the whole copy drawn at the
+ * furthest (a row already off the screen matches no further than the picture went). Only before the foe's HUD is up. */
+#define GB_FOE_Y1 56              // the picture's seven tile rows
+#define GB_FOE_X0 96              // right of the foe's HUD
+static uint32_t gbFoeSnap[GB_FOE_Y1 * GBW];
+static bool gbFoeHave, gbFoeGoing;
+
+static void gbFoeOut(const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t alpha) {
+    if (gbHudFoe || !(gbLcdc & 0x80)) {
+        gbFoeHave = gbFoeGoing = false;
+        return;
+    }
+    // The picture's leftmost and rightmost columns in the copy, and whether the frame still shows any of it.
+    int c0 = GBW, c1 = 0;
+    bool now = false;
+    for (int Y = 0; Y < GB_FOE_Y1; Y++) {
+        uint32_t fill = gbFillRow[Y] | alpha;
+        for (int X = GB_FOE_X0; X < GBW; X++) {
+            if (gbFoeHave && gbFoeSnap[Y * GBW + X] != fill) {
+                if (X < c0) c0 = X;
+                if (X + 1 > c1) c1 = X + 1;
+            }
+            if (frame[Y * GBW + X] != fill) now = true;
+        }
+    }
+    // How far the frame shows each tile row of the copy moved right, in whole tiles (-1: not the copy).
+    int dr[GB_FOE_Y1 / GB_TILE], most = 0;
+    // At rest the picture keeps the screen's last tile column free (a flash or a wipe's band reaches the edge).
+    bool ok = gbFoeHave && c0 < GBW && now && (gbFoeGoing || c1 <= GBW - GB_TILE);
+    for (int r = 0; r < GB_FOE_Y1 / GB_TILE && ok; r++) {
+        dr[r] = -1;
+        for (int d = 0; d <= GBW - GB_FOE_X0 && dr[r] < 0; d += GB_TILE) {
+            bool same = true;
+            for (int Y = r * GB_TILE; Y < (r + 1) * GB_TILE && same; Y++) {
+                uint32_t fill = gbFillRow[Y] | alpha;
+                for (int X = GB_FOE_X0; X < GBW && same; X++)
+                    same = frame[Y * GBW + X] == (X - d >= GB_FOE_X0 ? gbFoeSnap[Y * GBW + X - d] : fill);
+            }
+            if (same) dr[r] = d;
+        }
+        if (dr[r] < 0) ok = false;
+        else if (dr[r] > most) most = dr[r];
+    }
+    if (!ok || (!most && !gbFoeGoing)) {   // at rest, something else, or gone: the copy follows the frame
+        for (int Y = 0; Y < GB_FOE_Y1; Y++)
+            memcpy(&gbFoeSnap[Y * GBW], &frame[Y * GBW], GBW * sizeof(uint32_t));
+        gbFoeHave = true;
+        gbFoeGoing = false;
+        return;
+    }
+    gbFoeGoing = true;
+    if (!most) return;
+    // Scaled so the picture leaves the view's right side on the frame the game's leaves the screen.
+    int len = GBW - c0, m = v.x + v.w - GBW > 0 ? v.x + v.w - GBW : 0;
+    for (int Y = 0; Y < GB_FOE_Y1; Y++) {
+        int j = Y - v.y;
+        if (j < 0 || j >= v.h) continue;
+        int eff = most * (len + m) / len;
+        uint32_t fill = gbFillRow[Y] | alpha;
+        bool any = false;
+        for (int X = GB_FOE_X0; X < GBW && !any; X++) any = gbFoeSnap[Y * GBW + X] != fill;
+        if (!any) continue;
+        for (int i = GB_FOE_X0 - v.x; i < v.w; i++)
+            if (i >= 0) out[j * v.w + i] = fill;
+        for (int X = GB_FOE_X0; X < GBW; X++) {
+            uint32_t c = gbFoeSnap[Y * GBW + X];
+            int i = X + eff - v.x;
+            if (c != fill && i >= 0 && i < v.w) out[j * v.w + i] = c;
+        }
+    }
+}
+
+/** The foe trainer coming back after a won trainer battle (Gen 2): the game places the picture a tile column further
+ * left each step from the screen's last column (only the columns already on the screen are in the BG map), so it came
+ * out of the frame's right edge in the middle of the view. The picture is the game's PlaceGraphic layout, its tiles
+ * numbered down each column then across (base + row + 7 * column): from the column on the screen the rest is known, and
+ * the whole picture is drawn from VRAM, coming from past the view's right side and arriving where and when the game's
+ * does. Told from your trainer's way out by its direction (the picture's first column moving left, or showing up in
+ * the last column). Only before the foe's HUD is up. */
+#define GB_IN_COL0 12             // the picture's place, tile columns 12-18
+static int gbFoeInPrev = -1;
+static bool gbFoeComing;
+
+static void gbFoeIn(uint32_t* out, struct PkWideView v, uint32_t alpha) {
+    if (gbHudFoe || !(gbLcdc & 0x80) || (!gbCgb && !(gbLcdc & 0x01))) {
+        gbFoeInPrev = -1;
+        gbFoeComing = false;
+        return;
+    }
+    for (int Y = 0; Y < 7 * GB_TILE; Y++)
+        if (gbLineScx[Y] || gbLineScy[Y]) {   // a scroll (the opening slide, a shake): not this
+            gbFoeInPrev = -1;
+            gbFoeComing = false;
+            return;
+        }
+    gbVram = gbB->video.vram;
+    int map = (gbLcdc & 0x08) ? 0x1C00 : 0x1800;
+    // Each tile row's first picture column: base + row there, base + row + 7 * k in the k columns after it.
+    int c0 = GBW / GB_TILE, rows = 0, base = -1;
+    for (int r = 0; r < 7; r++) {
+        for (int c = GB_IN_COL0; c < GBW / GB_TILE; c++) {
+            int id = gbVram[map + r * 32 + c];
+            int b = (id - r) & 0xFF;
+            if (base >= 0 && b != base) continue;
+            bool ok = true;
+            for (int k = 1; k < 7 && c + k < GBW / GB_TILE && ok; k++)
+                ok = gbVram[map + r * 32 + c + k] == ((b + r + 7 * k) & 0xFF);
+            if (!ok) continue;
+            // Column 0 of the picture: nothing of it before (the blank tile there).
+            if (c > GB_IN_COL0 && gbVram[map + r * 32 + c - 1] == ((b + r - 7) & 0xFF)) continue;
+            if (base < 0) base = b;
+            if (c < c0) c0 = c;
+            rows++;
+            break;
+        }
+    }
+    if (rows < 4) {
+        gbFoeInPrev = -1;
+        gbFoeComing = false;
+        return;
+    }
+    gbFoeComing = (gbFoeInPrev < 0 && c0 == GBW / GB_TILE - 1) || (gbFoeInPrev >= 0 && c0 < gbFoeInPrev) ||
+                  (gbFoeComing && c0 == gbFoeInPrev);
+    gbFoeInPrev = c0;
+    if (!gbFoeComing || c0 <= GB_IN_COL0) return;
+    int rest = GB_IN_COL0 * GB_TILE, len = GBW - rest, m = v.x + v.w - GBW > 0 ? v.x + v.w - GBW : 0;
+    int x0 = rest + (c0 * GB_TILE - rest) * (len + m) / len;
+    for (int Y = 0; Y < 7 * GB_TILE; Y++) {
+        int j = Y - v.y;
+        if (j < 0 || j >= v.h) continue;
+        uint32_t fill = gbFillRow[Y] | alpha;
+        for (int i = rest - v.x; i < v.w; i++)
+            if (i >= 0) out[j * v.w + i] = fill;
+        int r = Y / GB_TILE;
+        // The row's palette and bank from its first column on the screen (the rest aren't in the map yet).
+        int at = -1;
+        for (int c = GB_IN_COL0; c < GBW / GB_TILE && at < 0; c++)
+            if (gbVram[map + r * 32 + c] == ((base + r) & 0xFF)) at = map + r * 32 + c;
+        if (at < 0) continue;
+        uint8_t attr = gbCgb ? gbVram[0x2000 + at] : 0;
+        for (int k = 0; k < 7; k++) {
+            int id = (base + r + 7 * k) & 0xFF;
+            for (int px = 0; px < GB_TILE; px++) {
+                int i = x0 + k * GB_TILE + px - v.x;
+                if (i < 0 || i >= v.w) continue;
+                int tx = (attr & 0x20) ? 7 - px : px, ty = (attr & 0x40) ? 7 - (Y & 7) : (Y & 7);
+                int idx = gbTilePixel(gbBgTileBase(id, attr), tx, ty);
+                out[j * v.w + i] = gbOpaque(gbLiveRaw(gbCgb ? (attr & 7) * 4 + idx : idx), alpha);
+            }
+        }
+    }
+}
 
 // A battle's sprites (a thrown ball, a move's animation, the smoke a Pokémon comes out of) are not the HUDs': they stay
 // where the game drew them while a HUD under them moves out. gbSprite: per frame pixel, a sprite shows there - an OAM
@@ -3050,6 +3388,7 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     // A wild battle's flashes and wipe run on the field with wIsInBattle already set: the pull-in starts with them.
     const struct GbSnap* match = !valid ? NULL : bestSnap == 2 ? &gbGood : &gbSnaps[bestSnap];
     gbLastBattle = battle;
+    if (battle) gbFromBattle = true;
     // A menu screen, or the title: no map and no battle can't tell them apart, so a Game Boy title follows FULL MENUS
     // (the docs say so). The START menu over the field is TEXT, its box up.
     gbLastMenu = !battle && !valid;
@@ -3102,6 +3441,10 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
             gbNObjs = n;
         }
         gbBgPal7 = false;
+        // Back from a battle Gold / Silver / Crystal cut from their white straight to the field: the strips with it, not
+        // 16 frames of the screen's 4:3 between bars still fading out. Gen 1 fades its palettes in over a few frames,
+        // which the strips' own fade follows.
+        if (gbFromBattle) { gbMixSnap = gbGen == 2; gbFromBattle = false; }
         gbMix = gbMixSnap || gbMix + GB_MIX_STEP > 256 ? 256 : gbMix + GB_MIX_STEP;
         gbMixSnap = false;
     } else {
@@ -3141,6 +3484,20 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
                 for (int Y = 0; Y < GBH; Y++) if (gbMoveCol[Y / GB_TILE]) gbBoxRow[Y] &= (uint8_t) ~0x0A;
         }
         gbBattleLayout(frame, out, v);
+        // Not while the way to black runs: the forest's / cave's wave moves its lines with the scroll too. (Gen 1 reads
+        // FIELD all through a battle: only the way to black itself counts.)
+        if (battle && !gbTrOutro() && gbTrKind != GB_TR_DONE) {
+            gbBattleSlide(frame, out, v, frame[0] & 0xFF000000u);
+            gbPicOut(frame, out, v, frame[0] & 0xFF000000u);
+            gbFoeOut(frame, out, v, frame[0] & 0xFF000000u);
+            gbFoeIn(out, v, frame[0] & 0xFF000000u);
+        } else {
+            gbSlideFrom[0] = gbSlideFrom[1] = 0;
+            gbOutHave = gbOutGoing = false;
+            gbFoeHave = gbFoeGoing = false;
+            gbFoeInPrev = -1;
+            gbFoeComing = false;
+        }
     }
     if (valid && gbTrOutro()) gbTransitionOverlay(frame, out, v);
     else if (gbTrKind == GB_TR_DONE) {
