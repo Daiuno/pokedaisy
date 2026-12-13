@@ -3170,6 +3170,16 @@ Gen II Graphics patches on Red's / Yellow's.
   "HP:" - Crystal's 0x60 0x61 at (2, 2) / 0x61 at (11, 9), Gen 1's one tile 0x71 before the bar's 0x62, yours by the bar's
   right end 0x6D at (18, 9) and the bracket's 0x77 at (18, 11) (the TYPE box covers its "HP:"). OPTION, SAVE and the START
   menu keep the map, as above; the field and `widecheck` don't change. Checked headless on Yellow, Red and Crystal.
+  A battle's opening slide (`gbBattleSlide`, 2026-12-13, the user's ask: the pictures came out of the frame's edges in the middle
+  of the view): the game brings the foe in from the left and your trainer from the right by scrolling their lines
+  (SCX per line, down to 0 / up to 256). Before the HUDs are up, each line scrolled further than a shake is drawn from the
+  BG map unwrapped (columns 0-159 the picture, the rest the bars' colour) and scrolled further by the margin, scaled so a
+  picture starts past the view's side and arrives on the frame the game's does: nothing waits. A line's side comes from
+  how its scroll moved since last frame. The sprites a picture is partly made of (the top of your trainer's, which
+  reaches into the foe's lines) are told by a step of a few pixels, drawn from OAM and VRAM shifted with their side, and
+  only on frames that have lines of that side. Checked headless on a wild battle in Crystal (frames 263-328 change,
+  run against the branch's head back to back: Crystal's clock makes runs a minute apart differ); a ball thrown and the
+  menus came out byte for byte the same. Not tried: a trainer battle, Gen 1, Gold / Silver.
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
   (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
   battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)

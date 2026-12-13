@@ -1737,10 +1737,118 @@ static void gbFindBoxes(bool offField) {
     }
 }
 
-/** Moves a piece of the frame's row (columns [a, b)) by dx in the view's row, the bars' colour where it was. */
 static int gbIntroFound(void);
 static void gbIntro(int kind, uint32_t* out, struct PkWideView v, uint32_t alpha);
 
+/** A battle's opening slide: the game brings the foe in from the left and your trainer from the right by scrolling
+ * their lines of the BG (SCX per line, back to 0 as they arrive). Drawn as the game does, they came out of the frame's
+ * edges in the middle of the view. Each such line is drawn from the BG map here, unwrapped (map columns 0-159 are the
+ * picture, everything else the bars' colour) and scrolled further by the margin on its way in, so a picture starts
+ * past the view's side and arrives where and when the game's does. The way a line moves tells its side: the scroll
+ * runs down to 0 from the left, up to 256 from the right. A shake (a move's, up to 6 px) is left alone. The sprites a
+ * picture is partly made of (the top of your trainer's) go with its side. Nothing waits: the pictures only move faster. */
+#define GB_SLIDE_MIN 12
+static uint8_t gbSlidePrev[GBH];
+static int8_t gbSlideDir[GBH];
+static int gbSlideFrom[2];   // the slide's largest scroll so far, coming from the left / right; 0 none running
+
+static uint8_t gbSlideObjX[40];
+
+static void gbBattleSlide(const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t alpha) {
+    // Only before the battle's HUDs are up: a move's effect that scrolls lines (a wave) is left as the game draws it.
+    bool hud = gbHudFoe;
+    for (int t = 0; t < 5; t++) hud = hud || gbHudMine[t] >= 0;
+    bool on = !hud && (gbLcdc & 0x80) && (gbCgb || (gbLcdc & 0x01));
+    int base = (gbLcdc & 0x08) ? 0x1C00 : 0x1800, any = 0;
+    int val[GBH];
+    for (int Y = 0; Y < GBH; Y++) {
+        uint8_t raw = gbLineScx[Y];
+        int d = (int8_t) (uint8_t) (raw - gbSlidePrev[Y]);
+        gbSlidePrev[Y] = raw;
+        val[Y] = 0;
+        if (!on || ((int8_t) raw > -GB_SLIDE_MIN && (int8_t) raw < GB_SLIDE_MIN) || (gbWinPart && Y >= gbWinY)) {
+            gbSlideDir[Y] = 0;
+            continue;
+        }
+        if (d < 0) gbSlideDir[Y] = 1;
+        else if (d > 0) gbSlideDir[Y] = -1;
+        if (!gbSlideDir[Y]) continue;
+        val[Y] = gbSlideDir[Y] > 0 ? raw : raw - 256;
+        int k = gbSlideDir[Y] > 0 ? 0 : 1, m = val[Y] > 0 ? val[Y] : -val[Y];
+        if (m > gbSlideFrom[k]) gbSlideFrom[k] = m;
+        any = 1;
+    }
+    // The sprites a picture is partly made of (the top of your trainer's: it reaches into the foe's lines), told by how
+    // they move this frame, before the lines are drawn over: each goes with its side, as far again as that side's lines.
+    int tall = (gbLcdc & 0x04) ? 16 : 8;
+    int8_t objSide[40];
+    for (int i = 0; i < 40; i++) {
+        const uint8_t* o = &gbB->video.oam.raw[i * 4];
+        int d = (int) o[1] - gbSlideObjX[i];
+        // A step of a few pixels: the slide's. A jump is an entry put somewhere else (a sprite of the screen before).
+        objSide[i] = !any || !(gbLcdc & 0x02) || !d || d > 8 || d < -8 ? -1 : d > 0 ? 0 : 1;
+        gbSlideObjX[i] = o[1];
+    }
+    if (!any) {
+        gbSlideFrom[0] = gbSlideFrom[1] = 0;
+        return;
+    }
+    int margin[2] = { -v.x, v.x + v.w - GBW }, ext[2] = { 0, 0 };
+    bool has[2] = { false, false };   // a side's sprites go only with lines of that side in this frame
+    for (int Y = 0; Y < GBH; Y++)
+        if (val[Y]) {
+            int k = val[Y] > 0 ? 0 : 1, from = gbSlideFrom[k], m = margin[k] > 0 ? margin[k] : 0;
+            ext[k] = (from ? val[Y] * (from + m) / from : val[Y]) - val[Y];
+            has[k] = true;
+        }
+    for (int j = 0; j < v.h; j++) {
+        int Y = v.y + j;
+        if (Y < 0 || Y >= GBH || !val[Y]) continue;
+        int k = val[Y] > 0 ? 0 : 1, from = gbSlideFrom[k], m = margin[k] > 0 ? margin[k] : 0;
+        int eff = from ? val[Y] * (from + m) / from : val[Y];
+        int my = (Y + gbLineScy[Y]) & 255;
+        uint32_t fill = gbFillRow[Y] | alpha;
+        for (int i = 0; i < v.w; i++) {
+            int u = v.x + i + eff;
+            if (u < 0 || u >= GBW) {
+                out[j * v.w + i] = fill;
+                continue;
+            }
+            int at = base + (my >> 3) * 32 + (u >> 3);
+            uint8_t attr = gbCgb ? gbVram[0x2000 + at] : 0;
+            int px = u & 7, py = my & 7;
+            if (attr & 0x20) px = 7 - px;
+            if (attr & 0x40) py = 7 - py;
+            int idx = gbTilePixel(gbBgTileBase(gbVram[at], attr), px, py);
+            out[j * v.w + i] = gbOpaque(gbLiveRaw(gbCgb ? (attr & 7) * 4 + idx : idx), alpha);
+        }
+    }
+    // Drawn from VRAM, not from the frame: a sprite still past the frame's edge has to show in the margin too. The first
+    // entry over the later ones, as the hardware draws them.
+    for (int e = 39; e >= 0; e--) {
+        if (objSide[e] < 0 || !has[objSide[e]]) continue;
+        const uint8_t* o = &gbB->video.oam.raw[e * 4];
+        int y0 = o[0] - 16, x0 = o[1] - 8, k = objSide[e];
+        uint8_t attr = o[3];
+        for (int r = 0; r < tall; r++) {
+            int Y = y0 + r, j = Y - v.y;
+            if (Y < 0 || Y >= GBH || !val[Y] || j < 0 || j >= v.h) continue;
+            int row = (attr & 0x40) ? tall - 1 - r : r;
+            int t = tall == 16 ? (o[2] & 0xFE) + (row >> 3) : o[2];
+            uint32_t base = (uint32_t) t * 16 + ((gbCgb && (attr & 8)) ? 0x2000u : 0u);
+            for (int xx = 0; xx < 8; xx++) {
+                int i = x0 + xx - ext[k] - v.x;
+                if (i < 0 || i >= v.w) continue;
+                int idx = gbTilePixel(base, (attr & 0x20) ? 7 - xx : xx, row & 7);
+                if (!idx) continue;
+                int pi = 0x20 + (gbCgb ? (attr & 7) * 4 : ((attr >> 4) & 1) * 4) + idx;
+                out[j * v.w + i] = gbOpaque(gbLiveRaw(pi), alpha);
+            }
+        }
+    }
+}
+
+/** Moves a piece of the frame's row (columns [a, b)) by dx in the view's row, the bars' colour where it was. */
 static void gbShiftRun(const uint32_t* f, uint32_t* row, struct PkWideView v, int a, int b, int dx, uint32_t fill) {
     for (int X = a; X < b; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = fill;
     for (int X = a; X < b; X++) if (X + dx - v.x >= 0 && X + dx - v.x < v.w) row[X + dx - v.x] = f[X];
@@ -3084,6 +3192,8 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
                 for (int Y = 0; Y < GBH; Y++) if (gbMoveCol[Y / GB_TILE]) gbBoxRow[Y] &= (uint8_t) ~0x0A;
         }
         gbBattleLayout(frame, out, v);
+        if (battle) gbBattleSlide(frame, out, v, frame[0] & 0xFF000000u);
+        else gbSlideFrom[0] = gbSlideFrom[1] = 0;
     }
     if (valid && gbTrOutro()) gbTransitionOverlay(frame, out, v);
     else if (gbTrKind == GB_TR_DONE) {
