@@ -28,6 +28,7 @@ struct Fns {
     void (*set_kit_port)(int, const char*, int, const uint32_t*, int) = nullptr;
     void (*set_kit_arm9)(uint32_t) = nullptr;
     void (*set_window)(ANativeWindow*) = nullptr;
+    void (*set_language)(int) = nullptr;
 };
 
 Fns fns;
@@ -39,6 +40,7 @@ bool ratesSet = false;
 struct KitPort { int base = 0; char code[4] = {}; int revision = 0; std::vector<uint32_t> words; };
 KitPort kitPort;
 uint32_t kitArm9 = 0;   // a game kit's Boundless Black 2 build (pk_ndsb_set_kit_arm9)
+int language = -1;      // the console's language (pk_ndsb_set_language)
 ANativeWindow* window = nullptr;
 bool windowSet = false;
 
@@ -71,6 +73,7 @@ bool load()
     fns.set_kit_port = (void (*)(int, const char*, int, const uint32_t*, int)) sym("pk_ndsb_set_kit_port");
     fns.set_kit_arm9 = (void (*)(uint32_t)) sym("pk_ndsb_set_kit_arm9");
     fns.set_window = (void (*)(ANativeWindow*)) sym("pk_ndsb_set_window");
+    fns.set_language = (void (*)(int)) sym("pk_ndsb_set_language");
     if (!ok) {
         dlclose(h);
         fns = Fns {};
@@ -80,6 +83,7 @@ bool load()
     if (ratesSet) fns.set_wild_rates(rates.data(), (int) rates.size() / 3);
     if (kitPort.base) fns.set_kit_port(kitPort.base, kitPort.code, kitPort.revision, kitPort.words.data(), (int) kitPort.words.size());
     if (kitArm9) fns.set_kit_arm9(kitArm9);
+    fns.set_language(language);
     if (windowSet) fns.set_window(window);   // (its reference goes with it)
     window = nullptr;
     windowSet = false;
@@ -135,6 +139,16 @@ void pk_ndsb_set_kit_arm9(uint32_t size)
         if (!loaded) return;
     }
     fns.set_kit_arm9(size);
+}
+
+void pk_ndsb_set_language(int lang)
+{
+    {
+        std::lock_guard<std::mutex> l(lock);
+        language = lang;
+        if (!loaded) return;
+    }
+    fns.set_language(lang);
 }
 
 void pk_ndsb_set_window(ANativeWindow* w)

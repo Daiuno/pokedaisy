@@ -125,12 +125,19 @@ bool readFile(const char* path, std::vector<u8>& out)
 
 u32 crcOf(const u8* data, size_t len) { return (u32) crc32(0, data, (uInt) len); }
 
+// The console's language for the next boot's firmware (pk_ndsd_set_language; -1 = DSperate's own, English).
+std::atomic<int> firmwareLanguage {-1};
+
 // A console with the ROM in, booted straight into the game (FreeBIOS, generated firmware: no BIOS / firmware files).
+// The firmware carries the player's language: Mystery Dungeon's European carts read it from the chip.
 std::unique_ptr<ds::NDS> boot(const std::string& rom)
 {
     auto nds = std::make_unique<ds::NDS>();
     std::string err;
-    if (!nds->load_bios("", "", "", {}, &err)) {
+    ds::bios::UserSettings user;
+    const int lang = firmwareLanguage.load();
+    if (lang >= 0 && lang <= 5) user.language = (u8) lang;
+    if (!nds->load_bios("", "", "", user, &err)) {
         LOGE("DSperate: no BIOS (%s)", err.c_str());
         return nullptr;
     }
@@ -275,6 +282,8 @@ void setCheats(ds::NDS& nds)
 } // namespace
 
 extern "C" {
+
+void pk_ndsd_set_language(int language) { firmwareLanguage.store(language); }
 
 bool pk_ndsd_init(const char* romPath, const char* savePath, int sampleRate)
 {

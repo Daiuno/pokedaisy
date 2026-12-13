@@ -13,6 +13,7 @@
 #include "pk_nds_cores.h"
 #include "pk_nds_field.h"
 #include "pk_nds_wide.h"
+#include "pk_nds_language.h"
 
 #include <NDS.h>
 #include <NDSCart.h>
@@ -474,7 +475,12 @@ void bnd_on_save(void* userdata, const u8* data, u32 len)
 
 void bnd_on_stop(void*) {}
 
+// The console's language for the next game's firmware (pk_ndsb_set_language; -1 = the generated firmware's English).
+static std::atomic<int> firmwareLanguage {-1};
+
 extern "C" {
+
+void pk_ndsb_set_language(int language) { firmwareLanguage.store(language); }
 
 bool pk_ndsb_init(const char* romPath, const char* savePath, int sampleRate)
 {
@@ -530,6 +536,7 @@ bool pk_ndsb_init(const char* romPath, const char* savePath, int sampleRate)
     ds->nds->Reset();
     bananaSetup(*ds->nds);
     setArm9Shift(boostShift());
+    pk_nds_firmware_language(*ds->nds, firmwareLanguage.load());   // before the boot copies the user settings, as melonDS's
     ds->nds->SetupDirectBoot("rom.nds");
     setClock();
     geomReject = ds->nds->GPU.GPU3D.GeomReject;
