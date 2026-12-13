@@ -331,7 +331,9 @@ every game it knows and, when one clearly fits, reads the ROM as that game by it
 companion asks [**WHICH GAME IS THIS?**](supported-games.md#which-game-is-this) in place of `NOT SUPPORTED`, the likely
 ones first and tagged `LIKELY`. The answer is kept for that ROM, and `SETTINGS` > `PLAYS AS` opens the list again. Your
 party, bag and map show at once; `FLY`, the bag's `USE` and the battle buttons come the next time you start the game.
-There's no `WRONG GAME?` check here yet, and the French, Italian and Spanish builds of Unbound are always yours to pick.
+A game you picked is checked once PokeDaisy can read your party: if it doesn't fit, `WRONG GAME?` asks over the
+companion, with the game it fits instead when one is clear, and you `PICK AGAIN` or `KEEP` it. The French, Italian and
+Spanish builds of Unbound are always yours to pick.
 
 ## The game list
 

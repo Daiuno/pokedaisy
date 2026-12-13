@@ -258,6 +258,7 @@ enum pd_action {
     PD_ACTION_BOSS_RETRY,      // BOSS RETRY's RETRY: the lost trainer battle back at its start
     PD_ACTION_LAST_BALL,       // LAST BALL: ui.lastBallItem thrown, without the bag
     PD_ACTION_GAME_PICK,       // WHICH GAME IS THIS?: ui.gamePick, an index into pd_host_info.gameOptions (-1 = NONE OF THESE)
+    PD_ACTION_GAME_KEEP,       // WRONG GAME?'s KEEP (or BACK): the pick stays, no longer doubted
 };
 
 // A party slot in USE / GIVE's pick: dimmed, or which of its moves it would help.
@@ -348,6 +349,8 @@ struct pd_host_info {
     const bool* gameLikely;
     int gameOptionCount, gameOptionCurrent;
     bool gamePickDeclined; // NONE OF THESE: NOT SUPPORTED in the tab area, the picker from PLAYS AS only
+    // WRONG GAME? (the host opens PD_OVERLAY_WRONG_GAME): the game the party does read as instead, NULL = none sure.
+    const char* gameDoubtSuggest;
     int levelCapLevel; // LEVEL CAP: the cap in force now (0 = none: every boss beaten, or not worked out yet)
     bool gameClockSupported; // GAME CLOCK: the host can move the game's clock (settings.gameClock)
     bool expandMenusSupported; // EXPAND MENUS: the host's EXPAND can carry a menu screen's back layer out (pk_wide.c)
@@ -416,6 +419,7 @@ enum pd_overlay {
     PD_OVERLAY_CONFIRM_RETRY,    // BOSS RETRY: a trainer battle lost, try it again from its start?
     PD_OVERLAY_PICK_SHINY_ODDS,  // SHINY ODDS: NORMAL, then 1 in 4096 .. 128
     PD_OVERLAY_PICK_GAME,        // WHICH GAME IS THIS? over the companion (SETTINGS > PLAYS AS)
+    PD_OVERLAY_WRONG_GAME,       // WRONG GAME?: the player's pick doesn't hold with the party (KEEP / PICK AGAIN)
 };
 
 // Optional presentation data for another emulator; IDs stay native to that backend.

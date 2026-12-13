@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1128] = {
+const struct pd_tr_entry pd_tr_table[1133] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -446,6 +446,7 @@ const struct pd_tr_entry pd_tr_table[1128] = {
     { "Just a moment...", { "Just a moment...", "Un instant...", "Einen Moment...", "Un momento...", "Un momento...", "Só um momento...", "Só um momento..." } },
     { "KANTO", { "KANTO", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "KANTO DEX", { "KANTO DEX", "DEX DE KANTO", "KANTO-DEX", "DEX DI KANTO", "DEX DE KANTO", "DEX DE KANTO", "DEX DE KANTO" } },
+    { "KEEP", { "KEEP", "GARDER", "BEHALTEN", "TIENI", "MANTENER", "MANTER", "MANTER" } },
     { "KEEP ZOOM", { "KEEP ZOOM", "GARDER ZOOM", "ZOOM HALTEN", "TIENI ZOOM", "MANTENER ZOOM", "MANTER ZOOM", "MANTER ZOOM" } },
     { "KEY", { "KEY", "RARES", "BASIS", "BASE", "CLAVE", "CHAVE", "CHAVE" } },
     { "KEY ITEMS", { "KEY ITEMS", "OBJETS RARES", "BASIS-ITEMS", "STRUM. BASE", "OBJ. CLAVE", "ITENS-CHAVE", "ITENS-CHAVE" } },
@@ -687,6 +688,7 @@ const struct pd_tr_entry pd_tr_table[1128] = {
     { "PHASES (%d)", { "PHASES (%d)", NULL, "PHASEN (%d)", "FASI (%d)", "FASES (%d)", "FASES (%d)", "FASES (%d)" } },
     { "PHYSICAL", { "PHYSICAL", "PHYSIQUE", "PHYSISCH", "FISICA", "FÍSICO", "FÍSICO", "FÍSICO" } },
     { "PICK A GAME", { "PICK A GAME", "CHOISIR UN JEU", "SPIEL WÄHLEN", "SCEGLI UN GIOCO", "ELEGIR JUEGO", "ESCOLHER JOGO", "ESCOLHER JOGO" } },
+    { "PICK AGAIN", { "PICK AGAIN", "RECHOISIR", "NEU WÄHLEN", "RISCEGLI", "ELEGIR OTRO", "ESCOLHER OUTRO", "ESCOLHER OUTRO" } },
     { "PICK BOTH", { "PICK BOTH", "CHOISIR LES DEUX", "BEIDE WÄHLEN", "SCEGLI ENTRAMBI", "ELIGE LOS DOS", "ESCOLHA OS DOIS", "ESCOLHE OS DOIS" } },
     { "PICTURE IN PICTURE", { "PICTURE IN PICTURE", "IMAGE DANS L'IMAGE", "BILD IM BILD", "RIQUADRO", "IMAGEN EN IMAGEN", "IMAGEM NA IMAGEM", "IMAGEM NA IMAGEM" } },
     { "PIN", { "PIN", "ÉPINGLER", "PINNEN", "FISSA", "FIJAR", "FIXAR", "FIXAR" } },
@@ -1075,6 +1077,7 @@ const struct pd_tr_entry pd_tr_table[1128] = {
     { "WINTER", { "WINTER", "HIVER", NULL, "INVERNO", "INVIERNO", "INVERNO", "INVERNO" } },
     { "WITH %s · %s", { "WITH %s · %s", "AVEC %s · %s", "MIT %s · %s", "CON %s · %s", "CON %s · %s", "COM %s · %s", "COM %s · %s" } },
     { "WITHDRAW", { "WITHDRAW", "RETIRER", "MITNEHMEN", "PRENDI", "SACAR", "RETIRAR", "RETIRAR" } },
+    { "WRONG GAME?", { "WRONG GAME?", "MAUVAIS JEU ?", "FALSCHES SPIEL?", "GIOCO SBAGLIATO?", "¿JUEGO EQUIVOCADO?", "JOGO ERRADO?", "JOGO ERRADO?" } },
     { "Waiting for the battle.", { "Waiting for the battle.", "En attente du combat.", "Warte auf den Kampf.", "In attesa della lotta.", "Esperando el combate.", "Esperando a batalha.", "À espera da batalha." } },
     { "Waiting for the game...", { "Waiting for the game...", "En attente du jeu...", "Warte auf das Spiel...", "In attesa del gioco...", "Esperando al juego...", "Esperando o jogo...", "À espera do jogo..." } },
     { "Waiting for your turn...", { "Waiting for your turn...", "En attente de votre tour...", "Warten auf deinen Zug...", "In attesa del tuo turno...", "Esperando tu turno...", "Esperando sua vez...", "À espera da tua vez..." } },
@@ -1096,6 +1099,8 @@ const struct pd_tr_entry pd_tr_table[1128] = {
     { "Your first wild POKéMON here is this area's catch", { "Your first wild POKéMON here is this area's catch", "Le premier POKéMON sauvage d'ici sera la capture de la zone", "Das erste wilde POKéMON hier ist der Fang dieses Gebiets", "Il primo POKéMON selvatico qui è la cattura di questa zona", "El primer POKéMON salvaje de aquí es la captura de la zona", "O primeiro POKéMON selvagem daqui é a captura da área", "O primeiro POKéMON selvagem daqui é a captura da área" } },
     { "Your older save state doesn't load in this version", { "Your older save state doesn't load in this version", "Votre ancien état ne se charge pas dans cette version", "Dein älterer Stand lässt sich in dieser Version nicht laden", "Il tuo vecchio stato non si carica in questa versione", "Tu estado antiguo no se carga en esta versión", "Seu estado antigo não carrega nesta versão", "O teu estado antigo não carrega nesta versão" } },
     { "Your party and PC, a Pokémon's level, nature,", { "Your party and PC, a Pokémon's level, nature,", "Votre équipe et PC, le niveau, la nature,", "Dein Team und PC, Level und Wesen,", "Squadra e PC, livello e natura,", "Tu equipo y PC, el nivel, la naturaleza,", "Sua equipe e PC, nível, natureza,", "A tua equipa e PC, nível, natureza," } },
+    { "Your party doesn't read as {0} - it does as {1}. Pick the game you're playing.", { "Your party doesn't read as {0} - it does as {1}. Pick the game you're playing.", "Votre équipe ne se lit pas comme {0} - mais comme {1}. Choisissez votre jeu.", "Dein Team wird nicht als {0} erkannt, aber als {1}. Wähle dein Spiel.", "La tua squadra non si legge come {0} - ma come {1}. Scegli il tuo gioco.", "Tu equipo no se lee como {0} - pero sí como {1}. Elige tu juego.", "Sua equipe não é lida como {0} - e sim como {1}. Escolha o seu jogo.", "A sua equipe não é lida como {0} - mas sim como {1}. Escolha o seu jogo." } },
+    { "Your party doesn't read as {0}: names and sprites may be wrong. Pick the game you're playing, or keep it.", { "Your party doesn't read as {0}: names and sprites may be wrong. Pick the game you're playing, or keep it.", "Votre équipe ne se lit pas comme {0} : noms et sprites peuvent être faux. Choisissez votre jeu, ou gardez-le.", "Dein Team liest sich nicht als {0}: Namen und Sprites können falsch sein. Wähle dein Spiel oder behalte es.", "La tua squadra non si legge come {0}: nomi e sprite potrebbero essere sbagliati. Scegli il tuo gioco, o tienilo.", "Tu equipo no se lee como {0}: nombres y sprites pueden fallar. Elige tu juego o mantenlo.", "Sua equipe não é lida como {0}: nomes e sprites podem estar errados. Escolha o seu jogo, ou mantenha.", "A sua equipe não é lida como {0}: nomes e sprites podem estar errados. Escolha o seu jogo, ou mantenha-o." } },
     { "Your party is full", { "Your party is full", "Votre équipe est pleine", "Dein Team ist voll", "La tua squadra è piena", "Tu equipo está lleno", "Sua equipe está cheia", "A sua equipe está cheia" } },
     { "ZEPPELIN", { "ZEPPELIN", "DIRIGEABLE", NULL, "DIRIGIBILE", "ZEPELÍN", "DIRIGÍVEL", "DIRIGÍVEL" } },
     { "ZOOM", { "ZOOM", NULL, NULL, NULL, NULL, NULL, NULL } },
@@ -1132,4 +1137,4 @@ const struct pd_tr_entry pd_tr_table[1128] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA" } },
 };
-const int pd_tr_table_count = 1128;
+const int pd_tr_table_count = 1133;
