@@ -3265,7 +3265,8 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
                 for (int Y = 0; Y < GBH; Y++) if (gbMoveCol[Y / GB_TILE]) gbBoxRow[Y] &= (uint8_t) ~0x0A;
         }
         gbBattleLayout(frame, out, v);
-        if (battle) {
+        // Not while the way into the battle runs: the forest's / cave's wave moves its lines with the scroll too.
+        if (battle && gbTrKind == GB_TR_NONE) {
             gbBattleSlide(frame, out, v, frame[0] & 0xFF000000u);
             gbPicOut(frame, out, v, frame[0] & 0xFF000000u);
         } else {

@@ -3185,6 +3185,9 @@ Gen II Graphics patches on Red's / Yellow's.
   moved left by whole tiles (exactly, against the kept copy) it's drawn from the copy, further by the margin, so it
   leaves the view when the game's leaves the screen. Checked the same way (15 frames change). Not tried: a trainer
   battle (the foe trainer leaves to the right: not handled), Gen 1, Gold / Silver.
+  Neither runs while the way into the battle does (`gbTrKind` not NONE): the forest's / cave's wave moves its lines by
+  the scroll too, and the slide took it for its own, painting the screen's lines in the bars' white (checked headless on
+  the German cart's forest at night, the user's own state: the wave's frames equal the build before the slide again).
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
   (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
   battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)
