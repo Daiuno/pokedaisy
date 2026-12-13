@@ -1,6 +1,8 @@
 package com.pokedaisy.app.companion.data
 
 import kotlin.concurrent.Volatile
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * Which game the app is currently reading. Every game is read from its native
@@ -1159,18 +1161,18 @@ fun GameKind.displayName(): String = when (this) {
 @Volatile var kitOverlay: HackText? = null
 
 /** [top] over [base], kept while both are the same maps (the getters below run every frame). */
-private class KitOverlayCache<V> {
+private class KitOverlayCache<V> : SynchronizedObject() {
     private var base: Map<Int, V>? = null
     private var top: Any? = null
     private var merged: Map<Int, V> = emptyMap()
 
-    @Synchronized fun of(base: Map<Int, V>, top: Any, merge: () -> Map<Int, V>): Map<Int, V> {
+    fun of(base: Map<Int, V>, top: Any, merge: () -> Map<Int, V>): Map<Int, V> = synchronized(this) {
         if (base !== this.base || top !== this.top) {
             merged = merge()
             this.base = base
             this.top = top
         }
-        return merged
+        merged
     }
 }
 

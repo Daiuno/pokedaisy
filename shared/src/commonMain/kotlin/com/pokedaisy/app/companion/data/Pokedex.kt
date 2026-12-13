@@ -2250,7 +2250,7 @@ object PokedexSource {
             val stopAt = bytes.indexOf(0xFF.toByte()).takeIf { it > 0 } ?: continue
             val text = Gen3Text.decode(bytes.copyOf(stopAt)).replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
             if (text.isEmpty() || Gen3Text.UNKNOWN in text) continue
-            out.putIfAbsent(name, text)
+            if (name !in out) out[name] = text
         }
         // Too few readable: not the table.
         return if (out.size >= count / 2) out else emptyMap()
