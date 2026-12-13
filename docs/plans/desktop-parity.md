@@ -96,8 +96,8 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
       the Deck's folder can be). Not on the Switch, which never goes online.
 - [ ] **Controllers**: the "keyboard only on Windows" and the Steam Controller reports: ask which controller, then check
       SDL's mapping and the hint for Steam's virtual pad (`SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES`).
-- [ ] **Release notes**: a "Desktop" part in each release's notes, so players don't have to try each build to see what
-      reached them (a process change: the release skill and docs/RELEASING.md).
+- [x] **Release notes**: a "Desktop" part in each release's notes, so players don't have to try each build to see what
+      reached them (2026-12-13: docs/RELEASING.md's release steps and the release skill's notes section ask for it).
 
 ### 2. Android's GBA features the desktop lacks
 
