@@ -2030,7 +2030,7 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
 #define GB_DEV_EDGE 32           // ... and a row's own edge (border + corner piece) ends within this
 #define GB_DEV_PERIOD 48         // a border's pattern: the row repeats every 8 or 16 px this far in from the cut
 
-struct GbDevSide { int cut; uint32_t fill[GBH]; uint8_t shift[GBH], end[GBH], period[GBH], edge[GBH]; };
+struct GbDevSide { int cut; uint32_t fill[GBH]; uint8_t shift[GBH], end[GBH], period[GBH], edge[GBH], tile[GBH]; };
 
 static inline uint32_t gbDevPx(const uint32_t* frame, int side, int x, int y) {
     return frame[y * GBW + (side ? GBW - 1 - x : x)] & 0x00FFFFFFu;
@@ -2166,6 +2166,16 @@ static int gbDeviceLayout(const uint32_t* frame, uint32_t* out, struct PkWideVie
         room[s] = margin[s] - inset >= GB_TILE / 2 ? margin[s] - inset : 0;
         if (room[s]) gbDevSide(frame, s, room[s], &sides[s]);
     }
+    // A patterned strip with a label at one end (the trainer card's STATUS / BADGES line): the label's side has no
+    // pattern to carry on past its border, so the room there was paper, the other end patterned. It takes the border's
+    // own pattern, by the period the other end repeats with.
+    for (int s = 0; s < 2; s++) {
+        if (!room[s]) continue;
+        for (int y = 0; y < GBH; y++) {
+            int p = room[1 - s] ? sides[1 - s].period[y] : 0;
+            sides[s].tile[y] = (uint8_t) (!sides[s].period[y] && p && sides[s].edge[y] >= p ? p : 0);
+        }
+    }
     for (int j = 0; j < v.h; j++) {
         int Y = v.y + j;
         uint32_t* row = out + j * v.w;
@@ -2188,7 +2198,8 @@ static int gbDeviceLayout(const uint32_t* frame, uint32_t* out, struct PkWideVie
             else if (x < d->cut - sh && d->period[Y]) {
                 int p = d->period[Y];
                 row[i] = GB_DEV_AT(d->cut + (((x - d->cut) % p) + p) % p);
-            } else if (x < d->edge[Y] - sh) row[i] = d->fill[Y] | alpha;
+            } else if (x < d->edge[Y] - sh && d->tile[Y]) row[i] = GB_DEV_AT(out_x % d->tile[Y]);
+            else if (x < d->edge[Y] - sh) row[i] = d->fill[Y] | alpha;
             else if (sh && x < d->end[Y] - sh) row[i] = GB_DEV_AT(x + sh);
             else if (sh && x < d->end[Y]) row[i] = d->fill[Y] | alpha;
             else row[i] = f[X];
