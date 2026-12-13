@@ -1,5 +1,6 @@
 package com.pokedaisy.app.n3ds
 
+import com.pokedaisy.app.companion.data.MonView
 import com.pokedaisy.app.companion.data.RETAIL_ROM_DIR
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -781,7 +782,7 @@ class Gen6Test {
         val r = ByteBuffer.wrap(rec).order(ByteOrder.LITTLE_ENDIAN)
         r.putInt(0, base + obj(0)); r.putShort(0xC, 785); r.putShort(0xE, 289); r.putShort(0x10, 250); rec[0x18] = 100
         r.putInt(c.recordBattle, base + table + 0xD4)
-        val foe = Gen6Reader.battleMon(rec, c.battleMovesAt, c.recordBattle)!!
+        val foe = Gen6Reader.battleMon(rec, c)!!
         assertEquals(base + table + 0xD4, foe.battle)
         val side = Gen6Reader.foeSide(c, foe, memory)!!
         assertEquals(listOf(785), side.team.map { it.species })
@@ -793,6 +794,39 @@ class Gen6Test {
         // An object whose +8 isn't a heap pointer: nothing.
         h.putInt(obj(0) + 8, 0)
         assertEquals(null, Gen6Reader.paramMon(c, base + obj(0), memory))
+    }
+
+    /**
+     * Sun / Moon's battler record: the battle's stats (Attack, Defense, Sp. Atk, Sp. Def, Speed) at +0x1DA and seven
+     * stages 0x10 on (6 = none), as an Ultra Sun and a Moon battle keep them; handed over in the companion's order.
+     */
+    @Test fun readsSunMoonsBattleStatsAndStages() {
+        val c = Gen6Reader.POKEMON_SM_USA
+        val rec = ByteArray(Gen6Reader.battleMonBytes(c))
+        val r = ByteBuffer.wrap(rec).order(ByteOrder.LITTLE_ENDIAN)
+        r.putShort(0xC, 735); r.putShort(0xE, 137); r.putShort(0x10, 137); rec[0x18] = 42
+        intArrayOf(104, 67, 66, 55, 40).forEachIndexed { i, v -> r.putShort(c.recordStatsAt + 2 * i, v.toShort()) }
+        byteArrayOf(8, 6, 6, 6, 4, 6, 5).copyInto(rec, c.recordStatsAt + 0x10)
+        val mon = Gen6Reader.battleMon(rec, c)!!
+        assertEquals(listOf(104, 67, 40, 66, 55), mon.stats)
+        assertEquals(listOf(2, 0, -2, 0, 0, 0, -1), mon.stages)
+        // A stage past +6 isn't a stage: none read.
+        rec[c.recordStatsAt + 0x10] = 13
+        assertEquals(null, Gen6Reader.battleMon(rec, c)!!.stages)
+        // X / ORAS's records aren't mapped for them.
+        assertEquals(null, Gen6Reader.battleMon(rec, Gen6Reader.POKEMON_X_USA)?.stats)
+    }
+
+    /** FOE TEAM's member that's out follows the battle record's HP; a record of another Pokémon changes nothing. */
+    @Test fun foeTeamFollowsTheBattlersHp() {
+        fun mon(species: Int, hp: Int) = MonView(species = species, name = "", level = 50, hp = hp, maxHp = hp, status = "", types = emptyList(), iconAsset = null)
+        val team = listOf(mon(25, 100), mon(658, 140))
+        val out = Gen6Reader.BattleMon(658, 50, 0, 140, emptyList())
+        val now = N3dsCompanionData.withActiveHp(team, 1, out)
+        assertEquals(listOf(100, 0), now.map { it.hp })
+        assertEquals("FNT", now[1].status)
+        assertEquals(team, N3dsCompanionData.withActiveHp(team, 1, out.copy(species = 25)))
+        assertEquals(team, N3dsCompanionData.withActiveHp(team, -1, out))
     }
 
     /**
@@ -824,13 +858,16 @@ class Gen6Test {
                 if (panel == 0) continue
                 word(panel + c.panelFoe)
             }
-            val foe = Gen6Reader.battleMon(memory.read(foeAt, Gen6Reader.battleMonBytes(c)), c.battleMovesAt, c.recordBattle)!!
+            val foe = Gen6Reader.battleMon(memory.read(foeAt, Gen6Reader.battleMonBytes(c)), c)!!
             assertTrue(Gen6Reader.inHeap(foe.source) && Gen6Reader.inHeap(foe.battle))
             val side = Gen6Reader.foeSide(c, foe, memory)!!
             assertEquals(foe.species, side.active.species)
             assertEquals(foe.level, side.active.level)
             assertEquals(foe.maxHp, side.active.maxHp)
             assertEquals(foe.moves.map { it.id }, side.active.moves.filter { it != 0 }.toList())
+            // Where the record's stats are read (Sun / Moon), they're the party's at a battle's start, no stage moved.
+            foe.stats?.let { assertEquals(side.active.stats.toList(), it) }
+            foe.stages?.let { assertEquals(List(7) { 0 }, it) }
             assertEquals(1, side.team.size)
             assertEquals(0, side.activeIndex)
             assertTrue(side.active.ivs.all { it in 0..31 } && side.active.nature in 0..24)

@@ -1604,7 +1604,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     `Gen6Reader.POKEMON_USUM`): every address mapped headless on the players' saves (Ultra Sun's and Ultra Moon's own
     a player's Ultra Sun and Ultra Moon saves, a Blacephalon one, a Tapu Koko one for the battle: dumps at the command menu, the moves, the bag, the
     party and mid-turn, `SmBattleDumpTest`'s POKEDAISY_USUM_DUMPS), Sun / Moon's battle addresses and tap places held;
-    the European carts run the same code byte for byte (Ultra Sun's checked in memory).
+    the European carts run the same code byte for byte (Ultra Sun's checked in memory). Battle INFO (2026-12-14): in the Alola
+    games the battlers' stats and stat stages come from their battle records (+0x1DA, the stages 0x10 on: a Moon battle's
+    Intimidate and Swords Dance read headless), and FOE TEAM's member that's out follows its record's HP.
 73. PC items from the bag (2026-11-28, `GbPcItems.kt`): on Gold, Silver and Crystal (every language) and Red, Blue (every language)
     and Yellow (English and German), the bag's `PC` button switches the list to the PC's item storage, with WITHDRAW / DEPOSIT and a
     quantity, by the games' own functions as their PC does: Gen 2 ReceiveItem (TossItem + 0x13 in every cart) and TossItem on

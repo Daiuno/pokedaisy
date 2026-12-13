@@ -152,6 +152,8 @@ object N3dsCompanionData {
             status = if (mon.hp == 0) "FNT" else "",
             types = types?.distinct()?.mapNotNull { Gen6Moves.TYPES.getOrNull(it) }.orEmpty(),
             iconAsset = layout.iconIndex(mon.species, 0, false)?.let(layout::iconAsset),
+            battleStats = mon.stats,
+            statStages = mon.stages,
             moves = mon.moves.map { m ->
                 val data = moves?.getOrNull(m.id)
                 // A status move (category 2, no power) has no multiplier, as on the other games' cards.
@@ -170,6 +172,14 @@ object N3dsCompanionData {
                 )
             },
         )
+    }
+
+    /** [team] with its member at [active] given [foe]'s HP as the battle has it now (FNT at 0); as it is otherwise. */
+    fun withActiveHp(team: List<MonView>, active: Int, foe: Gen6Reader.BattleMon?): List<MonView> {
+        val m = team.getOrNull(active) ?: return team
+        if (foe == null || foe.species != m.species || foe.maxHp != m.maxHp) return team
+        val status = if (foe.hp == 0) "FNT" else m.status.takeIf { it != "FNT" }.orEmpty()
+        return team.toMutableList().also { it[active] = m.copy(hp = foe.hp, status = status) }
     }
 
     /** Which of [party] a battler's record is: the same species and level (and max HP, where two match); -1 = none. */

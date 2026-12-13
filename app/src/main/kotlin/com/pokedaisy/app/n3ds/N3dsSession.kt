@@ -792,7 +792,7 @@ class N3dsSession(
             if (ptrs == null || ptrs.size < 8) return@filter false
             val b = java.nio.ByteBuffer.wrap(ptrs).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             listOf(b.getInt(0), b.getInt(4)).all { rec ->
-                Gen6Reader.inHeap(rec) && Gen6Reader.battleMon(N3dsNative.readMemory(intArrayOf(rec, size)), config.battleMovesAt, config.recordBattle) != null
+                Gen6Reader.inHeap(rec) && Gen6Reader.battleMon(N3dsNative.readMemory(intArrayOf(rec, size)), config) != null
             }
         }
         if (found.size != 1) return null
@@ -823,8 +823,8 @@ class N3dsSession(
         if (recs != null && recs.size >= ranges.size / 2 * size) {
             var at = 0
             fun next() = recs.copyOfRange(at, at + size).also { at += size }
-            if (p != null) player = Gen6Reader.battleMon(next(), config.battleMovesAt, config.recordBattle)
-            if (f != null) foe = Gen6Reader.battleMon(next(), config.battleMovesAt, config.recordBattle)
+            if (p != null) player = Gen6Reader.battleMon(next(), config)
+            if (f != null) foe = Gen6Reader.battleMon(next(), config)
         }
         return player to foe
     }
@@ -894,7 +894,9 @@ class N3dsSession(
             battleInputState = com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, isTrainerBattle = null, enemyParty = emptyList(), enemyActive = -1, enemyBattlers = emptyList())
         val t = text
         val side = foeSide
+        // The team is read when the foe that's out changes; the one out follows its battle record's HP as the battle goes on.
         val team = side?.let { N3dsCompanionData.mons(it.team, t, moveData, personalData, layout, personalInfo) }.orEmpty()
+            .let { read -> N3dsCompanionData.withActiveHp(read, side?.activeIndex ?: -1, b.foe) }
         val foeRecord = side?.let { Gen6Personal.index(personalInfo, it.active.species, it.active.form) }
         val wild = side?.let { s -> playerId?.let { (tid, sid) -> Gen6Reader.isWild(s.active, tid, sid) } }
         return view.copy(
