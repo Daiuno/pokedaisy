@@ -351,11 +351,10 @@ above CLOSE GAME) and in the library's PC game menu.
   written by the host and nothing is called from it. The host reads the save folder once before the request and once after it,
   both off the UI thread (each file's write time, size and a CRC32 of its bytes, so a save that writes as many bytes as before
   within the file system's timestamp resolution is still seen), and the verdict is the file: the save file that changed is the
-  one saved. `Game.save` may return
-  something other than `true` while it really saved, and a save can outlast the core's ten-second answer (EXPIRED), so neither
-  the game's word alone nor a changed file alone is enough - a changed file with an EXPIRED answer reads SAVED, and an OK with
-  no changed file is a failure (`SusanooSaveList.written`). The file that was already there and isn't one of the game's own
-  backups wins (the slot the player was playing).
+  one saved. `Game.save` may return something other than `true` while it really saved, and a save can outlast the core's
+  ten-second answer (EXPIRED), so the game's word alone isn't enough: a changed file with an EXPIRED answer reads SAVED, and an
+  OK with no changed file is a failure (`SusanooSaveList.written`). The file that was already there and isn't one of the game's
+  own backups wins (the slot the player was playing).
 - **When SAVE is greyed out, and why.** The preload publishes, in the channel's snapshot, the reason its own field gate gives
   (`field_block`, the same function behind `field_free?`, so the disabled button and the game's answer can never disagree): a
   battle, a menu, a message, a running event (one `busy`), off the map, or no save routine at all. The tab names it under the
