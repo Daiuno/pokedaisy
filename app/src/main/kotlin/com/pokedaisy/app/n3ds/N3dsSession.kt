@@ -731,7 +731,7 @@ class N3dsSession(
             }
             else -> null
         }
-        // The foe's side from the battle's own objects (X / Y, Omega Ruby / Alpha Sapphire): read when the foe that's out
+        // The foe's side from the battle's own objects: read when the foe that's out
         // changes, and again until it holds up (a battle still being built reads as nothing).
         val foe = now?.foe
         val key = foe?.let { Triple(it.source, it.species, it.level) }
@@ -792,7 +792,7 @@ class N3dsSession(
             if (ptrs == null || ptrs.size < 8) return@filter false
             val b = java.nio.ByteBuffer.wrap(ptrs).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             listOf(b.getInt(0), b.getInt(4)).all { rec ->
-                Gen6Reader.inHeap(rec) && Gen6Reader.battleMon(N3dsNative.readMemory(intArrayOf(rec, size)), config.battleMovesAt) != null
+                Gen6Reader.inHeap(rec) && Gen6Reader.battleMon(N3dsNative.readMemory(intArrayOf(rec, size)), config.battleMovesAt, config.recordBattle) != null
             }
         }
         if (found.size != 1) return null
@@ -800,8 +800,8 @@ class N3dsSession(
         return found[0]
     }
 
-    /** The foe's own record is read in this game's battles (X / Y, Omega Ruby / Alpha Sapphire): what SHINY ALERT needs. */
-    val readsFoe: Boolean = (Gen6Reader.configFor(titleId)?.battleUi ?: 0) != 0
+    /** The foe's own record is read in this game's battles: what SHINY ALERT, NUZLOCKE and BOSS RETRY need. */
+    val readsFoe: Boolean = Gen6Reader.configFor(titleId)?.foeRecords == true
     @Volatile private var foeSide: Gen6Reader.FoeSide? = null
     private var foeKey: Triple<Int, Int, Int>? = null
     /** The player's trainer ID, public and secret (the last trainer read): a wild foe carries it. */
@@ -823,8 +823,8 @@ class N3dsSession(
         if (recs != null && recs.size >= ranges.size / 2 * size) {
             var at = 0
             fun next() = recs.copyOfRange(at, at + size).also { at += size }
-            if (p != null) player = Gen6Reader.battleMon(next(), config.battleMovesAt)
-            if (f != null) foe = Gen6Reader.battleMon(next(), config.battleMovesAt)
+            if (p != null) player = Gen6Reader.battleMon(next(), config.battleMovesAt, config.recordBattle)
+            if (f != null) foe = Gen6Reader.battleMon(next(), config.battleMovesAt, config.recordBattle)
         }
         return player to foe
     }

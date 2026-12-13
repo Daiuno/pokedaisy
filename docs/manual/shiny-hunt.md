@@ -47,7 +47,7 @@ When the hunt meets its shiny it ends by itself, marked found at that count. Fas
 
 For a few seconds after, and for as long as its battle lasts, `LOAD STATE` and `RESTART GAME` wait: pressing them only shows a line saying a shiny is out. A slip of the load button can't throw it away. Once the battle is over, or the shiny you got from a gift or an egg has been on screen for a few seconds, they work again.
 
-Shinies show up by themselves in the games where `SHINY ALERT` works: the GBA games, the Game Boy Color games, the DS games, and X, Y, Omega Ruby and Alpha Sapphire on the 3DS. In other games a hunt still keeps its count and time, and you count with `+1`. In the 3DS games a `RESETS` hunt counts `LOAD STATE`, `LOAD SLOT` and `RESTART GAME`, but not the game's own soft reset. The Game Boy's first games have no shinies, so they have no `HUNT` tab.
+Shinies show up by themselves in the games where `SHINY ALERT` works: the GBA games, the Game Boy Color games, the DS games and the 3DS games. In other games a hunt still keeps its count and time, and you count with `+1`. In the 3DS games a `RESETS` hunt counts `LOAD STATE`, `LOAD SLOT` and `RESTART GAME`, but not the game's own soft reset. The Game Boy's first games have no shinies, so they have no `HUNT` tab.
 
 ## On the game screen
 

@@ -47,7 +47,7 @@ class SmBattleDumpTest {
 
     private fun mon(d: Dump, at: Int, c: Gen6Reader.Config): Gen6Reader.BattleMon? {
         val rec = d.word(at)?.takeIf(Gen6Reader::inHeap) ?: return null
-        return Gen6Reader.battleMon(d.read(rec, Gen6Reader.battleMonBytes(c)), c.battleMovesAt)
+        return Gen6Reader.battleMon(d.read(rec, Gen6Reader.battleMonBytes(c)), c.battleMovesAt, c.recordBattle)
     }
 
     @Test fun readsEveryDumpedBattle() = readsDumps("POKEDAISY_SM_DUMPS", Gen6Reader.POKEMON_SM_USA)

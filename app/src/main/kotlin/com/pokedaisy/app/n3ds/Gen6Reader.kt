@@ -96,6 +96,16 @@ object Gen6Reader {
          * heap from save to save, so the pointers are followed each read. */
         val fieldMenuPath: IntArray? = null,
         val fieldHoldPath: IntArray? = null,
+        /** A battler's record: the word into the battle's table of parties ([foeSide]) at this offset, which points this far
+         * past the table's start (X / ORAS +0x210 and 0x74, Sun / Moon +0x2F8 and 0xD4). */
+        val recordBattle: Int = RECORD_BATTLE,
+        val battleBack: Int = 0x74,
+        /** A battle's Pokémon object ([paramMon]): its party stats where the word at this offset points, encrypted on their
+         * own (Sun / Moon +8, the 0x1C bytes after the record in a party record); -1 = after its record, [partyStatsAt]
+         * from the record's start, as X / ORAS keep them. */
+        val battleStatsAt: Int = -1,
+        /** The foe's own record, its party and wild or trainer are read in this game's battles ([foeSide]). */
+        val foeRecords: Boolean = battleUi != 0,
     )
 
     class Pocket(val offset: Int, val capacity: Int, val companionPocket: Int)
@@ -335,6 +345,15 @@ object Gen6Reader {
         battlerPlayer = 0x30000404,
         battlerFoe = 0x30000420,
         battleMovesAt = 0x1FC,
+        // The foe's own record and its party (Ultra Sun, headless, 2026-12-14: a wild Tapu Koko at the command menu): the
+        // battler's record +0 is its Pokémon object as X's, whose +4 is its record and +8 its party stats apart (level 60,
+        // 172 / 172); the record's +0x2F8 points 0xD4 past the battle's table, the player's party list then the foe's
+        // (six objects, the count at +0x18). Moon reads the same (a wild Gumshoos in Poni Wilds' grass, the same day); a
+        // trainer's battle not seen yet ([foeSide] reads nothing unless the record's checksum and species hold).
+        recordBattle = 0x2F8,
+        battleBack = 0xD4,
+        battleStatsAt = 8,
+        foeRecords = true,
         // The field camera's target, the player's position a few units ahead ([0x300002A0] +0x2A8, +0x3A4 = the camera's
         // object, its target at +0x68): Sun's own save had the player's own copy at 0x30001B2C, the Moon save 0x18 lower,
         // so the camera's chain, which both read. Indoors it's the room's own: read only on the island's main world.
@@ -405,6 +424,15 @@ object Gen6Reader {
         battlerPlayer = 0x30000404,
         battlerFoe = 0x30000420,
         battleMovesAt = 0x1FC,
+        // The foe's own record and its party (Ultra Sun, headless, 2026-12-14: a wild Tapu Koko at the command menu): the
+        // battler's record +0 is its Pokémon object as X's, whose +4 is its record and +8 its party stats apart (level 60,
+        // 172 / 172); the record's +0x2F8 points 0xD4 past the battle's table, the player's party list then the foe's
+        // (six objects, the count at +0x18). Moon reads the same (a wild Gumshoos in Poni Wilds' grass, the same day); a
+        // trainer's battle not seen yet ([foeSide] reads nothing unless the record's checksum and species hold).
+        recordBattle = 0x2F8,
+        battleBack = 0xD4,
+        battleStatsAt = 8,
+        foeRecords = true,
         // The player's own position (x, y, z): its object moves with the save (0x30001B20 in the player's save, 8 later in
         // another), the word at 0x3000087C points at it in both. (The camera's target pointer, Sun / Moon's way, was
         // empty in the second save.)
@@ -582,7 +610,7 @@ object Gen6Reader {
     }
 
     /** What [battleMon] reads of a battler's record in [c]'s game. */
-    fun battleMonBytes(c: Config): Int = maxOf(c.battleMovesAt + 4 * 14, if (c.battleUi != 0) RECORD_BATTLE + 4 else 0)
+    fun battleMonBytes(c: Config): Int = maxOf(c.battleMovesAt + 4 * 14, if (c.foeRecords) c.recordBattle + 4 else 0)
 
     /** The command panel's address in [ui] (0 = none), where the battlers' record pointers are. */
     fun commandPanel(ui: ByteArray?): Int =
@@ -596,14 +624,14 @@ object Gen6Reader {
         val species: Int, val level: Int, val hp: Int, val maxHp: Int, val moves: List<BattleMove>,
         /** The record's first word: the Pokémon it was made from ([paramMon]); 0 = not read. */
         val source: Int = 0,
-        /** The record's word at [RECORD_BATTLE]: into the battle's own table of parties ([foeSide]); 0 = not read. */
+        /** The record's word at [Config.recordBattle]: into the battle's own table of parties ([foeSide]); 0 = not read. */
         val battle: Int = 0,
     )
     data class Battle(val input: Int, val player: BattleMon?, val foe: BattleMon?)
 
     /** A battler's record: +0xC species, +0xE max HP, +0x10 HP, +0x18 level, from +0x116 four 14-byte moves (id, PP,
      * max PP, then the move as it was). Null for an empty or broken one. */
-    fun battleMon(rec: ByteArray?, movesAt: Int = 0x116): BattleMon? {
+    fun battleMon(rec: ByteArray?, movesAt: Int = 0x116, recordBattle: Int = RECORD_BATTLE): BattleMon? {
         if (rec == null || rec.size < movesAt + 4 * 14) return null
         val b = ByteBuffer.wrap(rec).order(ByteOrder.LITTLE_ENDIAN)
         val species = b.getShort(0xC).toInt() and 0xFFFF
@@ -613,18 +641,17 @@ object Gen6Reader {
             val id = b.getShort(o).toInt() and 0xFFFF
             if (id == 0 || id > 1000) null else BattleMove(id, rec[o + 2].toInt() and 0xFF, rec[o + 3].toInt() and 0xFF)
         }
-        val full = rec.size >= RECORD_BATTLE + 4
+        val full = rec.size >= recordBattle + 4
         return BattleMon(
             species, rec[0x18].toInt() and 0xFF, b.getShort(0x10).toInt() and 0xFFFF, b.getShort(0xE).toInt() and 0xFFFF, moves,
-            source = if (full) b.getInt(0) else 0, battle = if (full) b.getInt(RECORD_BATTLE) else 0,
+            source = if (full) b.getInt(0) else 0, battle = if (full) b.getInt(recordBattle) else 0,
         )
     }
 
     /** A battler's record +0x210 points 0x74 into the battle's table: the four sides' parties first (the player's, the
      * foe's), each a list of six Pokémon objects and its count. Found in three dumps of two Omega Ruby wild battles
-     * and read the same in a dump of one of X's (2026-12-04). */
+     * and read the same in a dump of one of X's (2026-12-04). Sun / Moon: +0x2F8, 0xD4 ([Config.recordBattle]). */
     const val RECORD_BATTLE = 0x210
-    private const val BATTLE_BACK = 0x74
     private const val PARTY_COUNT_AT = 0x18
 
     /** Reads [n] bytes of the game's memory at an address, whole or not at all. */
@@ -635,15 +662,19 @@ object Gen6Reader {
 
     /**
      * The Pokémon behind a battle object ([BattleMon.source], a party's member): the game's own Pokémon object, whose
-     * word at +4 is its record (the party's layout: 0xE8 bytes, the party stats at [Config.partyStatsAt]). Null when
-     * it isn't one (the record's checksum must hold).
+     * word at +4 is its record (the party's layout: 0xE8 bytes, the party stats at [Config.partyStatsAt]; Sun / Moon's
+     * apart, where the object's word at [Config.battleStatsAt] points). Null when it isn't one (the record's checksum
+     * must hold).
      */
     fun paramMon(c: Config, param: Int, memory: Memory): Mon? {
         if (!inHeap(param)) return null
-        val core = word(memory.read(param, 8), 4)
+        val words = memory.read(param, 12) ?: return null
+        val core = word(words, 4)
         if (!inHeap(core)) return null
         val stored = memory.read(core, STORED_SIZE) ?: return null
-        val stats = memory.read(core + c.partyStatsAt, PARTY_SIZE - STORED_SIZE) ?: return null
+        val statsAt = if (c.battleStatsAt >= 0) word(memory.read(param + c.battleStatsAt, 4), 0).takeIf(::inHeap) ?: return null
+            else core + c.partyStatsAt
+        val stats = memory.read(statsAt, PARTY_SIZE - STORED_SIZE) ?: return null
         return decode(stored + stats)
     }
 
@@ -657,7 +688,7 @@ object Gen6Reader {
      */
     fun foeSide(c: Config, foe: BattleMon, memory: Memory): FoeSide? {
         val active = paramMon(c, foe.source, memory)?.takeIf { it.species == foe.species } ?: return null
-        val table = foe.battle - BATTLE_BACK
+        val table = foe.battle - c.battleBack
         val party = if (inHeap(foe.battle)) word(memory.read(table, 8), 4) else 0
         val list = if (inHeap(party)) memory.read(party, PARTY_COUNT_AT + 4) else null
         val count = word(list, PARTY_COUNT_AT)
