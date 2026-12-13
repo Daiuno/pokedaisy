@@ -202,6 +202,9 @@ private inline val pcGame get() = activeGame == GameKind.ESSENTIALS
 var sacredGold = false
 private inline val drayanoHgss get() = sacredGold && (activeGame == GameKind.HEARTGOLD || activeGame == GameKind.SOULSILVER)
 
+/** Unbound's Spanish v1.25 build with the Mega Evolutions: Unbound's types and its 43 added forms'. */
+private val speciesTypeDataUnboundEsZa by lazy { speciesTypeDataUnbound + speciesTypesUnboundEsZa }
+
 /** Renegade Platinum is running (it runs as PLATINUM, its tables from its cart: [RenegadePlatinum.data]). Set with
  * [activeGame] by the Poller. */
 @Volatile
@@ -672,7 +675,7 @@ private val activeSpeciesTypeDataBase: Map<Int, SpeciesTypes> get() = when {
     polished -> if (faithful) speciesTypeDataPolishedCrystalFaithful else speciesTypeDataPolishedCrystal
     prism -> speciesTypeDataPrism
     crystal -> speciesTypeDataCrystal
-    unbound -> speciesTypeDataUnbound
+    unbound -> if (unboundEsZa) speciesTypeDataUnboundEsZa else speciesTypeDataUnbound
     tmt2 -> speciesTypeDataTmt2
     activeGame.usesMappedExpansion -> mappedExpansionText?.types.orEmpty()
     hns -> speciesTypeDataHns

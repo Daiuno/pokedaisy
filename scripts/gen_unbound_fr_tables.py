@@ -51,6 +51,14 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared
 SHA1 = "0ce2a880aa097f1dce4e1db8ee513d0e82d15859"
 IT_SHA1 = "8114e0f81eb3581f699c74a5891c7b75a130269d"
 ES_SHA1 = "e7573638cd25aa455b933090775de42338a0dcd7"
+# The other Spanish v1.25 build, with Legends Z-A's Mega Evolutions: 43 forms in species 254-276 (empty slots in the
+# others) and 1294-1313, 38 Mega Stones in item slots 729-766, so its species names, base stats and gItems moved (every
+# other name table stayed at English's address). Its types for the added forms are written too (SPECIES_INFO_ZA).
+ES_ZA_SHA1 = "4f9d1c691828f62c227f9678eed92fe9d2c82905"
+SPECIES_ZA, SPECIES_COUNT_ZA = 0x0964C778, 1314
+SPECIES_INFO_ZA = 0x0963BC90
+ITEMS_ZA, ITEMS_LAST_SLOT_ZA = 0x095FBC90, 766
+ZA_FORMS = list(range(254, 277)) + list(range(1294, 1314))
 EN_SHA1 = "b4776b82a4c7915d0fadeaa27e013523f99dfd94"
 B = 0x08000000
 SPECIES = 0x0966A98C
@@ -69,6 +77,7 @@ LANGS = {
     SHA1: ("Fr", MOVES_FR, MOVES_FR_LAST, LANG_CHARS["fr"], "FR"),
     IT_SHA1: ("It", MOVES_EN, MOVES_IT_LAST, LANG_CHARS["it"], "IT (Italian v7)"),
     ES_SHA1: ("Es", MOVES_EN, MOVES_ES_LAST, LANG_CHARS["es"], "ES (Spanish v1.25, No ZA)"),
+    ES_ZA_SHA1: ("EsZa", MOVES_EN, MOVES_ES_LAST, LANG_CHARS["es"], "ES (Spanish v1.25)"),
 }
 
 
@@ -95,12 +104,12 @@ def u32(d, a):
     return struct.unpack_from("<I", d, a - B)[0]
 
 
-def items(d):
+def items(d, base=ITEMS, last=ITEMS_LAST_SLOT):
     """gItems names by .itemId. A few records hold a pointer to a longer name instead of the
     name (Wise Glasses, ...): read it there."""
     out = {}
-    for slot in range(1, ITEMS_LAST_SLOT + 1):
-        a = ITEMS + 44 * slot
+    for slot in range(1, last + 1):
+        a = base + 44 * slot
         iid = u16(d, a + 14)
         p = u32(d, a)
         n = text(d, p, 20) if B <= p < B + len(d) else text(d, a, 14)
@@ -136,12 +145,15 @@ def main():
     d = open(sys.argv[1], "rb").read()
     sha = hashlib.sha1(d).hexdigest()
     if sha not in LANGS:
-        sys.exit(f"{sys.argv[1]} isn't Unbound v2.1.1.1 FR (sha1 {SHA1}), IT v7 (sha1 {IT_SHA1}) or ES v1.25 No ZA (sha1 {ES_SHA1})")
+        sys.exit(f"{sys.argv[1]} isn't Unbound v2.1.1.1 FR (sha1 {SHA1}), IT v7 (sha1 {IT_SHA1}) or ES v1.25 (sha1 {ES_SHA1},"
+                 f" or {ES_ZA_SHA1} with its Mega Evolutions)")
     sfx, moves_at, moves_last, chars, label = LANGS[sha]
     CH = {**CHARS, **chars}
-    species = {i: n for i in range(1, SPECIES_COUNT) if (n := text(d, SPECIES + 11 * i, 11)) and not n.startswith("?")}
+    za = sfx == "EsZa"
+    species_at, species_count = (SPECIES_ZA, SPECIES_COUNT_ZA) if za else (SPECIES, SPECIES_COUNT)
+    species = {i: n for i in range(1, species_count) if (n := text(d, species_at + 11 * i, 11)) and not n.startswith("?")}
     moves = {i: n for i in range(1, moves_last + 1) if (n := text(d, moves_at + 13 * i, 13))}
-    item_names = items(d)
+    item_names = items(d, *((ITEMS_ZA, ITEMS_LAST_SLOT_ZA) if za else (ITEMS, ITEMS_LAST_SLOT)))
     natures = [text(d, u32(d, NATURES + 4 * i), 14) for i in range(25)]
     mapsecs = {FIRST_MAPSEC + i: title_case(n) for i in range(SECTIONS) if (n := text(d, u32(d, MAP_NAMES + 4 * i), 32))}
     if sfx == "Fr":
@@ -150,6 +162,11 @@ def main():
         assert item_names[13] == "Potion" and item_names[86] == "Repousse" and item_names[348] == "Boîte Costume"
         assert natures[0] == "Hardi" and natures[24] == "Bizarre"
         assert mapsecs[0x59] == "Bélenbourg" and mapsecs[0x61] == "Plateau Indigo"
+    elif sfx == "EsZa":
+        assert species[1] == "Bulbasaur" and species[252] == "Huevo" and species[989] == "CódigoCero"
+        assert species[254] == "Clefable" and species[1313] == "Magearna" and moves[33] == "Placaje"
+        assert item_names[13] == "Poción" and item_names[729] == "Dragonitita" and item_names[766] == "Magearnita"
+        assert natures[0] == "Fuerte" and mapsecs[0x59] == "Pueblo Bellin"
     elif sfx == "Es":
         assert species[1] == "Bulbasaur" and species[252] == "Huevo" and species[989] == "CódigoCero"
         assert moves[1] == "Destructor" and moves[33] == "Placaje" and moves[45] == "Gruñido" and moves[922] == "Gig. Fluido"
@@ -186,6 +203,12 @@ def main():
           f"internal val natureNamesUnbound{sfx}: List<String> = listOf(\n" +
           "".join(f"    {kstr(n)},\n" for n in natures) + ")\n\n" +
           kmap(f"mapSecNamesUnbound{sfx}", mapsecs))
+    if za:
+        # The added forms' types (its base stats, 28 bytes a species: types at +6 / +7, Unbound's type ids).
+        kt += ("\n// The Mega Evolutions this build adds (species 254-276 and 1294-1313): their types, from its base stats.\n"
+               "internal val speciesTypesUnboundEsZa: Map<Int, SpeciesTypes> = mapOf(\n" +
+               "".join(f"    {i} to SpeciesTypes({d[SPECIES_INFO_ZA - B + 28 * i + 6]}, {d[SPECIES_INFO_ZA - B + 28 * i + 7]}),\n"
+                       for i in ZA_FORMS) + ")\n")
     path = os.path.join(OUT_DIR, f"UnboundText{sfx}Gen.kt")
     with open(path, "w", encoding="utf-8") as f:
         f.write(kt)

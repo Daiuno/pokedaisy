@@ -40,6 +40,7 @@ class ReusableTmsTest {
         // Their own TM code: Radical Red / Unbound / SoulGold's TMs never run out ([ReusableTms.BUILT_IN]).
         "Pokemon Radical Red (v4.1).gba" to 0,
         "Pokemon Unbound (v2.1.1.1).gba" to 0,
+        "Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba" to 0,
         "Pokemon SoulGold (v1.1.4).gba" to 0,
         "Pokemon SoulGold (v1.2) (Alt 2).gba" to 0,
         "Pokemon SoulGold (v1.2.1).gba" to 0,

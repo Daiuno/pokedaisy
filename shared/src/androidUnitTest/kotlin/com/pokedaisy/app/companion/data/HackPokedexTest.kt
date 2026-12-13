@@ -450,6 +450,28 @@ class HackPokedexTest {
         assertEquals(listOf("Brasier"), charmander.abilities)
     }
 
+    /** Unbound ES v1.25 with Legends Z-A's Mega Evolutions: its base stats, pictures and species-to-National list moved (43
+     * forms added), its entries where the No ZA build keeps them: every National number reads the same in both. */
+    @Test
+    fun `Unbound ES entries - the ZA build's moved tables read as the No ZA build's`() {
+        val noZa = HashMap<Int, List<Any?>>()
+        roms("Pokemon Unbound (v2.1.1.1) (Spanish v1.25) (No ZA).gba", GameKind.UNBOUND, POKEDEX_UNBOUND_ES) { t ->
+            assertTrue(pokedexMatchesRom(PokedexSource.reader!!, t))
+            for (n in 1..t.nationalCount) PokedexSource.entry(t, n)?.let {
+                noZa[n] = listOf(it.species, it.category, it.heightDm, it.weightHg, it.abilities)
+            }
+        }
+        roms("Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba", GameKind.UNBOUND, POKEDEX_UNBOUND_ES_ZA) { t ->
+            assertTrue(pokedexMatchesRom(PokedexSource.reader!!, t))
+            val za = HashMap<Int, List<Any?>>()
+            for (n in 1..t.nationalCount) PokedexSource.entry(t, n)?.let {
+                za[n] = listOf(it.species, it.category, it.heightDm, it.weightHg, it.abilities)
+            }
+            assertEquals(905, za.size)
+            assertEquals(noZa, za)
+        }
+    }
+
     @Test
     fun `Orange Islands entries - FireRed rev 0's tables, edited`() = roms("Pokemon Orange Islands.gba", GameKind.ORANGE_ISLANDS, POKEDEX_ORANGE_ISLANDS) { t ->
         val charmander = PokedexSource.entry(t, 4)!!

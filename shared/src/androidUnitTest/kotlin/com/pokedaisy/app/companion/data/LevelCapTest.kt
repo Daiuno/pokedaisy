@@ -44,6 +44,7 @@ class LevelCapTest {
             // CFRU: the old getexp is there, but the game runs its own.
             "Pokemon Radical Red (v4.1).gba" to false,
             "Pokemon Unbound (v2.1.1.1).gba" to false,
+            "Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba" to false,
             "Pokemon Amethyst (v1.4.1).gba" to false,
             "Pokemon Amethyst (v1.4.3).gba" to false,
             "Pokemon GS Chronicles (v2.7.6).gba" to false,

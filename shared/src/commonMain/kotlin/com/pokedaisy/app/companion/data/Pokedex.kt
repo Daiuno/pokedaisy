@@ -147,6 +147,9 @@ data class PokedexTables(
     /** u16 species per dex number, from No. 0 - read instead of inverting
      * [speciesToNational] (Celia's hack, whose table is only this way round). */
     val nationalToSpecies: Long = 0,
+    /** Species ids that carry their base form's dex number but are never its entry (forms put in low, once-empty slots:
+     * Unbound ES v1.25's Mega Evolutions at 254-276), skipped when a dex number looks for its species. */
+    val notDexEntries: IntRange? = null,
     /** [entries] is indexed by species, not by dex number (Celia's hack). */
     val entriesBySpecies: Boolean = false,
     /** The dex page lives in gSpeciesInfo (pokeemerald-expansion); null = vanilla tables. */
@@ -300,6 +303,19 @@ val POKEDEX_UNBOUND_ES = POKEDEX_UNBOUND.copy(
     categorySuffix = "",
     metric = true,
     probeCategory = "Semilla",
+)
+
+/** Unbound v2.1.1.1 ES (v1.25, with Legends Z-A's Mega Evolutions): the No ZA build's page, its base stats, pictures,
+ * palettes and species-to-National list moved for its 43 added forms (1314 species ids; the dex entries, Borrius order,
+ * ability names and evolutions where English keeps them, the Mega forms' rows added in place). */
+val POKEDEX_UNBOUND_ES_ZA = POKEDEX_UNBOUND_ES.copy(
+    speciesInfo = 0x0963BC90L,
+    frontPics = 0x09FE6C64L,
+    palettes = 0x09FEBE84L,
+    speciesToNational = 0x09FF7C70L,
+    speciesCount = 1314,
+    // The forms in once-empty slots carry their base forms' numbers: the dex keeps its own species for them.
+    notDexEntries = 254..276,
 )
 
 /** Ruby (rev 1 and rev 2 share every address): Emerald's flag rules,
@@ -2093,7 +2109,7 @@ object PokedexSource {
                 IntArray(t.nationalCount + 1).also { out ->
                     for (s in 1 until t.speciesCount) {
                         val n = nat[s]
-                        if (n in 1..t.nationalCount && out[n] == 0) out[n] = s
+                        if (n in 1..t.nationalCount && out[n] == 0 && t.notDexEntries?.contains(s) != true) out[n] = s
                     }
                 }
             }

@@ -29,6 +29,7 @@ class HmFreeTest {
         "Pokemon Emerald Legacy (v1.1.4).gba" to true,
         "Pokemon Glazed (v9.2.0).gba" to true,
         "Pokemon Unbound (v2.1.1.1).gba" to true,
+        "Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba" to true,
         "Pokemon Radical Red (v4.1).gba" to true,
         "Pokemon Ultra Violet (v1.22).gba" to true,
         // gcc builds: another shape ([HmFree.locateNewer], newerBuilds below).

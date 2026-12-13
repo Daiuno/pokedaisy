@@ -777,6 +777,9 @@ val GUIDE_TABLES_UNBOUND = GuideTables(
     mapGroupsXor = 0x00B749DEL,
 )
 
+// Unbound v2.1.1.1 ES with the Mega Evolutions: English's trainers and wild headers, its learnsets moved (43 forms added).
+val GUIDE_TABLES_UNBOUND_ES_ZA = GUIDE_TABLES_UNBOUND.copy(learnsets = 0x09FF10A4L)
+
 // Unbound v2.1.1.1 FR: English's tables, its trainers renamed in place (MIRSKLE is Sylvain).
 val GUIDE_TABLES_UNBOUND_FR = GUIDE_TABLES_UNBOUND.copy(probeName = "Sylvain")
 

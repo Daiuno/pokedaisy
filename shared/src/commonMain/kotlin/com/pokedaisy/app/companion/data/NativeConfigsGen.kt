@@ -7028,6 +7028,20 @@ val NATIVE_UNBOUND_ES = NATIVE_UNBOUND_WITH_DEX.copy(
     pokedex = POKEDEX_UNBOUND_ES,
 )
 
+// Pokémon Unbound v2.1.1.1 ES - the Spanish v1.25 build with Legends Z-A's Mega Evolutions (sha1 4f9d1c69…). The No ZA
+// build's RAM (English's save boots in it with the same party: `unbound_es_za`), but 43 forms added (species 254-276, empty
+// slots in the others, and 1294-1313) and 38 Mega Stones (item slots 729-766), so its species names, base stats, pictures,
+// icons, learnsets, species-to-National list and gItems moved; each found where the No ZA build's literal pools held the
+// old table (the same word places now load the new one), checked equal entry by entry but for the added ones. Names in
+// UNBOUND_ES_ZA_TEXT (gen_unbound_fr_tables.py), the forms' types in speciesTypesUnboundEsZa, icons and gItems by
+// `unboundEsZa` (UnboundIconSource, FieldItems).
+val NATIVE_UNBOUND_ES_ZA = NATIVE_UNBOUND_ES.copy(
+    gameCode = UNBOUND_ES_ZA_TEXT,
+    itemDescs = vanillaItems(0x095FBC90L),
+    pokedex = POKEDEX_UNBOUND_ES_ZA,
+    guideTables = GUIDE_TABLES_UNBOUND_ES_ZA,
+)
+
 // ---- gamedata/gen3/hacks/wishes.toml ----
 
 // Pokémon Wishes of Tomorrow v1.2.6 (32 MB, BPEE, sha1 60182b93…; FlatFoot Labs): pokeemerald-expansion 1.15.3 (its RHHEXP
@@ -7296,6 +7310,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "unbound_fr" -> NATIVE_UNBOUND_FR
     "unbound_it" -> NATIVE_UNBOUND_IT
     "unbound_es" -> NATIVE_UNBOUND_ES
+    "unbound_es_za" -> NATIVE_UNBOUND_ES_ZA
     "wishes" -> NATIVE_WISHES
     else -> null
 }
@@ -7449,5 +7464,6 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "unbound_fr",
     "unbound_it",
     "unbound_es",
+    "unbound_es_za",
     "wishes",
 )

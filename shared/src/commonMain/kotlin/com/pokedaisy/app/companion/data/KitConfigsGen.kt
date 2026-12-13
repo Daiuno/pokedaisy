@@ -647,6 +647,7 @@ internal fun kitBaseGuideTables(name: String): GuideTables = when (name) {
     "GUIDE_TABLES_TMT2" -> GUIDE_TABLES_TMT2
     "GUIDE_TABLES_ULTRA_VIOLET" -> GUIDE_TABLES_ULTRA_VIOLET
     "GUIDE_TABLES_UNBOUND" -> GUIDE_TABLES_UNBOUND
+    "GUIDE_TABLES_UNBOUND_ES_ZA" -> GUIDE_TABLES_UNBOUND_ES_ZA
     "GUIDE_TABLES_UNBOUND_FR" -> GUIDE_TABLES_UNBOUND_FR
     "GUIDE_TABLES_WISHES" -> GUIDE_TABLES_WISHES
     else -> kitUnknown("base", name)
@@ -854,6 +855,7 @@ internal fun kitBuildPokedexTables(t: KitNode, base: PokedexTables?): PokedexTab
         regionalOrderStride = t.int("regionalOrderStride", b.regionalOrderStride, null),
         regionalOrderIsSpecies = t.bool("regionalOrderIsSpecies", b.regionalOrderIsSpecies, null),
         nationalToSpecies = t.long("nationalToSpecies", b.nationalToSpecies, null),
+        notDexEntries = t.intRangeOrNull("notDexEntries", b.notDexEntries, null),
         entriesBySpecies = t.bool("entriesBySpecies", b.entriesBySpecies, null),
         expansion = t.record("expansion", b.expansion, true, null) { node, base, current -> kitBuildSpeciesInfoDex(node, base?.let { kitBaseSpeciesInfoDex(it) } ?: current) },
         gen1 = t.ref("gen1", b.gen1, true, null),
@@ -958,6 +960,7 @@ internal fun kitBasePokedexTables(name: String): PokedexTables = when (name) {
     "POKEDEX_ULTRA_VIOLET" -> POKEDEX_ULTRA_VIOLET
     "POKEDEX_UNBOUND" -> POKEDEX_UNBOUND
     "POKEDEX_UNBOUND_ES" -> POKEDEX_UNBOUND_ES
+    "POKEDEX_UNBOUND_ES_ZA" -> POKEDEX_UNBOUND_ES_ZA
     "POKEDEX_UNBOUND_FR" -> POKEDEX_UNBOUND_FR
     "POKEDEX_UNBOUND_IT" -> POKEDEX_UNBOUND_IT
     "POKEDEX_WISHES" -> POKEDEX_WISHES
@@ -1171,6 +1174,7 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_ULTRA_VIOLET" -> POKEDEX_ULTRA_VIOLET
     "POKEDEX_UNBOUND" -> POKEDEX_UNBOUND
     "POKEDEX_UNBOUND_ES" -> POKEDEX_UNBOUND_ES
+    "POKEDEX_UNBOUND_ES_ZA" -> POKEDEX_UNBOUND_ES_ZA
     "POKEDEX_UNBOUND_FR" -> POKEDEX_UNBOUND_FR
     "POKEDEX_UNBOUND_IT" -> POKEDEX_UNBOUND_IT
     "POKEDEX_WISHES" -> POKEDEX_WISHES
@@ -1254,6 +1258,7 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
     "GUIDE_TABLES_TMT2" -> GUIDE_TABLES_TMT2
     "GUIDE_TABLES_ULTRA_VIOLET" -> GUIDE_TABLES_ULTRA_VIOLET
     "GUIDE_TABLES_UNBOUND" -> GUIDE_TABLES_UNBOUND
+    "GUIDE_TABLES_UNBOUND_ES_ZA" -> GUIDE_TABLES_UNBOUND_ES_ZA
     "GUIDE_TABLES_UNBOUND_FR" -> GUIDE_TABLES_UNBOUND_FR
     "GUIDE_TABLES_WISHES" -> GUIDE_TABLES_WISHES
     else -> kitUnknown("guideTables", name)
@@ -1316,6 +1321,7 @@ private fun kitRefNativeConfigGameCode(name: String): String = when (name) {
     "KAIZO_TEXT" -> KAIZO_TEXT
     "LEGACY_TEXT" -> LEGACY_TEXT
     "UNBOUND_ES_TEXT" -> UNBOUND_ES_TEXT
+    "UNBOUND_ES_ZA_TEXT" -> UNBOUND_ES_ZA_TEXT
     "UNBOUND_FR_TEXT" -> UNBOUND_FR_TEXT
     "UNBOUND_IT_TEXT" -> UNBOUND_IT_TEXT
     else -> kitUnknown("gameCode", name)

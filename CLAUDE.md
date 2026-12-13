@@ -2321,7 +2321,9 @@ comes from `RomRegionMap`; FireRed's party art over its cream stripes; no CARD (
 FR** is English Unbound's code and RAM with French text: `NATIVE_UNBOUND_FR` (the Poller sets `nativeCfg` for it; English
 Unbound still leaves it null), names via a `GameText` keyed `UNBOUND_FR_TEXT` over Unbound's own moves / map sections
 (`GameText(englishMoves = ...)`), `gen_unbound_fr_tables.py`; its header's revision byte is 0x9E, so `RomRegionMap` turns
-away only rev 1 now. **Quetzal Spanish** (`NATIVE_QUETZAL_ES`) is English's RAM with every ROM address moved (mapped
+away only rev 1 now. Its Spanish v1.25 build with the Mega Evolutions (`NATIVE_UNBOUND_ES_ZA`) moved its species / item
+tables but still carries the old ones, so a table probe passes there for either build: it goes by hash, and `unboundEsZa`
+(its `romGameCode`) moves UnboundIconSource's and the bag's tables. **Quetzal Spanish** (`NATIVE_QUETZAL_ES`) is English's RAM with every ROM address moved (mapped
 through English's literal pools). Both Quetzal releases carry English / Spanish / Latin American / Portuguese names and
 pick them per kind from the save's IDIOMA options: `readQuetzalNames` -> `quetzalNames` (set by the Poller every sample),
 overlays in `QuetzalNamesGen.kt` (`gen_quetzal_tables.py --languages`; Portuguese not generated). Quetzal's money passes
