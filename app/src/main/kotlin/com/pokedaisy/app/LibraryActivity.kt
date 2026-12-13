@@ -345,6 +345,9 @@ class LibraryActivity : ComponentActivity() {
                     com.pokedaisy.app.n3ds.N3dsTexturePack.Reason.DAMAGED -> tr("This pack's zip is damaged. Download it again and try once more.")
                 }
             } catch (e: Exception) {
+                // What it was goes in the bug report's log: the message below guesses at space.
+                com.pokedaisy.app.Diagnostics.note(android.util.Log.WARN, com.pokedaisy.app.Diagnostics.TAG,
+                    "texture pack not unpacked: ${e.javaClass.simpleName}: ${e.message?.take(200)}")
                 tr("The pack couldn't be unpacked. Check there's free space and try again.")
             } finally {
                 copy?.delete()

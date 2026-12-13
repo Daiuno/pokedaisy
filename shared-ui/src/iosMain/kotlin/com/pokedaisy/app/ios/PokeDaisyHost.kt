@@ -212,8 +212,12 @@ object PokeDaisyHost {
                 when (e.action) {
                     com.pokedaisy.app.Hotkeys.Action.ZOOM -> if (e.pressed) currentSettings.cycleZoom()
                     com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (e.pressed && currentCoop?.refuseBattle() != true) {
-                        controller.softReset()
-                        panels.showItemNotice(0, tr("Soft reset"))
+                        // SHINY HUNT: not over a shiny (as Android's).
+                        if (currentRuntime.loadHeldForShiny()) panels.showItemNotice(0, tr("A shiny is out: SOFT RESET waits a moment"))
+                        else {
+                            controller.softReset()
+                            panels.showItemNotice(0, tr("Soft reset"))
+                        }
                     }
                     com.pokedaisy.app.Hotkeys.Action.CLOSE_APP -> if (e.pressed) finishClose()
                     com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT ->

@@ -203,6 +203,9 @@ void pk_api_set_rewinding(bool on);
 int pk_api_finish_save(int maxFrames);
 /** Whether the game is writing its save right now (the file may be half written): CLOUD SYNC copies it only when not. */
 bool pk_api_save_dirty(void);
+/** The save file could only be opened read-only (another app's file without All files access, a read-only folder): the
+ *  game plays, but what it saves never reaches the file. */
+bool pk_api_save_read_only(void);
 
 /** mGBA extended state with battery save, RTC and metadata. Game thread, between frames; false on failure.
  * Saving truncates [path]: hosts should write a temporary file and atomically replace the destination.

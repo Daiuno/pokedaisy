@@ -75,6 +75,8 @@ object MgbaCore {
     external fun pkFinishSave(maxFrames: Int): Int
     /** The game is writing its save now (a DS game: always true). Emulator thread, between frames. */
     external fun pkSaveDirty(): Boolean
+    /** The save file opened read-only: the game's saves won't reach it (GBA / Game Boy; false for a DS game). */
+    external fun pkSaveReadOnly(): Boolean
 
     /** WIDE ([WideScreen]): draw the game whose ROM has this CRC32 ([WideScreen.gameFor]; 0 = off). Emu thread. */
     external fun pkWideConfigure(crc: Int)
