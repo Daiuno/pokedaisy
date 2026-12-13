@@ -28,17 +28,21 @@ static void cycle_button(struct pd_settings* s, int row);
 // The tab bar (CompanionScreen): BATTLE first while a battle's on, the chosen tabs this game has, MORE when any are
 // left off it, and the gear at the end. Which tabs may sit on it, in the bar's order.
 const enum pd_tab UI_BAR_CHOICE[UI_BAR_CHOICES] = {
-    PD_TAB_PARTY, PD_TAB_DEX, PD_TAB_MAP, PD_TAB_BAG, PD_TAB_BOXES, PD_TAB_GUIDE, PD_TAB_NUZLOCKE, PD_TAB_HUNT, PD_TAB_CARD,
+    PD_TAB_PARTY, PD_TAB_DEX, PD_TAB_MAP, PD_TAB_BAG, PD_TAB_BOXES, PD_TAB_GUIDE, PD_TAB_NUZLOCKE, PD_TAB_HUNT, PD_TAB_MISSIONS, PD_TAB_CARD,
     PD_TAB_STATES, PD_TAB_ACHIEVEMENTS,
 };
 static const char* const TAB_LABELS[PD_TAB_COUNT] = {
     [PD_TAB_PARTY] = "PARTY", [PD_TAB_BAG] = "BAG", [PD_TAB_MAP] = "MAP", [PD_TAB_GUIDE] = "GUIDE",
     [PD_TAB_DEX] = "DEX", [PD_TAB_BATTLE] = "BATTLE", [PD_TAB_SETTINGS] = "", [PD_TAB_CARD] = "CARD",
     [PD_TAB_STATES] = "STATES", [PD_TAB_BOXES] = "BOXES", [PD_TAB_NUZLOCKE] = "NUZLOCKE",
-    [PD_TAB_ACHIEVEMENTS] = "CHEEVOS", [PD_TAB_HUNT] = "HUNT", [PD_TAB_HOME] = "HOME",
+    [PD_TAB_ACHIEVEMENTS] = "CHEEVOS", [PD_TAB_HUNT] = "HUNT", [PD_TAB_MISSIONS] = "MISSIONS", [PD_TAB_HOME] = "HOME",
 };
 
-const char* ui_tab_label(enum pd_tab t) { return t < PD_TAB_COUNT ? pd_tr(TAB_LABELS[t]) : ""; }
+const char* ui_tab_label(enum pd_tab t) {
+    // MISSIONS is QUESTS where the game says so (companionTabLabel: Odyssey's and Rhythm's flag quests).
+    if (t == PD_TAB_MISSIONS && ui_game && ui_game->cfg && ui_game->cfg->missionLayout == 2) return pd_tr("QUESTS");
+    return t < PD_TAB_COUNT ? pd_tr(TAB_LABELS[t]) : "";
+}
 
 const struct pd_art* ui_tab_art(enum pd_tab t) {
     for (int i = 0; i < UI_BAR_CHOICES; i++)
@@ -60,6 +64,7 @@ bool ui_tab_available(const struct pd_ui* ui, const struct pd_game* g, enum pd_t
     case PD_TAB_NUZLOCKE: return ui->nuzlockeAvailable; // the host's tracker follows this game (always under MORE)
     case PD_TAB_ACHIEVEMENTS: return ui->hostHasAchievements; // the host's RetroAchievements client
     case PD_TAB_HUNT: return ui->huntAvailable;               // a game with shinies, its hunts kept by the host
+    case PD_TAB_MISSIONS: return ui->missions != NULL;        // a game with a mission log the host reads
     default: return true;
     }
 }
@@ -216,6 +221,7 @@ void pd_ui_init(struct pd_ui* ui, struct pd_settings* settings) {
     ui->mapSel = -1;
     ui->mapDungeon = -1;
     ui->achOpen = -1;
+    ui->missionOpen = -1;
     pd_ui_guide_reset(ui);
     ui->foeSelected = ui->foeShown = -1;
     ui->itemMoveSlot = -1;
@@ -388,7 +394,7 @@ static void tab_bar(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
 // What the cursor can land on (linux/main.c's focus): not the tab bar, nor a scrim, a list's drag area or its bar.
 static bool focusable(int id) {
     return !(id >= HIT_TAB && id < HIT_TAB + PD_TAB_COUNT) && id != HIT_HOME && id != HIT_MORE && id != HIT_FF && id != HIT_SCRIM && id != HIT_BAG_LIST &&
-        id != HIT_DEX_LIST && id != HIT_GUIDE_LIST && id != HIT_SETTINGS_LIST && id != HIT_SCROLL_BAR && id != HIT_HUNT_LIST &&
+        id != HIT_DEX_LIST && id != HIT_GUIDE_LIST && id != HIT_SETTINGS_LIST && id != HIT_SCROLL_BAR && id != HIT_HUNT_LIST && id != HIT_MISSION_LIST &&
         id != HIT_SHOULDER_L && id != HIT_SHOULDER_R && !(id >= HIT_SETTINGS_GROUP && id < HIT_SETTINGS_GROUP + 10);
 }
 
@@ -513,6 +519,8 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
         ui_achievements_tab(ui, c, host);
     } else if (ui->tab == PD_TAB_HUNT) {
         ui_hunt_tab(ui, c, g, s, host);
+    } else if (ui->tab == PD_TAB_MISSIONS) {
+        ui_missions_tab(ui, c, g);
     } else if (ui->tab == PD_TAB_NUZLOCKE) {
         // The same, for the DS companion's NUZLOCKE (it tracks its own save).
         ui_nuzlocke_tab(ui, c, g, host);
@@ -574,6 +582,7 @@ static int* scroll_target(struct pd_ui* ui) {
     case PD_TAB_GUIDE: return &ui->guideScroll;
     case PD_TAB_NUZLOCKE: return &ui->nuzScroll;
     case PD_TAB_HUNT: return &ui->huntScroll;
+    case PD_TAB_MISSIONS: return &ui->missionScroll;
     case PD_TAB_ACHIEVEMENTS: return ui->achOpen < 0 ? &ui->achScroll : NULL;
     case PD_TAB_SETTINGS: return &ui->settingsScroll;
     default: return NULL;
@@ -605,7 +614,7 @@ bool ui_summary_learn(struct pd_ui* ui) {
 
 static void act(struct pd_ui* ui, int id) {
     ui->settingsRail = -1;
-    if (ui_spoil_act(ui, id) || ui_hunt_act(ui, id) || ui_map_act(ui, id) || ui_dex_act(ui, id) || ui_nuzlocke_act(ui, id) || ui_achievements_act(ui, id) || ui_guide_act(ui, id) || ui_battle_act(ui, id) || ui_card_act(ui, id) ||
+    if (ui_spoil_act(ui, id) || ui_hunt_act(ui, id) || ui_missions_act(ui, id) || ui_map_act(ui, id) || ui_dex_act(ui, id) || ui_nuzlocke_act(ui, id) || ui_achievements_act(ui, id) || ui_guide_act(ui, id) || ui_battle_act(ui, id) || ui_card_act(ui, id) ||
         ui_battle_controls_act(ui, id, ui->drawn) || ui_states_act(ui, id) || ui_boxes_act(ui, id, ui->drawn) ||
         ui_bag_act(ui, id, ui->drawn)) {
         return;
@@ -1202,6 +1211,11 @@ bool pd_ui_back(struct pd_ui* ui) {
     // The GUIDE's notice: BACK is its GO BACK.
     if (ui->overlay == PD_OVERLAY_GUIDE_NOTICE) return ui_guide_act(ui, HIT_NOTICE_BACK);
     if (ui->tab == PD_TAB_HUNT && ui->overlay == PD_OVERLAY_NONE && ui_hunt_back(ui)) return true;
+    // MISSIONS: BACK closes the opened mission first.
+    if (ui->tab == PD_TAB_MISSIONS && ui->overlay == PD_OVERLAY_NONE && ui->missionOpen >= 0) {
+        ui->missionOpen = -1;
+        return true;
+    }
     // The SPOILERS question: BACK leaves it unanswered (asked again on a later start, as the app's running-out bar).
     if (ui->overlay == PD_OVERLAY_SPOILER_ASK) {
         ui->overlay = PD_OVERLAY_NONE;

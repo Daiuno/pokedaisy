@@ -15,7 +15,7 @@ OUT_H = os.path.join(ROOT, "3ds/core/pd_icons_gen.h")
 MONO = ["home", "gear", "more", "arrowUp", "back", "male", "female", "expand", "shrink", "filter", "arrowBack", "star",
         "sparkle", "clock", "itemAction", "inGame", "check", "trophy", "cursorLeft", "chevronRight", "disc", "info",
         "search", "lockClosed", "lockOpen", "zoomIn", "zoomOut", "bulb"]
-TAB_ORDER = ["party", "dex", "map", "bag", "boxes", "guide", "grave", "sparkles", "card", "states", "achievements"]
+TAB_ORDER = ["party", "dex", "map", "bag", "boxes", "guide", "grave", "sparkles", "missions", "card", "states", "achievements"]
 
 
 def rows_of(text, start):
@@ -80,7 +80,7 @@ def main():
     body += ["};", "static const uint32_t logoColors[] = { " + ", ".join("0x" + c for _, c in pairs) + " };",
              f'const struct pd_art PD_LOGO = {{ {len(rows[0])}, {len(rows)}, logoRows, "{"".join(k for k, _ in pairs)}", logoColors }};']
     header += ["extern const struct pd_art PD_LOGO;"]
-    header += ["// The MORE tiles, in this order: PARTY DEX MAP BAG BOXES GUIDE NUZLOCKE HUNT CARD STATES ACHIEVEMENTS.",
+    header += ["// The MORE tiles, in this order: PARTY DEX MAP BAG BOXES GUIDE NUZLOCKE HUNT MISSIONS CARD STATES ACHIEVEMENTS.",
                "extern const struct pd_art PD_TAB_ART[];", "", "#endif"]
     open(OUT_C, "w").write("\n".join(body) + "\n")
     open(OUT_H, "w").write("\n".join(header) + "\n")

@@ -214,7 +214,13 @@ asked for:
         moves and unsent POKéMON, FREE FLIGHT over seen maps only. Checked headless on Emerald (mGBA) and in
         host_display_test. Not here: the HUD's WILD names (the desktop HUD shows a count), the early-save question over the
         game (it waits for the companion), the 3DS port (no host keeps it: UNANSWERED).
-- [ ] **MISSIONS tab** (`Missions.kt`, `MissionLogs.read`, `ThumbEval`): Unbound, Lazarus, Mariomon, Odyssey, Rhythm.
+- [x] **MISSIONS tab** (`Missions.kt`, `MissionLogs.read`, `ThumbEval`; 2026-12-13): `3ds/core/pd_missions.c` (the reader, the
+      ROM's words, ThumbEval for Unbound's story line) and `pd_ui_missions.c` (the tab), the tables a `missions` part of the
+      3DS target's configs (`gamedata/targets/3ds.toml`; pd_config's mission* fields sit before FLY's, which pd_game.c's
+      overlay copies over). Unbound (EN / FR / IT / ES), Lazarus, Odyssey, Mariomon 1.2.1 / 1.2.2 / 1.3 / 1.5.1 / 1.5.2, read
+      by the GBA core while the tab is open. `make -C 3ds test-missions` checks it against MissionsTest /
+      QuestMenuMissionsTest's saves and answers. Left: Rhythm and Mariomon 1.4.2 (no C config yet); the filter steps on a
+      press (the app's is a pick-list).
       ThumbEval is the big part; the tables are gamedata already.
 - [ ] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): a second core instance rendering each
       song alone, then the clip player. The biggest item here; SPED-UP and OFF exist.
