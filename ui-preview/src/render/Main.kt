@@ -867,14 +867,39 @@ fun SnapshotView.withCatch(): SnapshotView {
         com.pokedaisy.app.companion.data.DecompIconSource.tables =
             com.pokedaisy.app.companion.data.DecompIconSource.tables.copy(itemIconTable = cfg.iconTables.itemIconTable)
     }
-    val balls = listOf(4 to 10, 3 to 5, 2 to 2, 6 to 3, 8 to 4, 10 to 2, 9 to 1, 12 to 1).map { (id, n) ->
+    // The DS games add the Dusk and Quick Balls, and HeartGold / SoulSilver the Apricorn ones (Fast, Heavy, Moon); Origin
+    // HeartGold its own throw with the Dream and Beast Balls.
+    val origin = com.pokedaisy.app.companion.data.originHeartGold
+    val family = when {
+        origin -> com.pokedaisy.app.companion.data.CatchFamily.ORIGIN
+        else -> when (activeGame) {
+        GameKind.PLATINUM -> com.pokedaisy.app.companion.data.CatchFamily.PLATINUM
+        GameKind.HEARTGOLD, GameKind.SOULSILVER -> com.pokedaisy.app.companion.data.CatchFamily.HEARTGOLD
+        else -> com.pokedaisy.app.companion.data.CatchFamily.GEN3
+        }
+    }
+    val dsBalls = when (family) {
+        com.pokedaisy.app.companion.data.CatchFamily.GEN3 -> emptyList()
+        com.pokedaisy.app.companion.data.CatchFamily.PLATINUM -> listOf(13 to 3, 15 to 2)
+        com.pokedaisy.app.companion.data.CatchFamily.HEARTGOLD -> listOf(13 to 3, 15 to 2, 492 to 1, 495 to 2, 498 to 1)
+        com.pokedaisy.app.companion.data.CatchFamily.ORIGIN -> listOf(15 to 2, 492 to 1, 495 to 2, 683 to 1, 684 to 1)
+    }
+    val balls = (listOf(4 to 10, 3 to 5, 2 to 2, 6 to 3, 8 to 4, 10 to 2, 9 to 1, 12 to 1) + dsBalls).map { (id, n) ->
         ItemView(id, com.pokedaisy.app.companion.data.itemName(id), n, com.pokedaisy.app.companion.data.spriteAsset("items", id), POCKET_POKE_BALLS)
     }
     return copy(
         battleOpponent = listOf(foe), items = items.filter { it.pocket != POCKET_POKE_BALLS } + balls, isTrainerBattle = false,
+        // Origin's critical capture counts the Pokedex's caught kinds: 40 of them here.
+        pokedex = if (origin) com.pokedaisy.app.companion.data.PokedexState(
+            com.pokedaisy.app.companion.data.POKEDEX_ORIGIN, (1..60).toSet(), (1..40).toSet(), true) else pokedex,
         catchRead = com.pokedaisy.app.companion.data.CatchRead(
             0x4, 0x8 or 0x200, foe.species, foe.level, foe.hp, foe.maxHp, 0x2,
             types.getOrElse(0) { TYPE_NONE }, types.getOrElse(1) { TYPE_NONE }, catchRate = 45, turnCounter = 6,
+            family = family, terrain = if (family == com.pokedaisy.app.companion.data.CatchFamily.GEN3) -1 else 0,
+            timeOfDay = if (family == com.pokedaisy.app.companion.data.CatchFamily.GEN3) -1 else 1, fishing = false,
+            gender = 0, playerSpecies = party.firstOrNull()?.species ?: 0, playerLevel = party.firstOrNull()?.level ?: 0,
+            playerGender = 0, baseSpeed = 65, weightHg = 900,
+            statusSlot = if (origin) 2 else -1, ability = if (origin) 0 else -1, badges = if (origin) 3 else -1,
         ),
     )
 }
