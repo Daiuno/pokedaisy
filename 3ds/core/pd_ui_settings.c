@@ -738,6 +738,7 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             // above when the host takes PD_ENV_SET_PLAYBACK (which a full page means), so only these two groups get them.
             front_rows(ui, c, ix, &y, iw, host, "SCREEN");
             group(c, ix, &y, "COMPANION");
+            if (host->spoilersSupported) setting(ui, c, ix, &y, iw, SETTING_SPOILERS, "SPOILERS", pd_spoil_hiding() ? "HIDE" : "SHOW");
             if (host->hasCoreRows) muted_row(c, ix, &y, iw, "POKEMON PICTURES", "N/A");
             setting(ui, c, ix, &y, iw, SETTING_BATTLE_INFO, "BATTLE INFO", st->noBattleInfo ? "OFF" : "ON");
             if (!st->noBattleInfo) {

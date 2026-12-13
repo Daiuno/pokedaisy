@@ -398,7 +398,8 @@ static void foe_strip(struct pd_ui* ui, struct pd_canvas* c, const struct battle
             pd_text(c, sx + (cell - pd_text_width(lv)) / 2, pd_text_y(y, cell), lv,
                     m->hp ? PD_LABEL : PD_MUTED, PD_NO_SHADOW);
         }
-        if (!d->source || shown) ui_add_hit(ui, sx, y, cell, cell, HIT_FOE_SLOT + i);
+        // SPOILERS on HIDE: a POKéMON still in its ball can't be opened.
+        if ((!d->source && !pd_spoil_hiding()) || shown) ui_add_hit(ui, sx, y, cell, cell, HIT_FOE_SLOT + i);
     }
 }
 
@@ -669,17 +670,19 @@ static void foe_details(struct pd_canvas* c, const struct battle_data* d, const 
     y = iy + CARD_H + 4;
     if (!fc) separator(c, rx, y, rw, false);
     y += 5;
-    if (fc) {
+    if (fc && !pd_spoil_hiding()) {
         // The style's facts (ABILITY, ITEM, IVs, stats) in a red cell: measured first under an empty clip, then drawn on it.
         pd_clip(c, 0, 0, 0, 0);
         const int factsH = foe_facts(c, d, foeBattler, rx, y, rw, showIvs);
         pd_unclip(c);
         if (factsH > 0) pd_cell(c, rx - 3, y - 3, rw + 6, factsH + 1, fc->line, fc->b);
     }
-    int facts = foe_facts(c, d, foeBattler, rx, y, rw, showIvs);
+    // SPOILERS on HIDE: what the game never shows of a foe (ability, item, stats, IVs, moves) stays out; its matchups stay.
+    const bool hide = pd_spoil_hiding();
+    int facts = hide ? 0 : foe_facts(c, d, foeBattler, rx, y, rw, showIvs);
     y += facts;
     // No ability, item or stats to put them under (the DS companion's battle read): its own row.
-    if (showIvs && !facts) y += foe_ivs(c, foeBattler, rx, y, rw);
+    if (showIvs && !facts && !hide) y += foe_ivs(c, foeBattler, rx, y, rw);
     int bottom = iy + ih;
     // The foe's moves two by two, a row each pair.
     // The floating expand button sits in the bottom right corner: a row beside it keeps clear of it (FoeDetailsColumn's
@@ -690,7 +693,7 @@ static void foe_details(struct pd_canvas* c, const struct battle_data* d, const 
     const int lists = 3 * 13 + 2;
     int rowH = 18, colW = (rw - 6) / 2, buttonTop = bottom - (PD_ICON_SHRINK.h + 10) - 2;
     const int movesBottom = hints ? bottom - lists : bottom;
-    for (int i = 0; i < PD_NUM_MOVES && y + rowH <= movesBottom; i += 2) {
+    for (int i = 0; i < PD_NUM_MOVES && !hide && y + rowH <= movesBottom; i += 2) {
         if (!foe->moves[i] && !foe->moves[i + 1]) continue;
         for (int j = 0; j < 2; j++) {
             int cw = j == 1 && y + rowH > buttonTop ? colW - (PD_ICON_SHRINK.w + 10) - 4 : colW;

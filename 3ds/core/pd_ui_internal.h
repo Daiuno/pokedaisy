@@ -8,6 +8,7 @@
 #include "pd_icons_gen.h"
 #include "pd_style.h"
 #include "pd_tr.h"
+#include "pd_spoilers.h"
 #include "pd_ui.h"
 
 // Where a tab's content starts: the tab bar is along the bottom, like the app's
@@ -104,6 +105,9 @@ enum {
     HIT_GUIDE_LIST = 2900,
     HIT_NOTICE_OK = 2901,
     HIT_NOTICE_BACK = 2902,
+    HIT_SPOIL_HIDE = 2903,   // the SPOILERS question's NO SPOILERS
+    HIT_SPOIL_SHOW = 2904,   // its SHOW EVERYTHING
+    HIT_SPOIL_REVEAL = 2905, // an unseen DEX entry's SHOW IT
     HIT_BATTLE_SUGGEST = 3000,
     HIT_BATTLE_INFO = 3001,
     HIT_FOE_SLOT = 3010,   // + foe party index
@@ -209,6 +213,7 @@ enum setting_row {
     SETTING_FONT_TYPE,  // hosts with hasFontType: PIXEL SMALL / PIXEL
     SETTING_GAME_CLOCK, // hosts with gameClockSupported: a pick-list, REAL first
     SETTING_EXPAND_MENUS, // hosts with expandMenusSupported, while EXPAND is on: ON / OFF
+    SETTING_SPOILERS,   // hosts with spoilersSupported: SHOW / HIDE (pd_spoil.choice)
     // ZOOM must stay out of SETTING_SCENE's block: its rows are SETTING_SCENE + i, so a setting sat inside it read
     // as a scene row (ZOOM's tap opened a scene's pick-list instead and the step never changed).
     SETTING_FRONT,      // + i: the frontend's own rows (pd_host_info.front*), 8 of them at most
@@ -297,6 +302,8 @@ int ui_bar_count(const struct pd_ui* ui);
 void ui_places_overlay(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g);
 void ui_fly_overlay(struct pd_ui* ui, struct pd_canvas* c);
 void ui_guide_notice(struct pd_ui* ui, struct pd_canvas* c);
+void ui_spoil_ask(struct pd_ui* ui, struct pd_canvas* c); // pd_ui_spoilers.c
+bool ui_spoil_act(struct pd_ui* ui, int id);
 void ui_dex_pick_overlay(struct pd_ui* ui, struct pd_canvas* c);
 // NUZLOCKE (pd_ui_nuzlocke.c): the tab, its pick / confirm, a tap on them.
 void ui_nuzlocke_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_host_info* host);

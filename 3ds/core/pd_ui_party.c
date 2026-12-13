@@ -1449,11 +1449,13 @@ static bool native_summary_icon(void* ctx, struct pd_canvas* c, int slot, int x,
 
 struct native_learnset {
     const struct pd_game* game;
+    int species; // SPOILERS: a move still to come is A NEW MOVE
     struct pd_level_move moves[100];
 };
 static struct pd_summary_learn_row native_learn_row(const void* data, int i, char* scratch, size_t n) {
     const struct native_learnset* source = data;
     const struct pd_level_move move = source->moves[i];
+    if (pd_spoil_move_ahead(source->species, move.level, move.move)) return (struct pd_summary_learn_row){move.level, pd_tr("A NEW MOVE")};
     return (struct pd_summary_learn_row){move.level, pd_move_name(source->game, move.move, scratch, n)};
 }
 
@@ -1495,6 +1497,7 @@ static void native_summary_view(struct pd_ui* ui, struct pd_canvas* c, const str
         cachedSpecies = m->species;
     }
     learnset.game = g;
+    learnset.species = m->species;
     ui->summaryCanLearn = count >= 0 && !party_egg(ui, m);
     if (!ui->summaryCanLearn) ui->summaryLearn = false;
     ui->summaryLearnLast = pd_ui_summary_learn_last(c->h, count);
