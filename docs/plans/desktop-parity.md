@@ -33,8 +33,8 @@ sides), or generated from the Kotlin / gamedata like `pd_configs_gen.h`.
 So nobody ports what exists: the GB / GBA companion has PARTY, BAG, MAP, GUIDE, DEX, BATTLE (INFO, SUGGESTIONS, FOE
 DETAILS, ONE-TAP MOVES), CARD, STATES, BOXES, NUZLOCKE, ACHIEVEMENTS and HOME; HUD, QUICK MENU, EXPAND with ZOOM and the
 four AUTO ZOOM rows, FREE FLIGHT and FLY ON, PC anywhere, the GBA QoL rows (WILD ENCOUNTERS, INSTANT TEXT, AUTO-RUN, RUN
-INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, LEVEL CAP, TRADE EVOS, SHINY ODDS, SHINY ALERT, BOSS RETRY,
-LOW HP BEEP, FIELD POISON), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
+INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, TRADE EVOS, SHINY ALERT, LOW HP BEEP, FIELD POISON; not LEVEL CAP,
+SHINY ODDS, BOSS RETRY, LAST BALL or HEAL THE PARTY, whose rows say `N/A`: qol-parity.md), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
 off as on Android), TOOLS (SAVE EDITOR and TRADE SAVES for GBA saves, PATCH A ROM, COLLECTION, PAL PARK, POKé TRANSFER,
 LINK PLAY), SDL controllers with gamecontrollerdb. The DS core has its own companion with SWAP SCREENS, SINGLE SCREEN,
 DS RESOLUTION, COMPANION VIEW, the battle strip (DSperate only), and the QoL rows that are its own (WILD ENCOUNTERS,
