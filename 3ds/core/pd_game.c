@@ -726,7 +726,7 @@ static void identify(struct pd_game* g) {
         pd_sha1_hex(&s, g->sha1);
     }
     g->shinyBelow = 0;
-    g->shinyPlaintext = g->shinyNational = false;
+    g->shinyPlaintext = g->shinyNational = g->shinyRetail = false;
     g->retail = false;
     g->guessed = false;
     for (const struct pd_shiny_rom* r = pd_shiny_roms; r->sha1; r++)
@@ -734,6 +734,7 @@ static void identify(struct pd_game* g) {
             g->shinyBelow = r->below;
             g->shinyPlaintext = r->plaintext;
             g->shinyNational = r->national;
+            g->shinyRetail = r->retail;
         }
 
     for (const struct unsupported_rom* u = UNSUPPORTED_ROMS; u->sha1; u++) {

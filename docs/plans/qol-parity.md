@@ -31,7 +31,7 @@ not by playing: a row a host wires but that was never tried is still "yes" here.
 | QUICK HATCH | yes | yes | GBA only | **no** |
 | WILD PIN | yes | yes (no PIN on the HUD's WILD; no Royal Sapphire, Monomyth) | GBA only | **no** |
 | OTHER VERSION (HG / SS) | **no** | not a GBA helper | **no** (the app: melonDS only) | not a 3DS game |
-| SHINY ODDS | yes | yes (foes; not the starter / gifts' GiftWatch yet) | melonDS | **no** |
+| SHINY ODDS | yes | yes (foes, and the starter / gifts on retail) | melonDS | **no** |
 | SHINY ALERT | yes | yes | yes | **no** |
 | ALWAYS CATCH | yes | **no** | GBA only | **no** |
 | EASY FISHING | yes | **no** | GBA only | **no** |
@@ -55,8 +55,8 @@ not by playing: a row a host wires but that was never tried is still "yes" here.
 ## What stands out
 
 1. **The desktop GBA core's rows that said `N/A`**: LEVEL CAP, BOSS RETRY and HEAL THE PARTY work there since 2026-12-13
-   (desktop-parity.md), LAST BALL and SHINY ODDS (foes). Left: SHINY ODDS' starters and gifts (GiftWatch); HIDE BATTLE MENU
-   waits for a second-screen companion on the desktop.
+   (desktop-parity.md), LAST BALL and SHINY ODDS (foes, starters and gifts). Left: HIDE BATTLE MENU, which waits for a
+   second-screen companion on the desktop.
 2. **ALWAYS CATCH and EASY FISHING** (new in 1.7.1) are small ROM patches like REUSABLE TMS: the desktop GBA core and the 3DS
    can take them through the same option-patch path (`pd_rom_options.c`).
 3. **The 3DS port** has the field rows and little else: AUTO REFILL, EXP SHARE, NO HMS NEEDED, LOW HP BEEP, FIELD POISON,
