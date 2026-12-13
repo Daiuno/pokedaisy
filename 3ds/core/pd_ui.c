@@ -13,6 +13,7 @@
 #include "pd_guide.h"
 #include "pd_party_art.h"
 #include "pd_settings.h"
+#include "pd_shiny_odds.h"
 #include "pd_ui_internal.h"
 
 static void cycle_button(struct pd_settings* s, int row);
@@ -658,6 +659,7 @@ static void act(struct pd_ui* ui, int id) {
             if (ui->overlay == PD_OVERLAY_PICK_SCENE && i < PD_SCENE_SPEED_COUNT) ui->settings->sceneSpeed[ui->scenePick] = i;
             if (ui->overlay == PD_OVERLAY_PICK_VOLUME) ui->settings->gameVolume = (i + 1) * 20;
             if (ui->overlay == PD_OVERLAY_PICK_FLY_ON && i < 4) ui->settings->flightVehicle = i;
+            if (ui->overlay == PD_OVERLAY_PICK_SHINY_ODDS && i < PD_SHINY_ODDS_CHOICES) ui->settings->shinyOdds = i;
             if (ui->overlay == PD_OVERLAY_PICK_LANGUAGE && i <= PD_LANGS) ui->settings->language = i == 0 ? PD_LANG_AUTO : i - 1;
             close_overlay(ui, PD_ACTION_SETTINGS_CHANGED);
         } else if (id == HIT_YES && ui->overlay == PD_OVERLAY_CONFIRM_RESET) {
@@ -733,6 +735,8 @@ static void act(struct pd_ui* ui, int id) {
         ui->action = PD_ACTION_NUZLOCKE_TOGGLE;
     } else if (id == HIT_SETTING + SETTING_FLY_ON) {
         ui->overlay = PD_OVERLAY_PICK_FLY_ON;
+    } else if (id == HIT_SETTING + SETTING_SHINY_ODDS) {
+        ui->overlay = PD_OVERLAY_PICK_SHINY_ODDS;
     } else if (id == HIT_SETTING + SETTING_LANGUAGE) {
         ui->overlay = PD_OVERLAY_PICK_LANGUAGE;
     } else if (id == HIT_SETTING + SETTING_RESUME) {
@@ -792,7 +796,7 @@ static void act(struct pd_ui* ui, int id) {
                id == HIT_SETTING + SETTING_QUICK_HATCH || id == HIT_SETTING + SETTING_UNDO_TURN || id == HIT_SETTING + SETTING_WILD_PIN ||
                id == HIT_SETTING + SETTING_REWIND || id == HIT_SETTING + SETTING_NO_HMS ||
                id == HIT_SETTING + SETTING_EXP_SHARE || id == HIT_SETTING + SETTING_LEVEL_CAP ||
-               id == HIT_SETTING + SETTING_SHINY_ODDS || id == HIT_SETTING + SETTING_BOSS_RETRY ||
+               id == HIT_SETTING + SETTING_BOSS_RETRY ||
                id == HIT_SETTING + SETTING_HEAL_PARTY || id == HIT_SETTING + SETTING_RUNNING_SHOES ||
                id == HIT_SETTING + SETTING_HIDE_BATTLE_MENU || id == HIT_SETTING + SETTING_LAST_BALL ||
                id == HIT_SETTING + SETTING_TURBO_A || id == HIT_SETTING + SETTING_TURBO_B ||
@@ -811,7 +815,7 @@ static void act(struct pd_ui* ui, int id) {
             : id == HIT_SETTING + SETTING_WILD_PIN ? &st->wildPin
             : id == HIT_SETTING + SETTING_REWIND ? &st->rewind
             : id == HIT_SETTING + SETTING_NO_HMS ? &st->noHms : id == HIT_SETTING + SETTING_EXP_SHARE ? &st->expShare
-            : id == HIT_SETTING + SETTING_LEVEL_CAP ? &st->levelCap : id == HIT_SETTING + SETTING_SHINY_ODDS ? &st->shinyOdds
+            : id == HIT_SETTING + SETTING_LEVEL_CAP ? &st->levelCap
             : id == HIT_SETTING + SETTING_BOSS_RETRY ? &st->bossRetry : id == HIT_SETTING + SETTING_HEAL_PARTY ? &st->healParty
             : id == HIT_SETTING + SETTING_RUNNING_SHOES ? &st->runningShoes : id == HIT_SETTING + SETTING_HIDE_BATTLE_MENU ? &st->hideBattleMenu
             : id == HIT_SETTING + SETTING_LAST_BALL ? &st->lastBall : id == HIT_SETTING + SETTING_TURBO_A ? &st->turboA

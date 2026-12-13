@@ -506,8 +506,9 @@ struct pd_game {
     unsigned loadId; // new on every pd_game_detect (see pd_rom_id)
     char sha1[41];   // the whole ROM's, once pd_game_identify ran ("" before)
     // The game's shiny check (the app's NativeConfig.shinyBelow, set by hash): shiny when the shiny value is below it;
-    // 0 = the party layout's own rule, if any.
+    // 0 = the party layout's own rule, if any. shinyPlaintext / shinyNational: its pd_shiny_rom's flags.
     int shinyBelow;
+    bool shinyPlaintext, shinyNational;
     // English FireRed / Emerald proven retail: its hash, a collection's dump of it or a randomizer's copy (the app's
     // retailRom, which FREE FLIGHT goes by).
     bool retail;
@@ -523,7 +524,8 @@ struct pd_game {
 };
 
 // The ROMs whose shiny check is known (pd_shiny_gen.c, from ShinyOdds.kt), NULL-terminated.
-struct pd_shiny_rom { const char* sha1; int below; };
+// plaintext: CFRU's unencrypted boxes; national: species ids are National Dex numbers (SHINY ODDS' WURMPLE).
+struct pd_shiny_rom { const char* sha1; int below; bool plaintext, national; };
 extern const struct pd_shiny_rom pd_shiny_roms[];
 // Whether this game's battle records carry a shiny check the snapshot can read (a known shiny value or the party layout's
 // own rule). False for a game whose records the core can decode but whose shininess isn't known.

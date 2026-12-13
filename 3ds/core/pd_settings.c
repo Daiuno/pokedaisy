@@ -57,7 +57,8 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->wildPin = true; // the app's WILD PIN: on
     s->autoRefill = s->shinyAlert = false;
     s->lowHpBeep = s->fieldPoison = true;
-    s->noHms = s->expShare = s->levelCap = s->shinyOdds = s->bossRetry = false;
+    s->noHms = s->expShare = s->levelCap = s->bossRetry = false;
+    s->shinyOdds = 0;
     s->healParty = true; // HEAL THE PARTY: the quick menu's HEAL tile, there by default as in the app
     s->runningShoes = s->hideBattleMenu = s->turboA = s->turboB = false;
     s->lastBall = true; // LAST BALL on, as the app's default
@@ -184,6 +185,7 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
         else if (!strcmp(key, "speed")) int_in(value, 0, PD_GAME_SPEED_COUNT - 1, &s->gameSpeed);
         else if (!strcmp(key, "volume")) int_in(value, 20, 100, &s->gameVolume);
         else if (!strcmp(key, "flyon")) int_in(value, 0, 3, &s->flightVehicle);
+        else if (!strcmp(key, "shinyodds")) int_in(value, 0, 4, &s->shinyOdds); // 0 NORMAL, 1-4: 1 in 4096 .. 128
         else if (!strncmp(key, "scene", 5) && key[5] >= '0' && key[5] < '0' + PD_SCENES && !key[6])
             int_in(value, 0, PD_SCENE_SPEED_COUNT - 1, &s->sceneSpeed[key[5] - '0']);
         else if (!strcmp(key, "battleview")) {
@@ -225,7 +227,7 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
                     : !strcmp(key, "shinyalert") ? &s->shinyAlert : !strcmp(key, "tradeevos") ? &s->tradeEvos
                     : !strcmp(key, "quickhatch") ? &s->quickHatch : !strcmp(key, "undoturn") ? &s->undoTurn : !strcmp(key, "wildpin") ? &s->wildPin
                     : !strcmp(key, "nohms") ? &s->noHms : !strcmp(key, "expshare") ? &s->expShare
-                    : !strcmp(key, "levelcap") ? &s->levelCap : !strcmp(key, "shinyodds") ? &s->shinyOdds
+                    : !strcmp(key, "levelcap") ? &s->levelCap
                     : !strcmp(key, "bossretry") ? &s->bossRetry : !strcmp(key, "healparty") ? &s->healParty
                     : !strcmp(key, "runningshoes") ? &s->runningShoes : !strcmp(key, "hidebattlemenu") ? &s->hideBattleMenu
                     : !strcmp(key, "lastball") ? &s->lastBall : !strcmp(key, "turboa") ? &s->turboA
@@ -292,7 +294,7 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
     fprintf(f, "autorefill=%d\nlowhpbeep=%d\nfieldpoison=%d\nshinyalert=%d\n", s->autoRefill ? 1 : 0, s->lowHpBeep ? 1 : 0,
             s->fieldPoison ? 1 : 0, s->shinyAlert ? 1 : 0);
     fprintf(f, "nohms=%d\nexpshare=%d\nlevelcap=%d\nshinyodds=%d\nbossretry=%d\nhealparty=%d\nrunningshoes=%d\n",
-            s->noHms ? 1 : 0, s->expShare ? 1 : 0, s->levelCap ? 1 : 0, s->shinyOdds ? 1 : 0, s->bossRetry ? 1 : 0,
+            s->noHms ? 1 : 0, s->expShare ? 1 : 0, s->levelCap ? 1 : 0, s->shinyOdds, s->bossRetry ? 1 : 0,
             s->healParty ? 1 : 0, s->runningShoes ? 1 : 0);
     fprintf(f, "hidebattlemenu=%d\nlastball=%d\nturboa=%d\nturbob=%d\nbattlecoach=%d\n", s->hideBattleMenu ? 1 : 0,
             s->lastBall ? 1 : 0, s->turboA ? 1 : 0, s->turboB ? 1 : 0, s->battleCoach ? 1 : 0);

@@ -34,7 +34,7 @@ So nobody ports what exists: the GB / GBA companion has PARTY, BAG, MAP, GUIDE, 
 DETAILS, ONE-TAP MOVES), CARD, STATES, BOXES, NUZLOCKE, ACHIEVEMENTS and HOME; HUD, QUICK MENU, EXPAND with ZOOM and the
 four AUTO ZOOM rows, FREE FLIGHT and FLY ON, PC anywhere, the GBA QoL rows (WILD ENCOUNTERS, INSTANT TEXT, AUTO-RUN, RUN
 INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, LEVEL CAP, TRADE EVOS, SHINY ALERT, BOSS RETRY, HEAL THE PARTY,
-LOW HP BEEP, FIELD POISON, LAST BALL; not SHINY ODDS, whose row says `N/A`: qol-parity.md), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
+LOW HP BEEP, FIELD POISON, LAST BALL, SHINY ODDS for wild foes: qol-parity.md), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
 off as on Android), TOOLS (SAVE EDITOR and TRADE SAVES for GBA saves, PATCH A ROM, COLLECTION, PAL PARK, POKé TRANSFER,
 LINK PLAY), SDL controllers with gamecontrollerdb. The DS core has its own companion with SWAP SCREENS, SINGLE SCREEN,
 DS RESOLUTION, COMPANION VIEW, the battle strip (DSperate only), and the QoL rows that are its own (WILD ENCOUNTERS,
@@ -192,6 +192,12 @@ asked for:
         learned from a count dropping, kept in `lastball-<sha1>`; a full party throws only with a box that has room (read
         once a battle). Checked headless on Emerald: a Great Ball thrown from the button, the game's throw and shakes, no
         bag screen. Not BattleBall's gcc shape (the expansion hacks).
+  - [x] SHINY ODDS (2026-12-13), GBA core: `3ds/core/pd_shiny_odds.c` = ShinyOdds.Target / Roller / shinyPersonality
+        (foes only), on the games whose hash gives a shiny check (`pd_shiny_gen.c` now carries PLAINTEXT_SHA1S /
+        NATIONAL_SHA1S too); the shared row is the app's pick-list (`shinyodds` 0-4, as the DS cores' `ds_shinyodds`);
+        achievements idle through PD_ENV_SET_SHINY_ODDS_ACTIVE, shared with WILD PIN (`ra_idle_say`). Checked headless on
+        Emerald (a scratch build at 1 in 1: the wild foe in its shiny colours, its record valid) and 3000 made personalities
+        (shiny, nature / gender / ability / UNOWN's letter / WURMPLE's branch kept). Not GiftWatch (starters, gifts, eggs).
   - [ ] MAP OPENS ON and MAP ITEMS need the AREA map first (`AreaMap.kt`, `area_maps.toml`): the desktop has only the
         region map. Not small: a port of its own.
 - [x] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs

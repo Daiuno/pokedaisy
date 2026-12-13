@@ -3,6 +3,7 @@
 #include "../core/pd_dex.h"
 #include "../core/pd_gb.h"
 #include "../core/pd_settings.h"
+#include "../core/pd_shiny_odds.h"
 #include "../core/pd_ui_internal.h"
 #include <assert.h>
 #include <stdio.h>
@@ -778,6 +779,30 @@ static void test_battle_numbers(void) {
     puts("PASS BATTLE COACH numbers: damage, hits, turn order, BEST, the turn's outcome, the coach's plan, the controls");
 }
 
+// SHINY ODDS: the app's pick-list (NORMAL, then 1 IN 4096 .. 1 IN 128); a pick keeps its index.
+static void test_shiny_odds_pick(void) {
+    struct pd_settings settings;
+    pd_settings_defaults(&settings);
+    assert(settings.shinyOdds == 0);
+    struct pd_ui ui;
+    pd_ui_init(&ui, &settings);
+    ui.tab = PD_TAB_SETTINGS;
+    struct pd_game game = {0};
+    struct pd_snapshot snap = {.valid = true};
+    struct pd_host_info host = {.batteryPct = -1, .shinyOddsSupported = true};
+    struct pd_canvas canvas;
+    pd_canvas_init(&canvas, 320, 240, pixels);
+    ui.overlay = PD_OVERLAY_PICK_SHINY_ODDS; // SHINY ODDS' row opens it (pd_ui.c); the row sits on QUALITY OF LIFE
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    for (int i = 0; i < PD_SHINY_ODDS_CHOICES; i++) assert(has(&ui, HIT_OPTION + i));
+    assert(!has(&ui, HIT_OPTION + PD_SHINY_ODDS_CHOICES));
+    if (getenv("PD_SHOT_DIR")) shot(&canvas, "shiny-odds.ppm");
+    tap(&ui, HIT_OPTION + 3);
+    assert(settings.shinyOdds == 3 && pd_shiny_odds[settings.shinyOdds] == 512 && ui.overlay == PD_OVERLAY_NONE);
+    assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+    puts("PASS SHINY ODDS: the pick-list's five choices, a pick kept as its index");
+}
+
 int main(void) {
     test_battle_numbers();
     test_hunt();
@@ -786,6 +811,7 @@ int main(void) {
     test_dex_evolutions();
     test_dex_machine_tables();
     test_battle_foe_details();
+    test_shiny_odds_pick();
     struct pd_settings settings={.ffSpeed=2};struct pd_ui ui;
     pd_ui_init(&ui,&settings);ui.tab=PD_TAB_SETTINGS;
     struct pd_snapshot snap={0};struct pd_game game={0};
