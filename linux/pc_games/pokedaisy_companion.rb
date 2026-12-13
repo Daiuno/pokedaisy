@@ -1446,6 +1446,32 @@ module PokeDaisyCompanion
     @fusion_offline_hooked = true
   end
 
+  # Infinite Fusion downloads its settings, credits and custom-dex files into its own game folder
+  # (`Data/Scripts/DownloadedSettings.rb` and the like) and opens the target with File.open before it checks that it may
+  # write: a game folder the host keeps read-only (`/game` in the WASI guest, or a folder the player cannot write) answers
+  # `Errno::EACCES`, which the game rescues neither (its rescue lists MKXPError and Errno::ENOENT) and which therefore ends
+  # the run at its load screen. This wraps only that one write path: the download itself is untouched, and a folder that
+  # refuses the write turns into the `nil` the game already reads as "not downloaded". Nothing else is skipped and the
+  # folder is never made writable.
+  def self.hook_fusion_readonly_downloads
+    return if @fusion_readonly_downloads_hooked
+    return unless Object.private_method_defined?(:download_file) || Object.method_defined?(:download_file)
+
+    private_method = Object.private_method_defined?(:download_file)
+    hooked = wrap(Object, :download_file) do |call, args, _blk|
+      begin
+        call.call(*args)
+      rescue Errno::EACCES, Errno::EPERM, Errno::EROFS
+        System.puts("companion: the game folder refused #{args.last}; the download is dropped")
+        nil
+      end
+    end
+    return unless hooked
+
+    Object.send(:private, :download_file) if private_method
+    @fusion_readonly_downloads_hooked = true
+  end
+
   def self.tick
     return if @ticking # the nested call returns here, and leaves the flag to the outer tick
     begin
@@ -1509,6 +1535,7 @@ module PokeDaisyCompanion
     end
     keep_the_heap_in_hand
     hook_fusion_offline_sprites
+    hook_fusion_readonly_downloads
     hook_battle
     hook_battle_entries
     hook_scene

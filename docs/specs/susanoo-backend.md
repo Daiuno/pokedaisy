@@ -537,6 +537,16 @@ free auto slot, else the oldest), so a SAVE the game refuses is retried through 
 so the tab names the file it actually wrote (`Auto 1.rxdata`), and the game's own Continue reads it. A game whose
 `Game.auto_save` also refuses (or has none) keeps its own `false` and the tab says `THE SAVE FAILED`.
 
+**A game folder the host keeps read-only.** Infinite Fusion downloads its settings, credits and custom-dex files into
+its own folder (`Data/Scripts/DownloadedSettings.rb` and the like) and opens the target before it checks anything, so a
+read-only game folder (`/game` in the WASI guest, or a folder the player cannot write) raised `Errno::EACCES`, which the
+game does not rescue: the run ended at its load screen (`HttpCalls.rb`). The preload wraps that one write path
+(`PokeDaisyCompanion.hook_fusion_readonly_downloads`): the download itself still happens, and only `EACCES`/`EPERM`/`EROFS`
+from the write become the `nil` the game already reads as "not downloaded". Nothing else is skipped, the folder is not made
+writable and no other networking changes. `scripts/check_fusion_readonly_downloads.rb` pins it (a writable folder writes,
+a refused one answers nil with the download kept, another `Errno` still raises, and the game's two-String signature is
+kept).
+
 ## Field actions (HEAL, PC, FLY, FLASH, REPEL, BIKE, ROD)
 
 Every field action uses the same request transport as SAVE NOW, with the core's codes (`SusanooFieldRequests`): HEAL 2, PC 3,
