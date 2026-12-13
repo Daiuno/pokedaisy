@@ -57,7 +57,7 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->wildPin = true; // the app's WILD PIN: on
     s->autoRefill = s->shinyAlert = false;
     s->lowHpBeep = s->fieldPoison = true;
-    s->noHms = s->expShare = s->levelCap = s->bossRetry = false;
+    s->noHms = s->expShare = s->levelCap = s->bossRetry = s->alwaysCatch = s->easyFishing = false;
     s->shinyOdds = 0;
     s->healParty = true; // HEAL THE PARTY: the quick menu's HEAL tile, there by default as in the app
     s->runningShoes = s->hideBattleMenu = s->turboA = s->turboB = false;
@@ -230,6 +230,7 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
                     : !strcmp(key, "levelcap") ? &s->levelCap
                     : !strcmp(key, "bossretry") ? &s->bossRetry : !strcmp(key, "healparty") ? &s->healParty
                     : !strcmp(key, "runningshoes") ? &s->runningShoes : !strcmp(key, "hidebattlemenu") ? &s->hideBattleMenu
+                    : !strcmp(key, "alwayscatch") ? &s->alwaysCatch : !strcmp(key, "easyfishing") ? &s->easyFishing
                     : !strcmp(key, "lastball") ? &s->lastBall : !strcmp(key, "turboa") ? &s->turboA
                     : !strcmp(key, "turbob") ? &s->turboB : !strcmp(key, "battlecoach") ? &s->battleCoach
                     // FLIGHT AREA: "flightanywhere" as the Linux / libretro hosts write it, "flyanywhere" as 3DS builds did
@@ -296,6 +297,7 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
     fprintf(f, "nohms=%d\nexpshare=%d\nlevelcap=%d\nshinyodds=%d\nbossretry=%d\nhealparty=%d\nrunningshoes=%d\n",
             s->noHms ? 1 : 0, s->expShare ? 1 : 0, s->levelCap ? 1 : 0, s->shinyOdds, s->bossRetry ? 1 : 0,
             s->healParty ? 1 : 0, s->runningShoes ? 1 : 0);
+    fprintf(f, "alwayscatch=%d\neasyfishing=%d\n", s->alwaysCatch ? 1 : 0, s->easyFishing ? 1 : 0);
     fprintf(f, "hidebattlemenu=%d\nlastball=%d\nturboa=%d\nturbob=%d\nbattlecoach=%d\n", s->hideBattleMenu ? 1 : 0,
             s->lastBall ? 1 : 0, s->turboA ? 1 : 0, s->turboB ? 1 : 0, s->battleCoach ? 1 : 0);
     fprintf(f, "pokemonpictures=%d\nbattlefocus=%d\nitempopups=%d\nclicksound=%d\naudioeffects=%d\nlightcompanion=%d\n"

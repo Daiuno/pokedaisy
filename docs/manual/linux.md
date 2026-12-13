@@ -172,6 +172,8 @@ nurse's jingle, wherever the quick menu's `PC` works. In a wild battle the `BATT
 [`LAST BALL`](battle.md#last-ball)'s button too, as in the app: the ball you threw last, thrown in one tap without the bag.
 [`SHINY ODDS`](controls.md#shiny-odds) works there as in the app, in the same games and hacks, with the same list from
 `NORMAL` to `1 IN 128`: for the wild Pokémon you meet, and in the original games for your starter, gifts and Day Care eggs.
+[`ALWAYS CATCH`](controls.md#always-catch) and [`EASY FISHING`](controls.md#easy-fishing) are there too, in the same games
+as in the app, and `ALWAYS CATCH` is left out during a Nuzlocke run there as well.
 
 In the companion's BAG, Left moves to the pocket tabs (the one you're on is outlined, and with an item's description
 open the same press closes it first), Up and Down choose one and `A` opens it; Right or `B` goes back to the list.

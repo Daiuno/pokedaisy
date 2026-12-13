@@ -35,4 +35,14 @@ int pd_instant_text_find(const uint8_t* rom, size_t size, struct pd_rom_write* o
 int pd_low_hp_beep_find(const uint8_t* rom, size_t size, struct pd_rom_write* out);
 int pd_field_poison_find(const uint8_t* rom, size_t size, struct pd_rom_write* out);
 
+// ALWAYS CATCH (the app's AlwaysCatch.kt): Cmd_handleballthrow's Master Ball test (`ldrh; cmp #1; bne`, agbcc's or gcc's
+// shape) has its `bne` made a `nop`, so every ball gets the Master Ball's three shakes; only where that function is entry
+// 0xEF of a command table the code loads (CFRU runs its own). One write; 0 = not found. Two passes over the ROM.
+int pd_always_catch_find(const uint8_t* rom, size_t size, struct pd_rom_write* out);
+
+// EASY FISHING (the app's EasyFishing.kt): Fishing_CheckForBite's coin toss made a `b` to the bite, Fishing_CheckMoreDots'
+// next round dropped (its `strh` a `nop`), both in one task step table three entries apart. Two writes; 0 = not found.
+#define PD_FISHING_WRITES 2
+int pd_easy_fishing_find(const uint8_t* rom, size_t size, struct pd_rom_write* out);
+
 #endif

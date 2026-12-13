@@ -833,6 +833,10 @@ static struct pd_game game;
 static struct pd_rom_write tmsWrites[PD_TM_SITES_MAX], textWrites[PD_TEXT_WRITES_MAX];
 static struct pd_rom_write beepWrites[PD_QUIET_WRITES_MAX], poisonWrites[PD_QUIET_WRITES_MAX];
 static int tmsCount, textCount, beepCount, poisonCount;
+// ALWAYS CATCH / EASY FISHING (pd_rom_options.c): ALWAYS CATCH is in while catchIn (catch_tick: never in a Nuzlocke run).
+static struct pd_rom_write catchWrites[1], fishWrites[PD_FISHING_WRITES];
+static int catchCount, fishCount;
+static bool catchIn;
 static struct pd_rom_write hmWrites[PD_HM_WRITES_MAX];
 static int hmCount;
 static struct pd_qol_exp expShare;
@@ -892,6 +896,7 @@ static void rom_options_apply(void) {
   rom_writes_apply(poisonWrites, poisonCount, !settings.fieldPoison);
   rom_writes_apply(hmWrites, hmCount, settings.noHms);
   rom_writes_apply(expShare.writes, expShare.count, settings.expShare);
+  rom_writes_apply(fishWrites, fishCount, settings.easyFishing);
 }
 static struct pd_ui ui;
 static struct pd_snapshot snap;
@@ -2985,7 +2990,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // REUSABLE TMS / INSTANT TEXT / LOW HP BEEP / FIELD POISON: found in this game's own code (the app's ReusableTms.kt,
   // InstantText.kt and QuietPatches.kt) before anything writes to it, then written in as the settings say. A Game Boy
   // game has none.
-  tmsCount = textCount = beepCount = poisonCount = 0;
+  tmsCount = textCount = beepCount = poisonCount = catchCount = fishCount = 0;
+  catchIn = false; // a freshly loaded ROM
   hmCount = 0;
   expShareOk = false;
   memset(&expShare, 0, sizeof expShare);
@@ -2996,6 +3002,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
     poisonCount = pd_field_poison_find(rom, len, poisonWrites);
     hmCount = pd_qol_no_hms_find(rom, len, hmWrites, PD_HM_WRITES_MAX);
     expShareOk = pd_qol_exp_find(rom, len, &expShare);
+    catchCount = pd_always_catch_find(rom, len, catchWrites);
+    fishCount = pd_easy_fishing_find(rom, len, fishWrites);
   }
   levelCapNow = 0;
   levelCapOk = expShareOk && pd_qol_level_cap_find(rom, len, expShare.getexp, &levelCapSites);
@@ -3101,6 +3109,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.healPartySupported = healOk; // HEAL THE PARTY: the quick menu's HEAL tile
   host.lowHpBeepSupported = beepCount > 0;
   host.fieldPoisonSupported = poisonCount > 0;
+  host.alwaysCatchSupported = catchCount > 0;
+  host.easyFishingSupported = fishCount > 0;
   host.shinyAlertSupported = PD_BE_IS_GBA() && pd_shiny_supported(&game);
   // BATTLE COACH: the original games' moves (their effects and Gen 3's rules); it stays quiet where a battler's stats aren't read.
   host.battleCoachSupported = PD_BE_IS_GBA() && game.cfg && pd_move_effect_name(&game, 1) != NULL;
@@ -3241,7 +3251,7 @@ static bool shinyOk, shinyRaised, pinIdle;
 
 /* RetroAchievements idle (the host's PD_ENV_SET_SHINY_ODDS_ACTIVE) while a pin is in or SHINY ODDS is raised. */
 static void ra_idle_say(bool force) {
-  const bool idle = pinIdle || shinyRaised;
+  const bool idle = pinIdle || shinyRaised || catchIn;
   if (idle == pinRaIdle && !force) return;
   pinRaIdle = idle;
   if (realEnv) realEnv(PD_ENV_SET_SHINY_ODDS_ACTIVE, &pinRaIdle);
@@ -3256,6 +3266,15 @@ static void shiny_setup(void) {
   host.shinyOddsSupported = shinyOk;
   shinyRaised = false;
   ra_idle_say(true); // a new game: the host forgot what the last one said
+}
+/* ALWAYS CATCH: its patch in while the setting is on and no Nuzlocke run is (the app's GameOptions.wanted, read each frame,
+ * so starting or ending a run takes effect by itself); RetroAchievements idle meanwhile (setAlwaysCatchActive). */
+static void catch_tick(void) {
+  const bool want = catchCount > 0 && settings.alwaysCatch && !host.nuzlockeOn;
+  if (want == catchIn) return;
+  rom_writes_apply(catchWrites, catchCount, want);
+  catchIn = want;
+  ra_idle_say(false);
 }
 static void shiny_tick(void) {
   const int i = settings.shinyOdds > 0 && settings.shinyOdds < PD_SHINY_ODDS_CHOICES ? settings.shinyOdds : 0;
@@ -3790,7 +3809,8 @@ RETRO_API void retro_unload_game(void) {
   host.levelCapLevel = levelCapNow = 0;
   levelCapOk = false;
   host.lastBallSupported = ballOk = false;
-  host.shinyOddsSupported = shinyOk = shinyRaised = false;
+  host.shinyOddsSupported = shinyOk = shinyRaised = catchIn = false;
+  host.alwaysCatchSupported = host.easyFishingSupported = false;
   ui.lastBallItem = 0;
   ballThrowFrames = -1;
   wild_pin_reset();
@@ -4904,6 +4924,7 @@ RETRO_API void retro_run(void) {
   boss_tick();
   ball_tick();
   shiny_tick();
+  catch_tick();
   if (frames % 120 == 0) // LEVEL CAP: worked out every two seconds, as the app's level-cap thread does
     level_cap_tick();
   wild_pin_tick();

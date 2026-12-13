@@ -33,8 +33,8 @@ not by playing: a row a host wires but that was never tried is still "yes" here.
 | OTHER VERSION (HG / SS) | **no** | not a GBA helper | **no** (the app: melonDS only) | not a 3DS game |
 | SHINY ODDS | yes | yes (foes, and the starter / gifts on retail) | melonDS | **no** |
 | SHINY ALERT | yes | yes | yes | **no** |
-| ALWAYS CATCH | yes | **no** | GBA only | **no** |
-| EASY FISHING | yes | **no** | GBA only | **no** |
+| ALWAYS CATCH | yes | yes | GBA only | **no** |
+| EASY FISHING | yes | yes | GBA only | **no** |
 | BOSS RETRY | yes | yes | yes | **no** |
 | UNDO TURN | yes | yes | **no** | **no** |
 | LOW HP BEEP | yes | yes | yes | **no** |
@@ -57,8 +57,8 @@ not by playing: a row a host wires but that was never tried is still "yes" here.
 1. **The desktop GBA core's rows that said `N/A`**: LEVEL CAP, BOSS RETRY and HEAL THE PARTY work there since 2026-12-13
    (desktop-parity.md), LAST BALL and SHINY ODDS (foes, starters and gifts). Left: HIDE BATTLE MENU, which waits for a
    second-screen companion on the desktop.
-2. **ALWAYS CATCH and EASY FISHING** (new in 1.7.1) are small ROM patches like REUSABLE TMS: the desktop GBA core and the 3DS
-   can take them through the same option-patch path (`pd_rom_options.c`).
+2. **ALWAYS CATCH and EASY FISHING** (new in 1.7.1): in the desktop GBA core since 2026-12-13 (`pd_rom_options.c`'s
+   `pd_always_catch_find` / `pd_easy_fishing_find`, the 3DS host's file too); the 3DS host could wire them the same way.
 3. **The 3DS port** has the field rows and little else: AUTO REFILL, EXP SHARE, NO HMS NEEDED, LOW HP BEEP, FIELD POISON,
    SHINY ALERT, QUICK HATCH, WILD PIN, UNDO TURN, BATTLE COACH, SPOILERS and SHINY HUNT are all in `3ds/core` or `linux/`
    already and run in the desktop GBA core: the 3DS host needs the same wiring as `pd_libretro.c` (and HIDE BATTLE MENU
