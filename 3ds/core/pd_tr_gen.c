@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1114] = {
+const struct pd_tr_entry pd_tr_table[1119] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -361,11 +361,13 @@ const struct pd_tr_entry pd_tr_table[1114] = {
     { "GUIDE", { "GUIDE", NULL, NULL, "GUIDA", "GUÍA", "GUIA", "GUIA" } },
     { "Give %s to which POKéMON?", { "Give %s to which POKéMON?", "Donner %s à quel POKéMON ?", "%s welchem POKéMON geben?", "Dare %s a quale POKéMON?", "¿Dar %s a qué POKéMON?", "Dar %s para qual POKéMON?", "Dar %s a qual POKéMON?" } },
     { "Give the %s, as its event did?", { "Give the %s, as its event did?", "Donner le %s, comme son événement ?", "%s geben, wie sein Event?", "Dare il %s, come il suo evento?", "¿Dar el %s, como su evento?", "Dar o %s, como o evento dava?", "Dar o %s, como o evento dava?" } },
+    { "Go back to the start of the battle you lost, as if it never happened.", { "Go back to the start of the battle you lost, as if it never happened.", "Retour au début du combat perdu, comme s'il n'avait pas eu lieu.", "Zurück zum Anfang des verlorenen Kampfes, als wäre nichts gewesen.", "Torna all'inizio della lotta persa, come se non fosse mai successo.", "Vuelve al inicio del combate perdido, como si no hubiera pasado.", "Volte ao início da batalha perdida, como se nada tivesse acontecido.", "Volte ao início da batalha perdida, como se nada tivesse acontecido." } },
     { "HACK", { "HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "HACKS", { "HACKS", NULL, NULL, "HACK", NULL, NULL, NULL } },
     { "HATCH", { "HATCH", "ÉCLORE", "SCHLÜPFEN", "SCHIUDI", "ECLOSIÓN", "CHOCAR", "CHOCAR" } },
     { "HEADBUTT", { "HEADBUTT", "COUP D'BOULE", "KOPFNUSS", "BOTTINTESTA", "GOLPE CABEZA", "CABEÇADA", "CABEÇADA" } },
     { "HEADBUTT (RARE TREES)", { "HEADBUTT (RARE TREES)", "COUP D'BOULE (ARBRES RARES)", "KOPFNUSS (SELTENE BÄUME)", "BOTTINTESTA (ALBERI RARI)", "GOLPE CABEZA (ÁRBOLES RAROS)", "CABEÇADA (ÁRVORES RARAS)", "CABEÇADA (ÁRVORES RARAS)" } },
+    { "HEAL", { "HEAL", "SOIGNER", "HEILEN", "CURA", "CURAR", "CURAR", "CURAR" } },
     { "HEAL THE PARTY", { "HEAL THE PARTY", "SOIGNER L'ÉQUIPE", "TEAM HEILEN", "CURA LA SQUADRA", "CURAR EL EQUIPO", "CURAR A EQUIPE", "CURAR A EQUIPA" } },
     { "HEALING", { "HEALING", "SOINS", "HEILUNG", "CURE", "CURACIÓN", "CURA", "CURA" } },
     { "HELD ITEM", { "HELD ITEM", "OBJET", "ITEM", "STRUMENTO", "OBJETO", "ITEM SEGURADO", "ITEM SEGURADO" } },
@@ -490,6 +492,7 @@ const struct pd_tr_entry pd_tr_table[1114] = {
     { "LOOK", { "LOOK", "ASPECT", "STIL", "ASPETTO", "ASPECTO", "VISUAL", "ASPETO" } },
     { "LOOK AROUND", { "LOOK AROUND", "REGARDER", "UMSEHEN", "GUARDA INTORNO", "MIRAR", "OLHAR", "OLHAR" } },
     { "LOW HP BEEP", { "LOW HP BEEP", "BIP PV FAIBLES", "KP-WARNTON", "BIP PS BASSI", "PITIDO PS BAJOS", "BIPE DE PS BAIXO", "BIPE DE PS BAIXO" } },
+    { "LV {0}", { "LV {0}", "N.{0}", "Lv.{0}", "Lv.{0}", "Nv.{0}", "NV.{0}", "NV.{0}" } },
     { "Leave without saving them?", { "Leave without saving them?", "Quitter sans les sauver ?", "Ohne Sichern verlassen?", "Uscire senza salvarle?", "¿Salir sin guardarlos?", "Sair sem salvar?", "Sair sem guardar?" } },
     { "Leave without writing the changes?", { "Leave without writing the changes?", "Quitter sans écrire les changements ?", "Verlassen, ohne die Änderungen zu schreiben?", "Uscire senza scrivere le modifiche?", "¿Salir sin escribir los cambios?", "Sair sem gravar as mudanças?", "Sair sem gravar as alterações?" } },
     { "Level up", { "Level up", "Monter d'un niveau", "Level-Up", "Salire di livello", "Subir de nivel", "Subir de nível", "Subir de nível" } },
@@ -761,6 +764,7 @@ const struct pd_tr_entry pd_tr_table[1114] = {
     { "RESUME", { "RESUME", "REPRISE", "FORTSETZEN", "RIPRESA", "REANUDAR", "RETOMAR", "RETOMAR" } },
     { "RESUME GAMES", { "RESUME GAMES", "REPRENDRE", "FORTSETZEN", "RIPRENDI", "REANUDAR", "RETOMAR JOGOS", "RETOMAR JOGOS" } },
     { "RETRO", { "RETRO", "RÉTRO", NULL, "RETRÒ", NULL, "RETRÔ", NULL } },
+    { "RETRY", { "RETRY", "RÉESSAYER", "ERNEUT", "RIPROVA", "REINTENTAR", "TENTAR DE NOVO", "TENTAR DE NOVO" } },
     { "REUSABLE TMS", { "REUSABLE TMS", "CT ILLIMITÉES", "TM BLEIBEN", "MT ILLIMITATE", "MT ILIMITADAS", "MT ILIMITADOS", "MT ILIMITADOS" } },
     { "REWARD", { "REWARD", "RÉCOMPENSE", "BELOHNUNG", "RICOMPENSA", "RECOMPENSA", "RECOMPENSA", "RECOMPENSA" } },
     { "REWIND", { "REWIND", "RETOUR ARRIÈRE", "ZURÜCKSPULEN", "RIAVVOLGI", "REBOBINAR", "REBOBINAR", "REBOBINAR" } },
@@ -964,6 +968,7 @@ const struct pd_tr_entry pd_tr_table[1114] = {
     { "TRADE FOR %s", { "TRADE FOR %s", "ÉCHANGER CONTRE %s", "GEGEN %s TAUSCHEN", "SCAMBIA CON %s", "CAMBIAR POR %s", "TROCAR POR %s", "TROCAR POR %s" } },
     { "TRADE SAVES", { "TRADE SAVES", "ÉCHANGE DE SAUVEGARDES", "SPIELSTÄNDE TAUSCHEN", "SCAMBIO TRA SALVATAGGI", "INTERCAMBIO DE PARTIDAS", "TROCA ENTRE SAVES", "TROCA ENTRE GRAVAÇÕES" } },
     { "TRAINER", { "TRAINER", "DRESSEUR", NULL, "ALLENATORE", "ENTRENADOR", "TREINADOR", "TREINADOR" } },
+    { "TRY THAT BATTLE AGAIN?", { "TRY THAT BATTLE AGAIN?", "REFAIRE CE COMBAT ?", "DEN KAMPF NOCHMAL?", "RIFARE LA LOTTA?", "¿REPETIR EL COMBATE?", "TENTAR A BATALHA DE NOVO?", "TENTAR A BATALHA OUTRA VEZ?" } },
     { "TURBO A", { "TURBO A", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "TURBO B", { "TURBO B", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "TURN ON", { "TURN ON", "ACTIVER", "EINSCHALTEN", "ATTIVA", "ACTIVAR", "ATIVAR", "ATIVAR" } },
@@ -1118,4 +1123,4 @@ const struct pd_tr_entry pd_tr_table[1114] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA" } },
 };
-const int pd_tr_table_count = 1114;
+const int pd_tr_table_count = 1119;

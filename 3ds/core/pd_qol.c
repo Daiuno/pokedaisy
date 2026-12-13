@@ -197,5 +197,33 @@ bool pd_qol_exp_find(const uint8_t* rom, size_t size, struct pd_qol_exp* out) {
     if (sites != 2) return false;
     out->sent = sent;
     out->count = sites;
+    out->getexp = (uint32_t)c;
     return true;
+}
+
+bool pd_qol_level_cap_find(const uint8_t* rom, size_t size, uint32_t getexp, struct pd_qol_level_cap* out) {
+    memset(out, 0, sizeof *out);
+    size_t end = (size_t)getexp + 0x900;
+    if (end > size - 10) end = size - 10;
+    int hits = 0;
+    long callee = -1;
+    for (size_t i = getexp; i < end; i += 2) {
+        if (u16(rom + i) != 0x2138 || u16(rom + i + 6) != 0x2864) continue; // movs r1, #0x38 ... cmp r0, #100
+        unsigned cond = rom[i + 9];
+        long t = bl_target(rom, size, i + 2);
+        if (t < 0 || (cond != 0xD0 && cond != 0xD1)) continue;
+        if (hits >= 2 || (hits && t != callee)) return false;
+        callee = t;
+        out->sites[hits] = ROM_BASE + (uint32_t)(i + 6);
+        memcpy(out->expect[hits], rom + i + 6, 4);
+        out->skipsOnEqual[hits] = cond == 0xD0;
+        hits++;
+    }
+    return hits == 2 && out->skipsOnEqual[1]; // the second (before each EXP step) always skips on equal
+}
+
+void pd_qol_level_cap_bytes(const struct pd_qol_level_cap* f, int i, int level, uint8_t out[4]) {
+    memcpy(out, f->expect[i], 4);
+    out[0] = (uint8_t)level;
+    out[3] = f->skipsOnEqual[i] ? 0xD2 : 0xD3; // beq -> bcs (skip at or past the cap); bne -> bcc (on only below it)
 }

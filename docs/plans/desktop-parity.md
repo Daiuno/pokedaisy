@@ -33,8 +33,8 @@ sides), or generated from the Kotlin / gamedata like `pd_configs_gen.h`.
 So nobody ports what exists: the GB / GBA companion has PARTY, BAG, MAP, GUIDE, DEX, BATTLE (INFO, SUGGESTIONS, FOE
 DETAILS, ONE-TAP MOVES), CARD, STATES, BOXES, NUZLOCKE, ACHIEVEMENTS and HOME; HUD, QUICK MENU, EXPAND with ZOOM and the
 four AUTO ZOOM rows, FREE FLIGHT and FLY ON, PC anywhere, the GBA QoL rows (WILD ENCOUNTERS, INSTANT TEXT, AUTO-RUN, RUN
-INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, TRADE EVOS, SHINY ALERT, LOW HP BEEP, FIELD POISON; not LEVEL CAP,
-SHINY ODDS, BOSS RETRY, LAST BALL or HEAL THE PARTY, whose rows say `N/A`: qol-parity.md), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
+INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, LEVEL CAP, TRADE EVOS, SHINY ALERT, BOSS RETRY, HEAL THE PARTY,
+LOW HP BEEP, FIELD POISON; not SHINY ODDS or LAST BALL, whose rows say `N/A`: qol-parity.md), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
 off as on Android), TOOLS (SAVE EDITOR and TRADE SAVES for GBA saves, PATCH A ROM, COLLECTION, PAL PARK, POKé TRANSFER,
 LINK PLAY), SDL controllers with gamecontrollerdb. The DS core has its own companion with SWAP SCREENS, SINGLE SCREEN,
 DS RESOLUTION, COMPANION VIEW, the battle strip (DSperate only), and the QoL rows that are its own (WILD ENCOUNTERS,
@@ -172,6 +172,18 @@ asked for:
         OFF) where the original games' move effects are known (`pd_move_effect_name`, from `gen_save_tables.py`). Checked
         headless on Emerald's Route 114: a wild battle, the line and the card (Speeds 16 vs 82), PSYCHIC picked from the
         companion and the foe knocked out as the coach said, in GEN 4 and GEN 5 with ONE-TAP MOVES on and off.
+  - [x] BOSS RETRY, LEVEL CAP, HEAL THE PARTY (2026-12-13), GBA core: three QUALITY OF LIFE rows the shared page drew as
+        `N/A`. BOSS RETRY is the app's GameBattleRetry in `pd_libretro.c` (`boss_tick`: a trainer battle's start kept in
+        memory, a battle ending with the party fainted opens the companion on `PD_OVERLAY_CONFIRM_RETRY`, the app's card's
+        words; RETRY loads it back, UNDO LOAD can take that back; any other load drops it, UNDO TURN's keeps it). LEVEL CAP is
+        LevelCap.kt's getexp checks (`pd_qol_level_cap_find`, from EXP SHARE's getexp) and its `next` (`pd_level_cap` in
+        `pd_guide.c`: the League as one run), rewritten every 120 frames as the cap moves, the row showing `LV n`. HEAL THE
+        PARTY is the quick menu's HEAL (PokemonCenter.kt's script at 0x0203FFD8, HealPlayerParty proven at gSpecials' entry
+        0: `heal_supported` in `linux/field_items.c`), ON by default as the app's tile. Checked headless on Emerald: a
+        trainer battle lost (a CodeBreaker code fainting the party, `pd_lr_host`'s new `-c`), the question, RETRY back in the
+        battle at full HP; caps 42 (Emerald, six badges) and 63 (FireRed, the champion), a Lv50 lead getting no EXP with the
+        cap on and 322 with it off; HEAL from 5/81 to full. Not the gcc hacks' own caps (Heart and Soul's challenge cap,
+        Modern Emerald's) or the summary's CENTER.
   - [ ] MAP OPENS ON and MAP ITEMS need the AREA map first (`AreaMap.kt`, `area_maps.toml`): the desktop has only the
         region map. Not small: a port of its own.
 - [x] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs

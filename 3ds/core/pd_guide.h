@@ -211,6 +211,10 @@ struct pd_team_mon {
 // The boss's trainer id for this save, and its team from the ROM.
 int pd_boss_trainer(const struct pd_guide* gd, const struct pd_boss* b, const struct pd_snapshot* s);
 int pd_trainer_team(const struct pd_game* g, int trainer, struct pd_team_mon* out);
+// LEVEL CAP (the app's LevelCap.next): the top level of the first boss NEXT BOSS has ahead (a boss whose team the save
+// can't settle counts its highest; the League's run, its members fought one after another, counts all of it), 0 = none
+// (no bosses, every one beaten, a team not read, or 100). title: that boss's name. A GBA game's ROM teams only.
+int pd_level_cap(const struct pd_game* g, const struct pd_snapshot* s, const char** title);
 // The species' types from the ROM's base stats.
 void pd_species_types(const struct pd_game* g, int species, int* t1, int* t2);
 
