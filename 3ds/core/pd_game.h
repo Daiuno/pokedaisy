@@ -560,6 +560,7 @@ void pd_game_identify(struct pd_game* g);
 // read as. [families]: the header codes' first three letters it's offered for, space-separated.
 struct pd_candidate {
     const char* id;
+    const char* game; // the app's GameKind: two configs of one game never compete for SURE (Verdict.sure)
     const char* families;
     const char* title;
     const struct pd_config* cfg;

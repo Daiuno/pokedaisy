@@ -275,9 +275,16 @@ asked for:
       code); a pick made while playing reads at once and the rest follows from the next start. The picked config's
       known build gives its look but no field items or PC moves (`twin_entry`'s rule). Headless: an Emerald with one byte
       changed asked, Emerald LIKELY, the pick read the party at once and again from a new start.
-- [ ] **BEST EFFORT's automatic match** (`BestEffort.kt`, `RomNames`, `EngineSites.kt`, `ExpansionAuto.kt`): SURE by
-      the ROM's names (species / moves / items / map sections at their ids), the ROM-side parts switched off where they
-      don't hold, WRONG GAME? after a pick, the moved builds and the self-read expansion hacks.
+- [x] **BEST EFFORT's automatic match** (2026-12-13), GBA core: `3ds/core/pd_best_effort.c` ports `BestEffort.kt`'s
+      romText / evaluate / Verdict, `RomNames` (one pass, every name keyed loosely) and `RomNameTables` (inline and pointer
+      tables located by their own names), with the parts' checks (DEX: `pd_dex_rom_check`, GUIDE, item text, icons). The
+      names come from the C tables, so two differences: retail's are the games' spellings, so own names in the ROM rank
+      before shown names (Ash Gray over FireRed rev 0); Unbound's translations carry its English names, so they're never
+      SURE (same names: the first config wins the tie). `make -C 3ds test-best-effort ROMS=...` runs the app test's 47
+      games (each SURE of its own, and nothing but its sibling with its own configs gone); about 0.1 to 0.2 s a ROM at load.
+      Headless: the one-byte-changed Emerald read as Emerald by itself once in game, kept as `auto:EMERALD`.
+- [ ] **BEST EFFORT, the rest**: WRONG GAME? after a pick, the guess before a party, the moved builds (`EngineSites.kt`)
+      and the self-read expansion hacks (`ExpansionAuto.kt`).
 - [ ] **Game kits** (`.pdkit`, docs/manual/game-kits.md): the kit's config read by the C side, its signature checked
       the same way. Gives new hacks to the desktop without a release.
 - [ ] **DS ROM hacks and Diamond / Pearl** play without the companion on the desktop (linux.md); Android has Renegade

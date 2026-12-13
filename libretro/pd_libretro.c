@@ -30,6 +30,7 @@
 #include "pd_tr.h"
 #include "pd_qol.h"
 #include "pd_shiny_odds.h"
+#include "pd_best_effort.h"
 #include "pk_call.h"
 #ifndef PD_ARMGBA
 #include "pk_cheats.h"
@@ -2869,15 +2870,17 @@ RETRO_API void retro_get_system_info(struct retro_system_info *info) {
 #endif
 }
 /* Linked games (a subsystem): the companion follows one game, loaded by retro_load_game. */
-/* WHICH GAME IS THIS? (the app's BEST EFFORT picker, without its automatic match): an unknown build of a Gen 3 game is
- * read as the game the player picks, kept per ROM by SHA-1 in game-picks.ini beside settings.ini. A pick made while the
+/* BEST EFFORT and WHICH GAME IS THIS? (the app's): an unknown build of a Gen 3 game is read as the game its party and
+ * names say it is (pd_best_effort.c: SURE, checked every few seconds until one is), else as the one the player picks; the
+ * answer is kept per ROM by SHA-1 in game-picks.ini beside settings.ini ("auto:" before a match's id). One made while the
  * game runs reads its party, bag and map at once; FLY, the bag's USE and the battle buttons follow from the next start,
- * which sets them up with the picked config, its code checked first. LIKELY: the configs the party reads through. */
+ * which sets them up with that config, its code checked first. LIKELY: names that hold and a party that reads. */
 static const struct pd_candidate *pickOptions[PD_GAME_OPTIONS_MAX];
 static const char *pickNames[PD_GAME_OPTIONS_MAX];
 static bool pickLikely[PD_GAME_OPTIONS_MAX];
 static int pickCount, pickCheckAt;
 static bool pickDeclined, pickAtStart; // NONE OF THESE; a pick the game started with
+static struct pd_be_text *pickText;    // the ROM's names, worked out once at load
 
 static void picks_path(char *out, size_t n) {
   snprintf(out, n, "%s/game-picks.ini", *pdDir ? pdDir : ".");
@@ -2896,6 +2899,8 @@ static bool pick_read(const char *sha1, char *id, size_t n) {
       continue;
     char *v = line + k + 1;
     v[strcspn(v, "\r\n")] = 0;
+    if (!strncmp(v, "auto:", 5)) // a match BEST EFFORT made by itself
+      v += 5;
     snprintf(id, n, "%s", v);
     found = true;
   }
@@ -2932,11 +2937,15 @@ static void pick_setup(void) {
   pickCount = pickCheckAt = 0;
   pickDeclined = pickAtStart = false;
   memset(pickLikely, 0, sizeof pickLikely);
+  pd_be_text_free(pickText);
+  pickText = NULL;
   if (!PD_BE_IS_GBA())
     return;
   pickCount = pd_game_candidates(&game, pickOptions, PD_GAME_OPTIONS_MAX);
   for (int i = 0; i < pickCount; i++)
     pickNames[i] = pickOptions[i]->title;
+  if (pickCount)
+    pickText = pd_be_text_build(&game, pickOptions, pickCount); // about 0.2 s for 32 MB
   char id[64];
   if (!pickCount || !pick_read(game.sha1, id, sizeof id))
     return;
@@ -2980,13 +2989,49 @@ static void pick_apply(int i) {
   pick_host();
 }
 
-/* LIKELY, about once a second while the picker can be seen. */
+/* Every few seconds while nothing reads the game (and while the picker is open): each config's fit, LIKELY, the list in
+ * its order, and a SURE one used without asking. */
 static void pick_tick(void) {
   if (!pickCount || frames < pickCheckAt || (game.cfg && ui.overlay != PD_OVERLAY_PICK_GAME))
     return;
-  pickCheckAt = frames + 60;
-  for (int i = 0; i < pickCount; i++)
-    pickLikely[i] = pd_party_fits(pickOptions[i]->cfg, pd_lr_read_memory, core);
+  pickCheckAt = frames + 300;
+  static struct pd_be_verdict v;
+  if (pickText) {
+    pd_be_evaluate(pickText, &game, pd_lr_read_memory, core, &v);
+  } else { // names the C side can't key (a Japanese build): the party alone
+    memset(&v, 0, sizeof v);
+    v.sure = -1;
+    for (int i = 0; i < pickCount; i++) {
+      v.fits[v.count].k = pickOptions[i];
+      v.fits[v.count++].party = pd_party_fits(pickOptions[i]->cfg, pd_lr_read_memory, core);
+    }
+  }
+  // The list best first, unless the player is looking at it over the companion.
+  if (ui.overlay != PD_OVERLAY_PICK_GAME && v.count == pickCount)
+    for (int i = 0; i < v.count; i++) {
+      pickOptions[i] = v.fits[i].k;
+      pickNames[i] = v.fits[i].k->title;
+    }
+  for (int i = 0; i < pickCount; i++) {
+    pickLikely[i] = false;
+    for (int j = 0; j < v.count; j++)
+      if (v.fits[j].k == pickOptions[i])
+        pickLikely[i] = pickText ? pd_be_likely(&v, &v.fits[j]) : v.fits[j].party;
+  }
+  if (v.sure >= 0 && !game.picked && !game.cfg && !pickDeclined) {
+    const struct pd_candidate *k = v.fits[v.sure].k;
+    char id[80];
+    snprintf(id, sizeof id, "auto:%s", k->id);
+    pick_write(game.sha1, id);
+    pd_game_use(&game, k);
+    pd_look_apply(&game, &settings);
+    memset(&snap, 0, sizeof snap);
+    char line[160];
+    snprintf(line, sizeof line, "Read as %s: FLY, USE and the battle buttons at the next start", k->title);
+    notice(line);
+    fprintf(stderr, "pokedaisy: best effort: read as %s\n", k->title);
+  }
+  pick_host();
 }
 
 RETRO_API bool retro_load_game_special(unsigned type, const struct retro_game_info *info, size_t n) {
@@ -3884,6 +3929,9 @@ RETRO_API void retro_reset(void) {
 }
 
 RETRO_API void retro_unload_game(void) {
+  pd_be_text_free(pickText); // BEST EFFORT's names for the ROM going away
+  pickText = NULL;
+  pickCount = 0;
   pk_flight_configure(NULL, 0);
   pd_flight_area_end();
   pk_flight_set_area(NULL, 0);

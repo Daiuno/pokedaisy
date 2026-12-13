@@ -493,12 +493,11 @@ bool pd_party_fits(const struct pd_config* cfg, pd_read_fn read, void* ctx) {
     if (lay->size > MON_SIZE_MAX) return false;
     uint8_t raw[PD_PARTY_SIZE * MON_SIZE_MAX];
     if (!read(ctx, cfg->playerParty, raw, (size_t) count * lay->size)) return false;
-    int species = cfg->speciesCount ? cfg->speciesCount : 412;
     for (int i = 0; i < count; i++) {
         struct pd_mon m;
         if (!pd_decode_party_mon_c(raw + i * lay->size, lay, cfg, &m)) return false;
         if (m.egg || m.species == PD_SPECIES_EGG) continue;
-        if (m.species < 1 || m.species >= species) return false;
+        if (m.species < 1 || m.species > 4095) return false; // above every species id the configs know (BestEffort.MAX_SPECIES)
         if (lay->hasStats && (m.level < 1 || m.level > 100 || m.maxHp < 1 || m.maxHp > 999 || m.hp > m.maxHp)) return false;
     }
     return true;
