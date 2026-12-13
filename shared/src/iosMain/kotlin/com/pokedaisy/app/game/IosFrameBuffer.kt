@@ -16,7 +16,7 @@ import platform.posix.memcpy
  * Lock-minimized frame handoff from the dedicated emulator thread to the Metal presentation thread.
  *
  * CPU frames rotate across three slots (write / ready / present) so neither [memcpy] on the
- * emulator thread nor [MTLTextureProtocol.replaceRegion] on the main thread holds [lock].
+ * emulator thread nor [MTLTextureProtocol.replaceRegion] on the render thread holds [lock].
  * External GPU textures (future ANGLE IOSurface 2x-8x DS frames) swap a texture handle under the
  * same short mutex with independent logical vs. texel dimensions and zero CPU copy.
  */
