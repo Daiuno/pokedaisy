@@ -884,6 +884,7 @@ static int frames;
 #define TRADE_MON_SIZE 100
 #define EVO_MODE_TRADE 1
 static bool tradeEvoOk;
+static int hatchCounterOff; // QUICK HATCH: the daycare's step counter in SaveBlock1, 0 = not offered
 static char nuzPath[1200];
 static char nuzText[48 * 1024];
 static char cheatText[64 * 1024];
@@ -1161,6 +1162,89 @@ static void trade_evolve(void) {
   game_call(cfg->tradeEvoScene, mon, target, 0, (uint32_t) slot, &ok);
   ui.summarySlot = -1;
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
+}
+
+/* QUICK HATCH (QuickHatch.kt's hatchSoon, keep in sync): the Egg's cycles (MON_DATA_FRIENDSHIP) to 0 through the game's
+ * SetMonData and SaveBlock1's daycare step counter to 254, so the game's own TryProduceOrHatchEgg hatches it on the next
+ * step ("Huh?", the scene, the nickname question). Offered on the English retail carts (FireRed / LeafGreen 0x309A,
+ * Emerald 0x314C; their randomized builds and collection dumps too), where the app checked it headless. */
+#define MON_DATA_PERSONALITY 0
+#define MON_DATA_SANITY_IS_BAD_EGG 4
+#define MON_DATA_FRIENDSHIP 32
+#define MON_DATA_IS_EGG 45
+static int quick_hatch_counter(void) {
+  const struct pd_config *cfg = game.cfg;
+  if (!game.retail || !cfg || !cfg->partyFns || !cfg->playerParty || !cfg->saveBlock1Ptr || cfg->staticSaveBlocks) return 0;
+  const struct pd_party_fns *p = cfg->partyFns;
+  if (!p->getMonData || !p->setMonData || !p->scratch || !p->partyCount) return 0;
+  if (game.kind == PD_GAME_FIRERED && (!strncmp(game.code, "BPR", 3) || !strncmp(game.code, "BPG", 3)) && game.code[3] != 'J')
+    return 0x309A;
+  if (game.kind == PD_GAME_EMERALD && !strncmp(game.code, "BPE", 3)) return 0x314C;
+  return 0;
+}
+static void quick_hatch(void) {
+  const struct pd_config *cfg = game.cfg;
+  const int slot = ui.summarySlot;
+  if (!hatchCounterOff || !settings.quickHatch || !cfg || slot < 0 || slot >= 6) return;
+  if (!trade_evo_field() || !pk_call_safe(core)) {
+    notice("Not now: close the game's menus first");
+    return;
+  }
+  const struct pd_party_fns *p = cfg->partyFns;
+  uint8_t count = 0;
+  if (!pd_lr_read_memory(core, p->partyCount, &count, 1) || slot >= count || slot >= snap.partyCount) {
+    notice("The party changed");
+    return;
+  }
+  bool ok = true;
+  const uint32_t mon = cfg->playerParty + (uint32_t) (slot * TRADE_MON_SIZE);
+  const int shift = p->monFieldShift;
+  if (game_call(p->getMonData, mon, MON_DATA_PERSONALITY, 0, 0, &ok) != snap.party[slot].personality) {
+    notice("The party changed");
+    return;
+  }
+  if (!game_call(p->getMonData, mon, MON_DATA_IS_EGG + shift, 0, 0, &ok) ||
+      game_call(p->getMonData, mon, MON_DATA_SANITY_IS_BAD_EGG, 0, 0, &ok)) {
+    notice(ok ? "That isn't an Egg that can hatch" : "Couldn't hatch it");
+    return;
+  }
+  // The game hatches the first Egg at 0 cycles in party order: one ahead of this one would hatch in its place.
+  for (int i = 0; i < slot && ok; i++) {
+    const uint32_t ahead = cfg->playerParty + (uint32_t) (i * TRADE_MON_SIZE);
+    if (!game_call(p->getMonData, ahead, MON_DATA_IS_EGG + shift, 0, 0, &ok)) continue;
+    if (game_call(p->getMonData, ahead, MON_DATA_SANITY_IS_BAD_EGG, 0, 0, &ok)) continue;
+    if (!game_call(p->getMonData, ahead, MON_DATA_FRIENDSHIP + shift, 0, 0, &ok)) {
+      notice("An Egg higher in the party hatches first");
+      return;
+    }
+  }
+  uint8_t sb[4];
+  if (!ok || !pd_lr_read_memory(core, cfg->saveBlock1Ptr, sb, 4)) {
+    notice("Couldn't hatch it");
+    return;
+  }
+  const uint32_t counter = (sb[0] | sb[1] << 8 | sb[2] << 16 | (uint32_t) sb[3] << 24) + (uint32_t) hatchCounterOff;
+  if (counter < 0x02000000u || counter > 0x0203FFFFu) {
+    notice("Couldn't hatch it");
+    return;
+  }
+  // The cycles to 0: SetMonData reads the value through a pointer (a byte for FRIENDSHIP), from the scratch word.
+  uint8_t before[2], zero[2] = {0, 0};
+  if (!pd_lr_read_memory(core, p->scratch, before, 2) || !pd_lr_write_memory(core, p->scratch, zero, 2)) {
+    notice("Couldn't hatch it");
+    return;
+  }
+  game_call(p->setMonData, mon, MON_DATA_FRIENDSHIP + shift, p->scratch, 0, &ok);
+  pd_lr_write_memory(core, p->scratch, before, 2);
+  uint8_t next = 254, check = 0;
+  if (!ok || game_call(p->getMonData, mon, MON_DATA_FRIENDSHIP + shift, 0, 0, &ok) != 0 ||
+      !pd_lr_write_memory(core, counter, &next, 1) || !pd_lr_read_memory(core, counter, &check, 1) || check != 254) {
+    notice("Couldn't hatch it");
+    return;
+  }
+  notice("It hatches on your next step");
+  ui.summarySlot = -1;
+  companion = false; // the walk is the game's: back to it
 }
 
 static void nuz_jump(void) {
@@ -2781,7 +2865,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   companion = hudFocus = false;
   nuz_load();
   tradeEvoOk = trade_evo_check();
+  hatchCounterOff = quick_hatch_counter();
   host.tradeEvoSupported = tradeEvoOk;
+  host.quickHatchSupported = hatchCounterOff != 0;
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
   companionClosing = false;
   haveGame = true;
@@ -2916,7 +3002,9 @@ RETRO_API void retro_unload_game(void) {
   host.achievements = NULL;
   achievementData.available = 0;
   tradeEvoOk = false;
+  hatchCounterOff = 0;
   host.tradeEvoSupported = false;
+  host.quickHatchSupported = false;
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
   haveGame = false;
 }
@@ -3818,6 +3906,9 @@ RETRO_API void retro_run(void) {
       break;
     case PD_ACTION_TRADE_EVOLVE:
       trade_evolve();
+      break;
+    case PD_ACTION_QUICK_HATCH:
+      quick_hatch();
       break;
     case PD_ACTION_RA_POPUPS:
       if (host.hasRaPopups) {

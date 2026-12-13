@@ -494,6 +494,24 @@ int main(void) {
     int solid=0;
     for(int y=cell[0].y+cell[0].h;y<240;y++)for(int x=0;x<426;x++)solid+=partyPx[y*426+x]==0x4A4A63;
     assert(solid==0);
+    // QUICK HATCH: an Egg's summary gets HATCH where the host hatches and the setting is on; it asks the host.
+    {
+        struct pd_host_info hatchHost={.batteryPct=-1,.quickHatchSupported=true};
+        party.party[1].egg=true;
+        ui.summarySlot=1;ui.focusId=-1;
+        pd_ui_draw(&ui,&c,&fr,&party,&hatchHost);
+        assert(!has(&ui,HIT_SUMMARY_HATCH)); // QUICK HATCH off
+        settings.quickHatch=true;
+        pd_ui_draw(&ui,&c,&fr,&party,&hatchHost);
+        assert(has(&ui,HIT_SUMMARY_HATCH));
+        if (getenv("PD_SHOT_DIR")) shot(&c, "quick-hatch-summary.ppm");
+        tap(&ui,HIT_SUMMARY_HATCH);
+        assert(pd_ui_take_action(&ui)==PD_ACTION_QUICK_HATCH);
+        ui.summarySlot=0;
+        pd_ui_draw(&ui,&c,&fr,&party,&hatchHost);
+        assert(!has(&ui,HIT_SUMMARY_HATCH)); // not an Egg
+        party.party[1].egg=false;settings.quickHatch=false;ui.summarySlot=-1;
+    }
     // The handheld shoulders include More, with disabled cards off the bar.
     pd_ui_init(&ui,&settings);
     ui.shoulderTabs = ui.handheldParty = true;

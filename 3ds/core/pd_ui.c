@@ -755,6 +755,7 @@ static void act(struct pd_ui* ui, int id) {
                id == HIT_SETTING + SETTING_INSTANT_TEXT || id == HIT_SETTING + SETTING_AUTO_REFILL ||
                id == HIT_SETTING + SETTING_LOW_HP_BEEP || id == HIT_SETTING + SETTING_FIELD_POISON ||
                id == HIT_SETTING + SETTING_SHINY_ALERT || id == HIT_SETTING + SETTING_TRADE_EVOS ||
+               id == HIT_SETTING + SETTING_QUICK_HATCH ||
                id == HIT_SETTING + SETTING_REWIND || id == HIT_SETTING + SETTING_NO_HMS ||
                id == HIT_SETTING + SETTING_EXP_SHARE || id == HIT_SETTING + SETTING_LEVEL_CAP ||
                id == HIT_SETTING + SETTING_SHINY_ODDS || id == HIT_SETTING + SETTING_BOSS_RETRY ||
@@ -771,6 +772,7 @@ static void act(struct pd_ui* ui, int id) {
             : id == HIT_SETTING + SETTING_INSTANT_TEXT ? &st->instantText : id == HIT_SETTING + SETTING_AUTO_REFILL ? &st->autoRefill
             : id == HIT_SETTING + SETTING_LOW_HP_BEEP ? &st->lowHpBeep : id == HIT_SETTING + SETTING_FIELD_POISON ? &st->fieldPoison
             : id == HIT_SETTING + SETTING_SHINY_ALERT ? &st->shinyAlert : id == HIT_SETTING + SETTING_TRADE_EVOS ? &st->tradeEvos
+            : id == HIT_SETTING + SETTING_QUICK_HATCH ? &st->quickHatch
             : id == HIT_SETTING + SETTING_REWIND ? &st->rewind
             : id == HIT_SETTING + SETTING_NO_HMS ? &st->noHms : id == HIT_SETTING + SETTING_EXP_SHARE ? &st->expShare
             : id == HIT_SETTING + SETTING_LEVEL_CAP ? &st->levelCap : id == HIT_SETTING + SETTING_SHINY_ODDS ? &st->shinyOdds
@@ -785,6 +787,8 @@ static void act(struct pd_ui* ui, int id) {
         ui->action = PD_ACTION_TOGGLE_FF;
     } else if (id == HIT_SUMMARY_EVOLVE) {
         ui->action = PD_ACTION_TRADE_EVOLVE;
+    } else if (id == HIT_SUMMARY_HATCH) {
+        ui->action = PD_ACTION_QUICK_HATCH;
     } else if (id == HIT_SUMMARY_SWITCH) {
         ui->summarySwitching = true;
     } else if (id == HIT_SWITCH_CANCEL) {
