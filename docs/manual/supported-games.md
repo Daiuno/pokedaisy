@@ -125,7 +125,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Elite Redux | 2.65.3b, 2.65.4.1b and 2.65.5.2b |
 | Pokémon Team Rocket Edition: Dragonsden Version | 1.5, and the 2026 edition's 3.0.9 and 3.1 in Spanish (its START menu shows the version) |
 | Pokémon Wishes of Tomorrow | 1.2.6 |
-| Pokémon Crestfall | 2.0.0 (party, bag, battle information and place names) |
+| Pokémon Crestfall | 2.0.0 and 2.1.0 (party, bag, battle information and place names) |
 | Pokémon Petalburg Dynasty | 1.11.1 (party, bag, battle information and place names) |
 | Pokémon Mercury | DE Beta 28 (party, bag, battle information and place names) |
 | Pokémon Heart and Soul Legends | M9.16, M9.17f (party, bag, map and EXPAND; battles not yet) |

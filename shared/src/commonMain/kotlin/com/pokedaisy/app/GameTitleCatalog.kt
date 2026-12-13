@@ -231,6 +231,7 @@ object GameTitleCatalog {
         "eb660caffbc26e1f09f86714d03af4c3eccd9e4d" to "Pokémon Monomyth",
         "742e62ffa5a8d607171fdb8477eb1f417dc36086" to "Pokémon Monomyth",
         "42ea70a45ab67dd4c4ed5629eff7f13404b7650d" to "Pokémon Crestfall",
+        "75f4ba9cc8c1a8afd3dceaaa0b20c2984fec7e18" to "Pokémon Crestfall",
         TelemetrySampler.JOURNEY_V1_0_3_SHA1 to "Pokémon Journey",
         TelemetrySampler.MERCURY_DE_B28_SHA1 to "Pokémon Mercury",
         "9c0100b78a76b1e71a14571239ff369cd8a6aeea" to "Pokémon Petalburg Dynasty",

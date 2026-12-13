@@ -3205,6 +3205,50 @@ val NATIVE_CRESTFALL = NativeConfig(
     itemDescs = ItemDescTable(0x089EBCD0L, 0x30, -8, count = 884),
 )
 
+// Crestfall 2.1.0, BPEE, CRC32 88EEE2C6 (pokeemerald-expansion 1.17.2). 2.0.0 rebuilt: its EWRAM unchanged (every
+// global EngineSites finds in its code is 2.0.0's), IWRAM's gMain and save-block pointers 4 bytes lower, every ROM table
+// 0x1820 later (gSpeciesInfo, gMovesInfo, gItemsInfo, the icon palettes: its GF header). Checked on a new game played
+// headless (the crestfall / crestfall_battle fixtures' READMEs).
+val NATIVE_CRESTFALL_V2_1_0 = NativeConfig(
+    playerParty = 0x02000240L,
+    playerPartyCount = 0x020207B0L,
+    battleMons = 0x02000BA0L,
+    battleMonLayout = GEN3_EVOLVED_BATTLE_MON,
+    battlerPositions = 0x0200007CL,
+    battlerPartyIndexes = 0x020000FCL,
+    enemyParty = 0x02000498L,
+    battlersCount = 0x0200003CL,
+    battleTypeFlags = 0x020000CCL,
+    gMain = 0x030024CCL,
+    saveBlock1Ptr = 0x03002444L,
+    saveBlock2Ptr = 0x03002440L,
+    objectEvents = 0x02000DD0L,
+    mapHeader = 0x020207B4L,
+    mapTypeOff = 0x16,
+    bagPockets = 0x020207D0L,
+    bagPocketCount = 5,
+    bagPocketOrder = EMERALD_BAG_POCKET_ORDER,
+    encryptionKeyOff = 0xB4L,
+    moneyOff = 0x490L,
+    playerGenderOff = 0x10L,
+    speciesMask = 0x7FF,
+    moveMask = 0x7FF,
+    ppMask = 0x7F,
+    heldItemMask = 0x3FF,
+    partyMonLayout = EXPANSION_LONG_NAME_PARTY_MON,
+    eggSpecies = 1573,
+    monIconTable = 0x08A07038L, // gSpeciesInfo[0].iconSprite
+    monIconStride = 0x108,
+    monIconPaletteIndices = 0x08A0705AL,
+    monPalIdxStride = 0x108,
+    monPalIdxMask = 0x07,
+    monIconPaletteTable = 0x084882FCL,
+    itemIconTable = 0x089ED500L, // gItemsInfo[0].icon
+    itemIconStride = 0x30,
+    itemPalCompressed = false,
+    itemDescs = ItemDescTable(0x089ED4F0L, 0x30, -8, count = 884),
+)
+
 // ---- gamedata/gen3/hacks/dreamstone.toml ----
 
 // Pokémon Dreamstone Mysteries (32 MB, BPEE, sha1 20e91aec…; dsmyst, no version shown in the game): the Cormoria region on
@@ -7118,6 +7162,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "ceruleum" -> NATIVE_CERULEUM
     "ceruleum_alt" -> NATIVE_CERULEUM_ALT
     "crestfall" -> NATIVE_CRESTFALL
+    "crestfall_v2_1_0" -> NATIVE_CRESTFALL_V2_1_0
     "dreamstone" -> NATIVE_DREAMSTONE
     "elite_redux_v2_65_4_1b" -> NATIVE_ELITE_REDUX_V2_65_4_1B
     "elite_redux_v2_65_3b" -> NATIVE_ELITE_REDUX_V2_65_3B
@@ -7269,6 +7314,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "ceruleum",
     "ceruleum_alt",
     "crestfall",
+    "crestfall_v2_1_0",
     "dreamstone",
     "elite_redux_v2_65_4_1b",
     "elite_redux_v2_65_3b",
