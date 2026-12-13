@@ -1167,16 +1167,21 @@ static void trade_evolve(void) {
 /* QUICK HATCH (QuickHatch.kt's hatchSoon, keep in sync): the Egg's cycles (MON_DATA_FRIENDSHIP) to 0 through the game's
  * SetMonData and SaveBlock1's daycare step counter to 254, so the game's own TryProduceOrHatchEgg hatches it on the next
  * step ("Huh?", the scene, the nickname question). Offered on the English retail carts (FireRed / LeafGreen 0x309A,
- * Emerald 0x314C; their randomized builds and collection dumps too), where the app checked it headless. */
+ * Emerald 0x314C; their randomized builds and collection dumps too) and English Ruby / Sapphire (0x30B6 in the static
+ * gSaveBlock1), where the app checked it headless. */
 #define MON_DATA_PERSONALITY 0
 #define MON_DATA_SANITY_IS_BAD_EGG 4
 #define MON_DATA_FRIENDSHIP 32
 #define MON_DATA_IS_EGG 45
 static int quick_hatch_counter(void) {
   const struct pd_config *cfg = game.cfg;
-  if (!game.retail || !cfg || !cfg->partyFns || !cfg->playerParty || !cfg->saveBlock1Ptr || cfg->staticSaveBlocks) return 0;
+  if (!cfg || !cfg->partyFns || !cfg->playerParty || !cfg->saveBlock1Ptr) return 0;
   const struct pd_party_fns *p = cfg->partyFns;
   if (!p->getMonData || !p->setMonData || !p->scratch || !p->partyCount) return 0;
+  // English Ruby / Sapphire (a 16 MB cart: a bigger one is a hack, which detect leaves without a config).
+  if (game.kind == PD_GAME_EMERALD && cfg->staticSaveBlocks && (!strcmp(game.code, "AXVE") || !strcmp(game.code, "AXPE")))
+    return 0x30B6;
+  if (!game.retail || cfg->staticSaveBlocks) return 0;
   if (game.kind == PD_GAME_FIRERED && (!strncmp(game.code, "BPR", 3) || !strncmp(game.code, "BPG", 3)) && game.code[3] != 'J')
     return 0x309A;
   if (game.kind == PD_GAME_EMERALD && !strncmp(game.code, "BPE", 3)) return 0x314C;
@@ -1218,12 +1223,14 @@ static void quick_hatch(void) {
       return;
     }
   }
+  // SaveBlock1: behind gSaveBlock1Ptr, or (Ruby / Sapphire) the static block itself.
   uint8_t sb[4];
-  if (!ok || !pd_lr_read_memory(core, cfg->saveBlock1Ptr, sb, 4)) {
+  if (!ok || (!cfg->staticSaveBlocks && !pd_lr_read_memory(core, cfg->saveBlock1Ptr, sb, 4))) {
     notice("Couldn't hatch it");
     return;
   }
-  const uint32_t counter = (sb[0] | sb[1] << 8 | sb[2] << 16 | (uint32_t) sb[3] << 24) + (uint32_t) hatchCounterOff;
+  const uint32_t base = cfg->staticSaveBlocks ? cfg->saveBlock1Ptr : (sb[0] | sb[1] << 8 | sb[2] << 16 | (uint32_t) sb[3] << 24);
+  const uint32_t counter = base + (uint32_t) hatchCounterOff;
   if (counter < 0x02000000u || counter > 0x0203FFFFu) {
     notice("Couldn't hatch it");
     return;
