@@ -544,6 +544,26 @@ static const char* const tab_grave[] = {
 };
 static const uint32_t tab_grave_colors[] = { 0x303038, 0xE0E0E8, 0xA8A8B8, 0x686878, 0x58B848, 0x388830 };
 
+static const char* const tab_sparkles[] = {
+    "................",
+    "......k.........",
+    ".....kyk........",
+    ".....kyk........",
+    "....kyWyk.....k.",
+    "..kkyWWWykk..kpk",
+    ".kyyWWWWWyyk.kpk",
+    "..kkyWWWykk.kpWpk",
+    "....kyWyk....kpk",
+    ".....kyk.....kpk",
+    ".....kyk......k.",
+    "......k...k.....",
+    ".........kbk....",
+    "........kbWbk...",
+    ".........kbk....",
+    "..........k.....",
+};
+static const uint32_t tab_sparkles_colors[] = { 0x303038, 0xF8C830, 0xFFF4C0, 0xF070A8, 0x58A8F0 };
+
 static const char* const tab_card[] = {
     ".kkkkkkkkkkkkkk.",
     "khhhhhhhhhhhhhhk",
@@ -605,6 +625,7 @@ const struct pd_art PD_TAB_ART[] = {
     { 16, 16, tab_boxes, "kwsgrby", tab_boxes_colors },
     { 16, 15, tab_guide, "kdbywsr", tab_guide_colors },
     { 16, 16, tab_grave, "kwsdgG", tab_grave_colors },
+    { 16, 16, tab_sparkles, "kyWpb", tab_sparkles_colors },
     { 16, 12, tab_card, "khcasply", tab_card_colors },
     { 16, 14, tab_states, "kbsdwl", tab_states_colors },
     { 16, 15, tab_achievements, "kyhod", tab_achievements_colors },

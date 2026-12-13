@@ -8,6 +8,7 @@
 #include "pd_icons_gen.h"
 #include "pd_style.h"
 #include "pd_tr.h"
+#include "pd_hunt.h"
 #include "pd_spoilers.h"
 #include "pd_ui.h"
 
@@ -25,7 +26,7 @@
 extern const struct pd_game* ui_game;
 
 enum {
-    HIT_TAB = 100,         // + tab
+    HIT_TAB = 140,         // + tab (past HIT_HOME: 100 + a tab ran into HIT_FF, MORE's TAB BAR and the scroll bar)
     HIT_FF = 110,
     HIT_SCROLL_BAR = 113,  // a list's bar: dragged, not tapped
     HIT_SHOULDER_L = 114,  // the L / R keys at the tab bar's ends while the buttons are the companion's
@@ -85,6 +86,18 @@ enum {
     HIT_NUZ_LIST = 40990,  // its list (a drag scrolls it)
     HIT_NUZ_PICK = 40991,  // + 0..2: CAUGHT / MISSED / NOT USED
     HIT_NUZ_ON = 40995,    // the TURN ON button
+    HIT_HUNT_ROW = 42000,  // + a HUNT list row (OPTIONS, a pick, EARLIER HUNTS)
+    HIT_HUNT_LIST = 42290, // its list (a drag scrolls it)
+    HIT_HUNT_START = 42291,
+    HIT_HUNT_PLUS = 42292,
+    HIT_HUNT_MINUS = 42293,
+    HIT_HUNT_FOUND = 42294,
+    HIT_HUNT_OPTIONS = 42295,
+    HIT_HUNT_LOAD = 42296,
+    HIT_HUNT_RESTART = 42297,
+    HIT_HUNT_TARGET = 42298,
+    HIT_HUNT_YES = 42299,
+    HIT_HUNT_NO = 42300,
     HIT_ACH_ROW = 41000,   // + a filtered ACHIEVEMENTS row
     HIT_ACH_LIST = 41090,  // its list (a drag scrolls it)
     HIT_ACH_FILTER = 41091, // the ALL / LOCKED / UNLOCKED filter
@@ -227,7 +240,7 @@ int ui_settings_follow(int scroll, int y, int height);
 void ui_settings_group(struct pd_ui* ui, int i);
 
 // The tabs TAB BAR offers, in the bar's order.
-#define UI_BAR_CHOICES 10
+#define UI_BAR_CHOICES 11
 extern const enum pd_tab UI_BAR_CHOICE[UI_BAR_CHOICES];
 const char* ui_tab_label(enum pd_tab t);
 
@@ -303,6 +316,11 @@ void ui_places_overlay(struct pd_ui* ui, struct pd_canvas* c, const struct pd_ga
 void ui_fly_overlay(struct pd_ui* ui, struct pd_canvas* c);
 void ui_guide_notice(struct pd_ui* ui, struct pd_canvas* c);
 void ui_spoil_ask(struct pd_ui* ui, struct pd_canvas* c); // pd_ui_spoilers.c
+// SHINY HUNT (pd_ui_hunt.c): the tab, a tap on it, BACK through its pages.
+void ui_hunt_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
+                 const struct pd_host_info* host);
+bool ui_hunt_act(struct pd_ui* ui, int id);
+bool ui_hunt_back(struct pd_ui* ui);
 bool ui_spoil_act(struct pd_ui* ui, int id);
 void ui_dex_pick_overlay(struct pd_ui* ui, struct pd_canvas* c);
 // NUZLOCKE (pd_ui_nuzlocke.c): the tab, its pick / confirm, a tap on them.
