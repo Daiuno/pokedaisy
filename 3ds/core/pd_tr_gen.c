@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1122] = {
+const struct pd_tr_entry pd_tr_table[1128] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -484,6 +484,7 @@ const struct pd_tr_entry pd_tr_table[1122] = {
     { "LIBRARY", { "LIBRARY", "BIBLIOTHÈQUE", "BIBLIOTHEK", "LIBRERIA", "BIBLIOTECA", "BIBLIOTECA", "BIBLIOTECA" } },
     { "LICENSES", { "LICENSES", "LICENCES", "LIZENZEN", "LICENZE", "LICENCIAS", "LICENÇAS", "LICENÇAS" } },
     { "LIGHT COMPANION", { "LIGHT COMPANION", "COMPAGNON LÉGER", "LEICHTER ASSISTENT", "COMPAGNO LEGGERO", "COMPAÑERO LIGERO", "COMPANHEIRO LEVE", "COMPANHEIRO LEVE" } },
+    { "LIKELY", { "LIKELY", "PROBABLE", "PASST", "PROBABILE", "PROBABLE", "PROVÁVEL", "PROVÁVEL" } },
     { "LINK PLAY", { "LINK PLAY", "JEU EN LIEN", "LINK-SPIEL", "GIOCO IN LINK", "JUEGO EN LINK", "JOGO EM LINK", "JOGO EM LINK" } },
     { "LIST", { "LIST", "LISTE", "LISTE", "ELENCO", "LISTA", "LISTA", "LISTA" } },
     { "LOAD", { "LOAD", "CHARGER", "LADEN", "CARICA", "CARGAR", "CARREGAR", "CARREGAR" } },
@@ -587,6 +588,7 @@ const struct pd_tr_entry pd_tr_table[1122] = {
     { "NO TRAINER CARD", { "NO TRAINER CARD", "PAS DE CARTE DRESSEUR", "KEIN TRAINERPASS", "NESSUNA SCHEDA ALLENATORE", "SIN FICHA DE ENTRENADOR", "SEM CARTÃO DE TREINADOR", "SEM CARTÃO DE TREINADOR" } },
     { "NO USABLE DAMAGING MOVES IN YOUR PARTY", { "NO USABLE DAMAGING MOVES IN YOUR PARTY", "AUCUNE CAPACITÉ OFFENSIVE UTILISABLE DANS TON ÉQUIPE", "KEINE NUTZBARE SCHADENSATTACKE IM TEAM", "NESSUNA MOSSA OFFENSIVA USABILE IN SQUADRA", "NINGÚN MOVIMIENTO OFENSIVO USABLE EN TU EQUIPO", "NENHUM GOLPE DE DANO UTILIZÁVEL NA EQUIPE", "NENHUM GOLPE DE DANO UTILIZÁVEL NA EQUIPE" } },
     { "NONE", { "NONE", "AUCUN", "KEINE", "NESSUNO", "NINGUNO", "NENHUM", "NENHUM" } },
+    { "NONE OF THESE", { "NONE OF THESE", "AUCUN DE CEUX-CI", "KEINES DAVON", "NESSUNO DI QUESTI", "NINGUNO DE ESTOS", "NENHUM DESTES", "NENHUM DESTES" } },
     { "NORMAL", { "NORMAL", NULL, NULL, "NORMALE", NULL, NULL, NULL } },
     { "NOT IN A BATTLE", { "NOT IN A BATTLE", "PAS EN COMBAT", "NICHT IM KAMPF", "NON IN LOTTA", "NO EN COMBATE", "NÃO EM BATALHA", "NÃO EM BATALHA" } },
     { "NOT NOW", { "NOT NOW", "PLUS TARD", "SPÄTER", "NON ORA", "AHORA NO", "AGORA NÃO", "AGORA NÃO" } },
@@ -698,6 +700,7 @@ const struct pd_tr_entry pd_tr_table[1122] = {
     { "PLAY WITHOUT SPOILERS?", { "PLAY WITHOUT SPOILERS?", "JOUER SANS SPOILERS ?", "OHNE SPOILER SPIELEN?", "GIOCARE SENZA SPOILER?", "¿JUGAR SIN SPOILERS?", "JOGAR SEM SPOILERS?", "JOGAR SEM SPOILERS?" } },
     { "PLAY still starts it.", { "PLAY still starts it.", "JOUER le lance quand même.", "SPIELEN startet es trotzdem.", "GIOCA lo avvia comunque.", "JUGAR lo inicia igualmente.", "JOGAR ainda inicia o jogo.", "JOGAR continua a iniciá-lo." } },
     { "PLAYER", { "PLAYER", "JOUEUR", "SPIELER", "GIOCATORE", "JUGADOR", "JOGADOR", "JOGADOR" } },
+    { "PLAYS AS", { "PLAYS AS", "LU COMME", "GELESEN ALS", "LETTO COME", "LEÍDO COMO", "LIDO COMO", "LIDO COMO" } },
     { "POCKET FULL", { "POCKET FULL", "POCHE PLEINE", "TASCHE VOLL", "TASCA PIENA", "BOLSILLO LLENO", "BOLSO CHEIO", "BOLSO CHEIO" } },
     { "POISON", { "POISON", NULL, "GIFT", "VELENO", "VENENO", "VENENO", "VENENO" } },
     { "POKé BALLS", { "POKé BALLS", NULL, "BÄLLE", "POKé BALL", NULL, "POKé BOLAS", "POKé BOLAS" } },
@@ -728,6 +731,7 @@ const struct pd_tr_entry pd_tr_table[1122] = {
     { "Picked alone: Y trades it there and back as %s.", { "Picked alone: Y trades it there and back as %s.", "Seul : Y l'échange aller retour, il revient en %s.", "Allein gewählt: Y tauscht hin und zurück, als %s.", "Da solo: Y lo scambia e torna come %s.", "Solo: Y lo cambia de ida y vuelta como %s.", "Sozinho: Y troca ida e volta, volta como %s.", "Sozinho: Y troca ida e volta, volta como %s." } },
     { "Play it once and its", { "Play it once and its", "Jouez une fois et sa", "Spiel es einmal, dann", "Giocaci una volta e il", "Juega una vez y su", "Jogue uma vez e o save", "Joga uma vez e o jogo" } },
     { "Play it once and save in the game.", { "Play it once and save in the game.", "Jouez une fois et sauvegardez dans le jeu.", "Spiel es einmal und speichere im Spiel.", "Giocaci una volta e salva nel gioco.", "Juega una vez y guarda en el juego.", "Jogue uma vez e salve no jogo.", "Joga uma vez e guarda no jogo." } },
+    { "PokéDaisy doesn't know this build. Pick the game it's a version of: LIKELY marks the ones your party reads as.", { "PokéDaisy doesn't know this build. Pick the game it's a version of: LIKELY marks the ones your party reads as.", "PokéDaisy ne connaît pas cette version. Choisissez le jeu dont elle dérive : PROBABLE marque ceux où votre équipe se lit bien.", "PokéDaisy kennt diese Version nicht. Wähle das Spiel, auf dem sie beruht: PASST zeigt, wo dein Team sich lesen lässt.", "PokéDaisy non conosce questa versione. Scegli il gioco da cui deriva: PROBABILE segna quelli in cui la tua squadra si legge.", "PokéDaisy no conoce esta versión. Elige el juego del que viene: PROBABLE marca aquellos en los que tu equipo se lee bien.", "O PokéDaisy não conhece esta versão. Escolha o jogo de onde ela vem: PROVÁVEL marca os que leem bem a sua equipe.", "O PokéDaisy não conhece esta versão. Escolha o jogo de onde ela vem: PROVÁVEL marca os que leem bem a sua equipa." } },
     { "Pokédex, and what each game takes before its", { "Pokédex, and what each game takes before its", "évolutions, Pokédex, et ce que chaque jeu prend", "Entwicklungen, Pokédex und was jedes Spiel", "il Pokédex e ciò che ogni gioco accetta prima", "la Pokédex y lo que acepta cada juego antes", "a Pokédex e o que cada jogo aceita antes", "a Pokédex e o que cada jogo aceita antes" } },
     { "Press B.", { "Press B.", "Appuyez sur B.", "Drück B.", "Premi B.", "Pulsa B.", "Aperte B.", "Carrega em B." } },
     { "Press a key. Esc: cancel   Backspace: off", { "Press a key. Esc: cancel   Backspace: off", "Appuyez sur une touche. Échap : annuler   Retour arrière : aucune", "Drück eine Taste. Esc: abbrechen   Rücktaste: aus", "Premi un tasto. Esc: annulla   Backspace: nessuno", "Pulsa una tecla. Esc: cancelar   Retroceso: ninguna", "Aperte uma tecla. Esc: cancelar   Backspace: nenhuma", "Carrega numa tecla. Esc: cancelar   Retrocesso: nenhuma" } },
@@ -786,6 +790,7 @@ const struct pd_tr_entry pd_tr_table[1122] = {
     { "RUN INDOORS", { "RUN INDOORS", "COURIR DEDANS", "DRINNEN RENNEN", "CORRERE DENTRO", "CORRER DENTRO", "CORRER DENTRO", "CORRER DENTRO" } },
     { "RUNNING SHOES", { "RUNNING SHOES", "CHAUSSURES DE SPORT", "LAUFSCHUHE", "SCARPE DA CORSA", "DEPORTIVAS", "TÊNIS DE CORRIDA", "TÉNIS DE CORRIDA" } },
     { "Ratings of each move against the foe.", { "Ratings of each move against the foe.", "La note de chaque capacité contre l'adversaire.", "Bewertung jeder Attacke gegen den Gegner.", "Il voto di ogni mossa contro l'avversario.", "La nota de cada movimiento contra el rival.", "A nota de cada golpe contra o oponente.", "A nota de cada golpe contra o adversário." } },
+    { "Read as {0}. If that's not the game you're playing, pick it below.", { "Read as {0}. If that's not the game you're playing, pick it below.", "Lu comme {0}. Si ce n'est pas votre jeu, choisissez-le ci-dessous.", "Gelesen als {0}. Ist es nicht dein Spiel, wähle es unten.", "Letto come {0}. Se non è il tuo gioco, sceglilo qui sotto.", "Leído como {0}. Si no es tu juego, elígelo abajo.", "Lido como {0}. Se não é o jogo que você está jogando, escolha-o abaixo.", "Lido como {0}. Se não é o jogo que está a jogar, escolha-o abaixo." } },
     { "Ready to trade.", { "Ready to trade.", "Prêt à échanger.", "Bereit zum Tausch.", "Pronto per lo scambio.", "Listo para cambiar.", "Pronto para trocar.", "Pronto para trocar." } },
     { "Ready. It evolves into %s on arrival.", { "Ready. It evolves into %s on arrival.", "Prêt. Il évolue en %s à l'arrivée.", "Bereit. Es entwickelt sich bei Ankunft zu %s.", "Pronto. All'arrivo si evolve in %s.", "Listo. Al llegar evoluciona a %s.", "Pronto. Ao chegar evolui para %s.", "Pronto. Ao chegar evolui para %s." } },
     { "Release %s (%s)?", { "Release %s (%s)?", "Relâcher %s (%s) ?", "%s (%s) freilassen?", "Liberare %s (%s)?", "¿Liberar a %s (%s)?", "Soltar %s (%s)?", "Libertar %s (%s)?" } },
@@ -1058,6 +1063,7 @@ const struct pd_tr_entry pd_tr_table[1122] = {
     { "WEAK TO", { "WEAK TO", "FAIBLE CONTRE", "SCHWACH GEGEN", "DEBOLE CONTRO", "DÉBIL CONTRA", "FRACO CONTRA", "FRACO CONTRA" } },
     { "WEAR IT", { "WEAR IT", "LE PORTER", "ANWENDEN", "USALO", "USARLO", "USAR", "USAR" } },
     { "WHERE IS", { "WHERE IS", "OÙ TROUVER", "FUNDORTE", "DOV'È", "DÓNDE ESTÁ", "ONDE ESTÁ", "ONDE ESTÁ" } },
+    { "WHICH GAME IS THIS?", { "WHICH GAME IS THIS?", "QUEL JEU EST-CE ?", "WELCHES SPIEL IST DAS?", "CHE GIOCO È?", "¿QUÉ JUEGO ES?", "QUAL É ESTE JOGO?", "QUAL É ESTE JOGO?" } },
     { "WHICH SAVE?", { "WHICH SAVE?", "QUELLE SAUVEGARDE ?", "WELCHER SPIELSTAND?", "QUALE SALVATAGGIO?", "¿QUÉ PARTIDA?", "QUAL SAVE?", "QUAL GRAVAÇÃO?" } },
     { "WHITE GLASS", { "WHITE GLASS", "VERRE BLANC", "WEISSGLAS", "VETRO BIANCO", "CRISTAL BLANCO", "VIDRO BRANCO", "VIDRO BRANCO" } },
     { "WILD", { "WILD", "SAUVAGES", "WILDE", "SELVATICI", "SALVAJES", "SELVAGENS", "SELVAGENS" } },
@@ -1126,4 +1132,4 @@ const struct pd_tr_entry pd_tr_table[1122] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA" } },
 };
-const int pd_tr_table_count = 1122;
+const int pd_tr_table_count = 1128;

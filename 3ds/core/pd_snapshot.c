@@ -485,6 +485,25 @@ enum pd_battle_state pd_battle_state_read(const struct pd_config* cfg, pd_read_f
     return PD_BATTLE_BUSY;
 }
 
+bool pd_party_fits(const struct pd_config* cfg, pd_read_fn read, void* ctx) {
+    if (!cfg || cfg->gb || !cfg->playerParty || !cfg->playerPartyCount) return false;
+    uint8_t count = 0;
+    if (!read(ctx, cfg->playerPartyCount, &count, 1) || count < 1 || count > PD_PARTY_SIZE) return false;
+    const struct pd_party_layout* lay = cfg->partyLayout ? cfg->partyLayout : &pd_party_layout_vanilla;
+    if (lay->size > MON_SIZE_MAX) return false;
+    uint8_t raw[PD_PARTY_SIZE * MON_SIZE_MAX];
+    if (!read(ctx, cfg->playerParty, raw, (size_t) count * lay->size)) return false;
+    int species = cfg->speciesCount ? cfg->speciesCount : 412;
+    for (int i = 0; i < count; i++) {
+        struct pd_mon m;
+        if (!pd_decode_party_mon_c(raw + i * lay->size, lay, cfg, &m)) return false;
+        if (m.egg || m.species == PD_SPECIES_EGG) continue;
+        if (m.species < 1 || m.species >= species) return false;
+        if (lay->hasStats && (m.level < 1 || m.level > 100 || m.maxHp < 1 || m.maxHp > 999 || m.hp > m.maxHp)) return false;
+    }
+    return true;
+}
+
 void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn read, void* ctx) {
     memset(s, 0, sizeof(*s));
     s->cfg = g->cfg;

@@ -257,6 +257,7 @@ enum pd_action {
     PD_ACTION_FRONT_ROW,       // one of the frontend's own rows (pd_host_info.front*) was pressed: ui.frontRow
     PD_ACTION_BOSS_RETRY,      // BOSS RETRY's RETRY: the lost trainer battle back at its start
     PD_ACTION_LAST_BALL,       // LAST BALL: ui.lastBallItem thrown, without the bag
+    PD_ACTION_GAME_PICK,       // WHICH GAME IS THIS?: ui.gamePick, an index into pd_host_info.gameOptions (-1 = NONE OF THESE)
 };
 
 // A party slot in USE / GIVE's pick: dimmed, or which of its moves it would help.
@@ -278,6 +279,8 @@ struct pd_state_slot {
 
 // What the host tells the companion about itself.
 #define PD_UI_HOST_LINES 2
+#define PD_GAME_OPTIONS_MAX 96 // WHICH GAME IS THIS?'s list, at most
+
 struct pd_host_info {
     const char* labels[PD_UI_HOST_LINES]; // extra SETTINGS info rows (FILE, SPEED ...)
     char values[PD_UI_HOST_LINES][40];
@@ -339,6 +342,12 @@ struct pd_host_info {
     bool shinyAlertSupported;  // this game's shiny check is readable
     int shinyHuntCount;        // SHINY ALERT's wild battles since the last shiny (this game)
     bool noHmsSupported, expShareSupported, levelCapSupported, shinyOddsSupported, alwaysCatchSupported, easyFishingSupported;
+    // WHICH GAME IS THIS? (an unknown build of a Gen 3 game): the games it can be read as, LIKELY where its party reads
+    // through them, and the one in use (-1: none). No options: NOT SUPPORTED, and no PLAYS AS row.
+    const char* const* gameOptions;
+    const bool* gameLikely;
+    int gameOptionCount, gameOptionCurrent;
+    bool gamePickDeclined; // NONE OF THESE: NOT SUPPORTED in the tab area, the picker from PLAYS AS only
     int levelCapLevel; // LEVEL CAP: the cap in force now (0 = none: every boss beaten, or not worked out yet)
     bool gameClockSupported; // GAME CLOCK: the host can move the game's clock (settings.gameClock)
     bool expandMenusSupported; // EXPAND MENUS: the host's EXPAND can carry a menu screen's back layer out (pk_wide.c)
@@ -406,6 +415,7 @@ enum pd_overlay {
     PD_OVERLAY_SPOILER_ASK,      // SPOILERS: play without spoilers? (pd_spoil.asking)
     PD_OVERLAY_CONFIRM_RETRY,    // BOSS RETRY: a trainer battle lost, try it again from its start?
     PD_OVERLAY_PICK_SHINY_ODDS,  // SHINY ODDS: NORMAL, then 1 in 4096 .. 128
+    PD_OVERLAY_PICK_GAME,        // WHICH GAME IS THIS? over the companion (SETTINGS > PLAYS AS)
 };
 
 // Optional presentation data for another emulator; IDs stay native to that backend.
@@ -646,6 +656,10 @@ struct pd_ui {
     int pinAskSpecies, pinAskMethod; // a PIN / UNPIN's ask, with PD_ACTION_WILD_PIN
     int undoTurns;            // UNDO TURN: how many turns the host can take back now (0: no UNDO on the BATTLE page)
     int lastBallItem, lastBallCount; // LAST BALL: the ball its button throws and how many the bag has (0: no button)
+    int gamePick;      // PD_ACTION_GAME_PICK's answer: an index into the host's gameOptions, -1 = NONE OF THESE
+    int pickerScroll;  // WHICH GAME IS THIS?'s list, in canvas pixels
+    bool pickerShown;  // the picker was the tab area's page in the last draw (a drag scrolls it)
+    int pickerCount;   // ... with this many games
     bool viewExpand; // VIEW's pick-list offers EXPAND (this game can)
     // ZOOM's steps for this game (hosts with zoomCount > 1), copied from the host for the pick-list.
     int zoomCount;
