@@ -1296,9 +1296,26 @@ module PokeDaisyCompanion
     nil
   end
 
+  # An automatic save every couple of minutes, on the field only: the guest can still trap in a long battle, and with
+  # this the game resumes from the last save instead of the player's last manual one. The game's own save is used.
+  AUTO_SAVE_EVERY = 4800
+
+  def self.auto_save
+    return unless (@frame - (@auto_saved_at || 0)) >= AUTO_SAVE_EVERY
+    return unless Object.private_method_defined?(:pbSave) || Object.method_defined?(:pbSave)
+    return if battle_running?
+    return unless defined?($scene) && $scene.is_a?(Scene_Map)
+    pbSave
+    @auto_saved_at = @frame
+    System.puts "companion: autosave at #{@frame}"
+  rescue Exception
+    nil
+  end
+
   def self.tick_once
     @frame += 1
     write_memory_log
+    auto_save
     # The game's own fast-forward follows the field: a battle gets it back to the game's pace (see apply_speedup).
     if @speedup_index
       fast = fast_scene?
