@@ -100,6 +100,7 @@ class TelemetrySampler {
     private var gbShin = false
     private var dsRedux = false
     private var dsBlaze = false
+    private var ds251 = false
     private var dsBoundless = false
     /** The DS cart's language letter before its text is read: its header's, but English for Origin HeartGold. */
     private val dsLanguage: Char? get() = if (dsOrigin) 'E' else dsGameCode.getOrNull(3)
@@ -569,6 +570,7 @@ class TelemetrySampler {
             sacredGold = dsSacredGold
             black2Redux = dsRedux
             blazeBlack = dsBlaze
+            black2Edition251 = ds251
             boundlessBlack2 = dsBoundless
             fireRedHack = if (kind == GameKind.MERCURY) {
                 mappedText ?: readMercuryRomText(reader).also { mappedText = it }
@@ -1146,6 +1148,8 @@ class TelemetrySampler {
             Black2Redux.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsBlaze = (code == BlazeBlack.CODE_BLACK || code == BlazeBlack.CODE_WHITE) &&
             BlazeBlack.ownTables { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
+        ds251 = code == Black2Edition251.CODE && rev == Black2Edition251.REV && !dsRedux &&
+            Black2Edition251.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         // A game kit's hack of Black / White ([BlazeBlack.kitCart]): INFO names the kit.
         if (dsBlaze && BlazeBlack.kitCart) kitInUse = com.pokedaisy.app.companion.kits.GameKitRegistry.active
         val boundlessBuild = if (code == BoundlessBlack2.CODE) {

@@ -86,6 +86,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Volt White (DS) | 3.1 Clean / Full | ✅ ¹⁰³ | ✅ ²⁷ | — | — | — | ✅ ¹⁰³ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰³ | ✅ ¹⁰³ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
+| Black 2 251 Edition (DS) | 2.1 ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ²⁷ | — | ✅ ⁷⁵ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ¹⁶ | n/a | ✅ ¹⁰⁶ | — | — | — ³⁶ | — |
 | Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive, Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | X / Y (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
@@ -1912,3 +1913,10 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     ScriptContext_SetupScript, 0x081F2BC4, found by Generation 3 Evolved's code). The party, bag, place and battle information;
     the battle commands are the game's own controls (its cursors and handlers aren't checked yet). Before this it was read with
     no config by `ExpansionAuto` (PARTIALLY SUPPORTED).
+106. Black 2 251 Edition v2.1 (`Black2Edition251`, 2026-12-13): US / Europe Black 2 with 8 data files edited (the wild
+    encounters, trainers, evolutions, held items and a little text); its ARM9, ARM7 and every overlay are retail's byte for
+    byte, so it runs as Black 2 with every Black 2 helper (EXPAND, the bag, FLY, PC, WILD ENCOUNTERS, SHINY ODDS on retail's
+    code). Told apart by its header's moved overlay table offset (0x776A4) and its wild encounter archive's CRC32; WILD
+    ENCOUNTERS puts back its own rates (two zones changed theirs) from the cart (`NdsArt.read251`). No GUIDE: its wild
+    Pokémon and trainers are its own. Checked on the player's retail Black 2 save booted in it headless (`black2_251`,
+    Humilau City) and a wild battle on Route 1 (`black2_251_wild`, whose encounters it left as retail's).

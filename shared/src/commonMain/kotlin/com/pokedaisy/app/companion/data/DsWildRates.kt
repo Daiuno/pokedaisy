@@ -118,6 +118,10 @@ object DsWildRates {
             ) {
                 return { (BlazeBlack.data ?: NdsArt.readBlazeBlack(path))?.wildRateWords() ?: IntArray(0) }
             }
+            // Black 2 251 Edition: retail's code, two zones' rates its own.
+            if (code == Black2Edition251.CODE && runCatching { Black2Edition251.matches(path) }.getOrDefault(false)) {
+                return { (Black2Edition251.data ?: NdsArt.read251(path))?.wildRateWords() ?: IntArray(0) }
+            }
             if (code == HeartfeltGold.CODE && runCatching { HeartfeltGold.matches(path) }.getOrDefault(false)) {
                 return { (HeartfeltGold.data ?: NdsArt.readHeartfelt(path))?.wildRates ?: IntArray(0) }
             }

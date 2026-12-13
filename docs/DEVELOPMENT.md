@@ -4613,6 +4613,15 @@ build; no code word was needed, since the native side runs them as retail. `NdsA
 machines come from the cart's ARM9 (`gen5TmMoves`: retail's). Full retypes 18 species (EMBOAR Fire / Ground, SERPERIOR
 Grass / Dragon...) and changes 46 moves (Cut a Grass move of 60...). The save editor's family is `blaze-black`. No GUIDE.
 
+**Black 2 251 Edition v2.1** (`Black2Edition251`, 2026-12-13): US / Europe Black 2 with 8 data files changed (`/a/1/2/7`
+wild sets, `/a/0/9/1` / `/a/0/9/2` trainers, `/a/0/1/9` evolutions, `/a/0/1/6` held items only, `/a/0/0/3`, `/a/0/5/6`,
+`/a/2/0/2` text); the ARM9, the ARM7 and all 344 overlays are retail's byte for byte, so it runs as `GameKind.BLACK2` on
+`GEN5_BLACK2` with every native helper, and isn't a `DsWildRates.isBattleHack` (nothing to prove). The repack moved the
+files: the header's ARM9 overlay table offset is 0x776A4 (retail 0x77800), which `Black2Edition251.matches` checks before
+the wild archive's CRC32 (read through the FNT; the website checks it at its fixed place). `NdsArt.read251` is `hackTables`
+on Black 2's shapes, kept for WILD ENCOUNTERS' rates (sets 111 and 129 changed theirs). No GUIDE (`black2Edition251`). The
+save editor reads it as retail (its evolutions from the cart's `/a/0/1/9`). The player's retail Black 2 save loads in it.
+
 **Blaze Black 2 Redux / Volt White 2 Redux** (Drayano and AphexCubed's v1.4.1; `Black2Redux`, eight SHA-1s): xdelta patches
 on the US / Europe Black 2 and White 2, each with three more on top (Classic, EVless, Classic EVless). The headers stay
 the retail carts' (`IREO` / `IRDO` rev 0) and so do the RAM, the save and the code the native side calls (the PC's and

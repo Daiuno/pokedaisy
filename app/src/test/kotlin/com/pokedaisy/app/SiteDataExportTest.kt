@@ -8,6 +8,7 @@ import com.pokedaisy.app.companion.data.HeartfeltGold
 import com.pokedaisy.app.companion.data.SacredGold
 import com.pokedaisy.app.companion.data.RenegadePlatinum
 import com.pokedaisy.app.companion.data.Black2Redux
+import com.pokedaisy.app.companion.data.Black2Edition251
 import com.pokedaisy.app.companion.data.BlazeBlack
 import com.pokedaisy.app.companion.data.BoundlessBlack2
 import com.pokedaisy.app.companion.data.HasepSymbols
@@ -193,6 +194,12 @@ class SiteDataExportTest {
                     "    {\"code\": ${q(Black2Redux.CODE_WHITE2)}, \"rev\": ${Black2Redux.REV}, \"offset\": ${Black2Redux.SIG_OFFSET}, " +
                     "\"word\": ${Black2Redux.SIG_WHITE2}, \"title\": ${q(GameTitles.BY_SHA1.getValue(Black2Redux.VOLT_WHITE2_V1_4_1_SHA1))}, " +
                     "\"version\": \"v1.4.1\"},\n" +
+                    // Black 2 251 Edition v2.1 (Black2Edition251): the retail Black 2's header, its overlay table moved, its
+                    // wild encounter archive's CRC.
+                    "    {\"code\": ${q(Black2Edition251.CODE)}, \"rev\": ${Black2Edition251.REV}, \"offset\": ${Black2Edition251.SIG_OFFSET}, " +
+                    "\"word\": ${Black2Edition251.SIG}, \"crc\": {\"offset\": ${Black2Edition251.ENCOUNTERS_AT}, " +
+                    "\"size\": ${Black2Edition251.ENCOUNTERS_SIZE}, \"value\": ${Black2Edition251.ENCOUNTERS_CRC}}, " +
+                    "\"title\": ${q(GameTitles.BY_SHA1.getValue(Black2Edition251.V2_1_SHA1))}, \"version\": \"v2.1\"},\n" +
                     // Blaze Black / Volt White v3.1 (BlazeBlack): the retail Black's / White's header, its maker code word.
                     "    {\"code\": ${q(BlazeBlack.CODE_BLACK)}, \"rev\": ${BlazeBlack.REV}, \"offset\": ${BlazeBlack.SIG_OFFSET}, " +
                     "\"word\": ${BlazeBlack.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(BlazeBlack.BLAZE_BLACK_V3_1_FULL_SHA1))}, " +

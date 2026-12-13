@@ -244,6 +244,11 @@ private inline val b2Hack: Black2Redux.Data? get() = if (boundlessBlack2) Boundl
 var blazeBlack = false
 private inline val blaze get() = blazeBlack && (activeGame == GameKind.BLACK || activeGame == GameKind.WHITE)
 
+/** Black 2 251 Edition is running ([Black2Edition251]: it runs as BLACK2, its wild Pokémon and trainers its own, no GUIDE).
+ * Set with [activeGame] by the Poller. */
+@Volatile
+var black2Edition251 = false
+
 /** SoulGold v1.2 runs on v1.1.4's tables (byte for byte the same) but for one TM: its
  * TM75 teaches Agility, not Swords Dance. Set with [activeGame] by the Poller. */
 var soulGoldV12 = false

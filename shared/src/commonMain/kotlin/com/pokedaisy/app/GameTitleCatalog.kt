@@ -35,6 +35,7 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1,
         FOLLOWING_PLATINUM_V1_1_3_SHA1,
         com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1,
+        com.pokedaisy.app.companion.data.Black2Edition251.V2_1_SHA1,
         com.pokedaisy.app.companion.data.PmdSky.SHA1,
         com.pokedaisy.app.companion.data.PmdTd.TIME_SHA1,
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1,
@@ -85,6 +86,8 @@ object GameTitleCatalog {
         FOLLOWING_PLATINUM_V1_1_3_SHA1 to "Pokémon Following Platinum",
         // Its v1.1.2 Fairy Type build: Gen 6's types, read Renegade Platinum's way (RenegadePlatinum.FAIRY_CHART_OFFSET).
         com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1 to "Pokémon Following Platinum",
+        // Black 2 251 Edition v2.1: Black 2 with the first two generations' species in its wild areas (Black2Edition251).
+        com.pokedaisy.app.companion.data.Black2Edition251.V2_1_SHA1 to "Pokémon Black 2 251 Edition",
     ) + com.pokedaisy.app.companion.data.RETAIL_LOOK_TITLES + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S.associateWith { "Pokémon Renegade Platinum" } +
         // Heartfelt Gold v1.0.15 (and its Zoomed In patch): hg-engine over the US HeartGold (HeartfeltGold).
         com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S.associateWith { "Pokémon Heartfelt Gold" } +
