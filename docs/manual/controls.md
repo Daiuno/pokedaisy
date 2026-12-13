@@ -359,6 +359,8 @@ The luck can come out differently the second time: a miss may hit, a critical hi
 
 It works in single battles of the Game Boy Advance games. It's off during a [Nuzlocke](nuzlocke.md) run, since taking back a turn would break the run's rules, and in a co-op battle.
 
+On the Linux, Steam Deck, Windows and Switch versions it works in the Game Boy Advance games' single battles too, with its row in the companion's `GAMEPLAY` group. The turns are kept in memory while the battle goes on. The purple button sits in the `BATTLE` tab's bottom bar, next to `SUGGESTIONS` (or `INFO`), and shows how many turns you can go back. Loading a state there takes it back with `UNDO LOAD` too, and any other state load, a rewind included, clears the turns kept so far.
+
 ## SHINY ALERT
 
 `SHINY ALERT` is for shiny hunting. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and it counts your wild battles in this game, and the moment a shiny one shows up it says so: fast-forward and turbo stop, the game's level-up tune plays and a line on the game screen names the Pokémon and how many battles it took. The battle waits at its menu, so you can't miss your chance to catch it.

@@ -96,6 +96,7 @@ static const struct label_colors RUN_COLORS = { 0xA2DBFB, 0x28BAF3 };
 static const struct label_colors MON_COLORS = { 0x71FB51, 0x51CB28 };
 static const struct label_colors INFO_COLORS = { 0xE3CBFB, 0xB28AF3 };
 static const struct label_colors SUGGEST_COLORS = { 0xFBEB8A, 0xFBC330 };
+static const struct label_colors UNDO_COLORS = { 0xD8CCF2, 0x8C78C0 }; // UNDO TURN's plate, its button's purple
 
 // ---- Geometry ---------------------------------------------------------------------------------------------------------
 
@@ -674,6 +675,11 @@ static void info_plates(struct pd_ui* ui, struct pd_canvas* c, const struct g5* 
     small_plate(ui, c, g, m, m, gx(g, 70.f), h, pd_tr("INFO"), INFO_COLORS, HIT_BATTLE_INFO);
     int sw = gx(g, 110.f);
     small_plate(ui, c, g, c->w - m - sw, m, sw, h, pd_tr("SUGGESTIONS"), SUGGEST_COLORS, HIT_BATTLE_SUGGEST);
+    // UNDO TURN: a small UNDO plate between them, once a turn can be taken back.
+    if (ui->undoTurns > 0) {
+        int left = m + gx(g, 70.f), right = c->w - m - sw, uw = gx(g, 56.f);
+        if (right - left > uw) small_plate(ui, c, g, left + (right - left - uw) / 2, m, uw, h, pd_tr("UNDO"), UNDO_COLORS, HIT_BATTLE_UNDO);
+    }
 }
 
 // The party's balls in a row of six: a ball per member (greyed once fainted), a dot per empty slot - yours from the left

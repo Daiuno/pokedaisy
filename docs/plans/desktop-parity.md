@@ -143,6 +143,15 @@ asked for:
         their known hash and No-Intro name (German Emerald checked the same way; Legacy, Recharged, Glazed stay off).
         Kaizo too (its own entry's name; checked the same way). The same five hatch on armGBA on Linux. Royal Sapphire and
         Heart and Soul (a u32 counter) still to do.
+  - [x] UNDO TURN (2026-12-13), GBA core: the app's GameBattleUndo in `pd_libretro.c` (a ring of three in-memory states,
+        `undo_tick` / `undo_turn`), the shared row in QUALITY OF LIFE (`SETTING_UNDO_TURN`, `undoturn` in settings.ini; `OFF IN A
+        NUZLOCKE RUN`), its purple square in the INFO / SUGGESTIONS bar (the GBA games have no BATTLE buttons on the desktop),
+        on the GEN 4 controls' corner and the GEN 5 plate for the games that do. Read every frame, a menu's way to the next
+        (FIGHT's move list) passes through BUSY for ~30 frames, so a turn has gone by only after UNDO_SETTLE (90) frames out
+        of the menus. Any other load (the host's slots, a rewind step) empties the ring in `retro_unserialize`. Checked
+        headless on Emerald: three DISABLE turns, UNDO twice, its PP 18 -> 19 -> 20 and the HP back, a tap on the square.
+  - [ ] MAP OPENS ON and MAP ITEMS need the AREA map first (`AreaMap.kt`, `area_maps.toml`): the desktop has only the
+        region map. Not small: a port of its own.
 - [ ] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
       the row. SIDE BARS: BLACK / a picture beside the game.
   - [x] EXPAND MENUS (2026-12-13): the shared SETTINGS row (`SETTING_EXPAND_MENUS`, `host.expandMenusSupported`, `expandmenus`

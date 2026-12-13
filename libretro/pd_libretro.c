@@ -1689,6 +1689,7 @@ static void game_clock_apply(void) {
   core->rtc.value = offset * 1000;
 #endif
 }
+static void undo_free(void); // UNDO TURN's ring (below, beside retro_unserialize)
 static void game_clock_setup(void) {
   settings.gameClock = 0;
   clockPath[0] = 0;
@@ -2863,6 +2864,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   refillKind = refillPrevSteps = 0;
   shiny_hunt_setup();
   game_clock_setup();
+  // UNDO TURN: a GBA game's battles (the app's GameRuntime.battleUndoSupported).
+  undo_free();
+  host.undoTurnSupported = PD_BE_IS_GBA();
   // EXPAND MENUS: a GBA menu screen's back layer carried out (a Game Boy game's menus keep their bars: pk_wide_gb.c).
   host.expandMenusSupported = PD_BE_IS_GBA() && wideSupported;
   pk_wide_menu_bars(!settings.expandMenus);
@@ -2949,6 +2953,125 @@ static void layer_jump(void) {
   gbWildHeld = gbf != NULL; // a state taken while OFF carries the held rates: put back once when ON
 }
 
+/* ---- UNDO TURN (the app's GameBattleUndo): each turn of a single battle starts with a state, kept in memory in a ring of
+ * three, and the BATTLE page's UNDO loads one back: the battle at that turn's menu again. A turn starts when the action
+ * menu opens after the battle ran (BUSY / NONE in between); moving between the battle's menus is the same turn, and so is
+ * a RUN a trainer's battle refuses. The battle has to be out of its menus UNDO_SETTLE frames for a turn to have gone by:
+ * read every frame, a menu's own way to the next (FIGHT's move list) passes through BUSY for a moment, which the app's
+ * slower poll doesn't see. The ring empties when the battle ends, when any other state loads (the host's own
+ * slots, a rewind step: they come through retro_unserialize), or when the game changes. Its own load keeps the ring and
+ * the save (retro_unserialize never writes a state's save back). GBA games only, as in the app. */
+#define UNDO_RING 3
+#define UNDO_SETTLE 90
+static void *undoRing[UNDO_RING];
+static size_t undoRingSize;
+static int undoHead = -1, undoDepth, undoLastState, undoCursor = -1, undoBusy;
+static bool undoAtNewest, undoPending, undoLoading, undoOwnLoad, undoRefusedRun;
+static int undoBeforeHead, undoBeforeDepth;
+static bool undoBeforeNewest;
+static bool undo_menu(int st) {
+  return st == PD_BATTLE_ACTION || st == PD_BATTLE_MOVE || st == PD_BATTLE_TARGET || st == PD_BATTLE_PARTY_OPEN ||
+         st == PD_BATTLE_BAG_OPEN;
+}
+static void undo_update(void) { ui.undoTurns = undoAtNewest ? undoDepth - 1 : undoDepth; }
+static void undo_clear(void) {
+  undoHead = -1;
+  undoDepth = 0;
+  undoAtNewest = undoPending = undoLoading = undoOwnLoad = undoRefusedRun = false;
+  undoCursor = -1;
+  undoBusy = UNDO_SETTLE; // the battle's first menu is a new turn
+  undo_update();
+}
+static void undo_free(void) {
+  for (int i = 0; i < UNDO_RING; i++) {
+    free(undoRing[i]);
+    undoRing[i] = NULL;
+  }
+  undoRingSize = 0;
+  undo_clear();
+  undoLastState = PD_BATTLE_NONE;
+}
+/* Each frame, after the snapshot: follows the battle's menus and writes a new turn's state. */
+static void undo_tick(void) {
+  const int st = snap.valid && snap.inBattle ? (int)snap.battleState : PD_BATTLE_NONE;
+  const bool allowed = settings.undoTurn && host.undoTurnSupported && !nuzOn && !snap.isDouble && !rewinding;
+  if (!allowed || st == PD_BATTLE_NONE) {
+    if (undoDepth || undoPending || ui.undoTurns) undo_clear();
+    undoLastState = st;
+    return;
+  }
+  if (st == PD_BATTLE_ACTION && game.cfg && game.cfg->actionCursor) {
+    uint8_t cell = 0xFF;
+    if (pd_lr_read_memory(core, game.cfg->actionCursor, &cell, 1) && cell < 4) undoCursor = cell;
+  }
+  if (st == PD_BATTLE_ACTION && undoLoading) {
+    undoLoading = false; // the loaded turn's menu: that state is the newest already
+    undoAtNewest = true;
+  } else if (st == PD_BATTLE_ACTION && !undo_menu(undoLastState)) {
+    // A new turn's menu once the battle ran; a moment's BUSY between two menus, or a refused RUN ("No! There's no
+    // running from a trainer battle!"), comes back to the same turn's.
+    if (undoBusy >= UNDO_SETTLE && !undoRefusedRun) undoPending = true;
+    undoRefusedRun = false;
+  } else if (!undo_menu(st)) {
+    if (undo_menu(undoLastState)) {
+      undoBusy = 0;
+      if (undoLastState == PD_BATTLE_ACTION && snap.isTrainer && undoCursor == 3) undoRefusedRun = true;
+    }
+    if (++undoBusy == UNDO_SETTLE && !undoRefusedRun) undoAtNewest = false; // the turn is being played
+  } else {
+    undoRefusedRun = false;
+  }
+  undoLastState = st;
+  if (undoPending) {
+    undoPending = false;
+    const size_t n = retro_serialize_size();
+    if (n && n != undoRingSize) {
+      for (int i = 0; i < UNDO_RING; i++) {
+        free(undoRing[i]);
+        undoRing[i] = NULL;
+      }
+      undoRingSize = n;
+      undoHead = -1;
+      undoDepth = 0;
+    }
+    const int slot = (undoHead + 1) % UNDO_RING;
+    if (n && !undoRing[slot]) undoRing[slot] = malloc(n);
+    if (n && undoRing[slot] && retro_serialize(undoRing[slot], n)) {
+      undoHead = slot;
+      if (undoDepth < UNDO_RING) undoDepth++;
+      undoAtNewest = true;
+    }
+  }
+  undo_update();
+}
+/* UNDO pressed: the newest turn's start, or the one before while the game already sits at the newest's menu. */
+static bool undo_turn(void) {
+  if (ui.undoTurns <= 0 || undoHead < 0 || !undoRingSize) return false;
+  undoBeforeHead = undoHead;
+  undoBeforeDepth = undoDepth;
+  undoBeforeNewest = undoAtNewest;
+  if (undoAtNewest) {
+    undoHead = (undoHead + UNDO_RING - 1) % UNDO_RING;
+    undoDepth--;
+  }
+  undoAtNewest = undoLoading = undoOwnLoad = true;
+  undoPending = false;
+  // A load like any other: UNDO LOAD takes it back (state_load's copy).
+  char undo[2220];
+  if (state_undo_path("undoload", undo, sizeof undo) && state_save_path(undo))
+    stateUndoLoad = true;
+  bool ok = undoRing[undoHead] && retro_unserialize(undoRing[undoHead], undoRingSize);
+  undoOwnLoad = false;
+  if (!ok) { // the ring as it was: the game is still where it was
+    undoHead = undoBeforeHead;
+    undoDepth = undoBeforeDepth;
+    undoAtNewest = undoBeforeNewest;
+    undoLoading = false;
+  }
+  undo_update();
+  return ok;
+}
+
 RETRO_API bool retro_unserialize(const void *d, size_t n) {
 #ifdef PD_ARMGBA
   /* armGBA's state is the whole console, the cartridge's save memory with it, and its unserialize puts that back ("A
@@ -2972,6 +3095,8 @@ RETRO_API bool retro_unserialize(const void *d, size_t n) {
 #endif
   if (r && haveGame)
     layer_jump();
+  if (r && !undoOwnLoad) // UNDO TURN: any other load leaves the ring's turns in a timeline that's gone
+    undo_clear();
   return r;
 }
 
@@ -3050,6 +3175,8 @@ RETRO_API void retro_unload_game(void) {
   hatchCounterOff = 0;
   host.tradeEvoSupported = false;
   host.quickHatchSupported = false;
+  host.undoTurnSupported = false;
+  undo_free();
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
   haveGame = false;
 }
@@ -3959,6 +4086,9 @@ RETRO_API void retro_run(void) {
     case PD_ACTION_QUICK_HATCH:
       quick_hatch();
       break;
+    case PD_ACTION_UNDO_TURN:
+      undo_turn(); // the battle back at that turn's menu, no notice (as the app)
+      break;
     case PD_ACTION_RA_POPUPS:
       if (host.hasRaPopups) {
         struct pd_ra_popups p = {host.raPopups, host.raProgress};
@@ -4110,6 +4240,7 @@ RETRO_API void retro_run(void) {
   // only every half second, as the app's sample does, and only while the field is free.
   shiny_hunt_tick();
   scene_speed_tick();
+  undo_tick();
   if (settings.autoRefill && frames % 30 == 0)
     auto_refill_tick();
   // BOXES reads only while it's open, or a DEPOSIT wants the boxes' names (the 3DS's pd_session frame).

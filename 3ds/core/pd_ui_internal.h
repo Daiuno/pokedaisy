@@ -114,6 +114,7 @@ enum {
     HIT_BATTLE_POKEMON = 3033,
     HIT_BATTLE_CANCEL = 3034,
     HIT_BATTLE_MOVE = 3035, // + move
+    HIT_BATTLE_UNDO = 3040, // UNDO TURN
     HIT_STATE_SLOT = 3050, // + slot
     HIT_STATE_SAVE = 3070,
     HIT_STATE_LOAD = 3071,
@@ -194,6 +195,7 @@ enum setting_row {
     SETTING_TURBO_B,
     SETTING_TRADE_EVOS,
     SETTING_QUICK_HATCH,
+    SETTING_UNDO_TURN,
     SETTING_NUZLOCKE,
     SETTING_LANGUAGE,   // LANGUAGE: a pick-list, AUTO first
     SETTING_RESUME,     // RESUME GAMES: ON / OFF (the host's own resume state)
@@ -339,6 +341,8 @@ void ui_platinum(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int w, int
 // A PlatinumButton's label / back arrow, centred: white on its colour, the window's ink on a Game Boy game's plain box.
 void ui_platinum_label(struct pd_canvas* c, int x, int y, int w, int h, const char* text);
 void ui_platinum_back(struct pd_canvas* c, int x, int y, int w, int h);
+// UNDO TURN's square (ui->undoTurns in its corner), HIT_BATTLE_UNDO.
+void ui_undo_button(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int size, bool enabled);
 // Blends what was just drawn in a rectangle over [before] (w x h pixels saved first): alpha 0-255.
 void ui_fade_rect(struct pd_canvas* c, const uint32_t* before, int x, int y, int w, int h, int alpha);
 // A type's colour (AppColors.typeColors), and its badge: returns the width.

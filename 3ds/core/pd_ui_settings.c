@@ -646,6 +646,10 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 else muted_row(c, ix, &y, iw, "GAME CLOCK", "N/A");
                 if (host->bossRetrySupported) setting(ui, c, ix, &y, iw, SETTING_BOSS_RETRY, "BOSS RETRY", st->bossRetry ? "ON" : "OFF");
                 else muted_row(c, ix, &y, iw, "BOSS RETRY", "N/A");
+                // UNDO TURN: a NUZLOCKE run keeps its turns (taking one back would break the run's rules).
+                if (host->undoTurnSupported && !host->nuzlockeOn)
+                    setting(ui, c, ix, &y, iw, SETTING_UNDO_TURN, "UNDO TURN", st->undoTurn ? "ON" : "OFF");
+                else muted_row(c, ix, &y, iw, "UNDO TURN", host->undoTurnSupported ? "OFF IN A NUZLOCKE RUN" : "N/A");
                 if (host->healPartySupported) setting(ui, c, ix, &y, iw, SETTING_HEAL_PARTY, "HEAL THE PARTY", st->healParty ? "ON" : "OFF");
                 else muted_row(c, ix, &y, iw, "HEAL THE PARTY", "N/A");
                 if (host->runningShoesSupported) setting(ui, c, ix, &y, iw, SETTING_RUNNING_SHOES, "RUNNING SHOES", st->runningShoes ? "ON" : "OFF");
