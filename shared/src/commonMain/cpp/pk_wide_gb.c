@@ -3229,9 +3229,10 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
             gbNObjs = n;
         }
         gbBgPal7 = false;
-        // Back from a battle the game cuts from its white straight to the field: the strips with it, not 16 frames of the
-        // screen's 4:3 between bars still fading out.
-        if (gbFromBattle) { gbMixSnap = true; gbFromBattle = false; }
+        // Back from a battle Gold / Silver / Crystal cut from their white straight to the field: the strips with it, not
+        // 16 frames of the screen's 4:3 between bars still fading out. Gen 1 fades its palettes in over a few frames,
+        // which the strips' own fade follows.
+        if (gbFromBattle) { gbMixSnap = gbGen == 2; gbFromBattle = false; }
         gbMix = gbMixSnap || gbMix + GB_MIX_STEP > 256 ? 256 : gbMix + GB_MIX_STEP;
         gbMixSnap = false;
     } else {
@@ -3271,8 +3272,9 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
                 for (int Y = 0; Y < GBH; Y++) if (gbMoveCol[Y / GB_TILE]) gbBoxRow[Y] &= (uint8_t) ~0x0A;
         }
         gbBattleLayout(frame, out, v);
-        // Not while the way into the battle runs: the forest's / cave's wave moves its lines with the scroll too.
-        if (battle && gbTrKind == GB_TR_NONE) {
+        // Not while the way to black runs: the forest's / cave's wave moves its lines with the scroll too. (Gen 1 reads
+        // FIELD all through a battle: only the way to black itself counts.)
+        if (battle && !gbTrOutro() && gbTrKind != GB_TR_DONE) {
             gbBattleSlide(frame, out, v, frame[0] & 0xFF000000u);
             gbPicOut(frame, out, v, frame[0] & 0xFF000000u);
         } else {

@@ -3188,9 +3188,13 @@ Gen II Graphics patches on Red's / Yellow's.
   Neither runs while the way into the battle does (`gbTrKind` not NONE): the forest's / cave's wave moves its lines by
   the scroll too, and the slide took it for its own, painting the screen's lines in the bars' white (checked headless on
   the German cart's forest at night, the user's own state: the wave's frames equal the build before the slide again).
+  Only the way to black itself counts (`gbTrOutro`): Gen 1 reads FIELD all through a battle, and a check for no transition
+  at all had turned the slide off there. Checked headless against `dev` on Gold and Silver (Route 29's grass), Yellow and
+  the German Red (a wild battle poked in): the slide in, your trainer leaving and the flight back as on Crystal.
   Back from a battle (a flight, a win) the game cuts from its white to the field in one frame; the strips used to fade in
   from the bars over GB_MIX_STEP's 16 frames, showing the screen's 4:3 between them (the user's report). A battle since
-  the field last matched now snaps them in (`gbFromBattle`); a menu's way back still fades. Checked headless on the
+  the field last matched now snaps them in on Gen 2 (`gbFromBattle`); a menu's way back still fades, and so does Gen 1's,
+  which fades its own palettes in over a few frames (snapped, the strips stood out against the still pale screen). Checked headless on the
   German cart: the flight's frames differ only in those 12, the wave, a route's battle start, the ball throw and the
   menus are byte for byte the same.
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
