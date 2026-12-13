@@ -310,8 +310,8 @@ private const val FULL_CARD_GBA = 34
 /** The minimap's frame and its name's two lines (HUD GBA pixels), round its picture. */
 private const val MAP_FRAME_GBA = 34
 
-/** The smallest minimap picture's width (HUD GBA pixels): under it a map tells nothing. */
-private const val MIN_MAP_GBA = 32
+/** The shortest minimap picture (HUD GBA pixels): under it a map tells nothing. */
+private const val MIN_MAP_H_GBA = 24
 
 /** A free place in the party: a ball's outline in the cell's middle. */
 @Composable
@@ -340,11 +340,14 @@ private fun WingField(p: HudParts) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(u * 3)) {
           // The map and the wild kinds take what the foot leaves; the list as long as it fits, cut at its window's edge.
           androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-          // The map as wide as the wing, smaller where the touch controls' rows leave the wing short ([WingsRoom.clears]):
-          // its picture and its name's two lines within the room.
-          val mapW = minOf(inner, (((maxHeight / u).toInt() - MAP_FRAME_GBA) * 4 / 3).coerceAtLeast(MIN_MAP_GBA))
+          // The map as wide as the wing, shorter where the touch controls' rows leave the wing short ([WingsRoom.clears]):
+          // its picture and its name's two lines within the room. It keeps the wing's width and gives up height (a DS
+          // game's X and Y on the right: shrunk in both, Boundless Black 2's Town Map showed a town's icon and little
+          // else, a Discord report on 1.7.1-beta.4).
+          val mapW = inner
+          val mapH = minOf(inner * 3 / 4, ((maxHeight / u).toInt() - MAP_FRAME_GBA).coerceAtLeast(MIN_MAP_H_GBA))
           Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(u * 3)) {
-            if (p.map) HudMiniMap(p.snapshot, mapW = mapW, mapH = mapW * 3 / 4, m = p.m, nameLines = 2) { p.open(FieldHudPanel.MAP, 0) }
+            if (p.map) HudMiniMap(p.snapshot, mapW = mapW, mapH = mapH, m = p.m, nameLines = 2) { p.open(FieldHudPanel.MAP, 0) }
             val wild = p.wild.orEmpty().distinctBy { it.species }
             if (wild.isNotEmpty() && p.style.shows(FieldHudPart.WILD)) {
                 Column(

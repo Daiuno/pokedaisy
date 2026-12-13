@@ -6282,7 +6282,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (!down && !event.isCanceled) modeBackTap()
             return true
         }
-        val key = menuKeyFor(input.buttonFor(code) ?: 0) ?: triggerMenuKey(code) ?: return super.dispatchKeyEvent(event)
+        // The bumpers step the tabs even when no game button has them: the library and Settings read them as they are, and
+        // with L / R cleared from GAME BUTTONS the window over the game didn't (Discord, 1.7.1-beta.4: an MCON's L1 / R1).
+        val bits = input.buttonFor(code) ?: when (code) {
+            KeyEvent.KEYCODE_BUTTON_L1 -> CoreKey.L
+            KeyEvent.KEYCODE_BUTTON_R1 -> CoreKey.R
+            else -> 0
+        }
+        val key = menuKeyFor(bits) ?: triggerMenuKey(code) ?: return super.dispatchKeyEvent(event)
         if (!down) {
             menuHeld.remove(code)
             return true
@@ -6703,6 +6710,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         when (e.action) {
             Hotkeys.Action.ZOOM -> if (e.pressed && !battleZoomStep()) zoomStep()
             Hotkeys.Action.SOFT_RESET -> if (e.pressed && !coopRefuses()) {
+                // SHINY HUNT: not over a shiny, as RESTART GAME and LOAD STATE (the hotkey and the QUICK MENU's tile both come
+                // here; a soft reset went through over a shiny: Discord, 1.7.1-beta.4, HeartGold and Platinum on a Thor).
+                if (engine.playback.loadHeldForShiny()) {
+                    showHud(com.pokedaisy.app.companion.i18n.tr("A shiny is out: SOFT RESET waits a moment"))
+                    return
+                }
                 engine.softReset()
                 showHud(com.pokedaisy.app.companion.i18n.tr("Soft reset"))
             }
