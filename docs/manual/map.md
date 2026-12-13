@@ -51,7 +51,7 @@ With `MAP ITEMS` on and `MAP OPENS ON` at `AUTO`, a small room with an item stil
 
 Tap anywhere on the map to move the cursor there and see what it is. The label shows the place's name and the cursor frames all of it, so tapping one end of a long route highlights the whole route. Tapping the sea or empty land shows no name.
 
-On Android, iPhone and iPad, a small card opens beside a place you tap with its name and up to two buttons: `AREA MAP` opens that place's own map (a town, a route, a cave or a building), and `FLY` takes you there (see [Flying to a town](#flying-to-a-town)). Its `X` closes it; so does tapping somewhere else.
+On Android, iPhone and iPad, a small card opens beside a place you tap with its name and up to two buttons: `AREA MAP` opens that place's own map (a town, a route, a cave or a building), and `FLY` takes you there (see [Flying to a town](#flying-to-a-town)). Its `X` closes it, and so do `BACK` and tapping somewhere else. With a controller, press `A` on the map to reach the card's buttons.
 
 When the cursor isn't on you, a `ME` button appears, including after selecting an empty tile on Linux or 3DS. Tap it, or tap your character's head, to put the cursor back on where you are.
 
@@ -60,7 +60,7 @@ When the cursor isn't on you, a `ME` button appears, including after selecting a
 Tap `PLACES` for a list of every place on the game's maps:
 
 - `YOUR LOCATION` at the top takes you back to yourself.
-- `TOWNS & CITIES`, the towns the game lets you fly to, in the game's own order. In a game the app can't fly in, it's every place named like a town or a city.
+- `TOWNS & CITIES`, the towns the game lets you fly to, in the game's own order. In a game the app can't fly in, and on a map or a part of one the game doesn't fly over, it's every place named like a town or a city.
 - `ROUTES`, by number.
 - `OTHER PLACES` (caves, forests, towers and the like), A to Z.
 
@@ -80,7 +80,7 @@ When someone in your party knows the move that carries you between towns, a blue
 
 The game's own rules still apply: you need the badge that allows it and you have to be outdoors, walking around, with no menu or conversation open. If something's missing, the button (or the card, under the town's name) says what instead of flying.
 
-In Platinum, HeartGold and SoulSilver only the `FLY` button flies, not the cards.
+In the DS games only the `FLY` button flies, not the cards.
 
 It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire in every language and on these hacks: Unbound, Radical Red, Ultra Violet, Let's Go, Gaia, Odyssey, Amethyst, Sword and Shield Ultimate Plus, Orange Islands, Glazed (its first region), Emerald Legacy, Heart and Soul, Hasep, SoulGold, Lazarus, Emerald Imperium, Emerald Seaglass, Too Many Types 2, R.O.W.E., Super Mariomon (1.5.1 and 1.5.2), Quetzal (Alpha 9, Hoenn's towns), Dreamstone Mysteries, Epsilon Emerald (the routes you've been to are on its list too, as in the game), Rocket Edition, Ash Gray and Emerald Kaizo (over the map only, see below). Emerald Rogue doesn't let anyone fly, so it has no button.
 

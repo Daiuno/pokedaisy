@@ -105,9 +105,11 @@ class RegionMapModel(
     /**
      * The places the PLACES list offers: every named section that's on a
      * map, once per name (FireRed names some twice), in three groups.
-     * [flyTowns] (every town FLY lands in, visited or not, in the game's order): those are the towns and cities (a
-     * route among them stays with the routes), the rest by name; without it a name ending in town, city, village, island
-     * or plateau is a town.
+     * [flyTowns] (every town FLY lands in, visited or not, in the game's order) come first among the towns and cities
+     * (a route among them stays with the routes). Elsewhere a name ending in town, city, village, island or plateau is a
+     * town, except on the part of a map FLY's towns cover ([flyCovers]): there a place FLY doesn't land in (Emerald's
+     * Mirage Island) goes with the other places. So a game whose FLY knows one of its regions (Quetzal's Hoenn, Glazed's
+     * Tunod) keeps its other regions' towns.
      */
     fun places(flyTowns: List<Int> = emptyList()): List<Pair<String, List<Int>>> {
         val seen = HashSet<String>()
@@ -119,17 +121,42 @@ class RegionMapModel(
             return s.name.isNotBlank() && tilesOf(id).isNotEmpty() && seen.add(s.name.lowercase())
         }
         for (id in flyTowns) if (!isRoute(sections[id]?.name ?: "") && usable(id)) towns += id
+        val cover = flyCover(flyTowns)
         for ((id, s) in sections.entries.sortedBy { it.key }) {
             if (id in towns || !usable(id)) continue
             when {
                 isRoute(s.name) -> routes += id
-                flyTowns.isEmpty() && isTown(s.name) -> towns += id
+                isTown(s.name) && !flyCovers(cover, id) -> towns += id
                 else -> other += id
             }
         }
         routes.sortWith(compareBy({ routeNumber(sections.getValue(it).name) }, { sections.getValue(it).name }))
         other.sortBy { sections.getValue(it).name.lowercase() }
         return listOf("TOWNS & CITIES" to towns, "ROUTES" to routes, "OTHER PLACES" to other).filter { it.second.isNotEmpty() }
+    }
+
+    /** Per image, the tile box FLY's towns ([flyTowns], routes left out) span on it: the part of the map FLY knows. */
+    private fun flyCover(flyTowns: List<Int>): Map<Int, MapTiles> {
+        val out = HashMap<Int, MapTiles>()
+        for (id in flyTowns) {
+            val s = sections[id] ?: continue
+            if (isRoute(s.name)) continue
+            for (t in tilesOf(id)) {
+                val b = out[s.region]
+                out[s.region] = if (b == null) t else {
+                    val x = minOf(b.x, t.x)
+                    val y = minOf(b.y, t.y)
+                    MapTiles(x, y, maxOf(b.x + b.w, t.x + t.w) - x, maxOf(b.y + b.h, t.y + t.h) - y)
+                }
+            }
+        }
+        return out
+    }
+
+    /** Whether section [id] lies on the part of its map FLY's towns cover ([flyCover]): one of its tiles in that box. */
+    private fun flyCovers(cover: Map<Int, MapTiles>, id: Int): Boolean {
+        val box = cover[sections[id]?.region ?: return false] ?: return false
+        return tilesOf(id).any { t -> t.x < box.x + box.w && box.x < t.x + t.w && t.y < box.y + box.h && box.y < t.y + t.h }
     }
 
     private fun isRoute(name: String) = name.startsWith("route ", ignoreCase = true)

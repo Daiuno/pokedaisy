@@ -2017,8 +2017,14 @@ class PreviewFly(private val towns: List<Int>, private val all: List<Int> = town
 /** The game's towns, FLY's destinations in the map shots: Hoenn's 16, Kanto's 11. */
 fun flyTowns(game: GameKind) = if (game == GameKind.EMERALD) (0x00..0x0F).toList() else (0x58..0x62).toList()
 
-/** A party whose first knows FLY, for the MAP's FLY buttons. */
+/** A party whose first knows FLY, for the MAP's FLY buttons; with -Prom, its map table read too (a card's AREA MAP). */
 fun snapshotWithFlyer(): SnapshotView = snapshot().let { s ->
+    System.getProperty("rom")?.takeIf { it.isNotBlank() }?.let { rom ->
+        PokedexSource.reader = RomFile(File(rom).readBytes())
+        PokedexSource.romChanged()
+        com.pokedaisy.app.companion.data.AreaMaps.romChanged()
+        com.pokedaisy.app.companion.data.activeAreaMapCrc = romCrc
+    }
     s.copy(party = s.party.mapIndexed { i, m -> if (i == 0) m.copy(moves = m.moves.take(3) + MoveView("Fly", "Flying", 15, 90, id = 19)) else m })
 }
 
@@ -2584,9 +2590,10 @@ fun main(args: Array<String>) {
             )
         }),
         // FLY on the map: six of the towns visited (FireRed's first six, Emerald's), the rest greyed. A town picked in
-        // PLACES (FireRed's Cerulean, Emerald's Fortree) gets its card by it.
+        // PLACES (FireRed's Cerulean, Emerald's Lavaridge: each the fourth town, so near the list's top that it's drawn)
+        // gets its card by it.
         *(if (game == GameKind.FIRERED || game == GameKind.EMERALD) {
-            val town = if (game == GameKind.EMERALD) "Fortree City" else "Cerulean City"
+            val town = if (game == GameKind.EMERALD) "Lavaridge Town" else "Cerulean City"
             val flyer = { PreviewFly(flyTowns(game).take(6), flyTowns(game)) }
             // Only the first three visited: the picked town's FLY greyed.
             val early = { PreviewFly(flyTowns(game).take(3), flyTowns(game)) }
@@ -2595,6 +2602,8 @@ fun main(args: Array<String>) {
                 mainClock.advanceTimeBy(300)
                 onNodeWithText(name, ignoreCase = true).performClick()
                 mainClock.advanceTimeBy(400)
+                // The card's AREA MAP comes once the place's map is worked out, off the UI thread.
+                runCatching { waitUntil(3_000) { mainClock.advanceTimeBy(50); onAllNodesWithText("AREA MAP", ignoreCase = true).fetchSemanticsNodes().isNotEmpty() } }
             }
             arrayOf(
                 Shot("$g-map-pick-card", bw, bh, bd, companion("MAP", fly = flyer(), snap = ::snapshotWithFlyer)) { pick(town)() },

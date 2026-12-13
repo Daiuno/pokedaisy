@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import androidx.compose.animation.core.animateFloat
@@ -43,9 +44,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.withFrameNanos
@@ -125,17 +125,13 @@ fun MapScreen(
     val showArea = rememberShowsArea(area, snapshot)
     // Another place's AREA map, opened from its card (its name with it); REGION MAP / BACK come back.
     var placeArea by remember(model) { mutableStateOf<Pair<String, com.pokedaisy.app.companion.data.AreaMap.Area>?>(null) }
-    val scope = rememberCoroutineScope()
-    val openArea: (Int, String) -> Unit = { mapsec, name ->
-        scope.launch {
-            val a = withContext(Dispatchers.IO) { runCatching { com.pokedaisy.app.companion.data.AreaMaps.placeArea(mapsec) }.getOrNull() }
-            if (a != null) placeArea = name to a
-        }
-    }
-    // The places that have an AREA map of their own (a GBA game's map table, read once per ROM): their cards' AREA MAP.
+    // The places that have a map of their own (a GBA game's map table, read once per ROM), and each picked one's AREA map
+    // once worked out (null = none worth showing, AreaMaps.placeArea): a card offers AREA MAP only where it opens one.
     val areaPlaces by produceState(emptySet<Int>(), model) {
         value = withContext(Dispatchers.IO) { runCatching { com.pokedaisy.app.companion.data.AreaMaps.placesWithMaps() }.getOrNull() ?: emptySet() }
     }
+    var placeAreas by remember(model) { mutableStateOf(emptyMap<Int, com.pokedaisy.app.companion.data.AreaMap.Area?>()) }
+    val openArea: (Int, String) -> Unit = { mapsec, name -> placeAreas[mapsec]?.let { placeArea = name to it } }
     val other = placeArea
     CompanionBackHandler(enabled = other != null) { placeArea = null }
     if (other != null) {
@@ -150,8 +146,13 @@ fun MapScreen(
         var cursorTile by remember(model) { mutableStateOf<Pair<Int, Int>?>(null) }
         var shownOverride by remember(model) { mutableStateOf<Int?>(null) }
         var placesOpen by remember { mutableStateOf(false) }
-        // The pick's card, closed by its X until the next pick.
+        // The pick's card, closed by its X (or BACK) until the next pick.
         var cardShut by remember(selection, cursorTile) { mutableStateOf(false) }
+        // The D-pad (the companion's window): the map's own focus, and the card's buttons / X, which A on the map goes to.
+        val mapFocus = remember { FocusRequester() }
+        val cardButtons = remember { FocusRequester() }
+        val cardClose = remember { FocusRequester() }
+        var cardFocused by remember { mutableStateOf(false) }
         // FLY: its destinations once asked for, or what kept it from starting.
         var flyTargets by remember { mutableStateOf(initialFly) }
         var flyNote by remember { mutableStateOf<String?>(null) }
@@ -204,20 +205,49 @@ fun MapScreen(
         // it finds no towns), whoever is in the party: PLACES groups by them too.
         val flyKnown = fly?.canFly() == true
         LaunchedEffect(model, flyKnown && !flySpots) { if (fly != null && flyKnown && !flySpots) fly.towns { flyTowns = it } }
+        // The DS games' cards don't fly: their FLY asks the game through a job of its own each time (Black's FLY check),
+        // too much for every step of the cursor. The map's FLY button still does.
+        val cardFlies = !snapshot.game.isDsGame
         val pickedSec = selection?.mapsec?.takeIf { it >= 0 }
         LaunchedEffect(pickedSec, canFly) {
-            if (pickedSec == null || !canFly) return@LaunchedEffect
+            if (pickedSec == null || !canFly || flySpots || !cardFlies) return@LaunchedEffect
+            // Only a place that could be a FLY town: one of the game's (its table known), else where FLY last said it
+            // could go (the first pick asks once).
+            val now = flyNow
+            val couldFly = if (flyTowns.isNotEmpty()) pickedSec in flyTowns else now == null || pickedSec in now.destinations
+            if (!couldFly) return@LaunchedEffect
             kotlinx.coroutines.delay(FLY_ASK_MS)
             askFly()
         }
+        // The picked place's AREA map, worked out once per place (off the UI thread), for its card's AREA MAP; a moment
+        // after the pick, like FLY's ask, so a cursor walked across the map starts none on the way.
+        LaunchedEffect(pickedSec, areaPlaces) {
+            val sec = pickedSec ?: return@LaunchedEffect
+            if (sec !in areaPlaces || sec in placeAreas) return@LaunchedEffect
+            kotlinx.coroutines.delay(FLY_ASK_MS)
+            val a = withContext(Dispatchers.IO) { runCatching { com.pokedaisy.app.companion.data.AreaMaps.placeArea(sec) }.getOrNull() }
+            placeAreas = placeAreas + (sec to a)
+        }
         // A town's FLY: live where FLY can go now, greyed (with why) where it's one of FLY's towns but can't, none else.
         fun flyChip(sec: Int): FlyChip? {
-            if (fly == null || flySpots || !canFly) return null
+            if (fly == null || flySpots || !canFly || !cardFlies) return null
             val now = flyNow
             if (now != null && sec in now.destinations) return FlyChip(true, null)
             if (sec !in flyTowns) return null
             return FlyChip(false, flyNowNote ?: if (now != null) tr("You haven't been there yet.") else null)
         }
+        // The card shows for a named place with an AREA map or a FLY of its own (not on HeartGold / SoulSilver's Pokégear
+        // map); BACK closes it while it's up, the focus back on the map if it was on the card.
+        val cardPick = selection?.takeIf { !cardShut && it.mapsec >= 0 && it.name.isNotBlank() && !snapshot.game.isHgss }
+        val cardChip = cardPick?.let { flyChip(it.mapsec) }
+        val cardArea = cardPick?.let { placeAreas[it.mapsec] }
+        val cardShown = cardPick != null && (cardChip != null || cardArea != null)
+        val closeCard = {
+            cardShut = true
+            if (cardFocused) runCatching { mapFocus.requestFocus() }
+            Unit
+        }
+        CompanionBackHandler(enabled = cardShown) { closeCard() }
         LaunchedEffect(playerRegion) { selection = null; cursorTile = null; shownOverride = null }
         LaunchedEffect(snapshot.regionMapSectionId) {
             if (flewFrom != null && snapshot.regionMapSectionId != flewFrom) { selection = null; cursorTile = null; shownOverride = null; flewFrom = null }
@@ -260,7 +290,6 @@ fun MapScreen(
             val crop = remember(bitmap) { regionMapContentBounds(bitmap) }
             // The D-pad between the map and its buttons (the companion's window): they sit inside the map's own box,
             // so neither finds the other by itself.
-            val mapFocus = remember { FocusRequester() }
             val buttonsFocus = remember { FocusRequester() }
             val bottomRow = snapshot.game in BOTTOM_ROW_MAPS
             if (snapshot.game.isHgss) PokegearMapView(
@@ -345,18 +374,25 @@ fun MapScreen(
                         dungeon = dungeon?.let(::gameCase),
                         showLabel = !modern,
                         // The pick's card: its AREA map and FLY, by the place on the map.
-                        card = sel?.takeIf { !cardShut && it.mapsec >= 0 && it.name.isNotBlank() }?.let { p ->
-                            val chip = flyChip(p.mapsec)
+                        card = cardPick?.takeIf { cardShown }?.let { p ->
                             val shownName = gameCase(placeText(p.name))
-                            if (chip == null && p.mapsec !in areaPlaces) null else ({
+                            ({
                                 PickCard(
-                                    shownName, chip,
-                                    onArea = if (p.mapsec in areaPlaces) ({ openArea(p.mapsec, shownName) }) else null,
+                                    shownName, cardChip,
+                                    onArea = if (cardArea != null) ({ openArea(p.mapsec, shownName) }) else null,
                                     onFly = { flyNow?.let { t -> flyTo(p.mapsec, t) } },
-                                    onClose = { cardShut = true },
+                                    onClose = closeCard,
+                                    map = mapFocus, buttons = cardButtons, close = cardClose,
+                                    onFocus = { cardFocused = it },
                                 )
                             })
                         },
+                        // A on the map: to the card's first live button, else its X.
+                        focusCard = if (cardShown) ({
+                            val live = cardArea != null || cardChip?.live == true
+                            runCatching { (if (live) cardButtons else cardClose).requestFocus() }
+                            Unit
+                        }) else null,
                         onTap = { tx, ty ->
                             cursorTile = tx to ty
                             selection = if (playerTile != null && tx to ty == playerTile) null else model.select(shown, tx, ty)
@@ -573,6 +609,8 @@ private fun RegionMap(
     cursorAt: IntOffset? = null,
     /** Over the map by [cursor]'s tiles (under them, else over them; kept inside the map): the pick's card. */
     card: (@Composable () -> Unit)? = null,
+    /** A (or Enter) on the map while [card] is up: the focus to it. */
+    focusCard: (() -> Unit)? = null,
 ) {
     // FireRed's region-map cursor (graphics/region_map/cursor.png) swaps
     // between its two frames every 20 game frames. Read only while drawing,
@@ -590,6 +628,7 @@ private fun RegionMap(
     val sound = LocalClickSound.current
     val tap by rememberUpdatedState(onTap)
     val from by rememberUpdatedState(cursorFrom)
+    val toCard by rememberUpdatedState(focusCard)
     val keys = remember { MutableInteractionSource() }
     val focused by keys.collectIsFocusedAsState()
     BoxWithConstraints(
@@ -597,12 +636,18 @@ private fun RegionMap(
             .fillMaxSize()
             .focusStart(true)
             .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // Only the map's own keys: the card inside it moves its focus by itself.
+                if (e.type != KeyEventType.KeyDown || !focused) return@onPreviewKeyEvent false
                 val (dx, dy) = when (e.key) {
                     Key.DirectionLeft -> -1 to 0
                     Key.DirectionRight -> 1 to 0
                     Key.DirectionUp -> 0 to -1
                     Key.DirectionDown -> 0 to 1
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA -> {
+                        val go = toCard ?: return@onPreviewKeyEvent false
+                        go()
+                        return@onPreviewKeyEvent true
+                    }
                     else -> return@onPreviewKeyEvent false
                 }
                 // The map's tiles (its border cropped off); off them, the key moves the focus out instead.
@@ -733,29 +778,40 @@ private class FlyChip(val live: Boolean, val why: String?)
 
 /**
  * The card a place picked on the map gets, by it: the name, its AREA map ([onArea]; null = none) and FLY ([fly]; null =
- * not a FLY town), greyed with why under the name when it can't go now.
+ * not a FLY town), greyed with why under the name when it can't go now. The D-pad: A on the [map] comes to [buttons]
+ * (else [close], its X); UP / DOWN go between them and DOWN from the buttons back to the map.
  */
 @Composable
-private fun PickCard(name: String, fly: FlyChip?, onArea: (() -> Unit)?, onFly: () -> Unit, onClose: () -> Unit) {
+private fun PickCard(
+    name: String, fly: FlyChip?, onArea: (() -> Unit)?, onFly: () -> Unit, onClose: () -> Unit,
+    map: FocusRequester, buttons: FocusRequester, close: FocusRequester, onFocus: (Boolean) -> Unit,
+) {
     val m = rememberGbaTextMetrics(1f)
-    OptionListWindow(m, Modifier.widthIn(max = m.u * 180)) {
+    val hasButtons = onArea != null || fly != null
+    OptionListWindow(m, Modifier.widthIn(max = m.u * 180).onFocusChanged { onFocus(it.hasFocus) }) {
         // As wide as its widest line, the X at the right edge.
         Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(m.u * 3)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GbaText(name, OptionColors.label, OptionColors.labelShadow, m, maxLines = 1, modifier = Modifier.weight(1f))
                 // Its X: the card goes until the next pick (the cursor stays).
+                val keys = remember { MutableInteractionSource() }
+                val focused by keys.collectIsFocusedAsState()
+                val ring = PixelRoundedShape(m.u * 2)
                 Box(
                     Modifier
                         .padding(start = m.u * 6)
-                        .focusProperties { canFocus = false }
-                        .soundClickable(onClick = onClose)
+                        .focusRequester(close)
+                        .focusProperties { up = map; if (hasButtons) down = buttons else down = map }
+                        .gbaFocusRing(focused, ring)
+                        .soundClickable(keys, indication = null, onClick = onClose)
                         .padding(m.u * 2),
                 ) { ShadowedPixelIcon(PixelIcons.close, OptionColors.label, OptionColors.labelShadow, m) }
             }
             if (fly != null && !fly.live && fly.why != null) GbaText(fly.why, OptionColors.muted, OptionColors.mutedShadow, m, maxLines = 2)
-            Row(horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
-                if (onArea != null) OptionButton(tr("AREA MAP"), m, onClick = onArea, verticalPadding = 2)
-                if (fly != null) FieldMoveButton(tr("FLY"), onFly, Modifier, m = m, enabled = fly.live, verticalPadding = 2)
+            val toOthers = Modifier.focusProperties { up = close; down = map }
+            Row(Modifier.focusRequester(buttons), horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
+                if (onArea != null) OptionButton(tr("AREA MAP"), m, onClick = onArea, verticalPadding = 2, modifier = toOthers)
+                if (fly != null) FieldMoveButton(tr("FLY"), onFly, toOthers, m = m, enabled = fly.live, verticalPadding = 2)
             }
         }
     }
