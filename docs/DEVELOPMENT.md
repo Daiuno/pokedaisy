@@ -4754,8 +4754,8 @@ window; the helpers that write higher up aren't offered on Boundless). Against v
 - the ITCM image at 0xBE294, no longer the ARM9's last 0x7E00 bytes: 230 of its 265 words into the ITCM land on a `push` there.
   Its keep window shares 320 of 8,192 bytes with v1.0.10's and equals the running game's ITCM after CONTINUE, PC's job and FLY's.
 The species, moves, items and zones keep their counts; 38 overlays changed. A game kit can describe a build like it from
-1.7.1-beta.4 (`arm9Offset`, `machineCount`, `machineStride`, docs/game-kits/README.md); 1.7.1's earlier betas can't read one at
-another offset, kit or not. Played headless on v1.0's save (`boundless_black2_v110`, `_battle`, `_wild`): CONTINUE to the
+1.7.1-beta.5 (`arm9Offset`, `machineCount`, `machineStride`, docs/game-kits/README.md); 1.7.1's betas before it can't read one
+at another offset, kit or not (beta 4 shipped a day before v1.1.0 came out). Played headless on v1.0's save (`boundless_black2_v110`, `_battle`, `_wild`): CONTINUE to the
 lookout, PC anywhere, FLY to Accumula Town, EXPAND's `widecheck` with v1.0.10's counts on the same walk, the walking OMASTAR's
 battle (a FIGHT tap then a card tap ran the turn), and WILD ENCOUNTERS OFF keeping Route 1's grass empty for 40 steps (on, a
 wild BOLTUND came). Not tried: the rival's battle, an in-game save, Johto's FLY.

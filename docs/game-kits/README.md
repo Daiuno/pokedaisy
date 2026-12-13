@@ -267,7 +267,7 @@ itcmInArm9 = 0xBBBB4                # and any table that moved: chart, newSpecie
                                     # newMachines, itcmInArm9, ramShift (BoundlessBlack2.Build says what each is)
 ```
 
-From 1.7.1-beta.4 a build can also say `arm9Offset` (the header's ARM9 offset: 0x1D0DA000 until v1.1.0, which moved it to
+From 1.7.1-beta.5 a build can also say `arm9Offset` (the header's ARM9 offset: 0x1D0DA000 until v1.1.0, which moved it to
 0x1D176000, the only two the app takes), `machineCount` and `machineStride` (the added machines' records: 25 of 6 bytes
 until v1.1.0's 100 of 8). Over `base = 'v1.1.0'` they're v1.1.0's; an earlier app refuses a kit that names them, or that
 starts from v1.0.10 or v1.1.0, so give such a kit the app version it needs.

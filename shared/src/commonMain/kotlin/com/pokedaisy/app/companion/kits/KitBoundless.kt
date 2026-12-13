@@ -10,7 +10,7 @@ import com.pokedaisy.app.companion.data.BoundlessBlack2
  *
  * `base` (optional) starts from a built-in build ("v1.0.9"); the rest are numbers, each over the one before: the base's,
  * the kit's own `[boundless]`, then a build's `[build.<name>.boundless]`. What comes out must have every field but the
- * [OPTIONAL] ones (from 1.7.1-beta.4, for v1.1.0's kind of build): `arm9Offset`, the header's ARM9 offset (one of [ARM9_OFFSETS],
+ * [OPTIONAL] ones (from 1.7.1-beta.5, for v1.1.0's kind of build): `arm9Offset`, the header's ARM9 offset (one of [ARM9_OFFSETS],
  * the two the native side knows), and `machineCount` / `machineStride`, the added machines' records.
  */
 internal object KitBoundless {
