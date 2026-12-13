@@ -50,14 +50,24 @@
     },
     {
       "id": "official.hyper-emerald",
-      "version": 2,
-      "file": "official.hyper-emerald-2.pdkit",
+      "version": 3,
+      "file": "official.hyper-emerald-3.pdkit",
       "name": "Hyper Emerald",
       "author": "PokeDaisy",
       "title": "Hyper Emerald",
       "platform": "gba",
       "code": "BPEE",
       "builds": [
+        {
+          "name": "original",
+          "version": "5.7 Lost Artifacts",
+          "sha1": [
+            "f82238b71fe9ee27fd40dda727057b59d3b6578e"
+          ],
+          "crc32": [
+            "81121270"
+          ]
+        },
         {
           "name": "bugfix-2",
           "version": "5.7 Lost Artifacts bugfix 2",

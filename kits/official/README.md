@@ -7,7 +7,7 @@ dl.pokedaisy.com/kits/v1/, where the app's OFFICIAL KITS AUTO reads them. Only t
 (`~/.config/pokedaisy/kit-signing/`). An official kit is our own support, so the rules for a game in the app apply: no
 blocked game (the signing refuses one), and no kit pitched to a ROM hack's team.
 
-Published so far: `hyper-emerald/` (Hyper Emerald Lost Artifacts v5.7, two builds). Ready to sign, each until the release
+Published so far: `hyper-emerald/` (Hyper Emerald Lost Artifacts v5.7: its first release, bugfix 2, EN+QoL and EN+QoL 2.0; version 3 with the first release is ready to sign). Ready to sign, each until the release
 after 1.7.1 reads its game by itself (`[retired]`): `journey/` (Journey v1.0.3, 1.7.0 on), `boundless-black2/` (Boundless
 Black 2's Definitive Edition and Overworld Encounters builds and v1.0.10, 1.7.1 on) and `super-mariomon/` (Super Mariomon v1.4.2, 1.7.1 on:
 `[minApp]`).

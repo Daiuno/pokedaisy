@@ -4344,6 +4344,51 @@ val NATIVE_HNS_LEGENDS_M9_17F = NATIVE_HNS_LEGENDS.copy(
     itemDescs = ItemDescTable(0x08945A24L, 0x2C, -8),
 )
 
+// ---- gamedata/gen3/hacks/homestead.toml ----
+
+// Homestead v1.0.1, BPEE, 32 MB (sha1 3d269307…): pokeemerald-expansion 1.16.3 (its RHHEXP block), gcc, no source.
+// Every RAM global from its own code (EngineSites, scripts/gen_engine_sites.py --rom), each read in dumps of a new game
+// played headless: the party it starts with in the field (homestead), its party screen with four more poked in
+// (homestead_party) and a scripted wild battle (homestead_battle). Its tables from its GF ROM header, as ExpansionAuto
+// reads them; the save key, the bag's five pockets and the money settled from the running game the same way.
+val NATIVE_HOMESTEAD = NativeConfig(
+    playerParty = 0x020339D0L,
+    playerPartyCount = 0x020339C8L,
+    battleMons = 0x020004E8L,
+    battleMonLayout = GEN3_EVOLVED_BATTLE_MON,
+    battlerPositions = 0x020001E8L,
+    battlerPartyIndexes = 0x02000164L,
+    enemyParty = 0x02033C28L,
+    battlersCount = 0x020000D0L,
+    battleTypeFlags = 0x020000CCL,
+    gMain = 0x03005464L,
+    saveBlock1Ptr = 0x03003F68L,
+    saveBlock2Ptr = 0x03003F64L,
+    objectEvents = 0x02001834L,
+    mapHeader = 0x02001D48L,
+    bagPockets = 0x02006DC4L,
+    bagPocketCount = 5,
+    bagPocketOrder = EMERALD_BAG_POCKET_ORDER,
+    encryptionKeyOff = 0xACL,
+    moneyOff = 0x490L,
+    playerGenderOff = 0x08L,
+    speciesMask = 0x7FF,
+    moveMask = 0x7FF,
+    ppMask = 0x7F,
+    heldItemMask = 0x3FF,
+    eggSpecies = 1573,
+    monIconTable = 0x0871A7ECL, // gSpeciesInfo[0].iconSprite
+    monIconStride = 0x108,
+    monIconPaletteIndices = 0x0871A80EL,
+    monPalIdxStride = 0x108,
+    monPalIdxMask = 0x07,
+    monIconPaletteTable = 0x08CA7D58L,
+    itemIconTable = 0x086BB428L, // gItemsInfo[0].icon
+    itemIconStride = 0x30,
+    itemPalCompressed = false,
+    itemDescs = ItemDescTable(0x086BB418L, 0x30, -8, count = 876),
+)
+
 // ---- gamedata/gen3/hacks/imperium.toml ----
 
 // Pokémon Emerald Imperium v1.3.1 - BPEE, 32 MB, pokeemerald-expansion 1.10.0 (its
@@ -6983,6 +7028,20 @@ val NATIVE_UNBOUND_ES = NATIVE_UNBOUND_WITH_DEX.copy(
     pokedex = POKEDEX_UNBOUND_ES,
 )
 
+// Pokémon Unbound v2.1.1.1 ES - the Spanish v1.25 build with Legends Z-A's Mega Evolutions (sha1 4f9d1c69…). The No ZA
+// build's RAM (English's save boots in it with the same party: `unbound_es_za`), but 43 forms added (species 254-276, empty
+// slots in the others, and 1294-1313) and 38 Mega Stones (item slots 729-766), so its species names, base stats, pictures,
+// icons, learnsets, species-to-National list and gItems moved; each found where the No ZA build's literal pools held the
+// old table (the same word places now load the new one), checked equal entry by entry but for the added ones. Names in
+// UNBOUND_ES_ZA_TEXT (gen_unbound_fr_tables.py), the forms' types in speciesTypesUnboundEsZa, icons and gItems by
+// `unboundEsZa` (UnboundIconSource, FieldItems).
+val NATIVE_UNBOUND_ES_ZA = NATIVE_UNBOUND_ES.copy(
+    gameCode = UNBOUND_ES_ZA_TEXT,
+    itemDescs = vanillaItems(0x095FBC90L),
+    pokedex = POKEDEX_UNBOUND_ES_ZA,
+    guideTables = GUIDE_TABLES_UNBOUND_ES_ZA,
+)
+
 // ---- gamedata/gen3/hacks/wishes.toml ----
 
 // Pokémon Wishes of Tomorrow v1.2.6 (32 MB, BPEE, sha1 60182b93…; FlatFoot Labs): pokeemerald-expansion 1.15.3 (its RHHEXP
@@ -7187,6 +7246,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "heart_and_soul_de" -> NATIVE_HEART_AND_SOUL_DE
     "hns_legends_m8_1b" -> NATIVE_HNS_LEGENDS_M8_1B
     "hns_legends_m9_17f" -> NATIVE_HNS_LEGENDS_M9_17F
+    "homestead" -> NATIVE_HOMESTEAD
     "imperium" -> NATIVE_IMPERIUM
     "journey" -> NATIVE_JOURNEY
     "lazarus" -> NATIVE_LAZARUS
@@ -7250,6 +7310,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "unbound_fr" -> NATIVE_UNBOUND_FR
     "unbound_it" -> NATIVE_UNBOUND_IT
     "unbound_es" -> NATIVE_UNBOUND_ES
+    "unbound_es_za" -> NATIVE_UNBOUND_ES_ZA
     "wishes" -> NATIVE_WISHES
     else -> null
 }
@@ -7339,6 +7400,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "heart_and_soul_de",
     "hns_legends_m8_1b",
     "hns_legends_m9_17f",
+    "homestead",
     "imperium",
     "journey",
     "lazarus",
@@ -7402,5 +7464,6 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "unbound_fr",
     "unbound_it",
     "unbound_es",
+    "unbound_es_za",
     "wishes",
 )

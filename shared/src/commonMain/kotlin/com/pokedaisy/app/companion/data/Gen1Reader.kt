@@ -291,6 +291,8 @@ val GEN1_PURE_RED = GEN1_RED.copy(
 )
 /** PureBlue: PureRed's addresses (its own dex tables object, so a cache never mixes the two carts' pages). */
 val GEN1_PURE_BLUE = GEN1_PURE_RED.copy(pokedex = POKEDEX_PURE_BLUE)
+/** PureGreen: PureRed's addresses too (pokegreen.sym's RAM and tables are pokered.sym's), its own dex tables object. */
+val GEN1_PURE_GREEN = GEN1_PURE_RED.copy(pokedex = POKEDEX_PURE_GREEN)
 
 /**
  * Yellow Legacy v1.0.10 (cRz-Shadows/Pokemon_Yellow_Legacy, a pret/pokeyellow fork: `make` with rgbds 0.6.1 at tag V1.0.10 is
@@ -329,7 +331,7 @@ val GameKind?.isGen1: Boolean get() = this == GameKind.YELLOW || isRedBlue || is
 val GameKind?.isRedBlue: Boolean get() = this == GameKind.RED || this == GameKind.BLUE
 
 /** PureRed or PureBlue: Gen 1's reader over their own RAM ([GEN1_PURE_RED]), tables, art and dex pages. */
-val GameKind?.isPureRgb: Boolean get() = this == GameKind.PURE_RED || this == GameKind.PURE_BLUE
+val GameKind?.isPureRgb: Boolean get() = this == GameKind.PURE_RED || this == GameKind.PURE_BLUE || this == GameKind.PURE_GREEN
 
 const val GEN1_PARTY_MON_SIZE = 44
 const val GEN1_BATTLE_MON_SIZE = 29

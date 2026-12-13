@@ -31,7 +31,7 @@ import kotlinx.atomicfu.locks.synchronized
 // ROM-extracted tables (*Hns.kt / *Lazarus.kt, scripts/gen_expansion_tables.py).
 enum class GameKind { FIRERED, EMERALD, UNBOUND, GAIA, RADICAL_RED, ODYSSEY, HEART_AND_SOUL, LAZARUS, ROWE, EMERALD_ROGUE, AMETHYST, EMERALD_SEAGLASS, CELIA, TMT2, SOULGOLD, YELLOW, GLAZED, IMPERIUM, QUETZAL, ORANGE_ISLANDS, RECHARGED_YELLOW, MARIOMON, SWORD_SHIELD, GS_CHRONICLES, CRYSTAL, CRYSTAL_CLEAR, PRISM,
     GOLD, SILVER, RED, BLUE, ELITE_REDUX, POLISHED_CRYSTAL, PLATINUM, HEARTGOLD, SOULSILVER, TEAM_ROCKET, BLACK, WHITE, BLACK2, WHITE2,
-    WISHES, PURE_RED, PURE_BLUE, DREAMSTONE, MONOMYTH, YELLOW_LEGACY, CRYSTAL_LEGACY, BROWN, GREEN_JP, RHYTHM, OOPS_ALL_EEVEES, SUPER_DARK_WORSHIP, CERULEUM, RECORDKEEPERS, GEN3_EVOLVED, HNS_LEGENDS, PISCES, AZOTH, PLATINUM_EMERALD,
+    WISHES, PURE_RED, PURE_BLUE, PURE_GREEN, DREAMSTONE, MONOMYTH, YELLOW_LEGACY, CRYSTAL_LEGACY, BROWN, GREEN_JP, RHYTHM, OOPS_ALL_EEVEES, SUPER_DARK_WORSHIP, CERULEUM, RECORDKEEPERS, GEN3_EVOLVED, HNS_LEGENDS, PISCES, AZOTH, PLATINUM_EMERALD,
     /** A 3DS game (docs/3DS_GAMES_PLAN.md): its companion reads Azahar's memory, PARTY and BAG so far. Y is X's code
      * with its own version's Pokemon ([isXy]: everything else the same). Omega Ruby / Alpha Sapphire run X's engine
      * at their own addresses ([isOras]); Sun / Moon are Gen 7's ([isSm]). */
@@ -47,6 +47,8 @@ enum class GameKind { FIRERED, EMERALD, UNBOUND, GAIA, RADICAL_RED, ODYSSEY, HEA
     PMD_TIME, PMD_DARKNESS, CRESTFALL, PETALBURG_DYNASTY, MERCURY,
     /** Pokémon Journey (expansion 1.17.2's FireRed build): its names read from its ROM ([JOURNEY_ROM_TEXT]). */
     JOURNEY,
+    /** Pokémon Homestead (expansion 1.16.3): its names read from its ROM ([HOMESTEAD_ROM_TEXT]). */
+    HOMESTEAD,
     /** A pokeemerald-expansion hack with no config of its own, read by itself ([ExpansionAuto]): its names from its ROM. */
     EXPANSION }
 
@@ -200,6 +202,9 @@ private inline val pcGame get() = activeGame == GameKind.ESSENTIALS
 var sacredGold = false
 private inline val drayanoHgss get() = sacredGold && (activeGame == GameKind.HEARTGOLD || activeGame == GameKind.SOULSILVER)
 
+/** Unbound's Spanish v1.25 build with the Mega Evolutions: Unbound's types and its 43 added forms'. */
+private val speciesTypeDataUnboundEsZa by lazy { speciesTypeDataUnbound + speciesTypesUnboundEsZa }
+
 /** Renegade Platinum is running (it runs as PLATINUM, its tables from its cart: [RenegadePlatinum.data]). Set with
  * [activeGame] by the Poller. */
 @Volatile
@@ -238,6 +243,11 @@ private inline val b2Hack: Black2Redux.Data? get() = if (boundlessBlack2) Boundl
 @Volatile
 var blazeBlack = false
 private inline val blaze get() = blazeBlack && (activeGame == GameKind.BLACK || activeGame == GameKind.WHITE)
+
+/** Black 2 251 Edition is running ([Black2Edition251]: it runs as BLACK2, its wild Pokémon and trainers its own, no GUIDE).
+ * Set with [activeGame] by the Poller. */
+@Volatile
+var black2Edition251 = false
 
 /** SoulGold v1.2 runs on v1.1.4's tables (byte for byte the same) but for one TM: its
  * TM75 teaches Agility, not Swords Dance. Set with [activeGame] by the Poller. */
@@ -349,7 +359,7 @@ val runningEmeraldHack: HackText? get() = emeraldHack?.takeIf { activeGame == Ga
 val runningLightPlatinum: Boolean get() = runningEmeraldHack === hackTextLightPlatinum
 
 internal val GameKind?.usesMappedExpansion: Boolean
-    get() = this == GameKind.CRESTFALL || this == GameKind.PETALBURG_DYNASTY || this == GameKind.EXPANSION || this == GameKind.JOURNEY ||
+    get() = this == GameKind.CRESTFALL || this == GameKind.PETALBURG_DYNASTY || this == GameKind.EXPANSION || this == GameKind.JOURNEY || this == GameKind.HOMESTEAD ||
         (this == GameKind.HEART_AND_SOUL && activeNativeConfig === NATIVE_HEART_AND_SOUL_DE)
 
 internal val mappedExpansionText: HackText? get() = emeraldHack?.takeIf { activeGame.usesMappedExpansion }
@@ -670,7 +680,7 @@ private val activeSpeciesTypeDataBase: Map<Int, SpeciesTypes> get() = when {
     polished -> if (faithful) speciesTypeDataPolishedCrystalFaithful else speciesTypeDataPolishedCrystal
     prism -> speciesTypeDataPrism
     crystal -> speciesTypeDataCrystal
-    unbound -> speciesTypeDataUnbound
+    unbound -> if (unboundEsZa) speciesTypeDataUnboundEsZa else speciesTypeDataUnbound
     tmt2 -> speciesTypeDataTmt2
     activeGame.usesMappedExpansion -> mappedExpansionText?.types.orEmpty()
     hns -> speciesTypeDataHns
@@ -1108,6 +1118,7 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.TEAM_ROCKET -> "Pokémon Team Rocket Edition: Dragonsden Version"
     GameKind.CRESTFALL -> "Pokémon Crestfall"
     GameKind.JOURNEY -> "Pokémon Journey"
+    GameKind.HOMESTEAD -> "Pokémon Homestead"
     GameKind.EXPANSION -> "ROM hack"
     GameKind.PETALBURG_DYNASTY -> "Pokémon Petalburg Dynasty"
     GameKind.WISHES -> "Pokémon Wishes of Tomorrow"
@@ -1137,6 +1148,7 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.GREEN_JP -> "Pokémon Green"
     GameKind.PURE_RED -> "Pokémon PureRed"
     GameKind.PURE_BLUE -> "Pokémon PureBlue"
+    GameKind.PURE_GREEN -> "Pokémon PureGreen"
     GameKind.YELLOW_LEGACY -> "Pokémon Yellow Legacy"
     GameKind.CRYSTAL_LEGACY -> "Pokémon Crystal Legacy"
     GameKind.POKEMON_X -> "Pokémon X"

@@ -250,8 +250,9 @@ class GbFieldTest {
     }
 
     @Test
-    fun `PureRed and PureBlue - the same code, their own banks, WRAM bank 1`() {
+    fun `PureRed, PureBlue and PureGreen - the same code, their own banks, WRAM bank 1`() {
         assertTrue(GB_FIELD_PURE_RGB.matches(romOf("Pokemon PureBlue (v2.7.6).gb")))
+        assertTrue(GB_FIELD_PURE_RGB.matches(romOf("Pokemon PureGreen (v2.7.6).gb")))
         val rom = romOf("Pokemon PureRed (v2.7.6).gb")
         val m = Memory(rom.copyOf(0x200000))
         assertEquals(ItemUseResult.USED, GB_FIELD_PURE_RGB.openPc(m))

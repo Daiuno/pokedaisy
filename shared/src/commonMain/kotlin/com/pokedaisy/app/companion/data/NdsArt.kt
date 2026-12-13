@@ -178,6 +178,7 @@ object NdsArt {
         SacredGold.data = null
         Black2Redux.data = null
         BlazeBlack.data = null
+        Black2Edition251.data = null
         BoundlessBlack2.data = null
         DsMoveStats.hackEffects = null
         DsBoxes.reset()
@@ -196,6 +197,7 @@ object NdsArt {
             runCatching { Black2Redux.data = if (Black2Redux.matches(rom)) readRedux(rom) else null }
                 .onFailure { Logs.w("NdsArt: the Redux hacks' tables failed", it) }
             runCatching { BlazeBlack.data = if (BlazeBlack.ownTables(rom)) readBlazeBlack(rom) else null }
+            runCatching { Black2Edition251.data = if (Black2Edition251.matches(rom)) read251(rom) else null }
                 .onFailure { Logs.w("NdsArt: Blaze Black / Volt White's tables failed", it) }
             runCatching { BoundlessBlack2.data = if (BoundlessBlack2.matches(rom)) readBoundless(rom) else null }
                 .onFailure { Logs.w("NdsArt: Boundless Black 2's tables failed", it) }
@@ -363,7 +365,9 @@ object NdsArt {
         // and stats are theirs, so the marker keeps a CRC of those too.
         // Heartfelt Gold's art built before its DEX and its icons' own palettes is built again (" dex"), Boundless Black
         // 2's before its DEX and Town Map (" dex map"), and once more for a build other than v1.0 (another build's item icons).
+        // The Renegade-read builds too (Classic, Following Renegade, the Fairy Type build): their species' records differ.
         val stamp = "v$VERSION $code $rev" + (if (redux) " " + (file(f, header, "/a/0/1/6")?.let { crc32(it) } ?: 0L) else "") +
+            (if (renegade) " " + (file(f, header, "/poketool/personal/pl_personal.narc")?.let { crc32(it) } ?: 0L) else "") +
             (if (heartfelt) " dex" else "") + (if (boundless) " dex map" else "") +
             (if (boundlessBuild != null && boundlessBuild !== BoundlessBlack2.V1_0) " " + boundlessBuild.version else "") + randomized
         if (marker.isFile && runCatching { marker.readText() }.getOrNull() == stamp) return false
@@ -881,9 +885,11 @@ object NdsArt {
             categories[id] = u8(m, 2)
         }
         val chart = HashMap<Int, Int>()
-        val c = f.read(RenegadePlatinum.typeChartOffset { off, len -> f.read(off, len) } ?: RenegadePlatinum.TYPE_CHART_OFFSET, 0x400)
+        val chartAt = RenegadePlatinum.typeChartOffset { off, len -> f.read(off, len) } ?: RenegadePlatinum.TYPE_CHART_OFFSET
+        val c = f.read(chartAt, 0x400)
+        if (chartAt == RenegadePlatinum.FAIRY_CHART_OFFSET) chart += RenegadePlatinum.packedChart(c) ?: return null
         var i = 0
-        while (i + 3 <= c.size && u8(c, i) != 0xFF) {
+        while (chartAt != RenegadePlatinum.FAIRY_CHART_OFFSET && i + 3 <= c.size && u8(c, i) != 0xFF) {
             val atk = u8(c, i)
             val def = u8(c, i + 1)
             val pct = u8(c, i + 2) * 10
@@ -934,6 +940,14 @@ object NdsArt {
         if (!BlazeBlack.ownTables { off, len -> f.read(off, len) }) return null
         val machines = gen5TmMoves(f, header) ?: tmMovesBlack
         hackTables(rom, f, header, null, BLACK_EGG - 1, machines, ByteArray(0), emptyMap(), encounters = "/a/1/2/6", noSet = 0xFFFF)
+    }
+
+    /** Black 2 251 Edition's tables ([Black2Edition251]): Black 2's shapes, read as [readRedux] reads them; only its zones'
+     * wild rates differ from what the app keeps for Black 2 (its species, moves and chart are retail's). */
+    fun read251(rom: Path): Black2Redux.Data? = withRomFile(rom) { f ->
+        val header = f.read(0, 0x200)
+        if (!Black2Edition251.matches { off, len -> f.read(off, len) }) return null
+        hackTables(rom, f, header, null, BLACK_EGG - 1, gen5TmMoves(f, header) ?: tmMovesBlack, ByteArray(0), emptyMap())
     }
 
     /** A Black 2 / White 2 hack's tables ([readRedux], [readBoundless]), or Black's ([readBlazeBlack]): the species' types
@@ -2133,8 +2147,11 @@ object NdsArt {
     }
 
     /** A file in the cart's file system by its path: the FNT walked a directory at a time, the FAT for its bytes. */
-    internal fun file(f: FileHandle, header: ByteArray, path: String): ByteArray? {
-        val fnt = f.read(u32(header, 0x40), u32(header, 0x44).toInt())
+    internal fun file(f: FileHandle, header: ByteArray, path: String): ByteArray? = file({ off, len -> f.read(off, len) }, header, path)
+
+    /** [file] through [read] (cart offset, length): a cart in the core's memory as well as a file. */
+    internal fun file(read: (Long, Int) -> ByteArray?, header: ByteArray, path: String): ByteArray? {
+        val fnt = read(u32(header, 0x40), u32(header, 0x44).toInt()) ?: return null
         val fatOff = u32(header, 0x48)
         var id = 0xF000
         for (name in path.trim('/').split('/')) {
@@ -2161,12 +2178,12 @@ object NdsArt {
             if (found < 0) return null
             id = found
         }
-        val fat = f.read(fatOff + id * 8L, 8)
+        val fat = read(fatOff + id * 8L, 8)?.takeIf { it.size == 8 } ?: return null
         val start = u32(fat, 0)
         val end = u32(fat, 4)
         // (Origin HeartGold's front pictures are one 37.6 MB archive.)
         if (end <= start || end - start > 48L shl 20) return null
-        return f.read(start, (end - start).toInt())
+        return read(start, (end - start).toInt())
     }
 
     /** A NARC's members: BTAF (start / end offsets), BTNF, then GMIF holding the bytes. */

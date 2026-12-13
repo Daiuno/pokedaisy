@@ -265,9 +265,10 @@ val POKEDEX_YELLOW_LEGACY = POKEDEX_YELLOW.copy(gen1 = GEN1_DEX_YELLOW_LEGACY)
 val POKEDEX_BROWN = POKEDEX_YELLOW.copy(speciesCount = 253, nationalCount = 252, regionalCount = 252, gen1 = GEN1_DEX_BROWN)
 val POKEDEX_BROWN_V601 = POKEDEX_YELLOW.copy(speciesCount = 253, nationalCount = 252, regionalCount = 252,
     gen1 = GEN1_DEX_BROWN.copy())
-/** PureRed's and PureBlue's, likewise. */
+/** PureRed's, PureBlue's and PureGreen's, likewise. */
 val POKEDEX_PURE_RED = POKEDEX_YELLOW.copy(gen1 = GEN1_DEX_PURE_RED)
 val POKEDEX_PURE_BLUE = POKEDEX_YELLOW.copy(gen1 = GEN1_DEX_PURE_RED.copy())
+val POKEDEX_PURE_GREEN = POKEDEX_YELLOW.copy(gen1 = GEN1_DEX_PURE_RED.copy())
 
 fun readGen1PokedexState(r: MemoryReader, t: Gen1DexTables, tables: PokedexTables): PokedexState {
     val owned = r.readCoreMemory(t.owned, t.flagBytes)

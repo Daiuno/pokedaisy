@@ -21,7 +21,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Yellow Gen II Graphics (GB) | 1.1 ⁵⁶ | ✅ ⁵⁶ | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | — ³⁶ | — |
 | Brown (GB) | 6.0.1, 6.1.2 | ✅ ⁹⁵ | ✅ ³⁸ | ✅ ³⁸ | ✅ ³⁸ | — | ✅ ³⁸ | — | n/a | n/a | ✅ ³⁸ | ✅ ³⁸ | ✅ ⁴⁸ | n/a | n/a | — | — | — ³⁶ | — |
 | Green (Translated) (GB) | JP v1.0, LandaR | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | — | ✅ ⁷⁰ | — | n/a | n/a | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ◐ ⁷⁰ | n/a | — | — | ✅ ³⁶ | — |
-| PureRed / PureBlue (GB) | 2.7.6 | n/a | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ¹³ | — | n/a | n/a | ✅ ¹³ | ✅ ¹³ | — | n/a | n/a | — | — | — ³⁶ | — |
+| PureRed / PureBlue / PureGreen (GB) | 2.7.6 | n/a | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ¹³ | — | n/a | n/a | ✅ ¹³ | ✅ ¹³ | — | n/a | n/a | — | — | — ³⁶ | — |
 | Gold / Silver (GBC) | USA/Europe | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | — |
 | Gold / Silver (GBC) | DE (Goldene Edition, Silberne Edition) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | — |
 | Gold / Silver (GBC) | FR / IT / ES (Version Or / Version Argent, Versione Oro / Versione Argento, Edición Oro / Edición Plata) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | — |
@@ -81,11 +81,13 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Sacred Gold (DS), Storm Silver (DS) | 1.05 (Sacred Gold's Classic too) | ✅ ⁴³ | ◐ ⁴³ | — | — | — | ◐ ⁴³ | — | ✅ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | — | n/a | — | — | — | — ³⁶ | — |
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
 | Following Renegade Platinum (DS) | 1.2.0 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
-| Following Platinum (DS) | 1.1.3 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
+| Following Platinum (DS) | 1.1.3, 1.1.2 Fairy Type ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
+| Platinum Redux (DS) | 4.0 (+ HC, TC6) ¹⁰⁷ | ◐ ¹⁰⁷ | — ¹⁰⁷ | — | — | — | ✅ ¹⁰⁷ | — | ✅ ¹⁰⁷ | ◐ ¹⁰⁷ | ◐ ¹⁰⁷ | ✅ ¹⁰⁷ | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black (DS) | 3.1 Clean / Full | ✅ ¹⁰³ | ✅ ²⁷ | — | — | — | ✅ ¹⁰³ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰³ | ✅ ¹⁰³ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White (DS) | 3.1 Clean / Full | ✅ ¹⁰³ | ✅ ²⁷ | — | — | — | ✅ ¹⁰³ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰³ | ✅ ¹⁰³ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
+| Black 2 251 Edition (DS) | 2.1 ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ²⁷ | — | ✅ ⁷⁵ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ¹⁶ | n/a | ✅ ¹⁰⁶ | — | — | — ³⁶ | — |
 | Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive, Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | X / Y (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
@@ -153,11 +155,12 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Team Rocket Dragonsden | 2026 3.0.9, 3.1 (Spanish) | ◐ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ ⁹¹ | — | ◐ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Too Many Types 2 | 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | — | ✅ ¹⁶ | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Ultra Violet | 1.22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
-| Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, No ZA) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
+| Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, both builds) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | Wishes of Tomorrow | 1.2.6 | ✅ ⁹⁰ | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | ◐ ⁶ | — | ✅ ²¹ | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
 | Crestfall | 2.0.0, 2.1.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Homestead | 1.0.1 ¹⁰⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Unknown FireRed / Emerald hacks edited in place | any (proven by code) | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | — | — | — | ◐ ³⁰ | ◐ ³⁰ | — | — | — | — | — | — | — | — ³⁶ | — |
 
 1. Yellow's and Crystal's battle controls steer from the cursor they read off the screen (`readGen1BattleInput`,
@@ -189,7 +192,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
    Yellow's columns (KMPF / ITEM 7, PkMn / FLUCHT 12): reads checked on `red_de_battle*` / `blue_de_battle`. French / Italian /
    Spanish Red / Blue have their own (7 / 13, 7 / 14, 9 / 15, read off each cart's menu headless): reads checked on
    `<cart>_battle` / `<cart>_battle_menu` for all six.
-   PureRed / PureBlue keep Red's battle menus at Red's places (FIGHT / ITEM column 9, PkMn / RUN 15, the move list at
+   PureRed / PureBlue / PureGreen keep Red's battle menus at Red's places (FIGHT / ITEM column 9, PkMn / RUN 15, the move list at
    (5, 12)): reads checked on the `purered_battle*` / `pureblue_battle` fixtures, the controls' timing not run on them.
 2. (No longer used: Spanish FireRed's cursors were checked headless with the other ports, 2026-11-18.)
 3. Mapped and checked, but `pending` in `gen_wide_tables.py` (the middle isn't exact yet), so the app doesn't offer
@@ -227,7 +230,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
    the target or over the one out (40 / 47), after a faint (16, one A, no submenu), the one out and a fainted one refused
    before any press; the SWITCH menu's first A is dropped and pressed again every time. Red / Blue have Yellow's party menu code: their reads (the list, SWITCH / STATS / CANCEL, the pick after a
    faint) are checked on the `red_battle_*` fixtures and by pressing headless (an A on SWITCH takes from 2 frames after
-   the menu shows, as Yellow's Delay3 lets it), not through the controller. PureRed / PureBlue have Red's party menus,
+   the menu shows, as Yellow's Delay3 lets it), not through the controller. PureRed / PureBlue / PureGreen have Red's party menus,
    but number BATTLE_PARTY_MENU (the pick after a faint) 1, not 2 (`Gen1Config.battlePartyMenu`): reads checked on the
    `purered_battle_*` fixtures and by pressing headless (A, then A on SWITCH 4 frames later, sent the slot in; A after a
    faint sent the slot out), not through the controller.
@@ -310,7 +313,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
     opened in its language ("GOLD allume le PC.", "CHRIS accende il PC.", "GOLD encendió el PC.") and FLY landed at Cherrygrove's
     Pokémon Center, all nine. The Crystal
     hacks: not yet (their ROM / RAM moved).
-    PureRed / PureBlue (`GB_FIELD_PURE_RGB`, pureRGB's own source; both carts the same code): Red's ways in at its places -
+    PureRed / PureBlue / PureGreen (`GB_FIELD_PURE_RGB`, pureRGB's own source; both carts the same code): Red's ways in at its places -
     the PC routine in bank 0x33, called from 0x03D7 (its loop waits at OverworldLoop's `rst DelayFrame`), the wild data in
     bank 0x2C, the game state in WRAM bank 1 (read and written by bank). Checked headless on the converted Red save: the PC
     opened from Vermilion's Pokémon Center and backed out of, FLY's flags taken from the field (landed in Saffron, then
@@ -924,14 +927,14 @@ change to any of the places listed under "Where it's decided" updates its rows h
     `rompatch`): Yellow (the nurse's line whole at once, TM01 taught and still in the bag, the alarm byte 0 at 5 HP) and Crystal (TM10
     taught and kept, the alarm byte 0). Found in every retail Red / Blue / Yellow / Gold / Silver / Crystal here (the German carts too: the same code, each
     patch put in with `rompatch` on Rote / Blaue / Gelbe / Goldene / Silberne / Kristall-Edition, 2026-11-20) and Brown, Yellow Legacy,
-    Crystal Clear, Crystal Legacy; PureRed / PureBlue get the beep only. FIELD POISON off: Gen 1's ApplyOutOfBattlePoisonDamage `jp nz`
+    Crystal Clear, Crystal Legacy; PureRed / PureBlue / PureGreen get the beep only. FIELD POISON off: Gen 1's ApplyOutOfBattlePoisonDamage `jp nz`
     (every fourth step) made a `jp`, Gen 2's DoPoisonStep `jr z, .no_faint` made a `jr`; walked headless with a poisoned lead: Yellow
     182 HP -> 178 without, 182 with; Crystal (a repel on) 19 -> 14 without, 19 with.
     EXP SHARE: Gen 1's DivideExpDataByNumMonsGainingExp / Gen 2's .EvenlyDivideExpAmongParticipants load the participants byte
     (wPartyGainExpFlags / wBattleParticipantsNotFainted, read from that load) and skip the division on `cp 2; ret c`: SPLIT sets the
     party's bits each frame (fainted ones left out: Gen 1 counts every bit), FULL makes the `cp` a `ret`. Yellow headless (a Lv 2
     Rattata, 16 EXP): the others got 0 / 2 / 16 with OFF / SPLIT / FULL; Crystal and Gold / Silver's places match pret's symbols.
-    Every retail cart here, Brown, Yellow Legacy, Crystal Clear, PureRed / PureBlue (not Crystal Legacy, Polished, Prism).
+    Every retail cart here, Brown, Yellow Legacy, Crystal Clear, PureRed / PureBlue / PureGreen (not Crystal Legacy, Polished, Prism).
     MODERN (Gen 2, 2026-11-23: `GbGamePatches.expModern`): FULL's `ret` plus three hooks into bank 0F's padding, two passes
     as Gen 6 pays. The loop's NotFainted check pays only the fighters (wBattleParticipantsIncludingFainted) on the first pass, with
     their boxes, level ups and moves; at .done one line ("The others gained EXP. Points!", German "Die anderen erhalten auch EP!",
@@ -1306,7 +1309,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     other state (surfing) is "not the bike". Found in English Red, Blue, Yellow, Gold, Silver, Crystal (rev 0, rev 1, AU),
     Italian Yellow and Crystal Legacy (not played), and in German Red / Blue, Gold / Silver and Crystal (Kristall; tried on a
     Thor in Goldene, Blaue and Kristall, 2026-11-20); N/A in the Spanish / German / French Yellows (12 to 14 bytes of bank 0
-    padding for a 16-byte trampoline), Brown, PureRed / PureBlue, Yellow Legacy, Crystal Clear (1 byte), Prism (27 bytes,
+    padding for a 16-byte trampoline), Brown, PureRed / PureBlue / PureGreen, Yellow Legacy, Crystal Clear (1 byte), Prism (27 bytes,
     under the 64 kept) and Polished Crystal (no .GetDPad). `GbRunningShoesTest`.
 58. Crystal's TRAINER CARD (2026-11-21, `Gen2TrainerCard`, `CardStyle.CRYSTAL`): the game's two pages (STATUS, then BADGES with
     the leaders and the spinning badges; Kanto's third page is never reached in the game) rebuilt from the cart's tiles,
@@ -1332,7 +1335,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     none and four (`Gen1TrainerCardTest`); English Red's art is Blue's, German Blue's German Red's. French, Italian and Spanish
     Red / Blue (2026-11-25, `CardStyle.RED_BLUE_FR` / `_IT` / `_ES`, their tables by `find_gen1_card.py`): all six carts matched
     the same way; French and Spanish print the money without MONEY_SIGN and put the ¥ after the number (`SIGN_AFTER`). Not yet:
-    French, Italian and Spanish Yellow (no carts to check), the hacks (Yellow Legacy, Brown, PureRed / PureBlue, the Gen II Graphics builds).
+    French, Italian and Spanish Yellow (no carts to check), the hacks (Yellow Legacy, Brown, PureRed / PureBlue / PureGreen, the Gen II Graphics builds).
 59. FOLLOWER on Crystal, Gold, Silver, Red and Blue (2026-11-20, `pk_gb_follow.c`, rev 0 / rev 1 / AU, the German, French, Italian and Spanish Red / Blue by CRC32): the lead's party icon
     (`Gen2Art`'s, from the cart) drawn into the finished frame 16 pixels of the screen's scroll path behind the player, nothing of
     the game written. Hidden in battles (wBattleMode, hVBlank 1), on water (wPlayerState 4 / 8), with the sprites off or the
@@ -1627,8 +1630,12 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     (`FollowingPlatinumDecodeTest`), FLY's job flew to Twinleaf Town, PC anywhere opened the storage system, EXPAND drew the
     town widened with the following Pokémon beside the player, `widecheck`'s overlap differences the same as retail
     Platinum's on the same save and flight. Battle buttons weren't tried (their battle overlay changed); bike / surf and
-    WILD ENCOUNTERS are retail's code, untried. The Fairy Type build of Following Platinum (v1.1.2) changes species' types
-    and isn't read apart from Platinum yet.
+    WILD ENCOUNTERS are retail's code, untried. The Fairy Type build of Following Platinum (v1.1.2, 2026-12-13) gives 20
+    species and 4 moves Gen 6's Fairy type (9, "???"'s slot) and keeps Gen 6's chart packed in battle overlay 16, where
+    retail's sits (cart 0x210194: type pairs, then a nibble each, `RenegadePlatinum.packedChart`; Following Renegade's
+    overlay holds the same chart, equal to its file's). It's read Renegade's way (types, moves, chart from the cart) but
+    keeps Platinum's GUIDE (its world is retail's: `RenegadePlatinum.platinumWorld`). Checked headless on Platinum's save
+    with the same two gifts and a wild SNUBBULL, Fairy in the battle (`following_platinum_fairy(_battle)`).
 77. Super Dark Worship (2.0.3, GRILOX's hack in Raizen's English translation, a CFRU hack with DPE; 2026-12-02): FireRed rev 0's RAM
     (every RAM pool word of its code is rev 0's) on a new game played headless (it deletes retail FireRed's save; Normal
     difficulty, no randomizer or level cap; the party and items through rev 0's ScriptContext_SetupScript, saved in game). Its
@@ -1899,3 +1906,30 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     CRCs, which all match (`LightPlatinumDecodeTest`); FLY and FLASH weren't tried in the game. The save editor turns its
     saves away (`Gen3SaveReader.NOT_RETAIL_SAVES`): its species aren't Ruby's, so they mustn't trade as Ruby's. Left off:
     PLAYER LOOK, FREE FLIGHT, QUICK HATCH, the WILD PIN, an AREA map row and NEXT BOSS (its gyms aren't traced).
+105. Homestead v1.0.1 (`NATIVE_HOMESTEAD`, `GameKind.HOMESTEAD`, 2026-12-13): pokeemerald-expansion 1.16.3 (32 MB BPEE), on
+    Crestfall's path: its names read from the ROM (`HOMESTEAD_ROM_TEXT`: its GF ROM header's species, moves and items,
+    gRegionMapEntries' 210 places), every RAM global from its own code (`EngineSites`), the save key, bag and money as
+    `ExpansionAuto` settles them. Checked on a new game played headless and saved in game in the player's bedroom (the party
+    it starts with: Pichu, Azurill, Tyrogue, Buneary), the `homestead_party` dump and a scripted wild battle (its
+    ScriptContext_SetupScript, 0x081F2BC4, found by Generation 3 Evolved's code). The party, bag, place and battle information;
+    the battle commands are the game's own controls (its cursors and handlers aren't checked yet). Before this it was read with
+    no config by `ExpansionAuto` (PARTIALLY SUPPORTED).
+106. Black 2 251 Edition v2.1 (`Black2Edition251`, 2026-12-13): US / Europe Black 2 with 8 data files edited (the wild
+    encounters, trainers, evolutions, held items and a little text); its ARM9, ARM7 and every overlay are retail's byte for
+    byte, so it runs as Black 2 with every Black 2 helper (EXPAND, the bag, FLY, PC, WILD ENCOUNTERS, SHINY ODDS on retail's
+    code). Told apart by its header's moved overlay table offset (0x776A4) and its wild encounter archive's CRC32; WILD
+    ENCOUNTERS puts back its own rates (two zones changed theirs) from the cart (`NdsArt.read251`). No GUIDE: its wild
+    Pokémon and trainers are its own. Checked on the player's retail Black 2 save booted in it headless (`black2_251`,
+    Humilau City) and a wild battle on Route 1 (`black2_251_wild`, whose encounters it left as retail's).
+107. Platinum Redux v4.0 (`RenegadePlatinum`'s `REDUX_*`, 2026-12-13): its standard, HC and TC6 builds, xdelta patches over US
+    Platinum rev 0 made on a dump with bytes 0x200-0x3FFF zeroed (a No-Intro dump fails the first window's checksum, so the
+    app's PATCH A ROM refuses it; built here from a zeroed copy). Its data files rewrite 219 species' types, 358 moves, its
+    machines, trainers and wild Pokémon; its type chart stays in retail's format and place in battle overlay 16 (13 matchups
+    of its own; TC6 Gen 6's without Fairy; HC every immunity a resistance). No Fairy type. Its ARM9 keeps retail's layout,
+    so it's read on Renegade Platinum's path (types, moves, chart, machines, icon palettes and wild rates from the cart, no
+    GUIDE), told apart by its machine table's first word (TM01 and TM02 its own). Checked headless on Platinum's save, which
+    loads in it, with two Pokémon given by the game's own GivePokemon (`platinum_redux`) and a wild FEAROW, Electric / Flying
+    in the battle (`platinum_redux_battle`); PC anywhere opened the storage system and FLY's job flew to Twinleaf Town.
+    EXPAND, bike / surf and WILD ENCOUNTERS run retail's code, untried. EXP SHARE, NO HMS NEEDED, TRADE EVOS and the bag's
+    USE stay off: they need the hack's code proven against retail's (`DsRetailCode`), which has no rev 0 Platinum cart yet,
+    as for the Following builds. Battle buttons weren't tried. The save editor reads only rev 1 Platinum, so not this.

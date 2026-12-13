@@ -980,7 +980,8 @@ growth rates, one-byte text words `Gen1Charset.PURE`), its own icon sheet and de
 `Gen1DexTables.dexEntryData`), BATTLE_PARTY_MENU 1, a 30-item bag, GbField with its own banks. Its look is its default COLORS = OG:
 the Color's two-tone palettes (sampled headless), the DEX in its SGB palettes. No save of its own: the retail Red save converts
 through the game's updater on CONTINUE (`native-capture/boot/purergb.txt`: "Original Game", START, wCurMapTileset bit 7 cleared,
-NO to its Pallet warp, which froze headless). No EXPAND. PureGreen (a .bps the user has) isn't added. docs/DEVELOPMENT.md.
+NO to its Pallet warp, which froze headless). No EXPAND. PureGreen (`.PURE_GREEN`, 2026-12-13): `make green`, PureRed's RAM and
+tables, its own colours. docs/DEVELOPMENT.md.
 **Yellow Legacy v1.0.10 / Crystal Legacy v1.3.1 (2026-11-04)**: `GameKind.YELLOW_LEGACY` / `.CRYSTAL_LEGACY` (`isGen1` / `isCrystalFamily`), cRz-Shadows' pret forks; their
 builds (`$DECOMPS/pokeyellowlegacy` rgbds 0.6.1, `pokecrystallegacy` rgbds 0.5.2) are the patched carts byte for byte, so their .sym gives every address. Only what changed
 is generated (`shares`; moves, chart, TMs, items). Retail saves don't read right in either: `scripts/convert_save_legacy.py`, and a converted Yellow save must be walked in,
@@ -1111,7 +1112,8 @@ but the shiny odds' word), so it runs as `GameKind.PLATINUM` everywhere the head
 the Poller): its types (Fairy = 9), moves, chart, TMs, icon palettes and wild rates are read from the cart (`NdsArt.readRenegade`,
 never bundled), names from its text as every DS cart's, its art under `nds/renegade/`; no GUIDE (`Guide.kt`). Its Classic patch
 differs only in `pl_personal.narc` and matches the same check. Fixtures `renegade_platinum(_battle)`; docs/DEVELOPMENT.md's
-"Renegade Platinum".
+"Renegade Platinum". Following Platinum's Fairy Type build rides the same path (its chart packed in overlay 16,
+`RenegadePlatinum.packedChart`) but keeps Platinum's GUIDE: `renegadePlatinum` alone doesn't mean Renegade's world (`platinumWorld`).
 **Blaze Black 2 / Volt White 2 Redux v1.4.1 (2026-11-12)**: the same path on Black 2 / White 2 (`Black2Redux`, `black2Redux`,
 `GEN5_*2_REDUX`, `NdsArt.readRedux`, art under `nds/redux/`, eight builds: + Classic / EVless / Classic EVless). Told apart by
 battle overlay 167's load address in the overlay table (cart 0xA02E4); its chart opens that overlay (Fairy = Gen 5's 17, which
@@ -2319,7 +2321,9 @@ comes from `RomRegionMap`; FireRed's party art over its cream stripes; no CARD (
 FR** is English Unbound's code and RAM with French text: `NATIVE_UNBOUND_FR` (the Poller sets `nativeCfg` for it; English
 Unbound still leaves it null), names via a `GameText` keyed `UNBOUND_FR_TEXT` over Unbound's own moves / map sections
 (`GameText(englishMoves = ...)`), `gen_unbound_fr_tables.py`; its header's revision byte is 0x9E, so `RomRegionMap` turns
-away only rev 1 now. **Quetzal Spanish** (`NATIVE_QUETZAL_ES`) is English's RAM with every ROM address moved (mapped
+away only rev 1 now. Its Spanish v1.25 build with the Mega Evolutions (`NATIVE_UNBOUND_ES_ZA`) moved its species / item
+tables but still carries the old ones, so a table probe passes there for either build: it goes by hash, and `unboundEsZa`
+(its `romGameCode`) moves UnboundIconSource's and the bag's tables. **Quetzal Spanish** (`NATIVE_QUETZAL_ES`) is English's RAM with every ROM address moved (mapped
 through English's literal pools). Both Quetzal releases carry English / Spanish / Latin American / Portuguese names and
 pick them per kind from the save's IDIOMA options: `readQuetzalNames` -> `quetzalNames` (set by the Poller every sample),
 overlays in `QuetzalNamesGen.kt` (`gen_quetzal_tables.py --languages`; Portuguese not generated). Quetzal's money passes
@@ -2943,7 +2947,7 @@ same game (`MOVED_IN_ROM_MIN` / `MOVED_COVERS_MIN`), and a config that reads the
 kept match is read with no config at all (`ExpansionAuto.kt`, `GameKind.EXPANSION`: tables from the RHHEXP block and the Game Freak
 header, names through `MappedExpansionText`, the save key / bag pockets / battle record settled from the running game; the bag and
 money stay hidden until the key is known), tagged PARTIALLY SUPPORTED in the library. A kit, a blocked game and the player's pick
-come first. `EngineSitesTest`, `MovedBuildTest`, `ExpansionAutoTest`, `ExpansionAutoSamplerTest` (Homestead: nothing mapped, checked
+come first. `EngineSitesTest`, `MovedBuildTest`, `ExpansionAutoTest`, `ExpansionAutoSamplerTest` (Homestead with a byte changed so no hash knows it, checked
 against its own screens), and `BestEffortTest` after any change there. The website's ROM check doesn't know them yet.
 **Unsupported ROMs**: `CompanionSupport.isSupported(file)` (FireRed/Emerald game code, ≤16 MB,
 retail LeafGreen rev 0/1 / Ruby / Sapphire rev 1/2 — `TelemetrySampler.OTHER_RETAIL_CODES`,

@@ -34,6 +34,9 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_2_0_SHA1,
         com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1,
         FOLLOWING_PLATINUM_V1_1_3_SHA1,
+        com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1,
+        *com.pokedaisy.app.companion.data.RenegadePlatinum.PLATINUM_REDUX_SHA1S.toTypedArray(),
+        com.pokedaisy.app.companion.data.Black2Edition251.V2_1_SHA1,
         com.pokedaisy.app.companion.data.PmdSky.SHA1,
         com.pokedaisy.app.companion.data.PmdTd.TIME_SHA1,
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1,
@@ -82,6 +85,14 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1 to "Pokémon Following Renegade Platinum",
         // Following Platinum v1.1.3 (Mikelan98 and AdAstra's), US Platinum rev 1 edited in place: it reads as Platinum.
         FOLLOWING_PLATINUM_V1_1_3_SHA1 to "Pokémon Following Platinum",
+        // Its v1.1.2 Fairy Type build: Gen 6's types, read Renegade Platinum's way (RenegadePlatinum.FAIRY_CHART_OFFSET).
+        com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1 to "Pokémon Following Platinum",
+        // Platinum Redux v4.0 and its HC / TC6 builds (RenegadePlatinum's REDUX_*).
+        com.pokedaisy.app.companion.data.RenegadePlatinum.PLATINUM_REDUX_V4_0_SHA1 to "Pokémon Platinum Redux",
+        com.pokedaisy.app.companion.data.RenegadePlatinum.PLATINUM_REDUX_V4_0_HC_SHA1 to "Pokémon Platinum Redux",
+        com.pokedaisy.app.companion.data.RenegadePlatinum.PLATINUM_REDUX_V4_0_TC6_SHA1 to "Pokémon Platinum Redux",
+        // Black 2 251 Edition v2.1: Black 2 with the first two generations' species in its wild areas (Black2Edition251).
+        com.pokedaisy.app.companion.data.Black2Edition251.V2_1_SHA1 to "Pokémon Black 2 251 Edition",
     ) + com.pokedaisy.app.companion.data.RETAIL_LOOK_TITLES + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S.associateWith { "Pokémon Renegade Platinum" } +
         // Heartfelt Gold v1.0.15 (and its Zoomed In patch): hg-engine over the US HeartGold (HeartfeltGold).
         com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S.associateWith { "Pokémon Heartfelt Gold" } +
@@ -196,6 +207,8 @@ object GameTitleCatalog {
         "0ce2a880aa097f1dce4e1db8ee513d0e82d15859" to "Pokémon Unbound",
         "8114e0f81eb3581f699c74a5891c7b75a130269d" to "Pokémon Unbound",
         "e7573638cd25aa455b933090775de42338a0dcd7" to "Pokémon Unbound",
+        // Its other v1.25 build, with Legends Z-A's Mega Evolutions (UNBOUND_V2_1_1_1_ES_ZA_SHA1).
+        "4f9d1c691828f62c227f9678eed92fe9d2c82905" to "Pokémon Unbound",
         "7eca3ef1580e21b96027b721ecd3ba1aa36a6ea2" to "Pokémon Clover",
         "d2440fd6bae5a12dfc3cecc129b9bbff22d74b2e" to "Pokémon Elysium (Part A)",
         "71bf40178a1f5c69dc1c22099623434ba1e74318" to "Pokémon Elysium (Part B)",
@@ -233,6 +246,7 @@ object GameTitleCatalog {
         "42ea70a45ab67dd4c4ed5629eff7f13404b7650d" to "Pokémon Crestfall",
         "75f4ba9cc8c1a8afd3dceaaa0b20c2984fec7e18" to "Pokémon Crestfall",
         TelemetrySampler.JOURNEY_V1_0_3_SHA1 to "Pokémon Journey",
+        TelemetrySampler.HOMESTEAD_V1_0_1_SHA1 to "Pokémon Homestead",
         TelemetrySampler.MERCURY_DE_B28_SHA1 to "Pokémon Mercury",
         "9c0100b78a76b1e71a14571239ff369cd8a6aeea" to "Pokémon Petalburg Dynasty",
         "60182b934d2e8eb3eef226a9bbc25e5df6becd4f" to "Pokémon Wishes of Tomorrow",
@@ -309,6 +323,7 @@ object GameTitleCatalog {
         "a2fcbaeaeac0ca6ef13776147aeedba301775028" to "Pokémon Green (Translated)",
         "2d6d1f1a6010f578d67045802611a288ebd8748b" to "Pokémon Brown",
         "d419fe244fa17196f7df46ddab47c840e7573652" to "Pokémon PureBlue",
+        TelemetrySampler.PURE_GREEN_V2_7_6_SHA1 to "Pokémon PureGreen",
         // Pokémon Red (Gen II Graphics V2.0)
         "ad1adc824456f593f5bdb4cbfeb0ec12b24abb6d" to "Pokémon Red (Gen II Graphics)",
         // Pokémon Yellow (Gen II Graphics V1.1)

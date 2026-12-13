@@ -614,6 +614,10 @@ private val PureBluePartyPaletteLight = purePartyPalette(Color.Black, Color.Whit
 private val PureBluePartyPaletteNight = purePartyPalette(Color(0xFFE8E8E8), Color(0xFF181818), Color(0xFF3A3A3A), Color(0xFF63A5FF))
 val PureRedPartyPalette: PartyPalette get() = if (OptionColors.dark) PureRedPartyPaletteNight else PureRedPartyPaletteLight
 val PureBluePartyPalette: PartyPalette get() = if (OptionColors.dark) PureBluePartyPaletteNight else PureBluePartyPaletteLight
+// PureGreen's party screen (headless): its HP bars the screen's dark green.
+private val PureGreenPartyPaletteLight = purePartyPalette(Color.Black, Color.White, Color(0xFFDCDCDC), Color(0xFF008400))
+private val PureGreenPartyPaletteNight = purePartyPalette(Color(0xFFE8E8E8), Color(0xFF181818), Color(0xFF3A3A3A), Color(0xFF7BFF31))
+val PureGreenPartyPalette: PartyPalette get() = if (OptionColors.dark) PureGreenPartyPaletteNight else PureGreenPartyPaletteLight
 
 /**
  * Pokémon Ghost Grey (headless, its party menu): four greys - white slots in a black line, the cursor's slot light grey,
@@ -703,6 +707,7 @@ fun partyPaletteFor(game: GameKind): PartyPalette = when (game) {
     GameKind.BROWN -> BrownPartyPalette
     GameKind.PURE_RED -> PureRedPartyPalette
     GameKind.PURE_BLUE -> PureBluePartyPalette
+    GameKind.PURE_GREEN -> PureGreenPartyPalette
     // Gold's and Silver's party menu is Crystal's, pixel for pixel (sampled headless in both).
     GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY -> CrystalPartyPalette
     GameKind.POLISHED_CRYSTAL -> PolishedCrystalPartyPalette

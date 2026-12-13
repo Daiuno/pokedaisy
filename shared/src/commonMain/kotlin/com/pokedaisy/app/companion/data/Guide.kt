@@ -226,7 +226,8 @@ fun guideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when
     // A DS game: its guide carries its own tables too (Gen4World).
     // Renegade Platinum runs as PLATINUM, but its wild Pokémon and trainers are its own: no guide.
     // Diamond / Pearl run as PLATINUM too, in a world of their own: no guide yet.
-    GameKind.PLATINUM -> if (renegadePlatinum || diamondPearl) null else GuideId.PLATINUM
+    // The Fairy Type build of Following Platinum is read Renegade's way but plays in Platinum's world: its guide stays.
+    GameKind.PLATINUM -> if (renegadePlatinum && !RenegadePlatinum.platinumWorld || diamondPearl) null else GuideId.PLATINUM
     // Origin HeartGold runs as HEARTGOLD, but its world isn't HeartGold's (its own wild Pokémon, trainers, story): no guide.
     // So does Heartfelt Gold (hg-engine over the US cart: its own wild Pokémon and trainers).
     // So do Sacred Gold / Storm Silver (Drayano's: their own wild Pokémon and trainers).
@@ -237,7 +238,8 @@ fun guideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when
     GameKind.WHITE -> if (blazeBlack) null else GuideId.WHITE
     // Blaze Black 2 / Volt White 2 Redux run as BLACK2 / WHITE2, but their wild Pokémon and trainers are their own: no guide.
     // Nor has Boundless Black 2 (its own, and regions of its own).
-    GameKind.BLACK2 -> if (black2Redux || boundlessBlack2) null else GuideId.BLACK2
+    // So has Black 2 251 Edition (its wild areas and trainers' teams are the first two generations').
+    GameKind.BLACK2 -> if (black2Redux || boundlessBlack2 || black2Edition251) null else GuideId.BLACK2
     GameKind.WHITE2 -> if (black2Redux) null else GuideId.WHITE2
     else -> null
 }
