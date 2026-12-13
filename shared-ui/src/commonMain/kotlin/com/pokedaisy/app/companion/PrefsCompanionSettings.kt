@@ -46,6 +46,10 @@ class PrefsCompanionSettings(
     }
     override val oneTapMoves get() = prefs.oneTapMoves
     override fun setOneTapMoves(on: Boolean) { prefs.oneTapMoves = on }
+    override val hintsOnGame get() = if (com.pokedaisy.app.companion.data.gbMoveHintsGame(
+            com.pokedaisy.app.companion.data.activeGame, com.pokedaisy.app.companion.data.romLanguage,
+        )) prefs.hintsOnGame else null
+    override fun setHintsOnGame(on: Boolean) { prefs.hintsOnGame = on }
     override val battleCoach get() = prefs.battleCoach
     override fun setBattleCoach(on: Boolean) { prefs.battleCoach = on }
     override val battleInfoFirst get() = prefs.battleInfoFirst

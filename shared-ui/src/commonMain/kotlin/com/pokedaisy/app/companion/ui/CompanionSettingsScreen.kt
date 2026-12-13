@@ -1595,6 +1595,13 @@ private fun homeRows(
             tk("BATTLE COACH"), onOff(s.battleCoach), setting = SharedSetting.BATTLE_COACH,
             subtitle = "A plan, who moves first and the foe's hardest hit", labelBadge = NewFeatures.badge(NewFeatures.BATTLE_COACH),
         ) { s.setBattleCoach(!s.battleCoach); changed() },
+        // The moves' verdicts in the game's own move list, on the game's screen (GameMoveHints.kt); only where it knows the list.
+        s.hintsOnGame?.let { on ->
+            SettingRow(
+                tk("HINTS ON GAME"), onOff(on), setting = SharedSetting.HINTS_ON_GAME,
+                subtitle = "Each move's effect in the game's own move list", labelBadge = NewFeatures.badge(NewFeatures.HINTS_ON_GAME),
+            ) { s.setHintsOnGame(!on); changed() }
+        },
         // A ball button on the battle menu: the last ball thrown, in one tap, without the bag (BattleBall.kt).
         SettingRow(
             tk("LAST BALL"), onOff(s.lastBallButton), setting = SharedSetting.LAST_BALL, subtitle = "Throw your last ball in one tap",
