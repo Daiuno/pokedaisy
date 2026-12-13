@@ -150,6 +150,16 @@ asked for:
         (FIGHT's move list) passes through BUSY for ~30 frames, so a turn has gone by only after UNDO_SETTLE (90) frames out
         of the menus. Any other load (the host's slots, a rewind step) empties the ring in `retro_unserialize`. Checked
         headless on Emerald: three DISABLE turns, UNDO twice, its PP 18 -> 19 -> 20 and the HP back, a tap on the square.
+  - [x] WILD PIN (2026-12-13), GBA core: the PINs on GUIDE > HERE (`pin_button` in pd_ui_guide.c; A on a seen row with the
+        D-pad), the shared row in QUALITY OF LIFE (`SETTING_WILD_PIN`, `wildpin`, ON by default), `wild_pin_*` in
+        `pd_libretro.c`: the map's slot array for the method (`pd_wild_pin_addr`: vanilla's one-set headers) written over in
+        the running ROM, every slot the species at its own lowest and highest level there; it ends on the frame a wild battle
+        starts (a trainer's keeps it), on another map, on UNPIN, WILD PIN OFF or a NUZLOCKE run. The companion reads the
+        game's slots meanwhile (`game.shadow` in `pd_rom_at`: HERE's odds stay the game's). Achievements idle while one is
+        in and through its battle (PD_ENV_SET_SHINY_ODDS_ACTIVE). English FireRed rev 1, LeafGreen, Emerald, Ruby /
+        Sapphire rev 1 / 2 and randomized FireRed / Emerald, as the app (Royal Sapphire, Monomyth, Modern Emerald and the
+        expansion's time-of-day sets not yet). Checked headless on Emerald's Route 114: SEVIPER (9%) pinned, the first
+        encounter SEVIPER Lv16, the slots back on that frame, PINs greyed in the battle and back after it. No HUD WILD yet.
   - [ ] MAP OPENS ON and MAP ITEMS need the AREA map first (`AreaMap.kt`, `area_maps.toml`): the desktop has only the
         region map. Not small: a port of its own.
 - [ ] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs

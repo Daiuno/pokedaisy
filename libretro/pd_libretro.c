@@ -1690,6 +1690,8 @@ static void game_clock_apply(void) {
 #endif
 }
 static void undo_free(void); // UNDO TURN's ring (below, beside retro_unserialize)
+static void wild_pin_reset(void); // WILD PIN (below)
+static bool wild_pin_game(void);
 static void game_clock_setup(void) {
   settings.gameClock = 0;
   clockPath[0] = 0;
@@ -2867,6 +2869,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // UNDO TURN: a GBA game's battles (the app's GameRuntime.battleUndoSupported).
   undo_free();
   host.undoTurnSupported = PD_BE_IS_GBA();
+  // WILD PIN: HERE's PINs where the app has them.
+  wild_pin_reset();
+  host.wildPinSupported = wild_pin_game();
   // EXPAND MENUS: a GBA menu screen's back layer carried out (a Game Boy game's menus keep their bars: pk_wide_gb.c).
   host.expandMenusSupported = PD_BE_IS_GBA() && wideSupported;
   pk_wide_menu_bars(!settings.expandMenus);
@@ -2951,6 +2956,126 @@ static void layer_jump(void) {
     ui.battleChoosingMove = ui.battleChoosingMon = false;
   }
   gbWildHeld = gbf != NULL; // a state taken while OFF carries the held rates: put back once when ON
+}
+
+/* ---- WILD PIN (the app's WildPin / WildPins): a HERE row's PIN makes the next wild encounter that way on this map the
+ * pinned species. The map's slot array for that method ({u8 min, u8 max, u16 species} each) is written over in the ROM the
+ * emulator runs, every slot the species at the lowest and highest level its own slots there have (fishing: all three
+ * rods' 10, so any rod catches it); the game still makes the Pokemon. One encounter: the pin ends on the frame a wild
+ * battle starts (a trainer's leaves it), when the player is on another map, on UNPIN, when WILD PIN goes OFF or a NUZLOCKE
+ * run starts. The companion's own readers get the slots as the game has them (game.shadow: HERE's odds stay the game's).
+ * RetroAchievements idle while a pin is in and through the wild battle it ended at (the host hears it as SHINY ODDS':
+ * PD_ENV_SET_SHINY_ODDS_ACTIVE idles them). The app's games: retail English FireRed rev 1, LeafGreen, Emerald, Ruby and
+ * Sapphire rev 1 / 2 (vanilla's one-set wild headers). */
+#define PIN_MAX_BYTES 48
+static bool pinBattleHold, pinWasBattle, pinRaIdle;
+static uint32_t pinAddr; // 0 = no pin in
+static int pinLen, pinGroup, pinNum;
+static uint8_t pinOrig[PIN_MAX_BYTES], pinData[PIN_MAX_BYTES];
+
+static bool wild_pin_game(void) {
+  const struct pd_config *cfg = game.cfg;
+  if (!PD_BE_IS_GBA() || !cfg || cfg->gb || game.code[3] != 'E') return false;
+  // The cart itself (a hack under the same header has its own name in KNOWN_ROMS), or a collection's / randomizer's copy.
+  if (!game.retail && !(game.entry && game.entry->file && !strncmp(game.entry->file, "Pokemon - ", 10))) return false;
+  const int r = game.revision;
+  const bool listed = (!strcmp(game.code, "BPRE") && r == 1) || (!strcmp(game.code, "BPGE") && r <= 1) ||
+                      !strcmp(game.code, "BPEE") || ((!strcmp(game.code, "AXVE") || !strcmp(game.code, "AXPE")) && (r == 1 || r == 2));
+  // The pin's own lookup must find a header there (vanilla's one-set shape).
+  return listed && cfg->wildHeaders && !cfg->wildLayout && cfg->wildSets <= 1;
+}
+
+static void wild_pin_ra(void) {
+  const bool idle = pinAddr || pinBattleHold;
+  if (idle == pinRaIdle) return;
+  pinRaIdle = idle;
+  if (realEnv) realEnv(PD_ENV_SET_SHINY_ODDS_ACTIVE, &pinRaIdle);
+}
+
+/* [bytes] at [addr] in the running ROM, where it still holds [expect] (another patch's bytes are left alone). */
+static void wild_pin_write(const uint8_t *bytes, const uint8_t *expect) {
+  uint8_t *rom = (uint8_t *)PD_BE_ROM();
+  if (!rom || !pinAddr) return;
+  uint8_t *at = rom + (pinAddr - 0x08000000u);
+  if (memcmp(at, expect, (size_t)pinLen)) return;
+  memcpy(at, bytes, (size_t)pinLen);
+#ifdef PD_ARMGBA
+  jitInvalidate(gba, pinAddr, (uint32_t)pinLen);
+#endif
+}
+
+static void wild_pin_clear(void) {
+  if (pinAddr) {
+    wild_pin_write(pinOrig, pinData);
+    pinAddr = 0;
+  }
+  game.shadow = NULL;
+  ui.pinnedSpecies = 0;
+  wild_pin_ra();
+}
+
+static void wild_pin_reset(void) {
+  wild_pin_clear();
+  pinBattleHold = pinWasBattle = false;
+  wild_pin_ra();
+}
+
+/* PIN on a HERE row: [species] on [method] (0 land, 1 water, 2 rock smash, 3 fishing) on the player's map; 0 = UNPIN. */
+static void wild_pin_set(int species, int method) {
+  wild_pin_clear();
+  if (!species || !host.wildPinSupported || !settings.wildPin || nuzOn || !snap.valid || snap.inBattle || !snap.posOk) return;
+  const int slots = pd_wild_pin_slots(method);
+  const uint32_t addr = pd_wild_pin_addr(&game, snap.mapGroup, snap.mapNum, method);
+  const uint8_t *orig = addr ? pd_rom_at(&game, addr, (size_t)slots * 4) : NULL;
+  if (!orig || slots * 4 > PIN_MAX_BYTES) return;
+  int lo = 0, hi = 0;
+  for (int i = 0; i < slots; i++) {
+    const uint8_t *m = orig + i * 4;
+    const int sp = m[2] | m[3] << 8;
+    if (sp != species || m[0] < 1 || m[0] > 100 || m[1] < m[0] || m[1] > 100) continue; // HERE's own rule for a real slot
+    if (!lo || m[0] < lo) lo = m[0];
+    if (m[1] > hi) hi = m[1];
+  }
+  if (!lo) return; // not one of this method's Pokemon here
+  memcpy(pinOrig, orig, (size_t)slots * 4);
+  for (int i = 0; i < slots; i++) {
+    uint8_t *m = pinData + i * 4;
+    m[0] = (uint8_t)lo;
+    m[1] = (uint8_t)hi;
+    m[2] = (uint8_t)(species & 0xFF);
+    m[3] = (uint8_t)(species >> 8);
+  }
+  pinAddr = addr;
+  pinLen = slots * 4;
+  pinGroup = snap.mapGroup;
+  pinNum = snap.mapNum;
+  wild_pin_write(pinData, pinOrig);
+  game.shadow = pinOrig;
+  game.shadowAddr = pinAddr;
+  game.shadowLen = (size_t)pinLen;
+  ui.pinnedSpecies = species;
+  ui.pinnedMethod = method;
+  wild_pin_ra();
+}
+
+/* Each frame, after the snapshot: the PINs' state for HERE, and the pin's end. */
+static void wild_pin_tick(void) {
+  const bool on = host.wildPinSupported && settings.wildPin;
+  ui.wildPinOffered = on;
+  ui.wildPinBlocked = nuzOn ? "OFF IN A NUZLOCKE RUN" : snap.inBattle ? "NOT IN A BATTLE" : NULL;
+  const bool battle = snap.valid && snap.inBattle;
+  if (pinAddr) {
+    if (!on || nuzOn)
+      wild_pin_clear();
+    else if (battle && !pinWasBattle && !snap.isTrainer) {
+      wild_pin_clear(); // the foe is made by now: one encounter
+      pinBattleHold = true;
+    } else if (snap.valid && snap.posOk && !battle && (snap.mapGroup != pinGroup || snap.mapNum != pinNum))
+      wild_pin_clear();
+  }
+  if (!battle && snap.valid) pinBattleHold = false;
+  pinWasBattle = battle;
+  wild_pin_ra();
 }
 
 /* ---- UNDO TURN (the app's GameBattleUndo): each turn of a single battle starts with a state, kept in memory in a ring of
@@ -3177,6 +3302,8 @@ RETRO_API void retro_unload_game(void) {
   host.quickHatchSupported = false;
   host.undoTurnSupported = false;
   undo_free();
+  wild_pin_reset();
+  host.wildPinSupported = false;
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
   haveGame = false;
 }
@@ -4086,6 +4213,9 @@ RETRO_API void retro_run(void) {
     case PD_ACTION_QUICK_HATCH:
       quick_hatch();
       break;
+    case PD_ACTION_WILD_PIN:
+      if (!ui.wildPinBlocked) wild_pin_set(ui.pinAskSpecies, ui.pinAskMethod);
+      break;
     case PD_ACTION_UNDO_TURN:
       undo_turn(); // the battle back at that turn's menu, no notice (as the app)
       break;
@@ -4241,6 +4371,7 @@ RETRO_API void retro_run(void) {
   shiny_hunt_tick();
   scene_speed_tick();
   undo_tick();
+  wild_pin_tick();
   if (settings.autoRefill && frames % 30 == 0)
     auto_refill_tick();
   // BOXES reads only while it's open, or a DEPOSIT wants the boxes' names (the 3DS's pd_session frame).

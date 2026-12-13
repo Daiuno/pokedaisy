@@ -33,6 +33,7 @@ struct view_entry {
     const char* answer; // "" = nothing to reveal
     char hintBuf[96], answerBuf[220];
     bool owned;
+    int pinSpecies, pinMethod; // WILD PIN: the row's PIN pins this species on this method (pinSpecies 0: no PIN)
     int revealSteps; // cached when an adapter owns the hint and answer text
 };
 
@@ -212,7 +213,7 @@ static void area_entry(const struct pd_game* g, const struct pd_snapshot* s, con
     if (!e->answer[0]) e->answer = e->answerBuf;
 }
 
-static void build_here(const struct pd_game* g, const struct pd_snapshot* s, const struct pd_guide* gd) {
+static void build_here(const struct pd_ui* ui, const struct pd_game* g, const struct pd_snapshot* s, const struct pd_guide* gd) {
     const char* place = pd_mapsec_name(g, s->mapsec);
     char key[64];
     pd_area_key(place, key, sizeof(key));
@@ -240,11 +241,15 @@ static void build_here(const struct pd_game* g, const struct pd_snapshot* s, con
 
     // The wild POKéMON: unseen ones stay "???" until revealed.
     static struct pd_wild_set wild;
-    bool hasWild = pd_wild_here(g, s, &wild);
+    bool hasWild = pd_wild_here(g, s, &wild), pinReason = false;
     for (int m = 0; hasWild && m < PD_WILD_METHODS; m++) {
         if (!wild.count[m]) continue;
         // Polished Crystal's grass lists follow the clock: the first says which one it is.
-        add_section(pd_wild_method_name(m), m == 0 ? pd_gbw_clock(g, s) : NULL);
+        const int pin = ui->wildPinOffered ? pd_wild_pin_method(m) : -1;
+        // WILD PIN greyed: why, once, under the first heading with a PIN (the app's wildPinReason).
+        const char* note = m == 0 ? pd_gbw_clock(g, s) : NULL;
+        if (pin >= 0 && ui->wildPinBlocked && !pinReason) note = ui->wildPinBlocked, pinReason = true;
+        add_section(pd_wild_method_name(m), note);
         for (int i = 0; i < wild.count[m]; i++) {
             const struct pd_wild* w = &wild.mons[m][i];
             struct view_entry* e = add_entry();
@@ -257,6 +262,7 @@ static void build_here(const struct pd_game* g, const struct pd_snapshot* s, con
                 snprintf(e->detail, sizeof(e->detail), "LV%d-%d  %d%%", w->minLv, w->maxLv, w->pct);
             }
             e->owned = caught_species(g, s, w->species);
+            if (pin >= 0) e->pinSpecies = w->species, e->pinMethod = pin;
             if (seen_species(g, s, w->species)) {
                 snprintf(e->title, sizeof(e->title), "%s", name);
             } else {
@@ -510,6 +516,35 @@ static int entry_height(const struct pd_ui* ui, int i, int w) {
     return h + (h > ROW ? 4 : 0);
 }
 
+// WILD PIN's PIN on a HERE row (WildPinButton): PIN, or UNPIN while it's the one pinned; greyed while the host says why
+// not. Right-aligned at [right]. Only its visible part takes taps.
+static bool pinned_row(const struct pd_ui* ui, const struct view_entry* e) {
+    return ui->pinnedSpecies && e->pinSpecies == ui->pinnedSpecies && e->pinMethod == ui->pinnedMethod;
+}
+
+static int pin_width(const struct pd_ui* ui, const struct view_entry* e) {
+    return pd_text_width(pd_tr(pinned_row(ui, e) ? "UNPIN" : "PIN")) + 12;
+}
+
+static void pin_button(struct pd_ui* ui, struct pd_canvas* c, int i, int right, int by, int bh, int listY, int listH) {
+    const struct view_entry* e = &entries[i];
+    const char* label = pinned_row(ui, e) ? "UNPIN" : "PIN";
+    const int bw = pin_width(ui, e), bx = right - bw;
+    const bool enabled = !ui->wildPinBlocked;
+    const uint32_t* before = enabled ? NULL : ui_save_rect(c, bx, by, bw, bh);
+    const int id = enabled ? HIT_GUIDE_PIN + i : HIT_GUIDE_PIN_OFF, hits = ui->hitCount;
+    ui_button(ui, c, bx, by, bw, bh, label, id);
+    if (before) ui_fade_rect(c, before, bx, by, bw, bh, 115);
+    if (ui->hitCount > hits) {
+        // In the list: a drag from it scrolls, and only the part that shows takes taps.
+        struct pd_hit* hit = &ui->hits[ui->hitCount - 1];
+        const int top = by < listY ? listY : by, bottom = by + bh > listY + listH ? listY + listH : by + bh;
+        hit->scroll = true;
+        hit->y = top;
+        hit->h = bottom > top ? bottom - top : 0;
+    }
+}
+
 static void draw_list(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int w, int h, bool follow) {
     const int focus = ui->guideController ? ui->guideRowFocus : ui->focusId - HIT_GUIDE_ROW;
     int total = 0, focusTop = -1, focusH = 0;
@@ -555,6 +590,8 @@ static void draw_list(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int w
                 int right = x + w - 8;
                 if (*tag) right -= pd_text_width(tag) + 8;
                 if (*tag) pd_text(c, right + 8, ty, tag, PD_MUTED, PD_MUTED_SHADOW);
+                const int pinRight = right; // its PIN, drawn after the row's own hit (the last one added wins a tap)
+                if (e->pinSpecies) right -= pin_width(ui, e) + 8;
                 if (*e->detail) {
                     pd_text_right(c, right, ty, e->detail, PD_LABEL, PD_LABEL_SHADOW);
                     right -= pd_text_width(e->detail) + 8;
@@ -571,6 +608,7 @@ static void draw_list(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int w
                 int top = cy < y ? y : cy;
                 int bottom = cy + eh > y + h ? y + h : cy + eh;
                 ui_add_scroll_hit(ui, x, top, w, bottom - top, HIT_GUIDE_ROW + i);
+                if (e->pinSpecies) pin_button(ui, c, i, pinRight, cy + 2, ROW - 4, y, h);
                 if (i < sec->first + sec->count - 1) ui_row_divider(c, x + 2, cy + eh - 1, w - 4);
             }
             cy += eh;
@@ -708,7 +746,7 @@ void ui_guide_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
         return;
     }
     const struct page_ref* p = &pages[ui->guidePage];
-    if (p->kind == PAGE_HERE) build_here(g, s, gd);
+    if (p->kind == PAGE_HERE) build_here(ui, g, s, gd);
     else if (p->kind == PAGE_BOSS) build_bosses(g, s, gd);
     else if (p->kind == PAGE_WHERE) build_where(g, s);
     else build_static(g, s, &gd->pages[p->index]);
@@ -760,6 +798,15 @@ bool ui_guide_act(struct pd_ui* ui, int id) {
         pd_ui_guide_reset(ui);
         return true;
     }
+    if (id == HIT_GUIDE_PIN_OFF) return true;
+    if (id >= HIT_GUIDE_PIN && id < HIT_GUIDE_PIN + MAX_ENTRIES) {
+        const int i = id - HIT_GUIDE_PIN;
+        if (i >= entryCount || !entries[i].pinSpecies || ui->wildPinBlocked) return true;
+        ui->pinAskSpecies = pinned_row(ui, &entries[i]) ? 0 : entries[i].pinSpecies;
+        ui->pinAskMethod = entries[i].pinMethod;
+        ui->action = PD_ACTION_WILD_PIN;
+        return true;
+    }
     if (id >= HIT_GUIDE_ROW && id < HIT_GUIDE_ROW + MAX_ENTRIES) {
         int i = id - HIT_GUIDE_ROW;
         int st = i < entryCount ? steps(&entries[i]) : 0;
@@ -801,7 +848,10 @@ void pd_ui_guide_control(struct pd_ui* ui, int dx, int dy, bool confirm) {
             }
         }
         if (confirm) {
-            ui_guide_act(ui, HIT_GUIDE_ROW + ui->guideRowFocus);
+            // A wild row with nothing (more) to reveal: A is its PIN (the D-pad has no stop of its own for it).
+            const int i = ui->guideRowFocus, st = steps(&entries[i]);
+            const bool pin = entries[i].pinSpecies && (!st || (ui->guideOpen == i && ui->guideLevel >= st));
+            ui_guide_act(ui, (pin ? HIT_GUIDE_PIN : HIT_GUIDE_ROW) + i);
             ui->guideFollow = true;
         }
         return;
