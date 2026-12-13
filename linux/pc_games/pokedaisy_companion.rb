@@ -111,7 +111,7 @@ module PokeDaisyCompanion
   # Thor: the heap reached this line in a battle, the valve collected and the guest trapped), so the ordinary line is
   # only crossed on the map; the panic line trades that risk for an out-of-memory stop, which is certain.
   HIGH_HEAP = 900 * 1024 * 1024
-  PANIC_HEAP = 1400 * 1024 * 1024
+  PANIC_HEAP = 2400 * 1024 * 1024
 
   def self.holding_collector
     return yield unless guest?
