@@ -105,7 +105,10 @@ asked for:
 - [ ] **GAME CLOCK / SEASON** (new in 1.7.1): small, and on every GBA game with a clock.
   - [x] The DS games on the melonDS core (2026-12-13): the rows per game in the DS shell, `game_clock_offset` (GameClock.offsetSeconds)
         into `pk_ndsm_set_clock_offset`, applied as it changes.
-  - [ ] GBA and Game Boy (armGBA / mGBA cores: each its own RTC source).
+  - [x] The mGBA core (2026-12-13): Gold / Silver / Crystal everywhere, the GBA games where mGBA runs them (the Switch): the
+        shared SETTINGS row (`SETTING_GAME_CLOCK`, `host.gameClockSupported`), kept per game in `pokedaisy/clock-<sha1>`, mGBA's
+        `RTC_WALLCLOCK_OFFSET` (checked: NIGHT reads 23:xx on Emerald and Crystal).
+  - [ ] armGBA (the desktop's GBA games): its clock is its own, not mGBA's `mRTCSource`; needs a hook in the core.
 - [ ] **SCENE SPEEDS** (`EmulatorEngine.sceneSpeed`): the host already has the field read and the battle state; BATTLE /
       TEXT / MENU / BIKE / SURF speeds are a pick each.
 - [ ] **UNDO TURN, QUICK HATCH, WILD PIN, BATTLE COACH, MAP ITEMS, MAP OPENS ON**: each a small port of its Kotlin

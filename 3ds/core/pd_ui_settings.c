@@ -22,6 +22,8 @@ static const char* const VOLUMES[5] = { "20%", "40%", "60%", "80%", "100%" };
 static const char* const FLY_ON_NAMES[4] = { "BIRD", "AIR BALLOON", "HELICOPTER", "ZEPPELIN" };
 // BATTLE VIEW (the app's): what the BATTLE tab opens on.
 static const char* const BATTLE_VIEW_NAMES[3] = { "BUTTONS", "INFO", "SUGGESTIONS" };
+// GAME CLOCK (GameClock.Time in the app): the time of day a game starts at.
+static const char* const GAME_CLOCK_NAMES[4] = { "REAL", "MORNING", "DAY", "NIGHT" };
 static const char* flight_vehicle_label(int v) { return FLY_ON_NAMES[v >= 0 && v < 4 ? v : 0]; }
 
 const char* pd_aspect_name(int aspect) {
@@ -628,6 +630,10 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 else muted_row(c, ix, &y, iw, "LEVEL CAP", "N/A");
                 if (host->shinyOddsSupported) setting(ui, c, ix, &y, iw, SETTING_SHINY_ODDS, "SHINY ODDS", st->shinyOdds ? "ON" : "OFF");
                 else muted_row(c, ix, &y, iw, "SHINY ODDS", "N/A");
+                if (host->gameClockSupported)
+                    setting(ui, c, ix, &y, iw, SETTING_GAME_CLOCK, "GAME CLOCK",
+                            GAME_CLOCK_NAMES[st->gameClock >= 0 && st->gameClock < 4 ? st->gameClock : 0]);
+                else muted_row(c, ix, &y, iw, "GAME CLOCK", "N/A");
                 if (host->bossRetrySupported) setting(ui, c, ix, &y, iw, SETTING_BOSS_RETRY, "BOSS RETRY", st->bossRetry ? "ON" : "OFF");
                 else muted_row(c, ix, &y, iw, "BOSS RETRY", "N/A");
                 if (host->healPartySupported) setting(ui, c, ix, &y, iw, SETTING_HEAL_PARTY, "HEAL THE PARTY", st->healParty ? "ON" : "OFF");
@@ -1061,6 +1067,10 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
         pick_list(ui, c, "VIEW", VIEW_NAMES, pd_view_count(expand), pd_view_of(ui->settings, expand));
         break;
     }
+    case PD_OVERLAY_PICK_GAME_CLOCK:
+        pick_list(ui, c, "GAME CLOCK", GAME_CLOCK_NAMES, 4,
+                  ui->settings->gameClock >= 0 && ui->settings->gameClock < 4 ? ui->settings->gameClock : 0);
+        break;
     case PD_OVERLAY_PICK_BATTLE_VIEW:
         pick_list(ui, c, "BATTLE VIEW", BATTLE_VIEW_NAMES, 3,
                   ui->settings->battleView >= 0 && ui->settings->battleView < 3 ? ui->settings->battleView : 0);

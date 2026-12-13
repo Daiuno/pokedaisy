@@ -112,6 +112,7 @@ struct pd_settings {
     bool battleGen5;  // BATTLE STYLE: GEN 5 (Black / White's touch screen); off = GEN 4
     bool noBattleInfo;    // BATTLE INFO off: the battle buttons alone, no INFO / SUGGESTIONS or move ratings
     int battleView;      // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS (what the BATTLE tab opens on)
+    int gameClock;       // GAME CLOCK: the running game's (0 REAL, 1 MORNING, 2 DAY, 3 NIGHT); the host keeps it per game
     bool showFoeIvs;     // FOE IVS: the foe's IVs in FOE DETAILS
     bool expandOff;       // the one-time switch from 1.6.0's EXPAND to SHARP 1.5x done (1.6.1; ctr/main.c): a later pick stays
     bool flyClassic;      // FLY STYLE: CLASSIC (the game's own FLY); off = SCENIC, flown over the field where the game can
@@ -321,6 +322,7 @@ struct pd_host_info {
     bool shinyAlertSupported;  // this game's shiny check is readable
     int shinyHuntCount;        // SHINY ALERT's wild battles since the last shiny (this game)
     bool noHmsSupported, expShareSupported, levelCapSupported, shinyOddsSupported;
+    bool gameClockSupported; // GAME CLOCK: the host can move the game's clock (settings.gameClock)
     bool bossRetrySupported, healPartySupported, runningShoesSupported;
     bool hideBattleMenuSupported, lastBallSupported, turboASupported, turboBSupported;
     bool tradeEvoSupported;
@@ -371,6 +373,7 @@ enum pd_overlay {
     PD_OVERLAY_NUZ_CONFIRM,   // NUZLOCKE: FAINTED? / BRING BACK? / NEW RUN?
     PD_OVERLAY_PICK_LANGUAGE, // LANGUAGE: AUTO, then the languages
     PD_OVERLAY_PICK_BATTLE_VIEW, // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS
+    PD_OVERLAY_PICK_GAME_CLOCK,  // GAME CLOCK: REAL, MORNING, DAY or NIGHT
 };
 
 // Optional presentation data for another emulator; IDs stay native to that backend.

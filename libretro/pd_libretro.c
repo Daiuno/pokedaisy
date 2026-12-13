@@ -1526,6 +1526,66 @@ static void shiny_hunt_save(void) {
     fclose(f);
   }
 }
+/* GAME CLOCK (GameClock in the app, keep in sync): the game starts at MORNING 7:00, DAY 13:00 or NIGHT 23:00 today and
+ * runs on from there; REAL is the machine's own time. Kept per game (pdDir/clock-<sha1>), handed to mGBA's clock as an
+ * offset from the machine's (mGBA reads it each time the game reads the clock). Every game with a clock: the GBA's and
+ * Gold / Silver / Crystal's, not Red / Blue / Yellow. armGBA keeps its own clock: N/A there. */
+static char clockPath[1200];
+static int clockSaved = -1;
+static bool game_clock_supported(void) {
+#ifdef PD_ARMGBA
+  return false;
+#else
+  if (!core) return false;
+  if (PD_BE_IS_GBA()) return true;
+  return game.cfg && game.cfg->gb && game.cfg->gb->gen == 2;
+#endif
+}
+static void game_clock_apply(void) {
+#ifndef PD_ARMGBA
+  if (!core || !host.gameClockSupported) return;
+  int64_t offset = 0;
+  if (settings.gameClock > 0 && settings.gameClock < 4) {
+    static const int hours[] = { 0, 7, 13, 23 };
+    const time_t now = time(NULL);
+    struct tm *t = localtime(&now);
+    if (t) {
+      struct tm target = *t;
+      target.tm_hour = hours[settings.gameClock];
+      target.tm_isdst = -1;
+      offset = (int64_t)(mktime(&target) - now);
+    }
+  }
+  core->rtc.override = offset ? RTC_WALLCLOCK_OFFSET : RTC_NO_OVERRIDE;
+  core->rtc.value = offset * 1000;
+#endif
+}
+static void game_clock_setup(void) {
+  settings.gameClock = 0;
+  clockPath[0] = 0;
+  host.gameClockSupported = game_clock_supported();
+  if (host.gameClockSupported && *pdDir && game.sha1[0]) {
+    snprintf(clockPath, sizeof clockPath, "%s/clock-%s", pdDir, game.sha1);
+    FILE *f = fopen(clockPath, "r");
+    int n = 0;
+    if (f && fscanf(f, "%d", &n) == 1 && n >= 0 && n < 4) settings.gameClock = n;
+    if (f) fclose(f);
+  }
+  clockSaved = settings.gameClock;
+  game_clock_apply();
+}
+static void game_clock_changed(void) {
+  if (settings.gameClock == clockSaved) return;
+  clockSaved = settings.gameClock;
+  if (clockPath[0]) {
+    FILE *f = fopen(clockPath, "w");
+    if (f) {
+      fprintf(f, "%d\n", settings.gameClock);
+      fclose(f);
+    }
+  }
+  game_clock_apply();
+}
 static void shiny_hunt_setup(void) {
   shinyHunt = 0;
   shinyCounted = shinyAlerted = false;
@@ -2673,6 +2733,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.shinyAlertSupported = PD_BE_IS_GBA() && pd_shiny_supported(&game);
   refillKind = refillPrevSteps = 0;
   shiny_hunt_setup();
+  game_clock_setup();
   // The app's SETTINGS page, groups and all, where the host answers our playback env (the SDL frontends do: they own
   // the audio device, the frame loop and rewind). A launcher that owns them keeps the short list.
   playbackHost = realEnv && realEnv(PD_ENV_SET_PLAYBACK, NULL);
@@ -3744,6 +3805,7 @@ RETRO_API void retro_run(void) {
       wingsDirty = true;
       rom_options_apply();             // REUSABLE TMS / INSTANT TEXT, on or off
       pd_flight_area_resend(); // FLIGHT AREA may have flipped
+      game_clock_changed();    // GAME CLOCK: this game's, kept beside it
       hudDrawnKey = 0;
       break;
     default:

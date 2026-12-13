@@ -625,6 +625,7 @@ static void act(struct pd_ui* ui, int id) {
             if (ui->overlay == PD_OVERLAY_PICK_ZOOM && i < ui->zoomCount) ui->settings->zoom = i;
             if (ui->overlay == PD_OVERLAY_PICK_VIEW) pd_view_set(ui->settings, i, ui->viewExpand);
             if (ui->overlay == PD_OVERLAY_PICK_BATTLE_VIEW && i < 3) ui->settings->battleView = i;
+            if (ui->overlay == PD_OVERLAY_PICK_GAME_CLOCK && i < 4) ui->settings->gameClock = i;
             if (ui->overlay == PD_OVERLAY_PICK_SPEED) ui->settings->gameSpeed = i;
             if (ui->overlay == PD_OVERLAY_PICK_SCENE && i < PD_SCENE_SPEED_COUNT) ui->settings->sceneSpeed[ui->scenePick] = i;
             if (ui->overlay == PD_OVERLAY_PICK_VOLUME) ui->settings->gameVolume = (i + 1) * 20;
@@ -735,6 +736,8 @@ static void act(struct pd_ui* ui, int id) {
         ui->overlay = PD_OVERLAY_CONFIRM_RESTART;
     } else if (id == HIT_SETTING + SETTING_BATTLE_VIEW) {
         ui->overlay = PD_OVERLAY_PICK_BATTLE_VIEW;
+    } else if (id == HIT_SETTING + SETTING_GAME_CLOCK) {
+        ui->overlay = PD_OVERLAY_PICK_GAME_CLOCK;
     } else if (id == HIT_SETTING + SETTING_FOE_IVS) {
         ui->settings->showFoeIvs = !ui->settings->showFoeIvs;
         ui->action = PD_ACTION_SETTINGS_CHANGED;

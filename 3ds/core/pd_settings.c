@@ -43,6 +43,7 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->battleGen5 = false;
     s->noBattleInfo = false;
     s->battleView = 0;
+    s->gameClock = 0;
     s->showFoeIvs = false; // the app's default: the foe's hidden stats stay off until asked for
     s->flyClassic = false;
     s->expandOff = false;

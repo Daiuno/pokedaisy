@@ -13,6 +13,19 @@ static bool has(const struct pd_ui* ui,int id) {
     return false;
 }
 static const struct pd_host_info noHost={0};
+// PD_SHOT_DIR=<dir>: the canvas as a PPM there, to look at a row by eye.
+static void shot(const struct pd_canvas* c,const char* name) {
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s", getenv("PD_SHOT_DIR"), name);
+    FILE* f = fopen(path, "wb");
+    if (!f) return;
+    fprintf(f, "P6\n%d %d\n255\n", c->w, c->h);
+    for (int i = 0; i < c->w * c->h; i++) {
+        const uint32_t p = c->px[i];
+        fputc((p >> 16) & 255, f); fputc((p >> 8) & 255, f); fputc(p & 255, f);
+    }
+    fclose(f);
+}
 static void tap(struct pd_ui* ui,int id) {
     for(int i=0;i<ui->hitCount;i++)if(ui->hits[i].id==id) {
         struct pd_hit h=ui->hits[i];pd_ui_touch(ui,h.x+1,h.y+1,true);pd_ui_touch(ui,h.x+1,h.y+1,false);return;
@@ -204,6 +217,26 @@ static void test_handheld_navigation(void) {
     tap(&ui, HIT_OPTION + 2);
     assert(ui.overlay == PD_OVERLAY_NONE && settings.battleView == 2);
     assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+    // GAME CLOCK: N/A until the host moves the game's clock, then the app's four-way pick-list.
+    host.gameClockSupported = true;
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_GAME_CLOCK && n < 120; n++)
+        if (!pd_ui_settings_control(&ui, -1, false)) break; // it sits in GAMEPLAY, above the COMPANION rows
+    assert(ui.settingsNavId == HIT_SETTING + SETTING_GAME_CLOCK);
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    if (getenv("PD_SHOT_DIR")) shot(&canvas, "game-clock-row.ppm");
+    tap(&ui, HIT_SETTING + SETTING_GAME_CLOCK);
+    assert(ui.overlay == PD_OVERLAY_PICK_GAME_CLOCK);
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    if (getenv("PD_SHOT_DIR")) shot(&canvas, "game-clock-pick.ppm");
+    tap(&ui, HIT_OPTION + 3);
+    assert(ui.overlay == PD_OVERLAY_NONE && settings.gameClock == 3);
+    assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+    host.gameClockSupported = false;
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    assert(!has(&ui, HIT_SETTING + SETTING_GAME_CLOCK)); // greyed N/A: no tap
+    ui.settingsNavId = HIT_SETTING + SETTING_BATTLE_VIEW; // back where the COMPANION checks go on
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
     host.hasRaPopups = true; host.raPopups = 1; host.raProgress = 0;
     pd_ui_draw(&ui, &canvas, &game, &snap, &host);
     for (int n = 0; n < 20 && ui.settingsNavId != HIT_SETTING + SETTING_RA_POPUPS; n++)
