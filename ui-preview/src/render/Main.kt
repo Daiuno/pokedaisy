@@ -5081,7 +5081,7 @@ fun main(args: Array<String>) {
             onNodeWithText("REPLACE ALL").performClick()
             onNodeWithText("REPLACE").performClick()
         },
-    ) + coopBattleShots(bw, bh, bd, tw, th, td)
+    ) + coopBattleShots(bw, bh, bd, tw, th, td) + appMessageShots(tw, th, td)
     val shots = if (docsMode) docsShots(all, bw, bh, bd, tw, th, td) else all
     var failed = 0
     for (shot in shots) {

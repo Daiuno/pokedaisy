@@ -72,13 +72,12 @@ class GameScreenView(
     fun install(controls: View, backdrop: View, dsTouch: View, click: () -> Unit,
                 underlay: @Composable () -> Unit, gameOverlay: @Composable () -> Unit,
                 screenOverlay: @Composable () -> Unit, pictureOverlay: @Composable () -> Unit,
-                message: View, onPicture: (Rect) -> Unit, editorOverlay: @Composable () -> Unit = {},
+                message: @Composable () -> Unit, onPicture: (Rect) -> Unit, editorOverlay: @Composable () -> Unit = {},
                 controlsOnTop: () -> Boolean = { false }) {
         viewport.dsBackdrop = backdrop
         viewport.dsTouch = dsTouch
         viewport.addView(backdrop, 0, LayoutParams(-1, -1))
         viewport.addView(dsTouch, LayoutParams(-1, -1))
-        message.layoutParams = android.view.ViewGroup.LayoutParams(-2, -2)
         contentView.setContent {
             val effect = CompanionColors.composeEffect(this)
             // The panel tabs' and grips' layers are clipped: an unclipped shader effect samples past its layer with
@@ -101,8 +100,8 @@ class GameScreenView(
                         screenOverlay = {
                             screenOverlay()
                             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-                                AndroidView(factory = { message }, modifier = Modifier
-                                    .align(androidx.compose.ui.Alignment.TopEnd).padding(top = 12.dp, end = 12.dp))
+                                androidx.compose.foundation.layout.Box(Modifier
+                                    .align(androidx.compose.ui.Alignment.TopEnd).padding(top = 12.dp, start = 12.dp, end = 12.dp)) { message() }
                             }
                         },
                         onFrames = { current, chrome ->

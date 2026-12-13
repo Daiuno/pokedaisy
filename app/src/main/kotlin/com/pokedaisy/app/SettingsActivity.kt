@@ -1743,7 +1743,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun openUrl(url: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-            .onFailure { Toast.makeText(this, tr("No browser to open {0}", url), Toast.LENGTH_LONG).show() }
+            .onFailure { AppToast.show(this, tr("No browser to open {0}", url), long = true) }
     }
 
     /** Explanatory text in its own small window, above a page's list. */
@@ -2280,7 +2280,7 @@ class SettingsActivity : ComponentActivity() {
             val folders = prefs.romsFolders
             val already = RomFolder.coveredBy(folders, path)
             if (already != null) {
-                Toast.makeText(this, if (already == File(path).absolutePath) tr("That folder is already linked") else tr("Already linked through {0}", already), Toast.LENGTH_LONG).show()
+                AppToast.show(this, if (already == File(path).absolutePath) tr("That folder is already linked") else tr("Already linked through {0}", already), long = true)
                 return@rememberLauncherForActivityResult
             }
             prefs.romsFolders = RomFolder.withFolder(folders, path)
@@ -2424,7 +2424,7 @@ class SettingsActivity : ComponentActivity() {
      */
     private fun changeN3dsFolder(path: String?) {
         if (SaveStates.openGames.get() > 0) {
-            Toast.makeText(this, tr("Close the game first: its save is in use"), Toast.LENGTH_LONG).show()
+            AppToast.show(this, tr("Close the game first: its save is in use"), long = true)
             return
         }
         val from = com.pokedaisy.app.n3ds.N3dsSaves.root(this)
@@ -2439,7 +2439,7 @@ class SettingsActivity : ComponentActivity() {
         // One may hold the other (Azahar's `User` inside the `Azahar` folder in use): copyInto never walks the new folder
         // as the old one's files, nor copies into the old one.
         if (!(to.isDirectory || to.mkdirs()) || !to.canWrite()) {
-            Toast.makeText(this, tr("Can't write to that folder"), Toast.LENGTH_LONG).show()
+            AppToast.show(this, tr("Can't write to that folder"), long = true)
             return
         }
         n3dsCopying = "0 / ?"
@@ -2450,12 +2450,12 @@ class SettingsActivity : ComponentActivity() {
             runOnUiThread {
                 n3dsCopying = null
                 if (done == null || done.failed > 0) {
-                    Toast.makeText(this@SettingsActivity,
-                        tr("{0} file(s) couldn't be copied, so the 3DS folder stays as it was", done?.failed ?: 1), Toast.LENGTH_LONG).show()
+                    AppToast.show(this@SettingsActivity,
+                        tr("{0} file(s) couldn't be copied, so the 3DS folder stays as it was", done?.failed ?: 1), long = true)
                     return@runOnUiThread
                 }
                 if (!com.pokedaisy.app.n3ds.N3dsSaves.setCustomRoot(this@SettingsActivity, path)) {
-                    Toast.makeText(this@SettingsActivity, tr("Can't write to that folder"), Toast.LENGTH_LONG).show()
+                    AppToast.show(this@SettingsActivity, tr("Can't write to that folder"), long = true)
                     return@runOnUiThread
                 }
                 folderTick++
@@ -2543,13 +2543,13 @@ class SettingsActivity : ComponentActivity() {
     /** SAVE STATES' CHANGE FOLDER / USE DEFAULT ([path] null): the states made so far move along, off the UI thread. */
     private fun moveStates(path: String?) {
         if (SaveStates.openGames.get() > 0) {
-            Toast.makeText(this, tr("Close the game first: its states are in use"), Toast.LENGTH_LONG).show()
+            AppToast.show(this, tr("Close the game first: its states are in use"), long = true)
             return
         }
         val from = statesDir
         val to = path?.let(::File) ?: SaveStates.defaultRoot(this)
         if (!(to.isDirectory || to.mkdirs()) || !to.canWrite()) {
-            Toast.makeText(this, tr("Can't write to that folder"), Toast.LENGTH_LONG).show()
+            AppToast.show(this, tr("Can't write to that folder"), long = true)
             return
         }
         statesMoving = "0 / ?"
@@ -2559,9 +2559,9 @@ class SettingsActivity : ComponentActivity() {
                 prefs.statesDirOverride = path
                 statesMoving = null
                 folderTick++
-                Toast.makeText(this@SettingsActivity,
+                AppToast.show(this@SettingsActivity,
                     if (moved.failed > 0) tr("{0} file(s) couldn't be moved and stayed in the old folder", moved.failed)
-                    else tr("Save states moved"), Toast.LENGTH_LONG).show()
+                    else tr("Save states moved"), long = true)
             }
         }, "states-move").start()
     }
@@ -2724,7 +2724,7 @@ class SettingsActivity : ComponentActivity() {
         if (uri == null) return null
         val path = StorageAccess.treePath(uri)
         if (path == null) {
-            Toast.makeText(this, tr("Only folders on this device's own storage are supported"), Toast.LENGTH_LONG).show()
+            AppToast.show(this, tr("Only folders on this device's own storage are supported"), long = true)
             return null
         }
         runCatching {
@@ -2836,7 +2836,7 @@ class SettingsActivity : ComponentActivity() {
     private fun copyPath(ctx: Context, path: String) {
         (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
             .setPrimaryClip(ClipData.newPlainText("folder", path))
-        Toast.makeText(ctx, tr("Path copied"), Toast.LENGTH_SHORT).show()
+        AppToast.show(ctx, tr("Path copied"))
     }
 
     companion object {

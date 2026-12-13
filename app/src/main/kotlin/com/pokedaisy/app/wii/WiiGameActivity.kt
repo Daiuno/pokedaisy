@@ -15,6 +15,7 @@ import android.view.SurfaceView
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
+import com.pokedaisy.app.AppToast
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -450,7 +451,7 @@ class WiiGameActivity : ComponentActivity() {
                     val now = SystemClock.uptimeMillis()
                     if (now - lastBack < 2000) closeGame() else {
                         lastBack = now
-                        Toast.makeText(this, tr("Press BACK again to close the game"), Toast.LENGTH_SHORT).show()
+                        AppToast.show(this, tr("Press BACK again to close the game"))
                     }
                 }
                 return true
@@ -486,7 +487,7 @@ class WiiGameActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
             (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
             sideways = !sideways
-            Toast.makeText(this, tr(if (sideways) "WII REMOTE: SIDEWAYS" else "WII REMOTE: UPRIGHT"), Toast.LENGTH_SHORT).show()
+            AppToast.show(this, tr(if (sideways) "WII REMOTE: SIDEWAYS" else "WII REMOTE: UPRIGHT"))
             return true
         }
         val bit = keyBit(event.keyCode)

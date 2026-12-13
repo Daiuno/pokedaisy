@@ -311,7 +311,7 @@ The game's own art stays as it is: party slots, the map, the trainer card and ba
 
 ## Font
 
-`FONT TYPE` sets the letters the app is written in, on both screens at once. Pick it in the top screen's Settings or in the companion's SETTINGS, under `LOOK`; the list shows each one in its own letters:
+`FONT TYPE` sets the letters the app is written in, on both screens at once, short messages included (the zoom step over the game, `Library refreshed`). Pick it in the top screen's Settings or in the companion's SETTINGS, under `LOOK`; the list shows each one in its own letters:
 
 - `PIXEL SMALL` (the default): small, crisp pixel letters, a little shorter and narrower than `PIXEL`, so more fits on a line. A Game Boy game shows its own letters while it runs.
 - `PIXEL`: the taller pixel letters the app used before.
