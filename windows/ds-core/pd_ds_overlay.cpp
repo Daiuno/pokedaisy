@@ -298,6 +298,11 @@ void reset_patches()
 
 // The game's own jobs: the PC's storage menu, FLY's checks and its flight. One at a time, as the app runs them.
 int pcJob = 0, flyJob = 0;
+// TRADE EVOS: the engine's CHECK (each slot's target) or START job, and the party it last checked.
+int evoJob = 0;
+bool evoChecking = false;
+uint64_t evoParty = 0;
+int evoAge = 0;
 bool flyChecking = false;
 const char* flyWhy = nullptr;
 bool flyPicker = false;
@@ -565,6 +570,94 @@ bool level_cap_supported()
     if (!fieldGame || companionGame == DsGame::Unsupported) return false;
     return rom_is("CPUE", 1) || rom_is("IPKE", 0) || rom_is("IPGE", 0) || rom_is("IRBO", 0) || rom_is("IRAO", 0) ||
            rom_is("IREO", 0) || rom_is("IRDO", 0);
+}
+
+// TRADE EVOS: the carts the evolution helper was checked on and the builds with the US cart's code (DsTradeEvo.CARTS,
+// DsBag.US_CODE_BUILDS in the app: keep in sync); hacks wait for the app's code proofs (DsRetailCode), Origin HeartGold
+// has its own engine.
+bool trade_evo_supported()
+{
+    static const struct { const char* code; int revision; } carts[] = {
+        {"CPUE", 1}, {"IPKE", 0}, {"IPGE", 0}, {"IRBO", 0}, {"IRAO", 0}, {"IREO", 0}, {"IRDO", 0},
+        {"CPUE", 0}, {"CPUE", 10}, {"IPKE", 10}, {"IPGE", 10},
+        {"IPKD", 0}, {"IPGD", 0}, {"IPKF", 0}, {"IPGF", 0}, {"IPKI", 0}, {"IPGI", 0}, {"IPGS", 0},
+    };
+    if (!fieldGame || fieldGame->callSet == 7 || companionGame == DsGame::Unsupported) return false;
+    for (const auto& c : carts) if (rom_is(c.code, c.revision)) return true;
+    return false;
+}
+
+// What a trade evolution depends on: each slot's species, personality and held item.
+uint64_t evo_party_key(const DsCompanion& current)
+{
+    uint64_t key = 1469598103934665603ull;
+    for (const auto& mon : current.party) {
+        for (const uint64_t v : {uint64_t(mon.species), uint64_t(mon.personality), uint64_t(mon.heldItem), uint64_t(mon.egg)})
+            key = (key ^ v) * 1099511628211ull;
+    }
+    return key;
+}
+
+void clear_evolve_targets()
+{
+    for (int& t : shell.evolveTo) t = 0;
+    evoParty = 0;
+}
+
+// TRADE EVOS (DsFieldActions.tradeEvolveTargets / tradeEvolve in the app): while the party's summary is up on a free
+// field the engine says which Pokémon would evolve by trading (CHECK), and EVOLVE plays the game's own evolution scene
+// (START), the companion closed for it.
+void update_trade_evo()
+{
+    if (!shell.hasTradeEvo) return;
+    if (evoJob) {
+        const int status = pk_ndsm_action_status(evoJob);
+        if (!status) return;
+        uint32_t results[PK_NDS_MAX_RESULTS] = {};
+        const bool ok = status > 0 && pk_ndsm_action_results(evoJob, results);
+        evoJob = 0;
+        if (evoChecking) {
+            for (int i = 0; i < 6; ++i) {
+                const bool real = ok && size_t(i) < snapshot.party.size() && !snapshot.party[i].egg;
+                shell.evolveTo[i] = real ? int(results[PK_NDS_EVO_RESULT + 1 + i] & 0xFFFFu) : 0;
+            }
+            if (!ok) evoParty = 0;
+            return;
+        }
+        const uint32_t code = ok ? results[PK_NDS_EVO_RESULT] : 0xFFu;
+        clear_evolve_targets();
+        if (code == PK_NDS_EVO_STARTED) {
+            companionShown = false; // the game's scene plays on the field
+            shell.summary = false;
+        } else if (code == PK_NDS_EVO_NONE) say("It won't evolve by trading now.");
+        else if (code == PK_NDS_EVO_MOVED) say("Your party has changed.");
+        else say("EVOLVE is unavailable right now.");
+        return;
+    }
+    const int request = shell.evolveRequest;
+    shell.evolveRequest = -1;
+    const bool open = shell.settings.tradeEvos && companionShown && shell.frame.tab == PD_TAB_PARTY && shell.summary &&
+                      snapshot.valid && field_free();
+    if (!open) {
+        if (evoParty) clear_evolve_targets();
+        return;
+    }
+    if (request >= 0 && size_t(request) < snapshot.party.size() && shell.evolveTo[request] > 0) {
+        const uint32_t args[4] = {PK_NDS_EVO_START | (uint32_t(request) << 8), 0, snapshot.party[request].personality,
+                                  uint32_t(snapshot.party.size())};
+        evoJob = pk_ndsm_action(PK_NDS_ACTION_TRADE_EVO, args);
+        evoChecking = false;
+        if (!evoJob) say("EVOLVE is unavailable right now.");
+        return;
+    }
+    const uint64_t key = evo_party_key(snapshot);
+    if (key == evoParty && ++evoAge < 180) return;
+    if (pcJob || flyJob || flyChecking) return;
+    const uint32_t args[4] = {PK_NDS_EVO_CHECK, 0, 0, uint32_t(snapshot.party.size())};
+    evoJob = pk_ndsm_action(PK_NDS_ACTION_TRADE_EVO, args);
+    evoChecking = true;
+    evoParty = key;
+    evoAge = 0;
 }
 
 // NO HMS NEEDED's Gen 5 gate (DsHmFree.ownedMask): Black / White and their sequels have no badge check before a field
@@ -1352,6 +1445,7 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.hasShinyAlert = fieldGame != nullptr && companionGame != DsGame::Unsupported;
     shell.hasHmFree = hm_free_supported();
     shell.hasLevelCap = level_cap_supported();
+    shell.hasTradeEvo = trade_evo_supported();
     // ACHIEVEMENT POPUPS / PROGRESS POPUPS: the host's RetroAchievements switches, when its client answers.
     shell.hasRaPopups = shell_ra_popups(shell.raPopups, false);
     // The field HUD starts on, like the GB / GBA cores and the manual. A DS settings file with hud=0 keeps it off.
@@ -1427,7 +1521,9 @@ void overlay_reset()
     quickW = quickH = 0;
     snapshot = DsCompanion {};
     tick = 0;
-    pcJob = flyJob = 0;
+    pcJob = flyJob = evoJob = 0;
+    clear_evolve_targets();
+    shell.evolveRequest = -1;
     flyChecking = false;
     flyWhy = nullptr;
     flyPicker = repelPicker = false;
@@ -1633,6 +1729,7 @@ void overlay_tick(int fieldBits)
     ds_text_tick();
     update_pc();
     update_fly();
+    update_trade_evo();
     // Windows has no battle strip, so the game's own command and move panels float in with the rest of its touch
     // screens, as they do with the app's ONE SCREEN layout.
     scene.tick(fieldBits, one_colour(pk_ndsm_top()), one_colour(pk_ndsm_bottom()), true);

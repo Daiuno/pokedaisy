@@ -57,7 +57,8 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
   - [x] LEVEL CAP (2026-12-13): `ds_level_cap` (guide_view.cpp) = LevelCap.next over the desktop's NEXT BOSS teams,
         `pk_ndsm_set_level_cap` each frame on the six carts the engine patches; the row says `LV n` as the app's.
         Checked against `LevelCapTest`'s DS saves.
-  - [ ] TRADE EVOS: `PK_NDS_ACTION_TRADE_EVO` (CHECK, then START) and an EVOLVE button on the DS summary.
+  - [x] TRADE EVOS (2026-12-13): the engine's CHECK while the summary is up on a free field, `START EVOLVE` in the
+        summary's footer (DEPOSIT's place) running START; DsTradeEvo.CARTS (retail dumps only). No confirm step yet.
   - [ ] CHEATS: Action Replay DS codes (`cheats.DsCheats` in the app) into `pk_ndsm_set_cheats`, a per-game file.
   - [ ] SHINY ODDS: the app's `ShinyOdds.DsRoller` (the foe rewritten in the battle's setup) ported.
   - [ ] FIELD POISON, FLY STYLE, RUN INDOORS: what the app does on the DS for each, first.

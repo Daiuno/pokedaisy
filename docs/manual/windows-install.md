@@ -67,9 +67,9 @@ IVS` and `BATTLE VIEW` (`BUTTONS`, `INFO` or `SUGGESTIONS`). The desktop DS rows
 while the touch screen is showing and a cursor comes up over it, with `L2` as the stylus until the cursor goes three
 seconds after you stop. `GAME BUTTONS` and `HOTKEYS` show `IN MENU`, where they are changed. `ONE-TAP MOVES`, `CHALLENGE
 ICONS`, `COMPANION LOOK`, `STYLUS SPEED`, `TOUCH CONTROLS`, `HIDE BATTLE MENU`, `TAB ANIMATIONS`, `BATTLE BUTTONS` and
-the ROM patches (`TRADE EVOS`, `SHINY ODDS`, `FIELD POISON`, `CHEATS`, `FLY STYLE`, `RUN INDOORS`) say `N/A` on the
-Windows melonDS core. [`NO HMS NEEDED`](controls.md#no-hms-needed) and [`LEVEL CAP`](controls.md#level-cap) work there
-as in the app, in the original Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 (`LEVEL CAP` in the
+the ROM patches (`SHINY ODDS`, `FIELD POISON`, `CHEATS`, `FLY STYLE`, `RUN INDOORS`) say `N/A` on the
+Windows melonDS core. [`NO HMS NEEDED`](controls.md#no-hms-needed), [`LEVEL CAP`](controls.md#level-cap) and
+[`TRADE EVOS`](party.md#trade-evolutions) work there as in the app, in the original Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 (`LEVEL CAP` in the
 English ones); with `NO HMS NEEDED` on, the companion's `FLY` takes any Pokémon too.
 
 ## GameCube games

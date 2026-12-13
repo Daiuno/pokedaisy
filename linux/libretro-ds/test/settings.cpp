@@ -483,6 +483,7 @@ int main(int argc,char** argv){
     melon.hasPenSpeed=melon.hasOneTap=false; // the Windows host: the mouse is the stylus, the battle tab has no controls
     melon.hasFlightArea=melon.hasShinyAlert=true; // both desktop DS cores now read the save / the wild foe
     melon.hasHmFree=melon.hasLevelCap=true;       // the app's engine: NO HMS NEEDED's hooks and LEVEL CAP's patch
+    melon.hasTradeEvo=true;                       // ... and its trade evolution helper
     melon.hasRaPopups=true;melon.raPopupsFn=raHostWrite; // the Windows host's RetroAchievements switches
     melon.init(melonPath);melon.set_game(DsGame::Platinum);
     struct Ff { static bool run(bool& on,bool write){if(!write)on=true;return true;} };
@@ -511,9 +512,23 @@ int main(int argc,char** argv){
     assert(melon.settings.levelCap && melon.row_value(DsCompanionUi::LevelCap)=="ON");
     melon.levelCapNow=14;assert(melon.row_value(DsCompanionUi::LevelCap)=="LV 14");
     melon.levelCapNow=0;
+    // TRADE EVOS: the row switches; EVOLVE shows on the summary only for a Pokémon the host's CHECK says evolves, and
+    // START (or a tap) hands that slot to the host.
+    melon.setting=DsCompanionUi::TradeEvos;press(melon,RETRO_DEVICE_ID_JOYPAD_A);
+    assert(melon.settings.tradeEvos && melon.row_value(DsCompanionUi::TradeEvos)=="ON");
+    melon.frame.tab=PD_TAB_PARTY;melon.summary=true;melon.selected=0;melon.page=0;
+    melon.draw(&c,s,true,{},{});
+    assert(!melon.can_evolve());
+    press(melon,RETRO_DEVICE_ID_JOYPAD_START);assert(melon.evolveRequest==-1);
+    melon.evolveTo[0]=208;melon.draw(&c,s,true,{},{});
+    assert(melon.can_evolve());
+    ppm((std::string(argv[2])+"/summary-evolve.ppm").c_str(),px);
+    press(melon,RETRO_DEVICE_ID_JOYPAD_START);assert(melon.evolveRequest==0);
+    melon.evolveRequest=-1;melon.evolveTo[0]=0;melon.summary=false;melon.frame.tab=PD_TAB_SETTINGS;
     {
       DsCompanionUi dsp;dsp.init(temp_dir("pdds-dsperate-qol"));dsp.set_game(DsGame::Platinum);
-      assert(dsp.row_muted(DsCompanionUi::NoHms) && dsp.row_muted(DsCompanionUi::LevelCap));
+      assert(dsp.row_muted(DsCompanionUi::NoHms) && dsp.row_muted(DsCompanionUi::LevelCap) &&
+             dsp.row_muted(DsCompanionUi::TradeEvos));
       assert(dsp.row_value(DsCompanionUi::NoHms)=="N/A" && dsp.row_value(DsCompanionUi::LevelCap)=="N/A");
       dsp.frame.tab=PD_TAB_SETTINGS;
       dsp.setting=DsCompanionUi::NoHms;press(dsp,RETRO_DEVICE_ID_JOYPAD_A);assert(!dsp.settings.noHms);
@@ -582,8 +597,8 @@ int main(int argc,char** argv){
     reread.hasExpand=reread.hasCpuBoost=reread.hasAutoRefill=reread.hasExpShare=true;
     reread.hasBattleStrip=reread.hasAutoBattles=false;
     reread.hasStatusBar=reread.hasPerf=reread.hasFfAudio=true;
-    reread.hasFlightArea=reread.hasShinyAlert=true;reread.hasHmFree=reread.hasLevelCap=true;reread.init(melonPath);
-    assert(reread.settings.noHms && reread.settings.levelCap); // kept in the DS settings file
+    reread.hasFlightArea=reread.hasShinyAlert=true;reread.hasHmFree=reread.hasLevelCap=reread.hasTradeEvo=true;reread.init(melonPath);
+    assert(reread.settings.noHms && reread.settings.levelCap && reread.settings.tradeEvos); // kept in the DS settings file
     assert(reread.flightAnywhere && reread.settings.shinyAlert && reread.shinyCount==1);
     assert(reread.shinyGame==int(DsGame::Platinum));
     melon.set_game(DsGame::Johto);assert(melon.shinyCount==0); // another game's hunt starts at 0
@@ -618,9 +633,10 @@ int main(int argc,char** argv){
     melon.setting=DsCompanionUi::BattleButtons;melon.draw(&c,s,true,{},{});
     ppm((std::string(argv[2])+"/settings-screens.ppm").c_str(),px);
     for(const auto row:{DsCompanionUi::HideBattleMenu,DsCompanionUi::CompanionLook,DsCompanionUi::ChallengeIcons,
-                        DsCompanionUi::TouchControls,DsCompanionUi::TradeEvos,DsCompanionUi::ShinyOdds})assert(melon.row_muted(row));
+                        DsCompanionUi::TouchControls,DsCompanionUi::ShinyOdds})assert(melon.row_muted(row));
     // The melonDS host runs the engine's NO HMS NEEDED and LEVEL CAP (set above): live rows there.
-    assert(!melon.row_muted(DsCompanionUi::NoHms) && !melon.row_muted(DsCompanionUi::LevelCap));
+    assert(!melon.row_muted(DsCompanionUi::NoHms) && !melon.row_muted(DsCompanionUi::LevelCap) &&
+           !melon.row_muted(DsCompanionUi::TradeEvos));
     melon.frame.tab=PD_TAB_SETTINGS;melon.setting=DsCompanionUi::SpeedOptions;
     press(melon,RETRO_DEVICE_ID_JOYPAD_A);assert(melon.subPage==DsCompanionUi::SubSpeed);
     melon.draw(&c,s,true,{},{});ppm((std::string(argv[2])+"/settings-speed-options.ppm").c_str(),px);

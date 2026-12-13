@@ -97,7 +97,12 @@ struct DsCompanionUi {
   bool hasFlightArea=false,hasShinyAlert=false;
   // NO HMS NEEDED (the engine's hooks of the party move checks, a proved retail cart on melonDS) and LEVEL CAP (the
   // battle's EXP checks held at the next boss's top level, the carts the engine patches): the melonDS core's own.
-  bool hasHmFree=false,hasLevelCap=false;
+  bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false;
+  // TRADE EVOS: what each party slot would become by trading now (the host's CHECK, 0 = nothing), and the slot whose
+  // EVOLVE was pressed for the host to start (-1 = none).
+  int evolveTo[6]={};
+  int evolveRequest=-1;
+  bool can_evolve()const;
   // LEVEL CAP's level now (the host's NEXT BOSS read), shown in the row as the app does: "LV 14". 0 = none left / not read.
   int levelCapNow=0;
   // ACHIEVEMENT POPUPS and PROGRESS POPUPS need a host whose RetroAchievements client answers the two switches.
