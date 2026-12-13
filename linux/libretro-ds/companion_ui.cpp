@@ -222,6 +222,9 @@ bool DsCompanionUi::muted_row(int row) const{
   if(row==GameButtons || row==Hotkeys)return false;
   // DS CORE names the core this build runs: one choice, MELONDS. It is a fact, not an offer.
   if(row==DsCore)return false;
+  // NO HMS NEEDED and LEVEL CAP are the engine's own (pk_nds_call's hooks, pk_nds_field's cap): a host that runs it.
+  if(row==NoHms)return !hasHmFree;
+  if(row==LevelCap)return !hasLevelCap;
   // The rest are the DS ROM-patch rows: the follow-up pass, greyed until the games' code is patched.
   // BOSS RETRY and LOW HP BEEP are the desktop core's own; the rest are QuietPatches' ROM changes.
   if(row>=NoHms && row<=RunIndoors && row!=BossRetry && row!=LowHpBeep)return true;
@@ -246,6 +249,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   const bool penHost=hasPenSpeed,oneTapHost=hasOneTap;
   const bool shadersHost=hasShaders,lookHost=hasLookAround,viewHost=hasCompanionView,resHost=hasDsResolution;
   const bool flightHost=hasFlightArea,shinyHost=hasShinyAlert,raPopupsHost=hasRaPopups;
+  const bool hmHost=hasHmFree,capHost=hasLevelCap;
   const auto raPopupsValueHost=raPopups;
   const auto raPopupsFnHost=raPopupsFn;
   const int filterHost=shaderFilter,gridHost=shaderGrid,viewValueHost=companionView,resValueHost=dsResolution;
@@ -261,6 +265,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   hasStatusBar=statusHost;hasPerf=perfHost;hasFfAudio=ffAudioHost;hasPenSpeed=penHost;hasOneTap=oneTapHost;
   hasShaders=shadersHost;hasLookAround=lookHost;hasCompanionView=viewHost;hasDsResolution=resHost;
   hasFlightArea=flightHost;hasShinyAlert=shinyHost;hasRaPopups=raPopupsHost;
+  hasHmFree=hmHost;hasLevelCap=capHost;
   raPopups=raPopupsValueHost;raPopupsFn=raPopupsFnHost;
   shaderFilter=filterHost;shaderGrid=gridHost;companionView=viewValueHost;dsResolution=resValueHost;
   gbaColors=colorsHost;unlitScreen=unlitHost;companionShaders=compShadersHost;lookAround=lookValueHost;
@@ -541,6 +546,8 @@ int DsCompanionUi::value(int row)const{
   if(row==FoeIvs)return settings.showFoeIvs?1:0;
   if(row==BossRetry)return settings.bossRetry?1:0;
   if(row==LowHpBeep)return settings.lowHpBeep?1:0;
+  if(row==NoHms)return settings.noHms?1:0;
+  if(row==LevelCap)return settings.levelCap?1:0;
   if(row==TabAnimations)return settings.tabAnimations?1:0;
   if(row==JumpBattle)return settings.jumpBattle?1:0;
   if(row==Aspect)return settings.aspect==PD_ASPECT_ORIGINAL?0:1;
@@ -612,6 +619,12 @@ std::string DsCompanionUi::value_text(int row)const{
     case FoeIvs:return settings.showFoeIvs?"ON":"OFF";
     case BossRetry:return settings.bossRetry?"ON":"OFF";
     case LowHpBeep:return settings.lowHpBeep?"ON":"OFF";
+    case NoHms:return hasHmFree?(settings.noHms?"ON":"OFF"):"N/A";
+    case LevelCap:
+      if(!hasLevelCap)return "N/A";
+      if(!settings.levelCap)return "OFF";
+      if(levelCapNow<1)return "ON";
+      std::snprintf(buf,sizeof buf,"LV %d",levelCapNow);return buf;
     case TabAnimations:return "N/A";
     case JumpBattle:return settings.jumpBattle?"ON":"OFF";
     case BattleButtons:return hasBattleStrip?(battleStrip?"ON":"OFF"):"N/A";
@@ -815,6 +828,8 @@ void DsCompanionUi::apply(int row,int v){
   else if(row==FoeIvs)settings.showFoeIvs=v!=0;
   else if(row==BossRetry)settings.bossRetry=v!=0;
   else if(row==LowHpBeep)settings.lowHpBeep=v!=0;
+  else if(row==NoHms){if(!hasHmFree)return;settings.noHms=v!=0;}
+  else if(row==LevelCap){if(!hasLevelCap)return;settings.levelCap=v!=0;}
   else if(row==TabAnimations)settings.tabAnimations=v!=0;
   else if(row==JumpBattle)settings.jumpBattle=v!=0;
   else if(row==Reset && v){
@@ -1474,6 +1489,7 @@ void DsCompanionUi::activate_setting(){
      (setting==OneTap && !hasOneTap) || (setting==DsResolution && !hasDsResolution) ||
      (setting==LookAround && !hasLookAround) || (setting==CompanionView && !hasCompanionView) ||
      (setting==FlightArea && !hasFlightArea) || (setting==ShinyAlert && !hasShinyAlert) ||
+     (setting==NoHms && !hasHmFree) || (setting==LevelCap && !hasLevelCap) ||
      ((setting==BattleButtons || setting==HideBattleMenu) && !hasBattleStrip))return;
   if(setting==SpeedOptions){subPage=SubSpeed;subRow=0;return;}
   if(setting==DisplayOptions){subPage=SubDisplay;subRow=0;return;}
@@ -1507,7 +1523,7 @@ void DsCompanionUi::activate_setting(){
            setting==PokemonPictures || setting==BattleFocus || setting==ItemPopups || setting==LightCompanion ||
            setting==SwapScreens || setting==SingleScreen || setting==DsTouchScreen || setting==BattleButtons ||
            setting==HideBattleMenu || setting==LastBall || setting==FoeIvs || setting==BossRetry ||
-           setting==LowHpBeep || setting==TabAnimations || setting==JumpBattle ||
+           setting==LowHpBeep || setting==TabAnimations || setting==JumpBattle || setting==NoHms || setting==LevelCap ||
            (setting>=BattleStrip && setting<HudButton))apply(setting,!value(setting));
   else if(setting==ResumeGames || setting==Tips)apply(setting,!value(setting));
   else if(setting==Theme)apply(setting,1);

@@ -37,7 +37,8 @@ INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, LEVEL CAP, TRADE E
 LOW HP BEEP, FIELD POISON), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
 off as on Android), TOOLS (SAVE EDITOR and TRADE SAVES for GBA saves, PATCH A ROM, COLLECTION, PAL PARK, POKé TRANSFER,
 LINK PLAY), SDL controllers with gamecontrollerdb. The DS core has its own companion with SWAP SCREENS, SINGLE SCREEN,
-DS RESOLUTION, COMPANION VIEW, the battle strip (DSperate only), and its own QoL rows (DSperate only, see below).
+DS RESOLUTION, COMPANION VIEW, the battle strip (DSperate only), and the QoL rows that are its own (WILD ENCOUNTERS,
+AUTO REFILL, EXP SHARE, INSTANT TEXT, REUSABLE TMS, BOSS RETRY, LOW HP BEEP, SHINY ALERT).
 
 ## Phases
 
@@ -46,11 +47,22 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
 
 ### 1. What players are asking for now
 
-- [ ] **The DS core's battle strip and QoL rows on melonDS.** The x86_64 builds (Steam Deck, Linux PCs) and Windows run DS
-      games on melonDS, where BATTLE BUTTONS, NO HMS NEEDED, LEVEL CAP, TRADE EVOS, SHINY ODDS, FIELD POISON, CHEATS, FLY
-      STYLE and RUN INDOORS say `N/A` (windows-install.md); only DSperate (the aarch64 default) has them. Android has them
-      on melonDS (`pk_nds_call.cpp`, `pk_nds_field.cpp`, `DsBattleMenu`), so the desktop melonDS core needs the same
-      hooks the DSperate one has. Check headless with `nds_dump` on Platinum / HeartGold / Black 2.
+- [ ] **The DS QoL rows on the melonDS desktop core** (`windows/ds-core`: Windows, the Switch, the aarch64 packages'
+      second DS core). NO HMS NEEDED, LEVEL CAP, TRADE EVOS, SHINY ODDS, FIELD POISON, CHEATS, FLY STYLE and RUN INDOORS
+      said `N/A` on both desktop DS cores. Android runs them on melonDS through the same engine this core links
+      (`pk_nds.cpp`, `pk_nds_call.cpp`, `pk_nds_field.cpp`); DSperate has none of them in the app either.
+  - [x] NO HMS NEEDED (2026-12-13): `pk_ndsm_set_hm_free` / `pk_nds_set_hm_owned` each frame on DsHmFree's carts
+        (`hm_free_supported`, retail dumps only: the app's hack proofs, `DsRetailCode`, aren't ported), FLY from the
+        companion with anyone while it's on.
+  - [x] LEVEL CAP (2026-12-13): `ds_level_cap` (guide_view.cpp) = LevelCap.next over the desktop's NEXT BOSS teams,
+        `pk_ndsm_set_level_cap` each frame on the six carts the engine patches; the row says `LV n` as the app's.
+        Checked against `LevelCapTest`'s DS saves.
+  - [ ] TRADE EVOS: `PK_NDS_ACTION_TRADE_EVO` (CHECK, then START) and an EVOLVE button on the DS summary.
+  - [ ] CHEATS: Action Replay DS codes (`cheats.DsCheats` in the app) into `pk_ndsm_set_cheats`, a per-game file.
+  - [ ] SHINY ODDS: the app's `ShinyOdds.DsRoller` (the foe rewritten in the battle's setup) ported.
+  - [ ] FIELD POISON, FLY STYLE, RUN INDOORS: what the app does on the DS for each, first.
+- [ ] **The battle strip on melonDS**: BATTLE BUTTONS is the DSperate core's strip (`battle_strip.cpp`); the melonDS core
+      has the field read's battle state, so the strip can be drawn there too.
 - [ ] **DS menus as pop-ups over the game** (beta 4 report). Android's ONE SCREEN layout floats the touch screen over the
       dimmed game when the game wants it (`DsTouchWindow`, `PK_NDS_FIELD_TOUCH` / `_TOUCH_ONLY` / `_TOP_ONLY` from
       `pk_nds_field.cpp`), and the strip's battle buttons sit beside the text box (`DsBattleMenu`). The desktop swaps

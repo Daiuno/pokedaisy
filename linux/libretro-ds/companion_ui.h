@@ -95,6 +95,11 @@ struct DsCompanionUi {
   // FLIGHT AREA (FLY's destinations: the towns the save has been to, or every town) and SHINY ALERT (count the wild
   // battles of a hunt and stop FF when a shiny foe is out). Both need the host's own FLY / battle reads.
   bool hasFlightArea=false,hasShinyAlert=false;
+  // NO HMS NEEDED (the engine's hooks of the party move checks, a proved retail cart on melonDS) and LEVEL CAP (the
+  // battle's EXP checks held at the next boss's top level, the carts the engine patches): the melonDS core's own.
+  bool hasHmFree=false,hasLevelCap=false;
+  // LEVEL CAP's level now (the host's NEXT BOSS read), shown in the row as the app does: "LV 14". 0 = none left / not read.
+  int levelCapNow=0;
   // ACHIEVEMENT POPUPS and PROGRESS POPUPS need a host whose RetroAchievements client answers the two switches.
   bool hasRaPopups=false;
   DsRaPopups raPopups{};

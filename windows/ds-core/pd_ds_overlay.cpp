@@ -511,10 +511,20 @@ const DsItem* bag_item(int id)
     return item == snapshot.bag.end() ? nullptr : &*item;
 }
 
+uint32_t hm_owned_mask(const DsCompanion& current);
+
+// NO HMS NEEDED stands in for Fly (HmFree.active in the app): on, and in Gen 5 with HM02 in the bag.
+bool hm_fly(const DsCompanion& current)
+{
+    return shell.hasHmFree && shell.settings.noHms && (hm_owned_mask(current) & 2u) != 0;
+}
+
 bool has_flyer()
 {
-    return std::any_of(snapshot.party.begin(), snapshot.party.end(), [](const DsMon& mon) {
-        return !mon.egg && std::find(mon.moves.begin(), mon.moves.end(), 19) != mon.moves.end();
+    const bool anyone = hm_fly(snapshot);
+    return std::any_of(snapshot.party.begin(), snapshot.party.end(), [anyone](const DsMon& mon) {
+        return !mon.egg && mon.species > 0 &&
+               (anyone || std::find(mon.moves.begin(), mon.moves.end(), 19) != mon.moves.end());
     });
 }
 
@@ -523,6 +533,48 @@ bool fly_supported()
     // Gen 4 flies to its spawn ids; Gen 5 to the towns the save has arrived in (the map points and their flags).
     return pk_nds_call_supported(fieldGame) &&
            ((fieldGame && fieldGame->gen == 5) || !ds_fly_spots(companionGame).empty());
+}
+
+// The cart as its header names it: code and revision.
+bool rom_is(const char* code, int revision)
+{
+    char now[5] = {};
+    return pk_ndsm_rom_code(now) && std::strncmp(now, code, 4) == 0 && pk_ndsm_rom_revision() == revision;
+}
+
+// NO HMS NEEDED: the carts its hooks were checked on (DsHmFree.CARTS in the app, keep in sync), on a dump the companion
+// knows (a hack on a retail header gets them in the app only once its code is proven the cart's: DsRetailCode). Never
+// Origin HeartGold (callSet 7: its own engine, on the Japanese HeartGold's header).
+bool hm_free_supported()
+{
+    static const struct { const char* code; int revision; } carts[] = {
+        {"CPUE", 1}, {"IPKE", 0}, {"IPGE", 0}, {"IRBO", 0}, {"IRAO", 0}, {"IREO", 0}, {"IRDO", 0},
+        {"CPUE", 0}, {"CPUE", 10}, {"CPUF", 0}, {"CPUS", 0},
+        {"IPKE", 10}, {"IPKD", 0}, {"IPKF", 0}, {"IPKI", 0}, {"IPKS", 0}, {"IPKJ", 0}, {"IPKK", 0},
+        {"IPGE", 10}, {"IPGD", 0}, {"IPGF", 0}, {"IPGI", 0}, {"IPGS", 0}, {"IPGJ", 0}, {"IPGK", 0},
+    };
+    if (!fieldGame || fieldGame->callSet == 7 || companionGame == DsGame::Unsupported) return false;
+    for (const auto& c : carts) if (rom_is(c.code, c.revision)) return true;
+    return false;
+}
+
+// LEVEL CAP: the US carts whose battle EXP checks the engine patches (LevelCap.find's DS line in the app, pk_nds_field's
+// CAP_GAMES), with NEXT BOSS's teams for the level.
+bool level_cap_supported()
+{
+    if (!fieldGame || companionGame == DsGame::Unsupported) return false;
+    return rom_is("CPUE", 1) || rom_is("IPKE", 0) || rom_is("IPGE", 0) || rom_is("IRBO", 0) || rom_is("IRAO", 0) ||
+           rom_is("IREO", 0) || rom_is("IRDO", 0);
+}
+
+// NO HMS NEEDED's Gen 5 gate (DsHmFree.ownedMask): Black / White and their sequels have no badge check before a field
+// move, so a move is stood in for only once the bag holds its HM (HM01-HM06, items 420-425). Gen 4 keeps its badges.
+uint32_t hm_owned_mask(const DsCompanion& current)
+{
+    if (!ds_unova(companionGame)) return 0xFFFFFFFFu;
+    uint32_t mask = 0;
+    for (const auto& item : current.bag) if (item.id >= 420 && item.id < 426 && item.count > 0) mask |= 1u << (item.id - 420);
+    return mask;
 }
 
 // Gen 5's destinations: every town whose arrival flag the save has set, as the app lists them (Gen5Field).
@@ -582,9 +634,14 @@ void open_fly()
         say("Party data is unavailable.");
         return;
     }
-    const auto flyer = std::find_if(current.party.begin(), current.party.end(), [](const DsMon& mon) {
+    auto flyer = std::find_if(current.party.begin(), current.party.end(), [](const DsMon& mon) {
         return !mon.egg && std::find(mon.moves.begin(), mon.moves.end(), 19) != mon.moves.end();
     });
+    // NO HMS NEEDED (HmFree.active in the app): with nobody knowing Fly, the first Pokémon that isn't an egg flies, in
+    // Gen 5 once the bag holds HM02.
+    if (flyer == current.party.end() && hm_fly(current))
+        flyer = std::find_if(current.party.begin(), current.party.end(),
+                             [](const DsMon& mon) { return mon.species > 0 && !mon.egg; });
     if (flyer == current.party.end()) {
         say("No one in your party knows Fly.");
         return;
@@ -661,7 +718,7 @@ void confirm_fly()
     }
     const DsMon& flyer = current.party[flySlot];
     if (flyer.personality != flyPersonality || flyer.egg ||
-        std::find(flyer.moves.begin(), flyer.moves.end(), 19) == flyer.moves.end()) {
+        (!hm_fly(current) && std::find(flyer.moves.begin(), flyer.moves.end(), 19) == flyer.moves.end())) {
         say("Your Fly user has changed.");
         return;
     }
@@ -1293,6 +1350,8 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.hasDsResolution = pk_nds_gpu_supported() != 0;
     shell.hasFlightArea = fly_supported();
     shell.hasShinyAlert = fieldGame != nullptr && companionGame != DsGame::Unsupported;
+    shell.hasHmFree = hm_free_supported();
+    shell.hasLevelCap = level_cap_supported();
     // ACHIEVEMENT POPUPS / PROGRESS POPUPS: the host's RetroAchievements switches, when its client answers.
     shell.hasRaPopups = shell_ra_popups(shell.raPopups, false);
     // The field HUD starts on, like the GB / GBA cores and the manual. A DS settings file with hud=0 keeps it off.
@@ -1597,7 +1656,10 @@ void overlay_tick(int fieldBits)
     }
     // EXP SHARE's mask and AUTO REFILL's step count are live reads: keep the snapshot fresh for them even when the
     // companion, the HUD and the quick menu are all closed.
-    const bool autoRead = shell.settings.autoRefill || shell.expShare != 0;
+    // LEVEL CAP follows NEXT BOSS (the save's flags), and Gen 5's NO HMS NEEDED the HMs in the bag: both read too.
+    const bool capOn = shell.hasLevelCap && shell.settings.levelCap;
+    const bool hmOn = shell.hasHmFree && shell.settings.noHms;
+    const bool autoRead = shell.settings.autoRefill || shell.expShare != 0 || capOn || (hmOn && ds_unova(companionGame));
     if (autoRead && companionGame != DsGame::Unsupported && (tick % 30) == 0) refresh();
     const bool hudUp = shell.settings.hud && scene.hud && !scene.dark && companionGame != DsGame::Unsupported;
     // SHINY ALERT watches the fight even with every panel closed: the battle read is what knows the foe.
@@ -1621,6 +1683,12 @@ void overlay_tick(int fieldBits)
         for (size_t i = 0; i < snapshot.party.size() && i < 6; ++i)
             if (snapshot.party[i].species > 0 && !snapshot.party[i].egg && snapshot.party[i].hp > 0) fought |= 1u << i;
         pk_ndsm_set_exp_share(shell.expShare, fought);
+        // NO HMS NEEDED: the engine puts its hooks in or takes them out after each frame (pk_nds_call_hm_free_frame).
+        pk_nds_set_hm_owned(hm_owned_mask(snapshot));
+        pk_ndsm_set_hm_free(hmOn);
+        // LEVEL CAP: the battle's EXP checks held at the next boss's top level while its code is loaded; 0 = the game's.
+        shell.levelCapNow = capOn ? ds_level_cap(snapshot) : 0;
+        pk_ndsm_set_level_cap(shell.levelCapNow);
         if (autoRead && (tick % 30) == 0) auto_refill();
     }
     if ((hudUp || webOn) && !snapshot.valid) refresh();

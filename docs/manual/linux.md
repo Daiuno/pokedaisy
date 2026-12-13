@@ -489,8 +489,10 @@ again.
 and `HELP` open the server, the feedback page and this manual in your browser. A core that runs inside a launcher which
 owns fast-forward, rewind and sound shows the same groups. The rows the desktop DS core cannot carry out stay `N/A`
 instead of disappearing: `CHALLENGE ICONS`, `COMPANION LOOK`, `TOUCH CONTROLS`, `HIDE BATTLE MENU`, `TAB ANIMATIONS`,
-and the ROM patches `NO HMS NEEDED`, `LEVEL CAP`, `TRADE EVOS`, `SHINY ODDS`, `FIELD POISON`, `CHEATS`, `FLY STYLE`
-and `RUN INDOORS`. `RESUME GAMES`, `TIPS` and the three links say `N/A` too when that launcher does not offer them.
+and the ROM patches `TRADE EVOS`, `SHINY ODDS`, `FIELD POISON`, `CHEATS`, `FLY STYLE` and `RUN INDOORS`.
+[`NO HMS NEEDED`](controls.md#no-hms-needed) and [`LEVEL CAP`](controls.md#level-cap) work on the melonDS core
+(`DS CORE` set to `MELONDS`) as they do in the app, and say `N/A` on DSperate. `RESUME GAMES`, `TIPS` and the three
+links say `N/A` too when that launcher does not offer them.
 
 Click a group tab, or press Left to put the cursor on the tabs, Up and Down to pick one and A to open it: the list
 jumps to that group's first setting. Right goes back to the rows.
