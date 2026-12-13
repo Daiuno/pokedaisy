@@ -126,7 +126,7 @@ int main(int argc,char** argv){
   ui.summary=false;ui.frame.tab=PD_TAB_PARTY;draw();
   // HOME takes one of the bar's five places: four tab chips and gear are left.
   int tabs=0;bool home=false;for(int i=0;i<ui.frame.hitCount;i++){
-    if(ui.frame.hits[i].id>=100 && ui.frame.hits[i].id<108)++tabs;
+    if(ui.frame.hits[i].id>=HIT_TAB && ui.frame.hits[i].id<HIT_TAB+PD_TAB_COUNT)++tabs; // the tab chips, gear and MORE aside
     home|=ui.frame.hits[i].id==HIT_HOME;
   }
   assert(tabs==5 && home);
@@ -322,8 +322,8 @@ int main(int argc,char** argv){
   assert(ui.autoRun && reloaded.autoRun);
   ui.setting=DsCompanionUi::TabBar;
   press(ui,RETRO_DEVICE_ID_JOYPAD_A);
-  assert(ui.frame.overlay==PD_OVERLAY_TAB_BAR && pd_ui_tab_menu_count(&ui.frame)==8);
- // five base tabs, NUZLOCKE and ACHIEVEMENTS
+  assert(ui.frame.overlay==PD_OVERLAY_TAB_BAR && pd_ui_tab_menu_count(&ui.frame)==9);
+ // five base tabs, NUZLOCKE, ACHIEVEMENTS and HUNT
   press(ui,RETRO_DEVICE_ID_JOYPAD_DOWN);
   press(ui,RETRO_DEVICE_ID_JOYPAD_DOWN);
   press(ui,RETRO_DEVICE_ID_JOYPAD_A);
@@ -332,7 +332,7 @@ int main(int argc,char** argv){
   press(ui,RETRO_DEVICE_ID_JOYPAD_B);
   press(ui,RETRO_DEVICE_ID_JOYPAD_DOWN);
   press(ui,RETRO_DEVICE_ID_JOYPAD_A);
-  assert(ui.frame.overlay==PD_OVERLAY_MORE && pd_ui_tab_menu_count(&ui.frame)==3); // MAP, BOXES plus the tab the 5-wide bar keeps there
+  assert(ui.frame.overlay==PD_OVERLAY_MORE && pd_ui_tab_menu_count(&ui.frame)==4); // MAP, BOXES, HUNT plus the tab the 5-wide bar keeps there
   draw();ppm((std::string(argv[2])+"/shared-more.ppm").c_str(),px);
   press(ui,RETRO_DEVICE_ID_JOYPAD_A);
   assert(ui.frame.tab==PD_TAB_MAP);
@@ -703,6 +703,29 @@ int main(int argc,char** argv){
     press(melon,RETRO_DEVICE_ID_JOYPAD_DOWN);press(melon,RETRO_DEVICE_ID_JOYPAD_A);assert(melon.settings.fontPixel); // FONT TYPE: PIXEL SMALL, then PIXEL
     if(!std::getenv("PD_KEEP_SHOTS"))std::filesystem::remove_all(melonPath);
   }
+  // SHINY HUNT: the shared tab over this game's hunts file (pokedaisy-ds/hunts-platinum), its names the DS game's own
+  // (National Dex ids: PIPLUP is 393, a Gen 3 id past 251 would name another), the count kept by hunt_tick.
+  {
+    ds_hunt_hooks(DsGame::Platinum,nullptr);
+    char name[48];
+    assert(!std::strcmp(pd_species_name(nullptr,393,name,sizeof name),"PIPLUP"));
+    const std::string file=path+"/pokedaisy-ds/hunts-platinum";
+    {std::ofstream h(file);h<<"v1\nhunt\t1\tENCOUNTERS\t393\t\t77\t0\t600000\tACTIVE\t0\t1\n";}
+    ui.set_game(DsGame::Johto);(void)ui.hunt_going(); // another game's hunts, then this one's read again from its file
+    ui.set_game(DsGame::Platinum);
+    assert(ui.hunt_available() && ui.hunt_going());
+    const pd_hunt* h=pd_hunt_active();
+    assert(h && h->count==77 && h->target==393);
+    ui.frame.overlay=PD_OVERLAY_NONE;ui.frame.tab=PD_TAB_HUNT;draw();
+    if(std::getenv("PD_KEEP_SHOTS"))ppm((std::string(argv[2])+"/hunt.ppm").c_str(),px);
+    // Out of battle a second's sample moves its time only; the file is written back with the count kept.
+    pd_snapshot none{};
+    ui.hunt_tick(s,none,1000);ui.hunt_tick(s,none,3000);
+    std::ifstream back(file);std::string text{std::istreambuf_iterator<char>(back),{}};
+    assert(text.find("ENCOUNTERS\t393\t")!=std::string::npos && text.find("\t77\t")!=std::string::npos);
+    ds_hunt_hooks(DsGame::Unsupported,nullptr);
+    ui.frame.tab=PD_TAB_PARTY;
+  }
   if(!std::getenv("PD_KEEP_SHOTS"))std::filesystem::remove_all(path);
-  puts("PASS shared frame, choice/cancel, preferences, remapping conflicts, atomic reload, reset and failure feedback");
+  puts("PASS shared frame, choice/cancel, preferences, remapping conflicts, atomic reload, reset, failure feedback and SHINY HUNT");
 }

@@ -71,9 +71,9 @@ static const char* target_label(const struct pd_game* g, const struct pd_hunt* h
 static void icon(struct pd_canvas* c, const struct pd_game* g, int species, bool shiny, int x, int y, int scale) {
     const uint32_t* px = species > 0 ? pd_mon_icon_pixels(g, species, shiny) : NULL;
     if (!px) return;
-    for (int py = 0; py < 32; py++)
-        for (int qx = 0; qx < 32; qx++) {
-            const uint32_t p = px[py * 64 + qx];
+    for (int py = 0; py < PD_ICON; py++)
+        for (int qx = 0; qx < PD_ICON; qx++) {
+            const uint32_t p = px[py * PD_ICON + qx];
             if (p != 0xff000000u) pd_fill(c, x + qx * scale, y + py * scale, scale, scale, p & 0xffffff);
         }
 }

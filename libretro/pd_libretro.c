@@ -1850,6 +1850,15 @@ static void hunt_setup(void) {
   huntText[n] = 0;
   pd_hunt_parse(huntText);
 }
+/* FieldHud's HuntCount: the active hunt's count, its target and the chance of a shiny by now (the HUD part and WINGS). */
+static void hud_hunt_state(void) {
+  const struct pd_hunt *h = host.huntSupported && !(settings.hudHidden >> PD_HUD_HUNT & 1) ? pd_hunt_active() : NULL;
+  hudState.hunting = h != NULL;
+  hudState.huntCount = h ? h->count : 0;
+  hudState.huntTarget = h ? h->target : 0;
+  const int odds = h ? pd_hunt_odds_of(h) : 0;
+  hudState.huntChance = h && odds > 0 ? (int)(pd_hunt_chance_by(h->count, odds) * 100) : -1;
+}
 static void hunt_tick(void) {
   if (!host.huntSupported) return;
   if (snap.valid && frames % 60 == 0) {
@@ -2118,6 +2127,8 @@ static void wings_render(void) {
     info.closeButton = pdHost; // our host leaves the game on RETRO_ENVIRONMENT_SHUTDOWN
     info.closeArmed = wingsCloseArmed > 0;
     info.repelSteps = polishedActions ? polished_byte(PD_PC_REPEL_STEPS) : gb ? -1 : repel_steps(core, game.cfg);
+    hud_hunt_state();
+    info.huntCount = hudState.hunting ? hudState.huntCount : -1;
     pd_wings_field(&c, &game, &snap, &info, &wingsHitRight);
   }
   wings_blit(wingPic, L->sideW, L->sideH, L->rightX, L->sideY);
@@ -3524,6 +3535,15 @@ static void hud_press(int id) {
     ui.tab = PD_TAB_GUIDE;
     ui.guidePage = 0;
     pd_ui_guide_reset(&ui);
+  } else if (id == HUD_HUNT) {
+    // HuntCount's tap: one more on a BY HAND hunt (its step), else the HUNT tab.
+    struct pd_hunt *h = pd_hunt_active();
+    if (h && h->method == PD_HUNT_BY_HAND) {
+      pd_hunt_add(h->step > 0 ? h->step : 1);
+      hunt_save();
+      return;
+    }
+    ui.tab = PD_TAB_HUNT;
   } else if (id == HUD_PC) {
     if (polishedActions) {
       shortcutBlocked |= held;
@@ -4930,6 +4950,7 @@ RETRO_API void retro_run(void) {
       hudState.repelItem = polishedActions ? pd_pc_repels[0].id : 0;
       hudState.pc = pcOk || gbf || polishedActions;
       hudState.wild = hud_wild_uncaught(&game, &snap);
+      hud_hunt_state();
       draw_hud();
     } else {
       // Hidden (a menu, a battle): drawn again from scratch when it comes back. Its cached picture's key alone stayed
