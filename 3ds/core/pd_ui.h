@@ -338,6 +338,7 @@ struct pd_host_info {
     bool quickHatchSupported; // QUICK HATCH: the host can make a party Egg hatch on the next step
     bool wildPinSupported;    // WILD PIN: the host can put a pin into the game it runs
     bool undoTurnSupported;   // UNDO TURN: the host keeps battle turns' states and can load one back
+    bool spoilersSupported;   // SPOILERS: the host keeps pd_spoil per game and feeds it each sample (pd_spoilers.h)
     int evolveTo[6];   // TRADE EVOS: what each party slot would become by trading now (0 = nothing), while the summary's up
     bool nuzlockeSupported, nuzlockeOn; // NUZLOCKE (per game: pd_nuzlocke): the tab and its row
     const struct pd_achievements* achievements; // RetroAchievements, for the ACHIEVEMENTS tab
@@ -386,6 +387,7 @@ enum pd_overlay {
     PD_OVERLAY_PICK_LANGUAGE, // LANGUAGE: AUTO, then the languages
     PD_OVERLAY_PICK_BATTLE_VIEW, // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS
     PD_OVERLAY_PICK_GAME_CLOCK,  // GAME CLOCK: REAL, MORNING, DAY or NIGHT
+    PD_OVERLAY_SPOILER_ASK,      // SPOILERS: play without spoilers? (pd_spoil.asking)
 };
 
 // Optional presentation data for another emulator; IDs stay native to that backend.
@@ -674,6 +676,8 @@ struct pd_ui {
     uint32_t nuzPersonality;
     char nuzTitle[48], nuzMessage[128], nuzWhere[32];
     int dexFilter, dexPage, dexDetailRow, dexLevelCount, dexMachineCount, dexLinkCount, dexSpotCount;
+    // SPOILERS: the MOVES row under the cursor is a move still to come (??? until A shows it); dexRevealMove 0 = none.
+    int dexRevealSpecies, dexRevealLevel, dexRevealMove;
     // MAP: the page shown (-1 = the player's), the tapped place, the cursor's blink.
     int mapPage, mapSel, mapDungeon, mapSelTx, mapSelTy;
     bool mapBlink;

@@ -468,6 +468,15 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     // FOE IVS is a full-page row: a compact host keeps the IV line showing, as before, since it has no row to switch it.
     ui->foeIvsSetting = host && (host->showFoeIvs || (host->hasCoreRows && host->fullSettings));
     ui->nuzlockeAvailable = host && host->nuzlockeSupported;
+    // SPOILERS: a save that never answered is asked over the DEX or the GUIDE the first time one opens (pd_spoil_sample
+    // asks an early save as it plays); the question waits for a free companion.
+    if (host && host->spoilersSupported) {
+        if (ui->tab == PD_TAB_DEX || ui->tab == PD_TAB_GUIDE) pd_spoil_page_opened();
+        if (pd_spoil.asking && ui->overlay == PD_OVERLAY_NONE) {
+            pd_spoil.asking = false;
+            ui->overlay = PD_OVERLAY_SPOILER_ASK;
+        }
+    }
     ui->homeTab = host && (host->showHome || host->fullSettings);
     // The BATTLE tab: the DS battle screens' mint and Poké Ball in place of the game's backdrop (a Game Boy game keeps its
     // own plain look).
@@ -537,6 +546,8 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
         ui_fly_overlay(ui, c);
     } else if (ui->overlay == PD_OVERLAY_GUIDE_NOTICE) {
         ui_guide_notice(ui, c);
+    } else if (ui->overlay == PD_OVERLAY_SPOILER_ASK) {
+        ui_spoil_ask(ui, c);
     } else if (ui->overlay == PD_OVERLAY_DEX_PICK) {
         ui_dex_pick_overlay(ui, c);
     } else if (ui->overlay == PD_OVERLAY_NUZ_PICK || ui->overlay == PD_OVERLAY_NUZ_CONFIRM) {
@@ -587,7 +598,7 @@ bool ui_summary_learn(struct pd_ui* ui) {
 
 static void act(struct pd_ui* ui, int id) {
     ui->settingsRail = -1;
-    if (ui_map_act(ui, id) || ui_dex_act(ui, id) || ui_nuzlocke_act(ui, id) || ui_achievements_act(ui, id) || ui_guide_act(ui, id) || ui_battle_act(ui, id) || ui_card_act(ui, id) ||
+    if (ui_spoil_act(ui, id) || ui_map_act(ui, id) || ui_dex_act(ui, id) || ui_nuzlocke_act(ui, id) || ui_achievements_act(ui, id) || ui_guide_act(ui, id) || ui_battle_act(ui, id) || ui_card_act(ui, id) ||
         ui_battle_controls_act(ui, id, ui->drawn) || ui_states_act(ui, id) || ui_boxes_act(ui, id, ui->drawn) ||
         ui_bag_act(ui, id, ui->drawn)) {
         return;
@@ -738,6 +749,9 @@ static void act(struct pd_ui* ui, int id) {
         ui->overlay = PD_OVERLAY_PICK_BATTLE_VIEW;
     } else if (id == HIT_SETTING + SETTING_GAME_CLOCK) {
         ui->overlay = PD_OVERLAY_PICK_GAME_CLOCK;
+    } else if (id == HIT_SETTING + SETTING_SPOILERS) {
+        pd_spoil.choice = pd_spoil_hiding() ? PD_SPOIL_SHOW : PD_SPOIL_HIDE;
+        pd_spoil.dirty = true;
     } else if (id == HIT_SETTING + SETTING_EXPAND_MENUS) {
         ui->settings->expandMenus = !ui->settings->expandMenus;
         ui->action = PD_ACTION_SETTINGS_CHANGED;
@@ -1175,6 +1189,11 @@ bool pd_ui_back(struct pd_ui* ui) {
     }
     // The GUIDE's notice: BACK is its GO BACK.
     if (ui->overlay == PD_OVERLAY_GUIDE_NOTICE) return ui_guide_act(ui, HIT_NOTICE_BACK);
+    // The SPOILERS question: BACK leaves it unanswered (asked again on a later start, as the app's running-out bar).
+    if (ui->overlay == PD_OVERLAY_SPOILER_ASK) {
+        ui->overlay = PD_OVERLAY_NONE;
+        return true;
+    }
     if (ui->overlay != PD_OVERLAY_NONE) {
         ui->overlay = PD_OVERLAY_NONE;
         return true;

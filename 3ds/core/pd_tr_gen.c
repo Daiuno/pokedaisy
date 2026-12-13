@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1009] = {
+const struct pd_tr_entry pd_tr_table[1020] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -21,6 +21,7 @@ const struct pd_tr_entry pd_tr_table[1009] = {
     { "%d ALIVE · %d FAINTED", { "%d ALIVE · %d FAINTED", "%d EN VIE · %d K.O.", "%d LEBEN · %d BESIEGT", "%d IN VITA · %d ESAUSTI", "%d VIVOS · %d DEBILITADOS", "%d VIVOS · %d DESMAIADOS", "%d VIVOS · %d DESMAIADOS" } },
     { "%d NOT CAUGHT", { "%d NOT CAUGHT", "%d NON CAPTURÉS", "%d NICHT GEFANGEN", "%d NON CATTURATI", "%d SIN CAPTURAR", "%d NÃO CAPTURADOS", "%d NÃO CAPTURADOS" } },
     { "%d TABS", { "%d TABS", "%d ONGLETS", "%d REITER", "%d SCHEDE", "%d PESTAÑAS", "%d ABAS", "%d SEPARADORES" } },
+    { "%d more bosses after this one.", { "%d more bosses after this one.", "Encore %d boss après celui-ci.", "Danach noch %d Bosse.", "Dopo questo, altri %d boss.", "%d jefes más después de este.", "Mais %d chefes depois deste.", "Mais %d chefes depois deste." } },
     { "%d of %d places used.", { "%d of %d places used.", "%d places sur %d utilisées.", "%d von %d Plätzen belegt.", "%d posti usati su %d.", "%d de %d huecos usados.", "%d de %d lugares usados.", "%d de %d lugares usados." } },
     { "%d seen, %d caught", { "%d seen, %d caught", "%d vus, %d capturés", "%d gesehen, %d gefangen", "%d visti, %d catturati", "%d vistos, %d capturados", "%d vistos, %d capturados", "%d vistos, %d capturados" } },
     { "%s  PWR %d", { "%s  PWR %d", "%s  PUI %d", "%s  STK %d", "%s  POT %d", "%s  POT %d", "%s  POD %d", "%s  POD %d" } },
@@ -42,6 +43,7 @@ const struct pd_tr_entry pd_tr_table[1009] = {
     { "A Bad Egg can't be transferred", { "A Bad Egg can't be transferred", "Un Mauvais Œuf ne peut pas être transféré", "Ein schlechtes Ei kann nicht transferiert werden", "Un Uovo Guasto non si può trasferire", "Un Huevo Malo no se puede transferir", "Um Ovo Ruim não pode ser transferido", "Um Ovo Mau não pode ser transferido" } },
     { "A Bad Egg can't go to Pal Park", { "A Bad Egg can't go to Pal Park", "Un Mauvais Œuf ne peut pas aller au Parc des Amis", "Ein schlechtes Ei kann nicht in den Park der Freunde", "Un Uovo Guasto non può andare al Parco Amici", "Un Huevo Malo no puede ir al Parque Compi", "Um Ovo Ruim não pode ir ao Pal Park", "Um Ovo Mau não pode ir ao Pal Park" } },
     { "A MOVES", { "A MOVES", "A CAPACITÉS", "A ATTACKEN", "A MOSSE", "A MOVIM.", "A GOLPES", "A GOLPES" } },
+    { "A NEW MOVE", { "A NEW MOVE", "NOUVELLE CAPACITÉ", "NEUE ATTACKE", "NUOVA MOSSA", "MOVIMIENTO NUEVO", "GOLPE NOVO", "GOLPE NOVO" } },
     { "A POKéMON you've caught before doesn't use up an area", { "A POKéMON you've caught before doesn't use up an area", "Un POKéMON déjà capturé n'utilise pas la zone", "Ein schon gefangenes POKéMON verbraucht kein Gebiet", "Un POKéMON già catturato non consuma la zona", "Un POKéMON ya capturado no gasta la zona", "Um POKéMON já capturado não gasta a área", "Um POKéMON já capturado não gasta a área" } },
     { "A Pokémon holding mail can't go in the PC", { "A Pokémon holding mail can't go in the PC", "Un Pokémon qui tient une lettre ne va pas dans le PC", "Ein Pokémon mit Brief kann nicht in den PC", "Un Pokémon con una lettera non può andare nel PC", "Un Pokémon con una carta no puede ir al PC", "Um Pokémon com carta não pode ir para o PC", "Um Pokémon com carta não pode ir para o PC" } },
     { "A Pokémon holding mail or a key item can't go to Pal Park", { "A Pokémon holding mail or a key item can't go to Pal Park", "Un Pokémon qui tient une lettre ou un objet rare ne peut pas aller au Parc des Amis", "Ein Pokémon mit Brief oder Basis-Item kann nicht in den Park der Freunde", "Un Pokémon con una lettera o uno strumento base non può andare al Parco Amici", "Un Pokémon con una carta o un objeto clave no puede ir al Parque Compi", "Um Pokémon segurando carta ou item-chave não pode ir ao Pal Park", "Um Pokémon com carta ou objeto-chave não pode ir ao Pal Park" } },
@@ -511,6 +513,7 @@ const struct pd_tr_entry pd_tr_table[1009] = {
     { "NO POKéDEX YET", { "NO POKéDEX YET", "PAS ENCORE DE POKéDEX", "NOCH KEIN POKéDEX", "ANCORA NESSUN POKéDEX", "AÚN NO HAY POKéDEX", "AINDA SEM POKéDEX", "AINDA SEM POKéDEX" } },
     { "NO PP", { "NO PP", "SANS PP", "KEINE AP", "SENZA PP", "SIN PP", "SEM PP", "SEM PP" } },
     { "NO SAVE", { "NO SAVE", "PAS DE SAUVEGARDE", "KEIN SPIELSTAND", "NESSUN SALVATAGGIO", "SIN PARTIDA", "SEM SAVE", "SEM JOGO GUARDADO" } },
+    { "NO SPOILERS", { "NO SPOILERS", "SANS SPOILERS", "KEINE SPOILER", "NIENTE SPOILER", "SIN SPOILERS", "SEM SPOILERS", "SEM SPOILERS" } },
     { "NO TRAINER CARD", { "NO TRAINER CARD", "PAS DE CARTE DRESSEUR", "KEIN TRAINERPASS", "NESSUNA SCHEDA ALLENATORE", "SIN FICHA DE ENTRENADOR", "SEM CARTÃO DE TREINADOR", "SEM CARTÃO DE TREINADOR" } },
     { "NO USABLE DAMAGING MOVES IN YOUR PARTY", { "NO USABLE DAMAGING MOVES IN YOUR PARTY", "AUCUNE CAPACITÉ OFFENSIVE UTILISABLE DANS TON ÉQUIPE", "KEINE NUTZBARE SCHADENSATTACKE IM TEAM", "NESSUNA MOSSA OFFENSIVA USABILE IN SQUADRA", "NINGÚN MOVIMIENTO OFENSIVO USABLE EN TU EQUIPO", "NENHUM GOLPE DE DANO UTILIZÁVEL NA EQUIPE", "NENHUM GOLPE DE DANO UTILIZÁVEL NA EQUIPE" } },
     { "NONE", { "NONE", "AUCUN", "KEINE", "NESSUNO", "NINGUNO", "NENHUM", "NENHUM" } },
@@ -613,6 +616,7 @@ const struct pd_tr_entry pd_tr_table[1009] = {
     { "PLACES", { "PLACES", "LIEUX", "ORTE", "LUOGHI", "LUGARES", "LUGARES", "LUGARES" } },
     { "PLAY", { "PLAY", "JOUER", "SPIELEN", "GIOCA", "JUGAR", "JOGAR", "JOGAR" } },
     { "PLAY HERE", { "PLAY HERE", "JOUER ICI", "HIER SPIELEN", "GIOCA QUI", "JUGAR AQUÍ", "JOGAR AQUI", "JOGAR AQUI" } },
+    { "PLAY WITHOUT SPOILERS?", { "PLAY WITHOUT SPOILERS?", "JOUER SANS SPOILERS ?", "OHNE SPOILER SPIELEN?", "GIOCARE SENZA SPOILER?", "¿JUGAR SIN SPOILERS?", "JOGAR SEM SPOILERS?", "JOGAR SEM SPOILERS?" } },
     { "PLAY still starts it.", { "PLAY still starts it.", "JOUER le lance quand même.", "SPIELEN startet es trotzdem.", "GIOCA lo avvia comunque.", "JUGAR lo inicia igualmente.", "JOGAR ainda inicia o jogo.", "JOGAR continua a iniciá-lo." } },
     { "PLAYER", { "PLAYER", "JOUEUR", "SPIELER", "GIOCATORE", "JUGADOR", "JOGADOR", "JOGADOR" } },
     { "POCKET FULL", { "POCKET FULL", "POCHE PLEINE", "TASCHE VOLL", "TASCA PIENA", "BOLSILLO LLENO", "BOLSO CHEIO", "BOLSO CHEIO" } },
@@ -742,6 +746,9 @@ const struct pd_tr_entry pd_tr_table[1009] = {
     { "SHINY", { "SHINY", "CHROMA", "SCHILLERND", "CROMATICO", "VARIOCOLOR", NULL, NULL } },
     { "SHINY ALERT", { "SHINY ALERT", "ALERTE CHROMATIQUE", "SHINY-ALARM", "AVVISO CROMATICO", "AVISO VARIOCOLOR", "ALERTA BRILHANTE", "ALERTA BRILHANTE" } },
     { "SHINY ODDS", { "SHINY ODDS", "CHANCE CHROMA", "SHINY-CHANCE", "PROB. CROMATICI", "PROB. VARIOCOLOR", "CHANCE DE SHINY", "CHANCE DE SHINY" } },
+    { "SHOW", { "SHOW", "AFFICHER", "ZEIGEN", "MOSTRA", "MOSTRAR", "MOSTRAR", "MOSTRAR" } },
+    { "SHOW EVERYTHING", { "SHOW EVERYTHING", "TOUT MONTRER", "ALLES ZEIGEN", "MOSTRA TUTTO", "MOSTRAR TODO", "MOSTRAR TUDO", "MOSTRAR TUDO" } },
+    { "SHOW IT", { "SHOW IT", "AFFICHER", "ZEIGEN", "MOSTRA", "MOSTRAR", "MOSTRAR", "MOSTRAR" } },
     { "SHOWN", { "SHOWN", "AFFICHÉ", "SICHTBAR", "VISIBILE", "VISIBLE", "VISÍVEL", "VISÍVEL" } },
     { "SIDE BY SIDE", { "SIDE BY SIDE", "CÔTE À CÔTE", "NEBENEINANDER", "AFFIANCATI", "LADO A LADO", "LADO A LADO", "LADO A LADO" } },
     { "SIDE PANEL", { "SIDE PANEL", "PANNEAU LATÉRAL", "SEITENLEISTE", "PANNELLO LATERALE", "PANEL LATERAL", "PAINEL LATERAL", "PAINEL LATERAL" } },
@@ -773,6 +780,7 @@ const struct pd_tr_entry pd_tr_table[1009] = {
     { "SPEED OPTIONS", { "SPEED OPTIONS", "OPTIONS DE VITESSE", "TEMPOOPTIONEN", "OPZIONI VELOCITÀ", "OPCIONES DE VELOCIDAD", "OPÇÕES DE VELOCIDADE", "OPÇÕES DE VELOCIDADE" } },
     { "SPEED|emulation", { "SPEED", "VITESSE", "TEMPO", "VELOCITÀ", "VELOCIDAD", "VELOCIDADE", "VELOCIDADE" } },
     { "SPLIT", { "SPLIT", "PARTAGÉE", "GETEILT", "DIVISA", "REPARTIDA", "DIVIDIDA", "DIVIDIDA" } },
+    { "SPOILERS", { "SPOILERS", NULL, "SPOILER", "SPOILER", NULL, NULL, NULL } },
     { "SPRING", { "SPRING", "PRINTEMPS", "FRÜHLING", "PRIMAVERA", "PRIMAVERA", "PRIMAVERA", "PRIMAVERA" } },
     { "STACKED", { "STACKED", "EMPILÉS", "ÜBEREINANDER", "IMPILATI", "APILADAS", "EMPILHADAS", "EMPILHADOS" } },
     { "START", { "START", NULL, NULL, NULL, NULL, NULL, NULL } },
@@ -782,6 +790,7 @@ const struct pd_tr_entry pd_tr_table[1009] = {
     { "STATS", { "STATS", NULL, "WERTE", NULL, NULL, NULL, NULL } },
     { "STATUS", { "STATUS", "STATUT", NULL, "STATO", "ESTADO", "ESTADO", "ESTADO" } },
     { "STATUS BAR", { "STATUS BAR", "BARRE D'ÉTAT", "STATUSLEISTE", "BARRA DI STATO", "BARRA DE ESTADO", "BARRA DE STATUS", "BARRA DE ESTADO" } },
+    { "STILL AHEAD", { "STILL AHEAD", "ENCORE À VENIR", "NOCH VOR DIR", "ANCORA DA AFFRONTARE", "AÚN POR DELANTE", "AINDA PELA FRENTE", "AINDA PELA FRENTE" } },
     { "STRETCH", { "STRETCH", "ÉTIRÉ", "GESTRECKT", "ESTESO", "ESTIRADO", "ESTICAR", "ESTICAR" } },
     { "STRONG", { "STRONG", "FORT", "STARK", "FORTE", "FUERTE", "FORTE", "FORTE" } },
     { "STUCK?", { "STUCK?", "BLOQUÉ ?", "HILFE?", "BLOCCATO?", "¿ATASCADO?", "TRAVADO?", "BLOQUEADO?" } },
@@ -885,6 +894,7 @@ const struct pd_tr_entry pd_tr_table[1009] = {
     { "The card shows once a save is loaded,", { "The card shows once a save is loaded,", "La carte s'affiche avec une sauvegarde,", "Der Pass erscheint mit einem Spielstand,", "La scheda appare con un salvataggio,", "La ficha aparece con una partida,", "O cartão aparece com um save,", "O cartão aparece com um jogo guardado," } },
     { "The card's art wasn't found in this ROM.", { "The card's art wasn't found in this ROM.", "L'image de la carte est introuvable dans cette ROM.", "Das Bild des Passes fehlt in diesem ROM.", "La grafica della scheda non è in questa ROM.", "No se ha encontrado el arte de la ficha en esta ROM.", "A arte do cartão não foi achada nesta ROM.", "A arte do cartão não foi encontrada nesta ROM." } },
     { "The colours of every window, here and in the companion.", { "The colours of every window, here and in the companion.", "Les couleurs de chaque fenêtre, ici et dans le compagnon.", "Die Farben aller Fenster, hier und im Begleiter.", "I colori di ogni finestra, qui e nel compagno.", "Los colores de cada ventana, aquí y en el compañero.", "As cores de cada janela, aqui e no companheiro.", "As cores de cada janela, aqui e no companheiro." } },
+    { "The companion can show only what the game has shown you: POKéMON you've met, moves you've learned, the boss ahead. Change it any time in SETTINGS > SPOILERS.", { "The companion can show only what the game has shown you: POKéMON you've met, moves you've learned, the boss ahead. Change it any time in SETTINGS > SPOILERS.", "Le compagnon peut ne montrer que ce que le jeu vous a montré : les POKéMON rencontrés, les capacités apprises, le prochain boss. Changez-le quand vous voulez dans OPTIONS > SPOILERS.", "Der Begleiter kann nur zeigen, was dir das Spiel schon gezeigt hat: getroffene POKéMON, gelernte Attacken, den nächsten Boss. Jederzeit änderbar unter EINSTELLUNGEN > SPOILER.", "Il compagno può mostrare solo ciò che il gioco ti ha già mostrato: i POKéMON incontrati, le mosse imparate, il prossimo boss. Puoi cambiarlo quando vuoi in OPZIONI > SPOILER.", "El acompañante puede mostrar solo lo que el juego ya te ha mostrado: los POKéMON que has visto, los movimientos aprendidos, el próximo jefe. Cámbialo cuando quieras en AJUSTES > SPOILERS.", "O companheiro pode mostrar só o que o jogo já te mostrou: POKéMON que você viu, golpes aprendidos, o próximo chefe. Mude quando quiser em CONFIGURAÇÕES > SPOILERS.", "O companheiro pode mostrar só o que o jogo já lhe mostrou: POKéMON que viu, golpes aprendidos, o próximo chefe. Mude quando quiser em DEFINIÇÕES > SPOILERS." } },
     { "The game didn't start (armGBA):", { "The game didn't start (armGBA):", "Le jeu n'a pas démarré (armGBA) :", "Das Spiel ist nicht gestartet (armGBA):", "Il gioco non è partito (armGBA):", "El juego no ha arrancado (armGBA):", "O jogo não iniciou (armGBA):", "O jogo não arrancou (armGBA):" } },
     { "The game didn't start (gpSP):", { "The game didn't start (gpSP):", "Le jeu n'a pas démarré (gpSP) :", "Das Spiel ist nicht gestartet (gpSP):", "Il gioco non è partito (gpSP):", "El juego no ha arrancado (gpSP):", "O jogo não iniciou (gpSP):", "O jogo não arrancou (gpSP):" } },
     { "The game didn't start (mGBA):", { "The game didn't start (mGBA):", "Le jeu n'a pas démarré (mGBA) :", "Das Spiel ist nicht gestartet (mGBA):", "Il gioco non è partito (mGBA):", "El juego no ha arrancado (mGBA):", "O jogo não iniciou (mGBA):", "O jogo não arrancou (mGBA):" } },
@@ -974,6 +984,7 @@ const struct pd_tr_entry pd_tr_table[1009] = {
     { "You can't FLY from here.", { "You can't FLY from here.", "Impossible d'utiliser VOL ici.", "Hier kann FLIEGEN nicht eingesetzt werden.", "Da qui non si può usare VOLO.", "Desde aquí no se puede usar VUELO.", "Não dá para usar VOAR daqui.", "Não é possível usar VOAR daqui." } },
     { "You can't do that during a battle.", { "You can't do that during a battle.", "Impossible pendant un combat.", "Im Kampf geht das nicht.", "Non si può durante una lotta.", "No se puede durante un combate.", "Não é possível durante uma batalha.", "Não é possível durante uma batalha." } },
     { "You haven't been there yet.", { "You haven't been there yet.", "Vous n'êtes pas encore allé là-bas.", "Dort warst du noch nicht.", "Non ci sei ancora stato.", "Todavía no has estado allí.", "Você ainda não esteve lá.", "Ainda não estiveste lá." } },
+    { "You haven't seen this POKéMON yet.", { "You haven't seen this POKéMON yet.", "Vous n'avez pas encore vu ce POKéMON.", "Dieses POKéMON hast du noch nicht gesehen.", "Non hai ancora visto questo POKéMON.", "Aún no has visto este POKéMON.", "Você ainda não viu este POKéMON.", "Ainda não viu este POKéMON." } },
     { "Your %s Lv%d (%s) evolves into it on a trip to %s and back: TRADE SAVES, pick it alone, then Y.", { "Your %s Lv%d (%s) evolves into it on a trip to %s and back: TRADE SAVES, pick it alone, then Y.", "Votre %s N.%d (%s) évolue en lui par un aller retour vers %s : ÉCHANGER SAUVEGARDES, choisissez-le seul, puis Y.", "Dein %s Lv%d (%s) entwickelt sich dazu mit einem Tausch nach %s und zurück: SPIELSTÄNDE TAUSCHEN, allein wählen, dann Y.", "Il tuo %s Lv%d (%s) si evolve in lui con andata e ritorno su %s: SCAMBIA SALVATAGGI, sceglilo da solo, poi Y.", "Tu %s Nv%d (%s) evoluciona a él con ida y vuelta a %s: CAMBIAR PARTIDAS, elígelo solo y luego Y.", "Seu %s Nv%d (%s) evolui para ele com ida e volta a %s: TROCAR SAVES, escolha só ele, depois Y.", "O teu %s Nv%d (%s) evolui para ele com ida e volta a %s: TROCAR JOGOS, escolhe só ele, depois Y." } },
     { "Your changes aren't saved.", { "Your changes aren't saved.", "Vos changements ne sont pas sauvés.", "Deine Änderungen sind nicht gesichert.", "Le modifiche non sono salvate.", "Tus cambios no se han guardado.", "Suas mudanças não foram salvas.", "As tuas alterações não foram guardadas." } },
     { "Your first wild POKéMON here is this area's catch", { "Your first wild POKéMON here is this area's catch", "Le premier POKéMON sauvage d'ici sera la capture de la zone", "Das erste wilde POKéMON hier ist der Fang dieses Gebiets", "Il primo POKéMON selvatico qui è la cattura di questa zona", "El primer POKéMON salvaje de aquí es la captura de la zona", "O primeiro POKéMON selvagem daqui é a captura da área", "O primeiro POKéMON selvagem daqui é a captura da área" } },
@@ -1013,4 +1024,4 @@ const struct pd_tr_entry pd_tr_table[1009] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 1009;
+const int pd_tr_table_count = 1020;

@@ -24,6 +24,7 @@
 #include "pd_env.h"
 #include "pd_version.h"
 #include "pd_guide.h"
+#include "pd_spoilers.h"
 #include "pd_tr.h"
 #include "pd_qol.h"
 #include "pk_call.h"
@@ -1735,6 +1736,44 @@ static void game_clock_changed(void) {
   }
   game_clock_apply();
 }
+/* SPOILERS (pd_spoilers.h): the choice, the companion's seen list and the reveals in <pdDir>/spoilers-<sha1>, written
+ * when they change (checked every second). */
+static char spoilPath[1200];
+static char spoilText[65536];
+static void spoil_save(void) {
+  if (!spoilPath[0] || !pd_spoil.dirty) return;
+  pd_spoil.dirty = false;
+  const size_t n = pd_spoil_text(spoilText, sizeof spoilText);
+  char temp[1300];
+  snprintf(temp, sizeof temp, "%s.tmp", spoilPath);
+  FILE *f = fopen(temp, "w");
+  if (!f) return;
+  bool ok = fwrite(spoilText, 1, n, f) == n;
+  ok = fclose(f) == 0 && ok;
+  if (ok) {
+    remove(spoilPath);
+    ok = rename(temp, spoilPath) == 0;
+  }
+  if (!ok) remove(temp);
+}
+static void spoil_setup(void) {
+  pd_spoil_reset();
+  spoilPath[0] = 0;
+  host.spoilersSupported = *pdDir && game.sha1[0] && game.cfg;
+  if (!host.spoilersSupported) return;
+  snprintf(spoilPath, sizeof spoilPath, "%s/spoilers-%s", pdDir, game.sha1);
+  FILE *f = fopen(spoilPath, "r");
+  if (!f) return;
+  const size_t n = fread(spoilText, 1, sizeof spoilText - 1, f);
+  fclose(f);
+  spoilText[n] = 0;
+  pd_spoil_parse(spoilText);
+}
+static void spoil_tick(void) {
+  if (!host.spoilersSupported) return;
+  if (snap.valid && frames % 30 == 0) pd_spoil_sample(&snap, boxesOk ? &boxes : NULL);
+  if (frames % 60 == 0) spoil_save();
+}
 static void shiny_hunt_setup(void) {
   shinyHunt = 0;
   shinyCounted = shinyAlerted = false;
@@ -1831,10 +1870,13 @@ static void flight_configure_words(void) {
  * (retail FireRed rev 0 has a profile but no record yet: classic). */
 static bool scenic_ok(void) { return freeFlight && !settings.flyClassic && game.cfg && game.cfg->flightMapGroups; }
 
+/* FLIGHT AREA: ANYWHERE, unless SPOILERS hides (then only where the save has been, the app's GameFlight). */
+static bool flight_anywhere(void) { return settings.flightAnywhere && !pd_spoil_hiding(); }
+
 /* FLIGHT AREA's seen maps as flight_route takes them (NULL = anywhere, or none known yet). */
 static const struct flight_area *scenic_area(void) {
   static struct flight_area a;
-  if (settings.flightAnywhere || pd_flight_area_count() <= 0)
+  if (flight_anywhere() || pd_flight_area_count() <= 0)
     return NULL;
   flight_area_clear(&a, 1);
   for (int id = 0; id < PK_FLIGHT_AREA_BYTES * 8; id++)
@@ -1862,7 +1904,7 @@ static void scenic_job(bool busy, bool battle) {
     notice(fly_reason(gate));
     return;
   }
-  pd_flight_area_sync(core, settings.flightAnywhere, true); // the maps up to date before the route is planned
+  pd_flight_area_sync(core, flight_anywhere(), true); // the maps up to date before the route is planned
   static uint8_t route[FLIGHT_MAX_STEPS];
   struct flight_spot here, dest;
   int steps = -1;
@@ -2883,6 +2925,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   refillKind = refillPrevSteps = 0;
   shiny_hunt_setup();
   game_clock_setup();
+  spoil_setup();
   // UNDO TURN: a GBA game's battles (the app's GameRuntime.battleUndoSupported).
   undo_free();
   host.undoTurnSupported = PD_BE_IS_GBA();
@@ -3321,6 +3364,10 @@ RETRO_API void retro_unload_game(void) {
   undo_free();
   wild_pin_reset();
   host.wildPinSupported = false;
+  spoil_save();
+  pd_spoil_reset();
+  spoilPath[0] = 0;
+  host.spoilersSupported = false;
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
   haveGame = false;
 }
@@ -4074,7 +4121,9 @@ RETRO_API void retro_run(void) {
         if (down(LEFT) || down(RIGHT)) ui_dex_act(&ui, down(RIGHT) ? HIT_DEX_NEXT : HIT_DEX_PREV);
         if (ui.dexPage == PD_DEX_MOVES) {
           const int machine = pd_ui_dex_machine_row(ui.dexLevelCount);
-          if (down(A)) ui.dexDetailRow = ui.dexDetailRow < machine ? machine : 0;
+          // A on a move still to come (SPOILERS) shows it; else it jumps between the level-up and TM lists.
+          if (down(A) && ui.dexRevealMove) pd_spoil_reveal_move(ui.dexRevealSpecies, ui.dexRevealLevel, ui.dexRevealMove);
+          else if (down(A)) ui.dexDetailRow = ui.dexDetailRow < machine ? machine : 0;
           ui.dexDetailRow += down(DOWN) - down(UP);
           if (ui.dexDetailRow < 0) ui.dexDetailRow = 0;
           if (ui.dexDetailRow > machine + ui.dexMachineCount) ui.dexDetailRow = machine + ui.dexMachineCount;
@@ -4389,6 +4438,7 @@ RETRO_API void retro_run(void) {
   scene_speed_tick();
   undo_tick();
   wild_pin_tick();
+  spoil_tick();
   if (settings.autoRefill && frames % 30 == 0)
     auto_refill_tick();
   // BOXES reads only while it's open, or a DEPOSIT wants the boxes' names (the 3DS's pd_session frame).
@@ -4414,7 +4464,7 @@ RETRO_API void retro_run(void) {
   // FLIGHT AREA (the app's syncFlightArea, every half second): pk_flight told the save's seen maps, the map the player
   // stands on added while on the free field; or "anywhere".
   if (freeFlight && frames % 30 == 0)
-    pd_flight_area_sync(core, settings.flightAnywhere,
+    pd_flight_area_sync(core, flight_anywhere(),
                         !flyBusy && !flyBattle && pk_flight_state() == PK_FLIGHT_IDLE);
   // The bird turned at a map not seen yet: say why, now and then (it can be met many times a second).
   if (freeFlight && pk_flight_area_turned() && frames - areaToldAt > 240) {
@@ -4437,7 +4487,7 @@ RETRO_API void retro_run(void) {
     if (gate != FLY_OK)
       notice(fly_reason(gate));
     else {
-      pd_flight_area_sync(core, settings.flightAnywhere, true); // the maps up to date before the bird is
+      pd_flight_area_sync(core, flight_anywhere(), true); // the maps up to date before the bird is
       int result = pk_flight_take_off(core);
       if (result != PK_FLIGHT_OK)
         notice(result == PK_FLIGHT_NOT_ON_FOOT ? "Take off from land" : "Can't take off now");

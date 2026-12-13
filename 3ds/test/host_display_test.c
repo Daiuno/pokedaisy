@@ -399,6 +399,56 @@ static void test_battle_foe_details(void) {
     assert(memcmp(withoutIvs, shot, sizeof shot));           // the IV row is the difference
     assert(painted(shot, c.w * c.h, ui_type_color(immune)));  // and the matchups still fit without it
     puts("PASS battle FOE DETAILS at 320x240: FOE IVS row, every matchup section on the page");
+    // SPOILERS on HIDE: the foe page drops its facts and moves but keeps every matchup; a trainer's POKéMON still in its
+    // ball can't be opened.
+    pd_spoil_reset();
+    pd_spoil.choice = PD_SPOIL_HIDE;
+    memset(shot, 0, sizeof shot);
+    ui_battle_tab(&ui, &c, &game, &snap);
+    assert(memcmp(withoutIvs, shot, sizeof shot));
+    assert(painted(shot, c.w * c.h, ui_type_color(immune)));
+    snap.isTrainer = true;
+    snap.foeCount = 2;
+    snap.foes[0].species = 16;
+    snap.foes[0].level = 4;
+    snap.foes[1].species = 19;
+    snap.foes[1].level = 5;
+    ui.foeDetails = false;
+    ui_battle_tab(&ui, &c, &game, &snap);
+    assert(has(&ui, HIT_FOE_SLOT) && !has(&ui, HIT_FOE_SLOT + 1));
+    pd_spoil.choice = PD_SPOIL_SHOW;
+    ui_battle_tab(&ui, &c, &game, &snap);
+    assert(has(&ui, HIT_FOE_SLOT + 1));
+    snap.isTrainer = false;
+    snap.foeCount = 1;
+    ui.foeDetails = true;
+    // The check itself: moves ahead of the best one the player has, what's read and shown, kept in the host's file.
+    pd_spoil_reset();
+    pd_spoil.choice = PD_SPOIL_HIDE;
+    struct pd_snapshot party = {0};
+    party.valid = true;
+    party.partyCount = 1;
+    party.party[0].species = 277;
+    party.party[0].level = 12;
+    assert(!pd_spoil_sample(&party, NULL)); // a save with one POKéMON that already answered isn't asked
+    assert(pd_spoil_known_level(277) == 12 && !pd_spoil_move_ahead(277, 11, 71) && pd_spoil_move_ahead(277, 16, 72));
+    assert(!pd_spoil_move_ahead(277, 1, 1) && pd_spoil_move_ahead(300, 0, 5)); // on evolving: none of it yet
+    pd_spoil_reveal_move(277, 16, 72);
+    pd_spoil_reveal_mon(280);
+    assert(!pd_spoil_move_ahead(277, 16, 72) && pd_spoil_mon_shown(280) && pd_spoil.dirty);
+    static char kept[65536];
+    pd_spoil_text(kept, sizeof kept);
+    pd_spoil_parse(kept);
+    assert(pd_spoil_hiding() && pd_spoil_mon_shown(280) && !pd_spoil_move_ahead(277, 16, 72) && !pd_spoil.dirty);
+    assert(pd_spoil_seen(&game, &(struct pd_snapshot) {0}, 277)); // read in the party
+    pd_spoil_reset();
+    assert(!pd_spoil_hiding() && !pd_spoil_move_ahead(277, 50, 72));
+    // A save that never answered: asked once it's been in the game a moment, while it's early; never twice a run.
+    party.mapsec = 1;
+    assert(!pd_spoil_sample(&party, NULL) && !pd_spoil_sample(&party, NULL) && pd_spoil_sample(&party, NULL));
+    assert(pd_spoil.asking && !pd_spoil_sample(&party, NULL) && !pd_spoil_page_opened());
+    pd_spoil_reset();
+    puts("PASS SPOILERS: a foe's facts and unsent POKéMON hidden, moves ahead, reveals kept in the host's file, the question");
     // UNDO TURN: its square in the INFO / SUGGESTIONS bar once the host has a turn to go back to; a tap asks the host.
     ui.undoTurns = 0;
     ui_battle_tab(&ui, &c, &game, &snap);

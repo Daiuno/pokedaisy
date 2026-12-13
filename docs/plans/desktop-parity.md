@@ -172,7 +172,14 @@ asked for:
         off, its back layer to the edges on; the same on armGBA on Linux.
   - [ ] SIDE BARS.
 - [ ] **HUNT tab** (`HuntLog`, `HuntCounter`): the count from the samples and state loads; the HUD's count.
-- [ ] **SPOILERS** (`Spoilers.kt`): the one check every screen asks; worth doing before more screens are added.
+- [x] **SPOILERS** (`Spoilers.kt`): the one check every screen asks. `3ds/core/pd_spoilers.c` (the check, the host's file
+        `<pokedaisy dir>/spoilers-<sha1>`), the question `pd_ui_spoilers.c`; the desktop GBA / Game Boy core keeps it per game
+        (`host.spoilersSupported`) and feeds every sample. HIDE: the DEX's seen marks + what the companion read + what was
+        shown, an unseen entry shut with SHOW IT, EVOLVE's unseen ???, MOVES' moves ahead ??? (A shows one), the summary's
+        A NEW MOVE, NEXT BOSS's next one + STILL AHEAD, HERE's wild / gift / trade names until opened, the foe's facts and
+        moves and unsent POKéMON, FREE FLIGHT over seen maps only. Checked headless on Emerald (mGBA) and in
+        host_display_test. Not here: the HUD's WILD names (the desktop HUD shows a count), the early-save question over the
+        game (it waits for the companion), the 3DS port (no host keeps it: UNANSWERED).
 - [ ] **MISSIONS tab** (`Missions.kt`, `MissionLogs.read`, `ThumbEval`): Unbound, Lazarus, Mariomon, Odyssey, Rhythm.
       ThumbEval is the big part; the tables are gamedata already.
 - [ ] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): a second core instance rendering each
