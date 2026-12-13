@@ -437,7 +437,8 @@ private fun EntryRow(e: GuideEntry, level: Int, owned: Boolean, m: GbaTextMetric
                 // A tap on the picture opens its DEX entry ([LocalDexLink]); the rest of the row stays the row's.
                 SpeciesPicture(
                     e.icon, spriteAsset("pokemon", e.icon), size = u * 24, fit = true,
-                    modifier = Modifier.dexLink(e.icon, speciesName(e.icon), PixelRoundedShape(u * 4)),
+                    // A Polished Crystal variant form opens its species' entry, as HERE's caught check goes ([guideDexSpecies]).
+                    modifier = Modifier.dexLink(guideDexSpecies(e.icon), speciesName(e.icon), PixelRoundedShape(u * 4)),
                 )
                 Spacer(Modifier.width(u * 4))
             }
