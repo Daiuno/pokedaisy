@@ -92,7 +92,7 @@ $table
     }
 
     /** A kit over v1.1.0 keeps its moved ARM9 and its machines' records unless it says otherwise; an older base, the
-     * defaults (from 1.7.1-beta.4). */
+     * defaults (from 1.7.1-beta.5). */
     @Test
     fun aBuildOnV1_1_0KeepsItsArm9OffsetAndMachines() {
         val v = BoundlessBlack2.V1_1_0

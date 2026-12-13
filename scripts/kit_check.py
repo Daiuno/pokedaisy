@@ -42,11 +42,11 @@ KINDS = {"FIRERED", "EMERALD", "UNBOUND", "GAIA", "RADICAL_RED", "ODYSSEY", "HEA
          "HNS_LEGENDS"}
 OFFICIAL = [False]   # --official: one of PokeDaisy's own kits (kits/official/), signed by scripts/sign_kit.py
 BOUNDLESS_CODE = "IMWE"
-BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9", "v1.0.10", "v1.1.0")   # BoundlessBlack2.BUILDS (v1.0.10 from 1.7.1, v1.1.0 from 1.7.1-beta.4)
+BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9", "v1.0.10", "v1.1.0")   # BoundlessBlack2.BUILDS (v1.0.10 from 1.7.1-beta.4, v1.1.0 from 1.7.1-beta.5)
 BOUNDLESS_FIELDS = {"arm9Crc": (0, 0xFFFFFFFF), "arm9Size": (0x80000, 0x200000), "chart": (0, 0x400000),
                     "newSpecies": (0, 0x400000), "itemIconGaps": (0, 0x400000), "itemIconGapCount": (0, 540),
                     "newMachines": (0, 0x400000), "itcmInArm9": (0, 0x400000), "ramShift": (0, 0x10000)}
-# KitBoundless.OPTIONAL (from 1.7.1-beta.4): the header's ARM9 offset (one of the two the native check knows) and the added machines' records.
+# KitBoundless.OPTIONAL (from 1.7.1-beta.5): the header's ARM9 offset (one of the two the native check knows) and the added machines' records.
 BOUNDLESS_OPTIONAL = {"arm9Offset": (0x1D0DA000, 0x1D176000), "machineCount": (1, 540), "machineStride": (4, 16)}
 LOGO = bytes([0x24, 0xFF, 0xAE, 0x51, 0x69, 0x9A, 0xA2, 0x21])
 
@@ -109,7 +109,7 @@ def print_hash(path):
             print(f"arm9Size = 0x{f['arm9'][0]:X}")
             print(f"arm9Crc = 0x{f['arm9'][1]:08X}")
             if f["arm9"][2] != BOUNDLESS_OPTIONAL["arm9Offset"][0]:
-                print(f"arm9Offset = 0x{f['arm9'][2]:X}   # (from 1.7.1-beta.4)")
+                print(f"arm9Offset = 0x{f['arm9'][2]:X}   # (from 1.7.1-beta.5)")
         return
     print(f"title {f['title']!r}, code {f['code']}, revision {f['revision']}")
     sha1s = [f["sha1"]] + ([f["game_sha1"]] if f["game_sha1"] != f["sha1"] else [])
