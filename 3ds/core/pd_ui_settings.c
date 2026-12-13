@@ -747,6 +747,8 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                         BATTLE_VIEW_NAMES[st->battleView >= 0 && st->battleView < 3 ? st->battleView : 0]);
             }
             setting(ui, c, ix, &y, iw, SETTING_ONE_TAP, "ONE-TAP MOVES", st->oneTapMoves ? "ON" : "OFF");
+            if (host->battleCoachSupported)
+                setting(ui, c, ix, &y, iw, SETTING_BATTLE_COACH, "BATTLE COACH", st->battleCoach ? "ON" : "OFF");
             if (host->hasCoreRows) {
                 if (host->lastBallSupported) setting(ui, c, ix, &y, iw, SETTING_LAST_BALL, "LAST BALL", st->lastBall ? "ON" : "OFF");
                 else muted_row(c, ix, &y, iw, "LAST BALL", "N/A");

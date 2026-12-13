@@ -147,8 +147,8 @@ asked for:
         doesn't know v1.7's hash yet and its ROM isn't on the Mac.
   - [x] UNDO TURN (2026-12-13), GBA core: the app's GameBattleUndo in `pd_libretro.c` (a ring of three in-memory states,
         `undo_tick` / `undo_turn`), the shared row in QUALITY OF LIFE (`SETTING_UNDO_TURN`, `undoturn` in settings.ini; `OFF IN A
-        NUZLOCKE RUN`), its purple square in the INFO / SUGGESTIONS bar (the GBA games have no BATTLE buttons on the desktop),
-        on the GEN 4 controls' corner and the GEN 5 plate for the games that do. Read every frame, a menu's way to the next
+        NUZLOCKE RUN`), its purple square in the INFO / SUGGESTIONS bar, on the GEN 4 controls' corner and the GEN 5 plate (the
+        GBA games have the battle buttons since BATTLE COACH). Read every frame, a menu's way to the next
         (FIGHT's move list) passes through BUSY for ~30 frames, so a turn has gone by only after UNDO_SETTLE (90) frames out
         of the menus. Any other load (the host's slots, a rewind step) empties the ring in `retro_unserialize`. Checked
         headless on Emerald: three DISABLE turns, UNDO twice, its PP 18 -> 19 -> 20 and the HP back, a tap on the square.
@@ -162,6 +162,16 @@ asked for:
         Sapphire rev 1 / 2 and randomized FireRed / Emerald, as the app (Royal Sapphire, Monomyth, Modern Emerald and the
         expansion's time-of-day sets not yet). Checked headless on Emerald's Route 114: SEVIPER (9%) pinned, the first
         encounter SEVIPER Lv16, the slots back on that frame, PINs greyed in the battle and back after it. No HUD WILD yet.
+  - [x] BATTLE COACH (2026-12-13), GBA core: the GBA games got the BATTLE tab's buttons first (the shared battle input,
+        `pd_binput`, as the 3DS has it: `battleInputOn` in `pd_libretro.c`, a pick writing the menu cursor through
+        `pd_lr_write_memory`). The numbers are `3ds/core/pd_battle_numbers.c` (the app's OneTapNumbers / DamageCalc /
+        coachPlan in C, Gen 3's rules, checked in `host_display_test` against the app's hand-worked cases), drawn by
+        `pd_ui_coach.c`: the advice line in your balls' place, the foe card over the moves (one line on a short pane), each
+        move's KO FIRST / SAFE / MAY FAINT / FAINTS, the better switch-in's icon on ONE-TAP's POKéMON; GEN 5's bands and
+        plates too. SPOILERS on HIDE keeps the foe's moves and Speed out. The row (`SETTING_BATTLE_COACH`, `battlecoach`,
+        OFF) where the original games' move effects are known (`pd_move_effect_name`, from `gen_save_tables.py`). Checked
+        headless on Emerald's Route 114: a wild battle, the line and the card (Speeds 16 vs 82), PSYCHIC picked from the
+        companion and the foe knocked out as the coach said, in GEN 4 and GEN 5 with ONE-TAP MOVES on and off.
   - [ ] MAP OPENS ON and MAP ITEMS need the AREA map first (`AreaMap.kt`, `area_maps.toml`): the desktop has only the
         region map. Not small: a port of its own.
 - [ ] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs

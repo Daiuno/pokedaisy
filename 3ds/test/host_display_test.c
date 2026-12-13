@@ -1,4 +1,5 @@
 /* Optional host scaling capability; default 3DS UI stays unchanged. */
+#include "../core/pd_battle_numbers.h"
 #include "../core/pd_dex.h"
 #include "../core/pd_gb.h"
 #include "../core/pd_settings.h"
@@ -568,7 +569,172 @@ static void test_hunt(void) {
     puts("PASS SHINY HUNT: encounters, resets and eggs counted, the log read back, loads held, the tab");
 }
 
+// BATTLE COACH's numbers (the app's BattleNumbersTest / DamageRangeTest / WhatIfTest, worked out by hand with Gen 3's
+// formula): POUND (40, Normal) stands in for the app's test move, SURF (95, Water), GROWL, EXPLOSION, QUICK ATTACK.
+static struct pd_bn_mon bn_mon(int type, int hp, int maxHp, int speed, int move0, int move1, int move2) {
+    struct pd_bn_mon m = {.level = 50, .hp = hp, .maxHp = maxHp, .type1 = type, .type2 = type, .hasStats = true,
+                          .stats = {100, 100, speed, 100, 100}, .moves = {move0, move1, move2}, .pp = {10, 10, 10}};
+    return m;
+}
+static void test_battle_numbers(void) {
+    static struct pd_game bg; // retail's tables
+    enum { NORMAL = 0, GHOST = 7, FIRE = 10, WATER = 11, POUND = 1, SURF = 57, GROWL = 45, EXPLOSION = 153, QUICK = 98 };
+    struct pd_bn_range r;
+    // Lv50, Attack = Defense = 100: ((22 * 40 * 100 / 100) / 50 + 2) = 19, x1.5 = 28 at the top, 23 at the bottom.
+    struct pd_bn_mon you = bn_mon(NORMAL, 100, 100, 100, POUND, 0, 0), foe = bn_mon(NORMAL, 100, 100, 100, POUND, 0, 0);
+    assert(pd_bn_damage(&bg, &you, &foe, POUND, &r) && r.hitsMin == 4 && r.hitsMax == 5 && r.maxPct == 28 && r.minPct == 23);
+    foe.hp = 46;
+    assert(pd_bn_damage(&bg, &you, &foe, POUND, &r) && r.hitsMin == 2 && r.hitsMax == 2);
+    // Surf: ((22 * 95 * 120 / 100) / 50 + 2) = 52; x1.5 = 78; x2 = 156 at the top, 132 at the bottom, of 150 HP.
+    struct pd_bn_mon surfer = bn_mon(WATER, 100, 100, 100, SURF, 0, 0), fire = bn_mon(FIRE, 150, 150, 100, POUND, 0, 0);
+    surfer.stats[3] = 120;
+    assert(pd_bn_damage(&bg, &surfer, &fire, SURF, &r) && r.minPct == 88 && r.maxPct == 104 && !r.knocksOut);
+    fire.hp = 120;
+    assert(pd_bn_damage(&bg, &surfer, &fire, SURF, &r) && r.knocksOut);
+    // A status move does nothing it can work out; a Ghost takes nothing from a Normal hit.
+    assert(!pd_bn_damage(&bg, &you, &foe, GROWL, &r));
+    struct pd_bn_mon ghost = bn_mon(GHOST, 100, 100, 100, POUND, 0, 0);
+    assert(pd_bn_damage(&bg, &you, &ghost, POUND, &r) && r.maxPct == 0);
+    // Who moves first: Speed, its stage, paralysis.
+    struct pd_bn_mon fast = bn_mon(NORMAL, 100, 100, 80, POUND, 0, 0), slow = bn_mon(NORMAL, 100, 100, 60, POUND, 0, 0);
+    assert(pd_bn_turn_order(&fast, &slow) == PD_BN_YOU_FIRST);
+    fast.stages[2] = -1; // 80 x 2 / 3 = 53
+    assert(pd_bn_turn_order(&fast, &slow) == PD_BN_FOE_FIRST);
+    fast.stages[2] = 0;
+    fast.status = PD_BN_PAR; // 80 / 4 = 20
+    assert(pd_bn_turn_order(&fast, &slow) == PD_BN_FOE_FIRST);
+    fast.status = PD_BN_OK;
+    slow.stats[2] = 80;
+    assert(pd_bn_turn_order(&fast, &slow) == PD_BN_TIE);
+    // BEST: Surf on a Fire foe; none with one damaging move; never a move that faints its user.
+    struct pd_bn_mon three = bn_mon(NORMAL, 100, 100, 100, GROWL, POUND, SURF);
+    struct pd_bn_mon fireFoe = bn_mon(FIRE, 100, 100, 100, POUND, 0, 0);
+    assert(pd_bn_best_move(&bg, &three, &fireFoe) == 2);
+    three.pp[2] = 0;
+    assert(pd_bn_best_move(&bg, &three, &fireFoe) == -1);
+    three.pp[2] = 10;
+    three.moves[0] = EXPLOSION;
+    assert(pd_bn_best_move(&bg, &three, &fireFoe) == 2);
+    // How the turn ends: its 23-28 leaves 100 HP up, only high rolls faint at 25, any roll at 20.
+    struct pd_bn_mon me = bn_mon(NORMAL, 100, 100, 100, POUND, 0, 0), it = bn_mon(NORMAL, 100, 100, 100, POUND, 0, 0);
+    assert(pd_bn_move_outcome(&bg, &me, &it, 0, true) == PD_BN_OUT_SURVIVE);
+    me.hp = 25;
+    assert(pd_bn_move_outcome(&bg, &me, &it, 0, true) == PD_BN_OUT_MAY_FAINT);
+    me.hp = 20;
+    assert(pd_bn_move_outcome(&bg, &me, &it, 0, true) == PD_BN_OUT_FAINT);
+    // Faster with the foe at 20 HP: KO first; slower: it hits first; QUICK ATTACK goes first even slower.
+    it.hp = 20;
+    me.stats[2] = 120;
+    assert(pd_bn_move_outcome(&bg, &me, &it, 0, true) == PD_BN_OUT_KO_FIRST);
+    assert(pd_bn_move_outcome(&bg, &me, &it, 0, false) == PD_BN_OUT_FAINT); // SPOILERS: the Speeds aren't counted
+    me.stats[2] = 80;
+    assert(pd_bn_move_outcome(&bg, &me, &it, 0, true) == PD_BN_OUT_FAINT);
+    me.moves[0] = QUICK;
+    assert(pd_bn_move_outcome(&bg, &me, &it, 0, true) == PD_BN_OUT_KO_FIRST);
+    // The coach: Surf takes 108-128 of a Fire foe's 100 HP, its POUND 16-19 of yours (six hits); a speed tie, so not
+    // KO NOW, but the race is yours.
+    struct pd_bn_mon coachYou = bn_mon(WATER, 100, 100, 100, POUND, SURF, 0);
+    struct pd_bn_plan plan = pd_bn_coach_plan(&bg, &coachYou, &fireFoe);
+    assert(plan.valid && plan.slot == 1 && plan.verdict == PD_BN_WINS && plan.hits == 1 && plan.foeHits == 6 && plan.first == -1);
+    // Faster: it knocks it out before it can move.
+    coachYou.stats[2] = 120;
+    assert(pd_bn_coach_plan(&bg, &coachYou, &fireFoe).verdict == PD_BN_KO_NOW);
+    // At 10 HP against a faster foe: it beats you first; at a speed tie it's the rolls' call.
+    coachYou.hp = 10;
+    coachYou.stats[2] = 100;
+    assert(pd_bn_coach_plan(&bg, &coachYou, &fireFoe).verdict == PD_BN_CLOSE);
+    fireFoe.stats[2] = 120;
+    assert(pd_bn_coach_plan(&bg, &coachYou, &fireFoe).verdict == PD_BN_LOSES);
+    // The controls with BATTLE COACH on: the advice, the card over the moves, each move's result, the better switch-in.
+    static uint32_t px[640 * 480];
+    struct pd_settings settings = {.oneTapMoves = true, .battleCoach = true};
+    struct pd_ui ui;
+    pd_ui_init(&ui, &settings);
+    ui.battleCoachAvailable = true;
+    struct pd_snapshot snap = {.valid = true, .inBattle = true, .battleState = PD_BATTLE_ACTION, .partyCount = 2};
+    snap.battlers[PD_POS_PLAYER_LEFT] = (struct pd_battle_mon) {
+        .species = 7, .level = 30, .hp = 60, .maxHp = 80, .type1 = WATER, .type2 = WATER, .moves = {POUND, SURF, GROWL, QUICK},
+        .pp = {30, 15, 40, 30}, .stats = {40, 50, 35, 45, 50}, .hasFacts = true,
+    };
+    snap.battlers[PD_POS_OPPONENT_LEFT] = (struct pd_battle_mon) {
+        .species = 4, .level = 30, .hp = 70, .maxHp = 70, .type1 = FIRE, .type2 = FIRE, .moves = {POUND, 52}, .pp = {30, 25},
+        .stats = {45, 40, 50, 50, 45}, .hasFacts = true,
+    };
+    snap.party[0] = (struct pd_mon) {.species = 7, .level = 30, .hp = 60, .maxHp = 80, .moves = {POUND, SURF, GROWL, QUICK}};
+    snap.party[1] = (struct pd_mon) {.species = 8, .level = 34, .hp = 90, .maxHp = 90, .moves = {SURF, POUND}, .pp = {15, 30}};
+    snap.party[1].stats.valid = true;
+    for (int k = 0; k < 6; k++) snap.party[1].stats.values[k] = 70;
+    struct ui_coach coach;
+    ui_coach_numbers(&ui, &bg, &snap, &coach);
+    assert(coach.on && coach.line[0] && coach.threat[0] && coach.out[1] != PD_BN_OUT_NONE);
+    // Stages read as -6..+6 (0 = unchanged): the Speeds are the stats themselves, a lowered one less.
+    assert(coach.speeds && coach.yours == 35 && coach.its == 50);
+    snap.battlers[PD_POS_OPPONENT_LEFT].stages[3] = -1;
+    ui_coach_numbers(&ui, &bg, &snap, &coach);
+    assert(coach.its == 33);
+    snap.battlers[PD_POS_OPPONENT_LEFT].stages[3] = 0;
+    ui_game = &bg; // as pd_ui_draw sets it
+    for (int size = 0; size < 2; size++) {
+        struct pd_canvas cv;
+        pd_canvas_init(&cv, size ? 640 : 320, size ? 480 : 240, px);
+        memset(px, 0, sizeof px);
+        ui.hitCount = 0;
+        ui_battle_controls(&ui, &cv, &bg, &snap);
+        assert(has(&ui, HIT_BATTLE_MOVE + 1) && has(&ui, HIT_BATTLE_POKEMON));
+        if (getenv("PD_SHOT_DIR")) shot(&cv, size ? "coach-640.ppm" : "coach-320.ppm");
+    }
+    // GEN 5: the action page (the line on the red half), ONE-TAP MOVES (the strip over the plates, the line in the balls'
+    // row) and the move list (the strip), each at both sizes.
+    settings.battleGen5 = true;
+    for (int page = 0; page < 3; page++) {
+        settings.oneTapMoves = page == 1;
+        ui.battleChoosingMove = page == 2;
+        for (int size = 0; size < 2; size++) {
+            struct pd_canvas cv;
+            pd_canvas_init(&cv, size ? 640 : 320, size ? 480 : 240, px);
+            memset(px, 0, sizeof px);
+            ui.hitCount = 0;
+            ui_battle_controls(&ui, &cv, &bg, &snap);
+            assert(page == 0 ? has(&ui, HIT_BATTLE_FIGHT) : has(&ui, HIT_BATTLE_MOVE + 1));
+            char name[32];
+            snprintf(name, sizeof name, "coach5-%d-%d.ppm", page, size ? 640 : 320);
+            if (getenv("PD_SHOT_DIR")) shot(&cv, name);
+        }
+    }
+    settings.battleGen5 = false;
+    settings.oneTapMoves = true;
+    ui.battleChoosingMove = false;
+    // Losing (a sliver of HP, slower) with a teammate that wins: the coach names it and POKéMON carries its icon.
+    snprintf(snap.party[1].nickname, sizeof snap.party[1].nickname, "BUDDY");
+    snap.battlers[PD_POS_PLAYER_LEFT].hp = snap.party[0].hp = 3;
+    snap.battlers[PD_POS_PLAYER_LEFT].stats[2] = 20;
+    ui_coach_numbers(&ui, &bg, &snap, &coach);
+    if (getenv("PD_SHOT_DIR")) printf("switch %d: %s\n", coach.switchSlot, coach.line);
+    assert(coach.switchSlot == 1 && strstr(coach.line, "BUDDY"));
+    {
+        struct pd_canvas cv;
+        pd_canvas_init(&cv, 640, 480, px);
+        memset(px, 0, sizeof px);
+        ui.hitCount = 0;
+        ui_battle_controls(&ui, &cv, &bg, &snap);
+        if (getenv("PD_SHOT_DIR")) shot(&cv, "coach-switch.ppm");
+    }
+    snap.battlers[PD_POS_PLAYER_LEFT].hp = snap.party[0].hp = 60;
+    snap.battlers[PD_POS_PLAYER_LEFT].stats[2] = 35;
+    // SPOILERS on HIDE: no turn order, no results; the advice from your side only.
+    pd_spoil_reset();
+    pd_spoil.choice = PD_SPOIL_HIDE;
+    ui_coach_numbers(&ui, &bg, &snap, &coach);
+    assert(coach.on && coach.order == PD_BN_ORDER_UNKNOWN && !coach.threat[0] && coach.out[1] == PD_BN_OUT_NONE && !coach.speeds);
+    pd_spoil_reset();
+    settings.battleCoach = false;
+    ui_coach_numbers(&ui, &bg, &snap, &coach);
+    assert(!coach.on);
+    puts("PASS BATTLE COACH numbers: damage, hits, turn order, BEST, the turn's outcome, the coach's plan, the controls");
+}
+
 int main(void) {
+    test_battle_numbers();
     test_hunt();
     test_handheld_navigation();
     test_crystal_guide();
