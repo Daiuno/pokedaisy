@@ -60,6 +60,18 @@ object SusanooSavesHost {
      */
     fun restorer(context: Context, ini: File, source: File): () -> Boolean = {
         val (saves, backups) = dirs(context, ini)
+        // One restore at a time per save folder: a relaunch can be asked for twice (the game's activity closing starts
+        // one, and a second request is not the player's), and two restores copying the same temporaries into place made
+        // each other fail (COPY_FAILED, seen on the emulator). The second one finds the folder equal and copies nothing.
+        val lock = restoreLocks.computeIfAbsent(saves.path) { Any() }
+        val done = synchronized(lock) { restoreLocked(saves, backups, source) }
+        done
+    }
+
+    /** The save folders a restore is running in now: one lock each, so two restores never copy over each other. */
+    private val restoreLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    private fun restoreLocked(saves: File, backups: File, source: File): Boolean =
         when (val r = SusanooGameSaves.restore(saves, backups, source, SusanooSaves.stampNow())) {
             is SusanooGameSaves.Restore.Restored -> {
                 // Only the folder that exists is named: a new backup, or the existing one that already held the saves.
@@ -76,7 +88,6 @@ object SusanooSavesHost {
                 false
             }
         }
-    }
 }
 
 /**

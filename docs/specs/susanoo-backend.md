@@ -415,6 +415,12 @@ above CLOSE GAME) and in the library's PC game menu.
 - **A save outside the list's rule still counts.** The verdict looks at the listed save files first; when none of them changed,
   it looks at every file the game has in the folder (any extension, any depth, the game's own `backups/` folders left out). A
   plugin writing its own file still saved, and its SAVE mustn't read as a failure.
+- **One restore at a time.** A relaunch can be asked for twice (the game's activity closing starts one, and a second
+  request is not the player's): two restores copying the same temporaries into place made each other fail (`COPY_FAILED`
+  on the emulator) and the chosen backup was not restored. `SusanooSavesHost.restorer` now holds one lock per save folder,
+  so the second runs after the first, finds the folder equal to the backup and copies nothing. The move into place is
+  atomic where the file system can do it and a plain replace where it cannot (`ATOMIC_MOVE` raised on the emulator's FUSE
+  volume), so a restore no longer fails on the move alone.
 - **A RESTART's relaunch finishes the job.** `SusanooRelaunchActivity` runs in the app's own task (`taskAffinity=""`), because the game's task ends with the game's activity. The launch that follows a restore waits for the old game's process, restores, then starts the game; the old process can take longer to shut its CRuby down than one launch waits, and a launch that still sees it starts nothing, so the relaunch asks again (up to four attempts, six seconds apart) and starts from the application's own context when its own activity is already gone. The restore itself runs once, however many attempts it takes. Verified on emulator-5554: RESTART restored the chosen backup (`restore: 16 file(s) ... kept under backup …`), the game closed, a new process started and the game booted again.
 
 ## FAST FORWARD

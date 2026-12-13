@@ -190,7 +190,14 @@ object SusanooGameSaves {
                 staged += tmp to target
             }
             for ((tmp, target) in staged) {
-                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                // The temporary is moved into place, so the game never reads a half-written save. Atomic where the file
+                // system can (a failed atomic move on a FUSE volume answered "device or resource busy" and the whole
+                // restore was refused); a plain replace where it cannot.
+                try {
+                    Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                } catch (e: IOException) {
+                    Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
             }
         } catch (e: IOException) {
             staged.forEach { it.first.delete() }
