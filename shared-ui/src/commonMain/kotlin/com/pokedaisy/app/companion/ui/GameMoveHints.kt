@@ -20,6 +20,7 @@ import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
 import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.MoveView
 import com.pokedaisy.app.companion.data.SnapshotView
+import com.pokedaisy.app.companion.data.activeMoveData
 import com.pokedaisy.app.companion.data.hasData
 import com.pokedaisy.app.companion.data.gbMoveHintsGame
 import kotlin.math.floor
@@ -52,6 +53,10 @@ internal fun moveRowsFor(game: GameKind?, language: Char = 'E'): MoveRows? = whe
     else -> null
 }
 
+/** How many tiles the game's own move list takes for [mv]'s name: the cart's name, not [MoveView.name], which a Chinese
+ * screen shows in Chinese ([com.pokedaisy.app.companion.data.lookupMove] through GameNamesZh) - the tag went over the game's printed name there. */
+internal fun printedNameLength(mv: MoveView): Int = activeMoveData[mv.id]?.name?.length ?: mv.name.length
+
 /** [mv]'s multiplier against a single foe and its percent; null = nothing to show (a status move, no PP, no foe read). */
 internal fun gameMoveHint(mv: MoveView): Pair<String, Int>? {
     if (mv.pp == 0 || mv.power == 0) return null
@@ -75,9 +80,9 @@ internal fun moveBoxBorderX(rows: MoveRows, core: Rect, wideView: Rect?): Int {
     return if (right - inset >= 8) vw - inset - 8 - left else own
 }
 
-/** Game pixels kept clear after a move's name and before the box's border. */
 /** How long the tags outlast the move list reading busy: past a cursor move's gap, short of the game's reply to a pick. */
 private const val MOVE_GAP_HOLD_MS = 200L
+/** Game pixels kept clear after a move's name and before the box's border. */
 private const val NAME_GAP = 2
 private const val BORDER_GAP = 1
 
@@ -118,7 +123,7 @@ fun GameMoveHints(
             val (label, pct) = gameMoveHint(mv) ?: return@forEachIndexed
             val color = verdictColor(pct)
             // The name as the game prints it: a letter a tile. Its paper after it is the tag's room.
-            val nameEnd = core.left + ((rows.nameColumn + mv.name.length) * 8 + NAME_GAP) * gamePx
+            val nameEnd = core.left + ((rows.nameColumn + printedNameLength(mv)) * 8 + NAME_GAP) * gamePx
             val room = (right - nameEnd).toInt()
             if (room <= 0) return@forEachIndexed
             val rowTop = core.top + (rows.firstRow + i) * rowH

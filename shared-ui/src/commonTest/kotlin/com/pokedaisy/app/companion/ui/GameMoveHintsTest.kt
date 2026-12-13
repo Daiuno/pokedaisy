@@ -2,8 +2,14 @@ package com.pokedaisy.app.companion.ui
 
 import androidx.compose.ui.geometry.Rect
 import com.pokedaisy.app.companion.data.GameKind
+import com.pokedaisy.app.companion.data.MoveView
+import com.pokedaisy.app.companion.data.activeGame
+import com.pokedaisy.app.companion.data.lookupMove
+import com.pokedaisy.app.companion.i18n.AppLanguage
+import com.pokedaisy.app.companion.i18n.L10n
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 class GameMoveHintsTest {
@@ -33,5 +39,20 @@ class GameMoveHintsTest {
         }
         assertNull(moveRowsFor(GameKind.FIRERED))
         assertNull(moveRowsFor(GameKind.POLISHED_CRYSTAL))
+    }
+
+    /** A Chinese screen shows the move's name in Chinese; the tag still goes after the name the cart prints. */
+    @Test fun tagFollowsTheCartsName() {
+        val game = activeGame
+        try {
+            activeGame = GameKind.CRYSTAL
+            L10n.apply(AppLanguage.ZH.code, null)
+            val mv = MoveView(lookupMove(33).name, "NORMAL", pp = 35, power = 40, id = 33)
+            assertNotEquals(6, mv.name.length)
+            assertEquals(6, printedNameLength(mv))
+        } finally {
+            activeGame = game
+            L10n.apply("EN", null)
+        }
     }
 }
