@@ -2171,9 +2171,18 @@ static int gbDeviceLayout(const uint32_t* frame, uint32_t* out, struct PkWideVie
     // own pattern, by the period the other end repeats with.
     for (int s = 0; s < 2; s++) {
         if (!room[s]) continue;
+        int patterned = 0;   // a card with a patterned border (gbDevSide), not the Pokédex
+        for (int y = 0; y < GBH; y++) patterned += sides[s].period[y] != 0;
         for (int y = 0; y < GBH; y++) {
             int p = room[1 - s] ? sides[1 - s].period[y] : 0;
             sides[s].tile[y] = (uint8_t) (!sides[s].period[y] && p && sides[s].edge[y] >= p ? p : 0);
+            // ... and the strip's plain rows (the line under the pattern) go on in their colour, where this side's
+            // edge ends in it.
+            uint32_t far = room[1 - s] ? sides[1 - s].fill[y] : 0;
+            int e = sides[s].edge[y];
+            if (patterned >= 4 && room[1 - s] && !sides[s].period[y] && !p && e > 0 && far != sides[s].fill[y] &&
+                gbDevPx(frame, s, e - 1, y) == far && gbDevPx(frame, s, 0, y) != far)
+                sides[s].fill[y] = far;
         }
     }
     for (int j = 0; j < v.h; j++) {
