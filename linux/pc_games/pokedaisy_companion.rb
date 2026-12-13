@@ -1271,8 +1271,31 @@ module PokeDaisyCompanion
     end
   end
 
+  # A heap trail for support: the guest's own memory every ~75 seconds, the last 200 lines kept, in the engine's data
+  # root. It is how the device's growth was measured (the guest's stdout does not reach logcat), and it costs one small
+  # write a minute.
+  MEMORY_LOG = "/data/susanoo-memory.log"
+  MEMORY_LOG_EVERY = 3000
+
+  def self.write_memory_log
+    return unless guest?
+    return unless (@frame % MEMORY_LOG_EVERY).zero?
+    line = "f=#{@frame} mem=#{Susanoo::Guest.__memory_size} gc=#{GC.count}\n"
+    old = begin
+      File.read(MEMORY_LOG)
+    rescue Exception
+      ""
+    end
+    lines = old.lines.last(199)
+    lines << line
+    File.open(MEMORY_LOG, "w") { |f| f.print(lines.join) }
+  rescue Exception
+    nil
+  end
+
   def self.tick_once
     @frame += 1
+    write_memory_log
     # The game's own fast-forward follows the field: a battle gets it back to the game's pace (see apply_speedup).
     if @speedup_index
       fast = fast_scene?
