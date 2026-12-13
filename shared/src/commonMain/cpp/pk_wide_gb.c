@@ -2419,7 +2419,7 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
 //
 // The Pokédex is a device's case in one colour round its panels, right up to the screen's sides. Bars in the panels'
 // black beside it read as a narrow device in a black box, so on the wide view the case runs to the view's sides and
-// the device is wider (the user's call, 2026-12-13): on each side the frame's first few columns (the case's edge, a
+// the device is wider (the user's call, 2026-12-13; with EXPAND MENUS on, as the GBA's menus, else the bars): on each side the frame's first few columns (the case's edge, a
 // panel's border, the list's scroll bar: up to the cut column gbDevCut) move out to a dialogue box's distance from the
 // view's side, and the room between is each row's own background there - the panel's colour, a border line carried
 // on - never a stretched glyph or picture. A narrow panel's content (the picture, SEEN / OWN) goes to the middle of
@@ -2733,7 +2733,7 @@ int pk_wide_gb_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, st
             gbIntro(intro, out, v, alpha);
             return 1;
         }
-        if (gbScreenMap < GB_MIN_MAP_TILES && !gbLastBattle) {
+        if (gbScreenMap < GB_MIN_MAP_TILES && !gbLastBattle && pk_wide_menus_wide()) {   // EXPAND MENUS
             if (gbDeviceLayout(frame, out, v)) return 1;
             gbWholeRows(frame, out, v);
             gbPackLayout(frame, out, v);
@@ -3793,7 +3793,8 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     if (!PK_WIDE_GB_GLOW) {
         // On the field too (the user's call, 2026-11-26): a dialogue box, the phone's, SAVE's run on into the bars like a
         // battle's. Not the START menu's box (gbFieldMenuLayout moved it) and no battle HUDs there.
-        if (!valid && !battle) {
+        // EXPAND MENUS on (the user's call, 2026-12-13): the menu screens wider; off, the bars as before.
+        if (!valid && !battle && pk_wide_menus_wide()) {
             if (gbDeviceLayout(frame, out, v)) {
                 gbPrev = cur;
                 return gbMix;

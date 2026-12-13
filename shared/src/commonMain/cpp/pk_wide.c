@@ -2565,6 +2565,7 @@ static int menuPeriod(int y, int from, int dir, uint32_t alpha) {
  * there (players' reports, 2026-11-30). The field and battles stay wide either way. */
 static bool menuBars = true;
 void pk_wide_menu_bars(int on) { menuBars = on != 0; }
+int pk_wide_menus_wide(void) { return !menuBars; }
 
 /** [menuBars]' black over [x0, x1) x [y0, y1) (the frame's own pixels skipped, as drawMenuRegion does). */
 static void drawMenuBars(int x0, int y0, int x1, int y1, uint32_t* dst, int stride, uint32_t alpha) {
