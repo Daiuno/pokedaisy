@@ -204,6 +204,10 @@ private inline val drayanoHgss get() = sacredGold && (activeGame == GameKind.HEA
 
 /** Unbound's Spanish v1.25 build with the Mega Evolutions: Unbound's types and its 43 added forms'. */
 private val speciesTypeDataUnboundEsZa by lazy { speciesTypeDataUnbound + speciesTypesUnboundEsZa }
+/** English Unbound with the ZA Megas patch: Unbound's names and types with what the patch added. */
+private val speciesTypeDataUnboundZa by lazy { speciesTypeDataUnbound + speciesTypesUnboundZa }
+private val speciesNamesUnboundWithZa by lazy { speciesNamesUnbound + speciesNamesUnboundZa }
+private val itemNamesUnboundWithZa by lazy { itemNamesUnbound + itemNamesUnboundZa }
 
 /** Renegade Platinum is running (it runs as PLATINUM, its tables from its cart: [RenegadePlatinum.data]). Set with
  * [activeGame] by the Poller. */
@@ -505,7 +509,7 @@ private val activeSpeciesNamesBase: Map<Int, String> get() = localText?.species 
     polished -> speciesNamesPolishedCrystal
     prism -> speciesNamesPrism
     crystal -> speciesNamesCrystal
-    unbound -> speciesNamesUnbound
+    unbound -> if (unboundEnZa) speciesNamesUnboundWithZa else speciesNamesUnbound
     gaia -> speciesNamesGaia
     radicalRed -> speciesNamesRadicalRed
     // Odyssey rewrote ~120 of FireRed's species slots in place (OdysseyGen.kt, gen_firered_hack_tables.py odyssey).
@@ -625,7 +629,7 @@ private val activeItemNamesBase: Map<Int, String> get() = localText?.items ?: wh
     goldSilver -> itemNamesGoldSilver
     crystalLegacy -> itemNamesCrystalLegacy
     crystal -> itemNamesCrystal
-    unbound -> itemNamesUnbound
+    unbound -> if (unboundEnZa) itemNamesUnboundWithZa else itemNamesUnbound
     amethyst -> if (amethystV141) itemNamesAmethystV141 else itemNamesAmethyst
     seaglass -> itemNamesSeaglass
     celia -> itemNamesCelia
@@ -680,7 +684,7 @@ private val activeSpeciesTypeDataBase: Map<Int, SpeciesTypes> get() = when {
     polished -> if (faithful) speciesTypeDataPolishedCrystalFaithful else speciesTypeDataPolishedCrystal
     prism -> speciesTypeDataPrism
     crystal -> speciesTypeDataCrystal
-    unbound -> if (unboundEsZa) speciesTypeDataUnboundEsZa else speciesTypeDataUnbound
+    unbound -> if (unboundEsZa) speciesTypeDataUnboundEsZa else if (unboundEnZa) speciesTypeDataUnboundZa else speciesTypeDataUnbound
     tmt2 -> speciesTypeDataTmt2
     activeGame.usesMappedExpansion -> mappedExpansionText?.types.orEmpty()
     hns -> speciesTypeDataHns

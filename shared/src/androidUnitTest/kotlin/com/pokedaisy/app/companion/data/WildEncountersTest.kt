@@ -40,6 +40,7 @@ class WildEncountersTest {
         "Pokemon Celia's Stupid Romhack (v1.1.4).gba" to 0x020388D8L,
         "Pokemon Unbound (v2.1.1.1).gba" to 0x020386DCL,
         "Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba" to 0x020386DCL,
+        "Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba" to 0x020386DCL,
         "Pokemon Radical Red (v4.1).gba" to 0x020386DCL,
         "Pokemon Amethyst (v1.4.1).gba" to 0x020386DCL,
         "Pokemon Amethyst (v1.4.3).gba" to 0x020386DCL,

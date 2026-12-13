@@ -647,8 +647,8 @@ internal fun kitBaseGuideTables(name: String): GuideTables = when (name) {
     "GUIDE_TABLES_TMT2" -> GUIDE_TABLES_TMT2
     "GUIDE_TABLES_ULTRA_VIOLET" -> GUIDE_TABLES_ULTRA_VIOLET
     "GUIDE_TABLES_UNBOUND" -> GUIDE_TABLES_UNBOUND
-    "GUIDE_TABLES_UNBOUND_ES_ZA" -> GUIDE_TABLES_UNBOUND_ES_ZA
     "GUIDE_TABLES_UNBOUND_FR" -> GUIDE_TABLES_UNBOUND_FR
+    "GUIDE_TABLES_UNBOUND_ZA" -> GUIDE_TABLES_UNBOUND_ZA
     "GUIDE_TABLES_WISHES" -> GUIDE_TABLES_WISHES
     else -> kitUnknown("base", name)
 }
@@ -963,6 +963,7 @@ internal fun kitBasePokedexTables(name: String): PokedexTables = when (name) {
     "POKEDEX_UNBOUND_ES_ZA" -> POKEDEX_UNBOUND_ES_ZA
     "POKEDEX_UNBOUND_FR" -> POKEDEX_UNBOUND_FR
     "POKEDEX_UNBOUND_IT" -> POKEDEX_UNBOUND_IT
+    "POKEDEX_UNBOUND_ZA" -> POKEDEX_UNBOUND_ZA
     "POKEDEX_WISHES" -> POKEDEX_WISHES
     else -> kitUnknown("base", name)
 }
@@ -1177,6 +1178,7 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_UNBOUND_ES_ZA" -> POKEDEX_UNBOUND_ES_ZA
     "POKEDEX_UNBOUND_FR" -> POKEDEX_UNBOUND_FR
     "POKEDEX_UNBOUND_IT" -> POKEDEX_UNBOUND_IT
+    "POKEDEX_UNBOUND_ZA" -> POKEDEX_UNBOUND_ZA
     "POKEDEX_WISHES" -> POKEDEX_WISHES
     else -> kitUnknown("pokedex", name)
 }
@@ -1258,8 +1260,8 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
     "GUIDE_TABLES_TMT2" -> GUIDE_TABLES_TMT2
     "GUIDE_TABLES_ULTRA_VIOLET" -> GUIDE_TABLES_ULTRA_VIOLET
     "GUIDE_TABLES_UNBOUND" -> GUIDE_TABLES_UNBOUND
-    "GUIDE_TABLES_UNBOUND_ES_ZA" -> GUIDE_TABLES_UNBOUND_ES_ZA
     "GUIDE_TABLES_UNBOUND_FR" -> GUIDE_TABLES_UNBOUND_FR
+    "GUIDE_TABLES_UNBOUND_ZA" -> GUIDE_TABLES_UNBOUND_ZA
     "GUIDE_TABLES_WISHES" -> GUIDE_TABLES_WISHES
     else -> kitUnknown("guideTables", name)
 }
@@ -1324,6 +1326,7 @@ private fun kitRefNativeConfigGameCode(name: String): String = when (name) {
     "UNBOUND_ES_ZA_TEXT" -> UNBOUND_ES_ZA_TEXT
     "UNBOUND_FR_TEXT" -> UNBOUND_FR_TEXT
     "UNBOUND_IT_TEXT" -> UNBOUND_IT_TEXT
+    "UNBOUND_ZA_CODE" -> UNBOUND_ZA_CODE
     else -> kitUnknown("gameCode", name)
 }
 

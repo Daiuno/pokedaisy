@@ -7039,7 +7039,20 @@ val NATIVE_UNBOUND_ES_ZA = NATIVE_UNBOUND_ES.copy(
     gameCode = UNBOUND_ES_ZA_TEXT,
     itemDescs = vanillaItems(0x095FBC90L),
     pokedex = POKEDEX_UNBOUND_ES_ZA,
-    guideTables = GUIDE_TABLES_UNBOUND_ES_ZA,
+    guideTables = GUIDE_TABLES_UNBOUND_ZA,
+)
+
+// Pokémon Unbound v2.1.1.1 with Alphapenguin42's unofficial "ZA Megas" patch v1.2 (English, sha1 5a435448…, its BPS over
+// English v2.1.1.1): English's RAM (the English save boots in it with the same party: `unbound_za`) and the Spanish ZA
+// build's moved tables at the same addresses (species names, base stats, pictures, icons, learnsets, species-to-National
+// list, gItems, item icons, the forms' palette indices: each checked equal to the Spanish build's but for the words).
+// English's names (the bundled tables) with what the patch added over them (speciesNamesUnboundZa / itemNamesUnboundZa,
+// gen_unbound_fr_tables.py); its game code only marks the build (`unboundEnZa`, `unboundZa`).
+val NATIVE_UNBOUND_ZA = NATIVE_UNBOUND_WITH_DEX.copy(
+    gameCode = UNBOUND_ZA_CODE,
+    itemDescs = vanillaItems(0x095FBC90L),
+    pokedex = POKEDEX_UNBOUND_ZA,
+    guideTables = GUIDE_TABLES_UNBOUND_ZA,
 )
 
 // ---- gamedata/gen3/hacks/wishes.toml ----
@@ -7311,6 +7324,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "unbound_it" -> NATIVE_UNBOUND_IT
     "unbound_es" -> NATIVE_UNBOUND_ES
     "unbound_es_za" -> NATIVE_UNBOUND_ES_ZA
+    "unbound_za" -> NATIVE_UNBOUND_ZA
     "wishes" -> NATIVE_WISHES
     else -> null
 }
@@ -7465,5 +7479,6 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "unbound_it",
     "unbound_es",
     "unbound_es_za",
+    "unbound_za",
     "wishes",
 )

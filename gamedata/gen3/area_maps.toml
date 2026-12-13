@@ -1827,4 +1827,5 @@ metatileMask = 0x3FF
 #   Pokemon Recharged Yellow (v1.9.0).gba: blocked at its developer's request (BlockedGames.kt)
 #   Pokemon Recharged Yellow (v1.9.4).gba: blocked at its developer's request (BlockedGames.kt)
 #   Pokemon Recharged Yellow (v1.9.7).gba: blocked at its developer's request (BlockedGames.kt)
-#   Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba: the Z-A build: its maps don't draw (its data tables moved), and the app doesn't support it yet
+#   Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba: the Z-A build: its maps don't draw (its data tables moved)
+#   Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba: the ZA Megas patch: its maps don't draw (its data tables moved)

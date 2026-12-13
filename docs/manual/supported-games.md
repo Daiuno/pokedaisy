@@ -76,7 +76,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 
 | Hack | Version |
 | --- | --- |
-| Pokémon Unbound | 2.1.1.1, and its French, Italian and Spanish translations (the Italian one: patch v7; the Spanish one: v1.25, both its builds, with and without the new Mega Evolutions) |
+| Pokémon Unbound | 2.1.1.1, and its French, Italian and Spanish translations (the Italian one: patch v7; the Spanish one: v1.25, both its builds, with and without the new Mega Evolutions), and 2.1.1.1 with the unofficial ZA Megas patch v1.2 (the same new Mega Evolutions, in English) |
 | Pokémon Radical Red | 4.1 |
 | Pokémon Gaia | 3.2 |
 | Pokémon Odyssey | 4.1.1 |

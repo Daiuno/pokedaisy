@@ -318,6 +318,17 @@ val POKEDEX_UNBOUND_ES_ZA = POKEDEX_UNBOUND_ES.copy(
     notDexEntries = 254..276,
 )
 
+/** English Unbound with the unofficial ZA Megas patch v1.2: English's page, the Spanish ZA build's moved tables (the same
+ * forms, at the same addresses). */
+val POKEDEX_UNBOUND_ZA = POKEDEX_UNBOUND.copy(
+    speciesInfo = 0x0963BC90L,
+    frontPics = 0x09FE6C64L,
+    palettes = 0x09FEBE84L,
+    speciesToNational = 0x09FF7C70L,
+    speciesCount = 1314,
+    notDexEntries = 254..276,
+)
+
 /** Ruby (rev 1 and rev 2 share every address): Emerald's flag rules,
  * seen copies at SaveBlock1+0x938/+0x3A8C, two-page dex text. */
 val POKEDEX_RUBY = PokedexTables(
