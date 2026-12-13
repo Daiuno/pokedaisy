@@ -259,6 +259,30 @@ static void test_handheld_navigation(void) {
         settings.expandMenus = false;
         host.hasExpand = host.expandGame = host.hasZoomScenes = host.expandMenusSupported = false;
     }
+    // SIDE BARS: a pick-list of DEFAULT, BLACK and MY PICTURES, under the screen's rows, EXPAND or not.
+    {
+        host.sideBarsSupported = true;
+        ui.settingsNavId = HIT_SETTING + SETTING_BATTLE_VIEW; // COMPANION: SCREEN is above it
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_SIDE_BARS && n < 120; n++) {
+            if (!pd_ui_settings_control(&ui, -1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_SIDE_BARS && settings.sideBars == 0);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        if (getenv("PD_SHOT_DIR")) shot(&canvas, "side-bars-row.ppm");
+        tap(&ui, HIT_SETTING + SETTING_SIDE_BARS);
+        assert(ui.overlay == PD_OVERLAY_PICK_SIDE_BARS);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        if (getenv("PD_SHOT_DIR")) shot(&canvas, "side-bars-pick.ppm");
+        tap(&ui, HIT_OPTION + 2);
+        assert(ui.overlay == PD_OVERLAY_NONE && settings.sideBars == 2);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        host.sideBarsSupported = false;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(!has(&ui, HIT_SETTING + SETTING_SIDE_BARS)); // a host that doesn't draw them: no row
+        settings.sideBars = 0;
+    }
     // A host that paces GAME SPEED and SCENE SPEEDS (pokedaisy-linux) shows them beside REWIND.
     {
         pd_ui_draw(&ui, &canvas, &game, &snap, &host);

@@ -119,6 +119,9 @@ add_library(pd_ds_presentation STATIC
     ${PD_APP_CORE}
     ${ROOT}/linux/hud.c
     ${ROOT}/linux/quick_menu.c
+    ${ROOT}/linux/side_bars.c
+    ${ROOT}/linux/cover_png.c
+    ${ROOT}/third_party/zlib/contrib/puff/puff.c
     ${ROOT}/linux/dsperate/companion.cpp
     ${ROOT}/linux/dsperate/party_view.cpp
     ${ROOT}/linux/dsperate/bag_view.cpp
@@ -128,8 +131,10 @@ add_library(pd_ds_presentation STATIC
     ${ROOT}/linux/dsperate/map_art.cpp
     ${APP}/pk_nds_field.cpp)
 add_dependencies(pd_ds_presentation ds-app-data)
+# SIDE BARS' pictures (side_bars.c): zlib's puff, as the host's covers, without its warnings.
+set_source_files_properties(${ROOT}/third_party/zlib/contrib/puff/puff.c PROPERTIES COMPILE_OPTIONS -w)
 target_include_directories(pd_ds_presentation PUBLIC
-    ${CMAKE_CURRENT_BINARY_DIR} ${ROOT}/3ds/core ${ROOT}/linux/dsperate ${APP}
+    ${CMAKE_CURRENT_BINARY_DIR} ${ROOT}/3ds/core ${ROOT}/linux/dsperate ${ROOT}/third_party/zlib/contrib/puff ${APP}
     ${ROOT}/third_party/dsperate-lr/include                     # libretro.h
     ${ROOT}/third_party/armgba/libretro/deps/libretro-common/include)
 set_target_properties(pd_ds_presentation PROPERTIES POSITION_INDEPENDENT_CODE ON)

@@ -1250,6 +1250,7 @@ void DsCompanionUi::draw(pd_canvas* c,const DsCompanion& s,bool match,const DsMa
   if(game==DsGame::Unsupported)frame.availableTabs&=~(1<<PD_TAB_NUZLOCKE);
   pd_host_info host{};host.frontendOwnsPlayback=true;host.showHome=true;host.achievements=achievements;
   host.showFoeIvs=true; // the FOE IVS row is here; the setting decides what battle info draws
+  host.sideBarsSupported=true; // SIDE BARS: ds_compose's fill beside the screens, and the host's beside the canvas
   host.nuzlockeSupported=game!=DsGame::Unsupported;host.nuzlockeOn=nuzOn;host.nuzRun=&nuz.run;
   host.nuzArea=s.map;
   const char* nuzPlace=ds_place(s.map,game);

@@ -116,6 +116,7 @@ struct pd_settings {
     int battleView;      // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS (what the BATTLE tab opens on)
     int gameClock;       // GAME CLOCK: the running game's (0 REAL, 1 MORNING, 2 DAY, 3 NIGHT); the host keeps it per game
     bool expandMenus;    // EXPAND MENUS: a menu screen's sides wide too (off: plain black beside it, the app's default)
+    int sideBars;        // SIDE BARS beside a game that doesn't fill the screen: 0 DEFAULT, 1 BLACK, 2 MY PICTURES
     bool showFoeIvs;     // FOE IVS: the foe's IVs in FOE DETAILS
     bool expandOff;       // the one-time switch from 1.6.0's EXPAND to SHARP 1.5x done (1.6.1; ctr/main.c): a later pick stays
     bool flyClassic;      // FLY STYLE: CLASSIC (the game's own FLY); off = SCENIC, flown over the field where the game can
@@ -333,6 +334,7 @@ struct pd_host_info {
     bool noHmsSupported, expShareSupported, levelCapSupported, shinyOddsSupported;
     bool gameClockSupported; // GAME CLOCK: the host can move the game's clock (settings.gameClock)
     bool expandMenusSupported; // EXPAND MENUS: the host's EXPAND can carry a menu screen's back layer out (pk_wide.c)
+    bool sideBarsSupported;    // SIDE BARS: the host fills the room beside the game (DEFAULT / BLACK / MY PICTURES)
     bool hasSceneSpeeds; // a frontendOwnsPlayback host that paces GAME SPEED and SCENE SPEEDS (PD_ENV_SET_SCENE_SPEED)
     bool bossRetrySupported, healPartySupported, runningShoesSupported;
     bool hideBattleMenuSupported, lastBallSupported, turboASupported, turboBSupported;
@@ -392,6 +394,7 @@ enum pd_overlay {
     PD_OVERLAY_PICK_LANGUAGE, // LANGUAGE: AUTO, then the languages
     PD_OVERLAY_PICK_BATTLE_VIEW, // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS
     PD_OVERLAY_PICK_GAME_CLOCK,  // GAME CLOCK: REAL, MORNING, DAY or NIGHT
+    PD_OVERLAY_PICK_SIDE_BARS,   // SIDE BARS: DEFAULT, BLACK or MY PICTURES
     PD_OVERLAY_SPOILER_ASK,      // SPOILERS: play without spoilers? (pd_spoil.asking)
 };
 

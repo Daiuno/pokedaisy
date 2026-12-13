@@ -189,6 +189,17 @@ enum pd_sound { PD_SOUND_CLICK = 0, PD_SOUND_BEEP = 1 };
  * [data] is the probe: a host that answers paces it, and the core shows GAME SPEED and the SCENE SPEEDS rows. */
 #define PD_ENV_SET_SCENE_SPEED 0x2001A
 
+/* SIDE BARS (the app's GAME SCREEN > SIDE BARS): what the host draws beside the core's picture where it doesn't fill the
+ * window. [data] is a struct pd_side_bars, sent when the game loads and whenever the row changes; a host that never hears
+ * it keeps its own (black). MY PICTURES: [dir]'s look/bar-left.png and bar-right.png (side_bars.h), each cropped to fill
+ * its side. A NULL [data] is the probe: true = the host draws them. */
+#define PD_ENV_SET_SIDE_BARS 0x2001B
+enum { PD_SIDE_BARS_DEFAULT, PD_SIDE_BARS_BLACK, PD_SIDE_BARS_PICTURES };
+struct pd_side_bars {
+  int mode;        /* PD_SIDE_BARS_* */
+  const char *dir; /* the companion's folder (its look/ holds the pictures) */
+};
+
 enum { PD_STATUS_BAR_HEIGHT = 20 };
 static inline int pd_status_bar_scale(int h) {
   const int s = h / 240;

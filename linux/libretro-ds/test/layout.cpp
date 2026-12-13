@@ -5,6 +5,13 @@
 #include <cassert>
 #include <vector>
 #include <cstdio>
+#include <string>
+#include <cstdlib>
+#include <sys/stat.h>
+#include <unistd.h>
+extern "C" {
+#include "../../side_bars.h"
+}
 int main(){
   const int field=PK_NDS_FIELD_KNOWN|PK_NDS_FIELD_SCREEN;
   DsScenePolicy s;
@@ -122,5 +129,33 @@ int main(){
     }
     assert(reused>10);
   }
-  std::puts("PASS upstream scene timing, fade timeout, HUD gates, layouts, pointer bounds and unclipped source corners");
+  // SIDE BARS: side by side leaves room above and below the screens. DEFAULT blurs the top screen into it, BLACK clears
+  // it, MY PICTURES fills it from look/bar-left.png (one picture: both sides), the screens untouched.
+  {
+    std::vector<uint32_t> greenTop(256*192,0x00ff00),blueBottom(256*192,0x0000ff),bars(512*384);
+    const DsArrangement sbs{{0,96,256,192},{256,96,256,192}};
+    ds_side_bars(0);
+    ds_compose(bars.data(),sbs,greenTop.data(),blueBottom.data());
+    assert(bars[10*512+10]!=0&&bars[200*512+100]==0x00ff00);
+    ds_side_bars(1);
+    ds_compose(bars.data(),sbs,greenTop.data(),blueBottom.data());
+    assert(bars[10*512+10]==0&&bars[380*512+500]==0&&bars[200*512+100]==0x00ff00&&bars[200*512+400]==0x0000ff);
+    char dir[]="/tmp/pd-side-bars-XXXXXX";
+    assert(mkdtemp(dir));
+    const std::string look=std::string(dir)+"/look";
+    mkdir(look.c_str(),0755);
+    static const unsigned char RED[]={0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00,0x00,0x00,0x0d,0x49,0x48,0x44,0x52,0x00,0x00,0x00,0x04,0x00,0x00,0x00,0x04,0x08,0x02,0x00,0x00,0x00,0x26,0x93,0x09,0x29,0x00,0x00,0x00,0x10,0x49,0x44,0x41,0x54,0x78,0x9c,0x63,0xf8,0xcf,0xc0,0x00,0x47,0x0c,0xc4,0x71,0x00,0xae,0x93,0x0f,0xf1,0xd0,0x5f,0x23,0x9e,0x00,0x00,0x00,0x00,0x49,0x45,0x4e,0x44,0xae,0x42,0x60,0x82};
+    FILE* f=std::fopen((look+"/bar-left.png").c_str(),"wb");
+    assert(f&&std::fwrite(RED,1,sizeof RED,f)==sizeof RED);
+    std::fclose(f);
+    assert(side_bars_load(dir));
+    ds_side_bars(2);
+    ds_compose(bars.data(),sbs,greenTop.data(),blueBottom.data());
+    assert(bars[10*512+10]==0xff0000&&bars[380*512+500]==0xff0000&&bars[200*512+100]==0x00ff00&&bars[200*512+400]==0x0000ff);
+    std::remove((look+"/bar-left.png").c_str());
+    rmdir(look.c_str());
+    rmdir(dir);
+    ds_side_bars(0);
+  }
+  std::puts("PASS upstream scene timing, fade timeout, HUD gates, layouts, pointer bounds, unclipped source corners and SIDE BARS");
 }

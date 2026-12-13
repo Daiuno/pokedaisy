@@ -35,6 +35,7 @@ bool overlay_single_screen();
 bool overlay_swap_screens();
 bool overlay_touch_stretch();
 int overlay_style();
+int overlay_side_bars(); // SIDE BARS: the companion's row (0 DEFAULT, 1 BLACK, 2 MY PICTURES)
 // The companion's ASPECT / ZOOM (its SETTINGS, the app's SCREEN group): the core lays the wide picture out for them.
 // ZOOM is the app's list step, 0 = 1x (EXPAND as it was).
 bool overlay_wide();

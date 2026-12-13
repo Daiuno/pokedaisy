@@ -227,6 +227,7 @@ enum setting_row {
     SETTING_FONT_TYPE,  // hosts with hasFontType: PIXEL SMALL / PIXEL
     SETTING_GAME_CLOCK, // hosts with gameClockSupported: a pick-list, REAL first
     SETTING_EXPAND_MENUS, // hosts with expandMenusSupported, while EXPAND is on: ON / OFF
+    SETTING_SIDE_BARS,    // hosts with sideBarsSupported: DEFAULT / BLACK / MY PICTURES (a pick-list)
     SETTING_SPOILERS,   // hosts with spoilersSupported: SHOW / HIDE (pd_spoil.choice)
     SETTING_BATTLE_COACH, // hosts with battleCoachSupported: ON / OFF, under ONE-TAP MOVES
     // ZOOM must stay out of SETTING_SCENE's block: its rows are SETTING_SCENE + i, so a setting sat inside it read

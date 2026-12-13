@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1101] = {
+const struct pd_tr_entry pd_tr_table[1104] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -149,6 +149,7 @@ const struct pd_tr_entry pd_tr_table[1101] = {
     { "BIKE", { "BIKE", "VÉLO", "RAD", "BICI", "BICI", "BICICLETA", "BICICLETA" } },
     { "BIKE SPEED", { "BIKE SPEED", "VITESSE VÉLO", "RADTEMPO", "VELOCITÀ BICI", "VEL. BICI", "VEL. BICICLETA", "VEL. BICICLETA" } },
     { "BIRD", { "BIRD", "OISEAU", "VOGEL", "UCCELLO", "PÁJARO", "PÁSSARO", "PÁSSARO" } },
+    { "BLACK", { "BLACK", "NOIR", "SCHWARZ", "NERO", "NEGRO", "PRETO", "PRETO" } },
     { "BOSS RETRY", { "BOSS RETRY", "REVANCHE", "NOCHMAL KÄMPFEN", "RIVINCITA", "REVANCHA", "REVANCHE", "REVANCHE" } },
     { "BOTTOM", { "BOTTOM", "BAS", "UNTEN", "IN BASSO", "ABAJO", "BAIXO", "BAIXO" } },
     { "BOX", { "BOX", "BOÎTE", NULL, NULL, "CAJA", "CAIXA", "CAIXA" } },
@@ -527,6 +528,7 @@ const struct pd_tr_entry pd_tr_table[1101] = {
     { "MOVES", { "MOVES", "CAPACITÉS", "ATTACKEN", "MOSSE", "MOVIMIENTOS", "GOLPES", "GOLPES" } },
     { "MOVING", { "MOVING", "DÉPLACEMENT", "WIRD BEWEGT", "IN SPOSTAMENTO", "MOVIENDO", "MOVENDO", "A MOVER" } },
     { "MUTE GAME", { "MUTE GAME", "COUPER LE SON", "SPIEL STUMM", "AUDIO MUTO", "SILENCIAR JUEGO", "SILENCIAR JOGO", "SILENCIAR JOGO" } },
+    { "MY PICTURES", { "MY PICTURES", "MES IMAGES", "MEINE BILDER", "LE MIE IMMAGINI", "MIS IMÁGENES", "MINHAS IMAGENS", "AS MINHAS IMAGENS" } },
     { "MYSTERY", { "MYSTERY", "MYSTÈRE", "RÄTSEL", "MISTERO", "MISTERIO", "MISTÉRIO", "MISTÉRIO" } },
     { "Mail and Enigma Berries stay with their save: take it off in the game first", { "Mail and Enigma Berries stay with their save: take it off in the game first", "Lettres et Baies Énigma restent avec leur sauvegarde : retirez-les d'abord dans le jeu", "Briefe und Enigmabeeren bleiben bei ihrem Spielstand: nimm sie zuerst im Spiel ab", "Lettere e Baccaenigma restano nel loro salvataggio: toglile prima nel gioco", "Las cartas y las Bayas Enigma se quedan en su partida: quítalas antes en el juego", "Cartas e Frutas Enigma ficam no seu save: tire-as no jogo primeiro", "Cartas e Frutas Enigma ficam na sua gravação: retire-as primeiro no jogo" } },
     { "Make a trade first.", { "Make a trade first.", "Faites d'abord un échange.", "Tausche zuerst etwas.", "Fai prima uno scambio.", "Haz antes un intercambio.", "Faça uma troca primeiro.", "Faz primeiro uma troca." } },
@@ -821,6 +823,7 @@ const struct pd_tr_entry pd_tr_table[1101] = {
     { "SHOW EVERYTHING", { "SHOW EVERYTHING", "TOUT MONTRER", "ALLES ZEIGEN", "MOSTRA TUTTO", "MOSTRAR TODO", "MOSTRAR TUDO", "MOSTRAR TUDO" } },
     { "SHOW IT", { "SHOW IT", "AFFICHER", "ZEIGEN", "MOSTRA", "MOSTRAR", "MOSTRAR", "MOSTRAR" } },
     { "SHOWN", { "SHOWN", "AFFICHÉ", "SICHTBAR", "VISIBILE", "VISIBLE", "VISÍVEL", "VISÍVEL" } },
+    { "SIDE BARS", { "SIDE BARS", "BANDES LATÉRALES", "SEITENBALKEN", "BANDE LATERALI", "BANDAS LATERALES", "BARRAS LATERAIS", "BARRAS LATERAIS" } },
     { "SIDE BY SIDE", { "SIDE BY SIDE", "CÔTE À CÔTE", "NEBENEINANDER", "AFFIANCATI", "LADO A LADO", "LADO A LADO", "LADO A LADO" } },
     { "SIDE PANEL", { "SIDE PANEL", "PANNEAU LATÉRAL", "SEITENLEISTE", "PANNELLO LATERALE", "PANEL LATERAL", "PAINEL LATERAL", "PAINEL LATERAL" } },
     { "SIGN IN", { "SIGN IN", "CONNEXION", "ANMELDEN", "ACCEDI", "INICIAR SESIÓN", "ENTRAR", "INICIAR SESSÃO" } },
@@ -1105,4 +1108,4 @@ const struct pd_tr_entry pd_tr_table[1101] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 1101;
+const int pd_tr_table_count = 1104;

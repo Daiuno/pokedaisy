@@ -1,6 +1,9 @@
 // GPL-3.0. Layout maths/timing adapted from upstream DsLayoutSettings.kt and
 // EmulatorEngine.kt; rendering uses the existing portable pixel canvas.
 #include "layout.h"
+extern "C" {
+#include "../side_bars.h"
+}
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -8,6 +11,8 @@ extern "C" {
 #include "pd_canvas.h"
 #include "pd_style.h"
 }
+static int sideBarsMode;
+void ds_side_bars(int mode){sideBarsMode=mode;}
 void DsScenePolicy::tick(int bits,bool topBlank,bool bottom,bool floatBattle){
   const bool both=topBlank&&bottom,afterDark=darkBefore&&!both;
   darkBefore=both;bottomBlank=bottom;
@@ -212,6 +217,21 @@ void ds_compose(uint32_t* out,const DsArrangement& a,const uint32_t* top,const u
     }
   }else if(fullTop||(a.useField&&field)){
     cover_fill(background,false);
+  }else if(sideBarsMode!=0){
+    // SIDE BARS: BLACK, or MY PICTURES cropped into the room beside the screens shown.
+    std::fill_n(out,(size_t)outW*outH,0u);
+    int l=outW,t=outH,r=0,b=0;
+    for(const DsRect& q:{a.top,a.touch})if(q.w>0&&q.h>0){l=std::min(l,q.x);t=std::min(t,q.y);r=std::max(r,q.x+q.w);b=std::max(b,q.y+q.h);}
+    if(sideBarsMode==2&&r>l&&b>t){
+      int rooms[2][4];
+      side_bars_rooms(outW,outH,l,t,r-l,b-t,rooms);
+      for(int i=0;i<2;++i){
+        const int rw=rooms[i][2],rh=rooms[i][3];
+        const uint32_t* pic=rw?side_bars_picture(i,rw,rh):nullptr;
+        if(!pic)continue;
+        for(int y=0;y<rh;++y)std::copy_n(pic+(size_t)y*rw,rw,out+(size_t)(rooms[i][1]+y)*outW+rooms[i][0]);
+      }
+    }
   }else{
     // A 3x3 box two DS pixels apart, darkened to two thirds. Separable: sums across, then down (the same nine pixels'
     // sum), at DS resolution, then scaled over the canvas.
