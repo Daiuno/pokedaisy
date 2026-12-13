@@ -3170,6 +3170,34 @@ Gen II Graphics patches on Red's / Yellow's.
   "HP:" - Crystal's 0x60 0x61 at (2, 2) / 0x61 at (11, 9), Gen 1's one tile 0x71 before the bar's 0x62, yours by the bar's
   right end 0x6D at (18, 9) and the bracket's 0x77 at (18, 11) (the TYPE box covers its "HP:"). OPTION, SAVE and the START
   menu keep the map, as above; the field and `widecheck` don't change. Checked headless on Yellow, Red and Crystal.
+- **Gen 2's device screens are wider** (the user's calls, 2026-12-13; `gbDeviceScreen` / `gbDeviceLayout`): Gold / Silver /
+  Crystal's Pokédex and Crystal's trainer card. Bars beside them (the Pokédex panels' black, the card's white) made a
+  narrow device in a box. Told by the picture alone (Gen 2, off the field, no battle): both of the frame's outer columns
+  one saturated colour on 130 of 144 rows. Per side a cut column (2..20 in, the one where most rows hold 10 px of one
+  colour or repeat every 8 / 16 px: past the case's edge, a panel's border, the list's scroll bar and the cursor's
+  bracket end, the card's patterned border and its corners) moves out to a dialogue box's distance from the view's side
+  (11/128 of it), the case's colour beyond; the room between is each row's background at the cut, a patterned row's
+  pattern carried on (`gbDevPeriod`), or where a glyph or a picture stands there, the nearest plain row's above or
+  below (the one the row holds more of): never a stretched glyph. A narrow panel with a side of its own (16+ rows, its
+  content ending within 72 px, some rows plain up to that side and one colour past it: the list page's picture and
+  SEEN / OWN, the entry's white card; not the card's trainer picture) has its content moved to the middle of the widened
+  panel. Rows above and below the frame take the case's colour.
+- **The PACK** (`gbPackColumn` / `gbPackLayout`, 2026-12-13): its pocket column (24+ rows that are a 2 px dither from the
+  frame's left edge to one column, paper after it) moves out to a dialogue box's distance from the view's side, drawn
+  over the bars, and the header band above it goes on to both sides. A frame with that column is never the field: the
+  Balls pocket leaves the START menu's cursor byte at OPTION's value, so OPTION's rule (the field's strips stay) took it
+  and its bars showed the field, dimmed. The trainer card's rules (same day): a row's own edge is everything up to its
+  first two paper pixels (corners move out with the border, the trainer 2 px from it stays whole), and the STATUS /
+  BADGES strip takes the border's pattern and its line on the label's side by what the other end does.
+- **Whole rows go on in the bars** (`gbWholeRows`, same day, Gen 2's menu screens): rows of the frame that are one colour
+  right across (the line under the stats screen's header, the black band across the Pokégear's clock page) are drawn
+  across the bars too - but only between rows whose bars already are their sides' colour, or the top line of a header band
+  with text in it (the PACK's, the AREA page's) runs on alone across bars of another colour. A row's own edge pixel is
+  still not used (it striped the bars).
+  Checked headless on English Crystal: the Pokédex's list, entry, OPTION, SEARCH and opening, the card's two pages, the
+  stats pages, the Pokégear's clock and phone pages; party, PACK, SAVE, OPTION and the AREA page came out byte for byte as
+  before, and so did a battle with a ball thrown (300 frames). Not tried: Gold / Silver, a picture that touches its
+  panel's side, the Pokégear's map and radio pages, an upright or zoomed view.
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
   (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
   battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)
