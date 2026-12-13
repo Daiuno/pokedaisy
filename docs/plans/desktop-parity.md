@@ -114,7 +114,9 @@ asked for:
   - [x] The mGBA core (2026-12-13): Gold / Silver / Crystal everywhere, the GBA games where mGBA runs them (the Switch): the
         shared SETTINGS row (`SETTING_GAME_CLOCK`, `host.gameClockSupported`), kept per game in `pokedaisy/clock-<sha1>`, mGBA's
         `RTC_WALLCLOCK_OFFSET` (checked: NIGHT reads 23:xx on Emerald and Crystal).
-  - [ ] armGBA (the desktop's GBA games): its clock is its own, not mGBA's `mRTCSource`; needs a hook in the core.
+  - [x] armGBA (the desktop's GBA games, 2026-12-13): the offset through armGBA's own host hook (`gba->gpio.clock`, which
+        `rtcUpdateClock` asks when set), put back each frame if a new machine dropped it. Compiles; not run yet (armGBA
+        can't load a game on a Mac, and Docker was down): check NIGHT on Emerald's clock on Linux.
 - [x] **SCENE SPEEDS** (2026-12-13): the GBA / Game Boy core works out the scene the app's way (`PlaybackPolicy.scene`:
       the party / bag in a battle or a menu screen, the battle, a text box, surfing, biking) and hands the speed to the host
       (`PD_ENV_SET_SCENE_SPEED`), which paces it in place of GAME SPEED while FF is off; GAME SPEED itself shows and works for

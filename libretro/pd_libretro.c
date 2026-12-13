@@ -1633,12 +1633,19 @@ static void shiny_hunt_save(void) {
 /* GAME CLOCK (GameClock in the app, keep in sync): the game starts at MORNING 7:00, DAY 13:00 or NIGHT 23:00 today and
  * runs on from there; REAL is the machine's own time. Kept per game (pdDir/clock-<sha1>), handed to mGBA's clock as an
  * offset from the machine's (mGBA reads it each time the game reads the clock). Every game with a clock: the GBA's and
- * Gold / Silver / Crystal's, not Red / Blue / Yellow. armGBA keeps its own clock: N/A there. */
+ * Gold / Silver / Crystal's, not Red / Blue / Yellow. armGBA asks its host hook (gpio.clock) when one is set. */
 static char clockPath[1200];
 static int clockSaved = -1;
+#ifdef PD_ARMGBA
+static int64_t clockOffset;
+static int64_t game_clock_now(void *context) {
+  (void)context;
+  return (int64_t)time(NULL) + clockOffset;
+}
+#endif
 static bool game_clock_supported(void) {
 #ifdef PD_ARMGBA
-  return false;
+  return gba != NULL;
 #else
   if (!core) return false;
   if (PD_BE_IS_GBA()) return true;
@@ -1646,8 +1653,7 @@ static bool game_clock_supported(void) {
 #endif
 }
 static void game_clock_apply(void) {
-#ifndef PD_ARMGBA
-  if (!core || !host.gameClockSupported) return;
+  if (!host.gameClockSupported) return;
   int64_t offset = 0;
   if (settings.gameClock > 0 && settings.gameClock < 4) {
     static const int hours[] = { 0, 7, 13, 23 };
@@ -1660,8 +1666,25 @@ static void game_clock_apply(void) {
       offset = (int64_t)(mktime(&target) - now);
     }
   }
+#ifdef PD_ARMGBA
+  clockOffset = offset;
+  if (gba) {
+    gba->gpio.clock = offset ? game_clock_now : NULL;
+    gba->gpio.clockContext = NULL;
+  }
+#else
+  if (!core) return;
   core->rtc.override = offset ? RTC_WALLCLOCK_OFFSET : RTC_NO_OVERRIDE;
   core->rtc.value = offset * 1000;
+#endif
+}
+/* armGBA: a reset or a state load that made a new machine starts without the hook; put it back. */
+static void game_clock_keep(void) {
+#ifdef PD_ARMGBA
+  if (gba && clockOffset && gba->gpio.clock != game_clock_now) {
+    gba->gpio.clock = game_clock_now;
+    gba->gpio.clockContext = NULL;
+  }
 #endif
 }
 static void game_clock_setup(void) {
@@ -4080,6 +4103,7 @@ RETRO_API void retro_run(void) {
   // only every half second, as the app's sample does, and only while the field is free.
   shiny_hunt_tick();
   scene_speed_tick();
+  game_clock_keep();
   if (settings.autoRefill && frames % 30 == 0)
     auto_refill_tick();
   // BOXES reads only while it's open, or a DEPOSIT wants the boxes' names (the 3DS's pd_session frame).
