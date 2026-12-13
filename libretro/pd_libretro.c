@@ -877,6 +877,7 @@ static struct pd_nuz_tracker nuzTracker;
 static bool nuzSupported, nuzOn;
 static uint32_t romCrc;
 static int fieldFlags;
+static int sceneSent; // SCENE SPEEDS: the speed last handed to the host (scene_speed_tick)
 static int frames;
 // TRADE EVOS (TradeEvolution.kt, the 3DS host's pd_session.c): what each party slot becomes by trading, probed while
 // the summary is open, then the game's own evolution scene on EVOLVE.
@@ -2748,8 +2749,12 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
       settings.gameMuted = p.muted != 0;
       if (p.ffSpeed == 0 || (p.ffSpeed >= 2 && p.ffSpeed <= 10)) settings.ffSpeed = p.ffSpeed;
       settings.rewind = p.rewind != 0;
+      if (p.gameSpeed >= 0 && p.gameSpeed < PD_GAME_SPEED_COUNT) settings.gameSpeed = p.gameSpeed;
     }
   }
+  // GAME SPEED and SCENE SPEEDS: the host paces them when it answers the probe (pokedaisy-linux does).
+  host.hasSceneSpeeds = playbackHost && realEnv(PD_ENV_SET_SCENE_SPEED, NULL);
+  sceneSent = -2;
   app_prefs_sync();
   appPrefsSupported = host.hasAppPrefs;
   host.hasLinks = realEnv && realEnv(PD_ENV_OPEN_URL, NULL); // a capability probe, no link
@@ -3162,7 +3167,8 @@ static void draw_web_companion(const struct pd_web_companion *web) {
 static void playback_sync(void) {
   if (!playbackHost)
     return;
-  struct pd_playback p = {settings.gameVolume, settings.gameMuted, settings.ffSpeed, settings.rewind};
+  // GAME SPEED goes too, as the host keeps it: sent as 0, it put the DS core's GAME SPEED back to 1x.
+  struct pd_playback p = {settings.gameVolume, settings.gameMuted, settings.ffSpeed, settings.rewind, settings.gameSpeed};
   static struct pd_playback last;
   static bool have;
   if (!have) {
@@ -3182,8 +3188,38 @@ static void playback_sync(void) {
     settings.gameMuted = h.muted != 0;
     if (h.ffSpeed == 0 || (h.ffSpeed >= 2 && h.ffSpeed <= 10)) settings.ffSpeed = h.ffSpeed;
     settings.rewind = h.rewind != 0;
+    if (h.gameSpeed >= 0 && h.gameSpeed < PD_GAME_SPEED_COUNT) settings.gameSpeed = h.gameSpeed;
     last = h;
   }
+}
+
+/* SCENE SPEEDS (PlaybackPolicy.scene in the app, keep in sync): the scene the game is in, and the speed its row picks
+ * while FF is off, handed to the host (which paces the frames). MENU: the party / bag in a battle, a menu screen (EXPAND's
+ * read); BATTLE; TEXT: a text box on the locked field; SURF / BIKE: the game's own player state, controls free. */
+static int sceneSent = -2;
+static void scene_speed_tick(void) {
+  if (!host.hasSceneSpeeds)
+    return;
+  int scene = -1;
+  const bool battling = snap.inBattle || (fieldFlags & PK_FIELD_BATTLE);
+  if (snap.battleState == PD_BATTLE_PARTY_OPEN || snap.battleState == PD_BATTLE_BAG_OPEN ||
+      (wideSupported && PD_BE_IS_GBA() && pk_wide_in_menu()))
+    scene = PD_SCENE_MENU;
+  else if (snap.battleState != PD_BATTLE_NONE || battling)
+    scene = PD_SCENE_BATTLE;
+  else if (fieldKnown && (fieldFlags & PK_FIELD_TEXT))
+    scene = PD_SCENE_TEXT;
+  else if (fieldKnown && (fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_AVATAR)) == PK_FIELD_AVATAR && (fieldFlags & PK_FIELD_SURF))
+    scene = PD_SCENE_SURF;
+  else if (fieldKnown && (fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_AVATAR)) == PK_FIELD_AVATAR && (fieldFlags & PK_FIELD_BIKE))
+    scene = PD_SCENE_BIKE;
+  // SAME (0) = GAME SPEED's; 1x .. 4x are PD_GAME_SPEEDS' first five.
+  const int pick = scene >= 0 ? settings.sceneSpeed[scene] : 0;
+  const int speed = pick > 0 && pick < PD_SCENE_SPEED_COUNT ? pick - 1 : -1;
+  if (speed == sceneSent)
+    return;
+  sceneSent = speed;
+  realEnv(PD_ENV_SET_SCENE_SPEED, &sceneSent);
 }
 
 RETRO_API void retro_run(void) {
@@ -3933,6 +3969,7 @@ RETRO_API void retro_run(void) {
   // SHINY ALERT reads every frame (the snapshot itself is refreshed above); AUTO REFILL calls the game's field code
   // only every half second, as the app's sample does, and only while the field is free.
   shiny_hunt_tick();
+  scene_speed_tick();
   if (settings.autoRefill && frames % 30 == 0)
     auto_refill_tick();
   // BOXES reads only while it's open, or a DEPOSIT wants the boxes' names (the 3DS's pd_session frame).

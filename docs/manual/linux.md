@@ -231,7 +231,9 @@ companion does, or `SIDE PANEL`, the game on the left and the companion docked o
 connection notices off, and the second the counting achievements' progress notices. The host keeps both in `ra.ini`, so
 they outlast the game; achievements still unlock and count with them off.
 
-`GAME SPEED` runs a DS game at `0.25x`, `0.5x`, `1x`, `1.5x`, `2x`, `3x` or `4x` and saves the pace. Above `1x` the game
+`GAME SPEED` runs a game at `0.25x`, `0.5x`, `1x`, `1.5x`, `2x`, `3x` or `4x` and saves the pace (one pace for every
+game). In the Game Boy and Game Boy Advance games, [`SCENE SPEEDS`](fast-forward.md#battles-text-and-menus-at-their-own-speed-scene-speeds)
+follows it in `FF / SPEED`: `BATTLE SPEED`, `TEXT SPEED`, `MENU SPEED`, `BIKE SPEED` and `SURF SPEED`, as in the app. Above `1x` the game
 runs more than one frame a turn; below it, frames repeat with their sound, so the picture and the audio slow together.
 `SPEED OPTIONS` opens a page with `FF SPEED`, `GAME SPEED` and `FF MODE`; `SMART` runs fast-forward at `1x` while the
 game waits for you, and `NORMAL` keeps it at the chosen rate. `AUDIO EFFECTS` turns the companion's own sounds on or

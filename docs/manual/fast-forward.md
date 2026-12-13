@@ -55,7 +55,7 @@ The `SPEED CYCLE` hotkey (L2 on a controller, or the = key) steps through `1×`,
 
 ## Battles, text and menus at their own speed: SCENE SPEEDS
 
-`SCENE SPEEDS` (companion `SETTINGS` only, on the `SPEED OPTIONS` page) gives parts of the game a speed of their own. You can keep walking around at normal speed and still have battles go by at 2x, for example:
+`SCENE SPEEDS` (companion `SETTINGS` only, on the `SPEED OPTIONS` page; on the Linux, Steam Deck, Windows and Switch versions right under `GAME SPEED` in `FF / SPEED`, for the Game Boy and Game Boy Advance games) gives parts of the game a speed of their own. You can keep walking around at normal speed and still have battles go by at 2x, for example:
 
 - **`BATTLE SPEED`** covers the whole battle, from the first message to the last. Its bag and party screens follow `MENU SPEED` instead.
 - **`TEXT SPEED`** applies whenever a text box is open on the field: someone talking, a sign, a message after you pick something up. The words come out that much faster, close to instant text. The START menu counts too.

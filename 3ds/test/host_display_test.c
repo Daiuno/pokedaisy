@@ -258,6 +258,31 @@ static void test_handheld_navigation(void) {
         settings.expandMenus = false;
         host.hasExpand = host.expandGame = host.hasZoomScenes = host.expandMenusSupported = false;
     }
+    // A host that paces GAME SPEED and SCENE SPEEDS (pokedaisy-linux) shows them beside REWIND.
+    {
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(has(&ui, HIT_SETTING + SETTING_REWIND) || ui.settingsScroll > 0);
+        const bool fieldWas = host.fieldSupported;
+        host.hasSceneSpeeds = true;
+        host.fieldSupported = true;
+        ui.settingsNavId = HIT_SETTING + SETTING_REWIND;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_SCENE + PD_SCENE_BATTLE && n < 20; n++) {
+            if (!pd_ui_settings_control(&ui, 1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_SCENE + PD_SCENE_BATTLE);
+        if (getenv("PD_SHOT_DIR")) shot(&canvas, "scene-speeds.ppm");
+        tap(&ui, HIT_SETTING + SETTING_SCENE + PD_SCENE_BATTLE);
+        assert(ui.overlay == PD_OVERLAY_PICK_SCENE);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_OPTION + 3);
+        assert(ui.overlay == PD_OVERLAY_NONE && settings.sceneSpeed[PD_SCENE_BATTLE] == 3);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.sceneSpeed[PD_SCENE_BATTLE] = 0;
+        host.hasSceneSpeeds = false;
+        host.fieldSupported = fieldWas;
+    }
     ui.settingsNavId = HIT_SETTING + SETTING_BATTLE_VIEW; // back where the COMPANION checks go on
     pd_ui_draw(&ui, &canvas, &game, &snap, &host);
     host.hasRaPopups = true; host.raPopups = 1; host.raProgress = 0;

@@ -109,8 +109,12 @@ asked for:
         shared SETTINGS row (`SETTING_GAME_CLOCK`, `host.gameClockSupported`), kept per game in `pokedaisy/clock-<sha1>`, mGBA's
         `RTC_WALLCLOCK_OFFSET` (checked: NIGHT reads 23:xx on Emerald and Crystal).
   - [ ] armGBA (the desktop's GBA games): its clock is its own, not mGBA's `mRTCSource`; needs a hook in the core.
-- [ ] **SCENE SPEEDS** (`EmulatorEngine.sceneSpeed`): the host already has the field read and the battle state; BATTLE /
-      TEXT / MENU / BIKE / SURF speeds are a pick each.
+- [x] **SCENE SPEEDS** (2026-12-13): the GBA / Game Boy core works out the scene the app's way (`PlaybackPolicy.scene`:
+      the party / bag in a battle or a menu screen, the battle, a text box, surfing, biking) and hands the speed to the host
+      (`PD_ENV_SET_SCENE_SPEED`), which paces it in place of GAME SPEED while FF is off; GAME SPEED itself shows and works for
+      those games too now (the core used to send it as 0, which also put the DS core's back to 1x). Checked headless: the
+      START menu in Emerald sends TEXT's 2x and closing it puts GAME SPEED back. MENU needs EXPAND's menu read (a game it
+      supports); the DS core keeps its own GAME SPEED and has no SCENE SPEEDS yet.
 - [ ] **UNDO TURN, QUICK HATCH, WILD PIN, BATTLE COACH, MAP ITEMS, MAP OPENS ON**: each a small port of its Kotlin
       (`QuickHatch.kt`, `WildPin.kt`, ...) to the C companion.
 - [ ] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs

@@ -325,6 +325,7 @@ struct pd_host_info {
     bool noHmsSupported, expShareSupported, levelCapSupported, shinyOddsSupported;
     bool gameClockSupported; // GAME CLOCK: the host can move the game's clock (settings.gameClock)
     bool expandMenusSupported; // EXPAND MENUS: the host's EXPAND can carry a menu screen's back layer out (pk_wide.c)
+    bool hasSceneSpeeds; // a frontendOwnsPlayback host that paces GAME SPEED and SCENE SPEEDS (PD_ENV_SET_SCENE_SPEED)
     bool bossRetrySupported, healPartySupported, runningShoesSupported;
     bool hideBattleMenuSupported, lastBallSupported, turboASupported, turboBSupported;
     bool tradeEvoSupported;

@@ -184,6 +184,11 @@ enum pd_sound { PD_SOUND_CLICK = 0, PD_SOUND_BEEP = 1 };
  * achievementsIdle: sets reward a shiny). */
 #define PD_ENV_SET_SHINY_ODDS_ACTIVE 0x20019
 
+/* SCENE SPEEDS (the app's SPEED OPTIONS > SCENE SPEEDS): the speed the scene the game is in runs at while fast-forward is
+ * off, in place of GAME SPEED. [data] is an int: an index into PD_GAME_SPEEDS (0 1x .. 4 4x), or -1 = GAME SPEED's. A NULL
+ * [data] is the probe: a host that answers paces it, and the core shows GAME SPEED and the SCENE SPEEDS rows. */
+#define PD_ENV_SET_SCENE_SPEED 0x2001A
+
 enum { PD_STATUS_BAR_HEIGHT = 20 };
 static inline int pd_status_bar_scale(int h) {
   const int s = h / 240;

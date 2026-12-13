@@ -2271,6 +2271,8 @@ static bool ffWait; // FF MODE > SMART: the core says the game is waiting for th
 static bool coreCheats, coreCheatsSaid;
 // SHINY ODDS raised by the core (PD_ENV_SET_SHINY_ODDS_ACTIVE): achievements idle too.
 static bool coreShinyOdds;
+static int coreSceneSpeed = -1; // SCENE SPEEDS: the core's scene speed (a PD_GAME_SPEEDS index), -1 = GAME SPEED's
+static bool coreSceneSpeeds;    // the core asked (PD_ENV_SET_SCENE_SPEED's probe): GAME SPEED is its row too
 static int ffSpeedNow = 1;
 static bool hwOn; // the core draws into an OpenGL framebuffer this host reads back (the Dolphin core)
 
@@ -2677,6 +2679,13 @@ static bool environment(unsigned cmd, void *data) {
     return true;
   case PD_ENV_SET_SHINY_ODDS_ACTIVE:
     coreShinyOdds = data && *(const bool *)data;
+    return true;
+  case PD_ENV_SET_SCENE_SPEED:
+    if (data) {
+      const int v = *(const int *)data;
+      coreSceneSpeed = v >= 0 && v <= 4 ? v : -1;
+    } else
+      coreSceneSpeeds = true; // the core's probe: it shows GAME SPEED, which this host then paces for it too
     return true;
   case PD_ENV_SET_PLAYBACK: {
     // The companion's FF / SPEED and SOUND rows, and REWIND: they set the host's own values, and host.ini keeps them.
@@ -4653,7 +4662,8 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #endif
   struct retro_game_info info = {path, rom, romSize, NULL};
   ra_memory_forget(); // a map from the last game must not outlive it
-  coreCheats = coreCheatsSaid = coreShinyOdds = false; // the new game's core says its own (during load_game)
+  coreCheats = coreCheatsSaid = coreShinyOdds = coreSceneSpeeds = false; // the new game's core says its own (during load_game)
+  coreSceneSpeed = -1;
   if (!core.load_game(&info)) {
     hw_close(); // a hardware core may have made its context before the disc failed
     core.deinit();
@@ -5500,7 +5510,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       runs = runs < 2 ? 2 : runs > 30 ? 30 : runs;
       speedAccum = 0;
     } else {
-      const int sp = !coreIsDs ? 0 : hostSet.gameSpeed < 0 ? 0 : hostSet.gameSpeed > PD_GAME_SPEED_COUNT - 1 ? PD_GAME_SPEED_COUNT - 1 : hostSet.gameSpeed;
+      // GAME SPEED (the DS core's row, and the GBA / Game Boy core's where it says SCENE SPEEDS work), or the scene's.
+      const int sp = coreSceneSpeed >= 0 ? coreSceneSpeed
+                     : !coreIsDs && !coreSceneSpeeds ? 0
+                     : hostSet.gameSpeed < 0 ? 0 : hostSet.gameSpeed > PD_GAME_SPEED_COUNT - 1 ? PD_GAME_SPEED_COUNT - 1 : hostSet.gameSpeed;
       if (sp >= 1 && sp <= 4) {
         static const double ratio[5] = {1, 1.5, 2, 3, 4};
         speedAccum += ratio[sp];

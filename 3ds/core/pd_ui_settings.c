@@ -577,9 +577,10 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             setting(ui, c, ix, &y, iw, SETTING_FF_MUSIC, "FF MUSIC", st->ffMusicOff ? "OFF" : "SPED-UP");
             // The SDL hosts run the frame loop themselves: their REWIND sits here, and GAME SPEED / SCENE SPEEDS (which they
             // don't pace) stay out. A host that does pace them (the 3DS) keeps the app's rows.
-            if (host->frontendOwnsPlayback)
+            if (host->frontendOwnsPlayback && !host->hasSceneSpeeds)
                 setting(ui, c, ix, &y, iw, SETTING_REWIND, "REWIND", st->rewind ? "ON" : "OFF");
             else {
+                if (host->frontendOwnsPlayback) setting(ui, c, ix, &y, iw, SETTING_REWIND, "REWIND", st->rewind ? "ON" : "OFF");
                 setting(ui, c, ix, &y, iw, SETTING_GAME_SPEED, "GAME SPEED", PD_GAME_SPEEDS[st->gameSpeed]);
                 // SCENE SPEEDS (the app's SPEED OPTIONS page): what each kind of scene runs at while FF is off. TEXT, BIKE and
                 // SURF need the field read (the game's own player state).
