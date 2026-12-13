@@ -1467,6 +1467,7 @@ static int gbSinceField = 1000;   // frames since the field (or a whole black / 
 static bool gbMixSnap; // pk_wide_gb_snap
 static int gbMix, gbLastScore = -1, gbLastMode = PK_WIDE_MODE_NONE, gbLastClose = 1, gbLastScene = PK_WIDE_SCENE_OFF;
 static bool gbFromBattle;   // a battle since the field last matched: the field comes back at once
+static void gbSlideReset(void);   // the battle slide's and the trainers' pictures' state (below)
 static int gbLastBattle, gbLastMenu;   // AUTO ZOOM IN's per-screen rows
 
 int pk_wide_gb_knows(uint32_t crc) {
@@ -1528,6 +1529,7 @@ void pk_wide_gb_reset(void) {
     gbLastScene = PK_WIDE_SCENE_OFF;
     gbLastBattle = gbLastMenu = 0;
     gbFromBattle = false;
+    gbSlideReset();
     gbSinceField = 1000;
     gbFromStart = false;
     gbEdgeAccOk = false;
@@ -2007,6 +2009,18 @@ static void gbFoeOut(const uint32_t* frame, uint32_t* out, struct PkWideView v, 
 #define GB_IN_COL0 12             // the picture's place, tile columns 12-18
 static int gbFoeInPrev = -1;
 static bool gbFoeComing;
+
+/** A new game or a reset: none of the last game's scrolls, copies or pictures carried over. */
+static void gbSlideReset(void) {
+    memset(gbSlidePrev, 0, sizeof gbSlidePrev);
+    memset(gbSlideDir, 0, sizeof gbSlideDir);
+    memset(gbSlideObjX, 0, sizeof gbSlideObjX);
+    gbSlideFrom[0] = gbSlideFrom[1] = 0;
+    gbOutHave = gbOutGoing = false;
+    gbFoeHave = gbFoeGoing = false;
+    gbFoeInPrev = -1;
+    gbFoeComing = false;
+}
 
 static void gbFoeIn(uint32_t* out, struct PkWideView v, uint32_t alpha) {
     if (gbHudFoe || !(gbLcdc & 0x80) || (!gbCgb && !(gbLcdc & 0x01))) {
