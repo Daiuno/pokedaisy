@@ -4613,6 +4613,16 @@ build; no code word was needed, since the native side runs them as retail. `NdsA
 machines come from the cart's ARM9 (`gen5TmMoves`: retail's). Full retypes 18 species (EMBOAR Fire / Ground, SERPERIOR
 Grass / Dragon...) and changes 46 moves (Cut a Grass move of 60...). The save editor's family is `blaze-black`. No GUIDE.
 
+**Platinum Redux v4.0** (`RenegadePlatinum`'s `REDUX_*`, three SHA-1s: the standard build, HC and TC6, 2026-12-13): xdelta
+patches made on US Platinum rev 0 with bytes 0x200-0x3FFF zeroed (scene-style; `xdelta3 printhdrs` lists 13 windows and only
+window 0, the header gap, fails on a No-Intro dump). Its file system grew from 340 to 843 files (move animations split out
+of `we.arc`), the ARM9 (uncompressed at 0x4000) and overlays 13 / 16 / 73 / 78 changed in a few hundred bytes, the
+ARM9's tables at retail's places. The chart stays retail's triples in overlay 16 (cart 0x209400 + 0x33B94 = 0x23CF94 in all
+three builds; each its own chart), so `RenegadePlatinum.typeChartOffset` returns it for a rev 0 cart whose machine table
+starts with its TM01 / TM02 (0x01A00022 at cart 0xF4BFC) and `NdsArt.readRenegade` reads it all as it reads Renegade's.
+It runs as `GameKind.PLATINUM` on `GEN4_RENEGADE_PLATINUM` with `renegadePlatinum` (no GUIDE: its world is its own).
+Platinum's save loads in it.
+
 **Black 2 251 Edition v2.1** (`Black2Edition251`, 2026-12-13): US / Europe Black 2 with 8 data files changed (`/a/1/2/7`
 wild sets, `/a/0/9/1` / `/a/0/9/2` trainers, `/a/0/1/9` evolutions, `/a/0/1/6` held items only, `/a/0/0/3`, `/a/0/5/6`,
 `/a/2/0/2` text); the ARM9, the ARM7 and all 344 overlays are retail's byte for byte, so it runs as `GameKind.BLACK2` on

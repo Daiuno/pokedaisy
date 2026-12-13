@@ -82,6 +82,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
 | Following Renegade Platinum (DS) | 1.2.0 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
 | Following Platinum (DS) | 1.1.3, 1.1.2 Fairy Type ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
+| Platinum Redux (DS) | 4.0 (+ HC, TC6) ¹⁰⁷ | ◐ ¹⁰⁷ | — ¹⁰⁷ | — | — | — | ✅ ¹⁰⁷ | — | ✅ ¹⁰⁷ | ◐ ¹⁰⁷ | ◐ ¹⁰⁷ | ✅ ¹⁰⁷ | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black (DS) | 3.1 Clean / Full | ✅ ¹⁰³ | ✅ ²⁷ | — | — | — | ✅ ¹⁰³ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰³ | ✅ ¹⁰³ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White (DS) | 3.1 Clean / Full | ✅ ¹⁰³ | ✅ ²⁷ | — | — | — | ✅ ¹⁰³ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰³ | ✅ ¹⁰³ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
@@ -1920,3 +1921,15 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     ENCOUNTERS puts back its own rates (two zones changed theirs) from the cart (`NdsArt.read251`). No GUIDE: its wild
     Pokémon and trainers are its own. Checked on the player's retail Black 2 save booted in it headless (`black2_251`,
     Humilau City) and a wild battle on Route 1 (`black2_251_wild`, whose encounters it left as retail's).
+107. Platinum Redux v4.0 (`RenegadePlatinum`'s `REDUX_*`, 2026-12-13): its standard, HC and TC6 builds, xdelta patches over US
+    Platinum rev 0 made on a dump with bytes 0x200-0x3FFF zeroed (a No-Intro dump fails the first window's checksum, so the
+    app's PATCH A ROM refuses it; built here from a zeroed copy). Its data files rewrite 219 species' types, 358 moves, its
+    machines, trainers and wild Pokémon; its type chart stays in retail's format and place in battle overlay 16 (13 matchups
+    of its own; TC6 Gen 6's without Fairy; HC every immunity a resistance). No Fairy type. Its ARM9 keeps retail's layout,
+    so it's read on Renegade Platinum's path (types, moves, chart, machines, icon palettes and wild rates from the cart, no
+    GUIDE), told apart by its machine table's first word (TM01 and TM02 its own). Checked headless on Platinum's save, which
+    loads in it, with two Pokémon given by the game's own GivePokemon (`platinum_redux`) and a wild FEAROW, Electric / Flying
+    in the battle (`platinum_redux_battle`); PC anywhere opened the storage system and FLY's job flew to Twinleaf Town.
+    EXPAND, bike / surf and WILD ENCOUNTERS run retail's code, untried. EXP SHARE, NO HMS NEEDED, TRADE EVOS and the bag's
+    USE stay off: they need the hack's code proven against retail's (`DsRetailCode`), which has no rev 0 Platinum cart yet,
+    as for the Following builds. Battle buttons weren't tried. The save editor reads only rev 1 Platinum, so not this.

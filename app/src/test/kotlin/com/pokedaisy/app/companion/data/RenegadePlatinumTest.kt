@@ -280,6 +280,68 @@ class RenegadePlatinumTest {
     }
 
     @Test
+    fun `Platinum Redux - its three builds, types, moves, machines and charts`() {
+        val nds = File(RETAIL_ROM_DIR).parentFile.resolve("nds")
+        val builds = listOf(
+            "Pokemon Platinum Redux (v4.0).nds" to RenegadePlatinum.PLATINUM_REDUX_V4_0_SHA1,
+            "Pokemon Platinum Redux (v4.0) (HC).nds" to RenegadePlatinum.PLATINUM_REDUX_V4_0_HC_SHA1,
+            "Pokemon Platinum Redux (v4.0) (TC6).nds" to RenegadePlatinum.PLATINUM_REDUX_V4_0_TC6_SHA1,
+        )
+        fun cart(f: File) = { off: Long, len: Int ->
+            java.io.RandomAccessFile(f, "r").use { r -> ByteArray(len).also { r.seek(off); r.readFully(it) } }
+        }
+        // Every other Platinum cart here (retail, Following, Renegade) isn't Platinum Redux.
+        for (name in listOf("Pokemon - Platinum Version (USA).nds", "Pokemon - Platinum Version (USA) (Rev 1).nds",
+                "Pokemon Following Platinum (v1.1.3).nds", "Pokemon Following Platinum (v1.1.2) (Fairy Type).nds",
+                "Pokemon Following Renegade Platinum (v1.2.0).nds", "Pokemon Renegade Platinum (v1.3.0).nds")) {
+            val other = File(nds, name)
+            if (other.isFile) assertFalse(name, RenegadePlatinum.platinumRedux(cart(other)))
+        }
+        var seen = 0
+        for ((name, sha1) in builds) {
+            val f = File(nds, name).takeIf { it.isFile } ?: continue
+            seen++
+            assertEquals(name, sha1, com.pokedaisy.app.RomIdentity.sha1(f))
+            assertTrue(name, RenegadePlatinum.matches(f.toOkioPath()))
+            assertTrue(name, RenegadePlatinum.platinumRedux(cart(f)))
+            assertFalse(name, RenegadePlatinum.fairyType(cart(f)))
+            val data = NdsArt.readRenegade(f.toOkioPath())!!
+            assertEquals(name, SpeciesTypes(13, 2), data.speciesTypes[22])     // FEAROW: Electric / Flying (retail Normal / Flying)
+            assertEquals(name, SpeciesTypes(7, 17), data.speciesTypes[429])    // MISMAGIUS: Ghost / Dark
+            assertEquals(name, SpeciesTypes(12, 11), data.speciesTypes[3])     // VENUSAUR: Grass / Water
+            assertTrue(name, data.speciesTypes.values.none { it.type1 == 9 || it.type2 == 9 })   // no Fairy type
+            assertEquals(name, 17 to 55, data.moveData.getValue(13).let { it.type to it.power })   // its own move 13
+            assertEquals(name, 0, data.moveCategories[13])                     // physical (retail: special)
+            assertEquals(name, listOf(34, 416), data.machines.take(2))         // TM01, TM02
+            assertTrue(name, data.wildRates.size > 100 * 3)
+            if ("HC" !in name) assertEquals(name, 0, data.typeChart[0 * 100 + 7])   // the foresight pair (HC: below)
+            when {
+                "TC6" in name -> {
+                    // Gen 6's chart without Fairy: Steel no longer resists Ghost or Dark, the rest retail's.
+                    assertNull(data.typeChart[7 * 100 + 8])
+                    assertNull(data.typeChart[17 * 100 + 8])
+                    assertEquals(50, data.typeChart[12 * 100 + 8])            // Grass on Steel, as in retail
+                }
+                else -> {
+                    // Its own 13 matchups: Dragon hits Normal hard, Grass no longer halved by Steel, Ghost neutral on Ghost.
+                    assertEquals(200, data.typeChart[16 * 100 + 0])
+                    assertEquals(50, data.typeChart[16 * 100 + 15])
+                    assertNull(data.typeChart[12 * 100 + 8])
+                    assertNull(data.typeChart[7 * 100 + 7])
+                    // HC: every immunity a resistance (Electric on Ground, Normal on Ghost).
+                    if ("HC" in name) {
+                        assertEquals(50, data.typeChart[13 * 100 + 4])
+                        assertEquals(50, data.typeChart[0 * 100 + 7])
+                    } else {
+                        assertEquals(0, data.typeChart[13 * 100 + 4])
+                    }
+                }
+            }
+        }
+        assumeTrue("no Platinum Redux ROM in $nds", seen > 0)
+    }
+
+    @Test
     fun `the cart reader on retail Platinum - its rates, machines and palettes are the decomp's`() {
         assumeTrue("no Platinum ROM at $retail", retail.isFile)
         val data = NdsArt.readRenegade(retail.toOkioPath())!!
