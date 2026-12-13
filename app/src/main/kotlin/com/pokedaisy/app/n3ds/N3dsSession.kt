@@ -181,10 +181,12 @@ class N3dsSession(
         com.pokedaisy.app.GameVolume.removeListener(volumeListener)
         OwnItemNames.lookup = null
         com.pokedaisy.app.companion.data.itemIconLookup = null
+        com.pokedaisy.app.companion.data.ownSpeciesNames = null
+        com.pokedaisy.app.companion.data.monIconLookup = null
         com.pokedaisy.app.companion.data.ownMoveFacts = null
         com.pokedaisy.app.companion.data.OwnTypeChart.names = emptyMap()
         com.pokedaisy.app.companion.data.OwnTypeChart.chart = emptyMap()
-        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.machineItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.bagItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList(); com.pokedaisy.app.companion.ui.XyGuideNow.bosses = emptyList() }
+        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.machineItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.bagItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList(); com.pokedaisy.app.companion.ui.XyGuideNow.bosses = emptyList(); com.pokedaisy.app.companion.ui.XyBattleNow.foeRead = false }
         val game = thread ?: run { after(); return }
         thread = null
         // Off the UI thread (2026-11-29: a switch to another 3DS game froze the UI up to 5 s while Azahar shut down,
@@ -859,6 +861,7 @@ class N3dsSession(
     private val itemIcon: (Int) -> String? = { id -> codeTables?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
     private var bagIds: Set<Int> = emptySet()
     private var machinesSent = false
+    private var battleToldUi = false
     private var machineNamesFor: Gen6Text? = null
     private var machineNamesRead: Map<Int, String> = emptyMap()
     /** The machines' move names in the text's language, worked out again when the language changes. */
@@ -870,6 +873,10 @@ class N3dsSession(
         }
         return machineNamesRead
     }
+    /** A species' icon (its first form's) for the shared screens that draw one by number. */
+    private val monIcon: (Int) -> String? = { id -> layout.iconIndex(id, 0, false)?.let(layout::iconAsset) }
+    /** The Pokédex's caught marks by number ([SnapshotView.ownCaught]), made again when a mark changes. */
+    @Volatile private var caughtSet: Set<Int>? = null
     /** The same for anything that asks by item id (a held item in a summary): only what's already read, never a read. */
     private val heldItemIcon: (Int) -> String? = { id -> codeRead?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
     /** The retail games whose trainer numbers [Gen6Trainers] knows (X / Y Legacy edits its trainers; Sun / Moon not yet). */
@@ -1002,6 +1009,10 @@ class N3dsSession(
                         val names = t.items
                         OwnItemNames.lookup = { id -> names.getOrNull(id) }
                         com.pokedaisy.app.companion.data.itemIconLookup = heldItemIcon
+                        // The shared screens that name or draw a species by number (HUNT, NUZLOCKE): the cart's.
+                        val species = t.species
+                        com.pokedaisy.app.companion.data.ownSpeciesNames = { id -> species.getOrNull(id)?.takeIf { it.isNotEmpty() } }
+                        com.pokedaisy.app.companion.data.monIconLookup = monIcon
                         moveData?.let { com.pokedaisy.app.companion.data.ownMoveFacts = N3dsCompanionData.moveFacts(it, text) }
                         // The shared screens' type lists (the move page): Gen 6's chart, not the older games'.
                         com.pokedaisy.app.companion.data.OwnTypeChart.chart = Gen6Types.pairs
@@ -1080,6 +1091,7 @@ class N3dsSession(
                         val marks = java.util.Arrays.hashCode(trainer.seen) * 31 + java.util.Arrays.hashCode(trainer.caught)
                         if (marks != dexMarks || dexLanguage != textLanguage) {
                             dexMarks = marks
+                            caughtSet = trainer.caught.indices.filter { trainer.caught[it] }.toSet()
                             dexLanguage = textLanguage
                             val rows = N3dsCompanionData.dexRows(trainer, text, personalData, layout, personalInfo)
                             val names = text
@@ -1101,6 +1113,7 @@ class N3dsSession(
                         game = N3dsCart.kindOf(titleId),
                         pcBoxes = boxesView,
                         money = trainer?.money,
+                        ownCaught = trainer?.let { caughtSet },
                         playerGender = trainer?.let { if (it.female) 1 else 0 } ?: -1,
                         trainer = trainer?.let {
                             com.pokedaisy.app.companion.data.TrainerGlance(it.name, it.trainerId, it.hours, it.minutes, it.badges.takeIf { b -> b >= 0 }, it.dexCaught, it.dexSeen)
@@ -1109,10 +1122,15 @@ class N3dsSession(
                         party = N3dsCompanionData.party(sample, text, moveData, personalData, layout, personalInfo),
                         items = N3dsCompanionData.bag(sample, text, itemIcon, machineNames()),
                         location = N3dsCompanionData.location(sample, text, zones),
+                        // The zone's place (its line in the place names) as the area: NUZLOCKE's one encounter an area,
+                        // a town's buildings counted with it.
+                        regionMapSectionId = zones?.getOrNull(sample.zone) ?: -1,
                     )
                     // LEARN's TMs IN THE BAG.
                     val ids = sample.bag.map { it.id }.toSet()
                     if (ids != bagIds) { bagIds = ids; ui.post { com.pokedaisy.app.companion.ui.XyDexNow.bagItems = ids } }
+                    // After the last game's clear (stop posts it), so posted from here, once.
+                    if (!battleToldUi) { battleToldUi = true; val foe = readsFoe; ui.post { com.pokedaisy.app.companion.ui.XyBattleNow.foeRead = foe } }
                     if (!machinesSent) codeRead?.let { c ->
                         machinesSent = true
                         val all = c.machines.indices.map(Gen6Code::machineItem).toSet()

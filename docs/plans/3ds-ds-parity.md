@@ -28,6 +28,11 @@ Done, each with tests or renders but **none of it tried on a device**:
   into the 3DS core (a new native call, not built here).
 - 3DS, fifth session: the foe's own record, its team and wild-or-trainer in X / Y and Omega Ruby / Alpha Sapphire
   battles (from a headless walk into two wild battles), and SHINY ALERT on them.
+- 3DS, sixth session (2026-12-14): SHINY HUNT, NUZLOCKE and BOSS RETRY fed from the session (`GameRuntime.startExternal` /
+  `observeExternal`, which SPOILERS and SHINY ALERT now go through too): HUNT everywhere, its encounters and NUZLOCKE / BOSS
+  RETRY where the foe is read (X / Y, Omega Ruby / Alpha Sapphire). The shared screens name and draw a 3DS species through
+  the cart (`ownSpeciesNames`, `monIconLookup`); NUZLOCKE's area is the zone's place, its caught marks the Pokédex's
+  (`SnapshotView.ownCaught`).
 - DS, fourth session: GUIDE > HERE's PEOPLE (gifts, eggs, in-game trades) for Platinum and HeartGold / SoulSilver.
 - 3DS, fourth session: the move page's description (the cart's own text) and its type lists by Gen 6's chart
   (`OwnTypeChart`: the shared type tables had fallen back to the old games'); HT / WT on a DEX entry; a TM named with its
@@ -71,10 +76,16 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
 18. A 3DS battle's foe (X / Y, Omega Ruby / Alpha Sapphire): INFO's foe card shows its ability and item, STATS with
     FOE IVS on; a trainer's battle shows FOE TEAM and a wild one doesn't; SHINY ALERT's count goes up by one a wild
     battle and not on a trainer's.
+19. 3DS HUNT / NUZLOCKE / BOSS RETRY (X / Y, Omega Ruby / Alpha Sapphire): the tabs under MORE; an ENCOUNTERS hunt counts
+    one a wild battle, a RESETS hunt counts LOAD SLOT and RESTART GAME; NUZLOCKE's first wild battle in a place uses it up
+    (named with the cart's words, its icon right) and a catch joins the run; BOSS RETRY's card after a lost trainer battle,
+    RETRY back at its start (the state is written as the battle is first read: check it isn't too late or too slow).
+    Sun / Moon: HUNT's tab only, NUZLOCKE N/A.
 
 
-Next, in order: the device checks above; the 3DS battle's own records (foe team, trainer or wild, status: items 6 and 7), which
-SHINY ALERT, HUNT, NUZLOCKE and BOSS RETRY wait on; then the write features (32 on).
+Next, in order: the device checks above; the 3DS battle's own records still open (Sun / Moon's foe, doubles, stat stages:
+items 6 and 7), which bring SHINY ALERT, HUNT's encounters, NUZLOCKE and BOSS RETRY to Sun / Moon; then the write
+features (32 on).
 
 ## Part 1: 3DS games
 
@@ -112,7 +123,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 18 | ~~CARD tab, HOME's TRAINER card~~ done 2026-12-04: a plain card in the menus' windows (`GlanceCardScreen`), not a drawing of the game's own | M | 8 (drawn in our pieces, the 3DS games' smooth look) |
 | 19 | ~~BOXES tab~~ done 2026-12-04 (view only) | M | 10 |
 | 20 | LEARN page: ~~the next level-up moves~~ done 2026-12-04 (`XyLearnSection`, the list alone). The bag's TMs / HMs too. Left: move advice (verdicts) | S | 3, 4 |
-| 21 | HUNT, NUZLOCKE, BOSS RETRY (each lives in the shared runtime, which a 3DS game doesn't start: feed them from the session like SPOILERS and SHINY ALERT). ~~SHINY ALERT~~ done 2026-12-04 for X / Y and Omega Ruby / Alpha Sapphire (`n3dsShinyAlert`). ~~SPOILERS~~ done 2026-12-04: no shared runtime starts for a 3DS game, so the activity starts it under the title id and feeds it each snapshot; DEX, GUIDE, LEARN and the HUD's WILD hide by it | M | 7, 9; a foe's shiny bit |
+| 21 | ~~HUNT, NUZLOCKE, BOSS RETRY~~ done 2026-12-14 (`GameRuntime.startExternal` / `observeExternal`, BOSS RETRY through Azahar's states: `n3dsCaptureRetry`); Sun / Moon wait on their foe (item 7), and the game's own soft reset isn't seen by a RESETS hunt. ~~SHINY ALERT~~ done 2026-12-04 for X / Y and Omega Ruby / Alpha Sapphire (`n3dsShinyAlert`). ~~SPOILERS~~ done 2026-12-04: no shared runtime starts for a 3DS game, so the activity starts it under the title id and feeds it each snapshot; DEX, GUIDE, LEARN and the HUD's WILD hide by it | M | 7, 9; a foe's shiny bit |
 | 22 | ACHIEVEMENTS | n/a | RetroAchievements has no 3DS sets |
 
 ### 1c. Playing

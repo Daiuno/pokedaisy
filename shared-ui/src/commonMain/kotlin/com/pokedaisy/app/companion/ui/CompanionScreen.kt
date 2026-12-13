@@ -396,7 +396,9 @@ private fun CompanionScreenBody(
             // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
             // Its BOXES once the PC is read from the game's memory.
             if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null || id == "BOXES" && snapshot.pcBoxes != null ||
-                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready || id == "CARD" && snapshot.trainer != null
+                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready || id == "CARD" && snapshot.trainer != null ||
+                // SHINY HUNT counts its time and resets everywhere, its encounters where the foe is read; NUZLOCKE needs that.
+                id == "HUNT" && com.pokedaisy.app.companion.ShinyHunts.supports(game) || id == "NUZLOCKE" && XyBattleNow.foeRead
             // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
             if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
             // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).

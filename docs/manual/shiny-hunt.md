@@ -6,7 +6,7 @@ order: 6.5
 keywords: [shiny, shiny hunt, shiny hunting, counter, encounter counter, encounters, soft reset, resets, reset counter, eggs, masuda, odds, phase, phases, target, hunt log, tracker]
 ---
 
-A shiny is a Pokémon in rare colours: about 1 in 8,192 in these games. Hunting one can take thousands of encounters, and keeping count by hand is half the work. PokeDaisy counts for you. It reads the game as you play, so the count moves by itself.
+A shiny is a Pokémon in rare colours: about 1 in 8,192 in these games, 1 in 4,096 in the 3DS games. Hunting one can take thousands of encounters, and keeping count by hand is half the work. PokeDaisy counts for you. It reads the game as you play, so the count moves by itself.
 
 It only counts. It never changes your game or your save.
 
@@ -47,7 +47,7 @@ When the hunt meets its shiny it ends by itself, marked found at that count. Fas
 
 For a few seconds after, and for as long as its battle lasts, `LOAD STATE` and `RESTART GAME` wait: pressing them only shows a line saying a shiny is out. A slip of the load button can't throw it away. Once the battle is over, or the shiny you got from a gift or an egg has been on screen for a few seconds, they work again.
 
-Shinies show up by themselves in the games where `SHINY ALERT` works: the GBA games, the Game Boy Color games and the DS games. In other games a hunt still keeps its count and time, and you count with `+1`. The Game Boy's first games have no shinies, so they have no `HUNT` tab.
+Shinies show up by themselves in the games where `SHINY ALERT` works: the GBA games, the Game Boy Color games, the DS games, and X, Y, Omega Ruby and Alpha Sapphire on the 3DS. In other games a hunt still keeps its count and time, and you count with `+1`. In the 3DS games a `RESETS` hunt counts `LOAD STATE`, `LOAD SLOT` and `RESTART GAME`, but not the game's own soft reset. The Game Boy's first games have no shinies, so they have no `HUNT` tab.
 
 ## On the game screen
 

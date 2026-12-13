@@ -317,8 +317,17 @@ fun statusLabel(status: Long): String = when {
     else -> ""
 }
 
+/** A running game's own species names by National Dex number, for a game the shared tables don't cover (a 3DS cart:
+ * the session sets it from the cart's text while its game runs, and takes it away after); null = [activeSpeciesNames]. */
+@Volatile var ownSpeciesNames: ((Int) -> String?)? = null
+
+/** [id] has a name in the running game's tables ([ownSpeciesNames] first): a species the game really has. */
+fun speciesKnown(id: Int): Boolean = id != 0 && (ownSpeciesNames?.invoke(id) ?: activeSpeciesNames[id]) != null
+
 fun speciesName(id: Int): String {
     if (id == 0) return "-"
+    // The cart's own words, already in the game's language and casing.
+    ownSpeciesNames?.invoke(id)?.takeIf { it.isNotEmpty() }?.let { return GameNamesZh.species(it) ?: it }
     val name = activeSpeciesNames[id] ?: return "Species#$id"
     // A Chinese screen: the official name, found by the game's English one (GameNamesZh, null on any other language).
     return GameNamesZh.species(name) ?: gameCase(name)

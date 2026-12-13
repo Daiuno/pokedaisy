@@ -275,7 +275,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun answerBattleRetry(retry: Boolean) {
         if (!::engine.isInitialized) return
         val current = engine
-        if (current.playback.battleRetry.answer(retry) && !coopRefuses()) current.requestRetryLoad()
+        if (current.playback.battleRetry.answer(retry) && !coopRefuses()) n3ds?.let(::n3dsLoadRetry) ?: current.requestRetryLoad()
     }
 
     /** Whether this game can take a REPEL from the companion: what AUTO REFILL needs (the quick menu's REPEL rule). */
@@ -1862,7 +1862,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val shinyHuntCount get() = if (::engine.isInitialized) engine.playback.shinyAlert.count else 0
         override val shinyAlertSupported get() = if (romIs3ds) n3ds?.readsFoe == true
             else ::engine.isInitialized && engine.playback.shinyAlertSupported(telemetry.snapshot.value.game)
-        override val battleRetryAsking get() = hudEngine.value?.playback?.battleRetry?.asking == true
+        override val battleRetryAsking get() = (if (romIs3ds && ::engine.isInitialized) engine else hudEngine.value)?.playback?.battleRetry?.asking == true
         override val battleRetry get() = Prefs(this@PokeDaisyActivity).battleRetry
         override fun setBattleRetry(on: Boolean) {
             if (::engine.isInitialized) engine.playback.battleRetry.set(on)
@@ -1941,7 +1941,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).dsLayout = layout
             runOnUiThread { syncGameScreen() }
         }
-        override val nuzlockeSupported get() = ::engine.isInitialized && engine.playback.nuzlockeSupported
+        // A 3DS game: where its foe's own record is read (the encounters need wild or trainer).
+        override val nuzlockeSupported get() = ::engine.isInitialized && engine.playback.nuzlockeSupported && (!romIs3ds || n3ds?.readsFoe == true)
         override val nuzlocke get() = com.pokedaisy.app.companion.Nuzlocke.on
         override fun setNuzlocke(on: Boolean) = com.pokedaisy.app.companion.Nuzlocke.setOn(on)
         override val wildPinSupported get() = telemetry.snapshot.value.let { !it.unsupported && com.pokedaisy.app.companion.data.WildPin.offered(it.guideTables) }
@@ -4778,8 +4779,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         engine = EmulatorEngine(input, states!!, androidFfMusicCache(AppStorage.root(this), key), com.pokedaisy.app.companion.GameBattleInput(telemetry, null, 0, input = input), Prefs(this), telemetry)
         val session = com.pokedaisy.app.n3ds.N3dsSession(
             this, romFile, header.titleId, input,
-            // SPOILERS counts what the companion read as seen (the shared sampler does it for the other games).
-            onSnapshot = { telemetry.publish(it); n3dsSpoilers?.let { g -> com.pokedaisy.app.companion.Spoilers.onSample(g, it) }; n3dsShinyAlert(it) },
+            // SPOILERS, SHINY ALERT, SHINY HUNT, NUZLOCKE and BOSS RETRY (the shared sampler feeds them for the other games).
+            onSnapshot = { telemetry.publish(it); n3dsObserve(it) },
             onEnded = { status ->
                 if (status != 0 && n3ds != null) {
                     startCover.hide()
@@ -4807,10 +4808,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // FF left on by the 3DS game before this one stays on (its button still shows it), at FF SPEED.
         session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
         n3ds = session
-        // No shared runtime starts for a 3DS game, so its SPOILERS choice (kept under the title id) is loaded here.
-        n3dsSpoilers = if (com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree) com.pokedaisy.app.companion.Spoilers.start(Prefs(this), key) else null
-        // SHINY ALERT's count for this game (the alert itself is fed in [n3dsShinyAlert]).
-        engine.playback.shinyAlert.start(key)
+        // No shared runtime starts for a 3DS game: SPOILERS, SHINY ALERT's count, SHINY HUNT and NUZLOCKE (kept under the
+        // title id) are loaded here, and fed in [n3dsObserve].
+        engine.playback.startExternal(key)
         // The idle engine's GL view stays laid out (the stage measures it) but draws nothing: its surface goes.
         view.visibility = View.INVISIBLE
         stage.viewport.addView(session.topView, stage.viewport.indexOfChild(view) + 1, FrameLayout.LayoutParams(-1, -1))
@@ -4837,27 +4837,59 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /**
-     * SHINY ALERT on a 3DS game (no shared runtime samples it): each snapshot goes to the idle engine's alert, which
-     * counts wild battles and reports a shiny foe once a battle. Only where the foe's own record is read, and never on a
-     * battle snapshot that doesn't yet say wild or trainer (a trainer's battle must not be counted before it's known).
+     * A 3DS game's snapshot (on the UI thread; no shared runtime samples it) to what the shared sampler feeds the other
+     * games: SPOILERS, SHINY ALERT (wild battles counted, a shiny foe reported once a battle), SHINY HUNT, NUZLOCKE and
+     * BOSS RETRY. Shinies, encounters and trainer battles only where the foe's own record is read; and where it is, never a
+     * battle snapshot that doesn't yet say wild or trainer (a trainer's battle must not count as an encounter before it's known).
      */
-    private fun n3dsShinyAlert(snapshot: com.pokedaisy.app.companion.data.SnapshotView) {
+    private fun n3dsObserve(snapshot: com.pokedaisy.app.companion.data.SnapshotView) {
         val session = n3ds ?: return
-        if (!session.readsFoe || !::engine.isInitialized) return
-        if (snapshot.inBattle && snapshot.isTrainerBattle == null) return
-        val alert = engine.playback.shinyAlert.observe(snapshot, supported = true) ?: return
+        if (!::engine.isInitialized) return
+        val reads = session.readsFoe
+        if (reads && snapshot.inBattle && snapshot.isTrainerBattle == null) return
+        val playback = engine.playback
+        playback.observeExternal(snapshot, reads, N3DS_SHINY_ODDS,
+            onShinyFound = { alert -> n3dsShinyNotice(alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS) },
+            onHuntShiny = { found ->
+                if (found.shiny) n3dsShinyNotice(found.message(), com.pokedaisy.app.companion.ShinyHunts.NOTICE_MILLIS)
+                else showHud(found.message(), com.pokedaisy.app.companion.ShinyHunts.NOTICE_MILLIS)
+            },
+            onNuzlockeNotices = { showHud(it.joinToString("\n"), com.pokedaisy.app.companion.Nuzlocke.NOTICE_MILLIS) })
+        if (reads) playback.battleRetry.observe(snapshot, !CoopGuards.battleActive()) { n3dsCaptureRetry(session) }
+    }
+
+    /** A shiny on a 3DS game: FF off, the buttons let go, the fanfare and [message]. */
+    private fun n3dsShinyNotice(message: String, millis: Long) {
         if (n3dsFfOn) {
             n3dsFfOn = false
-            session.setSpeed(n3dsBasePercent())
+            n3ds?.setSpeed(n3dsBasePercent())
             if (::touchControls.isInitialized) touchControls.ffOn = false
         }
         input.releaseAll()
         unlockSound?.play()
-        showHud(alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS)
+        showHud(message, millis)
     }
 
-    /** [com.pokedaisy.app.companion.Spoilers]' handle for the running 3DS game (null = none, or SPOILERS off the build). */
-    private var n3dsSpoilers: Int? = null
+    /**
+     * BOSS RETRY's state at a 3DS trainer battle's start: Azahar's own state into the retry file, off the UI thread. The
+     * last battle's file goes first, so a save that fails leaves none and RETRY says it can't go back rather than load an
+     * older battle. True = the save was started.
+     */
+    private fun n3dsCaptureRetry(session: com.pokedaisy.app.n3ds.N3dsSession): Boolean {
+        val file = states?.retryFile ?: return false
+        file.delete()
+        session.saveState(file) { ok -> if (!ok) file.delete() }
+        return true
+    }
+
+    /** BOSS RETRY's RETRY on a 3DS game: back to the trainer battle's start ([n3dsCaptureRetry]). */
+    private fun n3dsLoadRetry(session: com.pokedaisy.app.n3ds.N3dsSession) {
+        val file = states?.retryFile ?: return
+        session.loadState(file) { ok ->
+            if (ok) engine.playback.externalStateLoaded()
+            else showHud(tr("Can't go back to that battle"))
+        }
+    }
 
     /** [load3ds]'s [com.pokedaisy.app.n3ds.N3dsSaves.copyFor]: where the 3DS game's save is copied at a pause and the close. */
     private var n3dsSaveCopy: File? = null
@@ -4874,8 +4906,6 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val session = n3ds ?: return
         n3ds = null
         romIs3ds = false
-        n3dsSpoilers?.let(com.pokedaisy.app.companion.Spoilers::close)
-        n3dsSpoilers = null
         n3dsTouchOnSecond = false
         n3dsFloating.value = false
         n3dsAutoFloat = false
@@ -5115,7 +5145,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val session = n3ds ?: return
         val st = states ?: return
         engine.cycleSlot(slot - engine.currentSlot)
+        // SHINY HUNT: not while a shiny is on screen (a slip would lose it).
+        if (engine.playback.loadHeldForShiny()) { showHud(tr("A shiny is out: LOAD STATE waits a moment")); return }
         session.loadState(st.stateFile(slot)) { ok ->
+            // A RESETS hunt's next try, BOSS RETRY's battle over.
+            if (ok) engine.playback.externalStateLoaded()
             val madeOn = if (ok) null else runCatching { n3dsCoreMark(st.stateFile(slot)).readText().trim() }.getOrNull()
             showHud(when {
                 ok -> tr("Loaded slot {0}", slot)
@@ -5161,6 +5195,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun n3dsBasePercent(): Int = if (::engine.isInitialized) (engine.gameSpeed * 100).toInt().coerceIn(25, 400) else 100
 
     private val GB_ABSENT_ROWS = setOf(com.pokedaisy.app.companion.SharedSetting.CHEATS)
+    /** Gen 6 and 7's shiny odds without a Shiny Charm: 1 in 4096 (SHINY HUNT's GAME'S odds). */
+    private val N3DS_SHINY_ODDS = 4096
+
     private val N3DS_ABSENT_ROWS = setOf(
         com.pokedaisy.app.companion.SharedSetting.REWIND, com.pokedaisy.app.companion.SharedSetting.CHEATS, com.pokedaisy.app.companion.SharedSetting.SPEED_OPTIONS, com.pokedaisy.app.companion.SharedSetting.FF_MODE, com.pokedaisy.app.companion.SharedSetting.FF_MUSIC,
         com.pokedaisy.app.companion.SharedSetting.SCENE_SPEEDS, com.pokedaisy.app.companion.SharedSetting.SHADERS, com.pokedaisy.app.companion.SharedSetting.FILTER, com.pokedaisy.app.companion.SharedSetting.GRID,

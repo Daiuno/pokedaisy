@@ -477,6 +477,12 @@ private fun Fact(label: String, value: String?, m: GbaTextMetrics) {
 /** The running 3DS game's GUIDE now: the wild Pokémon of the place the player is in (the HUD's WILD list), set by the
  * 3DS session as the zone changes. [ready] once the cart's wild tables are read: the tab is there from then on, a place
  * without wild Pokémon says so. */
+/** What a 3DS game's session reads of its battles. [foeRead]: the foe's own record and whether the battle is a trainer's
+ * (X / Y, Omega Ruby / Alpha Sapphire so far), which NUZLOCKE's encounters need: its tab shows only then. */
+object XyBattleNow {
+    var foeRead by mutableStateOf(false)
+}
+
 object XyGuideNow {
     var ready by mutableStateOf(false)
     var wild by mutableStateOf<List<XyWildRow>>(emptyList())
