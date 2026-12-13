@@ -399,6 +399,19 @@ static void test_battle_foe_details(void) {
     assert(memcmp(withoutIvs, shot, sizeof shot));           // the IV row is the difference
     assert(painted(shot, c.w * c.h, ui_type_color(immune)));  // and the matchups still fit without it
     puts("PASS battle FOE DETAILS at 320x240: FOE IVS row, every matchup section on the page");
+    // UNDO TURN: its square in the INFO / SUGGESTIONS bar once the host has a turn to go back to; a tap asks the host.
+    ui.undoTurns = 0;
+    ui_battle_tab(&ui, &c, &game, &snap);
+    assert(!has(&ui, HIT_BATTLE_UNDO));
+    ui.undoTurns = 2;
+    ui_battle_tab(&ui, &c, &game, &snap);
+    assert(has(&ui, HIT_BATTLE_UNDO));
+    tap(&ui, HIT_BATTLE_UNDO);
+    assert(pd_ui_take_action(&ui) == PD_ACTION_UNDO_TURN);
+    ui.battlePane = 1; // SUGGESTIONS keeps it too
+    ui_battle_tab(&ui, &c, &game, &snap);
+    assert(has(&ui, HIT_BATTLE_UNDO));
+    puts("PASS battle UNDO TURN: the square with turns to go back, its tap asks the host");
 }
 
 int main(void) {

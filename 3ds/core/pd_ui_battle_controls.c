@@ -26,6 +26,8 @@
 #define HG_GREEN_LOW 0x517141
 #define INFO_PURPLE 0x9068D0
 #define INFO_PURPLE_DARK 0x5C3C98
+#define UNDO_FACE 0x8C78C0  // UNDO TURN's button (BattleControlsScreen's UndoFace / UndoFrame)
+#define UNDO_FRAME 0x584888
 #define SUGGEST_GOLD 0xE8B830
 #define SUGGEST_GOLD_DARK 0xA87C10
 #define MOVE_TEXT 0x404850
@@ -169,6 +171,17 @@ static void hg_button(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int w
 }
 
 // One of HeartGold's four pale move places (BattlePlaceholder): behind FIGHT, and where a Pokémon has no move.
+// UNDO TURN's square (UndoTurnButton): a back arrow, how many turns it can go back in its corner.
+void ui_undo_button(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int size, bool enabled) {
+    if (!enabled) save_rect(c, x, y, size, size);
+    ui_platinum(ui, c, x, y, size, size, UNDO_FACE, UNDO_FRAME, enabled ? HIT_BATTLE_UNDO : -1);
+    ui_platinum_back(c, x - size / 8, y - 2, size, size); // a little up and left: the count takes the corner
+    char n[8];
+    snprintf(n, sizeof n, "%d", ui->undoTurns);
+    outlined(c, x + size - 5 - pd_text_width(n), y + size - 20, n, 1);
+    if (!enabled) ui_fade_rect(c, saved, x, y, size, size, DISABLED_ALPHA);
+}
+
 static void placeholder(struct pd_canvas* c, int x, int y, int w, int h) {
     const struct pd_layer layers[3] = {
         { pd_battle_tint(0xBADFD7), 2 }, { pd_battle_tint(0xFFFFFF), 1 }, { pd_battle_tint(0xD3F3F7), 1 },
@@ -324,7 +337,13 @@ static void action_buttons(struct pd_ui* ui, struct pd_canvas* c, const struct p
         for (int i = 0; i < PD_NUM_MOVES; i++)
             move_card(ui, c, g, x + (i % 2) * (cardW + gap), y + (i / 2) * (cardH + gap), cardW, cardH, you->moves[i],
                       you->pp[i], &s->battlers[PD_POS_OPPONENT_LEFT], i, busy, hints);
-        int bw = (w - 2 * 10) / 3, by = bottom - rowH;
+        int by = bottom - rowH;
+        if (ui->undoTurns > 0) { // UNDO TURN: a square first in the row
+            ui_undo_button(ui, c, x, by, rowH, !busy);
+            x += rowH + 10;
+            w -= rowH + 10;
+        }
+        int bw = (w - 2 * 10) / 3;
         hg_button(ui, c, x, by, bw, rowH, "BAG", 2, HG_ORANGE, HG_ORANGE_LOW, HIT_BATTLE_BAG, !busy);
         hg_button(ui, c, x + bw + 10, by, bw, rowH, "RUN", 2, HG_BLUE, HG_BLUE_LOW, HIT_BATTLE_RUN, !busy);
         hg_button(ui, c, x + 2 * (bw + 10), by, w - 2 * (bw + 10), rowH, "POKéMON", 2, HG_GREEN, HG_GREEN_LOW,
@@ -359,6 +378,8 @@ static void action_buttons(struct pd_ui* ui, struct pd_canvas* c, const struct p
     else cx += iconW / 2;
     outlined(c, cx, fy + (fightH - 17 * scale) / 2, fight, scale);
     if (busy) ui_fade_rect(c, saved, fx, fy, fightW, fightH, DISABLED_ALPHA);
+    // UNDO TURN: over the move places' top right corner (LAST_BALL_SIZE, 38 DS pixels).
+    if (ui->undoTurns > 0) ui_undo_button(ui, c, x + w - DS(38), y, DS(38), !busy);
     // The row's ends flush with the move places' (HeartGold's 254 of 256 rounds to the pane's own edges).
     int rowW = w, bw = WIDE(82), bh = DS(46);
     int rx = x, ry = bottom - bottomRow;
@@ -464,6 +485,14 @@ void ui_battle_controls(struct pd_ui* ui, struct pd_canvas* c, const struct pd_g
 
 bool ui_battle_controls_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
     struct pd_binput* b = ui->battleInput;
+    if (ui->tab == PD_TAB_BATTLE && id == HIT_BATTLE_UNDO) {
+        if (ui->undoTurns > 0) {
+            ui->action = PD_ACTION_UNDO_TURN;
+            ui->battleChoosingMove = ui->battleChoosingMon = false;
+            ui->ranAway = false;
+        }
+        return true;
+    }
     if (ui->tab != PD_TAB_BATTLE || !b) return false;
     // A slot of the POKéMON pane: fainted ones, eggs and the one that's out can't be picked (canSendIn).
     if (id >= HIT_SLOT && id < HIT_SLOT + PD_PARTY_SIZE) {

@@ -799,13 +799,18 @@ void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     int bw = pd_text_width(pd_tr("SUGGESTIONS")) + 20;
     if (ui->battlePane) nav_button(ui, c, x, barY, bw, BAR_H, label, INFO_PURPLE, INFO_PURPLE_DARK, HIT_BATTLE_INFO);
     else nav_button(ui, c, x, barY, bw, BAR_H, label, SUGGEST_GOLD, SUGGEST_GOLD_DARK, HIT_BATTLE_SUGGEST);
-    int right = x + w;
+    int right = x + w, strip = x + bw + 8;
+    // UNDO TURN: the square after it, once a turn can be taken back (the app's UndoTurnButton).
+    if (ui->undoTurns > 0) {
+        ui_undo_button(ui, c, x + bw + 4, barY, BAR_H, true);
+        strip += BAR_H + 4;
+    }
     // Back to the controls, while there are any to go back to.
     if (controls) {
         right -= BAR_H + 2;
         nav_button(ui, c, right + 2, barY, BAR_H, BAR_H, NULL, 0x2892CB, 0x415971, HIT_BATTLE_CONTROLS);
     }
-    foe_strip(ui, c, &data, s, x + bw + 8, barY, right);
+    foe_strip(ui, c, &data, s, strip, barY, right);
 }
 
 // The pick of ui_battle_tab's SUGGESTIONS, for the POKéMON pane: recommendedSwitch.

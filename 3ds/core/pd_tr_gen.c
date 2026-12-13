@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1002] = {
+const struct pd_tr_entry pd_tr_table[1005] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -575,6 +575,7 @@ const struct pd_tr_entry pd_tr_table[1002] = {
     { "Nothing to undo", { "Nothing to undo", "Rien à annuler", "Nichts rückgängig zu machen", "Niente da annullare", "Nada que deshacer", "Nada para desfazer", "Nada para desfazer" } },
     { "Notices on the game screen as the run goes", { "Notices on the game screen as the run goes", "Des messages sur l'écran du jeu pendant le défi", "Hinweise auf dem Spielbildschirm", "Messaggi sullo schermo del gioco durante la sfida", "Avisos en la pantalla del juego durante el reto", "Avisos na tela do jogo durante o desafio", "Avisos no ecrã do jogo durante o desafio" } },
     { "OFF", { "OFF", "NON", "AUS", "NO", "NO", "NÃO", "NÃO" } },
+    { "OFF IN A NUZLOCKE RUN", { "OFF IN A NUZLOCKE RUN", "INACTIF EN NUZLOCKE", "AUS IM NUZLOCKE", "NO IN UN NUZLOCKE", "NO EN UN NUZLOCKE", "DESLIGADO NO NUZLOCKE", "DESLIGADO NO NUZLOCKE" } },
     { "OK", { "OK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "OLD ROD", { "OLD ROD", "CANNE", "ANGEL", "AMO VECCHIO", "CAÑA VIEJA", "VARA VELHA", "VARA VELHA" } },
     { "ON", { "ON", "OUI", "AN", "SÌ", "SÍ", "SIM", "SIM" } },
@@ -914,9 +915,11 @@ const struct pd_tr_entry pd_tr_table[1002] = {
     { "Trade", { "Trade", "Échange", "Tausch", "Scambio", "Intercambio", "Troca", "Troca" } },
     { "Trade Pokémon between two saves, party or PC,", { "Trade Pokémon between two saves, party or PC,", "Échangez des Pokémon entre deux sauvegardes,", "Tausche Pokémon zwischen zwei Spielständen,", "Scambia Pokémon tra due salvataggi, squadra o PC,", "Cambia Pokémon entre dos partidas, equipo o PC,", "Troque Pokémon entre dois saves, equipe ou PC,", "Troca Pokémon entre dois jogos, equipa ou PC," } },
     { "Trade holding ", { "Trade holding ", "Échange en tenant ", "Tausch, trägt ", "Scambio tenendo ", "Intercambio con ", "Troca segurando ", "Troca a segurar " } },
+    { "UNDO", { "UNDO", "ANNULER", "ZURÜCK", "ANNULLA", "DESHACER", "DESFAZER", "DESFAZER" } },
     { "UNDO ALL", { "UNDO ALL", "TOUT ANNULER", "ALLES ZURÜCK", "ANNULLA TUTTO", "DESHACER TODO", "DESFAZER TUDO", "DESFAZER TUDO" } },
     { "UNDO LOAD", { "UNDO LOAD", "ANNULER CHARG.", "LADEN RÜCKG.", "ANNULLA CARIC.", "DESHACER CARGA", "DESFAZER CARGA", "DESFAZER CARGA" } },
     { "UNDO SAVE", { "UNDO SAVE", "ANNULER SAUV.", "SICHERN RÜCKG.", "ANNULLA SALV.", "DESHACER GUARD.", "DESFAZER SALVAR", "DESFAZER GUARDAR" } },
+    { "UNDO TURN", { "UNDO TURN", "ANNULER TOUR", "ZUG ZURÜCK", "ANNULLA TURNO", "DESHACER TURNO", "DESFAZER TURNO", "DESFAZER TURNO" } },
     { "UNFAVORITE", { "UNFAVORITE", "RETIRER FAVORI", "FAVORIT ENTFERNEN", "TOGLI PREFERITO", "QUITAR FAVORITO", "TIRAR FAVORITO", "TIRAR FAVORITO" } },
     { "UNKNOWN ITEM", { "UNKNOWN ITEM", "OBJET INCONNU", "UNBEKANNTES ITEM", "STRUMENTO IGNOTO", "OBJETO DESCONOCIDO", "ITEM DESCONHECIDO", "ITEM DESCONHECIDO" } },
     { "UNLIT SCREEN", { "UNLIT SCREEN", "SANS LUMIÈRE", "UNBELEUCHTET", "SENZA LUCE", "SIN LUZ", "SEM LUZ", "SEM LUZ" } },
@@ -1006,4 +1009,4 @@ const struct pd_tr_entry pd_tr_table[1002] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 1002;
+const int pd_tr_table_count = 1005;
