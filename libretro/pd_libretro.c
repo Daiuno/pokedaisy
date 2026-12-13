@@ -1185,7 +1185,9 @@ static int quick_hatch_counter(void) {
   // Legacy and Recharged share Emerald's code but not its save block). They share English's save layout.
   const bool retailCart = game.retail || (game.entry && game.entry->file &&
                                           (!strncmp(game.entry->file, "Pokemon - ", 10) ||
-                                           !strncmp(game.entry->file, "Pocket Monsters - ", 18)));
+                                           !strncmp(game.entry->file, "Pocket Monsters - ", 18) ||
+                                           // Emerald Kaizo: retail Emerald edited in place, its save retail's (the app's too)
+                                           !strncmp(game.entry->file, "Pokemon Emerald Kaizo ", 22)));
   if (!retailCart) return 0;
   const bool japanese = game.code[3] == 'J';
   if (game.kind == PD_GAME_EMERALD && cfg->staticSaveBlocks && (!strncmp(game.code, "AXV", 3) || !strncmp(game.code, "AXP", 3)) &&
