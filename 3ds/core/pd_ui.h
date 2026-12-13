@@ -145,7 +145,7 @@ struct pd_settings {
     bool noHms;          // NO HMS NEEDED: field moves work once the badge is in (HmFree.kt)
     bool expShare;       // EXP SHARE: the whole party gains EXP from a win (ExpShare.kt)
     bool levelCap;       // LEVEL CAP: bosses stay at or under the player's best
-    bool shinyOdds;      // SHINY ODDS: wild shinies are more likely
+    int shinyOdds;       // SHINY ODDS: pd_shiny_odds[] index, 0 = the game's own 1 in 8192
     bool bossRetry;      // BOSS RETRY: a lost boss battle can be tried again
     bool healParty;      // HEAL THE PARTY: the Pokémon Center service from the quick menu
     bool runningShoes;   // RUNNING SHOES on a Game Boy cart
@@ -403,6 +403,7 @@ enum pd_overlay {
     PD_OVERLAY_PICK_SIDE_BARS,   // SIDE BARS: DEFAULT, BLACK or MY PICTURES
     PD_OVERLAY_SPOILER_ASK,      // SPOILERS: play without spoilers? (pd_spoil.asking)
     PD_OVERLAY_CONFIRM_RETRY,    // BOSS RETRY: a trainer battle lost, try it again from its start?
+    PD_OVERLAY_PICK_SHINY_ODDS,  // SHINY ODDS: NORMAL, then 1 in 4096 .. 128
 };
 
 // Optional presentation data for another emulator; IDs stay native to that backend.

@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1119] = {
+const struct pd_tr_entry pd_tr_table[1120] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -47,6 +47,7 @@ const struct pd_tr_entry pd_tr_table[1119] = {
     { "(cannot open this folder)", { "(cannot open this folder)", "(impossible d'ouvrir ce dossier)", "(Ordner lässt sich nicht öffnen)", "(impossibile aprire la cartella)", "(no se puede abrir la carpeta)", "(não foi possível abrir a pasta)", "(não foi possível abrir a pasta)" } },
     { ". HOLDS %s", { ". HOLDS %s", ". TIENT %s", ". TRÄGT %s", ". TIENE %s", ". LLEVA %s", ". SEGURA %s", ". SEGURA %s" } },
     { "1 IN %s", { "1 IN %s", "1 SUR %s", "1 ZU %s", "1 SU %s", "1 DE %s", "1 EM %s", "1 EM %s" } },
+    { "1 IN {0}", { "1 IN {0}", "1 SUR {0}", "1 ZU {0}", "1 SU {0}", "1 DE {0}", "1 EM {0}", "1 EM {0}" } },
     { "1ST", { "1ST", "1ER", "1.", "1°", "1.º", "1.", "1." } },
     { "1ST TURN", { "1ST TURN", "1ER TOUR", "1. RUNDE", "1° TURNO", "1.ER TURNO", "1º TURNO", "1.º TURNO" } },
     { "1x", { "1x", NULL, NULL, NULL, NULL, NULL, NULL } },
@@ -1123,4 +1124,4 @@ const struct pd_tr_entry pd_tr_table[1119] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA" } },
 };
-const int pd_tr_table_count = 1119;
+const int pd_tr_table_count = 1120;

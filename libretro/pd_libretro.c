@@ -29,6 +29,7 @@
 #include "pd_spoilers.h"
 #include "pd_tr.h"
 #include "pd_qol.h"
+#include "pd_shiny_odds.h"
 #include "pk_call.h"
 #ifndef PD_ARMGBA
 #include "pk_cheats.h"
@@ -1789,6 +1790,8 @@ static void game_clock_apply(void) {
 static void undo_free(void); // UNDO TURN's ring (below, beside retro_unserialize)
 static void boss_free(void);  // BOSS RETRY's state (below)
 static void ball_setup(void); // LAST BALL (below)
+static void shiny_setup(void); // SHINY ODDS (below)
+static void shiny_tick(void);
 static void wild_pin_reset(void); // WILD PIN (below)
 static bool wild_pin_game(void);
 static void game_clock_setup(void) {
@@ -3106,6 +3109,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   game_clock_setup();
   spoil_setup();
   ball_setup();
+  shiny_setup();
   hunt_setup();
   // UNDO TURN: a GBA game's battles (the app's GameRuntime.battleUndoSupported).
   undo_free();
@@ -3229,11 +3233,35 @@ static bool wild_pin_game(void) {
   return listed && cfg->wildHeaders && !cfg->wildLayout && cfg->wildSets <= 1;
 }
 
-static void wild_pin_ra(void) {
-  const bool idle = pinAddr || pinBattleHold;
-  if (idle == pinRaIdle) return;
+/* ---- SHINY ODDS (the app's ShinyOdds.Roller): a new wild foe made shiny at the odds picked, before the battle draws it
+ * (pd_shiny_odds.c). The games whose hash gave them a shiny check (pd_shiny_target); foes only, not the app's gifts. */
+static struct pd_shiny_target shinyTarget;
+static struct pd_shiny_roller shinyRoller;
+static bool shinyOk, shinyRaised, pinIdle;
+
+/* RetroAchievements idle (the host's PD_ENV_SET_SHINY_ODDS_ACTIVE) while a pin is in or SHINY ODDS is raised. */
+static void ra_idle_say(bool force) {
+  const bool idle = pinIdle || shinyRaised;
+  if (idle == pinRaIdle && !force) return;
   pinRaIdle = idle;
   if (realEnv) realEnv(PD_ENV_SET_SHINY_ODDS_ACTIVE, &pinRaIdle);
+}
+static void wild_pin_ra(void) {
+  pinIdle = pinAddr || pinBattleHold;
+  ra_idle_say(false);
+}
+static void shiny_setup(void) {
+  shinyOk = PD_BE_IS_GBA() && pd_shiny_target(&game, &shinyTarget);
+  pd_shiny_roller_reset(&shinyRoller, (uint64_t)time(NULL) * 0x9E3779B97F4A7C15ull ^ (uintptr_t)&shinyRoller);
+  host.shinyOddsSupported = shinyOk;
+  shinyRaised = false;
+  ra_idle_say(true); // a new game: the host forgot what the last one said
+}
+static void shiny_tick(void) {
+  const int i = settings.shinyOdds > 0 && settings.shinyOdds < PD_SHINY_ODDS_CHOICES ? settings.shinyOdds : 0;
+  shinyRaised = shinyOk && i > 0;
+  ra_idle_say(false);
+  if (shinyRaised) pd_shiny_tick(&shinyRoller, &shinyTarget, pd_shiny_odds[i], pd_lr_read_memory, pd_lr_write_memory, core);
 }
 
 /* [bytes] at [addr] in the running ROM, where it still holds [expect] (another patch's bytes are left alone). */
@@ -3755,6 +3783,7 @@ RETRO_API void retro_unload_game(void) {
   host.levelCapLevel = levelCapNow = 0;
   levelCapOk = false;
   host.lastBallSupported = ballOk = false;
+  host.shinyOddsSupported = shinyOk = shinyRaised = false;
   ui.lastBallItem = 0;
   ballThrowFrames = -1;
   wild_pin_reset();
@@ -4867,6 +4896,7 @@ RETRO_API void retro_run(void) {
   undo_tick();
   boss_tick();
   ball_tick();
+  shiny_tick();
   if (frames % 120 == 0) // LEVEL CAP: worked out every two seconds, as the app's level-cap thread does
     level_cap_tick();
   wild_pin_tick();

@@ -8,6 +8,7 @@
 
 #include "pd_ui_internal.h"
 #include "pd_tr.h"
+#include "pd_shiny_odds.h"
 
 #define TITLE_H 24
 #define LIST_Y (CONTENT_Y + TITLE_H + 4)
@@ -113,6 +114,15 @@ static void settings_outline(struct pd_canvas* c, int x, int y, int w, int h) {
     pd_fill(c, x, y + h - 2, w, 2, PD_VALUE);
     pd_fill(c, x, y, 2, h, PD_VALUE);
     pd_fill(c, x + w - 2, y, 2, h, PD_VALUE);
+}
+
+// SHINY ODDS' value: NORMAL (the game's own), else "1 IN 4096" .. "1 IN 128" (the app's shinyOddsLabel).
+static const char* shiny_odds_label(int i) {
+    static char labels[PD_SHINY_ODDS_CHOICES][32];
+    if (i <= 0 || i >= PD_SHINY_ODDS_CHOICES) return pd_tr("NORMAL");
+    char n[8];
+    snprintf(n, sizeof n, "%d", pd_shiny_odds[i]);
+    return PD_TRF1(labels[i], "1 IN {0}", n);
 }
 
 static void setting(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int w, enum setting_row row,
@@ -653,7 +663,7 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                             !st->levelCap ? "OFF" : host->levelCapLevel > 0 ? PD_TRF1(lv, "LV {0}", n) : "ON");
                 }
                 else muted_row(c, ix, &y, iw, "LEVEL CAP", "N/A");
-                if (host->shinyOddsSupported) setting(ui, c, ix, &y, iw, SETTING_SHINY_ODDS, "SHINY ODDS", st->shinyOdds ? "ON" : "OFF");
+                if (host->shinyOddsSupported) setting(ui, c, ix, &y, iw, SETTING_SHINY_ODDS, "SHINY ODDS", shiny_odds_label(st->shinyOdds));
                 else muted_row(c, ix, &y, iw, "SHINY ODDS", "N/A");
                 if (host->gameClockSupported)
                     setting(ui, c, ix, &y, iw, SETTING_GAME_CLOCK, "GAME CLOCK",
@@ -1150,6 +1160,12 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
     case PD_OVERLAY_PICK_VOLUME:
         pick_list(ui, c, "GAME VOLUME", VOLUMES, 5, ui->settings->gameVolume / 20 - 1);
         break;
+    case PD_OVERLAY_PICK_SHINY_ODDS: {
+        static const char* names[PD_SHINY_ODDS_CHOICES];
+        for (int i = 0; i < PD_SHINY_ODDS_CHOICES; i++) names[i] = shiny_odds_label(i);
+        pick_list(ui, c, "SHINY ODDS", names, PD_SHINY_ODDS_CHOICES, ui->settings->shinyOdds);
+        break;
+    }
     case PD_OVERLAY_PICK_FLY_ON:
         pick_list(ui, c, "FLY ON", FLY_ON_NAMES, 4, ui->settings->flightVehicle);
         break;
