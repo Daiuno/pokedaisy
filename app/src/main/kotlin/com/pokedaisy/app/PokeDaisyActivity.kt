@@ -1029,7 +1029,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
         private val failed = com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
 
-        // QUICK HATCH: a Gen 5 DS game's, Gold / Silver / Crystal's, or the GBA games'.
+        // QUICK HATCH: a Gen 4 / 5 DS game's (hatchGen4Soon / hatchGen5Soon), Gold / Silver / Crystal's, or the GBA games'.
         override fun canHatch() = when {
             romIsNds -> dsQuickHatch && Prefs(this@PokeDaisyActivity).quickHatch
             romIsGameBoy -> Prefs(this@PokeDaisyActivity).quickHatch && gbHatchField() != null
@@ -1054,9 +1054,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 val free = !busy && bits and com.pokedaisy.app.companion.data.GameField.SCREEN != 0 &&
                     bits and (com.pokedaisy.app.companion.data.GameField.LOCKED or com.pokedaisy.app.companion.data.GameField.MENU or
                         com.pokedaisy.app.companion.data.GameField.BATTLE) == 0
+                val gen4 = dsGen4Hatch
                 val res = runCatching {
-                    game?.let { com.pokedaisy.app.companion.data.gen5ConfigFor(it) }
-                        ?.let { com.pokedaisy.app.companion.data.hatchGen5Soon(it, calls, slot, personality, free) } ?: fail
+                    if (gen4 != null) {
+                        game?.let { com.pokedaisy.app.companion.data.gen4ConfigFor(it) }
+                            ?.let { com.pokedaisy.app.companion.data.hatchGen4Soon(it, gen4, calls, slot, personality, free) } ?: fail
+                    } else {
+                        game?.let { com.pokedaisy.app.companion.data.gen5ConfigFor(it) }
+                            ?.let { com.pokedaisy.app.companion.data.hatchGen5Soon(it, calls, slot, personality, free) } ?: fail
+                    }
                 }.getOrElse { Log.e("pokedaisy", "quick hatch (DS) failed", it); fail }
                 Log.i("pokedaisy", "quick hatch (DS): $res")
                 runOnUiThread {
@@ -2025,6 +2031,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** CHEATS' BUILT IN on this DS game: a retail Gen 5 cart ([com.pokedaisy.app.companion.data.BuiltInCheats.GEN5_CARTS]),
      * set with the core's other helpers (syncDsExpShare); plain memory writes between frames, so on every DS core. */
     @Volatile private var dsBuiltInCheats = false
+    /** A Gen 4 cart's day care for QUICK HATCH ([com.pokedaisy.app.companion.data.GEN4_QUICK_HATCH_CARTS]), else null. */
+    @Volatile private var dsGen4Hatch: com.pokedaisy.app.companion.data.Gen4Hatch? = null
 
     /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so): TRADE
      * EVOS alone, which runs the game's own routines through pk_nds_call's job caller (melonDS's). The code patches
@@ -3074,7 +3082,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // A DS cart (melonDS, nds/pk_nds.cpp): none of the GBA scans either, and no Game Boy ones.
         val nds = RomIdentity.isNds(r)
         romIsNds = nds
-        dsQuickHatch = false   // this game's own, once its core is known (syncDsExpShare)
+        dsQuickHatch = false; dsGen4Hatch = null   // this game's own, once its core is known (syncDsExpShare)
         dsBuiltInCheats = false
         dsGen5Text = false
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
@@ -7568,7 +7576,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // INSTANT TEXT: the Gen 5 carts' text printer, found in the ARM9 by its code (DsInstantText.findGen5).
         dsGen5Text = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.DsInstantText.GEN5_CARTS
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
-        dsQuickHatch = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS
+        dsGen4Hatch = if (hackHeader) null else com.pokedaisy.app.companion.data.GEN4_QUICK_HATCH_CARTS[romCode to romRev]
+        dsQuickHatch = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS || dsGen4Hatch != null
         // CHEATS' BUILT IN: the Gen 5 carts' battle and money in RAM (BuiltInCheats.stepGen5); the engine's set again.
         val builtIn = com.pokedaisy.app.companion.data.BuiltInCheats.supportedDs(romCode, romRev, hackHeader).isNotEmpty()
         if (builtIn != dsBuiltInCheats) { dsBuiltInCheats = builtIn; syncCheats() }

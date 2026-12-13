@@ -1083,7 +1083,15 @@ change to any of the places listed under "Where it's decided" updates its rows h
   White, Black 2 and White 2, any DS core: `hatchGen5Soon`): their step check hatches the first party Egg with no cycles left
   whatever the step counter says, so it's one write, the Egg's record in the save image in RAM with its friendship 0 and its
   checksum again (`gen4WithFriendship`). Played headless on Black 2 (an Egg at 0 cycles: "Oh?" and the hatch scene on the next
-  step, IS_EGG 0 and friendship 120 after; at 5 cycles, nothing). Not yet: Gen 4, the other languages, the DS hacks.
+  step, IS_EGG 0 and friendship 120 after; at 5 cycles, nothing). Gen 4 (2026-12-13, US Platinum rev 1, HeartGold and
+  SoulSilver, any DS core: `hatchGen4Soon`, `GEN4_QUICK_HATCH_CARTS`): Gen 3's rule, the party walked only when the day care's
+  u8 counter (struct Daycare +0x1DC: body + 0x1654 Platinum, + 0x15FC HG / SS) reaches the cycle length, 255 or 230 on the
+  cart's own dates unless GameTime has a penalty, so the Egg's friendship goes to 0 the same way and the counter to one below
+  today's length; an Egg ahead the walk would bring to 0 (cycles at or under 1, 2 with Flame Body / Magma Armor) refuses.
+  Played headless on all three (a record made an Egg at 0 cycles, the counter at 254: "Oh?", the scene and the nickname
+  question on the next step, IS_EGG 0 and friendship 120 after; without the counter, or at 5 cycles, nothing hatched).
+  Diamond / Pearl rev 5 hatched headless too (day care at body + 0x141C) but have no field read, so it isn't offered there.
+  Not yet: the other languages, the DS hacks.
 - **Built-in cheats** (not a column): CHEATS > BUILT IN, INFINITE HP / INFINITE PP / MAX MONEY (`BuiltInCheats.kt`), written
   between frames while CHEATS is on (achievements pause). GBA: wherever the config maps gBattleMons / the money. DS (2026-12-13,
   English Black, White, Black 2 and White 2, not a hack on their header, any DS core: `BuiltInCheats.GEN5_CARTS`, `stepGen5`): the
