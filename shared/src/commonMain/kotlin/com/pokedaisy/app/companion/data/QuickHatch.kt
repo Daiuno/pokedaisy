@@ -69,6 +69,41 @@ fun runningQuickHatchCounterOff(kind: GameKind?, gameCode: String?): Int? {
     )
 }
 
+/**
+ * QUICK HATCH on the Gen 5 DS games (Black, White, Black 2, White 2: [GEN5_QUICK_HATCH_CARTS]): their step check hatches
+ * the first party Egg with no cycles left (its friendship byte) on the player's next step, whatever the day care's step
+ * counter says (the counter only paces the cycles' countdown). So HATCH is one write: the Egg's record in the live party
+ * (the save image in RAM) with its friendship 0, re-encrypted with its new checksum ([gen4WithFriendship]). The hatch scene,
+ * the nickname question and what the game sets after (friendship 120, the Pokédex) are the game's own.
+ *
+ * Played headless on Black 2 (2026-12-13, nds_dump): the lead made an Egg with 0 cycles gave "Oh?" and the hatch scene on
+ * the next step, IS_EGG 0 and friendship 120 after it; with 5 cycles left nothing hatched.
+ */
+fun hatchGen5Soon(cfg: Gen5Config, calls: GameCalls, slot: Int, personality: Long, fieldFree: Boolean): HatchResult {
+    if (!fieldFree) return HatchResult.NOT_NOW
+    val img = gen5Image({ a, n -> calls.read(a, n) }, cfg)
+    if (img < 0) return HatchResult.FAILED
+    val party = img + cfg.partyOff
+    val count = u32le(calls.read(party + 4, 4), 0).toInt()
+    if (slot !in 0 until minOf(count, PARTY_SIZE)) return HatchResult.MOVED
+    fun record(i: Int) = calls.read(party + 8 + i.toLong() * GEN5_MON_SIZE, GEN5_MON_SIZE)
+    // An Egg ahead of it already at 0 would hatch in its place.
+    for (i in 0 until slot) {
+        val r = record(i)
+        if (gen4RecordFacts(r)?.isEgg == true && gen4Friendship(r) == 0) return HatchResult.EGG_AHEAD
+    }
+    val r = record(slot)
+    val facts = gen4RecordFacts(r) ?: return HatchResult.NOT_NOW   // the game has it decrypted right now
+    if (facts.personality != personality) return HatchResult.MOVED
+    if (!facts.isEgg) return HatchResult.NOT_EGG
+    val hatched = gen4WithFriendship(r, 0) ?: return HatchResult.FAILED
+    return if (calls.write(party + 8 + slot.toLong() * GEN5_MON_SIZE, hatched)) HatchResult.HATCHING else HatchResult.FAILED
+}
+
+/** The Gen 5 carts QUICK HATCH was played on (code + revision): Black 2 headless; Black, White and White 2 share its party
+ * record, save image and step check ([hatchGen5Soon]). */
+val GEN5_QUICK_HATCH_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
+
 enum class HatchResult {
     /** The Egg hatches on the player's next step. */
     HATCHING,

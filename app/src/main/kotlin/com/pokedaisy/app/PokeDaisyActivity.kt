@@ -900,6 +900,35 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
         private val failed = com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
 
+        // QUICK HATCH on a Gen 5 DS game (hatchGen5Soon): the Egg's record in RAM with no cycles left, on the emu thread
+        // with the field free by its own read; the game hatches it on the next step.
+        override fun canHatch() =
+            if (romIsNds) dsQuickHatch && Prefs(this@PokeDaisyActivity).quickHatch else quickHatchUse.canHatch()
+
+        override fun hatch(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.HatchResult) -> Unit) {
+            if (!romIsNds) return quickHatchUse.hatch(slot, personality, done)
+            val fail = com.pokedaisy.app.companion.data.HatchResult.FAILED
+            if (!canHatch() || !::engine.isInitialized || !engine.running) return done(fail)
+            val game = telemetry.snapshot.value.game
+            val inBattle = telemetry.snapshot.value.inBattle
+            engine.requestFieldItemJob(inBattle) { calls, busy ->
+                val bits = engine.fieldState
+                val free = !busy && bits and com.pokedaisy.app.companion.data.GameField.SCREEN != 0 &&
+                    bits and (com.pokedaisy.app.companion.data.GameField.LOCKED or com.pokedaisy.app.companion.data.GameField.MENU or
+                        com.pokedaisy.app.companion.data.GameField.BATTLE) == 0
+                val res = runCatching {
+                    game?.let { com.pokedaisy.app.companion.data.gen5ConfigFor(it) }
+                        ?.let { com.pokedaisy.app.companion.data.hatchGen5Soon(it, calls, slot, personality, free) } ?: fail
+                }.getOrElse { Log.e("pokedaisy", "quick hatch (DS) failed", it); fail }
+                Log.i("pokedaisy", "quick hatch (DS): $res")
+                runOnUiThread {
+                    // The player walks next: the window over the game goes.
+                    if (res == com.pokedaisy.app.companion.data.HatchResult.HATCHING) closeCompanionWindow()
+                    done(res)
+                }
+            }
+        }
+
         override fun use(itemId: Int, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) {
             if (gbUse(itemId)) {
                 // A TM, a party screen or a text of the game's own: the companion window gets out of its way.
@@ -1687,6 +1716,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** Proved melonDS features for the loaded DS cart (shared with iOS via [DsWildRates.cartFeatures]). */
     @Volatile private var dsCart = com.pokedaisy.app.companion.data.DsCartFeatures()
 
+    /** QUICK HATCH on this DS game: a retail Gen 5 cart ([com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS]), set
+     * with the core's other helpers (syncDsExpShare). */
+    @Volatile private var dsQuickHatch = false
+
     /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so): TRADE
      * EVOS alone, which runs the game's own routines through pk_nds_call's job caller (melonDS's). The code patches
      * (EXP SHARE, LEVEL CAP, ALWAYS CATCH, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every DS core: each one's glue
@@ -1784,7 +1817,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val wildEncountersSupported get() = (fieldGame != WideScreen.OFF && currentGameOptions()?.wildFlagFound == true) ||
             currentGameOptions()?.wildGateFound == true || gbField() != null || romIsNds && ::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_KNOWN != 0
         override val tradeEvolutionsSupported get() = tradeEvoFns() != null || dsTradeEvoKnown() || gbTradeField() != null
-        override val quickHatchSupported get() = quickHatchUse.supported()
+        override val quickHatchSupported get() = quickHatchUse.supported() || romIsNds && dsQuickHatch
         override val flightArea get() = Prefs(this@PokeDaisyActivity).flightArea
         override fun setFlightArea(mode: com.pokedaisy.app.companion.FlightAreaMode) {
             Prefs(this@PokeDaisyActivity).flightAreaId = mode.id
@@ -2716,6 +2749,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // A DS cart (melonDS, nds/pk_nds.cpp): none of the GBA scans either, and no Game Boy ones.
         val nds = RomIdentity.isNds(r)
         romIsNds = nds
+        dsQuickHatch = false   // this game's own, once its core is known (syncDsExpShare)
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
         val ndsCode = if (nds) RomIdentity.ndsGameCode(r).orEmpty() else ""
         // An encrypted DS dump stops on a white screen (no BIOS key to decrypt it): the library asks first, a frontend's
@@ -7005,6 +7039,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val catchAll = com.pokedaisy.app.companion.data.AlwaysCatch.dsFind(romCode, romRev, hackHeader)
         options.setDsCatchFound(catchAll)
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
+        dsQuickHatch = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS
         // WILD PIN: the Gen 5 carts' zone slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).
         com.pokedaisy.app.companion.WildPins.dsOffered = com.pokedaisy.app.companion.data.WildPin.dsOffered(romCode, romRev, hack = hackHeader)
         applyGameOptions(options)
