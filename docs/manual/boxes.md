@@ -27,7 +27,7 @@ The window beside the box shows one Pokémon's picture, its name, its kind, its 
 
 ## A Pokémon's summary
 
-Tap a Pokémon to show it in the window beside the box, and tap it again to open its summary, the same one the [PARTY tab](party.md#the-summary) shows: its level, types, moves, matchups, and `STATS` with its IVs, EVs, nature and ability. The column down the right side holds the Pokémon in the same box, six at a time, so you can step through the whole box. BACK returns to the box.
+Tap a Pokémon to show it in the window beside the box, and tap it again to open its summary, the same one the [PARTY tab](party.md#the-summary) shows: its level, types, moves, matchups, and `STATS` with its IVs, EVs, nature and ability. The column down the right side holds the Pokémon in the same box, six at a time, so you can step through the whole box. Its red `DEX` button opens the Pokémon's Pokédex entry (so does tapping it again in the column), and BACK there comes back to this summary. BACK returns to the box.
 
 To move a Pokémon to another slot in the same box, keep your finger or the mouse button down on it and drag it there. The slot it would land in gets a red outline; let go over that slot. If the slot already holds a Pokémon, the two trade places. The move happens in your game right away, and a message says it went through. **Save in the game** to keep it.
 

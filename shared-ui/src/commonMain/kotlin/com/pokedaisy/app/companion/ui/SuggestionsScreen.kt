@@ -149,11 +149,12 @@ private fun FoeLine(foe: MonView, state: String, m: GbaTextMetrics, small: GbaTe
         GbaText(tr("VS"), OptionColors.value, OptionColors.valueShadow, small)
         Spacer(Modifier.width(u * 4))
         Box(
-            Modifier.size(u * 24).clip(PixelRoundedShape(u * 4)).background(OptionColors.listFill),
+            Modifier.dexLink(foe.species, foe.name, PixelRoundedShape(u * 4))
+                .size(u * 24).clip(PixelRoundedShape(u * 4)).background(OptionColors.listFill),
             contentAlignment = Alignment.Center,
         ) { MonIcon(foe, size = u * 22, fit = true) }
         Spacer(Modifier.width(u * 4))
-        GbaText(foe.name, OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f, fill = false))
+        GbaText(foe.name, OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f, fill = false).dexNameLink(foe.species, foe.name))
         GenderMark(foe.genderSymbol, m, Modifier.padding(start = u * 2))
         Spacer(Modifier.width(u * 5))
         Stat(tr("Lv"), "${foe.level}", small)

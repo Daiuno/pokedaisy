@@ -38,6 +38,16 @@ Only the sections a game has data for appear; `INFO` is always there. The sectio
 
 The arrow buttons at the bottom step to the previous and next entry in the list as you've filtered it (the counter beside them shows where you are). Past the last entry, Next goes round to the first, and Previous from the first goes to the last. The blue button, or BACK, returns to the list.
 
+## From other screens
+
+You don't have to look a Pokémon up in the list. Its picture opens its entry from other screens too, and so does its name in a battle:
+
+- **A battle**: tap the picture or the name on a Pokémon's card in `INFO`, `SUGGESTIONS` or the `BATTLE FOCUS` page. For a foe still in the trainer's team, tap it in the `FOE TEAM` first, then its card's picture or name.
+- **A summary**: the red `DEX` button on a Pokémon's summary, in `PARTY` or `BOXES`.
+- **The `GUIDE`**: tap a Pokémon's picture on a row, such as a wild Pokémon in `HERE`.
+
+BACK, or the blue button, then takes you back to where you were: the same battle page, summary or guide page.
+
 > [!NOTE]
 > Every entry opens, including ones you haven't seen yet. If you want to discover the dex the way the game intends, stick to the `SEEN ONLY` and `CAUGHT` filters.
 
