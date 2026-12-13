@@ -1725,6 +1725,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** QUICK HATCH on this DS game: a retail Gen 5 cart ([com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS]), set
      * with the core's other helpers (syncDsExpShare). */
     @Volatile private var dsQuickHatch = false
+    /** CHEATS' BUILT IN on this DS game: a retail Gen 5 cart ([com.pokedaisy.app.companion.data.BuiltInCheats.GEN5_CARTS]),
+     * set with the core's other helpers (syncDsExpShare); plain memory writes between frames, so on every DS core. */
+    @Volatile private var dsBuiltInCheats = false
 
     /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so): TRADE
      * EVOS alone, which runs the game's own routines through pk_nds_call's job caller (melonDS's). The code patches
@@ -2344,10 +2347,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             this@PokeDaisyActivity.battleStyle.value = style
         }
         override val builtInCheats get(): List<Pair<com.pokedaisy.app.companion.data.BuiltInCheats.Kind, Boolean>> {
-            if (romKey.isEmpty() || romIsNds || romIsGameBoy) return emptyList()
+            val kinds = builtInCheatKinds()
+            if (kinds.isEmpty()) return emptyList()
             val on = Prefs(this@PokeDaisyActivity).builtInCheatsFor(romKey)
-            return com.pokedaisy.app.companion.data.BuiltInCheats.supported(com.pokedaisy.app.companion.data.activeNativeConfig)
-                .map { it to (it.name in on) }
+            return kinds.map { it to (it.name in on) }
         }
         override fun setBuiltInCheat(kind: com.pokedaisy.app.companion.data.BuiltInCheats.Kind, on: Boolean) {
             if (coopRefuses() || romKey.isEmpty()) return
@@ -2756,6 +2759,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val nds = RomIdentity.isNds(r)
         romIsNds = nds
         dsQuickHatch = false   // this game's own, once its core is known (syncDsExpShare)
+        dsBuiltInCheats = false
         dsGen5Text = false
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
         val ndsCode = if (nds) RomIdentity.ndsGameCode(r).orEmpty() else ""
@@ -3347,6 +3351,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         cheats.apply()
     }
 
+    /** CHEATS' BUILT IN rows this game can run: a GBA game's by its config, a DS game's only on the Gen 5 carts
+     * ([dsBuiltInCheats]), none on a Game Boy game. */
+    private fun builtInCheatKinds(): List<com.pokedaisy.app.companion.data.BuiltInCheats.Kind> = when {
+        romKey.isEmpty() || romIsGameBoy -> emptyList()
+        romIsNds -> if (dsBuiltInCheats) com.pokedaisy.app.companion.data.BuiltInCheats.Kind.entries.toList() else emptyList()
+        else -> com.pokedaisy.app.companion.data.BuiltInCheats.supported(com.pokedaisy.app.companion.data.activeNativeConfig)
+    }
+
     private fun submitCheats(cheatText: String) {
         if (!::engine.isInitialized) return
         val enabled = Prefs(this).cheatsEnabled
@@ -3357,11 +3369,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (enabled && coopOn) {
             if (!coopCheatNoticed) { coopCheatNoticed = true; showHud(com.pokedaisy.app.companion.i18n.tr("Not while co-op is on.")) }
         } else coopCheatNoticed = false
-        // BUILT IN: the ones on for this ROM, with CHEATS on and no co-op (BuiltInCheats; GBA games only).
-        engine.builtInCheats = if (!enabled || coopOn || romKey.isEmpty() || romIsNds || romIsGameBoy) emptySet() else {
+        // BUILT IN: the ones on for this ROM, with CHEATS on and no co-op (BuiltInCheats: GBA games, the Gen 5 DS carts).
+        engine.builtInCheats = if (!enabled || coopOn) emptySet() else {
             val names = Prefs(this).builtInCheatsFor(romKey)
-            com.pokedaisy.app.companion.data.BuiltInCheats.supported(com.pokedaisy.app.companion.data.activeNativeConfig)
-                .filter { it.name in names }.toSet()
+            builtInCheatKinds().filter { it.name in names }.toSet()
         }
         engine.setCheats(text)
     }
@@ -7055,6 +7066,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         dsGen5Text = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.DsInstantText.GEN5_CARTS
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
         dsQuickHatch = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS
+        // CHEATS' BUILT IN: the Gen 5 carts' battle and money in RAM (BuiltInCheats.stepGen5); the engine's set again.
+        val builtIn = com.pokedaisy.app.companion.data.BuiltInCheats.supportedDs(romCode, romRev, hackHeader).isNotEmpty()
+        if (builtIn != dsBuiltInCheats) { dsBuiltInCheats = builtIn; syncCheats() }
         // WILD PIN: the Gen 5 carts' zone slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).
         com.pokedaisy.app.companion.WildPins.dsOffered = com.pokedaisy.app.companion.data.WildPin.dsOffered(romCode, romRev, hack = hackHeader)
         applyGameOptions(options)
