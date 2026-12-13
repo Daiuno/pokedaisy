@@ -759,8 +759,14 @@ What each action still needs, for the few that are not offered (nothing here is 
   `BattleOverlayStateTest`; the lists' own opening is the shared composable's and needs a Compose test, not a JVM one.
 - The preload's Ruby side, with stubs (plain Ruby, no game and no device): `scripts/check_save_now_taker.rb` (14),
   `scripts/check_field_requests_taker.rb` (20), `scripts/check_field_actions_taker.rb` (39: FLY, FLASH, REPEL and its arg, BIKE,
-  ROD, each also answering before its screen opens) and `scripts/check_snapshot_symbols.rb` (16: the symbols, `repel`, `dark`,
-  `bike`). The message counter is checked by a small stub script kept out of the repo.
+  ROD, each also answering before its screen opens), `scripts/check_snapshot_symbols.rb` (16: the symbols, `repel`, `dark`,
+  `bike`), `scripts/check_saves_block.rb` (the reason words, the field's gate, the file name, the mailbox's bytes) and
+  `scripts/check_saves_load.rb` (30: the slot list, the load block, the hand-over to the load scene, every refusal, a load that
+  raises, the single-file engine, and the battle named before the map). The message counter is checked by a small stub script
+  kept out of the repo.
+- **Not yet on a device or with a real core**: the SAVES tab's own list, its SAVE and its LOAD, in particular the game-side load
+  of request 12. Its pieces are checked against the engine's scripts (Infinite Fusion's under `/tmp` in the review) and by the
+  stubs above; nothing here has run it in a real game.
 - Susanoo's own checks of this preload pass in this checkout: `tests/companion/pokedaisy/run.sh` with
   `POKEDAISY_PRELOAD=linux/pc_games/pokedaisy_companion.rb` runs the channel and mailbox modes, the three variants through their
   real hooks and compares their fixtures (which Susanoo regenerated with the channel's keys: `sym`, `repel`, `dark`, `bike`), and
