@@ -74,6 +74,16 @@ class SusanooSaveListTest {
         assertNull(SusanooSaveList.written(saves, same))
     }
 
+    @Test fun aSaveOfTheSameLengthInTheSameSecondIsStillASave() {
+        // A file system that answers the same write time and the same size must not hide a save: the bytes decide.
+        val (saves, _, _) = layout()
+        saves.write("File A.rxdata", "aaaa", at = 1_000)
+        val before = SusanooSaveList.snapshot(saves)
+        saves.write("File A.rxdata", "bbbb", at = 1_000)
+        assertEquals(4L, before.getValue("File A.rxdata").size)
+        assertEquals("File A.rxdata", SusanooSaveList.written(saves, before))
+    }
+
     @Test fun rowsAreTheFilesThenTheGamesBackupsThenTheHosts() {
         val (saves, backups, _) = layout()
         saves.write("File B.rxdata", "b", at = 1_000)

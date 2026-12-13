@@ -21,24 +21,44 @@ object SusanooSaveList {
     /** The prefix a host backup's row id carries: `backup:<stamp>`. */
     const val BACKUP_PREFIX = "backup:"
 
-    /** One save file as the list sees it: its name in the save folder, its write time and its size. */
-    data class Entry(val rel: String, val modified: Long, val size: Long)
+    /**
+     * One save file as the list sees it: its name in the save folder, its write time and its size, and ([crc], from
+     * [snapshot] only) a CRC32 of its bytes, so a save that rewrites the same number of bytes within the file system's
+     * timestamp resolution is still seen as written. -1 = not hashed (a list read never hashes a file).
+     */
+    data class Entry(val rel: String, val modified: Long, val size: Long, val crc: Long = -1L)
 
     /** The game's save slots under [saves], by the extensions above (never a subfolder's file). */
     fun entries(saves: File): List<Entry> = SusanooGameSaves.saveSlots(saves).map { Entry(it.rel, it.modified, it.size) }
 
-    /** What the folder holds by name, read before a save and compared with after it. */
-    fun snapshot(saves: File): Map<String, Entry> = entries(saves).associateBy { it.rel }
+    /**
+     * What the folder holds, read before a save and compared with after it: each save file's name, write time, size and a
+     * CRC32 of its bytes (a handful of files, a few hundred KB each, read on the IO thread).
+     */
+    fun snapshot(saves: File): Map<String, Entry> = entries(saves).associate { e -> e.rel to e.copy(crc = crcOf(e.rel, saves)) }
+
+    private fun crcOf(rel: String, saves: File): Long = runCatching {
+        val crc = java.util.zip.CRC32()
+        File(saves, rel).inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                crc.update(buf, 0, n)
+            }
+        }
+        crc.value
+    }.getOrDefault(-1L)
 
     /**
-     * The save file the game wrote between [before] and [after]: one that is new or changed. A file that was already there
-     * and isn't one of the game's own backups wins (the slot the player was playing), then a new one, then a backup, each
-     * newest first. Null when nothing changed at all.
+     * The save file the game wrote between [before] and [after]: one that is new or changed (its write time, size or bytes).
+     * A file that was already there and isn't one of the game's own backups wins (the slot the player was playing), then a
+     * new one, then a backup, each newest first. Null when nothing changed at all.
      */
     fun changed(before: Map<String, Entry>, after: Map<String, Entry>): Entry? {
         val moved = after.values.filter { now ->
             val was = before[now.rel]
-            was == null || was.modified != now.modified || was.size != now.size
+            was == null || was.modified != now.modified || was.size != now.size || was.crc >= 0 && was.crc != now.crc
         }
         if (moved.isEmpty()) return null
         val slots = moved.filter { !ownBackup(it.rel) }
