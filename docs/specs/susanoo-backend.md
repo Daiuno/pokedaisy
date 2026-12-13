@@ -529,6 +529,14 @@ saved (`Game.save` in Essentials v20 and up, `pbSave` before it; `true` = saved)
 (nothing is held for later). The core answers -4 (EXPIRED) itself after a timeout. A malformed take (not a three-element Array) is
 ignored, never raised.
 
+**A slots plugin's own answer.** Infinite Fusion's MultiSaves overrides `Game.save` to write the slot the player chose
+(`$Trainer.save_slot`) and answers `false` while a new game has not chosen one - the game's own pause menu asks for a slot
+there, which a request cannot do. A game with that shape also has its own `Game.auto_save`, which picks a slot (the first
+free auto slot, else the oldest), so a SAVE the game refuses is retried through it and answers OK when it wrote
+(`PokeDaisyCompanion.game_save`), which is what the periodic automatic save uses too. The file decides the verdict as always,
+so the tab names the file it actually wrote (`Auto 1.rxdata`), and the game's own Continue reads it. A game whose
+`Game.auto_save` also refuses (or has none) keeps its own `false` and the tab says `THE SAVE FAILED`.
+
 ## Field actions (HEAL, PC, FLY, FLASH, REPEL, BIKE, ROD)
 
 Every field action uses the same request transport as SAVE NOW, with the core's codes (`SusanooFieldRequests`): HEAL 2, PC 3,

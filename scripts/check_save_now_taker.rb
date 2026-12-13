@@ -25,6 +25,10 @@ end
 module Input
   def self.trigger?(_button) = false
 end
+# The engine's own stdout (System.puts is mkxp-z's, the preload logs through it).
+module System
+  def self.puts(*) = nil
+end
 
 module SusanooCompanionChannel
   PROTOCOL = 1
@@ -76,6 +80,33 @@ $save_result = false
 check "a SAVE the game refuses answers -3 (FAILED)", save_answer == [7, -3]
 $save_result = -> { raise "disk full" }
 check "a SAVE that raises answers -3, and nothing escapes", save_answer == [7, -3]
+$save_result = true
+
+# A slots plugin (Infinite Fusion's MultiSaves): Game.save answers false until the player has chosen a slot, and the same
+# game's own Game.auto_save picks one. A request then saves through auto_save instead of failing (the file it writes is
+# what the host's verdict reads).
+$auto_calls = 0
+$auto_result = true
+module ::Game
+  def self.auto_save
+    $auto_calls += 1
+    r = $auto_result
+    r.respond_to?(:call) ? r.call : r
+  end
+end
+$save_result = false
+check "a SAVE the game refuses falls back to its own auto_save and answers 0", save_answer == [7, 0]
+check "and exactly one auto_save ran", $auto_calls == 1
+$save_result = true
+$auto_calls = 0
+check "a SAVE the game completes never runs auto_save", save_answer == [7, 0] && $auto_calls.zero?
+$save_result = false
+$auto_result = false
+$auto_calls = 0
+check "a refused SAVE whose auto_save also refuses answers -3", save_answer == [7, -3] && $auto_calls == 1
+$auto_result = -> { raise "no slot" }
+check "a refused SAVE whose auto_save raises answers -3", save_answer == [7, -3]
+$auto_result = true
 $save_result = true
 
 # Off the field: answered at once with -1, not held

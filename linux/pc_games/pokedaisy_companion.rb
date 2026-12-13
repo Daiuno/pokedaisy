@@ -835,10 +835,25 @@ module PokeDaisyCompanion
   # The game's own save: Essentials v20 and up's Game.save, older engines' pbSave. ANSWER_UNSUPPORTED when neither is there.
   def self.save_now_code
     case save_how
-    when :game then ::Game.save == true ? ANSWER_OK : ANSWER_FAILED
+    when :game then game_save ? ANSWER_OK : ANSWER_FAILED
     when :pb then pbSave == true ? ANSWER_OK : ANSWER_FAILED
     else ANSWER_UNSUPPORTED
     end
+  end
+
+  # The game's own save, with the one fallback a slots plugin needs. A game that keeps several save files (Infinite
+  # Fusion's MultiSaves) overrides Game.save to write the slot the player chose, `$Trainer.save_slot`, and its answer is
+  # false while a new game has not chosen one - its own pause menu asks for a slot there, which a request cannot do. The
+  # same plugin's own `Game.auto_save` picks a slot itself (the first free auto slot, else the oldest), so a request on
+  # such a game writes a save its Continue reads instead of failing. A game without auto_save keeps its own answer.
+  def self.game_save
+    return true if ::Game.save == true
+    return false unless ::Game.respond_to?(:auto_save)
+    return false unless ::Game.auto_save == true
+    System.puts "companion: Game.save refused, the game's own auto_save saved"
+    true
+  rescue Exception
+    false
   end
 
   # What the host's SAVES tab needs about saving, in the channel's snapshot: why saving isn't possible now (one of the
@@ -1473,7 +1488,7 @@ module PokeDaisyCompanion
     return unless how
     # The same gate the SAVE request has: never inside a battle, a menu, a message or a scene of the game's.
     return if field_block
-    how == :game ? ::Game.save : pbSave
+    how == :game ? game_save : pbSave
     @auto_saved_at = @frame
     System.puts "companion: autosave at #{@frame}"
   rescue Exception
