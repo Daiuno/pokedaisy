@@ -420,11 +420,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * GBA's own picture is (EXPAND: the battle's middle, which [hudFrame] leaves out). */
     private val battleButtonsOn = androidx.compose.runtime.mutableStateOf(true)
     private val battleHints = androidx.compose.runtime.mutableStateOf(true)
+    /** HINTS ON GAME: the moves' verdicts in the game's own move box ([com.pokedaisy.app.companion.ui.GameMoveHints]). */
+    private val hintsOnGameOn = androidx.compose.runtime.mutableStateOf(true)
     /** SETTINGS > BATTLE STYLE as Compose state: the BATTLE tab redraws when it changes (read from Prefs alone, a pick
      *  mid-game left the old look up until something else redrew the pane). */
     private val battleStyle = androidx.compose.runtime.mutableStateOf(com.pokedaisy.app.companion.BattleStyle.GEN4)
     private val hudSingleScreen = androidx.compose.runtime.mutableStateOf(false)
     private val coreFrame = androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    /** EXPAND: the game view's rect (as [coreFrame]'s), whose margins EXPAND draws; null without EXPAND. */
+    private val coreWideView = androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
     private val battlePicking = androidx.compose.runtime.mutableStateOf(false)
     /** The companion beside the game when there's no second screen (see [SidePanel]). */
     private lateinit var sidePanel: SidePanel
@@ -2262,6 +2266,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             companionStartRow = "SWAP SCREENS"
             runOnUiThread { syncPresentation() }
         }
+        override fun setHintsOnGame(on: Boolean) {
+            stored.setHintsOnGame(on)
+            hintsOnGameOn.value = on
+        }
         override fun setShowHints(on: Boolean) {
             stored.setShowHints(on)
             battleHints.value = Prefs(this@PokeDaisyActivity).let { it.showHints && it.battleInfo }
@@ -2461,6 +2469,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         view.onCoreRect = { r ->
             val (dx, dy) = if (::stage.isInitialized) stage.viewport.dsGameOffset else 0 to 0
             coreFrame.value = androidx.compose.ui.geometry.Rect(r.left + dx, r.top + dy, r.right + dx, r.bottom + dy)
+            coreWideView.value = if (view.wide) androidx.compose.ui.geometry.Rect(dx.toFloat(), dy.toFloat(), (dx + view.width).toFloat(), (dy + view.height).toFloat()) else null
         }
         if (debugMirror) view.setZOrderMediaOverlay(true) // see EmulatorView's z-order note
         hud = TextView(this).apply {
@@ -4428,6 +4437,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         quickShown.value = prefs.quickMenuActions
         battleButtonsOn.value = prefs.battleButtons
         battleHints.value = prefs.showHints && prefs.battleInfo
+        hintsOnGameOn.value = prefs.hintsOnGame
         battleStyle.value = com.pokedaisy.app.companion.BattleStyle.of(prefs.battleStyle)
         com.pokedaisy.app.companion.ui.AchievementIcons.shown = prefs.raIcons
         hudUpright.value = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -5617,6 +5627,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 clearTop = hudClear.value.first, clearBottom = hudClear.value.second,
                 onWindow = { battlePicking.value = it }, avoid = hudAvoid.value,
                 style = battleStyle.value,
+            )
+            // HINTS ON GAME: each move's verdict inside the game's own move box, at its right edge.
+            if (!romIsNds && !romIs3ds) com.pokedaisy.app.companion.ui.GameMoveHints(
+                snap, hintsOnGameOn.value && battleHints.value, coreFrame.value,
+                modifier = androidx.compose.ui.Modifier.graphicsLayer { alpha = hudAlpha },
+                wideView = coreWideView.value,
             )
             com.pokedaisy.app.companion.ui.QuickMenu(quickMenu, snap, quickActions, quickShown.value, hudStyle.value.look)
             com.pokedaisy.app.companion.ui.HealedAnimation(healShow.value, hudStyle.value.look) { healShow.value = null }

@@ -72,7 +72,7 @@ class GameSettingsTest {
             "wild_encounters_before_off", "instant_text", "auto_run", "run_indoors", "repel_refill", "reusable_tms", "hm_free",
             "exp_share", "level_cap", "trade_evolutions", "quick_hatch", "shiny_odds", "shiny_alert", "battle_retry", "battle_undo", "low_hp_beep", "field_poison", "always_catch", "easy_fishing",
             "running_shoes", "follower", "day_night", "rival_look", "fly_style", "flight_area", "flight_vehicle", "ride_vehicle",
-            "ds_core", "ds_resolution", "n3ds_resolution", "ds_cpu_boost", "ds_smooth", "battle_zoom", "ds_layout", "battle_style", "one_tap_moves", "battle_coach", "hide_battle_menu", "battle_buttons")
+            "ds_core", "ds_resolution", "n3ds_resolution", "ds_cpu_boost", "ds_smooth", "battle_zoom", "ds_layout", "battle_style", "one_tap_moves", "battle_coach", "hints_on_game", "hide_battle_menu", "battle_buttons")
         assertEquals(known, PerGameSettings.PREF_KEYS)
         assertFalse("game_volume" in PerGameSettings.PREF_KEYS)
     }

@@ -771,3 +771,12 @@ val GameKind?.isGoldSilver: Boolean get() = this == GameKind.GOLD || this == Gam
 /** A Gen 2 game (Gold, Silver, the Crystal family): Gen 2's reader ([readGen2Telemetry]), PACK, POKéGEAR maps and battle menus. */
 val GameKind?.isGen2: Boolean get() = isCrystalFamily || isGoldSilver
 
+/**
+ * HINTS ON GAME's games (GameMoveHints.kt): the move list is MoveSelectionScreen's box from tile (4, 12) to (19, 17), a move
+ * a row from (6, 13), in every Western cart of these - each checked headless on its own move list. The Japanese carts lay
+ * it out another way (Gen1Config.moveMenuRowStep 2), and the hacks are left out until checked.
+ */
+fun gbMoveHintsGame(kind: GameKind?, language: Char): Boolean = language != 'J' && kind in setOf(
+    GameKind.CRYSTAL, GameKind.GOLD, GameKind.SILVER, GameKind.YELLOW, GameKind.RED, GameKind.BLUE,
+)
+

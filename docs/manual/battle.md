@@ -78,6 +78,10 @@ If you want to skip the `FIGHT` step, turn on `ONE-TAP MOVES` in SETTINGS (the `
 
 The line of advice shows on every screen. On a lower screen, such as a phone's, the card shrinks to one line (who moves first and the foe's hardest hit) and the buttons under the moves get a little shorter, so the cards stay readable. In `GEN 5` the advice sits on the red half above `FIGHT!` (under the moves with `ONE-TAP MOVES` on, in place of the party's balls), and the better Pokémon is named there rather than on `POKéMON`. Who moves first and the foe's hardest hit go in one line above the moves. With `SPOILERS` on, the card and the move cards leave out the foe's Speed and moves, as `INFO` does.
 
+### HINTS ON GAME
+
+`HINTS ON GAME` (in SETTINGS, on the `BATTLE` page, under `BATTLE COACH`) marks each move in the game's own move list, on the game's screen, the way newer games mark their move buttons: a small tag at the right end of each move's line with how hard it hits the foe, `2x` or `4x` in green, `1x` in grey, `½x` in red and `0x` in dark grey. Where a long move name leaves no room for the tag, a dot in the same colour stands in for it (with `ASPECT` on `EXPAND` the list's box is wide enough for every tag). Moves that do no damage and moves with no PP left get no tag. It shows while the game's list waits for your pick, in a single battle. It needs `BATTLE HINTS`, and the row is there only in the games that have it: Red, Blue, Yellow, Gold, Silver and Crystal (not the Japanese releases, and not the fan-made games built on them).
+
 ### LAST BALL
 
 In a wild battle, a small white button with a ball on it sits at the corner of your turn's screen, by `FIGHT` (with `ONE-TAP MOVES` on, at the start of the row underneath). It shows the ball you threw last and how many you have left. Tap it and that ball is thrown at once, without opening the bag: the game plays its own throw, shakes and catch. If you're out of that kind, it shows the first ball in your bag instead.
