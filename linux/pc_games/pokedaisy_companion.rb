@@ -125,6 +125,11 @@ module PokeDaisyCompanion
       yield
     ensure
       GC.enable unless was_off
+      # The battle has just ended, which is the one moment the heap can be collected again safely: do it here, where the
+      # battle is known to be over, rather than leaving it to the tick's guess of whether one is running.
+      if !was_off && Susanoo::Guest.__memory_size > HIGH_HEAP
+        GC.start
+      end
     end
   end
 
