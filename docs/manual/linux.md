@@ -170,8 +170,8 @@ cap in force on its row (`LV 42`) and works in the original games and the hacks 
 a `HEAL` tile to the quick menu, after `PC`: your whole party back to full health, PP and status included, with the
 nurse's jingle, wherever the quick menu's `PC` works. In a wild battle the `BATTLE` page has
 [`LAST BALL`](battle.md#last-ball)'s button too, as in the app: the ball you threw last, thrown in one tap without the bag.
-[`SHINY ODDS`](controls.md#shiny-odds) works there for the wild Pokémon you meet, in the same games and hacks as in the
-app, with the same list from `NORMAL` to `1 IN 128`. Your starter, gifts and Day Care eggs keep the game's own odds for now.
+[`SHINY ODDS`](controls.md#shiny-odds) works there as in the app, in the same games and hacks, with the same list from
+`NORMAL` to `1 IN 128`: for the wild Pokémon you meet, and in the original games for your starter, gifts and Day Care eggs.
 
 In the companion's BAG, Left moves to the pocket tabs (the one you're on is outlined, and with an item's description
 open the same press closes it first), Up and Down choose one and `A` opens it; Right or `B` goes back to the list.

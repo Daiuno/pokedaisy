@@ -3259,9 +3259,15 @@ static void shiny_setup(void) {
 }
 static void shiny_tick(void) {
   const int i = settings.shinyOdds > 0 && settings.shinyOdds < PD_SHINY_ODDS_CHOICES ? settings.shinyOdds : 0;
+  const bool was = shinyRaised;
   shinyRaised = shinyOk && i > 0;
   ra_idle_say(false);
-  if (shinyRaised) pd_shiny_tick(&shinyRoller, &shinyTarget, pd_shiny_odds[i], pd_lr_read_memory, pd_lr_write_memory, core);
+  if (!shinyRaised) return;
+  if (!was) pd_shiny_roller_forget(&shinyRoller); // off for a while: the starters and gifts' watch looks again
+  // The field screen (a gift's script runs there, text box and all): not a menu screen, a battle or a fade.
+  const int scene = wideSupported ? pk_wide_scene() : -1;
+  const bool field = scene == PK_WIDE_SCENE_FIELD || scene == PK_WIDE_SCENE_TEXT || scene == PK_WIDE_SCENE_OVERLAY;
+  pd_shiny_tick(&shinyRoller, &shinyTarget, pd_shiny_odds[i], field, pd_lr_read_memory, pd_lr_write_memory, core);
 }
 
 /* [bytes] at [addr] in the running ROM, where it still holds [expect] (another patch's bytes are left alone). */
@@ -3655,6 +3661,7 @@ static bool boss_retry(void) {
 }
 
 RETRO_API bool retro_unserialize(const void *d, size_t n) {
+  pd_shiny_roller_forget(&shinyRoller); // SHINY ODDS' gifts watch: the party may be another one now
   // SHINY HUNT: a shiny on screen holds LOAD STATE a moment (its battle, a few seconds after it showed); not a rewind step
   // or UNDO TURN's own load.
   if (haveGame && !undoOwnLoad && !rewinding && pd_hunt_load_held(wall_ms())) {
