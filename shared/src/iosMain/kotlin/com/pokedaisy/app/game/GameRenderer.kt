@@ -50,13 +50,9 @@ class GameRenderer private constructor(
     private var boundReaders: Array<MTLCommandBufferProtocol?>? = null
     private var boundRingIndex = 0
     private var window: WideCamera.Window? = null
-    var stretch = false
-        set(value) {
-            if (field == value) return
-            field = value
-            dirty = true
-            prepared = null
-        }
+    /** Set from main, read by the draw thread, which marks itself dirty when it sees a change ([syncSettings]). */
+    @kotlin.concurrent.Volatile var stretch = false
+    private var drawStretch = false
     private var logicalW = 0
     private var logicalH = 0
     private var texelW = 0
@@ -84,7 +80,9 @@ class GameRenderer private constructor(
     private data class Effects(val settings: PictureEffects = PictureEffects(),
         val colors: MTLRenderPipelineStateProtocol? = null, val unlit: MTLRenderPipelineStateProtocol? = null,
         val filter: MTLRenderPipelineStateProtocol? = null, val smoothing: List<MTLRenderPipelineStateProtocol?> = emptyList())
-    private var effects = Effects()
+    /** Swapped whole by [configureEffects] (any thread); a draw reads it once into [drawEffects]. */
+    @kotlin.concurrent.Volatile private var effects = Effects()
+    private var drawEffects = Effects()
     private val compiling = Mutex()
     private val programs = mutableMapOf<Pair<PictureEffects.Program, MTLPixelFormat>, MTLRenderPipelineStateProtocol>()
     private var prepared: Surface? = null
@@ -92,7 +90,7 @@ class GameRenderer private constructor(
     private var finalSampler = sampler
     private var readsPicture = false
 
-    /** Call on the draw thread. Compilation runs off it, and cancellation never publishes an old request. */
+    /** Any thread: compilation runs off it, the result is published whole, and cancellation never publishes an old request. */
     suspend fun configureEffects(settings: PictureEffects): Boolean {
         val next = withContext(Dispatchers.Default) {
             val compilationContext = coroutineContext
@@ -107,8 +105,6 @@ class GameRenderer private constructor(
             }
         }
         effects = next
-        dirty = true
-        prepared = null
         return (settings.colors == null || next.colors != null) && (settings.unlit == null || next.unlit != null) &&
             (settings.filter == null || next.filter != null) && next.smoothing.all { it != null }
     }
@@ -230,8 +226,21 @@ class GameRenderer private constructor(
     fun retainExternalForDraw(): (() -> Unit)? = externalLease?.retain()
 
     /** True when the bound frame, effects, stretch, or target drawable dimensions changed since the last [encode]. */
-    fun needsDraw(targetW: Double, targetH: Double): Boolean =
-        dirty || targetW != lastDrawW || targetH != lastDrawH
+    fun needsDraw(targetW: Double, targetH: Double): Boolean {
+        syncSettings()
+        return dirty || targetW != lastDrawW || targetH != lastDrawH
+    }
+
+    /** Draw thread: takes [stretch] and [effects] as set from another thread, and redraws if either changed. */
+    private fun syncSettings() {
+        val e = effects
+        val s = stretch
+        if (e === drawEffects && s == drawStretch) return
+        drawEffects = e
+        drawStretch = s
+        dirty = true
+        prepared = null
+    }
 
     /** Drops the currently bound picture/external texture while retaining compiled effect pipelines. */
     fun clearFrame() {
@@ -255,7 +264,7 @@ class GameRenderer private constructor(
             out[1] = w.offY.toDouble()
             out[2] = (w.offX + logicalW * w.scale).toDouble()
             out[3] = (w.offY + logicalH * w.scale).toDouble()
-        } else if (stretch) {
+        } else if (drawStretch) {
             out[0] = 0.0; out[1] = 0.0; out[2] = targetW; out[3] = targetH
         } else {
             val scale = minOf(targetW / logicalW, targetH / logicalH)
@@ -276,12 +285,13 @@ class GameRenderer private constructor(
 
     /** Encode intermediate passes before the drawable's encoder is opened. */
     fun prepare(buffer: MTLCommandBufferProtocol, targetW: Double, targetH: Double) {
+        syncSettings()
         val original = texture ?: return
         if (logicalW <= 0 || logicalH <= 0 || texelW <= 0 || texelH <= 0 || targetW <= 0 || targetH <= 0) return
         if (prepared != null && !dirty && targetW == lastPreparedW && targetH == lastPreparedH) return
         val hiRes = isHiRes
         var input = Surface(original, texelW, texelH)
-        val e = effects
+        val e = drawEffects
         fillRect(targetW, targetH, rectScratch)
         val sizes = picturePassSizes(logicalW, logicalH, (rectScratch[2] - rectScratch[0]).toFloat(), (rectScratch[3] - rectScratch[1]).toFloat(), e.filter != null && e.settings.prescale)
         e.colors?.let { pass(buffer, it, input, colorsTarget, texelW, texelH, hiRes, hiRes)?.let { out -> input = out } }
@@ -357,7 +367,7 @@ class GameRenderer private constructor(
         uniforms[4] = logicalW.toFloat(); uniforms[5] = logicalH.toFloat(); uniforms[6] = scaleX.toFloat(); uniforms[7] = scaleY.toFloat()
         uniforms[8] = input.texture.width.toFloat(); uniforms[9] = input.texture.height.toFloat()
         uniforms[10] = input.w.toFloat(); uniforms[11] = input.h.toFloat()
-        uniforms[12] = effects.settings.gridX; uniforms[13] = effects.settings.gridY; uniforms[14] = if (smoothed) 1f else 0f; uniforms[15] = 0f
+        uniforms[12] = drawEffects.settings.gridX; uniforms[13] = drawEffects.settings.gridY; uniforms[14] = if (smoothed) 1f else 0f; uniforms[15] = 0f
         uniforms[16] = (scaleX * logicalW).toFloat(); uniforms[17] = (scaleY * logicalH).toFloat(); uniforms[18] = 0f; uniforms[19] = 0f
         uniforms[20] = history?.w?.toFloat() ?: 0f; uniforms[21] = history?.h?.toFloat() ?: 0f; uniforms[22] = 0f; uniforms[23] = 0f
         encoder.setRenderPipelineState(program)
