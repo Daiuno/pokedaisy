@@ -373,6 +373,7 @@ The `DISPLAY OPTIONS` page:
 | `BATTLE STYLE` | **`GEN 4`**, `GEN 5` | The battle buttons' look, on the BATTLE tab and on one screen's `BATTLE BUTTONS`: big coloured buttons, or dark plates (round a red and white ball on the tab). Both work the same way. | [Battle](battle.md#battle-style) |
 | `ONE-TAP MOVES` | `ON`, **`OFF`** | Puts your moves on the battle's first menu, so one tap picks FIGHT and the move. | [Battle](battle.md#one-tap-moves) |
 | `BATTLE COACH` | `ON`, **`OFF`** | A line of advice on your turn's screen, and over your moves the foe's HP and Speed, who moves first, its hardest hit and how the turn ends with each move. | [Battle](battle.md#battle-coach) |
+| `HINTS ON GAME` | **`ON`**, `OFF` | How hard each move hits, as a coloured `2x`, `1x`, `½x` or `0x` at the end of its line in the game's own move list (Red, Blue, Yellow, Gold, Silver, Crystal). | [Battle](battle.md#hints-on-game) |
 | `LAST BALL` | **`ON`**, `OFF` | A button on your turn's screen in a wild battle that throws the ball you threw last, without the bag. | [Battle](battle.md#last-ball) |
 | `FOE IVS` | `ON`, **`OFF`** | A STATS page in battle with the foe's IVs, EVs and nature, and the foe's nature and IVs beside its stats on its own page (`BATTLE FOCUS` too). | [Battle](battle.md) |
 | `BATTLE FOCUS` | `ON`, **`OFF`** | Battle `INFO` as one page with no scrolling: one Pokémon's ability, item, stats, moves and matchups, a button to turn from the foe to yours, the foe's team down the side. No `SUGGESTIONS` or `STATS` there. | [Battle](battle.md) |

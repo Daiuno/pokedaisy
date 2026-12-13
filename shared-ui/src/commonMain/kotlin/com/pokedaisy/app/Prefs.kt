@@ -530,6 +530,11 @@ class Prefs(
         get() = p.getBoolean("one_tap_moves", false)
         set(v) = p.edit().putBoolean("one_tap_moves", v).apply()
 
+    /** HINTS ON GAME: each move's verdict in the game's own move box (GameMoveHints.kt). On by default. */
+    var hintsOnGame: Boolean
+        get() = p.getBoolean("hints_on_game", true)
+        set(v) = p.edit().putBoolean("hints_on_game", v).apply()
+
     /** BATTLE COACH: the battle controls' numbers on one page - the advice line, the foe card (HP, Speeds, who moves first, its
      * hardest hit), each move's turn result and the better switch-in on POKéMON. Off by default, ONE-TAP MOVES or not. */
     var battleCoach: Boolean

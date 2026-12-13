@@ -131,6 +131,9 @@ interface StoredCompanionSettings {
     /** ONE-TAP MOVES - see [Prefs.oneTapMoves]. */
     val oneTapMoves: Boolean get() = false
     fun setOneTapMoves(on: Boolean) {}
+    /** HINTS ON GAME - see [Prefs.hintsOnGame]; null = the running game has no move list it knows (no row). */
+    val hintsOnGame: Boolean? get() = null
+    fun setHintsOnGame(on: Boolean) {}
     /** BATTLE COACH - see [Prefs.battleCoach]. */
     val battleCoach: Boolean get() = false
     fun setBattleCoach(on: Boolean) {}
