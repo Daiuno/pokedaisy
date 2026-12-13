@@ -1923,6 +1923,80 @@ static void gbPicOut(const uint32_t* frame, uint32_t* out, struct PkWideView v, 
     }
 }
 
+/** The foe trainer leaving to the right at a trainer battle's start, as gbPicOut does for yours: the game redraws the
+ * picture a tile further right each step and it vanished at the frame's right edge. Both generations redraw a step over
+ * two frames (some tile rows, then the rest), so each tile row is matched on its own and the whole copy drawn at the
+ * furthest (a row already off the screen matches no further than the picture went). Only before the foe's HUD is up. */
+#define GB_FOE_Y1 56              // the picture's seven tile rows
+#define GB_FOE_X0 96              // right of the foe's HUD
+static uint32_t gbFoeSnap[GB_FOE_Y1 * GBW];
+static bool gbFoeHave, gbFoeGoing;
+
+static void gbFoeOut(const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t alpha) {
+    if (gbHudFoe || !(gbLcdc & 0x80)) {
+        gbFoeHave = gbFoeGoing = false;
+        return;
+    }
+    // The picture's leftmost and rightmost columns in the copy, and whether the frame still shows any of it.
+    int c0 = GBW, c1 = 0;
+    bool now = false;
+    for (int Y = 0; Y < GB_FOE_Y1; Y++) {
+        uint32_t fill = gbFillRow[Y] | alpha;
+        for (int X = GB_FOE_X0; X < GBW; X++) {
+            if (gbFoeHave && gbFoeSnap[Y * GBW + X] != fill) {
+                if (X < c0) c0 = X;
+                if (X + 1 > c1) c1 = X + 1;
+            }
+            if (frame[Y * GBW + X] != fill) now = true;
+        }
+    }
+    // How far the frame shows each tile row of the copy moved right, in whole tiles (-1: not the copy).
+    int dr[GB_FOE_Y1 / GB_TILE], most = 0;
+    // At rest the picture keeps the screen's last tile column free (a flash or a wipe's band reaches the edge).
+    bool ok = gbFoeHave && c0 < GBW && now && (gbFoeGoing || c1 <= GBW - GB_TILE);
+    for (int r = 0; r < GB_FOE_Y1 / GB_TILE && ok; r++) {
+        dr[r] = -1;
+        for (int d = 0; d <= GBW - GB_FOE_X0 && dr[r] < 0; d += GB_TILE) {
+            bool same = true;
+            for (int Y = r * GB_TILE; Y < (r + 1) * GB_TILE && same; Y++) {
+                uint32_t fill = gbFillRow[Y] | alpha;
+                for (int X = GB_FOE_X0; X < GBW && same; X++)
+                    same = frame[Y * GBW + X] == (X - d >= GB_FOE_X0 ? gbFoeSnap[Y * GBW + X - d] : fill);
+            }
+            if (same) dr[r] = d;
+        }
+        if (dr[r] < 0) ok = false;
+        else if (dr[r] > most) most = dr[r];
+    }
+    if (!ok || (!most && !gbFoeGoing)) {   // at rest, something else, or gone: the copy follows the frame
+        for (int Y = 0; Y < GB_FOE_Y1; Y++)
+            memcpy(&gbFoeSnap[Y * GBW], &frame[Y * GBW], GBW * sizeof(uint32_t));
+        gbFoeHave = true;
+        gbFoeGoing = false;
+        return;
+    }
+    gbFoeGoing = true;
+    if (!most) return;
+    // Scaled so the picture leaves the view's right side on the frame the game's leaves the screen.
+    int len = GBW - c0, m = v.x + v.w - GBW > 0 ? v.x + v.w - GBW : 0;
+    for (int Y = 0; Y < GB_FOE_Y1; Y++) {
+        int j = Y - v.y;
+        if (j < 0 || j >= v.h) continue;
+        int eff = most * (len + m) / len;
+        uint32_t fill = gbFillRow[Y] | alpha;
+        bool any = false;
+        for (int X = GB_FOE_X0; X < GBW && !any; X++) any = gbFoeSnap[Y * GBW + X] != fill;
+        if (!any) continue;
+        for (int i = GB_FOE_X0 - v.x; i < v.w; i++)
+            if (i >= 0) out[j * v.w + i] = fill;
+        for (int X = GB_FOE_X0; X < GBW; X++) {
+            uint32_t c = gbFoeSnap[Y * GBW + X];
+            int i = X + eff - v.x;
+            if (c != fill && i >= 0 && i < v.w) out[j * v.w + i] = c;
+        }
+    }
+}
+
 /** Moves a piece of the frame's row (columns [a, b)) by dx in the view's row, the bars' colour where it was. */
 static void gbShiftRun(const uint32_t* f, uint32_t* row, struct PkWideView v, int a, int b, int dx, uint32_t fill) {
     for (int X = a; X < b; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = fill;
@@ -3277,9 +3351,11 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         if (battle && !gbTrOutro() && gbTrKind != GB_TR_DONE) {
             gbBattleSlide(frame, out, v, frame[0] & 0xFF000000u);
             gbPicOut(frame, out, v, frame[0] & 0xFF000000u);
+            gbFoeOut(frame, out, v, frame[0] & 0xFF000000u);
         } else {
             gbSlideFrom[0] = gbSlideFrom[1] = 0;
             gbOutHave = gbOutGoing = false;
+            gbFoeHave = gbFoeGoing = false;
         }
     }
     if (valid && gbTrOutro()) gbTransitionOverlay(frame, out, v);

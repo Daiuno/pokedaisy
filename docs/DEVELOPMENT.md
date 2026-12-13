@@ -3183,8 +3183,16 @@ Gen II Graphics patches on Red's / Yellow's.
   picture a tile further left each step and what passes column 0 is gone. Before your HUD is up, the picture's band
   (lines 32-95 under the foe's HUD, columns 0-71 left of your HUD's line) is kept as it stood; while the frame shows it
   moved left by whole tiles (exactly, against the kept copy) it's drawn from the copy, further by the margin, so it
-  leaves the view when the game's leaves the screen. Checked the same way (15 frames change). Not tried: a trainer
-  battle (the foe trainer leaves to the right: not handled), Gen 1, Gold / Silver.
+  leaves the view when the game's leaves the screen. Checked the same way (15 frames change).
+  The foe trainer leaving to the right at a trainer battle's start (`gbFoeOut`) is the same, mirrored: lines 0-55,
+  columns 96-159 (right of the foe's HUD), before the foe's HUD is up. Both generations redraw a step over two frames,
+  some tile rows first, so each tile row is matched against the copy on its own and the whole copy drawn at the furthest
+  step (a row already off the screen matches no further than the picture went). At rest the picture keeps column 152-159
+  free, which keeps a flash's white band in Gen 1's way into a battle from passing for it (it did, three frames on the
+  German Red). Trainer battles started headless (Gen 1: wCurOpponent = 200 + a class, wTrainerNo; Gold: wOtherTrainerClass
+  / ID poked before walking into the grass; Crystal: a `loadtrainer` / `startbattle` script run by wMapReentryScript):
+  Gold, Crystal, Yellow and the German Red change only the leaving frames (11-13), and every wild battle came out byte for
+  byte the same.
   Neither runs while the way into the battle does (`gbTrKind` not NONE): the forest's / cave's wave moves its lines by
   the scroll too, and the slide took it for its own, painting the screen's lines in the bars' white (checked headless on
   the German cart's forest at night, the user's own state: the wave's frames equal the build before the slide again).
