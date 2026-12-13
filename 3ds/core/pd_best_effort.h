@@ -28,6 +28,7 @@ struct pd_be_fit {
     int off;             // ROM-side parts that don't hold here (DEX, GUIDE, item text, icons): fewer = this very build
     int shown, shownOf;  // of the names it would show now, how many the ROM confirms
     bool namesHold;      // Fit.namesHold
+    bool mapKnown;       // its map sections come from the ROM's own region map, or their table was found in the ROM
     bool shownHolds;     // Fit.shownHolds
     bool sure;           // Fit.sure
     double covers, inRom; // the species table's share of the ROM's species it knows; the worst table's share of its names in the ROM
@@ -38,6 +39,9 @@ struct pd_be_verdict {
     struct pd_be_fit fits[PD_BE_MAX]; // best first (BestEffort.evaluate's order)
     bool sawParty;
     int sure; // index into fits of the config to use without asking, -1 = none
+    // Verdict.guess: no party yet, and only one game's names and map-section table are the ROM's: the config (an index
+    // into fits) to read the ROM with until a party says more. -1 = none.
+    int guess;
 };
 
 // [ks]: the ROM's options, in the app's order. NULL when [g] has no ROM or no candidate's names can be keyed (Japanese).
