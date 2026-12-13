@@ -25,7 +25,7 @@ not by playing: a row a host wires but that was never tried is still "yes" here.
 | REUSABLE TMS | yes | yes | yes (Gen 4; Gen 5 `N/A`) | yes |
 | NO HMS NEEDED | yes | yes | melonDS (DSperate none, as the app) | **no** |
 | EXP SHARE | yes | yes | yes | **no** |
-| LEVEL CAP | yes | **no** (row `N/A`) | melonDS | **no** |
+| LEVEL CAP | yes | yes (getexp's agbcc shape; not the gcc hacks' own caps yet) | melonDS | **no** |
 | LEVEL UP ALL (Monomyth) | yes | **no** | GBA only | not a 3DS game |
 | TRADE EVOS | yes | yes | melonDS | yes |
 | QUICK HATCH | yes | yes | GBA only | **no** |
@@ -35,15 +35,15 @@ not by playing: a row a host wires but that was never tried is still "yes" here.
 | SHINY ALERT | yes | yes | yes | **no** |
 | ALWAYS CATCH | yes | **no** | GBA only | **no** |
 | EASY FISHING | yes | **no** | GBA only | **no** |
-| BOSS RETRY | yes | **no** (row `N/A`) | yes | **no** |
+| BOSS RETRY | yes | yes | yes | **no** |
 | UNDO TURN | yes | yes | **no** | **no** |
 | LOW HP BEEP | yes | yes | yes | **no** |
 | FIELD POISON | yes | yes | GBA only | **no** |
 | GAME CLOCK / SEASON | **no** | yes | melonDS | **no** |
-| LAST BALL (battle) | yes | **no** (row `N/A`) | row shown, not checked | **no** |
+| LAST BALL (battle) | yes | yes (agbcc's shape; not the gcc hacks yet) | a warning at one ball left | **no** |
 | BATTLE COACH (battle) | yes | yes | **no** | **no** |
 | HIDE BATTLE MENU (two screens) | one screen | no second-screen companion yet | **no** | **no** (has two screens) |
-| POKéMON CENTER (summary's CENTER, HEAL) | yes | **no** (HEAL THE PARTY `N/A`) | GBA only | **no** |
+| POKéMON CENTER (summary's CENTER, HEAL) | yes | HEAL (the quick menu's tile); not the summary's CENTER | GBA only | **no** |
 | PC anywhere, FLY, quick menu's REPEL / BIKE / ROD | yes | yes | PC / FLY | yes |
 | FREE FLIGHT, FLY STYLE, FLIGHT AREA | yes | yes | FLIGHT AREA | yes |
 | SCENE SPEEDS | yes | yes | melonDS | yes |
@@ -54,11 +54,9 @@ not by playing: a row a host wires but that was never tried is still "yes" here.
 
 ## What stands out
 
-1. **The desktop GBA core shows six rows it never turns on**: LEVEL CAP, SHINY ODDS, BOSS RETRY, LAST BALL, HEAL THE PARTY and
-   HIDE BATTLE MENU are drawn by the shared page but say `N/A`, because `pd_libretro.c` never sets their `host.*Supported`.
-   desktop-parity.md's "Already there" listed the first three as done (corrected there). The engine work exists on the
-   DS side (`ds_level_cap`, `shiny_odds.cpp`) and in the app (`LevelCap.kt`, `ShinyOdds.kt`, `BattleBall.kt`,
-   `PokemonCenter.kt`); BOSS RETRY is UNDO TURN's ring with one state. Biggest gain for the least new code.
+1. **The desktop GBA core's rows that said `N/A`**: LEVEL CAP, BOSS RETRY and HEAL THE PARTY work there since 2026-12-13
+   (desktop-parity.md), and LAST BALL. Left: SHINY ODDS (`ShinyOdds.kt`, the biggest); HIDE BATTLE MENU waits for a
+   second-screen companion on the desktop.
 2. **ALWAYS CATCH and EASY FISHING** (new in 1.7.1) are small ROM patches like REUSABLE TMS: the desktop GBA core and the 3DS
    can take them through the same option-patch path (`pd_rom_options.c`).
 3. **The 3DS port** has the field rows and little else: AUTO REFILL, EXP SHARE, NO HMS NEEDED, LOW HP BEEP, FIELD POISON,

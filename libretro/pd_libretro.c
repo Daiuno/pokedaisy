@@ -836,6 +836,30 @@ static struct pd_rom_write hmWrites[PD_HM_WRITES_MAX];
 static int hmCount;
 static struct pd_qol_exp expShare;
 static bool expShareOk;
+/* LEVEL CAP (the app's LevelCap): getexp's two level checks, rewritten for the next boss's top level while it's on. */
+static struct pd_qol_level_cap levelCapSites;
+static bool levelCapOk;
+static int levelCapNow; // the cap written into the ROM, 0 = the game's own checks
+static struct pd_qol_ball ballFns; // LAST BALL's functions (ball_tick)
+static bool ballOk;
+static void level_cap_write(int cap) {
+  uint8_t *rom = (uint8_t *)PD_BE_ROM();
+  if (!rom || !levelCapOk)
+    return;
+  for (int i = 0; i < 2; i++) {
+    uint8_t *p = rom + (levelCapSites.sites[i] - 0x08000000u), was[4], want[4];
+    memcpy(want, levelCapSites.expect[i], 4);
+    if (levelCapNow) pd_qol_level_cap_bytes(&levelCapSites, i, levelCapNow, was);
+    else memcpy(was, levelCapSites.expect[i], 4);
+    if (cap) pd_qol_level_cap_bytes(&levelCapSites, i, cap, want);
+    if (memcmp(p, was, 4) && memcmp(p, levelCapSites.expect[i], 4)) continue; // another patch's bytes: left alone
+    memcpy(p, want, 4);
+#ifdef PD_ARMGBA
+    jitInvalidate(gba, levelCapSites.sites[i], 4);
+#endif
+  }
+  levelCapNow = cap;
+}
 /* The four option patches: their writes put into the ROM the emulator runs (PD_BE_ROM, the buffer mGBA mapped at load)
  * while the setting is on, and taken back out when it is off. A byte that is neither what the finder read nor what it
  * wrote belongs to another patch: left alone. LOW HP BEEP and FIELD POISON are on when their setting is OFF. */
@@ -872,6 +896,17 @@ static struct pd_ui ui;
 static struct pd_snapshot snap;
 static struct pd_host_info host;
 static struct pd_achievements achievementData;
+static void level_cap_tick(void) {
+  if (!host.levelCapSupported) {
+    if (levelCapNow) level_cap_write(0);
+    return;
+  }
+  int cap = levelCapNow;
+  if (!settings.levelCap) cap = 0;
+  else if (snap.valid) cap = pd_level_cap(&game, &snap, NULL);
+  host.levelCapLevel = cap;
+  if (cap != levelCapNow) level_cap_write(cap);
+}
 
 /* The host's RetroAchievements snapshot, for the companion's ACHIEVEMENTS tab. The host fills this same storage (it owns
  * the rc_client); a host without it answers false, which leaves the tab off. */
@@ -1558,7 +1593,7 @@ static const char *flyNames[FLY_MAX_TOWNS];
 static int flyAsk, flySel, flyStage, flyMapsec, flyWait;
 static bool flyList;
 static uint32_t flyCallback;
-static bool itemsOk, pcOk, bikeOk;
+static bool itemsOk, pcOk, bikeOk, healOk;
 /* BOXES: the PC's boxes read live (BoxesScreen.kt) and the moves (BoxSwap.kt), which wait for a frame the game's code
  * can be called in - the 3DS host's ui.boxes / boxAsk / pd_items. */
 static struct pd_boxes boxes;
@@ -1567,7 +1602,7 @@ static bool boxesOk, boxMovesOk;
 static struct pd_mission_log missionLog;
 static bool missionsOk;
 static int boxAsk;
-static enum { JOB_NONE, JOB_PC, JOB_REPEL, JOB_BIKE, JOB_BIKE_WAIT, JOB_BIKE_RESTORE } job;
+static enum { JOB_NONE, JOB_PC, JOB_HEAL, JOB_REPEL, JOB_BIKE, JOB_BIKE_WAIT, JOB_BIKE_RESTORE } job;
 static int jobItem, jobFrames, jobTries, repelSel, repelKinds[REPEL_KINDS], repelKindCount;
 static bool repelList, bikeWasRiding, bikeTook;
 static uint16_t bikeOld;
@@ -1752,6 +1787,8 @@ static void game_clock_apply(void) {
 #endif
 }
 static void undo_free(void); // UNDO TURN's ring (below, beside retro_unserialize)
+static void boss_free(void);  // BOSS RETRY's state (below)
+static void ball_setup(void); // LAST BALL (below)
 static void wild_pin_reset(void); // WILD PIN (below)
 static bool wild_pin_game(void);
 static void game_clock_setup(void) {
@@ -2957,6 +2994,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
     hmCount = pd_qol_no_hms_find(rom, len, hmWrites, PD_HM_WRITES_MAX);
     expShareOk = pd_qol_exp_find(rom, len, &expShare);
   }
+  levelCapNow = 0;
+  levelCapOk = expShareOk && pd_qol_level_cap_find(rom, len, expShare.getexp, &levelCapSites);
+  // LAST BALL: the throw's functions, and RemoveBagItem from the field items' table
+  ballOk = gba && game.cfg && game.cfg->fieldRemoveBag &&
+           pd_qol_ball_find(rom, len, game.cfg->completeWhenChoseItem, game.cfg->battlerControllerFuncs, &ballFns);
   rom_options_apply();
   flyCfg = game.cfg && gba && fly_supported(game.cfg, rom, len) ? game.cfg : NULL;
   flashCfg = game.cfg && gba && flash_supported(game.cfg, rom, len) ? game.cfg : NULL;
@@ -2981,6 +3023,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   areaToldAt = -100000;
   itemsOk = game.cfg && gba && field_items_supported(game.cfg, rom, len);
   pcOk = itemsOk && pc_supported(game.cfg, rom, len);
+  healOk = pcOk && heal_supported(game.cfg, rom, len); // HEAL THE PARTY
   bikeOk = itemsOk && bike_supported(game.cfg);
   // BOXES: the storage the reader knows, and WITHDRAW / DEPOSIT / SWAP where the PC's own functions are the game's.
   // pd_items_setup learns the party functions those moves use (the 3DS host's pd_items_setup + pd_box_moves_ok).
@@ -3034,6 +3077,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.frontendOwnsPlayback = true;
   host.noHmsSupported = hmCount > 0;
   host.expShareSupported = expShareOk;
+  { // LEVEL CAP: getexp's checks found, and a NEXT BOSS list for the cap to follow (the app's LevelCap.hasBosses)
+    const struct pd_guide *gd = PD_BE_IS_GBA() && levelCapOk ? pd_guide_for(&game) : NULL;
+    host.levelCapSupported = gd && gd->bossCount > 0;
+    host.levelCapLevel = 0;
+  }
   host.turboASupported = host.turboBSupported = true;
   // The Game Boy games get the HUD where the field scene is known (English Yellow, Crystal: pk_wide_gb), as in the app.
   host.hasHud = PD_BE_IS_GBA() || wideSupported;
@@ -3045,6 +3093,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.hasFontType = true; // FONT TYPE, by DARK MODE
   // The new GAMEPLAY rows and SHINY ALERT's count load after the memset above (anything set before it would be wiped).
   host.repelRefillSupported = itemsOk;
+  ballOk = ballOk && itemsOk && battleInputOn; // RemoveBagItem checked by the field items, BAG picked by the battle input
+  host.lastBallSupported = ballOk;
+  host.healPartySupported = healOk; // HEAL THE PARTY: the quick menu's HEAL tile
   host.lowHpBeepSupported = beepCount > 0;
   host.fieldPoisonSupported = poisonCount > 0;
   host.shinyAlertSupported = PD_BE_IS_GBA() && pd_shiny_supported(&game);
@@ -3054,10 +3105,13 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   shiny_hunt_setup();
   game_clock_setup();
   spoil_setup();
+  ball_setup();
   hunt_setup();
   // UNDO TURN: a GBA game's battles (the app's GameRuntime.battleUndoSupported).
   undo_free();
+  boss_free();
   host.undoTurnSupported = PD_BE_IS_GBA();
+  host.bossRetrySupported = PD_BE_IS_GBA() && game.cfg; // the snapshot tells a trainer's battle from a wild one
   // WILD PIN: HERE's PINs where the app has them.
   wild_pin_reset();
   host.wildPinSupported = wild_pin_game();
@@ -3387,6 +3441,191 @@ static bool undo_turn(void) {
   return ok;
 }
 
+/* ---- LAST BALL (the app's GameLastBall / BattleInputController.throwBall): the BATTLE page's ball button throws the
+ * ball thrown last (else the bag's first) without the bag. BAG is picked as a tap on it would; then, each frame, the
+ * player's controller is caught at OpenBagAndChooseItem before the bag opens: the ball out of the bag (RemoveBagItem, as
+ * the bag's own throw does), into gSpecialVar_ItemId, the controller on CompleteWhenChoseItem and the fade turned round
+ * (BeginNormalPaletteFade(all, 0, 0, 0)). The game throws it. Whatever can't be done, the bag just opens, as BAG would.
+ * The last ball is kept per game (lastball-<sha1>), learned from a ball count dropping in a battle. GBA games, agbcc's
+ * shape (pd_qol_ball_find): FireRed / LeafGreen / Emerald / Ruby / Sapphire and the hacks on their code. */
+static int ballLast, ballThrowItem, ballThrowFrames = -1;
+static struct pd_item ballPrev[PD_POCKET_SLOTS];
+static int ballPrevCount = -1;
+static int ballBoxRoom = -1; // a full party's battle: whether a box has a free slot (-1 not read yet this battle)
+static char ballPath[1100];
+static void ball_setup(void) {
+  ballLast = 0;
+  ballThrowFrames = -1;
+  ballPrevCount = -1;
+  ballPath[0] = 0;
+  if (!ballOk || !*pdDir || !game.sha1[0]) return;
+  snprintf(ballPath, sizeof ballPath, "%s/lastball-%s", pdDir, game.sha1);
+  FILE *f = fopen(ballPath, "r");
+  if (f) {
+    if (fscanf(f, "%d", &ballLast) != 1) ballLast = 0;
+    fclose(f);
+  }
+}
+/* The ball the button throws now (0 = no button): a wild battle with one foe and room in the party, a ball in the bag. */
+static int ball_pick(int *count) {
+  *count = 0;
+  if (!ballOk || !settings.lastBall || !snap.valid || !snap.inBattle || snap.isTrainer || snap.isDouble ||
+      !snap.bagOk)
+    return 0;
+  if (snap.partyCount >= PD_PARTY_SIZE) { // the catch goes to the PC: only with a box that has room (the app's canThrow)
+    if (ballBoxRoom < 0) {
+      static struct pd_boxes pc;
+      ballBoxRoom = 0;
+      if (boxesOk) {
+        pd_boxes_read(&pc, &game, pd_lr_read_memory, core, 0);
+        for (int b = 0; pc.ok && b < pc.boxCount && !ballBoxRoom; b++)
+          if (pc.count[b] < PD_BOX_SLOTS) ballBoxRoom = 1;
+      }
+    }
+    if (!ballBoxRoom) return 0;
+  }
+  const struct pd_pocket_items *balls = &snap.bag[PD_POCKET_BALLS];
+  int first = -1;
+  for (int i = 0; i < balls->count && i < PD_POCKET_SLOTS; i++) {
+    if (!balls->items[i].quantity) continue;
+    if (first < 0) first = i;
+    if (balls->items[i].id == ballLast) {
+      *count = balls->items[i].quantity;
+      return ballLast;
+    }
+  }
+  if (first < 0) return 0;
+  *count = balls->items[first].quantity;
+  return balls->items[first].id;
+}
+/* Each frame: the button's ball for the BATTLE page, the last ball learned, and a throw on its way. */
+static void ball_tick(void) {
+  if (!snap.valid || !snap.inBattle) ballBoxRoom = -1; // read again in the next battle
+  ui.lastBallItem = ball_pick(&ui.lastBallCount);
+  if (ballOk && snap.valid && snap.bagOk) {
+    const struct pd_pocket_items *balls = &snap.bag[PD_POCKET_BALLS];
+    if (snap.inBattle && ballPrevCount >= 0) { // a ball whose count dropped since the last read was thrown
+      for (int i = 0; i < ballPrevCount; i++) {
+        int now = 0;
+        for (int j = 0; j < balls->count && j < PD_POCKET_SLOTS; j++)
+          if (balls->items[j].id == ballPrev[i].id) now = balls->items[j].quantity;
+        if (now < ballPrev[i].quantity && ballPrev[i].id != ballLast) {
+          ballLast = ballPrev[i].id;
+          FILE *f = ballPath[0] ? fopen(ballPath, "w") : NULL;
+          if (f) {
+            fprintf(f, "%d\n", ballLast);
+            fclose(f);
+          }
+          break;
+        }
+      }
+    }
+    ballPrevCount = balls->count < PD_POCKET_SLOTS ? balls->count : PD_POCKET_SLOTS;
+    memcpy(ballPrev, balls->items, sizeof ballPrev[0] * (size_t)ballPrevCount);
+  }
+  if (ballThrowFrames < 0) return;
+  if (++ballThrowFrames > 180) { // the app's THROW_TIMEOUT_FRAMES: the bag opens, as BAG would
+    ballThrowFrames = -1;
+    return;
+  }
+  uint8_t raw[16];
+  if (!pd_lr_read_memory(core, ballFns.controllerFuncs, raw, sizeof raw)) return;
+  int battler = -1;
+  for (int i = 0; i < 4 && battler < 0; i++) {
+    uint32_t w = (uint32_t)raw[4 * i] | raw[4 * i + 1] << 8 | raw[4 * i + 2] << 16 | (uint32_t)raw[4 * i + 3] << 24;
+    if (w == (ballFns.openBag | 1u)) battler = i;
+  }
+  if (battler < 0 || !pk_call_safe(core)) return; // not there yet, or mid-interrupt: the next frame
+  ballThrowFrames = -1;
+  bool ok = true;
+  if (game_call(game.cfg->fieldRemoveBag, (uint32_t)ballThrowItem, 1, 0, 0, &ok) != 1 || !ok)
+    return; // RemoveBagItem said no: the bag opens
+  uint8_t fade = 0;
+  pd_lr_read_memory(core, ballFns.paletteFade + (uint32_t)ballFns.paletteActiveOff, &fade, 1);
+  const uint8_t id[2] = {(uint8_t)ballThrowItem, (uint8_t)(ballThrowItem >> 8)};
+  const uint32_t cwci = ballFns.completeWhenChose | 1u;
+  const uint8_t fn[4] = {(uint8_t)cwci, (uint8_t)(cwci >> 8), (uint8_t)(cwci >> 16), (uint8_t)(cwci >> 24)};
+  const uint8_t still = fade & 0x7F;
+  if (pd_lr_write_memory(core, ballFns.itemIdVar, id, 2) &&
+      pd_lr_write_memory(core, ballFns.controllerFuncs + 4u * (uint32_t)battler, fn, 4) &&
+      pd_lr_write_memory(core, ballFns.paletteFade + (uint32_t)ballFns.paletteActiveOff, &still, 1))
+    // A fade from 0 to 0: the palettes as they were before BAG's fade began.
+    game_call(ballFns.beginNormalPaletteFade, 0xFFFFFFFFu, 0, 0, 0, &ok);
+}
+/* The button pressed: BAG picked, the throw watched for from the next frame. */
+static void ball_throw(void) {
+  int count;
+  const int item = ball_pick(&count);
+  if (!item || !battleInputOn || pd_binput_busy(&gameInput)) return;
+  pd_binput_action(&gameInput, PD_ACT_BAG);
+  ballThrowItem = item;
+  ballThrowFrames = 0;
+}
+
+/* ---- BOSS RETRY (the app's GameBattleRetry): a trainer battle's start kept as a state in memory; a battle that ends with
+ * every Pokémon of the party fainted opens the companion on TRY THAT BATTLE AGAIN?, and RETRY loads that start back (a
+ * load like any other: UNDO LOAD takes it back). Any other load (a slot, a rewind step) drops the battle's start; UNDO
+ * TURN's own keeps it, since that load stays inside the battle. GBA games only, as in the app. */
+static void *bossState;
+static size_t bossStateSize;
+static bool bossTried, bossArmed, bossLost, bossAsking, bossOwnLoad;
+static void boss_clear(void) { bossTried = bossArmed = bossLost = false; }
+static void boss_free(void) {
+  free(bossState);
+  bossState = NULL;
+  bossStateSize = 0;
+  boss_clear();
+  bossAsking = false;
+}
+/* Each frame, after the snapshot (refreshed every half second with the companion closed: the party stays fainted long
+ * after the battle, so a loss is never missed). */
+static void boss_tick(void) {
+  if (!settings.bossRetry || !host.bossRetrySupported) {
+    boss_clear();
+    bossAsking = false;
+    return;
+  }
+  if (!snap.valid) return;
+  if (!snap.inBattle) {
+    if (bossArmed && bossLost) { // the battle lost: ask, over the game (paused while the companion is up)
+      bossAsking = true;
+      companion = true;
+      quickOpen = false;
+      ui.overlay = PD_OVERLAY_CONFIRM_RETRY;
+    }
+    boss_clear();
+    return;
+  }
+  if (snap.partyCount > 0) {
+    bool down = true;
+    for (int i = 0; i < snap.partyCount; i++)
+      if (!snap.party[i].egg && snap.party[i].hp > 0) down = false;
+    if (down) bossLost = true;
+  }
+  if (bossTried || !snap.isTrainer) return;
+  bossTried = true;
+  const size_t n = retro_serialize_size();
+  if (!n) return;
+  if (n != bossStateSize) {
+    free(bossState);
+    bossState = malloc(n);
+    bossStateSize = bossState ? n : 0;
+  }
+  bossAsking = false; // a new battle's start replaces the one asked about
+  bossArmed = bossState && retro_serialize(bossState, n);
+}
+static bool boss_retry(void) {
+  if (!bossAsking || !bossState || !bossStateSize) return false;
+  bossAsking = false;
+  char undo[2220];
+  if (state_undo_path("undoload", undo, sizeof undo) && state_save_path(undo))
+    stateUndoLoad = true;
+  bossOwnLoad = true;
+  const bool ok = retro_unserialize(bossState, bossStateSize);
+  bossOwnLoad = false;
+  return ok;
+}
+
 RETRO_API bool retro_unserialize(const void *d, size_t n) {
   // SHINY HUNT: a shiny on screen holds LOAD STATE a moment (its battle, a few seconds after it showed); not a rewind step
   // or UNDO TURN's own load.
@@ -3418,6 +3657,10 @@ RETRO_API bool retro_unserialize(const void *d, size_t n) {
     layer_jump();
   if (r && !undoOwnLoad) // UNDO TURN: any other load leaves the ring's turns in a timeline that's gone
     undo_clear();
+  if (r && !undoOwnLoad) { // BOSS RETRY: its own load comes back to the battle's start, which it captures again
+    boss_clear();
+    if (!bossOwnLoad) bossAsking = false;
+  }
   if (r && !undoOwnLoad && !rewinding) // SHINY HUNT: another moment, a RESETS hunt's next try
     pd_hunt_state_loaded();
   return r;
@@ -3506,6 +3749,14 @@ RETRO_API void retro_unload_game(void) {
   host.quickHatchSupported = false;
   host.undoTurnSupported = false;
   undo_free();
+  host.bossRetrySupported = false;
+  boss_free();
+  host.levelCapSupported = false;
+  host.levelCapLevel = levelCapNow = 0;
+  levelCapOk = false;
+  host.lastBallSupported = ballOk = false;
+  ui.lastBallItem = 0;
+  ballThrowFrames = -1;
   wild_pin_reset();
   host.wildPinSupported = false;
   spoil_save();
@@ -4001,6 +4252,8 @@ RETRO_API void retro_run(void) {
   if (pcOk || gbf || polishedActions)
     quick[quickN++] = (struct quick_item){QUICK_PC, false, false,
         pcMenu ? polished_pc_reason(game.sha1, pd_lr_read_memory, core) : NULL, 0, 0, NULL};
+  if (healOk && settings.healParty) // HEAL THE PARTY: the app's HEAL tile, after PC
+    quick[quickN++] = (struct quick_item){QUICK_HEAL, false, false, NULL, 0, 0, NULL};
   if (flyCfg || gbf || polishedActions) {
     int flyer = pcMenu ? pd_field_input_flyer(game.sha1, pd_lr_read_memory, core) : fly_flyer(&snap);
     const char *why = flyer < 0 ? "No one in your party knows FLY" : NULL;
@@ -4170,6 +4423,10 @@ RETRO_API void retro_run(void) {
         break;
       case QUICK_FLASH:
         flashAsk = 1; // run below, between two frames
+        break;
+      case QUICK_HEAL:
+        job = JOB_HEAL; // the nurse's script, between two frames
+        jobFrames = 0;
         break;
       case QUICK_WILD:
         settings.wildOff = !settings.wildOff;
@@ -4420,6 +4677,13 @@ RETRO_API void retro_run(void) {
     case PD_ACTION_UNDO_LOAD:
       notice(state_undo_load() ? "Load undone" : "Nothing to undo");
       break;
+    case PD_ACTION_LAST_BALL:
+      ball_throw(); // the companion closes as the pick starts, as for BAG
+      break;
+    case PD_ACTION_BOSS_RETRY:
+      if (boss_retry()) companion = false;
+      else notice("State load failed");
+      break;
     case PD_ACTION_NUZLOCKE_TOGGLE:
       if (nuzSupported) {
         nuzOn = !nuzOn;
@@ -4601,6 +4865,10 @@ RETRO_API void retro_run(void) {
   shiny_hunt_tick();
   scene_speed_tick();
   undo_tick();
+  boss_tick();
+  ball_tick();
+  if (frames % 120 == 0) // LEVEL CAP: worked out every two seconds, as the app's level-cap thread does
+    level_cap_tick();
   wild_pin_tick();
   spoil_tick();
   hunt_tick();
@@ -4789,6 +5057,13 @@ RETRO_API void retro_run(void) {
       gbTake = GB_FIELD_TAKE_FRAMES;
     if (r != ITEM_USED)
       notice(item_reason(r));
+  } else if (job == JOB_HEAL && safe) {
+    job = JOB_NONE;
+    enum item_result r = heal_party(core, game.cfg, romData, romLen, flyBusy, flyBattle);
+    if (r == ITEM_USED)
+      snapshot(); // the party the HUD shows, back to full
+    else
+      notice(item_reason(r));
   } else if (job == JOB_REPEL && safe) {
     job = JOB_NONE;
     int steps = 0;
@@ -4829,7 +5104,7 @@ RETRO_API void retro_run(void) {
   } else if (job == JOB_BIKE_RESTORE && ++jobFrames >= 20) {
     job = JOB_NONE;
     bike_restore(core, game.cfg, jobItem, bikeOld);
-  } else if ((job == JOB_PC || job == JOB_REPEL || job == JOB_BIKE) && !companion && ++jobFrames > 120) {
+  } else if ((job == JOB_PC || job == JOB_HEAL || job == JOB_REPEL || job == JOB_BIKE) && !companion && ++jobFrames > 120) {
     job = JOB_NONE;
     notice(item_reason(ITEM_FAILED));
   }

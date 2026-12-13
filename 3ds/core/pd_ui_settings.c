@@ -645,7 +645,13 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 else muted_row(c, ix, &y, iw, "NO HMS NEEDED", "N/A");
                 if (host->expShareSupported) setting(ui, c, ix, &y, iw, SETTING_EXP_SHARE, "EXP SHARE", st->expShare ? "ON" : "OFF");
                 else muted_row(c, ix, &y, iw, "EXP SHARE", "N/A");
-                if (host->levelCapSupported) setting(ui, c, ix, &y, iw, SETTING_LEVEL_CAP, "LEVEL CAP", st->levelCap ? "ON" : "OFF");
+                if (host->levelCapSupported) {
+                    // The app's row: the cap in force once it's known (LV 36), else ON / OFF.
+                    char lv[24], n[8];
+                    snprintf(n, sizeof n, "%d", host->levelCapLevel);
+                    setting(ui, c, ix, &y, iw, SETTING_LEVEL_CAP, "LEVEL CAP",
+                            !st->levelCap ? "OFF" : host->levelCapLevel > 0 ? PD_TRF1(lv, "LV {0}", n) : "ON");
+                }
                 else muted_row(c, ix, &y, iw, "LEVEL CAP", "N/A");
                 if (host->shinyOddsSupported) setting(ui, c, ix, &y, iw, SETTING_SHINY_ODDS, "SHINY ODDS", st->shinyOdds ? "ON" : "OFF");
                 else muted_row(c, ix, &y, iw, "SHINY ODDS", "N/A");
@@ -1181,6 +1187,11 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
         break;
     case PD_OVERLAY_CONFIRM_RESTART:
         confirm(ui, c, "RESTART GAME", "Start the game again from its save? Anything since the last save is lost.", "RESTART");
+        break;
+    case PD_OVERLAY_CONFIRM_RETRY:
+        // BOSS RETRY: the app's card, as a question over the companion (the host opened it when the battle was lost).
+        confirm(ui, c, "TRY THAT BATTLE AGAIN?", "Go back to the start of the battle you lost, as if it never happened.",
+                "RETRY");
         break;
     default:
         break;

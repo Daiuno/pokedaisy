@@ -163,6 +163,14 @@ and your moves, in either `BATTLE STYLE`, and what you pick plays out in the gam
 moves, `BATTLE COACH` (in `SETTINGS`, on the `BATTLE` page) puts its advice, the foe's card and each move's result on
 them too: see [Battle coach](battle.md#battle-coach).
 
+In the Game Boy Advance games `QUALITY OF LIFE` also has [`BOSS RETRY`](controls.md#boss-retry),
+[`LEVEL CAP`](controls.md#level-cap) and `HEAL THE PARTY`, as in the app. After a trainer battle you lost, `BOSS RETRY`
+opens the companion on `TRY THAT BATTLE AGAIN?`, and `RETRY` puts you back at the battle's start. `LEVEL CAP` shows the
+cap in force on its row (`LV 42`) and works in the original games and the hacks built on their code. `HEAL THE PARTY` adds
+a `HEAL` tile to the quick menu, after `PC`: your whole party back to full health, PP and status included, with the
+nurse's jingle, wherever the quick menu's `PC` works. In a wild battle the `BATTLE` page has
+[`LAST BALL`](battle.md#last-ball)'s button too, as in the app: the ball you threw last, thrown in one tap without the bag.
+
 In the companion's BAG, Left moves to the pocket tabs (the one you're on is outlined, and with an item's description
 open the same press closes it first), Up and Down choose one and `A` opens it; Right or `B` goes back to the list.
 

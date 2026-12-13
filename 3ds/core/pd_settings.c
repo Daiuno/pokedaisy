@@ -57,7 +57,8 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->wildPin = true; // the app's WILD PIN: on
     s->autoRefill = s->shinyAlert = false;
     s->lowHpBeep = s->fieldPoison = true;
-    s->noHms = s->expShare = s->levelCap = s->shinyOdds = s->bossRetry = s->healParty = false;
+    s->noHms = s->expShare = s->levelCap = s->shinyOdds = s->bossRetry = false;
+    s->healParty = true; // HEAL THE PARTY: the quick menu's HEAL tile, there by default as in the app
     s->runningShoes = s->hideBattleMenu = s->turboA = s->turboB = false;
     s->lastBall = true; // LAST BALL on, as the app's default
     for (int i = 0; i < PD_SCENES; i++) s->sceneSpeed[i] = 0;

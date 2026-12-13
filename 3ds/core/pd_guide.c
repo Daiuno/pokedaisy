@@ -622,3 +622,50 @@ bool pd_area_here(const struct pd_game* g, const struct pd_snapshot* s, const st
     const char* here = pd_mapsec_name(g, s->mapsec);
     return *here && !strcmp(here, pd_mapsec_name(g, t->mapsec));
 }
+
+/* LEVEL CAP: the top of one boss's teams (every variant, or the trainer the save picks). */
+static int boss_top(const struct pd_game* g, const struct pd_guide* gd, const struct pd_boss* b, const struct pd_snapshot* s) {
+    const struct pd_variant* variants = pd_boss_variants(gd, b, s);
+    struct pd_team_mon team[PD_TEAM_MAX];
+    int top = 0;
+    if (variants) {
+        for (const struct pd_variant* v = variants; v->label; v++) {
+            int n = pd_trainer_team(g, (int) v->trainer, team);
+            for (int i = 0; i < n; i++) top = team[i].level > top ? team[i].level : top;
+        }
+        return top;
+    }
+    int n = pd_trainer_team(g, pd_boss_trainer(gd, b, s), team);
+    for (int i = 0; i < n; i++) top = team[i].level > top ? team[i].level : top;
+    return top;
+}
+
+static bool league(const char* where) {
+    return where && (!strcmp(where, "POKéMON LEAGUE") || !strcmp(where, "POKéMON LEAGUE REMATCH"));
+}
+
+int pd_level_cap(const struct pd_game* g, const struct pd_snapshot* s, const char** title) {
+    if (title) *title = NULL;
+    const struct pd_guide* gd = pd_guide_for(g);
+    // Only once the save is read (the app's snap.progress): on the title screen the flags are all clear.
+    if (!gd || !gd->bossCount || !s || !s->valid || !s->flagsOk || s->partyCount <= 0) return 0;
+    int order[256];
+    int count = pd_boss_order(gd, s, order, 256);
+    int oi = 0;
+    while (oi < count && pd_boss_done(&gd->bosses[order[oi]], s)) oi++; // the app's dropWhile: the ones already beaten
+    if (oi >= count) return 0;
+    const struct pd_boss* first = &gd->bosses[order[oi]];
+    // The League is one run (no way out between the Elite Four's rooms): its cap is the highest of what's still ahead
+    // there, the champion's in the end (a 1.7.0 report: FireRed's cap after the eighth badge was Lorelei's).
+    int top = 0;
+    for (; oi < count; oi++) {
+        const struct pd_boss* b = &gd->bosses[order[oi]];
+        if (b != first && (!league(first->where) || strcmp(b->where, first->where) || pd_boss_done(b, s))) break;
+        int t = boss_top(g, gd, b, s);
+        if (t > top) {
+            top = t;
+            if (title) *title = b->title;
+        }
+    }
+    return top >= 1 && top < 100 ? top : 0;
+}

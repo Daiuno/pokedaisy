@@ -19,6 +19,11 @@ static int npress;
  * at 0 and bank N's D000 at N * 0x1000), or read: -r FRAME:OFFSET:N prints N bytes. */
 static struct { int frame; long off; char *hex; int n; } pokes[64];
 static int npoke;
+/* -c FRAME:CODE - a cheat line handed to the core's retro_cheat_set after that frame ('+' for the space: a CodeBreaker
+ * "32022FEC+0008" writes a byte every frame, as the cheat device does; a GBA core gives no system RAM to poke), -C FRAME
+ * drops them all (retro_cheat_reset). */
+static struct { int frame; const char *code; } cheats[64];
+static int ncheat;
 static struct { int frame; const char *file; } dumps[64];
 static int ndump;
 static int lastW, lastH;
@@ -164,6 +169,12 @@ int main(int argc, char **argv) {
       if (sscanf(argv[i + 1], "%d:%lf:%lf:%d", &touches[ntouch].frame, &touches[ntouch].fx, &touches[ntouch].fy, &hold) < 3) return 2;
       touches[ntouch++].hold = hold;
     }
+    else if (!strcmp(argv[i], "-c") || !strcmp(argv[i], "-C")) {
+      char *c = strchr(argv[i + 1], ':');
+      if (c) *c = 0;
+      cheats[ncheat].frame = atoi(argv[i + 1]);
+      cheats[ncheat++].code = argv[i][1] == 'c' && c ? c + 1 : NULL;
+    }
     else if (!strcmp(argv[i], "-n")) frames = atoi(argv[i + 1]);
     else if (!strcmp(argv[i], "-R")) reload = atoi(argv[i + 1]);
     else if (!strcmp(argv[i], "-s")) savefile = argv[i + 1];
@@ -174,6 +185,7 @@ int main(int argc, char **argv) {
   SYM(retro_set_environment); SYM(retro_set_video_refresh); SYM(retro_set_audio_sample); SYM(retro_set_audio_sample_batch);
   SYM(retro_set_input_poll); SYM(retro_set_input_state); SYM(retro_init); SYM(retro_load_game); SYM(retro_run);
   SYM(retro_get_system_av_info); SYM(retro_get_memory_data); SYM(retro_get_memory_size); SYM(retro_unload_game); SYM(retro_deinit);
+  SYM(retro_cheat_set); SYM(retro_cheat_reset);
   retro_set_environment_(env); retro_init_();
   retro_set_video_refresh_(video); retro_set_audio_sample_(audio_one); retro_set_audio_sample_batch_(audio);
   retro_set_input_poll_(poll); retro_set_input_state_(input);
@@ -198,6 +210,11 @@ int main(int argc, char **argv) {
   for (frame = 0; frame < frames; frame++) {
     retro_run_();
     for (int i = 0; i < ndump; i++) if (dumps[i].frame == frame) write_ppm(dumps[i].file);
+    for (int i = 0; i < ncheat; i++) {
+      if (cheats[i].frame != frame) continue;
+      if (cheats[i].code && retro_cheat_set_) retro_cheat_set_(i, true, cheats[i].code);
+      else if (!cheats[i].code && retro_cheat_reset_) retro_cheat_reset_();
+    }
     for (int i = 0; i < npoke; i++) {
       if (pokes[i].frame != frame) continue;
       unsigned char *m = retro_get_memory_data_(RETRO_MEMORY_SYSTEM_RAM);
