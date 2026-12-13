@@ -1997,6 +1997,87 @@ static void gbFoeOut(const uint32_t* frame, uint32_t* out, struct PkWideView v, 
     }
 }
 
+/** The foe trainer coming back after a won trainer battle (Gen 2): the game places the picture a tile column further
+ * left each step from the screen's last column (only the columns already on the screen are in the BG map), so it came
+ * out of the frame's right edge in the middle of the view. The picture is the game's PlaceGraphic layout, its tiles
+ * numbered down each column then across (base + row + 7 * column): from the column on the screen the rest is known, and
+ * the whole picture is drawn from VRAM, coming from past the view's right side and arriving where and when the game's
+ * does. Told from your trainer's way out by its direction (the picture's first column moving left, or showing up in
+ * the last column). Only before the foe's HUD is up. */
+#define GB_IN_COL0 12             // the picture's place, tile columns 12-18
+static int gbFoeInPrev = -1;
+static bool gbFoeComing;
+
+static void gbFoeIn(uint32_t* out, struct PkWideView v, uint32_t alpha) {
+    if (gbHudFoe || !(gbLcdc & 0x80) || (!gbCgb && !(gbLcdc & 0x01))) {
+        gbFoeInPrev = -1;
+        gbFoeComing = false;
+        return;
+    }
+    for (int Y = 0; Y < 7 * GB_TILE; Y++)
+        if (gbLineScx[Y] || gbLineScy[Y]) {   // a scroll (the opening slide, a shake): not this
+            gbFoeInPrev = -1;
+            gbFoeComing = false;
+            return;
+        }
+    gbVram = gbB->video.vram;
+    int map = (gbLcdc & 0x08) ? 0x1C00 : 0x1800;
+    // Each tile row's first picture column: base + row there, base + row + 7 * k in the k columns after it.
+    int c0 = GBW / GB_TILE, rows = 0, base = -1;
+    for (int r = 0; r < 7; r++) {
+        for (int c = GB_IN_COL0; c < GBW / GB_TILE; c++) {
+            int id = gbVram[map + r * 32 + c];
+            int b = (id - r) & 0xFF;
+            if (base >= 0 && b != base) continue;
+            bool ok = true;
+            for (int k = 1; k < 7 && c + k < GBW / GB_TILE && ok; k++)
+                ok = gbVram[map + r * 32 + c + k] == ((b + r + 7 * k) & 0xFF);
+            if (!ok) continue;
+            // Column 0 of the picture: nothing of it before (the blank tile there).
+            if (c > GB_IN_COL0 && gbVram[map + r * 32 + c - 1] == ((b + r - 7) & 0xFF)) continue;
+            if (base < 0) base = b;
+            if (c < c0) c0 = c;
+            rows++;
+            break;
+        }
+    }
+    if (rows < 4) {
+        gbFoeInPrev = -1;
+        gbFoeComing = false;
+        return;
+    }
+    gbFoeComing = (gbFoeInPrev < 0 && c0 == GBW / GB_TILE - 1) || (gbFoeInPrev >= 0 && c0 < gbFoeInPrev) ||
+                  (gbFoeComing && c0 == gbFoeInPrev);
+    gbFoeInPrev = c0;
+    if (!gbFoeComing || c0 <= GB_IN_COL0) return;
+    int rest = GB_IN_COL0 * GB_TILE, len = GBW - rest, m = v.x + v.w - GBW > 0 ? v.x + v.w - GBW : 0;
+    int x0 = rest + (c0 * GB_TILE - rest) * (len + m) / len;
+    for (int Y = 0; Y < 7 * GB_TILE; Y++) {
+        int j = Y - v.y;
+        if (j < 0 || j >= v.h) continue;
+        uint32_t fill = gbFillRow[Y] | alpha;
+        for (int i = rest - v.x; i < v.w; i++)
+            if (i >= 0) out[j * v.w + i] = fill;
+        int r = Y / GB_TILE;
+        // The row's palette and bank from its first column on the screen (the rest aren't in the map yet).
+        int at = -1;
+        for (int c = GB_IN_COL0; c < GBW / GB_TILE && at < 0; c++)
+            if (gbVram[map + r * 32 + c] == ((base + r) & 0xFF)) at = map + r * 32 + c;
+        if (at < 0) continue;
+        uint8_t attr = gbCgb ? gbVram[0x2000 + at] : 0;
+        for (int k = 0; k < 7; k++) {
+            int id = (base + r + 7 * k) & 0xFF;
+            for (int px = 0; px < GB_TILE; px++) {
+                int i = x0 + k * GB_TILE + px - v.x;
+                if (i < 0 || i >= v.w) continue;
+                int tx = (attr & 0x20) ? 7 - px : px, ty = (attr & 0x40) ? 7 - (Y & 7) : (Y & 7);
+                int idx = gbTilePixel(gbBgTileBase(id, attr), tx, ty);
+                out[j * v.w + i] = gbOpaque(gbLiveRaw(gbCgb ? (attr & 7) * 4 + idx : idx), alpha);
+            }
+        }
+    }
+}
+
 /** Moves a piece of the frame's row (columns [a, b)) by dx in the view's row, the bars' colour where it was. */
 static void gbShiftRun(const uint32_t* f, uint32_t* row, struct PkWideView v, int a, int b, int dx, uint32_t fill) {
     for (int X = a; X < b; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = fill;
@@ -3352,10 +3433,13 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
             gbBattleSlide(frame, out, v, frame[0] & 0xFF000000u);
             gbPicOut(frame, out, v, frame[0] & 0xFF000000u);
             gbFoeOut(frame, out, v, frame[0] & 0xFF000000u);
+            gbFoeIn(out, v, frame[0] & 0xFF000000u);
         } else {
             gbSlideFrom[0] = gbSlideFrom[1] = 0;
             gbOutHave = gbOutGoing = false;
             gbFoeHave = gbFoeGoing = false;
+            gbFoeInPrev = -1;
+            gbFoeComing = false;
         }
     }
     if (valid && gbTrOutro()) gbTransitionOverlay(frame, out, v);

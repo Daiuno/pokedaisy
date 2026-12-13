@@ -3193,6 +3193,14 @@ Gen II Graphics patches on Red's / Yellow's.
   / ID poked before walking into the grass; Crystal: a `loadtrainer` / `startbattle` script run by wMapReentryScript):
   Gold, Crystal, Yellow and the German Red change only the leaving frames (11-13), and every wild battle came out byte for
   byte the same.
+  The foe trainer coming back after a win (`gbFoeIn`, Gen 2; Gen 1 puts the picture down at once): the game places it
+  a tile column further left each step from the screen's last column, and only the columns on the screen are in the BG
+  map. The picture is PlaceGraphic's layout, tiles numbered down each column then across (base + row + 7 * column), so
+  from its first column on the screen the rest is known and the whole picture is drawn from VRAM, scaled to come in
+  from the view's right side and arrive with the game's. Told from the way out by direction (its first column moving
+  left, or showing up in column 19); not while a line is scrolled. Checked headless on Crystal (FALKNER, won with his
+  Pokémon's HP poked to 1 each turn): the picture comes in from the view's edge in 14 px steps; Yellow's win, every
+  trainer battle's start and the wild battles came out byte for byte the same. Gold / Silver not tried (no HP address).
   Neither runs while the way into the battle does (`gbTrKind` not NONE): the forest's / cave's wave moves its lines by
   the scroll too, and the slide took it for its own, painting the screen's lines in the bars' white (checked headless on
   the German cart's forest at night, the user's own state: the wave's frames equal the build before the slide again).
