@@ -802,15 +802,44 @@ module PokeDaisyCompanion
     nil
   end
 
+  # How this game saves: :game for Essentials v20 and up's Game.save, :pb for older engines' pbSave, nil when it has
+  # neither. One place for the routine, so SAVE NOW, the automatic save and the snapshot's save block agree.
+  def self.save_how
+    if defined?(::Game) && ::Game.respond_to?(:save)
+      :game
+    elsif respond_to?(:pbSave, true)
+      :pb
+    end
+  end
+
+  # The file the game saves to, by the name its engine publishes (SaveData::FILE_PATH's base name): a hint for the host's
+  # SAVES tab, never a promise - a plugin with slots may write others. No I/O: a constant and a string split.
+  def self.save_file_name
+    return nil unless defined?(::SaveData) && ::SaveData.const_defined?(:FILE_PATH)
+    path = ::SaveData::FILE_PATH
+    path.is_a?(String) ? File.basename(path) : nil
+  rescue Exception
+    nil
+  end
+
   # The game's own save: Essentials v20 and up's Game.save, older engines' pbSave. ANSWER_UNSUPPORTED when neither is there.
   def self.save_now_code
-    if defined?(::Game) && ::Game.respond_to?(:save)
-      ::Game.save == true ? ANSWER_OK : ANSWER_FAILED
-    elsif respond_to?(:pbSave, true)
-      pbSave == true ? ANSWER_OK : ANSWER_FAILED
-    else
-      ANSWER_UNSUPPORTED
+    case save_how
+    when :game then ::Game.save == true ? ANSWER_OK : ANSWER_FAILED
+    when :pb then pbSave == true ? ANSWER_OK : ANSWER_FAILED
+    else ANSWER_UNSUPPORTED
     end
+  end
+
+  # What the host's SAVES tab needs about saving, in the channel's snapshot: why saving isn't possible now (one of the
+  # words [field_block] gives, or "routine" when this game has no save of its own), how it saves, and the file it names.
+  # Allocation-light and I/O-free: it is published with every snapshot.
+  def self.save_block
+    how = save_how
+    blocked = how ? field_block : "routine"
+    { "blocked" => blocked, "how" => how, "file" => save_file_name }
+  rescue Exception
+    { "blocked" => nil }
   end
 
   def self.publish(data)
@@ -1169,26 +1198,36 @@ module PokeDaisyCompanion
       out["bike"] = try { $PokemonGlobal.bicycle } ? true : false
       dark = dark_map?
       out["dark"] = dark unless dark.nil?
+      # The SAVES tab's line and its SAVE button: why not, how, and the file the game names (see save_block).
+      out["save"] = try { save_block }
     end
     out
   end
 
-  # The player walks the map with nothing in the way: the map's scene up, no battle, no pause menu, no message and no
-  # event running (an event's text, a cut scene, a warp). The HUD shows only then, as over the GBA games' field. Every
-  # engine names these the RPG Maker way; a name a game lacks just doesn't count against it.
-  def self.field_free?
-    return false unless defined?(Scene_Map) && $scene.is_a?(Scene_Map)
+  # Why the field isn't free: nil when the player walks the map with nothing in the way, else the one word the host's
+  # SAVES tab says its refusal with - "battle", "menu", "message", "busy" or "scene". [field_free?] is exactly "there is
+  # no reason", so the disabled line the player reads and the answer the game's own save gives can't disagree.
+  # The conditions: the map's scene up, no battle, no pause menu, no message and no event running (an event's text, a cut
+  # scene, a warp). The HUD shows only then, as over the GBA games' field. Every engine names these the RPG Maker way; a
+  # name a game lacks just doesn't count against it.
+  def self.field_block
+    return "scene" unless defined?(Scene_Map) && $scene.is_a?(Scene_Map)
     gt = defined?($game_temp) && $game_temp
-    return false unless gt
-    return false if try { gt.in_battle } || @battle
-    return false if @map_menu || try { gt.menu_calling } || try { gt.in_menu } || try { gt.message_window_showing }
+    return "scene" unless gt
+    return "battle" if @battle || try { gt.in_battle }
+    return "menu" if @map_menu || try { gt.menu_calling } || try { gt.in_menu } || try { gt.message_window_showing }
     # A message the game shows (Essentials' own message windows don't set message_window_showing: the counter counts them) and
     # the interpreter's own message text: the field HUD stays away while text is up, as over the GBA games.
-    return false if message_depth > 0 || try { gt.message_text }
-    return false if try { gt.transition_processing } || try { gt.player_transferring }
-    return false if try { pbMapInterpreterRunning? } || try { $game_system.map_interpreter.running? }
-    return false if try { $game_player.move_route_forcing }
-    true
+    return "message" if message_depth > 0 || try { gt.message_text }
+    return "busy" if try { gt.transition_processing } || try { gt.player_transferring }
+    return "busy" if try { pbMapInterpreterRunning? } || try { $game_system.map_interpreter.running? }
+    return "busy" if try { $game_player.move_route_forcing }
+    nil
+  end
+
+  # The player walks the map with nothing in the way ([field_block]'s nil): the HUD's, the requests' and the SAVES tab's gate.
+  def self.field_free?
+    field_block.nil?
   end
 
   # One tick per frame. A blocking scene opened from a tick (PC) runs the game's own updates, which come back here: those
@@ -1302,10 +1341,11 @@ module PokeDaisyCompanion
 
   def self.auto_save
     return unless (@frame - (@auto_saved_at || 0)) >= AUTO_SAVE_EVERY
-    return unless Object.private_method_defined?(:pbSave) || Object.method_defined?(:pbSave)
+    how = save_how
+    return unless how
     return if battle_running?
     return unless defined?($scene) && $scene.is_a?(Scene_Map)
-    pbSave
+    how == :game ? ::Game.save : pbSave
     @auto_saved_at = @frame
     System.puts "companion: autosave at #{@frame}"
   rescue Exception
