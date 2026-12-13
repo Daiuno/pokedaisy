@@ -69,9 +69,11 @@ val GameKind?.isPcGame: Boolean get() = this == GameKind.ESSENTIALS
 
 /**
  * Games with an auto-run of their own, on by default: holding B walks there, so AUTO-RUN's flip of B walked and B ran
- * (SoulGold's "Autorun" option, Odyssey's L: a player's report, 2026-11-04). Their own switch is the way to change it.
+ * (SoulGold's "Autorun" option, Odyssey's L: a player's report, 2026-11-04; Heart and Soul's and Heart and Soul Legends'
+ * AUTORUN option, beside UNIT SYSTEM: Discord, 1.7.1-beta.4, AUTO-RUN OFF ran and ON walked). Their own switch is the way
+ * to change it.
  */
-val GAMES_WITH_OWN_AUTO_RUN = setOf(GameKind.SOULGOLD, GameKind.ODYSSEY)
+val GAMES_WITH_OWN_AUTO_RUN = setOf(GameKind.SOULGOLD, GameKind.ODYSSEY, GameKind.HEART_AND_SOUL, GameKind.HNS_LEGENDS)
 
 @Volatile
 var activeGame: GameKind = GameKind.FIRERED

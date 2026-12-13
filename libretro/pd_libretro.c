@@ -3808,10 +3808,12 @@ RETRO_API void retro_run(void) {
       if (shortcutExclusive)
         shortcutBlocked |= held;
     }
-    // AUTO-RUN: never in a script, a battle, a menu, on a bike (the Acro Bike's wheelie is B) or with A held.
+    // AUTO-RUN: never in a script, a battle, a menu, on a bike (the Acro Bike's wheelie is B), on the water or under it
+    // (B under the sea asks to surface: Emerald's Dive asked at every step), or with A held. Android's AutoRunPolicy.
     const unsigned dirs = 1u << UP | 1u << DOWN | 1u << LEFT | 1u << RIGHT;
     autoRunFlip = settings.autoRun && fieldKnown && !maskGame && !shortcutExclusive && (held & dirs) && !(held & 1u << A) &&
-                  (fieldFlags & PK_FIELD_KNOWN) && !(fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_BATTLE | PK_FIELD_BIKE)) &&
+                  (fieldFlags & PK_FIELD_KNOWN) &&
+                  !(fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_BATTLE | PK_FIELD_BIKE | PK_FIELD_SURF | PK_FIELD_WINDOW)) &&
                   (!wideSupported || pk_wide_scene() == PK_WIDE_SCENE_FIELD)
                       ? 1u << B : 0;
     PF_T(pa);
