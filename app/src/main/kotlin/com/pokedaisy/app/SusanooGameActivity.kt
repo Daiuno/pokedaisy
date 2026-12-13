@@ -38,6 +38,7 @@ import com.pokedaisy.app.companion.SharedSetting
 import com.pokedaisy.app.companion.StoredCompanionSettings
 import com.pokedaisy.app.companion.FieldHudStyle
 import com.pokedaisy.app.companion.QuickAction
+import com.pokedaisy.app.companion.SaveFiles
 import com.pokedaisy.app.companion.TouchButton
 import com.pokedaisy.app.companion.data.CoreKey
 import com.pokedaisy.app.companion.data.GameKind
@@ -160,41 +161,52 @@ class SusanooGameActivity : ComponentActivity() {
     private var restoreFrom: File? = null
     /** The core's game requests exist (SAVE NOW), read once the game is open. */
     @Volatile private var requestsAvailable = false
-    /**
-     * A save state asked for on the UI thread and taken on the GL thread: the core's serializer may only run between frames,
-     * on the thread that runs them. [savesNow] is the game's saves fingerprint read when the player asked, so a state and the
-     * saves it belongs to are one decision.
-     */
-    private enum class StateAction { SAVE, LOAD, DELETE }
-    private class StateRequest(val action: StateAction, val slot: Int, val saves: File, val statesDir: File)
-    private val stateRequest = java.util.concurrent.atomic.AtomicReference<StateRequest?>(null)
-    private var stateRevision by mutableStateOf(0L)
+    /** SAVES: what the tab shows changed (a save written, a restore started): Compose state, so the tab follows it. */
+    private var saveRevision by mutableStateOf(0L)
+    /** SAVES: a save is being written now. */
+    private var saveInProgress by mutableStateOf(false)
+    /** SAVES: the last save's verdict, null before the first. */
+    private var lastSave by mutableStateOf<SaveFiles.Result?>(null)
+    /** The save file this session's own save wrote, for the list's CURRENT tag. */
+    @Volatile private var sessionSaveFile: String? = null
 
-    private val stateSlots = object : com.pokedaisy.app.companion.StateSlots {
-        override val currentIndex get() = SusanooStates.SLOTS.first // Quick Menu targets this slot.
-        override val supportsUndo get() = false
-        override val revision get() = stateRevision
-        override fun list(): List<com.pokedaisy.app.companion.StateSlots.Slot> {
-            val dir = ini?.let { SusanooStates.dirFor(this@SusanooGameActivity, it) }
-            return SusanooStates.SLOTS.map { index ->
-                val state = dir?.let { SusanooStates.current(it, index)?.state }
-                val thumb = dir?.let { SusanooStates.thumbFor(it, index) }?.takeIf { it.isFile }
-                com.pokedaisy.app.companion.StateSlots.Slot(
-                    index, state != null, state?.lastModified() ?: 0L, thumb?.absolutePath,
-                    // The thumbnail lands just after the state: the card keys on both, so a re-save redraws it.
-                    thumbModifiedMillis = thumb?.lastModified() ?: 0L,
-                )
+    /**
+     * SAVES (the STATES tab of a PC game): the game's own save files and the host's backups, the game's own save routine
+     * and a restore-then-restart for LOAD. Every file read happens on the IO thread ([SaveFiles.list]); the game's gate
+     * comes from the channel's snapshot ([PcCompanion.saveNow]), so the disabled line and the game's own answer agree.
+     */
+    private val saveFiles = object : SaveFiles {
+        override fun list(): List<SaveFiles.Row> {
+            val game = ini ?: return emptyList()
+            val (saves, backups) = SusanooSavesHost.dirs(this@SusanooGameActivity, game)
+            return SusanooSaveList.rows(saves, backups, companion?.saveNow?.file, sessionSaveFile)
+        }
+
+        override val revision get() = saveRevision
+        override val blocked get() = companion?.saveNow?.blocked
+        override val savingTo get() = companion?.saveNow?.file
+        override val saving get() = saveInProgress
+        override val last get() = lastSave
+
+        override fun requestSave() = runOnUiThread { saveGame(notify = false) }
+
+        override fun requestLoad(id: String) {
+            val game = ini ?: return
+            // The row's file is looked up off the UI thread too (it stats the folders), and only then does the game close.
+            thread(name = "susanoo-save-load") {
+                val (saves, backups) = SusanooSavesHost.dirs(this@SusanooGameActivity, game)
+                val source = SusanooSaveList.source(saves, backups, id)
+                runOnUiThread {
+                    when {
+                        source == null -> say(tr("THE SAVE COULDN'T BE RESTORED: the game stays closed"))
+                        saveInProgress -> say(tr("SAVING…"))
+                        else -> restoreAndRestart(source)
+                    }
+                }
             }
         }
-        override fun requestSave(index: Int) = requestState(StateAction.SAVE, index)
-        override fun requestLoad(index: Int) = requestState(StateAction.LOAD, index)
-        override fun requestDelete(index: Int) = requestState(StateAction.DELETE, index)
-        override fun requestUndoSave() = Unit
-        override fun requestUndoLoad() = Unit
     }
-    /** The game's save folder and its states, for the QUICK MENU's SAVE STATE / LOAD STATE. */
-    private var savesDir: File? = null
-    /** SAVES' list while it's open: the choices, and the one the player picked (its LOAD confirmation). */
+    /** SAVES' list while it's open in SETTINGS: the choices, and the one the player picked (its LOAD confirmation). */
     private var savesChoices by mutableStateOf<List<SusanooSavesHost.Choice>?>(null)
     private var savesConfirm by mutableStateOf<SusanooSavesHost.Choice?>(null)
     /** The on-screen controls' buttons (px): the HUD's corners move off them. */
@@ -323,7 +335,6 @@ class SusanooGameActivity : ComponentActivity() {
             SusanooPreload.writeWideAspect(filesDir, wideAspectOrNull())
             runOnUiThread {
                 preloadFile = preload
-                savesDir = saves
                 if (!backedUp) showNotice(tr("COULDN'T BACK UP THE SAVES: the game stays closed"))
                 else startGame(root, corePath, ini, system, saves)
             }
@@ -384,8 +395,6 @@ class SusanooGameActivity : ComponentActivity() {
 
             override fun onDrawFrame(unused: GL10?) {
                 if (!started || closing) return
-                // A state is taken or restored between frames, on this thread (the core's own rule).
-                stateRequest.getAndSet(null)?.let(::applyStateRequest)
                 if (SusanooCore.frame(w, h) < 0) {
                     closeGame()
                     return
@@ -529,8 +538,44 @@ class SusanooGameActivity : ComponentActivity() {
         finish()
     }
 
-    /** SAVE NOW: the game is asked to save through its own routine, and told the answer. */
-    private fun saveNow() = requestField(QuickAction.COMPANION, SusanooRequestCodes.SAVE)
+    /**
+     * SAVES' SAVE (and SETTINGS' SAVE NOW): the game saves through its own routine, on its own thread - the companion
+     * channel's request 1, which the preload runs inside a frame of the game's loop. The verdict is the save file's: only a
+     * file that really changed counts as saved (Essentials' Game.save can return something other than true while it saves,
+     * and a save can outlast the core's ten-second answer). The folder is read once before the request and once after it,
+     * both off the UI thread.
+     */
+    private fun saveGame(notify: Boolean) {
+        if (saveInProgress) return
+        val game = ini
+        if (!started || !requestsAvailable || game == null) {
+            lastSave = SaveFiles.Result.Unavailable
+            if (notify) say(tr("THIS GAME CAN'T SAVE FROM HERE"))
+            return
+        }
+        saveInProgress = true
+        lastSave = null
+        thread(name = "susanoo-save") {
+            val saves = SusanooSavesHost.dirs(this, game).first
+            val before = SusanooSaveList.snapshot(saves)
+            val outcome = runRequest(SusanooRequestCodes.SAVE)
+            val written = SusanooSaveList.written(saves, before)
+            Log.i(TAG, "save: ${SusanooSaveNow.label(outcome)} (raw $lastAnswerCode), written ${written ?: "no file"}")
+            runOnUiThread {
+                val result = when {
+                    written != null -> SaveFiles.Result.Saved(written)
+                    outcome == SusanooSaveNow.Outcome.UNSUPPORTED -> SaveFiles.Result.Unavailable
+                    outcome == SusanooSaveNow.Outcome.NOT_NOW -> SaveFiles.Result.Refused(saveFiles.blocked)
+                    else -> SaveFiles.Result.Failed
+                }
+                if (written != null) sessionSaveFile = written
+                lastSave = result
+                saveInProgress = false
+                saveRevision++
+                if (notify) say(saveNowText(result))
+            }
+        }
+    }
 
     /**
      * A game request (SAVE NOW, HEAL, PC): sent and polled off the UI thread, then the answer told. [action] names the tile for
@@ -552,8 +597,7 @@ class SusanooGameActivity : ComponentActivity() {
             }
             runOnUiThread {
                 done?.invoke(outcome == SusanooSaveNow.Outcome.OK)
-                if (code == SusanooRequestCodes.SAVE) say(saveNowText(outcome))
-                else SusanooFieldRequests.notice(action, outcome)?.let { say(fieldText(it)) }
+                SusanooFieldRequests.notice(action, outcome)?.let { say(fieldText(it)) }
             }
         }
     }
@@ -593,11 +637,12 @@ class SusanooGameActivity : ComponentActivity() {
         else -> tr("THE ACTION FAILED")
     }
 
-    private fun saveNowText(outcome: SusanooSaveNow.Outcome): String = when (outcome) {
-        SusanooSaveNow.Outcome.OK -> tr("SAVED")
-        SusanooSaveNow.Outcome.NOT_NOW -> tr("NOT NOW: GO TO THE MAP")
-        SusanooSaveNow.Outcome.UNSUPPORTED -> tr("THIS GAME CAN'T SAVE FROM HERE")
-        SusanooSaveNow.Outcome.FAILED -> tr("THE SAVE FAILED")
+    /** SAVE NOW's notice, worded by the verdict (the SAVES tab draws the same words on its own line). */
+    private fun saveNowText(result: SaveFiles.Result): String = when (result) {
+        is SaveFiles.Result.Saved -> tr("SAVED TO {0}", result.name)
+        is SaveFiles.Result.Refused -> result.why?.let { SaveFiles.blockedText(it) } ?: tr("NOT NOW: TRY AGAIN")
+        SaveFiles.Result.Failed -> tr("THE SAVE FAILED")
+        SaveFiles.Result.Unavailable -> tr("THIS GAME CAN'T SAVE FROM HERE")
     }
 
     /** The core's request call for a field action (SusanooFieldActions.ByRequests): the code is sent; the answer is polled by [requestField]. */
@@ -702,8 +747,6 @@ class SusanooGameActivity : ComponentActivity() {
                 setFastForward(!fastForwardOn)
                 say(if (fastForwardOn) tr("FAST FORWARD ON") else tr("FAST FORWARD OFF"))
             }
-            QuickAction.SAVE_STATE -> stateSlots.requestSave(stateSlots.currentIndex)
-            QuickAction.LOAD_STATE -> stateSlots.requestLoad(stateSlots.currentIndex)
             QuickAction.TURBO -> {
                 turboOn = !turboOn
                 sendInput() // A held from the next frame, as PokeDaisy's TURBO A latch
@@ -716,20 +759,6 @@ class SusanooGameActivity : ComponentActivity() {
             }
         }
     }
-
-    /**
-     * Queue a state operation from either Companion or Quick Menu. The GL thread runs it between frames,
-     * including the save-file fingerprint, so the game cannot write its saves during the check.
-     */
-    private fun requestState(action: StateAction, slot: Int) {
-        if (slot !in SusanooStates.SLOTS) return
-        val saves = savesDir?.takeIf { started } ?: return say(tr("THE GAME ISN'T READY YET"))
-        val ini = ini ?: return
-        stateRequest.compareAndSet(null, StateRequest(action, slot, saves, SusanooStates.dirFor(this, ini)))
-    }
-
-    /** A state thumbnail's width: the GBA states' cards are 240x160, and a PC game's 640x480 scales down to it. */
-    private val thumbWidth = 240
 
     /**
      * EXPAND's aspect: the game's screen (the display the picture is on, landscape) from 4:3 up to 21:9, or null when
@@ -778,72 +807,6 @@ class SusanooGameActivity : ComponentActivity() {
         }
     }
 
-    /** The core's picture as ARGB (width, height, pixels), or null: read on the GL thread, before the frame moves on. */
-    private fun capturePicture(): Triple<Int, Int, IntArray>? = runCatching {
-        val size = SusanooCore.pictureSize() ?: return null
-        val (w, h) = size[0] to size[1]
-        if (w <= 0 || h <= 0) return null
-        val pixels = IntArray(w * h)
-        val meta = SusanooCore.picturePixels(pixels) ?: return null
-        Triple(meta[0], meta[1], pixels)
-    }.getOrNull()
-
-    /**
-     * A slot's thumbnail, from the picture its save was taken with: the card the STATES screen draws. Scaled to
-     * [thumbWidth] (the GBA states' own 240x160 fits the same cards), written beside the state's generations.
-     */
-    private fun writeThumbnail(dir: File, slot: Int, shot: Triple<Int, Int, IntArray>?) {
-        val target = SusanooStates.thumbFor(dir, slot) ?: return
-        val (w, h, pixels) = shot ?: return
-        runCatching {
-            val full = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-            full.setPixels(pixels, 0, w, 0, 0, w, h)
-            val scaled = if (w > thumbWidth) {
-                val th = (h.toLong() * thumbWidth / w).toInt().coerceAtLeast(1)
-                android.graphics.Bitmap.createScaledBitmap(full, thumbWidth, th, true)
-            } else {
-                full
-            }
-            java.io.FileOutputStream(target).use { out ->
-                scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
-            }
-        }.onFailure { Log.w(TAG, "state thumbnail: ${it.message}") }
-    }
-
-    private fun applyStateRequest(request: StateRequest) {
-        val (dir, slot) = request.statesDir to request.slot
-        // The picture as it is before the state is taken: the slot's thumbnail (the core's own frame, not the view's).
-        val shot = if (request.action == StateAction.SAVE) capturePicture() else null
-        val ok = runCatching {
-            when (request.action) {
-                StateAction.SAVE -> SusanooStates.publish(
-                    dir, slot, SusanooStates.fingerprint(request.saves), SusanooStates.nextGeneration(dir),
-                ) { file -> SusanooCore.stateSave(file.absolutePath) }.also { ok -> if (ok) writeThumbnail(dir, slot, shot) }
-                StateAction.LOAD -> SusanooStates.mayLoad(dir, slot, SusanooStates.fingerprint(request.saves))
-                    ?.let { SusanooCore.stateLoad(it.absolutePath) } == true
-                StateAction.DELETE -> SusanooStates.delete(dir, slot)
-            }
-        }.getOrElse { error -> Log.w(TAG, "state operation failed", error); false }
-        Log.i(TAG, "state ${request.action.name.lowercase()} slot $slot: $ok")
-        runOnUiThread {
-            // A load starts a fresh guest: the game's own speed-up stage it was running is gone with the old one, so FF
-            // goes off rather than leaving the tile on while the world runs at 1x.
-            if (ok && request.action == StateAction.LOAD) {
-                fastForwardOn = false
-                applyFastForward()
-                // A load starts a fresh guest at the game's own size: EXPAND is asked for again.
-                expandWidth = -1
-                applyExpand()
-            }
-            if (ok && request.action != StateAction.LOAD) stateRevision++
-            when (request.action) {
-                StateAction.SAVE -> say(if (ok) tr("SAVED SLOT {0}", slot) else tr("SLOT {0}: SAVE FAILED", slot))
-                StateAction.LOAD -> say(if (ok) tr("LOADED SLOT {0}", slot) else tr("SLOT {0}: NO STATE THAT MATCHES THESE SAVES", slot))
-                StateAction.DELETE -> if (!ok) say(tr("DELETE FAILED"))
-            }
-        }
-    }
-
     /** The actions that open a screen of the game's own (the region map's fly, the PC, the fishing rod's scene). */
     private val SCREEN_ACTIONS = setOf(QuickAction.PC, QuickAction.FLY, QuickAction.ROD)
 
@@ -880,7 +843,7 @@ class SusanooGameActivity : ComponentActivity() {
         if (presentation != null) return
         val display = (if (Prefs(this).singleScreen) null else Screens.second(this)) ?: return
         presentation = DualScreenPresentation(this, display) { ctx: Context ->
-            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, slots = stateSlots, settings = companionSettings, back = companionBack, battleInput = battleInput) } } }
+            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, saves = saveFiles, settings = companionSettings, back = companionBack, battleInput = battleInput) } } }
         }.also { runCatching { it.show() } }
         secondScreen = true
         closeWindow()
@@ -1095,7 +1058,7 @@ class SusanooGameActivity : ComponentActivity() {
             override fun restartGame() = runOnUiThread { this@SusanooGameActivity.restartGame() }
             // SAVE NOW and SAVES: the game's own saves, when the core asks for them (the request symbols) and the game runs.
             override val canSaveNow get() = started && requestsAvailable
-            override fun saveNow() = runOnUiThread { this@SusanooGameActivity.saveNow() }
+            override fun saveNow() = runOnUiThread { this@SusanooGameActivity.saveGame(notify = true) }
             override val canOpenSaves get() = started
             override fun openSaves() = runOnUiThread { this@SusanooGameActivity.openSaves() }
             override fun closeGame() = runOnUiThread { this@SusanooGameActivity.closeGame() }
@@ -1194,7 +1157,7 @@ class SusanooGameActivity : ComponentActivity() {
         val dm = resources.displayMetrics
         PcCompanionWindow(
             settings = companionSettings,
-            slots = stateSlots,
+            saves = saveFiles,
             open = windowOpen, snapshot = snapshot, back = companionBack, keys = companionKeys, battleInput = battleInput,
             onOpen = ::openWindow, onClose = ::closeWindow, onCloseGame = { closeGame() },
             focusKeys = { key, repeat, start -> sendFocusKey(view, key, repeat, start) },
@@ -1267,10 +1230,12 @@ object SusanooCapabilities {
     )
 
     /**
-     * Save states: the WASM core snapshots a frame (its guest memory and the native bitmaps and picture), and a load starts a
-     * fresh guest from it ([SusanooStates]). A game's own saves stay its own feature (SAVES, SAVE NOW).
+     * Save states: not offered here. The WASM core can snapshot a frame ([SusanooStates], its guest memory and the native
+     * bitmaps and picture), but a state is a copy of the emulated memory, not a save the game wrote: the STATES tab of a PC
+     * game is its own SAVES instead (the game's save files and the host's backups, SAVE through the game's own routine and
+     * LOAD by a restore and a new process), and no screen or QUICK MENU tile reaches a state any more.
      */
-    const val SAVE_STATES = true
+    const val SAVE_STATES = false
     /** FF (the host's fast forward, a QUICK MENU toggle) and ZOOM (R3, on the field): host-side, no engine function. */
     const val FAST_FORWARD = true
     const val ZOOM = true

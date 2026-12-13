@@ -40,7 +40,8 @@ object SusanooSavesHost {
     fun choices(context: Context, ini: File): List<Choice> {
         val (saves, backups) = dirs(context, ini)
         val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-        val now = SusanooGameSaves.currentSaves(saves).map { f ->
+        // Only the game's save files (the extensions RGSS uses): a game keeps other things in the same folder.
+        val now = SusanooGameSaves.saveSlots(saves).map { f ->
             Choice(tr("NOW: {0} · {1}", f.rel, date.format(Date(f.modified))), f.file, current = true, stamp = null)
         }
         // A backup that held only the engine's files has no game save to restore: it isn't offered.

@@ -6,8 +6,8 @@ import com.pokedaisy.app.companion.QuickAction
  * The QUICK MENU in a Susanoo game (docs/specs/susanoo-backend.md, "Capabilities"). The menu is the shared one
  * ([com.pokedaisy.app.companion.ui.QuickMenu]); what it offers is this backend's: an action is a tile only when it does
  * something here. Absent engine functions remove their tiles, not the menu: with one screen the COMPANION tile is there
- * even though the field moves are not. SAVE STATE / LOAD STATE are the WASM core's own frame snapshots ([SusanooStates]),
- * one slot; a game's own saves stay its own feature (the SAVES list and SAVE NOW).
+ * even though the field moves are not. No SAVE STATE / LOAD STATE tiles: a state is a copy of the emulated memory, and a PC
+ * game's saves are its own files (the companion's SAVES tab, [SusanooCapabilities.SAVE_STATES]).
  *
  * Pure (no Android, no Compose), so the rule is tested without a device.
  */
@@ -26,8 +26,6 @@ object SusanooQuickMenu {
      */
     val IMPLEMENTED: Set<QuickAction> = setOf(
         QuickAction.COMPANION, QuickAction.FF, QuickAction.TURBO,
-        // The WASM core's own states (SusanooStates, the core's frame snapshot).
-        QuickAction.SAVE_STATE, QuickAction.LOAD_STATE,
     )
 
     /**
@@ -42,7 +40,7 @@ object SusanooQuickMenu {
     ): Boolean = when (action) {
         QuickAction.COMPANION -> oneScreen
         QuickAction.FF, QuickAction.TURBO -> true
-        // States are the WASM core's (`retro_serialize_size` is 0 without one).
+        // A state is the emulated memory, not a save this backend offers any more (a PC game's saves are its own files).
         QuickAction.SAVE_STATE, QuickAction.LOAD_STATE -> SusanooCapabilities.SAVE_STATES
         else -> action in FIELD_ACTIONS && field(action)
     }

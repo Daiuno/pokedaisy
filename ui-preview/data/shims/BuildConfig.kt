@@ -32,6 +32,8 @@ object BuildConfig {
     /** Off as in a default build (not launched yet); the PC GAME BUTTONS / ADD A PC GAME shots turn it on (no games in the
      *  preview: PcGames / PcLibrary's stand-ins list none). */
     @JvmField var FEATURE_PC_GAMES = false
+    /** Off as in a default build: the Susanoo core isn't in a build unless its folder is given (`-Ppokedaisy.susanooCore`). */
+    const val FEATURE_SUSANOO = false
     const val COOP_RELAY_URL = ""
     /** On in the preview: the CLOUD SYNC shots draw over a fake cloud (FakeCloudApi), never the real one. */
     @JvmField var FEATURE_CLOUDSYNC = true

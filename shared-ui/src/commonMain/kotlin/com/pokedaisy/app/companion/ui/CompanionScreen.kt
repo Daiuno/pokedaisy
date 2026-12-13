@@ -153,6 +153,10 @@ fun CompanionScreen(
     gamePick: com.pokedaisy.app.companion.GamePickActions? = null,
     /** The match notice's SHARE (the player's yes): sends exactly what it lists. Null = no ask. */
     shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing? = null,
+    /** A PC game's SAVES (its own save files and the host's backups): the STATES tab is SAVES there. Null = save states. */
+    saves: com.pokedaisy.app.companion.SaveFiles? = null,
+    /** SAVES' rows before one has been read - for screenshot tests, which draw before the IO thread answers. */
+    initialSaveRows: List<com.pokedaisy.app.companion.SaveFiles.Row>? = null,
 ) {
     // Freeze snapshot updates while the companion panel is hidden so background telemetry doesn't recompose the
     // off-screen tree; keeps all remembered tab/scroll state intact for instant reopen.
@@ -169,6 +173,7 @@ fun CompanionScreen(
         achievements = achievements, initialPopup = initialPopup,
         statusBar = statusBar, topStrip = topStrip, itemUse = itemUse, fly = fly,
         askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort,
+        saves = saves, initialSaveRows = initialSaveRows,
     )
 }
 
@@ -195,6 +200,8 @@ private fun CompanionScreenBody(
     askForSupport: (() -> Unit)?,
     gamePick: com.pokedaisy.app.companion.GamePickActions?,
     shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing?,
+    saves: com.pokedaisy.app.companion.SaveFiles?,
+    initialSaveRows: List<com.pokedaisy.app.companion.SaveFiles.Row>?,
 ) {
     // Everything below is keyed on the snapshot's game: the per-game look
     // (backdrops, party slots, bag) reads the plain `activeGame` global, which
@@ -403,7 +410,7 @@ private fun CompanionScreenBody(
             // Its MAP once the game's Town Map has the player's region (PcTownMap).
             // Its GUIDE once the map's wild Pokémon have come (PcGuide).
             if (game.isPcGame) return@filter id in PC_GAME_TABS || id == "MAP" && com.pokedaisy.app.companion.data.PcTownMap.model != null ||
-                id == "GUIDE" && guide != null || id == "STATES" && slots != null
+                id == "GUIDE" && guide != null || id == "STATES" && (slots != null || saves != null)
             // Mystery Dungeon: its own TEAM / DUNGEON over the toolbox, no main-series tabs.
             // (JOBS: Red's and Sky's so far - Time / Darkness keep their missions in a layout not read yet.)
             if (game.isPmd) return@filter id in PMD_TABS && (id != "JOBS" || game == GameKind.PMD_RED || game == GameKind.PMD_SKY)
@@ -1080,8 +1087,10 @@ private fun CompanionScreenBody(
                         } else if (tab == "ACHIEVEMENTS") {
                             AchievementsScreen(achievements, focus = achievementFocus, onFocused = { achievementFocus = null })
                         } else if (tab == "STATES") {
-                            // Same: its own OPTION-style windows over the backdrop.
-                            StatesScreen(slots, snapshot.frameCounter)
+                            // Same: its own OPTION-style windows over the backdrop. A PC game's are the game's own save
+                            // files (SAVES), not states of the emulated memory.
+                            if (saves != null) SaveFilesScreen(saves, snapshot.frameCounter, initialSaveRows)
+                            else StatesScreen(slots, snapshot.frameCounter)
                         } else if (tab == "ITEMS") {
                             // Draws its own bag-screen panels (folder tabs + list
                             // window) straight over the game backdrop, like PARTY.
@@ -1363,7 +1372,7 @@ internal fun companionTabLabel(id: String): String = when (id) {
     "MISSIONS" -> if (activeGame == GameKind.ODYSSEY || activeGame == GameKind.RHYTHM) tr("QUESTS") else tr("MISSIONS")
     "CARD" -> tr("CARD")
     "BOXES" -> tr("BOXES")
-    "STATES" -> tr("STATES")
+    "STATES" -> if (activeGame.isPcGame) tr("SAVES") else tr("STATES")
     "BATTLE" -> tr("BATTLE")
     "SETTINGS" -> tr("SETTINGS")
     // The hacks' own words for the bag stay theirs.

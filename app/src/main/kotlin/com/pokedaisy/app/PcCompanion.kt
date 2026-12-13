@@ -39,6 +39,17 @@ import java.io.File
 import java.util.zip.CRC32
 
 /**
+ * How a PC game saves, as the companion channel's snapshot says it (the preload's `save_block`): why saving would be
+ * refused now ([blocked], the game's own gate), the routine it uses (`"game"` for Essentials v20 and up's `Game.save`,
+ * `"pb"` for older `pbSave`) and the file its engine names, as a hint only.
+ */
+data class SaveNow(
+    val blocked: com.pokedaisy.app.companion.SaveFiles.Blocked?,
+    val how: String?,
+    val file: String?,
+)
+
+/**
  * A PC fan game's companion data ([GameKind.ESSENTIALS]): the snapshot our preload sends from the game
  * (linux/pc_games/pokedaisy_companion.rb, through the core's mailbox) turned into the [SnapshotView] the real
  * companion draws - PARTY with its summaries, the bag, the MAP ([PcTownMap]: the game's own Town Map picture and
@@ -92,6 +103,11 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
     @Volatile var riding: Boolean = false
         private set
 
+    /** How this game saves and why it can't right now, as the snapshot's `save` block says; null before a channel snapshot that
+     * carries one (an older preload): the SAVES tab then leaves it to the request's own answer. */
+    @Volatile var saveNow: SaveNow? = null
+        private set
+
     fun snapshot(json: String): SnapshotView? {
         val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
         if (o.has("error")) return null
@@ -135,6 +151,15 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
         repelSteps = o.optInt("repel", 0).coerceAtLeast(0)
         darkHere = if (o.has("dark") && !o.isNull("dark")) o.optBoolean("dark") else null
         riding = o.optBoolean("bike", false)
+        // The SAVES tab's line and its SAVE button: the game's own gate, its routine and the file it names (channel snapshots
+        // only; an older preload sends none, which leaves the button enabled and the request the one that answers).
+        saveNow = o.optJSONObject("save")?.let { s ->
+            SaveNow(
+                blocked = com.pokedaisy.app.companion.SaveFiles.blockedOf(s.optString("blocked").takeIf { s.has("blocked") && !s.isNull("blocked") }),
+                how = s.optString("how").takeIf { s.has("how") && !s.isNull("how") },
+                file = s.optString("file").takeIf { s.has("file") && !s.isNull("file") },
+            )
+        }
         return SnapshotView(
             connected = true,
             game = GameKind.ESSENTIALS,

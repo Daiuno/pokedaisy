@@ -160,6 +160,8 @@ class DualScreenPresentation(
             keys: com.pokedaisy.app.companion.ui.CompanionKeys? = null,
             /** True while the game's buttons are this companion's ([CompanionFocusHost]). */
             focus: (() -> Boolean)? = null,
+            /** A PC game's own saves (the STATES tab it labels SAVES); null = save states. */
+            saves: com.pokedaisy.app.companion.SaveFiles? = null,
         ): View = CompanionColors.track(ComposeView(context)).apply {
             setContent {
                 val snap by store.snapshot.collectAsState()
@@ -178,7 +180,7 @@ class DualScreenPresentation(
                             initialSettingsRow = if (ended > 0) "CUSTOMIZE" else initialSettingsRow,
                             back = back, keys = keys, clickSound = clickSound, achievements = achievements, statusBar = statusBar,
                             itemUse = itemUse, fly = fly, askForSupport = askForSupport, gamePick = gamePick,
-                            shareBestEffort = shareBestEffort, topStrip = topStrip,
+                            shareBestEffort = shareBestEffort, topStrip = topStrip, saves = saves,
                         )
                     }
                 }

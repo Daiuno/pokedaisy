@@ -1,5 +1,6 @@
 package com.pokedaisy.app
 
+import com.pokedaisy.app.companion.SaveFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -329,5 +330,35 @@ class SusanooCompanionTest {
         assertTrue(input.busy)
         now += 1
         assertFalse(input.busy)
+    }
+
+    @Test fun theSnapshotsSaveBlockIsTheGamesOwnGate() {
+        val c = PcCompanion(java.io.File("g-nosave"), java.io.File("f-nosave"))
+        // A free field with a routine: the tab may offer SAVE and names the file the game's engine publishes.
+        c.snapshot("""{"v":19,"save":{"blocked":null,"how":"game","file":"File A.rxdata"}}""")
+        assertEquals(null, c.saveNow?.blocked)
+        assertEquals("game", c.saveNow?.how)
+        assertEquals("File A.rxdata", c.saveNow?.file)
+        // Each of the game's reasons is the tab's own.
+        for ((word, why) in listOf(
+            "battle" to SaveFiles.Blocked.BATTLE,
+            "menu" to SaveFiles.Blocked.MENU,
+            "message" to SaveFiles.Blocked.MESSAGE,
+            "busy" to SaveFiles.Blocked.BUSY,
+            "scene" to SaveFiles.Blocked.OFF_THE_MAP,
+            "routine" to SaveFiles.Blocked.NO_ROUTINE,
+        )) {
+            c.snapshot("""{"v":19,"save":{"blocked":"$word","how":null,"file":null}}""")
+            assertEquals(word, why, c.saveNow?.blocked)
+            assertEquals(null, c.saveNow?.how)
+        }
+        // No save block (an older preload): nothing claimed, and the SAVE keeps being offered on the request's word.
+        c.snapshot("""{"v":19,"field":true}""")
+        assertEquals(null, c.saveNow)
+        // The JSON nulls read as null, not as the word "null" (a game that names no file still says it can save).
+        c.snapshot("""{"v":19,"save":{"blocked":null,"how":"pb","file":null}}""")
+        assertEquals(null, c.saveNow?.blocked)
+        assertEquals("pb", c.saveNow?.how)
+        assertEquals(null, c.saveNow?.file)
     }
 }

@@ -47,6 +47,16 @@ object SusanooGameSaves {
     }
 
     /**
+     * The extensions a RPG Maker game's save files have: RGSS's Marshal dumps - `.rxdata` (XP, and every Essentials game),
+     * `.rvdata` (VX), `.rvdata2` (VX Ace). The SAVES list offers these only: a game keeps other files in the same folder
+     * (Infinite Fusion copies `keybindings.mkxp1` into its data directory), and those aren't saves.
+     */
+    val SAVE_EXTENSIONS: Set<String> = setOf("rxdata", "rvdata", "rvdata2")
+
+    /** Whether [name] is one of the game's save files by its extension ([SAVE_EXTENSIONS]). */
+    fun isSaveSlot(name: String): Boolean = name.substringAfterLast('.', "").lowercase() in SAVE_EXTENSIONS
+
+    /**
      * The save files the list offers as NOW: the game's save files at the top of its save folder (its slots: `File A.rxdata` ...),
      * newest first. Subfolders are the game's own data, not slots: the game keeps its own backups in `backups/`, and those are
      * never listed one by one (they are kept whole by the host's backups and restores, see [gameFiles]).
@@ -58,6 +68,13 @@ object SusanooGameSaves {
             .map { SaveFile(it.name, it, it.length(), it.lastModified()) }
             .sortedByDescending { it.modified }
     }
+
+    /**
+     * The player's save slots: [currentSaves] narrowed to the save files themselves ([isSaveSlot]). The whole folder stays
+     * [gameFiles]' business (backups, restores, the fingerprint), so a file the game keeps beside its saves is still kept -
+     * it just isn't offered as a save.
+     */
+    fun saveSlots(saves: File): List<SaveFile> = currentSaves(saves).filter { isSaveSlot(it.rel) }
 
     /** The backups, newest first (their folders are named by the stamp, so the names sort by time). */
     fun backups(backups: File): List<Backup> =

@@ -19,7 +19,7 @@ class SusanooQuickMenuTest {
         assertTrue(SusanooQuickMenu.offered(QuickAction.FF, oneScreen = false))
         assertTrue(SusanooQuickMenu.offered(QuickAction.TURBO, oneScreen = false))
         assertEquals(
-            setOf(QuickAction.COMPANION, QuickAction.FF, QuickAction.TURBO, QuickAction.SAVE_STATE, QuickAction.LOAD_STATE),
+            setOf(QuickAction.COMPANION, QuickAction.FF, QuickAction.TURBO),
             SusanooQuickMenu.IMPLEMENTED,
         )
     }
@@ -31,12 +31,13 @@ class SusanooQuickMenuTest {
         }
     }
 
-    @Test fun stateTilesFollowTheCore() {
-        // The WASM core snapshots a frame, so SAVE STATE and LOAD STATE are offered; the core refuses them itself when it has no
-        // states (a native build: `retro_serialize_size` 0), which the tile's action reports as a failed slot.
+    @Test fun noSaveStateTiles() {
+        // A state is the emulated memory, not a save the game wrote: a PC game's saves are its own files (the companion's
+        // SAVES tab), so neither tile is offered, with one screen or two.
+        assertFalse(SusanooCapabilities.SAVE_STATES)
         for (a in listOf(QuickAction.SAVE_STATE, QuickAction.LOAD_STATE)) {
-            assertEquals(SusanooCapabilities.SAVE_STATES, SusanooQuickMenu.offered(a, oneScreen = true))
-            assertEquals(SusanooCapabilities.SAVE_STATES, SusanooQuickMenu.offered(a, oneScreen = false))
+            assertFalse("$a one screen", SusanooQuickMenu.offered(a, oneScreen = true))
+            assertFalse("$a two screens", SusanooQuickMenu.offered(a, oneScreen = false))
         }
     }
 
@@ -51,7 +52,7 @@ class SusanooQuickMenuTest {
 
     @Test fun theMenuKeepsItsTilesWhenOthersAreAbsent() {
         val shown = QuickAction.entries.toSet()
-        // The menu's own order (QuickAction.entries): the states come before FF, COMPANION last.
+        // The menu's own order (QuickAction.entries): FF and TURBO, with COMPANION last on one screen.
         val expected = buildList {
             if (SusanooCapabilities.SAVE_STATES) addAll(listOf(QuickAction.SAVE_STATE, QuickAction.LOAD_STATE))
             addAll(listOf(QuickAction.FF, QuickAction.TURBO))

@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[990] = {
+const struct pd_tr_entry pd_tr_table[989] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -943,7 +943,6 @@ const struct pd_tr_entry pd_tr_table[990] = {
     { "WITH %s · %s", { "WITH %s · %s", "AVEC %s · %s", "MIT %s · %s", "CON %s · %s", "CON %s · %s", "COM %s · %s", "COM %s · %s" } },
     { "WITHDRAW", { "WITHDRAW", "RETIRER", "MITNEHMEN", "PRENDI", "SACAR", "RETIRAR", "RETIRAR" } },
     { "Waiting for the battle.", { "Waiting for the battle.", "En attente du combat.", "Warte auf den Kampf.", "In attesa della lotta.", "Esperando el combate.", "Esperando a batalha.", "À espera da batalha." } },
-    { "Waiting for the game...", { "Waiting for the game...", "En attente du jeu...", "Warte auf das Spiel...", "In attesa del gioco...", "Esperando al juego...", "Esperando o jogo...", "À espera do jogo..." } },
     { "Waiting for your turn...", { "Waiting for your turn...", "En attente de votre tour...", "Warten auf deinen Zug...", "In attesa del tuo turno...", "Esperando tu turno...", "Esperando sua vez...", "À espera da tua vez..." } },
     { "Where the dev tools reach this 3DS.", { "Where the dev tools reach this 3DS.", "Où les outils de dev joignent cette 3DS.", "Wo die Entwicklerwerkzeuge diesen 3DS erreichen.", "Dove gli strumenti di sviluppo trovano questo 3DS.", "Dónde llegan a esta 3DS las herramientas de desarrollo.", "Onde as ferramentas de dev acham este 3DS.", "Onde as ferramentas de dev encontram esta 3DS." } },
     { "With you from the start", { "With you from the start", "Avec vous depuis le début", "Von Anfang an dabei", "Con te dall'inizio", "Contigo desde el principio", "Com você desde o início", "Contigo desde o início" } },
@@ -994,4 +993,4 @@ const struct pd_tr_entry pd_tr_table[990] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 990;
+const int pd_tr_table_count = 989;
