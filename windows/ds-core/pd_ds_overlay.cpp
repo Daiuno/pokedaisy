@@ -7,6 +7,7 @@
 // (app/src/main/cpp/nds/pk_nds_call.cpp, the same recipes the app uses), so the storage menu it opens, the flight it
 // flies and the steps it arms are the game's, not ours.
 #include "pd_ds_overlay.h"
+#include <random>
 
 #include "libretro.h"
 #include "companion.h"
@@ -27,6 +28,7 @@
 #include "pk_nds_call_memory.h"
 #include "pk_nds_cores.h"
 #include "battle_strip.h"
+#include "shiny_odds.h"
 #include "pk_nds_field.h"
 #include "sha1/sha1.hpp"
 #include <cstddef>
@@ -305,6 +307,10 @@ int evoJob = 0;
 std::vector<uint32_t> cheatWords;
 std::vector<int32_t> cheatLengths;
 bool cheatsIn = false;
+// SHINY ODDS: the foes already looked at (personality + checksum per slot) and whether the host was last told it's raised.
+uint64_t shinySeen[2] = {~0ull, ~0ull};
+int shinyOddsSaid = -1;
+std::mt19937 shinyRandom {std::random_device {}()};
 bool evoChecking = false;
 uint64_t evoParty = 0;
 int evoAge = 0;
@@ -694,6 +700,33 @@ void cheats_apply()
         bool active = on;
         env(PD_ENV_SET_CHEATS_ACTIVE, &active);
     }
+}
+
+// SHINY ODDS (ShinyOdds.DsRoller in the app, keep in sync): a wild foe made shiny in the frames between the battle's setup
+// being handed to it and the battle copying the parties, on the carts it was checked on (ShinyOdds.DS_VERIFIED).
+bool shiny_odds_supported()
+{
+    if (!fieldGame || fieldGame->callSet == 7 || companionGame == DsGame::Unsupported) return false;
+    return rom_is("CPUE", 1) || rom_is("IPKE", 0) || rom_is("IPGE", 0) || rom_is("IPKE", 10) || rom_is("IPGE", 10) ||
+           rom_is("IRBO", 0) || rom_is("IRAO", 0) || rom_is("IREO", 0) || rom_is("IRDO", 0);
+}
+
+void update_shiny_odds()
+{
+    const bool on = shell.hasShinyOdds && shell.shinyOdds > 0;
+    if (int(on) != shinyOddsSaid) {
+        shinyOddsSaid = on;
+        if (retro_environment_t env = pd_ds_environment()) {
+            bool raised = on;
+            env(PD_ENV_SET_SHINY_ODDS_ACTIVE, &raised);
+        }
+    }
+    if (!on || !ram || !fieldGame) return;
+    static const int odds[] = {8192, 4096, 1024, 512, 128};
+    const DsShinyTarget target {fieldGame->gen == 5, fieldGame->fieldSystemPtr, fieldGame->battleTemplate,
+                                uint32_t(fieldGame->offProcessManager), uint32_t(fieldGame->battleOverlay)};
+    // The emulator's main RAM, written in place as the BOXES tab's moves write it (ds_box_move).
+    ds_shiny_roll(const_cast<uint8_t*>(ram), ramSize, target, odds[std::clamp(shell.shinyOdds, 0, 4)], shinySeen, shinyRandom);
 }
 
 // TRADE EVOS: the carts the evolution helper was checked on and the builds with the US cart's code (DsTradeEvo.CARTS,
@@ -1572,6 +1605,7 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.hasLevelCap = level_cap_supported();
     shell.hasTradeEvo = trade_evo_supported();
     cheats_load(saveDir, romCrc); // before shell.init, which keeps the host's flags
+    shell.hasShinyOdds = shiny_odds_supported();
     // ACHIEVEMENT POPUPS / PROGRESS POPUPS: the host's RetroAchievements switches, when its client answers.
     shell.hasRaPopups = shell_ra_popups(shell.raPopups, false);
     // The field HUD starts on, like the GB / GBA cores and the manual. A DS settings file with hud=0 keeps it off.
@@ -1649,6 +1683,8 @@ void overlay_reset()
     snapshot = DsCompanion {};
     tick = 0;
     pcJob = flyJob = evoJob = 0;
+    shinySeen[0] = shinySeen[1] = ~0ull;
+    shinyOddsSaid = -1;
     clear_evolve_targets();
     shell.evolveRequest = -1;
     flyChecking = false;
@@ -1857,6 +1893,7 @@ void overlay_tick(int fieldBits)
     update_pc();
     update_fly();
     update_trade_evo();
+    update_shiny_odds();
     if (cheatsIn != (shell.hasCheats && shell.settings.cheats && !cheatLengths.empty())) cheats_apply();
     // Windows has no battle strip, so the game's own command and move panels float in with the rest of its touch
     // screens, as they do with the app's ONE SCREEN layout.

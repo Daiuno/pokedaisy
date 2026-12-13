@@ -62,7 +62,9 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
   - [x] CHEATS (2026-12-13): the game list's `<saves>/pokedaisy/cheats/<CRC32>.cheats` parsed as DsCheats.words, into
         `pk_ndsm_set_cheats` while the row is on; PD_ENV_SET_CHEATS_ACTIVE for RetroAchievements. A probe code checked
         writing RAM on Platinum.
-  - [ ] SHINY ODDS: the app's `ShinyOdds.DsRoller` (the foe rewritten in the battle's setup) ported.
+  - [x] SHINY ODDS (2026-12-13): `linux/libretro-ds/shiny_odds.cpp` = ShinyOdds.DsRoller, the app's pick-list, on
+        DS_VERIFIED's carts; `ds-shiny-odds` runs it on the app's three `*_shiny_window` dumps. The host idles
+        RetroAchievements on PD_ENV_SET_SHINY_ODDS_ACTIVE.
   - [ ] FIELD POISON, FLY STYLE, RUN INDOORS: what the app does on the DS for each, first.
 - [ ] **The battle strip on melonDS**: BATTLE BUTTONS is the DSperate core's strip (`battle_strip.cpp`); the melonDS core
       has the field read's battle state, so the strip can be drawn there too.

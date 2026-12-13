@@ -140,6 +140,8 @@ const char* const hudSizeNames[]={ "SMALL", "NORMAL", "LARGE" };
 const char* const resetNames[]={"CANCEL","RESET"};
 const char* const flightAreaNames[]={"VISITED","ANYWHERE"};
 const char* const expShareNames[]={"OFF","SPLIT","FULL EXP"};
+// SHINY ODDS (ShinyOdds.CHOICES in the app): 1 in 8192 (the game's own), 4096, 1024, 512, 128.
+const char* const shinyOddsNames[]={"NORMAL","1 IN 4096","1 IN 1024","1 IN 512","1 IN 128"};
 const char* const battleViewNames[]={"BUTTONS","INFO"};
 const char* const battleStyleNames[]={"GEN 4","GEN 5"};
 const char* const ffSpeedNames[]={"2x","3x","4x","5x","8x","10x","MAX"};
@@ -177,6 +179,7 @@ const char* const* choices(int row){
   if(row==DsCompanionUi::GameSpeed)return PD_GAME_SPEEDS;
   if(row==DsCompanionUi::Zoom)return zoomNames;
   if(row==DsCompanionUi::ExpShare)return expShareNames;
+  if(row==DsCompanionUi::ShinyOdds)return shinyOddsNames;
   if(row==DsCompanionUi::BattleView)return battleViewNames;
   if(row==DsCompanionUi::BattleStyle)return battleStyleNames;
   if(row==DsCompanionUi::Aspect||row==DsCompanionUi::AutoZoom||row==DsCompanionUi::InstantText||row==DsCompanionUi::ReusableTms||
@@ -196,7 +199,7 @@ const char* const* choices(int row){
 int count(int row){return row==DsCompanionUi::FfSpeed?7:row==DsCompanionUi::Volume?11:row==DsCompanionUi::GameSpeed?PD_GAME_SPEED_COUNT:
  row==DsCompanionUi::Overlay?3:row==DsCompanionUi::FontType?2:
  row==DsCompanionUi::Shaders?5:row==DsCompanionUi::ShaderGrid?3:row==DsCompanionUi::DsResolution?8:row==DsCompanionUi::CompanionView?2:
- row==DsCompanionUi::ExpShare?3:row==DsCompanionUi::Zoom?4:row==DsCompanionUi::HudSize?PD_HUD_SIZES:row==DsCompanionUi::Layout?DS_LAYOUTS:row==DsCompanionUi::CompanionButton?4:row==DsCompanionUi::Language?1+PD_LANGS:
+ row==DsCompanionUi::ExpShare?3:row==DsCompanionUi::ShinyOdds?5:row==DsCompanionUi::Zoom?4:row==DsCompanionUi::HudSize?PD_HUD_SIZES:row==DsCompanionUi::Layout?DS_LAYOUTS:row==DsCompanionUi::CompanionButton?4:row==DsCompanionUi::Language?1+PD_LANGS:
  row==DsCompanionUi::ScreenButton||row==DsCompanionUi::HudButton?5:row==DsCompanionUi::PenSpeed?3:2;}
 }
 // A row the desktop core can't carry out: it stays in the list, greyed N/A, as the app shows a row this game can't use.
@@ -226,6 +229,7 @@ bool DsCompanionUi::muted_row(int row) const{
   if(row==NoHms)return !hasHmFree;
   if(row==LevelCap)return !hasLevelCap;
   if(row==TradeEvos)return !hasTradeEvo;
+  if(row==ShinyOdds)return !hasShinyOdds;
   // CHEATS: a host that runs Action Replay DS codes, once the game has a cheat file with codes in it.
   if(row==Cheats)return !hasCheats;
   // The rest are the DS ROM-patch rows: the follow-up pass, greyed until the games' code is patched.
@@ -241,7 +245,7 @@ bool DsCompanionUi::muted_row(int row) const{
 void DsCompanionUi::defaults(){
   pd_settings_defaults(&settings);
   settings.tabBar=dsTabs;
-  layout=0;autoBattles=1;companionButton=0;screenButton=1;penSpeed=1;expShare=0;cpuBoost=false;
+  layout=0;autoBattles=1;companionButton=0;screenButton=1;penSpeed=1;expShare=0;shinyOdds=0;cpuBoost=false;
   battleStrip=true;hudMinimal=false;darkMode=false;autoRun=false;
 }
 void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool legacyHud){
@@ -251,7 +255,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   const bool penHost=hasPenSpeed,oneTapHost=hasOneTap;
   const bool shadersHost=hasShaders,lookHost=hasLookAround,viewHost=hasCompanionView,resHost=hasDsResolution;
   const bool flightHost=hasFlightArea,shinyHost=hasShinyAlert,raPopupsHost=hasRaPopups;
-  const bool hmHost=hasHmFree,capHost=hasLevelCap,evoHost=hasTradeEvo,cheatHost=hasCheats;
+  const bool hmHost=hasHmFree,capHost=hasLevelCap,evoHost=hasTradeEvo,cheatHost=hasCheats,oddsHost=hasShinyOdds;
   const auto raPopupsValueHost=raPopups;
   const auto raPopupsFnHost=raPopupsFn;
   const int filterHost=shaderFilter,gridHost=shaderGrid,viewValueHost=companionView,resValueHost=dsResolution;
@@ -267,7 +271,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   hasStatusBar=statusHost;hasPerf=perfHost;hasFfAudio=ffAudioHost;hasPenSpeed=penHost;hasOneTap=oneTapHost;
   hasShaders=shadersHost;hasLookAround=lookHost;hasCompanionView=viewHost;hasDsResolution=resHost;
   hasFlightArea=flightHost;hasShinyAlert=shinyHost;hasRaPopups=raPopupsHost;
-  hasHmFree=hmHost;hasLevelCap=capHost;hasTradeEvo=evoHost;hasCheats=cheatHost;
+  hasHmFree=hmHost;hasLevelCap=capHost;hasTradeEvo=evoHost;hasCheats=cheatHost;hasShinyOdds=oddsHost;
   raPopups=raPopupsValueHost;raPopupsFn=raPopupsFnHost;
   shaderFilter=filterHost;shaderGrid=gridHost;companionView=viewValueHost;dsResolution=resValueHost;
   gbaColors=colorsHost;unlitScreen=unlitHost;companionShaders=compShadersHost;lookAround=lookValueHost;
@@ -307,6 +311,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
       if(key=="ds_autorun" && v<2)autoRun=v;
       if(key=="ds_penspeed" && v<3)penSpeed=v;
       if(key=="ds_expshare" && v<3)expShare=v;
+      if(key=="ds_shinyodds" && v<5)shinyOdds=v;
       if(key=="ds_cpuboost" && v<2)cpuBoost=v;
       if(key=="ds_filter" && v<5)shaderFilter=v;
       if(key=="ds_grid" && v<3)shaderGrid=v;
@@ -346,10 +351,10 @@ bool DsCompanionUi::save(){
   FILE* f=std::fopen(temp.c_str(),"a");bool ok=f;
   if(f){
     ok=std::fprintf(f,"ds_layout=%d\nds_battles=%d\nds_companionbtn=%d\nds_screenbtn=%d\nds_penspeed=%d\nds_battlestrip=%d\nds_hudminimal=%d\nds_darkmode=%d\nds_autorun=%d\nds_expshare=%d\nds_cpuboost=%d\n"
-      "ds_filter=%d\nds_grid=%d\nds_gbacolors=%d\nds_unlit=%d\nds_componshaders=%d\nds_lookaround=%d\nds_companionview=%d\nds_resolution=%d\nds_flightanywhere=%d\nds_shinycount=%d\nds_shinygame=%d\n",
+      "ds_filter=%d\nds_grid=%d\nds_gbacolors=%d\nds_unlit=%d\nds_componshaders=%d\nds_lookaround=%d\nds_companionview=%d\nds_resolution=%d\nds_flightanywhere=%d\nds_shinycount=%d\nds_shinygame=%d\nds_shinyodds=%d\n",
       layout,autoBattles,companionButton,screenButton,penSpeed,battleStrip,hudMinimal,darkMode,autoRun,expShare,cpuBoost?1:0,
       shaderFilter,shaderGrid,gbaColors?1:0,unlitScreen?1:0,companionShaders?1:0,lookAround?1:0,companionView,dsResolution,
-      flightAnywhere?1:0,shinyCount,shinyGame)>0;
+      flightAnywhere?1:0,shinyCount,shinyGame,shinyOdds)>0;
     if(std::fflush(f) || fsync(fileno(f)))ok=false;
     if(std::fclose(f))ok=false;
   }
@@ -560,6 +565,7 @@ int DsCompanionUi::value(int row)const{
   if(row==Wild)return settings.wildOff?0:1;
   if(row==AutoRefill)return settings.autoRefill?1:0;
   if(row==ExpShare)return std::clamp(expShare,0,2);
+  if(row==ShinyOdds)return std::clamp(shinyOdds,0,4);
   if(row==CpuBoost)return cpuBoost?1:0;
   if(row==BattleHints)return settings.hideHints?0:1;
   if(row==BattleView)return settings.battleView?1:0;
@@ -626,6 +632,7 @@ std::string DsCompanionUi::value_text(int row)const{
     case NoHms:return hasHmFree?(settings.noHms?"ON":"OFF"):"N/A";
     case TradeEvos:return hasTradeEvo?(settings.tradeEvos?"ON":"OFF"):"N/A";
     case Cheats:return hasCheats?(settings.cheats?"ON":"OFF"):"N/A";
+    case ShinyOdds:return hasShinyOdds?shinyOddsNames[std::clamp(shinyOdds,0,4)]:"N/A";
     case LevelCap:
       if(!hasLevelCap)return "N/A";
       if(!settings.levelCap)return "OFF";
@@ -755,6 +762,7 @@ void DsCompanionUi::apply(int row,int v){
   else if(row==Wild)settings.wildOff=v==0;
   else if(row==AutoRefill)settings.autoRefill=v!=0;
   else if(row==ExpShare)expShare=std::clamp(v,0,2);
+  else if(row==ShinyOdds){if(!hasShinyOdds)return;shinyOdds=std::clamp(v,0,4);}
   else if(row==CpuBoost)cpuBoost=v!=0;
   else if(row==BattleHints)settings.hideHints=v==0;
   else if(row==BattleView)settings.battleView=v?1:0;
@@ -1499,7 +1507,7 @@ void DsCompanionUi::activate_setting(){
      (setting==OneTap && !hasOneTap) || (setting==DsResolution && !hasDsResolution) ||
      (setting==LookAround && !hasLookAround) || (setting==CompanionView && !hasCompanionView) ||
      (setting==FlightArea && !hasFlightArea) || (setting==ShinyAlert && !hasShinyAlert) ||
-     (setting==NoHms && !hasHmFree) || (setting==LevelCap && !hasLevelCap) || (setting==TradeEvos && !hasTradeEvo) || (setting==Cheats && !hasCheats) ||
+     (setting==NoHms && !hasHmFree) || (setting==LevelCap && !hasLevelCap) || (setting==TradeEvos && !hasTradeEvo) || (setting==Cheats && !hasCheats) || (setting==ShinyOdds && !hasShinyOdds) ||
      ((setting==BattleButtons || setting==HideBattleMenu) && !hasBattleStrip))return;
   if(setting==SpeedOptions){subPage=SubSpeed;subRow=0;return;}
   if(setting==DisplayOptions){subPage=SubDisplay;subRow=0;return;}

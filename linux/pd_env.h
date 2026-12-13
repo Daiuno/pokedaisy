@@ -179,6 +179,11 @@ enum pd_sound { PD_SOUND_CLICK = 0, PD_SOUND_BEEP = 1 };
  * look at the cheat file. */
 #define PD_ENV_SET_CHEATS_ACTIVE 0x20014
 
+/* SHINY ODDS: the core says wild Pokémon are made shiny more often than the game's own odds ([data] a bool). Sent when
+ * the game loads and whenever that changes; the host idles RetroAchievements while it's true, as for a cheat (the app's
+ * achievementsIdle: sets reward a shiny). */
+#define PD_ENV_SET_SHINY_ODDS_ACTIVE 0x20019
+
 enum { PD_STATUS_BAR_HEIGHT = 20 };
 static inline int pd_status_bar_scale(int h) {
   const int s = h / 240;

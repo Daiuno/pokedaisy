@@ -2269,6 +2269,8 @@ static bool coreShutdown; // the core asked to close the game (RETRO_ENVIRONMENT
 static bool ffWait; // FF MODE > SMART: the core says the game is waiting for the player (PD_ENV_SET_FF_WAIT)
 // CHEATS: the core says a cheat of its own is running (PD_ENV_SET_CHEATS_ACTIVE); [coreCheatsSaid] = it has said so at all.
 static bool coreCheats, coreCheatsSaid;
+// SHINY ODDS raised by the core (PD_ENV_SET_SHINY_ODDS_ACTIVE): achievements idle too.
+static bool coreShinyOdds;
 static int ffSpeedNow = 1;
 static bool hwOn; // the core draws into an OpenGL framebuffer this host reads back (the Dolphin core)
 
@@ -2672,6 +2674,9 @@ static bool environment(unsigned cmd, void *data) {
   case PD_ENV_SET_CHEATS_ACTIVE:
     coreCheats = data && *(const bool *)data;
     coreCheatsSaid = true;
+    return true;
+  case PD_ENV_SET_SHINY_ODDS_ACTIVE:
+    coreShinyOdds = data && *(const bool *)data;
     return true;
   case PD_ENV_SET_PLAYBACK: {
     // The companion's FF / SPEED and SOUND rows, and REWIND: they set the host's own values, and host.ini keeps them.
@@ -4648,7 +4653,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #endif
   struct retro_game_info info = {path, rom, romSize, NULL};
   ra_memory_forget(); // a map from the last game must not outlive it
-  coreCheats = coreCheatsSaid = false; // the new game's core says its own (during load_game)
+  coreCheats = coreCheatsSaid = coreShinyOdds = false; // the new game's core says its own (during load_game)
   if (!core.load_game(&info)) {
     hw_close(); // a hardware core may have made its context before the disc failed
     core.deinit();
@@ -4724,7 +4729,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       free(bytes);
     }
   }
-  bool raCheats = coreCheatsSaid ? coreCheats : cheats_loaded_now(false);
+  bool raCheats = (coreCheatsSaid ? coreCheats : cheats_loaded_now(false)) || coreShinyOdds;
 #endif
   bool gcCheatApplied = false;
   srcRate = av.timing.sample_rate > 0 ? av.timing.sample_rate : 32768;
@@ -5565,9 +5570,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #ifdef PD_RETROACHIEVEMENTS
       if (coreCheatsSaid || frames % 60 == 59) {
         const bool gc = gcCheatApplied && gcActiveAspect;
-        const bool now = coreCheatsSaid ? gc || coreCheats : cheats_loaded_now(gc);
+        const bool cheatsNow = coreCheatsSaid ? gc || coreCheats : cheats_loaded_now(gc);
+        const bool now = cheatsNow || coreShinyOdds;
         if (now != raCheats && pd_ra_game_loaded())
-          notice(now ? "Achievements paused: cheats are on" : "Achievements back on");
+          notice(!now ? "Achievements back on"
+                      : cheatsNow ? "Achievements paused: cheats are on" : "Achievements paused: SHINY ODDS is raised");
         raCheats = now;
       }
 #endif

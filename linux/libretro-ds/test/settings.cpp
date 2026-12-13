@@ -530,6 +530,14 @@ int main(int argc,char** argv){
     assert(!melon.row_muted(DsCompanionUi::Cheats) && melon.row_value(DsCompanionUi::Cheats)=="OFF");
     melon.setting=DsCompanionUi::Cheats;press(melon,RETRO_DEVICE_ID_JOYPAD_A);
     assert(melon.settings.cheats && melon.row_value(DsCompanionUi::Cheats)=="ON");
+    // SHINY ODDS: the app's pick-list (NORMAL, 1 IN 4096 ... 1 IN 128) where the host can roll the foes.
+    assert(melon.row_muted(DsCompanionUi::ShinyOdds) && melon.row_value(DsCompanionUi::ShinyOdds)=="N/A");
+    melon.hasShinyOdds=true;
+    assert(melon.row_value(DsCompanionUi::ShinyOdds)=="NORMAL");
+    melon.setting=DsCompanionUi::ShinyOdds;press(melon,RETRO_DEVICE_ID_JOYPAD_A);assert(melon.picker==DsCompanionUi::ShinyOdds);
+    for(int i=0;i<3;i++)press(melon,RETRO_DEVICE_ID_JOYPAD_DOWN);
+    press(melon,RETRO_DEVICE_ID_JOYPAD_A);
+    assert(melon.shinyOdds==3 && melon.row_value(DsCompanionUi::ShinyOdds)=="1 IN 512");
     {
       DsCompanionUi dsp;dsp.init(temp_dir("pdds-dsperate-qol"));dsp.set_game(DsGame::Platinum);
       assert(dsp.row_muted(DsCompanionUi::NoHms) && dsp.row_muted(DsCompanionUi::LevelCap) &&
@@ -602,9 +610,9 @@ int main(int argc,char** argv){
     reread.hasExpand=reread.hasCpuBoost=reread.hasAutoRefill=reread.hasExpShare=true;
     reread.hasBattleStrip=reread.hasAutoBattles=false;
     reread.hasStatusBar=reread.hasPerf=reread.hasFfAudio=true;
-    reread.hasFlightArea=reread.hasShinyAlert=true;reread.hasHmFree=reread.hasLevelCap=reread.hasTradeEvo=reread.hasCheats=true;reread.init(melonPath);
+    reread.hasFlightArea=reread.hasShinyAlert=true;reread.hasHmFree=reread.hasLevelCap=reread.hasTradeEvo=reread.hasCheats=reread.hasShinyOdds=true;reread.init(melonPath);
     assert(reread.settings.noHms && reread.settings.levelCap && reread.settings.tradeEvos &&
-           reread.settings.cheats); // kept in the DS settings file
+           reread.settings.cheats && reread.shinyOdds==3); // kept in the DS settings file
     assert(reread.flightAnywhere && reread.settings.shinyAlert && reread.shinyCount==1);
     assert(reread.shinyGame==int(DsGame::Platinum));
     melon.set_game(DsGame::Johto);assert(melon.shinyCount==0); // another game's hunt starts at 0
@@ -639,7 +647,7 @@ int main(int argc,char** argv){
     melon.setting=DsCompanionUi::BattleButtons;melon.draw(&c,s,true,{},{});
     ppm((std::string(argv[2])+"/settings-screens.ppm").c_str(),px);
     for(const auto row:{DsCompanionUi::HideBattleMenu,DsCompanionUi::CompanionLook,DsCompanionUi::ChallengeIcons,
-                        DsCompanionUi::TouchControls,DsCompanionUi::ShinyOdds})assert(melon.row_muted(row));
+                        DsCompanionUi::TouchControls})assert(melon.row_muted(row));
     // The melonDS host runs the engine's NO HMS NEEDED and LEVEL CAP (set above): live rows there.
     assert(!melon.row_muted(DsCompanionUi::NoHms) && !melon.row_muted(DsCompanionUi::LevelCap) &&
            !melon.row_muted(DsCompanionUi::TradeEvos));

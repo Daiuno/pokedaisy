@@ -97,7 +97,7 @@ struct DsCompanionUi {
   bool hasFlightArea=false,hasShinyAlert=false;
   // NO HMS NEEDED (the engine's hooks of the party move checks, a proved retail cart on melonDS) and LEVEL CAP (the
   // battle's EXP checks held at the next boss's top level, the carts the engine patches): the melonDS core's own.
-  bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false,hasCheats=false;
+  bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false,hasCheats=false,hasShinyOdds=false;
   // TRADE EVOS: what each party slot would become by trading now (the host's CHECK, 0 = nothing), and the slot whose
   // EVOLVE was pressed for the host to start (-1 = none).
   int evolveTo[6]={};
@@ -143,6 +143,7 @@ struct DsCompanionUi {
   pd_snapshot battle{};
   unsigned displayRevision=0;
   int layout=0, autoBattles=1, companionButton=0, screenButton=1, penSpeed=1, expShare=0;
+  int shinyOdds=0; // SHINY ODDS: an index into NORMAL, 1 IN 4096, 1024, 512, 128
   bool cpuBoost=false;
   bool battleStrip=true,hudMinimal=false,darkMode=false,autoRun=false;
   // SHADERS: FILTER (ScreenFilter: NONE / LCD / LCD PAPER / SCANLINES / CRT), GRID (SOFT / MEDIUM / STRONG), GBA COLORS,
