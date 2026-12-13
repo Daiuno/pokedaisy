@@ -266,7 +266,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Storm Silver (DS)              | 1.05                       |  ✅   | ✅  |   —    | ✅  |   ✅    |   —   |
 | Renegade Platinum (DS)         | 1.2.0, 1.3.0 (+ patches)   |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Following Renegade Platinum (DS) | 1.2.0                    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
-| Following Platinum (DS)        | 1.1.3                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
+| Following Platinum (DS)        | 1.1.3, 1.1.2 Fairy Type    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Blaze Black (DS)               | 3.1 (Clean, Full)          |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Volt White (DS)                | 3.1 (Clean, Full)          |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Blaze Black 2 Redux (DS)       | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |

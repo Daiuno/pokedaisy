@@ -171,6 +171,10 @@ class SiteDataExportTest {
                     "    {\"code\": ${q(RenegadePlatinum.CODE)}, \"rev\": ${RenegadePlatinum.FOLLOWING_REV}, \"offset\": ${RenegadePlatinum.FOLLOWING_SIG_OFFSET}, " +
                     "\"word\": ${RenegadePlatinum.FOLLOWING_SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(RenegadePlatinum.FOLLOWING_V1_2_0_SHA1))}, " +
                     "\"version\": \"v1.2.0\"},\n" +
+                    // Following Platinum's Fairy Type build (RenegadePlatinum's FAIRY_*): rev 0, its packed chart in overlay 16.
+                    "    {\"code\": ${q(RenegadePlatinum.CODE)}, \"rev\": ${RenegadePlatinum.FOLLOWING_REV}, \"offset\": ${RenegadePlatinum.FAIRY_CHART_OFFSET}, " +
+                    "\"word\": ${RenegadePlatinum.FAIRY_SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1))}, " +
+                    "\"version\": \"v1.1.2 Fairy Type\"},\n" +
                     // Heartfelt Gold (HeartfeltGold): the US HeartGold's header, its ARM9 size.
                     "    {\"code\": ${q(HeartfeltGold.CODE)}, \"rev\": ${HeartfeltGold.REV}, \"offset\": ${HeartfeltGold.SIG_OFFSET}, " +
                     "\"word\": ${HeartfeltGold.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(HeartfeltGold.V1_0_15_SHA1))}, " +

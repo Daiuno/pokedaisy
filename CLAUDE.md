@@ -1112,7 +1112,8 @@ but the shiny odds' word), so it runs as `GameKind.PLATINUM` everywhere the head
 the Poller): its types (Fairy = 9), moves, chart, TMs, icon palettes and wild rates are read from the cart (`NdsArt.readRenegade`,
 never bundled), names from its text as every DS cart's, its art under `nds/renegade/`; no GUIDE (`Guide.kt`). Its Classic patch
 differs only in `pl_personal.narc` and matches the same check. Fixtures `renegade_platinum(_battle)`; docs/DEVELOPMENT.md's
-"Renegade Platinum".
+"Renegade Platinum". Following Platinum's Fairy Type build rides the same path (its chart packed in overlay 16,
+`RenegadePlatinum.packedChart`) but keeps Platinum's GUIDE: `renegadePlatinum` alone doesn't mean Renegade's world (`platinumWorld`).
 **Blaze Black 2 / Volt White 2 Redux v1.4.1 (2026-11-12)**: the same path on Black 2 / White 2 (`Black2Redux`, `black2Redux`,
 `GEN5_*2_REDUX`, `NdsArt.readRedux`, art under `nds/redux/`, eight builds: + Classic / EVless / Classic EVless). Told apart by
 battle overlay 167's load address in the overlay table (cart 0xA02E4); its chart opens that overlay (Fairy = Gen 5's 17, which

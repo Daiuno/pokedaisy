@@ -241,6 +241,44 @@ class RenegadePlatinumTest {
         assertEquals(200, ours.typeChart[9 * 100 + 16])                             // Fairy on Dragon
     }
 
+    /** Following Platinum v1.1.2's Fairy Type build: its header says rev 0, Gen 6's chart packed in battle overlay 16
+     * ([RenegadePlatinum.packedChart]), Platinum's species and moves under its own types. The packed chart is the same
+     * chart Following Renegade keeps in a file of its own, read both ways. */
+    @Test
+    fun `Following Platinum Fairy Type - its own types and Gen 6's packed chart`() {
+        val nds = File(RETAIL_ROM_DIR).parentFile.resolve("nds")
+        val fairy = File(nds, "Pokemon Following Platinum (v1.1.2) (Fairy Type).nds")
+        assumeTrue("no Following Platinum Fairy Type ROM", fairy.isFile)
+        assertEquals(RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1, com.pokedaisy.app.RomIdentity.sha1(fairy))
+        assertTrue(RenegadePlatinum.matches(fairy.toOkioPath()))
+        fun cart(f: File) = { off: Long, len: Int ->
+            java.io.RandomAccessFile(f, "r").use { r -> ByteArray(len).also { r.seek(off); r.readFully(it) } }
+        }
+        assertTrue(RenegadePlatinum.fairyType(cart(fairy)))
+        for (name in listOf("Pokemon Following Renegade Platinum (v1.2.0).nds", "Pokemon Renegade Platinum (v1.3.0).nds")) {
+            val other = File(nds, name)
+            if (other.isFile) assertFalse(name, RenegadePlatinum.fairyType(cart(other)))
+        }
+        val data = NdsArt.readRenegade(fairy.toOkioPath())!!
+        assertEquals(SpeciesTypes(9, 9), data.speciesTypes[35])                // CLEFAIRY: Fairy
+        assertEquals(SpeciesTypes(0, 9), data.speciesTypes[39])                // JIGGLYPUFF: Normal / Fairy
+        assertEquals(SpeciesTypes(14, 9), data.speciesTypes[122])              // MR. MIME: Psychic / Fairy
+        assertEquals(SpeciesTypes(7, 7), data.speciesTypes[429])               // MISMAGIUS: as in retail
+        assertEquals(SpeciesTypes(9, 2), data.speciesTypes[468])               // TOGEKISS: Fairy / Flying
+        assertEquals(9, data.moveData.getValue(186).type)                      // Sweet Kiss
+        assertEquals(9, data.moveData.getValue(204).type)                      // Charm
+        assertEquals(7, data.moveData.getValue(174).type)                      // Curse: Ghost, not "???"
+        assertEquals(200, data.typeChart[9 * 100 + 16])                        // Fairy on Dragon
+        assertEquals(0, data.typeChart[16 * 100 + 9])                          // Dragon on Fairy
+        assertEquals(200, data.typeChart[8 * 100 + 9])                         // Steel on Fairy
+        assertEquals(50, data.typeChart[9 * 100 + 8])
+        assertEquals(0, data.typeChart[0 * 100 + 7])                           // the foresight pair
+        assertNull(data.typeChart[7 * 100 + 8])                                // Steel no longer resists Ghost
+        val following = File(nds, "Pokemon Following Renegade Platinum (v1.2.0).nds")
+        if (following.isFile) assertEquals(NdsArt.readRenegade(following.toOkioPath())!!.typeChart, data.typeChart)
+        assertArrayEquals(tmMovesPlatinum, data.machines)
+    }
+
     @Test
     fun `the cart reader on retail Platinum - its rates, machines and palettes are the decomp's`() {
         assumeTrue("no Platinum ROM at $retail", retail.isFile)

@@ -85,6 +85,7 @@ class TelemetrySampler {
     private var dsOrigin = false
     /** The DS cart is Renegade Platinum's ([RenegadePlatinum]: the retail Platinum header, its own tables). */
     private var dsRenegade = false
+    private var dsFairy = false
     /** The DS cart is English Diamond / Pearl's ([GEN4_DIAMOND_US], run as PLATINUM). */
     private var dsDiamondPearl = false
     /** The DS cart is Heartfelt Gold's ([HeartfeltGold]: the US HeartGold's header, its own tables). */
@@ -562,6 +563,7 @@ class TelemetrySampler {
             teamRocketV3 = base === NATIVE_TEAM_ROCKET_V3 || base === NATIVE_TEAM_ROCKET_V3_1
             originHeartGold = dsOrigin
             renegadePlatinum = dsRenegade
+            RenegadePlatinum.platinumWorld = dsRenegade && dsFairy
             diamondPearl = dsDiamondPearl
             heartfeltGold = dsHeartfelt
             sacredGold = dsSacredGold
@@ -1135,6 +1137,7 @@ class TelemetrySampler {
         dsOrigin = code == OriginHeartGold.CODE && OriginHeartGold.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsDiamondPearl = code == "ADAE" || code == "APAE"
         dsRenegade = code == RenegadePlatinum.CODE && RenegadePlatinum.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
+        dsFairy = dsRenegade && RenegadePlatinum.fairyType { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsHeartfelt = code == HeartfeltGold.CODE && HeartfeltGold.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsSacredGold = (code == SacredGold.CODE_SACRED_GOLD || code == SacredGold.CODE_STORM_SILVER) &&
             SacredGold.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }

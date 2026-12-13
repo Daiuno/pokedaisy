@@ -81,7 +81,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Sacred Gold (DS), Storm Silver (DS) | 1.05 (Sacred Gold's Classic too) | ✅ ⁴³ | ◐ ⁴³ | — | — | — | ◐ ⁴³ | — | ✅ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | — | n/a | — | — | — | — ³⁶ | — |
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
 | Following Renegade Platinum (DS) | 1.2.0 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
-| Following Platinum (DS) | 1.1.3 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
+| Following Platinum (DS) | 1.1.3, 1.1.2 Fairy Type ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black (DS) | 3.1 Clean / Full | ✅ ¹⁰³ | ✅ ²⁷ | — | — | — | ✅ ¹⁰³ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰³ | ✅ ¹⁰³ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White (DS) | 3.1 Clean / Full | ✅ ¹⁰³ | ✅ ²⁷ | — | — | — | ✅ ¹⁰³ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰³ | ✅ ¹⁰³ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
@@ -1628,8 +1628,12 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     (`FollowingPlatinumDecodeTest`), FLY's job flew to Twinleaf Town, PC anywhere opened the storage system, EXPAND drew the
     town widened with the following Pokémon beside the player, `widecheck`'s overlap differences the same as retail
     Platinum's on the same save and flight. Battle buttons weren't tried (their battle overlay changed); bike / surf and
-    WILD ENCOUNTERS are retail's code, untried. The Fairy Type build of Following Platinum (v1.1.2) changes species' types
-    and isn't read apart from Platinum yet.
+    WILD ENCOUNTERS are retail's code, untried. The Fairy Type build of Following Platinum (v1.1.2, 2026-12-13) gives 20
+    species and 4 moves Gen 6's Fairy type (9, "???"'s slot) and keeps Gen 6's chart packed in battle overlay 16, where
+    retail's sits (cart 0x210194: type pairs, then a nibble each, `RenegadePlatinum.packedChart`; Following Renegade's
+    overlay holds the same chart, equal to its file's). It's read Renegade's way (types, moves, chart from the cart) but
+    keeps Platinum's GUIDE (its world is retail's: `RenegadePlatinum.platinumWorld`). Checked headless on Platinum's save
+    with the same two gifts and a wild SNUBBULL, Fairy in the battle (`following_platinum_fairy(_battle)`).
 77. Super Dark Worship (2.0.3, GRILOX's hack in Raizen's English translation, a CFRU hack with DPE; 2026-12-02): FireRed rev 0's RAM
     (every RAM pool word of its code is rev 0's) on a new game played headless (it deletes retail FireRed's save; Normal
     difficulty, no randomizer or level cap; the party and items through rev 0's ScriptContext_SetupScript, saved in game). Its

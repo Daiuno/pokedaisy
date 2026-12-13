@@ -54,7 +54,7 @@ The companion shows each game's Pokémon, moves, items and places in your cart's
 - Pokémon Sacred Gold and Storm Silver, the hacks: version 1.05 (Sacred Gold's Classic version too).
 - Pokémon Renegade Platinum, the hack: versions 1.2.0 and 1.3.0, and 1.3.0 with its add-on patches (Classic, the two shiny rates, Speed Up).
 - Pokémon Following Renegade Platinum, the hack: version 1.2.0 (some call it 2.0).
-- Pokémon Following Platinum, the hack: version 1.1.3.
+- Pokémon Following Platinum, the hack: version 1.1.3, and 1.1.2 with Fairy types.
 - Pokémon Blaze Black and Volt White, the hacks: version 3.1, both the Clean and the Full patch.
 - Pokémon Blaze Black 2 Redux and Volt White 2 Redux, the hacks: version 1.4.1, also with their Classic, EVless and Classic EVless patches.
 - Pokémon Boundless Black 2, the hack: versions 1.0, 1.0.8, 1.0.9, 1.0.10 and 1.1.0, and two community patches for version 1.0.9: the English Definitive Edition and Overworld Encounters. Another version (1.0.4, 1.0.6) plays, but the companion says it isn't supported and names the ones that are: make 1.1.0 from a clean Black 2 with `PATCH A ROM`.

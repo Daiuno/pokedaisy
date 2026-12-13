@@ -363,7 +363,9 @@ object NdsArt {
         // and stats are theirs, so the marker keeps a CRC of those too.
         // Heartfelt Gold's art built before its DEX and its icons' own palettes is built again (" dex"), Boundless Black
         // 2's before its DEX and Town Map (" dex map"), and once more for a build other than v1.0 (another build's item icons).
+        // The Renegade-read builds too (Classic, Following Renegade, the Fairy Type build): their species' records differ.
         val stamp = "v$VERSION $code $rev" + (if (redux) " " + (file(f, header, "/a/0/1/6")?.let { crc32(it) } ?: 0L) else "") +
+            (if (renegade) " " + (file(f, header, "/poketool/personal/pl_personal.narc")?.let { crc32(it) } ?: 0L) else "") +
             (if (heartfelt) " dex" else "") + (if (boundless) " dex map" else "") +
             (if (boundlessBuild != null && boundlessBuild !== BoundlessBlack2.V1_0) " " + boundlessBuild.version else "") + randomized
         if (marker.isFile && runCatching { marker.readText() }.getOrNull() == stamp) return false
@@ -881,9 +883,11 @@ object NdsArt {
             categories[id] = u8(m, 2)
         }
         val chart = HashMap<Int, Int>()
-        val c = f.read(RenegadePlatinum.typeChartOffset { off, len -> f.read(off, len) } ?: RenegadePlatinum.TYPE_CHART_OFFSET, 0x400)
+        val chartAt = RenegadePlatinum.typeChartOffset { off, len -> f.read(off, len) } ?: RenegadePlatinum.TYPE_CHART_OFFSET
+        val c = f.read(chartAt, 0x400)
+        if (chartAt == RenegadePlatinum.FAIRY_CHART_OFFSET) chart += RenegadePlatinum.packedChart(c) ?: return null
         var i = 0
-        while (i + 3 <= c.size && u8(c, i) != 0xFF) {
+        while (chartAt != RenegadePlatinum.FAIRY_CHART_OFFSET && i + 3 <= c.size && u8(c, i) != 0xFF) {
             val atk = u8(c, i)
             val def = u8(c, i + 1)
             val pct = u8(c, i + 2) * 10

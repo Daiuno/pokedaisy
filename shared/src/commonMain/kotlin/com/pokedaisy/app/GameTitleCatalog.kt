@@ -34,6 +34,7 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_2_0_SHA1,
         com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1,
         FOLLOWING_PLATINUM_V1_1_3_SHA1,
+        com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1,
         com.pokedaisy.app.companion.data.PmdSky.SHA1,
         com.pokedaisy.app.companion.data.PmdTd.TIME_SHA1,
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1,
@@ -82,6 +83,8 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1 to "Pokémon Following Renegade Platinum",
         // Following Platinum v1.1.3 (Mikelan98 and AdAstra's), US Platinum rev 1 edited in place: it reads as Platinum.
         FOLLOWING_PLATINUM_V1_1_3_SHA1 to "Pokémon Following Platinum",
+        // Its v1.1.2 Fairy Type build: Gen 6's types, read Renegade Platinum's way (RenegadePlatinum.FAIRY_CHART_OFFSET).
+        com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1 to "Pokémon Following Platinum",
     ) + com.pokedaisy.app.companion.data.RETAIL_LOOK_TITLES + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S.associateWith { "Pokémon Renegade Platinum" } +
         // Heartfelt Gold v1.0.15 (and its Zoomed In patch): hg-engine over the US HeartGold (HeartfeltGold).
         com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S.associateWith { "Pokémon Heartfelt Gold" } +

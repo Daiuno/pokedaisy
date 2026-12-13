@@ -4592,7 +4592,13 @@ moved, its battle overlay keeps retail's chart pointer and v1.3.0's chart (byte 
 chart from there. Platinum's save loads in both; the checks gave two Pokémon through the game's own GivePokemon (scrcmd 0x96,
 nds_dump's `script`) and ran the app's own FLY (to Twinleaf Town, map 411 at (116, 886)) and PC jobs (`action 3` / `action 1`).
 The field structs after the FieldSystem's player manager sit 0x24 later than retail's (the follower), which nothing read
-depends on. The Fairy Type build of Following Platinum (v1.1.2) retypes species and isn't told apart from Platinum yet.
+depends on. The Fairy Type build of Following Platinum (v1.1.2, `0ae2e5d4…`): the same ARM9, its own personal and move
+files (20 species and 4 moves made Fairy, type 9) and Gen 6's chart where retail keeps its own in battle overlay 16 (cart
+0x210194), in a shape of its own: the type pairs, two bytes each (FE FE before Foresight's, FF FF at the end), zeros to a
+word, FF FF, then a nibble a pair, high first, the multiplier x2 (`RenegadePlatinum.packedChart`; the FE FE marker has a
+nibble too). Its first word 0x08000500 is its code word (`FAIRY_SIG`, the website's row); Following Renegade's overlay holds
+the same packed chart, but its own file is checked first. Read on Renegade's path (`renegadePlatinum`) with Platinum's GUIDE
+(`RenegadePlatinum.platinumWorld`: its wild Pokémon and trainers are retail's).
 
 **Blaze Black / Volt White v3.1** (Drayano's; `BlazeBlack`, four SHA-1s, 2026-12-10): xdelta patches over the US / Europe
 Black and White, Clean and Full each (`xdelta3 -d -s`: the White dump on this machine is `[b]`, every window's Adler-32
