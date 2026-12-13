@@ -2415,6 +2415,300 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
     }
 }
 
+// --- a device drawn to the screen's edges (Gold / Silver / Crystal's Pokédex) -----------------------------------
+//
+// The Pokédex is a device's case in one colour round its panels, right up to the screen's sides. Bars in the panels'
+// black beside it read as a narrow device in a black box, so on the wide view the case runs to the view's sides and
+// the device is wider (the user's call, 2026-12-13): on each side the frame's first few columns (the case's edge, a
+// panel's border, the list's scroll bar: up to the cut column gbDevCut) move out to a dialogue box's distance from the
+// view's side, and the room between is each row's own background there - the panel's colour, a border line carried
+// on - never a stretched glyph or picture. A narrow panel's content (the picture, SEEN / OWN) goes to the middle of
+// its widened panel. Told by the picture alone: Gen 2, both of the frame's outer columns one saturated colour nearly
+// top to bottom. Crystal's trainer card is one too: its patterned border moves out (a row that repeats every 8 or 16 px
+// carries its pattern on), the paper between.
+
+#define GB_DEV_ROWS 130          // rows (of 144) whose two outer pixels are the case's colour
+#define GB_DEV_SAT 0x40          // ... a colour, not a paper white, grey or black (max - min of its channels)
+#define GB_DEV_CUT 20            // the cut column is at most this far in
+#define GB_DEV_RUN 10            // a row's background at the cut: one colour this far in (a glyph's stroke is shorter)
+#define GB_DEV_REACH 80          // how far in a run is followed
+#define GB_DEV_NARROW 72         // a panel this narrow or less has its content centred ...
+#define GB_DEV_BAND 16           // ... if it is this many rows tall
+
+#define GB_DEV_PAPER 40          // a patterned border's paper is read this far in
+#define GB_DEV_EDGE 32           // ... and a row's own edge (border + corner piece) ends within this
+#define GB_DEV_PERIOD 48         // a border's pattern: the row repeats every 8 or 16 px this far in from the cut
+
+struct GbDevSide { int cut; uint32_t fill[GBH]; uint8_t shift[GBH], end[GBH], period[GBH], edge[GBH], tile[GBH]; };
+
+static inline uint32_t gbDevPx(const uint32_t* frame, int side, int x, int y) {
+    return frame[y * GBW + (side ? GBW - 1 - x : x)] & 0x00FFFFFFu;
+}
+
+static int gbDevRun(const uint32_t* frame, int side, int c, int y) {
+    uint32_t a = gbDevPx(frame, side, c, y);
+    int n = 1;
+    while (c + n < GB_DEV_REACH && gbDevPx(frame, side, c + n, y) == a) n++;
+    return n;
+}
+
+/** The period (8 or 16 px) row y repeats with from column c in: a patterned border (the trainer card's). 0: none. */
+static int gbDevPeriod(const uint32_t* frame, int side, int c, int y) {
+    for (int p = 8; p <= 16; p += 8) {
+        bool same = true, flat = true;
+        for (int x = c; x < c + GB_DEV_PERIOD && same; x++) {
+            same = gbDevPx(frame, side, x, y) == gbDevPx(frame, side, x + p, y);
+            flat = flat && gbDevPx(frame, side, x, y) == gbDevPx(frame, side, c, y);
+        }
+        if (same && !flat) return p;
+    }
+    return 0;
+}
+
+static bool gbDeviceScreen(const uint32_t* frame) {
+    if (gbGen != 2 || !(gbLcdc & 0x80)) return false;
+    uint32_t a = frame[(GBH / 2) * GBW] & 0x00FFFFFFu;
+    int r = a & 0xFF, g = (a >> 8) & 0xFF, b = (a >> 16) & 0xFF;
+    int hi = r > g ? (r > b ? r : b) : (g > b ? g : b), lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    if (hi - lo < GB_DEV_SAT) return false;
+    int rows = 0;
+    for (int y = 0; y < GBH; y++) rows += gbDevPx(frame, 0, 0, y) == a && gbDevPx(frame, 1, 0, y) == a;
+    return rows >= GB_DEV_ROWS;
+}
+
+/** One side's cut column, each row's background beside it, and the narrow panels whose content is centred (by `room`,
+ * how far the side moves out). */
+static void gbDevSide(const uint32_t* frame, int side, int room, struct GbDevSide* d) {
+    static uint8_t valid[GBH];
+    int best = -1;
+    d->cut = 2;
+    for (int c = 2; c <= GB_DEV_CUT; c++) {
+        int ok = 0;
+        for (int y = 0; y < GBH; y++) ok += gbDevRun(frame, side, c, y) >= GB_DEV_RUN || gbDevPeriod(frame, side, c, y);
+        if (ok > best) { best = ok; d->cut = c; }
+    }
+    int c = d->cut;
+    for (int y = 0; y < GBH; y++) {
+        valid[y] = gbDevRun(frame, side, c, y) >= GB_DEV_RUN;
+        d->period[y] = (uint8_t) (valid[y] ? 0 : gbDevPeriod(frame, side, c, y));
+    }
+    for (int y = 0; y < GBH; y++) {
+        d->fill[y] = gbDevPx(frame, side, c, y);
+        d->edge[y] = (uint8_t) c;
+        if (valid[y] || d->period[y]) continue;
+        // A glyph or the picture at the cut: the background of the nearest plain row above or below, the one this row
+        // itself holds more of.
+        int up = y - 1, dn = y + 1;
+        while (up >= 0 && !valid[up]) up--;
+        while (dn < GBH && !valid[dn]) dn++;
+        uint32_t cu = up >= 0 ? gbDevPx(frame, side, c, up) : 0, cd = dn < GBH ? gbDevPx(frame, side, c, dn) : 0;
+        int nu = 0, nd = 0;
+        for (int x = c; x < c + 32; x++) {
+            uint32_t v = gbDevPx(frame, side, x, y);
+            nu += up >= 0 && v == cu;
+            nd += dn < GBH && v == cd;
+        }
+        if (up >= 0 && (dn >= GBH || nu >= nd)) d->fill[y] = cu;
+        else if (dn < GBH) d->fill[y] = cd;
+    }
+    // A patterned border (the trainer card's) has pieces past the cut (its corners) and things that stand closer to it
+    // than the cut (the trainer, 2 px from it): moved out by the cut, a corner stayed behind beside the trainer's head
+    // and the trainer's last columns went out, the picture cut in two. There a row's edge is its own: everything up to
+    // its first two pixels of paper (the side's commonest colour further in). A row with no paper that close (a line
+    // that starts at the border) keeps the cut.
+    int patterned = 0;
+    for (int y = 0; y < GBH; y++) patterned += d->period[y] != 0;
+    if (patterned >= 4) {
+        uint32_t paper = 0;
+        int most = 0;
+        for (int y = 0; y < GBH; y++) {
+            uint32_t v = gbDevPx(frame, side, GB_DEV_PAPER, y);
+            int n = 0;
+            for (int k = 0; k < GBH; k++) n += gbDevPx(frame, side, GB_DEV_PAPER, k) == v;
+            if (n > most) { most = n; paper = v; }
+        }
+        for (int y = 0; y < GBH; y++) {
+            if (d->period[y]) continue;
+            for (int x = 0; x < GB_DEV_EDGE; x++)
+                if (gbDevPx(frame, side, x, y) == paper && gbDevPx(frame, side, x + 1, y) == paper) {
+                    d->edge[y] = (uint8_t) x;
+                    d->fill[y] = paper;
+                    break;
+                }
+        }
+    }
+    memset(d->shift, 0, sizeof d->shift);
+    memset(d->end, 0, sizeof d->end);
+    uint32_t casing = gbDevPx(frame, side, 0, GBH / 2);
+    for (int y = 0; y < GBH;) {
+        int j = y, end = c;
+        while (j < GBH && d->fill[j] == d->fill[y]) j++;
+        for (int k = y; k < j; k++)
+            if (gbDevPx(frame, side, c, k) == d->fill[y]) {
+                int e = c + gbDevRun(frame, side, c, k);
+                if (e > end) end = e;
+            }
+        // A panel with a side of its own there: some of its rows run plain up to it, and what stands past it is one
+        // other colour all down the band (a border, or the panel's end against the screen). A picture's outline is
+        // neither - the trainer card's trainer, while the card under it is still being drawn, came out cut in two.
+        int plain = 0, edge = 0;
+        uint32_t past = gbDevPx(frame, side, end, y + (j - y) / 2);
+        for (int k = y; k < j; k++) {
+            plain += gbDevPx(frame, side, c, k) == d->fill[y] && c + gbDevRun(frame, side, c, k) == end;
+            edge += gbDevPx(frame, side, end, k) == past;
+        }
+        if (j - y >= GB_DEV_BAND && end - c <= GB_DEV_NARROW && end < GB_DEV_REACH && d->fill[y] != casing &&
+            plain >= 4 && plain * 8 >= j - y && past != d->fill[y] && edge * 20 >= (j - y) * 19)
+            for (int k = y; k < j; k++) { d->shift[k] = (uint8_t) (room / 2); d->end[k] = (uint8_t) end; }
+        y = j;
+    }
+}
+
+/** The view of a device screen (gbDeviceScreen): 1 if drawn. */
+static int gbDeviceLayout(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
+    if (!gbDeviceScreen(frame)) return 0;
+    static struct GbDevSide sides[2];
+    uint32_t alpha = frame[0] & 0xFF000000u, casing = (frame[(GBH / 2) * GBW] & 0x00FFFFFFu) | alpha;
+    int inset = v.w * 11 / 128;
+    int margin[2] = { -v.x, v.x + v.w - GBW }, room[2];
+    for (int s = 0; s < 2; s++) {
+        room[s] = margin[s] - inset >= GB_TILE / 2 ? margin[s] - inset : 0;
+        if (room[s]) gbDevSide(frame, s, room[s], &sides[s]);
+    }
+    // A patterned strip with a label at one end (the trainer card's STATUS / BADGES line): the label's side has no
+    // pattern to carry on past its border, so the room there was paper, the other end patterned. It takes the border's
+    // own pattern, by the period the other end repeats with.
+    for (int s = 0; s < 2; s++) {
+        if (!room[s]) continue;
+        int patterned = 0;   // a card with a patterned border (gbDevSide), not the Pokédex
+        for (int y = 0; y < GBH; y++) patterned += sides[s].period[y] != 0;
+        for (int y = 0; y < GBH; y++) {
+            int p = room[1 - s] ? sides[1 - s].period[y] : 0;
+            sides[s].tile[y] = (uint8_t) (!sides[s].period[y] && p && sides[s].edge[y] >= p ? p : 0);
+            // ... and the strip's plain rows (the line under the pattern) go on in their colour, where this side's
+            // edge ends in it.
+            uint32_t far = room[1 - s] ? sides[1 - s].fill[y] : 0;
+            int e = sides[s].edge[y];
+            if (patterned >= 4 && room[1 - s] && !sides[s].period[y] && !p && e > 0 && far != sides[s].fill[y] &&
+                gbDevPx(frame, s, e - 1, y) == far)
+                sides[s].fill[y] = far;
+        }
+    }
+    for (int j = 0; j < v.h; j++) {
+        int Y = v.y + j;
+        uint32_t* row = out + j * v.w;
+        if (Y < 0 || Y >= GBH) {   // above and below the frame: the case
+            for (int i = 0; i < v.w; i++) row[i] = casing;
+            continue;
+        }
+        const uint32_t* f = frame + Y * GBW;
+        for (int i = 0; i < v.w; i++) {
+            int X = v.x + i;
+            int s = X < GBW / 2 ? 0 : 1;
+            int x = s ? GBW - 1 - X : X;          // columns in from this side's edge of the frame (negative: the margin)
+            #define GB_DEV_AT(x) f[s ? GBW - 1 - (x) : (x)]
+            if (!room[s]) { row[i] = x < 0 ? GB_DEV_AT(0) : f[X]; continue; }
+            const struct GbDevSide* d = &sides[s];
+            int out_x = x + room[s];              // the same, from where the moved edge starts
+            int sh = d->shift[Y];
+            if (out_x < 0) row[i] = GB_DEV_AT(0);
+            else if (out_x < d->edge[Y]) row[i] = GB_DEV_AT(out_x);
+            else if (x < d->cut - sh && d->period[Y]) {
+                int p = d->period[Y];
+                row[i] = GB_DEV_AT(d->cut + (((x - d->cut) % p) + p) % p);
+            } else if (x < d->edge[Y] - sh && d->tile[Y]) row[i] = GB_DEV_AT(out_x % d->tile[Y]);
+            else if (x < d->edge[Y] - sh) row[i] = d->fill[Y] | alpha;
+            else if (sh && x < d->end[Y] - sh) row[i] = GB_DEV_AT(x + sh);
+            else if (sh && x < d->end[Y]) row[i] = d->fill[Y] | alpha;
+            else row[i] = f[X];
+            #undef GB_DEV_AT
+        }
+    }
+    return 1;
+}
+
+/** Gen 2's menu screens: rows of the frame that are one colour right across (the line under the stats screen's header,
+ * the black band across the Pokégear) go on in the bars - by their band's colour alone (gbFillRow) they stopped at the
+ * frame's sides. Only whole rows (a row's own edge pixel striped the bars wherever a button touched a side), and only
+ * between rows whose bars already are their sides' colour: the top line of a header band with text in it (the PACK's,
+ * the AREA page's) would run on alone, a thin line across bars of another colour. */
+static void gbWholeRows(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
+    if (gbGen != 2 || !gbFillSet) return;
+    static uint8_t whole[GBH], sided[GBH];
+    for (int Y = 0; Y < GBH; Y++) {
+        const uint32_t* f = frame + Y * GBW;
+        uint32_t bar = gbFillRow[Y] & 0x00FFFFFFu;
+        whole[Y] = 1;
+        for (int X = 1; X < GBW && whole[Y]; X++) whole[Y] = f[X] == f[0];
+        sided[Y] = (f[0] & 0x00FFFFFFu) == bar && (f[GBW - 1] & 0x00FFFFFFu) == bar;
+    }
+    for (int a = 0; a < GBH;) {
+        if (!whole[a]) { a++; continue; }
+        int b = a;
+        while (b + 1 < GBH && whole[b + 1] && frame[(b + 1) * GBW] == frame[a * GBW]) b++;
+        if ((a == 0 || sided[a - 1] || whole[a - 1]) && (b == GBH - 1 || sided[b + 1] || whole[b + 1]))
+            for (int Y = a; Y <= b; Y++) {
+                int j = Y - v.y;
+                if (j < 0 || j >= v.h) continue;
+                for (int i = 0; i < v.w; i++) if (v.x + i < 0 || v.x + i >= GBW) out[j * v.w + i] = frame[Y * GBW];
+            }
+        a = b + 1;
+    }
+}
+
+/** Gen 2's PACK: the pocket column down the frame's left (a dithered strip with the bag's picture and the pocket's
+ * name, paper right of it) moves out to a dialogue box's distance from the view's side, like the Pokédex's panels, and
+ * the header band above it goes on to both sides. Told by the picture: 24+ rows that are a 2 px dither from the frame's
+ * left edge to the same column, paper after it. Drawn over the bars already in `out`. */
+/** The PACK's pocket column: its width, 0 when the frame has none. */
+static int gbPackColumn(const uint32_t* frame, uint8_t* width) {
+    if (gbGen != 2) return 0;
+    int count[GBW / 2 + 1] = {0}, W = 0;
+    for (int Y = 0; Y < GBH; Y++) {
+        const uint32_t* f = frame + Y * GBW;
+        int x = 0;
+        if (f[0] != f[1]) while (x + 2 < GBW / 2 && f[x + 2] == f[x]) x++;
+        width[Y] = (uint8_t) (x ? x + 2 : 0);
+        if (width[Y] >= 16 && width[Y] <= 64) count[width[Y]]++;
+    }
+    for (int w = 16; w <= 64; w++) if (count[w] > count[W]) W = w;
+    return W && count[W] >= 24 ? W : 0;
+}
+
+static void gbPackLayout(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
+    static uint8_t width[GBH];
+    int W = gbPackColumn(frame, width);
+    if (!W) return;
+    int room = -v.x - v.w * 11 / 128;
+    int y0 = 0;
+    while (width[y0] != W) y0++;
+    uint32_t paper = frame[y0 * GBW + W];
+    #define GB_PACK_ROW(Y) (frame[(Y) * GBW + W] == paper && frame[(Y) * GBW + W + 1] == paper && \
+                            frame[(Y) * GBW + W - 1] != paper && frame[(Y) * GBW] != frame[(Y) * GBW + GBW - 1])
+    int y1 = y0;
+    while (y0 > 0 && GB_PACK_ROW(y0 - 1)) y0--;
+    while (y1 + 1 < GBH && GB_PACK_ROW(y1 + 1)) y1++;
+    #undef GB_PACK_ROW
+    // The header: the rows above the column, their two ends one colour.
+    for (int Y = 0; Y < y0; Y++) {
+        const uint32_t* f = frame + Y * GBW;
+        int j = Y - v.y;
+        if (j < 0 || j >= v.h || f[0] != f[GBW - 1] || f[0] != frame[0]) continue;
+        for (int i = 0; i < v.w; i++) if (v.x + i < 0 || v.x + i >= GBW) out[j * v.w + i] = f[0];
+    }
+    if (room < GB_TILE / 2) return;
+    for (int Y = y0; Y <= y1; Y++) {
+        const uint32_t* f = frame + Y * GBW;
+        int j = Y - v.y;
+        if (j < 0 || j >= v.h) continue;
+        for (int i = 0; i < v.w; i++) {
+            int X = v.x + i;
+            if (X >= W) break;
+            out[j * v.w + i] = X + room >= 0 && X + room < W ? f[X + room] : paper;
+        }
+    }
+}
+
 /** A frame shown without its window (fast-forward): the frame over the ambient glow, no map read.
  * The RAM history is the caller's (pk_wide_skip). */
 int pk_wide_gb_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, struct PkWideView v) {
@@ -2438,6 +2732,11 @@ int pk_wide_gb_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         if (intro) {
             gbIntro(intro, out, v, alpha);
             return 1;
+        }
+        if (gbScreenMap < GB_MIN_MAP_TILES && !gbLastBattle) {
+            if (gbDeviceLayout(frame, out, v)) return 1;
+            gbWholeRows(frame, out, v);
+            gbPackLayout(frame, out, v);
         }
         gbFindBoxes(gbScreenMap < GB_MIN_MAP_TILES);
         gbBattleLayout(frame, out, v);
@@ -3349,7 +3648,10 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         // A box over a blanked field - SAVE's prompt clears the screen behind its boxes but for a corner of the map: too
         // few map tiles to place the screen by, but every one of them is where the field last was, so it's still the
         // field (the strips keep the map). A menu screen has none of those tiles, or not there.
-        if (best < 0 && gbScreenMap >= GB_OVERLAY_TILES && gbGood.ok && !gbSnaps[cur].battle && gbExact(&gbGood, gbGoodTx, gbGoodTy)) {
+        static uint8_t packRows[GBH];
+        bool pack = gbPackColumn(frame, packRows) != 0;
+        if (best < 0 && gbScreenMap >= GB_OVERLAY_TILES && gbGood.ok && !gbSnaps[cur].battle && gbExact(&gbGood, gbGoodTx, gbGoodTy) &&
+            !pack) {
             best = 1000;
             bestTx = gbGoodTx;
             bestTy = gbGoodTy;
@@ -3358,8 +3660,10 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         // OPTION from the START menu: a screen of its own, but the field's strips stay (the user's call) - the field where
         // it last was. The START menu has to have been what was up (its box at the top right), so a later screen with
         // the same row remembered (a naming screen after a gift) doesn't pass for it.
+        // Not the PACK, opened from the START menu too: its Balls pocket leaves the cursor's byte at OPTION's value, and
+        // its bars showed the field, dimmed.
         if (best < GB_MIN_SCORE && gbFromStart && gbGood.ok && !gbSnaps[cur].battle && gbSnaps[cur].ok &&
-            gbSnaps[cur].startItem == GB_START_OPTION) {
+            gbSnaps[cur].startItem == GB_START_OPTION && !pack) {
             best = 1000;
             bestTx = gbGoodTx;
             bestTy = gbGoodTy;
@@ -3489,6 +3793,14 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     if (!PK_WIDE_GB_GLOW) {
         // On the field too (the user's call, 2026-11-26): a dialogue box, the phone's, SAVE's run on into the bars like a
         // battle's. Not the START menu's box (gbFieldMenuLayout moved it) and no battle HUDs there.
+        if (!valid && !battle) {
+            if (gbDeviceLayout(frame, out, v)) {
+                gbPrev = cur;
+                return gbMix;
+            }
+            gbWholeRows(frame, out, v);
+            gbPackLayout(frame, out, v);
+        }
         gbFindBoxes(true);
         if (valid) {
             gbHudFoe = false;
