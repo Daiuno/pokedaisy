@@ -53,17 +53,20 @@ module PokeDaisyCompanion
     heap = Susanoo::Guest.__memory_size
     if heap > PANIC_HEAP
       unless @panic_noticed
-        @panic_noticed = true
+          @panic_noticed = true
         System.puts("companion: heap past #{PANIC_HEAP / 1048576} MiB in a battle, the collector is let go")
       end
+      # Enabling alone is not enough: the game's garbage sits in the old generation, which only a full mark frees.
       GC.enable
-    elsif heap > HIGH_HEAP && !battle_running?
+      GC.start(full_mark: true, immediate_sweep: true)
+    elsif heap > HIGH_HEAP && !battle_running? && heap > (@collected_at || 0) + 64 * 1024 * 1024
       unless @heap_noticed
         @heap_noticed = true
         System.puts("companion: heap past #{HIGH_HEAP / 1048576} MiB, collecting")
       end
       was_off = GC.enable
-      GC.start
+      GC.start(full_mark: true, immediate_sweep: true)
+      @collected_at = Susanoo::Guest.__memory_size
       was_off
     end
   rescue Exception
