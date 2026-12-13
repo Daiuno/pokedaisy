@@ -158,6 +158,11 @@ In Polished Crystal 3.2.3 (the normal build) the core also has `EXPAND` and `ZOO
 FLY, the keep-away spray, BIKE and WILD ENCOUNTERS, each done through the game's own menus. In a battle, X opens the
 companion's BATTLE tab: a command or move you pick there plays out in the game.
 
+Game Boy Advance games get the same battle buttons in the `BATTLE` tab as in the app: `FIGHT`, `BAG`, `POKéMON`, `RUN`
+and your moves, in either `BATTLE STYLE`, and what you pick plays out in the game. In the games that keep the original
+moves, `BATTLE COACH` (in `SETTINGS`, on the `BATTLE` page) puts its advice, the foe's card and each move's result on
+them too: see [Battle coach](battle.md#battle-coach).
+
 In the companion's BAG, Left moves to the pocket tabs (the one you're on is outlined, and with an item's description
 open the same press closes it first), Up and Down choose one and `A` opens it; Right or `B` goes back to the list.
 

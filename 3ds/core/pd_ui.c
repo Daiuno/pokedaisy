@@ -471,6 +471,7 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     ui->foeIvsSetting = host && (host->showFoeIvs || (host->hasCoreRows && host->fullSettings));
     ui->nuzlockeAvailable = host && host->nuzlockeSupported;
     ui->huntAvailable = host && host->huntSupported;
+    ui->battleCoachAvailable = host && host->battleCoachSupported;
     // SPOILERS: a save that never answered is asked over the DEX or the GUIDE the first time one opens (pd_spoil_sample
     // asks an early save as it plays); the question waits for a free companion.
     if (host && host->spoilersSupported) {
@@ -781,7 +782,8 @@ static void act(struct pd_ui* ui, int id) {
                id == HIT_SETTING + SETTING_SHINY_ODDS || id == HIT_SETTING + SETTING_BOSS_RETRY ||
                id == HIT_SETTING + SETTING_HEAL_PARTY || id == HIT_SETTING + SETTING_RUNNING_SHOES ||
                id == HIT_SETTING + SETTING_HIDE_BATTLE_MENU || id == HIT_SETTING + SETTING_LAST_BALL ||
-               id == HIT_SETTING + SETTING_TURBO_A || id == HIT_SETTING + SETTING_TURBO_B) {
+               id == HIT_SETTING + SETTING_TURBO_A || id == HIT_SETTING + SETTING_TURBO_B ||
+               id == HIT_SETTING + SETTING_BATTLE_COACH) {
         struct pd_settings* st = ui->settings;
         bool* flag = id == HIT_SETTING + SETTING_MUTE ? &st->gameMuted : id == HIT_SETTING + SETTING_WILD ? &st->wildOff
             : id == HIT_SETTING + SETTING_AUTO_RUN ? &st->autoRun : id == HIT_SETTING + SETTING_RUN_INDOORS ? &st->runIndoors
@@ -801,6 +803,7 @@ static void act(struct pd_ui* ui, int id) {
             : id == HIT_SETTING + SETTING_RUNNING_SHOES ? &st->runningShoes : id == HIT_SETTING + SETTING_HIDE_BATTLE_MENU ? &st->hideBattleMenu
             : id == HIT_SETTING + SETTING_LAST_BALL ? &st->lastBall : id == HIT_SETTING + SETTING_TURBO_A ? &st->turboA
             : id == HIT_SETTING + SETTING_TURBO_B ? &st->turboB
+            : id == HIT_SETTING + SETTING_BATTLE_COACH ? &st->battleCoach
             : &st->battleGen5;
         *flag = !*flag;
         ui->action = PD_ACTION_SETTINGS_CHANGED;

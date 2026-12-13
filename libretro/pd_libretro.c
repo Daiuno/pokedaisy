@@ -1543,7 +1543,10 @@ static int gbTake;
 static bool gbWildHeld;
 static size_t romLen;
 static bool polishedActions;
-static struct pd_binput polishedInput;
+/* The shared battle input (pd_binput.h, the app's BattleInputController): the BATTLE tab's FIGHT / BAG / POKEMON / RUN and
+ * moves press the game's own menus. A GBA game's, and Polished Crystal's (which also runs its field actions through it). */
+static struct pd_binput gameInput;
+static bool battleInputOn;
 
 static int polished_byte(uint32_t addr) {
   uint8_t v = 0;
@@ -1560,8 +1563,8 @@ static void polished_open_pc(void) {
 }
 
 static void polished_use(int item) {
-  if (!pd_binput_field_start(&polishedInput, PD_FIELD_USE, item, 0))
-    notice(pd_field_input_message(&polishedInput.field));
+  if (!pd_binput_field_start(&gameInput, PD_FIELD_USE, item, 0))
+    notice(pd_field_input_message(&gameInput.field));
 }
 
 static bool polished_potion(int item) {
@@ -2955,9 +2958,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   ui.boxSummary = ui.boxSlot = -1;
   ui.handheldDex = ui.handheldParty = ui.guideController = ui.shoulderTabs = true;
   ui.hudWingsOffered = true; // HUD > LAYOUT's WINGS: this core draws it (pd_wings.h)
-  if (polishedActions) {
-    pd_binput_init(&polishedInput, &game, pd_lr_read_memory, NULL, core);
-    ui.battleInput = &polishedInput;
+  battleInputOn = polishedActions || (gba && game.cfg);
+  if (battleInputOn) {
+    // A GBA pick writes the menu's cursor and presses A once (the one-press picks); Polished Crystal's are steered.
+    pd_binput_init(&gameInput, &game, pd_lr_read_memory, gba ? pd_lr_write_memory : NULL, core);
+    ui.battleInput = &gameInput;
   }
   memset(&host, 0, sizeof host);
   host.batteryPct = -1; // a desktop machine's battery isn't the game's: no 0% tag in HOME or SETTINGS
@@ -2986,6 +2991,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.lowHpBeepSupported = beepCount > 0;
   host.fieldPoisonSupported = poisonCount > 0;
   host.shinyAlertSupported = PD_BE_IS_GBA() && pd_shiny_supported(&game);
+  // BATTLE COACH: the original games' moves (their effects and Gen 3's rules); it stays quiet where a battler's stats aren't read.
+  host.battleCoachSupported = PD_BE_IS_GBA() && game.cfg && pd_move_effect_name(&game, 1) != NULL;
   refillKind = refillPrevSteps = 0;
   shiny_hunt_setup();
   game_clock_setup();
@@ -3076,8 +3083,8 @@ static void layer_jump(void) {
   gameKeyFrames = 0;
   shortcutExclusive = false;
   shortcutBlocked = polishedActions ? held : 0;
-  if (polishedActions) {
-    pd_binput_init(&polishedInput, &game, pd_lr_read_memory, NULL, core);
+  if (battleInputOn) {
+    pd_binput_init(&gameInput, &game, pd_lr_read_memory, polishedActions ? NULL : pd_lr_write_memory, core);
     ui.battleChoosingMove = ui.battleChoosingMon = false;
   }
   gbWildHeld = gbf != NULL; // a state taken while OFF carries the held rates: put back once when ON
@@ -3805,11 +3812,11 @@ RETRO_API void retro_run(void) {
     zoom_cycle();
   zoomHeld = zoomNow;
   shortcutBlocked &= held;
-  const bool fieldRunning = polishedActions && polishedInput.field.result == PD_FIELD_RUNNING;
-  const bool inputRunning = polishedActions && pd_binput_exclusive(&polishedInput);
+  const bool fieldRunning = polishedActions && gameInput.field.result == PD_FIELD_RUNNING;
+  const bool inputRunning = battleInputOn && pd_binput_exclusive(&gameInput);
   if (fieldRunning && down(B)) {
-    pd_binput_cancel(&polishedInput);
-    notice(pd_field_input_message(&polishedInput.field));
+    pd_binput_cancel(&gameInput);
+    notice(pd_field_input_message(&gameInput.field));
   }
   const bool airborne = freeFlight && pk_flight_state() != PK_FLIGHT_IDLE;
   if (inputRunning || airborne)
@@ -4046,8 +4053,8 @@ RETRO_API void retro_run(void) {
       if (polishedActions) {
         quickOpen = false;
         shortcutBlocked |= held; // the A that picked it stays out of the game
-        if (!pd_binput_field_start(&polishedInput, PD_FIELD_FLY, 0, 0))
-          notice(pd_field_input_message(&polishedInput.field));
+        if (!pd_binput_field_start(&gameInput, PD_FIELD_FLY, 0, 0))
+          notice(pd_field_input_message(&gameInput.field));
       } else
         flyAsk = 1; // answered below, between two frames
     } else if (down(A) && !quick[quickSel].why && quick[quickSel].action == QUICK_REPEL && repelKindCount > 1) {
@@ -4172,11 +4179,11 @@ RETRO_API void retro_run(void) {
       const char *why = pd_field_input_reason(game.sha1, pd_lr_read_memory, core);
       if (why)
         notice(why);
-      else if (pd_binput_field_start(&polishedInput, ui.bagSelected >= 0 ? PD_FIELD_ITEM : PD_FIELD_BAG,
+      else if (pd_binput_field_start(&gameInput, ui.bagSelected >= 0 ? PD_FIELD_ITEM : PD_FIELD_BAG,
                                     ui.bagItemShown, 0))
         companion = false;
       else
-        notice(pd_field_input_message(&polishedInput.field));
+        notice(pd_field_input_message(&gameInput.field));
     } else if (mapHandled) {
       if (closeMap) companion = false;
     } else if (backing && ui.tab == PD_TAB_BAG && ui.bagTabs && ui.overlay == PD_OVERLAY_NONE) {
@@ -4317,7 +4324,7 @@ RETRO_API void retro_run(void) {
       break;
     case PD_ACTION_ITEM_APPLY:
       if (polishedActions && !pd_field_input_reason(game.sha1, pd_lr_read_memory, core) &&
-          pd_binput_field_start(&polishedInput, PD_FIELD_HEAL, ui.itemId, ui.itemSlot))
+          pd_binput_field_start(&gameInput, PD_FIELD_HEAL, ui.itemId, ui.itemSlot))
         companion = false;
       else if (polishedActions)
         notice("Potion unavailable");
@@ -4421,7 +4428,7 @@ RETRO_API void retro_run(void) {
       ff = false;
     rewinding = got && th.mode == RETRO_THROTTLE_REWINDING;
   }
-  if (polishedActions && companion && pd_binput_busy(&polishedInput))
+  if (battleInputOn && companion && pd_binput_busy(&gameInput))
     companion = false; // The native battle / Bag / party resumes with the selected action.
   // The companion as a window keeps the game running under it, as the app's does (its keys stay the companion's).
   const bool companionRuns = companion && companion_window();
@@ -4447,13 +4454,13 @@ RETRO_API void retro_run(void) {
       pd_settings_save(&settings, settingsPath);
       notice("Wild encounters restored");
     }
-    const bool fieldStarted = polishedActions && polishedInput.field.result == PD_FIELD_RUNNING;
-    if (polishedActions) {
+    const bool fieldStarted = polishedActions && gameInput.field.result == PD_FIELD_RUNNING;
+    if (battleInputOn) {
       if (rewinding)
-        pd_binput_cancel(&polishedInput);
+        pd_binput_cancel(&gameInput);
       else
-        shortcutKeys = pd_binput_tick(&polishedInput, &shortcutExclusive);
-      shortcutExclusive |= inputRunning || (!rewinding && (shortcutKeys || pd_binput_exclusive(&polishedInput)));
+        shortcutKeys = pd_binput_tick(&gameInput, &shortcutExclusive);
+      shortcutExclusive |= inputRunning || (!rewinding && (shortcutKeys || pd_binput_exclusive(&gameInput)));
       if (rewinding)
         shortcutKeys = 0;
       if (shortcutExclusive)
@@ -4475,8 +4482,8 @@ RETRO_API void retro_run(void) {
     if (freeFlight)
       pk_flight_tick(core);
     PF_T(pb);
-    if (fieldStarted && polishedInput.field.result != PD_FIELD_RUNNING && polishedInput.field.result != PD_FIELD_CANCELLED) {
-      notice(pd_field_input_message(&polishedInput.field));
+    if (fieldStarted && gameInput.field.result != PD_FIELD_RUNNING && gameInput.field.result != PD_FIELD_CANCELLED) {
+      notice(pd_field_input_message(&gameInput.field));
       snapshot();
     }
     pf_add(PF_RUN, pb - pa);

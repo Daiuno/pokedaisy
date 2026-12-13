@@ -405,6 +405,24 @@ static const char* const zoomOutRows[] = {
 };
 const struct pd_mono PD_ICON_ZOOM_OUT = { 16, 16, zoomOutRows };
 
+static const char* const bulbRows[] = {
+    "000011110000",
+    "001111111100",
+    "011111111110",
+    "111111111111",
+    "111111111111",
+    "111111111111",
+    "011111111110",
+    "001111111100",
+    "000111111000",
+    "000111111000",
+    "000000000000",
+    "000111111000",
+    "000000000000",
+    "000011110000",
+};
+const struct pd_mono PD_ICON_BULB = { 12, 14, bulbRows };
+
 static const char* const tab_party[] = {
     ".....kkkkkk.....",
     "...kkrrrrrrkk...",

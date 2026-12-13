@@ -126,6 +126,10 @@ int pd_move_priority(const struct pd_game* g, int move) {
     return move_in_table(g, move) ? pd_save_move_priority[move] : 0;
 }
 
+const char* pd_move_effect_name(const struct pd_game* g, int move) {
+    return move_in_table(g, move) ? pd_save_move_effect_names[pd_save_move_effect[move]] : NULL;
+}
+
 int pd_move_category(const struct pd_game* g, int move) {
     if (!vanilla_moves(g) || (g && g->cfg && g->cfg->text && g->cfg->text->typeNames)) return PD_MOVE_CATEGORY_UNKNOWN;
     if (pd_move_power(g, move) == 0) return PD_MOVE_STATUS;

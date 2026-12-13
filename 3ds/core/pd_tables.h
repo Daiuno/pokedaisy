@@ -94,6 +94,8 @@ int pd_move_power(const struct pd_game* g, int move);
 int pd_move_accuracy(const struct pd_game* g, int move);
 int pd_move_max_pp(const struct pd_game* g, int move);
 int pd_move_priority(const struct pd_game* g, int move);
+// gBattleMoves' effect (EFFECT_* without the prefix), NULL where the game's moves are its own.
+const char* pd_move_effect_name(const struct pd_game* g, int move);
 enum pd_move_category { PD_MOVE_STATUS, PD_MOVE_PHYSICAL, PD_MOVE_SPECIAL, PD_MOVE_CATEGORY_UNKNOWN };
 // Gen 1 to 3 go by the move's type; -1 where the game's type table is its own.
 int pd_move_category(const struct pd_game* g, int move);

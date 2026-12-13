@@ -110,6 +110,7 @@ struct pd_settings {
     // The 3DS's (the companion's SETTINGS rows on hosts that show them):
     bool hideHints;  // BATTLE HINTS off
     bool oneTapMoves; // ONE-TAP MOVES: the moves on the action menu where FIGHT is
+    bool battleCoach; // BATTLE COACH: the battle's numbers where you pick your move (pd_battle_numbers.h)
     bool battleGen5;  // BATTLE STYLE: GEN 5 (Black / White's touch screen); off = GEN 4
     bool noBattleInfo;    // BATTLE INFO off: the battle buttons alone, no INFO / SUGGESTIONS or move ratings
     int battleView;      // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS (what the BATTLE tab opens on)
@@ -340,6 +341,7 @@ struct pd_host_info {
     bool wildPinSupported;    // WILD PIN: the host can put a pin into the game it runs
     bool undoTurnSupported;   // UNDO TURN: the host keeps battle turns' states and can load one back
     bool spoilersSupported;   // SPOILERS: the host keeps pd_spoil per game and feeds it each sample (pd_spoilers.h)
+    bool battleCoachSupported; // BATTLE COACH: a GBA game on the original games' moves, its battlers' stats read
     bool huntSupported;       // SHINY HUNT: the host keeps pd_hunts per game and feeds it (a game with shinies: not Gen 1)
     bool huntCanRestart;      // a RESETS hunt's RESTART GAME button (PD_ACTION_RESTART_GAME)
     int evolveTo[6];   // TRADE EVOS: what each party slot would become by trading now (0 = nothing), while the summary's up
@@ -678,6 +680,7 @@ struct pd_ui {
     // SHINY HUNT (pd_ui_hunt.c): the tab's page (0 the counter or START A HUNT, 1 OPTIONS, 2 a pick, 3 a confirm), which
     // pick or confirm, its list's scroll, the hunt an EARLIER HUNTS row picked.
     bool huntAvailable;
+    bool battleCoachAvailable; // the host's battleCoachSupported
     int huntView, huntPick, huntScroll;
     int64_t huntPicked;
     int nuzEdit, nuzArea, nuzValue;

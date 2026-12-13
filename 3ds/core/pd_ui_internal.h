@@ -8,6 +8,7 @@
 #include "pd_icons_gen.h"
 #include "pd_style.h"
 #include "pd_tr.h"
+#include "pd_battle_numbers.h"
 #include "pd_hunt.h"
 #include "pd_spoilers.h"
 #include "pd_ui.h"
@@ -227,6 +228,7 @@ enum setting_row {
     SETTING_GAME_CLOCK, // hosts with gameClockSupported: a pick-list, REAL first
     SETTING_EXPAND_MENUS, // hosts with expandMenusSupported, while EXPAND is on: ON / OFF
     SETTING_SPOILERS,   // hosts with spoilersSupported: SHOW / HIDE (pd_spoil.choice)
+    SETTING_BATTLE_COACH, // hosts with battleCoachSupported: ON / OFF, under ONE-TAP MOVES
     // ZOOM must stay out of SETTING_SCENE's block: its rows are SETTING_SCENE + i, so a setting sat inside it read
     // as a scene row (ZOOM's tap opened a scene's pick-list instead and the step never changed).
     SETTING_FRONT,      // + i: the frontend's own rows (pd_host_info.front*), 8 of them at most
@@ -316,6 +318,25 @@ void ui_places_overlay(struct pd_ui* ui, struct pd_canvas* c, const struct pd_ga
 void ui_fly_overlay(struct pd_ui* ui, struct pd_canvas* c);
 void ui_guide_notice(struct pd_ui* ui, struct pd_canvas* c);
 void ui_spoil_ask(struct pd_ui* ui, struct pd_canvas* c); // pd_ui_spoilers.c
+// BATTLE COACH (pd_ui_coach.c): its numbers for the battle on screen, the advice line, the card over the moves, a move's tag.
+struct ui_coach {
+    bool on;            // a single foe, both sides' stats read, the row on
+    enum pd_bn_order order;
+    char threat[48];    // the foe's hardest hit on you ("40-47% 3HKO"), "" none
+    char line[256];     // the advice, "" none
+    enum pd_bn_outcome out[4];
+    int switchSlot;     // a party slot that does better than staying in, -1 none
+    bool speeds;
+    long yours, its;
+    const struct pd_battle_mon* foe;
+};
+void ui_coach_numbers(const struct pd_ui* ui, const struct pd_game* g, const struct pd_snapshot* s, struct ui_coach* out);
+int ui_coach_line(struct pd_canvas* c, int x, int y, int w, const char* text);
+bool ui_coach_strip_shown(const struct ui_coach* n);
+int ui_coach_strip(struct pd_canvas* c, const struct pd_game* g, int x, int y, int w, const struct ui_coach* n, bool compact);
+int ui_coach_tag(struct pd_canvas* c, int x, int y, enum pd_bn_outcome o);
+void ui_coach_band_line(struct pd_canvas* c, int left, int right, int midY, const char* text, uint32_t shadow);
+void ui_coach_band_strip(struct pd_canvas* c, int left, int right, int midY, const struct ui_coach* n, uint32_t shadow);
 // SHINY HUNT (pd_ui_hunt.c): the tab, a tap on it, BACK through its pages.
 void ui_hunt_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
                  const struct pd_host_info* host);
