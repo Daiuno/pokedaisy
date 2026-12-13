@@ -24,6 +24,7 @@
 #include "pd_env.h"
 #include "pd_version.h"
 #include "pd_guide.h"
+#include "pd_hunt.h"
 #include "pd_spoilers.h"
 #include "pd_tr.h"
 #include "pd_qol.h"
@@ -1774,6 +1775,67 @@ static void spoil_tick(void) {
   if (snap.valid && frames % 30 == 0) pd_spoil_sample(&snap, boxesOk ? &boxes : NULL);
   if (frames % 60 == 0) spoil_save();
 }
+/* SHINY HUNT (pd_hunt.h): this game's hunts in <pdDir>/hunts-<sha1> (the app's HuntLog text), counted from a sample a
+ * second and every state load or restart; LOAD STATE and RESTART wait while a shiny is out (pd_hunt_load_held). */
+static char huntPath[1200];
+static char huntText[32768];
+static int64_t wall_ms(void) { return (int64_t)time(NULL) * 1000; }
+static void hunt_save(void) {
+  if (!huntPath[0] || !pd_hunts.dirty) return;
+  pd_hunts.dirty = false;
+  const size_t n = pd_hunt_text(huntText, sizeof huntText);
+  char temp[1300];
+  snprintf(temp, sizeof temp, "%s.tmp", huntPath);
+  FILE *f = fopen(temp, "w");
+  if (!f) return;
+  bool ok = fwrite(huntText, 1, n, f) == n;
+  ok = fclose(f) == 0 && ok;
+  if (ok) {
+    remove(huntPath);
+    ok = rename(temp, huntPath) == 0;
+  }
+  if (!ok) remove(temp);
+}
+static void hunt_setup(void) {
+  pd_hunts_reset();
+  huntPath[0] = 0;
+  // A game with shinies: Gen 1 has none.
+  host.huntSupported = *pdDir && game.sha1[0] && game.cfg && !(game.cfg->gb && game.cfg->gb->gen == 1);
+  host.huntCanRestart = false; // the host's own reset (retro_reset) is the restart here
+  if (!host.huntSupported) return;
+  snprintf(huntPath, sizeof huntPath, "%s/hunts-%s", pdDir, game.sha1);
+  FILE *f = fopen(huntPath, "r");
+  if (!f) return;
+  const size_t n = fread(huntText, 1, sizeof huntText - 1, f);
+  fclose(f);
+  huntText[n] = 0;
+  pd_hunt_parse(huntText);
+}
+static void hunt_tick(void) {
+  if (!host.huntSupported) return;
+  if (snap.valid && frames % 60 == 0) {
+    const struct pd_hunt_found f = pd_hunt_sample(&game, &snap, host.shinyAlertSupported, wall_ms());
+    if (f.any) {
+      char name[64], num[24], msg[160];
+      pd_species_name(&game, f.species, name, sizeof name);
+      snprintf(num, sizeof num, "%d", f.count);
+      if (f.repeat)
+        snprintf(msg, sizeof msg, "Same %s as last time: wait a moment longer before you go", name);
+      else if (f.phase)
+        snprintf(msg, sizeof msg, "SHINY %s! A phase after %s: the hunt goes on", name, num);
+      else
+        snprintf(msg, sizeof msg, "SHINY %s! Found after %s", name, num);
+      notice(msg);
+      messageFrames = f.repeat ? 180 : 300;
+      if (!f.repeat) { // fast-forward and turbo stop for a shiny
+        if (pdHost)
+          quick_ff_set(false);
+        quickFf = false;
+      }
+    }
+  }
+  if (frames % 120 == 0) hunt_save();
+}
 static void shiny_hunt_setup(void) {
   shinyHunt = 0;
   shinyCounted = shinyAlerted = false;
@@ -1826,6 +1888,7 @@ static void shiny_hunt_tick(void) {
   if (!hit)
     return;
   shinyAlerted = true;
+  pd_hunt_shiny_shown(true, wall_ms());
   int after = shinyHunt;
   shinyHunt = 0;
   shiny_hunt_save();
@@ -1833,6 +1896,7 @@ static void shiny_hunt_tick(void) {
   char name[64], msg[160];
   const char *shown = pd_species_name(&game, hit->species, name, sizeof name);
   snprintf(msg, sizeof msg, "SHINY %s! After %d wild battles", shown, after);
+  if (pd_hunt_active()) return; // a hunt going says it itself (hunt_tick)
   notice(msg);
   messageFrames = 300;
   if (pdHost)
@@ -2926,6 +2990,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   shiny_hunt_setup();
   game_clock_setup();
   spoil_setup();
+  hunt_setup();
   // UNDO TURN: a GBA game's battles (the app's GameRuntime.battleUndoSupported).
   undo_free();
   host.undoTurnSupported = PD_BE_IS_GBA();
@@ -3258,6 +3323,12 @@ static bool undo_turn(void) {
 }
 
 RETRO_API bool retro_unserialize(const void *d, size_t n) {
+  // SHINY HUNT: a shiny on screen holds LOAD STATE a moment (its battle, a few seconds after it showed); not a rewind step
+  // or UNDO TURN's own load.
+  if (haveGame && !undoOwnLoad && !rewinding && pd_hunt_load_held(wall_ms())) {
+    notice("A shiny is out: LOAD STATE waits a moment");
+    return false;
+  }
 #ifdef PD_ARMGBA
   /* armGBA's state is the whole console, the cartridge's save memory with it, and its unserialize puts that back ("A
    * loaded state has every console's save as it was"): a frontend that writes the save file afterwards would take the
@@ -3282,10 +3353,18 @@ RETRO_API bool retro_unserialize(const void *d, size_t n) {
     layer_jump();
   if (r && !undoOwnLoad) // UNDO TURN: any other load leaves the ring's turns in a timeline that's gone
     undo_clear();
+  if (r && !undoOwnLoad && !rewinding) // SHINY HUNT: another moment, a RESETS hunt's next try
+    pd_hunt_state_loaded();
   return r;
 }
 
 RETRO_API void retro_reset(void) {
+  // SHINY HUNT: a shiny on screen holds RESTART a moment (a slip can't throw it away); else it's a RESETS hunt's try.
+  if (haveGame && pd_hunt_load_held(wall_ms())) {
+    notice("A shiny is out: RESTART waits a moment");
+    return;
+  }
+  if (haveGame) pd_hunt_state_loaded();
   mgba_retro_reset();
   if (haveGame && core) {
     cheats_clear();
@@ -3368,6 +3447,10 @@ RETRO_API void retro_unload_game(void) {
   pd_spoil_reset();
   spoilPath[0] = 0;
   host.spoilersSupported = false;
+  hunt_save();
+  pd_hunts_reset();
+  huntPath[0] = 0;
+  host.huntSupported = false;
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
   haveGame = false;
 }
@@ -4439,6 +4522,7 @@ RETRO_API void retro_run(void) {
   undo_tick();
   wild_pin_tick();
   spoil_tick();
+  hunt_tick();
   if (settings.autoRefill && frames % 30 == 0)
     auto_refill_tick();
   // BOXES reads only while it's open, or a DEPOSIT wants the boxes' names (the 3DS's pd_session frame).

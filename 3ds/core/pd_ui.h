@@ -40,6 +40,7 @@ enum pd_tab {
     PD_TAB_BOXES,
     PD_TAB_NUZLOCKE,
     PD_TAB_ACHIEVEMENTS,
+    PD_TAB_HUNT, // SHINY HUNT (pd_hunt.h): under MORE, on the bar while a hunt is going
     PD_TAB_HOME, // the house chip's page, first on the bar when the host shows one (not in TAB BAR's list)
     PD_TAB_COUNT,
 };
@@ -339,6 +340,8 @@ struct pd_host_info {
     bool wildPinSupported;    // WILD PIN: the host can put a pin into the game it runs
     bool undoTurnSupported;   // UNDO TURN: the host keeps battle turns' states and can load one back
     bool spoilersSupported;   // SPOILERS: the host keeps pd_spoil per game and feeds it each sample (pd_spoilers.h)
+    bool huntSupported;       // SHINY HUNT: the host keeps pd_hunts per game and feeds it (a game with shinies: not Gen 1)
+    bool huntCanRestart;      // a RESETS hunt's RESTART GAME button (PD_ACTION_RESTART_GAME)
     int evolveTo[6];   // TRADE EVOS: what each party slot would become by trading now (0 = nothing), while the summary's up
     bool nuzlockeSupported, nuzlockeOn; // NUZLOCKE (per game: pd_nuzlocke): the tab and its row
     const struct pd_achievements* achievements; // RetroAchievements, for the ACHIEVEMENTS tab
@@ -672,6 +675,11 @@ struct pd_ui {
     // ACHIEVEMENTS: its list's scroll, the open achievement (-1 = the list) and its filter (0 ALL, 1 LOCKED, 2 UNLOCKED).
     int achScroll, achOpen, achFilter;
     bool nuzlockeAvailable; // the host follows this game (the tab, under MORE)
+    // SHINY HUNT (pd_ui_hunt.c): the tab's page (0 the counter or START A HUNT, 1 OPTIONS, 2 a pick, 3 a confirm), which
+    // pick or confirm, its list's scroll, the hunt an EARLIER HUNTS row picked.
+    bool huntAvailable;
+    int huntView, huntPick, huntScroll;
+    int64_t huntPicked;
     int nuzEdit, nuzArea, nuzValue;
     uint32_t nuzPersonality;
     char nuzTitle[48], nuzMessage[128], nuzWhere[32];

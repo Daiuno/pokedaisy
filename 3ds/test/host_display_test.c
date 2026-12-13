@@ -464,7 +464,112 @@ static void test_battle_foe_details(void) {
     puts("PASS battle UNDO TURN: the square with turns to go back, its tap asks the host");
 }
 
+// SHINY HUNT: the counter's rules (the app's HuntCounterTest), the file's round trip, loads held over a shiny, the tab.
+static void test_hunt(void) {
+    struct pd_hunt_counter c = {0};
+    pd_hunt_counter_restart(&c);
+    struct pd_hunt_mon foe = {25, 111, false, false};
+    // ENCOUNTERS: a wild battle counts once, a trainer's never; a shiny foe is reported.
+    assert(pd_hunt_counter_sample(&c, PD_HUNT_ENCOUNTERS, true, true, &foe, 1, NULL, 0).add == 1);
+    assert(pd_hunt_counter_sample(&c, PD_HUNT_ENCOUNTERS, true, true, &foe, 1, NULL, 0).add == 0);
+    pd_hunt_counter_sample(&c, PD_HUNT_ENCOUNTERS, false, true, NULL, 0, NULL, 0);
+    foe.shiny = true;
+    struct pd_hunt_step st = pd_hunt_counter_sample(&c, PD_HUNT_ENCOUNTERS, true, true, &foe, 1, NULL, 0);
+    assert(st.add == 1 && st.shiny.species == 25);
+    pd_hunt_counter_sample(&c, PD_HUNT_ENCOUNTERS, false, true, NULL, 0, NULL, 0);
+    assert(pd_hunt_counter_sample(&c, PD_HUNT_ENCOUNTERS, true, false, &foe, 0, NULL, 0).add == 0);
+    // RESETS: after a load the POKéMON that joins is the try; the same one again (a load too soon) isn't a new one.
+    pd_hunt_counter_restart(&c);
+    struct pd_hunt_mon party[2] = {{1, 10, false, false}, {152, 20, false, false}};
+    pd_hunt_counter_sample(&c, PD_HUNT_RESETS, false, true, NULL, 0, party, 1);
+    assert(pd_hunt_counter_sample(&c, PD_HUNT_RESETS, false, true, NULL, 0, party, 2).add == 0); // not armed yet
+    assert(pd_hunt_counter_reset(&c) == 0);
+    pd_hunt_counter_sample(&c, PD_HUNT_RESETS, false, true, NULL, 0, party, 1);
+    assert(pd_hunt_counter_sample(&c, PD_HUNT_RESETS, false, true, NULL, 0, party, 2).add == 1);
+    pd_hunt_counter_reset(&c);
+    pd_hunt_counter_sample(&c, PD_HUNT_RESETS, false, true, NULL, 0, party, 1);
+    st = pd_hunt_counter_sample(&c, PD_HUNT_RESETS, false, true, NULL, 0, party, 2);
+    assert(st.add == 0 && st.repeat);
+    // EGGS: an egg in the party that's no longer one.
+    pd_hunt_counter_restart(&c);
+    struct pd_hunt_mon egg = {175, 30, true, false};
+    pd_hunt_counter_sample(&c, PD_HUNT_EGGS, false, true, NULL, 0, &egg, 1);
+    egg.egg = false;
+    assert(pd_hunt_counter_sample(&c, PD_HUNT_EGGS, false, true, NULL, 0, &egg, 1).add == 1);
+    // The odds: 1 in 8192 is about 50% by 5,678.
+    assert(pd_hunt_count_for(0.5, 8192) == 5678);
+    // The file: the app's HuntLog text, read back the same.
+    pd_hunts_reset();
+    pd_hunts.gameOdds = 8192;
+    pd_hunt_new(PD_HUNT_RESETS, 0, "", 4096, 1000);
+    pd_hunt_add(7);
+    pd_hunt_hold(pd_hunt_active());
+    pd_hunt_new(PD_HUNT_ENCOUNTERS, 25, "PIKACHU", 0, 2000);
+    pd_hunt_add(3);
+    static char one[8192], two[8192];
+    pd_hunt_text(one, sizeof one);
+    assert(!strncmp(one, "v1\n", 3));
+    pd_hunts_reset();
+    pd_hunt_parse(one);
+    pd_hunt_text(two, sizeof two);
+    assert(!strcmp(one, two) && pd_hunts.count == 2 && pd_hunt_active() && pd_hunt_active()->count == 3);
+    // A shiny on screen holds LOAD STATE while its battle lasts, then a few seconds more.
+    pd_hunt_shiny_shown(true, 0);
+    assert(pd_hunt_load_held(PD_HUNT_HOLD_MS + 1));
+    pd_hunts.shinyBattle = false;
+    assert(pd_hunt_load_held(1) && !pd_hunt_load_held(PD_HUNT_HOLD_MS + 1));
+    // The game's own soft reset (its frame counter starting over) arms a RESETS hunt as a load does.
+    pd_hunts_reset();
+    pd_hunt_new(PD_HUNT_RESETS, 0, "", 0, 0);
+    struct pd_game none = {0};
+    struct pd_snapshot gift = {.valid = true, .partyCount = 1, .frame = 5000};
+    gift.party[0].species = 1;
+    gift.party[0].personality = 10;
+    pd_hunt_sample(&none, &gift, true, 1000);
+    gift.frame = 100;
+    pd_hunt_sample(&none, &gift, true, 2000);
+    gift.frame = 160;
+    gift.partyCount = 2;
+    gift.party[1].species = 152;
+    gift.party[1].personality = 20;
+    pd_hunt_sample(&none, &gift, true, 3000);
+    assert(pd_hunt_active()->count == 1);
+    // The tab: no hunt -> START A HUNT -> a method -> the counter, whose + counts.
+    pd_hunts_reset();
+    struct pd_settings settings = {.ffSpeed = 2};
+    struct pd_ui ui;
+    pd_ui_init(&ui, &settings);
+    ui.tab = PD_TAB_HUNT;
+    struct pd_snapshot snap = {.valid = true};
+    struct pd_game game = {0};
+    struct pd_host_info host = {.huntSupported = true};
+    struct pd_canvas cv;
+    pd_canvas_init(&cv, 320, 240, pixels);
+    pd_ui_draw(&ui, &cv, &game, &snap, &host);
+    assert(has(&ui, HIT_HUNT_START));
+    tap(&ui, HIT_HUNT_START);
+    pd_ui_draw(&ui, &cv, &game, &snap, &host);
+    assert(has(&ui, HIT_HUNT_ROW + PD_HUNT_ENCOUNTERS));
+    tap(&ui, HIT_HUNT_ROW + PD_HUNT_ENCOUNTERS);
+    assert(pd_hunt_active() && pd_hunt_active()->method == PD_HUNT_ENCOUNTERS);
+    pd_ui_draw(&ui, &cv, &game, &snap, &host);
+    if (getenv("PD_SHOT_DIR")) shot(&cv, "hunt.ppm");
+    tap(&ui, HIT_HUNT_PLUS);
+    assert(pd_hunt_active()->count == 1);
+    pd_ui_draw(&ui, &cv, &game, &snap, &host);
+    tap(&ui, HIT_HUNT_OPTIONS);
+    pd_ui_draw(&ui, &cv, &game, &snap, &host);
+    if (getenv("PD_SHOT_DIR")) shot(&cv, "hunt-options.ppm");
+    assert(has(&ui, HIT_HUNT_ROW + 1)); // TARGET
+    assert(pd_ui_back(&ui) && ui.huntView == 0);
+    pd_ui_draw(&ui, &cv, &game, &snap, &host);
+    assert(has(&ui, HIT_HUNT_OPTIONS));
+    pd_hunts_reset();
+    puts("PASS SHINY HUNT: encounters, resets and eggs counted, the log read back, loads held, the tab");
+}
+
 int main(void) {
+    test_hunt();
     test_handheld_navigation();
     test_crystal_guide();
     test_dex_evolutions();

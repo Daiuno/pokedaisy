@@ -172,6 +172,16 @@ asked for:
         off, its back layer to the edges on; the same on armGBA on Linux.
   - [ ] SIDE BARS.
 - [ ] **HUNT tab** (`HuntLog`, `HuntCounter`): the count from the samples and state loads; the HUD's count.
+  - [x] The tab (2026-12-13): `3ds/core/pd_hunt.c` (the log in the app's HuntLog text, `<pokedaisy dir>/hunts-<sha1>`, and
+        HuntCounter with the soft reset by gMain's frame counter), the tab `pd_ui_hunt.c` (`PD_TAB_HUNT` under MORE, a filler
+        on the bar while a hunt is going: the counter, OPTIONS, the picks, EARLIER HUNTS). The GBA / Game Boy Color core keeps
+        it per game (`host.huntSupported`, not Gen 1), samples it every second (shinies read where SHINY ALERT works),
+        counts `retro_unserialize` / `retro_reset` as a RESETS try and refuses both while a shiny is out (SHINY ALERT's
+        notice leaves it to the hunt's). `host_display_test`'s SHINY HUNT; a seeded RESETS hunt opened from MORE, its +
+        counted and written back, headless on Emerald (mGBA). The tab ids moved to 140+ (`HIT_TAB`): 100 + a twelfth tab
+        ran into HIT_FF / MORE's TAB BAR / the scroll bar.
+  - [ ] The HUD's count (a window in each of the HUD's layouts, `linux/hud.c`), a +1 hotkey.
+  - [ ] The DS core (`linux/libretro-ds`).
 - [x] **SPOILERS** (`Spoilers.kt`): the one check every screen asks. `3ds/core/pd_spoilers.c` (the check, the host's file
         `<pokedaisy dir>/spoilers-<sha1>`), the question `pd_ui_spoilers.c`; the desktop GBA / Game Boy core keeps it per game
         (`host.spoilersSupported`) and feeds every sample. HIDE: the DEX's seen marks + what the companion read + what was
