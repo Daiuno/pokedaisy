@@ -4548,6 +4548,47 @@ val NATIVE_JOURNEY = NATIVE_EMERALD.copy(
     itemPalCompressed = false,
 )
 
+// Pokémon Journey v1.0.4 (sha1 9367bb24…, the author's xdelta over FireRed 1.0 from HackDex): a rebuild of 1.0.3 with every
+// address moved, its data the same. v1.0.3's save loads in it as it is (`journey_v1_0_4`: Red on Route 1, BULBASAUR and the
+// Hoppip, 5000 money). Every RAM global below is the engine sites' unanimous answer from its code (scripts/gen_engine_sites.py
+// --rom), each read in its captures; gBagPockets (the same one 180-slot list, its first entry pointing at SB1 +0x560) found
+// by that pointer. The ROM tables are its GF header's words in 1.0.3's slots (gSpeciesInfo 47, gItemsInfo 50, gMovesInfo 51,
+// gMonIconPaletteTable 16), every entry equal to 1.0.3's but its pointers; gRegionMapEntries at 0x08F8BF40 (its 213 places
+// equal). Battle (`journey_v1_0_4_battle`: a wild Togepi walked into on Route 1): the action handler on the menu, RIGHT / DOWN
+// walking the action cursor 0 -> 1 -> 3, a written 1 + A opened the bag, 2 + A the party (slotId 0 -> 1 on DOWN, A + SHIFT
+// sent Hoppip in: gBattlerPartyIndexes[0] 0 -> 1), 0 + A the moves (RIGHT 0 -> 1; a written move cell 1 + A used GROWL,
+// its PP 40 -> 39).
+val NATIVE_JOURNEY_V1_0_4 = NATIVE_JOURNEY.copy(
+    movesInfoBase = 0x0896F6C0L,
+    itemDescs = ItemDescTable(0x088C8538L, 0x30, -8, count = 984),
+    playerParty = 0x02036130L,
+    playerPartyCount = 0x0203611CL,
+    enemyParty = 0x02036388L,
+    gMain = 0x03006A18L,
+    saveBlock1Ptr = 0x030054DCL,
+    saveBlock2Ptr = 0x030054D8L,
+    objectEvents = 0x0200495CL,
+    mapHeader = 0x02005298L,
+    bagPockets = 0x0200A4ACL,
+    battleTypeFlags = 0x02002924L,
+    battlersCount = 0x02002928L,
+    battlerPartyIndexes = 0x02002940L,
+    battlerPositions = 0x02002B4CL,
+    battleMons = 0x02002D4CL,
+    actionCursor = 0x02002B40L,
+    moveCursor = 0x02002B44L,
+    battlerControllerFuncs = 0x03002704L,
+    handleInputChooseAction = 0x0805FC71L,
+    handleInputChooseMove = 0x08061BC5L,
+    completeWhenChoseItem = 0x080605C1L,
+    waitForMonSelection = 0x08060605L,
+    partyMenu = 0x0203C284L,
+    monIconTable = 0x089C52E0L, // gSpeciesInfo[0].iconSprite
+    monIconPaletteIndices = 0x089C5302L, // gSpeciesInfo[0].iconPalIndex
+    monIconPaletteTable = 0x08F73624L,
+    itemIconTable = 0x088C8548L, // gItemsInfo[0].icon
+)
+
 // ---- gamedata/gen3/hacks/lazarus.toml ----
 
 // Lazarus v2.0 - no source access, so every address below was found
@@ -7262,6 +7303,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "homestead" -> NATIVE_HOMESTEAD
     "imperium" -> NATIVE_IMPERIUM
     "journey" -> NATIVE_JOURNEY
+    "journey_v1_0_4" -> NATIVE_JOURNEY_V1_0_4
     "lazarus" -> NATIVE_LAZARUS
     "light_platinum" -> NATIVE_LIGHT_PLATINUM
     "mariomon_v1_5_1" -> NATIVE_MARIOMON_V1_5_1
@@ -7417,6 +7459,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "homestead",
     "imperium",
     "journey",
+    "journey_v1_0_4",
     "lazarus",
     "light_platinum",
     "mariomon_v1_5_1",

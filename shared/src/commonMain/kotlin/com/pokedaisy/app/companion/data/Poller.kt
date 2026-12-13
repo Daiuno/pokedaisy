@@ -611,7 +611,7 @@ class TelemetrySampler {
             if (kind.usesMappedExpansion && mappedText == null) {
                 val text = when (kind) {
                     GameKind.CRESTFALL -> if (nativeCfg === NATIVE_CRESTFALL_V2_1_0) CRESTFALL_V2_1_0_ROM_TEXT else CRESTFALL_ROM_TEXT
-                    GameKind.JOURNEY -> JOURNEY_ROM_TEXT
+                    GameKind.JOURNEY -> if (nativeCfg === NATIVE_JOURNEY_V1_0_4) JOURNEY_V1_0_4_ROM_TEXT else JOURNEY_ROM_TEXT
                     GameKind.HOMESTEAD -> HOMESTEAD_ROM_TEXT
                     GameKind.HEART_AND_SOUL -> HEART_AND_SOUL_DE_ROM_TEXT
                     GameKind.EXPANSION -> auto?.rom?.text()
@@ -886,6 +886,7 @@ class TelemetrySampler {
                 GEN3_EVOLVED_V1_0_17_SHA1 -> { kind = GameKind.GEN3_EVOLVED; nativeCfg = NATIVE_GEN3_EVOLVED_V1_0_17; ramVerified = true }
                 GEN3_EVOLVED_V1_0_26_SHA1 -> { kind = GameKind.GEN3_EVOLVED; nativeCfg = NATIVE_GEN3_EVOLVED_V1_0_26; ramVerified = true }
                 JOURNEY_V1_0_3_SHA1 -> { kind = GameKind.JOURNEY; nativeCfg = NATIVE_JOURNEY; ramVerified = true }
+                JOURNEY_V1_0_4_SHA1 -> { kind = GameKind.JOURNEY; nativeCfg = NATIVE_JOURNEY_V1_0_4; ramVerified = true }
                 else -> {
                     kind = GameKind.FIRERED
                     unsupportedRom(reader, code, size, hash, "unrecognized FireRed-based ROM hack " +
@@ -1707,6 +1708,8 @@ class TelemetrySampler {
 
         // Pokémon Journey v1.0.3 (Strey; the author's patch over FireRed 1.0): pokeemerald-expansion 1.17.2's FireRed build, 32 MB.
         const val JOURNEY_V1_0_3_SHA1 = "ad473f849b952efe224a8b968e523b49a8afad65"
+        // v1.0.4: 1.0.3 rebuilt, every address moved (gamedata/gen3/hacks/journey.toml).
+        const val JOURNEY_V1_0_4_SHA1 = "9367bb24f02149fa6107fc3dab5b78763a001ffd"
         // Pokémon Homestead v1.0.1: pokeemerald-expansion 1.16.3, 32 MB BPEE.
         const val HOMESTEAD_V1_0_1_SHA1 = "3d2693078b404c5e73468f38b80224d33b244c7c"
 
@@ -1999,7 +2002,7 @@ class TelemetrySampler {
             LETS_GO_PIKACHU_UNVERSIONED_SHA1, LETS_GO_PIKACHU_TRANSLATION_ONLY_UNVERSIONED_SHA1, CLOVER_V1_3_3_SHA1,
             ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1, CRYSTAL_ADVANCE_REDUX_22_11_25_UNVERSIONED_SHA1, RHYTHM_V1_4_0_SHA1, RHYTHM_V1_6_0_SHA1, OOPS_ALL_EEVEES_V1_3_2_SHA1, SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1,
             FRLG_PLUS_V1_5_1_SHA1, AZOTH_BETA_33_EN_SHA1,
-            GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, JOURNEY_V1_0_3_SHA1, HOMESTEAD_V1_0_1_SHA1,
+            GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, JOURNEY_V1_0_3_SHA1, JOURNEY_V1_0_4_SHA1, HOMESTEAD_V1_0_1_SHA1,
             LETS_GO_EEVEE_UNVERSIONED_SHA1, LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1,
             ELITE_REDUX_V2_65_3B_SHA1, ELITE_REDUX_V2_65_4_1B_SHA1, ELITE_REDUX_V2_65_5_2B_SHA1, TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1,
             TEAM_ROCKET_2026_V3_0_9_ES_SHA1, TEAM_ROCKET_2026_V3_1_ES_SHA1,
