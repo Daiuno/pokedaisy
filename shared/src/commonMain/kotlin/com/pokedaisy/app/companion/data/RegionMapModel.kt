@@ -105,17 +105,25 @@ class RegionMapModel(
     /**
      * The places the PLACES list offers: every named section that's on a
      * map, once per name (FireRed names some twice), in three groups.
+     * [flyTowns] (every town FLY lands in, visited or not, in the game's order): those are the towns and cities (a
+     * route among them stays with the routes), the rest by name; without it a name ending in town, city, village, island
+     * or plateau is a town.
      */
-    fun places(): List<Pair<String, List<Int>>> {
+    fun places(flyTowns: List<Int> = emptyList()): List<Pair<String, List<Int>>> {
         val seen = HashSet<String>()
         val towns = ArrayList<Int>()
         val routes = ArrayList<Int>()
         val other = ArrayList<Int>()
+        fun usable(id: Int): Boolean {
+            val s = sections[id] ?: return false
+            return s.name.isNotBlank() && tilesOf(id).isNotEmpty() && seen.add(s.name.lowercase())
+        }
+        for (id in flyTowns) if (!isRoute(sections[id]?.name ?: "") && usable(id)) towns += id
         for ((id, s) in sections.entries.sortedBy { it.key }) {
-            if (s.name.isBlank() || tilesOf(id).isEmpty() || !seen.add(s.name.lowercase())) continue
+            if (id in towns || !usable(id)) continue
             when {
                 isRoute(s.name) -> routes += id
-                isTown(s.name) -> towns += id
+                flyTowns.isEmpty() && isTown(s.name) -> towns += id
                 else -> other += id
             }
         }
