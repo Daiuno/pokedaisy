@@ -3,7 +3,7 @@ title: PC fan games
 summary: How to play fan games made for computers with Pokémon Essentials, where their files go, and how your progress is kept.
 section: player
 order: 15
-keywords: [pc games, fan games, install, download, add a pc game, zip, 7z, unzip, key bindings, buttons, keyboard keys, remap, widescreen, wide screen, zoom, quick menu, save state, essentials, rpg maker, mkxp, mkxp-z, joiplay, game.ini, computer games, reborn, rejuvenation, insurgence, infinite fusion, vitro]
+keywords: [pc games, fan games, install, download, add a pc game, zip, 7z, unzip, key bindings, buttons, keyboard keys, remap, widescreen, wide screen, zoom, quick menu, saves, save files, backups, essentials, rpg maker, mkxp, mkxp-z, joiplay, game.ini, computer games, reborn, rejuvenation, insurgence, infinite fusion, vitro]
 ---
 
 <!--
@@ -97,9 +97,9 @@ A game's menu in the library (`⋮`, or a long press) has `FAVORITE`, `RENAME`, 
 - `B` opens the game's own menu too, as `X` or `Esc` would on a computer.
 - `R3` (pressing the right stick) zooms in on the field, in two steps that keep the pixels sharp, and a third press
   goes back. Menus, messages and battles always show the whole picture.
-- `L3` (pressing the left stick) opens the `QUICK MENU`: `SAVE STATE` and `LOAD STATE` (one spot to come back to),
-  `FF` (the game's speed-up) and, with one screen, `COMPANION`. Its look and which tiles show are the same `QUICK MENU`
-  settings as in your other games.
+- `L3` (pressing the left stick) opens the `QUICK MENU`: `FF` (the game's speed-up), `TURBO A` and, with one screen,
+  `COMPANION`. Its look and which tiles show are the same `QUICK MENU` settings as in your other games. There is no
+  `SAVE STATE` here: a PC game's saves are its own files (see [Saves](#saves)).
 - The companion's `SETTINGS` has the rows that work in these games: `ASPECT`, `HUD`, `THEME`, `DARK MODE`, the battle
   rows, `TAB BAR`, `CLICK SOUND`, `TOUCH CONTROLS`, `LANGUAGE` and `HELP`, with `CLOSE GAME` and `RESTART GAME` under
   them. `RESTART GAME` starts the game again from its own save.
@@ -140,15 +140,27 @@ The other keys you can pick are `S KEY` and `D KEY`, `COMPANION` (opens the comp
 `NOTHING`. What a letter key does is up to each game. Pokémon Reborn, for one, uses `S` to use an item and `D` to save
 quickly; its own controls page, shown at the start of a new game, lists them all.
 
-## Your progress
+## Saves
 
-- Save in the game's own menu, as you would on a computer. The game keeps its saves in `pc/saves/`.
-- Before a game opens, PokeDaisy copies its saves to `pc/saves/pokedaisy-backups/`. The newest 10 copies are kept.
-- When you leave the game, PokeDaisy remembers where you were. With `RESUME GAMES` on, the next start puts you back
-  there.
-- If the game's saves changed since you left (you saved in another copy of the game, or copied a save in), the game
-  starts from its own save instead, so older progress can't come back over newer.
-- If you quit from the game's own menu, it starts from its title next time.
+The last tab of a PC game's companion is `SAVES`. It lists the saves the game itself wrote, and the copies PokeDaisy keeps:
+
+- The game's own save files, newest first. These are the files the game's `Save` menu writes, so a file it calls
+  `File A.rxdata` or `Auto 1.rxdata` is listed with that name, and a `CURRENT` tag marks the one you were playing.
+- The game's own backups, the ones it writes beside its saves (names starting with `Backup`), if it writes any.
+- PokeDaisy's copies, under `BACKUPS`: one folder for each moment a save was put in place or the game restarted, the same
+  copies its library menu offers you.
+
+`SAVE` asks the game to save with its own save routine, exactly as its own `Save` menu does, so nothing is written by
+PokeDaisy and the save is one the game reads back. The line under the button says which file it will write. While you are
+in a battle, in a menu, reading a message or in the middle of a scene, `SAVE` is greyed out and the line says why, because
+the game itself would refuse. A game with no save function of its own says so.
+
+`LOAD` on a save or a backup puts that file in place of the game's saves, keeping the ones you had as a new `BACKUPS`
+folder, and then restarts the game, which carries on from it through its own `Continue`. The game always restarts, so
+nothing is loaded behind its back. Nothing is loaded from a stray tap: `LOAD` asks first.
+
+The game saves by itself now and then while you walk around, with its own save routine, so a long session survives a
+crash of the game core. Those become ordinary save files, listed here, and the game reads them like any other.
 
 ## What doesn't work yet
 
