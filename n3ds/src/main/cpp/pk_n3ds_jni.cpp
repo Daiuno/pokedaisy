@@ -58,12 +58,26 @@
 #endif
 #include "video_core/renderer_base.h"
 
+#ifdef PK_N3DS_RF
+// Azahar RF's renderer keeps no device-lost flag (our RF patch has none): the run loop's own, set where it catches a
+// vk::DeviceLostError, so a lost GPU still ends the game with its message.
+#include <atomic>
+namespace Vulkan {
+namespace { std::atomic<bool> pkDeviceLost{false}; }
+bool DeviceLost() noexcept { return pkDeviceLost.load(); }
+void SetDeviceLost(const char* where) noexcept {
+    if (!pkDeviceLost.exchange(true)) __android_log_print(ANDROID_LOG_WARN, "pokedaisy/n3ds", "GPU device lost (%s)", where);
+}
+void ClearDeviceLost() noexcept { pkDeviceLost.store(false); }
+} // namespace Vulkan
+#else
 // From video_core/renderer_vulkan/vk_common.h (our Azahar patch), declared here: this target doesn't see Vulkan's headers.
 namespace Vulkan {
 bool DeviceLost() noexcept;
 void SetDeviceLost(const char* where) noexcept;
 void ClearDeviceLost() noexcept;
 } // namespace Vulkan
+#endif
 
 #define PKLOG(...) __android_log_print(ANDROID_LOG_INFO, "pokedaisy/n3ds", __VA_ARGS__)
 
