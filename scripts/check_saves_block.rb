@@ -177,7 +177,10 @@ snapshot = P.snapshot(true)
 check "the channel's snapshot carries the save block", snapshot["save"].is_a?(Hash)
 check "the channel's save block is the one save_block gives", snapshot["save"]["blocked"] == blocked
 check "the channel's snapshot still has the field's answer", snapshot["field"] == free?
-check "the save block is three plain values", snapshot["save"].values.all? { |v| !v.is_a?(Array) && !v.is_a?(Hash) }
+# The reason, the routine and the file are plain; the load block beside them (its slots, its answer) is its own hash.
+check "the save block names why, how and the file", snapshot["save"].keys.sort == %w[blocked file how load]
+check "the save block's own values are plain", %w[blocked how file].all? { |k| !snapshot["save"][k].is_a?(Array) && !snapshot["save"][k].is_a?(Hash) }
+check "the load block carries the API and the slots it offers", snapshot["save"]["load"].keys.sort == %w[api continue slots]
 
 puts($fail.zero? ? "all saves-block checks passed" : "#{$fail} saves-block check(s) failed")
 exit($fail.zero? ? 0 : 1)

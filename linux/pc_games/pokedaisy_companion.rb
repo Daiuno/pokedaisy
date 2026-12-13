@@ -435,6 +435,10 @@ module PokeDaisyCompanion
   @frame = 0
   @last = nil
   @icons = {} # icon file per key: each lookup is a file check through the sandbox
+  # The game's save slots and its load ability, read once (they can't change while it runs): see save_slot_paths.
+  @save_slot_paths = nil
+  @save_slot_names = nil
+  @load_capable = nil
 
   def self.buffer
     return @buf if @buf
@@ -487,6 +491,9 @@ module PokeDaisyCompanion
   # EXPAND: the picture as wide as the screen (the argument: its aspect x 1000, 0 = the game's own), the map opened to
   # it and everything else kept in the middle (PokeDaisyWide).
   REQUEST_EXPAND = 11
+  # The game's own load of one of its save files (the argument: the index into the snapshot's save.load.slots). Answered by
+  # [LoadScene] itself, once the game has loaded or failed, so the host waits longer for this one than for a save.
+  REQUEST_LOAD_SLOT = 12
   REQUEST_HEAL = 2
   REQUEST_PC = 3
   REQUEST_FLY = 4
@@ -525,6 +532,9 @@ module PokeDaisyCompanion
       code = plan[0].call
       ::SusanooCompanionChannel.answer_request(id, code)
       plan[1].call if code == ANSWER_OK # after the answer: the host has its 0 before the game's own screen or message
+    elsif request == REQUEST_LOAD_SLOT
+      # Answered by the load's own scene, later: a save's answer is the routine's, a load's is the load's.
+      request_load(id, arg)
     else
       ::SusanooCompanionChannel.answer_request(id, request_code(request, arg))
     end
@@ -832,14 +842,129 @@ module PokeDaisyCompanion
   end
 
   # What the host's SAVES tab needs about saving, in the channel's snapshot: why saving isn't possible now (one of the
-  # words [field_block] gives, or "routine" when this game has no save of its own), how it saves, and the file it names.
-  # Allocation-light and I/O-free: it is published with every snapshot.
+  # words [field_block] gives, or "routine" when this game has no save of its own), how it saves, the file it names, and what
+  # it can load. Allocation-light and I/O-free: it is published with every snapshot (the slot names are made once).
   def self.save_block
     how = save_how
     blocked = how ? field_block : "routine"
-    { "blocked" => blocked, "how" => how, "file" => save_file_name }
+    { "blocked" => blocked, "how" => how, "file" => save_file_name, "load" => load_block }
   rescue Exception
     { "blocked" => nil }
+  end
+
+  # The files the game's own load screen offers, in its own order, as paths: a slots plugin names them (MultiSaves' AUTO_SLOTS
+  # and MANUAL_SLOTS through SaveData.each_slot and get_full_path); an engine with a single save file names that
+  # (SaveData::FILE_PATH). Cached: the snapshot's load block and the load request use the same order.
+  def self.save_slot_paths
+    return @save_slot_paths if @save_slot_paths
+    @save_slot_paths = begin
+      if defined?(::SaveData) && ::SaveData.respond_to?(:each_slot) && ::SaveData.respond_to?(:get_full_path)
+        paths = []
+        ::SaveData.each_slot { |slot| paths << ::SaveData.get_full_path(slot) }
+        paths.select { |path| path.is_a?(String) && !path.empty? }
+      elsif defined?(::SaveData) && ::SaveData.const_defined?(:FILE_PATH) && ::SaveData::FILE_PATH.is_a?(String)
+        [::SaveData::FILE_PATH]
+      else
+        []
+      end
+    rescue Exception
+      []
+    end
+  end
+
+  # The same files by name (the host's rows are named that way): what the load block publishes and a load request indexes.
+  def self.save_slot_names
+    @save_slot_names ||= save_slot_paths.map { |path| File.basename(path) }
+  rescue Exception
+    []
+  end
+
+  # Whether this game can load one of its own save files into the running session: its engine's Game.load takes the save data
+  # (Essentials v19 and up) and SaveData reads and checks a file. Asked with every snapshot, so the answer is kept.
+  def self.load_capable?
+    return @load_capable unless @load_capable.nil?
+    @load_capable = begin
+      capable = false
+      if defined?(::Game) && ::Game.respond_to?(:load) && defined?(::SaveData) && ::SaveData.respond_to?(:read_from_file)
+        arity = ::Game.method(:load).arity
+        capable = (arity == 1 || arity < 0) && !save_slot_paths.empty?
+      end
+      capable
+    rescue Exception
+      false
+    end
+  end
+
+  # The file this game's own Continue reads on its next start, when it can be told without reading the saves: a game with one
+  # save file. A slots plugin picks the newest by the saves' own times (MultiSaves' get_newest_save_slot), which would mean
+  # reading every slot here, so it isn't guessed - and the tab then never promises a continue it can't place.
+  def self.continue_slot_name
+    names = save_slot_names
+    names.size == 1 ? names[0] : nil
+  rescue Exception
+    nil
+  end
+
+  # What the host's SAVES tab needs to offer LOAD: the game's own save files by name (the order a load request indexes),
+  # whether it can load one into the running session, and the file its Continue would read when that can be told.
+  def self.load_block
+    { "api" => load_capable?, "slots" => save_slot_names, "continue" => continue_slot_name }
+  rescue Exception
+    { "api" => false, "slots" => [] }
+  end
+
+  # The game's own load of one of its files. Reading and checking the file happen here, on the game's thread; the load itself
+  # is handed to [LoadScene] because Game.load replaces every global and sets $scene, and this tick runs inside the map
+  # scene's own Graphics.update: that scene has to leave before another load writes over what it is still updating. The
+  # scene answers the request, since it is the only place that knows how the load came out.
+  def self.request_load(id, arg)
+    return answer(id, ANSWER_NOT_NOW) unless field_free?
+    return answer(id, ANSWER_UNSUPPORTED) unless load_capable?
+    path = save_slot_paths[arg.to_i]
+    return answer(id, ANSWER_UNSUPPORTED) unless path
+    return answer(id, ANSWER_FAILED) unless File.file?(path)
+    data = ::SaveData.read_from_file(path)
+    return answer(id, ANSWER_FAILED) if data.nil?
+    return answer(id, ANSWER_FAILED) if ::SaveData.respond_to?(:valid?) && !::SaveData.valid?(data)
+    # The engine's own way from a running game to a loadable state: Scene_Map#update marks the values unloaded when it goes
+    # back to the title, and Game.load only replaces values that aren't loaded. At the title this is already the case.
+    ::SaveData.mark_values_as_unloaded if ::SaveData.respond_to?(:mark_values_as_unloaded)
+    $scene = LoadScene.new(data, id)
+  rescue Exception
+    answer(id, ANSWER_FAILED)
+  end
+
+  # One request's answer, from the load scene or from here. Nothing escapes: the answer is the last word either way.
+  def self.answer(id, code)
+    ::SusanooCompanionChannel.answer_request(id, code)
+  rescue Exception
+    nil
+  end
+
+  # The game's load, run as a scene of its own. Game.load replaces every $game value and sets $scene to a new Scene_Map, so it
+  # must not run inside the map scene that is still in its own update loop: setting $scene here ends that loop (the scene
+  # disposes itself), and the engine's main loop then calls this scene's main, where the load runs. The answer comes after
+  # the load, so the host learns whether it came out instead of only that it started.
+  class LoadScene
+    def initialize(data, request)
+      @data = data
+      @request = request
+    end
+
+    def main
+      ::Game.load(@data)
+      PokeDaisyCompanion.answer(@request, ANSWER_OK)
+    rescue Exception => e
+      PokeDaisyCompanion.answer(@request, ANSWER_FAILED)
+      begin
+        System.puts "companion: load failed: #{e.class}"
+      rescue Exception
+        nil
+      end
+      # Game.load sets $scene on its way out; if it raised before that, this scene must not be called again. A nil scene is
+      # the engine's own way back to the title, with the saves untouched.
+      $scene = nil if $scene.equal?(self)
+    end
   end
 
   def self.publish(data)
@@ -1211,10 +1336,13 @@ module PokeDaisyCompanion
   # scene, a warp). The HUD shows only then, as over the GBA games' field. Every engine names these the RPG Maker way; a
   # name a game lacks just doesn't count against it.
   def self.field_block
-    return "scene" unless defined?(Scene_Map) && $scene.is_a?(Scene_Map)
+    # The battle before the scene: an older engine swaps $scene for its battle scene, and "GO TO THE MAP" would be the wrong
+    # reason for a battle (v19 and up keep Scene_Map up through a battle).
+    return "battle" if @battle
     gt = defined?($game_temp) && $game_temp
+    return "battle" if gt && try { gt.in_battle }
+    return "scene" unless defined?(Scene_Map) && $scene.is_a?(Scene_Map)
     return "scene" unless gt
-    return "battle" if @battle || try { gt.in_battle }
     return "menu" if @map_menu || try { gt.menu_calling } || try { gt.in_menu } || try { gt.message_window_showing }
     # A message the game shows (Essentials' own message windows don't set message_window_showing: the counter counts them) and
     # the interpreter's own message text: the field HUD stays away while text is up, as over the GBA games.
@@ -1343,8 +1471,8 @@ module PokeDaisyCompanion
     return unless (@frame - (@auto_saved_at || 0)) >= AUTO_SAVE_EVERY
     how = save_how
     return unless how
-    return if battle_running?
-    return unless defined?($scene) && $scene.is_a?(Scene_Map)
+    # The same gate the SAVE request has: never inside a battle, a menu, a message or a scene of the game's.
+    return if field_block
     how == :game ? ::Game.save : pbSave
     @auto_saved_at = @frame
     System.puts "companion: autosave at #{@frame}"
