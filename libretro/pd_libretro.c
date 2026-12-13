@@ -19,6 +19,7 @@
 #include "gb_field.h"
 #include "polished_field.h"
 #include "pd_binput.h"
+#include "side_bars.h"
 #include "polished_action_data.h"
 #include "hud.h"
 #include "pd_env.h"
@@ -469,7 +470,32 @@ static int game_scale(unsigned w, unsigned h) {
   return (scale < 1 ? 1 : scale) * canvasScale;
 }
 
-/* The game, whole-scale and centred, over a black canvas. */
+/* SIDE BARS (the app's SideBarsFill): MY PICTURES fills the room beside a game that doesn't fill the canvas with the
+ * player's look/bar-left.png and bar-right.png, cropped; DEFAULT and BLACK leave it black (DEFAULT's theme pictures
+ * aren't on the desktop). WINGS' panels have the room while they show. Into the 32-bit canvas, or the 565 one. */
+static bool sideBarPictures; // settings.sideBars == MY PICTURES (settings is declared further down)
+static void side_bars_fill(int gx, int gy, int gw, int gh, uint16_t *dst565) {
+  if (!sideBarPictures || wingsOn || !side_bars_have())
+    return;
+  int rooms[2][4];
+  side_bars_rooms(CW, CH, gx, gy, gw, gh, rooms);
+  for (int i = 0; i < 2; i++) {
+    const int x = rooms[i][0], y = rooms[i][1], w = rooms[i][2], h = rooms[i][3];
+    const uint32_t *pic = w ? side_bars_picture(i, w, h) : NULL;
+    if (!pic)
+      continue;
+    for (int r = 0; r < h; r++) {
+      const uint32_t *src = pic + (size_t)r * w;
+      if (dst565)
+        for (int k = 0; k < w; k++)
+          dst565[(size_t)(y + r) * CW + x + k] = to565(src[k]);
+      else
+        memcpy(cvs + (size_t)(y + r) * CW + x, src, (size_t)w * sizeof *cvs);
+    }
+  }
+}
+
+/* The game, whole-scale and centred, over a black canvas (or SIDE BARS' pictures). */
 static void draw_game(void) {
   memset(cvs, 0, (size_t)CW * CH * sizeof *cvs);
   if (!outputBuffer || !gameW || !gameH)
@@ -478,6 +504,7 @@ static void draw_game(void) {
     // The wide view is the canvas's own pixels (wide_window): 1:1, never scaled back up to fill a ZOOM canvas.
     const int ws = 1;
     int wx = (CW - (int)wideW * ws) / 2, wy = (CH - (int)wideH * ws) / 2;
+    side_bars_fill(wx, wy, (int)wideW, (int)wideH, NULL);
     for (unsigned y = 0; y < wideH; y++)
       for (int k = 0; k < ws; k++) {
         int cy = wy + (int)y * ws + k;
@@ -496,6 +523,7 @@ static void draw_game(void) {
   }
   int s = game_scale(gameW, gameH);
   int ox = (CW - (int)gameW * s) / 2, oy = (CH - (int)gameH * s) / 2;
+  side_bars_fill(ox, oy, (int)gameW * s, (int)gameH * s, NULL);
   for (unsigned y = 0; y < gameH; y++) {
     uint32_t *row = cvs + (size_t)(oy + (int)y * s) * CW + ox;
     if (oy + (int)y * s < 0 || oy + ((int)y + 1) * s > CH)
@@ -539,6 +567,7 @@ static void draw_game_fast(void) {
   if (wideReady) {
     const int ws = 1; // wide_window's pixels: 1:1 (ZOOM's canvas is shown smaller by the frontend)
     int wx = (CW - (int)wideW * ws) / 2, wy = (CH - (int)wideH * ws) / 2;
+    side_bars_fill(wx, wy, (int)wideW, (int)wideH, out565);
     for (unsigned y = 0; y < wideH; y++) {
       int cy = wy + (int)y * ws;
       if (cy < 0 || cy + ws > CH)
@@ -559,6 +588,7 @@ static void draw_game_fast(void) {
   }
   int s = game_scale(gameW, gameH);
   int ox = (CW - (int)gameW * s) / 2, oy = (CH - (int)gameH * s) / 2;
+  side_bars_fill(ox, oy, (int)gameW * s, (int)gameH * s, out565);
   for (unsigned y = 0; y < gameH; y++) {
     int cy = oy + (int)y * s;
     if (cy < 0 || cy + s > CH)
@@ -888,6 +918,12 @@ static void open_link(const char *url) {
 }
 static char settingsPath[1100];
 static char pdDir[1050]; // <save dir>/pokedaisy: settings.ini and FLIGHT AREA's seen maps ("" = none)
+/* SIDE BARS to the host, which draws beside the picture it shows (PD_ENV_SET_SIDE_BARS): the margins past this canvas
+ * (a GBA game on ORIGINAL is its own 240x160 frame) are the host's, the ones inside it this core's. */
+static void side_bars_send(void) {
+  const struct pd_side_bars b = {settings.sideBars, *pdDir ? pdDir : "."};
+  realEnv(PD_ENV_SET_SIDE_BARS, (void *)&b);
+}
 
 // NUZLOCKE (companion/Nuzlocke.kt, the 3DS host's pd_session.c): the run is this ROM's own file under
 // <save dir>/pokedaisy/nuzlocke/<crc>.txt, fed from the companion's samples and edited from its tab.
@@ -2843,6 +2879,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
     snprintf(pdStateRoot, sizeof pdStateRoot, ".");
   }
   pd_settings_load(&settings, settingsPath);
+  side_bars_load(*pdDir ? pdDir : "."); // SIDE BARS' MY PICTURES
+  sideBarPictures = settings.sideBars == SIDE_BARS_PICTURES;
+  side_bars_send();
   // ZOOM OUT became EXPAND's first ZOOM step. Every other file keeps its own ASPECT (ORIGINAL by default).
   if (settings.aspect == PD_ASPECT_ZOOM_OUT) {
     settings.aspect = PD_ASPECT_EXPAND;
@@ -3006,6 +3045,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.wildPinSupported = wild_pin_game();
   // EXPAND MENUS: a GBA menu screen's back layer carried out (a Game Boy game's menus keep their bars: pk_wide_gb.c).
   host.expandMenusSupported = PD_BE_IS_GBA() && wideSupported;
+  host.sideBarsSupported = true; // the canvas round the game: black, or MY PICTURES (side_bars.c)
   pk_wide_menu_bars(!settings.expandMenus);
   // The app's SETTINGS page, groups and all, where the host answers our playback env (the SDL frontends do: they own
   // the audio device, the frame loop and rewind). A launcher that owns them keeps the short list.
@@ -4402,6 +4442,13 @@ RETRO_API void retro_run(void) {
       pd_flight_area_resend(); // FLIGHT AREA may have flipped
       game_clock_changed();    // GAME CLOCK: this game's, kept beside it
       pk_wide_menu_bars(!settings.expandMenus);
+      // SIDE BARS: MY PICTURES picked reads the look folder again (pictures put there since the game started).
+      static int sideBarsWas = -1;
+      if (settings.sideBars == SIDE_BARS_PICTURES && sideBarsWas != SIDE_BARS_PICTURES)
+        side_bars_load(*pdDir ? pdDir : ".");
+      sideBarsWas = settings.sideBars;
+      sideBarPictures = settings.sideBars == SIDE_BARS_PICTURES;
+      side_bars_send();
       hudDrawnKey = 0;
       break;
     default:

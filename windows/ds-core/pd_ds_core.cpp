@@ -18,6 +18,9 @@
 #include "pk_nds_field.h"
 #include "pk_nds_gl.h"
 #include "pd_env.h"
+extern "C" {
+#include "side_bars.h"
+}
 #include "layout.h"
 extern "C" {
 #include "pd_fs.h" // pd_save_path: the host's own rule for which .sav is this game's
@@ -546,8 +549,24 @@ void draw_stylus(uint32_t* pixels, int w, int h, const DsRect& r)
     }
 }
 
+// SIDE BARS: the companion's row, given to ds_compose and to the host (PD_ENV_SET_SIDE_BARS) when it changes; MY
+// PICTURES reads <save dir>/pokedaisy/look, the GBA core's folder.
+int sideBarsWas = -1;
+void side_bars_sync()
+{
+    const int mode = overlay_side_bars();
+    if (mode == sideBarsWas) return;
+    const std::string dir = (saveDir.empty() ? std::string(".") : saveDir) + "/pokedaisy";
+    if (mode == SIDE_BARS_PICTURES) side_bars_load(dir.c_str());
+    ds_side_bars(mode);
+    const pd_side_bars bars { mode, dir.c_str() };
+    if (env_cb) env_cb(PD_ENV_SET_SIDE_BARS, (void*) &bars);
+    sideBarsWas = mode;
+}
+
 void compose()
 {
+    side_bars_sync();
     canvas.assign((size_t) layout.w * layout.h, 0xFF000000u);
     const uint32_t* top = pk_ndsm_top();
     const uint32_t* bottom = pk_ndsm_bottom();
@@ -1170,6 +1189,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game)
     if (!game || !game->path) return false;
     const char* dir = nullptr;
     if (env_cb && env_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &dir) && dir) saveDir = dir;
+    sideBarsWas = -1; // the new game's companion says its own SIDE BARS on its first frame
     romPath = game->path;
     const std::string saveRoot = saveDir.empty() ? std::string(".") : saveDir;
     // The host's rule (linux/pd_fs.h), so both name the same file: <rom>.sav, or another emulator's <base>.sav when no

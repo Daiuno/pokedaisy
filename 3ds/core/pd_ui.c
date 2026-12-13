@@ -644,6 +644,7 @@ static void act(struct pd_ui* ui, int id) {
             if (ui->overlay == PD_OVERLAY_PICK_VIEW) pd_view_set(ui->settings, i, ui->viewExpand);
             if (ui->overlay == PD_OVERLAY_PICK_BATTLE_VIEW && i < 3) ui->settings->battleView = i;
             if (ui->overlay == PD_OVERLAY_PICK_GAME_CLOCK && i < 4) ui->settings->gameClock = i;
+            if (ui->overlay == PD_OVERLAY_PICK_SIDE_BARS && i < 3) ui->settings->sideBars = i;
             if (ui->overlay == PD_OVERLAY_PICK_SPEED) ui->settings->gameSpeed = i;
             if (ui->overlay == PD_OVERLAY_PICK_SCENE && i < PD_SCENE_SPEED_COUNT) ui->settings->sceneSpeed[ui->scenePick] = i;
             if (ui->overlay == PD_OVERLAY_PICK_VOLUME) ui->settings->gameVolume = (i + 1) * 20;
@@ -759,6 +760,8 @@ static void act(struct pd_ui* ui, int id) {
     } else if (id == HIT_SETTING + SETTING_SPOILERS) {
         pd_spoil.choice = pd_spoil_hiding() ? PD_SPOIL_SHOW : PD_SPOIL_HIDE;
         pd_spoil.dirty = true;
+    } else if (id == HIT_SETTING + SETTING_SIDE_BARS) {
+        ui->overlay = PD_OVERLAY_PICK_SIDE_BARS;
     } else if (id == HIT_SETTING + SETTING_EXPAND_MENUS) {
         ui->settings->expandMenus = !ui->settings->expandMenus;
         ui->action = PD_ACTION_SETTINGS_CHANGED;

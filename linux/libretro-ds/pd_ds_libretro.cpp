@@ -67,6 +67,7 @@ extern "C" {
 #include "../hud.h"
 #include "../quick_menu.h"
 #include "../pd_env.h"
+#include "../side_bars.h"
 #include "pd_tables.h"
 #include "pd_icon.h"
 }
@@ -198,6 +199,19 @@ constexpr size_t shortcutCapacity=6;
 bool stageReady=false;
 uint32_t quick_pixels[341*256];
 DsCompanionUi shell;
+// SIDE BARS: the companion's row, given to ds_compose and to the host (PD_ENV_SET_SIDE_BARS) when it changes; MY PICTURES
+// reads <save dir>/pokedaisy/look, the GBA core's folder.
+std::string sideBarsDir;
+int sideBarsWas=-1;
+void side_bars_sync(){
+  const int mode=shell.settings.sideBars;
+  if(mode==sideBarsWas)return;
+  if(mode==SIDE_BARS_PICTURES)side_bars_load(sideBarsDir.c_str());
+  ds_side_bars(mode);
+  const pd_side_bars b{mode,sideBarsDir.c_str()};
+  if(environment)environment(PD_ENV_SET_SIDE_BARS,(void*)&b);
+  sideBarsWas=mode;
+}
 pd_achievements achievements;
 // The host's RetroAchievements snapshot for the companion's ACHIEVEMENTS tab. It changes slowly, so it is fetched every
 // half second (and when the tab opens), not every frame: the host builds the set's list while filling it.
@@ -1358,6 +1372,7 @@ void present_frame(const void* data) {
   }
   const bool showStrip=holdStrip>0 && !scene.dark && arrangement.top.w==512 && wants_strip();
   const double c0=perfOn?perf_now():0;
+  side_bars_sync();
   ds_compose(stage,arrangement,nds->gpu.framebuffer(0),nds->gpu.framebuffer(1),
              fieldValid?fieldFrame:nullptr,showStrip?draw_strip:noticeFrames?keep_composing:nullptr,&backdrop,fieldRevision);
   if(wide)ambient_room(out,cw,ch,stage,ox,oy);
@@ -1837,6 +1852,8 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
     return ds_box_move_to(nds->bus.main_ram.get(),nds->bus.main_ram_size(),pd_ds::companionGame,
                           fromBox,fromSlot,toBox,toSlot,why);
   };
+  pd_ds::sideBarsDir=std::string(dir(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY))+"/pokedaisy";
+  pd_ds::sideBarsWas=-1;
   pd_ds::shell.init(dir(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY),
     old_layout=="top"?1:old_layout=="bottom"?2:old_layout=="stacked"?4:0,opt("pokedaisy_ds_hud")=="enabled");
   pd_ds::shell.raPopupsFn=pd_ds::shell_ra_popups;

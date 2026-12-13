@@ -281,6 +281,21 @@ and back, or use `FULLSCREEN` in the `SCREEN` group of the companion's `SETTINGS
 big as your screen comfortably allows the first time, and after that at the size and place you left it, maximised if it
 was. In Game Mode and on handhelds the program always fills the screen, so the row isn't there.
 
+### SIDE BARS
+
+When the game doesn't fill the screen (`ASPECT` on `ORIGINAL`, a Game Boy game, or a DS game's two screens), the
+companion's `SIDE BARS` row picks what's beside it, as in the app (see [Side bars](screen.md#side-bars)):
+
+- `DEFAULT`: black beside a Game Boy Advance or Game Boy game, and the game's picture blurred behind a DS game's screens.
+- `BLACK`: plain black, for every game.
+- `MY PICTURES`: two pictures of your own. Put PNG files named `bar-left.png` and `bar-right.png` in the `look` folder
+  inside the `pokedaisy` folder of your saves (`DATA/saves/pokedaisy/look`). With only one there, both sides show it.
+  Each is cropped to fill its side, and when the room is above and below the game, `bar-left.png` goes on top. They're
+  read when a game starts and when you pick `MY PICTURES`.
+
+In another frontend, `MY PICTURES` fills only the room inside the core's own picture, such as around a Game Boy game or
+between a DS game's screens; what's past the core's picture is the frontend's.
+
 ### LOOK and FONT TYPE
 
 The companion's `SETTINGS` has a `LOOK` group, as in the app: `DARK MODE`, `THEME` (the same ones as the game list's)

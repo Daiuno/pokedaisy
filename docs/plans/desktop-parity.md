@@ -174,13 +174,18 @@ asked for:
         companion and the foe knocked out as the coach said, in GEN 4 and GEN 5 with ONE-TAP MOVES on and off.
   - [ ] MAP OPENS ON and MAP ITEMS need the AREA map first (`AreaMap.kt`, `area_maps.toml`): the desktop has only the
         region map. Not small: a port of its own.
-- [ ] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
+- [x] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
       the row. SIDE BARS: BLACK / a picture beside the game.
   - [x] EXPAND MENUS (2026-12-13): the shared SETTINGS row (`SETTING_EXPAND_MENUS`, `host.expandMenusSupported`, `expandmenus`
         in settings.ini) under ASPECT / AUTO ZOOM IN while EXPAND is on, the GBA core's `pk_wide_menu_bars`. Seen on Emerald's
         Pokedex in the test host at a 16:9 panel (`-o pokedaisy_panel=1280x720 -o pokedaisy_aspect=expand`): black bars
         off, its back layer to the edges on; the same on armGBA on Linux.
-  - [ ] SIDE BARS.
+  - [x] SIDE BARS (2026-12-13): the shared SETTINGS row (`SETTING_SIDE_BARS`, `host.sideBarsSupported`, `sidebars` in
+        settings.ini) DEFAULT / BLACK / MY PICTURES, pictures `look/bar-left.png` / `bar-right.png` in the cores' pokedaisy
+        folder (`linux/side_bars.c`: cropped to fill each side, one picture serves both). The GBA core fills the margins it
+        draws itself (a Game Boy game, EXPAND's view narrower than the canvas) and tells the host (`PD_ENV_SET_SIDE_BARS`),
+        which fills the window round the frame; both DS cores' `ds_compose` take BLACK and MY PICTURES in place of the blur.
+        Seen on Emerald's intro in pokedaisy-linux at 1280x720 and Yellow in the test host; `ds-layout-test` checks the DS fill.
 - [ ] **HUNT tab** (`HuntLog`, `HuntCounter`): the count from the samples and state loads; the HUD's count.
   - [x] The tab (2026-12-13): `3ds/core/pd_hunt.c` (the log in the app's HuntLog text, `<pokedaisy dir>/hunts-<sha1>`, and
         HuntCounter with the soft reset by gMain's frame counter), the tab `pd_ui_hunt.c` (`PD_TAB_HUNT` under MORE, a filler

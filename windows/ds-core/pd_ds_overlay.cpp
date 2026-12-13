@@ -1594,6 +1594,7 @@ bool overlay_single_screen() { return shell.settings.singleScreen; }
 bool overlay_swap_screens() { return shell.settings.swapScreens; }
 bool overlay_touch_stretch() { return shell.settings.touchStretch; }
 int overlay_style() { return std::clamp(shell.settings.overlay, 0, 2); }
+int overlay_side_bars() { return std::clamp(shell.settings.sideBars, 0, 2); }
 bool overlay_auto_zoom() { return shell.settings.autoZoom; }
 int overlay_zoom() {
     const int zoom = shell.settings.zoom;

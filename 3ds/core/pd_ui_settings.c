@@ -24,6 +24,7 @@ static const char* const FLY_ON_NAMES[4] = { "BIRD", "AIR BALLOON", "HELICOPTER"
 static const char* const BATTLE_VIEW_NAMES[3] = { "BUTTONS", "INFO", "SUGGESTIONS" };
 // GAME CLOCK (GameClock.Time in the app): the time of day a game starts at.
 static const char* const GAME_CLOCK_NAMES[4] = { "REAL", "MORNING", "DAY", "NIGHT" };
+static const char* const SIDE_BARS_NAMES[3] = { "DEFAULT", "BLACK", "MY PICTURES" };
 static const char* flight_vehicle_label(int v) { return FLY_ON_NAMES[v >= 0 && v < 4 ? v : 0]; }
 
 const char* pd_aspect_name(int aspect) {
@@ -153,6 +154,13 @@ static void expand_menus_row(struct pd_ui* ui, struct pd_canvas* c, int x, int* 
                              const struct pd_settings* st, const struct pd_host_info* host) {
     if (host && host->expandMenusSupported)
         setting(ui, c, x, y, w, SETTING_EXPAND_MENUS, "EXPAND MENUS", st->expandMenus ? "ON" : "OFF");
+}
+
+// SIDE BARS, under the screen's rows (the app's GAME SCREEN group): what's beside a game that doesn't fill the screen.
+static void side_bars_row(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int w,
+                          const struct pd_settings* st, const struct pd_host_info* host) {
+    if (host && host->sideBarsSupported)
+        setting(ui, c, x, y, w, SETTING_SIDE_BARS, "SIDE BARS", SIDE_BARS_NAMES[st->sideBars >= 0 && st->sideBars < 3 ? st->sideBars : 0]);
 }
 
 // A row shown, not tappable (LOAD STATE with none yet, ASPECT N/A).
@@ -366,6 +374,7 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
             muted_row(c, ix, yp, iw, "ASPECT", "N/A"); // this game's overworld can't be rebuilt: shown, not tappable
         }
     }
+    side_bars_row(ui, c, ix, yp, iw, st, host);
     if (host && host->hasHud) setting(ui, c, ix, yp, iw, SETTING_HUD, "HUD", st->hud ? "ON" : "OFF");
     if (host && host->hasDisplayFilter)
         setting(ui, c, ix, yp, iw, SETTING_FILTER, "FILTER", st->lcdFilter ? "LCD" : "OFF");
@@ -716,6 +725,7 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             }
         }
         }
+        side_bars_row(ui, c, ix, &y, iw, st, host);
         if (host && host->hasHud) setting(ui, c, ix, &y, iw, SETTING_HUD, "HUD", st->hud ? "ON" : "OFF");
         if (host && host->hasPerf) setting(ui, c, ix, &y, iw, SETTING_PERF, "FPS / CPU", st->showPerf ? "ON" : "OFF");
         if (host && host->hasDisplayFilter)
@@ -1092,6 +1102,10 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
         pick_list(ui, c, "VIEW", VIEW_NAMES, pd_view_count(expand), pd_view_of(ui->settings, expand));
         break;
     }
+    case PD_OVERLAY_PICK_SIDE_BARS:
+        pick_list(ui, c, "SIDE BARS", SIDE_BARS_NAMES, 3,
+                  ui->settings->sideBars >= 0 && ui->settings->sideBars < 3 ? ui->settings->sideBars : 0);
+        break;
     case PD_OVERLAY_PICK_GAME_CLOCK:
         pick_list(ui, c, "GAME CLOCK", GAME_CLOCK_NAMES, 4,
                   ui->settings->gameClock >= 0 && ui->settings->gameClock < 4 ? ui->settings->gameClock : 0);
