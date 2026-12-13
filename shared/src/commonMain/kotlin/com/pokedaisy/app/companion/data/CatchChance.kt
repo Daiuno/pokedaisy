@@ -41,6 +41,25 @@ data class CatchRead(
     val turnCounter: Int,
     /** gBattleStruct->safariCatchFactor; -1 = not read. */
     val safariFactor: Int = -1,
+    /** Whose throw this is; the fields after it are the DS games' (-1 / null = not read). */
+    val family: CatchFamily = CatchFamily.GEN3,
+    /** BattleSystem's terrain and time of day (the Dive and Dusk Balls'). */
+    val terrain: Int = -1,
+    val timeOfDay: Int = -1,
+    /** BattleContext's safariCatchStage for the foe (0..12, 6 = none). */
+    val safariStage: Int = -1,
+    /** BattleSystem.safariBalls: the Safari Balls left. */
+    val safariBalls: Int = -1,
+    /** HeartGold's fishing bit (the Lure Ball's). */
+    val fishing: Boolean? = null,
+    /** The foe's gender (0 male, 1 female, 2 none) and the player's battler (the Level and Love Balls'). */
+    val gender: Int = -1,
+    val playerSpecies: Int = 0,
+    val playerLevel: Int = 0,
+    val playerGender: Int = -1,
+    /** The foe species' base Speed and weight in hectograms (the Fast and Heavy Balls'). */
+    val baseSpeed: Int = -1,
+    val weightHg: Int = -1,
 )
 
 /** One kind of ball and its chance to catch the foe now (0.0 .. 1.0). [count] = how many the bag holds; null = the Safari
@@ -330,6 +349,10 @@ object CatchChance {
      * catches; the Safari Ball's catch rate is the Safari Zone's factor. */
     fun chance(ball: Int, read: CatchRead, caught: Boolean?, mapType: Int): Double? {
         if (ball == CatchRules.MASTER_BALL) return 1.0
+        if (read.family != CatchFamily.GEN3) {
+            val (rate, mult) = Gen4CatchRules.rateAndMultiplier(ball, read, caught) ?: return null
+            return probability(odds(rate, mult, read.hp, read.maxHp, read.status1))
+        }
         val mult = multiplier(ball, read, caught, mapType) ?: return null
         val rate = if (ball == CatchRules.SAFARI_BALL) {
             if (read.safariFactor < 0) return null
@@ -349,8 +372,10 @@ object CatchChance {
         val foe = snap.battleOpponent.singleOrNull() ?: return emptyList()
         if (foe.species != read.species) return emptyList()
         val caught = snap.pokedex?.let { d -> PokedexSource.nationalOf(d.tables, read.species) in d.caught }
-        val balls = if (read.battleTypeFlags and CatchRules.BATTLE_TYPE_SAFARI != 0) {
-            listOf(Triple(CatchRules.SAFARI_BALL, null as ItemView?, null as Int?))
+        val safari = if (read.family == CatchFamily.GEN3) CatchRules.BATTLE_TYPE_SAFARI else Gen4CatchRules.BATTLE_TYPE_SAFARI
+        val balls = if (read.battleTypeFlags and safari != 0) {
+            val left = read.safariBalls.takeIf { read.family != CatchFamily.GEN3 && it >= 0 }
+            listOf(Triple(CatchRules.SAFARI_BALL, null as ItemView?, left))
         } else BattleBall.balls(snap.items).distinctBy { it.itemId }.map { Triple(it.itemId, it, it.quantity as Int?) }
         return balls.mapNotNull { (id, item, count) ->
             val c = chance(id, read, caught, snap.mapType) ?: return@mapNotNull null
