@@ -123,7 +123,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
-| Journey | 1.0.3 ¹⁰² | — | ✅ ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Journey | 1.0.3, 1.0.4 ¹⁰² | — | ✅ ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 ¹⁰⁰ | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | ✅ | — | ✅ ³³ | ✅ | — |
 | Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
@@ -1880,6 +1880,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     bag and the party, RIGHT moved the move cursor, and the POKéMON switch (FireRed's list) sent party slot 1 in. Its bag is
     one 180-slot list the game splits into pockets on screen by item, so the BAG tab shows it as one list. Not mapped yet:
     gBattleStruct (no NEXT pill), EXPAND, the field reads, field items, FLY, DEX and GUIDE.
+    v1.0.4 (`NATIVE_JOURNEY_V1_0_4`, `JOURNEY_V1_0_4_ROM_TEXT`, 2026-12-13): 1.0.3 rebuilt, every RAM and ROM address moved,
+    its tables entry for entry 1.0.3's. 1.0.3's save loads in it; the same checks on a wild Togepi walked into on Route 1
+    (cursors, the four handlers, a written move cell + A spending that move's PP, the switch sending Hoppip in).
 103. Blaze Black / Volt White v3.1 (`BlazeBlack`, 2026-12-10): Drayano's xdelta patches over US / Europe Black and White, a
     Clean build (wild Pokemon, trainers, evolutions, items) and a Full one (also the species' stats and types, learnsets,
     46 moves). Retail's header (IRBO / IRAO rev 0) but for its maker code ("KX" at 0x10, `BlazeBlack.SIG`), every overlay

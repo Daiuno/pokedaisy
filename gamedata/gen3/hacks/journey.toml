@@ -73,3 +73,44 @@ monIconPaletteTable = 0x08A8A284
 itemIconTable = 0x08AAF880  # gItemsInfo[0].icon
 itemIconStride = 0x30
 itemPalCompressed = false
+
+# Pokémon Journey v1.0.4 (sha1 9367bb24…, the author's xdelta over FireRed 1.0 from HackDex): a rebuild of 1.0.3 with every
+# address moved, its data the same. v1.0.3's save loads in it as it is (`journey_v1_0_4`: Red on Route 1, BULBASAUR and the
+# Hoppip, 5000 money). Every RAM global below is the engine sites' unanimous answer from its code (scripts/gen_engine_sites.py
+# --rom), each read in its captures; gBagPockets (the same one 180-slot list, its first entry pointing at SB1 +0x560) found
+# by that pointer. The ROM tables are its GF header's words in 1.0.3's slots (gSpeciesInfo 47, gItemsInfo 50, gMovesInfo 51,
+# gMonIconPaletteTable 16), every entry equal to 1.0.3's but its pointers; gRegionMapEntries at 0x08F8BF40 (its 213 places
+# equal). Battle (`journey_v1_0_4_battle`: a wild Togepi walked into on Route 1): the action handler on the menu, RIGHT / DOWN
+# walking the action cursor 0 -> 1 -> 3, a written 1 + A opened the bag, 2 + A the party (slotId 0 -> 1 on DOWN, A + SHIFT
+# sent Hoppip in: gBattlerPartyIndexes[0] 0 -> 1), 0 + A the moves (RIGHT 0 -> 1; a written move cell 1 + A used GROWL,
+# its PP 40 -> 39).
+[config.journey_v1_0_4]
+base = 'journey'
+movesInfoBase = 0x0896F6C0
+itemDescs = { base = 0x088C8538, stride = 0x30, descOff = -8, count = 984 }
+playerParty = 0x02036130
+playerPartyCount = 0x0203611C
+enemyParty = 0x02036388
+gMain = 0x03006A18
+saveBlock1Ptr = 0x030054DC
+saveBlock2Ptr = 0x030054D8
+objectEvents = 0x0200495C
+mapHeader = 0x02005298
+bagPockets = 0x0200A4AC
+battleTypeFlags = 0x02002924
+battlersCount = 0x02002928
+battlerPartyIndexes = 0x02002940
+battlerPositions = 0x02002B4C
+battleMons = 0x02002D4C
+actionCursor = 0x02002B40
+moveCursor = 0x02002B44
+battlerControllerFuncs = 0x03002704
+handleInputChooseAction = 0x0805FC71
+handleInputChooseMove = 0x08061BC5
+completeWhenChoseItem = 0x080605C1
+waitForMonSelection = 0x08060605
+partyMenu = 0x0203C284
+monIconTable = 0x089C52E0  # gSpeciesInfo[0].iconSprite
+monIconPaletteIndices = 0x089C5302  # gSpeciesInfo[0].iconPalIndex
+monIconPaletteTable = 0x08F73624
+itemIconTable = 0x088C8548  # gItemsInfo[0].icon
