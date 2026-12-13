@@ -334,7 +334,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Team Rocket Dragonsden         | 1.5                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   ◐   |
 | Team Rocket Dragonsden         | 2026 3.0.9, 3.1 (Spanish)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Wishes of Tomorrow             | 1.2.6                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
-| Crestfall                      | 2.0.0                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| Crestfall                      | 2.0.0, 2.1.0               |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Petalburg Dynasty              | 1.11.1                     |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Dreamstone Mysteries           | the one release            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |

@@ -85,6 +85,12 @@ internal val CRESTFALL_ROM_TEXT = MappedExpansionText(
     movesBase = 0x089F66BCL, moveStride = 0x40, moveCount = 848,
     itemsBase = 0x089EBCBCL, itemCount = 884, sectionsBase = 0x08D235C4L,
 )
+// Crestfall 2.1.0: its GF ROM header's tables, every one 0x1820 past 2.0.0's; gRegionMapEntries' same 209 places, 0x191C on.
+internal val CRESTFALL_V2_1_0_ROM_TEXT = MappedExpansionText(
+    speciesBase = 0x08A06FD0L, speciesCount = 1573,
+    movesBase = 0x089F7EDCL, moveStride = 0x40, moveCount = 848,
+    itemsBase = 0x089ED4DCL, itemCount = 884, sectionsBase = 0x08D24EE0L,
+)
 // Pokémon Journey v1.0.3: its GF ROM header's gSpeciesInfo / gMovesInfo / gItemsInfo and gRegionMapEntries' 213 places
 // (ExpansionAuto read the same; checked against the game's own screens in JourneyDecodeTest).
 internal val JOURNEY_ROM_TEXT = MappedExpansionText(
