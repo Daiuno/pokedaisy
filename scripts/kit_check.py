@@ -42,10 +42,12 @@ KINDS = {"FIRERED", "EMERALD", "UNBOUND", "GAIA", "RADICAL_RED", "ODYSSEY", "HEA
          "HNS_LEGENDS"}
 OFFICIAL = [False]   # --official: one of PokeDaisy's own kits (kits/official/), signed by scripts/sign_kit.py
 BOUNDLESS_CODE = "IMWE"
-BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9")   # BoundlessBlack2.BUILDS
+BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9", "v1.0.10", "v1.1.0")   # BoundlessBlack2.BUILDS (v1.0.10 from 1.7.1, v1.1.0 from 1.7.1-beta.4)
 BOUNDLESS_FIELDS = {"arm9Crc": (0, 0xFFFFFFFF), "arm9Size": (0x80000, 0x200000), "chart": (0, 0x400000),
                     "newSpecies": (0, 0x400000), "itemIconGaps": (0, 0x400000), "itemIconGapCount": (0, 540),
                     "newMachines": (0, 0x400000), "itcmInArm9": (0, 0x400000), "ramShift": (0, 0x10000)}
+# KitBoundless.OPTIONAL (from 1.7.1-beta.4): the header's ARM9 offset (one of the two the native check knows) and the added machines' records.
+BOUNDLESS_OPTIONAL = {"arm9Offset": (0x1D0DA000, 0x1D176000), "machineCount": (1, 540), "machineStride": (4, 16)}
 LOGO = bytes([0x24, 0xFF, 0xAE, 0x51, 0x69, 0x9A, 0xA2, 0x21])
 
 
@@ -72,7 +74,7 @@ def arm9_facts(data):
     off, size = struct.unpack_from("<I", data, 0x20)[0], struct.unpack_from("<I", data, 0x2C)[0]
     if off + size > len(data):
         return None
-    return size, zlib.crc32(data[off:off + size]) & 0xFFFFFFFF
+    return size, zlib.crc32(data[off:off + size]) & 0xFFFFFFFF, off
 
 
 def rom_facts(path):
@@ -106,6 +108,8 @@ def print_hash(path):
             print("[boundless]   # its ARM9; the table offsets are the build's own (docs/game-kits/README.md)")
             print(f"arm9Size = 0x{f['arm9'][0]:X}")
             print(f"arm9Crc = 0x{f['arm9'][1]:08X}")
+            if f["arm9"][2] != BOUNDLESS_OPTIONAL["arm9Offset"][0]:
+                print(f"arm9Offset = 0x{f['arm9'][2]:X}   # (from 1.7.1-beta.4)")
         return
     print(f"title {f['title']!r}, code {f['code']}, revision {f['revision']}")
     sha1s = [f["sha1"]] + ([f["game_sha1"]] if f["game_sha1"] != f["sha1"] else [])
@@ -412,8 +416,14 @@ def check_ds(by, ent, p, rom):
                     p.add(w, f"one of {', '.join(BOUNDLESS_BASES)}")
                 else:
                     have["base"] = v
+            elif k in BOUNDLESS_OPTIONAL:
+                lo, hi = BOUNDLESS_OPTIONAL[k]
+                if not isinstance(v, int) or isinstance(v, bool) or (v not in (lo, hi) if k == "arm9Offset" else not lo <= v <= hi):
+                    p.add(w, f"is {lo:#x} or {hi:#x}" if k == "arm9Offset" else f"is {lo} to {hi}")
+                else:
+                    have[k] = v
             elif k not in BOUNDLESS_FIELDS:
-                p.add(w, f"isn't something [boundless] has ({', '.join(BOUNDLESS_FIELDS)}, base)")
+                p.add(w, f"isn't something [boundless] has ({', '.join(list(BOUNDLESS_FIELDS) + list(BOUNDLESS_OPTIONAL))}, base)")
             elif not isinstance(v, int) or isinstance(v, bool) or not BOUNDLESS_FIELDS[k][0] <= v <= BOUNDLESS_FIELDS[k][1]:
                 p.add(w, f"is {BOUNDLESS_FIELDS[k][0]:#x} to {BOUNDLESS_FIELDS[k][1]:#x}")
             elif k == "ramShift" and v % 4:
@@ -435,6 +445,8 @@ def check_ds(by, ent, p, rom):
                     p.add(f"{where}.arm9Size", f"the cart's ARM9 is 0x{f['arm9'][0]:X} bytes")
                 if "arm9Crc" in have and have["arm9Crc"] != f["arm9"][1]:
                     p.add(f"{where}.arm9Crc", f"the cart's ARM9 has CRC32 0x{f['arm9'][1]:08X}")
+                if have.get("arm9Offset", BOUNDLESS_OPTIONAL["arm9Offset"][0] if have.get("base") != "v1.1.0" else 0x1D176000) != f["arm9"][2]:
+                    p.add(f"{where}.arm9Offset", f"the cart's ARM9 is at 0x{f['arm9'][2]:X}")
 
     kit_words = check_words(ent("ds"), "ds", {}) if not boundless and not own else {}
     top_boundless = boundless_fields(ent("boundless"), "boundless", {}) if boundless else {}

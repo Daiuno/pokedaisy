@@ -331,12 +331,17 @@ revision = 0
 crc32 = '...'
 
 [boundless]
-base = 'v1.0.9'                     # a build the app knows: v1.0, v1.0.8 or v1.0.9
+base = 'v1.0.9'                     # a build the app knows: v1.0, v1.0.8, v1.0.9, v1.0.10 or v1.1.0
 arm9Size = 0x902A4                  # the header's ARM9 size and the stored ARM9's CRC32 (kit_check.py --hash prints them)
 arm9Crc = 0x12345678
 itcmInArm9 = 0xBBBB4                # and any table that moved: chart, newSpecies, itemIconGaps, itemIconGapCount,
                                     # newMachines, itcmInArm9, ramShift (BoundlessBlack2.Build says what each is)
 ```
+
+From 1.7.1-beta.4 a build can also say `arm9Offset` (the header's ARM9 offset: 0x1D0DA000 until v1.1.0, which moved it to
+0x1D176000, the only two the app takes), `machineCount` and `machineStride` (the added machines' records: 25 of 6 bytes
+until v1.1.0's 100 of 8). Over `base = 'v1.1.0'` they're v1.1.0's; an earlier app refuses a kit that names them, or that
+starts from v1.0.10 or v1.1.0, so give such a kit the app version it needs.
 
 The game's RAM, save and overlays stay Black 2's, so the offsets are all a build needs. Find them as the app's own were
 (`docs/DEVELOPMENT.md`'s "Boundless Black 2": each table where the added code reads it), and check every tab in the game,
