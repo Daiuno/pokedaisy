@@ -905,7 +905,27 @@ static void test_game_picker(void) {
     if (getenv("PD_SHOT_DIR")) shot(&canvas, "game-picker-overlay.ppm");
     tap(&ui, HIT_GAME_OPTION);
     assert(pd_ui_take_action(&ui) == PD_ACTION_GAME_PICK && ui.gamePick == 0 && ui.overlay == PD_OVERLAY_NONE);
-    puts("PASS WHICH GAME IS THIS?: options by header code, a pick, the page, PLAYS AS, NONE OF THESE");
+
+    // WRONG GAME? (the host opens it): BACK keeps the pick, PICK AGAIN opens the picker, the suggestion in the text.
+    host.gameOptionCurrent = 1;
+    host.gameDoubtSuggest = "Pokémon Emerald";
+    ui.overlay = PD_OVERLAY_WRONG_GAME;
+    pd_ui_draw(&ui, &canvas, &unknown, &snap, &host);
+    if (getenv("PD_SHOT_DIR")) shot(&canvas, "game-wrong.ppm");
+    assert(has(&ui, HIT_GAME_KEEP) && has(&ui, HIT_GAME_AGAIN));
+    assert(pd_ui_back(&ui) && pd_ui_take_action(&ui) == PD_ACTION_GAME_KEEP && ui.overlay == PD_OVERLAY_NONE);
+    ui.overlay = PD_OVERLAY_WRONG_GAME;
+    host.gameDoubtSuggest = NULL;
+    pd_ui_draw(&ui, &canvas, &unknown, &snap, &host);
+    tap(&ui, HIT_GAME_AGAIN);
+    assert(ui.overlay == PD_OVERLAY_PICK_GAME && pd_ui_take_action(&ui) == PD_ACTION_NONE);
+    pd_ui_draw(&ui, &canvas, &unknown, &snap, &host);
+    assert(has(&ui, HIT_GAME_OPTION + 2));
+    ui.overlay = PD_OVERLAY_WRONG_GAME;
+    pd_ui_draw(&ui, &canvas, &unknown, &snap, &host);
+    tap(&ui, HIT_GAME_KEEP);
+    assert(pd_ui_take_action(&ui) == PD_ACTION_GAME_KEEP && ui.overlay == PD_OVERLAY_NONE);
+    puts("PASS WHICH GAME IS THIS?: options by header code, a pick, the page, PLAYS AS, NONE OF THESE, WRONG GAME?");
 }
 
 int main(void) {

@@ -283,8 +283,14 @@ asked for:
       SURE (same names: the first config wins the tie). `make -C 3ds test-best-effort ROMS=...` runs the app test's 47
       games (each SURE of its own, and nothing but its sibling with its own configs gone); about 0.1 to 0.2 s a ROM at load.
       Headless: the one-byte-changed Emerald read as Emerald by itself once in game, kept as `auto:EMERALD`.
-- [ ] **BEST EFFORT, the rest**: WRONG GAME? after a pick, the guess before a party, the moved builds (`EngineSites.kt`)
-      and the self-read expansion hacks (`ExpansionAuto.kt`).
+- [x] **WRONG GAME?** (2026-12-13), GBA core: the player's pick is judged as the app's Poller does once a party reads
+      (SURE of the same game, or nothing SURE and its party reads with what it shows, holds it: `ok:<id>` in
+      game-picks.ini, never judged again); else `PD_OVERLAY_WRONG_GAME` (`pd_ui_picker.c`: KEEP, BACK or a tap beside it
+      keeps it; PICK AGAIN opens the picker) with the SURE game named, shown again until answered. A pick of another game
+      than the one running is judged at the next start. Headless: Lazarus picked for the changed Emerald asks and names
+      Emerald, Emerald picked holds.
+- [ ] **BEST EFFORT, the rest**: the guess before a party, the moved builds (`EngineSites.kt`) and the self-read
+      expansion hacks (`ExpansionAuto.kt`).
 - [ ] **Game kits** (`.pdkit`, docs/manual/game-kits.md): the kit's config read by the C side, its signature checked
       the same way. Gives new hacks to the desktop without a release.
 - [ ] **DS ROM hacks and Diamond / Pearl** play without the companion on the desktop (linux.md); Android has Renegade

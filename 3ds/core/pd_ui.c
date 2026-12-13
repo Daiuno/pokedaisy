@@ -572,6 +572,8 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
         ui_nuzlocke_overlay(ui, c);
     } else if (ui->overlay == PD_OVERLAY_PICK_GAME) {
         ui_game_picker(ui, c, host, true);
+    } else if (ui->overlay == PD_OVERLAY_WRONG_GAME) {
+        ui_wrong_game(ui, c, host);
     } else if (ui->overlay != PD_OVERLAY_MORE) {
         ui_overlay(ui, c);
     }
@@ -624,6 +626,7 @@ static void act(struct pd_ui* ui, int id) {
     if ((ui->overlay == PD_OVERLAY_PICK_GAME || (ui->overlay == PD_OVERLAY_NONE && ui->pickerShown)) &&
         ui_game_picker_act(ui, id, ui->pickerCount))
         return;
+    if (ui_wrong_game_act(ui, id)) return;
     if (ui_spoil_act(ui, id) || ui_hunt_act(ui, id) || ui_missions_act(ui, id) || ui_map_act(ui, id) || ui_dex_act(ui, id) || ui_nuzlocke_act(ui, id) || ui_achievements_act(ui, id) || ui_guide_act(ui, id) || ui_battle_act(ui, id) || ui_card_act(ui, id) ||
         ui_battle_controls_act(ui, id, ui->drawn) || ui_states_act(ui, id) || ui_boxes_act(ui, id, ui->drawn) ||
         ui_bag_act(ui, id, ui->drawn)) {
@@ -1235,6 +1238,8 @@ bool pd_ui_back(struct pd_ui* ui) {
         ui->missionOpen = -1;
         return true;
     }
+    // WRONG GAME?: BACK keeps the pick, as the app's notice does when it's dismissed.
+    if (ui->overlay == PD_OVERLAY_WRONG_GAME) return ui_wrong_game_act(ui, HIT_GAME_KEEP);
     // The SPOILERS question: BACK leaves it unanswered (asked again on a later start, as the app's running-out bar).
     if (ui->overlay == PD_OVERLAY_SPOILER_ASK) {
         ui->overlay = PD_OVERLAY_NONE;

@@ -2874,19 +2874,25 @@ RETRO_API void retro_get_system_info(struct retro_system_info *info) {
  * names say it is (pd_best_effort.c: SURE, checked every few seconds until one is), else as the one the player picks; the
  * answer is kept per ROM by SHA-1 in game-picks.ini beside settings.ini ("auto:" before a match's id). One made while the
  * game runs reads its party, bag and map at once; FLY, the bag's USE and the battle buttons follow from the next start,
- * which sets them up with that config, its code checked first. LIKELY: names that hold and a party that reads. */
+ * which sets them up with that config, its code checked first. LIKELY: names that hold and a party that reads.
+ * WRONG GAME? (the app's doubt): the player's own pick is judged once a party reads, as the app's Poller does; it holds
+ * when it's SURE, or nothing is and its party reads with what it shows; else KEEP or PICK AGAIN. A pick that held is
+ * kept as "ok:" before its id, and isn't judged again. */
 static const struct pd_candidate *pickOptions[PD_GAME_OPTIONS_MAX];
 static const char *pickNames[PD_GAME_OPTIONS_MAX];
 static bool pickLikely[PD_GAME_OPTIONS_MAX];
 static int pickCount, pickCheckAt;
 static bool pickDeclined, pickAtStart; // NONE OF THESE; a pick the game started with
 static struct pd_be_text *pickText;    // the ROM's names, worked out once at load
+static bool pickJudge, pickDoubt;      // the running pick is the player's, not yet held by a party; WRONG GAME? asked
+static const char *pickSuggest;        // the game that is SURE instead (WRONG GAME?'s second line)
 
 static void picks_path(char *out, size_t n) {
   snprintf(out, n, "%s/game-picks.ini", *pdDir ? pdDir : ".");
 }
 
-static bool pick_read(const char *sha1, char *id, size_t n) {
+/* [kind]: 0 the player's pick, 1 BEST EFFORT's own ("auto:"), 2 the player's pick a party has held ("ok:"). */
+static bool pick_read(const char *sha1, char *id, size_t n, int *kind) {
   char path[1100], line[256];
   picks_path(path, sizeof path);
   FILE *f = fopen(path, "r");
@@ -2899,8 +2905,14 @@ static bool pick_read(const char *sha1, char *id, size_t n) {
       continue;
     char *v = line + k + 1;
     v[strcspn(v, "\r\n")] = 0;
-    if (!strncmp(v, "auto:", 5)) // a match BEST EFFORT made by itself
+    *kind = 0;
+    if (!strncmp(v, "auto:", 5)) { // a match BEST EFFORT made by itself
       v += 5;
+      *kind = 1;
+    } else if (!strncmp(v, "ok:", 3)) {
+      v += 3;
+      *kind = 2;
+    }
     snprintf(id, n, "%s", v);
     found = true;
   }
@@ -2935,7 +2947,8 @@ static void pick_write(const char *sha1, const char *id) {
 /* At load, before anything is set up from the config: the options for this ROM and the pick it keeps. */
 static void pick_setup(void) {
   pickCount = pickCheckAt = 0;
-  pickDeclined = pickAtStart = false;
+  pickDeclined = pickAtStart = pickJudge = pickDoubt = false;
+  pickSuggest = NULL;
   memset(pickLikely, 0, sizeof pickLikely);
   pd_be_text_free(pickText);
   pickText = NULL;
@@ -2947,7 +2960,8 @@ static void pick_setup(void) {
   if (pickCount)
     pickText = pd_be_text_build(&game, pickOptions, pickCount); // about 0.2 s for 32 MB
   char id[64];
-  if (!pickCount || !pick_read(game.sha1, id, sizeof id))
+  int kind = 0;
+  if (!pickCount || !pick_read(game.sha1, id, sizeof id, &kind))
     return;
   if (!strcmp(id, "NONE")) {
     pickDeclined = true;
@@ -2957,7 +2971,8 @@ static void pick_setup(void) {
   if (k) {
     pd_game_use(&game, k);
     pickAtStart = game.picked == k;
-    fprintf(stderr, "pokedaisy: read as %s (picked)\n", k->title);
+    pickJudge = pickAtStart && kind == 0;
+    fprintf(stderr, "pokedaisy: read as %s (%s)\n", k->title, kind == 1 ? "best effort" : "picked");
   }
 }
 
@@ -2970,12 +2985,29 @@ static void pick_host(void) {
     if (pickOptions[i] == game.picked)
       host.gameOptionCurrent = i;
   host.gamePickDeclined = pickDeclined;
+  host.gameDoubtSuggest = pickDoubt ? pickSuggest : NULL;
+}
+
+/* The running pick held (a party read with it) or was kept on WRONG GAME?: not judged again. */
+static void pick_hold(void) {
+  char id[80];
+  snprintf(id, sizeof id, "ok:%s", game.picked->id);
+  pick_write(game.sha1, id);
+  pickJudge = pickDoubt = false;
+  pickSuggest = NULL;
+  if (ui.overlay == PD_OVERLAY_WRONG_GAME)
+    ui.overlay = PD_OVERLAY_NONE;
+  pick_host();
 }
 
 static void pick_apply(int i) {
   const struct pd_candidate *k = i >= 0 && i < pickCount ? pickOptions[i] : NULL;
   pick_write(game.sha1, k ? k->id : "NONE");
   pickDeclined = !k;
+  pickDoubt = false;
+  pickSuggest = NULL;
+  // Judged once a party reads, if it's what runs now (another game waits for the next start, judged then).
+  pickJudge = k && (k == game.picked || (!pickAtStart && !game.picked));
   if (pickAtStart || game.picked) {
     // Everything was set up with the game it started as: another game takes over at the next start.
     if (k != game.picked)
@@ -2992,9 +3024,16 @@ static void pick_apply(int i) {
 /* Every few seconds while nothing reads the game (and while the picker is open): each config's fit, LIKELY, the list in
  * its order, and a SURE one used without asking. */
 static void pick_tick(void) {
-  if (!pickCount || frames < pickCheckAt || (game.cfg && ui.overlay != PD_OVERLAY_PICK_GAME))
+  bool judging = pickJudge && game.picked;
+  if (!pickCount || frames < pickCheckAt || (game.cfg && !judging && ui.overlay != PD_OVERLAY_PICK_GAME))
     return;
   pickCheckAt = frames + 300;
+  if (pickDoubt) { // asked: shown again over the companion until KEEP or a pick, as the app's notice
+    if (ui.overlay == PD_OVERLAY_NONE)
+      ui.overlay = PD_OVERLAY_WRONG_GAME;
+    if (ui.overlay != PD_OVERLAY_PICK_GAME)
+      return;
+  }
   static struct pd_be_verdict v;
   if (pickText) {
     pd_be_evaluate(pickText, &game, pd_lr_read_memory, core, &v);
@@ -3030,6 +3069,27 @@ static void pick_tick(void) {
     snprintf(line, sizeof line, "Read as %s: FLY, USE and the battle buttons at the next start", k->title);
     notice(line);
     fprintf(stderr, "pokedaisy: best effort: read as %s\n", k->title);
+  }
+  // The player's pick, once a party reads: SURE of the same game (or nothing SURE and its party reads with what it
+  // shows) holds it; anything else asks WRONG GAME?.
+  if (judging && !pickDoubt && v.sawParty && pickText) {
+    const struct pd_be_fit *sure = v.sure >= 0 ? &v.fits[v.sure] : NULL, *own = NULL;
+    for (int j = 0; j < v.count; j++)
+      if (v.fits[j].k == game.picked)
+        own = &v.fits[j];
+    if (sure ? !strcmp(sure->k->game, game.picked->game) : own && own->party && own->shownHolds) {
+      fprintf(stderr, "pokedaisy: best effort: the pick %s holds\n", game.picked->id);
+      pick_hold();
+      return;
+    }
+    pickDoubt = true;
+    pickSuggest = sure ? sure->k->title : NULL;
+    fprintf(stderr, "pokedaisy: best effort: the pick %s doesn't hold%s%s\n", game.picked->id, sure ? ", sure of " : "",
+            sure ? sure->k->id : "");
+    if (ui.overlay == PD_OVERLAY_NONE || ui.overlay == PD_OVERLAY_PICK_GAME)
+      ui.overlay = PD_OVERLAY_WRONG_GAME;
+    if (!companion)
+      notice("WRONG GAME?");
   }
   pick_host();
 }
@@ -4940,6 +5000,10 @@ RETRO_API void retro_run(void) {
       break;
     case PD_ACTION_GAME_PICK:
       pick_apply(ui.gamePick);
+      break;
+    case PD_ACTION_GAME_KEEP:
+      if (game.picked)
+        pick_hold();
       break;
     case PD_ACTION_BOSS_RETRY:
       if (boss_retry()) companion = false;
