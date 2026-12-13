@@ -28,8 +28,17 @@ static const struct pd_text* hack_text(const struct pd_game* g) {
     return g && g->cfg ? g->cfg->text : NULL;
 }
 
+const char* (*pd_species_name_hook)(int species);
+
 const char* pd_species_name(const struct pd_game* g, int species, char* buf, size_t len) {
     if (species == 0) return "-";
+    if (pd_species_name_hook && !(g && g->cfg)) {
+        const char* own = pd_species_name_hook(species);
+        if (own && *own) {
+            snprintf(buf, len, "%s", own);
+            return buf;
+        }
+    }
     if (species == PD_SPECIES_EGG) return "EGG";
     const struct pd_text* t = hack_text(g);
     if (t && t->species) {

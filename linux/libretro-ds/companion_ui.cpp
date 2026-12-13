@@ -15,6 +15,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <iterator>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "../pd_fs.h"
@@ -22,6 +23,7 @@
 extern "C" {
 #include "pd_style.h"
 #include "pd_tables.h"
+#include "pd_icon.h"
 #include "pd_tr.h"
 #include "pd_ui_internal.h" // the shared hit ids (HIT_OPTION)
 }
@@ -30,7 +32,7 @@ static_assert(HIT_OPTION>HIT_ACH_FILTER && HIT_OPTION+DsCompanionUi::Rows+DsComp
               "SETTINGS' row ids run into another hit id");
 namespace {
 constexpr int dsTabs=(1<<PD_TAB_PARTY)|(1<<PD_TAB_BAG)|(1<<PD_TAB_MAP)|(1<<PD_TAB_GUIDE)|(1<<PD_TAB_DEX)|
-                      (1<<PD_TAB_BOXES)|(1<<PD_TAB_NUZLOCKE)|(1<<PD_TAB_ACHIEVEMENTS);
+                      (1<<PD_TAB_BOXES)|(1<<PD_TAB_NUZLOCKE)|(1<<PD_TAB_ACHIEVEMENTS)|(1<<PD_TAB_HUNT);
 using Companion=DsCompanionUi;
 // The app's nine SETTINGS groups, in its order. The first two rows hide the list's descriptions and group tabs on Android;
 // the desktop draws its group tabs down the side of the whole page, so those two stay out here.
@@ -398,6 +400,95 @@ static const char* nuz_game_key(DsGame game){
     case DsGame::White2:return "white2";
     default:return "ds";
   }
+}
+// SHINY HUNT: one file a game (HeartGold and SoulSilver apart), beside the DS settings, in the app's HuntLog text.
+std::string DsCompanionUi::hunt_file() const{
+  if(path.empty())return {};
+  const auto slash=path.find_last_of("/\\");
+  const std::string dir=slash==std::string::npos?std::string("."):path.substr(0,slash);
+  const char* key=game==DsGame::Johto?(soulSilver?"soulsilver":"heartgold"):nuz_game_key(game);
+  return dir+"/hunts-"+key;
+}
+void DsCompanionUi::hunt_load(){
+  pd_hunts_reset();
+  huntLoaded=true;
+  huntGame=int(game)+(soulSilver?8:0);
+  const std::string file=hunt_file();
+  if(file.empty())return;
+  std::ifstream f(file,std::ios::binary);
+  if(!f)return;
+  std::string text((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());
+  pd_hunt_parse(text.c_str());
+}
+void DsCompanionUi::hunt_save(){
+  if(!huntLoaded || !pd_hunts.dirty)return;
+  const std::string file=hunt_file();
+  if(file.empty())return;
+  pd_hunts.dirty=false;
+  static char text[32768];
+  const size_t n=pd_hunt_text(text,sizeof text);
+  const std::string temp=file+".tmp";
+  {std::ofstream f(temp,std::ios::binary|std::ios::trunc);
+   if(!f)return;
+   f.write(text,std::streamsize(n));
+   if(!f){f.close();std::remove(temp.c_str());return;}}
+  std::remove(file.c_str());
+  if(std::rename(temp.c_str(),file.c_str())!=0)std::remove(temp.c_str());
+}
+pd_hunt_found DsCompanionUi::hunt_tick(const DsCompanion& s,const pd_snapshot& b,int64_t nowMs){
+  if(!hunt_available())return {};
+  if(!huntLoaded || huntGame!=int(game)+(soulSilver?8:0))hunt_load();
+  // The battle's read in a fight (its foes and live party), else the save's party: RESETS and EGGS watch it.
+  pd_snapshot sample{};
+  if(b.valid && b.inBattle)sample=b;
+  else{
+    sample.valid=s.valid;
+    for(const auto& m:s.party){
+      if(sample.partyCount>=PD_PARTY_SIZE)break;
+      auto& p=sample.party[sample.partyCount++];
+      p.species=m.species;p.personality=m.personality;p.egg=m.egg;p.shiny=m.shiny;p.level=m.level;
+    }
+  }
+  const pd_hunt_found found=pd_hunt_sample(&presentation,&sample,true,nowMs);
+  hunt_save();
+  return found;
+}
+bool DsCompanionUi::hunt_going(){
+  if(!hunt_available())return false;
+  if(!huntLoaded || huntGame!=int(game)+(soulSilver?8:0))hunt_load();
+  if(pd_hunt_active())return true;
+  hunt_save(); // a hunt deleted or ended on the tab
+  return false;
+}
+void DsCompanionUi::hunt_state_loaded(){
+  if(!hunt_available() || !huntLoaded)return;
+  pd_hunt_state_loaded();
+  hunt_save();
+}
+// The shared HUNT tab and HUD ask pd_species_name / pd_mon_icon_pixels with a game that has no config: the DS game's own
+// names (National Dex ids) and the cart's icons answer (pd_species_name_hook, pd_mon_icon_hook).
+namespace {
+DsGame hookGame=DsGame::Unsupported;
+const std::vector<std::vector<uint32_t>>* hookIcons=nullptr;
+const char* hook_name(int species){return hookGame==DsGame::Unsupported?nullptr:ds_species(species,hookGame);}
+const uint32_t* hook_icon(int species,bool){
+  static int cachedSpecies=-1;
+  static const std::vector<std::vector<uint32_t>>* cachedFrom=nullptr;
+  static uint32_t px[32*32];
+  if(!hookIcons || species<1 || size_t(species)>=hookIcons->size() || (*hookIcons)[size_t(species)].size()!=1024)return nullptr;
+  if(species!=cachedSpecies || cachedFrom!=hookIcons){
+    const auto& src=(*hookIcons)[size_t(species)];
+    for(int i=0;i<1024;++i)px[i]=src[size_t(i)]>>24?src[size_t(i)]&0xFFFFFF:0xFF000000u;
+    cachedSpecies=species;cachedFrom=hookIcons;
+  }
+  return px;
+}
+}
+void ds_hunt_hooks(DsGame game,const std::vector<std::vector<uint32_t>>* icons){
+  hookGame=game;hookIcons=icons;
+  const bool on=game!=DsGame::Unsupported;
+  pd_species_name_hook=on?hook_name:nullptr;
+  pd_mon_icon_hook=on && icons?hook_icon:nullptr;
 }
 static int nuz_caught(void* ctx,int dex){
   const auto* s=static_cast<const DsCompanion*>(ctx);
@@ -1248,8 +1339,11 @@ void DsCompanionUi::draw(pd_canvas* c,const DsCompanion& s,bool match,const DsMa
   frame.availableTabs=dsTabs;
   if(!achievements||!achievements->available)frame.availableTabs&=~(1<<PD_TAB_ACHIEVEMENTS);
   if(game==DsGame::Unsupported)frame.availableTabs&=~(1<<PD_TAB_NUZLOCKE);
+  if(!hunt_available())frame.availableTabs&=~(1<<PD_TAB_HUNT);
+  else if(!huntLoaded || huntGame!=int(game)+(soulSilver?8:0))hunt_load();
   pd_host_info host{};host.frontendOwnsPlayback=true;host.showHome=true;host.achievements=achievements;
   host.showFoeIvs=true; // the FOE IVS row is here; the setting decides what battle info draws
+  host.huntSupported=hunt_available(); // SHINY HUNT: the tab, the HUD's row, hunt_tick's file
   host.sideBarsSupported=true; // SIDE BARS: ds_compose's fill beside the screens, and the host's beside the canvas
   host.nuzlockeSupported=game!=DsGame::Unsupported;host.nuzlockeOn=nuzOn;host.nuzRun=&nuz.run;
   host.nuzArea=s.map;

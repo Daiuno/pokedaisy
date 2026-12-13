@@ -968,6 +968,7 @@ static void tab_bar_page(struct pd_ui* ui, struct pd_canvas* c) {
 // FieldHud.kt's fieldHudRows: the switch, LAYOUT / LOOK / SIZE (a press cycles them), then which parts show.
 static void hud_page(struct pd_ui* ui, struct pd_canvas* c) {
     enum { N = 4 + PD_HUD_PARTS };
+    const int parts = ui_hud_parts(ui);
     const struct pd_settings* s = ui->settings;
     const char* labels[N] = { "HUD", "LAYOUT", "LOOK", "SIZE" };
     // WINGS where the host doesn't draw it reads as what's drawn: CORNERS.
@@ -979,12 +980,12 @@ static void hud_page(struct pd_ui* ui, struct pd_canvas* c) {
         values[1] = "N/A";
         muted[1] = true;
     }
-    for (int i = 0; i < PD_HUD_PARTS; i++) {
+    for (int i = 0; i < parts; i++) {
         labels[4 + i] = pd_hud_part_name(i);
         on[4 + i] = !((s->hudHidden >> i) & 1);
         muted[4 + i] = !s->hud;
     }
-    toggle_page(ui, c, "HUD", labels, on, muted, N, "Shown over the overworld, off in menus and battles.", values);
+    toggle_page(ui, c, "HUD", labels, on, muted, 4 + parts, "Shown over the overworld, off in menus and battles.", values);
 }
 
 // MoreScreen: every tab this game has off the bar as an app tile, a line, and the way to SETTINGS' page for it.

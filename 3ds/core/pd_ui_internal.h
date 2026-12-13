@@ -249,6 +249,8 @@ const char* ui_tab_label(enum pd_tab t);
 
 // The tab's coloured tile, its game's word on the chip ("BAG"), and whether this game has it.
 const struct pd_art* ui_tab_art(enum pd_tab t);
+// The HUD page's part rows: SHINY HUNT's only where the host keeps hunts.
+static inline int ui_hud_parts(const struct pd_ui* ui) { return ui->huntAvailable ? PD_HUD_PARTS : PD_HUD_HUNT; }
 bool ui_tab_available(const struct pd_ui* ui, const struct pd_game* g, enum pd_tab t);
 // The tabs off the bar: MORE's page.
 void ui_more_page(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g);

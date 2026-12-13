@@ -22,7 +22,8 @@ static int npoke;
 static struct { int frame; const char *file; } dumps[64];
 static int ndump;
 static int lastW, lastH;
-static uint16_t shot[1024 * 768];
+static uint32_t shot[3840 * 2160]; // the last frame as 0xRRGGBB (RGB565 or XRGB8888 cores)
+static bool xrgb; // the core asked for XRGB8888
 static const char *saveDir;
 
 static unsigned char *gbWram; // a Game Boy core's Color WRAM (its C000 memory descriptor): -w / -r go there
@@ -58,7 +59,10 @@ static bool env(unsigned cmd, void *data) {
         gbWram = (unsigned char *)mm->descriptors[i].ptr + mm->descriptors[i].offset;
   }
   switch (cmd) {
-  case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: return *(int *)data == RETRO_PIXEL_FORMAT_RGB565;
+  case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
+    if (*(int *)data != RETRO_PIXEL_FORMAT_RGB565 && *(int *)data != RETRO_PIXEL_FORMAT_XRGB8888) return false;
+    xrgb = *(int *)data == RETRO_PIXEL_FORMAT_XRGB8888;
+    return true;
   case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
   case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY: *(const char **)data = saveDir; return true;
   case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION: *(unsigned *)data = 2; return true;
@@ -82,8 +86,21 @@ static bool env(unsigned cmd, void *data) {
   }
 }
 static void video(const void *d, unsigned w, unsigned h, size_t pitch) {
+  if (!d || (size_t)w * h > sizeof shot / sizeof shot[0]) return; // a duped frame keeps the last one
   lastW = (int)w; lastH = (int)h;
-  for (unsigned y = 0; y < h; y++) memcpy(shot + y * w, (const char *)d + y * pitch, w * 2);
+  for (unsigned y = 0; y < h; y++)
+    for (unsigned x = 0; x < w; x++) {
+      const char *row = (const char *)d + y * pitch;
+      uint32_t c;
+      if (xrgb) {
+        c = ((const uint32_t *)row)[x] & 0xFFFFFF;
+      } else {
+        const uint16_t p = ((const uint16_t *)row)[x];
+        const unsigned r = p >> 11 & 31, g = p >> 5 & 63, b = p & 31;
+        c = (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
+      }
+      shot[y * w + x] = c;
+    }
 }
 static void audio_one(int16_t l, int16_t r) { (void)l; (void)r; }
 static size_t audio(const int16_t *d, size_t n) { (void)d; return n; }
@@ -114,9 +131,7 @@ static void write_ppm(const char *f) {
   if (!o) return;
   fprintf(o, "P6\n%d %d\n255\n", lastW, lastH);
   for (int i = 0; i < lastW * lastH; i++) {
-    uint16_t p = shot[i];
-    unsigned r = p >> 11 & 31, g = p >> 5 & 63, b = p & 31;
-    fputc(r << 3 | r >> 2, o); fputc(g << 2 | g >> 4, o); fputc(b << 3 | b >> 2, o);
+    fputc(shot[i] >> 16 & 0xFF, o); fputc(shot[i] >> 8 & 0xFF, o); fputc(shot[i] & 0xFF, o);
   }
   fclose(o);
 }

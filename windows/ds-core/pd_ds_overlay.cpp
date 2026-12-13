@@ -339,6 +339,18 @@ int noticeFrames = 0;
 constexpr unsigned kAll = 0xFFFFu;
 inline bool hit(unsigned pressed, unsigned id) { return (pressed & (1u << id)) != 0; }
 
+// SHINY HUNT: the active hunt's count on the HUD (FieldHud's HuntCount).
+int64_t wall_ms() { return (int64_t) std::time(nullptr) * 1000; }
+void hunt_hud(hud_state& state)
+{
+    const pd_hunt* h = !(shell.settings.hudHidden >> PD_HUD_HUNT & 1) && shell.hunt_going() ? pd_hunt_active() : nullptr;
+    state.hunting = h != nullptr;
+    state.huntCount = h ? h->count : 0;
+    state.huntTarget = h ? h->target : 0;
+    const int odds = h ? pd_hunt_odds_of(h) : 0;
+    state.huntChance = h && odds > 0 ? (int) (pd_hunt_chance_by(h->count, odds) * 100) : -1;
+}
+
 void say(const char* text)
 {
     notice = text;
@@ -1318,6 +1330,14 @@ void hud_open_target(int target)
         show_companion();
         return;
     }
+    if (target == HUD_HUNT) { // HuntCount's tap: one more on a BY HAND hunt (its step), else the HUNT tab (below)
+        pd_hunt* h = shell.hunt_going() ? pd_hunt_active() : nullptr;
+        if (h && h->method == PD_HUNT_BY_HAND) {
+            pd_hunt_add(h->step > 0 ? h->step : 1);
+            shell.hunt_save();
+            return;
+        }
+    }
     refresh();
     if (!snapshot.valid) return;
     show_companion();
@@ -1338,6 +1358,8 @@ void hud_open_target(int target)
     } else if (target == HUD_BALLS || target == HUD_REPEL || target == HUD_BAG) {
         shell.frame.tab = PD_TAB_BAG;
         shell.pocket = shell.scroll = 0;
+    } else if (target == HUD_HUNT) {
+        shell.frame.tab = PD_TAB_HUNT;
     }
 }
 
@@ -1417,6 +1439,7 @@ void draw_hud(std::vector<uint32_t>& frame, int w, int h)
     hud_state state {steps, repelFull, pk_nds_call_supported(fieldGame), hudWild, hudFocus};
     state.mini = shell.settings.hudSize != PD_HUD_LARGE;
     state.repelItem = 79;
+    hunt_hud(state);
     struct HudIcons { const pd_snapshot* party; bool small; };
     HudIcons hudIcons {&party, false};
     hud_ds_draw(&c, &party, &state, &shell.settings, &hudIcons,
@@ -1595,6 +1618,13 @@ bool overlay_swap_screens() { return shell.settings.swapScreens; }
 bool overlay_touch_stretch() { return shell.settings.touchStretch; }
 int overlay_style() { return std::clamp(shell.settings.overlay, 0, 2); }
 int overlay_side_bars() { return std::clamp(shell.settings.sideBars, 0, 2); }
+bool overlay_hunt_load_held() { return shell.hunt_going() && pd_hunt_load_held(wall_ms()); }
+void overlay_hunt_loaded() { shell.hunt_state_loaded(); }
+void overlay_hunt_close()
+{
+    shell.hunt_save();
+    ds_hunt_hooks(DsGame::Unsupported, nullptr);
+}
 bool overlay_auto_zoom() { return shell.settings.autoZoom; }
 int overlay_zoom() {
     const int zoom = shell.settings.zoom;
@@ -1641,6 +1671,7 @@ void overlay_load(const char* romPath, const char* saveDir)
         if (companionGame != DsGame::Unsupported) {
             map = ds_map_art(rom, companionGame);
             icons = ds_party_icons(rom, companionGame);
+            ds_hunt_hooks(companionGame, &icons);
             dexArt = ds_dex_art(rom, companionGame);
             hudItemIcons = ds_hud_item_icons(rom, companionGame);
         }
@@ -1990,6 +2021,24 @@ void overlay_tick(int fieldBits)
     if (shell.nuzOn && companionGame != DsGame::Unsupported && (tick % 30) == 0) {
         refresh();
         shell.nuz_tick(snapshot, shell.battle);
+    }
+    // SHINY HUNT: a hunt going counts from the save and battle reads once a second (the companion closed too).
+    if (companionGame != DsGame::Unsupported && (tick % 60) == 0 && shell.hunt_going()) {
+        refresh();
+        const pd_hunt_found f = shell.hunt_tick(snapshot, shell.battle, wall_ms());
+        if (f.any) {
+            char text[160];
+            const char* name = ds_species(f.species, companionGame);
+            if (f.repeat) std::snprintf(text, sizeof text, "Same %s as last time: wait a moment longer before you go", name);
+            else if (f.phase) std::snprintf(text, sizeof text, "SHINY %s! A phase after %d: the hunt goes on", name, f.count);
+            else std::snprintf(text, sizeof text, "SHINY %s! Found after %d", name, f.count);
+            if (!f.repeat) { // fast-forward stops for a shiny, as SHINY ALERT
+                bool off = false;
+                if (shell.ffFn) shell.ffFn(off, true);
+                shell.ff = false;
+            }
+            say(text);
+        }
     }
     // EXP SHARE's mask and AUTO REFILL's step count are live reads: keep the snapshot fresh for them even when the
     // companion, the HUD and the quick menu are all closed.

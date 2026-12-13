@@ -7,6 +7,7 @@
 extern "C" {
 #include "pd_boxes.h"
 #include "pd_nuzlocke.h"
+#include "pd_hunt.h"
 #include "pd_settings.h"
 }
 // The host's FF / SPEED and SOUND values (linux/pd_env.h's pd_playback): the SDL hosts own the frame loop and audio
@@ -210,6 +211,15 @@ struct DsCompanionUi {
   // SHINY ALERT, fed once at the start of each wild battle: [shiny] = its foe is one. Counts the battle (or puts the
   // count back to 0 for a shiny) and returns true when the alert fired, so the host stops its fast-forward.
   bool shiny_wild(bool shiny);
+  // SHINY HUNT (pd_hunt.h, the app's HuntLog / HuntCounter): this game's hunts in <pokedaisy-ds>/hunts-<game>, the shared
+  // HUNT tab and the HUD's count. The core calls hunt_tick about once a second with the save and battle reads (it also
+  // writes the file when something changed) and hunt_state_loaded after a state load or restart (a RESETS try).
+  bool hunt_available() const { return !path.empty() && game!=DsGame::Unsupported; }
+  pd_hunt_found hunt_tick(const DsCompanion&, const pd_snapshot&, int64_t nowMs);
+  // A hunt is going (the hunts loaded first): the core's reads and the HUD's count are needed only then.
+  bool hunt_going();
+  void hunt_state_loaded();
+  void hunt_save();
   // A pointer (the Windows core's mouse): down / held / up at (x, y) on the companion's canvas, in its own pixels. A tap
   // runs the tab, row, button or gear under it as A would; a drag on a list moves it. True while the companion takes it.
   bool touch(int x, int y, bool down);
@@ -246,6 +256,10 @@ private:
   void draw_settings(pd_canvas*);
   void nuz_load();
   void nuz_save();
+  bool huntLoaded=false;
+  int huntGame=-1;   // the DsGame (+ 8 for SoulSilver) the loaded hunts belong to
+  void hunt_load();
+  std::string hunt_file() const;
   bool muted_row(int row) const;
   int value(int row) const;
   void apply(int row,int value);
@@ -253,3 +267,6 @@ private:
   void push_playback();
   void push_app_prefs();
 };
+// SHINY HUNT's names and icons for the shared tab and HUD (pd_species_name_hook, pd_mon_icon_hook): the running DS game's,
+// its cart's icons; DsGame::Unsupported clears them.
+void ds_hunt_hooks(DsGame, const std::vector<std::vector<uint32_t>>* icons);

@@ -171,6 +171,27 @@ static void test_handheld_navigation(void) {
             assert(tabs[i] != PD_TAB_CARD && tabs[i] != PD_TAB_DEX && tabs[i] != PD_TAB_ACHIEVEMENTS && tabs[i] != PD_TAB_NUZLOCKE);
     }
     assert(pd_ui_back(&ui));
+    // HUD's parts: SHINY HUNT's row only where the host keeps hunts; its tap hides the HUD's count (hudHidden's bit).
+    {
+        const bool wasHunt = host.huntSupported;
+        host.huntSupported = false;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        ui.overlay = PD_OVERLAY_HUD; // HUD's row opens it (pd_ui.c); the list is scrolled past it here
+        assert(pd_ui_tab_menu_count(&ui) == 4 + PD_HUD_HUNT);
+        ui_toggle_act(&ui, 4 + PD_HUD_HUNT); // past the list: nothing
+        assert(!(settings.hudHidden >> PD_HUD_HUNT & 1));
+        host.huntSupported = true;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(pd_ui_tab_menu_count(&ui) == 4 + PD_HUD_PARTS);
+        if (getenv("PD_SHOT_DIR")) shot(&canvas, "hud-parts.ppm");
+        ui_toggle_act(&ui, 4 + PD_HUD_HUNT);
+        assert(settings.hudHidden >> PD_HUD_HUNT & 1);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.hudHidden &= ~(1 << PD_HUD_HUNT);
+        host.huntSupported = wasHunt;
+        assert(pd_ui_back(&ui));
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    }
     assert(pd_ui_settings_control(&ui, -20, false) && ui.settingsScroll == 0);
 
     // The full page's rail: LEFT from the rows takes the cursor onto the group tabs, DOWN moves it, A opens that

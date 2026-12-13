@@ -951,8 +951,11 @@ bool overlay_state_load()
     if (!state_exists(path)) return false;
     std::vector<uint8_t> bytes;
     if (!read_file(path, bytes)) return false;
+    if (overlay_hunt_load_held()) return false; // a shiny is out: SHINY HUNT keeps it
     overlay_reset();
-    return pk_ndsm_load_state_mem_keeping_save(bytes.data(), bytes.size());   // the battery save stays (retro_unserialize)
+    const bool ok = pk_ndsm_load_state_mem_keeping_save(bytes.data(), bytes.size());   // the battery save stays (retro_unserialize)
+    if (ok) overlay_hunt_loaded();
+    return ok;
 }
 
 bool overlay_fast_forward() { return quickFf; }
@@ -1006,6 +1009,8 @@ RETRO_API void retro_set_controller_port_device(unsigned, unsigned) {}
 
 RETRO_API void retro_reset(void)
 {
+    if (overlay_hunt_load_held()) return; // a shiny is out: SHINY HUNT keeps it
+    overlay_hunt_loaded();
     overlay_reset();
     pk_ndsm_deinit();
     wideEnabled = false;
@@ -1166,8 +1171,11 @@ RETRO_API bool retro_serialize(void* data, size_t size)
 RETRO_API bool retro_unserialize(const void* data, size_t size)
 {
     if (!pk_ndsm_active() || !data || size > STATE_MAX) return false;
+    if (overlay_hunt_load_held()) return false; // a shiny is out: SHINY HUNT keeps it
     overlay_reset();
-    return pk_ndsm_load_state_mem_keeping_save(static_cast<const uint8_t*>(data), size);
+    const bool ok = pk_ndsm_load_state_mem_keeping_save(static_cast<const uint8_t*>(data), size);
+    if (ok) overlay_hunt_loaded();
+    return ok;
 }
 
 RETRO_API void* retro_get_memory_data(unsigned id)
@@ -1245,6 +1253,7 @@ RETRO_API void retro_unload_game(void)
     achievements.available = 0;
     achievementFrames = 0;
     overlay_set_achievements(NULL);
+    overlay_hunt_close();
     overlay_reset();
     if (hudHost && env_cb) { // the HUD's picture goes with the overlay's buffers
         pd_hud off {};

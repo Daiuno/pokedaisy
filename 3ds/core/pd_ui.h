@@ -198,7 +198,8 @@ extern const char* const PD_GAME_SPEEDS[PD_GAME_SPEED_COUNT];
 
 // The HUD's parts (the app's FieldHudPart, in its order) and SETTINGS > HUD's LAYOUT / LOOK / SIZE
 // (FieldHudSettings.kt). The buttons (PC, BAG, WILD) are reached with the HUD hotkey on a host without touch.
-enum pd_hud_part { PD_HUD_PARTY, PD_HUD_MAP, PD_HUD_BALLS, PD_HUD_REPEL, PD_HUD_PC, PD_HUD_BAG, PD_HUD_WILD, PD_HUD_PARTS };
+// SHINY HUNT last: its row only where the host keeps hunts (pd_ui.huntAvailable). hudHidden keeps a bit each, by index.
+enum pd_hud_part { PD_HUD_PARTY, PD_HUD_MAP, PD_HUD_BALLS, PD_HUD_REPEL, PD_HUD_PC, PD_HUD_BAG, PD_HUD_WILD, PD_HUD_HUNT, PD_HUD_PARTS };
 // WINGS (pd_wings.h) is stored last, as the app's enum keeps it, but offered after RAILS by a host that draws it
 // (pd_ui.hudWingsOffered: the desktop GBA / Game Boy core); elsewhere it reads as CORNERS.
 enum pd_hud_layout { PD_HUD_CORNERS, PD_HUD_CORNERS_2, PD_HUD_RAILS, PD_HUD_DOCK, PD_HUD_WINGS, PD_HUD_LAYOUTS };

@@ -85,6 +85,9 @@ int pd_gender_ratio(const struct pd_game* g, int species);
 // in capitals with a small é (the app's gameCase()); a hack's own tables already carry theirs. Writes into buf.
 // g = the running game (NULL = retail's tables).
 const char* pd_species_name(const struct pd_game* g, int species, char* buf, size_t len);
+// A backend whose game has no config (the DS companion: National Dex ids, the cart's own names) answers species names for
+// it: pd_species_name asks this first when g has no cfg. NULL (the default) = the shared tables.
+extern const char* (*pd_species_name_hook)(int species);
 const char* pd_move_name(const struct pd_game* g, int move, char* buf, size_t len);
 // g NULL (or a game on retail's numbering) = retail's names; Hidden Power's type is always retail-numbered.
 const char* pd_type_name(const struct pd_game* g, int type);

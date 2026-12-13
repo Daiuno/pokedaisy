@@ -472,6 +472,35 @@ void update_shiny_alert(int field) {
     quick_notice(text);
   }
 }
+// SHINY HUNT: the active hunt's count on the HUD (FieldHud's HuntCount), its file and counter fed about once a second.
+int64_t wall_ms(){return int64_t(std::time(nullptr))*1000;}
+void hunt_hud(hud_state& state){
+  const pd_hunt* h=!(shell.settings.hudHidden>>PD_HUD_HUNT&1) && shell.hunt_going()?pd_hunt_active():nullptr;
+  state.hunting=h!=nullptr;
+  state.huntCount=h?h->count:0;
+  state.huntTarget=h?h->target:0;
+  const int odds=h?pd_hunt_odds_of(h):0;
+  state.huntChance=h && odds>0?int(pd_hunt_chance_by(h->count,odds)*100):-1;
+}
+void hunt_run(unsigned frame){
+  if(frame%60 || companionGame==DsGame::Unsupported || !shell.hunt_going())return;
+  auto save=ds_read_companion(nds->bus.main_ram.get(),nds->bus.main_ram_size(),companionGame);
+  pd_snapshot battle{};
+  ds_read_battle_companion(game,read32,nds->bus.main_ram.get(),nds->bus.main_ram_size(),save,battle);
+  const pd_hunt_found f=shell.hunt_tick(save,battle,wall_ms());
+  if(!f.any)return;
+  char text[160];
+  const char* name=ds_species(f.species,companionGame);
+  if(f.repeat)std::snprintf(text,sizeof text,"Same %s as last time: wait a moment longer before you go",name);
+  else if(f.phase)std::snprintf(text,sizeof text,"SHINY %s! A phase after %d: the hunt goes on",name,f.count);
+  else std::snprintf(text,sizeof text,"SHINY %s! Found after %d",name,f.count);
+  if(!f.repeat){ // fast-forward stops for a shiny, as SHINY ALERT
+    bool off=false;
+    if(shell.ffFn)shell.ffFn(off,true);
+    shell.ff=false;
+  }
+  quick_notice(text);
+}
 void update_battle(unsigned pressed,int field) {
   battleHeld&=buttons;
   if(!wants_strip() || (buttons&(1u<<RETRO_DEVICE_ID_JOYPAD_SELECT))) {
@@ -497,6 +526,8 @@ void clear_field_actions() {
 }
 
 void clear() {
+  shell.hunt_save();
+  ds_hunt_hooks(DsGame::Unsupported,nullptr);
   shinyBattleCounted=false;
   clear_field_actions();
   clear_hud_focus();
@@ -1449,6 +1480,7 @@ void present_frame(const void* data) {
     }
     hud_state state{steps,repelFull,pc,wild,-1};
     state.mini=mini;
+    hunt_hud(state);
     struct HudIcons {const pd_snapshot& party;bool small;};
     HudIcons hudIcons{party,key.small};
     hud_ds_draw(&c,&party,&state,&shell.settings,&hudIcons,[](pd_canvas* c,void* ctx,const pd_mon* m,int x,int y,bool){
@@ -1604,6 +1636,11 @@ void hud_open_target(int id) {
     pd_ui_guide_reset(&shell.frame);
   }else if(id==HUD_COMPANION){
     refresh_battle_companion();
+  }else if(id==HUD_HUNT){
+    // HuntCount's tap: one more on a BY HAND hunt (its step), else the HUNT tab.
+    pd_hunt* h=shell.hunt_going()?pd_hunt_active():nullptr;
+    if(h && h->method==PD_HUNT_BY_HAND){pd_hunt_add(h->step>0?h->step:1);shell.hunt_save();hudLayerValid=false;return;}
+    shell.frame.tab=PD_TAB_HUNT;
   }else if(id==HUD_BALLS || id==HUD_REPEL || id==HUD_BAG){
     shell.frame.tab=PD_TAB_BAG;
     shell.pocket=shell.scroll=0;
@@ -1823,6 +1860,7 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
     if(pd_ds::companionGame!=DsGame::Unsupported){
       dexArt=ds_dex_art(rom,pd_ds::companionGame);
       pd_ds::icons=ds_party_icons(rom,pd_ds::companionGame);
+      ds_hunt_hooks(pd_ds::companionGame,&pd_ds::icons);
       pd_ds::hudItemIcons=ds_hud_item_icons(rom,pd_ds::companionGame);
       ds_battle_set_base_pp(ds_move_base_pp(rom,pd_ds::companionGame));
     }
@@ -1875,14 +1913,18 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
   return true;
 }
 RETRO_API void retro_reset(){
+  if(pd_ds::shell.hunt_going() && pd_hunt_load_held(pd_ds::wall_ms()))return; // a shiny is out: SHINY HUNT keeps it
+  pd_ds::shell.hunt_state_loaded();
   pd_ds::bossState.clear();pd_ds::bossRestoreState.clear();pd_ds::bossArmed=pd_ds::bossLost=pd_ds::bossRestore=false;
   pd_ds::clear_battle();pd_ds::reset_skip();pd_ds::noticeFrames=0;
   ds_reset();pd_ds::clear_hud_focus();pd_ds::stageReady=false;pd_ds::clear_field_actions();pd_ds::flyJob={};pd_ds::flyPicker=pd_ds::heldQuickConfirm=false;pd_ds::companion=pd_ds::quickOpen=false;pd_ds::shell.picker=-1;pd_ds::shell.summary=false;pd_ds::shell.details=false;pd_ds::shell.dexEntry=0;pd_ds::shell.guideLoadedPage=-1;pd_ui_guide_reset(&pd_ds::shell.frame);pd_ds::shell.placeRow=pd_ds::shell.mapAction=-1;pd_ds::screen_override=0;pd_ds::snapshot={};pd_ds::repelFull=0;pd_ds::tick=0;pd_ds::scene.reset();pd_ds::arrangement={};pd_ds::manualTouch=pd_ds::fieldValid=pd_ds::fieldMenuFlow=false;pd_ds::companionHold=0;
 }
 RETRO_API bool retro_unserialize(const void* data,size_t n){
+  if(pd_ds::shell.hunt_going() && pd_hunt_load_held(pd_ds::wall_ms()))return false; // a shiny is out: SHINY HUNT keeps it
   pd_ds::bossState.clear();pd_ds::bossRestoreState.clear();pd_ds::bossArmed=pd_ds::bossLost=pd_ds::bossRestore=false;
   pd_ds::clear_battle();
   const bool ok=ds_load_state_keeping_save(data,n); // never the state's save over the battery save
+  if(ok)pd_ds::shell.hunt_state_loaded();
   if(ok){pd_ds::reset_skip();pd_ds::noticeFrames=0;pd_ds::shell.battle={};pd_ds::shell.update_battle();pd_ds::stageReady=false;pd_ds::restoreGrace=4;pd_ds::set_wild_rates();}
   if(ok){pd_ds::clear_hud_focus();pd_ds::clear_field_actions();pd_ds::flyJob={};pd_ds::flyPicker=pd_ds::heldQuickConfirm=false;pd_ds::companion=pd_ds::quickOpen=false;pd_ds::shell.picker=-1;pd_ds::shell.summary=false;pd_ds::shell.details=false;pd_ds::shell.dexEntry=0;pd_ds::shell.guideLoadedPage=-1;pd_ui_guide_reset(&pd_ds::shell.frame);pd_ds::shell.placeRow=pd_ds::shell.mapAction=-1;pd_ds::screen_override=0;pd_ds::snapshot={};pd_ds::repelFull=0;pd_ds::tick=0;pd_ds::scene.reset();pd_ds::arrangement={};pd_ds::manualTouch=pd_ds::fieldValid=pd_ds::fieldMenuFlow=false;pd_ds::companionHold=0;}
   return ok;
@@ -1901,6 +1943,7 @@ RETRO_API void retro_run(){
     pd_ds::shell.nuz_tick(save,battle);
   }
   ++nuzFrames;
+  pd_ds::hunt_run(nuzFrames);
   if(pd_ds::achievements.available==0 || pd_ds::shell.frame.tab==PD_TAB_ACHIEVEMENTS ? achievementFrames%15==0 :
      achievementFrames%30==0)
     pd_ds::achievements_sync();

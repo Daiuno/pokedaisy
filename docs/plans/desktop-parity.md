@@ -186,7 +186,7 @@ asked for:
         draws itself (a Game Boy game, EXPAND's view narrower than the canvas) and tells the host (`PD_ENV_SET_SIDE_BARS`),
         which fills the window round the frame; both DS cores' `ds_compose` take BLACK and MY PICTURES in place of the blur.
         Seen on Emerald's intro in pokedaisy-linux at 1280x720 and Yellow in the test host; `ds-layout-test` checks the DS fill.
-- [ ] **HUNT tab** (`HuntLog`, `HuntCounter`): the count from the samples and state loads; the HUD's count.
+- [x] **HUNT tab** (`HuntLog`, `HuntCounter`): the count from the samples and state loads; the HUD's count.
   - [x] The tab (2026-12-13): `3ds/core/pd_hunt.c` (the log in the app's HuntLog text, `<pokedaisy dir>/hunts-<sha1>`, and
         HuntCounter with the soft reset by gMain's frame counter), the tab `pd_ui_hunt.c` (`PD_TAB_HUNT` under MORE, a filler
         on the bar while a hunt is going: the counter, OPTIONS, the picks, EARLIER HUNTS). The GBA / Game Boy Color core keeps
@@ -195,8 +195,17 @@ asked for:
         notice leaves it to the hunt's). `host_display_test`'s SHINY HUNT; a seeded RESETS hunt opened from MORE, its +
         counted and written back, headless on Emerald (mGBA). The tab ids moved to 140+ (`HIT_TAB`): 100 + a twelfth tab
         ran into HIT_FF / MORE's TAB BAR / the scroll bar.
-  - [ ] The HUD's count (a window in each of the HUD's layouts, `linux/hud.c`), a +1 hotkey.
-  - [ ] The DS core (`linux/libretro-ds`).
+  - [x] The HUD's count (2026-12-13): `HUD_HUNT` in `linux/hud.c` (FieldHud's HuntCount: the target's icon or the sparkles,
+        the count, `{0}% BY NOW` where the HUD isn't mini) by REPEL STEPS in every layout, a line in WINGS' QUICK BAG
+        (`pd_wings_info.huntCount`), `PD_HUD_HUNT` on the HUD page only where the host keeps hunts (`ui_hud_parts`). Its
+        tap is the app's: + on a BY HAND hunt, else the HUNT tab. No separate +1 hotkey (the app has none): the HUD
+        cursor reaches it. Seen headless on Emerald (CORNERS, hidden, the tap opening the tab).
+  - [x] The DS cores (2026-12-13): `DsCompanionUi`'s hunt_tick / hunt_going / hunt_state_loaded over
+        `<pokedaisy-ds>/hunts-<game>` (HeartGold and SoulSilver apart), fed a second at a time by both DS cores from the
+        save and battle reads, loads and resets held over a shiny; the shared tab names and draws the DS species through
+        `pd_species_name_hook` / `pd_mon_icon_hook` (National Dex ids, the cart's icons). Seen on HeartGold's HUD in the
+        melonDS core; `ds-settings-test` checks the tab and the file. Also fixed: the HUNT tab's target icon read its
+        buffer 64 wide.
 - [x] **SPOILERS** (`Spoilers.kt`): the one check every screen asks. `3ds/core/pd_spoilers.c` (the check, the host's file
         `<pokedaisy dir>/spoilers-<sha1>`), the question `pd_ui_spoilers.c`; the desktop GBA / Game Boy core keeps it per game
         (`host.spoilersSupported`) and feeds every sample. HIDE: the DEX's seen marks + what the companion read + what was

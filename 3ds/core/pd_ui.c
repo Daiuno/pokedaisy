@@ -124,7 +124,7 @@ int ui_more_tabs(const struct pd_ui* ui, const struct pd_game* g, enum pd_tab ou
 
 const char* pd_hud_part_name(int part) {
     static const char* const NAMES[PD_HUD_PARTS] = { "PARTY", "MINIMAP", "POKé BALLS", "REPEL STEPS", "PC", "BAG",
-                                                     "WILD POKéMON" };
+                                                     "WILD POKéMON", "SHINY HUNT" };
     return part >= 0 && part < PD_HUD_PARTS ? NAMES[part] : "";
 }
 
@@ -177,7 +177,7 @@ void ui_toggle_act(struct pd_ui* ui, int i) {
         }
         else if (i == 2) s->hudLook = (s->hudLook + 1) % PD_HUD_LOOKS;
         else if (i == 3) s->hudSize = (s->hudSize + 1) % PD_HUD_SIZES;
-        else if (i - 4 < PD_HUD_PARTS) s->hudHidden ^= 1 << (i - 4);
+        else if (i - 4 < ui_hud_parts(ui)) s->hudHidden ^= 1 << (i - 4);
         ui->action = PD_ACTION_SETTINGS_CHANGED;
         return;
     }
@@ -1120,7 +1120,7 @@ int pd_ui_tab_menu_count(const struct pd_ui* ui) {
     enum pd_tab tabs[UI_BAR_CHOICES];
     if (ui->overlay == PD_OVERLAY_MORE) return ui_more_tabs(ui, ui->drawnGame, tabs);
     if (ui->overlay == PD_OVERLAY_TAB_BAR) return ui_configurable_tabs(ui, tabs);
-    if (ui->overlay == PD_OVERLAY_HUD) return 4 + PD_HUD_PARTS; // HUD, LAYOUT, LOOK, SIZE, then the parts
+    if (ui->overlay == PD_OVERLAY_HUD) return 4 + ui_hud_parts(ui); // HUD, LAYOUT, LOOK, SIZE, then the parts
     return 0;
 }
 
