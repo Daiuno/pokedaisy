@@ -665,6 +665,9 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             else muted_row(c, ix, &y, iw, "TRADE EVOS", "N/A");
             if (host->quickHatchSupported) setting(ui, c, ix, &y, iw, SETTING_QUICK_HATCH, "QUICK HATCH", st->quickHatch ? "ON" : "OFF");
             else muted_row(c, ix, &y, iw, "QUICK HATCH", "N/A");
+            // WILD PIN: the PINs on GUIDE > HERE (OFF hides them). A NUZLOCKE run greys the PINs, not this row.
+            if (host->wildPinSupported) setting(ui, c, ix, &y, iw, SETTING_WILD_PIN, "WILD PIN", st->wildPin ? "ON" : "OFF");
+            else muted_row(c, ix, &y, iw, "WILD PIN", "N/A");
             if (host->nuzlockeSupported) setting(ui, c, ix, &y, iw, SETTING_NUZLOCKE, "NUZLOCKE", host->nuzlockeOn ? "ON" : "OFF");
             else muted_row(c, ix, &y, iw, "NUZLOCKE", "N/A");
             if (host->hasCheats) setting(ui, c, ix, &y, iw, SETTING_CHEATS, "CHEATS", st->cheats ? "ON" : "OFF");

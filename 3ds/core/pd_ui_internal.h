@@ -99,6 +99,8 @@ enum {
     HIT_DEX_PICK = 1950,   // + a TYPE / NAME choice (ALL first)
     HIT_GUIDE_PAGE = 2000, // + page
     HIT_GUIDE_ROW = 2100,  // + entry
+    HIT_GUIDE_PIN = 2300,  // + entry: its PIN (WILD PIN)
+    HIT_GUIDE_PIN_OFF = 2899, // a greyed PIN: swallows the tap
     HIT_GUIDE_LIST = 2900,
     HIT_NOTICE_OK = 2901,
     HIT_NOTICE_BACK = 2902,
@@ -196,6 +198,7 @@ enum setting_row {
     SETTING_TRADE_EVOS,
     SETTING_QUICK_HATCH,
     SETTING_UNDO_TURN,
+    SETTING_WILD_PIN,
     SETTING_NUZLOCKE,
     SETTING_LANGUAGE,   // LANGUAGE: a pick-list, AUTO first
     SETTING_RESUME,     // RESUME GAMES: ON / OFF (the host's own resume state)
@@ -344,6 +347,8 @@ void ui_platinum_back(struct pd_canvas* c, int x, int y, int w, int h);
 // UNDO TURN's square (ui->undoTurns in its corner), HIT_BATTLE_UNDO.
 void ui_undo_button(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int size, bool enabled);
 // Blends what was just drawn in a rectangle over [before] (w x h pixels saved first): alpha 0-255.
+// Keeps what's under [x, y, w, h] for ui_fade_rect (one rectangle at a time).
+const uint32_t* ui_save_rect(const struct pd_canvas* c, int x, int y, int w, int h);
 void ui_fade_rect(struct pd_canvas* c, const uint32_t* before, int x, int y, int w, int h, int alpha);
 // A type's colour (AppColors.typeColors), and its badge: returns the width.
 uint32_t ui_type_color(int type);

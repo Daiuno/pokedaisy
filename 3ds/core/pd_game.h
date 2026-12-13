@@ -481,6 +481,11 @@ struct pd_game {
     // tables and art; the host sets them once the ROM is loaded (NULL = none).
     const uint8_t* rom;
     size_t romSize;
+    // Bytes the companion reads in place of the running ROM's at [shadowAddr] (WILD PIN's slots while a pin is in the
+    // host's ROM buffer: HERE and the DEX's AREA keep the game's own odds). NULL = none.
+    const uint8_t* shadow;
+    uint32_t shadowAddr;
+    size_t shadowLen;
     unsigned loadId; // new on every pd_game_detect (see pd_rom_id)
     char sha1[41];   // the whole ROM's, once pd_game_identify ran ("" before)
     // The game's shiny check (the app's NativeConfig.shinyBelow, set by hash): shiny when the shiny value is below it;

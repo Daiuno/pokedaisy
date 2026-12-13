@@ -83,6 +83,11 @@ static void save_rect(const struct pd_canvas* c, int x, int y, int w, int h) {
     }
 }
 
+const uint32_t* ui_save_rect(const struct pd_canvas* c, int x, int y, int w, int h) {
+    save_rect(c, x, y, w, h);
+    return saved;
+}
+
 // HeartGold's button (PlatinumButton): a thick dark outline, a thin white ring, then [fill] over [frame] (drawTwoTone). A Game
 // Boy game's is its text box.
 void ui_platinum(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int w, int h, uint32_t fill, uint32_t frame, int id) {

@@ -146,6 +146,10 @@ const uint8_t* pd_rom_at(const struct pd_game* g, uint32_t addr, size_t len) {
     if (!g->rom || addr < 0x08000000) return NULL;
     size_t off = addr - 0x08000000;
     if (off > g->romSize || len > g->romSize - off) return NULL;
+    if (g->shadow && addr >= g->shadowAddr && addr - g->shadowAddr < g->shadowLen) {
+        if (len > g->shadowLen - (addr - g->shadowAddr)) return NULL; // a read across its end: none reads one
+        return g->shadow + (addr - g->shadowAddr);
+    }
     return g->rom + off;
 }
 

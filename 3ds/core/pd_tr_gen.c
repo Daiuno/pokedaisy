@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1005] = {
+const struct pd_tr_entry pd_tr_table[1009] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -515,6 +515,7 @@ const struct pd_tr_entry pd_tr_table[1005] = {
     { "NO USABLE DAMAGING MOVES IN YOUR PARTY", { "NO USABLE DAMAGING MOVES IN YOUR PARTY", "AUCUNE CAPACITÉ OFFENSIVE UTILISABLE DANS TON ÉQUIPE", "KEINE NUTZBARE SCHADENSATTACKE IM TEAM", "NESSUNA MOSSA OFFENSIVA USABILE IN SQUADRA", "NINGÚN MOVIMIENTO OFENSIVO USABLE EN TU EQUIPO", "NENHUM GOLPE DE DANO UTILIZÁVEL NA EQUIPE", "NENHUM GOLPE DE DANO UTILIZÁVEL NA EQUIPE" } },
     { "NONE", { "NONE", "AUCUN", "KEINE", "NESSUNO", "NINGUNO", "NENHUM", "NENHUM" } },
     { "NORMAL", { "NORMAL", NULL, NULL, "NORMALE", NULL, NULL, NULL } },
+    { "NOT IN A BATTLE", { "NOT IN A BATTLE", "PAS EN COMBAT", "NICHT IM KAMPF", "NON IN LOTTA", "NO EN COMBATE", "NÃO EM BATALHA", "NÃO EM BATALHA" } },
     { "NOT NOW", { "NOT NOW", "PLUS TARD", "SPÄTER", "NON ORA", "AHORA NO", "AGORA NÃO", "AGORA NÃO" } },
     { "NOT SEEN", { "NOT SEEN", "NON VUS", "FEHLEND", "NON VISTI", "NO VISTOS", "NÃO VISTOS", "NÃO VISTOS" } },
     { "NOT SUPPORTED", { "NOT SUPPORTED", "NON PRIS EN CHARGE", "NICHT UNTERSTÜTZT", "NON SUPPORTATO", "NO COMPATIBLE", "NÃO SUPORTADO", "NÃO SUPORTADO" } },
@@ -604,6 +605,7 @@ const struct pd_tr_entry pd_tr_table[1005] = {
     { "PICK A GAME", { "PICK A GAME", "CHOISIR UN JEU", "SPIEL WÄHLEN", "SCEGLI UN GIOCO", "ELEGIR JUEGO", "ESCOLHER JOGO", "ESCOLHER JOGO" } },
     { "PICK BOTH", { "PICK BOTH", "CHOISIR LES DEUX", "BEIDE WÄHLEN", "SCEGLI ENTRAMBI", "ELIGE LOS DOS", "ESCOLHA OS DOIS", "ESCOLHE OS DOIS" } },
     { "PICTURE IN PICTURE", { "PICTURE IN PICTURE", "IMAGE DANS L'IMAGE", "BILD IM BILD", "RIQUADRO", "IMAGEN EN IMAGEN", "IMAGEM NA IMAGEM", "IMAGEM NA IMAGEM" } },
+    { "PIN", { "PIN", "ÉPINGLER", "PINNEN", "FISSA", "FIJAR", "FIXAR", "FIXAR" } },
     { "PIXEL", { "PIXEL", NULL, NULL, NULL, "PÍXEL", NULL, NULL } },
     { "PIXEL SMALL", { "PIXEL SMALL", "PIXEL PETIT", "PIXEL KLEIN", "PIXEL PICCOLO", "PÍXEL PEQUEÑO", "PIXEL PEQUENO", "PIXEL PEQUENO" } },
     { "PKMN DATA", { "PKMN DATA", "DONNÉES PKMN", "PKMN-DATEN", "DATI PKMN", "DATOS PKMN", "DADOS PKMN", "DADOS PKMN" } },
@@ -925,6 +927,7 @@ const struct pd_tr_entry pd_tr_table[1005] = {
     { "UNLIT SCREEN", { "UNLIT SCREEN", "SANS LUMIÈRE", "UNBELEUCHTET", "SENZA LUCE", "SIN LUZ", "SEM LUZ", "SEM LUZ" } },
     { "UNLOCKED", { "UNLOCKED", "DÉBLOQUÉS", "FREIGESCHALTET", "SBLOCCATI", "DESBLOQUEADOS", "DESBLOQUEADAS", "DESBLOQUEADAS" } },
     { "UNOVA", { "UNOVA", "UNYS", "EINALL", NULL, "TESELIA", NULL, NULL } },
+    { "UNPIN", { "UNPIN", "RETIRER", "LÖSEN", "TOGLI", "QUITAR", "SOLTAR", "SOLTAR" } },
     { "UNSEEN", { "UNSEEN", "INCONNU", "UNBEKANNT", "IGNOTO", "OCULTO", "OCULTO", "OCULTO" } },
     { "UP DOWN: STEP   L R: PAGE   B: BACK", { "UP DOWN: STEP   L R: PAGE   B: BACK", "HAUT BAS : PAS   L R : PAGE   B : RETOUR", "HOCH RUNTER: SCHRITT   L R: SEITE   B: ZURÜCK", "SU GIÙ: PASSO   L R: PAGINA   B: INDIETRO", "ARRIBA ABAJO: PASO   L R: PÁGINA   B: ATRÁS", "CIMA BAIXO: PASSO   L R: PÁGINA   B: VOLTAR", "CIMA BAIXO: PASSO   L R: PÁGINA   B: VOLTAR" } },
     { "UPLOADED", { "UPLOADED", "ENVOYÉE", "HOCHGELADEN", "CARICATO", "SUBIDA", "ENVIADO", "CARREGADA" } },
@@ -951,6 +954,7 @@ const struct pd_tr_entry pd_tr_table[1005] = {
     { "WHITE GLASS", { "WHITE GLASS", "VERRE BLANC", "WEISSGLAS", "VETRO BIANCO", "CRISTAL BLANCO", "VIDRO BRANCO", "VIDRO BRANCO" } },
     { "WILD", { "WILD", "SAUVAGES", "WILDE", "SELVATICI", "SALVAJES", "SELVAGENS", "SELVAGENS" } },
     { "WILD ENCOUNTERS", { "WILD ENCOUNTERS", "POKéMON SAUVAGES", "WILDE POKéMON", "POKéMON SELVATICI", "POKéMON SALVAJES", "POKéMON SELVAGENS", "POKéMON SELVAGENS" } },
+    { "WILD PIN", { "WILD PIN", "ÉPINGLE SAUV.", "WILD-PIN", "PIN SELVATICO", "PIN SALVAJE", "PIN SELVAGEM", "PIN SELVAGEM" } },
     { "WILD POKéMON", { "WILD POKéMON", "POKéMON SAUVAGES", "WILDE POKéMON", "POKéMON SELVATICI", "POKéMON SALVAJES", "POKéMON SELVAGENS", "POKéMON SELVAGENS" } },
     { "WINDOW", { "WINDOW", "FENÊTRE", "FENSTER", "FINESTRA", "VENTANA", "JANELA", "JANELA" } },
     { "WINGS", { "WINGS", "AILES", "FLÜGEL", "ALI", "ALAS", "ASAS", "ASAS" } },
@@ -1009,4 +1013,4 @@ const struct pd_tr_entry pd_tr_table[1005] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 1005;
+const int pd_tr_table_count = 1009;
