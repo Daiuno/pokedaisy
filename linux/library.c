@@ -13,10 +13,13 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <signal.h>
-/* PD_CURL: covers are downloaded by starting curl. Windows has no posix_spawn, and the Switch build never goes online
- * (docs/plans/switch-port.md): both keep the local covers only. */
+/* PD_CURL: covers are downloaded by starting curl (Windows: its own System32\\curl.exe, Windows 10 1803 and later, as the
+ * bug report does). The Switch build never goes online (docs/plans/switch-port.md): it keeps the local covers only. */
 #if !defined(_WIN32) && !defined(PD_SWITCH)
 #define PD_CURL 1
+#endif
+#ifdef _WIN32
+#include <windows.h>
 #endif
 #ifdef PD_CURL
 #include <spawn.h>
@@ -2400,9 +2403,168 @@ static void curl_kill(void) {
     kill(curlPid, SIGKILL);
   SDL_UnlockMutex(curlLock);
 }
+#elif defined(_WIN32)
+/* Windows: System32's curl.exe, started without a shell (CreateProcessW, every argument quoted by the C runtime's
+ * rules); the key in a file in the user's own temp folder, never on the command line. */
+static HANDLE curlProc;
+
+static bool curl_config_write(void) {
+  char dir[MAX_PATH];
+  DWORD n = GetTempPathA(sizeof dir, dir);
+  if (!n || n >= sizeof dir || !GetTempFileNameA(dir, "pds", 0, curlConfig)) {
+    curlConfig[0] = 0;
+    return false;
+  }
+  FILE *f = fopen(curlConfig, "wb");
+  bool ok = f && fprintf(f, "header = \"Authorization: Bearer %s\"\n", sgdbKey) > 0;
+  if (f && fclose(f))
+    ok = false;
+  if (!ok) {
+    remove(curlConfig);
+    curlConfig[0] = 0;
+  }
+  return ok;
+}
+
+/* One argument onto a command line as the C runtime splits it: quoted, a quote and the backslashes before it doubled.
+ * A newline (the -w format's) goes as curl's own \n escape. */
+static void win_arg(char *line, size_t cap, const char *a) {
+  size_t at = strlen(line);
+  if (at + 3 >= cap)
+    return;
+  if (at)
+    line[at++] = ' ';
+  line[at++] = '"';
+  for (const char *s = a; *s && at + 4 < cap; s++) {
+    if (*s == '\n') {
+      line[at++] = '\\', line[at++] = 'n';
+      continue;
+    }
+    size_t slashes = 0;
+    while (s[slashes] == '\\')
+      slashes++;
+    if (slashes) {
+      bool beforeQuote = s[slashes] == '"' || !s[slashes];
+      for (size_t i = 0; i < slashes * (beforeQuote ? 2 : 1) && at + 4 < cap; i++)
+        line[at++] = '\\';
+      s += slashes - 1;
+      continue;
+    }
+    if (*s == '"')
+      line[at++] = '\\';
+    line[at++] = *s;
+  }
+  line[at++] = '"';
+  line[at] = 0;
+}
+
+static int curl_run(const char *const *args, char **out) {
+  if (out)
+    *out = NULL;
+  char exe[MAX_PATH];
+  UINT len = GetSystemDirectoryA(exe, sizeof exe);
+  if (!len || len + 10 >= sizeof exe)
+    return -1;
+  strcat(exe, "\\curl.exe");
+  if (GetFileAttributesA(exe) == INVALID_FILE_ATTRIBUTES)
+    return -1;
+  char line[8192] = "";
+  win_arg(line, sizeof line, exe);
+  win_arg(line, sizeof line, "-K");
+  win_arg(line, sizeof line, curlConfig);
+  for (int i = 0; args[i]; i++)
+    win_arg(line, sizeof line, args[i]);
+  int wlen = MultiByteToWideChar(CP_UTF8, 0, line, -1, NULL, 0);
+  wchar_t *wline = wlen > 0 ? malloc((size_t)wlen * sizeof *wline) : NULL;
+  if (!wline || !MultiByteToWideChar(CP_UTF8, 0, line, -1, wline, wlen)) {
+    free(wline);
+    return -1;
+  }
+  SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
+  HANDLE rd = NULL, wr = NULL;
+  if (out && !CreatePipe(&rd, &wr, &sa, 0)) {
+    free(wline);
+    return -1;
+  }
+  if (rd)
+    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+  STARTUPINFOW si = {.cb = sizeof si};
+  if (out) {
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = wr;
+    si.hStdError = INVALID_HANDLE_VALUE;
+    si.hStdInput = INVALID_HANDLE_VALUE;
+  }
+  PROCESS_INFORMATION pi;
+  SDL_LockMutex(curlLock);
+  BOOL started = !SDL_AtomicGet(&stopWorker) &&
+                 CreateProcessW(NULL, wline, NULL, NULL, out != NULL, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+  if (started)
+    curlProc = pi.hProcess;
+  SDL_UnlockMutex(curlLock);
+  free(wline);
+  if (wr)
+    CloseHandle(wr);
+  if (!started) {
+    if (rd)
+      CloseHandle(rd);
+    return -1;
+  }
+  CloseHandle(pi.hThread);
+  if (out) {
+    size_t used = 0, cap = 1 << 16;
+    char *body = malloc(cap), drain[4096];
+    bool whole = body != NULL;
+    DWORD got;
+    for (;;) {
+      BOOL ok = whole ? ReadFile(rd, body + used, (DWORD)(cap - used - 1), &got, NULL) : ReadFile(rd, drain, sizeof drain, &got, NULL);
+      if (!ok || !got)
+        break;
+      if (!whole)
+        continue;
+      used += got;
+      if (used + 1 >= cap) {
+        char *grown = cap < (4u << 20) ? realloc(body, cap * 2) : NULL;
+        if (grown) {
+          body = grown;
+          cap *= 2;
+        } else {
+          free(body);
+          body = NULL;
+          whole = false;
+        }
+      }
+    }
+    CloseHandle(rd);
+    if (body)
+      body[used] = 0;
+    *out = body;
+  }
+  WaitForSingleObject(pi.hProcess, INFINITE);
+  DWORD code = 255;
+  GetExitCodeProcess(pi.hProcess, &code);
+  SDL_LockMutex(curlLock);
+  curlProc = NULL;
+  SDL_UnlockMutex(curlLock);
+  CloseHandle(pi.hProcess);
+  int rc = (int)code;
+  if (rc && out) {
+    free(*out);
+    *out = NULL;
+  }
+  return rc;
+}
+
+static void curl_kill(void) {
+  if (!curlLock)
+    return;
+  SDL_LockMutex(curlLock);
+  if (curlProc)
+    TerminateProcess(curlProc, 255);
+  SDL_UnlockMutex(curlLock);
+}
 #else
-/* No curl (Windows has no posix_spawn; the Switch build stays offline): local covers still show; SteamGridDB downloads
- * wait for a port that can run curl. */
+/* No curl (the Switch build stays offline): local covers still show; SteamGridDB downloads wait. */
 static bool curl_config_write(void) { return false; }
 static int curl_run(const char *const *args, char **out) {
   (void)args;
@@ -2997,7 +3159,8 @@ void library_tick(void) {
     say_for(text, 30000);
     break;
   case PD_BUG_FAILED:
-    say_for("The bug report couldn't be sent", 6000);
+    // The zip stays where it was made (send_thread removes it only once sent): say where, so it can be attached.
+    say_for("The bug report couldn't be sent: it's in DATA/logs", 10000);
     break;
   case PD_BUG_NO_CURL:
     say_for("No curl to send it: the report is in DATA/logs", 10000);

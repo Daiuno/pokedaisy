@@ -13,6 +13,19 @@ static bool has(const struct pd_ui* ui,int id) {
     return false;
 }
 static const struct pd_host_info noHost={0};
+// PD_SHOT_DIR=<dir>: the canvas as a PPM there, to look at a row by eye.
+static void shot(const struct pd_canvas* c,const char* name) {
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s", getenv("PD_SHOT_DIR"), name);
+    FILE* f = fopen(path, "wb");
+    if (!f) return;
+    fprintf(f, "P6\n%d %d\n255\n", c->w, c->h);
+    for (int i = 0; i < c->w * c->h; i++) {
+        const uint32_t p = c->px[i];
+        fputc((p >> 16) & 255, f); fputc((p >> 8) & 255, f); fputc(p & 255, f);
+    }
+    fclose(f);
+}
 static void tap(struct pd_ui* ui,int id) {
     for(int i=0;i<ui->hitCount;i++)if(ui->hits[i].id==id) {
         struct pd_hit h=ui->hits[i];pd_ui_touch(ui,h.x+1,h.y+1,true);pd_ui_touch(ui,h.x+1,h.y+1,false);return;
@@ -204,6 +217,74 @@ static void test_handheld_navigation(void) {
     tap(&ui, HIT_OPTION + 2);
     assert(ui.overlay == PD_OVERLAY_NONE && settings.battleView == 2);
     assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+    // GAME CLOCK: N/A until the host moves the game's clock, then the app's four-way pick-list.
+    host.gameClockSupported = true;
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_GAME_CLOCK && n < 120; n++)
+        if (!pd_ui_settings_control(&ui, -1, false)) break; // it sits in GAMEPLAY, above the COMPANION rows
+    assert(ui.settingsNavId == HIT_SETTING + SETTING_GAME_CLOCK);
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    if (getenv("PD_SHOT_DIR")) shot(&canvas, "game-clock-row.ppm");
+    tap(&ui, HIT_SETTING + SETTING_GAME_CLOCK);
+    assert(ui.overlay == PD_OVERLAY_PICK_GAME_CLOCK);
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    if (getenv("PD_SHOT_DIR")) shot(&canvas, "game-clock-pick.ppm");
+    tap(&ui, HIT_OPTION + 3);
+    assert(ui.overlay == PD_OVERLAY_NONE && settings.gameClock == 3);
+    assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+    host.gameClockSupported = false;
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    assert(!has(&ui, HIT_SETTING + SETTING_GAME_CLOCK)); // greyed N/A: no tap
+    // EXPAND MENUS: under AUTO ZOOM IN's screens while EXPAND is on, ON / OFF in place.
+    {
+        const int aspectWas = settings.aspect;
+        host.hasExpand = host.expandGame = host.hasZoomScenes = host.expandMenusSupported = true;
+        settings.aspect = PD_ASPECT_EXPAND;
+        ui.settingsNavId = HIT_SETTING + SETTING_BATTLE_VIEW; // COMPANION: SCREEN is above it
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_EXPAND_MENUS && n < 120; n++) {
+            if (!pd_ui_settings_control(&ui, -1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_EXPAND_MENUS && !settings.expandMenus);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        if (getenv("PD_SHOT_DIR")) shot(&canvas, "expand-menus-row.ppm");
+        tap(&ui, HIT_SETTING + SETTING_EXPAND_MENUS);
+        assert(settings.expandMenus && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.aspect = PD_ASPECT_ORIGINAL;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(!has(&ui, HIT_SETTING + SETTING_EXPAND_MENUS)); // nothing to widen without EXPAND
+        settings.aspect = aspectWas;
+        settings.expandMenus = false;
+        host.hasExpand = host.expandGame = host.hasZoomScenes = host.expandMenusSupported = false;
+    }
+    // A host that paces GAME SPEED and SCENE SPEEDS (pokedaisy-linux) shows them beside REWIND.
+    {
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(has(&ui, HIT_SETTING + SETTING_REWIND) || ui.settingsScroll > 0);
+        const bool fieldWas = host.fieldSupported;
+        host.hasSceneSpeeds = true;
+        host.fieldSupported = true;
+        ui.settingsNavId = HIT_SETTING + SETTING_REWIND;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_SCENE + PD_SCENE_BATTLE && n < 20; n++) {
+            if (!pd_ui_settings_control(&ui, 1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_SCENE + PD_SCENE_BATTLE);
+        if (getenv("PD_SHOT_DIR")) shot(&canvas, "scene-speeds.ppm");
+        tap(&ui, HIT_SETTING + SETTING_SCENE + PD_SCENE_BATTLE);
+        assert(ui.overlay == PD_OVERLAY_PICK_SCENE);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_OPTION + 3);
+        assert(ui.overlay == PD_OVERLAY_NONE && settings.sceneSpeed[PD_SCENE_BATTLE] == 3);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.sceneSpeed[PD_SCENE_BATTLE] = 0;
+        host.hasSceneSpeeds = false;
+        host.fieldSupported = fieldWas;
+    }
+    ui.settingsNavId = HIT_SETTING + SETTING_BATTLE_VIEW; // back where the COMPANION checks go on
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
     host.hasRaPopups = true; host.raPopups = 1; host.raProgress = 0;
     pd_ui_draw(&ui, &canvas, &game, &snap, &host);
     for (int n = 0; n < 20 && ui.settingsNavId != HIT_SETTING + SETTING_RA_POPUPS; n++)
@@ -413,6 +494,24 @@ int main(void) {
     int solid=0;
     for(int y=cell[0].y+cell[0].h;y<240;y++)for(int x=0;x<426;x++)solid+=partyPx[y*426+x]==0x4A4A63;
     assert(solid==0);
+    // QUICK HATCH: an Egg's summary gets HATCH where the host hatches and the setting is on; it asks the host.
+    {
+        struct pd_host_info hatchHost={.batteryPct=-1,.quickHatchSupported=true};
+        party.party[1].egg=true;
+        ui.summarySlot=1;ui.focusId=-1;
+        pd_ui_draw(&ui,&c,&fr,&party,&hatchHost);
+        assert(!has(&ui,HIT_SUMMARY_HATCH)); // QUICK HATCH off
+        settings.quickHatch=true;
+        pd_ui_draw(&ui,&c,&fr,&party,&hatchHost);
+        assert(has(&ui,HIT_SUMMARY_HATCH));
+        if (getenv("PD_SHOT_DIR")) shot(&c, "quick-hatch-summary.ppm");
+        tap(&ui,HIT_SUMMARY_HATCH);
+        assert(pd_ui_take_action(&ui)==PD_ACTION_QUICK_HATCH);
+        ui.summarySlot=0;
+        pd_ui_draw(&ui,&c,&fr,&party,&hatchHost);
+        assert(!has(&ui,HIT_SUMMARY_HATCH)); // not an Egg
+        party.party[1].egg=false;settings.quickHatch=false;ui.summarySlot=-1;
+    }
     // The handheld shoulders include More, with disabled cards off the bar.
     pd_ui_init(&ui,&settings);
     ui.shoulderTabs = ui.handheldParty = true;

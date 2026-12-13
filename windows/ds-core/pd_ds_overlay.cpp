@@ -7,6 +7,7 @@
 // (app/src/main/cpp/nds/pk_nds_call.cpp, the same recipes the app uses), so the storage menu it opens, the flight it
 // flies and the steps it arms are the game's, not ours.
 #include "pd_ds_overlay.h"
+#include <random>
 
 #include "libretro.h"
 #include "companion.h"
@@ -27,6 +28,7 @@
 #include "pk_nds_call_memory.h"
 #include "pk_nds_cores.h"
 #include "battle_strip.h"
+#include "shiny_odds.h"
 #include "pk_nds_field.h"
 #include "sha1/sha1.hpp"
 #include <cstddef>
@@ -298,6 +300,24 @@ void reset_patches()
 
 // The game's own jobs: the PC's storage menu, FLY's checks and its flight. One at a time, as the app runs them.
 int pcJob = 0, flyJob = 0;
+// TRADE EVOS: the engine's CHECK (each slot's target) or START job, and the party it last checked.
+int evoJob = 0;
+// CHEATS: the game's Action Replay DS codes (the enabled sets of <saves>/pokedaisy/cheats/<ROM CRC32>.cheats, the file
+// the game list's CHEATS page writes), as whole lines of words for melonDS's engine, and whether they're in now.
+std::vector<uint32_t> cheatWords;
+std::vector<int32_t> cheatLengths;
+bool cheatsIn = false;
+// SHINY ODDS: the foes already looked at (personality + checksum per slot) and whether the host was last told it's raised.
+uint64_t shinySeen[2] = {~0ull, ~0ull};
+int shinyOddsSaid = -1;
+// GAME CLOCK / SEASON last handed to the engine (time * 10 + season), -1 = not yet.
+int clockApplied = -1;
+// SCENE SPEEDS: the speed last handed to the host (a PD_GAME_SPEEDS index, -1 = GAME SPEED's), -2 = not yet.
+int sceneSent = -2;
+std::mt19937 shinyRandom {std::random_device {}()};
+bool evoChecking = false;
+uint64_t evoParty = 0;
+int evoAge = 0;
 bool flyChecking = false;
 const char* flyWhy = nullptr;
 bool flyPicker = false;
@@ -511,10 +531,20 @@ const DsItem* bag_item(int id)
     return item == snapshot.bag.end() ? nullptr : &*item;
 }
 
+uint32_t hm_owned_mask(const DsCompanion& current);
+
+// NO HMS NEEDED stands in for Fly (HmFree.active in the app): on, and in Gen 5 with HM02 in the bag.
+bool hm_fly(const DsCompanion& current)
+{
+    return shell.hasHmFree && shell.settings.noHms && (hm_owned_mask(current) & 2u) != 0;
+}
+
 bool has_flyer()
 {
-    return std::any_of(snapshot.party.begin(), snapshot.party.end(), [](const DsMon& mon) {
-        return !mon.egg && std::find(mon.moves.begin(), mon.moves.end(), 19) != mon.moves.end();
+    const bool anyone = hm_fly(snapshot);
+    return std::any_of(snapshot.party.begin(), snapshot.party.end(), [anyone](const DsMon& mon) {
+        return !mon.egg && mon.species > 0 &&
+               (anyone || std::find(mon.moves.begin(), mon.moves.end(), 19) != mon.moves.end());
     });
 }
 
@@ -523,6 +553,343 @@ bool fly_supported()
     // Gen 4 flies to its spawn ids; Gen 5 to the towns the save has arrived in (the map points and their flags).
     return pk_nds_call_supported(fieldGame) &&
            ((fieldGame && fieldGame->gen == 5) || !ds_fly_spots(companionGame).empty());
+}
+
+// The cart as its header names it: code and revision.
+bool rom_is(const char* code, int revision)
+{
+    char now[5] = {};
+    return pk_ndsm_rom_code(now) && std::strncmp(now, code, 4) == 0 && pk_ndsm_rom_revision() == revision;
+}
+
+// NO HMS NEEDED: the carts its hooks were checked on (DsHmFree.CARTS in the app, keep in sync), on a dump the companion
+// knows (a hack on a retail header gets them in the app only once its code is proven the cart's: DsRetailCode). Never
+// Origin HeartGold (callSet 7: its own engine, on the Japanese HeartGold's header).
+bool hm_free_supported()
+{
+    static const struct { const char* code; int revision; } carts[] = {
+        {"CPUE", 1}, {"IPKE", 0}, {"IPGE", 0}, {"IRBO", 0}, {"IRAO", 0}, {"IREO", 0}, {"IRDO", 0},
+        {"CPUE", 0}, {"CPUE", 10}, {"CPUF", 0}, {"CPUS", 0},
+        {"IPKE", 10}, {"IPKD", 0}, {"IPKF", 0}, {"IPKI", 0}, {"IPKS", 0}, {"IPKJ", 0}, {"IPKK", 0},
+        {"IPGE", 10}, {"IPGD", 0}, {"IPGF", 0}, {"IPGI", 0}, {"IPGS", 0}, {"IPGJ", 0}, {"IPGK", 0},
+    };
+    if (!fieldGame || fieldGame->callSet == 7 || companionGame == DsGame::Unsupported) return false;
+    for (const auto& c : carts) if (rom_is(c.code, c.revision)) return true;
+    return false;
+}
+
+// LEVEL CAP: the US carts whose battle EXP checks the engine patches (LevelCap.find's DS line in the app, pk_nds_field's
+// CAP_GAMES), with NEXT BOSS's teams for the level.
+bool level_cap_supported()
+{
+    if (!fieldGame || companionGame == DsGame::Unsupported) return false;
+    return rom_is("CPUE", 1) || rom_is("IPKE", 0) || rom_is("IPGE", 0) || rom_is("IRBO", 0) || rom_is("IRAO", 0) ||
+           rom_is("IREO", 0) || rom_is("IRDO", 0);
+}
+
+uint32_t crc32_of(const uint8_t* data, size_t n)
+{
+    static uint32_t table[256];
+    if (!table[1])
+        for (uint32_t i = 0; i < 256; ++i) {
+            uint32_t c = i;
+            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            table[i] = c;
+        }
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < n; ++i) crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
+    return crc ^ 0xFFFFFFFFu;
+}
+
+// CHEATS (DsCheats.words in the app, keep in sync): mGBA's .cheats as CheatFiles.parseMgba reads it - "# NAME" starts a
+// set, "!disabled" before it turns it off - and each enabled set's hex words (spaces and '+' between them, a 12 / 16
+// digit run cut after 8 digits), sent only as whole lines (an even count). Returns whether the file holds any code.
+bool cheats_parse(const std::string& text)
+{
+    cheatWords.clear();
+    cheatLengths.clear();
+    bool any = false, open = false, enabled = true, nextDisabled = false;
+    std::vector<uint32_t> words;
+    auto close = [&]() {
+        if (open && enabled && !words.empty() && words.size() % 2 == 0) {
+            cheatWords.insert(cheatWords.end(), words.begin(), words.end());
+            cheatLengths.push_back(int32_t(words.size()));
+        }
+        words.clear();
+    };
+    auto hex = [](const std::string& t, uint32_t& v) {
+        if (t.empty() || t.size() > 8) return false;
+        v = 0;
+        for (const char ch : t) {
+            const int d = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10
+                        : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1;
+            if (d < 0) return false;
+            v = v << 4 | uint32_t(d);
+        }
+        return true;
+    };
+    size_t at = 0;
+    while (at <= text.size()) {
+        size_t end = text.find('\n', at);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(at, end - at);
+        at = end + 1;
+        const size_t b = line.find_first_not_of(" \t\r"), e = line.find_last_not_of(" \t\r");
+        line = b == std::string::npos ? std::string() : line.substr(b, e - b + 1);
+        if (line.empty()) continue;
+        if (line[0] == '#') {
+            close();
+            open = true;
+            enabled = !nextDisabled;
+            nextDisabled = false;
+        } else if (line[0] == '!') {
+            if (line.compare(1, std::string::npos, "disabled") == 0) nextDisabled = true;
+        } else {
+            if (!open) {
+                open = true;
+                enabled = !nextDisabled;
+                nextDisabled = false;
+            }
+            for (char& ch : line) if (ch == '+' || ch == '\t') ch = ' ';
+            size_t p = 0;
+            while (p < line.size()) {
+                const size_t q = line.find(' ', p);
+                std::string token = line.substr(p, (q == std::string::npos ? line.size() : q) - p);
+                p = q == std::string::npos ? line.size() : q + 1;
+                if (token.empty()) continue;
+                std::vector<std::string> parts {token};
+                if (token.size() == 12 || token.size() == 16) parts = {token.substr(0, 8), token.substr(8)};
+                for (const auto& part : parts) {
+                    uint32_t v;
+                    if (hex(part, v)) {
+                        words.push_back(v);
+                        any = true;
+                    }
+                }
+            }
+        }
+    }
+    close();
+    return any;
+}
+
+void cheats_load(const char* saveDir, uint32_t romCrc)
+{
+    cheatWords.clear();
+    cheatLengths.clear();
+    cheatsIn = false;
+    shell.hasCheats = false;
+    if (!saveDir || !*saveDir) return;
+    char path[4200];
+    std::snprintf(path, sizeof path, "%s/pokedaisy/cheats/%08x.cheats", saveDir, (unsigned) romCrc);
+    FILE* f = std::fopen(path, "rb");
+    if (!f) return;
+    std::string text;
+    char buf[4096];
+    size_t n;
+    while ((n = std::fread(buf, 1, sizeof buf, f)) > 0 && text.size() < (1u << 20)) text.append(buf, n);
+    std::fclose(f);
+    shell.hasCheats = cheats_parse(text);
+}
+
+// CHEATS on: the codes into melonDS's Action Replay engine; off (or none): out again. RetroAchievements idle while any
+// runs (the host hears PD_ENV_SET_CHEATS_ACTIVE, as from the GBA core).
+void cheats_apply()
+{
+    const bool on = shell.hasCheats && shell.settings.cheats && !cheatLengths.empty();
+    if (on) pk_ndsm_set_cheats(cheatWords.data(), int(cheatWords.size()), cheatLengths.data(), int(cheatLengths.size()));
+    else pk_ndsm_set_cheats(nullptr, 0, nullptr, 0);
+    cheatsIn = on;
+    if (retro_environment_t env = pd_ds_environment()) {
+        bool active = on;
+        env(PD_ENV_SET_CHEATS_ACTIVE, &active);
+    }
+}
+
+// SHINY ODDS (ShinyOdds.DsRoller in the app, keep in sync): a wild foe made shiny in the frames between the battle's setup
+// being handed to it and the battle copying the parties, on the carts it was checked on (ShinyOdds.DS_VERIFIED).
+bool shiny_odds_supported()
+{
+    if (!fieldGame || fieldGame->callSet == 7 || companionGame == DsGame::Unsupported) return false;
+    return rom_is("CPUE", 1) || rom_is("IPKE", 0) || rom_is("IPGE", 0) || rom_is("IPKE", 10) || rom_is("IPGE", 10) ||
+           rom_is("IRBO", 0) || rom_is("IRAO", 0) || rom_is("IREO", 0) || rom_is("IRDO", 0);
+}
+
+// GAME CLOCK (GameClock.offsetSeconds in the app, keep in sync): seconds to add to the device's clock so the game starts at
+// [timeId]'s hour today (MORNING 7:00, DAY 13:00, NIGHT 23:00) and, with [seasonId], in the next month of that season
+// (Gen 5's season = (month - 1) % 4, spring first; this month when it already is). 0 / 0 = the device's own time.
+int64_t game_clock_offset(int timeId, int seasonId)
+{
+    if (!timeId && !seasonId) return 0;
+    const time_t now = std::time(nullptr);
+    std::tm local {};
+    if (const std::tm* t = std::localtime(&now)) local = *t;
+    else return 0;
+    std::tm target = local;
+    if (seasonId) {
+        const int add = ((seasonId - 1) - local.tm_mon % 4 + 4) % 4;
+        // The month moved as kotlinx's DatePeriod does: the day kept, or the month's last day when it has fewer.
+        std::tm first = local;
+        first.tm_mday = 1;
+        first.tm_mon += add;
+        first.tm_isdst = -1;
+        std::mktime(&first);
+        std::tm next = first;
+        next.tm_mon += 1;
+        next.tm_mday = 0;
+        next.tm_isdst = -1;
+        std::mktime(&next);
+        target.tm_year = first.tm_year;
+        target.tm_mon = first.tm_mon;
+        target.tm_mday = std::min(local.tm_mday, next.tm_mday);
+    }
+    static const int hours[] = {-1, 7, 13, 23};
+    if (timeId > 0 && timeId < 4) target.tm_hour = hours[timeId];
+    target.tm_isdst = -1;
+    return int64_t(std::mktime(&target) - now);
+}
+
+void update_game_clock()
+{
+    const int want = shell.hasGameClock ? shell.game_clock() * 10 + shell.game_season() : 0;
+    if (want == clockApplied) return;
+    clockApplied = want;
+    pk_ndsm_set_clock_offset(game_clock_offset(want / 10, want % 10));
+}
+
+// SCENE SPEEDS (PlaybackPolicy.scene in the app, keep in sync): the scene from the field read - a menu screen, a battle,
+// a text box, surfing, biking - and the speed its row picks, handed to the host, which paces it while FF is off.
+void update_scene_speed()
+{
+    if (!shell.hasSceneSpeeds) return;
+    const int bits = fieldGame ? pk_ndsm_field_bits() : 0;
+    int scene = -1;
+    if (bits & PK_NDS_FIELD_MENU) scene = PD_SCENE_MENU;
+    else if (bits & (PK_NDS_FIELD_BATTLE | PK_NDS_FIELD_BATTLE_INPUT)) scene = PD_SCENE_BATTLE;
+    else if (bits & PK_NDS_FIELD_TEXT) scene = PD_SCENE_TEXT;
+    else if ((bits & (PK_NDS_FIELD_LOCKED | PK_NDS_FIELD_AVATAR)) == PK_NDS_FIELD_AVATAR && (bits & PK_NDS_FIELD_SURF)) scene = PD_SCENE_SURF;
+    else if ((bits & (PK_NDS_FIELD_LOCKED | PK_NDS_FIELD_AVATAR)) == PK_NDS_FIELD_AVATAR && (bits & PK_NDS_FIELD_BIKE)) scene = PD_SCENE_BIKE;
+    const int pick = scene >= 0 ? shell.settings.sceneSpeed[scene] : 0;
+    const int speed = pick > 0 && pick < PD_SCENE_SPEED_COUNT ? pick - 1 : -1; // SAME = GAME SPEED's
+    if (speed == sceneSent) return;
+    sceneSent = speed;
+    if (retro_environment_t env = pd_ds_environment()) env(PD_ENV_SET_SCENE_SPEED, &sceneSent);
+}
+
+void update_shiny_odds()
+{
+    const bool on = shell.hasShinyOdds && shell.shinyOdds > 0;
+    if (int(on) != shinyOddsSaid) {
+        shinyOddsSaid = on;
+        if (retro_environment_t env = pd_ds_environment()) {
+            bool raised = on;
+            env(PD_ENV_SET_SHINY_ODDS_ACTIVE, &raised);
+        }
+    }
+    if (!on || !ram || !fieldGame) return;
+    static const int odds[] = {8192, 4096, 1024, 512, 128};
+    const DsShinyTarget target {fieldGame->gen == 5, fieldGame->fieldSystemPtr, fieldGame->battleTemplate,
+                                uint32_t(fieldGame->offProcessManager), uint32_t(fieldGame->battleOverlay)};
+    // The emulator's main RAM, written in place as the BOXES tab's moves write it (ds_box_move).
+    ds_shiny_roll(const_cast<uint8_t*>(ram), ramSize, target, odds[std::clamp(shell.shinyOdds, 0, 4)], shinySeen, shinyRandom);
+}
+
+// TRADE EVOS: the carts the evolution helper was checked on and the builds with the US cart's code (DsTradeEvo.CARTS,
+// DsBag.US_CODE_BUILDS in the app: keep in sync); hacks wait for the app's code proofs (DsRetailCode), Origin HeartGold
+// has its own engine.
+bool trade_evo_supported()
+{
+    static const struct { const char* code; int revision; } carts[] = {
+        {"CPUE", 1}, {"IPKE", 0}, {"IPGE", 0}, {"IRBO", 0}, {"IRAO", 0}, {"IREO", 0}, {"IRDO", 0},
+        {"CPUE", 0}, {"CPUE", 10}, {"IPKE", 10}, {"IPGE", 10},
+        {"IPKD", 0}, {"IPGD", 0}, {"IPKF", 0}, {"IPGF", 0}, {"IPKI", 0}, {"IPGI", 0}, {"IPGS", 0},
+    };
+    if (!fieldGame || fieldGame->callSet == 7 || companionGame == DsGame::Unsupported) return false;
+    for (const auto& c : carts) if (rom_is(c.code, c.revision)) return true;
+    return false;
+}
+
+// What a trade evolution depends on: each slot's species, personality and held item.
+uint64_t evo_party_key(const DsCompanion& current)
+{
+    uint64_t key = 1469598103934665603ull;
+    for (const auto& mon : current.party) {
+        for (const uint64_t v : {uint64_t(mon.species), uint64_t(mon.personality), uint64_t(mon.heldItem), uint64_t(mon.egg)})
+            key = (key ^ v) * 1099511628211ull;
+    }
+    return key;
+}
+
+void clear_evolve_targets()
+{
+    for (int& t : shell.evolveTo) t = 0;
+    evoParty = 0;
+}
+
+// TRADE EVOS (DsFieldActions.tradeEvolveTargets / tradeEvolve in the app): while the party's summary is up on a free
+// field the engine says which Pokémon would evolve by trading (CHECK), and EVOLVE plays the game's own evolution scene
+// (START), the companion closed for it.
+void update_trade_evo()
+{
+    if (!shell.hasTradeEvo) return;
+    if (evoJob) {
+        const int status = pk_ndsm_action_status(evoJob);
+        if (!status) return;
+        uint32_t results[PK_NDS_MAX_RESULTS] = {};
+        const bool ok = status > 0 && pk_ndsm_action_results(evoJob, results);
+        evoJob = 0;
+        if (evoChecking) {
+            for (int i = 0; i < 6; ++i) {
+                const bool real = ok && size_t(i) < snapshot.party.size() && !snapshot.party[i].egg;
+                shell.evolveTo[i] = real ? int(results[PK_NDS_EVO_RESULT + 1 + i] & 0xFFFFu) : 0;
+            }
+            if (!ok) evoParty = 0;
+            return;
+        }
+        const uint32_t code = ok ? results[PK_NDS_EVO_RESULT] : 0xFFu;
+        clear_evolve_targets();
+        if (code == PK_NDS_EVO_STARTED) {
+            companionShown = false; // the game's scene plays on the field
+            shell.summary = false;
+        } else if (code == PK_NDS_EVO_NONE) say("It won't evolve by trading now.");
+        else if (code == PK_NDS_EVO_MOVED) say("Your party has changed.");
+        else say("EVOLVE is unavailable right now.");
+        return;
+    }
+    const int request = shell.evolveRequest;
+    shell.evolveRequest = -1;
+    const bool open = shell.settings.tradeEvos && companionShown && shell.frame.tab == PD_TAB_PARTY && shell.summary &&
+                      snapshot.valid && field_free();
+    if (!open) {
+        if (evoParty) clear_evolve_targets();
+        return;
+    }
+    if (request >= 0 && size_t(request) < snapshot.party.size() && shell.evolveTo[request] > 0) {
+        const uint32_t args[4] = {PK_NDS_EVO_START | (uint32_t(request) << 8), 0, snapshot.party[request].personality,
+                                  uint32_t(snapshot.party.size())};
+        evoJob = pk_ndsm_action(PK_NDS_ACTION_TRADE_EVO, args);
+        evoChecking = false;
+        if (!evoJob) say("EVOLVE is unavailable right now.");
+        return;
+    }
+    const uint64_t key = evo_party_key(snapshot);
+    if (key == evoParty && ++evoAge < 180) return;
+    if (pcJob || flyJob || flyChecking) return;
+    const uint32_t args[4] = {PK_NDS_EVO_CHECK, 0, 0, uint32_t(snapshot.party.size())};
+    evoJob = pk_ndsm_action(PK_NDS_ACTION_TRADE_EVO, args);
+    evoChecking = true;
+    evoParty = key;
+    evoAge = 0;
+}
+
+// NO HMS NEEDED's Gen 5 gate (DsHmFree.ownedMask): Black / White and their sequels have no badge check before a field
+// move, so a move is stood in for only once the bag holds its HM (HM01-HM06, items 420-425). Gen 4 keeps its badges.
+uint32_t hm_owned_mask(const DsCompanion& current)
+{
+    if (!ds_unova(companionGame)) return 0xFFFFFFFFu;
+    uint32_t mask = 0;
+    for (const auto& item : current.bag) if (item.id >= 420 && item.id < 426 && item.count > 0) mask |= 1u << (item.id - 420);
+    return mask;
 }
 
 // Gen 5's destinations: every town whose arrival flag the save has set, as the app lists them (Gen5Field).
@@ -582,9 +949,14 @@ void open_fly()
         say("Party data is unavailable.");
         return;
     }
-    const auto flyer = std::find_if(current.party.begin(), current.party.end(), [](const DsMon& mon) {
+    auto flyer = std::find_if(current.party.begin(), current.party.end(), [](const DsMon& mon) {
         return !mon.egg && std::find(mon.moves.begin(), mon.moves.end(), 19) != mon.moves.end();
     });
+    // NO HMS NEEDED (HmFree.active in the app): with nobody knowing Fly, the first Pokémon that isn't an egg flies, in
+    // Gen 5 once the bag holds HM02.
+    if (flyer == current.party.end() && hm_fly(current))
+        flyer = std::find_if(current.party.begin(), current.party.end(),
+                             [](const DsMon& mon) { return mon.species > 0 && !mon.egg; });
     if (flyer == current.party.end()) {
         say("No one in your party knows Fly.");
         return;
@@ -661,7 +1033,7 @@ void confirm_fly()
     }
     const DsMon& flyer = current.party[flySlot];
     if (flyer.personality != flyPersonality || flyer.egg ||
-        std::find(flyer.moves.begin(), flyer.moves.end(), 19) == flyer.moves.end()) {
+        (!hm_fly(current) && std::find(flyer.moves.begin(), flyer.moves.end(), 19) == flyer.moves.end())) {
         say("Your Fly user has changed.");
         return;
     }
@@ -1244,6 +1616,7 @@ void overlay_load(const char* romPath, const char* saveDir)
         }
         fclose(f);
     }
+    uint32_t romCrc = rom.empty() ? 0 : crc32_of(rom.data(), rom.size());
     if (rom.size() >= 512) {
         unsigned char digest[20];
         SHA1_CTX context;
@@ -1293,6 +1666,16 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.hasDsResolution = pk_nds_gpu_supported() != 0;
     shell.hasFlightArea = fly_supported();
     shell.hasShinyAlert = fieldGame != nullptr && companionGame != DsGame::Unsupported;
+    shell.hasHmFree = hm_free_supported();
+    shell.hasLevelCap = level_cap_supported();
+    shell.hasTradeEvo = trade_evo_supported();
+    cheats_load(saveDir, romCrc); // before shell.init, which keeps the host's flags
+    shell.hasShinyOdds = shiny_odds_supported();
+    shell.hasGameClock = companionGame != DsGame::Unsupported; // melonDS's clock (pk_ndsm_set_clock_offset)
+    { // SCENE SPEEDS: a host that paces them (pokedaisy-linux answers the probe) and a game whose field the engine reads
+        retro_environment_t env = pd_ds_environment();
+        shell.hasSceneSpeeds = fieldGame && env && env(PD_ENV_SET_SCENE_SPEED, nullptr);
+    }
     // ACHIEVEMENT POPUPS / PROGRESS POPUPS: the host's RetroAchievements switches, when its client answers.
     shell.hasRaPopups = shell_ra_popups(shell.raPopups, false);
     // The field HUD starts on, like the GB / GBA cores and the manual. A DS settings file with hud=0 keeps it off.
@@ -1318,6 +1701,7 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.set_game(companionGame, soulSilver);
     shell.dexArt = std::move(dexArt);
     pk_ndsm_set_wild_off(shell.settings.wildOff);
+    cheats_apply(); // the file was read before shell.init, which keeps hasCheats
     refresh();
 }
 
@@ -1368,7 +1752,13 @@ void overlay_reset()
     quickW = quickH = 0;
     snapshot = DsCompanion {};
     tick = 0;
-    pcJob = flyJob = 0;
+    pcJob = flyJob = evoJob = 0;
+    shinySeen[0] = shinySeen[1] = ~0ull;
+    shinyOddsSaid = -1;
+    clockApplied = -1;
+    sceneSent = -2;
+    clear_evolve_targets();
+    shell.evolveRequest = -1;
     flyChecking = false;
     flyWhy = nullptr;
     flyPicker = repelPicker = false;
@@ -1574,6 +1964,11 @@ void overlay_tick(int fieldBits)
     ds_text_tick();
     update_pc();
     update_fly();
+    update_trade_evo();
+    update_shiny_odds();
+    update_game_clock();
+    update_scene_speed();
+    if (cheatsIn != (shell.hasCheats && shell.settings.cheats && !cheatLengths.empty())) cheats_apply();
     // Windows has no battle strip, so the game's own command and move panels float in with the rest of its touch
     // screens, as they do with the app's ONE SCREEN layout.
     scene.tick(fieldBits, one_colour(pk_ndsm_top()), one_colour(pk_ndsm_bottom()), true);
@@ -1597,7 +1992,10 @@ void overlay_tick(int fieldBits)
     }
     // EXP SHARE's mask and AUTO REFILL's step count are live reads: keep the snapshot fresh for them even when the
     // companion, the HUD and the quick menu are all closed.
-    const bool autoRead = shell.settings.autoRefill || shell.expShare != 0;
+    // LEVEL CAP follows NEXT BOSS (the save's flags), and Gen 5's NO HMS NEEDED the HMs in the bag: both read too.
+    const bool capOn = shell.hasLevelCap && shell.settings.levelCap;
+    const bool hmOn = shell.hasHmFree && shell.settings.noHms;
+    const bool autoRead = shell.settings.autoRefill || shell.expShare != 0 || capOn || (hmOn && ds_unova(companionGame));
     if (autoRead && companionGame != DsGame::Unsupported && (tick % 30) == 0) refresh();
     const bool hudUp = shell.settings.hud && scene.hud && !scene.dark && companionGame != DsGame::Unsupported;
     // SHINY ALERT watches the fight even with every panel closed: the battle read is what knows the foe.
@@ -1621,6 +2019,12 @@ void overlay_tick(int fieldBits)
         for (size_t i = 0; i < snapshot.party.size() && i < 6; ++i)
             if (snapshot.party[i].species > 0 && !snapshot.party[i].egg && snapshot.party[i].hp > 0) fought |= 1u << i;
         pk_ndsm_set_exp_share(shell.expShare, fought);
+        // NO HMS NEEDED: the engine puts its hooks in or takes them out after each frame (pk_nds_call_hm_free_frame).
+        pk_nds_set_hm_owned(hm_owned_mask(snapshot));
+        pk_ndsm_set_hm_free(hmOn);
+        // LEVEL CAP: the battle's EXP checks held at the next boss's top level while its code is loaded; 0 = the game's.
+        shell.levelCapNow = capOn ? ds_level_cap(snapshot) : 0;
+        pk_ndsm_set_level_cap(shell.levelCapNow);
         if (autoRead && (tick % 30) == 0) auto_refill();
     }
     if ((hudUp || webOn) && !snapshot.valid) refresh();

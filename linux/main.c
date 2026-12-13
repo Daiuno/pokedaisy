@@ -2269,6 +2269,10 @@ static bool coreShutdown; // the core asked to close the game (RETRO_ENVIRONMENT
 static bool ffWait; // FF MODE > SMART: the core says the game is waiting for the player (PD_ENV_SET_FF_WAIT)
 // CHEATS: the core says a cheat of its own is running (PD_ENV_SET_CHEATS_ACTIVE); [coreCheatsSaid] = it has said so at all.
 static bool coreCheats, coreCheatsSaid;
+// SHINY ODDS raised by the core (PD_ENV_SET_SHINY_ODDS_ACTIVE): achievements idle too.
+static bool coreShinyOdds;
+static int coreSceneSpeed = -1; // SCENE SPEEDS: the core's scene speed (a PD_GAME_SPEEDS index), -1 = GAME SPEED's
+static bool coreSceneSpeeds;    // the core asked (PD_ENV_SET_SCENE_SPEED's probe): GAME SPEED is its row too
 static int ffSpeedNow = 1;
 static bool hwOn; // the core draws into an OpenGL framebuffer this host reads back (the Dolphin core)
 
@@ -2672,6 +2676,16 @@ static bool environment(unsigned cmd, void *data) {
   case PD_ENV_SET_CHEATS_ACTIVE:
     coreCheats = data && *(const bool *)data;
     coreCheatsSaid = true;
+    return true;
+  case PD_ENV_SET_SHINY_ODDS_ACTIVE:
+    coreShinyOdds = data && *(const bool *)data;
+    return true;
+  case PD_ENV_SET_SCENE_SPEED:
+    if (data) {
+      const int v = *(const int *)data;
+      coreSceneSpeed = v >= 0 && v <= 4 ? v : -1;
+    } else
+      coreSceneSpeeds = true; // the core's probe: it shows GAME SPEED, which this host then paces for it too
     return true;
   case PD_ENV_SET_PLAYBACK: {
     // The companion's FF / SPEED and SOUND rows, and REWIND: they set the host's own values, and host.ini keeps them.
@@ -4206,9 +4220,11 @@ static bool pokemon_rom(const char *path, const char *name) {
     return false;
   }
   if (!strcasecmp(ext, ".nds")) {
-    static const char *const codes[] = {"ADA", "APA", "CPU", "IPK", "IPG", "IRB", "IRA", "IRE", "IRD"};
+    // Retail's first three letters; a hack's own code whole (Boundless Black 2's IMWE: its builds weren't listed in a
+    // firmware's folders).
+    static const char *const codes[] = {"ADA", "APA", "CPU", "IPK", "IPG", "IRB", "IRA", "IRE", "IRD", "IMWE"};
     for (size_t i = 0; n >= 0x10 && i < sizeof codes / sizeof *codes; i++)
-      if (!memcmp(h + 0x0C, codes[i], 3))
+      if (!memcmp(h + 0x0C, codes[i], strlen(codes[i])))
         return true;
     return false;
   }
@@ -4648,7 +4664,8 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #endif
   struct retro_game_info info = {path, rom, romSize, NULL};
   ra_memory_forget(); // a map from the last game must not outlive it
-  coreCheats = coreCheatsSaid = false; // the new game's core says its own (during load_game)
+  coreCheats = coreCheatsSaid = coreShinyOdds = coreSceneSpeeds = false; // the new game's core says its own (during load_game)
+  coreSceneSpeed = -1;
   if (!core.load_game(&info)) {
     hw_close(); // a hardware core may have made its context before the disc failed
     core.deinit();
@@ -4724,7 +4741,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       free(bytes);
     }
   }
-  bool raCheats = coreCheatsSaid ? coreCheats : cheats_loaded_now(false);
+  bool raCheats = (coreCheatsSaid ? coreCheats : cheats_loaded_now(false)) || coreShinyOdds;
 #endif
   bool gcCheatApplied = false;
   srcRate = av.timing.sample_rate > 0 ? av.timing.sample_rate : 32768;
@@ -5495,7 +5512,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       runs = runs < 2 ? 2 : runs > 30 ? 30 : runs;
       speedAccum = 0;
     } else {
-      const int sp = !coreIsDs ? 0 : hostSet.gameSpeed < 0 ? 0 : hostSet.gameSpeed > PD_GAME_SPEED_COUNT - 1 ? PD_GAME_SPEED_COUNT - 1 : hostSet.gameSpeed;
+      // GAME SPEED (the DS core's row, and the GBA / Game Boy core's where it says SCENE SPEEDS work), or the scene's.
+      const int sp = coreSceneSpeed >= 0 ? coreSceneSpeed
+                     : !coreIsDs && !coreSceneSpeeds ? 0
+                     : hostSet.gameSpeed < 0 ? 0 : hostSet.gameSpeed > PD_GAME_SPEED_COUNT - 1 ? PD_GAME_SPEED_COUNT - 1 : hostSet.gameSpeed;
       if (sp >= 1 && sp <= 4) {
         static const double ratio[5] = {1, 1.5, 2, 3, 4};
         speedAccum += ratio[sp];
@@ -5565,9 +5585,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #ifdef PD_RETROACHIEVEMENTS
       if (coreCheatsSaid || frames % 60 == 59) {
         const bool gc = gcCheatApplied && gcActiveAspect;
-        const bool now = coreCheatsSaid ? gc || coreCheats : cheats_loaded_now(gc);
+        const bool cheatsNow = coreCheatsSaid ? gc || coreCheats : cheats_loaded_now(gc);
+        const bool now = cheatsNow || coreShinyOdds;
         if (now != raCheats && pd_ra_game_loaded())
-          notice(now ? "Achievements paused: cheats are on" : "Achievements back on");
+          notice(!now ? "Achievements back on"
+                      : cheatsNow ? "Achievements paused: cheats are on" : "Achievements paused: SHINY ODDS is raised");
         raCheats = now;
       }
 #endif

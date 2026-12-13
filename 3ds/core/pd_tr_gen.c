@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[992] = {
+const struct pd_tr_entry pd_tr_table[1002] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -96,6 +96,7 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "AUTO REFILL", { "AUTO REFILL", "RECHARGE AUTO", "NACHFÜLLEN", "RICARICA AUTO", "RECARGA AUTO", "RECARGA AUTO", "RECARGA AUTO" } },
     { "AUTO ZOOM IN", { "AUTO ZOOM IN", "ZOOM AUTO", "AUTOZOOM", "ZOOM AUTO", "ZOOM AUTO", "ZOOM AUTO", "ZOOM AUTO" } },
     { "AUTO-RUN", { "AUTO-RUN", "COURSE AUTO", "DAUERRENNEN", "CORSA AUTO", "CORRER AUTO", "CORRIDA AUTO", "CORRIDA AUTO" } },
+    { "AUTUMN", { "AUTUMN", "AUTOMNE", "HERBST", "AUTUNNO", "OTOÑO", "OUTONO", "OUTONO" } },
     { "An egg can't be released", { "An egg can't be released", "On ne peut pas relâcher un œuf", "Ein Ei kann nicht freigelassen werden", "Un uovo non si può liberare", "Un huevo no se puede liberar", "Um ovo não pode ser solto", "Um ovo não pode ser libertado" } },
     { "An egg can't be transferred", { "An egg can't be transferred", "Un œuf ne peut pas être transféré", "Ein Ei kann nicht transferiert werden", "Un uovo non si può trasferire", "Un huevo no se puede transferir", "Um ovo não pode ser transferido", "Um ovo não pode ser transferido" } },
     { "An egg can't go to Pal Park", { "An egg can't go to Pal Park", "Un œuf ne peut pas aller au Parc des Amis", "Ein Ei kann nicht in den Park der Freunde", "Un uovo non può andare al Parco Amici", "Un huevo no puede ir al Parque Compi", "Um ovo não pode ir ao Pal Park", "Um ovo não pode ir ao Pal Park" } },
@@ -234,6 +235,7 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "EXP SHARE", { "EXP SHARE", "MULTI EXP", "EP-TEILER", "CONDIVIDI ESP.", "REPARTIR EXP.", "COMPART. EXP.", "COMPART. EXP." } },
     { "EXPAND", { "EXPAND", "ÉTENDRE", "ERWEITERN", "ESPANDI", "AMPLIAR", "EXPANDIR", "EXPANDIR" } },
     { "EXPAND 1x (EXPERIMENTAL)", { "EXPAND 1x (EXPERIMENTAL)", "EXPAND 1x (EXPÉRIMENTAL)", "EXPAND 1x (EXPERIMENTELL)", "EXPAND 1x (SPERIMENTALE)", NULL, NULL, NULL } },
+    { "EXPAND MENUS", { "EXPAND MENUS", "MENUS ÉTENDUS", "MENÜS ERWEITERN", "MENU ESPANSI", "AMPLIAR MENÚS", "EXPANDIR MENUS", "EXPANDIR MENUS" } },
     { "Every Pokémon this Pokédex lists is caught.", { "Every Pokémon this Pokédex lists is caught.", "Tous les Pokémon de ce Pokédex sont attrapés.", "Alle Pokémon dieses Pokédex sind gefangen.", "Tutti i Pokémon di questo Pokédex sono catturati.", "Todos los Pokémon de esta Pokédex están atrapados.", "Todos os Pokémon desta Pokédex foram capturados.", "Todos os Pokémon desta Pokédex foram capturados." } },
     { "Every boss is beaten.", { "Every boss is beaten.", "Tous les boss sont battus.", "Alle Bosse besiegt.", "Tutti i boss sconfitti.", "Todos los jefes derrotados.", "Todos os chefes foram derrotados.", "Todos os chefes foram derrotados." } },
     { "Every gym leader and the League are beaten.", { "Every gym leader and the League are beaten.", "Tous les champions d'arène et la Ligue sont battus.", "Alle Arenaleiter und die Liga sind besiegt.", "Tutti i capopalestra e la Lega sono battuti.", "Todos los líderes de gimnasio y la Liga están vencidos.", "Todos os líderes de ginásio e a Liga foram vencidos.", "Todos os líderes de ginásio e a Liga foram vencidos." } },
@@ -286,6 +288,7 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "From %ld to %ld.", { "From %ld to %ld.", "De %ld à %ld.", "Von %ld bis %ld.", "Da %ld a %ld.", "De %ld a %ld.", "De %ld a %ld.", "De %ld a %ld." } },
     { "GAME", { "GAME", "JEU", "SPIEL", "GIOCO", "JUEGO", "JOGO", "JOGO" } },
     { "GAME BUTTONS", { "GAME BUTTONS", "BOUTONS JEU", "SPIELTASTEN", "TASTI GIOCO", "BOTONES JUEGO", "BOTÕES DO JOGO", "BOTÕES DO JOGO" } },
+    { "GAME CLOCK", { "GAME CLOCK", "HORLOGE DU JEU", "SPIELUHR", "OROLOGIO DEL GIOCO", "RELOJ DEL JUEGO", "RELÓGIO DO JOGO", "RELÓGIO DO JOGO" } },
     { "GAME SPEED", { "GAME SPEED", "VITESSE JEU", "SPIELTEMPO", "VELOCITÀ GIOCO", "VEL. JUEGO", "VEL. DO JOGO", "VEL. DO JOGO" } },
     { "GAME VOLUME", { "GAME VOLUME", "VOLUME DU JEU", "SPIELLAUTSTÄRKE", "VOLUME GIOCO", "VOLUMEN DEL JUEGO", "VOLUME DO JOGO", "VOLUME DO JOGO" } },
     { "GAMEPLAY", { "GAMEPLAY", NULL, NULL, NULL, "JUGABILIDAD", "JOGABILIDADE", "JOGABILIDADE" } },
@@ -315,6 +318,7 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "Give the %s, as its event did?", { "Give the %s, as its event did?", "Donner le %s, comme son événement ?", "%s geben, wie sein Event?", "Dare il %s, come il suo evento?", "¿Dar el %s, como su evento?", "Dar o %s, como o evento dava?", "Dar o %s, como o evento dava?" } },
     { "HACK", { "HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "HACKS", { "HACKS", NULL, NULL, "HACK", NULL, NULL, NULL } },
+    { "HATCH", { "HATCH", "ÉCLORE", "SCHLÜPFEN", "SCHIUDI", "ECLOSIÓN", "CHOCAR", "CHOCAR" } },
     { "HEADBUTT", { "HEADBUTT", "COUP D'BOULE", "KOPFNUSS", "BOTTINTESTA", "GOLPE CABEZA", "CABEÇADA", "CABEÇADA" } },
     { "HEADBUTT (RARE TREES)", { "HEADBUTT (RARE TREES)", "COUP D'BOULE (ARBRES RARES)", "KOPFNUSS (SELTENE BÄUME)", "BOTTINTESTA (ALBERI RARI)", "GOLPE CABEZA (ÁRBOLES RAROS)", "CABEÇADA (ÁRVORES RARAS)", "CABEÇADA (ÁRVORES RARAS)" } },
     { "HEAL THE PARTY", { "HEAL THE PARTY", "SOIGNER L'ÉQUIPE", "TEAM HEILEN", "CURA LA SQUADRA", "CURAR EL EQUIPO", "CURAR A EQUIPE", "CURAR A EQUIPA" } },
@@ -647,11 +651,13 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "Puts %s back in the run, for a faint that shouldn't count.", { "Puts %s back in the run, for a faint that shouldn't count.", "Remet %s dans la partie, pour un K.O. qui ne compte pas.", "Holt %s zurück in den Lauf, für eine Niederlage, die nicht zählt.", "Rimette %s in partita, per un esausto che non conta.", "Devuelve a %s a la partida, por un debilitamiento que no cuenta.", "Volta %s à jornada, por um desmaio que não conta.", "Volta %s à jornada, por um desmaio que não conta." } },
     { "QUANTITY", { "QUANTITY", "QUANTITÉ", "ANZAHL", "QUANTITÀ", "CANTIDAD", "QUANTIDADE", "QUANTIDADE" } },
     { "QUICK BAG", { "QUICK BAG", "SAC RAPIDE", "SCHNELLBEUTEL", "ZAINO RAPIDO", "MOCHILA RÁPIDA", "MOCHILA RÁPIDA", "MOCHILA RÁPIDA" } },
+    { "QUICK HATCH", { "QUICK HATCH", "ÉCLOSION RAPIDE", "SCHNELL SCHLÜPFEN", "SCHIUSA RAPIDA", "ECLOSIÓN RÁPIDA", "CHOCAR RÁPIDO", "CHOCAR RÁPIDO" } },
     { "QUICK MENU", { "QUICK MENU", "MENU RAPIDE", "SCHNELLMENÜ", "MENU RAPIDO", "MENÚ RÁPIDO", "MENU RÁPIDO", "MENU RÁPIDO" } },
     { "QUICK MENU BUTTON", { "QUICK MENU BUTTON", "BOUTON MENU RAPIDE", "SCHNELLMENÜ-TASTE", "TASTO MENU RAPIDO", "BOTÓN MENÚ RÁPIDO", "BOTÃO MENU RÁPIDO", "BOTÃO MENU RÁPIDO" } },
     { "QUIT", { "QUIT", "QUITTER", "BEENDEN", "ESCI", "SALIR", "SAIR", "SAIR" } },
     { "QUIT TO GAME LIST", { "QUIT TO GAME LIST", "RETOUR À LA LISTE", "ZUR SPIELELISTE", "TORNA ALLA LISTA", "VOLVER A LA LISTA", "VOLTAR À LISTA", "VOLTAR À LISTA" } },
     { "RAILS", { "RAILS", "CÔTÉS", "SEITEN", "LATI", "LADOS", "LATERAIS", "LATERAIS" } },
+    { "REAL", { "REAL", "RÉEL", "ECHT", "REALE", NULL, NULL, NULL } },
     { "RECENT", { "RECENT", "RÉCENTS", "ZULETZT", "RECENTI", "RECIENTES", "RECENTES", "RECENTES" } },
     { "RED A", { "RED A", "A ROUGE", "ROTES A", "A ROSSO", "A ROJO", "A VERMELHO", "A VERMELHO" } },
     { "REGISTER", { "REGISTER", "ENREGISTRER", "EINTRAGEN", "REGISTRA", "REGISTRAR", "REGISTRAR", "REGISTAR" } },
@@ -707,6 +713,7 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "SCREEN", { "SCREEN", "ÉCRAN", "BILDSCHIRM", "SCHERMO", "PANTALLA", "TELA", "ECRÃ" } },
     { "SCREENS", { "SCREENS", "ÉCRANS", "BILDSCHIRME", "SCHERMI", "PANTALLAS", "TELAS", "ECRÃS" } },
     { "SEARCH", { "SEARCH", "CHERCHER", "SUCHEN", "CERCA", "BUSCAR", "BUSCAR", "PESQUISAR" } },
+    { "SEASON", { "SEASON", "SAISON", "JAHRESZEIT", "STAGIONE", "ESTACIÓN", "ESTAÇÃO", "ESTAÇÃO" } },
     { "SECOND GAME", { "SECOND GAME", "SECOND JEU", "ZWEITES SPIEL", "SECONDO GIOCO", "SEGUNDO JUEGO", "SEGUNDO JOGO", "SEGUNDO JOGO" } },
     { "SEEN", { "SEEN", "VUS", "GESEHEN", "VISTI", "VISTOS", "VISTOS", "VISTOS" } },
     { "SEEN ", { "SEEN ", "VUS ", "GES. ", "VISTI ", "VISTOS ", "VISTOS ", "VISTOS " } },
@@ -763,6 +770,7 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "SPEED OPTIONS", { "SPEED OPTIONS", "OPTIONS DE VITESSE", "TEMPOOPTIONEN", "OPZIONI VELOCITÀ", "OPCIONES DE VELOCIDAD", "OPÇÕES DE VELOCIDADE", "OPÇÕES DE VELOCIDADE" } },
     { "SPEED|emulation", { "SPEED", "VITESSE", "TEMPO", "VELOCITÀ", "VELOCIDAD", "VELOCIDADE", "VELOCIDADE" } },
     { "SPLIT", { "SPLIT", "PARTAGÉE", "GETEILT", "DIVISA", "REPARTIDA", "DIVIDIDA", "DIVIDIDA" } },
+    { "SPRING", { "SPRING", "PRINTEMPS", "FRÜHLING", "PRIMAVERA", "PRIMAVERA", "PRIMAVERA", "PRIMAVERA" } },
     { "STACKED", { "STACKED", "EMPILÉS", "ÜBEREINANDER", "IMPILATI", "APILADAS", "EMPILHADAS", "EMPILHADOS" } },
     { "START", { "START", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "START SYNC", { "START SYNC", "LANCER LA SYNCHRO", "SYNC STARTEN", "AVVIA SYNC", "EMPEZAR SINCRO", "INICIAR SINCRONIA", "INICIAR SINCRONIZAÇÃO" } },
@@ -775,6 +783,7 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "STRONG", { "STRONG", "FORT", "STARK", "FORTE", "FUERTE", "FORTE", "FORTE" } },
     { "STUCK?", { "STUCK?", "BLOQUÉ ?", "HILFE?", "BLOCCATO?", "¿ATASCADO?", "TRAVADO?", "BLOQUEADO?" } },
     { "SUGGESTIONS", { "SUGGESTIONS", "CONSEILS", "TIPPS", "CONSIGLI", "CONSEJOS", "SUGESTÕES", "SUGESTÕES" } },
+    { "SUMMER", { "SUMMER", "ÉTÉ", "SOMMER", "ESTATE", "VERANO", "VERÃO", "VERÃO" } },
     { "SUPER", { "SUPER", NULL, "SEHR", NULL, "SÚPER", NULL, NULL } },
     { "SUPER EFFECTIVE ON", { "SUPER EFFECTIVE ON", "SUPER EFFICACE SUR", "SEHR EFFEKTIV GEGEN", "SUPEREFFICACE CONTRO", "MUY EFICAZ CONTRA", "SUPER EFETIVO CONTRA", "SUPER EFICAZ CONTRA" } },
     { "SUPER ROD", { "SUPER ROD", "MÉGA CANNE", "SUPERANGEL", "SUPERAMO", "SUPERCAÑA", "SUPERVARA", "SUPERVARA" } },
@@ -869,7 +878,7 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "The bag shows once the game", { "The bag shows once the game", "Le sac s'affiche quand le jeu", "Der Beutel erscheint, sobald das Spiel", "La borsa appare quando il gioco", "La mochila aparece cuando el juego", "A mochila aparece quando o jogo", "A mochila aparece quando o jogo" } },
     { "The battle buttons as HeartGold's or Black's.", { "The battle buttons as HeartGold's or Black's.", "Les boutons de combat d'Or HeartGold ou de Noire.", "Die Kampftasten wie in HeartGold oder Schwarz.", "I pulsanti di lotta di HeartGold o di Nero.", "Los botones de combate de Oro HeartGold o de Negro.", "Os botões de batalha do HeartGold ou do Black.", "Os botões de combate do HeartGold ou do Black." } },
     { "The boxes show once the game", { "The boxes show once the game", "Les boîtes s'affichent quand le jeu", "Die Boxen erscheinen, sobald das Spiel", "I box appaiono quando il gioco", "Las cajas aparecen cuando el juego", "As caixas aparecem quando o jogo", "As caixas aparecem quando o jogo" } },
-    { "The bug report couldn't be sent", { "The bug report couldn't be sent", "Le rapport n'a pas pu être envoyé", "Der Bericht ließ sich nicht senden", "Non è stato possibile inviare la segnalazione", "No se pudo enviar el informe", "Não foi possível enviar o relatório", "Não foi possível enviar o relatório" } },
+    { "The bug report couldn't be sent: it's in DATA/logs", { "The bug report couldn't be sent: it's in DATA/logs", "Le rapport n'a pas pu être envoyé : il est dans DATA/logs", "Der Bericht ließ sich nicht senden: er liegt in DATA/logs", "Non è stato possibile inviare la segnalazione: è in DATA/logs", "No se pudo enviar el informe: está en DATA/logs", "Não foi possível enviar o relatório: ele está em DATA/logs", "Não foi possível enviar o relatório: está em DATA/logs" } },
     { "The card shows once a save is loaded,", { "The card shows once a save is loaded,", "La carte s'affiche avec une sauvegarde,", "Der Pass erscheint mit einem Spielstand,", "La scheda appare con un salvataggio,", "La ficha aparece con una partida,", "O cartão aparece com um save,", "O cartão aparece com um jogo guardado," } },
     { "The card's art wasn't found in this ROM.", { "The card's art wasn't found in this ROM.", "L'image de la carte est introuvable dans cette ROM.", "Das Bild des Passes fehlt in diesem ROM.", "La grafica della scheda non è in questa ROM.", "No se ha encontrado el arte de la ficha en esta ROM.", "A arte do cartão não foi achada nesta ROM.", "A arte do cartão não foi encontrada nesta ROM." } },
     { "The colours of every window, here and in the companion.", { "The colours of every window, here and in the companion.", "Les couleurs de chaque fenêtre, ici et dans le compagnon.", "Die Farben aller Fenster, hier und im Begleiter.", "I colori di ogni finestra, qui e nel compagno.", "Los colores de cada ventana, aquí y en el compañero.", "As cores de cada janela, aqui e no companheiro.", "As cores de cada janela, aqui e no companheiro." } },
@@ -942,6 +951,7 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "WILD POKéMON", { "WILD POKéMON", "POKéMON SAUVAGES", "WILDE POKéMON", "POKéMON SELVATICI", "POKéMON SALVAJES", "POKéMON SELVAGENS", "POKéMON SELVAGENS" } },
     { "WINDOW", { "WINDOW", "FENÊTRE", "FENSTER", "FINESTRA", "VENTANA", "JANELA", "JANELA" } },
     { "WINGS", { "WINGS", "AILES", "FLÜGEL", "ALI", "ALAS", "ASAS", "ASAS" } },
+    { "WINTER", { "WINTER", "HIVER", NULL, "INVERNO", "INVIERNO", "INVERNO", "INVERNO" } },
     { "WITH %s · %s", { "WITH %s · %s", "AVEC %s · %s", "MIT %s · %s", "CON %s · %s", "CON %s · %s", "COM %s · %s", "COM %s · %s" } },
     { "WITHDRAW", { "WITHDRAW", "RETIRER", "MITNEHMEN", "PRENDI", "SACAR", "RETIRAR", "RETIRAR" } },
     { "Waiting for the battle.", { "Waiting for the battle.", "En attente du combat.", "Warte auf den Kampf.", "In attesa della lotta.", "Esperando el combate.", "Esperando a batalha.", "À espera da batalha." } },
@@ -996,4 +1006,4 @@ const struct pd_tr_entry pd_tr_table[992] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 992;
+const int pd_tr_table_count = 1002;

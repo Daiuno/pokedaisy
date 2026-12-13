@@ -115,6 +115,7 @@ add_library(pd_ds_presentation STATIC
     ${ROOT}/linux/libretro-ds/layout.cpp
     ${ROOT}/linux/libretro-ds/battle_strip.cpp
     ${ROOT}/linux/libretro-ds/battle_style.cpp
+    ${ROOT}/linux/libretro-ds/shiny_odds.cpp
     ${PD_APP_CORE}
     ${ROOT}/linux/hud.c
     ${ROOT}/linux/quick_menu.c

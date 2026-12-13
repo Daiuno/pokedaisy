@@ -21,12 +21,36 @@ static struct { int frame; long off; char *hex; int n; } pokes[64];
 static int npoke;
 static struct { int frame; const char *file; } dumps[64];
 static int ndump;
-static int frame, lastW, lastH;
+static int lastW, lastH;
 static uint16_t shot[1024 * 768];
 static const char *saveDir;
 
 static unsigned char *gbWram; // a Game Boy core's Color WRAM (its C000 memory descriptor): -w / -r go there
+/* PD_LR_PLAYBACK=1: answer the SDL hosts' playback calls (pd_env.h's PD_ENV_SET_PLAYBACK / GET / SET_SCENE_SPEED), so the
+ * core shows their rows, and print each scene speed the core hands over ("scene speed N at frame F"). */
+#define PD_ENV_SET_PLAYBACK 0x20008
+#define PD_ENV_GET_PLAYBACK 0x20009
+#define PD_ENV_SET_SCENE_SPEED 0x2001A
+static int frame;
+static bool playback_env(unsigned cmd, void *data, bool *answer) {
+  if (!getenv("PD_LR_PLAYBACK")) return false;
+  if (cmd == PD_ENV_SET_PLAYBACK) { *answer = true; return true; }
+  if (cmd == PD_ENV_GET_PLAYBACK) {
+    int *p = data; // struct pd_playback: volume, muted, ffSpeed, rewind, gameSpeed
+    if (p) { p[0] = 100; p[1] = 0; p[2] = 4; p[3] = 0; p[4] = 0; }
+    *answer = true;
+    return true;
+  }
+  if (cmd == PD_ENV_SET_SCENE_SPEED) {
+    if (data) printf("scene speed %d at frame %d\n", *(const int *)data, frame);
+    *answer = true;
+    return true;
+  }
+  return false;
+}
 static bool env(unsigned cmd, void *data) {
+  bool answer;
+  if (playback_env(cmd, data, &answer)) return answer;
   if (cmd == RETRO_ENVIRONMENT_SET_MEMORY_MAPS) {
     const struct retro_memory_map *mm = data;
     for (unsigned i = 0; i < mm->num_descriptors; i++)

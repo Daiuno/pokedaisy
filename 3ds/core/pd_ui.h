@@ -112,6 +112,8 @@ struct pd_settings {
     bool battleGen5;  // BATTLE STYLE: GEN 5 (Black / White's touch screen); off = GEN 4
     bool noBattleInfo;    // BATTLE INFO off: the battle buttons alone, no INFO / SUGGESTIONS or move ratings
     int battleView;      // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS (what the BATTLE tab opens on)
+    int gameClock;       // GAME CLOCK: the running game's (0 REAL, 1 MORNING, 2 DAY, 3 NIGHT); the host keeps it per game
+    bool expandMenus;    // EXPAND MENUS: a menu screen's sides wide too (off: plain black beside it, the app's default)
     bool showFoeIvs;     // FOE IVS: the foe's IVs in FOE DETAILS
     bool expandOff;       // the one-time switch from 1.6.0's EXPAND to SHARP 1.5x done (1.6.1; ctr/main.c): a later pick stays
     bool flyClassic;      // FLY STYLE: CLASSIC (the game's own FLY); off = SCENIC, flown over the field where the game can
@@ -148,6 +150,7 @@ struct pd_settings {
     bool turboA;         // TURBO A: holding A mashes it
     bool turboB;         // TURBO B: holding B mashes it
     bool tradeEvos;      // TRADE EVOS: the summary's EVOLVE for a Pokémon that evolves by trading
+    bool quickHatch;     // QUICK HATCH: the summary's HATCH for an Egg in the party
     // The desktop companion's own switches (the DS core's SETTINGS rows): pictures, battle focus, popups, the click and
     // the overlay. Defaults keep every look and sound the desktop builds had.
     bool pokemonPictures; // POKéMON PICTURES: icons and pictures in the party, the dex and battle info
@@ -235,6 +238,7 @@ enum pd_action {
     PD_ACTION_FLIGHT,    // MAP's TAKE OFF / LAND (FREE FLIGHT)
     PD_ACTION_PARTY_SWAP, // the summary's SWITCH: party slots ui.switchFrom and ui.switchTo trade places
     PD_ACTION_TRADE_EVOLVE, // the summary's EVOLVE (TRADE EVOS): party slot ui.summarySlot evolves as a trade would
+    PD_ACTION_QUICK_HATCH,  // the summary's HATCH (QUICK HATCH): party slot ui.summarySlot, an Egg, hatches on the next step
     PD_ACTION_NUZLOCKE_TOGGLE, // SETTINGS' NUZLOCKE / the tab's TURN ON: this game's tracking on or off
     PD_ACTION_NUZLOCKE_EDIT,   // the NUZLOCKE tab changed the run: ui.nuzEdit / nuzEditArg
     PD_ACTION_RA_POPUPS,       // ACHIEVEMENT POPUPS / PROGRESS POPUPS: ui.actionSlot 0 / 1
@@ -321,9 +325,13 @@ struct pd_host_info {
     bool shinyAlertSupported;  // this game's shiny check is readable
     int shinyHuntCount;        // SHINY ALERT's wild battles since the last shiny (this game)
     bool noHmsSupported, expShareSupported, levelCapSupported, shinyOddsSupported;
+    bool gameClockSupported; // GAME CLOCK: the host can move the game's clock (settings.gameClock)
+    bool expandMenusSupported; // EXPAND MENUS: the host's EXPAND can carry a menu screen's back layer out (pk_wide.c)
+    bool hasSceneSpeeds; // a frontendOwnsPlayback host that paces GAME SPEED and SCENE SPEEDS (PD_ENV_SET_SCENE_SPEED)
     bool bossRetrySupported, healPartySupported, runningShoesSupported;
     bool hideBattleMenuSupported, lastBallSupported, turboASupported, turboBSupported;
     bool tradeEvoSupported;
+    bool quickHatchSupported; // QUICK HATCH: the host can make a party Egg hatch on the next step
     int evolveTo[6];   // TRADE EVOS: what each party slot would become by trading now (0 = nothing), while the summary's up
     bool nuzlockeSupported, nuzlockeOn; // NUZLOCKE (per game: pd_nuzlocke): the tab and its row
     const struct pd_achievements* achievements; // RetroAchievements, for the ACHIEVEMENTS tab
@@ -371,6 +379,7 @@ enum pd_overlay {
     PD_OVERLAY_NUZ_CONFIRM,   // NUZLOCKE: FAINTED? / BRING BACK? / NEW RUN?
     PD_OVERLAY_PICK_LANGUAGE, // LANGUAGE: AUTO, then the languages
     PD_OVERLAY_PICK_BATTLE_VIEW, // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS
+    PD_OVERLAY_PICK_GAME_CLOCK,  // GAME CLOCK: REAL, MORNING, DAY or NIGHT
 };
 
 // Optional presentation data for another emulator; IDs stay native to that backend.
@@ -602,6 +611,7 @@ struct pd_ui {
     bool summaryCanSwitch; // ... offered (set by the party tab from the host)
     int switchFrom, switchTo; // PD_ACTION_PARTY_SWAP's slots
     bool summaryEvolve;       // the summary's EVOLVE (TRADE EVOS): its Pokémon evolves by trading now
+    bool summaryHatch;        // the summary's HATCH (QUICK HATCH): its Pokémon is an Egg the host can hatch
     bool viewExpand; // VIEW's pick-list offers EXPAND (this game can)
     // ZOOM's steps for this game (hosts with zoomCount > 1), copied from the host for the pick-list.
     int zoomCount;

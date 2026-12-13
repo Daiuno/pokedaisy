@@ -877,12 +877,15 @@ static struct pd_nuz_tracker nuzTracker;
 static bool nuzSupported, nuzOn;
 static uint32_t romCrc;
 static int fieldFlags;
+static int sceneSent; // SCENE SPEEDS: the speed last handed to the host (scene_speed_tick)
+static bool sceneFieldSeen; // the player has walked the field since the game started: menus count from then on
 static int frames;
 // TRADE EVOS (TradeEvolution.kt, the 3DS host's pd_session.c): what each party slot becomes by trading, probed while
 // the summary is open, then the game's own evolution scene on EVOLVE.
 #define TRADE_MON_SIZE 100
 #define EVO_MODE_TRADE 1
 static bool tradeEvoOk;
+static int hatchCounterOff; // QUICK HATCH: the daycare's step counter in SaveBlock1, 0 = not offered
 static char nuzPath[1200];
 static char nuzText[48 * 1024];
 static char cheatText[64 * 1024];
@@ -1160,6 +1163,108 @@ static void trade_evolve(void) {
   game_call(cfg->tradeEvoScene, mon, target, 0, (uint32_t) slot, &ok);
   ui.summarySlot = -1;
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
+}
+
+/* QUICK HATCH (QuickHatch.kt's hatchSoon, keep in sync): the Egg's cycles (MON_DATA_FRIENDSHIP) to 0 through the game's
+ * SetMonData and SaveBlock1's daycare step counter to 254, so the game's own TryProduceOrHatchEgg hatches it on the next
+ * step ("Huh?", the scene, the nickname question). Offered on the English retail carts (FireRed / LeafGreen 0x309A,
+ * Emerald 0x314C; their randomized builds and collection dumps too) and English Ruby / Sapphire (0x30B6 in the static
+ * gSaveBlock1), where the app checked it headless. */
+#define MON_DATA_PERSONALITY 0
+#define MON_DATA_SANITY_IS_BAD_EGG 4
+#define MON_DATA_FRIENDSHIP 32
+#define MON_DATA_IS_EGG 45
+static int quick_hatch_counter(void) {
+  const struct pd_config *cfg = game.cfg;
+  if (!cfg || !cfg->partyFns || !cfg->playerParty || !cfg->saveBlock1Ptr) return 0;
+  const struct pd_party_fns *p = cfg->partyFns;
+  if (!p->getMonData || !p->setMonData || !p->scratch || !p->partyCount) return 0;
+  // English Ruby / Sapphire (a 16 MB cart: a bigger one is a hack, which detect leaves without a config).
+  if (game.kind == PD_GAME_EMERALD && cfg->staticSaveBlocks && (!strcmp(game.code, "AXVE") || !strcmp(game.code, "AXPE")))
+    return 0x30B6;
+  // The other languages' carts: known by hash under their No-Intro names (a hack's entry is named after the hack:
+  // Legacy and Recharged share Emerald's code but not its save block). They share English's save layout.
+  const bool retailCart = game.retail || (game.entry && game.entry->file &&
+                                          (!strncmp(game.entry->file, "Pokemon - ", 10) ||
+                                           !strncmp(game.entry->file, "Pocket Monsters - ", 18) ||
+                                           // Emerald Kaizo: retail Emerald edited in place, its save retail's (the app's too)
+                                           !strncmp(game.entry->file, "Pokemon Emerald Kaizo ", 22)));
+  if (!retailCart) return 0;
+  const bool japanese = game.code[3] == 'J';
+  if (game.kind == PD_GAME_EMERALD && cfg->staticSaveBlocks && (!strncmp(game.code, "AXV", 3) || !strncmp(game.code, "AXP", 3)) &&
+      !japanese)
+    return 0x30B6;
+  if (cfg->staticSaveBlocks) return 0;
+  if (game.kind == PD_GAME_FIRERED && (!strncmp(game.code, "BPR", 3) || !strncmp(game.code, "BPG", 3)) && !japanese)
+    return 0x309A;
+  if (game.kind == PD_GAME_EMERALD && !strncmp(game.code, "BPE", 3)) return 0x314C;
+  return 0;
+}
+static void quick_hatch(void) {
+  const struct pd_config *cfg = game.cfg;
+  const int slot = ui.summarySlot;
+  if (!hatchCounterOff || !settings.quickHatch || !cfg || slot < 0 || slot >= 6) return;
+  if (!trade_evo_field() || !pk_call_safe(core)) {
+    notice("Not now: close the game's menus first");
+    return;
+  }
+  const struct pd_party_fns *p = cfg->partyFns;
+  uint8_t count = 0;
+  if (!pd_lr_read_memory(core, p->partyCount, &count, 1) || slot >= count || slot >= snap.partyCount) {
+    notice("The party changed");
+    return;
+  }
+  bool ok = true;
+  const uint32_t mon = cfg->playerParty + (uint32_t) (slot * TRADE_MON_SIZE);
+  const int shift = p->monFieldShift;
+  if (game_call(p->getMonData, mon, MON_DATA_PERSONALITY, 0, 0, &ok) != snap.party[slot].personality) {
+    notice("The party changed");
+    return;
+  }
+  if (!game_call(p->getMonData, mon, MON_DATA_IS_EGG + shift, 0, 0, &ok) ||
+      game_call(p->getMonData, mon, MON_DATA_SANITY_IS_BAD_EGG, 0, 0, &ok)) {
+    notice(ok ? "That isn't an Egg that can hatch" : "Couldn't hatch it");
+    return;
+  }
+  // The game hatches the first Egg at 0 cycles in party order: one ahead of this one would hatch in its place.
+  for (int i = 0; i < slot && ok; i++) {
+    const uint32_t ahead = cfg->playerParty + (uint32_t) (i * TRADE_MON_SIZE);
+    if (!game_call(p->getMonData, ahead, MON_DATA_IS_EGG + shift, 0, 0, &ok)) continue;
+    if (game_call(p->getMonData, ahead, MON_DATA_SANITY_IS_BAD_EGG, 0, 0, &ok)) continue;
+    if (!game_call(p->getMonData, ahead, MON_DATA_FRIENDSHIP + shift, 0, 0, &ok)) {
+      notice("An Egg higher in the party hatches first");
+      return;
+    }
+  }
+  // SaveBlock1: behind gSaveBlock1Ptr, or (Ruby / Sapphire) the static block itself.
+  uint8_t sb[4];
+  if (!ok || (!cfg->staticSaveBlocks && !pd_lr_read_memory(core, cfg->saveBlock1Ptr, sb, 4))) {
+    notice("Couldn't hatch it");
+    return;
+  }
+  const uint32_t base = cfg->staticSaveBlocks ? cfg->saveBlock1Ptr : (sb[0] | sb[1] << 8 | sb[2] << 16 | (uint32_t) sb[3] << 24);
+  const uint32_t counter = base + (uint32_t) hatchCounterOff;
+  if (counter < 0x02000000u || counter > 0x0203FFFFu) {
+    notice("Couldn't hatch it");
+    return;
+  }
+  // The cycles to 0: SetMonData reads the value through a pointer (a byte for FRIENDSHIP), from the scratch word.
+  uint8_t before[2], zero[2] = {0, 0};
+  if (!pd_lr_read_memory(core, p->scratch, before, 2) || !pd_lr_write_memory(core, p->scratch, zero, 2)) {
+    notice("Couldn't hatch it");
+    return;
+  }
+  game_call(p->setMonData, mon, MON_DATA_FRIENDSHIP + shift, p->scratch, 0, &ok);
+  pd_lr_write_memory(core, p->scratch, before, 2);
+  uint8_t next = 254, check = 0;
+  if (!ok || game_call(p->getMonData, mon, MON_DATA_FRIENDSHIP + shift, 0, 0, &ok) != 0 ||
+      !pd_lr_write_memory(core, counter, &next, 1) || !pd_lr_read_memory(core, counter, &check, 1) || check != 254) {
+    notice("Couldn't hatch it");
+    return;
+  }
+  notice("It hatches on your next step");
+  ui.summarySlot = -1;
+  companion = false; // the walk is the game's: back to it
 }
 
 static void nuz_jump(void) {
@@ -1525,6 +1630,89 @@ static void shiny_hunt_save(void) {
     fprintf(f, "%d\n", shinyHunt);
     fclose(f);
   }
+}
+/* GAME CLOCK (GameClock in the app, keep in sync): the game starts at MORNING 7:00, DAY 13:00 or NIGHT 23:00 today and
+ * runs on from there; REAL is the machine's own time. Kept per game (pdDir/clock-<sha1>), handed to mGBA's clock as an
+ * offset from the machine's (mGBA reads it each time the game reads the clock). Every game with a clock: the GBA's and
+ * Gold / Silver / Crystal's, not Red / Blue / Yellow. armGBA asks its host hook (gpio.clock) when one is set. */
+static char clockPath[1200];
+static int clockSaved = -1;
+#ifdef PD_ARMGBA
+static int64_t clockOffset;
+static int64_t game_clock_now(void *context) {
+  (void)context;
+  return (int64_t)time(NULL) + clockOffset;
+}
+#endif
+static bool game_clock_supported(void) {
+#ifdef PD_ARMGBA
+  return gba != NULL;
+#else
+  if (!core) return false;
+  if (PD_BE_IS_GBA()) return true;
+  return game.cfg && game.cfg->gb && game.cfg->gb->gen == 2;
+#endif
+}
+static void game_clock_apply(void) {
+  if (!host.gameClockSupported) return;
+  int64_t offset = 0;
+  if (settings.gameClock > 0 && settings.gameClock < 4) {
+    static const int hours[] = { 0, 7, 13, 23 };
+    const time_t now = time(NULL);
+    struct tm *t = localtime(&now);
+    if (t) {
+      struct tm target = *t;
+      target.tm_hour = hours[settings.gameClock];
+      target.tm_isdst = -1;
+      offset = (int64_t)(mktime(&target) - now);
+    }
+  }
+#ifdef PD_ARMGBA
+  clockOffset = offset;
+  if (gba) {
+    gba->gpio.clock = offset ? game_clock_now : NULL;
+    gba->gpio.clockContext = NULL;
+  }
+#else
+  if (!core) return;
+  core->rtc.override = offset ? RTC_WALLCLOCK_OFFSET : RTC_NO_OVERRIDE;
+  core->rtc.value = offset * 1000;
+#endif
+}
+/* armGBA: a reset or a state load that made a new machine starts without the hook; put it back. */
+static void game_clock_keep(void) {
+#ifdef PD_ARMGBA
+  if (gba && clockOffset && gba->gpio.clock != game_clock_now) {
+    gba->gpio.clock = game_clock_now;
+    gba->gpio.clockContext = NULL;
+  }
+#endif
+}
+static void game_clock_setup(void) {
+  settings.gameClock = 0;
+  clockPath[0] = 0;
+  host.gameClockSupported = game_clock_supported();
+  if (host.gameClockSupported && *pdDir && game.sha1[0]) {
+    snprintf(clockPath, sizeof clockPath, "%s/clock-%s", pdDir, game.sha1);
+    FILE *f = fopen(clockPath, "r");
+    int n = 0;
+    if (f && fscanf(f, "%d", &n) == 1 && n >= 0 && n < 4) settings.gameClock = n;
+    if (f) fclose(f);
+  }
+  clockSaved = settings.gameClock;
+  game_clock_apply();
+}
+static void game_clock_changed(void) {
+  if (settings.gameClock == clockSaved) return;
+  clockSaved = settings.gameClock;
+  if (clockPath[0]) {
+    FILE *f = fopen(clockPath, "w");
+    if (f) {
+      fprintf(f, "%d\n", settings.gameClock);
+      fclose(f);
+    }
+  }
+  game_clock_apply();
 }
 static void shiny_hunt_setup(void) {
   shinyHunt = 0;
@@ -2673,6 +2861,10 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.shinyAlertSupported = PD_BE_IS_GBA() && pd_shiny_supported(&game);
   refillKind = refillPrevSteps = 0;
   shiny_hunt_setup();
+  game_clock_setup();
+  // EXPAND MENUS: a GBA menu screen's back layer carried out (a Game Boy game's menus keep their bars: pk_wide_gb.c).
+  host.expandMenusSupported = PD_BE_IS_GBA() && wideSupported;
+  pk_wide_menu_bars(!settings.expandMenus);
   // The app's SETTINGS page, groups and all, where the host answers our playback env (the SDL frontends do: they own
   // the audio device, the frame loop and rewind). A launcher that owns them keeps the short list.
   playbackHost = realEnv && realEnv(PD_ENV_SET_PLAYBACK, NULL);
@@ -2684,8 +2876,13 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
       settings.gameMuted = p.muted != 0;
       if (p.ffSpeed == 0 || (p.ffSpeed >= 2 && p.ffSpeed <= 10)) settings.ffSpeed = p.ffSpeed;
       settings.rewind = p.rewind != 0;
+      if (p.gameSpeed >= 0 && p.gameSpeed < PD_GAME_SPEED_COUNT) settings.gameSpeed = p.gameSpeed;
     }
   }
+  // GAME SPEED and SCENE SPEEDS: the host paces them when it answers the probe (pokedaisy-linux does).
+  host.hasSceneSpeeds = playbackHost && realEnv(PD_ENV_SET_SCENE_SPEED, NULL);
+  sceneSent = -2;
+  sceneFieldSeen = false;
   app_prefs_sync();
   appPrefsSupported = host.hasAppPrefs;
   host.hasLinks = realEnv && realEnv(PD_ENV_OPEN_URL, NULL); // a capability probe, no link
@@ -2712,7 +2909,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   companion = hudFocus = false;
   nuz_load();
   tradeEvoOk = trade_evo_check();
+  hatchCounterOff = quick_hatch_counter();
   host.tradeEvoSupported = tradeEvoOk;
+  host.quickHatchSupported = hatchCounterOff != 0;
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
   companionClosing = false;
   haveGame = true;
@@ -2847,7 +3046,9 @@ RETRO_API void retro_unload_game(void) {
   host.achievements = NULL;
   achievementData.available = 0;
   tradeEvoOk = false;
+  hatchCounterOff = 0;
   host.tradeEvoSupported = false;
+  host.quickHatchSupported = false;
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
   haveGame = false;
 }
@@ -3098,7 +3299,8 @@ static void draw_web_companion(const struct pd_web_companion *web) {
 static void playback_sync(void) {
   if (!playbackHost)
     return;
-  struct pd_playback p = {settings.gameVolume, settings.gameMuted, settings.ffSpeed, settings.rewind};
+  // GAME SPEED goes too, as the host keeps it: sent as 0, it put the DS core's GAME SPEED back to 1x.
+  struct pd_playback p = {settings.gameVolume, settings.gameMuted, settings.ffSpeed, settings.rewind, settings.gameSpeed};
   static struct pd_playback last;
   static bool have;
   if (!have) {
@@ -3118,8 +3320,42 @@ static void playback_sync(void) {
     settings.gameMuted = h.muted != 0;
     if (h.ffSpeed == 0 || (h.ffSpeed >= 2 && h.ffSpeed <= 10)) settings.ffSpeed = h.ffSpeed;
     settings.rewind = h.rewind != 0;
+    if (h.gameSpeed >= 0 && h.gameSpeed < PD_GAME_SPEED_COUNT) settings.gameSpeed = h.gameSpeed;
     last = h;
   }
+}
+
+/* SCENE SPEEDS (PlaybackPolicy.scene in the app, keep in sync): the scene the game is in, and the speed its row picks
+ * while FF is off, handed to the host (which paces the frames). MENU: the party / bag in a battle, a menu screen (EXPAND's
+ * read); BATTLE; TEXT: a text box on the locked field; SURF / BIKE: the game's own player state, controls free. */
+static int sceneSent = -2;
+static void scene_speed_tick(void) {
+  if (!host.hasSceneSpeeds)
+    return;
+  int scene = -1;
+  const bool battling = snap.inBattle || (fieldFlags & PK_FIELD_BATTLE);
+  if (fieldKnown && (fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_AVATAR)) == PK_FIELD_AVATAR)
+    sceneFieldSeen = true;
+  // A menu screen only once the field has been seen: the title and the intro aren't menus (the app's menu watch
+  // knows none before it has learned the field's callback either).
+  if (snap.battleState == PD_BATTLE_PARTY_OPEN || snap.battleState == PD_BATTLE_BAG_OPEN ||
+      (sceneFieldSeen && wideSupported && PD_BE_IS_GBA() && pk_wide_in_menu()))
+    scene = PD_SCENE_MENU;
+  else if (snap.battleState != PD_BATTLE_NONE || battling)
+    scene = PD_SCENE_BATTLE;
+  else if (fieldKnown && (fieldFlags & PK_FIELD_TEXT))
+    scene = PD_SCENE_TEXT;
+  else if (fieldKnown && (fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_AVATAR)) == PK_FIELD_AVATAR && (fieldFlags & PK_FIELD_SURF))
+    scene = PD_SCENE_SURF;
+  else if (fieldKnown && (fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_AVATAR)) == PK_FIELD_AVATAR && (fieldFlags & PK_FIELD_BIKE))
+    scene = PD_SCENE_BIKE;
+  // SAME (0) = GAME SPEED's; 1x .. 4x are PD_GAME_SPEEDS' first five.
+  const int pick = scene >= 0 ? settings.sceneSpeed[scene] : 0;
+  const int speed = pick > 0 && pick < PD_SCENE_SPEED_COUNT ? pick - 1 : -1;
+  if (speed == sceneSent)
+    return;
+  sceneSent = speed;
+  realEnv(PD_ENV_SET_SCENE_SPEED, &sceneSent);
 }
 
 RETRO_API void retro_run(void) {
@@ -3719,6 +3955,9 @@ RETRO_API void retro_run(void) {
     case PD_ACTION_TRADE_EVOLVE:
       trade_evolve();
       break;
+    case PD_ACTION_QUICK_HATCH:
+      quick_hatch();
+      break;
     case PD_ACTION_RA_POPUPS:
       if (host.hasRaPopups) {
         struct pd_ra_popups p = {host.raPopups, host.raProgress};
@@ -3744,6 +3983,8 @@ RETRO_API void retro_run(void) {
       wingsDirty = true;
       rom_options_apply();             // REUSABLE TMS / INSTANT TEXT, on or off
       pd_flight_area_resend(); // FLIGHT AREA may have flipped
+      game_clock_changed();    // GAME CLOCK: this game's, kept beside it
+      pk_wide_menu_bars(!settings.expandMenus);
       hudDrawnKey = 0;
       break;
     default:
@@ -3867,6 +4108,8 @@ RETRO_API void retro_run(void) {
   // SHINY ALERT reads every frame (the snapshot itself is refreshed above); AUTO REFILL calls the game's field code
   // only every half second, as the app's sample does, and only while the field is free.
   shiny_hunt_tick();
+  scene_speed_tick();
+  game_clock_keep();
   if (settings.autoRefill && frames % 30 == 0)
     auto_refill_tick();
   // BOXES reads only while it's open, or a DEPOSIT wants the boxes' names (the 3DS's pd_session frame).

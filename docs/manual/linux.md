@@ -231,9 +231,11 @@ companion does, or `SIDE PANEL`, the game on the left and the companion docked o
 connection notices off, and the second the counting achievements' progress notices. The host keeps both in `ra.ini`, so
 they outlast the game; achievements still unlock and count with them off.
 
-`GAME SPEED` runs a DS game at `0.25x`, `0.5x`, `1x`, `1.5x`, `2x`, `3x` or `4x` and saves the pace. Above `1x` the game
+`GAME SPEED` runs a game at `0.25x`, `0.5x`, `1x`, `1.5x`, `2x`, `3x` or `4x` and saves the pace (one pace for every
+game). In the Game Boy and Game Boy Advance games, [`SCENE SPEEDS`](fast-forward.md#battles-text-and-menus-at-their-own-speed-scene-speeds)
+follows it in `FF / SPEED`: `BATTLE SPEED`, `TEXT SPEED`, `MENU SPEED`, `BIKE SPEED` and `SURF SPEED`, as in the app. Above `1x` the game
 runs more than one frame a turn; below it, frames repeat with their sound, so the picture and the audio slow together.
-`SPEED OPTIONS` opens a page with `FF SPEED`, `GAME SPEED` and `FF MODE`; `SMART` runs fast-forward at `1x` while the
+`SPEED OPTIONS` opens a page with `FF SPEED`, `GAME SPEED`, the `SCENE SPEEDS` rows (on the melonDS core) and `FF MODE`; `SMART` runs fast-forward at `1x` while the
 game waits for you, and `NORMAL` keeps it at the chosen rate. `AUDIO EFFECTS` turns the companion's own sounds on or
 off, and `CLICK SOUND` adds a short click to its buttons. `LOW HP BEEP` beeps while a battle runs and a party member is
 in the red. `BOSS RETRY` keeps the state a trainer battle starts from and loads it back if your party is wiped out.
@@ -320,7 +322,7 @@ button beside it switches between covers and a list.
 
 `IMPORT SAVE` puts another emulator's save into the game: pick a `.sav`, `.dsv` or `.srm` file. If the game already has a save, it asks first and keeps the old one in `saves/pokedaisy-backups`; the imported file becomes the game's own save, ready the next time you play it.
 
-The game's menu opens `CHEATS`, the app's own file for the game: `saves/pokedaisy/cheats/<ROM CRC32>.cheats`. `ALL CHEATS` is the master switch and each row under it is one code, `ON` or `OFF`: `A` flips it, `X` edits its name and code, `Y` adds a new one, `SELECT` removes the picked one and `B` closes the page. `TAB` switches between the name and the code while adding or editing, `ENTER` saves it.
+The game's menu opens `CHEATS`, the app's own file for the game: `saves/pokedaisy/cheats/<ROM CRC32>.cheats`. `ALL CHEATS` is the master switch and each row under it is one code, `ON` or `OFF`: `A` flips it, `X` edits its name and code, `Y` adds a new one, `SELECT` removes the picked one and `B` closes the page. `TAB` switches between the name and the code while adding or editing, `ENTER` saves it. A DS game takes Action Replay DS codes (lines like `02000000 00000063`), on the melonDS core: turn on the companion's `CHEATS` for them to run. RetroAchievements pause while any code runs.
 
 A limited-time theme is announced once each season: when its dates come round, the library opens a small `... IS HERE` card with `WEAR IT` and `NOT NOW`, and the choice is remembered in the library's own settings. If you say yes, it remembers the year-round theme you had on, and puts it back once the season's window closes.
 `SETTINGS` holds `DARK MODE`, `THEME` and `ASPECT` (shared with the companion in your games) and the program's own
@@ -355,8 +357,8 @@ games), and your favorites and last played games from that list come along too. 
 picture until a cover is found. For the hacks, PokeDaisy can fetch covers from SteamGridDB, as the app does: put your
 own SteamGridDB API key (from its Preferences, API) in a file named `steamgriddb-key.txt` in the data folder
 (`ports/pokedaisy` on PortMaster). Each game is looked up once, and its cover is kept in the `covers` folder there;
-when SteamGridDB can't be reached (no Wi-Fi), it tries again the next time you start PokeDaisy.
-Delete a file in `covers` to have that game looked up again.
+when SteamGridDB can't be reached (no Wi-Fi), it tries again the next time you start PokeDaisy. On Windows this uses
+the `curl` that comes with Windows 10 and 11. Delete a file in `covers` to have that game looked up again.
 
 **Filling the screen.** Games start on `EXPAND`, the picture rebuilt out to the screen's edges. `ASPECT` in `SETTINGS`
 (or the companion's) switches back to `ORIGINAL`.
@@ -489,8 +491,12 @@ again.
 and `HELP` open the server, the feedback page and this manual in your browser. A core that runs inside a launcher which
 owns fast-forward, rewind and sound shows the same groups. The rows the desktop DS core cannot carry out stay `N/A`
 instead of disappearing: `CHALLENGE ICONS`, `COMPANION LOOK`, `TOUCH CONTROLS`, `HIDE BATTLE MENU`, `TAB ANIMATIONS`,
-and the ROM patches `NO HMS NEEDED`, `LEVEL CAP`, `TRADE EVOS`, `SHINY ODDS`, `FIELD POISON`, `CHEATS`, `FLY STYLE`
-and `RUN INDOORS`. `RESUME GAMES`, `TIPS` and the three links say `N/A` too when that launcher does not offer them.
+and the ROM patches `FIELD POISON`, `FLY STYLE` and `RUN INDOORS`.
+[`NO HMS NEEDED`](controls.md#no-hms-needed), [`LEVEL CAP`](controls.md#level-cap),
+[`TRADE EVOS`](party.md#trade-evolutions), [`SHINY ODDS`](controls.md#shiny-odds), [`GAME CLOCK`](controls.md#game-clock)
+(with `SEASON`) and `CHEATS` work on the melonDS core (`DS CORE` set to `MELONDS`) as they do in the app,
+and say `N/A` on DSperate. `RESUME GAMES`, `TIPS` and the three
+links say `N/A` too when that launcher does not offer them.
 
 Click a group tab, or press Left to put the cursor on the tabs, Up and Down to pick one and A to open it: the list
 jumps to that group's first setting. Right goes back to the rows.

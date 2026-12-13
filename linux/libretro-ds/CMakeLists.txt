@@ -61,7 +61,7 @@ add_custom_command(OUTPUT ${GUIDE_DATA}
   VERBATIM)
 add_custom_target(ds-app-data DEPENDS ${DS_DATA} ${GUIDE_DATA})
 file(GLOB PD_CORE CONFIGURE_DEPENDS ${ROOT}/3ds/core/*.c)
-add_library(pd_ds_presentation STATIC companion_ui.cpp layout.cpp battle_strip.cpp battle_style.cpp ${PD_CORE}
+add_library(pd_ds_presentation STATIC companion_ui.cpp layout.cpp battle_strip.cpp battle_style.cpp shiny_odds.cpp ${PD_CORE}
   ${ROOT}/linux/hud.c
   ${ROOT}/linux/quick_menu.c
   ${ROOT}/linux/dsperate/companion.cpp
@@ -173,6 +173,14 @@ if(BUILD_TESTING)
   pd_add_fixture_test(ds-platinum-battle-strip ds-battle-strip-test
     ${ROOT}/test-fixtures/resources/fixtures/platinum_battle/mainram.bin
     ${ROOT}/test-fixtures/resources/fixtures/black_wild/mainram.bin)
+  add_executable(ds-shiny-odds-test test/shiny_odds.cpp)
+  target_include_directories(ds-shiny-odds-test PRIVATE .)
+  target_compile_options(ds-shiny-odds-test PRIVATE -UNDEBUG)
+  target_link_libraries(ds-shiny-odds-test PRIVATE pd_ds_presentation)
+  pd_add_fixture_test(ds-shiny-odds ds-shiny-odds-test
+    ${ROOT}/test-fixtures/resources/fixtures/platinum_shiny_window/mainram.bin
+    ${ROOT}/test-fixtures/resources/fixtures/heartgold_shiny_window/mainram.bin
+    ${ROOT}/test-fixtures/resources/fixtures/black2_shiny_window/mainram.bin)
   add_executable(ds-settings-test test/settings.cpp)
   add_executable(ds-companion-parity test/companion_parity.cpp)
   foreach(test ds-companion-fixture ds-shared-default-ui ds-settings-test ds-companion-parity)

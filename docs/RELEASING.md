@@ -25,7 +25,8 @@ branch isn't protected, so no runner takes it (see "The runners"). Look at their
 git checkout main && git pull
 make bump V=1.2.0          # versionName 1.2.0, versionCode + 1
 # + the version's WHAT'S NEW in app/.../companion/WhatsNew.kt (a few lines; WhatsNewTest fails without them)
-# + its notes at the top of website/src/data/releases.json ("prerelease": true for a beta), and for a release
+# + its notes at the top of website/src/data/releases.json ("prerelease": true for a beta), with a "## Desktop" part
+#   when Linux / Windows / Switch files ship (what reached the desktop this version), and for a release
 #   website/firebase.json's /downloads/latest/ and /releases/latest redirects moved to v1.2.0
 git commit -am "Version 1.2.0" && git push
 make release               # tags v1.2.0 on main and pushes the tag (SWITCH=0: a release without the Switch build)

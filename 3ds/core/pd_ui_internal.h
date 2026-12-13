@@ -65,6 +65,7 @@ enum {
     HIT_SUMMARY_SWITCH = 6184,
     HIT_SWITCH_CANCEL = 6185,
     HIT_SUMMARY_EVOLVE = 6186,
+    HIT_SUMMARY_HATCH = 6187,
     HIT_YES = 800,
     HIT_NO = 801,
     HIT_SCRIM = 802,
@@ -192,6 +193,7 @@ enum setting_row {
     SETTING_TURBO_A,
     SETTING_TURBO_B,
     SETTING_TRADE_EVOS,
+    SETTING_QUICK_HATCH,
     SETTING_NUZLOCKE,
     SETTING_LANGUAGE,   // LANGUAGE: a pick-list, AUTO first
     SETTING_RESUME,     // RESUME GAMES: ON / OFF (the host's own resume state)
@@ -200,6 +202,8 @@ enum setting_row {
     SETTING_BUG_REPORT, // opens the feedback page
     SETTING_HELP,       // opens the manual
     SETTING_FONT_TYPE,  // hosts with hasFontType: PIXEL SMALL / PIXEL
+    SETTING_GAME_CLOCK, // hosts with gameClockSupported: a pick-list, REAL first
+    SETTING_EXPAND_MENUS, // hosts with expandMenusSupported, while EXPAND is on: ON / OFF
     // ZOOM must stay out of SETTING_SCENE's block: its rows are SETTING_SCENE + i, so a setting sat inside it read
     // as a scene row (ZOOM's tap opened a scene's pick-list instead and the step never changed).
     SETTING_FRONT,      // + i: the frontend's own rows (pd_host_info.front*), 8 of them at most

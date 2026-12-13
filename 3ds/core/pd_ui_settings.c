@@ -22,6 +22,8 @@ static const char* const VOLUMES[5] = { "20%", "40%", "60%", "80%", "100%" };
 static const char* const FLY_ON_NAMES[4] = { "BIRD", "AIR BALLOON", "HELICOPTER", "ZEPPELIN" };
 // BATTLE VIEW (the app's): what the BATTLE tab opens on.
 static const char* const BATTLE_VIEW_NAMES[3] = { "BUTTONS", "INFO", "SUGGESTIONS" };
+// GAME CLOCK (GameClock.Time in the app): the time of day a game starts at.
+static const char* const GAME_CLOCK_NAMES[4] = { "REAL", "MORNING", "DAY", "NIGHT" };
 static const char* flight_vehicle_label(int v) { return FLY_ON_NAMES[v >= 0 && v < 4 ? v : 0]; }
 
 const char* pd_aspect_name(int aspect) {
@@ -144,6 +146,13 @@ static void auto_zoom_scene_rows(struct pd_ui* ui, struct pd_canvas* c, int x, i
     setting(ui, c, x, y, w, SETTING_AUTO_ZOOM_MENU, "FULL MENUS", auto_zoom_scene_value(st->autoZoomMenu, zoomed));
     setting(ui, c, x, y, w, SETTING_AUTO_ZOOM_BATTLE, "BATTLES", auto_zoom_scene_value(st->autoZoomBattle, zoomed));
     setting(ui, c, x, y, w, SETTING_AUTO_ZOOM_OTHER, "TITLE / OTHER", auto_zoom_scene_value(st->autoZoomOther, zoomed));
+}
+
+// EXPAND MENUS, under AUTO ZOOM IN's rows while EXPAND is on (the app's SCREEN group).
+static void expand_menus_row(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int w,
+                             const struct pd_settings* st, const struct pd_host_info* host) {
+    if (host && host->expandMenusSupported)
+        setting(ui, c, x, y, w, SETTING_EXPAND_MENUS, "EXPAND MENUS", st->expandMenus ? "ON" : "OFF");
 }
 
 // A row shown, not tappable (LOAD STATE with none yet, ASPECT N/A).
@@ -349,8 +358,10 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
             }
             if (expanded && !host->hasZoomScenes && (st->aspect == PD_ASPECT_ZOOM_OUT || zoomRow))
                 setting(ui, c, ix, yp, iw, SETTING_AUTO_ZOOM, "AUTO ZOOM IN", st->autoZoom ? "ON" : "OFF");
-            if (expanded)
+            if (expanded) {
                 auto_zoom_scene_rows(ui, c, ix, yp, iw, st, host);
+                expand_menus_row(ui, c, ix, yp, iw, st, host);
+            }
         } else {
             muted_row(c, ix, yp, iw, "ASPECT", "N/A"); // this game's overworld can't be rebuilt: shown, not tappable
         }
@@ -566,9 +577,10 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             setting(ui, c, ix, &y, iw, SETTING_FF_MUSIC, "FF MUSIC", st->ffMusicOff ? "OFF" : "SPED-UP");
             // The SDL hosts run the frame loop themselves: their REWIND sits here, and GAME SPEED / SCENE SPEEDS (which they
             // don't pace) stay out. A host that does pace them (the 3DS) keeps the app's rows.
-            if (host->frontendOwnsPlayback)
+            if (host->frontendOwnsPlayback && !host->hasSceneSpeeds)
                 setting(ui, c, ix, &y, iw, SETTING_REWIND, "REWIND", st->rewind ? "ON" : "OFF");
             else {
+                if (host->frontendOwnsPlayback) setting(ui, c, ix, &y, iw, SETTING_REWIND, "REWIND", st->rewind ? "ON" : "OFF");
                 setting(ui, c, ix, &y, iw, SETTING_GAME_SPEED, "GAME SPEED", PD_GAME_SPEEDS[st->gameSpeed]);
                 // SCENE SPEEDS (the app's SPEED OPTIONS page): what each kind of scene runs at while FF is off. TEXT, BIKE and
                 // SURF need the field read (the game's own player state).
@@ -628,6 +640,10 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 else muted_row(c, ix, &y, iw, "LEVEL CAP", "N/A");
                 if (host->shinyOddsSupported) setting(ui, c, ix, &y, iw, SETTING_SHINY_ODDS, "SHINY ODDS", st->shinyOdds ? "ON" : "OFF");
                 else muted_row(c, ix, &y, iw, "SHINY ODDS", "N/A");
+                if (host->gameClockSupported)
+                    setting(ui, c, ix, &y, iw, SETTING_GAME_CLOCK, "GAME CLOCK",
+                            GAME_CLOCK_NAMES[st->gameClock >= 0 && st->gameClock < 4 ? st->gameClock : 0]);
+                else muted_row(c, ix, &y, iw, "GAME CLOCK", "N/A");
                 if (host->bossRetrySupported) setting(ui, c, ix, &y, iw, SETTING_BOSS_RETRY, "BOSS RETRY", st->bossRetry ? "ON" : "OFF");
                 else muted_row(c, ix, &y, iw, "BOSS RETRY", "N/A");
                 if (host->healPartySupported) setting(ui, c, ix, &y, iw, SETTING_HEAL_PARTY, "HEAL THE PARTY", st->healParty ? "ON" : "OFF");
@@ -643,6 +659,8 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             }
             if (host->tradeEvoSupported) setting(ui, c, ix, &y, iw, SETTING_TRADE_EVOS, "TRADE EVOS", st->tradeEvos ? "ON" : "OFF");
             else muted_row(c, ix, &y, iw, "TRADE EVOS", "N/A");
+            if (host->quickHatchSupported) setting(ui, c, ix, &y, iw, SETTING_QUICK_HATCH, "QUICK HATCH", st->quickHatch ? "ON" : "OFF");
+            else muted_row(c, ix, &y, iw, "QUICK HATCH", "N/A");
             if (host->nuzlockeSupported) setting(ui, c, ix, &y, iw, SETTING_NUZLOCKE, "NUZLOCKE", host->nuzlockeOn ? "ON" : "OFF");
             else muted_row(c, ix, &y, iw, "NUZLOCKE", "N/A");
             if (host->hasCheats) setting(ui, c, ix, &y, iw, SETTING_CHEATS, "CHEATS", st->cheats ? "ON" : "OFF");
@@ -660,8 +678,10 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             setting(ui, c, ix, &y, iw, SETTING_VIEW, "VIEW", pd_view_name(pd_view_of(st, expand)));
             if (expand && expanded && !host->hasZoomScenes && (st->aspect == PD_ASPECT_ZOOM_OUT || (host->zoomCount > 1 && host->zoomLabels)))
                 setting(ui, c, ix, &y, iw, SETTING_AUTO_ZOOM, "AUTO ZOOM IN", st->autoZoom ? "ON" : "OFF");
-            if (expand && expanded)
+            if (expand && expanded) {
                 auto_zoom_scene_rows(ui, c, ix, &y, iw, st, host);
+                expand_menus_row(ui, c, ix, &y, iw, st, host);
+            }
         } else {
         if (!host || !host->hideScreenMode)
             setting(ui, c, ix, &y, iw, SETTING_SCREEN, "SCREEN",
@@ -682,6 +702,7 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 // take yet, and at the first one it is already there.
                 if (expanded && (st->aspect == PD_ASPECT_ZOOM_OUT || zoomRow))
                     setting(ui, c, ix, &y, iw, SETTING_AUTO_ZOOM, "AUTO ZOOM IN", st->autoZoom ? "ON" : "OFF");
+                if (expanded) expand_menus_row(ui, c, ix, &y, iw, st, host);
             } else {
                 // This game's overworld can't be rebuilt: shown, not tappable.
                 muted_row(c, ix, &y, iw, "ASPECT", "N/A");
@@ -1061,6 +1082,10 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
         pick_list(ui, c, "VIEW", VIEW_NAMES, pd_view_count(expand), pd_view_of(ui->settings, expand));
         break;
     }
+    case PD_OVERLAY_PICK_GAME_CLOCK:
+        pick_list(ui, c, "GAME CLOCK", GAME_CLOCK_NAMES, 4,
+                  ui->settings->gameClock >= 0 && ui->settings->gameClock < 4 ? ui->settings->gameClock : 0);
+        break;
     case PD_OVERLAY_PICK_BATTLE_VIEW:
         pick_list(ui, c, "BATTLE VIEW", BATTLE_VIEW_NAMES, 3,
                   ui->settings->battleView >= 0 && ui->settings->battleView < 3 ? ui->settings->battleView : 0);
