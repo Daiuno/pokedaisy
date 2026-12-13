@@ -415,7 +415,8 @@ int pk_nds_origin_heartgold(const uint8_t* rom, uint32_t romLen)
 // runs on Black 2's table. Told by the header's title, ARM9 offset and size (v1.0 / v1.0.8 0x900A4, v1.0.9 0x902A4, the
 // Definitive Edition 0x93D90 - its field overlays edited in place, StartMenuEvent, ScriptEvent, FldSkill_* and
 // FieldEventCheck at Black 2's addresses - the Overworld Encounters add-on 0x91564 (v1.0.9's code but three calls in
-// overlay 36), v1.0.10 0x910A4 or a game kit's build: pk_nds_field_set_kit_arm9): another size gets no table.
+// overlay 36), v1.0.10 0x910A4 or a game kit's build: pk_nds_field_set_kit_arm9): another size gets no table. v1.1.0
+// stored its ARM9 at 0x1D176000, 0x920A4 bytes; a kit's size is taken at either offset (KitBoundless's arm9Offset).
 static uint32_t kitArm9Size;
 
 void pk_nds_field_set_kit_arm9(uint32_t size)
@@ -430,7 +431,9 @@ int pk_nds_boundless_black2(const uint8_t* rom, uint32_t romLen)
     const uint8_t* o = rom + 0x20;
     const uint8_t* z = rom + 0x2C;
     uint32_t size = (uint32_t) (z[0] | z[1] << 8 | z[2] << 16 | (uint32_t) z[3] << 24);
-    return (uint32_t) (o[0] | o[1] << 8 | o[2] << 16 | (uint32_t) o[3] << 24) == 0x1D0DA000u &&
+    uint32_t offset = (uint32_t) (o[0] | o[1] << 8 | o[2] << 16 | (uint32_t) o[3] << 24);
+    if (offset == 0x1D176000u) return size == 0x920A4u || (kitArm9Size != 0 && size == kitArm9Size);
+    return offset == 0x1D0DA000u &&
         (size == 0x900A4u || size == 0x902A4u || size == 0x93D90u || size == 0x91564u || size == 0x910A4u || (kitArm9Size != 0 && size == kitArm9Size));
 }
 

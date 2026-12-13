@@ -4735,6 +4735,31 @@ lookout, PC anywhere, FLY to Accumula Town, EXPAND's `widecheck` with the same c
 script), the walking OMASTAR's battle where a FIGHT tap (128, 80) then a card tap (63, 56) used Tackle, and WILD ENCOUNTERS OFF
 keeping Route 1's grass empty for 40 steps (on, a wild BOLTUND came). Not tried: the rival's battle, an in-game save, Johto's FLY.
 
+**Boundless Black 2 v1.1.0** (SHA-1 `fff7875fb2667eff08e0d88c2129860684fea761`, 2026-12-13; `BoundlessBlack2.V1_1_0`): the hack's own
+xdelta over the clean cart (its site lists the patched SHA-256 `de9de7d5...`, which ours matched). The first build whose header
+points somewhere else: the stored ARM9 is at **0x1D176000** (every build before, 0x1D0DA000), 0x920A4 bytes, CRC32 `33D61749`.
+`Build.arm9Offset` carries it: `buildOf` picks the builds by the header's offset and size, the native `pk_nds_boundless_black2`
+takes 0x920A4 only at that offset, and the site's entry has it as its word. Unpacked 0xC62BC bytes; its autoload list (16-byte
+entries at the module params' 0x020CA25C) loads the added code, 0x24A74 bytes, at 0x021FD080 and the ITCM's second part,
+0x6C28 bytes, at 0x01FF93A0, so the ITCM now runs to 0x01FFFFC8 (our jobs' hook and arguments stay inside the 8 KB keep
+window; the helpers that write higher up aren't offered on Boundless). Against v1.0.10's unpacked ARM9:
+- the chart and the 376 species words alone and byte for byte (0xAEAAA, 0xA4462);
+- item icons: `/a/0/2/5` grew 152 members, the 76 icon pairs of item 824 and items 1048 .. 1122, so the list of added items
+  without an icon is 211 ids at 0xB19AC, v1.0.10's 287 minus those, and the one function walking it is v1.0.10's but its
+  count, `cmp r1, #0xD3`; items 534 / 535 and the rest of the rule unchanged (`newItemIcon`);
+- machines: 100 records of 8 bytes at 0xB1CBA (item, move, two u16s; v1.0.10's 25 of 6, `Build.machineCount` /
+  `machineStride`): items 1024 .. 1122, then 1178 (HM07, 431); the first 24 teach what they did;
+- the buffers moved 0x714 past v1.0.10's (ramShift 0xD34, `GEN5_BLACK2_BOUNDLESS_V1_1_0`): the only shift from -0x10000 to
+  0x10000 with words at all four (31); "B2DEXEXT" at 0x02209538 in the running game;
+- the ITCM image at 0xBE294, no longer the ARM9's last 0x7E00 bytes: 230 of its 265 words into the ITCM land on a `push` there.
+  Its keep window shares 320 of 8,192 bytes with v1.0.10's and equals the running game's ITCM after CONTINUE, PC's job and FLY's.
+The species, moves, items and zones keep their counts; 38 overlays changed. A game kit can describe a build like it from
+1.7.1-beta.4 (`arm9Offset`, `machineCount`, `machineStride`, docs/game-kits/README.md); 1.7.1's earlier betas can't read one at
+another offset, kit or not. Played headless on v1.0's save (`boundless_black2_v110`, `_battle`, `_wild`): CONTINUE to the
+lookout, PC anywhere, FLY to Accumula Town, EXPAND's `widecheck` with v1.0.10's counts on the same walk, the walking OMASTAR's
+battle (a FIGHT tap then a card tap ran the turn), and WILD ENCOUNTERS OFF keeping Route 1's grass empty for 40 steps (on, a
+wild BOLTUND came). Not tried: the rival's battle, an in-game save, Johto's FLY.
+
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and
 each version's own branch, surf, rock smash, rods and HG / SS's night fish), the bosses' teams, and HERE's item balls

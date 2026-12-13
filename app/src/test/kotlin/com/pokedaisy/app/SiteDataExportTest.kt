@@ -192,7 +192,7 @@ class SiteDataExportTest {
                     // that ARM9's CRC32 (over the build's own range of it), an entry a build (each build's code is its own).
                     BoundlessBlack2.BUILDS.joinToString(",\n") { b ->
                         "    {\"code\": ${q(BoundlessBlack2.CODE)}, \"rev\": ${BoundlessBlack2.REV}, \"offset\": ${BoundlessBlack2.SIG_OFFSET}, " +
-                            "\"word\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, \"crc\": {\"offset\": ${BoundlessBlack2.SIG_ARM9_OFFSET + b.crcFrom}, " +
+                            "\"word\": ${b.arm9Offset}, \"crc\": {\"offset\": ${b.arm9Offset + b.crcFrom}, " +
                             "\"size\": ${b.arm9Size - b.crcFrom}, \"value\": ${b.arm9Crc}}, " +
                             "\"title\": ${q(GameTitles.BY_SHA1.getValue(b.sha1))}, \"version\": ${q(b.version)}}"
                     },

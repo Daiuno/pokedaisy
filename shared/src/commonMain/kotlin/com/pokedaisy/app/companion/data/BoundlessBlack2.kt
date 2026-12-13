@@ -4,7 +4,7 @@ import kotlin.concurrent.Volatile
 import okio.Path
 
 /**
- * Pokémon Boundless Black 2 (v1.0, v1.0.8, v1.0.9, and the community Definitive Edition and Overworld Encounters
+ * Pokémon Boundless Black 2 (v1.0, v1.0.8, v1.0.9, v1.0.10, v1.1.0, and the community Definitive Edition and Overworld Encounters
  * add-ons over v1.0.9: [DEFINITIVE], [OVERWORLD]): US /
  * Europe Black 2 (IREO rev 0) edited in place under a game code of its own,
  * **IMWE** (the header's title is still `POKEMON B2`). Its ARM9 is retail's with about 440 words of hooks and 167 KB of
@@ -22,7 +22,8 @@ import okio.Path
  *   National Dex number, its top 2 the party icon's palette (retail's species keep retail's byte table);
  * - [Build.itemIconGaps]: the item ids past retail's last (638) with no icon of their own, sorted; the others' icons follow
  *   retail's in `/a/0/2/5` as (graphics, palette) pairs from member [NEW_ITEM_ICONS], after two for items 534 and 535;
- * - [Build.newMachines]: 6-byte records (item u16, move u16, number, flags) for the machines past TM95.
+ * - [Build.newMachines]: [Build.machineCount] records (item u16, move u16, then the machine's numbers: two bytes, v1.1.0's
+ *   two u16s, [Build.machineStride]) for the machines past TM95.
  * Its DEX is a National Dex of 1,025 (the added species 650 .. 1025: [speciesOf] / [nationalOf]), their pages from the
  * cart ([categoryLine] & co.) and their seen / caught bits from a block of its own ([Build.dexData]); its Town Map one
  * map 512 wide, Unova and Johto ([TOWN_MAP_PICTURE]). Its save is 1 MB (Black 2's is 512 KB) and a retail Black 2 save is
@@ -38,6 +39,7 @@ object BoundlessBlack2 {
     const val V1_0_8_SHA1 = "381dba947f2f8b9429ac31a816cd5e72313e2550"
     const val V1_0_9_SHA1 = "991eeed0106c972e325f1da3c90b2760769712ff"
     const val V1_0_10_SHA1 = "816de7f31deb7a487a78c0584fdab5cf836a00af"
+    const val V1_1_0_SHA1 = "fff7875fb2667eff08e0d88c2129860684fea761"
     /** The Definitive Edition's patched cart ([DEFINITIVE]), as its submitter's patcher made it. */
     const val DEFINITIVE_SHA1 = "ce5afaf57b246da29e7279cde92ec11bd1e94017"
     /** Its v1.0.9.3 (8 December 2026, the site's patch over a clean v1.0.9, CRC32 477667dd): the same ARM9 as
@@ -48,7 +50,8 @@ object BoundlessBlack2 {
     const val OVERWORLD_SHA1 = "bae2a16b27cb1c2ca1451403aed379163ecb6e35"
 
     /** The header's ARM9 offset and size (0x20, 0x2C): the ARM9 was stored again at the cart's end, with its added code.
-     * [SIG_ARM9_SIZE] is v1.0's and v1.0.8's; v1.0.9's is 0x200 longer, v1.0.10's 0x1000 ([Build.arm9Size]). */
+     * [SIG_ARM9_SIZE] is v1.0's and v1.0.8's; v1.0.9's is 0x200 longer, v1.0.10's 0x1000 ([Build.arm9Size]). v1.1.0 stored
+     * its ARM9 further on in the cart ([Build.arm9Offset]). */
     const val SIG_OFFSET = 0x20L
     const val SIG_ARM9_OFFSET = 0x1D0DA000L
     const val SIG_ARM9_SIZE = 0x900A4L
@@ -65,7 +68,7 @@ object BoundlessBlack2 {
     const val NEW_MACHINE_COUNT = 25
 
     /**
-     * One build's code: its ARM9 by CRC32 ([arm9Crc]: the [arm9Size] bytes at [SIG_ARM9_OFFSET]), where its added
+     * One build's code: its ARM9 by CRC32 ([arm9Crc]: the [arm9Size] bytes at [arm9Offset]), where its added
      * code keeps each table (offsets into the unpacked ARM9) and how far its static buffers sit past v1.0's ([ramShift]:
      * [dexHeader], [dexData], [flagBanks]). v1.0.8 rebuilt the added code over the same header and data: every table
      * byte for byte 0x74 / 0x78 later, the item icon list 0x7A later and one shorter (item 887 got an icon: the game's
@@ -85,10 +88,15 @@ object BoundlessBlack2 {
         /** Where 0x01FF8000 (the ITCM's image) sits in the unpacked ARM9 ([ITCM_KEEP_ADDR]). */
         val itcmInArm9: Int,
         val ramShift: Long,
-        /** The header's ARM9 size (0x2C), the bytes at [SIG_ARM9_OFFSET] [arm9Crc] is taken over. */
+        /** The header's ARM9 size (0x2C), the bytes at [arm9Offset] [arm9Crc] is taken over. */
         val arm9Size: Long = SIG_ARM9_SIZE,
         /** Where in those bytes [arm9Crc] starts: 0 the whole ARM9; [DEFINITIVE]'s from its packed part on ([buildOf]). */
         val crcFrom: Int = 0,
+        /** The header's ARM9 offset (0x20): [SIG_ARM9_OFFSET] until v1.1.0 stored it further on. */
+        val arm9Offset: Long = SIG_ARM9_OFFSET,
+        /** How many [newMachines] records there are and each one's size: 25 of 6 bytes until v1.1.0's 100 of 8. */
+        val machineCount: Int = NEW_MACHINE_COUNT,
+        val machineStride: Int = 6,
     ) {
         /** "B2DEXEXT" as the game loaded its block: [dexData] - 0x100 ([Gen5ExtraDex]). Another copy 0x80 before the
          * bits is written only by its save code, so it's missing until the player saves in a session (both builds,
@@ -168,7 +176,24 @@ object BoundlessBlack2 {
      */
     val V1_0_10 = Build("v1.0.10", V1_0_10_SHA1, 0x11BBA091L, chart = 0xAE396, newSpecies = 0xA3ED2, itemIconGaps = 0xB0E34,
         itemIconGapCount = 287, newMachines = 0xB11C2, itcmInArm9 = 0xBCFDC, ramShift = 0x620, arm9Size = 0x910A4L)
-    val BUILDS = listOf(V1_0, V1_0_8, DEFINITIVE, OVERWORLD, V1_0_9, V1_0_10)
+    /**
+     * v1.1.0 (the hack's own xdelta over the clean cart; its site lists the patched SHA-256 de9de7d5..., which ours
+     * matched): its ARM9 stored again, now at 0x1D176000 ([arm9Offset]: the header's ARM9 offset moved for the first time),
+     * 0x920A4 bytes, CRC32 33D61749; unpacked 0xC62BC bytes, the added code 0x24A74 bytes from 0x021FD080 and the ITCM's
+     * second part 0x6C28 bytes from 0x01FF93A0 (now to 0x01FFFFC8; our jobs' hook and arguments, 0x01FFC000 .. 0x01FFE000,
+     * are still inside the [ITCM_KEEP_LEN] window), per the autoload list. Against v1.0.10's: the chart and the 376
+     * species words alone and byte for byte (0xAEAAA, 0xA4462); 76 more of the added items have icons (`/a/0/2/5` 152
+     * members longer), so the list of those without is 211 ids at 0xB19AC, v1.0.10's minus those 76, and the function
+     * walking it is v1.0.10's but its `cmp r1, #0xD3` (211); the added machines are 100 records of 8 bytes at 0xB1CBA
+     * ([machineCount], [machineStride]: TM96 .. items 1024 .. 1122, then HM07 1178 -> 431; the first 24 teach what
+     * v1.0.10's did). The buffers moved 0x714 past v1.0.10's ([ramShift] 0xD34: the only shift with code words at all four,
+     * 31 of them). The ITCM image is at 0xBE294 ([itcmInArm9]; no longer the ARM9's last 0x7E00 bytes): 230 of the 265
+     * ARM9 words pointing into the ITCM land on a `push` there.
+     */
+    val V1_1_0 = Build("v1.1.0", V1_1_0_SHA1, 0x33D61749L, chart = 0xAEAAA, newSpecies = 0xA4462, itemIconGaps = 0xB19AC,
+        itemIconGapCount = 211, newMachines = 0xB1CBA, itcmInArm9 = 0xBE294, ramShift = 0xD34, arm9Size = 0x920A4L,
+        arm9Offset = 0x1D176000L, machineCount = 100, machineStride = 8)
+    val BUILDS = listOf(V1_0, V1_0_8, DEFINITIVE, OVERWORLD, V1_0_9, V1_0_10, V1_1_0)
 
     /** Builds the player's game kits describe (a kit's `[boundless]` table, GameKit.kt), looked at before [BUILDS]: a
      * kit naming the cart wins over the app's own row, like any kit for a game the app supports. Set by the activity when a
@@ -176,15 +201,16 @@ object BoundlessBlack2 {
     @Volatile var kitBuilds: List<Build> = emptyList()
 
     /** The build [read] (cart offset, length) is, or null for anything else: the header's ARM9 size picks the builds
-     * to try, each its own CRC32 over its own range of that ARM9 ([Build.arm9Size], [Build.crcFrom]). */
+     * to try (with the header's ARM9 offset, [Build.arm9Offset]), each its own CRC32 over its own range of that ARM9
+     * ([Build.arm9Size], [Build.crcFrom]). */
     fun buildOf(read: (Long, Int) -> ByteArray?): Build? {
         val head = read(0, 0x30)?.takeIf { it.size == 0x30 } ?: return null
         if (asciiString(head, 0x0C, 4) != CODE || (head[0x1E].toInt() and 0xFF) != REV ||
-            asciiString(head, 0, TITLE.length) != TITLE ||
-            u32le(head, SIG_OFFSET.toInt()) != SIG_ARM9_OFFSET) return null
+            asciiString(head, 0, TITLE.length) != TITLE) return null
+        val offset = u32le(head, SIG_OFFSET.toInt())
         val size = u32le(head, 0x2C)
-        val sized = (kitBuilds + BUILDS).filter { it.arm9Size == size }.ifEmpty { return null }
-        val arm9 = read(SIG_ARM9_OFFSET, size.toInt())?.takeIf { it.size == size.toInt() } ?: return null
+        val sized = (kitBuilds + BUILDS).filter { it.arm9Offset == offset && it.arm9Size == size }.ifEmpty { return null }
+        val arm9 = read(offset, size.toInt())?.takeIf { it.size == size.toInt() } ?: return null
         return sized.firstOrNull { it.crcFrom < arm9.size && crc32(arm9, it.crcFrom) == it.arm9Crc }
     }
 
@@ -199,7 +225,7 @@ object BoundlessBlack2 {
     /** The NOT SUPPORTED page's line for a build [isAnyBuild] but not [buildOf]. */
     val UNSUPPORTED_BUILD: String get() =
         "this Boundless Black 2 build isn't supported: ${BUILDS.filter { it !== DEFINITIVE && it !== OVERWORLD }.joinToString(", ") { it.version }}, " +
-            "the Definitive Edition and the Overworld Encounters add-on are (PATCH A ROM makes ${V1_0_10.version} from a clean Black 2)"
+            "the Definitive Edition and the Overworld Encounters add-on are (PATCH A ROM makes ${V1_1_0.version} from a clean Black 2)"
 
     /** Whether [read] (cart offset, length) is one of its builds ([buildOf]). */
     fun matches(read: (Long, Int) -> ByteArray?): Boolean = buildOf(read) != null

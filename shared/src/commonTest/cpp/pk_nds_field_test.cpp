@@ -506,6 +506,11 @@ void testBoundlessBuildsByArm9Size() {
     }
     CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D0DA000u, 0x900A8u), sizeof(head)), "another ARM9 size isn't Boundless");
     CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D0DB000u, 0x93D90u), sizeof(head)), "another ARM9 offset isn't Boundless");
+    // v1.1.0 stored its ARM9 at 0x1D176000: that offset with its own size, and no other's.
+    CHECK(pk_nds_boundless_black2(make("IMWE", 0x1D176000u, 0x920A4u), sizeof(head)) == 1, "expected v1.1.0's ARM9 offset and size");
+    CHECK(pk_nds_field_game_rom(head, sizeof(head)) == black2, "expected Black 2's table for v1.1.0");
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D176000u, 0x910A4u), sizeof(head)), "v1.1.0's offset with another build's size isn't Boundless");
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D0DA000u, 0x920A4u), sizeof(head)), "v1.1.0's size at the old offset isn't Boundless");
     CHECK(!pk_nds_boundless_black2(make("IREO", 0x1D0DA000u, 0x93D90u), sizeof(head)), "another game code isn't Boundless");
     make("IMWE", 0x1D0DA000u, 0x93D90u);
     head[0] = 'X';
@@ -570,6 +575,11 @@ void testBoundlessKitBuildsArm9Size() {
     pk_nds_field_set_kit_arm9(0x90400u);
     CHECK(pk_nds_boundless_black2(head, sizeof head), "a kit's build's ARM9 size is taken");
     CHECK(pk_nds_field_game_rom(head, sizeof head) != nullptr, "and runs on Black 2's table");
+    put(0x20, 0x1D176000u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "a kit's build's ARM9 size is taken at v1.1.0's offset too");
+    put(0x20, 0x1D177000u);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "but at no other offset");
+    put(0x20, 0x1D0DA000u);
     pk_nds_field_set_kit_arm9(0x10u);
     CHECK(!pk_nds_boundless_black2(head, sizeof head), "a size out of range clears it");
     pk_nds_field_set_kit_arm9(0x90400u);

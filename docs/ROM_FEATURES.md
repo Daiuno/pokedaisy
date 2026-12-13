@@ -84,7 +84,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Following Platinum (DS) | 1.1.3 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
-| Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, Definitive, Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
+| Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive, Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | X / Y (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Sun / Moon (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
@@ -1572,6 +1572,12 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     EXPAND's `widecheck` counts as v1.0.9's on the same walk, a walking Pokemon's battle on Route 1 (a trainer's battle, BAG
     greyed) where the battle buttons' FIGHT and move taps used the move, and WILD ENCOUNTERS OFF keeping Route 1's grass
     empty (on, a wild battle). Not tried: the rival's battle, an in-game save, Johto's FLY.
+    v1.1.0 (`BoundlessBlack2.V1_1_0`, 2026-12-13): its ARM9 stored at a new cart offset (the header's 0x20: `Build.arm9Offset`,
+    the native check takes it), its added code rebuilt again, every table and buffer at its own place, 100 added machines in
+    8-byte records (`Build.machineCount` / `machineStride`) and 76 more item icons (docs/DEVELOPMENT.md). Played headless on
+    v1.0's save (`boundless_black2_v110*`) the same way as v1.0.10, with the same results: the lookout, PC anywhere and FLY
+    with the ITCM window kept, EXPAND's `widecheck` counts as v1.0.10's on the same walk, the walking OMASTAR's battle where
+    FIGHT and a move tap ran the turn, and WILD ENCOUNTERS OFF. Not tried: the rival's battle, an in-game save, Johto's FLY.
 72. The 3DS games (Azahar, the `n3ds` module; Android only, not the Linux, Windows, iOS or 3DS homebrew builds;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,
     which tap the game's own touch screen (`N3dsBattleTaps`: X / Y and the Legacy hacks, ORAS, Sun / Moon's column of
