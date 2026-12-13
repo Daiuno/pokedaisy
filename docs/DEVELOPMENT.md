@@ -3188,6 +3188,11 @@ Gen II Graphics patches on Red's / Yellow's.
   Neither runs while the way into the battle does (`gbTrKind` not NONE): the forest's / cave's wave moves its lines by
   the scroll too, and the slide took it for its own, painting the screen's lines in the bars' white (checked headless on
   the German cart's forest at night, the user's own state: the wave's frames equal the build before the slide again).
+  Back from a battle (a flight, a win) the game cuts from its white to the field in one frame; the strips used to fade in
+  from the bars over GB_MIX_STEP's 16 frames, showing the screen's 4:3 between them (the user's report). A battle since
+  the field last matched now snaps them in (`gbFromBattle`); a menu's way back still fades. Checked headless on the
+  German cart: the flight's frames differ only in those 12, the wave, a route's battle start, the ball throw and the
+  menus are byte for byte the same.
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
   (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
   battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)

@@ -1466,6 +1466,7 @@ static bool gbFaded(const uint32_t* frame) {
 static int gbSinceField = 1000;   // frames since the field (or a whole black / white frame) last showed
 static bool gbMixSnap; // pk_wide_gb_snap
 static int gbMix, gbLastScore = -1, gbLastMode = PK_WIDE_MODE_NONE, gbLastClose = 1, gbLastScene = PK_WIDE_SCENE_OFF;
+static bool gbFromBattle;   // a battle since the field last matched: the field comes back at once
 static int gbLastBattle, gbLastMenu;   // AUTO ZOOM IN's per-screen rows
 
 int pk_wide_gb_knows(uint32_t crc) {
@@ -1526,6 +1527,7 @@ void pk_wide_gb_reset(void) {
     gbLastClose = 1;
     gbLastScene = PK_WIDE_SCENE_OFF;
     gbLastBattle = gbLastMenu = 0;
+    gbFromBattle = false;
     gbSinceField = 1000;
     gbFromStart = false;
     gbEdgeAccOk = false;
@@ -3174,6 +3176,7 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     // A wild battle's flashes and wipe run on the field with wIsInBattle already set: the pull-in starts with them.
     const struct GbSnap* match = !valid ? NULL : bestSnap == 2 ? &gbGood : &gbSnaps[bestSnap];
     gbLastBattle = battle;
+    if (battle) gbFromBattle = true;
     // A menu screen, or the title: no map and no battle can't tell them apart, so a Game Boy title follows FULL MENUS
     // (the docs say so). The START menu over the field is TEXT, its box up.
     gbLastMenu = !battle && !valid;
@@ -3226,6 +3229,9 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
             gbNObjs = n;
         }
         gbBgPal7 = false;
+        // Back from a battle the game cuts from its white straight to the field: the strips with it, not 16 frames of the
+        // screen's 4:3 between bars still fading out.
+        if (gbFromBattle) { gbMixSnap = true; gbFromBattle = false; }
         gbMix = gbMixSnap || gbMix + GB_MIX_STEP > 256 ? 256 : gbMix + GB_MIX_STEP;
         gbMixSnap = false;
     } else {
