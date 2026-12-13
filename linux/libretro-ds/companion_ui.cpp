@@ -64,7 +64,8 @@ constexpr Companion::Row defaultOrder[]={
   Companion::SendBugReport,Companion::Help
 };
 // SPEED OPTIONS, DISPLAY OPTIONS and TWEAKS: the app's own pages, with the rows this host can carry out.
-static const Companion::Row SPEED_PAGE[]={Companion::FfSpeed,Companion::GameSpeed,Companion::FfMode};
+static const Companion::Row SPEED_PAGE[]={Companion::FfSpeed,Companion::GameSpeed,Companion::SceneBattle,Companion::SceneText,
+  Companion::SceneMenu,Companion::SceneBike,Companion::SceneSurf,Companion::FfMode};
 static const Companion::Row DISPLAY_PAGE[]={Companion::StatusBar,Companion::Shaders,Companion::ShaderGrid,
   Companion::GbaColors,Companion::UnlitScreen,Companion::CompanionShaders,Companion::Overlay,
   Companion::LightCompanion,Companion::DsResolution};
@@ -82,6 +83,7 @@ static const char* page_title(int page){
 int group_of(int row){
   if(row>=DsCompanionUi::GameTitle && row<=DsCompanionUi::GameHost)return GAME;
   if(row>=DsCompanionUi::Ff && row<=DsCompanionUi::SpeedOptions)return FF_SPEED;
+  if(row>=DsCompanionUi::SceneBattle && row<=DsCompanionUi::SceneSurf)return FF_SPEED;
   if(row==DsCompanionUi::FfMode)return FF_SPEED;
   if(row>=DsCompanionUi::Volume && row<=DsCompanionUi::AudioEffects)return SOUND;
   if(row==DsCompanionUi::Battles||row==DsCompanionUi::Wild||row==DsCompanionUi::InstantText||
@@ -168,7 +170,8 @@ const char* const labels[DsCompanionUi::Rows]={
   "LAST BALL","FOE IVS","BATTLE FOCUS","CHALLENGE ICONS","ACHIEVEMENT POPUPS","PROGRESS POPUPS","ITEM POPUPS",
   "TWEAKS",
   "TAB ANIMATIONS","JUMP TO BATTLE","GAME BUTTONS","HOTKEYS","TOUCH CONTROLS",
-  "TIPS","HELP","VERSION","POKéMON PICTURES","RESUME GAMES","DISCORD","SEND A BUG REPORT","GAME CLOCK","SEASON"
+  "TIPS","HELP","VERSION","POKéMON PICTURES","RESUME GAMES","DISCORD","SEND A BUG REPORT","GAME CLOCK","SEASON",
+  "BATTLE SPEED","TEXT SPEED","MENU SPEED","BIKE SPEED","SURF SPEED"
 };
 const char* const* languageChoices(){
   static const char* names[1+PD_LANGS];
@@ -180,6 +183,7 @@ const char* const* choices(int row){
   if(row==DsCompanionUi::FfSpeed)return ffSpeedNames;
   if(row==DsCompanionUi::Volume)return volumeNames;
   if(row==DsCompanionUi::GameSpeed)return PD_GAME_SPEEDS;
+  if(row>=DsCompanionUi::SceneBattle && row<=DsCompanionUi::SceneSurf)return PD_SCENE_SPEEDS;
   if(row==DsCompanionUi::Zoom)return zoomNames;
   if(row==DsCompanionUi::ExpShare)return expShareNames;
   if(row==DsCompanionUi::ShinyOdds)return shinyOddsNames;
@@ -202,6 +206,7 @@ const char* const* choices(int row){
     row==DsCompanionUi::Reset?resetNames:row==DsCompanionUi::HudButton?hudButtonNames:buttonNames;
 }
 int count(int row){return row==DsCompanionUi::FfSpeed?7:row==DsCompanionUi::Volume?11:row==DsCompanionUi::GameSpeed?PD_GAME_SPEED_COUNT:
+  row>=DsCompanionUi::SceneBattle && row<=DsCompanionUi::SceneSurf?PD_SCENE_SPEED_COUNT:
  row==DsCompanionUi::Overlay?3:row==DsCompanionUi::FontType?2:
  row==DsCompanionUi::Shaders?5:row==DsCompanionUi::ShaderGrid?3:row==DsCompanionUi::DsResolution?8:row==DsCompanionUi::CompanionView?2:
  row==DsCompanionUi::ExpShare?3:row==DsCompanionUi::ShinyOdds?5:row==DsCompanionUi::GameClock?4:row==DsCompanionUi::Season?5:row==DsCompanionUi::Zoom?4:row==DsCompanionUi::HudSize?PD_HUD_SIZES:row==DsCompanionUi::Layout?DS_LAYOUTS:row==DsCompanionUi::CompanionButton?4:row==DsCompanionUi::Language?1+PD_LANGS:
@@ -236,6 +241,7 @@ bool DsCompanionUi::muted_row(int row) const{
   if(row==TradeEvos)return !hasTradeEvo;
   if(row==ShinyOdds)return !hasShinyOdds;
   if(row==GameClock||row==Season)return !hasGameClock;
+  if(row>=SceneBattle && row<=SceneSurf)return !hasSceneSpeeds;
   // CHEATS: a host that runs Action Replay DS codes, once the game has a cheat file with codes in it.
   if(row==Cheats)return !hasCheats;
   // The rest are the DS ROM-patch rows: the follow-up pass, greyed until the games' code is patched.
@@ -262,7 +268,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   const bool penHost=hasPenSpeed,oneTapHost=hasOneTap;
   const bool shadersHost=hasShaders,lookHost=hasLookAround,viewHost=hasCompanionView,resHost=hasDsResolution;
   const bool flightHost=hasFlightArea,shinyHost=hasShinyAlert,raPopupsHost=hasRaPopups;
-  const bool hmHost=hasHmFree,capHost=hasLevelCap,evoHost=hasTradeEvo,cheatHost=hasCheats,oddsHost=hasShinyOdds,clockHost=hasGameClock;
+  const bool hmHost=hasHmFree,capHost=hasLevelCap,evoHost=hasTradeEvo,cheatHost=hasCheats,oddsHost=hasShinyOdds,clockHost=hasGameClock,sceneHost=hasSceneSpeeds;
   const auto raPopupsValueHost=raPopups;
   const auto raPopupsFnHost=raPopupsFn;
   const int filterHost=shaderFilter,gridHost=shaderGrid,viewValueHost=companionView,resValueHost=dsResolution;
@@ -278,7 +284,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   hasStatusBar=statusHost;hasPerf=perfHost;hasFfAudio=ffAudioHost;hasPenSpeed=penHost;hasOneTap=oneTapHost;
   hasShaders=shadersHost;hasLookAround=lookHost;hasCompanionView=viewHost;hasDsResolution=resHost;
   hasFlightArea=flightHost;hasShinyAlert=shinyHost;hasRaPopups=raPopupsHost;
-  hasHmFree=hmHost;hasLevelCap=capHost;hasTradeEvo=evoHost;hasCheats=cheatHost;hasShinyOdds=oddsHost;hasGameClock=clockHost;
+  hasHmFree=hmHost;hasLevelCap=capHost;hasTradeEvo=evoHost;hasCheats=cheatHost;hasShinyOdds=oddsHost;hasGameClock=clockHost;hasSceneSpeeds=sceneHost;
   raPopups=raPopupsValueHost;raPopupsFn=raPopupsFnHost;
   shaderFilter=filterHost;shaderGrid=gridHost;companionView=viewValueHost;dsResolution=resValueHost;
   gbaColors=colorsHost;unlitScreen=unlitHost;companionShaders=compShadersHost;lookAround=lookValueHost;
@@ -548,6 +554,7 @@ int DsCompanionUi::value(int row)const{
   if(row==Fps)return settings.showPerf?1:0;
   if(row==GameSpeed)return std::clamp(settings.gameSpeed,0,PD_GAME_SPEED_COUNT-1);
   if(row==FfMode)return settings.ffNormal?1:0;
+  if(row>=SceneBattle && row<=SceneSurf)return std::clamp(settings.sceneSpeed[row-SceneBattle],0,PD_SCENE_SPEED_COUNT-1);
   if(row==AudioEffects)return settings.audioEffects?1:0;
   if(row==ClickSound)return settings.clickSound?1:0;
   if(row==PokemonPictures)return settings.pokemonPictures?1:0;
@@ -627,6 +634,8 @@ std::string DsCompanionUi::value_text(int row)const{
     case FfSpeed:return ffSpeedNames[value(FfSpeed)];
     case GameSpeed:return PD_GAME_SPEEDS[std::clamp(settings.gameSpeed,0,PD_GAME_SPEED_COUNT-1)];
     case FfMode:return settings.ffNormal?"NORMAL":"SMART";
+    case SceneBattle:case SceneText:case SceneMenu:case SceneBike:case SceneSurf:
+      return hasSceneSpeeds?PD_SCENE_SPEEDS[std::clamp(settings.sceneSpeed[row-SceneBattle],0,PD_SCENE_SPEED_COUNT-1)]:"N/A";
     case SpeedOptions:case DisplayOptions:case Tweaks:return "EDIT";
     case AudioEffects:return settings.audioEffects?"ON":"OFF";
     case ClickSound:return settings.clickSound?"ON":"OFF";
@@ -843,6 +852,7 @@ void DsCompanionUi::apply(int row,int v){
   else if(row==HudMap)settings.hudHidden^=1<<PD_HUD_MAP;
   else if(row==HudBalls||row==HudRepel)settings.hudHidden^=1<<(row==HudBalls?PD_HUD_BALLS:PD_HUD_REPEL);
   else if(row==FfMode)settings.ffNormal=v!=0;
+  else if(row>=SceneBattle && row<=SceneSurf){if(!hasSceneSpeeds)return;settings.sceneSpeed[row-SceneBattle]=std::clamp(v,0,PD_SCENE_SPEED_COUNT-1);}
   else if(row==AudioEffects)settings.audioEffects=v!=0;
   else if(row==ClickSound)settings.clickSound=v!=0;
   else if(row==PokemonPictures)settings.pokemonPictures=v!=0;
@@ -1527,6 +1537,7 @@ void DsCompanionUi::activate_setting(){
      (setting==LookAround && !hasLookAround) || (setting==CompanionView && !hasCompanionView) ||
      (setting==FlightArea && !hasFlightArea) || (setting==ShinyAlert && !hasShinyAlert) ||
      (setting==NoHms && !hasHmFree) || (setting==LevelCap && !hasLevelCap) || (setting==TradeEvos && !hasTradeEvo) || (setting==Cheats && !hasCheats) || (setting==ShinyOdds && !hasShinyOdds) || ((setting==GameClock || setting==Season) && !hasGameClock) ||
+     (setting>=SceneBattle && setting<=SceneSurf && !hasSceneSpeeds) ||
      ((setting==BattleButtons || setting==HideBattleMenu) && !hasBattleStrip))return;
   if(setting==SpeedOptions){subPage=SubSpeed;subRow=0;return;}
   if(setting==DisplayOptions){subPage=SubDisplay;subRow=0;return;}

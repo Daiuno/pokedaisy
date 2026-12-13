@@ -677,7 +677,17 @@ int main(int argc,char** argv){
            !melon.row_muted(DsCompanionUi::TradeEvos));
     melon.frame.tab=PD_TAB_SETTINGS;melon.setting=DsCompanionUi::SpeedOptions;
     press(melon,RETRO_DEVICE_ID_JOYPAD_A);assert(melon.subPage==DsCompanionUi::SubSpeed);
+    // SCENE SPEEDS: N/A until the host paces them, then each a pick-list (SAME first).
+    assert(melon.row_value(DsCompanionUi::SceneBattle)=="N/A");
+    melon.hasSceneSpeeds=true;
     melon.draw(&c,s,true,{},{});ppm((std::string(argv[2])+"/settings-speed-options.ppm").c_str(),px);
+    assert(melon.row_value(DsCompanionUi::SceneText)=="SAME");
+    melon.subRow=3;press(melon,RETRO_DEVICE_ID_JOYPAD_A); // SPEED OPTIONS: FF SPEED, GAME SPEED, BATTLE, TEXT ...
+    assert(melon.picker==DsCompanionUi::SceneText);
+    for(int i=0;i<3;i++)press(melon,RETRO_DEVICE_ID_JOYPAD_DOWN);
+    press(melon,RETRO_DEVICE_ID_JOYPAD_A);
+    assert(melon.settings.sceneSpeed[PD_SCENE_TEXT]==3 && melon.row_value(DsCompanionUi::SceneText)=="2x");
+    melon.settings.sceneSpeed[PD_SCENE_TEXT]=0;melon.hasSceneSpeeds=false;
     press(melon,RETRO_DEVICE_ID_JOYPAD_B);assert(melon.subPage==DsCompanionUi::SubNone);
     melon.setting=DsCompanionUi::DisplayOptions;press(melon,RETRO_DEVICE_ID_JOYPAD_A);
     assert(melon.subPage==DsCompanionUi::SubDisplay);

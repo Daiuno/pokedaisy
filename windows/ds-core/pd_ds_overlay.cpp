@@ -312,6 +312,8 @@ uint64_t shinySeen[2] = {~0ull, ~0ull};
 int shinyOddsSaid = -1;
 // GAME CLOCK / SEASON last handed to the engine (time * 10 + season), -1 = not yet.
 int clockApplied = -1;
+// SCENE SPEEDS: the speed last handed to the host (a PD_GAME_SPEEDS index, -1 = GAME SPEED's), -2 = not yet.
+int sceneSent = -2;
 std::mt19937 shinyRandom {std::random_device {}()};
 bool evoChecking = false;
 uint64_t evoParty = 0;
@@ -753,6 +755,25 @@ void update_game_clock()
     if (want == clockApplied) return;
     clockApplied = want;
     pk_ndsm_set_clock_offset(game_clock_offset(want / 10, want % 10));
+}
+
+// SCENE SPEEDS (PlaybackPolicy.scene in the app, keep in sync): the scene from the field read - a menu screen, a battle,
+// a text box, surfing, biking - and the speed its row picks, handed to the host, which paces it while FF is off.
+void update_scene_speed()
+{
+    if (!shell.hasSceneSpeeds) return;
+    const int bits = fieldGame ? pk_ndsm_field_bits() : 0;
+    int scene = -1;
+    if (bits & PK_NDS_FIELD_MENU) scene = PD_SCENE_MENU;
+    else if (bits & (PK_NDS_FIELD_BATTLE | PK_NDS_FIELD_BATTLE_INPUT)) scene = PD_SCENE_BATTLE;
+    else if (bits & PK_NDS_FIELD_TEXT) scene = PD_SCENE_TEXT;
+    else if ((bits & (PK_NDS_FIELD_LOCKED | PK_NDS_FIELD_AVATAR)) == PK_NDS_FIELD_AVATAR && (bits & PK_NDS_FIELD_SURF)) scene = PD_SCENE_SURF;
+    else if ((bits & (PK_NDS_FIELD_LOCKED | PK_NDS_FIELD_AVATAR)) == PK_NDS_FIELD_AVATAR && (bits & PK_NDS_FIELD_BIKE)) scene = PD_SCENE_BIKE;
+    const int pick = scene >= 0 ? shell.settings.sceneSpeed[scene] : 0;
+    const int speed = pick > 0 && pick < PD_SCENE_SPEED_COUNT ? pick - 1 : -1; // SAME = GAME SPEED's
+    if (speed == sceneSent) return;
+    sceneSent = speed;
+    if (retro_environment_t env = pd_ds_environment()) env(PD_ENV_SET_SCENE_SPEED, &sceneSent);
 }
 
 void update_shiny_odds()
@@ -1651,6 +1672,10 @@ void overlay_load(const char* romPath, const char* saveDir)
     cheats_load(saveDir, romCrc); // before shell.init, which keeps the host's flags
     shell.hasShinyOdds = shiny_odds_supported();
     shell.hasGameClock = companionGame != DsGame::Unsupported; // melonDS's clock (pk_ndsm_set_clock_offset)
+    { // SCENE SPEEDS: a host that paces them (pokedaisy-linux answers the probe) and a game whose field the engine reads
+        retro_environment_t env = pd_ds_environment();
+        shell.hasSceneSpeeds = fieldGame && env && env(PD_ENV_SET_SCENE_SPEED, nullptr);
+    }
     // ACHIEVEMENT POPUPS / PROGRESS POPUPS: the host's RetroAchievements switches, when its client answers.
     shell.hasRaPopups = shell_ra_popups(shell.raPopups, false);
     // The field HUD starts on, like the GB / GBA cores and the manual. A DS settings file with hud=0 keeps it off.
@@ -1731,6 +1756,7 @@ void overlay_reset()
     shinySeen[0] = shinySeen[1] = ~0ull;
     shinyOddsSaid = -1;
     clockApplied = -1;
+    sceneSent = -2;
     clear_evolve_targets();
     shell.evolveRequest = -1;
     flyChecking = false;
@@ -1941,6 +1967,7 @@ void overlay_tick(int fieldBits)
     update_trade_evo();
     update_shiny_odds();
     update_game_clock();
+    update_scene_speed();
     if (cheatsIn != (shell.hasCheats && shell.settings.cheats && !cheatLengths.empty())) cheats_apply();
     // Windows has no battle strip, so the game's own command and move panels float in with the rest of its touch
     // screens, as they do with the app's ONE SCREEN layout.

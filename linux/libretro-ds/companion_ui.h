@@ -57,6 +57,8 @@ struct DsCompanionUi {
     PokemonPictures, ResumeGames, Discord, SendBugReport,
     // GAMEPLAY's GAME CLOCK and, in Black / White and their sequels, SEASON (GameClock in the app): per game.
     GameClock, Season,
+    // SPEED OPTIONS' SCENE SPEEDS (PD_SCENE_BATTLE .. PD_SCENE_SURF, in that order): the host paces them.
+    SceneBattle, SceneText, SceneMenu, SceneBike, SceneSurf,
     Rows };
   pd_settings settings{};
   // A host whose picture can EXPAND (the desktop core, the aarch64 DS core's): its SETTINGS gain ASPECT, and it lays the
@@ -99,7 +101,7 @@ struct DsCompanionUi {
   bool hasFlightArea=false,hasShinyAlert=false;
   // NO HMS NEEDED (the engine's hooks of the party move checks, a proved retail cart on melonDS) and LEVEL CAP (the
   // battle's EXP checks held at the next boss's top level, the carts the engine patches): the melonDS core's own.
-  bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false,hasCheats=false,hasShinyOdds=false,hasGameClock=false;
+  bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false,hasCheats=false,hasShinyOdds=false,hasGameClock=false,hasSceneSpeeds=false;
   // TRADE EVOS: what each party slot would become by trading now (the host's CHECK, 0 = nothing), and the slot whose
   // EVOLVE was pressed for the host to start (-1 = none).
   int evolveTo[6]={};
