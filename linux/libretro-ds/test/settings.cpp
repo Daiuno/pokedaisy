@@ -484,6 +484,7 @@ int main(int argc,char** argv){
     melon.hasFlightArea=melon.hasShinyAlert=true; // both desktop DS cores now read the save / the wild foe
     melon.hasHmFree=melon.hasLevelCap=true;       // the app's engine: NO HMS NEEDED's hooks and LEVEL CAP's patch
     melon.hasTradeEvo=true;                       // ... and its trade evolution helper
+    melon.hasCheats=true;                         // ... and a cheat file with Action Replay DS codes
     melon.hasRaPopups=true;melon.raPopupsFn=raHostWrite; // the Windows host's RetroAchievements switches
     melon.init(melonPath);melon.set_game(DsGame::Platinum);
     struct Ff { static bool run(bool& on,bool write){if(!write)on=true;return true;} };
@@ -525,10 +526,14 @@ int main(int argc,char** argv){
     ppm((std::string(argv[2])+"/summary-evolve.ppm").c_str(),px);
     press(melon,RETRO_DEVICE_ID_JOYPAD_START);assert(melon.evolveRequest==0);
     melon.evolveRequest=-1;melon.evolveTo[0]=0;melon.summary=false;melon.frame.tab=PD_TAB_SETTINGS;
+    // CHEATS: live once the host has read codes for the game.
+    assert(!melon.row_muted(DsCompanionUi::Cheats) && melon.row_value(DsCompanionUi::Cheats)=="OFF");
+    melon.setting=DsCompanionUi::Cheats;press(melon,RETRO_DEVICE_ID_JOYPAD_A);
+    assert(melon.settings.cheats && melon.row_value(DsCompanionUi::Cheats)=="ON");
     {
       DsCompanionUi dsp;dsp.init(temp_dir("pdds-dsperate-qol"));dsp.set_game(DsGame::Platinum);
       assert(dsp.row_muted(DsCompanionUi::NoHms) && dsp.row_muted(DsCompanionUi::LevelCap) &&
-             dsp.row_muted(DsCompanionUi::TradeEvos));
+             dsp.row_muted(DsCompanionUi::TradeEvos) && dsp.row_muted(DsCompanionUi::Cheats));
       assert(dsp.row_value(DsCompanionUi::NoHms)=="N/A" && dsp.row_value(DsCompanionUi::LevelCap)=="N/A");
       dsp.frame.tab=PD_TAB_SETTINGS;
       dsp.setting=DsCompanionUi::NoHms;press(dsp,RETRO_DEVICE_ID_JOYPAD_A);assert(!dsp.settings.noHms);
@@ -597,8 +602,9 @@ int main(int argc,char** argv){
     reread.hasExpand=reread.hasCpuBoost=reread.hasAutoRefill=reread.hasExpShare=true;
     reread.hasBattleStrip=reread.hasAutoBattles=false;
     reread.hasStatusBar=reread.hasPerf=reread.hasFfAudio=true;
-    reread.hasFlightArea=reread.hasShinyAlert=true;reread.hasHmFree=reread.hasLevelCap=reread.hasTradeEvo=true;reread.init(melonPath);
-    assert(reread.settings.noHms && reread.settings.levelCap && reread.settings.tradeEvos); // kept in the DS settings file
+    reread.hasFlightArea=reread.hasShinyAlert=true;reread.hasHmFree=reread.hasLevelCap=reread.hasTradeEvo=reread.hasCheats=true;reread.init(melonPath);
+    assert(reread.settings.noHms && reread.settings.levelCap && reread.settings.tradeEvos &&
+           reread.settings.cheats); // kept in the DS settings file
     assert(reread.flightAnywhere && reread.settings.shinyAlert && reread.shinyCount==1);
     assert(reread.shinyGame==int(DsGame::Platinum));
     melon.set_game(DsGame::Johto);assert(melon.shinyCount==0); // another game's hunt starts at 0

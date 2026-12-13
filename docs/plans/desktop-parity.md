@@ -59,7 +59,9 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
         Checked against `LevelCapTest`'s DS saves.
   - [x] TRADE EVOS (2026-12-13): the engine's CHECK while the summary is up on a free field, `START EVOLVE` in the
         summary's footer (DEPOSIT's place) running START; DsTradeEvo.CARTS (retail dumps only). No confirm step yet.
-  - [ ] CHEATS: Action Replay DS codes (`cheats.DsCheats` in the app) into `pk_ndsm_set_cheats`, a per-game file.
+  - [x] CHEATS (2026-12-13): the game list's `<saves>/pokedaisy/cheats/<CRC32>.cheats` parsed as DsCheats.words, into
+        `pk_ndsm_set_cheats` while the row is on; PD_ENV_SET_CHEATS_ACTIVE for RetroAchievements. A probe code checked
+        writing RAM on Platinum.
   - [ ] SHINY ODDS: the app's `ShinyOdds.DsRoller` (the foe rewritten in the battle's setup) ported.
   - [ ] FIELD POISON, FLY STYLE, RUN INDOORS: what the app does on the DS for each, first.
 - [ ] **The battle strip on melonDS**: BATTLE BUTTONS is the DSperate core's strip (`battle_strip.cpp`); the melonDS core

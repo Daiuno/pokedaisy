@@ -97,7 +97,7 @@ struct DsCompanionUi {
   bool hasFlightArea=false,hasShinyAlert=false;
   // NO HMS NEEDED (the engine's hooks of the party move checks, a proved retail cart on melonDS) and LEVEL CAP (the
   // battle's EXP checks held at the next boss's top level, the carts the engine patches): the melonDS core's own.
-  bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false;
+  bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false,hasCheats=false;
   // TRADE EVOS: what each party slot would become by trading now (the host's CHECK, 0 = nothing), and the slot whose
   // EVOLVE was pressed for the host to start (-1 = none).
   int evolveTo[6]={};

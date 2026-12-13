@@ -48,7 +48,7 @@ A code you type in starts switched on, so it's ready the next time the game runs
 
 ### DS games
 
-A DS game takes Action Replay DS codes: every line is two groups of eight digits and letters, like `94000130 FCFF0000`. There's no `TYPE` row for a DS game, since that's the only kind. Paste the whole code, every line of it, as one cheat. This works on Android, iPhone and iPad (on iPhone and iPad, open `SETTINGS` > `CHEATS` while the DS game is running to add, import or toggle codes).
+A DS game takes Action Replay DS codes: every line is two groups of eight digits and letters, like `94000130 FCFF0000`. There's no `TYPE` row for a DS game, since that's the only kind. Paste the whole code, every line of it, as one cheat. This works on Android, iPhone and iPad (on iPhone and iPad, open `SETTINGS` > `CHEATS` while the DS game is running to add, import or toggle codes), and on the Linux, Steam Deck and Windows versions with the melonDS DS core: add the codes from the game list's `CHEATS` page (see [Linux](linux.md)) and turn on the companion's `CHEATS` in the game.
 
 ## Import a cheat file
 

@@ -300,6 +300,11 @@ void reset_patches()
 int pcJob = 0, flyJob = 0;
 // TRADE EVOS: the engine's CHECK (each slot's target) or START job, and the party it last checked.
 int evoJob = 0;
+// CHEATS: the game's Action Replay DS codes (the enabled sets of <saves>/pokedaisy/cheats/<ROM CRC32>.cheats, the file
+// the game list's CHEATS page writes), as whole lines of words for melonDS's engine, and whether they're in now.
+std::vector<uint32_t> cheatWords;
+std::vector<int32_t> cheatLengths;
+bool cheatsIn = false;
 bool evoChecking = false;
 uint64_t evoParty = 0;
 int evoAge = 0;
@@ -570,6 +575,125 @@ bool level_cap_supported()
     if (!fieldGame || companionGame == DsGame::Unsupported) return false;
     return rom_is("CPUE", 1) || rom_is("IPKE", 0) || rom_is("IPGE", 0) || rom_is("IRBO", 0) || rom_is("IRAO", 0) ||
            rom_is("IREO", 0) || rom_is("IRDO", 0);
+}
+
+uint32_t crc32_of(const uint8_t* data, size_t n)
+{
+    static uint32_t table[256];
+    if (!table[1])
+        for (uint32_t i = 0; i < 256; ++i) {
+            uint32_t c = i;
+            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            table[i] = c;
+        }
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < n; ++i) crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
+    return crc ^ 0xFFFFFFFFu;
+}
+
+// CHEATS (DsCheats.words in the app, keep in sync): mGBA's .cheats as CheatFiles.parseMgba reads it - "# NAME" starts a
+// set, "!disabled" before it turns it off - and each enabled set's hex words (spaces and '+' between them, a 12 / 16
+// digit run cut after 8 digits), sent only as whole lines (an even count). Returns whether the file holds any code.
+bool cheats_parse(const std::string& text)
+{
+    cheatWords.clear();
+    cheatLengths.clear();
+    bool any = false, open = false, enabled = true, nextDisabled = false;
+    std::vector<uint32_t> words;
+    auto close = [&]() {
+        if (open && enabled && !words.empty() && words.size() % 2 == 0) {
+            cheatWords.insert(cheatWords.end(), words.begin(), words.end());
+            cheatLengths.push_back(int32_t(words.size()));
+        }
+        words.clear();
+    };
+    auto hex = [](const std::string& t, uint32_t& v) {
+        if (t.empty() || t.size() > 8) return false;
+        v = 0;
+        for (const char ch : t) {
+            const int d = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10
+                        : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1;
+            if (d < 0) return false;
+            v = v << 4 | uint32_t(d);
+        }
+        return true;
+    };
+    size_t at = 0;
+    while (at <= text.size()) {
+        size_t end = text.find('\n', at);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(at, end - at);
+        at = end + 1;
+        const size_t b = line.find_first_not_of(" \t\r"), e = line.find_last_not_of(" \t\r");
+        line = b == std::string::npos ? std::string() : line.substr(b, e - b + 1);
+        if (line.empty()) continue;
+        if (line[0] == '#') {
+            close();
+            open = true;
+            enabled = !nextDisabled;
+            nextDisabled = false;
+        } else if (line[0] == '!') {
+            if (line.compare(1, std::string::npos, "disabled") == 0) nextDisabled = true;
+        } else {
+            if (!open) {
+                open = true;
+                enabled = !nextDisabled;
+                nextDisabled = false;
+            }
+            for (char& ch : line) if (ch == '+' || ch == '\t') ch = ' ';
+            size_t p = 0;
+            while (p < line.size()) {
+                const size_t q = line.find(' ', p);
+                std::string token = line.substr(p, (q == std::string::npos ? line.size() : q) - p);
+                p = q == std::string::npos ? line.size() : q + 1;
+                if (token.empty()) continue;
+                std::vector<std::string> parts {token};
+                if (token.size() == 12 || token.size() == 16) parts = {token.substr(0, 8), token.substr(8)};
+                for (const auto& part : parts) {
+                    uint32_t v;
+                    if (hex(part, v)) {
+                        words.push_back(v);
+                        any = true;
+                    }
+                }
+            }
+        }
+    }
+    close();
+    return any;
+}
+
+void cheats_load(const char* saveDir, uint32_t romCrc)
+{
+    cheatWords.clear();
+    cheatLengths.clear();
+    cheatsIn = false;
+    shell.hasCheats = false;
+    if (!saveDir || !*saveDir) return;
+    char path[4200];
+    std::snprintf(path, sizeof path, "%s/pokedaisy/cheats/%08x.cheats", saveDir, (unsigned) romCrc);
+    FILE* f = std::fopen(path, "rb");
+    if (!f) return;
+    std::string text;
+    char buf[4096];
+    size_t n;
+    while ((n = std::fread(buf, 1, sizeof buf, f)) > 0 && text.size() < (1u << 20)) text.append(buf, n);
+    std::fclose(f);
+    shell.hasCheats = cheats_parse(text);
+}
+
+// CHEATS on: the codes into melonDS's Action Replay engine; off (or none): out again. RetroAchievements idle while any
+// runs (the host hears PD_ENV_SET_CHEATS_ACTIVE, as from the GBA core).
+void cheats_apply()
+{
+    const bool on = shell.hasCheats && shell.settings.cheats && !cheatLengths.empty();
+    if (on) pk_ndsm_set_cheats(cheatWords.data(), int(cheatWords.size()), cheatLengths.data(), int(cheatLengths.size()));
+    else pk_ndsm_set_cheats(nullptr, 0, nullptr, 0);
+    cheatsIn = on;
+    if (retro_environment_t env = pd_ds_environment()) {
+        bool active = on;
+        env(PD_ENV_SET_CHEATS_ACTIVE, &active);
+    }
 }
 
 // TRADE EVOS: the carts the evolution helper was checked on and the builds with the US cart's code (DsTradeEvo.CARTS,
@@ -1394,6 +1518,7 @@ void overlay_load(const char* romPath, const char* saveDir)
         }
         fclose(f);
     }
+    uint32_t romCrc = rom.empty() ? 0 : crc32_of(rom.data(), rom.size());
     if (rom.size() >= 512) {
         unsigned char digest[20];
         SHA1_CTX context;
@@ -1446,6 +1571,7 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.hasHmFree = hm_free_supported();
     shell.hasLevelCap = level_cap_supported();
     shell.hasTradeEvo = trade_evo_supported();
+    cheats_load(saveDir, romCrc); // before shell.init, which keeps the host's flags
     // ACHIEVEMENT POPUPS / PROGRESS POPUPS: the host's RetroAchievements switches, when its client answers.
     shell.hasRaPopups = shell_ra_popups(shell.raPopups, false);
     // The field HUD starts on, like the GB / GBA cores and the manual. A DS settings file with hud=0 keeps it off.
@@ -1471,6 +1597,7 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.set_game(companionGame, soulSilver);
     shell.dexArt = std::move(dexArt);
     pk_ndsm_set_wild_off(shell.settings.wildOff);
+    cheats_apply(); // the file was read before shell.init, which keeps hasCheats
     refresh();
 }
 
@@ -1730,6 +1857,7 @@ void overlay_tick(int fieldBits)
     update_pc();
     update_fly();
     update_trade_evo();
+    if (cheatsIn != (shell.hasCheats && shell.settings.cheats && !cheatLengths.empty())) cheats_apply();
     // Windows has no battle strip, so the game's own command and move panels float in with the rest of its touch
     // screens, as they do with the app's ONE SCREEN layout.
     scene.tick(fieldBits, one_colour(pk_ndsm_top()), one_colour(pk_ndsm_bottom()), true);
