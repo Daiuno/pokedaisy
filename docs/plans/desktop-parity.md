@@ -179,7 +179,9 @@ RetroAchievements, cloud, covers, the update notice and bug report uploads stay 
 Instead:
 
 - [ ] **Bug reports to the SD card**: the same zip, written to `DATA/logs/report.zip` with a line saying where it is,
-      so a player can attach it (desktop-bug-reports.md's no-curl fallback).
+      so a player can attach it (desktop-bug-reports.md's no-curl fallback). 2026-12-13: Linux / Windows already keep the
+      zip there when curl is missing or the send fails, and both notices now say where; the manual says so. The Switch
+      still stubs `bug_report.h` whole (`PD_SWITCH`): its log tee and crash handlers need a libnx build to try.
 - [ ] armGBA for GBA (switch-port.md: mGBA for now) if step 9 shows GBA is slow.
 
 ## Not in this plan

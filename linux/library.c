@@ -2997,7 +2997,8 @@ void library_tick(void) {
     say_for(text, 30000);
     break;
   case PD_BUG_FAILED:
-    say_for("The bug report couldn't be sent", 6000);
+    // The zip stays where it was made (send_thread removes it only once sent): say where, so it can be attached.
+    say_for("The bug report couldn't be sent: it's in DATA/logs", 10000);
     break;
   case PD_BUG_NO_CURL:
     say_for("No curl to send it: the report is in DATA/logs", 10000);

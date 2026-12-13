@@ -182,7 +182,7 @@ If the picture stops following the game (the game keeps running behind a frozen 
 
 The desktop version keeps a log of your last few sessions too, in the `logs` folder inside its data folder. If PokeDaisy closes unexpectedly, it notes where it stopped, and the next time it starts the game list asks `POKéDAISY CLOSED UNEXPECTEDLY` with `SEND A BUG REPORT` and `NOT NOW`. You can also send one any time from the game list's `SETTINGS` > `SEND A BUG REPORT`.
 
-The report holds your device's name, the system and its version, the screens and controllers, the program's settings and the log of your last sessions, with your user folder's name hidden. It never holds your saves, your games or your SteamGridDB key, and it goes out only when you say yes. Its code is copied for you, ready to paste in Discord or the feedback form, and it stays on the `SEND A BUG REPORT` row until you close PokeDaisy.
+The report holds your device's name, the system and its version, the screens and controllers, the program's settings and the log of your last sessions, with your user folder's name hidden. It never holds your saves, your games or your SteamGridDB key, and it goes out only when you say yes. Its code is copied for you, ready to paste in Discord or the feedback form, and it stays on the `SEND A BUG REPORT` row until you close PokeDaisy. If it can't be sent (no network, or no `curl` on a Linux system), the report is left as `report.zip` in the `logs` folder and the game list says so: attach that file to your message instead.
 
 Sending uses your system's `curl`. Where there is none (some handhelds), PokeDaisy says so and leaves the report as `report.zip` in the same `logs` folder, for you to attach yourself.
 

@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1000] = {
+const struct pd_tr_entry pd_tr_table[1002] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -878,7 +878,7 @@ const struct pd_tr_entry pd_tr_table[1000] = {
     { "The bag shows once the game", { "The bag shows once the game", "Le sac s'affiche quand le jeu", "Der Beutel erscheint, sobald das Spiel", "La borsa appare quando il gioco", "La mochila aparece cuando el juego", "A mochila aparece quando o jogo", "A mochila aparece quando o jogo" } },
     { "The battle buttons as HeartGold's or Black's.", { "The battle buttons as HeartGold's or Black's.", "Les boutons de combat d'Or HeartGold ou de Noire.", "Die Kampftasten wie in HeartGold oder Schwarz.", "I pulsanti di lotta di HeartGold o di Nero.", "Los botones de combate de Oro HeartGold o de Negro.", "Os botões de batalha do HeartGold ou do Black.", "Os botões de combate do HeartGold ou do Black." } },
     { "The boxes show once the game", { "The boxes show once the game", "Les boîtes s'affichent quand le jeu", "Die Boxen erscheinen, sobald das Spiel", "I box appaiono quando il gioco", "Las cajas aparecen cuando el juego", "As caixas aparecem quando o jogo", "As caixas aparecem quando o jogo" } },
-    { "The bug report couldn't be sent", { "The bug report couldn't be sent", "Le rapport n'a pas pu être envoyé", "Der Bericht ließ sich nicht senden", "Non è stato possibile inviare la segnalazione", "No se pudo enviar el informe", "Não foi possível enviar o relatório", "Não foi possível enviar o relatório" } },
+    { "The bug report couldn't be sent: it's in DATA/logs", { "The bug report couldn't be sent: it's in DATA/logs", "Le rapport n'a pas pu être envoyé : il est dans DATA/logs", "Der Bericht ließ sich nicht senden: er liegt in DATA/logs", "Non è stato possibile inviare la segnalazione: è in DATA/logs", "No se pudo enviar el informe: está en DATA/logs", "Não foi possível enviar o relatório: ele está em DATA/logs", "Não foi possível enviar o relatório: está em DATA/logs" } },
     { "The card shows once a save is loaded,", { "The card shows once a save is loaded,", "La carte s'affiche avec une sauvegarde,", "Der Pass erscheint mit einem Spielstand,", "La scheda appare con un salvataggio,", "La ficha aparece con una partida,", "O cartão aparece com um save,", "O cartão aparece com um jogo guardado," } },
     { "The card's art wasn't found in this ROM.", { "The card's art wasn't found in this ROM.", "L'image de la carte est introuvable dans cette ROM.", "Das Bild des Passes fehlt in diesem ROM.", "La grafica della scheda non è in questa ROM.", "No se ha encontrado el arte de la ficha en esta ROM.", "A arte do cartão não foi achada nesta ROM.", "A arte do cartão não foi encontrada nesta ROM." } },
     { "The colours of every window, here and in the companion.", { "The colours of every window, here and in the companion.", "Les couleurs de chaque fenêtre, ici et dans le compagnon.", "Die Farben aller Fenster, hier und im Begleiter.", "I colori di ogni finestra, qui e nel compagno.", "Los colores de cada ventana, aquí y en el compañero.", "As cores de cada janela, aqui e no companheiro.", "As cores de cada janela, aqui e no companheiro." } },
@@ -1006,4 +1006,4 @@ const struct pd_tr_entry pd_tr_table[1000] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 1000;
+const int pd_tr_table_count = 1002;
