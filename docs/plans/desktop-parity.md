@@ -123,8 +123,9 @@ asked for:
   - [x] QUICK HATCH (2026-12-13), GBA core: the shared row and the summary's HATCH (`PD_ACTION_QUICK_HATCH`), `quick_hatch`
         (hatchSoon's calls through the config's `partyFns`). English FireRed / LeafGreen / Emerald (`game.retail`) and English
         Ruby / Sapphire (the static gSaveBlock1): checked headless on Emerald, Sapphire rev 1 and FireRed rev 1 with the
-        players' saves, the lead made an Egg, HATCH, one step, "Huh?", the scene, IS_EGG 0. Other languages, Royal Sapphire
-        and Heart and Soul (a u32 counter) still to do.
+        players' saves, the lead made an Egg, HATCH, one step, "Huh?", the scene, IS_EGG 0. The other languages' carts by
+        their known hash and No-Intro name (German Emerald checked the same way; Legacy, Recharged, Glazed stay off).
+        Kaizo, Royal Sapphire and Heart and Soul (a u32 counter) still to do.
 - [ ] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
       the row. SIDE BARS: BLACK / a picture beside the game.
   - [x] EXPAND MENUS (2026-12-13): the shared SETTINGS row (`SETTING_EXPAND_MENUS`, `host.expandMenusSupported`, `expandmenus`

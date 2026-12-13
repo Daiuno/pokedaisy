@@ -1181,8 +1181,18 @@ static int quick_hatch_counter(void) {
   // English Ruby / Sapphire (a 16 MB cart: a bigger one is a hack, which detect leaves without a config).
   if (game.kind == PD_GAME_EMERALD && cfg->staticSaveBlocks && (!strcmp(game.code, "AXVE") || !strcmp(game.code, "AXPE")))
     return 0x30B6;
-  if (!game.retail || cfg->staticSaveBlocks) return 0;
-  if (game.kind == PD_GAME_FIRERED && (!strncmp(game.code, "BPR", 3) || !strncmp(game.code, "BPG", 3)) && game.code[3] != 'J')
+  // The other languages' carts: known by hash under their No-Intro names (a hack's entry is named after the hack:
+  // Legacy and Recharged share Emerald's code but not its save block). They share English's save layout.
+  const bool retailCart = game.retail || (game.entry && game.entry->file &&
+                                          (!strncmp(game.entry->file, "Pokemon - ", 10) ||
+                                           !strncmp(game.entry->file, "Pocket Monsters - ", 18)));
+  if (!retailCart) return 0;
+  const bool japanese = game.code[3] == 'J';
+  if (game.kind == PD_GAME_EMERALD && cfg->staticSaveBlocks && (!strncmp(game.code, "AXV", 3) || !strncmp(game.code, "AXP", 3)) &&
+      !japanese)
+    return 0x30B6;
+  if (cfg->staticSaveBlocks) return 0;
+  if (game.kind == PD_GAME_FIRERED && (!strncmp(game.code, "BPR", 3) || !strncmp(game.code, "BPG", 3)) && !japanese)
     return 0x309A;
   if (game.kind == PD_GAME_EMERALD && !strncmp(game.code, "BPE", 3)) return 0x314C;
   return 0;
