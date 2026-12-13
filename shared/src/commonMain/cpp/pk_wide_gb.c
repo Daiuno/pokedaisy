@@ -2026,9 +2026,11 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
 #define GB_DEV_NARROW 72         // a panel this narrow or less has its content centred ...
 #define GB_DEV_BAND 16           // ... if it is this many rows tall
 
+#define GB_DEV_PAPER 40          // a patterned border's paper is read this far in
+#define GB_DEV_EDGE 32           // ... and a row's own edge (border + corner piece) ends within this
 #define GB_DEV_PERIOD 48         // a border's pattern: the row repeats every 8 or 16 px this far in from the cut
 
-struct GbDevSide { int cut; uint32_t fill[GBH]; uint8_t shift[GBH], end[GBH], period[GBH]; };
+struct GbDevSide { int cut; uint32_t fill[GBH]; uint8_t shift[GBH], end[GBH], period[GBH], edge[GBH]; };
 
 static inline uint32_t gbDevPx(const uint32_t* frame, int side, int x, int y) {
     return frame[y * GBW + (side ? GBW - 1 - x : x)] & 0x00FFFFFFu;
@@ -2083,6 +2085,7 @@ static void gbDevSide(const uint32_t* frame, int side, int room, struct GbDevSid
     }
     for (int y = 0; y < GBH; y++) {
         d->fill[y] = gbDevPx(frame, side, c, y);
+        d->edge[y] = (uint8_t) c;
         if (valid[y] || d->period[y]) continue;
         // A glyph or the picture at the cut: the background of the nearest plain row above or below, the one this row
         // itself holds more of.
@@ -2099,6 +2102,32 @@ static void gbDevSide(const uint32_t* frame, int side, int room, struct GbDevSid
         if (up >= 0 && (dn >= GBH || nu >= nd)) d->fill[y] = cu;
         else if (dn < GBH) d->fill[y] = cd;
     }
+    // A patterned border (the trainer card's) has pieces past the cut (its corners) and things that stand closer to it
+    // than the cut (the trainer, 2 px from it): moved out by the cut, a corner stayed behind beside the trainer's head
+    // and the trainer's last columns went out, the picture cut in two. There a row's edge is its own: everything up to
+    // its first two pixels of paper (the side's commonest colour further in). A row with no paper that close (a line
+    // that starts at the border) keeps the cut.
+    int patterned = 0;
+    for (int y = 0; y < GBH; y++) patterned += d->period[y] != 0;
+    if (patterned >= 4) {
+        uint32_t paper = 0;
+        int most = 0;
+        for (int y = 0; y < GBH; y++) {
+            uint32_t v = gbDevPx(frame, side, GB_DEV_PAPER, y);
+            int n = 0;
+            for (int k = 0; k < GBH; k++) n += gbDevPx(frame, side, GB_DEV_PAPER, k) == v;
+            if (n > most) { most = n; paper = v; }
+        }
+        for (int y = 0; y < GBH; y++) {
+            if (d->period[y]) continue;
+            for (int x = 0; x < GB_DEV_EDGE; x++)
+                if (gbDevPx(frame, side, x, y) == paper && gbDevPx(frame, side, x + 1, y) == paper) {
+                    d->edge[y] = (uint8_t) x;
+                    d->fill[y] = paper;
+                    break;
+                }
+        }
+    }
     memset(d->shift, 0, sizeof d->shift);
     memset(d->end, 0, sizeof d->end);
     uint32_t casing = gbDevPx(frame, side, 0, GBH / 2);
@@ -2111,7 +2140,8 @@ static void gbDevSide(const uint32_t* frame, int side, int room, struct GbDevSid
                 if (e > end) end = e;
             }
         // A panel with a side of its own there: some of its rows run plain up to it, and what stands past it is one
-        // colour down the band (a border, or the panel's end against the screen). A picture's outline is neither.
+        // other colour all down the band (a border, or the panel's end against the screen). A picture's outline is
+        // neither - the trainer card's trainer, while the card under it is still being drawn, came out cut in two.
         int plain = 0, edge = 0;
         uint32_t past = gbDevPx(frame, side, end, y + (j - y) / 2);
         for (int k = y; k < j; k++) {
@@ -2119,7 +2149,7 @@ static void gbDevSide(const uint32_t* frame, int side, int room, struct GbDevSid
             edge += gbDevPx(frame, side, end, k) == past;
         }
         if (j - y >= GB_DEV_BAND && end - c <= GB_DEV_NARROW && end < GB_DEV_REACH && d->fill[y] != casing &&
-            plain >= 4 && plain * 8 >= j - y && edge * 5 >= (j - y) * 4)
+            plain >= 4 && plain * 8 >= j - y && past != d->fill[y] && edge * 20 >= (j - y) * 19)
             for (int k = y; k < j; k++) { d->shift[k] = (uint8_t) (room / 2); d->end[k] = (uint8_t) end; }
         y = j;
     }
@@ -2154,11 +2184,11 @@ static int gbDeviceLayout(const uint32_t* frame, uint32_t* out, struct PkWideVie
             int out_x = x + room[s];              // the same, from where the moved edge starts
             int sh = d->shift[Y];
             if (out_x < 0) row[i] = GB_DEV_AT(0);
-            else if (out_x < d->cut) row[i] = GB_DEV_AT(out_x);
+            else if (out_x < d->edge[Y]) row[i] = GB_DEV_AT(out_x);
             else if (x < d->cut - sh && d->period[Y]) {
                 int p = d->period[Y];
                 row[i] = GB_DEV_AT(d->cut + (((x - d->cut) % p) + p) % p);
-            } else if (x < d->cut - sh) row[i] = d->fill[Y] | alpha;
+            } else if (x < d->edge[Y] - sh) row[i] = d->fill[Y] | alpha;
             else if (sh && x < d->end[Y] - sh) row[i] = GB_DEV_AT(x + sh);
             else if (sh && x < d->end[Y]) row[i] = d->fill[Y] | alpha;
             else row[i] = f[X];
