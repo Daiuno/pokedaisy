@@ -141,8 +141,10 @@ asked for:
         Ruby / Sapphire (the static gSaveBlock1): checked headless on Emerald, Sapphire rev 1 and FireRed rev 1 with the
         players' saves, the lead made an Egg, HATCH, one step, "Huh?", the scene, IS_EGG 0. The other languages' carts by
         their known hash and No-Intro name (German Emerald checked the same way; Legacy, Recharged, Glazed stay off).
-        Kaizo too (its own entry's name; checked the same way). The same five hatch on armGBA on Linux. Royal Sapphire and
-        Heart and Soul (a u32 counter) still to do.
+        Kaizo too (its own entry's name; checked the same way). The same five hatch on armGBA on Linux. English Heart and
+        Soul v2.0.6 too (by its hash: MON_DATA_IS_EGG 54, its u32 counter at 0x386C set to 255), hatched headless with the
+        player's save (the lead made an Egg, HATCH, one step, "Huh?", the scene, IS_EGG 0). Royal Sapphire: the desktop
+        doesn't know v1.7's hash yet and its ROM isn't on the Mac.
   - [x] UNDO TURN (2026-12-13), GBA core: the app's GameBattleUndo in `pd_libretro.c` (a ring of three in-memory states,
         `undo_tick` / `undo_turn`), the shared row in QUALITY OF LIFE (`SETTING_UNDO_TURN`, `undoturn` in settings.ini; `OFF IN A
         NUZLOCKE RUN`), its purple square in the INFO / SUGGESTIONS bar (the GBA games have no BATTLE buttons on the desktop),

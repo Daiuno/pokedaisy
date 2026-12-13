@@ -902,6 +902,10 @@ static int frames;
 #define EVO_MODE_TRADE 1
 static bool tradeEvoOk;
 static int hatchCounterOff; // QUICK HATCH: the daycare's step counter in SaveBlock1, 0 = not offered
+// Heart and Soul v2.0.6 (the app's FIELD_ITEMS_HEART_AND_SOUL): the counter is a u32 that hatches past 255, and its
+// MON_DATA_IS_EGG is 54 (not the shifted 45).
+static bool hatchCounterU32;
+static int hatchEggField;
 static char nuzPath[1200];
 static char nuzText[48 * 1024];
 static char cheatText[64 * 1024];
@@ -1195,6 +1199,16 @@ static int quick_hatch_counter(void) {
   if (!cfg || !cfg->partyFns || !cfg->playerParty || !cfg->saveBlock1Ptr) return 0;
   const struct pd_party_fns *p = cfg->partyFns;
   if (!p->getMonData || !p->setMonData || !p->scratch || !p->partyCount) return 0;
+  hatchCounterU32 = false;
+  hatchEggField = MON_DATA_IS_EGG + p->monFieldShift;
+  // English Heart and Soul v2.0.6 by its hash (the app's own config: not the German build or Hasep, whose save blocks
+  // weren't checked): its daycare's u32 stepCounter (SaveBlock1 0x3750 + two DaycareMons + offspringPersonality).
+  if (game.entry && game.entry->sha1 && !strcmp(game.entry->sha1, "79ee6df0869c1773c8c6a5f764afc1f8d833d8bb") &&
+      !strcmp(game.code, "BPEE")) {
+    hatchCounterU32 = true;
+    hatchEggField = 54;
+    return 0x386C;
+  }
   // English Ruby / Sapphire (a 16 MB cart: a bigger one is a hack, which detect leaves without a config).
   if (game.kind == PD_GAME_EMERALD && cfg->staticSaveBlocks && (!strcmp(game.code, "AXVE") || !strcmp(game.code, "AXPE")))
     return 0x30B6;
@@ -1237,7 +1251,7 @@ static void quick_hatch(void) {
     notice("The party changed");
     return;
   }
-  if (!game_call(p->getMonData, mon, MON_DATA_IS_EGG + shift, 0, 0, &ok) ||
+  if (!game_call(p->getMonData, mon, hatchEggField, 0, 0, &ok) ||
       game_call(p->getMonData, mon, MON_DATA_SANITY_IS_BAD_EGG, 0, 0, &ok)) {
     notice(ok ? "That isn't an Egg that can hatch" : "Couldn't hatch it");
     return;
@@ -1245,7 +1259,7 @@ static void quick_hatch(void) {
   // The game hatches the first Egg at 0 cycles in party order: one ahead of this one would hatch in its place.
   for (int i = 0; i < slot && ok; i++) {
     const uint32_t ahead = cfg->playerParty + (uint32_t) (i * TRADE_MON_SIZE);
-    if (!game_call(p->getMonData, ahead, MON_DATA_IS_EGG + shift, 0, 0, &ok)) continue;
+    if (!game_call(p->getMonData, ahead, hatchEggField, 0, 0, &ok)) continue;
     if (game_call(p->getMonData, ahead, MON_DATA_SANITY_IS_BAD_EGG, 0, 0, &ok)) continue;
     if (!game_call(p->getMonData, ahead, MON_DATA_FRIENDSHIP + shift, 0, 0, &ok)) {
       notice("An Egg higher in the party hatches first");
@@ -1272,9 +1286,12 @@ static void quick_hatch(void) {
   }
   game_call(p->setMonData, mon, MON_DATA_FRIENDSHIP + shift, p->scratch, 0, &ok);
   pd_lr_write_memory(core, p->scratch, before, 2);
-  uint8_t next = 254, check = 0;
-  if (!ok || game_call(p->getMonData, mon, MON_DATA_FRIENDSHIP + shift, 0, 0, &ok) != 0 ||
-      !pd_lr_write_memory(core, counter, &next, 1) || !pd_lr_read_memory(core, counter, &check, 1) || check != 254) {
+  // One below where TryProduceOrHatchEgg hatches: 254 for the u8 counter, 255 for a u32 one that hatches past 255.
+  uint8_t next[4] = {hatchCounterU32 ? 255 : 254, 0, 0, 0}, check[4] = {0};
+  const size_t size = hatchCounterU32 ? 4 : 1;
+  if (!ok || game_call(p->getMonData, mon, MON_DATA_FRIENDSHIP + shift, 0, 0, &ok) != 0 || (hatchCounterU32 && counter % 4) ||
+      counter + size - 1 > 0x0203FFFFu || !pd_lr_write_memory(core, counter, next, size) ||
+      !pd_lr_read_memory(core, counter, check, size) || memcmp(check, next, size)) {
     notice("Couldn't hatch it");
     return;
   }
