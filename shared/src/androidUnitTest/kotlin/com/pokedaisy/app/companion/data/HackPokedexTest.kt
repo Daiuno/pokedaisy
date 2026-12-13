@@ -472,6 +472,28 @@ class HackPokedexTest {
         }
     }
 
+    /** English's ZA Megas patch: the same moved tables, read as English Unbound's dex (but for what the patch changed). */
+    @Test
+    fun `Unbound ZA Megas entries - read as English Unbound's`() {
+        val en = HashMap<Int, List<Any?>>()
+        roms("Pokemon Unbound (v2.1.1.1).gba", GameKind.UNBOUND, POKEDEX_UNBOUND) { t ->
+            for (n in 1..t.nationalCount) PokedexSource.entry(t, n)?.let {
+                en[n] = listOf(it.species, it.category, it.heightDm, it.weightHg, it.abilities)
+            }
+        }
+        roms("Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba", GameKind.UNBOUND, POKEDEX_UNBOUND_ZA) { t ->
+            assertTrue(pokedexMatchesRom(PokedexSource.reader!!, t))
+            val za = HashMap<Int, List<Any?>>()
+            for (n in 1..t.nationalCount) PokedexSource.entry(t, n)?.let {
+                za[n] = listOf(it.species, it.category, it.heightDm, it.weightHg, it.abilities)
+            }
+            assertEquals(905, za.size)
+            // Every entry as English's but GALLADE's (No. 475): the patch changed its last ability (byte 23: 0x76 -> 0x81).
+            if (en.isNotEmpty()) assertEquals(listOf(475), (en.keys + za.keys).filter { en[it] != za[it] })
+            assertEquals(listOf("Steadfast", "Strong Jaw"), za[475]!![4])
+        }
+    }
+
     @Test
     fun `Orange Islands entries - FireRed rev 0's tables, edited`() = roms("Pokemon Orange Islands.gba", GameKind.ORANGE_ISLANDS, POKEDEX_ORANGE_ISLANDS) { t ->
         val charmander = PokedexSource.entry(t, 4)!!

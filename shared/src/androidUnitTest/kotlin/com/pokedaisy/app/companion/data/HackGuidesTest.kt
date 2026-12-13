@@ -199,6 +199,7 @@ class HackGuidesTest {
     private val unboundIt = Game("Pokemon Unbound (v2.1.1.1) (Italian v7).gba", GameKind.UNBOUND, NATIVE_UNBOUND_IT, "unbound_it")
     private val unboundEs = Game("Pokemon Unbound (v2.1.1.1) (Spanish v1.25) (No ZA).gba", GameKind.UNBOUND, NATIVE_UNBOUND_ES, "unbound_es")
     private val unboundEsZa = Game("Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba", GameKind.UNBOUND, NATIVE_UNBOUND_ES_ZA, "unbound_es_za")
+    private val unboundZa = Game("Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba", GameKind.UNBOUND, NATIVE_UNBOUND_ZA, "unbound_za")
 
     /** Orange Islands: its four gym leaders and DRAKE (trainers 1-5), the next one on the save, HERE and WHERE IS. */
     @Test fun `orange islands`() {
@@ -434,6 +435,12 @@ class HackGuidesTest {
             assertTrue(guideTablesMatchRom(rom, unboundEsZa.t))
             assertEquals(listOf(15, 16), GuideRomSource.party(unboundEsZa.t, 719)!!.map { it.level })
             noZa?.let { assertEquals(it, GuideRomSource.party(unboundEsZa.t, 719)) }
+        }
+        // English's ZA Megas patch: the same moved learnsets, the same teams.
+        load(unboundZa)?.let { rom ->
+            assertTrue(guideTablesMatchRom(rom, unboundZa.t))
+            assertEquals(listOf(15, 16), GuideRomSource.party(unboundZa.t, 719)!!.map { it.level })
+            noZa?.let { assertEquals(it, GuideRomSource.party(unboundZa.t, 719)) }
         }
     }
 

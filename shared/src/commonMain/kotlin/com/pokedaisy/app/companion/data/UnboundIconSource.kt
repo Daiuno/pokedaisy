@@ -13,15 +13,15 @@ import kotlinx.atomicfu.locks.synchronized
  * tools/telemetry-viewer/unbound_sprites.go.
  */
 object UnboundIconSource {
-    // The Spanish v1.25 build with Legends Z-A's Mega Evolutions ([unboundEsZa]) moved both tables (its added forms and
-    // Mega Stones), and three items' pictures differ from the other builds': the caches are dropped when the build changes.
-    private val MON_ICON_TABLE get() = if (unboundEsZa) 0x09FF252CL else 0x09A217FCL
-    private val ITEM_ICON_TABLE get() = if (unboundEsZa) 0x096040BCL else 0x0825A554L
+    // The builds with Legends Z-A's Mega Evolutions ([unboundZa]: Spanish v1.25's, English's ZA Megas patch) moved both
+    // tables (their added forms and Mega Stones), and some items' pictures differ: the caches are dropped when the build changes.
+    private val MON_ICON_TABLE get() = if (unboundZa) 0x09FF252CL else 0x09A217FCL
+    private val ITEM_ICON_TABLE get() = if (unboundZa) 0x096040BCL else 0x0825A554L
     // Its added forms' records hold the tiles alone: the game colours them by its palette index (u8 a species, the GF
     // header's next word) into FireRed's shared icon palettes ({palette, tag}, 8 bytes each; the palettes uncompressed).
     private const val ZA_PALETTE_INDICES = 0x09FF86B4L
     private const val ICON_PALETTES = 0x083D4038L
-    private fun zaForm(species: Int) = unboundEsZa && (species in 254..276 || species in 1294..1313)
+    private fun zaForm(species: Int) = unboundZa && (species in 254..276 || species in 1294..1313)
     private const val MON_TILE_BYTES = 1024
     private const val PAL_BYTES = 32
     private const val ITEM_TILE_BYTES = 3 * 3 * 32 // 288
@@ -43,12 +43,14 @@ object UnboundIconSource {
     /** Bag icon for [itemId], or null if unavailable. */
     fun getItem(itemId: Int): RomArt.Image? = cached(itemCache, itemId) { fetchItem(itemId) }
 
-    @Volatile private var cachedZa = false
+    /** Which build the caches hold: a ZA build's game code, "" for the others. */
+    @Volatile private var cachedBuild = ""
+    private val build get() = if (unboundZa) romGameCode else ""
 
     private inline fun cached(cache: LockedMap<Int, RomArt.Image>, key: Int, fetch: () -> RomArt.Image?): RomArt.Image? {
         if (key <= 0) return null
-        if (cachedZa != unboundEsZa) synchronized(lock) {
-            if (cachedZa != unboundEsZa) { monCache.clear(); itemCache.clear(); cachedZa = unboundEsZa }
+        if (cachedBuild != build) synchronized(lock) {
+            if (cachedBuild != build) { monCache.clear(); itemCache.clear(); cachedBuild = build }
         }
         cache[key]?.let { return it }
         synchronized(lock) {

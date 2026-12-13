@@ -209,6 +209,8 @@ object GameTitleCatalog {
         "e7573638cd25aa455b933090775de42338a0dcd7" to "Pokémon Unbound",
         // Its other v1.25 build, with Legends Z-A's Mega Evolutions (UNBOUND_V2_1_1_1_ES_ZA_SHA1).
         "4f9d1c691828f62c227f9678eed92fe9d2c82905" to "Pokémon Unbound",
+        // English v2.1.1.1 with the unofficial ZA Megas patch v1.2 (UNBOUND_V2_1_1_1_ZA_SHA1).
+        "5a4354488753896608125d4dbdaa33451b1fbeb7" to "Pokémon Unbound",
         "7eca3ef1580e21b96027b721ecd3ba1aa36a6ea2" to "Pokémon Clover",
         "d2440fd6bae5a12dfc3cecc129b9bbff22d74b2e" to "Pokémon Elysium (Part A)",
         "71bf40178a1f5c69dc1c22099623434ba1e74318" to "Pokémon Elysium (Part B)",
