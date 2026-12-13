@@ -2181,7 +2181,7 @@ static int gbDeviceLayout(const uint32_t* frame, uint32_t* out, struct PkWideVie
             uint32_t far = room[1 - s] ? sides[1 - s].fill[y] : 0;
             int e = sides[s].edge[y];
             if (patterned >= 4 && room[1 - s] && !sides[s].period[y] && !p && e > 0 && far != sides[s].fill[y] &&
-                gbDevPx(frame, s, e - 1, y) == far && gbDevPx(frame, s, 0, y) != far)
+                gbDevPx(frame, s, e - 1, y) == far)
                 sides[s].fill[y] = far;
         }
     }
