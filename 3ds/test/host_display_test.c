@@ -803,6 +803,44 @@ static void test_shiny_odds_pick(void) {
     puts("PASS SHINY ODDS: the pick-list's five choices, a pick kept as its index");
 }
 
+// ALWAYS CATCH and EASY FISHING: the desktop cores' QUALITY OF LIFE rows; ALWAYS CATCH greyed in a Nuzlocke run.
+static bool row_shown(struct pd_ui* ui, struct pd_canvas* c, struct pd_game* g, struct pd_snapshot* s, struct pd_host_info* h,
+                      int id, bool picture) {
+    for (int scroll = 0; scroll < 6000; scroll += 30) {
+        ui->settingsScroll = scroll;
+        pd_ui_draw(ui, c, g, s, h);
+        if (has(ui, id)) {
+            if (picture && getenv("PD_SHOT_DIR")) shot(c, "catch-fishing.ppm");
+            return true;
+        }
+    }
+    return false;
+}
+static void test_catch_fishing_rows(void) {
+    struct pd_settings settings;
+    pd_settings_defaults(&settings);
+    assert(!settings.alwaysCatch && !settings.easyFishing);
+    struct pd_ui ui;
+    pd_ui_init(&ui, &settings);
+    ui.tab = PD_TAB_SETTINGS;
+    struct pd_game game = {0};
+    struct pd_snapshot snap = {.valid = true};
+    struct pd_host_info host = {.batteryPct = -1, .fullSettings = true, .hasCoreRows = true, .alwaysCatchSupported = true,
+                                 .easyFishingSupported = true};
+    struct pd_canvas canvas;
+    pd_canvas_init(&canvas, 320, 240, pixels);
+    assert(row_shown(&ui, &canvas, &game, &snap, &host, HIT_SETTING + SETTING_EASY_FISHING, false));
+    assert(row_shown(&ui, &canvas, &game, &snap, &host, HIT_SETTING + SETTING_ALWAYS_CATCH, true));
+    tap(&ui, HIT_SETTING + SETTING_ALWAYS_CATCH);
+    assert(settings.alwaysCatch && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+    host.nuzlockeOn = true; // a Nuzlocke run: the row says so and takes no tap
+    assert(!row_shown(&ui, &canvas, &game, &snap, &host, HIT_SETTING + SETTING_ALWAYS_CATCH, false));
+    host.nuzlockeOn = false;
+    host.alwaysCatchSupported = host.easyFishingSupported = false; // a game without the code: N/A
+    assert(!row_shown(&ui, &canvas, &game, &snap, &host, HIT_SETTING + SETTING_EASY_FISHING, false));
+    puts("PASS ALWAYS CATCH / EASY FISHING: the rows, a tap, OFF IN A NUZLOCKE RUN, N/A without the code");
+}
+
 int main(void) {
     test_battle_numbers();
     test_hunt();
@@ -812,6 +850,7 @@ int main(void) {
     test_dex_machine_tables();
     test_battle_foe_details();
     test_shiny_odds_pick();
+    test_catch_fishing_rows();
     struct pd_settings settings={.ffSpeed=2};struct pd_ui ui;
     pd_ui_init(&ui,&settings);ui.tab=PD_TAB_SETTINGS;
     struct pd_snapshot snap={0};struct pd_game game={0};

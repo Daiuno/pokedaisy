@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1120] = {
+const struct pd_tr_entry pd_tr_table[1122] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -104,6 +104,7 @@ const struct pd_tr_entry pd_tr_table[1120] = {
     { "ALL CAUGHT", { "ALL CAUGHT", "TOUS CAPTURÉS", "ALLE GEFANGEN", "TUTTI CATTURATI", "TODOS CAPTURADOS", "TODOS CAPTURADOS", "TODOS CAPTURADOS" } },
     { "ALL DONE", { "ALL DONE", "TOUT EST FAIT", "ALLES ERLEDIGT", "TUTTO FATTO", "TODO HECHO", "TUDO FEITO", "TUDO FEITO" } },
     { "ALL SEEN", { "ALL SEEN", "TOUS VUS", "ALLE GESEHEN", "TUTTI VISTI", "TODOS VISTOS", "TODOS VISTOS", "TODOS VISTOS" } },
+    { "ALWAYS CATCH", { "ALWAYS CATCH", "CAPTURE ASSURÉE", "IMMER FANGEN", "CATTURA SICURA", "CAPTURA SEGURA", "CAPTURA GARANTIDA", "CAPTURA GARANTIDA" } },
     { "AN EGG", { "AN EGG", "UN ŒUF", "EIN EI", "UN UOVO", "UN HUEVO", "UM OVO", "UM OVO" } },
     { "AN OLDER SAVE?", { "AN OLDER SAVE?", "UNE ANCIENNE SAUVEGARDE ?", "EIN ÄLTERER SPIELSTAND?", "UN SALVATAGGIO VECCHIO?", "¿UNA PARTIDA ANTIGUA?", "UM SAVE ANTIGO?", "UMA GRAVAÇÃO ANTIGA?" } },
     { "ANSWER", { "ANSWER", "RÉPONSE", "LÖSUNG", "RISPOSTA", "RESPUESTA", "RESPOSTA", "RESPOSTA" } },
@@ -255,6 +256,7 @@ const struct pd_tr_entry pd_tr_table[1120] = {
     { "Deposit in which BOX?", { "Deposit in which BOX?", "Déposer dans quelle BOÎTE ?", "In welcher BOX ablegen?", "Depositare in quale BOX?", "¿Dejar en qué CAJA?", "Guardar em qual CAIXA?", "Guardar em qual CAIXA?" } },
     { "Doesn't evolve.", { "Doesn't evolve.", "N'évolue pas.", "Entwickelt sich nicht.", "Non si evolve.", "No evoluciona.", "Não evolui.", "Não evolui." } },
     { "EARLIER HUNTS", { "EARLIER HUNTS", "CHASSES PASSÉES", "FRÜHERE JAGDEN", "CACCE PRECEDENTI", "CAZAS ANTERIORES", "CAÇAS ANTERIORES", "CAÇAS ANTERIORES" } },
+    { "EASY FISHING", { "EASY FISHING", "PÊCHE FACILE", "LEICHT ANGELN", "PESCA FACILE", "PESCA FÁCIL", "PESCA FÁCIL", "PESCA FÁCIL" } },
     { "EDIT", { "EDIT", "MODIFIER", "ÄNDERN", "MODIFICA", "EDITAR", "EDITAR", "EDITAR" } },
     { "EGG", { "EGG", "ŒUF", "EI", "UOVO", "HUEVO", "OVO", "OVO" } },
     { "EGGS", { "EGGS", "ŒUFS", "EIER", "UOVA", "HUEVOS", "OVOS", "OVOS" } },
@@ -1124,4 +1126,4 @@ const struct pd_tr_entry pd_tr_table[1120] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA" } },
 };
-const int pd_tr_table_count = 1120;
+const int pd_tr_table_count = 1122;

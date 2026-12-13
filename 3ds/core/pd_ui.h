@@ -146,6 +146,8 @@ struct pd_settings {
     bool expShare;       // EXP SHARE: the whole party gains EXP from a win (ExpShare.kt)
     bool levelCap;       // LEVEL CAP: bosses stay at or under the player's best
     int shinyOdds;       // SHINY ODDS: pd_shiny_odds[] index, 0 = the game's own 1 in 8192
+    bool alwaysCatch;    // ALWAYS CATCH: every ball catches a wild Pokémon (AlwaysCatch.kt), never in a Nuzlocke run
+    bool easyFishing;    // EASY FISHING: a rod always bites, one round of dots (EasyFishing.kt)
     bool bossRetry;      // BOSS RETRY: a lost boss battle can be tried again
     bool healParty;      // HEAL THE PARTY: the Pokémon Center service from the quick menu
     bool runningShoes;   // RUNNING SHOES on a Game Boy cart
@@ -336,7 +338,7 @@ struct pd_host_info {
     bool lowHpBeepSupported, fieldPoisonSupported; // QuietPatches found this game's code
     bool shinyAlertSupported;  // this game's shiny check is readable
     int shinyHuntCount;        // SHINY ALERT's wild battles since the last shiny (this game)
-    bool noHmsSupported, expShareSupported, levelCapSupported, shinyOddsSupported;
+    bool noHmsSupported, expShareSupported, levelCapSupported, shinyOddsSupported, alwaysCatchSupported, easyFishingSupported;
     int levelCapLevel; // LEVEL CAP: the cap in force now (0 = none: every boss beaten, or not worked out yet)
     bool gameClockSupported; // GAME CLOCK: the host can move the game's clock (settings.gameClock)
     bool expandMenusSupported; // EXPAND MENUS: the host's EXPAND can carry a menu screen's back layer out (pk_wide.c)

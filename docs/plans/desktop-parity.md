@@ -34,7 +34,7 @@ So nobody ports what exists: the GB / GBA companion has PARTY, BAG, MAP, GUIDE, 
 DETAILS, ONE-TAP MOVES), CARD, STATES, BOXES, NUZLOCKE, ACHIEVEMENTS and HOME; HUD, QUICK MENU, EXPAND with ZOOM and the
 four AUTO ZOOM rows, FREE FLIGHT and FLY ON, PC anywhere, the GBA QoL rows (WILD ENCOUNTERS, INSTANT TEXT, AUTO-RUN, RUN
 INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, LEVEL CAP, TRADE EVOS, SHINY ALERT, BOSS RETRY, HEAL THE PARTY,
-LOW HP BEEP, FIELD POISON, LAST BALL, SHINY ODDS: qol-parity.md), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
+LOW HP BEEP, FIELD POISON, LAST BALL, SHINY ODDS, ALWAYS CATCH, EASY FISHING: qol-parity.md), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
 off as on Android), TOOLS (SAVE EDITOR and TRADE SAVES for GBA saves, PATCH A ROM, COLLECTION, PAL PARK, POKé TRANSFER,
 LINK PLAY), SDL controllers with gamecontrollerdb. The DS core has its own companion with SWAP SCREENS, SINGLE SCREEN,
 DS RESOLUTION, COMPANION VIEW, the battle strip (DSperate only), and the QoL rows that are its own (WILD ENCOUNTERS,
@@ -201,6 +201,12 @@ asked for:
         same day) on the retail carts: `pd_shiny_gifts`, the field from EXPAND's scene (FIELD / TEXT / OVERLAY), forgotten on
         a state load or after the setting was off; `make -C 3ds test-shiny-odds` (CI's Linux job) runs every rule over a
         memory of its own, and Emerald's boot at 1 in 1 touched only the wild foe, not the party the save loaded.
+  - [x] ALWAYS CATCH and EASY FISHING (2026-12-13), GBA core: AlwaysCatch.kt / EasyFishing.kt's finders in
+        `3ds/host/pd_rom_options.c`, the patches applied with the other options; ALWAYS CATCH out during a Nuzlocke run
+        (`catch_tick`) and achievements idle while it's in (`ra_idle_say`, with WILD PIN and SHINY ODDS). Found where the
+        app finds them (retail in every language, Glazed, Modern Emerald's catch; not the CFRU hacks' catch). ALWAYS CATCH
+        played headless on Emerald: the Great Ball that broke free with it off caught the foe with it on. EASY FISHING not
+        played (no save at a fishing spot).
   - [ ] MAP OPENS ON and MAP ITEMS need the AREA map first (`AreaMap.kt`, `area_maps.toml`): the desktop has only the
         region map. Not small: a port of its own.
 - [x] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs

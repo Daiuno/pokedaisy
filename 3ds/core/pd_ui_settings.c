@@ -665,10 +665,16 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 else muted_row(c, ix, &y, iw, "LEVEL CAP", "N/A");
                 if (host->shinyOddsSupported) setting(ui, c, ix, &y, iw, SETTING_SHINY_ODDS, "SHINY ODDS", shiny_odds_label(st->shinyOdds));
                 else muted_row(c, ix, &y, iw, "SHINY ODDS", "N/A");
+                // ALWAYS CATCH: off in a Nuzlocke run (the host leaves the patch out meanwhile), as the app's row.
+                if (!host->alwaysCatchSupported) muted_row(c, ix, &y, iw, "ALWAYS CATCH", "N/A");
+                else if (host->nuzlockeOn) muted_row(c, ix, &y, iw, "ALWAYS CATCH", "OFF IN A NUZLOCKE RUN");
+                else setting(ui, c, ix, &y, iw, SETTING_ALWAYS_CATCH, "ALWAYS CATCH", st->alwaysCatch ? "ON" : "OFF");
                 if (host->gameClockSupported)
                     setting(ui, c, ix, &y, iw, SETTING_GAME_CLOCK, "GAME CLOCK",
                             GAME_CLOCK_NAMES[st->gameClock >= 0 && st->gameClock < 4 ? st->gameClock : 0]);
                 else muted_row(c, ix, &y, iw, "GAME CLOCK", "N/A");
+                if (host->easyFishingSupported) setting(ui, c, ix, &y, iw, SETTING_EASY_FISHING, "EASY FISHING", st->easyFishing ? "ON" : "OFF");
+                else muted_row(c, ix, &y, iw, "EASY FISHING", "N/A");
                 if (host->bossRetrySupported) setting(ui, c, ix, &y, iw, SETTING_BOSS_RETRY, "BOSS RETRY", st->bossRetry ? "ON" : "OFF");
                 else muted_row(c, ix, &y, iw, "BOSS RETRY", "N/A");
                 // UNDO TURN: a NUZLOCKE run keeps its turns (taking one back would break the run's rules).
