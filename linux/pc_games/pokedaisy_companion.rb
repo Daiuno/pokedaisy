@@ -50,11 +50,33 @@ module PokeDaisyCompanion
   # collector is already on.
   def self.keep_the_heap_in_hand
     return unless guest?
-    return unless Susanoo::Guest.__memory_size > HIGH_HEAP
-    @heap_noticed ||= System.puts("companion: heap past #{HIGH_HEAP / 1048576} MiB, the collector is let go")
-    GC.enable
+    heap = Susanoo::Guest.__memory_size
+    if heap > PANIC_HEAP
+      unless @panic_noticed
+        @panic_noticed = true
+        System.puts("companion: heap past #{PANIC_HEAP / 1048576} MiB in a battle, the collector is let go")
+      end
+      GC.enable
+    elsif heap > HIGH_HEAP && !battle_running?
+      unless @heap_noticed
+        @heap_noticed = true
+        System.puts("companion: heap past #{HIGH_HEAP / 1048576} MiB, collecting")
+      end
+      was_off = GC.enable
+      GC.start
+      was_off
+    end
   rescue Exception
     nil
+  end
+
+  # Whether a battle is running (the collector is held off for it, so a collection now would be the unsafe kind). The
+  # battle's own wrapper is the signal: the engines' `$game_temp.in_battle` is not reset by every game (Infinite Fusion
+  # leaves it true once a battle has run), and a flag that stays true would keep the collector off for the session.
+  def self.battle_running?
+    !@battle.nil?
+  rescue Exception
+    false
   end
 
   # The game's battle class gets a wrapper round pbStartBattle (the whole battle, start to end) once the game's scripts
@@ -84,13 +106,16 @@ module PokeDaisyCompanion
   # The whole battle is covered, not just its `pbStartBattle`: the entry that leads to it (the transition, and the
   # backdrops it loads) allocates just as much, and it runs first. Nesting is what `GC.disable`'s answer is: whichever
   # wrapper finds the collector already off leaves it off.
-  # The heap past which a battle stops holding the collector off: an out-of-memory stop is certain, a collection is
-  # only a risk (and the engine keeps the collector's stack scan from landing on an unwind in flight).
-  HIGH_HEAP = 1200 * 1024 * 1024
+  # The heap past which the collector is let go between battles, and the heap past which even a battle cannot hold it
+  # off. A collection inside a battle is not safe (it loses roots and the heap comes back corrupted - measured on the
+  # Thor: the heap reached this line in a battle, the valve collected and the guest trapped), so the ordinary line is
+  # only crossed on the map; the panic line trades that risk for an out-of-memory stop, which is certain.
+  HIGH_HEAP = 900 * 1024 * 1024
+  PANIC_HEAP = 1700 * 1024 * 1024
 
   def self.holding_collector
     return yield unless guest?
-    return yield if Susanoo::Guest.__memory_size > HIGH_HEAP
+    return yield if Susanoo::Guest.__memory_size > PANIC_HEAP
     was_off = begin
       GC.disable
     rescue Exception
