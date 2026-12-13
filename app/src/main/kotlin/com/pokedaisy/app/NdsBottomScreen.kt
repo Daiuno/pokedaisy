@@ -8,6 +8,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.view.MotionEvent
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
+import com.pokedaisy.app.companion.data.GameField
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
@@ -418,6 +421,17 @@ fun DsTouchPane(showCompanion: Boolean, onSwitch: (Boolean) -> Unit, switchShown
 class DsBottomBattle {
     private var up = false
     private var tookIt = false
+    private var lastPromptMs = Long.MIN_VALUE / 2
+
+    /**
+     * Whether the display should show the touch screen: the bag / party ([screenUp]) or a prompt the game puts on it
+     * ([prompt], see [asksOnTouchScreen]). A prompt is held for [PROMPT_HOLD_MS] after it last read, because a
+     * move-learning flow drops the touch screen for about a second between "Make it forget another move?" and the list.
+     */
+    fun wantsTouchScreen(screenUp: Boolean, prompt: Boolean, nowMs: Long): Boolean {
+        if (prompt) lastPromptMs = nowMs
+        return screenUp || nowMs - lastPromptMs < PROMPT_HOLD_MS
+    }
 
     /** [screenUp]: the game's bag / party is up now; [showingCompanion]: what the display shows. The companion's
      * new visibility for [NdsBottomHost.showForNow], or null to leave it. */
@@ -429,5 +443,19 @@ class DsBottomBattle {
             !screenUp && tookIt -> { tookIt = false; true.takeIf { !showingCompanion } }
             else -> null
         }
+    }
+
+    companion object {
+        const val PROMPT_HOLD_MS = 2000L
+
+        /**
+         * A battle prompt only the game's touch screen can answer (a YES / NO such as "Make it forget another move?",
+         * the forget-a-move list, "Use next Pokémon?"), from the field read's bits. A bag or party already counts through
+         * the battle input state, and the commands / moves are the battle buttons' own.
+         */
+        fun asksOnTouchScreen(fieldState: Int, input: Int): Boolean =
+            fieldState and GameField.BATTLE != 0 && fieldState and GameField.TOUCH != 0 &&
+                fieldState and GameField.TOUCH_BATTLE_MENU == 0 &&
+                input != BATTLE_INPUT_BAG_OPEN && input != BATTLE_INPUT_PARTY_OPEN
     }
 }
