@@ -21,6 +21,8 @@ class FramePacer(var fps: Double = FPS, private val lockToRefresh: Boolean = fal
     private var period = 0.0
     private var rejected = 0
     private var refreshes = 0
+    /** Refreshes the callbacks stood for, in time, not yet counted into [refreshes]. */
+    private var refreshTime = 0.0
     private var locked = 0
 
     /** Refreshes per game frame while the last refresh ran 1x locked to the display, else 0. */
@@ -36,17 +38,24 @@ class FramePacer(var fps: Double = FPS, private val lockToRefresh: Boolean = fal
         if (lastSeconds < 0) {
             lastSeconds = nowSeconds
             refreshes = 0
+            refreshTime = 0.0
             return 1
         }
         val elapsed = (nowSeconds - lastSeconds).coerceAtLeast(0.0)
         lastSeconds = nowSeconds
         notePeriod(elapsed)
         val n = if (lockToRefresh && speed == 1.0) lockFor(period) else 0
-        if (n != locked) { locked = n; refreshes = 0; owed = 0.0 }
+        if (n != locked) { locked = n; refreshes = 0; refreshTime = 0.0; owed = 0.0 }
         if (n > 0) {
-            if (elapsed > MAX_CATCH_UP * n * period) { refreshes = 0; return 1 }   // away: nothing owed
-            // Refreshes this callback stands for: a late callback (the main thread was busy) covers the ones it missed.
-            refreshes += (elapsed / period).roundToInt().coerceAtLeast(1)
+            if (elapsed > MAX_CATCH_UP * n * period) { refreshes = 0; refreshTime = 0.0; return 1 }   // away: nothing owed
+            // Refreshes this callback stands for, counted from the time since the first one: a late callback (the main
+            // thread was busy) covers the ones it missed, and the early one after it takes back what it ran ahead.
+            // Rounding each callback on its own counted a late one (over half a refresh) as two and the early one
+            // after it as one more: 3 frames for 2 refreshes.
+            refreshTime += elapsed / period
+            val whole = refreshTime.roundToInt()
+            refreshTime -= whole
+            refreshes += whole
             val due = (refreshes / n).coerceAtMost(MAX_CATCH_UP)
             refreshes -= (refreshes / n) * n
             return due
@@ -86,6 +95,7 @@ class FramePacer(var fps: Double = FPS, private val lockToRefresh: Boolean = fal
         lastSeconds = -1.0
         owed = 0.0
         refreshes = 0
+        refreshTime = 0.0
     }
 
     companion object {

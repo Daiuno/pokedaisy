@@ -95,6 +95,15 @@ class FramePacerTest {
     }
 
     @Test
+    fun aVeryLateCallbackKeepsTheGameOnTime() {
+        // The main thread busy for 9 ms (over half a refresh) now and then: frames may bunch up, but never run ahead.
+        val seconds = 60.0
+        val (_, frames) = locked(60.0, seconds, jitter = { if (it % 7 == 3) 0.009 else 0.0 })
+        assertTrue(kotlin.math.abs(frames.drop(60).sum() - (60.0 * seconds - 60)) <= 1, "${frames.drop(60).sum()} frames")
+        assertTrue(frames.drop(60).all { it in 0..2 })
+    }
+
+    @Test
     fun aMissedRefreshIsRunNextTime() {
         val pacer = FramePacer(lockToRefresh = true)
         repeat(120) { pacer.framesAt(it / 60.0) }
