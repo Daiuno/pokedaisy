@@ -1,0 +1,141 @@
+# Desktop feature parity with Android (Linux, Windows, Steam Deck, PortMaster, Switch) (plan, 2026-12-13)
+
+Android is the reference. This plan lists what a player on the desktop host (`linux/`: Linux PCs, the Steam Deck, the
+Linux handhelds and PortMaster, Windows; and the Switch's `.nro`, the same host built with libnx) can't do that they can
+on Android, ordered by what players complain about first. It's the **feature** side; the look and layout of the screens
+the desktop already has is [linux-ui-parity.md](linux-ui-parity.md), and the crash reports
+[desktop-bug-reports.md](desktop-bug-reports.md). The Switch's own build steps stay in [switch-port.md](switch-port.md).
+
+The desktop UI stays in the C engine shared with the 3DS (`3ds/core/pd_ui*.c`, the DS core's
+`linux/libretro-ds/companion_ui.cpp`): the decision in linux-ui-parity.md. A feature that's Kotlin on Android (most of
+them) is ported to C there, kept in step the way `3ds/core` already is with `Gen3Mon.kt` (a "keep in sync" note on both
+sides), or generated from the Kotlin / gamedata like `pd_configs_gen.h`.
+
+## What players say (2026-12-13)
+
+- **"The Windows/Linux version is too bland"** (Discord #beta-feedback, 27 messages from 2026-11-29): no QoL, no
+  RetroAchievements, covers can't be changed, the single screen didn't work on Windows, Gen 4 on the Deck clunky (the HUD
+  far too big, no EXPAND or upscaling for DS). 1.7.1 beta 1 brought most of that. On 1.7.1 beta 4 (2026-12-12, Windows,
+  Platinum) what's still missing: battle buttons beside the text box, the bag and menus as a pop-up over the game rather
+  than swapping the whole screen, the same for the touch screen / Poketch, rain and snow only inside the 4:3, no way to
+  set the DS's resolution.
+- **No second screen on Linux**: Armada Linux on the Thor, "a deal breaker" for DS games (GitLab #14, a Discord thread).
+- **The Switch preview runs badly** (three reports on 1.7.1 beta 2 / 3): choppy sound and a low frame rate in GB, GBC and
+  DS games; Boundless Black 2 v1.0.9 isn't listed in the game list.
+- **Smaller ones**: no in-app update on the Deck (players download each build by hand); "keyboard only" on Windows and the
+  Steam Controller not working on its own; Windows wanted a ROM folder (since there: `ROMS FOLDER`); 1.7.0 beta 1 flagged
+  by Defender (zlib1.dll, gone since 049edb8be); players ask whether release notes will say what changed for desktop.
+- **Open GitLab issues on the desktop**: #6, #7, #8, #13 (Windows DS core, >60 Hz stutter, the companion at 1024x768),
+  #11, #12 (the HUD at 4:3 and after the save screen), #14 (dual screen), #16 (macOS).
+
+## Already there (don't redo)
+
+So nobody ports what exists: the GB / GBA companion has PARTY, BAG, MAP, GUIDE, DEX, BATTLE (INFO, SUGGESTIONS, FOE
+DETAILS, ONE-TAP MOVES), CARD, STATES, BOXES, NUZLOCKE, ACHIEVEMENTS and HOME; HUD, QUICK MENU, EXPAND with ZOOM and the
+four AUTO ZOOM rows, FREE FLIGHT and FLY ON, PC anywhere, the GBA QoL rows (WILD ENCOUNTERS, INSTANT TEXT, AUTO-RUN, RUN
+INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, LEVEL CAP, TRADE EVOS, SHINY ODDS, SHINY ALERT, BOSS RETRY,
+LOW HP BEEP, FIELD POISON), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
+off as on Android), TOOLS (SAVE EDITOR and TRADE SAVES for GBA saves, PATCH A ROM, COLLECTION, PAL PARK, POKé TRANSFER,
+LINK PLAY), SDL controllers with gamecontrollerdb. The DS core has its own companion with SWAP SCREENS, SINGLE SCREEN,
+DS RESOLUTION, COMPANION VIEW, the battle strip (DSperate only), and its own QoL rows (DSperate only, see below).
+
+## Phases
+
+Each item names Android's code, where it goes on the desktop, and how to check it. A player-facing item also updates
+docs/manual's linux.md / windows-install.md / switch.md, which list the desktop's `N/A` rows today.
+
+### 1. What players are asking for now
+
+- [ ] **The DS core's battle strip and QoL rows on melonDS.** The x86_64 builds (Steam Deck, Linux PCs) and Windows run DS
+      games on melonDS, where BATTLE BUTTONS, NO HMS NEEDED, LEVEL CAP, TRADE EVOS, SHINY ODDS, FIELD POISON, CHEATS, FLY
+      STYLE and RUN INDOORS say `N/A` (windows-install.md); only DSperate (the aarch64 default) has them. Android has them
+      on melonDS (`pk_nds_call.cpp`, `pk_nds_field.cpp`, `DsBattleMenu`), so the desktop melonDS core needs the same
+      hooks the DSperate one has. Check headless with `nds_dump` on Platinum / HeartGold / Black 2.
+- [ ] **DS menus as pop-ups over the game** (beta 4 report). Android's ONE SCREEN layout floats the touch screen over the
+      dimmed game when the game wants it (`DsTouchWindow`, `PK_NDS_FIELD_TOUCH` / `_TOUCH_ONLY` / `_TOP_ONLY` from
+      `pk_nds_field.cpp`), and the strip's battle buttons sit beside the text box (`DsBattleMenu`). The desktop swaps
+      the whole screen. The field read already gives the flags: draw the float in the DS core's frame.
+- [ ] **Weather past the 4:3 on DS EXPAND** (rain and snow stop at the DS's edges on melonDS): Android carries the
+      weather sprites into the margins on GBA (`pk_wide.c`); the DS wide renderer needs its own.
+- [ ] **DS RESOLUTION on Windows**: the row is `N/A` where the GPU renderer can't start. Find why on Windows (the GL
+      context the host gives the core) and say why in the row's grey line when it can't.
+- [ ] **The companion on a second screen** (GitLab #14; linux-ui-parity.md's phase 6 moved here). Android puts the
+      companion on the second display (`syncPresentation`). The host: a second SDL window on the second display when
+      there is one (Thor / Retroid Duo on Armada, a second monitor), the companion drawn into it at its own size, the game
+      in the first; a DS game's touch screen there instead (as Android's DS bottom screen). SWAP SCREENS / SINGLE SCREEN
+      then mean what they mean on Android. Needs a device: the Thor on Armada.
+- [ ] **Switch speed and sound** (switch-port.md's step 9): ask the three reporters for a `test-runs.txt` run
+      (switch.md) and read their `test-results`; GB / GBC too, which run on mGBA's GB core and shouldn't be slow, so
+      look at pacing and the audio queue first. Why Boundless Black 2 v1.0.9 isn't listed (a size or header check in the
+      game list).
+- [ ] **A new version notice.** The game list checks `/api/releases/v1/releases.json` (the same JSON as
+      `AppUpdater.RELEASES_API`) once a day, betas only with a BETA UPDATES row, and says a version is out with its file
+      for this build; OPEN opens the download page. Installing it is a later step (Windows can't replace a running exe;
+      the Deck's folder can be). Not on the Switch, which never goes online.
+- [ ] **Controllers**: the "keyboard only on Windows" and the Steam Controller reports: ask which controller, then check
+      SDL's mapping and the hint for Steam's virtual pad (`SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES`).
+- [ ] **Release notes**: a "Desktop" part in each release's notes, so players don't have to try each build to see what
+      reached them (a process change: the release skill and docs/RELEASING.md).
+
+### 2. Android's GBA features the desktop lacks
+
+All Kotlin on Android, none in `3ds/core` / `linux` today. In order of how many games they reach and how much they're
+asked for:
+
+- [ ] **GAME CLOCK / SEASON** (new in 1.7.1): small, and on every GBA game with a clock.
+- [ ] **SCENE SPEEDS** (`EmulatorEngine.sceneSpeed`): the host already has the field read and the battle state; BATTLE /
+      TEXT / MENU / BIKE / SURF speeds are a pick each.
+- [ ] **UNDO TURN, QUICK HATCH, WILD PIN, BATTLE COACH, MAP ITEMS, MAP OPENS ON**: each a small port of its Kotlin
+      (`QuickHatch.kt`, `WildPin.kt`, ...) to the C companion.
+- [ ] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
+      the row. SIDE BARS: BLACK / a picture beside the game.
+- [ ] **HUNT tab** (`HuntLog`, `HuntCounter`): the count from the samples and state loads; the HUD's count.
+- [ ] **SPOILERS** (`Spoilers.kt`): the one check every screen asks; worth doing before more screens are added.
+- [ ] **MISSIONS tab** (`Missions.kt`, `MissionLogs.read`, `ThumbEval`): Unbound, Lazarus, Mariomon, Odyssey, Rhythm.
+      ThumbEval is the big part; the tables are gamedata already.
+- [ ] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): a second core instance rendering each
+      song alone, then the clip player. The biggest item here; SPED-UP and OFF exist.
+- [ ] **MAKEOVER** (PLAYER LOOK, RIVAL LOOK, TEXT LOOK, FOLLOWER, DAY AND NIGHT, RIDE ON): the drawing is in `pk_wide.c`
+      already (follower, ride, palette tint); the patches are built in Kotlin (`PlayerLook.kt`, `TextLook.kt`, `RideOn.kt`)
+      from the player's own ROMs. Port the builders or run them once and keep the blocks; never a downloaded sprite pack.
+- [ ] **LEVEL UP ALL** (Monomyth only) last.
+
+### 3. Games the desktop doesn't recognise
+
+- [ ] **BEST EFFORT / PLAYS AS / WHICH GAME IS THIS?** (`BestEffort.kt`, `RomNames`, `EngineSites.kt`,
+      `ExpansionAuto.kt`): an unknown hack plays with no companion on the desktop. Port the picker first (the player
+      picks a config), then the automatic match.
+- [ ] **Game kits** (`.pdkit`, docs/manual/game-kits.md): the kit's config read by the C side, its signature checked
+      the same way. Gives new hacks to the desktop without a release.
+- [ ] **DS ROM hacks and Diamond / Pearl** play without the companion on the desktop (linux.md); Android has Renegade
+      Platinum, the Redux pair, Boundless Black 2 and more. Follows from the DS core sharing Android's tables (`NdsArt`'s
+      cart reads are Kotlin today).
+
+### 4. Library, saves and app
+
+- [ ] **Covers on Windows** (no `PD_CURL` there): WinHTTP is already linked for bug reports and cloud; use it.
+- [ ] **A game's menu**: RENAME, REPLACE COVER, RESTORE BACKUP, LOAD SAVE, SAVE FOLDER (Android's `GameSaves`,
+      `SaveBackups`; the host keeps backups already, it only lacks the page).
+- [ ] **The save editor for DS saves** (Gen 4 / 5): `3ds/core/pd_ds_save.c` already reads and writes them for PAL PARK and
+      POKé TRANSFER; the editor's pages and TRADE between DS saves are the rest (`Gen4Save.kt`, `Gen5SaveEditor`).
+- [ ] **Japanese, Korean, Chinese menus**: `pd_tr.h` has seven languages; the fonts are what's missing (the app's
+      `PixelMplusJP` / `GalmuriKO` / `PixelCJK` cut for the C font tables).
+- [ ] **SETTINGS FILE, per-game settings (SETTINGS FOR), first-time setup**.
+- [ ] **ScreenScraper** only once it's on in the Android app.
+
+### 5. The Switch
+
+Everything above, except what needs the network: the Switch build never goes online (switch-port.md), so
+RetroAchievements, cloud, covers, the update notice and bug report uploads stay off there unless that call changes.
+Instead:
+
+- [ ] **Bug reports to the SD card**: the same zip, written to `DATA/logs/report.zip` with a line saying where it is,
+      so a player can attach it (desktop-bug-reports.md's no-curl fallback).
+- [ ] armGBA for GBA (switch-port.md: mGBA for now) if step 9 shows GBA is slow.
+
+## Not in this plan
+
+3DS games, Wii and PC fan games (the desktop has GameCube through Dolphin's core; Wii and PC games are off on Android
+too), co-op and cloud's default (off on Android), Android hardware rows (FOLD LAYOUT, TABLETOP CONTROLS, DS CPU BOOST's
+DSi clock is melonDS's and could come later), RAOfflineProxy (an Android app), the 3DS homebrew and iOS (their own docs:
+3ds/README.md, iosApp/README.md), macOS (GitLab #16: a build of the same host, a plan of its own).
