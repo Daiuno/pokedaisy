@@ -447,7 +447,7 @@ class PcGameActivity : ComponentActivity() {
         }
     }
 
-    private fun quickNotice(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_SHORT).show()
+    private fun quickNotice(text: String) = AppToast.show(this, text)
 
     override fun onResume() {
         super.onResume()
@@ -561,7 +561,7 @@ class PcGameActivity : ComponentActivity() {
                     val now = SystemClock.uptimeMillis()
                     if (now - lastBack < 2000 || !started) closeGame() else {
                         lastBack = now
-                        android.widget.Toast.makeText(this, tr("Press BACK again to close the game"), android.widget.Toast.LENGTH_SHORT).show()
+                        AppToast.show(this, tr("Press BACK again to close the game"))
                     }
                 }
                 return true

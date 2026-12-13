@@ -130,7 +130,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private lateinit var view: EmulatorView
     /** SCREEN > OVERLAY's imports (Settings > OVERLAY on the top screen adds them). */
     private val overlayStore by lazy { OverlayStore(AppStorage.root(this)) }
-    private lateinit var hud: TextView
+    /** The stage's message (showHud): drawn by [com.pokedaisy.app.companion.ui.AppMessage] in the app's font and window, top right. */
+    private val hudMessage = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val hudHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var touchControls: TouchControlsView
     private lateinit var statusBar: ComposeView
     private lateinit var inputManager: android.hardware.input.InputManager
@@ -2365,7 +2367,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return code.takeIf { it != KeyEvent.KEYCODE_UNKNOWN }
     }
 
-    private val hideHud = Runnable { hud.visibility = View.GONE }
+    private val hideHud = Runnable { hudMessage.value = null }
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = syncPresentation()
@@ -2472,14 +2474,6 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             coreWideView.value = if (view.wide) androidx.compose.ui.geometry.Rect(dx.toFloat(), dy.toFloat(), (dx + view.width).toFloat(), (dy + view.height).toFloat()) else null
         }
         if (debugMirror) view.setZOrderMediaOverlay(true) // see EmulatorView's z-order note
-        hud = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            setBackgroundColor(0xA0000000.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            val p = dp(10)
-            setPadding(p, dp(6), p, dp(6))
-            visibility = View.GONE
-        }
         touchControls = TouchControlsView(this).apply {
             onMask = ::onTouchKeysAnyThread
             onStick = { x, y -> input.setTouchStick(x, y) }
@@ -2539,7 +2533,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             screenOverlay = { PerformanceContent() },
             editorOverlay = { touchEditor.Content() },
             pictureOverlay = { if (keyCaptureShown) com.pokedaisy.app.companion.ui.KeyCapturePopup(keyCapture) },
-            message = hud,
+            message = { hudMessage.value?.let { com.pokedaisy.app.companion.ui.AppMessage(it) } },
             onPicture = {
                 fieldHudBounds = it
                 val controls = root.frames?.controls ?: androidx.compose.ui.geometry.Rect.Zero
@@ -3843,7 +3837,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             st.files.removeState(st.files.resumeFile)
             waitForPlay()
             engine.start(romData ?: r, save, null)
-            view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() } }, 1500)
+            view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
             return true
         }
         // RESUME GAMES off: a launch boots from the save (the title screen); only coming back to
@@ -3854,7 +3848,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             com.pokedaisy.app.companion.data.StateResume.startFresh(st.files)
             waitForPlay()
             engine.start(romData ?: r, save, null)
-            view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() } }, 1500)
+            view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
             return true
         }
         // DS CORE changed since a DS game was left: the state its core left waits beside (SaveStates.parkedResume);
@@ -3875,7 +3869,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (resume != null) nowPlaying() else waitForPlay()
         engine.start(romData ?: r, save, resume)
         if (!engine.running) telemetry.dropCached()
-        view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() } }, 1500)
+        view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
         return true
     }
 
@@ -6888,11 +6882,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** REWIND's buffer: 600 states, one every 2 frames - the last ~20 s of play. */
     private fun rewindEntries(on: Boolean) = com.pokedaisy.app.companion.data.RewindPolicy.capacity(on, !romIsNds)
 
+    /** How long a message that used to be a long system toast stays up (Android's LENGTH_LONG, 3.5 s). */
+    private val LONG_MESSAGE_MS = 3500L
+
     private fun showHud(text: String, millis: Long = 1800) {
-        hud.text = text
-        hud.visibility = View.VISIBLE
-        hud.removeCallbacks(hideHud)
-        hud.postDelayed(hideHud, millis)
+        hudMessage.value = text
+        hudHandler.removeCallbacks(hideHud)
+        hudHandler.postDelayed(hideHud, millis)
     }
 
     private fun resolveRom(intent: Intent?): File? {
