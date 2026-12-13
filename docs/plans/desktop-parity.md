@@ -101,6 +101,10 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
 
 ### 2. Android's GBA features the desktop lacks
 
+(2026-12-13: the GBA rows below were built and run headless on the mGBA build of `libretro/pd_libretro.c`, the core the
+Switch runs GBA games on; the armGBA build, which Linux and Windows run them on, compiles but can't load a game on a
+Mac (its recompiler), so they still want a run on Linux: `linux-host-test` or the Deck.)
+
 All Kotlin on Android, none in `3ds/core` / `linux` today. In order of how many games they reach and how much they're
 asked for:
 
