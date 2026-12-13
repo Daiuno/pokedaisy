@@ -1090,7 +1090,7 @@ class N3dsSession(
                                     machines = codeTables?.machines,
                                     metric = dexLanguage != 2, // the save's language: 2 is English
                                     secondVersion = titleId == N3dsCart.POKEMON_Y_USA || titleId == N3dsCart.POKEMON_Y_LEGACY || titleId == N3dsCart.POKEMON_AS_USA ||
-                                        titleId == N3dsCart.POKEMON_MOON_USA,
+                                        titleId == N3dsCart.POKEMON_MOON_USA || titleId == N3dsCart.POKEMON_ULTRA_MOON,
                                 )
                             }
                             ui.post { com.pokedaisy.app.companion.ui.XyDexNow.rows = rows; com.pokedaisy.app.companion.ui.XyDexNow.detail = detail }

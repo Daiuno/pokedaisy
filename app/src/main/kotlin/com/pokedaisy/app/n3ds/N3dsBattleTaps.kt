@@ -24,7 +24,8 @@ class N3dsBattleTaps(
     /** A pick is still being pressed: the strip waits. */
     val busy: Boolean get() = worker?.isAlive == true
 
-    /** 0 FIGHT (the move list opens), 1 BAG, 2 POKéMON, 3 RUN. */
+    /** 0 FIGHT (the move list opens), 1 BAG, 2 POKéMON, 3 RUN, 4 the ball button where the game has one (Sun / Moon:
+     * it opens the game's own ball panel, which floats in as the bag does; its Use throws). */
     fun selectAction(index: Int) {
         val at = layout.actions.getOrNull(index) ?: return
         run("action $index") { tapUntilLeft(at, BATTLE_INPUT_ACTION_SELECT) }
@@ -103,15 +104,17 @@ class N3dsBattleTaps(
         val ORAS = XY
         /** Sun / Moon: FIGHT the big plate on the right, POKéMON / BAG down the left, RUN at the bottom; the moves a
          * column of four on the right, the return arrow at the bottom left (Sun's touch screen, headless, 2026-11-17:
-         * FIGHT and the first move tapped there used it). */
+         * FIGHT and the first move tapped there used it). Ultra Sun / Ultra Moon's are the same (Ultra Sun headless,
+         * 2026-12-13: FIGHT, the way back, BAG and POKéMON each opened at these points). The ball button at the top left
+         * (Ultra Sun headless, 2026-12-14: a tap there opened the ball panel, the battle reading it as the bag). */
         val SM = Layout(
-            actions = listOf(280 to 115, 35 to 170, 35 to 80, 160 to 222),
+            actions = listOf(280 to 115, 35 to 170, 35 to 80, 160 to 222, 13 to 13),
             moves = listOf(240 to 50, 240 to 100, 240 to 150, 240 to 200),
             cancel = 15 to 222,
         )
 
         fun forTitle(titleId: Long): Layout = when (titleId) {
-            N3dsCart.POKEMON_SUN_USA, N3dsCart.POKEMON_MOON_USA -> SM
+            N3dsCart.POKEMON_SUN_USA, N3dsCart.POKEMON_MOON_USA, N3dsCart.POKEMON_ULTRA_SUN, N3dsCart.POKEMON_ULTRA_MOON -> SM
             N3dsCart.POKEMON_OR_USA, N3dsCart.POKEMON_AS_USA -> ORAS
             else -> XY
         }

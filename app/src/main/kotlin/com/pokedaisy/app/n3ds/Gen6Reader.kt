@@ -342,6 +342,76 @@ object Gen6Reader {
         playerPosPath = intArrayOf(0x2A8, 0x3A4, 0x68),
     )
 
+    /**
+     * Ultra Sun / Ultra Moon (the US and Europe carts, one title id each): Sun / Moon's engine, its heap again from
+     * 0x30000000, its structures at their own addresses (headless, 2026-12-13, n3ds_dump on a player's Ultra Sun save,
+     * standing on Poni's stairs). Each block of the save file found once and whole in a dump of the field (the bag at
+     * 0x33011934, the rest from it), the live party Sun / Moon's shape (0x1E4 a slot), MyStatus the name at +0x38 and the
+     * language at +0x35; 2,707,258 money, 40:20 played, 399 caught and the box names read back from memory.
+     * The bag is seven pockets (PKHeX's MyItem7USUM): items 427, key items 198, TMs 108, medicine 60, berries 67,
+     * Z-Crystals 35 and the Roto powers 11 (both shown with the key items, as Sun / Moon's Z-Crystals).
+     * The field object's root is Sun / Moon's ([0x300002A0] +0x2A8): the X menu's byte +0x239 (0 on the field, 1 with
+     * the menu open: field / menu / field dumps), the camera's setup +0x378 (pitch -0.534 rad, yaw, distance 842.1 at
+     * +0x10 / +0x14 / +0x20; a distance written there pulled the camera back and stayed). The hold byte's root is Sun /
+     * Moon's + 0x20, its path theirs. Checked again on a second save (Sean's, in Poni Grove): the zone (267), party,
+     * MyStatus, both chains and the camera (pitch -0.62, distance 973.9) read the same way.
+     */
+    val POKEMON_USUM = Config(
+        party = 0x33F7FA44,
+        partyStride = 0x1E4,
+        partyStatsAt = 0x158,
+        myStatus = 0x33012818,
+        bag = 0x33011934,
+        // The live zone (the save's situation at bag +0xE48 keeps the last save's place): 280 on Poni's stairs.
+        zone = 0x300019CC,
+        nameAt = 0x38,
+        save = SaveBlocks(
+            playTime = 0x3FED0, misc = 0x38D8, moneyAt = 0x4, badgesAt = -1,
+            zukan = 0x23D4, ownedAt = 0x88, seenAt = 0xF0, seenBytes = 0x8C, species = 807,
+            eventWork = 0x15D0, box = 0x417C,
+            boxLayout = 0x3B90, boxCount = 32, layoutSize = 0x5E6, wallpapersAt = 0x5C0, currentBoxAt = 0x5E3,
+        ),
+        pockets = listOf(
+            Pocket(0x000, 427, com.pokedaisy.app.companion.data.POCKET_ITEMS),
+            Pocket(0x6AC, 198, com.pokedaisy.app.companion.data.POCKET_KEY_ITEMS),
+            Pocket(0x9C4, 108, com.pokedaisy.app.companion.data.POCKET_TM_HM),
+            Pocket(0xB74, 60, com.pokedaisy.app.companion.data.POCKET_MEDICINE),
+            Pocket(0xC64, 67, com.pokedaisy.app.companion.data.POCKET_BERRIES),
+            Pocket(0xD70, 35, com.pokedaisy.app.companion.data.POCKET_KEY_ITEMS),
+            Pocket(0xDFC, 11, com.pokedaisy.app.companion.data.POCKET_KEY_ITEMS),
+        ),
+        staticModule = 0x008B2000,
+        fieldMenuWord = 0x300002A0,
+        fieldMenuPath = intArrayOf(0x2A8, 0x239),
+        fieldHold = 0x30001ABC,
+        fieldHoldPath = intArrayOf(0x7C, 0x14C),
+        fieldHoldFrom = 3,
+        languageAt = 0x35,
+        bagGen7 = true,
+        fieldModule = "FieldRo",
+        battleModule = "Battle",
+        camera = Camera(
+            root = 0x300002A0, path = intArrayOf(0x2A8), setupAt = 0x378,
+            pitch = 0x10, yaw = 0x14, distance = 0x20, radians = true, turnsPad = false,
+        ),
+        notScreens = POKEMON_SM_USA.notScreens,
+        fieldTouch = emptySet(),
+        // Sun / Moon's battle, at the same addresses: checked in a dump of each menu of an Ultra Sun wild battle (the
+        // command menu 5, the moves 2, the bag 1 / 3, the party 1 / 2; both battlers' species, HP and moves).
+        battleMenu = 0x30000380,
+        battleMenuPath = intArrayOf(0x1D0, 0xC08),
+        battleSubmenu = 0x30000380,
+        battleSubmenuPath = intArrayOf(0x1B8, 0x170),
+        battlerPlayer = 0x30000404,
+        battlerFoe = 0x30000420,
+        battleMovesAt = 0x1FC,
+        // The player's own position (x, y, z): its object moves with the save (0x30001B20 in the player's save, 8 later in
+        // another), the word at 0x3000087C points at it in both. (The camera's target pointer, Sun / Moon's way, was
+        // empty in the second save.)
+        playerPos = 0x3000087C,
+        playerPosPath = intArrayOf(0xC),
+    )
+
     /** What the game's two screens show, for where the touch screen goes ([sceneOf]). */
     enum class Scene {
         /** The field, the touch screen its own (PSS): nothing to touch there that buttons can't do. */
@@ -498,12 +568,13 @@ object Gen6Reader {
         return out
     }
 
-    /** Sun / Moon's battle state from [Config.battleMenu]'s and [Config.battleSubmenu]'s bytes. */
+    /** Sun / Moon's battle state from [Config.battleMenu]'s and [Config.battleSubmenu]'s bytes. The ball button's panel
+     * (which ball, Use) is the bag's: 5 (Ultra Sun headless, 2026-12-14). */
     fun battleInputSm(menu: Int, submenu: Int): Int = when (menu) {
         5 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
         2 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
         1 -> when (submenu) {
-            3 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN
+            3, 5 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN
             2 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
             else -> com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
         }
@@ -623,6 +694,7 @@ object Gen6Reader {
         N3dsCart.POKEMON_OR_USA, N3dsCart.POKEMON_AS_USA -> POKEMON_ORAS_USA
         // Moon's addresses: Sun reads the Moon save at every one of them (headless, 2026-11-17).
         N3dsCart.POKEMON_SUN_USA, N3dsCart.POKEMON_MOON_USA -> POKEMON_SM_USA
+        N3dsCart.POKEMON_ULTRA_SUN, N3dsCart.POKEMON_ULTRA_MOON -> POKEMON_USUM
         else -> null
     }
 

@@ -435,7 +435,7 @@ private fun holdingLabel(species: Int, caught: Boolean, holdings: Map<Int, Int>?
 }
 
 @Composable
-private fun CountLine(label: String, value: Int, small: GbaTextMetrics) {
+internal fun CountLine(label: String, value: Int, small: GbaTextMetrics) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         GbaText(label, OptionColors.label, OptionColors.labelShadow, small, Modifier.weight(1f))
         GbaText("$value", OptionColors.value, OptionColors.valueShadow, small)
@@ -507,7 +507,7 @@ private val seenBallNight = mapOf(
 )
 
 @Composable
-private fun DexMark(caught: Boolean, seen: Boolean, modifier: Modifier) {
+internal fun DexMark(caught: Boolean, seen: Boolean, modifier: Modifier) {
     when {
         caught -> PixelArt(PixelIcons.pokeBall, caughtBall, modifier.semantics { contentDescription = tr("Caught") })
         seen -> PixelArt(PixelIcons.pokeBall, if (OptionColors.dark) seenBallNight else seenBall, modifier.semantics { contentDescription = tr("Seen") })
@@ -732,7 +732,7 @@ private val STAT_LABELS_GEN1 = listOf(tk("HP"), tk("ATTACK"), tk("DEFENSE"), tk(
 
 /** Base stats as labelled bars (255 = full), then their total. */
 @Composable
-private fun BaseStats(stats: List<Int>, small: GbaTextMetrics) {
+internal fun BaseStats(stats: List<Int>, small: GbaTextMetrics) {
     val u = small.u
     // Room for "DEFENSE" in a fixed-width game font (Gen 1's 8px letters).
     val gameFont = com.pokedaisy.app.companion.ui.theme.LocalGameFont.current != null
@@ -775,7 +775,7 @@ private fun StatBar(value: Int, modifier: Modifier, u: Dp) {
 }
 
 @Composable
-private fun InfoLine(label: String, value: String, small: GbaTextMetrics, maxLines: Int = 1) {
+internal fun InfoLine(label: String, value: String, small: GbaTextMetrics, maxLines: Int = 1) {
     Row(verticalAlignment = Alignment.Top) {
         // A fixed-width game font (Gen 1's 8px letters) needs a wider label column.
         val wide = com.pokedaisy.app.companion.ui.theme.LocalGameFont.current != null

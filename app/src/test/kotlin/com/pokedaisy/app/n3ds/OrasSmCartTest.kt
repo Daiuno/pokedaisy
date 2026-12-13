@@ -233,6 +233,8 @@ class SmReaderTest {
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, Gen6Reader.battleInputSm(5, 0))
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, Gen6Reader.battleInputSm(2, 1))
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN, Gen6Reader.battleInputSm(1, 3))
+        // The ball button's panel (Ultra Sun) is the bag's.
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN, Gen6Reader.battleInputSm(1, 5))
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN, Gen6Reader.battleInputSm(1, 2))
         // A turn playing (3) and the field (0).
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, Gen6Reader.battleInputSm(3, 1))

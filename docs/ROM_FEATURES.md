@@ -89,10 +89,11 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Black 2 251 Edition (DS) | 2.1 ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ²⁷ | — | ✅ ⁷⁵ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ¹⁶ | n/a | ✅ ¹⁰⁶ | — | — | — ³⁶ | — |
 | Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive (1.0.9, 1.1.0), Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
-| X / Y (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
-| Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
-| Sun / Moon (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
-| X Legacy / Y Legacy (3DS, Android only) | 1.0 | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
+| X / Y (3DS, Android only) | USA | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
+| Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
+| Sun / Moon (3DS, Android only) | USA | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
+| Ultra Sun / Ultra Moon (3DS, Android only) | USA, Europe | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
+| X Legacy / Y Legacy (3DS, Android only) | 1.0 | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Amethyst | 1.3.0, 1.4.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — ³³ | ✅ ³³ | ✅ | — |
 | Amethyst | 1.4.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — ³³ | ✅ ³³ | ✅ | — |
 | Ash Gray | 4.5.3, Fork Bug Fix 1.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | — ³³ | ✅ | — |
@@ -1593,10 +1594,17 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
 72. The 3DS games (Azahar, the `n3ds` module; Android only, not the Linux, Windows, iOS or 3DS homebrew builds;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,
     which tap the game's own touch screen (`N3dsBattleTaps`: X / Y and the Legacy hacks, ORAS, Sun / Moon's column of
-    moves); with two screens the game's own touch screen is on the bottom one. Field reads = the scene reader
-    (`Gen6Reader.sceneOf`: the loaded modules and the X menu's byte), which floats the touch screen in and shows the
-    HUD on the field. EXPAND doesn't apply: ZOOM pulls the game's own camera back instead. Gen 6 / 7 TMs never run
-    out, so REUSABLE TMS is n/a.
+    moves, which Ultra Sun / Ultra Moon share; drawn as X's round buttons, `XyBattleCorner`, or from 1.7.2 as the Alola
+    games' plates and move cards, `SmBattleCorner`, with the game's ball button in a wild battle: it taps the game's,
+    whose ball panel the battle reads as the bag, 1 / 5); with two screens the game's own touch screen is on the bottom one.
+    Field reads = the scene reader (`Gen6Reader.sceneOf`: the loaded modules and the X menu's byte), which floats the
+    touch screen in and shows the HUD on the field. EXPAND = the top screen's draws widened in clip space on ONE SCREEN
+    or two displays (docs/plans/3ds-expand-battle-zoom.md; on AZAHAR RF from 1.7.2, its own widescreen); ZOOM pulls the
+    game's own camera back. Gen 6 / 7 TMs never run out, so REUSABLE TMS is n/a. Ultra Sun / Ultra Moon (1.7.2,
+    `Gen6Reader.POKEMON_USUM`): every address mapped headless on the players' saves (Ultra Sun's and Ultra Moon's own
+    a player's Ultra Sun and Ultra Moon saves, a Blacephalon one, a Tapu Koko one for the battle: dumps at the command menu, the moves, the bag, the
+    party and mid-turn, `SmBattleDumpTest`'s POKEDAISY_USUM_DUMPS), Sun / Moon's battle addresses and tap places held;
+    the European carts run the same code byte for byte (Ultra Sun's checked in memory).
 73. PC items from the bag (2026-11-28, `GbPcItems.kt`): on Gold, Silver and Crystal (every language) and Red, Blue (every language)
     and Yellow (English and German), the bag's `PC` button switches the list to the PC's item storage, with WITHDRAW / DEPOSIT and a
     quantity, by the games' own functions as their PC does: Gen 2 ReceiveItem (TossItem + 0x13 in every cart) and TossItem on

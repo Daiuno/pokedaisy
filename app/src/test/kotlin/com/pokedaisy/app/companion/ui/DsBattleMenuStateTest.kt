@@ -82,4 +82,62 @@ class DsBattleMenuStateTest {
         state.openMoves("B", 4)
         assertEquals(0, state.moveCursor)
     }
+
+    @Test
+    fun sunMoonActionsFollowTheirPlates() {
+        state.sm = true
+        state.mode = 1
+        state.key(MenuKey.RIGHT)
+        assertEquals(SM_BALL, state.actionCursor)   // the ball button right of FIGHT
+        state.key(MenuKey.LEFT)
+        assertEquals(0, state.actionCursor)
+        state.key(MenuKey.DOWN)
+        assertEquals(3, state.actionCursor)   // RUN under FIGHT's middle
+        state.key(MenuKey.LEFT)
+        assertEquals(2, state.actionCursor)   // POKéMON
+        state.key(MenuKey.RIGHT)
+        state.key(MenuKey.RIGHT)
+        assertEquals(1, state.actionCursor)   // BAG
+        state.actionEnabled = { it != 3 && it != SM_BALL }  // a trainer: no RUN, no ball
+        state.key(MenuKey.LEFT)
+        assertEquals(2, state.actionCursor)   // over RUN to POKéMON
+        state.key(MenuKey.UP)
+        assertEquals(0, state.actionCursor)
+        state.key(MenuKey.DOWN)
+        assertEquals(2, state.actionCursor)   // no RUN under FIGHT: POKéMON
+        state.key(MenuKey.UP)
+        assertEquals(0, state.actionCursor)
+        state.key(MenuKey.RIGHT)
+        assertEquals(0, state.actionCursor)
+        state.key(MenuKey.Y)
+        assertEquals(emptyList<String>(), picked)   // no ball button in a trainer battle
+        state.key(MenuKey.A)
+        assertEquals(listOf("action 0"), picked)
+    }
+
+    @Test
+    fun sunMoonYThrowsABall() {
+        state.sm = true
+        state.mode = 1
+        state.key(MenuKey.Y)
+        assertEquals(SM_BALL, state.actionCursor)
+        assertEquals(listOf("action $SM_BALL"), picked)
+    }
+
+    @Test
+    fun sunMoonMovesAreAColumn() {
+        state.sm = true
+        state.mode = 2
+        state.moveEnabled = { it != 2 }
+        state.key(MenuKey.DOWN)
+        assertEquals(1, state.moveCursor)
+        state.key(MenuKey.DOWN)
+        assertEquals(1, state.moveCursor)     // move 3 is out of PP
+        state.key(MenuKey.RIGHT)
+        assertEquals(1, state.moveCursor)
+        state.key(MenuKey.UP)
+        assertEquals(0, state.moveCursor)
+        state.key(MenuKey.B)
+        assertEquals(listOf("back"), picked)
+    }
 }

@@ -48,6 +48,9 @@ object N3dsSaves {
         // Sun's own new save (headless, 2026-11-17): X's format again; Moon the same.
         N3dsCart.POKEMON_SUN_USA to Format(0x40000, 1, 1, true),
         N3dsCart.POKEMON_MOON_USA to Format(0x40000, 1, 1, true),
+        // Ultra Sun's own new save (headless, 2026-12-13): Sun's format; Ultra Moon the same.
+        N3dsCart.POKEMON_ULTRA_SUN to Format(0x40000, 1, 1, true),
+        N3dsCart.POKEMON_ULTRA_MOON to Format(0x40000, 1, 1, true),
     )
 
     /** Azahar's user folder: its SD card, NAND, config and shader caches; the player's own folder when they picked one
@@ -159,6 +162,7 @@ object N3dsSaves {
         N3dsCart.POKEMON_X_LEGACY to 0x65600, N3dsCart.POKEMON_Y_LEGACY to 0x65600,
         N3dsCart.POKEMON_OR_USA to 0x76000, N3dsCart.POKEMON_AS_USA to 0x76000,
         N3dsCart.POKEMON_SUN_USA to 0x6BE00, N3dsCart.POKEMON_MOON_USA to 0x6BE00,
+        N3dsCart.POKEMON_ULTRA_SUN to 0x6CC00, N3dsCart.POKEMON_ULTRA_MOON to 0x6CC00,
     )
 
     /** The library's LOAD SAVE for a 3DS game: [load] into the app's own folder. Call with the game closed. */
