@@ -162,7 +162,10 @@ asked for:
 
 ### 4. Library, saves and app
 
-- [ ] **Covers on Windows** (no `PD_CURL` there): WinHTTP is already linked for bug reports and cloud; use it.
+- [x] **Covers on Windows** (2026-12-13): `curl_run` starts Windows' own `System32\\curl.exe` (as the bug report already
+      did) with CreateProcessW, arguments quoted by the C runtime's rules (tested alone), the key in a file in the
+      user's temp folder. Compiles as Windows code (MinGW, `-Wall` clean); not run on Windows yet: check a hack's cover
+      arrives with a key in `steamgriddb-key.txt`.
 - [ ] **A game's menu**: RENAME, REPLACE COVER, RESTORE BACKUP, LOAD SAVE, SAVE FOLDER (Android's `GameSaves`,
       `SaveBackups`; the host keeps backups already, it only lacks the page).
 - [ ] **The save editor for DS saves** (Gen 4 / 5): `3ds/core/pd_ds_save.c` already reads and writes them for PAL PARK and
