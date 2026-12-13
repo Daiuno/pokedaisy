@@ -115,6 +115,10 @@ asked for:
       (`QuickHatch.kt`, `WildPin.kt`, ...) to the C companion.
 - [ ] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
       the row. SIDE BARS: BLACK / a picture beside the game.
+  - [x] EXPAND MENUS (2026-12-13): the shared SETTINGS row (`SETTING_EXPAND_MENUS`, `host.expandMenusSupported`, `expandmenus`
+        in settings.ini) under ASPECT / AUTO ZOOM IN while EXPAND is on, the GBA core's `pk_wide_menu_bars`. Not yet seen on a
+        widened menu (the test host can't open one).
+  - [ ] SIDE BARS.
 - [ ] **HUNT tab** (`HuntLog`, `HuntCounter`): the count from the samples and state loads; the HUD's count.
 - [ ] **SPOILERS** (`Spoilers.kt`): the one check every screen asks; worth doing before more screens are added.
 - [ ] **MISSIONS tab** (`Missions.kt`, `MissionLogs.read`, `ThumbEval`): Unbound, Lazarus, Mariomon, Odyssey, Rhythm.

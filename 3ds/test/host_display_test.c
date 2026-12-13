@@ -235,6 +235,29 @@ static void test_handheld_navigation(void) {
     host.gameClockSupported = false;
     pd_ui_draw(&ui, &canvas, &game, &snap, &host);
     assert(!has(&ui, HIT_SETTING + SETTING_GAME_CLOCK)); // greyed N/A: no tap
+    // EXPAND MENUS: under AUTO ZOOM IN's screens while EXPAND is on, ON / OFF in place.
+    {
+        const int aspectWas = settings.aspect;
+        host.hasExpand = host.expandGame = host.hasZoomScenes = host.expandMenusSupported = true;
+        settings.aspect = PD_ASPECT_EXPAND;
+        ui.settingsNavId = HIT_SETTING + SETTING_BATTLE_VIEW; // COMPANION: SCREEN is above it
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_EXPAND_MENUS && n < 120; n++) {
+            if (!pd_ui_settings_control(&ui, -1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_EXPAND_MENUS && !settings.expandMenus);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        if (getenv("PD_SHOT_DIR")) shot(&canvas, "expand-menus-row.ppm");
+        tap(&ui, HIT_SETTING + SETTING_EXPAND_MENUS);
+        assert(settings.expandMenus && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.aspect = PD_ASPECT_ORIGINAL;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(!has(&ui, HIT_SETTING + SETTING_EXPAND_MENUS)); // nothing to widen without EXPAND
+        settings.aspect = aspectWas;
+        settings.expandMenus = false;
+        host.hasExpand = host.expandGame = host.hasZoomScenes = host.expandMenusSupported = false;
+    }
     ui.settingsNavId = HIT_SETTING + SETTING_BATTLE_VIEW; // back where the COMPANION checks go on
     pd_ui_draw(&ui, &canvas, &game, &snap, &host);
     host.hasRaPopups = true; host.raPopups = 1; host.raProgress = 0;

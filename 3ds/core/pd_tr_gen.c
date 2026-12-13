@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[999] = {
+const struct pd_tr_entry pd_tr_table[1000] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -235,6 +235,7 @@ const struct pd_tr_entry pd_tr_table[999] = {
     { "EXP SHARE", { "EXP SHARE", "MULTI EXP", "EP-TEILER", "CONDIVIDI ESP.", "REPARTIR EXP.", "COMPART. EXP.", "COMPART. EXP." } },
     { "EXPAND", { "EXPAND", "ÉTENDRE", "ERWEITERN", "ESPANDI", "AMPLIAR", "EXPANDIR", "EXPANDIR" } },
     { "EXPAND 1x (EXPERIMENTAL)", { "EXPAND 1x (EXPERIMENTAL)", "EXPAND 1x (EXPÉRIMENTAL)", "EXPAND 1x (EXPERIMENTELL)", "EXPAND 1x (SPERIMENTALE)", NULL, NULL, NULL } },
+    { "EXPAND MENUS", { "EXPAND MENUS", "MENUS ÉTENDUS", "MENÜS ERWEITERN", "MENU ESPANSI", "AMPLIAR MENÚS", "EXPANDIR MENUS", "EXPANDIR MENUS" } },
     { "Every Pokémon this Pokédex lists is caught.", { "Every Pokémon this Pokédex lists is caught.", "Tous les Pokémon de ce Pokédex sont attrapés.", "Alle Pokémon dieses Pokédex sind gefangen.", "Tutti i Pokémon di questo Pokédex sono catturati.", "Todos los Pokémon de esta Pokédex están atrapados.", "Todos os Pokémon desta Pokédex foram capturados.", "Todos os Pokémon desta Pokédex foram capturados." } },
     { "Every boss is beaten.", { "Every boss is beaten.", "Tous les boss sont battus.", "Alle Bosse besiegt.", "Tutti i boss sconfitti.", "Todos los jefes derrotados.", "Todos os chefes foram derrotados.", "Todos os chefes foram derrotados." } },
     { "Every gym leader and the League are beaten.", { "Every gym leader and the League are beaten.", "Tous les champions d'arène et la Ligue sont battus.", "Alle Arenaleiter und die Liga sind besiegt.", "Tutti i capopalestra e la Lega sono battuti.", "Todos los líderes de gimnasio y la Liga están vencidos.", "Todos os líderes de ginásio e a Liga foram vencidos.", "Todos os líderes de ginásio e a Liga foram vencidos." } },
@@ -1003,4 +1004,4 @@ const struct pd_tr_entry pd_tr_table[999] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 999;
+const int pd_tr_table_count = 1000;

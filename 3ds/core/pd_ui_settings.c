@@ -148,6 +148,13 @@ static void auto_zoom_scene_rows(struct pd_ui* ui, struct pd_canvas* c, int x, i
     setting(ui, c, x, y, w, SETTING_AUTO_ZOOM_OTHER, "TITLE / OTHER", auto_zoom_scene_value(st->autoZoomOther, zoomed));
 }
 
+// EXPAND MENUS, under AUTO ZOOM IN's rows while EXPAND is on (the app's SCREEN group).
+static void expand_menus_row(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int w,
+                             const struct pd_settings* st, const struct pd_host_info* host) {
+    if (host && host->expandMenusSupported)
+        setting(ui, c, x, y, w, SETTING_EXPAND_MENUS, "EXPAND MENUS", st->expandMenus ? "ON" : "OFF");
+}
+
 // A row shown, not tappable (LOAD STATE with none yet, ASPECT N/A).
 static void muted_row(struct pd_canvas* c, int x, int* y, int w, const char* label, const char* value) {
     flush_group(c, x, y);
@@ -351,8 +358,10 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
             }
             if (expanded && !host->hasZoomScenes && (st->aspect == PD_ASPECT_ZOOM_OUT || zoomRow))
                 setting(ui, c, ix, yp, iw, SETTING_AUTO_ZOOM, "AUTO ZOOM IN", st->autoZoom ? "ON" : "OFF");
-            if (expanded)
+            if (expanded) {
                 auto_zoom_scene_rows(ui, c, ix, yp, iw, st, host);
+                expand_menus_row(ui, c, ix, yp, iw, st, host);
+            }
         } else {
             muted_row(c, ix, yp, iw, "ASPECT", "N/A"); // this game's overworld can't be rebuilt: shown, not tappable
         }
@@ -666,8 +675,10 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             setting(ui, c, ix, &y, iw, SETTING_VIEW, "VIEW", pd_view_name(pd_view_of(st, expand)));
             if (expand && expanded && !host->hasZoomScenes && (st->aspect == PD_ASPECT_ZOOM_OUT || (host->zoomCount > 1 && host->zoomLabels)))
                 setting(ui, c, ix, &y, iw, SETTING_AUTO_ZOOM, "AUTO ZOOM IN", st->autoZoom ? "ON" : "OFF");
-            if (expand && expanded)
+            if (expand && expanded) {
                 auto_zoom_scene_rows(ui, c, ix, &y, iw, st, host);
+                expand_menus_row(ui, c, ix, &y, iw, st, host);
+            }
         } else {
         if (!host || !host->hideScreenMode)
             setting(ui, c, ix, &y, iw, SETTING_SCREEN, "SCREEN",
@@ -688,6 +699,7 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 // take yet, and at the first one it is already there.
                 if (expanded && (st->aspect == PD_ASPECT_ZOOM_OUT || zoomRow))
                     setting(ui, c, ix, &y, iw, SETTING_AUTO_ZOOM, "AUTO ZOOM IN", st->autoZoom ? "ON" : "OFF");
+                if (expanded) expand_menus_row(ui, c, ix, &y, iw, st, host);
             } else {
                 // This game's overworld can't be rebuilt: shown, not tappable.
                 muted_row(c, ix, &y, iw, "ASPECT", "N/A");

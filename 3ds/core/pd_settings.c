@@ -44,6 +44,7 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->noBattleInfo = false;
     s->battleView = 0;
     s->gameClock = 0;
+    s->expandMenus = false;
     s->showFoeIvs = false; // the app's default: the foe's hidden stats stay off until asked for
     s->flyClassic = false;
     s->expandOff = false;
@@ -193,6 +194,7 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
             if (int_in(value, 0, 1, &n)) legacyInfoFirst = n != 0;
         }
         else if (!strcmp(key, "foeivs")) s->showFoeIvs = atoi(value) != 0;
+        else if (!strcmp(key, "expandmenus")) s->expandMenus = atoi(value) != 0;
         else if (!strcmp(key, "pokemonpictures")) s->pokemonPictures = atoi(value) != 0;
         else if (!strcmp(key, "battlefocus")) s->battleFocus = atoi(value) != 0;
         else if (!strcmp(key, "itempopups")) s->itemPopups = atoi(value) != 0;
@@ -277,6 +279,7 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
             s->gameVolume, s->hideHints, s->oneTapMoves, s->gameMuted, s->autoRun, s->showPerf ? 1 : 0);
     fprintf(f, "gen5=%d\nnoinfo=%d\nbattleview=%d\ninfofirst=%d\nfoeivs=%d\n", s->battleGen5 ? 1 : 0, s->noBattleInfo ? 1 : 0,
             s->battleView, s->battleView == 1 ? 1 : 0, s->showFoeIvs ? 1 : 0);
+    fprintf(f, "expandmenus=%d\n", s->expandMenus ? 1 : 0);
     fprintf(f, "flyclassic=%d\nflightanywhere=%d\nflyon=%d\n", s->flyClassic ? 1 : 0, s->flightAnywhere ? 1 : 0, s->flightVehicle);
     fprintf(f, "reusabletms=%d\ninstanttext=%d\ntradeevos=%d\n", s->reusableTms ? 1 : 0, s->instantText ? 1 : 0, s->tradeEvos ? 1 : 0);
     fprintf(f, "autorefill=%d\nlowhpbeep=%d\nfieldpoison=%d\nshinyalert=%d\n", s->autoRefill ? 1 : 0, s->lowHpBeep ? 1 : 0,

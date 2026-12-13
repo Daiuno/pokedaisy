@@ -738,6 +738,9 @@ static void act(struct pd_ui* ui, int id) {
         ui->overlay = PD_OVERLAY_PICK_BATTLE_VIEW;
     } else if (id == HIT_SETTING + SETTING_GAME_CLOCK) {
         ui->overlay = PD_OVERLAY_PICK_GAME_CLOCK;
+    } else if (id == HIT_SETTING + SETTING_EXPAND_MENUS) {
+        ui->settings->expandMenus = !ui->settings->expandMenus;
+        ui->action = PD_ACTION_SETTINGS_CHANGED;
     } else if (id == HIT_SETTING + SETTING_FOE_IVS) {
         ui->settings->showFoeIvs = !ui->settings->showFoeIvs;
         ui->action = PD_ACTION_SETTINGS_CHANGED;

@@ -2734,6 +2734,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   refillKind = refillPrevSteps = 0;
   shiny_hunt_setup();
   game_clock_setup();
+  // EXPAND MENUS: a GBA menu screen's back layer carried out (a Game Boy game's menus keep their bars: pk_wide_gb.c).
+  host.expandMenusSupported = PD_BE_IS_GBA() && wideSupported;
+  pk_wide_menu_bars(!settings.expandMenus);
   // The app's SETTINGS page, groups and all, where the host answers our playback env (the SDL frontends do: they own
   // the audio device, the frame loop and rewind). A launcher that owns them keeps the short list.
   playbackHost = realEnv && realEnv(PD_ENV_SET_PLAYBACK, NULL);
@@ -3806,6 +3809,7 @@ RETRO_API void retro_run(void) {
       rom_options_apply();             // REUSABLE TMS / INSTANT TEXT, on or off
       pd_flight_area_resend(); // FLIGHT AREA may have flipped
       game_clock_changed();    // GAME CLOCK: this game's, kept beside it
+      pk_wide_menu_bars(!settings.expandMenus);
       hudDrawnKey = 0;
       break;
     default:
