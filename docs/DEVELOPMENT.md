@@ -3179,7 +3179,12 @@ Gen II Graphics patches on Red's / Yellow's.
   reaches into the foe's lines) are told by a step of a few pixels, drawn from OAM and VRAM shifted with their side, and
   only on frames that have lines of that side. Checked headless on a wild battle in Crystal (frames 263-328 change,
   run against the branch's head back to back: Crystal's clock makes runs a minute apart differ); a ball thrown and the
-  menus came out byte for byte the same. Not tried: a trainer battle, Gen 1, Gold / Silver.
+  menus came out byte for byte the same. Your trainer leaving (`gbPicOut`): no scroll there, the game redraws the
+  picture a tile further left each step and what passes column 0 is gone. Before your HUD is up, the picture's band
+  (lines 32-95 under the foe's HUD, columns 0-71 left of your HUD's line) is kept as it stood; while the frame shows it
+  moved left by whole tiles (exactly, against the kept copy) it's drawn from the copy, further by the margin, so it
+  leaves the view when the game's leaves the screen. Checked the same way (15 frames change). Not tried: a trainer
+  battle (the foe trainer leaves to the right: not handled), Gen 1, Gold / Silver.
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
   (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
   battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)
