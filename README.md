@@ -273,7 +273,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Blaze Black 2 Redux (DS)       | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Volt White 2 Redux (DS)        | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Black 2 251 Edition (DS)       | 2.1                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
-| Boundless Black 2 (DS)         | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive, Overworld Encounters |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Boundless Black 2 (DS)         | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive (1.0.9, 1.1.0), Overworld Encounters |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | X / Y (3DS, Android only) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
 | Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
