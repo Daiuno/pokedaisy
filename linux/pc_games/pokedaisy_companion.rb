@@ -556,7 +556,13 @@ module PokeDaisyCompanion
 
   # Off the field: NOT_NOW, nothing run. On it: the block's answer (a raise is FAILED).
   def self.field_gate
-    return ANSWER_NOT_NOW unless field_free?
+    why = field_block
+    if why
+      # One line per refusal, so a device log says which gate said no (a battle, a menu, a message, an event) - the same
+      # word the SAVES tab shows, and the one that has to match the game's own answer.
+      System.puts("companion: a request was refused: #{why}")
+      return ANSWER_NOT_NOW
+    end
     yield
   rescue Exception
     ANSWER_FAILED

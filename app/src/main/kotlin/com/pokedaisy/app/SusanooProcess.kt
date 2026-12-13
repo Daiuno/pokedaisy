@@ -59,16 +59,27 @@ object SusanooProcess {
             val gone = awaitGone(alive = { running(activity, name).also { gate.observe(it) } }, sleep = { Thread.sleep(it) })
             val prepared = if (gone && prepare != null) prepare() else true
             activity.runOnUiThread {
-                // The requesting activity may have finished while we waited: nothing is started from it.
+                // The requesting activity may have finished while we waited. It is not used to start the game then: this
+                // request already names its activity, so it starts from the application's own context (a RESTART's
+                // relaunch lives in the one task the game's own activity ends with, and may be gone by now - the game it
+                // promises must still come back).
                 val requesterAlive = !activity.isFinishing && !activity.isDestroyed
                 if (!prepared) {
                     if (requesterAlive) Toast.makeText(activity, tr("THE SAVE COULDN'T BE RESTORED: the game stays closed"), Toast.LENGTH_LONG).show()
                     onDone(false)
                     return@runOnUiThread
                 }
-                val started = gate.tryStart(now(), gone = gone, requesterAlive = requesterAlive)
-                if (started) activity.startActivity(intent)
-                else if (requesterAlive) Toast.makeText(activity, tr("THE GAME IS STILL STARTING OR RUNNING: try again"), Toast.LENGTH_LONG).show()
+                val started = gate.tryStart(now(), gone = gone, requesterAlive = requesterAlive || prepare != null)
+                if (started) {
+                    if (requesterAlive) {
+                        activity.startActivity(intent)
+                    } else {
+                        val context = activity.applicationContext
+                        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                } else if (requesterAlive) {
+                    Toast.makeText(activity, tr("THE GAME IS STILL STARTING OR RUNNING: try again"), Toast.LENGTH_LONG).show()
+                }
                 onDone(started)
             }
         }

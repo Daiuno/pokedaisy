@@ -206,6 +206,8 @@
         <activity
             android:name=".SusanooRelaunchActivity"
             android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- No screenOrientation: PokeDaisyActivity locks landscape itself with a second

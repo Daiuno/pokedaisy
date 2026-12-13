@@ -74,22 +74,6 @@ fun SaveFilesScreen(saves: SaveFiles?, initialRows: List<SaveFiles.Row>? = null)
     val last = saves.last
     val listed = rows
 
-    confirm?.let { row ->
-        val restart = row.load == SaveFiles.Row.Load.RESTART
-        OptionConfirm(
-            title = if (restart) tr("RESTART WITH THESE SAVES") else tr("LOAD SAVE"),
-            message = if (restart) {
-                tr("The game closes and starts again, and its own Continue picks up from these saves. Your current saves are kept in the backups folder.")
-            } else {
-                tr("The game loads this save now, through its own load. Progress you have not saved is lost, and your save files stay as they are.")
-            },
-            confirmLabel = if (restart) tr("RESTART") else tr("LOAD"),
-            m = m,
-            onConfirm = { confirm = null; if (!busy) saves.requestLoad(row.id) },
-            onDismiss = { confirm = null },
-        )
-    }
-
     Column(Modifier.fillMaxSize()) {
         OptionTitleWindow(tr("SAVES"), m)
         Spacer(Modifier.height(m.u * 4))
@@ -133,6 +117,23 @@ fun SaveFilesScreen(saves: SaveFiles?, initialRows: List<SaveFiles.Row>? = null)
                     SaveRow(row, m, small, enabled = !busy, onLoad = { confirm = row })
                 }
             }
+        }
+        // After the tab's own content: the confirmation is a full-screen overlay (OptionOverlay), so emitted before the
+        // content it was painted underneath it and its buttons could not be seen or reached.
+        confirm?.let { row ->
+            val restart = row.load == SaveFiles.Row.Load.RESTART
+            OptionConfirm(
+                title = if (restart) tr("RESTART WITH THESE SAVES") else tr("LOAD SAVE"),
+                message = if (restart) {
+                    tr("The game closes and starts again, and its own Continue picks up from these saves. Your current saves are kept in the backups folder.")
+                } else {
+                    tr("The game loads this save now, through its own load. Progress you have not saved is lost, and your save files stay as they are.")
+                },
+                confirmLabel = if (restart) tr("RESTART") else tr("LOAD"),
+                m = m,
+                onConfirm = { confirm = null; if (!busy) saves.requestLoad(row.id) },
+                onDismiss = { confirm = null },
+            )
         }
     }
 }

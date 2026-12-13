@@ -21,6 +21,11 @@ module Graphics
     def update(*) = (@n = frame_count + 1)
   end
 end
+# The engine's own stdout (System.puts is mkxp-z's; a refused request logs one line through it).
+module System
+  def self.puts(*) = nil
+end
+
 module Input
   def self.trigger?(_button) = false
 end

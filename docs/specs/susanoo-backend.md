@@ -415,6 +415,7 @@ above CLOSE GAME) and in the library's PC game menu.
 - **A save outside the list's rule still counts.** The verdict looks at the listed save files first; when none of them changed,
   it looks at every file the game has in the folder (any extension, any depth, the game's own `backups/` folders left out). A
   plugin writing its own file still saved, and its SAVE mustn't read as a failure.
+- **A RESTART's relaunch finishes the job.** `SusanooRelaunchActivity` runs in the app's own task (`taskAffinity=""`), because the game's task ends with the game's activity. The launch that follows a restore waits for the old game's process, restores, then starts the game; the old process can take longer to shut its CRuby down than one launch waits, and a launch that still sees it starts nothing, so the relaunch asks again (up to four attempts, six seconds apart) and starts from the application's own context when its own activity is already gone. The restore itself runs once, however many attempts it takes. Verified on emulator-5554: RESTART restored the chosen backup (`restore: 16 file(s) ... kept under backup …`), the game closed, a new process started and the game booted again.
 
 ## FAST FORWARD
 
@@ -528,6 +529,10 @@ saved (`Game.save` in Essentials v20 and up, `pbSave` before it; `true` = saved)
 (UNSUPPORTED) when this game has no save routine or the request is another kind, -1 (NOT_NOW) when the player isn't on the field
 (nothing is held for later). The core answers -4 (EXPIRED) itself after a timeout. A malformed take (not a three-element Array) is
 ignored, never raised.
+
+**A refused request says why, in one line.** Each refusal the preload's field gate gives logs `companion: a request was
+refused: <battle|menu|message|busy|scene>` (the same word the SAVES tab shows), so a device log names the gate that said
+no without a debugger; the host's own line carries the answer (`save: NOT_NOW (raw -1), written no file`).
 
 **A slots plugin's own answer.** Infinite Fusion's MultiSaves overrides `Game.save` to write the slot the player chose
 (`$Trainer.save_slot`) and answers `false` while a new game has not chosen one - the game's own pause menu asks for a slot
