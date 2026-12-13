@@ -155,9 +155,16 @@ PokeDaisy and the save is one the game reads back. The line under the button say
 in a battle, in a menu, reading a message or in the middle of a scene, `SAVE` is greyed out and the line says why, because
 the game itself would refuse. A game with no save function of its own says so.
 
-`LOAD` on a save or a backup puts that file in place of the game's saves, keeping the ones you had as a new `BACKUPS`
-folder, and then restarts the game, which carries on from it through its own `Continue`. The game always restarts, so
-nothing is loaded behind its back. Nothing is loaded from a stray tap: `LOAD` asks first.
+`LOAD` next to one of the game's own save files loads that save, now: the game reads the file and carries on from it with
+its own load, the same one its own `Continue` uses, so the bytes played are the ones you picked. Nothing is written: the
+saves on your device stay as they are, and only progress you hadn't saved since the last one is lost. When you load a
+save the game can't read any more, it says so and nothing happens.
+
+`RESTART` next to one of PokeDaisy's copies (`BACKUPS`) begins the game again with that copy in place, and its own
+`Continue` carries on from the newest save in it. The copies you had are kept in the backup folder first.
+
+A file with neither button, such as the game's own backup of a save, is listed for you to see and to find in PokeDaisy's
+copies, but the game itself has no way to load it, and the row says so rather than promising a continue it can't give.
 
 The game saves by itself now and then while you walk around, with its own save routine, so a long session survives a
 crash of the game core. Those become ordinary save files, listed here, and the game reads them like any other.

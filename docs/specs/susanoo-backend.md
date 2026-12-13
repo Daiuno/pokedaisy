@@ -343,9 +343,10 @@ above CLOSE GAME) and in the library's PC game menu.
   folder still counts for the backups and the fingerprint (`gameFiles`). The game's own subfolders are its data, not slots. A
   single-slot restore leaves them alone; the host's pre-restore backup and a full backup restore keep them whole (a full
   restore makes the saves equal to the backup, the subfolder included, and removes only what its pre-restore backup kept). The
-  list is read on the IO thread, never on the UI or GL thread, and again whenever a snapshot arrives (a save the game made by
-  itself, the preload's automatic one, shows up without leaving the tab). SETTINGS' and the library's picker is the shared
-  option list; the confirmation is the shared LOAD SAVE dialog, which says the current saves are kept in the backups folder.
+  list is read on the IO thread, never on the UI or GL thread: once on the way in, again as soon as the game says something
+  changed (a save or a load, its `revision`), and every few seconds for a save the game made by itself. A read in flight is
+  never cut short by the next reason to read. SETTINGS' and the library's picker offers **the host's backups only**
+  (`SusanooSavesHost.choices`): a whole folder put back is a continue the game's own Continue can honour, a single file isn't.
 - **SAVE is the game's own routine, and the file decides.** SAVE (and SETTINGS' SAVE NOW) sends the companion channel's request
   1 ([SAVE NOW](#save-now)), which the preload runs inside a frame of the game's loop, on the game's own thread; nothing is
   written by the host and nothing is called from it. The host reads the save folder once before the request and once after it,
@@ -357,22 +358,47 @@ above CLOSE GAME) and in the library's PC game menu.
   own backups wins (the slot the player was playing).
 - **When SAVE is greyed out, and why.** The preload publishes, in the channel's snapshot, the reason its own field gate gives
   (`field_block`, the same function behind `field_free?`, so the disabled button and the game's answer can never disagree): a
-  battle, a menu, a message, a running event (one `busy`), off the map, or no save routine at all. The tab names it under the
-  button (CAN'T SAVE IN A BATTLE / ... A MENU IS OPEN / ... A MESSAGE IS SHOWING / GO TO THE MAP TO SAVE / NOT NOW: TRY AGAIN
-  / THIS GAME CAN'T SAVE), and a refusal the game gives anyway is said in the same words. The block is three plain values
-  (`blocked`, `how`, `file`), no I/O and no arrays, published with the snapshot; an older preload sends none, and then the
-  SAVE stays offered and the request is the one that answers. While a save is in progress both SAVE and every LOAD are
-  disabled: a half-written save must not be swapped under the relaunch.
-- **LOAD = restore, then start.** The current saves are backed up first, under the start's own stamp scheme (nothing new is made
+  battle, a menu, a message, a running event (one `busy`), off the map, or no save routine at all. A battle is named before
+  "off the map": Essentials v20 keeps `Scene_Map` up through a battle, but an older engine swaps `$scene` for its battle scene,
+  and "GO TO THE MAP" would be the wrong reason there. The tab names it under the button (CAN'T SAVE IN A BATTLE / ... A MENU
+  IS OPEN / ... A MESSAGE IS SHOWING / GO TO THE MAP TO SAVE / NOT NOW: TRY AGAIN / THIS GAME CAN'T SAVE), and a refusal the
+  game gives anyway is said in the same words. The block is plain values (`blocked`, `how`, `file`, and the `load` block), no
+  I/O and no arrays, published with the snapshot; an older preload sends none, and then the SAVE stays offered and the request
+  is the one that answers. While a save or a load is in progress, both are disabled: a half-written save must not be swapped
+  under a load.
+- **LOAD is the game's own load for the files it names.** The snapshot's `load` block says what the game can load: the save
+  files its own load screen offers, by name and in its order (`SaveData.each_slot` + `SaveData.get_full_path`, which is
+  MultiSaves' `Auto 1`, `Auto 2`, `File A` .. `File H`; an engine with one file gives `SaveData::FILE_PATH`), whether `Game.load`
+  takes the data (`api`), and - only when it can be told without reading the saves - the file its Continue would read (a game
+  with one file; a slots plugin picks the newest by the saves' own times, which isn't guessed).
+  A row whose file the game names is `SLOT`: **LOAD sends request 12 with the slot's index, and the game loads exactly those
+  bytes through its own `Game.load`** - no file is written by the host, and the current saves stay as they are (they are copied
+  into the host's backups first, because the game's own load runs the save's conversions and those rewrite the file it reads).
+  This is the engine's own title-path load, verified against Infinite Fusion's scripts: `SaveData.read_from_file` + `valid?`,
+  `SaveData.mark_values_as_unloaded` (what `Scene_Map#update` does on its way back to the title, since `Game.load` only replaces
+  values that aren't loaded), and `Game.load(save_data)`, which sets `$scene = Scene_Map.new`. It cannot run inside the map
+  scene's own `Graphics.update`, so the preload hands it to a scene of its own (`LoadScene`): `$scene` changes there and then,
+  the map scene disposes itself, and only the loader's `main` runs the load - the answer comes from it, after the load, so the
+  host knows it came out (or that it raised, which leaves the game on its own way back to the title, `$scene = nil`).
+- **RESTART is for a whole-folder backup.** A host backup is the save folder made equal to it, backed up first, and then the
+  game starts again in a new process (`SusanooRelaunchActivity`): its own Continue reads the newest save in it. That is the
+  promise the tab makes ("the game closes and starts again, and its own Continue picks up from these saves"), and nothing else
+  is promised for a file the game can't load.
+- **The game's own backups are not loadable.** `Backup000.rxdata` and the like are the game's conversion backups. It never
+  loads them itself, and nothing here renames one over a slot to make it loadable: the row is listed (and read) with "THE GAME
+  WON'T LOAD THIS FILE" where the button would be. The same for any file the game doesn't name and that isn't its Continue's
+  own single file - a file it doesn't load is never offered as a continue of bytes that were never selected. A game with one
+  save file and no load API gets `RESTART` on that exact file instead: its Continue reads it.
+- **Restoring a backup.** The current saves are backed up first, under the start's own stamp scheme (nothing new is made
   when they already match the newest backup, and the notes and logs name that backup, not a new one). A chosen backup then
   makes the game's saves equal to it: its files are copied in, and the game saves it doesn't have are removed, only after their
-  bytes are checked to be kept in the backup just made (or the one that already held them). A chosen save file is copied in
-  alone, and nothing else is removed. Copies go through temporaries moved into place together. A name outside the save folder, a link out of it, or a failed backup refuses
+  bytes are checked to be kept in the backup just made (or the one that already held them). Copies go through temporaries
+  moved into place together. A name outside the save folder, a link out of it, or a failed backup refuses
   the restore, and the game doesn't start. Nothing is written into a game's folder; the source is only read.
-- **How it starts.** From the running game: the game closes, `SusanooRelaunchActivity` (in the main process) waits for the old
-  process to end, restores (through `SusanooProcess.launch`'s `prepare` step, once the old process is gone), and starts the
-  game in a new process, which loads the save through its own Continue. From the library: the same launch, without the close.
-- **Listing the current save** and restoring it is a restart with the saves as they are (the backup of them is a no-op).
+- **How a RESTART starts.** From the running game: the game closes, `SusanooRelaunchActivity` (in the main process) waits for
+  the old process to end, restores (through `SusanooProcess.launch`'s `prepare` step, once the old process is gone), and starts
+  the game in a new process, which loads the save through its own Continue. From the library: the same launch, without the
+  close.
 - **The game's own file name is a hint.** The snapshot also names the file the engine publishes (`SaveData::FILE_PATH`'s base
   name), and the tab says `SAVES TO <file>` under the button; a game whose plugin saves into slots of its own (Infinite Fusion's
   File A..H, Auto 1 / Auto 2) may write others, which is why the CURRENT tag and the SAVED verdict come from the before / after
@@ -381,9 +407,14 @@ above CLOSE GAME) and in the library's PC game menu.
   `susanoo-libretro.json` (the engine configuration: the data directory, vsync, reset), plus anything named `susanoo-` (the
   engine's own). Those are never listed, never backed up, never restored over and never removed (`SusanooGameSaves.isGameSave`).
   The engine's other files (settings, the path cache, save identities) are in the separate data directory, not here.
-- **The game's automatic save is kept.** The preload saves with the game's own routine every ~4800 frames on the field
-  (`auto_save`), now through whichever routine the game has (`Game.save` or `pbSave`); the tab's list shows the file it wrote
-  (`SAVES` itself is the player's, and both stay ordinary saves the game reads back through its own Continue).
+- **The game's automatic save is kept, behind the same gate.** The preload saves with the game's own routine every ~4800
+  frames (`auto_save`), through whichever routine the game has (`Game.save` or `pbSave`), and only where `field_block` is nil:
+  never in a battle, a menu, a message or a scene of the game's, which is exactly where the SAVE request would refuse. The
+  tab's list shows the file it wrote (`SAVES` itself is the player's, and both stay ordinary saves the game reads back through
+  its own Continue).
+- **A save outside the list's rule still counts.** The verdict looks at the listed save files first; when none of them changed,
+  it looks at every file the game has in the folder (any extension, any depth, the game's own `backups/` folders left out). A
+  plugin writing its own file still saved, and its SAVE mustn't read as a failure.
 
 ## FAST FORWARD
 
@@ -480,11 +511,14 @@ the core's serializer may run:
 The player asks the game to save through its own routine, from SETTINGS' SAVE NOW row and from the SAVES tab's SAVE button
 (the same `saveGame`). Host: `SusanooCore.companionRequest(SAVE)` (the core's `susanoo_companion_request`, status 0 accepted,
 -40 busy, -42 no game), then the answer polled from a thread of its own (`susanoo_companion_request_result`: pending 1,
-answered 0 with the code, -41 unknown), every 100 ms, for up to twelve seconds: the core answers EXPIRED itself after ten
-seconds untaken, which reads NOT NOW. **The verdict, though, is the save file's** (see "SAVES"): the folder is read before the
-request and after it, and only a save file that changed counts as SAVED, whatever the answer was (`SAVED TO <file>`, `THE SAVE
-FAILED`). The feature is hidden where the core doesn't export the two symbols (resolved on their own, not with the channel's
-three).
+answered 0 with the code, -41 unknown), every 100 ms, for up to twelve seconds (a load gets thirty). The core answers EXPIRED
+itself after ten seconds to a request the game never took, and the host's own wait is no answer either: both read
+`Outcome.EXPIRED`, which is kept apart from the game's own NOT NOW (`Outcome.NOT_NOW`). **The verdict, though, is the save
+file's** (see "SAVES"): the folder is read before the request and after it. A changed file is SAVED when the answer was OK, or
+FAILED after the routine had written, or EXPIRED - the game took the save and is still at it. The game's own refusal is
+different: nothing ran there, so a changed file is its automatic save and the tab says the refusal (`SusanooSaveNow.saveVerdict`).
+An answer with no changed file is `THE SAVE FAILED`. The feature is hidden where the core doesn't export the two symbols
+(resolved on their own, not with the channel's three).
 
 Preload (`linux/pc_games/pokedaisy_companion.rb`, channel mode only), with the core's Ruby names as the core agent defined them:
 each tick, `SusanooCompanionChannel.take_request` (no arguments; only when the channel answers to `take_request`) returns nil or
@@ -662,7 +696,7 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | WILD (QUICK MENU) | no, by design | PokeDaisy's WILD ENCOUNTERS is a GBA/DS encounter-rate toggle written into game memory; there is no safe, version-independent Essentials call for it (the mkxp-z PC host doesn't offer it either) |
 | SOFT RESET | no, by design | a GBA/DS engine reset; the core has none (RESTART GAME covers restarting a PC game) |
 | Emulator save states (SAVE / LOAD STATE) | **no**: no tile, no tab (`SusanooCapabilities.SAVE_STATES` false); the core's serializer stays as a capability (`SusanooStates`) | the WASM guest's snapshot, one pair per generation under `pc/susanoo/states/s-<key>/`; nothing in the player's way reaches it |
-| SAVES: the game's save files and backups, SAVE, LOAD by restore and restart | yes: the companion's STATES tab (labelled SAVES) and the game's SETTINGS, and the library's PC game menu | the game's own save files (`.rxdata` / `.rvdata` / `.rvdata2`), its own backups and the host's, under `pc/susanoo/saves/s-<key>/` and `pc/susanoo/backups/s-<key>/`; see "SAVES" |
+| SAVES: the game's save files and backups, SAVE, LOAD (the game's own load) and RESTART | yes: the companion's STATES tab (labelled SAVES); the game's SETTINGS and the library's PC game menu offer the host's backups | the game's own save files (`.rxdata` / `.rvdata` / `.rvdata2`), its own backups and the host's, under `pc/susanoo/saves/s-<key>/` and `pc/susanoo/backups/s-<key>/`; a file the game names is loaded by the game itself (request 12, its `Game.load`), a backup is restored and the game restarted; see "SAVES" |
 | SAVE (the game saves through its own routine) | yes: the SAVES tab's SAVE and SETTINGS' SAVE NOW, greyed out with the game's own reason; hidden where the core exports no game requests | the core's `susanoo_companion_request` / `_request_result`, the preload's taker (see "SAVE NOW"), and the save file the verdict comes from |
 | Resume on pause | no | never taken on the host's own initiative; the mkxp-z backend's resume stays its own |
 | FF (speed-up) | yes: a QUICK MENU toggle at SETTINGS > FF SPEED | a game with its own speed-up stages (Infinite Fusion's Marin plugin: `SPEEDUP_STAGES`) runs them through `REQUEST_SPEEDUP`, so its world moves 3× while it still draws 40 frames a second; a game without them has the host run several frames a refresh (four per refresh unlimited). The sound is dropped meanwhile |
@@ -712,13 +746,15 @@ What each action still needs, for the few that are not offered (nothing here is 
   the move at the command menu going as FIGHT + the move on the new incarnation against a fake channel that advances
   incarnations like the fixture), the
   preload staging and gap, the quick-menu rule (no state tiles), SAVES (listing, restore, refusals, the game folder untouched,
-  and `SusanooSaveList`: only the RGSS extensions, the save file that changed as the verdict, the rows' groups and a row's id),
-  the snapshot's `save` block (`saveNow`), SAVE NOW's answers, the field actions' codes, offers and REPEL kinds, the snapshot's
-  symbols (`PcGameIds`) and the states
+  and `SusanooSaveList`: only the RGSS extensions, the save file that changed as the verdict - including a plugin's own file
+  outside the list's rule, and never a backup - the rows' groups, how each row can be loaded and a row's id), the snapshot's
+  `save` and `load` blocks (`saveNow`), SAVE's and LOAD's verdicts (`saveVerdict` / `loadVerdict`, the game's refusal apart
+  from no answer), the poll's own and a load's timeouts, SAVE NOW's answers, the field actions' codes, offers and REPEL kinds,
+  the snapshot's symbols (`PcGameIds`) and the states
   (`SusanooStates`: the pair per generation, the commit rename, a sidecar naming another blob, newer saves, the fingerprint):
-  162 tests. They pass in
+  181 tests. They pass in
   the real Gradle build (`./gradlew :app:testDebugUnitTest --tests 'Susanoo*' --tests 'PcGameIdsTest' --tests 'RetroPadKeysTest'`:
-  162 of 162, BUILD SUCCESSFUL), which also compiles the app's Kotlin against the Android SDK; a local kotlinc harness with stubs
+  181 of 181, BUILD SUCCESSFUL), which also compiles the app's Kotlin against the Android SDK; a local kotlinc harness with stubs
   ran them during development, before this checkout could build Gradle. The battle buttons' shared gate is `shared-ui`'s
   `BattleOverlayStateTest`; the lists' own opening is the shared composable's and needs a Compose test, not a JVM one.
 - The preload's Ruby side, with stubs (plain Ruby, no game and no device): `scripts/check_save_now_taker.rb` (14),
@@ -737,7 +773,7 @@ What each action still needs, for the few that are not offered (nothing here is 
 | Where | What ran |
 |---|---|
 | Host (this checkout) | `native-capture/susanoo_host/run.sh` (67 checks, the ABI compared with Susanoo's header through `SUSANOO_INCLUDE`: 67 passed, 0 failed), the four preload stub scripts (89), translations and the bindings check |
-| Host, real Gradle build | `:app:testDebugUnitTest` filtered to `Susanoo*`, `PcGameIdsTest`, `RetroPadKeysTest`: 162 of 162, BUILD SUCCESSFUL (the app's Kotlin compiles there too) |
+| Host, real Gradle build | `:app:testDebugUnitTest` filtered to `Susanoo*`, `PcGameIdsTest`, `RetroPadKeysTest`: 181 of 181, BUILD SUCCESSFUL (the app's Kotlin compiles there too) |
 | `emulator-5554` (API 35, x86_64), APK `5ef816753` | the fixture game through the real core and preload: FLY to the fixture's destination (2, 4, 8), FLASH (the dark flag true → false), BIKE (mounted), ROD (SUPERROD, on water); an earlier run HEALed the fixture's party to 52/52 |
 | `emulator-5554`, APK `93f28041f` | REPEL (100 steps, the bag's count 1 → 0) and BIKE reading GET OFF while riding; RESTART GAME in the companion's SETTINGS, confirmed, ended the `:susanoo` process (pid 13343 → 13693) and the fixture booted again (`PKFIX: BOOT`) |
 | `emulator-5554`, Infinite Fusion | the companion's PARTY, the battle panel, SAVE NOW (the field saved and its file rewritten in `pc/susanoo/saves/`), its refusal during a message, a SAVES restore the game's own Continue picked up, HEAL (OK on the free field; the party was already full, so no HP change was observed), PC (the game's built-in screen opened), and the HUD hiding while a message was up |
