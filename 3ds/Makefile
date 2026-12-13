@@ -19,7 +19,7 @@ CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 CORE_SRC := $(wildcard core/*.c)
 DEVKITARM_IMAGE := devkitpro/devkitarm:latest
 
-.PHONY: test-old3ds
+.PHONY: test-old3ds test-best-effort
 # Portable scheduling, pixel conversion, worker fallback and log-buffer tests.
 # The separate rom_memory_test executable optionally accepts a user's own ROM.
 test-old3ds:
@@ -89,6 +89,15 @@ $(BUILD)/pd_missions_test: $(CORE_SRC) $(wildcard core/*.h) test/missions_test.c
 # folders, ':' between them.
 test-missions: $(BUILD)/pd_missions_test
 	$(BUILD)/pd_missions_test "$(FIXTURES)" "$(ROMS)"
+
+# make test-best-effort ROMS=<dir with the ROMs>: BEST EFFORT's automatic match on the app's BestEffortTest games (a ROM or
+# save that isn't there is skipped). FIXTURES may list several folders, ':' between them.
+test-best-effort: $(BUILD)/pd_best_effort_test
+	$(BUILD)/pd_best_effort_test "$(FIXTURES)" "$(ROMS)"
+
+$(BUILD)/pd_best_effort_test: $(CORE_SRC) $(wildcard core/*.h) test/best_effort_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/best_effort_test.c -lm
 
 $(BUILD)/pd_shiny_test: $(CORE_SRC) $(wildcard core/*.h) test/shiny_test.c
 	@mkdir -p $(BUILD)

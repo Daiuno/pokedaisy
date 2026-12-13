@@ -325,12 +325,13 @@ takes a moment, and the list says so). Its save goes by the name of the game ins
 the zip's own name (`My Pack.sav`) is used when there's none under the game's. A game that's there both loose and zipped
 is listed once. `.7z` files have to be unpacked first.
 
-A FireRed, LeafGreen, Emerald, Ruby or Sapphire ROM hack (or a new version of one) that PokeDaisy doesn't know yet asks
-[**WHICH GAME IS THIS?**](supported-games.md#which-game-is-this) in the GBA games here too, in place of `NOT SUPPORTED`.
-Pick the game it's a version of; `LIKELY` marks the ones your party reads as, once you're in the game. The pick is kept
-for that ROM, and `SETTINGS` > `PLAYS AS` opens the list again. Your party, bag and map show at once; `FLY`, the bag's
-`USE` and the battle buttons come the next time you start the game. Unlike the app, nothing here picks a game by itself
-yet, and there's no `WRONG GAME?` check.
+A FireRed, LeafGreen, Emerald, Ruby or Sapphire ROM hack (or a new version of one) that PokeDaisy doesn't know yet is
+read here the way the app reads it: once you have a Pokémon, PokeDaisy checks your party and the ROM's own names against
+every game it knows and, when one clearly fits, reads the ROM as that game by itself. Until then, or when none fits, the
+companion asks [**WHICH GAME IS THIS?**](supported-games.md#which-game-is-this) in place of `NOT SUPPORTED`, the likely
+ones first and tagged `LIKELY`. The answer is kept for that ROM, and `SETTINGS` > `PLAYS AS` opens the list again. Your
+party, bag and map show at once; `FLY`, the bag's `USE` and the battle buttons come the next time you start the game.
+There's no `WRONG GAME?` check here yet, and the French, Italian and Spanish builds of Unbound are always yours to pick.
 
 ## The game list
 
