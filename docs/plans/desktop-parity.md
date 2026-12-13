@@ -84,8 +84,10 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
       then mean what they mean on Android. Needs a device: the Thor on Armada.
 - [ ] **Switch speed and sound** (switch-port.md's step 9): ask the three reporters for a `test-runs.txt` run
       (switch.md) and read their `test-results`; GB / GBC too, which run on mGBA's GB core and shouldn't be slow, so
-      look at pacing and the audio queue first. Why Boundless Black 2 v1.0.9 isn't listed (a size or header check in the
-      game list).
+      look at pacing and the audio queue first.
+  - [x] Why Boundless Black 2 v1.0.9 isn't listed (2026-12-13): the firmware's own folders (`POCKET_ROM_DIRS`, PortMaster)
+        list a `.nds` only by a retail code's first letters, and every Boundless build is `IMWE`: `pokemon_rom` takes that
+        code whole now. The game's own folder always listed it; ask the reporter which folder theirs was in.
 - [ ] **A new version notice.** Blocked first on the version itself: `linux/pd_version.h`'s `PD_DESKTOP_VERSION` is a
       fixed `1.7.0-beta-desktop` no build updates, so there is nothing to compare a release against. The build (CI and
       `make release`) has to set it from the release's version first: the user's call. The game list checks `/api/releases/v1/releases.json` (the same JSON as

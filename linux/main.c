@@ -4220,9 +4220,11 @@ static bool pokemon_rom(const char *path, const char *name) {
     return false;
   }
   if (!strcasecmp(ext, ".nds")) {
-    static const char *const codes[] = {"ADA", "APA", "CPU", "IPK", "IPG", "IRB", "IRA", "IRE", "IRD"};
+    // Retail's first three letters; a hack's own code whole (Boundless Black 2's IMWE: its builds weren't listed in a
+    // firmware's folders).
+    static const char *const codes[] = {"ADA", "APA", "CPU", "IPK", "IPG", "IRB", "IRA", "IRE", "IRD", "IMWE"};
     for (size_t i = 0; n >= 0x10 && i < sizeof codes / sizeof *codes; i++)
-      if (!memcmp(h + 0x0C, codes[i], 3))
+      if (!memcmp(h + 0x0C, codes[i], strlen(codes[i])))
         return true;
     return false;
   }
