@@ -1118,7 +1118,7 @@ battle overlay 167's load address in the overlay table (cart 0xA02E4); its chart
 the header's title, ARM9 offset and size). **Its code is on no per-cart list on purpose** (`DsBag`, `DsHmFree`, `ExpShare`...):
 add it to one only after trying that feature headless (WILD ENCOUNTERS and FLY were, 2026-11-29). Flags past 3,064 live in RAM banks of
 its own (`Build.flagBanks`: Johto's arrivals). **Every build moves its added code under the same header**: a `BoundlessBlack2.Build`
-each (told by its ARM9's CRC32, `buildOf`; offsets and RAM buffers its own, `gen5BoundlessConfig`); a new build gets its own row, never v1.0's offsets (and its header's ARM9 size can change: v1.0.9's 0x902A4, `Build.arm9Size`, the native check takes each). 1,085 species ids (the added ones 710+, National
+each (told by its ARM9's CRC32, `buildOf`; offsets and RAM buffers its own, `gen5BoundlessConfig`); a new build gets its own row, never v1.0's offsets (and its header's ARM9 size and offset can change: v1.0.9's size 0x902A4, v1.1.0's offset 0x1D176000, `Build.arm9Size` / `arm9Offset`, the native check takes each). 1,085 species ids (the added ones 710+, National
 650 .. 1025 by its table: `speciesOf` / `nationalOf`), tables in the code it added (offsets in `BoundlessBlack2`); its DEX keeps the added
 species' bits in a buffer of its own (`Gen5ExtraDex`, bit = species id), its Town Map is one 512-wide map (Unova + Johto, places and FLY's towns read
 from the cart at start, marks on bits of their own: `markFlags`); no GUIDE; a 1 MB save melonDS picks by itself (never force Black 2's size); the

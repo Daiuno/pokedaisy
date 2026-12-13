@@ -172,11 +172,16 @@ test('DS: Boundless Black 2 by its code word and its ARM9\'s CRC-32', () => {
   other[10] ^= 1;
   assert.equal(dsHackOf(small, readHeader(cart(other)), cart(other)), undefined);
   // Builds under one header (v1.0, v1.0.8, the Definitive Edition, Overworld Encounters, v1.0.9, v1.0.10): each its own entry, told
-  // apart by the CRC alone.
+  // apart by the CRC alone. v1.1.0's header points at its ARM9 further on: its word is that offset.
   const builds = data.dsHacks.filter((h) => h.code === 'IMWE');
   assert.deepEqual(builds.map((h) => h.version),
-    ['v1.0', 'v1.0.8', 'Definitive Edition v1.0.9', 'Overworld Encounters v1.0.9', 'v1.0.9', 'v1.0.10']);
-  assert.equal(new Set(builds.map((h) => h.crc.value)).size, 6);
+    ['v1.0', 'v1.0.8', 'Definitive Edition v1.0.9', 'Overworld Encounters v1.0.9', 'v1.0.9', 'v1.0.10', 'v1.1.0']);
+  assert.equal(new Set(builds.map((h) => h.crc.value)).size, 7);
+  assert.deepEqual(builds.slice(0, 6).map((h) => h.word), Array(6).fill(boundless.word));
+  // v1.1.0's CRC covers its whole 0x920A4-byte ARM9 at 0x1D176000.
+  assert.equal(builds[6].word, 0x1d176000);
+  assert.equal(builds[6].crc.offset, 0x1d176000);
+  assert.equal(builds[6].crc.size, 0x920a4);
   // v1.0.10's CRC covers its whole 0x910A4-byte ARM9.
   assert.equal(builds[5].crc.size, 0x910a4);
   // Overworld Encounters' CRC covers its whole 0x91564-byte ARM9.

@@ -698,6 +698,7 @@ private fun gen5Boundless(build: BoundlessBlack2.Build) = GEN5_BLACK2.copy(
 val GEN5_BLACK2_BOUNDLESS = gen5Boundless(BoundlessBlack2.V1_0)
 val GEN5_BLACK2_BOUNDLESS_V1_0_8 = gen5Boundless(BoundlessBlack2.V1_0_8)
 val GEN5_BLACK2_BOUNDLESS_V1_0_10 = gen5Boundless(BoundlessBlack2.V1_0_10)
+val GEN5_BLACK2_BOUNDLESS_V1_1_0 = gen5Boundless(BoundlessBlack2.V1_1_0)
 
 /** Configs for a kit's builds ([BoundlessBlack2.kitBuilds]) whose buffers sit where no built-in build's do, by shift. */
 private val boundlessByShift = HashMap<Long, Gen5Config>()
@@ -709,6 +710,7 @@ fun gen5BoundlessConfig(build: BoundlessBlack2.Build?): Gen5Config = when (build
     0L -> GEN5_BLACK2_BOUNDLESS
     BoundlessBlack2.V1_0_8.ramShift -> GEN5_BLACK2_BOUNDLESS_V1_0_8
     BoundlessBlack2.V1_0_10.ramShift -> GEN5_BLACK2_BOUNDLESS_V1_0_10
+    BoundlessBlack2.V1_1_0.ramShift -> GEN5_BLACK2_BOUNDLESS_V1_1_0
     else -> synchronized(boundlessLock) { boundlessByShift.getOrPut(build!!.ramShift) { gen5Boundless(build) } }
 }
 

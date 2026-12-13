@@ -1131,7 +1131,7 @@ object NdsArt {
         val build = b.buildOf { off, len -> f.read(off, len) } ?: return null
         val arm9 = Gen5Lz.arm9(f, header)?.bytes ?: return null
         val n = b.CHART_TYPES
-        if (arm9.size < maxOf(build.chart + n * n, build.newMachines + b.NEW_MACHINE_COUNT * 6)) return null
+        if (arm9.size < maxOf(build.chart + n * n, build.newMachines + build.machineCount * build.machineStride)) return null
         val files = boundlessFiles(arm9, build) ?: return null
         val machines = gen5TmMoves(f, header) ?: return null
         val tables = hackTables(rom, f, header, arm9.copyOfRange(build.chart, build.chart + n * n), b.LAST_SPECIES, machines,
@@ -1139,8 +1139,8 @@ object NdsArt {
         val national = (0 until b.NEW_SPECIES_COUNT).associate {
             b.FIRST_NEW_SPECIES + it to (u16(arm9, build.newSpecies + it * 2) and 0x3FFF)
         }
-        val newMachines = (0 until b.NEW_MACHINE_COUNT).associate {
-            u16(arm9, build.newMachines + it * 6) to u16(arm9, build.newMachines + it * 6 + 2)
+        val newMachines = (0 until build.machineCount).associate {
+            u16(arm9, build.newMachines + it * build.machineStride) to u16(arm9, build.newMachines + it * build.machineStride + 2)
         }
         val zones = file(f, header, "/a/0/1/2")?.let { Narc(it).member(0) } ?: ByteArray(0)
         val zonePlaces = (0 until zones.size / 48).associateWith { u16(zones, it * 48 + 0x1A) and 0x1FF }
