@@ -125,7 +125,7 @@ class N3dsGamesCompanionScreenshotTest {
     @Test fun sunHome() = home(GameKind.POKEMON_SUN, null)
 
     /** The DEX tab from the X cart (names, types, icons, an entry's page), a few species marked seen / caught. */
-    private fun dex(open: Int?, guideZone: Int? = null, hide: Boolean = false) {
+    private fun dex(open: Int?, guideZone: Int? = null, hide: Boolean = false, section: DexSection = DexSection.INFO) {
         val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
         org.junit.Assume.assumeTrue(cart.isFile)
         val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
@@ -146,6 +146,8 @@ class N3dsGamesCompanionScreenshotTest {
             )
         }
         XyDexNow.detail = detail
+        // The icons decoded before the shot: Paparazzi draws one frame, before the screen's own loads finish.
+        XyDexNow.rows.forEach { r -> r.iconAsset?.let { GameArt.get(it) } }
         open?.let { XyDexNow.load(it) }
         if (guideZone != null) {
             XyGuideNow.wild = com.pokedaisy.app.n3ds.N3dsCompanionData.wild(com.pokedaisy.app.n3ds.Gen6Wild.load(cart, layout)!![guideZone], text, layout)
@@ -156,13 +158,13 @@ class N3dsGamesCompanionScreenshotTest {
         // SPOILERS on HIDE: what the Pokédex hasn't seen reads ???.
         com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree = hide
         if (hide) com.pokedaisy.app.companion.Spoilers.set(true)
-        try { dexShot(open, guideZone, zones, text) } finally {
+        try { dexShot(open, guideZone, zones, text, section) } finally {
             if (hide) com.pokedaisy.app.companion.Spoilers.set(false)
             com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree = false
         }
     }
 
-    private fun dexShot(open: Int?, guideZone: Int?, zones: IntArray?, text: com.pokedaisy.app.n3ds.Gen6Text?) {
+    private fun dexShot(open: Int?, guideZone: Int?, zones: IntArray?, text: com.pokedaisy.app.n3ds.Gen6Text?, section: DexSection) {
         paparazzi.snapshot {
             activeGame = GameKind.POKEMON_X
             if (guideZone != null) CompanionScreen(
@@ -170,7 +172,7 @@ class N3dsGamesCompanionScreenshotTest {
                 SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "GUIDE",
             )
             else if (open == null) CompanionScreen(SampleCompanion.snapshot.copy(game = GameKind.POKEMON_X, pokedex = null), SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "DEX")
-            else XyBackdropped { XyDexTab(remember { XyDexUiState().also { it.open = open } }) }
+            else XyBackdropped { XyDexTab(remember { XyDexUiState().also { it.open = open; it.section = section } }) }
         }
     }
 
@@ -293,6 +295,8 @@ class N3dsGamesCompanionScreenshotTest {
 
     @Test fun xDex() = dex(null)
     @Test fun xDexEntry() = dex(25)
+    @Test fun xDexEntryEvolve() = dex(4, section = DexSection.EVOLVE)
+    @Test fun xDexEntryMoves() = dex(25, section = DexSection.MOVES)
     /** GUIDE > HERE on Route 2 (zone 259). */
     @Test fun xGuide() = dex(null, guideZone = 259)
     @Test fun xGuideSpoilers() = dex(null, guideZone = 259, hide = true)

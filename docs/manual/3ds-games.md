@@ -166,9 +166,14 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
   read from your cart. The summary's `STATS` page shows its nature, stats, IVs and EVs, and `LEARN` lists the next
   moves it learns by level and the TMs and HMs in your bag that it can use. Tap a move for its page:
   physical, special or status, its power, accuracy and PP, and what it does in the game's own words.
-- `DEX`: every Pokémon by its National number, with a mark on the ones you caught. As in the games, one you never saw
-  is only a number. `SHOW` lists them all, the caught ones, the ones you only saw, the ones you haven't seen, or what's in your party and PC right now. `TYPE` keeps one type, `NAME` a first letter, and `SORT` orders the ones you have seen by a base stat, highest first. Tap one you have seen for its height and weight, abilities, base stats, how its family evolves, where it lives in the
-  wild, the moves it learns by level and the TMs and HMs it can use, all read from your cart.
+- `DEX`: laid out like the other games' `DEX`. The left column has your seen and owned counts, then `ALL`, `CAUGHT`,
+  `SEEN ONLY`, `NOT SEEN` and `PARTY + PC` (what's in your party and PC right now), each with how many it lists. Under them,
+  `TYPE` keeps one type, `NAME` a first letter, and `SORT` orders the ones you have seen by a base stat, highest first. The
+  list beside it has every Pokémon by its National number with its icon, a ball on the ones you caught. As in the games,
+  one you never saw is only a number. Tap one you have seen for its page: its icon large, its category, types, height and
+  weight on the left, and on the right `INFO` (the Pokédex text, base stats and abilities), `EVOLVE`, `AREA` (where it lives
+  in the wild) and `MOVES` (by level, then the TMs and HMs it can use), all read from your cart. The arrows step through the
+  list as you filtered it.
 - `MAP`: the game's own map with a pin where you are. Tap a town or a route to see its name, or pick
   one from `PLACES`. `ME` (or a tap on the sea) goes back to your own place. Sun and Moon show the island you're on.
 - `GUIDE`: `HERE` lists the wild Pokémon of the place you're in, by how you meet them, with their levels and how
@@ -193,7 +198,7 @@ With `SPOILERS` on `HIDE`, their `DEX`, `GUIDE`, `LEARN` and the `HUD`'s `WILD` 
 
 When the companion is open in a battle, its `BATTLE` tab shows `INFO` and `SUGGESTIONS` for the two Pokémon that are out: your moves with how well each works, and what the foe is weak to. In X, Y, Omega Ruby and Alpha Sapphire the foe's card also has its ability, held item and nature (its IVs too with `FOE IVS` on), a trainer's battle shows the `FOE TEAM`, and `SHINY ALERT` works. Sun and Moon don't have those yet, and double battles aren't read in any of them.
 
-Their `GUIDE` is one page: `HERE`'s wild Pokémon, then `EVOLUTIONS` with how each of your party evolves next, and in X, Y, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line with the next gym leader (the Elite Four and the Champion once you have every badge, marked `BEATEN` once you are in the Hall of Fame). Tap the name for the team, read from your cart. Their `DEX` has no pictures yet. Sun and Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
+Their `GUIDE` is one page: `HERE`'s wild Pokémon, then `EVOLUTIONS` with how each of your party evolves next, and in X, Y, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line with the next gym leader (the Elite Four and the Champion once you have every badge, marked `BEATEN` once you are in the Hall of Fame). Tap the name for the team, read from your cart. Their `DEX` shows each Pokémon's icon in the picture's place: these games draw their Pokémon in 3D, with no picture to show. Sun and Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
 
 ## X Legacy and Y Legacy
 
