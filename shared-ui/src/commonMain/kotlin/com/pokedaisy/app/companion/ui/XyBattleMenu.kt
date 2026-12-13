@@ -427,6 +427,8 @@ internal fun DrawScope.insetRect(by: Float) = Rect(by, by, size.width - by, size
 internal fun XyText(
     text: String, size: Float, fill: Color, outline: Color, edge: Float, modifier: Modifier = Modifier,
     weight: FontWeight = FontWeight.Bold, spacing: Float = 0f,
+    /** Sun / Moon's battle words lean ([SmBattleCorner]). */
+    italic: Boolean = false,
 ) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -437,8 +439,9 @@ internal fun XyText(
         val family = remember(appFont, com.pokedaisy.app.companion.ui.theme.AppFonts.custom) { if (appFont.pixel) FontFamily.SansSerif else appFont.family() }
         fun style(px: Float) = TextStyle(
             fontSize = with(density) { px.toSp() }, fontFamily = family, fontWeight = weight, letterSpacing = spacing.em,
+            fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
         )
-        val layout = remember(text, size, weight, spacing, max) {
+        val layout = remember(text, size, weight, spacing, max, italic) {
             val first = measurer.measure(text, style(size), maxLines = 1, softWrap = false)
             if (first.size.width <= max || first.size.width == 0) first
             else measurer.measure(text, style(size * max / first.size.width * 0.98f), maxLines = 1, softWrap = false)

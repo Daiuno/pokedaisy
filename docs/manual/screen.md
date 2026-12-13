@@ -149,8 +149,8 @@ and place. It eases in as a battle starts and back out when it ends.
 - **DS games:** Black, White, Black 2 and White 2 (and the ROM hacks built on them), whose battles are all 3D. The
   older DS games draw their battle backgrounds flat, so the row reads `N/A` there. It's melonDS only: `N/A` on DSperate
   and BananaDS. It works with `EXPAND`, `DS RESOLUTION` and `DS 60 FPS`.
-- **3DS games:** every 3DS game PokeDaisy plays, with or without [EXPAND](3ds-games.md#expand-the-whole-screen). Not on
-  `AZAHAR RF` yet: the row says so there.
+- **3DS games:** every 3DS game PokeDaisy plays, with or without [EXPAND](3ds-games.md#expand-the-whole-screen), on
+  both 3DS cores (`AZAHAR RF` from version 1.7.2).
 - Some of a move's effects are drawn flat on top of the 3D (weather, a few flashes): those keep the game's own size.
 - **The `ZOOM` hotkey changes it in a battle** (R3 to start with): `OFF`, `1.25x`, `1.5x` and round again, saved as
   `BATTLE ZOOM`. On the field the hotkey is the map's own zoom, as before, and keeps its own step.

@@ -426,6 +426,7 @@
       {"game": "X / Y (3DS, Android only)", "version": "USA", "cells": ["yes", "yes", "part", "yes", "part", "part"]},
       {"game": "Omega Ruby / Alpha Sapphire (3DS, Android only)", "version": "USA rev 2", "cells": ["yes", "yes", "part", "yes", "part", "part"]},
       {"game": "Sun / Moon (3DS, Android only)", "version": "USA", "cells": ["yes", "yes", "part", "yes", "part", "part"]},
+      {"game": "Ultra Sun / Ultra Moon (3DS, Android only)", "version": "USA, Europe", "cells": ["yes", "yes", "part", "yes", "part", "part"]},
       {"game": "X Legacy / Y Legacy (3DS, Android only)", "version": "1.0", "cells": ["yes", "yes", "part", "yes", "part", "part"]},
       {"game": "Unbound", "version": "2.1.1.1", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},
       {"game": "Unbound", "version": "2.1.1.1 French", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},

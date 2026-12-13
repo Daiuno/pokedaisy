@@ -332,4 +332,8 @@ class N3dsGamesCompanionScreenshotTest {
     @Test fun sunBag() = tab(GameKind.POKEMON_SUN, "ITEMS")
     @Test fun moonParty() = tab(GameKind.POKEMON_MOON, "PARTY")
     @Test fun moonSettings() = tab(GameKind.POKEMON_MOON, "SETTINGS")
+    @Test fun ultraSunParty() = tab(GameKind.POKEMON_ULTRA_SUN, "PARTY")
+    @Test fun ultraSunBag() = tab(GameKind.POKEMON_ULTRA_SUN, "ITEMS")
+    @Test fun ultraMoonParty() = tab(GameKind.POKEMON_ULTRA_MOON, "PARTY")
+    @Test fun ultraMoonHome() = home(GameKind.POKEMON_ULTRA_MOON, null)
 }

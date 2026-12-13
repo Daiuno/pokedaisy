@@ -12,6 +12,14 @@ $SDK/ninja -C native-capture/n3ds_dump/build n3ds_dump
 native-capture/n3ds_dump/build/n3ds_dump CART.3ds USERDIR [--save MAIN] [--new3ds] < script.txt
 ```
 
+The second 3DS core, Azahar RF (`third_party/azahar-rf` and its own patch), builds the same way into a folder of its own,
+for trying a game on that core: every command but `pkwide` / `pktargets` (Azahar RF widens with its own Vulkan renderer).
+
+```bash
+$SDK/cmake -S native-capture/n3ds_dump -B native-capture/n3ds_dump/build/rf -G Ninja -DCMAKE_MAKE_PROGRAM=$SDK/ninja -DN3DS_DUMP_RF=ON
+$SDK/ninja -C native-capture/n3ds_dump/build/rf n3ds_dump
+```
+
 Only decrypted carts boot (no keys, ever). `USERDIR` is Azahar's user folder for the run (its emulated SD card, NAND and
 config): give it a scratch folder. `--save MAIN` copies a save (a Checkpoint / JKSM backup's `main`) into the cart's save
 folder there first; the game then writes its saves to that copy, never to `MAIN`. The clock and the start-up ticks are
@@ -43,7 +51,7 @@ only turns the player), joined with commas (`A,UP`, `CUP,CRIGHT`), or `NONE`. A 
 | `watchw ADDR [N] [LEN]` | N frames (2) with ADDR's page watched: who wrote its LEN bytes (4), as PC / LR / value, counted (our Azahar patch's `Memory::pk_watch_write`). |
 | `frames` | Frames run so far. |
 | `findcrs` | Every page whose +0x80 reads "CRO0", with its chain: the static module's header for a new game. |
-| `modroot ADDR` | Where `modules` starts (each known game's is set at boot: X / Y 0x012B6000, OR / AS 0x01307000, Sun / Moon 0x00869000). |
+| `modroot ADDR` | Where `modules` starts (each known game's is set at boot: X / Y 0x012B6000, OR / AS 0x01307000, Sun / Moon 0x00869000, Ultra Sun / Ultra Moon 0x008B2000). |
 | `echo TEXT` | Prints TEXT: a marker for a script fed live (stdin from `tail -f` on a file you append to). |
 | `peekf ADDR` / `hex ADDR [LEN]` | A float; LEN bytes (0x40) as 16-byte lines. |
 | `search32 V [MAX]` | Every aligned word equal to V in the game's memory (64 at most). |

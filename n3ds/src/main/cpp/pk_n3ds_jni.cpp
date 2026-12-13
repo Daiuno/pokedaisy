@@ -53,8 +53,10 @@
 #include "core/loader/loader.h"
 #include "core/perf_stats.h"
 #include "video_core/gpu.h"
-#ifndef PK_N3DS_RF
-#include "video_core/pk_wide.h" // EXPAND / BATTLE ZOOM: our Azahar patch only (not Azahar RF's yet)
+#ifdef PK_N3DS_RF
+#include "video_core/pk_zoom.h" // BATTLE ZOOM: our Azahar RF patch (EXPAND is Azahar RF's own wide_top_screen)
+#else
+#include "video_core/pk_wide.h" // EXPAND / BATTLE ZOOM: our Azahar patch
 #endif
 #include "video_core/renderer_base.h"
 
@@ -169,22 +171,31 @@ std::vector<AImageReader*> oldStandIns;    // replaced by a real surface mid-shu
 
 // The top screen widened to the main surface's shape (EXPAND: only while that surface shows the top screen alone and is
 // wider than 5:3), the top screen stretched to fill it, and the zoom passed on. Any thread.
+// Azahar RF widens the picture itself (Settings::values.wide_top_screen: it draws for the top screen's shape on the
+// surface, RendererVulkan::UpdateWideFactor, keeping the game's flat draws in their shape) to at most twice 5:3, so
+// EXPAND turns that on with the stretched top screen and asks no more of it; our patch adds the zoom (pk_zoom.h).
 void applyWide() {
 #ifdef PK_N3DS_RF
-    // Azahar RF's patch has no pk_wide.h yet: the top screen keeps its shape and its battles their camera (the app says
-    // so on the rows: N3dsCore.AZAHAR_RF).
-    wideShown = 1.f;
-    return;
+    constexpr float maxWiden = 2.f;
+#else
+    constexpr float maxWiden = 2.5f;
 #endif
     float widen = 1.f;
     PkWindow* main = windows[0].get();
     if (wideExpand && wideTwoSurfaces && main && main->Width() > 0 && main->Height() > 0) {
         const float aspect = static_cast<float>(main->Width()) / main->Height();
-        widen = std::clamp(aspect / (400.f / 240.f), 1.f, 2.5f);
+        widen = std::clamp(aspect / (400.f / 240.f), 1.f, maxWiden);
         if (widen < 1.01f) widen = 1.f; // a hair over 5:3: not worth a stretched picture
     }
     const bool stretch = widen > 1.f;
-    if (Settings::values.screen_top_stretch.GetValue() != stretch) {
+#ifdef PK_N3DS_RF
+    const bool relayout = Settings::values.screen_top_stretch.GetValue() != stretch ||
+                          Settings::values.wide_top_screen.GetValue() != stretch;
+    Settings::values.wide_top_screen = stretch;
+#else
+    const bool relayout = Settings::values.screen_top_stretch.GetValue() != stretch;
+#endif
+    if (relayout) {
         Settings::values.screen_top_stretch = stretch;
         Settings::values.screen_top_leftright_padding = 0;
         Settings::values.screen_top_topbottom_padding = 0;
@@ -192,7 +203,9 @@ void applyWide() {
             main->UpdateCurrentFramebufferLayout(main->Width(), main->Height(), false);
     }
     wideShown = widen;
-#ifndef PK_N3DS_RF
+#ifdef PK_N3DS_RF
+    VideoCore::PkZoom::Set(wideZoom);
+#else
     VideoCore::PkWide::Set(widen, wideZoom);
 #endif
 }

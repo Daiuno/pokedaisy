@@ -207,6 +207,86 @@ index fb437ffbb..e03d1f268 100644
  
  #ifdef ENABLE_GDBSTUB
          if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
+diff --git a/src/video_core/pica/pica_core.cpp b/src/video_core/pica/pica_core.cpp
+index 212ba3f0e..ade4b4d80 100644
+--- a/src/video_core/pica/pica_core.cpp
++++ b/src/video_core/pica/pica_core.cpp
+@@ -32,6 +32,7 @@
+ #include "video_core/frame_state_dump.h"
+ #include "video_core/pica/output_vertex.h"
+ #include "video_core/pica/pica_core.h"
++#include "video_core/pk_zoom.h"
+ #include "video_core/pica/used_of_light.h"
+ #include "video_core/pica/vertex_loader.h"
+ #include "video_core/rasterizer_interface.h"
+@@ -2093,7 +2094,9 @@ void WidenShaded(const PicaCore::WideScales& scales, OutputVertex& vertex) {
+ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
+     WideScales scales;
+     const f32 factor = wide_factor.load(std::memory_order_relaxed);
+-    draws_wide = factor != 1.f && wide_enabled;
++    // PokeDaisy: BATTLE ZOOM (video_core/pk_zoom.h) scales too, with the top screen at its own shape as well.
++    const f32 zoom = VideoCore::PkZoom::Zoom();
++    draws_wide = (factor != 1.f || zoom != 1.f) && wide_enabled;
+     if (!draws_wide) {
+         return scales;
+     }
+@@ -2123,6 +2126,12 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
+     } else if (wide_axis == 1) {
+         scales.y = factor;
+     }
++    // PokeDaisy: the zoom, only onto the top screen (a viewport of its shape: Pokemon X draws into 256 x 512) and only
++    // what has perspective (ApplyWide leaves flat draws to scales.flat), so shadow maps and captures stay as they are.
++    if (zoom != 1.f && std::abs(half_width * 400.f - half_height * 240.f) < 1.f) {
++        scales.x /= zoom;
++        scales.y /= zoom;
++    }
+ 
+     const bool whole_top_screen = half_width == 120.f && half_height == 200.f &&
+                                   rasterizer.viewport_corner.x == 0 &&
+diff --git a/src/video_core/pk_zoom.h b/src/video_core/pk_zoom.h
+new file mode 100644
+index 000000000..1ac18b1a7
+--- /dev/null
++++ b/src/video_core/pk_zoom.h
+@@ -0,0 +1,38 @@
++// PokeDaisy: BATTLE ZOOM for 3DS games on Azahar RF (docs/plans/3ds-expand-battle-zoom.md).
++//
++// Azahar RF widens the top screen by itself (Settings::values.wide_top_screen, PicaCore::DecideWideScales); this adds
++// only the zoom: a draw onto the top screen with perspective has its clip x and y scaled by 1 / zoom on top of the
++// widening, so the scene stands further back. Flat draws (the game's boxes and text) keep their size.
++#pragma once
++
++#include <algorithm>
++#include <atomic>
++#include <cmath>
++
++namespace VideoCore::PkZoom {
++
++namespace Detail {
++inline std::atomic<float> target{1.f}; // the app's: how far back battles stand (1 = the game's own)
++inline std::atomic<float> shown{1.f};  // eased toward target once a frame (Tick)
++} // namespace Detail
++
++/// Set from the host (any thread): the zoom wanted now (1 = the game's own).
++inline void Set(float zoom) {
++    Detail::target.store(std::clamp(zoom, 1.f, 2.f), std::memory_order_relaxed);
++}
++
++/// Once a frame: the zoom eases toward the wanted one over about a quarter of a second.
++inline void Tick() {
++    const float want = Detail::target.load(std::memory_order_relaxed);
++    float shown = Detail::shown.load(std::memory_order_relaxed);
++    constexpr float step = 0.035f;
++    shown = std::fabs(want - shown) <= step ? want : shown + (want > shown ? step : -step);
++    Detail::shown.store(shown, std::memory_order_relaxed);
++}
++
++/// The zoom as it is now (what the next draws use).
++inline float Zoom() {
++    return Detail::shown.load(std::memory_order_relaxed);
++}
++
++} // namespace VideoCore::PkZoom
 diff --git a/src/video_core/renderer_software/sw_rasterizer.cpp b/src/video_core/renderer_software/sw_rasterizer.cpp
 index 1e82f8766..5fb02fc49 100644
 --- a/src/video_core/renderer_software/sw_rasterizer.cpp
@@ -228,6 +308,27 @@ index 1e82f8766..5fb02fc49 100644
              // TODO: Apply the min and mag filters to the texture
              texture_color[i] = LookupTexture(texture_data, s, t, info);
          }
+diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+index f22cfdda3..f570fab36 100644
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+@@ -19,6 +19,7 @@
+ #include "video_core/pica/pica_core.h"
+ #include "video_core/post_processing.h"
+ #include "video_core/renderer_vulkan/renderer_vulkan.h"
++#include "video_core/pk_zoom.h"
+ #include "video_core/renderer_vulkan/vk_memory_util.h"
+ #include "video_core/renderer_vulkan/vk_shader_util.h"
+ 
+@@ -1916,6 +1917,8 @@ void RendererVulkan::UpdateWideFactor(const Layout::FramebufferLayout& main_layo
+         }
+     }
+     rasterizer.SetWideFactor(wide_factor);
++    // PokeDaisy: BATTLE ZOOM eases a step a frame (video_core/pk_zoom.h).
++    VideoCore::PkZoom::Tick();
+     if (wide_factor != last_wide_factor) {
+         last_wide_factor = wide_factor;
+         const Layout::FramebufferLayout& where = shown ? *shown : main_layout;
 diff --git a/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp b/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
 index 2c1209188..e6239947d 100644
 --- a/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
