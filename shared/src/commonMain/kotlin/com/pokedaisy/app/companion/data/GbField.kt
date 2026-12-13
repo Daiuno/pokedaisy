@@ -146,7 +146,7 @@ sealed class GbField {
                 'S' -> GB_FIELD_RED_BLUE_ES
                 else -> null
             }
-            game == GameKind.PURE_RED || game == GameKind.PURE_BLUE -> GB_FIELD_PURE_RGB
+            game.isPureRgb -> GB_FIELD_PURE_RGB
             game == GameKind.BROWN -> GB_FIELD_BROWN
             game == GameKind.GREEN_JP -> GB_FIELD_GREEN_LANDAR
             game == GameKind.YELLOW_LEGACY -> GB_FIELD_YELLOW_LEGACY

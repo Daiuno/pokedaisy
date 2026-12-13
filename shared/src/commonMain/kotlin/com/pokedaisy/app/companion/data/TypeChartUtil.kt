@@ -375,7 +375,7 @@ fun itemDescription(id: Int): String = when (activeGame) {
     GameKind.YELLOW, GameKind.RED, GameKind.BLUE, GameKind.GREEN_JP -> if (romLanguage != 'E') "" else itemDescriptionsYellow[id] ?: tmDescriptionsYellow[id] ?: ""
     // PureRGB renamed, replaced and added items: Yellow's text only where the item is still Yellow's (same id, same name);
     // its own TMs teach other moves (tmDescriptionsPureRgb).
-    GameKind.PURE_RED, GameKind.PURE_BLUE -> tmDescriptionsPureRgb[id]
+    GameKind.PURE_RED, GameKind.PURE_BLUE, GameKind.PURE_GREEN -> tmDescriptionsPureRgb[id]
         ?: itemDescriptionsYellow[id]?.takeIf { itemNamesPureRgb[id] == itemNamesYellow[id] } ?: ""
     // Yellow Legacy kept Yellow's items; its TMs teach its own moves.
     GameKind.YELLOW_LEGACY -> tmDescriptionsYellowLegacy[id] ?: itemDescriptionsYellow[id] ?: ""

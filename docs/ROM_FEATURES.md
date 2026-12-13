@@ -21,7 +21,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Yellow Gen II Graphics (GB) | 1.1 ⁵⁶ | ✅ ⁵⁶ | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | — ³⁶ | — |
 | Brown (GB) | 6.0.1, 6.1.2 | ✅ ⁹⁵ | ✅ ³⁸ | ✅ ³⁸ | ✅ ³⁸ | — | ✅ ³⁸ | — | n/a | n/a | ✅ ³⁸ | ✅ ³⁸ | ✅ ⁴⁸ | n/a | n/a | — | — | — ³⁶ | — |
 | Green (Translated) (GB) | JP v1.0, LandaR | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | — | ✅ ⁷⁰ | — | n/a | n/a | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ◐ ⁷⁰ | n/a | — | — | ✅ ³⁶ | — |
-| PureRed / PureBlue (GB) | 2.7.6 | n/a | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ¹³ | — | n/a | n/a | ✅ ¹³ | ✅ ¹³ | — | n/a | n/a | — | — | — ³⁶ | — |
+| PureRed / PureBlue / PureGreen (GB) | 2.7.6 | n/a | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ¹³ | — | n/a | n/a | ✅ ¹³ | ✅ ¹³ | — | n/a | n/a | — | — | — ³⁶ | — |
 | Gold / Silver (GBC) | USA/Europe | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | — |
 | Gold / Silver (GBC) | DE (Goldene Edition, Silberne Edition) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | — |
 | Gold / Silver (GBC) | FR / IT / ES (Version Or / Version Argent, Versione Oro / Versione Argento, Edición Oro / Edición Plata) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | — |
@@ -190,7 +190,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
    Yellow's columns (KMPF / ITEM 7, PkMn / FLUCHT 12): reads checked on `red_de_battle*` / `blue_de_battle`. French / Italian /
    Spanish Red / Blue have their own (7 / 13, 7 / 14, 9 / 15, read off each cart's menu headless): reads checked on
    `<cart>_battle` / `<cart>_battle_menu` for all six.
-   PureRed / PureBlue keep Red's battle menus at Red's places (FIGHT / ITEM column 9, PkMn / RUN 15, the move list at
+   PureRed / PureBlue / PureGreen keep Red's battle menus at Red's places (FIGHT / ITEM column 9, PkMn / RUN 15, the move list at
    (5, 12)): reads checked on the `purered_battle*` / `pureblue_battle` fixtures, the controls' timing not run on them.
 2. (No longer used: Spanish FireRed's cursors were checked headless with the other ports, 2026-11-18.)
 3. Mapped and checked, but `pending` in `gen_wide_tables.py` (the middle isn't exact yet), so the app doesn't offer
@@ -228,7 +228,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
    the target or over the one out (40 / 47), after a faint (16, one A, no submenu), the one out and a fainted one refused
    before any press; the SWITCH menu's first A is dropped and pressed again every time. Red / Blue have Yellow's party menu code: their reads (the list, SWITCH / STATS / CANCEL, the pick after a
    faint) are checked on the `red_battle_*` fixtures and by pressing headless (an A on SWITCH takes from 2 frames after
-   the menu shows, as Yellow's Delay3 lets it), not through the controller. PureRed / PureBlue have Red's party menus,
+   the menu shows, as Yellow's Delay3 lets it), not through the controller. PureRed / PureBlue / PureGreen have Red's party menus,
    but number BATTLE_PARTY_MENU (the pick after a faint) 1, not 2 (`Gen1Config.battlePartyMenu`): reads checked on the
    `purered_battle_*` fixtures and by pressing headless (A, then A on SWITCH 4 frames later, sent the slot in; A after a
    faint sent the slot out), not through the controller.
@@ -311,7 +311,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
     opened in its language ("GOLD allume le PC.", "CHRIS accende il PC.", "GOLD encendió el PC.") and FLY landed at Cherrygrove's
     Pokémon Center, all nine. The Crystal
     hacks: not yet (their ROM / RAM moved).
-    PureRed / PureBlue (`GB_FIELD_PURE_RGB`, pureRGB's own source; both carts the same code): Red's ways in at its places -
+    PureRed / PureBlue / PureGreen (`GB_FIELD_PURE_RGB`, pureRGB's own source; both carts the same code): Red's ways in at its places -
     the PC routine in bank 0x33, called from 0x03D7 (its loop waits at OverworldLoop's `rst DelayFrame`), the wild data in
     bank 0x2C, the game state in WRAM bank 1 (read and written by bank). Checked headless on the converted Red save: the PC
     opened from Vermilion's Pokémon Center and backed out of, FLY's flags taken from the field (landed in Saffron, then
@@ -925,14 +925,14 @@ change to any of the places listed under "Where it's decided" updates its rows h
     `rompatch`): Yellow (the nurse's line whole at once, TM01 taught and still in the bag, the alarm byte 0 at 5 HP) and Crystal (TM10
     taught and kept, the alarm byte 0). Found in every retail Red / Blue / Yellow / Gold / Silver / Crystal here (the German carts too: the same code, each
     patch put in with `rompatch` on Rote / Blaue / Gelbe / Goldene / Silberne / Kristall-Edition, 2026-11-20) and Brown, Yellow Legacy,
-    Crystal Clear, Crystal Legacy; PureRed / PureBlue get the beep only. FIELD POISON off: Gen 1's ApplyOutOfBattlePoisonDamage `jp nz`
+    Crystal Clear, Crystal Legacy; PureRed / PureBlue / PureGreen get the beep only. FIELD POISON off: Gen 1's ApplyOutOfBattlePoisonDamage `jp nz`
     (every fourth step) made a `jp`, Gen 2's DoPoisonStep `jr z, .no_faint` made a `jr`; walked headless with a poisoned lead: Yellow
     182 HP -> 178 without, 182 with; Crystal (a repel on) 19 -> 14 without, 19 with.
     EXP SHARE: Gen 1's DivideExpDataByNumMonsGainingExp / Gen 2's .EvenlyDivideExpAmongParticipants load the participants byte
     (wPartyGainExpFlags / wBattleParticipantsNotFainted, read from that load) and skip the division on `cp 2; ret c`: SPLIT sets the
     party's bits each frame (fainted ones left out: Gen 1 counts every bit), FULL makes the `cp` a `ret`. Yellow headless (a Lv 2
     Rattata, 16 EXP): the others got 0 / 2 / 16 with OFF / SPLIT / FULL; Crystal and Gold / Silver's places match pret's symbols.
-    Every retail cart here, Brown, Yellow Legacy, Crystal Clear, PureRed / PureBlue (not Crystal Legacy, Polished, Prism).
+    Every retail cart here, Brown, Yellow Legacy, Crystal Clear, PureRed / PureBlue / PureGreen (not Crystal Legacy, Polished, Prism).
     MODERN (Gen 2, 2026-11-23: `GbGamePatches.expModern`): FULL's `ret` plus three hooks into bank 0F's padding, two passes
     as Gen 6 pays. The loop's NotFainted check pays only the fighters (wBattleParticipantsIncludingFainted) on the first pass, with
     their boxes, level ups and moves; at .done one line ("The others gained EXP. Points!", German "Die anderen erhalten auch EP!",
@@ -1307,7 +1307,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     other state (surfing) is "not the bike". Found in English Red, Blue, Yellow, Gold, Silver, Crystal (rev 0, rev 1, AU),
     Italian Yellow and Crystal Legacy (not played), and in German Red / Blue, Gold / Silver and Crystal (Kristall; tried on a
     Thor in Goldene, Blaue and Kristall, 2026-11-20); N/A in the Spanish / German / French Yellows (12 to 14 bytes of bank 0
-    padding for a 16-byte trampoline), Brown, PureRed / PureBlue, Yellow Legacy, Crystal Clear (1 byte), Prism (27 bytes,
+    padding for a 16-byte trampoline), Brown, PureRed / PureBlue / PureGreen, Yellow Legacy, Crystal Clear (1 byte), Prism (27 bytes,
     under the 64 kept) and Polished Crystal (no .GetDPad). `GbRunningShoesTest`.
 58. Crystal's TRAINER CARD (2026-11-21, `Gen2TrainerCard`, `CardStyle.CRYSTAL`): the game's two pages (STATUS, then BADGES with
     the leaders and the spinning badges; Kanto's third page is never reached in the game) rebuilt from the cart's tiles,
@@ -1333,7 +1333,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     none and four (`Gen1TrainerCardTest`); English Red's art is Blue's, German Blue's German Red's. French, Italian and Spanish
     Red / Blue (2026-11-25, `CardStyle.RED_BLUE_FR` / `_IT` / `_ES`, their tables by `find_gen1_card.py`): all six carts matched
     the same way; French and Spanish print the money without MONEY_SIGN and put the ¥ after the number (`SIGN_AFTER`). Not yet:
-    French, Italian and Spanish Yellow (no carts to check), the hacks (Yellow Legacy, Brown, PureRed / PureBlue, the Gen II Graphics builds).
+    French, Italian and Spanish Yellow (no carts to check), the hacks (Yellow Legacy, Brown, PureRed / PureBlue / PureGreen, the Gen II Graphics builds).
 59. FOLLOWER on Crystal, Gold, Silver, Red and Blue (2026-11-20, `pk_gb_follow.c`, rev 0 / rev 1 / AU, the German, French, Italian and Spanish Red / Blue by CRC32): the lead's party icon
     (`Gen2Art`'s, from the cart) drawn into the finished frame 16 pixels of the screen's scroll path behind the player, nothing of
     the game written. Hidden in battles (wBattleMode, hVBlank 1), on water (wPlayerState 4 / 8), with the sprites off or the

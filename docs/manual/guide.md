@@ -116,7 +116,7 @@ The pages a game gets depend on how much of it has been mapped. The [supported g
 | Epsilon Emerald | The wild Pokémon in HERE. Its gym leaders pick their team from a bigger group when the battle starts, so there's no NEXT BOSS |
 | Team Rocket Edition: Dragonsden Version | The wild Pokémon in HERE. Its story takes you around in its own order, so there's no NEXT BOSS yet |
 | Wishes of Tomorrow | The wild Pokémon in HERE, swapped the way your save swaps them when you play with its randomizer on. Its story takes you around its own region in its own order, so there's no NEXT BOSS yet |
-| Emerald Rogue, R.O.W.E., PureRed, PureBlue, Brown, Gold, Silver, Crystal Clear, Prism | No guide yet |
+| Emerald Rogue, R.O.W.E., PureRed, PureBlue, PureGreen, Brown, Gold, Silver, Crystal Clear, Prism | No guide yet |
 
 The DS games (Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2) have HERE, NEXT BOSS, EVOLUTIONS and their hand-written pages. In Platinum, HeartGold and SoulSilver, HERE's PEOPLE lists the gifts, eggs and in-game trades too; Black and White and their sequels list items only for now. Their hacks have EVOLUTIONS alone.
 

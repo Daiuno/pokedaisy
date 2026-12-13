@@ -162,7 +162,7 @@ class GbGamePatchesTest {
                 }
                 n++
             } else assertNull(file.name, f.hm)   // the hacks: their code matches, but nobody has tried it there
-            if ("PureRed" in file.name || "PureBlue" in file.name) assertNull(file.name, f.text)   // three look-alikes
+            if ("PureRed" in file.name || "PureBlue" in file.name || "PureGreen" in file.name) assertNull(file.name, f.text)   // three look-alikes
         }
         assertTrue("checked $n", n >= 12)
     }

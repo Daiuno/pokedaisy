@@ -310,6 +310,7 @@ object GameTitleCatalog {
         "a2fcbaeaeac0ca6ef13776147aeedba301775028" to "Pokémon Green (Translated)",
         "2d6d1f1a6010f578d67045802611a288ebd8748b" to "Pokémon Brown",
         "d419fe244fa17196f7df46ddab47c840e7573652" to "Pokémon PureBlue",
+        TelemetrySampler.PURE_GREEN_V2_7_6_SHA1 to "Pokémon PureGreen",
         // Pokémon Red (Gen II Graphics V2.0)
         "ad1adc824456f593f5bdb4cbfeb0ec12b24abb6d" to "Pokémon Red (Gen II Graphics)",
         // Pokémon Yellow (Gen II Graphics V1.1)

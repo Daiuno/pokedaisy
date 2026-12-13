@@ -218,7 +218,8 @@
     {"sha1": "f2f52230b536214ef7c9924f483392993e226cfb", "title": "Pokémon Crystal"},
     {"sha1": "f4cd194bdee0d04ca4eac29e09b8e4e9d818c133", "title": "Pokémon Crystal"},
     {"sha1": "f69ed1a1332f04c24c7db899a09019bb045fa8b3", "title": "Pokémon Versione Blu"},
-    {"sha1": "fc17c5b904d551b1b908054ccd1c493f755f832a", "title": "Pokémon Edición Roja"}
+    {"sha1": "fc17c5b904d551b1b908054ccd1c493f755f832a", "title": "Pokémon Edición Roja"},
+    {"sha1": "fe4c63a67c8b28770916cc7b1788f9eeb04ccf02", "title": "Pokémon PureGreen"}
   ],
   "ds": [
     {"code": "ADAE", "rev": 5, "title": "Pokémon Diamond"},
@@ -358,7 +359,7 @@
       {"game": "Red / Blue (GB)", "version": "USA/Europe", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},
       {"game": "Red / Blue (GB)", "version": "DE (Rote Edition / Blaue Edition)", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},
       {"game": "Red / Blue (GB)", "version": "FR / IT / ES (Version Rouge / Version Bleue, Versione Rossa / Versione Blu, Edición Roja / Edición Azul)", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},
-      {"game": "PureRed / PureBlue (GB)", "version": "2.7.6", "cells": ["yes", "yes", "part", "yes", "yes", "no"]},
+      {"game": "PureRed / PureBlue / PureGreen (GB)", "version": "2.7.6", "cells": ["yes", "yes", "part", "yes", "yes", "no"]},
       {"game": "Yellow (GB)", "version": "USA/Europe", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},
       {"game": "Yellow (GB)", "version": "DE / FR / IT / ES", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},
       {"game": "Yellow Legacy (GB)", "version": "1.0.10", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},

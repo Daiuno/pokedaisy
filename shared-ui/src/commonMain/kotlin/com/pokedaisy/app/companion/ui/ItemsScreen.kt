@@ -914,7 +914,7 @@ private fun lightBagFor(game: GameKind, hgssPocket: Int = 0): BagPalette = when 
     GameKind.YELLOW, GameKind.YELLOW_LEGACY -> YellowBag
     GameKind.RED, GameKind.BLUE, GameKind.GREEN_JP -> RedBlueBag
     GameKind.BROWN -> BrownBag
-    GameKind.PURE_RED, GameKind.PURE_BLUE -> PureRgbBag
+    GameKind.PURE_RED, GameKind.PURE_BLUE, GameKind.PURE_GREEN -> PureRgbBag
     // Gold's and Silver's PACK is Crystal's, pixel for pixel (sampled headless in both).
     GameKind.CRYSTAL, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY -> CrystalBag
     GameKind.CRYSTAL_CLEAR -> CrystalClearBag
