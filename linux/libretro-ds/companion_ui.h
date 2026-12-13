@@ -55,6 +55,8 @@ struct DsCompanionUi {
     Tips, Help, TmVersion,
     // The app's COMPANION and APP rows the DS core cannot carry out: they stay, greyed N/A, so the groups match it.
     PokemonPictures, ResumeGames, Discord, SendBugReport,
+    // GAMEPLAY's GAME CLOCK and, in Black / White and their sequels, SEASON (GameClock in the app): per game.
+    GameClock, Season,
     Rows };
   pd_settings settings{};
   // A host whose picture can EXPAND (the desktop core, the aarch64 DS core's): its SETTINGS gain ASPECT, and it lays the
@@ -97,7 +99,7 @@ struct DsCompanionUi {
   bool hasFlightArea=false,hasShinyAlert=false;
   // NO HMS NEEDED (the engine's hooks of the party move checks, a proved retail cart on melonDS) and LEVEL CAP (the
   // battle's EXP checks held at the next boss's top level, the carts the engine patches): the melonDS core's own.
-  bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false,hasCheats=false,hasShinyOdds=false;
+  bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false,hasCheats=false,hasShinyOdds=false,hasGameClock=false;
   // TRADE EVOS: what each party slot would become by trading now (the host's CHECK, 0 = nothing), and the slot whose
   // EVOLVE was pressed for the host to start (-1 = none).
   int evolveTo[6]={};
@@ -144,6 +146,10 @@ struct DsCompanionUi {
   unsigned displayRevision=0;
   int layout=0, autoBattles=1, companionButton=0, screenButton=1, penSpeed=1, expShare=0;
   int shinyOdds=0; // SHINY ODDS: an index into NORMAL, 1 IN 4096, 1024, 512, 128
+  // GAME CLOCK / SEASON per DsGame (GameClock.Time / Season ids: 0 = REAL), and the running game's.
+  int clockFor[8]={},seasonFor[8]={};
+  int game_clock()const{return clockFor[int(game)&7];}
+  int game_season()const{return ds_unova(game)?seasonFor[int(game)&7]:0;}
   bool cpuBoost=false;
   bool battleStrip=true,hudMinimal=false,darkMode=false,autoRun=false;
   // SHADERS: FILTER (ScreenFilter: NONE / LCD / LCD PAPER / SCANLINES / CRT), GRID (SOFT / MEDIUM / STRONG), GBA COLORS,

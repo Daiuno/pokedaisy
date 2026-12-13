@@ -538,6 +538,30 @@ int main(int argc,char** argv){
     for(int i=0;i<3;i++)press(melon,RETRO_DEVICE_ID_JOYPAD_DOWN);
     press(melon,RETRO_DEVICE_ID_JOYPAD_A);
     assert(melon.shinyOdds==3 && melon.row_value(DsCompanionUi::ShinyOdds)=="1 IN 512");
+    // GAME CLOCK per game; SEASON only in Black / White and their sequels (an instance of its own: switching games
+    // resets SHINY ALERT's count, which the checks below follow).
+    {
+      const std::string clockPath=temp_dir("pdds-clock");
+      DsCompanionUi clk;clk.hasGameClock=false;clk.init(clockPath);clk.set_game(DsGame::Platinum);
+      assert(clk.row_value(DsCompanionUi::GameClock)=="N/A");
+      clk.hasGameClock=true;clk.set_game(DsGame::Platinum);
+      assert(!listed(clk,DsCompanionUi::Season) && clk.row_value(DsCompanionUi::GameClock)=="REAL");
+      clk.frame.tab=PD_TAB_SETTINGS;
+      clk.setting=DsCompanionUi::GameClock;press(clk,RETRO_DEVICE_ID_JOYPAD_A);assert(clk.picker==DsCompanionUi::GameClock);
+      for(int i=0;i<3;i++)press(clk,RETRO_DEVICE_ID_JOYPAD_DOWN);
+      press(clk,RETRO_DEVICE_ID_JOYPAD_A);
+      assert(clk.game_clock()==3 && clk.row_value(DsCompanionUi::GameClock)=="NIGHT");
+      clk.set_game(DsGame::Black);
+      assert(listed(clk,DsCompanionUi::Season) && clk.row_value(DsCompanionUi::GameClock)=="REAL"); // Black's own
+      clk.setting=DsCompanionUi::Season;press(clk,RETRO_DEVICE_ID_JOYPAD_A);
+      for(int i=0;i<4;i++)press(clk,RETRO_DEVICE_ID_JOYPAD_DOWN);
+      press(clk,RETRO_DEVICE_ID_JOYPAD_A);
+      assert(clk.game_season()==4 && clk.row_value(DsCompanionUi::Season)=="WINTER");
+      clk.set_game(DsGame::Platinum);
+      assert(clk.game_clock()==3 && !listed(clk,DsCompanionUi::Season));
+      DsCompanionUi again;again.hasGameClock=true;again.init(clockPath);
+      assert(again.clockFor[int(DsGame::Platinum)]==3 && again.seasonFor[int(DsGame::Black)]==4); // kept in the file
+    }
     {
       DsCompanionUi dsp;dsp.init(temp_dir("pdds-dsperate-qol"));dsp.set_game(DsGame::Platinum);
       assert(dsp.row_muted(DsCompanionUi::NoHms) && dsp.row_muted(DsCompanionUi::LevelCap) &&

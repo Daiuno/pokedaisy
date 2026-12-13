@@ -47,7 +47,7 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
 
 ### 1. What players are asking for now
 
-- [ ] **The DS QoL rows on the melonDS desktop core** (`windows/ds-core`: Windows, the Switch, the aarch64 packages'
+- [x] **The DS QoL rows on the melonDS desktop core** (`windows/ds-core`: Windows, the Switch, the aarch64 packages'
       second DS core). NO HMS NEEDED, LEVEL CAP, TRADE EVOS, SHINY ODDS, FIELD POISON, CHEATS, FLY STYLE and RUN INDOORS
       said `N/A` on both desktop DS cores. Android runs them on melonDS through the same engine this core links
       (`pk_nds.cpp`, `pk_nds_call.cpp`, `pk_nds_field.cpp`); DSperate has none of them in the app either.
@@ -65,7 +65,8 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
   - [x] SHINY ODDS (2026-12-13): `linux/libretro-ds/shiny_odds.cpp` = ShinyOdds.DsRoller, the app's pick-list, on
         DS_VERIFIED's carts; `ds-shiny-odds` runs it on the app's three `*_shiny_window` dumps. The host idles
         RetroAchievements on PD_ENV_SET_SHINY_ODDS_ACTIVE.
-  - [ ] FIELD POISON, FLY STYLE, RUN INDOORS: what the app does on the DS for each, first.
+  - [x] FIELD POISON, FLY STYLE, RUN INDOORS: GBA-only in the app as well (`N/A` on a DS game there), so `N/A` on
+        the desktop DS cores is parity. Nothing to port.
 - [ ] **The battle strip on melonDS**: BATTLE BUTTONS is the DSperate core's strip (`battle_strip.cpp`); the melonDS core
       has the field read's battle state, so the strip can be drawn there too.
 - [ ] **DS menus as pop-ups over the game** (beta 4 report). Android's ONE SCREEN layout floats the touch screen over the
@@ -85,7 +86,9 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
       (switch.md) and read their `test-results`; GB / GBC too, which run on mGBA's GB core and shouldn't be slow, so
       look at pacing and the audio queue first. Why Boundless Black 2 v1.0.9 isn't listed (a size or header check in the
       game list).
-- [ ] **A new version notice.** The game list checks `/api/releases/v1/releases.json` (the same JSON as
+- [ ] **A new version notice.** Blocked first on the version itself: `linux/pd_version.h`'s `PD_DESKTOP_VERSION` is a
+      fixed `1.7.0-beta-desktop` no build updates, so there is nothing to compare a release against. The build (CI and
+      `make release`) has to set it from the release's version first: the user's call. The game list checks `/api/releases/v1/releases.json` (the same JSON as
       `AppUpdater.RELEASES_API`) once a day, betas only with a BETA UPDATES row, and says a version is out with its file
       for this build; OPEN opens the download page. Installing it is a later step (Windows can't replace a running exe;
       the Deck's folder can be). Not on the Switch, which never goes online.
@@ -100,6 +103,9 @@ All Kotlin on Android, none in `3ds/core` / `linux` today. In order of how many 
 asked for:
 
 - [ ] **GAME CLOCK / SEASON** (new in 1.7.1): small, and on every GBA game with a clock.
+  - [x] The DS games on the melonDS core (2026-12-13): the rows per game in the DS shell, `game_clock_offset` (GameClock.offsetSeconds)
+        into `pk_ndsm_set_clock_offset`, applied as it changes.
+  - [ ] GBA and Game Boy (armGBA / mGBA cores: each its own RTC source).
 - [ ] **SCENE SPEEDS** (`EmulatorEngine.sceneSpeed`): the host already has the field read and the battle state; BATTLE /
       TEXT / MENU / BIKE / SURF speeds are a pick each.
 - [ ] **UNDO TURN, QUICK HATCH, WILD PIN, BATTLE COACH, MAP ITEMS, MAP OPENS ON**: each a small port of its Kotlin

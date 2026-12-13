@@ -491,7 +491,8 @@ owns fast-forward, rewind and sound shows the same groups. The rows the desktop 
 instead of disappearing: `CHALLENGE ICONS`, `COMPANION LOOK`, `TOUCH CONTROLS`, `HIDE BATTLE MENU`, `TAB ANIMATIONS`,
 and the ROM patches `FIELD POISON`, `FLY STYLE` and `RUN INDOORS`.
 [`NO HMS NEEDED`](controls.md#no-hms-needed), [`LEVEL CAP`](controls.md#level-cap),
-[`TRADE EVOS`](party.md#trade-evolutions), [`SHINY ODDS`](controls.md#shiny-odds) and `CHEATS` work on the melonDS core (`DS CORE` set to `MELONDS`) as they do in the app,
+[`TRADE EVOS`](party.md#trade-evolutions), [`SHINY ODDS`](controls.md#shiny-odds), [`GAME CLOCK`](controls.md#game-clock)
+(with `SEASON`) and `CHEATS` work on the melonDS core (`DS CORE` set to `MELONDS`) as they do in the app,
 and say `N/A` on DSperate. `RESUME GAMES`, `TIPS` and the three
 links say `N/A` too when that launcher does not offer them.
 

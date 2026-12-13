@@ -321,7 +321,7 @@ On the Game Boy it works in Gold, Silver and Crystal (the English and German rel
 
 Some Pokémon only come out at night, some evolve only by day, and Black and White change with the seasons. If you can't play at the right time, set `GAME CLOCK` in the companion's `GAMEPLAY` > `QUALITY OF LIFE`: `MORNING`, `DAY` or `NIGHT` starts this game at that time of day, and its clock keeps running from there. `REAL` gives it your device's time again. In Black, White, Black 2 and White 2, `SEASON` picks the season the same way.
 
-Each game keeps its own pick, and it's set again each time the game starts. A save you make in the game keeps the time it was made at, the way changing the clock on a real console would. It works for the Game Boy, Game Boy Advance and DS games with a clock. On a DS game it needs the melonDS core (`DS CORE` in Settings); on the other DS cores the row says so.
+Each game keeps its own pick, and it's set again each time the game starts. A save you make in the game keeps the time it was made at, the way changing the clock on a real console would. It works for the Game Boy, Game Boy Advance and DS games with a clock. On a DS game it needs the melonDS core (`DS CORE` in Settings); on the other DS cores the row says so. On the Linux, Steam Deck and Windows versions it works for the DS games on the melonDS core so far, and the change takes effect at once.
 
 ## LOW HP BEEP and FIELD POISON
 

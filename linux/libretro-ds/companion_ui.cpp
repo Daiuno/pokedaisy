@@ -44,7 +44,7 @@ constexpr Companion::Row defaultOrder[]={
   Companion::Battles,Companion::Wild,Companion::InstantText,Companion::ReusableTms,Companion::AutoRefill,
   Companion::ExpShare,Companion::NoHms,Companion::LevelCap,Companion::TradeEvos,Companion::ShinyOdds,
   Companion::ShinyAlert,Companion::BossRetry,Companion::LowHpBeep,Companion::FieldPoison,Companion::Cheats,
-  Companion::FlyStyle,Companion::FlightArea,Companion::RunIndoors,Companion::Nuzlocke,Companion::AutoRun,
+  Companion::FlyStyle,Companion::FlightArea,Companion::RunIndoors,Companion::GameClock,Companion::Season,Companion::Nuzlocke,Companion::AutoRun,
   Companion::CpuBoost,
   Companion::Layout,Companion::Aspect,Companion::Zoom,Companion::AutoZoom,
   Companion::Hud,Companion::HudMinimal,Companion::HudSize,
@@ -87,6 +87,7 @@ int group_of(int row){
   if(row==DsCompanionUi::Battles||row==DsCompanionUi::Wild||row==DsCompanionUi::InstantText||
      row==DsCompanionUi::ReusableTms||row==DsCompanionUi::AutoRefill||row==DsCompanionUi::ExpShare||
      row==DsCompanionUi::Nuzlocke||row==DsCompanionUi::AutoRun||row==DsCompanionUi::CpuBoost||
+     row==DsCompanionUi::GameClock||row==DsCompanionUi::Season||
      (row>=DsCompanionUi::NoHms && row<=DsCompanionUi::RunIndoors))return GAMEPLAY;
   if(row==DsCompanionUi::Layout||row==DsCompanionUi::Aspect||row==DsCompanionUi::Zoom||
      row==DsCompanionUi::AutoZoom||row==DsCompanionUi::Hud||row==DsCompanionUi::HudMinimal||
@@ -142,6 +143,8 @@ const char* const flightAreaNames[]={"VISITED","ANYWHERE"};
 const char* const expShareNames[]={"OFF","SPLIT","FULL EXP"};
 // SHINY ODDS (ShinyOdds.CHOICES in the app): 1 in 8192 (the game's own), 4096, 1024, 512, 128.
 const char* const shinyOddsNames[]={"NORMAL","1 IN 4096","1 IN 1024","1 IN 512","1 IN 128"};
+const char* const clockNames[]={"REAL","MORNING","DAY","NIGHT"};
+const char* const seasonNames[]={"REAL","SPRING","SUMMER","AUTUMN","WINTER"};
 const char* const battleViewNames[]={"BUTTONS","INFO"};
 const char* const battleStyleNames[]={"GEN 4","GEN 5"};
 const char* const ffSpeedNames[]={"2x","3x","4x","5x","8x","10x","MAX"};
@@ -165,7 +168,7 @@ const char* const labels[DsCompanionUi::Rows]={
   "LAST BALL","FOE IVS","BATTLE FOCUS","CHALLENGE ICONS","ACHIEVEMENT POPUPS","PROGRESS POPUPS","ITEM POPUPS",
   "TWEAKS",
   "TAB ANIMATIONS","JUMP TO BATTLE","GAME BUTTONS","HOTKEYS","TOUCH CONTROLS",
-  "TIPS","HELP","VERSION","POKéMON PICTURES","RESUME GAMES","DISCORD","SEND A BUG REPORT"
+  "TIPS","HELP","VERSION","POKéMON PICTURES","RESUME GAMES","DISCORD","SEND A BUG REPORT","GAME CLOCK","SEASON"
 };
 const char* const* languageChoices(){
   static const char* names[1+PD_LANGS];
@@ -180,6 +183,8 @@ const char* const* choices(int row){
   if(row==DsCompanionUi::Zoom)return zoomNames;
   if(row==DsCompanionUi::ExpShare)return expShareNames;
   if(row==DsCompanionUi::ShinyOdds)return shinyOddsNames;
+  if(row==DsCompanionUi::GameClock)return clockNames;
+  if(row==DsCompanionUi::Season)return seasonNames;
   if(row==DsCompanionUi::BattleView)return battleViewNames;
   if(row==DsCompanionUi::BattleStyle)return battleStyleNames;
   if(row==DsCompanionUi::Aspect||row==DsCompanionUi::AutoZoom||row==DsCompanionUi::InstantText||row==DsCompanionUi::ReusableTms||
@@ -199,7 +204,7 @@ const char* const* choices(int row){
 int count(int row){return row==DsCompanionUi::FfSpeed?7:row==DsCompanionUi::Volume?11:row==DsCompanionUi::GameSpeed?PD_GAME_SPEED_COUNT:
  row==DsCompanionUi::Overlay?3:row==DsCompanionUi::FontType?2:
  row==DsCompanionUi::Shaders?5:row==DsCompanionUi::ShaderGrid?3:row==DsCompanionUi::DsResolution?8:row==DsCompanionUi::CompanionView?2:
- row==DsCompanionUi::ExpShare?3:row==DsCompanionUi::ShinyOdds?5:row==DsCompanionUi::Zoom?4:row==DsCompanionUi::HudSize?PD_HUD_SIZES:row==DsCompanionUi::Layout?DS_LAYOUTS:row==DsCompanionUi::CompanionButton?4:row==DsCompanionUi::Language?1+PD_LANGS:
+ row==DsCompanionUi::ExpShare?3:row==DsCompanionUi::ShinyOdds?5:row==DsCompanionUi::GameClock?4:row==DsCompanionUi::Season?5:row==DsCompanionUi::Zoom?4:row==DsCompanionUi::HudSize?PD_HUD_SIZES:row==DsCompanionUi::Layout?DS_LAYOUTS:row==DsCompanionUi::CompanionButton?4:row==DsCompanionUi::Language?1+PD_LANGS:
  row==DsCompanionUi::ScreenButton||row==DsCompanionUi::HudButton?5:row==DsCompanionUi::PenSpeed?3:2;}
 }
 // A row the desktop core can't carry out: it stays in the list, greyed N/A, as the app shows a row this game can't use.
@@ -230,6 +235,7 @@ bool DsCompanionUi::muted_row(int row) const{
   if(row==LevelCap)return !hasLevelCap;
   if(row==TradeEvos)return !hasTradeEvo;
   if(row==ShinyOdds)return !hasShinyOdds;
+  if(row==GameClock||row==Season)return !hasGameClock;
   // CHEATS: a host that runs Action Replay DS codes, once the game has a cheat file with codes in it.
   if(row==Cheats)return !hasCheats;
   // The rest are the DS ROM-patch rows: the follow-up pass, greyed until the games' code is patched.
@@ -246,6 +252,7 @@ void DsCompanionUi::defaults(){
   pd_settings_defaults(&settings);
   settings.tabBar=dsTabs;
   layout=0;autoBattles=1;companionButton=0;screenButton=1;penSpeed=1;expShare=0;shinyOdds=0;cpuBoost=false;
+  std::fill(std::begin(clockFor),std::end(clockFor),0);std::fill(std::begin(seasonFor),std::end(seasonFor),0);
   battleStrip=true;hudMinimal=false;darkMode=false;autoRun=false;
 }
 void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool legacyHud){
@@ -255,7 +262,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   const bool penHost=hasPenSpeed,oneTapHost=hasOneTap;
   const bool shadersHost=hasShaders,lookHost=hasLookAround,viewHost=hasCompanionView,resHost=hasDsResolution;
   const bool flightHost=hasFlightArea,shinyHost=hasShinyAlert,raPopupsHost=hasRaPopups;
-  const bool hmHost=hasHmFree,capHost=hasLevelCap,evoHost=hasTradeEvo,cheatHost=hasCheats,oddsHost=hasShinyOdds;
+  const bool hmHost=hasHmFree,capHost=hasLevelCap,evoHost=hasTradeEvo,cheatHost=hasCheats,oddsHost=hasShinyOdds,clockHost=hasGameClock;
   const auto raPopupsValueHost=raPopups;
   const auto raPopupsFnHost=raPopupsFn;
   const int filterHost=shaderFilter,gridHost=shaderGrid,viewValueHost=companionView,resValueHost=dsResolution;
@@ -271,7 +278,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   hasStatusBar=statusHost;hasPerf=perfHost;hasFfAudio=ffAudioHost;hasPenSpeed=penHost;hasOneTap=oneTapHost;
   hasShaders=shadersHost;hasLookAround=lookHost;hasCompanionView=viewHost;hasDsResolution=resHost;
   hasFlightArea=flightHost;hasShinyAlert=shinyHost;hasRaPopups=raPopupsHost;
-  hasHmFree=hmHost;hasLevelCap=capHost;hasTradeEvo=evoHost;hasCheats=cheatHost;hasShinyOdds=oddsHost;
+  hasHmFree=hmHost;hasLevelCap=capHost;hasTradeEvo=evoHost;hasCheats=cheatHost;hasShinyOdds=oddsHost;hasGameClock=clockHost;
   raPopups=raPopupsValueHost;raPopupsFn=raPopupsFnHost;
   shaderFilter=filterHost;shaderGrid=gridHost;companionView=viewValueHost;dsResolution=resValueHost;
   gbaColors=colorsHost;unlitScreen=unlitHost;companionShaders=compShadersHost;lookAround=lookValueHost;
@@ -324,6 +331,8 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
       if(key=="ds_flightanywhere" && v<2)flightAnywhere=v;
       if(key=="ds_shinycount" && v>=0)shinyCount=v;
       if(key=="ds_shinygame" && v>=0)shinyGame=v;
+      if(key.size()==10 && key.compare(0,9,"ds_clock_")==0 && key[9]>='0' && key[9]<'8' && v<4)clockFor[key[9]-'0']=v;
+      if(key.size()==11 && key.compare(0,10,"ds_season_")==0 && key[10]>='0' && key[10]<'8' && v<5)seasonFor[key[10]-'0']=v;
       if(key=="zoom")sawZoom=true;
     }
   }
@@ -355,6 +364,8 @@ bool DsCompanionUi::save(){
       layout,autoBattles,companionButton,screenButton,penSpeed,battleStrip,hudMinimal,darkMode,autoRun,expShare,cpuBoost?1:0,
       shaderFilter,shaderGrid,gbaColors?1:0,unlitScreen?1:0,companionShaders?1:0,lookAround?1:0,companionView,dsResolution,
       flightAnywhere?1:0,shinyCount,shinyGame,shinyOdds)>0;
+    for(int g=0;g<8 && ok;g++)
+      if(clockFor[g] || seasonFor[g])ok=std::fprintf(f,"ds_clock_%d=%d\nds_season_%d=%d\n",g,clockFor[g],g,seasonFor[g])>0;
     if(std::fflush(f) || fsync(fileno(f)))ok=false;
     if(std::fclose(f))ok=false;
   }
@@ -511,6 +522,7 @@ void DsCompanionUi::set_game(DsGame value,bool soulSilverVersion){
   }
   nuzLoaded=false;
   nuz_load();
+  build_order(); // SEASON shows for Black / White and their sequels only
 }
 unsigned DsCompanionUi::companion_id()const{return buttonIds[companionButton];}
 int DsCompanionUi::screen_id()const{return screenButton<4?int(buttonIds[screenButton]):-1;}
@@ -566,6 +578,8 @@ int DsCompanionUi::value(int row)const{
   if(row==AutoRefill)return settings.autoRefill?1:0;
   if(row==ExpShare)return std::clamp(expShare,0,2);
   if(row==ShinyOdds)return std::clamp(shinyOdds,0,4);
+  if(row==GameClock)return std::clamp(game_clock(),0,3);
+  if(row==Season)return std::clamp(game_season(),0,4);
   if(row==CpuBoost)return cpuBoost?1:0;
   if(row==BattleHints)return settings.hideHints?0:1;
   if(row==BattleView)return settings.battleView?1:0;
@@ -633,6 +647,8 @@ std::string DsCompanionUi::value_text(int row)const{
     case TradeEvos:return hasTradeEvo?(settings.tradeEvos?"ON":"OFF"):"N/A";
     case Cheats:return hasCheats?(settings.cheats?"ON":"OFF"):"N/A";
     case ShinyOdds:return hasShinyOdds?shinyOddsNames[std::clamp(shinyOdds,0,4)]:"N/A";
+    case GameClock:return hasGameClock?clockNames[std::clamp(game_clock(),0,3)]:"N/A";
+    case Season:return hasGameClock?seasonNames[std::clamp(game_season(),0,4)]:"N/A";
     case LevelCap:
       if(!hasLevelCap)return "N/A";
       if(!settings.levelCap)return "OFF";
@@ -763,6 +779,8 @@ void DsCompanionUi::apply(int row,int v){
   else if(row==AutoRefill)settings.autoRefill=v!=0;
   else if(row==ExpShare)expShare=std::clamp(v,0,2);
   else if(row==ShinyOdds){if(!hasShinyOdds)return;shinyOdds=std::clamp(v,0,4);}
+  else if(row==GameClock){if(!hasGameClock)return;clockFor[int(game)&7]=std::clamp(v,0,3);}
+  else if(row==Season){if(!hasGameClock || !ds_unova(game))return;seasonFor[int(game)&7]=std::clamp(v,0,4);}
   else if(row==CpuBoost)cpuBoost=v!=0;
   else if(row==BattleHints)settings.hideHints=v==0;
   else if(row==BattleView)settings.battleView=v?1:0;
@@ -878,6 +896,7 @@ void DsCompanionUi::build_order(){
     if(row==CpuBoost && !hasCpuBoost)continue;
     if(row==AutoRefill && !hasAutoRefill)continue;
     if(row==ExpShare && !hasExpShare)continue;
+    if(row==Season && !ds_unova(game))continue; // the seasons are Black / White's and their sequels'
     if(row==FlightArea && !hasFlightArea)continue;
     if(row==ShinyAlert && !hasShinyAlert)continue;
     if((row==ShaderGrid || row==GbaColors || row==UnlitScreen || row==CompanionShaders) && !hasShaders)continue;
@@ -1507,7 +1526,7 @@ void DsCompanionUi::activate_setting(){
      (setting==OneTap && !hasOneTap) || (setting==DsResolution && !hasDsResolution) ||
      (setting==LookAround && !hasLookAround) || (setting==CompanionView && !hasCompanionView) ||
      (setting==FlightArea && !hasFlightArea) || (setting==ShinyAlert && !hasShinyAlert) ||
-     (setting==NoHms && !hasHmFree) || (setting==LevelCap && !hasLevelCap) || (setting==TradeEvos && !hasTradeEvo) || (setting==Cheats && !hasCheats) || (setting==ShinyOdds && !hasShinyOdds) ||
+     (setting==NoHms && !hasHmFree) || (setting==LevelCap && !hasLevelCap) || (setting==TradeEvos && !hasTradeEvo) || (setting==Cheats && !hasCheats) || (setting==ShinyOdds && !hasShinyOdds) || ((setting==GameClock || setting==Season) && !hasGameClock) ||
      ((setting==BattleButtons || setting==HideBattleMenu) && !hasBattleStrip))return;
   if(setting==SpeedOptions){subPage=SubSpeed;subRow=0;return;}
   if(setting==DisplayOptions){subPage=SubDisplay;subRow=0;return;}

@@ -69,7 +69,8 @@ seconds after you stop. `GAME BUTTONS` and `HOTKEYS` show `IN MENU`, where they 
 ICONS`, `COMPANION LOOK`, `STYLUS SPEED`, `TOUCH CONTROLS`, `HIDE BATTLE MENU`, `TAB ANIMATIONS`, `BATTLE BUTTONS` and
 the ROM patches (`FIELD POISON`, `FLY STYLE`, `RUN INDOORS`) say `N/A` on the
 Windows melonDS core. [`NO HMS NEEDED`](controls.md#no-hms-needed), [`LEVEL CAP`](controls.md#level-cap),
-[`TRADE EVOS`](party.md#trade-evolutions) and [`SHINY ODDS`](controls.md#shiny-odds) work there as in the app, in the original Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 (`LEVEL CAP` in the
+[`TRADE EVOS`](party.md#trade-evolutions), [`SHINY ODDS`](controls.md#shiny-odds) and
+[`GAME CLOCK`](controls.md#game-clock) work there as in the app, in the original Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 (`LEVEL CAP` in the
 English ones); with `NO HMS NEEDED` on, the companion's `FLY` takes any Pokémon too. `CHEATS` runs the game's Action Replay DS codes from the game list's `CHEATS` page.
 
 ## GameCube games

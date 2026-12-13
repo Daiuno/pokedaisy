@@ -310,6 +310,8 @@ bool cheatsIn = false;
 // SHINY ODDS: the foes already looked at (personality + checksum per slot) and whether the host was last told it's raised.
 uint64_t shinySeen[2] = {~0ull, ~0ull};
 int shinyOddsSaid = -1;
+// GAME CLOCK / SEASON last handed to the engine (time * 10 + season), -1 = not yet.
+int clockApplied = -1;
 std::mt19937 shinyRandom {std::random_device {}()};
 bool evoChecking = false;
 uint64_t evoParty = 0;
@@ -709,6 +711,48 @@ bool shiny_odds_supported()
     if (!fieldGame || fieldGame->callSet == 7 || companionGame == DsGame::Unsupported) return false;
     return rom_is("CPUE", 1) || rom_is("IPKE", 0) || rom_is("IPGE", 0) || rom_is("IPKE", 10) || rom_is("IPGE", 10) ||
            rom_is("IRBO", 0) || rom_is("IRAO", 0) || rom_is("IREO", 0) || rom_is("IRDO", 0);
+}
+
+// GAME CLOCK (GameClock.offsetSeconds in the app, keep in sync): seconds to add to the device's clock so the game starts at
+// [timeId]'s hour today (MORNING 7:00, DAY 13:00, NIGHT 23:00) and, with [seasonId], in the next month of that season
+// (Gen 5's season = (month - 1) % 4, spring first; this month when it already is). 0 / 0 = the device's own time.
+int64_t game_clock_offset(int timeId, int seasonId)
+{
+    if (!timeId && !seasonId) return 0;
+    const time_t now = std::time(nullptr);
+    std::tm local {};
+    if (const std::tm* t = std::localtime(&now)) local = *t;
+    else return 0;
+    std::tm target = local;
+    if (seasonId) {
+        const int add = ((seasonId - 1) - local.tm_mon % 4 + 4) % 4;
+        // The month moved as kotlinx's DatePeriod does: the day kept, or the month's last day when it has fewer.
+        std::tm first = local;
+        first.tm_mday = 1;
+        first.tm_mon += add;
+        first.tm_isdst = -1;
+        std::mktime(&first);
+        std::tm next = first;
+        next.tm_mon += 1;
+        next.tm_mday = 0;
+        next.tm_isdst = -1;
+        std::mktime(&next);
+        target.tm_year = first.tm_year;
+        target.tm_mon = first.tm_mon;
+        target.tm_mday = std::min(local.tm_mday, next.tm_mday);
+    }
+    static const int hours[] = {-1, 7, 13, 23};
+    if (timeId > 0 && timeId < 4) target.tm_hour = hours[timeId];
+    target.tm_isdst = -1;
+    return int64_t(std::mktime(&target) - now);
+}
+
+void update_game_clock()
+{
+    const int want = shell.hasGameClock ? shell.game_clock() * 10 + shell.game_season() : 0;
+    if (want == clockApplied) return;
+    clockApplied = want;
+    pk_ndsm_set_clock_offset(game_clock_offset(want / 10, want % 10));
 }
 
 void update_shiny_odds()
@@ -1606,6 +1650,7 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.hasTradeEvo = trade_evo_supported();
     cheats_load(saveDir, romCrc); // before shell.init, which keeps the host's flags
     shell.hasShinyOdds = shiny_odds_supported();
+    shell.hasGameClock = companionGame != DsGame::Unsupported; // melonDS's clock (pk_ndsm_set_clock_offset)
     // ACHIEVEMENT POPUPS / PROGRESS POPUPS: the host's RetroAchievements switches, when its client answers.
     shell.hasRaPopups = shell_ra_popups(shell.raPopups, false);
     // The field HUD starts on, like the GB / GBA cores and the manual. A DS settings file with hud=0 keeps it off.
@@ -1685,6 +1730,7 @@ void overlay_reset()
     pcJob = flyJob = evoJob = 0;
     shinySeen[0] = shinySeen[1] = ~0ull;
     shinyOddsSaid = -1;
+    clockApplied = -1;
     clear_evolve_targets();
     shell.evolveRequest = -1;
     flyChecking = false;
@@ -1894,6 +1940,7 @@ void overlay_tick(int fieldBits)
     update_fly();
     update_trade_evo();
     update_shiny_odds();
+    update_game_clock();
     if (cheatsIn != (shell.hasCheats && shell.settings.cheats && !cheatLengths.empty())) cheats_apply();
     // Windows has no battle strip, so the game's own command and move panels float in with the rest of its touch
     // screens, as they do with the app's ONE SCREEN layout.
