@@ -200,6 +200,8 @@ void pk_wide_lines(int on);
 /** EXPAND MENUS: [on] 0 (the default 1 = bars) keeps menu screens wide, their back layer carried on past the frame;
  * 1 puts plain black beside them. GBA games (a Game Boy game's menus have their own bars). */
 void pk_wide_menu_bars(int on);
+/** EXPAND MENUS on: a menu screen is widened (the GBA's back layer carried out, a Game Boy menu's own layout); 0: bars. */
+int pk_wide_menus_wide(void);
 /** FREE FLIGHT (pk_flight.c): [on] while a flight is up, [tiles] the OAM tile numbers of the bird; EXPAND then glides the
  * window over the game's tile steps and moves the bird with it (pk_wide.c's flyBegin): the view at the velocity the
  * flight means ([vx], [vy]: px a frame, east / south +), pulled toward the real camera. */

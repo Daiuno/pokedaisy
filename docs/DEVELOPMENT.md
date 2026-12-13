@@ -3230,7 +3230,9 @@ Gen II Graphics patches on Red's / Yellow's.
   German cart: the flight's frames differ only in those 12, the wave, a route's battle start, the ball throw and the
   menus are byte for byte the same.
 - **Gen 2's device screens are wider** (the user's calls, 2026-12-13; `gbDeviceScreen` / `gbDeviceLayout`): Gold / Silver /
-  Crystal's Pokédex and Crystal's trainer card. Bars beside them (the Pokédex panels' black, the card's white) made a
+  Crystal's Pokédex and Crystal's trainer card, only with EXPAND MENUS on (`pk_wide_menus_wide`, the user's call the same
+  day: off, the menus keep their bars, as the GBA's do; the PACK and the whole rows below too, but not the Balls pocket's
+  fix: a PACK is never the field, either way). Bars beside them (the Pokédex panels' black, the card's white) made a
   narrow device in a box. Told by the picture alone (Gen 2, off the field, no battle): both of the frame's outer columns
   one saturated colour on 130 of 144 rows. Per side a cut column (2..20 in, the one where most rows hold 10 px of one
   colour or repeat every 8 / 16 px: past the case's edge, a panel's border, the list's scroll bar and the cursor's

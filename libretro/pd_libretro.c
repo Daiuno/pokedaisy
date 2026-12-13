@@ -3448,8 +3448,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // WILD PIN: HERE's PINs where the app has them.
   wild_pin_reset();
   host.wildPinSupported = wild_pin_game();
-  // EXPAND MENUS: a GBA menu screen's back layer carried out (a Game Boy game's menus keep their bars: pk_wide_gb.c).
-  host.expandMenusSupported = PD_BE_IS_GBA() && wideSupported;
+  // EXPAND MENUS: a GBA menu screen's back layer carried out, a Game Boy game's Pokedex, card and bag wider (pk_wide_gb.c).
+  host.expandMenusSupported = wideSupported;
   host.sideBarsSupported = true; // the canvas round the game: black, or MY PICTURES (side_bars.c)
   pk_wide_menu_bars(!settings.expandMenus);
   // The app's SETTINGS page, groups and all, where the host answers our playback env (the SDL frontends do: they own
