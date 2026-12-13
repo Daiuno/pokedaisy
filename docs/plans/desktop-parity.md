@@ -122,7 +122,8 @@ asked for:
       (`PD_ENV_SET_SCENE_SPEED`), which paces it in place of GAME SPEED while FF is off; GAME SPEED itself shows and works for
       those games too now (the core used to send it as 0, which also put the DS core's back to 1x). Checked headless: the
       START menu in Emerald sends TEXT's 2x and closing it puts GAME SPEED back. MENU needs EXPAND's menu read (a game it
-      supports). The melonDS DS core the same way from its field bits (MENU, BATTLE, TEXT, SURF, BIKE), its rows on SPEED
+      supports), and counts only once the player has walked the field (the title isn't a menu, as in the app): Emerald's
+      Pokedex sends MENU's speed at a 16:9 panel, its title nothing. The melonDS DS core the same way from its field bits (MENU, BATTLE, TEXT, SURF, BIKE), its rows on SPEED
       OPTIONS; DSperate keeps them N/A.
 - [ ] **UNDO TURN, QUICK HATCH, WILD PIN, BATTLE COACH, MAP ITEMS, MAP OPENS ON**: each a small port of its Kotlin
       (`QuickHatch.kt`, `WildPin.kt`, ...) to the C companion.

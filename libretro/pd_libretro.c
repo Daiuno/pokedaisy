@@ -878,6 +878,7 @@ static bool nuzSupported, nuzOn;
 static uint32_t romCrc;
 static int fieldFlags;
 static int sceneSent; // SCENE SPEEDS: the speed last handed to the host (scene_speed_tick)
+static bool sceneFieldSeen; // the player has walked the field since the game started: menus count from then on
 static int frames;
 // TRADE EVOS (TradeEvolution.kt, the 3DS host's pd_session.c): what each party slot becomes by trading, probed while
 // the summary is open, then the game's own evolution scene on EVOLVE.
@@ -2881,6 +2882,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // GAME SPEED and SCENE SPEEDS: the host paces them when it answers the probe (pokedaisy-linux does).
   host.hasSceneSpeeds = playbackHost && realEnv(PD_ENV_SET_SCENE_SPEED, NULL);
   sceneSent = -2;
+  sceneFieldSeen = false;
   app_prefs_sync();
   appPrefsSupported = host.hasAppPrefs;
   host.hasLinks = realEnv && realEnv(PD_ENV_OPEN_URL, NULL); // a capability probe, no link
@@ -3332,8 +3334,12 @@ static void scene_speed_tick(void) {
     return;
   int scene = -1;
   const bool battling = snap.inBattle || (fieldFlags & PK_FIELD_BATTLE);
+  if (fieldKnown && (fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_AVATAR)) == PK_FIELD_AVATAR)
+    sceneFieldSeen = true;
+  // A menu screen only once the field has been seen: the title and the intro aren't menus (the app's menu watch
+  // knows none before it has learned the field's callback either).
   if (snap.battleState == PD_BATTLE_PARTY_OPEN || snap.battleState == PD_BATTLE_BAG_OPEN ||
-      (wideSupported && PD_BE_IS_GBA() && pk_wide_in_menu()))
+      (sceneFieldSeen && wideSupported && PD_BE_IS_GBA() && pk_wide_in_menu()))
     scene = PD_SCENE_MENU;
   else if (snap.battleState != PD_BATTLE_NONE || battling)
     scene = PD_SCENE_BATTLE;
