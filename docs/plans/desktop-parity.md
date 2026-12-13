@@ -289,8 +289,16 @@ asked for:
       keeps it; PICK AGAIN opens the picker) with the SURE game named, shown again until answered. A pick of another game
       than the one running is judged at the next start. Headless: Lazarus picked for the changed Emerald asks and names
       Emerald, Emerald picked holds.
-- [ ] **BEST EFFORT, the rest**: the guess before a party, the moved builds (`EngineSites.kt`) and the self-read
-      expansion hacks (`ExpansionAuto.kt`).
+- [x] **The guess before a party** (2026-12-13), GBA core: `pd_be_verdict.guess` (the app's `Verdict.guess`: no party,
+      and every config whose names and map table hold is one game's) reads the ROM as it for this run only, never written
+      down, its battle flag ignored while no party reads; a party confirms it (the SURE build kept as `auto:<id>`) or drops
+      it (the SURE game instead, else the picker), as do ten minutes with none (then no guess again that run: the app's
+      would guess again). Judged against the game as detected (`pickBase`), not the config running. The picker puts the
+      LIKELY ones first (the app goes by the ranking, which with no party can put a big hack first). ROM test: 21 of the 47
+      get a guess with no party, each their own game; FireRed none. Headless: the changed Emerald guessed at the title,
+      confirmed by the save's party; left on the title, the picker after ten minutes.
+- [ ] **BEST EFFORT, the rest**: the moved builds (`EngineSites.kt`) and the self-read expansion hacks
+      (`ExpansionAuto.kt`).
 - [ ] **Game kits** (`.pdkit`, docs/manual/game-kits.md): the kit's config read by the C side, its signature checked
       the same way. Gives new hacks to the desktop without a release.
 - [ ] **DS ROM hacks and Diamond / Pearl** play without the companion on the desktop (linux.md); Android has Renegade

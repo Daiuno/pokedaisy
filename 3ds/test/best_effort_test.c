@@ -11,13 +11,21 @@
 #include "../core/pd_game.h"
 
 static uint8_t ram[0x40000], iram[0x8000];
-static int bad, ran;
+static int bad, ran, guesses;
 
 static bool rd(void* c, uint32_t a, void* o, size_t n) {
     (void) c;
     if (a >= 0x02000000 && a < 0x02040000 && n <= 0x40000 - (a - 0x02000000)) { memcpy(o, ram + a - 0x02000000, n); return true; }
     if (a >= 0x03000000 && a < 0x03008000 && n <= 0x8000 - (a - 0x03000000)) { memcpy(o, iram + a - 0x03000000, n); return true; }
     return false;
+}
+
+// A new game: nothing in RAM, so no party (BestEffortTest.romOnly).
+static bool rd_empty(void* c, uint32_t a, void* o, size_t n) {
+    (void) c;
+    (void) a;
+    memset(o, 0, n);
+    return true;
 }
 
 static bool fixture(const char* dir, const char* name) {
@@ -147,6 +155,21 @@ int main(int argc, char** argv) {
             for (int j = 0; j < v.count && j < 3; j++)
                 printf("     %s party=%d off=%d shown=%d/%d names=%d covers=%.2f inRom=%.2f\n", v.fits[j].k->id, v.fits[j].party, v.fits[j].off,
                        v.fits[j].shown, v.fits[j].shownOf, v.fits[j].namesHold, v.fits[j].covers, v.fits[j].inRom);
+        // With no party, a guess only when the names say one game, and never another game than its own
+        // (BestEffortTest.aNewGameGetsAGuessFromItsNames / aSharedBaseGetsNoGuess).
+        pd_be_evaluate(text, &g, rd_empty, NULL, &v);
+        const char* guess = v.guess >= 0 ? v.fits[v.guess].k->game : NULL;
+        const char* own = NULL;
+        for (int j = 0; j < nk && GAMES[i].id; j++)
+            if (!strcmp(ks[j]->id, GAMES[i].id)) own = ks[j]->game;
+        bool guessOk = v.sure < 0 && (!guess || (own && !strcmp(guess, own)));
+        if (!strcmp(GAMES[i].fixture, "soulgold_v12")) guessOk = guessOk && guess && !strcmp(guess, "SOULGOLD");
+        if (!strcmp(GAMES[i].fixture, "firered_vanilla")) guessOk = guessOk && !guess;
+        if (guess) guesses++;
+        if (!guessOk) {
+            bad++;
+            printf("FAIL %s with no party guesses %s\n", GAMES[i].fixture, guess ? v.fits[v.guess].k->id : "nothing");
+        }
         pd_be_text_free(text);
         // With its own game's configs gone, nothing may be SURE but an engine sibling it really is (BestEffortTest.siblings).
         if (GAMES[i].id) {
@@ -169,6 +192,6 @@ int main(int argc, char** argv) {
         }
         free(rom);
     }
-    printf("%d of %d read as their own game\n", ran - bad, ran);
+    printf("%d of %d read as their own game; %d guessed right with no party\n", ran - bad, ran, guesses);
     return bad ? 1 : 0;
 }

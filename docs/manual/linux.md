@@ -327,9 +327,10 @@ is listed once. `.7z` files have to be unpacked first.
 
 A FireRed, LeafGreen, Emerald, Ruby or Sapphire ROM hack (or a new version of one) that PokeDaisy doesn't know yet is
 read here the way the app reads it: once you have a Pokémon, PokeDaisy checks your party and the ROM's own names against
-every game it knows and, when one clearly fits, reads the ROM as that game by itself. Until then, or when none fits, the
-companion asks [**WHICH GAME IS THIS?**](supported-games.md#which-game-is-this) in place of `NOT SUPPORTED`, the likely
-ones first and tagged `LIKELY`. The answer is kept for that ROM, and `SETTINGS` > `PLAYS AS` opens the list again. Your
+every game it knows and, when one clearly fits, reads the ROM as that game by itself. Before you have a Pokémon, a ROM
+whose names are clearly one game's is read as it for now, until your party confirms it. When none fits, the companion
+asks [**WHICH GAME IS THIS?**](supported-games.md#which-game-is-this) in place of `NOT SUPPORTED`, the likely ones
+first and tagged `LIKELY`. It asks too when a guess still has no party to check after about ten minutes. The answer is kept for that ROM, and `SETTINGS` > `PLAYS AS` opens the list again. Your
 party, bag and map show at once; `FLY`, the bag's `USE` and the battle buttons come the next time you start the game.
 A game you picked is checked once PokeDaisy can read your party: if it doesn't fit, `WRONG GAME?` asks over the
 companion, with the game it fits instead when one is clear, and you `PICK AGAIN` or `KEEP` it. The French, Italian and

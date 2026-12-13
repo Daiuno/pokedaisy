@@ -977,6 +977,7 @@ static int fieldFlags;
 static int sceneSent; // SCENE SPEEDS: the speed last handed to the host (scene_speed_tick)
 static bool sceneFieldSeen; // the player has walked the field since the game started: menus count from then on
 static int frames;
+static bool pickGuess; // BEST EFFORT's guess is the running game (the pick section below)
 // TRADE EVOS (TradeEvolution.kt, the 3DS host's pd_session.c): what each party slot becomes by trading, probed while
 // the summary is open, then the game's own evolution scene on EVOLVE.
 #define TRADE_MON_SIZE 100
@@ -1656,6 +1657,8 @@ static bool polished_potion(int item) {
 
 static void snapshot(void) {
   pd_snapshot_read(&snap, &game, pd_lr_read_memory, core);
+  if (pickGuess && !snap.partyCount) // a guess no party confirms reads the battle byte at another game's address
+    snap.inBattle = false;
   wingsDirty = true; // WINGS shows what was just read
 }
 
@@ -2877,7 +2880,9 @@ RETRO_API void retro_get_system_info(struct retro_system_info *info) {
  * which sets them up with that config, its code checked first. LIKELY: names that hold and a party that reads.
  * WRONG GAME? (the app's doubt): the player's own pick is judged once a party reads, as the app's Poller does; it holds
  * when it's SURE, or nothing is and its party reads with what it shows; else KEEP or PICK AGAIN. A pick that held is
- * kept as "ok:" before its id, and isn't judged again. */
+ * kept as "ok:" before its id, and isn't judged again. GUESS (the app's Verdict.guess): with no party yet, a ROM whose
+ * names and map table are one game's is read as it for now, kept for this run only; a party confirms it (then kept as
+ * "auto:") or drops it (the SURE game instead, else the picker), as does about ten minutes with no party. */
 static const struct pd_candidate *pickOptions[PD_GAME_OPTIONS_MAX];
 static const char *pickNames[PD_GAME_OPTIONS_MAX];
 static bool pickLikely[PD_GAME_OPTIONS_MAX];
@@ -2886,6 +2891,11 @@ static bool pickDeclined, pickAtStart; // NONE OF THESE; a pick the game started
 static struct pd_be_text *pickText;    // the ROM's names, worked out once at load
 static bool pickJudge, pickDoubt;      // the running pick is the player's, not yet held by a party; WRONG GAME? asked
 static const char *pickSuggest;        // the game that is SURE instead (WRONG GAME?'s second line)
+static bool pickGuess;                 // the running game is BEST EFFORT's guess from the ROM's names, no party yet
+static int pickGuessAt;                // the frame it was made
+static bool pickGuessGone;             // one never read a party: no other guess this run (the picker asks)
+static struct pd_game pickBase;        // the game as detected, before any pick or guess: what's judged, what pick_unguess puts back
+#define PICK_GUESS_FRAMES (600 * 60) // ~10 minutes with no party: the guess goes and the player picks (GUESS_SAMPLES)
 
 static void picks_path(char *out, size_t n) {
   snprintf(out, n, "%s/game-picks.ini", *pdDir ? pdDir : ".");
@@ -2947,7 +2957,7 @@ static void pick_write(const char *sha1, const char *id) {
 /* At load, before anything is set up from the config: the options for this ROM and the pick it keeps. */
 static void pick_setup(void) {
   pickCount = pickCheckAt = 0;
-  pickDeclined = pickAtStart = pickJudge = pickDoubt = false;
+  pickDeclined = pickAtStart = pickJudge = pickDoubt = pickGuess = pickGuessGone = false;
   pickSuggest = NULL;
   memset(pickLikely, 0, sizeof pickLikely);
   pd_be_text_free(pickText);
@@ -2957,6 +2967,7 @@ static void pick_setup(void) {
   pickCount = pd_game_candidates(&game, pickOptions, PD_GAME_OPTIONS_MAX);
   for (int i = 0; i < pickCount; i++)
     pickNames[i] = pickOptions[i]->title;
+  pickBase = game;
   if (pickCount)
     pickText = pd_be_text_build(&game, pickOptions, pickCount); // about 0.2 s for 32 MB
   char id[64];
@@ -3000,8 +3011,35 @@ static void pick_hold(void) {
   pick_host();
 }
 
+/* Read the ROM as [k] in place (FLY, USE and the battle buttons wait for the next start). */
+static void pick_use(const struct pd_candidate *k) {
+  pd_game_use(&game, k);
+  pd_look_apply(&game, &settings);
+  memset(&snap, 0, sizeof snap);
+}
+
+/* The guess goes: the game as it was before it (an unknown build, the picker in the tab area). */
+static void pick_unguess(void) {
+  if (!pickGuess)
+    return;
+  pickGuess = false;
+  game.cfg = pickBase.cfg;
+  game.kind = pickBase.kind;
+  game.title = pickBase.title;
+  game.guide = pickBase.guide;
+  game.unsupported = pickBase.unsupported;
+  game.guessed = pickBase.guessed;
+  game.hackMaps = pickBase.hackMaps;
+  game.picked = pickBase.picked;
+  game.entry = pickBase.entry;
+  game.language = pickBase.language;
+  pd_look_apply(&game, &settings);
+  memset(&snap, 0, sizeof snap);
+}
+
 static void pick_apply(int i) {
   const struct pd_candidate *k = i >= 0 && i < pickCount ? pickOptions[i] : NULL;
+  pick_unguess(); // a guess was in place only for now: the player's pick takes its place
   pick_write(game.sha1, k ? k->id : "NONE");
   pickDeclined = !k;
   pickDoubt = false;
@@ -3013,9 +3051,7 @@ static void pick_apply(int i) {
     if (k != game.picked)
       notice("Close and open the game again to read it as that");
   } else if (k) {
-    pd_game_use(&game, k);
-    pd_look_apply(&game, &settings);
-    memset(&snap, 0, sizeof snap);
+    pick_use(k);
     notice("FLY, USE and the battle buttons come at the next start");
   }
   pick_host();
@@ -3024,7 +3060,7 @@ static void pick_apply(int i) {
 /* Every few seconds while nothing reads the game (and while the picker is open): each config's fit, LIKELY, the list in
  * its order, and a SURE one used without asking. */
 static void pick_tick(void) {
-  bool judging = pickJudge && game.picked;
+  bool judging = (pickJudge || pickGuess) && game.picked;
   if (!pickCount || frames < pickCheckAt || (game.cfg && !judging && ui.overlay != PD_OVERLAY_PICK_GAME))
     return;
   pickCheckAt = frames + 300;
@@ -3036,7 +3072,7 @@ static void pick_tick(void) {
   }
   static struct pd_be_verdict v;
   if (pickText) {
-    pd_be_evaluate(pickText, &game, pd_lr_read_memory, core, &v);
+    pd_be_evaluate(pickText, &pickBase, pd_lr_read_memory, core, &v); // as the unknown build it is, whatever runs now
   } else { // names the C side can't key (a Japanese build): the party alone
     memset(&v, 0, sizeof v);
     v.sure = -1;
@@ -3045,34 +3081,66 @@ static void pick_tick(void) {
       v.fits[v.count++].party = pd_party_fits(pickOptions[i]->cfg, pd_lr_read_memory, core);
     }
   }
-  // The list best first, unless the player is looking at it over the companion.
-  if (ui.overlay != PD_OVERLAY_PICK_GAME && v.count == pickCount)
-    for (int i = 0; i < v.count; i++) {
-      pickOptions[i] = v.fits[i].k;
-      pickNames[i] = v.fits[i].k->title;
-    }
+  // The list best first, the LIKELY ones at its top (with no party the ranking goes by how much of the ROM's species a
+  // config knows, so a big hack's could lead), unless the player is looking at it over the companion.
+  if (ui.overlay != PD_OVERLAY_PICK_GAME && v.count == pickCount) {
+    int at = 0;
+    for (int pass = 0; pass < 2; pass++)
+      for (int i = 0; i < v.count; i++) {
+        bool likely = pickText ? pd_be_likely(&v, &v.fits[i]) : v.fits[i].party;
+        if (likely != !pass)
+          continue;
+        pickOptions[at] = v.fits[i].k;
+        pickNames[at++] = v.fits[i].k->title;
+      }
+  }
   for (int i = 0; i < pickCount; i++) {
     pickLikely[i] = false;
     for (int j = 0; j < v.count; j++)
       if (v.fits[j].k == pickOptions[i])
         pickLikely[i] = pickText ? pd_be_likely(&v, &v.fits[j]) : v.fits[j].party;
   }
+  // A guess a party has read through since: confirmed by the SURE build of its game, else dropped (the SURE game instead).
+  if (pickGuess && v.sawParty && pickText) {
+    const struct pd_candidate *guessed = game.picked;
+    bool same = v.sure >= 0 && !strcmp(v.fits[v.sure].k->game, guessed->game);
+    fprintf(stderr, "pokedaisy: best effort: the guess %s %s\n", guessed->id, same ? "holds" : "doesn't hold");
+    pick_unguess();
+    if (!same && v.sure < 0)
+      notice("WHICH GAME IS THIS?");
+  } else if (pickGuess && frames - pickGuessAt > PICK_GUESS_FRAMES) {
+    fprintf(stderr, "pokedaisy: best effort: the guess %s never read a party, asking\n", game.picked->id);
+    pick_unguess();
+    pickGuessGone = true;
+    pick_host();
+    return;
+  }
   if (v.sure >= 0 && !game.picked && !game.cfg && !pickDeclined) {
     const struct pd_candidate *k = v.fits[v.sure].k;
     char id[80];
     snprintf(id, sizeof id, "auto:%s", k->id);
     pick_write(game.sha1, id);
-    pd_game_use(&game, k);
-    pd_look_apply(&game, &settings);
-    memset(&snap, 0, sizeof snap);
+    pick_use(k);
     char line[160];
     snprintf(line, sizeof line, "Read as %s: FLY, USE and the battle buttons at the next start", k->title);
     notice(line);
     fprintf(stderr, "pokedaisy: best effort: read as %s\n", k->title);
+  } else if (v.guess >= 0 && !game.picked && !game.cfg && !pickDeclined && !pickGuessGone) {
+    // No party yet, and the ROM's names are one game's: read as it for now (this run only, never written down).
+    const struct pd_candidate *k = v.fits[v.guess].k;
+    pick_use(k);
+    pickGuess = game.picked == k;
+    pickGuessAt = frames;
+    if (pickGuess) {
+      char line[160];
+      snprintf(line, sizeof line, "Read as %s for now: checked once you have a party", k->title);
+      notice(line);
+      fprintf(stderr, "pokedaisy: best effort: guess %s\n", k->id);
+    }
   }
   // The player's pick, once a party reads: SURE of the same game (or nothing SURE and its party reads with what it
   // shows) holds it; anything else asks WRONG GAME?.
-  if (judging && !pickDoubt && v.sawParty && pickText) {
+  if (judging && pickJudge && !pickDoubt && v.sawParty && pickText) {
     const struct pd_be_fit *sure = v.sure >= 0 ? &v.fits[v.sure] : NULL, *own = NULL;
     for (int j = 0; j < v.count; j++)
       if (v.fits[j].k == game.picked)

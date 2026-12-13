@@ -829,7 +829,7 @@ static int cmp_fit(const void* a, const void* b) {
 
 void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read_fn read, void* ctx, struct pd_be_verdict* out) {
     memset(out, 0, sizeof *out);
-    out->sure = -1;
+    out->sure = out->guess = -1;
     if (!t) return;
     static struct pd_snapshot snap;
     for (int i = 0; i < t->n; i++) {
@@ -838,6 +838,7 @@ void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read
         struct pd_be_fit* r = &out->fits[out->count++];
         r->k = k;
         r->namesHold = names_hold(f);
+        r->mapKnown = f->mapFromRom || f->loc[3].ok;
         r->covers = f->covers[0] < 0 ? 0 : f->covers[0];
         r->inRom = f->inRom;
         struct pd_game tg;
@@ -875,6 +876,21 @@ void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read
             rival = o->sure && strcmp(o->k->game, top->k->game) && !beats;
         }
         if (!rival) out->sure = 0;
+    }
+    // Verdict.guess: the first config whose names and map table hold, when every such one is the same game.
+    if (!out->sawParty) {
+        int first = -1;
+        for (int i = 0; i < out->count; i++) {
+            const struct pd_be_fit* r = &out->fits[i];
+            if (!r->namesHold || !r->mapKnown) continue;
+            if (first < 0) {
+                first = i;
+            } else if (strcmp(r->k->game, out->fits[first].k->game)) {
+                first = -1;
+                break;
+            }
+        }
+        out->guess = first;
     }
 }
 
