@@ -40,7 +40,7 @@ not by playing: a row a host wires but that was never tried is still "yes" here.
 | LOW HP BEEP | yes | yes | yes | **no** |
 | FIELD POISON | yes | yes | GBA only | **no** |
 | GAME CLOCK / SEASON | **no** | yes | melonDS | **no** |
-| LAST BALL (battle) | yes | **no** (row `N/A`) | row shown, not checked | **no** |
+| LAST BALL (battle) | yes | yes (agbcc's shape; not the gcc hacks yet) | a warning at one ball left | **no** |
 | BATTLE COACH (battle) | yes | yes | **no** | **no** |
 | HIDE BATTLE MENU (two screens) | one screen | no second-screen companion yet | **no** | **no** (has two screens) |
 | POKéMON CENTER (summary's CENTER, HEAL) | yes | HEAL (the quick menu's tile); not the summary's CENTER | GBA only | **no** |
@@ -55,8 +55,8 @@ not by playing: a row a host wires but that was never tried is still "yes" here.
 ## What stands out
 
 1. **The desktop GBA core's rows that said `N/A`**: LEVEL CAP, BOSS RETRY and HEAL THE PARTY work there since 2026-12-13
-   (desktop-parity.md). Left: SHINY ODDS (`ShinyOdds.kt`, the biggest) and LAST BALL (`BattleBall.kt` and a button on both
-   battle layouts); HIDE BATTLE MENU waits for a second-screen companion on the desktop.
+   (desktop-parity.md), and LAST BALL. Left: SHINY ODDS (`ShinyOdds.kt`, the biggest); HIDE BATTLE MENU waits for a
+   second-screen companion on the desktop.
 2. **ALWAYS CATCH and EASY FISHING** (new in 1.7.1) are small ROM patches like REUSABLE TMS: the desktop GBA core and the 3DS
    can take them through the same option-patch path (`pd_rom_options.c`).
 3. **The 3DS port** has the field rows and little else: AUTO REFILL, EXP SHARE, NO HMS NEEDED, LOW HP BEEP, FIELD POISON,

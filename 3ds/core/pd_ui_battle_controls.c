@@ -28,6 +28,8 @@
 #define INFO_PURPLE_DARK 0x5C3C98
 #define UNDO_FACE 0x8C78C0  // UNDO TURN's button (BattleControlsScreen's UndoFace / UndoFrame)
 #define UNDO_FRAME 0x584888
+#define LAST_BALL_FACE 0xF2F0E8 // LAST BALL's button (BattleControlsScreen's LastBallFace / LastBallFrame)
+#define LAST_BALL_FRAME 0x7A7870
 #define SUGGEST_GOLD 0xE8B830
 #define SUGGEST_GOLD_DARK 0xA87C10
 #define MOVE_TEXT 0x404850
@@ -183,6 +185,18 @@ void ui_undo_button(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int siz
     ui_platinum_back(c, x - size / 8, y - 2, size, size); // a little up and left: the count takes the corner
     char n[8];
     snprintf(n, sizeof n, "%d", ui->undoTurns);
+    outlined(c, x + size - 5 - pd_text_width(n), y + size - 20, n, 1);
+    if (!enabled) ui_fade_rect(c, saved, x, y, size, size, DISABLED_ALPHA);
+}
+
+// LAST BALL's square (LastBallButton): the ball's own icon from the ROM, how many the bag has in its corner.
+static void last_ball_button(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, int x, int y, int size, bool enabled) {
+    if (!enabled) save_rect(c, x, y, size, size);
+    ui_platinum(ui, c, x, y, size, size, LAST_BALL_FACE, LAST_BALL_FRAME, enabled ? HIT_BATTLE_BALL : -1);
+    int ix = x + (size - PD_ICON) / 2, iy = y + (size - PD_ICON) / 2 - 2;
+    if (!pd_draw_item_icon(c, g, ui->lastBallItem, ix, iy, false)) ui_ball(c, x + size / 2 - 5, y + size / 2 - 7, true);
+    char n[8];
+    snprintf(n, sizeof n, "%d", ui->lastBallCount);
     outlined(c, x + size - 5 - pd_text_width(n), y + size - 20, n, 1);
     if (!enabled) ui_fade_rect(c, saved, x, y, size, size, DISABLED_ALPHA);
 }
@@ -358,7 +372,12 @@ static void action_buttons(struct pd_ui* ui, struct pd_canvas* c, const struct p
             move_card(ui, c, g, x + (i % 2) * (cardW + gap), y + (i / 2) * (cardH + gap), cardW, cardH, you->moves[i],
                       you->pp[i], &s->battlers[PD_POS_OPPONENT_LEFT], i, busy, hints, coach ? coach->out[i] : PD_BN_OUT_NONE);
         int by = bottom - rowH;
-        if (ui->undoTurns > 0) { // UNDO TURN: a square first in the row
+        if (ui->lastBallItem > 0) { // LAST BALL: a square first in the row
+            last_ball_button(ui, c, g, x, by, rowH, !busy);
+            x += rowH + 10;
+            w -= rowH + 10;
+        }
+        if (ui->undoTurns > 0) { // UNDO TURN: a square next in the row
             ui_undo_button(ui, c, x, by, rowH, !busy);
             x += rowH + 10;
             w -= rowH + 10;
@@ -401,7 +420,8 @@ static void action_buttons(struct pd_ui* ui, struct pd_canvas* c, const struct p
     else cx += iconW / 2;
     outlined(c, cx, fy + (fightH - 17 * scale) / 2, fight, scale);
     if (busy) ui_fade_rect(c, saved, fx, fy, fightW, fightH, DISABLED_ALPHA);
-    // UNDO TURN: over the move places' top right corner (LAST_BALL_SIZE, 38 DS pixels).
+    // LAST BALL over the move places' top left corner, UNDO TURN over the right one (LAST_BALL_SIZE, 38 DS pixels).
+    if (ui->lastBallItem > 0) last_ball_button(ui, c, g, x, y, DS(38), !busy);
     if (ui->undoTurns > 0) ui_undo_button(ui, c, x + w - DS(38), y, DS(38), !busy);
     // The row's ends flush with the move places' (HeartGold's 254 of 256 rounds to the pane's own edges).
     int rowW = w, bw = WIDE(82), bh = DS(46);
@@ -518,6 +538,13 @@ bool ui_battle_controls_act(struct pd_ui* ui, int id, const struct pd_snapshot* 
             ui->action = PD_ACTION_UNDO_TURN;
             ui->battleChoosingMove = ui->battleChoosingMon = false;
             ui->ranAway = false;
+        }
+        return true;
+    }
+    if (ui->tab == PD_TAB_BATTLE && id == HIT_BATTLE_BALL) {
+        if (ui->lastBallItem > 0 && !(b && pd_binput_busy(b))) {
+            ui->action = PD_ACTION_LAST_BALL;
+            ui->battleChoosingMove = ui->battleChoosingMon = false;
         }
         return true;
     }

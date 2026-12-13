@@ -254,6 +254,7 @@ enum pd_action {
     PD_ACTION_RA_POPUPS,       // ACHIEVEMENT POPUPS / PROGRESS POPUPS: ui.actionSlot 0 / 1
     PD_ACTION_FRONT_ROW,       // one of the frontend's own rows (pd_host_info.front*) was pressed: ui.frontRow
     PD_ACTION_BOSS_RETRY,      // BOSS RETRY's RETRY: the lost trainer battle back at its start
+    PD_ACTION_LAST_BALL,       // LAST BALL: ui.lastBallItem thrown, without the bag
 };
 
 // A party slot in USE / GIVE's pick: dimmed, or which of its moves it would help.
@@ -641,6 +642,7 @@ struct pd_ui {
     int pinnedSpecies, pinnedMethod;
     int pinAskSpecies, pinAskMethod; // a PIN / UNPIN's ask, with PD_ACTION_WILD_PIN
     int undoTurns;            // UNDO TURN: how many turns the host can take back now (0: no UNDO on the BATTLE page)
+    int lastBallItem, lastBallCount; // LAST BALL: the ball its button throws and how many the bag has (0: no button)
     bool viewExpand; // VIEW's pick-list offers EXPAND (this game can)
     // ZOOM's steps for this game (hosts with zoomCount > 1), copied from the host for the pick-list.
     int zoomCount;
