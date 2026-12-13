@@ -3182,6 +3182,10 @@ Gen II Graphics patches on Red's / Yellow's.
   "HP:" - Crystal's 0x60 0x61 at (2, 2) / 0x61 at (11, 9), Gen 1's one tile 0x71 before the bar's 0x62, yours by the bar's
   right end 0x6D at (18, 9) and the bracket's 0x77 at (18, 11) (the TYPE box covers its "HP:"). OPTION, SAVE and the START
   menu keep the map, as above; the field and `widecheck` don't change. Checked headless on Yellow, Red and Crystal.
+  A battle's sprites don't move with a HUD (`gbFindSprites`, 2026-12-13: a thrown ball flying through your HUD came out
+  cut in two, its half over the HUD carried along): a frame pixel inside an OAM object that isn't the BG's colour there is
+  a sprite's, stays where the game drew it and goes over whatever moved, and the moved HUD takes the BG's own pixel
+  under it (`gbBgPx`). Checked headless on a ball thrown in Crystal (`widerec`, before and after).
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
   (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
   battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)
