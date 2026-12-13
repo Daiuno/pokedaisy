@@ -47,6 +47,8 @@ enum class GameKind { FIRERED, EMERALD, UNBOUND, GAIA, RADICAL_RED, ODYSSEY, HEA
     PMD_TIME, PMD_DARKNESS, CRESTFALL, PETALBURG_DYNASTY, MERCURY,
     /** Pokémon Journey (expansion 1.17.2's FireRed build): its names read from its ROM ([JOURNEY_ROM_TEXT]). */
     JOURNEY,
+    /** Pokémon Homestead (expansion 1.16.3): its names read from its ROM ([HOMESTEAD_ROM_TEXT]). */
+    HOMESTEAD,
     /** A pokeemerald-expansion hack with no config of its own, read by itself ([ExpansionAuto]): its names from its ROM. */
     EXPANSION }
 
@@ -349,7 +351,7 @@ val runningEmeraldHack: HackText? get() = emeraldHack?.takeIf { activeGame == Ga
 val runningLightPlatinum: Boolean get() = runningEmeraldHack === hackTextLightPlatinum
 
 internal val GameKind?.usesMappedExpansion: Boolean
-    get() = this == GameKind.CRESTFALL || this == GameKind.PETALBURG_DYNASTY || this == GameKind.EXPANSION || this == GameKind.JOURNEY ||
+    get() = this == GameKind.CRESTFALL || this == GameKind.PETALBURG_DYNASTY || this == GameKind.EXPANSION || this == GameKind.JOURNEY || this == GameKind.HOMESTEAD ||
         (this == GameKind.HEART_AND_SOUL && activeNativeConfig === NATIVE_HEART_AND_SOUL_DE)
 
 internal val mappedExpansionText: HackText? get() = emeraldHack?.takeIf { activeGame.usesMappedExpansion }
@@ -1108,6 +1110,7 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.TEAM_ROCKET -> "Pokémon Team Rocket Edition: Dragonsden Version"
     GameKind.CRESTFALL -> "Pokémon Crestfall"
     GameKind.JOURNEY -> "Pokémon Journey"
+    GameKind.HOMESTEAD -> "Pokémon Homestead"
     GameKind.EXPANSION -> "ROM hack"
     GameKind.PETALBURG_DYNASTY -> "Pokémon Petalburg Dynasty"
     GameKind.WISHES -> "Pokémon Wishes of Tomorrow"

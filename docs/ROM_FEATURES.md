@@ -158,6 +158,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Crestfall | 2.0.0, 2.1.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Homestead | 1.0.1 ¹⁰⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Unknown FireRed / Emerald hacks edited in place | any (proven by code) | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | — | — | — | ◐ ³⁰ | ◐ ³⁰ | — | — | — | — | — | — | — | — ³⁶ | — |
 
 1. Yellow's and Crystal's battle controls steer from the cursor they read off the screen (`readGen1BattleInput`,
@@ -1899,3 +1900,11 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     CRCs, which all match (`LightPlatinumDecodeTest`); FLY and FLASH weren't tried in the game. The save editor turns its
     saves away (`Gen3SaveReader.NOT_RETAIL_SAVES`): its species aren't Ruby's, so they mustn't trade as Ruby's. Left off:
     PLAYER LOOK, FREE FLIGHT, QUICK HATCH, the WILD PIN, an AREA map row and NEXT BOSS (its gyms aren't traced).
+105. Homestead v1.0.1 (`NATIVE_HOMESTEAD`, `GameKind.HOMESTEAD`, 2026-12-13): pokeemerald-expansion 1.16.3 (32 MB BPEE), on
+    Crestfall's path: its names read from the ROM (`HOMESTEAD_ROM_TEXT`: its GF ROM header's species, moves and items,
+    gRegionMapEntries' 210 places), every RAM global from its own code (`EngineSites`), the save key, bag and money as
+    `ExpansionAuto` settles them. Checked on a new game played headless and saved in game in the player's bedroom (the party
+    it starts with: Pichu, Azurill, Tyrogue, Buneary), the `homestead_party` dump and a scripted wild battle (its
+    ScriptContext_SetupScript, 0x081F2BC4, found by Generation 3 Evolved's code). The party, bag, place and battle information;
+    the battle commands are the game's own controls (its cursors and handlers aren't checked yet). Before this it was read with
+    no config by `ExpansionAuto` (PARTIALLY SUPPORTED).

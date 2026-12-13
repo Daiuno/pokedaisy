@@ -98,6 +98,13 @@ internal val JOURNEY_ROM_TEXT = MappedExpansionText(
     movesBase = 0x08B20C4CL, moveStride = 0x40, moveCount = 863,
     itemsBase = 0x08AAF85CL, itemCount = 984, sectionsBase = 0x08EEBBC0L, sectionCount = 213,
 )
+// Pokémon Homestead v1.0.1 (expansion 1.16.3): its GF ROM header's tables and gRegionMapEntries' 210 places (ExpansionAuto
+// read the same; checked against the game's own screens in HomesteadDecodeTest).
+internal val HOMESTEAD_ROM_TEXT = MappedExpansionText(
+    speciesBase = 0x0871A784L, speciesCount = 1573,
+    movesBase = 0x086E9904L, moveStride = 0x44, moveCount = 848,
+    itemsBase = 0x086BB404L, itemCount = 876, sectionsBase = 0x08CBE870L, sectionCount = 210,
+)
 internal val PETALBURG_DYNASTY_ROM_TEXT = MappedExpansionText(
     speciesBase = 0x0874BC34L, speciesCount = 1574,
     movesBase = 0x0872AFACL, moveStride = 0x44, moveCount = 849,

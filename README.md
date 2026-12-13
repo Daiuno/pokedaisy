@@ -337,6 +337,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Crestfall                      | 2.0.0, 2.1.0               |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Petalburg Dynasty              | 1.11.1                     |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| Homestead                      | 1.0.1                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Dreamstone Mysteries           | the one release            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Monomyth                       | 1.0, 1.1, 1.2              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Emerald Rogue                  | 2.2.1-EX                   |  ✅   | ✅  |   ✅   | ✅  |   ✅    |   —   |
@@ -360,7 +361,7 @@ FireRed (rev 0 and 1) and Emerald randomized with Universal Pokemon Randomizer Z
 seed: the companion reads the randomized types, moves, teams, wild Pokémon and items from the ROM, and the guide leaves
 out the gift and legendary Pokémon it can't know. Monomyth's natures are its own: the summary names them, and they change no stat.
 With Wishes of Tomorrow's randomizer on, the guide and the Pokédex's AREA show the wild Pokémon your save meets.
-The Crestfall, Petalburg Dynasty, Mercury, Generation 3 Evolved 1.0.0 and German Heart and Soul, Quetzal and SoulGold builds
+The Crestfall, Petalburg Dynasty, Mercury, Homestead, Generation 3 Evolved 1.0.0 and German Heart and Soul, Quetzal and SoulGold builds
 listed above show live battle information. Use the game's controls to choose commands. Heart and Soul Legends M8.1b reads
 the party, bag and place names. The German Heart and Soul, Quetzal and SoulGold builds and Generation 3 Evolved 1.0.0 can open the game's PC.
 The guides were written from each game's own data and may contain mistakes.

@@ -233,6 +233,7 @@ object GameTitleCatalog {
         "42ea70a45ab67dd4c4ed5629eff7f13404b7650d" to "Pokémon Crestfall",
         "75f4ba9cc8c1a8afd3dceaaa0b20c2984fec7e18" to "Pokémon Crestfall",
         TelemetrySampler.JOURNEY_V1_0_3_SHA1 to "Pokémon Journey",
+        TelemetrySampler.HOMESTEAD_V1_0_1_SHA1 to "Pokémon Homestead",
         TelemetrySampler.MERCURY_DE_B28_SHA1 to "Pokémon Mercury",
         "9c0100b78a76b1e71a14571239ff369cd8a6aeea" to "Pokémon Petalburg Dynasty",
         "60182b934d2e8eb3eef226a9bbc25e5df6becd4f" to "Pokémon Wishes of Tomorrow",

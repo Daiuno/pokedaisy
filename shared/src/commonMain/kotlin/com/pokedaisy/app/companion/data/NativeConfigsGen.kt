@@ -4344,6 +4344,51 @@ val NATIVE_HNS_LEGENDS_M9_17F = NATIVE_HNS_LEGENDS.copy(
     itemDescs = ItemDescTable(0x08945A24L, 0x2C, -8),
 )
 
+// ---- gamedata/gen3/hacks/homestead.toml ----
+
+// Homestead v1.0.1, BPEE, 32 MB (sha1 3d269307…): pokeemerald-expansion 1.16.3 (its RHHEXP block), gcc, no source.
+// Every RAM global from its own code (EngineSites, scripts/gen_engine_sites.py --rom), each read in dumps of a new game
+// played headless: the party it starts with in the field (homestead), its party screen with four more poked in
+// (homestead_party) and a scripted wild battle (homestead_battle). Its tables from its GF ROM header, as ExpansionAuto
+// reads them; the save key, the bag's five pockets and the money settled from the running game the same way.
+val NATIVE_HOMESTEAD = NativeConfig(
+    playerParty = 0x020339D0L,
+    playerPartyCount = 0x020339C8L,
+    battleMons = 0x020004E8L,
+    battleMonLayout = GEN3_EVOLVED_BATTLE_MON,
+    battlerPositions = 0x020001E8L,
+    battlerPartyIndexes = 0x02000164L,
+    enemyParty = 0x02033C28L,
+    battlersCount = 0x020000D0L,
+    battleTypeFlags = 0x020000CCL,
+    gMain = 0x03005464L,
+    saveBlock1Ptr = 0x03003F68L,
+    saveBlock2Ptr = 0x03003F64L,
+    objectEvents = 0x02001834L,
+    mapHeader = 0x02001D48L,
+    bagPockets = 0x02006DC4L,
+    bagPocketCount = 5,
+    bagPocketOrder = EMERALD_BAG_POCKET_ORDER,
+    encryptionKeyOff = 0xACL,
+    moneyOff = 0x490L,
+    playerGenderOff = 0x08L,
+    speciesMask = 0x7FF,
+    moveMask = 0x7FF,
+    ppMask = 0x7F,
+    heldItemMask = 0x3FF,
+    eggSpecies = 1573,
+    monIconTable = 0x0871A7ECL, // gSpeciesInfo[0].iconSprite
+    monIconStride = 0x108,
+    monIconPaletteIndices = 0x0871A80EL,
+    monPalIdxStride = 0x108,
+    monPalIdxMask = 0x07,
+    monIconPaletteTable = 0x08CA7D58L,
+    itemIconTable = 0x086BB428L, // gItemsInfo[0].icon
+    itemIconStride = 0x30,
+    itemPalCompressed = false,
+    itemDescs = ItemDescTable(0x086BB418L, 0x30, -8, count = 876),
+)
+
 // ---- gamedata/gen3/hacks/imperium.toml ----
 
 // Pokémon Emerald Imperium v1.3.1 - BPEE, 32 MB, pokeemerald-expansion 1.10.0 (its
@@ -7187,6 +7232,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "heart_and_soul_de" -> NATIVE_HEART_AND_SOUL_DE
     "hns_legends_m8_1b" -> NATIVE_HNS_LEGENDS_M8_1B
     "hns_legends_m9_17f" -> NATIVE_HNS_LEGENDS_M9_17F
+    "homestead" -> NATIVE_HOMESTEAD
     "imperium" -> NATIVE_IMPERIUM
     "journey" -> NATIVE_JOURNEY
     "lazarus" -> NATIVE_LAZARUS
@@ -7339,6 +7385,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "heart_and_soul_de",
     "hns_legends_m8_1b",
     "hns_legends_m9_17f",
+    "homestead",
     "imperium",
     "journey",
     "lazarus",
