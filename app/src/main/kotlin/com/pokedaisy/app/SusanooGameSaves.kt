@@ -1,5 +1,6 @@
 package com.pokedaisy.app
 
+import com.pokedaisy.app.companion.SaveFiles
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -229,8 +230,12 @@ enum class Plural {
  * told. Pure: the JNI calls and the timing are the caller's.
  */
 object SusanooSaveNow {
-    /** A request's answer, named for every request (SAVE NOW, HEAL, PC, the field actions), not only the save's. */
-    enum class Outcome { OK, NOT_NOW, UNSUPPORTED, FAILED }
+    /**
+     * A request's answer, named for every request (SAVE NOW, HEAL, PC, the field actions), not only the save's.
+     * [EXPIRED] is "no answer": the game took the request and never came back (the core's own expiry) or the host stopped
+     * waiting - unlike [NOT_NOW], which is the game itself saying no.
+     */
+    enum class Outcome { OK, NOT_NOW, EXPIRED, UNSUPPORTED, FAILED }
 
     /** One poll's step: wait for the next, or the outcome. */
     sealed class Step {
@@ -254,10 +259,14 @@ object SusanooSaveNow {
         else -> Outcome.FAILED
     }
 
-    /** The answer's code (SUSANOO_ANSWER_*) as the player is told it. */
+    /**
+     * The answer's code (SUSANOO_ANSWER_*) as it is judged. The game's own NOT NOW is kept apart from the core's EXPIRED: the
+     * first is a refusal (nothing ran), the second is no answer at all (the routine may have run and not returned in time).
+     */
     fun answered(code: Int): Outcome = when (code) {
         SusanooRequestCodes.ANSWER_OK -> Outcome.OK
-        SusanooRequestCodes.ANSWER_NOT_NOW, SusanooRequestCodes.ANSWER_EXPIRED -> Outcome.NOT_NOW
+        SusanooRequestCodes.ANSWER_NOT_NOW -> Outcome.NOT_NOW
+        SusanooRequestCodes.ANSWER_EXPIRED -> Outcome.EXPIRED
         SusanooRequestCodes.ANSWER_UNSUPPORTED -> Outcome.UNSUPPORTED
         else -> Outcome.FAILED
     }
@@ -267,18 +276,53 @@ object SusanooSaveNow {
 
     /**
      * One poll: [status] is the answer call's (pending, answered, or an error such as an unknown id), [code] the answer, [elapsedMs]
-     * since the request. Pending past [TIMEOUT_MS] is not now: the game didn't take it on the field.
+     * since the request. Pending past the timeout is not now (the game didn't take it on the field); [timeoutMs] is longer for
+     * a load, which the game answers after it has loaded rather than as it starts.
      */
-    fun step(status: Int, code: Int, elapsedMs: Long): Step = when (status) {
-        SusanooRequestCodes.PENDING -> if (elapsedMs >= TIMEOUT_MS) Step.Done(Outcome.NOT_NOW) else Step.Wait
+    fun step(status: Int, code: Int, elapsedMs: Long, timeoutMs: Long = TIMEOUT_MS): Step = when (status) {
+        // Its own clock running out is no answer either: the game may still be saving (see Outcome.EXPIRED).
+        SusanooRequestCodes.PENDING -> if (elapsedMs >= timeoutMs) Step.Done(Outcome.EXPIRED) else Step.Wait
         SusanooRequestCodes.ANSWERED -> Step.Done(answered(code))
         else -> Step.Done(Outcome.FAILED)
+    }
+
+    /**
+     * How long a load may take before the player is told it's not happening: the game answers after its own `Game.load` has
+     * returned (a map setup and its load hooks), not as it starts.
+     */
+    const val LOAD_TIMEOUT_MS = 30_000L
+
+    /**
+     * One SAVE's verdict. The save file decides, not the game's word: a file that changed counts as saved even when the
+     * routine returned something else or no answer came (EXPIRED: the game took the save and is still at it). The game's own
+     * refusal (NOT NOW) is different: nothing ran there, so a file that changed in the same couple of minutes is its automatic
+     * save, not this one. An answer with no changed file is a failure.
+     */
+    fun saveVerdict(outcome: Outcome, written: String?, blocked: SaveFiles.Blocked?): SaveFiles.Result = when (outcome) {
+        Outcome.UNSUPPORTED -> SaveFiles.Result.Unavailable
+        Outcome.NOT_NOW -> SaveFiles.Result.Refused(blocked)
+        Outcome.EXPIRED -> if (written != null) SaveFiles.Result.Saved(written) else SaveFiles.Result.Refused(blocked)
+        Outcome.OK, Outcome.FAILED -> if (written != null) SaveFiles.Result.Saved(written) else SaveFiles.Result.Failed
+    }
+
+    /**
+     * One LOAD's verdict: the game's own load answers after it ran, so an OK means those bytes are the session's now. No
+     * answer or a failed load is a failed load - never read as a save.
+     */
+    fun loadVerdict(outcome: Outcome, name: String, blocked: SaveFiles.Blocked?): SaveFiles.Result = when (outcome) {
+        Outcome.OK -> SaveFiles.Result.Loaded(name)
+        Outcome.NOT_NOW -> SaveFiles.Result.Refused(blocked)
+        Outcome.UNSUPPORTED -> SaveFiles.Result.NotLoadable
+        Outcome.EXPIRED, Outcome.FAILED -> SaveFiles.Result.LoadFailed
     }
 }
 
 /** The request and answer codes of the core's game-request ABI (pk_susanoo.h's SUSANOO_REQUEST_* / SUSANOO_ANSWER_*). */
 object SusanooRequestCodes {
     const val SAVE = 1
+
+    /** The game loads one of its own save files (the preload's `REQUEST_LOAD_SLOT`: the argument is the slot's index). */
+    const val LOAD_SLOT = 12
     const val OK = 0
     const val BAD_ARG = -2
     const val BAD_CODE = -3

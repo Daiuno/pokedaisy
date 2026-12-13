@@ -27,6 +27,8 @@ interface SaveFiles {
         val current: Boolean = false,
         /** A host backup's game saves (1 for a file). */
         val files: Int = 1,
+        /** How LOAD can bring this row back, as the game and the host can honestly do it. */
+        val load: Load = Load.NONE,
     ) {
         enum class Kind {
             /** A save file at the top of the game's save folder: one of its slots. */
@@ -38,21 +40,39 @@ interface SaveFiles {
             /** The host's copy of the whole save folder, from before a restore or a restart. */
             HOST_BACKUP,
         }
+
+        /**
+         * What LOAD does with a row. [SLOT] is the game loading the file itself, through the routine its own load screen
+         * uses: those bytes are the ones played, and no file is written. [RESTART] is the game's Continue on a new start
+         * reading these bytes: a host backup makes the folder equal to it (the newest of its saves is what Continue picks),
+         * and a single-save game's only file is what it picks. [NONE] is a file the game has no way to load - it is listed
+         * and read, never promised as a continue.
+         */
+        enum class Load { SLOT, RESTART, NONE }
     }
 
     /** Why the game would refuse to save right now, in the words its own gate gives (the preload's `field_block`). */
     enum class Blocked { BATTLE, MENU, MESSAGE, BUSY, OFF_THE_MAP, NO_ROUTINE }
 
-    /** One SAVE's verdict: only a save file that really changed counts as saved. */
+    /** One SAVE's or LOAD's verdict: only a save file that really changed counts as saved. */
     sealed class Result {
         /** [name] is the save file the game wrote. */
-        class Saved(val name: String) : Result()
+        data class Saved(val name: String) : Result()
+
+        /** [name] is the save file the game loaded into the running session: its own load, those bytes. */
+        data class Loaded(val name: String) : Result()
 
         /** The game said no (or nothing changed): [why] what its own gate names, null when it only said "not now". */
-        class Refused(val why: Blocked?) : Result()
+        data class Refused(val why: Blocked?) : Result()
 
         /** The game said it saved but no save file changed, or the request failed. */
         object Failed : Result()
+
+        /** A LOAD that didn't come out: the game's own load raised, or it never answered. */
+        object LoadFailed : Result()
+
+        /** The game won't load this file: it no longer names it as one of its saves, or its load refused the data. */
+        object NotLoadable : Result()
 
         /** This game can't be asked to save (no routine, no core request, not started). */
         object Unavailable : Result()
@@ -76,13 +96,20 @@ interface SaveFiles {
     /** A save is being written now. */
     val saving: Boolean
 
-    /** The last save's verdict; null before the first. */
+    /** A save is being loaded (or a backup is being restored) now. */
+    val loading: Boolean
+
+    /** The last SAVE's or LOAD's verdict; null before the first. */
     val last: Result?
 
     /** Ask the game to save through its own routine, on the game's thread. */
     fun requestSave()
 
-    /** Put [id]'s save in place and start the game again from it: its own Continue, in a new process. */
+    /**
+     * Load [id] the way its row says ([Row.load]): the game's own load of one of its slots (those bytes in the running
+     * session, no file written), or a host backup restored and the game started again from it. A row the game can't load
+     * answers [Result.NotLoadable] and touches nothing.
+     */
     fun requestLoad(id: String)
 
     companion object {

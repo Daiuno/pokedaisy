@@ -8,9 +8,6 @@ import com.pokedaisy.app.companion.ui.GbaTextMetrics
 import com.pokedaisy.app.companion.ui.OptionSelector
 import com.pokedaisy.app.companion.ui.LibraryLoadSaveDialog
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * The Susanoo game's SAVES on the host, shared by the running game (SusanooGameActivity) and the library's PC game menu:
@@ -36,19 +33,18 @@ object SusanooSavesHost {
         if (Plural.of(files) == Plural.ONE) tr("BACKUP {0} · 1 file", stamp)
         else tr("BACKUP {0} · {1} files", stamp, files)
 
-    /** The current save files (newest first), then the backups (newest first): what SAVES offers. */
+    /**
+     * The backups, newest first: what this list offers. **Only whole-folder backups**: a restore makes the save folder
+     * exactly the backup, and the game's own Continue then reads the newest save in it - a promise a single file can't keep
+     * (Continue picks its own slot). A game's own save files are loaded where that can be honest: the companion's SAVES tab,
+     * through the game's own load for the files it names ([SusanooSaveList.rows]' `load`).
+     */
     fun choices(context: Context, ini: File): List<Choice> {
-        val (saves, backups) = dirs(context, ini)
-        val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-        // Only the game's save files (the extensions RGSS uses): a game keeps other things in the same folder.
-        val now = SusanooGameSaves.saveSlots(saves).map { f ->
-            Choice(tr("NOW: {0} · {1}", f.rel, date.format(Date(f.modified))), f.file, current = true, stamp = null)
-        }
+        val (_, backups) = dirs(context, ini)
         // A backup that held only the engine's files has no game save to restore: it isn't offered.
-        val kept = SusanooGameSaves.backups(backups).filter { it.files.isNotEmpty() }.map { b ->
+        return SusanooGameSaves.backups(backups).filter { it.files.isNotEmpty() }.map { b ->
             Choice(backupLabel(b.stamp, b.files.size), b.dir, current = false, stamp = b.stamp)
         }
-        return now + kept
     }
 
     /** The folder the LOAD confirmation names as where the current saves are kept (see [SusanooGameSaves.keptFolder]), or null. */

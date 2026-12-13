@@ -164,46 +164,49 @@ class SusanooGameActivity : ComponentActivity() {
     @Volatile private var requestsAvailable = false
     /** SAVES: what the tab shows changed (a save written, a restore started): Compose state, so the tab follows it. */
     private var saveRevision by mutableStateOf(0L)
-    /** SAVES: a save is being written now. */
+    /** SAVES: a save is being written, or a load is running. */
     private var saveInProgress by mutableStateOf(false)
-    /** SAVES: the last save's verdict, null before the first. */
+    private var loadInProgress by mutableStateOf(false)
+    /** SAVES: the last save's or load's verdict, null before the first. */
     private var lastSave by mutableStateOf<SaveFiles.Result?>(null)
-    /** The save file this session's own save wrote, for the list's CURRENT tag. */
+    /** The save file this session wrote or loaded, for the list's CURRENT tag. */
     @Volatile private var sessionSaveFile: String? = null
+    /** The rows as [saveFiles] last listed them (by [requestLoad] to know how a row loads, without reading the folders again). */
+    @Volatile private var listedRows: List<SaveFiles.Row> = emptyList()
+
+    /** What the game says it can load (the snapshot's `save.load`), or nothing: a game with no game-side load. */
+    private val loadable: SusanooSaveList.Loadable
+        get() = companion?.saveNow?.let { SusanooSaveList.Loadable(it.slots, it.loadApi, it.continueName) }
+            ?: SusanooSaveList.Loadable()
 
     /**
-     * SAVES (the STATES tab of a PC game): the game's own save files and the host's backups, the game's own save routine
-     * and a restore-then-restart for LOAD. Every file read happens on the IO thread ([SaveFiles.list]); the game's gate
-     * comes from the channel's snapshot ([PcCompanion.saveNow]), so the disabled line and the game's own answer agree.
+     * SAVES (the STATES tab of a PC game): the game's own save files and the host's backups, the game's own save routine, and
+     * a LOAD that is the game's own for the files it names (its save slots, through its own load) and a restore-then-restart
+     * for a host backup. Every file read happens on the IO thread ([SaveFiles.list]); the game's gate comes from the channel's
+     * snapshot ([PcCompanion.saveNow]), so the disabled line and the game's own answer agree.
      */
     private val saveFiles = object : SaveFiles {
         override fun list(): List<SaveFiles.Row> {
             val game = ini ?: return emptyList()
             val (saves, backups) = SusanooSavesHost.dirs(this@SusanooGameActivity, game)
-            return SusanooSaveList.rows(saves, backups, companion?.saveNow?.file, sessionSaveFile)
+            return SusanooSaveList.rows(saves, backups, companion?.saveNow?.file, sessionSaveFile, loadable)
+                .also { listedRows = it }
         }
 
         override val revision get() = saveRevision
         override val blocked get() = companion?.saveNow?.blocked
         override val savingTo get() = companion?.saveNow?.file
         override val saving get() = saveInProgress
+        override val loading get() = loadInProgress
         override val last get() = lastSave
 
         override fun requestSave() = runOnUiThread { saveGame(notify = false) }
 
         override fun requestLoad(id: String) {
-            val game = ini ?: return
-            // The row's file is looked up off the UI thread too (it stats the folders), and only then does the game close.
-            thread(name = "susanoo-save-load") {
-                val (saves, backups) = SusanooSavesHost.dirs(this@SusanooGameActivity, game)
-                val source = SusanooSaveList.source(saves, backups, id)
-                runOnUiThread {
-                    when {
-                        source == null -> say(tr("THE SAVE COULDN'T BE RESTORED: the game stays closed"))
-                        saveInProgress -> say(tr("SAVING…"))
-                        else -> restoreAndRestart(source)
-                    }
-                }
+            // The row as it was listed: its load kind is what decides, and that came from the game's own snapshot.
+            val row = listedRows.firstOrNull { it.id == id }
+            runOnUiThread {
+                if (row == null) lastSave = SaveFiles.Result.NotLoadable else loadSave(row)
             }
         }
     }
@@ -541,13 +544,14 @@ class SusanooGameActivity : ComponentActivity() {
 
     /**
      * SAVES' SAVE (and SETTINGS' SAVE NOW): the game saves through its own routine, on its own thread - the companion
-     * channel's request 1, which the preload runs inside a frame of the game's loop. The verdict is the save file's: only a
-     * file that really changed counts as saved (Essentials' Game.save can return something other than true while it saves,
-     * and a save can outlast the core's ten-second answer). The folder is read once before the request and once after it,
-     * both off the UI thread.
+     * channel's request 1, which the preload runs inside a frame of the game's loop. The verdict is the save file's
+     * ([SusanooSaveNow.saveVerdict]). The folder is read once before the request and once after it, both off the UI thread.
+     *
+     * Whatever happens in between - a folder that won't read, a JNI failure, the request dying - the tab is left able to save
+     * and load again: the flag clears in a finally, never only on the happy path.
      */
     private fun saveGame(notify: Boolean) {
-        if (saveInProgress) return
+        if (saveInProgress || loadInProgress) return
         val game = ini
         if (!started || !requestsAvailable || game == null) {
             lastSave = SaveFiles.Result.Unavailable
@@ -557,23 +561,104 @@ class SusanooGameActivity : ComponentActivity() {
         saveInProgress = true
         lastSave = null
         thread(name = "susanoo-save") {
-            val saves = SusanooSavesHost.dirs(this, game).first
-            val before = SusanooSaveList.snapshot(saves)
-            val outcome = runRequest(SusanooRequestCodes.SAVE)
-            val written = SusanooSaveList.written(saves, before)
-            Log.i(TAG, "save: ${SusanooSaveNow.label(outcome)} (raw $lastAnswerCode), written ${written ?: "no file"}")
-            runOnUiThread {
-                val result = when {
-                    written != null -> SaveFiles.Result.Saved(written)
-                    outcome == SusanooSaveNow.Outcome.UNSUPPORTED -> SaveFiles.Result.Unavailable
-                    outcome == SusanooSaveNow.Outcome.NOT_NOW -> SaveFiles.Result.Refused(saveFiles.blocked)
-                    else -> SaveFiles.Result.Failed
+            var result: SaveFiles.Result = SaveFiles.Result.Failed
+            try {
+                val saves = SusanooSavesHost.dirs(this, game).first
+                val before = SusanooSaveList.snapshot(saves)
+                val outcome = runRequest(SusanooRequestCodes.SAVE)
+                val file = SusanooSaveList.written(saves, before)
+                Log.i(TAG, "save: ${SusanooSaveNow.label(outcome)} (raw $lastAnswerCode), written ${file ?: "no file"}")
+                result = SusanooSaveNow.saveVerdict(outcome, file, saveFiles.blocked)
+            } catch (t: Throwable) {
+                Log.w(TAG, "save: ${t::class.java.simpleName}", t)
+            } finally {
+                runOnUiThread {
+                    if (result is SaveFiles.Result.Saved) sessionSaveFile = result.name
+                    lastSave = result
+                    saveInProgress = false
+                    saveRevision++
+                    if (notify) say(saveNowText(result))
                 }
-                if (written != null) sessionSaveFile = written
-                lastSave = result
-                saveInProgress = false
-                saveRevision++
-                if (notify) say(saveNowText(result))
+            }
+        }
+    }
+
+    /**
+     * SAVES' LOAD of one row: the game's own load when it names that file as one of its saves ([SaveFiles.Row.Load.SLOT],
+     * the bytes it loads being the ones played, no file written), and a restore-then-restart for a host backup
+     * ([SaveFiles.Row.Load.RESTART]). Anything else touches nothing and says the game won't load it.
+     */
+    private fun loadSave(row: SaveFiles.Row) {
+        if (saveInProgress || loadInProgress) return
+        when (row.load) {
+            SaveFiles.Row.Load.SLOT -> loadInGame(row)
+            SaveFiles.Row.Load.RESTART -> restartWith(row.id)
+            SaveFiles.Row.Load.NONE -> lastSave = SaveFiles.Result.NotLoadable
+        }
+    }
+
+    /**
+     * The game's own load of one of its save files (the preload's request 12, answered after `Game.load` returned). The host's
+     * part: the current saves are copied into the host's backups first, because the game's own load runs its saves' conversions
+     * and those rewrite the file it reads; then the slot's index goes to the game, which reads and loads it itself. No file of
+     * the game's is written by the host, and nothing is loaded into the running session by anyone but the game.
+     */
+    private fun loadInGame(row: SaveFiles.Row) {
+        val game = ini
+        val slot = SusanooSaveList.slotOf(row.id, loadable)
+        if (!started || !requestsAvailable || game == null || slot == null) {
+            lastSave = SaveFiles.Result.NotLoadable
+            return
+        }
+        loadInProgress = true
+        lastSave = null
+        thread(name = "susanoo-save-load") {
+            var result: SaveFiles.Result = SaveFiles.Result.LoadFailed
+            try {
+                val (saves, backups) = SusanooSavesHost.dirs(this, game)
+                if (!SusanooSaves.backup(saves, backups, SusanooSaves.stampNow())) {
+                    Log.w(TAG, "load ${row.id}: the saves couldn't be backed up")
+                    result = SaveFiles.Result.LoadFailed
+                } else {
+                    val outcome = runRequest(SusanooRequestCodes.LOAD_SLOT, slot, SusanooSaveNow.LOAD_TIMEOUT_MS)
+                    Log.i(TAG, "load ${row.id} (slot $slot): ${SusanooSaveNow.label(outcome)} (raw $lastAnswerCode)")
+                    result = SusanooSaveNow.loadVerdict(outcome, row.id, saveFiles.blocked)
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "load: ${t::class.java.simpleName}", t)
+            } finally {
+                runOnUiThread {
+                    if (result is SaveFiles.Result.Loaded) sessionSaveFile = result.name
+                    lastSave = result
+                    loadInProgress = false
+                    saveRevision++
+                }
+            }
+        }
+    }
+
+    /**
+     * A host backup restored, then the game started again ([SusanooRelaunchActivity]): the folder becomes exactly that backup,
+     * and the game's own Continue reads the newest save in it. The source is looked up and the restore runs off the UI thread;
+     * a lookup that fails leaves the game where it is, with a line on the screen.
+     */
+    private fun restartWith(id: String) {
+        val game = ini ?: return
+        thread(name = "susanoo-save-restore") {
+            val source = try {
+                val (saves, backups) = SusanooSavesHost.dirs(this, game)
+                SusanooSaveList.source(saves, backups, id)
+            } catch (t: Throwable) {
+                Log.w(TAG, "load: ${t::class.java.simpleName}", t)
+                null
+            }
+            runOnUiThread {
+                if (source == null) {
+                    lastSave = SaveFiles.Result.LoadFailed
+                    say(tr("THE SAVE COULDN'T BE RESTORED: the game stays closed"))
+                }
+                else if (saveInProgress || loadInProgress) say(tr("SAVING…"))
+                else restoreAndRestart(source)
             }
         }
     }
@@ -606,8 +691,11 @@ class SusanooGameActivity : ComponentActivity() {
     /** The last answer's raw code, for the log line (0 when answered OK). */
     @Volatile private var lastAnswerCode = Int.MIN_VALUE
 
-    /** Sends one request and polls its answer to an outcome (blocking: called off the UI thread). */
-    private fun runRequest(code: Int, arg: Int = 0): SusanooSaveNow.Outcome {
+    /**
+     * Sends one request and polls its answer to an outcome (blocking: called off the UI thread). [timeoutMs] is longer for a
+     * load, whose answer comes after the game's own load rather than as it starts.
+     */
+    private fun runRequest(code: Int, arg: Int = 0, timeoutMs: Long = SusanooSaveNow.TIMEOUT_MS): SusanooSaveNow.Outcome {
         val begun = SusanooCore.companionRequest(code, arg)
         return SusanooSaveNow.refused(begun?.get(0)?.toInt() ?: SusanooRequestCodes.BAD_ARG) ?: run {
             val id = begun!![1]
@@ -620,6 +708,7 @@ class SusanooGameActivity : ComponentActivity() {
                     r?.get(0)?.toInt() ?: SusanooRequestCodes.UNKNOWN_ID,
                     r?.get(1)?.toInt() ?: 0,
                     SystemClock.uptimeMillis() - t0,
+                    timeoutMs,
                 )
                 when (step) {
                     is SusanooSaveNow.Step.Wait -> SystemClock.sleep(SusanooSaveNow.POLL_MS)
@@ -641,8 +730,11 @@ class SusanooGameActivity : ComponentActivity() {
     /** SAVE NOW's notice, worded by the verdict (the SAVES tab draws the same words on its own line). */
     private fun saveNowText(result: SaveFiles.Result): String = when (result) {
         is SaveFiles.Result.Saved -> tr("SAVED TO {0}", result.name)
+        is SaveFiles.Result.Loaded -> tr("LOADED {0}", result.name)
         is SaveFiles.Result.Refused -> result.why?.let { SaveFiles.blockedText(it) } ?: tr("NOT NOW: TRY AGAIN")
         SaveFiles.Result.Failed -> tr("THE SAVE FAILED")
+        SaveFiles.Result.LoadFailed -> tr("THE GAME COULDN'T LOAD IT")
+        SaveFiles.Result.NotLoadable -> tr("THE GAME WON'T LOAD THIS FILE")
         SaveFiles.Result.Unavailable -> tr("THIS GAME CAN'T SAVE FROM HERE")
     }
 

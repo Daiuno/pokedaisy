@@ -1089,7 +1089,7 @@ private fun CompanionScreenBody(
                         } else if (tab == "STATES") {
                             // Same: its own OPTION-style windows over the backdrop. A PC game's are the game's own save
                             // files (SAVES), not states of the emulated memory.
-                            if (saves != null) SaveFilesScreen(saves, snapshot.frameCounter, initialSaveRows)
+                            if (saves != null) SaveFilesScreen(saves, initialSaveRows)
                             else StatesScreen(slots, snapshot.frameCounter)
                         } else if (tab == "ITEMS") {
                             // Draws its own bag-screen panels (folder tabs + list

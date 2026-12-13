@@ -26,6 +26,13 @@ class SaveFilesBlockedTest {
         assertNull(SaveFiles.blockedOf("something new"))
     }
 
+    /** A row says nothing about loading unless the backend said something: no row ever promises a continue it can't place. */
+    @Test fun aRowPromisesNoLoadItWasntToldAbout() {
+        val row = SaveFiles.Row("File A.rxdata", "File A.rxdata", 1_000L, 4L, SaveFiles.Row.Kind.GAME)
+        assertEquals(SaveFiles.Row.Load.NONE, row.load)
+        assertEquals(1, row.files)
+    }
+
     @Test fun everyBlockedValueHasWords() {
         val said = SaveFiles.Blocked.entries.map { SaveFiles.blockedText(it) }
         assertEquals(SaveFiles.Blocked.entries.size, said.size)

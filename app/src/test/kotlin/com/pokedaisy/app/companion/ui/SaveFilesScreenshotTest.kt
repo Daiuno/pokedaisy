@@ -32,43 +32,56 @@ class SaveFilesScreenshotTest {
         OptionColors.inGame = true
     }
 
-    /** The list an invented game's folder would give: two slots, one of the game's own backups, two host backups. */
+    /**
+     * The list an invented game's folder would give: two slots the game names (its own load), one of the game's own backups
+     * (listed, not loadable) and two host backups (restored, then the game starts again).
+     */
     private val rows = listOf(
-        row("File A.rxdata", "File A.rxdata", 1_790_600_000_000L, 148_000, SaveFiles.Row.Kind.GAME, current = true),
-        row("File B.rxdata", "File B.rxdata", 1_790_500_000_000L, 96_500, SaveFiles.Row.Kind.GAME),
+        row("File A.rxdata", "File A.rxdata", 1_790_600_000_000L, 148_000, SaveFiles.Row.Kind.GAME, current = true, load = SaveFiles.Row.Load.SLOT),
+        row("File B.rxdata", "File B.rxdata", 1_790_500_000_000L, 96_500, SaveFiles.Row.Kind.GAME, load = SaveFiles.Row.Load.SLOT),
         row("Backup000.rxdata", "Backup000.rxdata", 1_790_400_000_000L, 148_000, SaveFiles.Row.Kind.OWN_BACKUP),
         row(
             "backup:20261213-154942", "BACKUP 2026-12-13 15:49:42 · 3 files", 1_790_400_000_000L, 341_000,
-            SaveFiles.Row.Kind.HOST_BACKUP, files = 3,
+            SaveFiles.Row.Kind.HOST_BACKUP, files = 3, load = SaveFiles.Row.Load.RESTART,
         ),
         row(
             "backup:20261210-090000", "BACKUP 2026-12-10 09:00:00 · 2 files", 1_789_900_000_000L, 244_000,
-            SaveFiles.Row.Kind.HOST_BACKUP, files = 2,
+            SaveFiles.Row.Kind.HOST_BACKUP, files = 2, load = SaveFiles.Row.Load.RESTART,
         ),
     )
 
     private fun row(
         id: String, name: String, at: Long, size: Long, kind: SaveFiles.Row.Kind, current: Boolean = false, files: Int = 1,
-    ) = SaveFiles.Row(id, name, at, size, kind, current, files)
+        load: SaveFiles.Row.Load = SaveFiles.Row.Load.NONE,
+    ) = SaveFiles.Row(id, name, at, size, kind, current, files, load)
 
-    private fun saves(blocked: SaveFiles.Blocked? = null, saving: Boolean = false, last: SaveFiles.Result? = null) =
-        object : SaveFiles {
-            override fun list() = rows
-            override val revision get() = 1L
-            override val blocked get() = blocked
-            override val savingTo get() = "File A.rxdata"
-            override val saving get() = saving
-            override val last get() = last
-            override fun requestSave() = Unit
-            override fun requestLoad(id: String) = Unit
-        }
+    private fun saves(
+        blocked: SaveFiles.Blocked? = null, saving: Boolean = false, loading: Boolean = false,
+        last: SaveFiles.Result? = null, listed: List<SaveFiles.Row> = rows,
+    ) = object : SaveFiles {
+        override fun list() = listed
+        override val revision get() = 1L
+        override val blocked get() = blocked
+        override val savingTo get() = "File A.rxdata"
+        override val saving get() = saving
+        override val loading get() = loading
+        override val last get() = last
+        override fun requestSave() = Unit
+        override fun requestLoad(id: String) = Unit
+    }
 
     /** The companion, on the tab: what a PC game shows (the tab reads SAVES, and there is no STATES). */
-    private fun shot(saves: SaveFiles) = paparazzi.snapshot {
+    private fun shot(saves: SaveFiles, shown: List<SaveFiles.Row> = rows) = paparazzi.snapshot {
         CompanionScreen(
             SnapshotView(connected = true, game = GameKind.ESSENTIALS, frameCounter = 1),
-            saves = saves, initialTab = "STATES", initialSaveRows = rows,
+            saves = saves, initialTab = "STATES", initialSaveRows = shown,
         )
+    }
+
+    /** The list without a game's slots: a backup the game won't load, and host backups that restart it. */
+    @Test fun savesBackupsOnly() {
+        val backups = rows.filter { it.kind != SaveFiles.Row.Kind.GAME }
+        shot(saves(listed = backups), backups)
     }
 
     @Test fun savesOnTheField() = shot(saves())
@@ -76,6 +89,8 @@ class SaveFilesScreenshotTest {
     @Test fun savesInABattle() = shot(saves(blocked = SaveFiles.Blocked.BATTLE, last = SaveFiles.Result.Refused(SaveFiles.Blocked.BATTLE)))
 
     @Test fun savesWhileSaving() = shot(saves(saving = true))
+
+    @Test fun savesWhileLoading() = shot(saves(loading = true, last = SaveFiles.Result.Loaded("File B.rxdata")))
 
     @Test fun savesWhenTheGameHasNoRoutine() = shot(saves(blocked = SaveFiles.Blocked.NO_ROUTINE))
 }

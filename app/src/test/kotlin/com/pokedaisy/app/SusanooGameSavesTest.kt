@@ -4,6 +4,7 @@ import com.pokedaisy.app.SusanooGameSaves.Refusal
 import com.pokedaisy.app.SusanooGameSaves.Restore
 import com.pokedaisy.app.SusanooSaveNow.Outcome
 import com.pokedaisy.app.SusanooSaveNow.Step
+import com.pokedaisy.app.companion.SaveFiles
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -331,7 +332,8 @@ class SusanooGameSavesTest {
     @Test fun eachAnswerIsItsNotice() {
         assertEquals(Outcome.OK, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_OK))
         assertEquals(Outcome.NOT_NOW, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_NOT_NOW))
-        assertEquals(Outcome.NOT_NOW, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_EXPIRED))
+        // No answer at all, unlike the game's own NOT NOW: a save may still be running (see the verdicts).
+        assertEquals(Outcome.EXPIRED, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_EXPIRED))
         assertEquals(Outcome.UNSUPPORTED, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_UNSUPPORTED))
         assertEquals(Outcome.FAILED, SusanooSaveNow.answered(SusanooRequestCodes.ANSWER_FAILED))
         assertEquals(Outcome.FAILED, SusanooSaveNow.answered(42))
@@ -340,7 +342,7 @@ class SusanooGameSavesTest {
     @Test fun thePollWaitsWhilePendingAndGivesUpAtTheTimeout() {
         assertEquals(Step.Wait, SusanooSaveNow.step(SusanooRequestCodes.PENDING, 0, 0))
         assertEquals(Step.Wait, SusanooSaveNow.step(SusanooRequestCodes.PENDING, 0, SusanooSaveNow.TIMEOUT_MS - 1))
-        assertEquals(Step.Done(Outcome.NOT_NOW).outcome, (SusanooSaveNow.step(SusanooRequestCodes.PENDING, 0, SusanooSaveNow.TIMEOUT_MS) as Step.Done).outcome)
+        assertEquals(Outcome.EXPIRED, (SusanooSaveNow.step(SusanooRequestCodes.PENDING, 0, SusanooSaveNow.TIMEOUT_MS) as Step.Done).outcome)
     }
 
     @Test fun thePollOutlastsTheCoresExpiry() {
@@ -351,5 +353,51 @@ class SusanooGameSavesTest {
     @Test fun thePollEndsWhenAnsweredOrUnknown() {
         assertEquals(Outcome.OK, (SusanooSaveNow.step(SusanooRequestCodes.ANSWERED, 0, 300) as Step.Done).outcome)
         assertEquals(Outcome.FAILED, (SusanooSaveNow.step(SusanooRequestCodes.UNKNOWN_ID, 0, 300) as Step.Done).outcome)
+    }
+
+    /** A load's answer comes after the game's own load: it may take longer than a save's, and waits for it. */
+    @Test fun aLoadWaitsLongerThanASave() {
+        assertTrue(SusanooSaveNow.LOAD_TIMEOUT_MS > SusanooSaveNow.TIMEOUT_MS)
+        assertEquals(Step.Wait, SusanooSaveNow.step(SusanooRequestCodes.PENDING, 0, SusanooSaveNow.TIMEOUT_MS, SusanooSaveNow.LOAD_TIMEOUT_MS))
+        val done = SusanooSaveNow.step(SusanooRequestCodes.PENDING, 0, SusanooSaveNow.LOAD_TIMEOUT_MS, SusanooSaveNow.LOAD_TIMEOUT_MS)
+        assertEquals(Outcome.EXPIRED, (done as Step.Done).outcome)
+    }
+
+    /**
+     * SAVE's verdict (review finding 4): the file decides, but a refused request never credits a file the game wrote by itself
+     * in the same minute (its automatic save), and an OK with nothing written is a failure.
+     */
+    @Test fun aSaveIsTheFileItWroteAndOnlyThat() {
+        assertEquals(SaveFiles.Result.Saved("File A.rxdata"), SusanooSaveNow.saveVerdict(Outcome.OK, "File A.rxdata", null))
+        // The routine returned nil/false but wrote the file: saved. No answer came (EXPIRED) and the file changed: saved.
+        assertEquals(SaveFiles.Result.Saved("File A.rxdata"), SusanooSaveNow.saveVerdict(Outcome.FAILED, "File A.rxdata", null))
+        assertEquals(SaveFiles.Result.Saved("File A.rxdata"), SusanooSaveNow.saveVerdict(Outcome.EXPIRED, "File A.rxdata", null))
+        // No answer and nothing written: the game said no to the world, as far as the tab can tell.
+        assertEquals(
+            SaveFiles.Result.Refused(SaveFiles.Blocked.MESSAGE),
+            SusanooSaveNow.saveVerdict(Outcome.EXPIRED, null, SaveFiles.Blocked.MESSAGE),
+        )
+        // Refused by the game itself: a changed file is its own automatic save, not this one.
+        assertEquals(
+            SaveFiles.Result.Refused(SaveFiles.Blocked.BATTLE),
+            SusanooSaveNow.saveVerdict(Outcome.NOT_NOW, "File A.rxdata", SaveFiles.Blocked.BATTLE),
+        )
+        // No routine at all, whatever the folder did.
+        assertEquals(SaveFiles.Result.Unavailable, SusanooSaveNow.saveVerdict(Outcome.UNSUPPORTED, "File A.rxdata", null))
+        // Said it saved, wrote nothing: a failure.
+        assertEquals(SaveFiles.Result.Failed, SusanooSaveNow.saveVerdict(Outcome.OK, null, null))
+    }
+
+    /** LOAD's verdict: an OK is the game's own load having run, not having started. */
+    @Test fun aLoadIsTheGamesOwnAnswer() {
+        assertEquals(SaveFiles.Result.Loaded("File B.rxdata"), SusanooSaveNow.loadVerdict(Outcome.OK, "File B.rxdata", null))
+        assertEquals(
+            SaveFiles.Result.Refused(SaveFiles.Blocked.MENU),
+            SusanooSaveNow.loadVerdict(Outcome.NOT_NOW, "File B.rxdata", SaveFiles.Blocked.MENU),
+        )
+        assertEquals(SaveFiles.Result.NotLoadable, SusanooSaveNow.loadVerdict(Outcome.UNSUPPORTED, "File B.rxdata", null))
+        // A load never reads as a save: its failure is its own, and an unanswered one is a failure too.
+        assertEquals(SaveFiles.Result.LoadFailed, SusanooSaveNow.loadVerdict(Outcome.FAILED, "File B.rxdata", null))
+        assertEquals(SaveFiles.Result.LoadFailed, SusanooSaveNow.loadVerdict(Outcome.EXPIRED, "File B.rxdata", null))
     }
 }

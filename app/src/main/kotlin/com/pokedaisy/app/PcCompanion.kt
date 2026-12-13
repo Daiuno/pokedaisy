@@ -42,11 +42,18 @@ import java.util.zip.CRC32
  * How a PC game saves, as the companion channel's snapshot says it (the preload's `save_block`): why saving would be
  * refused now ([blocked], the game's own gate), the routine it uses (`"game"` for Essentials v20 and up's `Game.save`,
  * `"pb"` for older `pbSave`) and the file its engine names, as a hint only.
+ *
+ * [slots] are the save files the game's own load screen offers, by name and in its order; [loadApi] says it can load one of
+ * them into the running session; [continueName] is the file its Continue would read on a new start, when that can be told (a
+ * game with one save file). A game that names no slot and can't load is a game with no game-side LOAD at all.
  */
 data class SaveNow(
     val blocked: com.pokedaisy.app.companion.SaveFiles.Blocked?,
     val how: String?,
     val file: String?,
+    val slots: List<String> = emptyList(),
+    val loadApi: Boolean = false,
+    val continueName: String? = null,
 )
 
 /**
@@ -154,10 +161,15 @@ class PcCompanion(private val gameDir: File, filesDir: File) {
         // The SAVES tab's line and its SAVE button: the game's own gate, its routine and the file it names (channel snapshots
         // only; an older preload sends none, which leaves the button enabled and the request the one that answers).
         saveNow = o.optJSONObject("save")?.let { s ->
+            val load = s.optJSONObject("load")
             SaveNow(
                 blocked = com.pokedaisy.app.companion.SaveFiles.blockedOf(s.optString("blocked").takeIf { s.has("blocked") && !s.isNull("blocked") }),
                 how = s.optString("how").takeIf { s.has("how") && !s.isNull("how") },
                 file = s.optString("file").takeIf { s.has("file") && !s.isNull("file") },
+                slots = load?.optJSONArray("slots")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { n -> n.isNotEmpty() } } }
+                    .orEmpty(),
+                loadApi = load?.optBoolean("api") == true,
+                continueName = load?.optString("continue")?.takeIf { load.has("continue") && !load.isNull("continue") && it.isNotEmpty() },
             )
         }
         return SnapshotView(

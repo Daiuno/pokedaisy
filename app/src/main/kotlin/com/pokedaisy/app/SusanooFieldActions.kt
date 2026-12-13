@@ -127,7 +127,8 @@ object SusanooFieldRequests {
      */
     fun notice(action: QuickAction, outcome: SusanooSaveNow.Outcome): String? = when (outcome) {
         SusanooSaveNow.Outcome.OK -> if (action == QuickAction.HEAL) HEALED else null
-        SusanooSaveNow.Outcome.NOT_NOW -> NOT_NOW
+        // No answer at all reads as the game not doing it now, as it always has for these actions.
+        SusanooSaveNow.Outcome.NOT_NOW, SusanooSaveNow.Outcome.EXPIRED -> NOT_NOW
         SusanooSaveNow.Outcome.UNSUPPORTED -> CANT_HERE
         SusanooSaveNow.Outcome.FAILED -> FAILED
     }

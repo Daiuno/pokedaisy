@@ -332,6 +332,32 @@ class SusanooCompanionTest {
         assertFalse(input.busy)
     }
 
+    @Test fun theSnapshotsLoadBlockSaysWhatTheGameCanLoad() {
+        val c = PcCompanion(java.io.File("g-load"), java.io.File("f-load"))
+        // A slots game with the load API: the files its own load screen offers, by name, and no guessed Continue.
+        c.snapshot(
+            """{"v":19,"save":{"blocked":null,"how":"game","file":"File A.rxdata",
+               "load":{"api":true,"slots":["Auto 1.rxdata","File A.rxdata"],"continue":null}}}""",
+        )
+        assertEquals(listOf("Auto 1.rxdata", "File A.rxdata"), c.saveNow?.slots)
+        assertTrue(c.saveNow?.loadApi == true)
+        assertNull(c.saveNow?.continueName)
+        // A single-file engine: one name, and it is what Continue reads.
+        c.snapshot("""{"v":19,"save":{"blocked":null,"how":"game","file":"Game.rxdata",
+            "load":{"api":true,"slots":["Game.rxdata"],"continue":"Game.rxdata"}}}""")
+        assertEquals(listOf("Game.rxdata"), c.saveNow?.slots)
+        assertEquals("Game.rxdata", c.saveNow?.continueName)
+        // A load block without the API (an older engine): the list still names the game's file, nothing can be loaded.
+        c.snapshot("""{"v":19,"save":{"blocked":null,"how":"pb","file":"Game.rxdata",
+            "load":{"api":false,"slots":["Game.rxdata"],"continue":"Game.rxdata"}}}""")
+        assertTrue(c.saveNow?.loadApi == false)
+        // No load block at all: nothing claimed (no row promises a continue).
+        c.snapshot("""{"v":19,"save":{"blocked":null,"how":"game","file":"File A.rxdata"}}""")
+        assertEquals(emptyList<String>(), c.saveNow?.slots)
+        assertTrue(c.saveNow?.loadApi == false)
+        assertNull(c.saveNow?.continueName)
+    }
+
     @Test fun theSnapshotsSaveBlockIsTheGamesOwnGate() {
         val c = PcCompanion(java.io.File("g-nosave"), java.io.File("f-nosave"))
         // A free field with a routine: the tab may offer SAVE and names the file the game's engine publishes.
