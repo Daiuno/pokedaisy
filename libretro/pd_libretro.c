@@ -145,6 +145,10 @@ static bool option_hidden(const char *key) {
       return true;
   return false;
 }
+/* GAME CLOCK (game_clock_apply): armGBA's CLOCK OFFSET options while it's on. */
+static bool clockOwned;          // GAME CLOCK is on: the clock options read as clockHours, whatever the frontend has
+static bool clockUpdate;         // armGBA should read its clock options again (the next GET_VARIABLE_UPDATE says so)
+static char clockHours[8] = "0"; // the offset from the device's clock, in hours (-23 .. 23)
 /* What a hidden option reads as (NULL: not one). */
 static const char *hidden_value(const char *key) {
   const char *v = held_value(key);
@@ -195,7 +199,12 @@ static bool env_wrap(unsigned cmd, void *data) {
   }
 #ifdef PD_ARMGBA
   if (cmd == RETRO_ENVIRONMENT_GET_VARIABLE && data && ((struct retro_variable *)data)->key) {
-    const char *v = hidden_value(((struct retro_variable *)data)->key);
+    const char *key = ((struct retro_variable *)data)->key;
+    if (clockOwned && (!strcmp(key, "armgba_clock_hours") || !strcmp(key, "armgba_clock_days"))) {
+      ((struct retro_variable *)data)->value = key[13] == 'h' ? clockHours : "0";
+      return true;
+    }
+    const char *v = hidden_value(key);
     if (v) {
       ((struct retro_variable *)data)->value = v;
       return true;
@@ -215,6 +224,13 @@ static bool env_wrap(unsigned cmd, void *data) {
     return true;
   }
   bool r = realEnv(cmd, data);
+#ifdef PD_ARMGBA
+  if (cmd == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE && data && clockUpdate) {
+    clockUpdate = false; // GAME CLOCK changed: armGBA reads its clock options again
+    *(bool *)data = true;
+    r = true;
+  }
+#endif
   if (cmd == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE && data && *(bool *)data)
     optionsDirty = true;
   return r;
@@ -1634,16 +1650,11 @@ static void shiny_hunt_save(void) {
 /* GAME CLOCK (GameClock in the app, keep in sync): the game starts at MORNING 7:00, DAY 13:00 or NIGHT 23:00 today and
  * runs on from there; REAL is the machine's own time. Kept per game (pdDir/clock-<sha1>), handed to mGBA's clock as an
  * offset from the machine's (mGBA reads it each time the game reads the clock). Every game with a clock: the GBA's and
- * Gold / Silver / Crystal's, not Red / Blue / Yellow. armGBA asks its host hook (gpio.clock) when one is set. */
+ * Gold / Silver / Crystal's, not Red / Blue / Yellow. armGBA's libretro layer sets the cartridge clock itself every frame
+ * (clock.c: the device's time plus its CLOCK OFFSET option, which wins over gpio.clock's hook), so there GAME CLOCK answers
+ * that option (armgba_clock_days / armgba_clock_hours, whole hours: env_wrap) and has it read again (an option update). */
 static char clockPath[1200];
 static int clockSaved = -1;
-#ifdef PD_ARMGBA
-static int64_t clockOffset;
-static int64_t game_clock_now(void *context) {
-  (void)context;
-  return (int64_t)time(NULL) + clockOffset;
-}
-#endif
 static bool game_clock_supported(void) {
 #ifdef PD_ARMGBA
   return gba != NULL;
@@ -1668,24 +1679,14 @@ static void game_clock_apply(void) {
     }
   }
 #ifdef PD_ARMGBA
-  clockOffset = offset;
-  if (gba) {
-    gba->gpio.clock = offset ? game_clock_now : NULL;
-    gba->gpio.clockContext = NULL;
-  }
+  clockOwned = settings.gameClock > 0;
+  long hours = (long)((offset >= 0 ? offset + 1800 : offset - 1800) / 3600);
+  snprintf(clockHours, sizeof clockHours, "%ld", hours < -23 ? -23L : hours > 23 ? 23L : hours);
+  clockUpdate = true;
 #else
   if (!core) return;
   core->rtc.override = offset ? RTC_WALLCLOCK_OFFSET : RTC_NO_OVERRIDE;
   core->rtc.value = offset * 1000;
-#endif
-}
-/* armGBA: a reset or a state load that made a new machine starts without the hook; put it back. */
-static void game_clock_keep(void) {
-#ifdef PD_ARMGBA
-  if (gba && clockOffset && gba->gpio.clock != game_clock_now) {
-    gba->gpio.clock = game_clock_now;
-    gba->gpio.clockContext = NULL;
-  }
 #endif
 }
 static void game_clock_setup(void) {
@@ -4109,7 +4110,6 @@ RETRO_API void retro_run(void) {
   // only every half second, as the app's sample does, and only while the field is free.
   shiny_hunt_tick();
   scene_speed_tick();
-  game_clock_keep();
   if (settings.autoRefill && frames % 30 == 0)
     auto_refill_tick();
   // BOXES reads only while it's open, or a DEPOSIT wants the boxes' names (the 3DS's pd_session frame).

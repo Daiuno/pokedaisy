@@ -102,8 +102,11 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
 ### 2. Android's GBA features the desktop lacks
 
 (2026-12-13: the GBA rows below were built and run headless on the mGBA build of `libretro/pd_libretro.c`, the core the
-Switch runs GBA games on; the armGBA build, which Linux and Windows run them on, compiles but can't load a game on a
-Mac (its recompiler), so they still want a run on Linux: `linux-host-test` or the Deck. Windows: all three cores
+Switch runs GBA games on. The armGBA build, which Linux and Windows run them on, can't load a game on a Mac (its
+recompiler), so it was run on Linux the same day: Ubuntu 22.04 arm64 in a Lima VM on the Mac (`limactl`, vmType vz;
+Docker wouldn't start), the three cores and the host built there, the host's whole ctest with the cores passing
+(`linux-host-test` included), then each row below run through `libretro/test/pd_lr_host.c` on armGBA with the players'
+saves (armGBA's boot takes ~850 frames longer to reach the title's menu, so the scripted presses move with it). Windows: all three cores
 cross-built on the Mac with Homebrew's `mingw-w64` (a CMake toolchain file naming `x86_64-w64-mingw32-gcc`, the armGBA
 core with `-DARMGBA_JIT=OFF` as CI builds it, the DS core over the repo's zlib built the same way) and every changed host
 file compiled as Windows code with the build's `-include windows/include/pd_win_compat.h`; the host itself wasn't linked
@@ -112,22 +115,24 @@ file compiled as Windows code with the build's `-include windows/include/pd_win_
 All Kotlin on Android, none in `3ds/core` / `linux` today. In order of how many games they reach and how much they're
 asked for:
 
-- [ ] **GAME CLOCK / SEASON** (new in 1.7.1): small, and on every GBA game with a clock.
+- [x] **GAME CLOCK / SEASON** (new in 1.7.1): small, and on every GBA game with a clock.
   - [x] The DS games on the melonDS core (2026-12-13): the rows per game in the DS shell, `game_clock_offset` (GameClock.offsetSeconds)
         into `pk_ndsm_set_clock_offset`, applied as it changes.
   - [x] The mGBA core (2026-12-13): Gold / Silver / Crystal everywhere, the GBA games where mGBA runs them (the Switch): the
         shared SETTINGS row (`SETTING_GAME_CLOCK`, `host.gameClockSupported`), kept per game in `pokedaisy/clock-<sha1>`, mGBA's
         `RTC_WALLCLOCK_OFFSET` (checked: NIGHT reads 23:xx on Emerald and Crystal).
-  - [x] armGBA (the desktop's GBA games, 2026-12-13): the offset through armGBA's own host hook (`gba->gpio.clock`, which
-        `rtcUpdateClock` asks when set), put back each frame if a new machine dropped it. Compiles; not run yet (armGBA
-        can't load a game on a Mac, and Docker was down): check NIGHT on Emerald's clock on Linux.
+  - [x] armGBA (the desktop's GBA games, 2026-12-13): its libretro layer sets the cartridge clock itself every frame
+        (`libretro/clock.c`: the device's time plus its CLOCK OFFSET option, which wins over `gpio.clock`'s hook, so the
+        hook did nothing), so GAME CLOCK answers that option (`armgba_clock_days` 0, `armgba_clock_hours` the offset in
+        whole hours) and raises an option update when it changes. Checked on Linux: Emerald's clock latched at 07:17 on
+        MORNING, 13:18 on DAY, 23:18 on NIGHT, the device's 10:17 with it off.
 - [x] **SCENE SPEEDS** (2026-12-13): the GBA / Game Boy core works out the scene the app's way (`PlaybackPolicy.scene`:
       the party / bag in a battle or a menu screen, the battle, a text box, surfing, biking) and hands the speed to the host
       (`PD_ENV_SET_SCENE_SPEED`), which paces it in place of GAME SPEED while FF is off; GAME SPEED itself shows and works for
       those games too now (the core used to send it as 0, which also put the DS core's back to 1x). Checked headless: the
       START menu in Emerald sends TEXT's 2x and closing it puts GAME SPEED back. MENU needs EXPAND's menu read (a game it
       supports), and counts only once the player has walked the field (the title isn't a menu, as in the app): Emerald's
-      Pokedex sends MENU's speed at a 16:9 panel, its title nothing. The melonDS DS core the same way from its field bits (MENU, BATTLE, TEXT, SURF, BIKE), its rows on SPEED
+      Pokedex sends MENU's speed at a 16:9 panel, its title nothing; the same on armGBA on Linux. The melonDS DS core the same way from its field bits (MENU, BATTLE, TEXT, SURF, BIKE), its rows on SPEED
       OPTIONS; DSperate keeps them N/A.
 - [ ] **UNDO TURN, QUICK HATCH, WILD PIN, BATTLE COACH, MAP ITEMS, MAP OPENS ON**: each a small port of its Kotlin
       (`QuickHatch.kt`, `WildPin.kt`, ...) to the C companion.
@@ -136,13 +141,14 @@ asked for:
         Ruby / Sapphire (the static gSaveBlock1): checked headless on Emerald, Sapphire rev 1 and FireRed rev 1 with the
         players' saves, the lead made an Egg, HATCH, one step, "Huh?", the scene, IS_EGG 0. The other languages' carts by
         their known hash and No-Intro name (German Emerald checked the same way; Legacy, Recharged, Glazed stay off).
-        Kaizo too (its own entry's name; checked the same way). Royal Sapphire and Heart and Soul (a u32 counter) still to do.
+        Kaizo too (its own entry's name; checked the same way). The same five hatch on armGBA on Linux. Royal Sapphire and
+        Heart and Soul (a u32 counter) still to do.
 - [ ] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
       the row. SIDE BARS: BLACK / a picture beside the game.
   - [x] EXPAND MENUS (2026-12-13): the shared SETTINGS row (`SETTING_EXPAND_MENUS`, `host.expandMenusSupported`, `expandmenus`
         in settings.ini) under ASPECT / AUTO ZOOM IN while EXPAND is on, the GBA core's `pk_wide_menu_bars`. Seen on Emerald's
         Pokedex in the test host at a 16:9 panel (`-o pokedaisy_panel=1280x720 -o pokedaisy_aspect=expand`): black bars
-        off, its back layer to the edges on.
+        off, its back layer to the edges on; the same on armGBA on Linux.
   - [ ] SIDE BARS.
 - [ ] **HUNT tab** (`HuntLog`, `HuntCounter`): the count from the samples and state loads; the HUD's count.
 - [ ] **SPOILERS** (`Spoilers.kt`): the one check every screen asks; worth doing before more screens are added.
