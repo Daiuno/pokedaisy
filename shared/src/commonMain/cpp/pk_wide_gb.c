@@ -1737,13 +1737,58 @@ static void gbFindBoxes(bool offField) {
     }
 }
 
-/** Moves a piece of the frame's row (columns [a, b)) by dx in the view's row, the bars' colour where it was. */
 static int gbIntroFound(void);
 static void gbIntro(int kind, uint32_t* out, struct PkWideView v, uint32_t alpha);
 
-static void gbShiftRun(const uint32_t* f, uint32_t* row, struct PkWideView v, int a, int b, int dx, uint32_t fill) {
+// A battle's sprites (a thrown ball, a move's animation, the smoke a Pokémon comes out of) are not the HUDs': they stay
+// where the game drew them while a HUD under them moves out. gbSprite: per frame pixel, a sprite shows there - an OAM
+// object covers it and it isn't the colour the BG has there. The moved HUD takes the BG's own pixel for those.
+static uint8_t gbSprite[GBH * GBW];
+static bool gbSpriteAny;
+
+/** The BG's (or the window's) pixel at frame (X, Y), as the registers and VRAM have it now. */
+static uint32_t gbBgPx(int X, int Y, uint32_t alpha) {
+    bool win = gbWinPart && Y >= gbWinY && X >= gbWinX;
+    int mx = win ? X - gbWinX : gbSrcX + X, my = win ? Y - gbWinY : gbSrcY + Y;
+    int at = (win ? gbWinBase : gbMapBase) + ((my >> 3) & 31) * 32 + ((mx >> 3) & 31);
+    uint8_t attr = gbCgb ? gbVram[0x2000 + at] : 0;
+    int px = mx & 7, py = my & 7;
+    if (attr & 0x20) px = 7 - px;
+    if (attr & 0x40) py = 7 - py;
+    int idx = gbTilePixel(gbBgTileBase(gbVram[at], attr), px, py);
+    return gbOpaque(gbLiveRaw(gbCgb ? (attr & 7) * 4 + idx : idx), alpha);
+}
+
+static void gbFindSprites(const uint32_t* frame) {
+    gbSpriteAny = false;
+    // The screen and its sprites on, and a BG to tell them from (a Game Boy's BG switched off is blank).
+    if ((gbLcdc & 0x82) != 0x82 || (!gbCgb && !(gbLcdc & 0x01))) return;
+    uint32_t alpha = frame[0] & 0xFF000000u;
+    int tall = (gbLcdc & 0x04) ? 16 : 8;
+    gbVram = gbB->video.vram;
+    memset(gbSprite, 0, sizeof gbSprite);
+    for (int i = 0; i < 40; i++) {
+        const uint8_t* o = &gbB->video.oam.raw[i * 4];
+        int y0 = o[0] - 16, x0 = o[1] - 8;
+        if (y0 >= GBH || y0 + tall <= 0 || x0 >= GBW || x0 + 8 <= 0) continue;
+        for (int Y = y0 < 0 ? 0 : y0; Y < y0 + tall && Y < GBH; Y++)
+            for (int X = x0 < 0 ? 0 : x0; X < x0 + 8 && X < GBW; X++) {
+                if (gbSprite[Y * GBW + X] || frame[Y * GBW + X] == gbBgPx(X, Y, alpha)) continue;
+                gbSpriteAny = true;
+                gbSprite[Y * GBW + X] = 1;
+            }
+    }
+}
+
+/** A HUD's pixel to move: the frame's, or under a sprite the BG's own. */
+static inline uint32_t gbHudPx(const uint32_t* frame, int X, int Y) {
+    return gbSpriteAny && gbSprite[Y * GBW + X] ? gbBgPx(X, Y, frame[0] & 0xFF000000u) : frame[Y * GBW + X];
+}
+
+/** Moves a piece of the frame's row Y (columns [a, b)) by dx in the view's row, the bars' colour where it was. */
+static void gbShiftRun(const uint32_t* frame, int Y, uint32_t* row, struct PkWideView v, int a, int b, int dx, uint32_t fill) {
     for (int X = a; X < b; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = fill;
-    for (int X = a; X < b; X++) if (X + dx - v.x >= 0 && X + dx - v.x < v.w) row[X + dx - v.x] = f[X];
+    for (int X = a; X < b; X++) if (X + dx - v.x >= 0 && X + dx - v.x < v.w) row[X + dx - v.x] = gbHudPx(frame, X, Y);
 }
 
 static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
@@ -1752,6 +1797,10 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
     int shift = v.w * 3 / 32;                   // how far the HUDs move out
     int foeShift = shift < left ? shift : left, myShift = shift < right ? shift : right;
     uint32_t alpha = frame[0] & 0xFF000000u;
+    bool hudMoves = gbHudFoe && foeShift > 0;
+    for (int t = 0; t < 5 && myShift > 0; t++) hudMoves = hudMoves || gbHudMine[t] >= 0;
+    gbSpriteAny = false;
+    if (hudMoves) gbFindSprites(frame);
     if (gbHudFoe && foeShift > 0) {
         // The foe's HUD, out to the left and a tile down from the top edge (over the frame's empty rows 32-39 there).
         // In a shake its rows are gbBoxDy off and it shakes along.
@@ -1764,7 +1813,7 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
             for (int X = x0; X < x0 + GB_FOE_COLS; X++) {
                 int i = X - foeShift - v.x, j = Y + GB_FOE_DROP - v.y;
                 if (Y >= 0 && Y < GBH && X >= 0 && X < GBW && i >= 0 && i < v.w && j >= 0 && j < v.h)
-                    out[j * v.w + i] = frame[Y * GBW + X];
+                    out[j * v.w + i] = gbHudPx(frame, X, Y);
             }
     }
     for (int j = 0; j < v.h; j++) {
@@ -1776,7 +1825,7 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
         gbBoxPxY = Y;
         int t = gbBoxTileRow(Y) - 7;
         if (t >= 0 && t < 5 && gbHudMine[t] >= 0 && myShift > 0)
-            gbShiftRun(f, row, v, gbHudMine[t] * GB_TILE - gbBoxDx < 0 ? 0 : gbHudMine[t] * GB_TILE - gbBoxDx, GBW, myShift, fill);
+            gbShiftRun(frame, Y, row, v, gbHudMine[t] * GB_TILE - gbBoxDx < 0 ? 0 : gbHudMine[t] * GB_TILE - gbBoxDx, GBW, myShift, fill);
         // Each side only while the frame's edge tile is inside the view: looking around can put it past the view's
         // other side, and the edge lines would then be written outside the row.
         // In a sideways shake the corners stay and the line runs to where the frame's edge tile is now (gbBoxDx).
@@ -1812,6 +1861,14 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
             for (int i = 0; i < GB_TILE; i++) row[end + i] = gbBoxPx(f, GBW - GB_TILE + i);
         }
     }
+    // The sprites, where the game has them, over whatever moved under or onto them.
+    if (gbSpriteAny)
+        for (int j = 0; j < v.h; j++) {
+            int Y = v.y + j;
+            if (Y < 0 || Y >= GBH) continue;
+            for (int X = v.x < 0 ? 0 : v.x; X < GBW && X - v.x < v.w; X++)
+                if (gbSprite[Y * GBW + X]) out[j * v.w + X - v.x] = frame[Y * GBW + X];
+        }
 }
 
 /** The START menu on the field, laid out like the battles' boxes (the user's call, 2026-11-26): its box (top right, from
