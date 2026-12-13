@@ -239,6 +239,22 @@ data class Gen4ManagedBattle(
     val offPanelFn: Int = 0x57C,
     /** The panel's Pokemon: the battle object of the one whose command the game is asking for (a double's second on its turn). */
     val offPanelMon: Int = 0x584,
+    /** Whose ball throw this battle runs ([OriginCatchRules]); null = no CATCH line. */
+    val catchFamily: CatchFamily? = null,
+    /** The turns gone by in the battle (a u32: the Timer and Quick Balls read it through the routine at 0x02230A18). */
+    val turnCounter: Long = 0,
+    /** The second set of battle objects the capture routine reads (the thrower in the player's slot, the foe's first): a
+     * copy of [offPlayerObjs] / [offFoeObjs]'s, which a poke to the first set doesn't reach (headless, a thrown ball). */
+    val offCatchPlayerObjs: Int = 0x150,
+    val offCatchFoeObjs: Int = 0x16C,
+    /** The BattleSetup's trainer profile pointer, whose badge bytes ([profileBadges]) the throw counts. */
+    val offSetupProfile: Int = 0xF8,
+    val profileBadges: IntArray = intArrayOf(0x1C, 0x1F),
+    /** A battle object's condition slots: five u32s 8 bytes apart, the first with any of its low 3 bits set is the one. */
+    val objConditions: Int = 0x44,
+    val objBaseSpeed: Int = 0x26,
+    val objGender: Int = 0x239,
+    val objWeight: Int = 0x29C,
 )
 
 /** One of FLY's spots: the town's map header and the tile FLY lands on (its x / z, as GetSpawnIdByMapAndCoords finds it).
@@ -470,7 +486,10 @@ val GEN4_ORIGIN_HEARTGOLD = gen4HeartGoldFamily(saveDataPtr = 0x021D11B4, fieldS
     varsFlagsOff = 0xEAC,
     pokegearWordOff = 0xBC84 + 4,
     battle = null,
-    managedBattle = Gen4ManagedBattle(fieldSystemPtr = 0x021D31F4, battleTemplate = 0x020F70B8, managerPtr = 0x02255BAC),
+    managedBattle = Gen4ManagedBattle(
+        fieldSystemPtr = 0x021D31F4, battleTemplate = 0x020F70B8, managerPtr = 0x02255BAC,
+        catchFamily = CatchFamily.ORIGIN, turnCounter = 0x02255F40,
+    ),
     maxSpecies = OriginHeartGold.LAST_SPECIES,
     formSpecies = { species, form -> OriginHeartGold.data?.formSpecies(species, form) ?: species },
 )
@@ -789,7 +808,14 @@ internal class Gen4BattleRead(
 internal class Gen4ThrowState(
     val family: CatchFamily, val battleType: Int, val totalTurns: Int, val safariStage: Int, val terrain: Int,
     val timeOfDay: Int, val safariBalls: Int, val fishing: Boolean?,
+    /** Origin HeartGold's battle objects say these themselves ([Gen4ManagedBattle]); -1 = read from the cart's pages. */
+    val foeGender: Int = -1, val playerGender: Int = -1, val baseSpeed: Int = -1, val weightHg: Int = -1,
+    val statusSlot: Int = -1, val badges: Int = -1,
+    /** The objects the capture routine reads, where they aren't the battlers the companion shows. */
+    val foe: Gen4ThrowMon? = null, val player: Gen4ThrowMon? = null,
 )
+
+internal class Gen4ThrowMon(val species: Int, val level: Int, val hp: Int, val maxHp: Int, val type1: Int, val type2: Int)
 
 /**
  * The battle's input state for BATTLE BUTTONS ([BATTLE_INPUT_*]), where [Gen4Battle.offBattleInput] is known: while the
@@ -996,11 +1022,44 @@ internal fun readManagedBattle(r: MemoryReader, b: Gen4ManagedBattle, cfg: Gen4C
     val panelMon = if (second != null && inMain(panels)) u32(r.readCoreMemory(panels + b.offPanelMon, 4), 0) else 0L
     val asking = if (inMain(panelMon) && panelMon == u32(head, b.offPlayerObjs + second!! * 4)) BATTLE_POS_PLAYER_RIGHT
         else BATTLE_POS_PLAYER_LEFT
+    val throwState = b.catchFamily?.let { family -> managedThrowState(r, b, family, head, setup, type, first) }
     return Gen4BattleRead(
         battlers.map { it?.first ?: EMPTY_BATTLE_MON }, battlers.map { it?.second ?: 0L }, foeMons,
         // A double by its battle type too: the second battler's slot can read empty (a player's Origin HeartGold report:
         // the one-screen strip stayed up in a double, the first Pokemon's moves offered twice).
-        type and GEN4_BATTLE_TRAINER != 0L, second != null || doubles, asking,
+        type and GEN4_BATTLE_TRAINER != 0L, second != null || doubles, asking, throwState,
+    )
+}
+
+/** What Origin HeartGold's throw reads beside the battlers: the foe's and the thrower's objects, the turns and the badges. */
+private fun managedThrowState(
+    r: MemoryReader, b: Gen4ManagedBattle, family: CatchFamily, head: ByteArray, setup: Long, type: Long, first: Int,
+): Gen4ThrowState? {
+    val mgr = u32(r.readCoreMemory(b.managerPtr, 4), 0)
+    val sets = r.readCoreMemory(mgr + b.offCatchPlayerObjs, b.offCatchFoeObjs + 4 - b.offCatchPlayerObjs)
+    val foe = u32(sets, b.offCatchFoeObjs - b.offCatchPlayerObjs)
+    val mine = u32(sets, first * 4)
+    if (!inMain(foe) || !inMain(mine) || !inMain(setup)) return null
+    val o = r.readCoreMemory(foe, b.objSize)
+    val m = r.readCoreMemory(mine, b.objSize)
+    val slot = (1..5).firstOrNull { u32(o, b.objConditions + (it - 1) * 8) and 7L != 0L } ?: 0
+    val profile = u32(r.readCoreMemory(setup + b.offSetupProfile, 4), 0)
+    val badges = if (inMain(profile)) {
+        val p = r.readCoreMemory(profile, 0x20)
+        b.profileBadges.sumOf { u8(p, it).countOneBits() }
+    } else -1
+    return Gen4ThrowState(
+        family, type.toInt(),
+        totalTurns = u32(r.readCoreMemory(b.turnCounter, 4), 0).toInt(),
+        safariStage = -1, terrain = -1, timeOfDay = -1, safariBalls = -1, fishing = null,
+        foeGender = u8(o, b.objGender),
+        playerGender = u8(m, b.objGender),
+        baseSpeed = u8(o, b.objBaseSpeed),
+        weightHg = u16(o, b.objWeight),
+        statusSlot = slot,
+        badges = badges,
+        foe = Gen4ThrowMon(u16(o, b.objSpecies), u8(o, b.objLevel), u16(o, b.objHp), u16(o, b.objMaxHp), u8(o, b.objTypes), u8(o, b.objTypes + 1)),
+        player = Gen4ThrowMon(u16(m, b.objSpecies), u8(m, b.objLevel), u16(m, b.objHp), u16(m, b.objMaxHp), u8(m, b.objTypes), u8(m, b.objTypes + 1)),
     )
 }
 
@@ -1191,12 +1250,12 @@ internal fun gen4CatchRead(cfg: Gen4Config, battle: Gen4BattleRead): CatchRead? 
         battleTypeFlags = state.battleType,
         refused = Gen4CatchRules.REFUSED,
         species = foe.species,
-        level = foe.level,
-        hp = foe.hp,
-        maxHp = foe.maxHp,
+        level = state.foe?.level ?: foe.level,
+        hp = state.foe?.hp ?: foe.hp,
+        maxHp = state.foe?.maxHp ?: foe.maxHp,
         status1 = foe.status1.toInt(),
-        type1 = foe.type1,
-        type2 = foe.type2,
+        type1 = state.foe?.type1 ?: foe.type1,
+        type2 = state.foe?.type2 ?: foe.type2,
         catchRate = page.catchRate,
         turnCounter = state.totalTurns,
         family = state.family,
@@ -1205,13 +1264,17 @@ internal fun gen4CatchRead(cfg: Gen4Config, battle: Gen4BattleRead): CatchRead? 
         safariStage = state.safariStage,
         safariBalls = state.safariBalls,
         fishing = state.fishing,
-        gender = gender(foe.species, battle.personalities.getOrElse(BATTLE_POS_OPPONENT_LEFT) { 0L }),
-        playerSpecies = mine?.species ?: 0,
-        playerLevel = mine?.level ?: 0,
-        playerGender = mine?.let { gender(it.species, battle.personalities.getOrElse(BATTLE_POS_PLAYER_LEFT) { 0L }) } ?: -1,
+        gender = state.foeGender.takeIf { it >= 0 } ?: gender(foe.species, battle.personalities.getOrElse(BATTLE_POS_OPPONENT_LEFT) { 0L }),
+        playerSpecies = state.player?.species ?: mine?.species ?: 0,
+        playerLevel = state.player?.level ?: mine?.level ?: 0,
+        playerGender = state.playerGender.takeIf { it >= 0 }
+            ?: mine?.let { gender(it.species, battle.personalities.getOrElse(BATTLE_POS_PLAYER_LEFT) { 0L }) } ?: -1,
         // The page's order: HP, Attack, Defense, Sp. Atk, Sp. Def, Speed.
-        baseSpeed = page.baseStats.getOrElse(5) { -1 },
-        weightHg = page.weightHg,
+        baseSpeed = state.baseSpeed.takeIf { it >= 0 } ?: page.baseStats.getOrElse(5) { -1 },
+        weightHg = state.weightHg.takeIf { it >= 0 } ?: page.weightHg,
+        statusSlot = state.statusSlot,
+        ability = foe.ability,
+        badges = state.badges,
     )
 }
 

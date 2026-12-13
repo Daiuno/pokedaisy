@@ -4481,6 +4481,17 @@ machines by its own rule (the species' `/data/tutor_moves.narc` list or its lear
 `/data/pokepic_m.narc` (member 8 x species, 160 x 80, linear, unscrambled - a 37.6 MB archive, so `NdsArt.file` takes up to
 48 MB). The save's Pokedex keeps 0xC8-byte flag arrays (`Gen4Config.dexFlagBytes`). No GUIDE (its world isn't HeartGold's).
 
+Its CATCH line (`OriginCatchRules`, `CatchFamily.ORIGIN`) is the game's own throw read out of its battle overlay, all in 4.12 fixed
+point: the modified rate at 0x0222B164 (HP, the personal catch rate with the Heavy Ball's weight step, the ball's multiplier, the badge
+level penalty at 0x0222B6EC, Gen 5's low-level bonus under Lv14, x2.5 / x1.5 by the first condition slot set, then x0.1 while the
+thrower's level is below the foe's: 0x02221B10), the shake bar at 0x0222B6C8 (FX_Div / FX_Sqrt on the DS divider), one shake on a
+critical capture (0x0222B624: the Pokedex's caught count of 1..1025, doubled by item 740 in the bag), else four. The ball multipliers
+are 0x0222B3C8's table (Gen 7's Beast Ball and Ultra Beasts, the Dream Ball, the Apricorn balls, no Dusk / Dive / Lure: their checks
+are stubs returning 0). The capture reads a second set of battle objects (manager +0x150 / +0x16C, not +0x60 / +0x7C), so
+`managedThrowState` reads those; the turn count is the u32 at 0x02255F40. `OriginCatchRulesTest` pins the shake bars the game left
+on the stack for real throws (nds_dump `watch` on its RNG state, the foe's HP, condition and level poked) and what its shake bar and
+ball routines returned when called with `callnow`.
+
 **Sacred Gold / Storm Silver** (v1.05, Drayano's; Sacred Gold Complete SHA-1 `ddb83b93…`, its Classic `2f26ad81…`, Storm Silver
 Complete `a226e726…`; 2026-11-18): the US HeartGold / SoulSilver edited in place. Drayano's patches are **xdelta 1** (`%XDZ004%`),
 which `xdelta3` can't read: a gzip'd data block after the header and the two file names, then a gzip'd control (LEB128 numbers:

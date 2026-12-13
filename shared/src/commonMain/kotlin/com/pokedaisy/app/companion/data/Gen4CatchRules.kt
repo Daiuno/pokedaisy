@@ -8,6 +8,8 @@ enum class CatchFamily {
     PLATINUM,
     /** pokeheartgold's BattleSystem_CalculateBallShakes: Platinum's balls, the Apricorn balls on top. */
     HEARTGOLD,
+    /** Origin HeartGold's own throw, in 4.12 fixed point ([OriginCatchRules]). */
+    ORIGIN,
 }
 
 /**
