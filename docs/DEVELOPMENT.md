@@ -3272,7 +3272,8 @@ Gen II Graphics patches on Red's / Yellow's.
   rule 96..136 in (broken only at its boxes, whose insides are paper), the menu right of it; the list moves out to a
   dialogue box's distance from the view's left, the rule and menu to the same from the right, and between them each row
   carries on its period (a name's dashes) or the paper; rows that reach the frame's side in a colour (the double line
-  under OWN) go on to the view's side. Checked headless on English Yellow and German Red: the Pokédex list, Yellow's
+  under OWN) go on to the view's side. Back from an entry the game draws the list a third a frame from the top: the rule only has to reach the
+  last row drawn (the rows below all paper), or those two frames were narrow and the width jumped. Checked headless on English Yellow and German Red: the Pokédex list, Yellow's
   entry, the card, OPTION, and the list and card opening and closing frame by frame; party, both stats pages, the item
   list, SAVE came out byte for byte as before, and so did 13 battle recordings (Yellow, German Red, Gold). Not tried:
   Blue on its own, a Pokédex entry in Red / Blue, the town map, the PC's screens, an upright or zoomed view.

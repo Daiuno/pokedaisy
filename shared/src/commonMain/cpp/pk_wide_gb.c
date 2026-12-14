@@ -2783,11 +2783,10 @@ static void gbPackLayout(const uint32_t* frame, uint32_t* out, struct PkWideView
  * all on the screen's paper. The list moves out to a dialogue box's distance from the view's left side and the rule with
  * its menu to the same distance from the right; between them each row's dashes (the underline of a name) go on with
  * their period, or the paper. Rows that reach the frame's side in a colour (the double line under OWN) go on to the
- * view's side. Told by the picture: a column 96..136 in that is a rule down the frame (gaps only at its boxes), the
- * frame's outer columns paper,
+ * view's side. Told by the picture: a column 96..136 in that is a rule from the top down to the last row drawn (gaps
+ * only at its boxes), the frame's outer columns paper,
  * the menu right of the rule at most 56 px wide. 1 if drawn. */
-#define GB_DEX1_RULE_ROWS 140
-#define GB_DEX1_RULE_MIN 96
+#define GB_DEX1_DRAWN 16   // rows of the list drawn at least (from the top)
 static int gbDex1Layout(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
     if (gbGen != 1 || !(gbLcdc & 0x80)) return 0;
     uint32_t paper = frame[0] & 0x00FFFFFFu;
@@ -2795,19 +2794,28 @@ static int gbDex1Layout(const uint32_t* frame, uint32_t* out, struct PkWideView 
     for (int y = 0; y < GBH; y++)
         sidePaper += (frame[y * GBW] & 0x00FFFFFFu) == paper && (frame[y * GBW + GBW - 1] & 0x00FFFFFFu) == paper;
     if (sidePaper < GB_DEV_ROWS) return 0;
+    // The game draws the list a part of the screen a frame, from the top (back from an entry): rows below the last one
+    // drawn are all paper, and the rule only has to reach that far - else that frame was the narrow screen, the width
+    // jumping on the way back.
+    int drawn = 0;
+    for (int y = 0; y < GBH; y++)
+        for (int x = 0; x < GBW; x++)
+            if ((frame[y * GBW + x] & 0x00FFFFFFu) != paper) { drawn = y + 1; break; }
+    if (drawn < GB_DEX1_DRAWN) return 0;
     int rule = -1;
     // The rule is broken where a box sits on it (their insides are paper): it, or the boxes 2 px either side, on
-    // 140+ rows, and the rule alone on 96+.
+    // all but 4 of the rows drawn, and the rule alone on two thirds of them; it starts at the top.
     for (int c = 96; c <= 136 && rule < 0; c++) {
+        if ((frame[c] & 0x00FFFFFFu) == paper) continue;
         int n = 0, near = 0;
-        for (int y = 0; y < GBH; y++) {
+        for (int y = 0; y < drawn; y++) {
             const uint32_t* f = frame + y * GBW;
             n += (f[c] & 0x00FFFFFFu) != paper;
             bool any = false;
             for (int k = c - 2; k <= c + 2 && !any; k++) any = (f[k] & 0x00FFFFFFu) != paper;
             near += any;
         }
-        if (n >= GB_DEX1_RULE_MIN && near >= GB_DEX1_RULE_ROWS) rule = c;
+        if (n * 3 >= drawn * 2 && near >= drawn - 4) rule = c;
     }
     if (rule < 0 || GBW - rule > 56) return 0;
     // The cut: the first column left of the rule (and the boxes on it) that is paper all the way down.
