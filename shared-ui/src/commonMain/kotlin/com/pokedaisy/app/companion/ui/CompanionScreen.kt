@@ -578,7 +578,7 @@ private fun CompanionScreenBody(
                 openTab("DEX")
                 dexReturn = back
                 dexUi.lastOpened = national
-                dexUi.open = national
+                dexUi.openForm(national, species)
             }
         }
         // The pictures that open their entry ([LocalDexLink]: battle cards, GUIDE's rows), for the tab on show. Its way back
@@ -601,10 +601,10 @@ private fun CompanionScreenBody(
         val dexJump = DexJump.request
         LaunchedEffect(dexJump, dex != null) {
             if (dexJump == null || dex == null) return@LaunchedEffect
-            val national = DexJump.take(dexJump) ?: return@LaunchedEffect
+            val jump = DexJump.take(dexJump) ?: return@LaunchedEffect
             openTab("DEX")
-            dexUi.lastOpened = national
-            dexUi.open = national
+            dexUi.lastOpened = jump.national
+            dexUi.openForm(jump.national, jump.species)
         }
         // The window over the game (one screen): L / R step along the bar (round, like the game's own pages), from the gear
         // when a tab opened from MORE is up. Under everything a tab registers, so a page of its own can take them.

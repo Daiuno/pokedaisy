@@ -11,19 +11,20 @@ import kotlin.time.TimeSource
  * when it isn't up. A request no companion took within [STALE] is dropped, so a companion opened later doesn't jump.
  */
 object DexJump {
-    class Request(val national: Int, val at: TimeSource.Monotonic.ValueTimeMark)
+    class Request(val national: Int, val species: Int, val at: TimeSource.Monotonic.ValueTimeMark)
 
     var request by mutableStateOf<Request?>(null)
         private set
 
-    fun open(national: Int) {
-        if (national > 0) request = Request(national, TimeSource.Monotonic.markNow())
+    /** [species]: the form to show of it ([DexUiState.form]). */
+    fun open(national: Int, species: Int) {
+        if (national > 0) request = Request(national, species, TimeSource.Monotonic.markNow())
     }
 
-    /** The dex number to open, once; null = none, or too old. */
-    fun take(r: Request): Int? {
+    /** [r] to open, once; null = too old. */
+    fun take(r: Request): Request? {
         if (request === r) request = null
-        return r.national.takeIf { r.at.elapsedNow() < STALE }
+        return r.takeIf { r.at.elapsedNow() < STALE }
     }
 
     private val STALE = kotlin.time.Duration.parse("5s")

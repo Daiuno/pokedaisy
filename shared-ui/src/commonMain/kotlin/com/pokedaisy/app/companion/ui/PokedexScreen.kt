@@ -29,13 +29,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,10 +53,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.companion.data.DexEntry
+import com.pokedaisy.app.companion.data.DexForms
 import com.pokedaisy.app.companion.data.DexSort
 import com.pokedaisy.app.companion.data.TYPE_NONE
 import com.pokedaisy.app.companion.data.TypeRelation
@@ -83,6 +88,7 @@ import com.pokedaisy.app.companion.data.spriteAsset
 import com.pokedaisy.app.companion.i18n.stripAccents
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
+import com.pokedaisy.app.companion.ui.theme.gbaFocusRing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
@@ -122,11 +128,20 @@ class DexUiState(val list: LazyListState) {
     /** null = follow the save (national once it's unlocked). */
     var national by mutableStateOf<Boolean?>(null)
     /** National dex number of the open entry; null = the list. */
-    var open by mutableStateOf<Int?>(null)
+    var open: Int?
+        get() = opened
+        // Closing keeps the form: the page is still drawn while it animates out.
+        set(n) { opened = n; if (n != null) form = 0 }
+    private var opened by mutableStateOf<Int?>(null)
+    /** The open entry's form on show, by species id ([PokedexSource.formsOf]); 0 = the dex number's own species. */
+    var form by mutableIntStateOf(0)
     /** The entry last opened: where the D-pad's cursor goes back to in the list (the companion's window). */
     var lastOpened by mutableStateOf<Int?>(null)
     /** The entry page's section (INFO / EVOLVE / AREA / MOVES), kept while stepping through entries. */
     var section by mutableStateOf(DexSection.INFO)
+
+    /** Opens dex number [national] on the form [species] is. */
+    fun openForm(national: Int, species: Int) { open = national; form = species }
 
     fun showsNational(dex: PokedexState) = !dex.tables.hasRegional || (national ?: dex.national)
 
@@ -570,10 +585,14 @@ fun PokedexEntryScreen(
             modifier = Modifier.fillMaxSize(),
             label = "dex-entry",
         ) { n ->
-            val entry by produceKeyedState(PokedexSource.cachedEntry(dex.tables, n), dex.tables, n) {
-                if (value == null) value = withContext(Dispatchers.IO) { PokedexSource.entry(dex.tables, n) }
+            // The page animating out keeps the form it showed: the state's is the next entry's already.
+            val shown = remember { IntArray(1) }
+            if (n == current) shown[0] = ui.form
+            val form = shown[0]
+            val entry by produceKeyedState(PokedexSource.cachedEntry(dex.tables, n, form), dex.tables, n, form) {
+                if (value == null) value = withContext(Dispatchers.IO) { PokedexSource.entry(dex.tables, n, form) }
             }
-            val id = entry?.species ?: speciesMap?.getOrNull(n) ?: 0
+            val id = entry?.species ?: form.takeIf { it > 0 } ?: speciesMap?.getOrNull(n) ?: 0
             // SPOILERS on HIDE: an entry the game hasn't shown keeps its page shut until SHOW IT.
             if (Spoilers.hiding && !Spoilers.seenNational(n, id, dex)) HiddenEntryPage(order.number(n), id, m, small)
             else EntryPage(n, order.number(n), entry, dex.tables, guide, n in dex.caught, n in dex.seen, m, small, ui, dex)
@@ -643,6 +662,7 @@ private fun EntryPage(
                     PixelImage(sprite, 64, Modifier.fillMaxSize().clip(PixelRoundedShape(u * 4)).background(OptionColors.well))
                 }
             }
+            FormStrip(t, n, species, dex, u) { ui.form = it }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (t.footprints != 0L) {
                     val print = rememberRomBitmap(t, species, PokedexSource::cachedFootprint, PokedexSource::footprint)
@@ -677,12 +697,57 @@ private fun EntryPage(
             }
             val body = Modifier.fillMaxWidth().weight(1f)
             when {
-                section == DexSection.EVOLVE -> Box(body) { DexEvolveSection(t, species, m, small, known = { no, id -> Spoilers.seenNational(no, id, dex) }) { no -> ui.open = no } }
+                section == DexSection.EVOLVE -> Box(body) { DexEvolveSection(t, species, m, small, known = { no, id -> Spoilers.seenNational(no, id, dex) }) { no, id -> ui.openForm(no, id) } }
                 section == DexSection.AREA -> Box(body) { DexAreaSection(guide, species, m, small) }
                 section == DexSection.MOVES -> Box(body) { DexMovesSection(t, guide, species, m, small, knownLevel = Spoilers.knownLevel(species)) }
                 else -> DexInfoSection(e, small, m, body)
             }
         } }
+    }
+}
+
+/**
+ * The forms of dex number [n] (regional ones, Mega Evolutions...), an icon each under the picture, the one on show
+ * ([species]) marked: a tap shows that one's page. Nothing for a Pokémon with one form. It scrolls sideways past the
+ * column's width.
+ */
+@Composable
+private fun FormStrip(t: PokedexTables, n: Int, species: Int, dex: PokedexState, u: Dp, onPick: (Int) -> Unit) {
+    val found by produceKeyedState<DexForms?>(PokedexSource.cachedForms(t, n), t, n) {
+        if (value == null) value = withContext(Dispatchers.IO) { PokedexSource.formsOf(t, n) }
+    }
+    val all = found ?: return
+    val on = all.shown(species)
+    // SPOILERS on HIDE: only the forms that count as seen, like the family in EVOLVE.
+    val forms = all.species.filter { it == on || !Spoilers.hiding || Spoilers.seenNational(n, it, dex) }
+    if (forms.size < 2) return
+    val at = forms.indexOf(on)
+    val row = rememberLazyListState(at.coerceAtLeast(0))
+    // A short screen (the RG DS): smaller, so the picture above keeps its scale.
+    val icon = u * if (LocalShortCompanion.current) 24 else 32
+    val mark = OptionColors.style?.let { OptionColors.tint(it.sectionFill) } ?: OptionColors.value
+    // A link to another form of the same Pokémon (EVOLVE's): its icon brought on screen.
+    LaunchedEffect(at) { if (at >= 0 && row.layoutInfo.visibleItemsInfo.none { it.index == at }) row.scrollToItem(at) }
+    LazyRow(
+        Modifier.fillMaxWidth().background(OptionColors.well, PixelRoundedShape(u * 4)).padding(u * 2), state = row,
+        horizontalArrangement = Arrangement.spacedBy(u * 2),
+    ) {
+        items(forms.size, key = { forms[it] }) { i ->
+            val id = forms[i]
+            val source = remember { MutableInteractionSource() }
+            val focused by source.collectIsFocusedAsState()
+            val shape = PixelRoundedShape(u * 3)
+            Box(
+                Modifier
+                    .gbaFocusRing(focused, shape)
+                    .drawBehind {
+                        val px = u.toPx()
+                        if (id == on) drawPixelRoundFrame(mark, Offset.Zero, size, radius = 3 * px, width = 2 * px, step = px)
+                    }
+                    .soundClickable(interactionSource = source, indication = null) { onPick(id) }
+                    .semantics { contentDescription = tr("{0}: form {1}", speciesName(id), i + 1); selected = id == on },
+            ) { SpeciesPicture(id, spriteAsset("pokemon", id), size = icon, fit = true) }
+        }
     }
 }
 
