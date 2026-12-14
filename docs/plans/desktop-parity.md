@@ -81,8 +81,11 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
       dimmed game when the game wants it (`DsTouchWindow`, `PK_NDS_FIELD_TOUCH` / `_TOUCH_ONLY` / `_TOP_ONLY` from
       `pk_nds_field.cpp`), and the strip's battle buttons sit beside the text box (`DsBattleMenu`). The desktop swaps
       the whole screen. The field read already gives the flags: draw the float in the DS core's frame.
-- [ ] **Weather past the 4:3 on DS EXPAND** (rain and snow stop at the DS's edges on melonDS): Android carries the
-      weather sprites into the margins on GBA (`pk_wide.c`); the DS wide renderer needs its own.
+- [x] **Weather past the 4:3 on DS EXPAND** (rain and snow stop at the DS's edges on melonDS; 2026-12-15): the DS wide
+      renderer (`pk_nds_wide.cpp`, shared, so Android's DS EXPAND gets it too) carries the field's weather sprites into the
+      margins as the GBA's does (`setupWeather`: the sprites over the 3D, six or more across three of the screen's four
+      columns, tiled as the screen repeats; never in a battle, `pk_nds_wide_in_battle`). The blizzard's BG sheet was
+      already carried. Checked headless on HeartGold's Route 33 (rain), the margins with and without it.
 - [ ] **DS RESOLUTION on Windows**: the row is `N/A` where the GPU renderer can't start. Find why on Windows (the GL
       context the host gives the core) and say why in the row's grey line when it can't.
 - [ ] **The companion on a second screen** (GitLab #14; linux-ui-parity.md's phase 6 moved here). Android puts the

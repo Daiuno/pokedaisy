@@ -541,6 +541,7 @@ static void runFrame(bool flushSave, bool releaseMemLock)
             (inBattle && pk_nds_battle_3d(ds->field));
         bool battle = inBattle && pk_nds_battle_margins(ds->field);
         pk_nds_wide_gpu_want(overworld || battle);
+        pk_nds_wide_in_battle(inBattle);
         pk_nds_wide_frame(nds, gpu ? ds->topArgb : nds->GPU.Framebuffer[fb][0].get(), draw, overworld, drawNext, battle);
     }
     // Stage settled SRAM once while the core is quiescent, before releasing pk_ndsMemLock for post-frame work.

@@ -35,6 +35,9 @@ void pk_nds_wide_set(melonDS::NDS* nds, bool on);
  * (a frame no one sees), [drawNext] false the slices (the next frame won't be seen either: fast-forward shows one frame
  * of each group, and the slices were two thirds of a frame's cost); [margins] false leaves them black (off the
  * overworld: a battle, a menu). Returns whether a wide frame was composed. */
+/** Before pk_nds_wide_frame: whether the field read says a battle runs (Black's all-3D battles reach it as the field's
+ * picture). The field's weather sprites are carried into the margins only outside one. */
+void pk_nds_wide_in_battle(bool inBattle);
 bool pk_nds_wide_frame(melonDS::NDS* nds, const uint32_t* topArgb, bool draw, bool margins = true, bool drawNext = true,
     bool battle = false);
 

@@ -333,6 +333,7 @@ static void runFrames(int n, u32 keys)
         // As the app: a battle's margins are its background and its 3D, everything else the overworld's 3D.
         if (wideMargin) {
             pk_nds_wide_gpu_want(true);
+            pk_nds_wide_in_battle(inBattle);
             wideDrawn = pk_nds_wide_frame(nds, gpuOn ? gpuTopArgb.data() : nds->GPU.Framebuffer[nds->GPU.FrontBuffer][0].get(),
                 draw, (!battle && !inBattle) || battle3d, appPerTick > 0 ? drawNext : true, battle) || wideDrawn;
         }
