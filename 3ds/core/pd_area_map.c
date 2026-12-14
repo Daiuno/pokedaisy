@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "pd_game.h"
+#include "pd_map.h"
 #include "pd_romart.h"
 #include "pd_smol.h"
 #include "pd_snapshot.h"
@@ -155,7 +156,7 @@ bool pd_area_find(const struct pd_game* g, const struct pd_area_tables* t, int g
     if (outdoor_type(start.type)) {
         out->outdoor = true;
         out->count = 1;
-        out->floors[0] = (struct pd_area_floor) { group, num, start.width, start.height, 0, "" };
+        out->floors[0] = (struct pd_area_floor) { group, num, start.width, start.height, 0, "", 0, 0 };
         return true;
     }
     int nFound = 0;
@@ -209,7 +210,7 @@ bool pd_area_find(const struct pd_game* g, const struct pd_area_tables* t, int g
     for (int i = 0; i < nl && out->count < PD_AREA_MAX_FLOORS; i++) {
         const struct info* m = list[i];
         struct pd_area_floor* f = &out->floors[out->count++];
-        *f = (struct pd_area_floor) { m->group, m->num, m->width, m->height, m->floorNum, "" };
+        *f = (struct pd_area_floor) { m->group, m->num, m->width, m->height, m->floorNum, "", 0, 0 };
         if (m->floorNum) {
             char base[6];
             floor_label(m->floorNum, base, sizeof base);
@@ -433,16 +434,20 @@ uint32_t* pd_area_shrink(const uint32_t* px, int w, int h, int f, int* outW, int
     if (!out) return NULL;
     for (int oy = 0; oy < oh; oy++)
         for (int ox = 0; ox < ow; ox++) {
-            unsigned r = 0, gg = 0, b = 0, n = 0;
+            unsigned r = 0, gg = 0, b = 0, n = 0, clear = 0;
             for (int y = oy * f; y < oy * f + f && y < h; y++)
                 for (int x = ox * f; x < ox * f + f && x < w; x++) {
                     uint32_t c = px[(size_t) y * (size_t) w + (size_t) x];
+                    if (c == PD_MAP_CLEAR) { // see-through: a block mostly so stays so
+                        clear++;
+                        continue;
+                    }
                     r += (c >> 16) & 0xFF;
                     gg += (c >> 8) & 0xFF;
                     b += c & 0xFF;
                     n++;
                 }
-            out[(size_t) oy * (size_t) ow + (size_t) ox] = n ? (r / n) << 16 | (gg / n) << 8 | b / n : 0;
+            out[(size_t) oy * (size_t) ow + (size_t) ox] = clear > n ? PD_MAP_CLEAR : n ? (r / n) << 16 | (gg / n) << 8 | b / n : 0;
         }
     *outW = ow;
     *outH = oh;

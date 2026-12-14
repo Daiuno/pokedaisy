@@ -827,6 +827,7 @@ struct pd_area_minimap {
     const struct pd_area_marker* markers;
     int markerCount;
     const char* floor;
+    int originX, originY; // where the map starts in the picture, in steps (a Game Boy town's joined maps round it)
 };
 // The MAP tab's last draw showed an AREA map (a host's region-map tile cursor stays off it).
 bool pd_ui_map_area_shown(void);

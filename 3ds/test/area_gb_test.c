@@ -7,6 +7,7 @@
 
 #include "../core/pd_area_map.h"
 #include "../core/pd_game.h"
+#include "../core/pd_map.h"
 
 static int bad;
 
@@ -42,6 +43,12 @@ static void labels(const struct pd_game* g, const struct pd_area_tables* t, int 
         printf("FAIL %d:%02x floors '%s', want '%s'\n", group, num, got, want);
         bad++;
     }
+}
+
+static bool floor_is(const struct pd_area_floor* f, int w, int h, int ox, int oy) {
+    if (f->width == w && f->height == h && f->originX == ox && f->originY == oy) return true;
+    printf("  %dx%d origin %d,%d, want %dx%d origin %d,%d\n", f->width, f->height, f->originX, f->originY, w, h, ox, oy);
+    return false;
 }
 
 static void drawn(const struct pd_game* g, const struct pd_area_tables* t, const struct pd_area* a, const char* what) {
@@ -84,11 +91,20 @@ int main(int argc, char** argv) {
         labels(&g, t, 0, 0xE4, "B1F,1F,2F");              // Cerulean Cave
         struct pd_area a;
         if (pd_area_find(&g, t, 0, 0x7A, &a)) { printf("FAIL %s: an area in Celadon Mart\n", GEN1[k]); bad++; }
-        if (!pd_area_find(&g, t, 0, 0x00, &a) || !a.outdoor || a.count != 1 || a.floors[0].width != 20 ||
-            a.floors[0].height != 18 || pd_area_opens_on(&a, 0, 0)) {
-            printf("FAIL %s: Pallet Town alone\n", GEN1[k]);
+        // Pallet Town (10 x 9 blocks): Route 1 above, Route 21 below, five blocks of each (Gen1AreaMapTest).
+        if (!pd_area_find(&g, t, 0, 0x00, &a) || !a.outdoor || a.count != 1 || !floor_is(&a.floors[0], 20, 38, 0, 10) ||
+            pd_area_opens_on(&a, 0, 0)) {
+            printf("FAIL %s: Pallet Town and what joins it\n", GEN1[k]);
             bad++;
         } else drawn(&g, t, &a, "Pallet Town");
+        // Viridian City (20 x 18): Route 2 above, Route 22 to the west, Route 1 below.
+        if (!pd_area_find(&g, t, 0, 0x01, &a) || !floor_is(&a.floors[0], 50, 56, 10, 10)) {
+            printf("FAIL %s: Viridian City and what joins it\n", GEN1[k]);
+            bad++;
+        } else drawn(&g, t, &a, "Viridian City");
+        // Every town and route drawn at its size.
+        for (int n = 0; n < 0x25; n++)
+            if (pd_area_find(&g, t, 0, n, &a)) drawn(&g, t, &a, "a town or route");
         if (pd_area_find(&g, t, 0, 0x3B, &a)) drawn(&g, t, &a, "Mt. Moon");
         if (pd_area_find(&g, t, 0, 0xB5, &a)) drawn(&g, t, &a, "Silph Co.");
     }
@@ -115,10 +131,19 @@ int main(int argc, char** argv) {
                 bad++;
             } else drawn(&g, t, &a, "Sprout Tower");
             if (!pd_area_find(&g, t, 3, 57, &a) || a.count != 4) { printf("FAIL Crystal: the cave's 4 floors\n"); bad++; }
-            if (!pd_area_find(&g, t, 10, 5, &a) || !a.outdoor || pd_area_opens_on(&a, 10, 5)) {
-                printf("FAIL Crystal: Violet City alone\n");
+            // Violet City (20 x 18 blocks): Route 36 west, Route 31 east, Route 32 south (Gen2AreaMapTest).
+            if (!pd_area_find(&g, t, 10, 5, &a) || !a.outdoor || pd_area_opens_on(&a, 10, 5) ||
+                !floor_is(&a.floors[0], 60, 46, 10, 0)) {
+                printf("FAIL Crystal: Violet City and what joins it\n");
                 bad++;
-            } else drawn(&g, t, &a, "Violet City");
+            } else {
+                drawn(&g, t, &a, "Violet City");
+                int w = 0, h = 0;
+                uint32_t* px = pd_area_render(&g, t, 10, 5, &w, &h);
+                // Below Route 36 (west, 18 steps tall) nothing: see-through.
+                if (!px || px[700 * w + 10] != PD_MAP_CLEAR) { printf("FAIL Crystal: below Route 36 drawn\n"); bad++; }
+                free(px);
+            }
         }
         // Every map of every group: a town or route drawn at its size, an area's floors too.
         for (int gr = 1; gr <= 26; gr++)

@@ -121,7 +121,7 @@ static void draw_page(struct pd_canvas* c, const uint32_t* px) {
         uint32_t* dst = c->px + cy * c->w + view.x;
         for (int x = 0; x < view.w && x < 4096; x++) {
             int cx = view.x + x;
-            if (cx >= c->cx0 && cx < c->cx1) dst[x] = src[col[x]];
+            if (cx >= c->cx0 && cx < c->cx1 && src[col[x]] != PD_MAP_CLEAR) dst[x] = src[col[x]];
         }
     }
 }
@@ -427,7 +427,9 @@ static void area_pane(struct pd_ui* ui, struct pd_canvas* c, const struct pd_gam
     const int aw = c->w - 2 * MARGIN - 2 * FRAME, ah = c->h - top - MARGIN - 2 * FRAME - chipsH;
     // ZOOM: the game's own size around the player (or the floor's middle), within the map; else fitted, centred.
     const bool onFloor = shown == here;
-    const int fx = onFloor ? s->x * 16 + 8 : iw / 2, fy = onFloor ? s->y * 16 + 8 : ih / 2;
+    // A Game Boy town or route has the maps it joins round it: the map itself starts at the floor's origin.
+    const int ox = f->originX * 16, oy = f->originY * 16;
+    const int fx = onFloor ? ox + s->x * 16 + 8 : iw / 2, fy = onFloor ? oy + s->y * 16 + 8 : ih / 2;
     int l = 0, tp = 0, r = iw, b = ih;
     if (ui->areaZoom && (iw > aw || ih > ah)) {
         int cw = iw < aw ? iw : aw, ch = ih < ah ? ih : ah;
@@ -461,7 +463,7 @@ static void area_pane(struct pd_ui* ui, struct pd_canvas* c, const struct pd_gam
     int nm = 0;
     const struct pd_area_marker* m = ui->settings && ui->settings->mapItems ? area_markers(g, t, f->group, f->num, &nm) : NULL;
     for (int i = 0; i < nm; i++)
-        draw_marker(c, m[i].hidden, sx(m[i].x * 16 + 8), sy(m[i].y * 16 + 8), scale, pd_area_marker_taken(&m[i], s));
+        draw_marker(c, m[i].hidden, sx(ox + m[i].x * 16 + 8), sy(oy + m[i].y * 16 + 8), scale, pd_area_marker_taken(&m[i], s));
     const struct pd_map_art* art = pd_map_art(g);
     const int gender = s->gender == 1 ? 1 : 0;
     if (onFloor) {
@@ -554,7 +556,8 @@ bool pd_ui_area_minimap(struct pd_ui* ui, const struct pd_game* g, const struct 
     }
     if (!mini.px) return false;
     const int i = pd_area_index(a, s->mapGroup, s->mapNum);
-    *out = (struct pd_area_minimap) { mini.px, mini.w, mini.h, 4, s->x, s->y, NULL, 0, i >= 0 ? a->floors[i].label : "" };
+    *out = (struct pd_area_minimap) { mini.px, mini.w, mini.h, 4, s->x, s->y, NULL, 0, i >= 0 ? a->floors[i].label : "",
+                                      i >= 0 ? a->floors[i].originX : 0, i >= 0 ? a->floors[i].originY : 0 };
     if (ui->settings && ui->settings->mapItems) out->markers = area_markers(g, t, s->mapGroup, s->mapNum, &out->markerCount);
     return true;
 }
@@ -785,8 +788,9 @@ bool ui_map_act(struct pd_ui* ui, int id) {
                 ui->areaMarker = -1;
                 return true;
             }
-            float tx = (crop.l + (float) (ui->touchX0 - view.x) * (crop.r - crop.l) / view.w) / 16.0f;
-            float ty = (crop.t + (float) (ui->touchY0 - view.y) * (crop.b - crop.t) / view.h) / 16.0f;
+            const struct pd_area_floor* sf = &a->floors[areaFloorShown];
+            float tx = (crop.l + (float) (ui->touchX0 - view.x) * (crop.r - crop.l) / view.w) / 16.0f - sf->originX;
+            float ty = (crop.t + (float) (ui->touchY0 - view.y) * (crop.b - crop.t) / view.h) / 16.0f - sf->originY;
             // Within 0.75 of a tile, or 6 canvas pixels on a map fitted small.
             float tilePx = (float) view.w * 16.0f / (float) (crop.r - crop.l);
             ui->areaMarker = pd_area_marker_hit(areaMarks.m, areaMarks.count, tx, ty, tilePx > 8 ? 0.75f : 6.0f / tilePx);

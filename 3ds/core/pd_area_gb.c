@@ -3,7 +3,7 @@
 // step 16 x 16 pixels like a GBA metatile. Read from the ROM itself, the colours the game's own palettes (Gen 1's
 // SuperPalettes by SetPal_Overworld's rules, Gen 2's wBGPals1 as the game loaded them), so nothing is bundled. Behind
 // pd_area_map.h's calls: pd_area_tables_for hands out a Game Boy row (gb), the rest dispatch on it. Keep in step with the
-// Kotlin. Outdoor maps alone, without the band of the maps they join (like the GBA's here).
+// Kotlin. A town or route is drawn with a screen of each map it joins round it, those a little darker (AreaMap.stitch).
 #include "pd_area_map.h"
 
 #include <stdio.h>
@@ -13,6 +13,7 @@
 #include "pd_game.h"
 #include "pd_gb.h"
 #include "pd_guide.h"
+#include "pd_map.h"
 
 enum { KIND_NONE, KIND_YELLOW, KIND_RED, KIND_CRYSTAL, KIND_GOLD };
 
@@ -32,6 +33,7 @@ enum { KIND_NONE, KIND_YELLOW, KIND_RED, KIND_CRYSTAL, KIND_GOLD };
 #define MAX_WARPS 32
 #define MAX_MAPS 64
 #define ROOF 0x7F
+#define BAND 5 // blocks of each joined map round a town or route (Gen1AreaMap / Gen2AreaMap's BAND_X / BAND_Y)
 
 static struct {
     unsigned rom;
@@ -127,10 +129,14 @@ static void g1_palettes(void) {
     T.palettes = bestN > G1_PAL_CAVE ? best : -1;
 }
 
+// A map connection: the edge (0 north, 1 south, 2 west, 3 east), the map, its offset along that edge in blocks.
+struct conn { int edge, group, num, offset; };
+
 struct g1info {
-    int id, tileset, width, height, cell, name, warpCount;
+    int id, tileset, width, height, cell, name, warpCount, connCount;
     uint32_t blocks;
     uint8_t warps[MAX_WARPS];
+    struct conn conns[4];
 };
 
 static void g1_entry(int id, int* cell, int* name) {
@@ -158,11 +164,20 @@ static bool g1_info(int id, struct g1info* m) {
     if (ts >= T.tilesetCount || width < 1 || width > G1_MAX_SIDE || height < 1 || height > G1_MAX_SIDE) return false;
     uint32_t blocks = off(bank, u16(h + 3));
     if (!fits(blocks, (uint32_t) (width * height))) return false;
+    // The connections, north, south, west, east as their flags (bits 3 to 0) say: 11 bytes each, the map at +0, the
+    // game's y / x scroll at +7 / +8 (a north / south one's x and a west / east one's y are -2 x the offset).
     int flags = u8(h + 9) & 0x0F, conns = 0;
-    for (int e = 0; e < 4; e++) conns += (flags >> e) & 1;
+    struct conn cs[4];
+    for (int e = 0; e < 4; e++)
+        if (flags & (8 >> e)) {
+            uint32_t c = h + 10 + 11u * (uint32_t) conns;
+            int scroll = (int8_t) u8(c + (e < 2 ? 8 : 7));
+            cs[conns++] = (struct conn) { e, 0, u8(c), -scroll / 2 };
+        }
     uint32_t ev = off(bank, u16(h + 10 + 11u * (uint32_t) conns)) + 1;
     int n = u8(ev);
-    *m = (struct g1info) { .id = id, .tileset = ts & 0x7F, .width = width, .height = height, .blocks = blocks };
+    *m = (struct g1info) { .id = id, .tileset = ts & 0x7F, .width = width, .height = height, .blocks = blocks, .connCount = conns };
+    memcpy(m->conns, cs, sizeof cs);
     for (int i = 0; n <= MAX_WARPS && i < n; i++) {
         int to = u8(ev + 1 + 4u * (uint32_t) i + 3);
         if (to != G1_LAST_MAP) m->warps[m->warpCount++] = (uint8_t) to;
@@ -221,9 +236,10 @@ static bool g2_tilesets(int bank) {
 }
 
 struct g2info {
-    int group, num, tileset, env, landmark, width, height, warpCount;
+    int group, num, tileset, env, landmark, width, height, warpCount, connCount;
     uint32_t blocks;
     uint8_t warps[MAX_WARPS][2];
+    struct conn conns[4];
 };
 
 static bool g2_header(int group, int num, uint32_t* out) {
@@ -258,11 +274,90 @@ static bool g2_info(int group, int num, struct g2info* m) {
         m->warps[i][1] = (uint8_t) u8(ev + 1 + 5u * (uint32_t) i + 4);
         m->warpCount++;
     }
+    // The connections after the attributes' flags (+11: north, south, west, east as bits 3 to 0), 12 bytes each: the
+    // map's group and number, the game's y / x scroll at +8 / +9 (pret's `connection` macro).
+    int flags = u8(a + 11) & 0x0F;
+    uint32_t c = a + 12;
+    for (int e = 0; e < 4; e++)
+        if (flags & (8 >> e)) {
+            int scroll = (int8_t) u8(c + (e < 2 ? 9 : 8));
+            m->conns[m->connCount++] = (struct conn) { e, u8(c), u8(c + 1), -scroll / 2 };
+            c += 12;
+        }
     return true;
 }
 
 // TOWN 1, ROUTE 2 (and 0) are outdoors; INDOOR 3, CAVE 4, 5, GATE 6, DUNGEON 7 inside.
 static bool g2_outdoor(int env) { return env <= 2; }
+
+// ---- a town's or route's neighbours ----
+
+// A map joined to a town or route: its size and place in blocks from the middle map's corner (connectionPlace).
+struct piece { int group, num, w, h, x, y; };
+
+static bool map_size(int group, int num, int* w, int* h) {
+    if (T.kind == KIND_YELLOW || T.kind == KIND_RED) {
+        struct g1info m;
+        if (group != 0 || !g1_info(num, &m)) return false;
+        *w = m.width, *h = m.height;
+    } else {
+        struct g2info m;
+        if (!g2_info(group, num, &m)) return false;
+        *w = m.width, *h = m.height;
+    }
+    return true;
+}
+
+// The pieces joined to map (group, num) of [w] x [h] blocks; how many.
+static int neighbours(const struct conn* cs, int count, int group, int num, int w, int h, struct piece out[4]) {
+    int n = 0;
+    for (int i = 0; i < count; i++) {
+        int nw, nh;
+        if ((cs[i].group == group && cs[i].num == num) || !map_size(cs[i].group, cs[i].num, &nw, &nh)) continue;
+        int x, y;
+        switch (cs[i].edge) {
+        case 0: x = cs[i].offset, y = -nh; break;
+        case 1: x = cs[i].offset, y = h; break;
+        case 2: x = -nw, y = cs[i].offset; break;
+        default: x = w, y = cs[i].offset; break;
+        }
+        out[n++] = (struct piece) { cs[i].group, cs[i].num, nw, nh, x, y };
+    }
+    return n;
+}
+
+// The stitched picture's corner (blocks, from the middle map's) and size: the middle map and of each neighbour the part
+// within BAND blocks of it (AreaMap.stitchBounds).
+static void stitch_bounds(int w, int h, const struct piece* p, int n, int* l, int* t, int* bw, int* bh) {
+    int left = 0, top = 0, right = w, bottom = h;
+    for (int i = 0; i < n; i++) {
+        int pl = p[i].x > -BAND ? p[i].x : -BAND, pt = p[i].y > -BAND ? p[i].y : -BAND;
+        int pr = p[i].x + p[i].w < w + BAND ? p[i].x + p[i].w : w + BAND;
+        int pb = p[i].y + p[i].h < h + BAND ? p[i].y + p[i].h : h + BAND;
+        if (pl >= pr || pt >= pb) continue;
+        if (pl < left) left = pl;
+        if (pt < top) top = pt;
+        if (pr > right) right = pr;
+        if (pb > bottom) bottom = pb;
+    }
+    *l = left, *t = top, *bw = right - left, *bh = bottom - top;
+}
+
+// A town's or route's connections (none for a map indoors).
+static int outdoor_conns(int group, int num, struct conn cs[4], int* w, int* h) {
+    if (T.kind == KIND_YELLOW || T.kind == KIND_RED) {
+        struct g1info m;
+        if (group != 0 || num >= G1_FIRST_INDOOR || !g1_info(num, &m)) return -1;
+        memcpy(cs, m.conns, sizeof m.conns);
+        *w = m.width, *h = m.height;
+        return m.connCount;
+    }
+    struct g2info m;
+    if (!g2_info(group, num, &m) || !g2_outdoor(m.env)) return -1;
+    memcpy(cs, m.conns, sizeof m.conns);
+    *w = m.width, *h = m.height;
+    return m.connCount;
+}
 
 // ---- the row ----
 
@@ -322,7 +417,7 @@ static void label(struct pd_area* out, struct found* f, int n, int group, int nu
     int plain = 0;
     for (int i = 0; i < nl && out->count < PD_AREA_MAX_FLOORS; i++) {
         struct pd_area_floor* fl = &out->floors[out->count++];
-        *fl = (struct pd_area_floor) { list[i].group, list[i].num, list[i].width, list[i].height, list[i].floorNum, "" };
+        *fl = (struct pd_area_floor) { list[i].group, list[i].num, list[i].width, list[i].height, list[i].floorNum, "", 0, 0 };
         if (list[i].floorNum) {
             char base[6];
             int v = list[i].floorNum;
@@ -337,6 +432,17 @@ static void label(struct pd_area* out, struct found* f, int n, int group, int nu
             snprintf(fl->label, sizeof fl->label, "%d", ++plain);
         }
     }
+}
+
+// A town or route's one floor: the map with a screen of each map it joins round it, the map's corner at the origin.
+static void outdoor_floor(int group, int num, struct pd_area_floor* f) {
+    struct conn cs[4];
+    struct piece ps[4];
+    int w = 0, h = 0, l, t, bw, bh;
+    int nc = outdoor_conns(group, num, cs, &w, &h);
+    int n = nc > 0 ? neighbours(cs, nc, group, num, w, h, ps) : 0;
+    stitch_bounds(w, h, ps, n, &l, &t, &bw, &bh);
+    *f = (struct pd_area_floor) { group, num, bw * 2, bh * 2, 0, "", -l * 2, -t * 2 };
 }
 
 bool pd_area_gb_find(const struct pd_game* g, int group, int num, struct pd_area* out) {
@@ -358,7 +464,7 @@ bool pd_area_gb_find(const struct pd_game* g, int group, int num, struct pd_area
         if (num < G1_FIRST_INDOOR) {
             out->outdoor = true;
             out->count = 1;
-            out->floors[0] = (struct pd_area_floor) { 0, num, start.width * 2, start.height * 2, 0, "" };
+            outdoor_floor(0, num, &out->floors[0]);
             return true;
         }
         // The indoor maps joined by warps (both ways: a ladder's other end may lead "outside") that share its town map
@@ -392,7 +498,7 @@ bool pd_area_gb_find(const struct pd_game* g, int group, int num, struct pd_area
         if (g2_outdoor(start.env)) {
             out->outdoor = true;
             out->count = 1;
-            out->floors[0] = (struct pd_area_floor) { group, num, start.width * 2, start.height * 2, 0, "" };
+            outdoor_floor(group, num, &out->floors[0]);
             return true;
         }
         int queue[MAX_MAPS * 8][2], qh = 0, qt = 0;
@@ -459,80 +565,132 @@ static void g1_colors(const struct g1info* m, uint32_t* out) {
     for (int i = 0; i < 4; i++) out[i] = bgr555(u16((uint32_t) T.palettes + 8u * (uint32_t) id + 2u * (uint32_t) i));
 }
 
-uint32_t* pd_area_gb_render(const struct pd_game* g, int group, int num, int* outW, int* outH) {
-    if (!pd_area_gb_tables(g)) return NULL;
+// What drawing a map needs: its blocks, its tileset's tiles and metatiles, its colours (Gen 2: the palette map too).
+struct drawn {
     int width, height;
-    uint32_t blocks, meta;
-    uint32_t colors[32];
+    uint32_t blocks, meta, palMap;
     const uint8_t* gfx;
     size_t gfxSize;
-    uint8_t* lz = NULL;
-    uint32_t palMap = 0;
-    bool gen1 = T.kind == KIND_YELLOW || T.kind == KIND_RED;
-    if (gen1) {
+    uint8_t* lz;
+    uint32_t colors[32];
+};
+
+// Map (group, num) ready to draw, its colours [colors] when given (a neighbour takes the middle map's: the game colours
+// the screen by the map the player is on), else its own.
+static bool load(const struct pd_game* g, int group, int num, const uint32_t* colors, struct drawn* d) {
+    memset(d, 0, sizeof *d);
+    if (T.kind == KIND_YELLOW || T.kind == KIND_RED) {
         struct g1info m;
-        if (group != 0 || !g1_info(num, &m)) return NULL;
-        width = m.width;
-        height = m.height;
-        blocks = m.blocks;
+        if (group != 0 || !g1_info(num, &m)) return false;
+        d->width = m.width;
+        d->height = m.height;
+        d->blocks = m.blocks;
         uint32_t ts = T.tilesets + 12u * (uint32_t) m.tileset;
         int bank = u8(ts);
-        meta = off(bank, u16(ts + 1));
+        d->meta = off(bank, u16(ts + 1));
         uint32_t at = off(bank, u16(ts + 3));
-        if (at >= g->romSize) return NULL;
-        gfx = g->rom + at;
-        gfxSize = g->romSize - at;
-        g1_colors(&m, colors);
-    } else {
-        struct g2info m;
-        if (!g2_info(group, num, &m)) return NULL;
-        width = m.width;
-        height = m.height;
-        blocks = m.blocks;
-        uint32_t ts = T.tilesets + 15u * (uint32_t) m.tileset;
-        lz = malloc(0x2000);
-        if (!lz) return NULL;
-        int n = pd_gb_lz(g->rom, g->romSize, off(u8(ts), u16(ts + 1)), lz, 0x2000, false);
-        if (n <= 0) return free(lz), NULL;
-        gfx = lz;
-        gfxSize = (size_t) n;
-        meta = off(u8(ts + 3), u16(ts + 4));
-        palMap = off(T.palBank, u16(ts + 13));
-        // wBGPals1's 8 palettes of 4 colours as the game loaded them; grey shades if none.
-        bool any = false;
-        for (int i = 0; livePalsOk && i < 64; i++) any |= livePals[i] != 0;
-        for (int i = 0; i < 32; i++) {
-            static const uint32_t GREY[4] = { 0xF8F8F8, 0xA8A8A8, 0x585858, 0x101010 };
-            colors[i] = any ? bgr555(livePals[2 * i] | livePals[2 * i + 1] << 8) : GREY[i % 4];
-        }
+        if (at >= g->romSize) return false;
+        d->gfx = g->rom + at;
+        d->gfxSize = g->romSize - at;
+        if (colors) memcpy(d->colors, colors, sizeof d->colors);
+        else g1_colors(&m, d->colors);
+        return true;
     }
-    const int w = width * 32, h = height * 32;
-    uint32_t* px = malloc((size_t) w * (size_t) h * sizeof *px);
-    if (!px) return free(lz), NULL;
-    for (int i = 0; i < w * h; i++) px[i] = colors[0];
-    for (int by = 0; by < height; by++)
-        for (int bx = 0; bx < width; bx++) {
-            int b = u8(blocks + (uint32_t) (by * width + bx));
-            if (!gen1) b &= 0x7F; // the games double a block id into 8 bits: one over 127 wraps
-            for (int ty = 0; ty < 4; ty++)
-                for (int tx = 0; tx < 4; tx++) {
-                    int tile = u8(meta + (uint32_t) b * 16 + (uint32_t) (ty * 4 + tx));
-                    int t = tile;
-                    const uint32_t* pal = colors;
-                    if (gen1) {
-                        if (tile >= 0x60) continue; // the font: left as the backdrop
-                    } else {
-                        if (tile >= 0x60 && tile < 0x80) continue;
-                        t = tile < 0x60 ? tile : 0x60 + (tile & 0x7F);
-                        int pb = u8(palMap + (uint32_t) (tile >> 1));
-                        pal = colors + 4 * (((tile & 1) ? pb >> 4 : pb) & 7);
-                    }
-                    if ((size_t) t * 16 + 16 > gfxSize) continue;
-                    put_tile(px, w, bx * 32 + tx * 8, by * 32 + ty * 8, gfx + t * 16, pal);
-                }
+    struct g2info m;
+    if (!g2_info(group, num, &m)) return false;
+    d->width = m.width;
+    d->height = m.height;
+    d->blocks = m.blocks;
+    uint32_t ts = T.tilesets + 15u * (uint32_t) m.tileset;
+    d->lz = malloc(0x2000);
+    if (!d->lz) return false;
+    int n = pd_gb_lz(g->rom, g->romSize, off(u8(ts), u16(ts + 1)), d->lz, 0x2000, false);
+    if (n <= 0) {
+        free(d->lz);
+        d->lz = NULL;
+        return false;
+    }
+    d->gfx = d->lz;
+    d->gfxSize = (size_t) n;
+    d->meta = off(u8(ts + 3), u16(ts + 4));
+    d->palMap = off(T.palBank, u16(ts + 13));
+    if (colors) {
+        memcpy(d->colors, colors, sizeof d->colors);
+        return true;
+    }
+    // wBGPals1's 8 palettes of 4 colours as the game loaded them; grey shades if none.
+    bool any = false;
+    for (int i = 0; livePalsOk && i < 64; i++) any |= livePals[i] != 0;
+    for (int i = 0; i < 32; i++) {
+        static const uint32_t GREY[4] = { 0xF8F8F8, 0xA8A8A8, 0x585858, 0x101010 };
+        d->colors[i] = any ? bgr555(livePals[2 * i] | livePals[2 * i + 1] << 8) : GREY[i % 4];
+    }
+    return true;
+}
+
+// The map's block (bx, by) at block (cx, cy) of a picture [w] x [h] blocks; [dim]: 60% as bright (a neighbour).
+static void draw_block(uint32_t* px, int w, const struct drawn* d, int bx, int by, int cx, int cy, bool dim) {
+    const bool gen1 = T.kind == KIND_YELLOW || T.kind == KIND_RED;
+    const int W = w * 32;
+    uint32_t colors[32];
+    for (int i = 0; i < 32; i++) {
+        uint32_t c = d->colors[i];
+        colors[i] = dim ? (((c >> 16 & 0xFF) * 3 / 5) << 16 | ((c >> 8 & 0xFF) * 3 / 5) << 8 | (c & 0xFF) * 3 / 5) : c;
+    }
+    for (int y = 0; y < 32; y++)
+        for (int x = 0; x < 32; x++) px[(cy * 32 + y) * W + cx * 32 + x] = colors[0];
+    int b = u8(d->blocks + (uint32_t) (by * d->width + bx));
+    if (!gen1) b &= 0x7F; // the games double a block id into 8 bits: one over 127 wraps
+    for (int ty = 0; ty < 4; ty++)
+        for (int tx = 0; tx < 4; tx++) {
+            int tile = u8(d->meta + (uint32_t) b * 16 + (uint32_t) (ty * 4 + tx));
+            int t = tile;
+            const uint32_t* pal = colors;
+            if (gen1) {
+                if (tile >= 0x60) continue; // the font: left as the backdrop
+            } else {
+                if (tile >= 0x60 && tile < 0x80) continue;
+                t = tile < 0x60 ? tile : 0x60 + (tile & 0x7F);
+                int pb = u8(d->palMap + (uint32_t) (tile >> 1));
+                pal = colors + 4 * (((tile & 1) ? pb >> 4 : pb) & 7);
+            }
+            if ((size_t) t * 16 + 16 > d->gfxSize) continue;
+            put_tile(px, W, cx * 32 + tx * 8, cy * 32 + ty * 8, d->gfx + t * 16, pal);
         }
-    free(lz);
-    *outW = w;
-    *outH = h;
+}
+
+// Map (group, num) drawn whole, a step 16 x 16 pixels (a block 32 x 32); a town or route with a screen of each map it
+// joins round it, a little darker, the rest see-through (PD_MAP_CLEAR).
+uint32_t* pd_area_gb_render(const struct pd_game* g, int group, int num, int* outW, int* outH) {
+    if (!pd_area_gb_tables(g)) return NULL;
+    struct drawn mid;
+    if (!load(g, group, num, NULL, &mid)) return NULL;
+    struct conn cs[4];
+    struct piece ps[4];
+    int w = 0, h = 0, l = 0, t = 0, bw = mid.width, bh = mid.height, n = 0;
+    int nc = outdoor_conns(group, num, cs, &w, &h);
+    if (nc > 0) {
+        n = neighbours(cs, nc, group, num, w, h, ps);
+        stitch_bounds(w, h, ps, n, &l, &t, &bw, &bh);
+    }
+    const size_t W = (size_t) bw * 32, H = (size_t) bh * 32;
+    uint32_t* px = malloc(W * H * sizeof *px);
+    if (!px) return free(mid.lz), NULL;
+    for (size_t i = 0; i < W * H; i++) px[i] = PD_MAP_CLEAR;
+    for (int i = 0; i < n; i++) {
+        struct drawn d;
+        if (!load(g, ps[i].group, ps[i].num, mid.colors, &d)) continue;
+        for (int by = 0; by < d.height; by++)
+            for (int bx = 0; bx < d.width; bx++) {
+                int cx = ps[i].x + bx - l, cy = ps[i].y + by - t;
+                if (cx >= 0 && cy >= 0 && cx < bw && cy < bh) draw_block(px, bw, &d, bx, by, cx, cy, true);
+            }
+        free(d.lz);
+    }
+    for (int by = 0; by < mid.height; by++)
+        for (int bx = 0; bx < mid.width; bx++) draw_block(px, bw, &mid, bx, by, bx - l, by - t, false);
+    free(mid.lz);
+    *outW = (int) W;
+    *outH = (int) H;
     return px;
 }

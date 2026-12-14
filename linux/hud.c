@@ -644,7 +644,8 @@ static void minimap(struct hud *u, int x, int y, int mw, int mh, int lines) {
   if (ar && ar->px) {
     // The AREA map (HudAreaMap): the floor around the player, a metatile [cell] pixels, centred on them within the
     // floor, the floor's label after the place's name.
-    const int cell = ar->cell, px = ar->playerX * cell + cell / 2, py = ar->playerY * cell + cell / 2;
+    const int cell = ar->cell, ox = ar->originX * cell, oy = ar->originY * cell;
+    const int px = ox + ar->playerX * cell + cell / 2, py = oy + ar->playerY * cell + cell / 2;
     int left = ar->w <= mw ? -(mw - ar->w) / 2 : px - mw / 2, top = ar->h <= mh ? -(mh - ar->h) / 2 : py - mh / 2;
     if (ar->w > mw) left = left < 0 ? 0 : left > ar->w - mw ? ar->w - mw : left;
     if (ar->h > mh) top = top < 0 ? 0 : top > ar->h - mh ? ar->h - mh : top;
@@ -655,14 +656,14 @@ static void minimap(struct hud *u, int x, int y, int mw, int mh, int lines) {
         continue;
       for (int xx = 0; xx < mw; xx++) {
         const int sx = left + xx;
-        if (sx >= 0 && sx < ar->w)
+        if (sx >= 0 && sx < ar->w && ar->px[sy * ar->w + sx] != PD_MAP_CLEAR)
           pd_fill(u->c, mx + xx, my + yy, 1, 1, ar->px[sy * ar->w + sx]);
       }
     }
     // MAP ITEMS' dots: the marker's colour in a dark ring, dim once taken.
     for (int i = 0; i < ar->markerCount; i++) {
       const struct pd_area_marker *k = &ar->markers[i];
-      int dx = mx + k->x * cell + cell / 2 - left, dy = my + k->y * cell + cell / 2 - top;
+      int dx = mx + ox + k->x * cell + cell / 2 - left, dy = my + oy + k->y * cell + cell / 2 - top;
       if (dx < mx + 2 || dy < my + 2 || dx > mx + mw - 3 || dy > my + mh - 3)
         continue;
       bool taken = pd_area_marker_taken(k, u->s);
