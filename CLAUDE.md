@@ -1040,8 +1040,11 @@ HG / SS clears the leaders' trainer flags for rematches; `readGen4Progress` adds
 where `DevicePerformance.looksWeak` or a 32-bit process: `companion/DsCoreSettings.kt`). `nds/pk_nds_core.cpp` hands pk_nds.h's
 calls to `pk_nds.cpp` (`pk_ndsm_*`) or `pk_nds_dsp.cpp` (`pk_ndsd_*`); a new pk_nds call goes in `pk_nds_cores.h`'s list and
 both cores. `nds/dsperate.cmake` makes the NDK fixes in the build directory, never in the submodule (the Linux port builds it
-unmodified; a moved line fails the configure). On DSperate EXPAND, DS RESOLUTION, PC / FLY calls and DS CPU BOOST are
-off and greyed out (`PokeDaisyActivity.dsperate`). States never cross cores (`pk_nds_state_matches_save` 2; the other core's
+unmodified; a moved line fails the configure). On DSperate EXPAND, DS RESOLUTION, PC / FLY / TRADE EVOS calls (pk_nds_call's job caller) and DS CPU
+BOOST are off and greyed out (`PokeDaisyActivity.dsperate`). The code helpers (EXP SHARE, LEVEL CAP,
+NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every core: `pk_nds_helpers_tick` +
+`pk_nds_call_hm_free` after each frame, writes through a write16 that tells that core's recompiler (DSperate's `ds::mem::store_code`,
+melonDS / BananaDS's `JIT.CheckAndInvalidate`); a new code helper goes there, never in one core's glue alone. States never cross cores (`pk_nds_state_matches_save` 2; the other core's
 resume is parked, `SaveStates.parkedResume`). Headless: `native-capture/dsp_dump` (nds_dump's commands, arm64 Linux only), which
 can't show 32-bit ARM's alignment faults: a byte buffer cast to `u16*` / `u32*` in DSperate's NEON code faulted on a Galaxy Tab A
 (fixed in the build copy, docs/DEVELOPMENT.md); try a new DSperate on a 32-bit device. HeartGold there: DSperate 60 fps, melonDS 16.
@@ -1054,8 +1057,8 @@ of DraStic's reverse-engineered 3D routines (its README's Provenance), so it isn
 trees can't share one; only `pk_ndsb_*` are exported (`exports.map`, `-Bsymbolic`), and it's built with native ELF TLS (melonDS
 reads a thread-local constantly), so libpokedaisy `dlopen`s it (`nds/pk_nds_bnd_load.cpp`): Android 10+ and AArch64 only,
 DS CORE offers BANANADS only there (`DsCore.bananaRuns`, set at app start; a saved BANANADS runs melonDS elsewhere). `bananads/pk_nds_bnd.cpp` is pk_nds.cpp's melonDS glue at DSperate's feature level plus
-DS CPU BOOST and EXPAND (`pk_nds_wide.cpp` built a second time, `PK_NDS_BANANADS`); no DS RESOLUTION, PC / FLY calls, STEADY or
-INSTANT TEXT / REUSABLE TMS's code writes (`pk_ndsb_code_write` says no). Its hires paths stay in the glue, never taken (scale 1). Its settings were measured on the Thor
+DS CPU BOOST and EXPAND (`pk_nds_wide.cpp` built a second time, `PK_NDS_BANANADS`); no DS RESOLUTION, PC / FLY / TRADE EVOS calls or STEADY;
+the code helpers and `pk_ndsb_code_write` as on the other cores (untried on a device). Its hires paths stay in the glue, never taken (scale 1). Its settings were measured on the Thor
 (uncapped FF on Black's Route 2): the 2D on its own thread at every scale, lazy frame ends, the adaptive scheduler slice
 (`slice_idle` 512, only for carts the field read knows: Golden Sun: Dark Dawn broke with it on BananaOS), at most 240 frames a
 second read back in uncapped FF and the sound mixed a quarter as often between them.

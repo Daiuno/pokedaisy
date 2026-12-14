@@ -26,6 +26,11 @@ As nds_dump's: `wait N`, `keys K`, `press K`, `hold K N`, `touch X Y [N]`, `shot
 | Command | What it does |
 | --- | --- |
 | `matches FILE` | `pk_nds_state_matches_save` on FILE: 1 the save matches, 0 it doesn't, -1 can't tell, 2 another core's state. |
+| `poke8` / `poke16` / `poke32 ADDR V` | A plain write into the game's RAM (`pk_ndsd_write`). |
+| `codewrite ADDR HEX` | Bytes into the game's code as the app's INSTANT TEXT / REUSABLE TMS write them (`pk_ndsd_code_write`: main RAM, or the ITCM from 0x01FFD000; the JIT told); prints 1 / 0. |
+| `scriptgo FILE` | Runs FILE's field script bytecode through `pk_nds_call`'s script job (nds_dump's command; Gen 4), e.g. a wild battle. |
+| `levelcap N`, `expshare MODE MASK` | The code helpers as the app hands them over (`pk_ndsd_set_*`), run by the glue after every frame (`pk_nds_helpers_tick`). |
+| `hmfree 1/0`, `hmowned MASK` | NO HMS NEEDED's hooks (`pk_nds_call_hm_free`, after every frame) and the HMs the bag holds (Gen 5's gate). |
 | `flush` | Writes a pending save now (1 if one was pending). |
 | `finishsave N` | Runs up to N frames until the game's save writes are done. |
 | `skip 1` / `skip 0` | Frames not drawn (fast-forward's) from here on / drawn again. |

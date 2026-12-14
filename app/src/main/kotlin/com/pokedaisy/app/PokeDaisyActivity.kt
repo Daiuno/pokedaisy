@@ -1320,10 +1320,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun dsSwitchWorks(): Boolean =
         romIsNds && ::engine.isInitialized && engine.dsSwitchMapped && (dsSwitchBattle() != null || dsSwitchBattle5() != null)
 
-    /** INSTANT TEXT and REUSABLE TMS on a DS game: the Gen 4 carts on melonDS (DsInstantText / DsReusableTms: code of ours,
-     * none on DSperate). */
+    /** INSTANT TEXT and REUSABLE TMS on a DS game: the Gen 4 carts (DsInstantText / DsReusableTms: code of ours, written
+     * through the core's pk_nds_code_write, on every DS core). */
     private fun dsInstantTextWorks(host: EmulatorEngine? = if (::engine.isInitialized) engine else null): Boolean =
-        romIsNds && romBlocked == null && !dsperate && host != null && host.ndsGameCode.take(3) in DS_TEXT_CODES
+        romIsNds && romBlocked == null && host != null && host.ndsGameCode.take(3) in DS_TEXT_CODES
 
 
     private fun dsKeyItemsWork(): Boolean = romBlocked == null &&
@@ -1667,28 +1667,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** Proved melonDS features for the loaded DS cart (shared with iOS via [DsWildRates.cartFeatures]). */
     @Volatile private var dsCart = com.pokedaisy.app.companion.data.DsCartFeatures()
 
-    /** EXP SHARE would work on this DS game on melonDS, but its DS CORE is another one ([syncDsExpShare]). */
-    @Volatile private var dsExpOnMelonDs = false
-    /** The same for LEVEL CAP ([syncDsExpShare]). */
-    @Volatile private var dsCapOnMelonDs = false
-
-    /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so). */
+    /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so): TRADE
+     * EVOS alone, which runs the game's own routines through pk_nds_call's job caller (melonDS's). The code patches
+     * (EXP SHARE, LEVEL CAP, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every DS core: each one's glue tells its
+     * recompiler of the write. */
     private fun dsMelonDsOnly(): Set<com.pokedaisy.app.companion.SharedSetting> {
         if (!romIsNds || romBlocked != null || !dsperate) return emptySet()
-        val ids = mutableSetOf<com.pokedaisy.app.companion.SharedSetting>()
-        if (dsExpOnMelonDs) ids += com.pokedaisy.app.companion.SharedSetting.EXP_SHARE
-        if (dsCapOnMelonDs) ids += com.pokedaisy.app.companion.SharedSetting.LEVEL_CAP
-        if (dsCart.hmFree) ids += com.pokedaisy.app.companion.SharedSetting.NO_HMS_NEEDED
-        if (dsCart.tradeEvo) ids += com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS
-        if (::engine.isInitialized && engine.ndsGameCode.take(3) in DS_TEXT_CODES) {
-            ids += com.pokedaisy.app.companion.SharedSetting.INSTANT_TEXT
-            ids += com.pokedaisy.app.companion.SharedSetting.REUSABLE_TMS
-        }
-        return ids
+        return if (dsCart.tradeEvo) setOf(com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS) else emptySet()
     }
 
-    /** NO HMS NEEDED on the loaded DS game: a proved cart on melonDS (its code hooks; DSperate shows the row N/A). */
-    private fun dsHmKnown() = dsCart.hmFree && romIsNds && !dsperate
+    /** NO HMS NEEDED on the loaded DS game: a proved cart, on every DS core (its code hooks go in through the core's glue). */
+    private fun dsHmKnown() = dsCart.hmFree && romIsNds
 
     /** TRADE EVOLUTIONS on the loaded DS game: a proved cart on melonDS (DSperate has no job calls). */
     private fun dsTradeEvoKnown() = dsCart.tradeEvo && romIsNds && !dsperate
@@ -6967,26 +6956,24 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun pickDsCore() {
         dsCoreId = if (romIsNds) Prefs(this).dsCore.runs() else DsCore.CORE_MELONDS
         dsperate = dsCoreId != DsCore.CORE_MELONDS
-        syncDsHmFree()   // NO HMS NEEDED on a DS cart follows the core (melonDS only)
+        syncDsHmFree()   // NO HMS NEEDED on a DS cart, handed to the core just picked
         if (!romIsNds) return
         wideGame = if (DsCore.hasExpand(dsCoreId) && (WideScreen.ndsKnows(romCode, romRev) || romOrigin)) WideScreen.NDS else WideScreen.OFF
         if (::engine.isInitialized) engine.ndsCore = dsCoreId
     }
 
-    /** EXP SHARE and LEVEL CAP on the DS: Gen 4's and Gen 5's US carts on melonDS (ExpShare.dsFind, LevelCap.dsFind; none
-     * = N/A), into this game's options; again when DS CORE changes. */
+    /** EXP SHARE and LEVEL CAP on the DS: Gen 4's and Gen 5's US carts, on every DS core (ExpShare.dsFind, LevelCap.dsFind;
+     * none = N/A), into this game's options; again when DS CORE changes. */
     private fun syncDsExpShare() {
         val options = currentGameOptions() ?: return
         if (!romIsNds || romBlocked != null) return
         // Hacks that keep retail's header: only where the file proves the battle's EXP code is the retail cart's
         // (DsRetailCode: Renegade Platinum, Sacred Gold / Storm Silver and the Redux pair; not Heartfelt Gold's hg-engine).
         val hack = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.expShareUnproven(it.toOkioPath(), romCode, romRev) } ?: true
-        val found = com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, dsperate, hack)
-        dsExpOnMelonDs = found == null && com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, false, hack) != null
+        val found = com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, hack)
         options.setExpFound(found)
         Log.i("pokedaisy", "exp share: ${if (found != null) "found (DS)" else "not found"}")
-        val cap = com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, dsperate, hack)
-        dsCapOnMelonDs = cap == null && com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, false, hack) != null
+        val cap = com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, hack)
         options.setLevelCapFound(cap)
         Log.i("pokedaisy", "level cap: ${if (cap != null) "found (DS)" else "not found"}")
         applyGameOptions(options)

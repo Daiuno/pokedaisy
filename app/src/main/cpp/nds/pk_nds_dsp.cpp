@@ -9,6 +9,8 @@
 // doesn't have yet, all melonDS internals: EXPAND (pk_nds_wide), DS RESOLUTION (pk_nds_gl), the game's own functions
 // (pk_nds_call: PC / FLY), DS CPU BOOST - those calls do nothing here and report off; the settings grey them out.
 // STEADY music is here, its own way: a second DSperate from the game's state, its ARM9 stopped (pk_ndsd_music_start).
+// The code helpers (EXP SHARE ... REUSABLE TMS, NO HMS NEEDED's hooks) are here too: they write the game's code through
+// ds::mem::store_code (codeWrite), which tells the JIT to drop what it compiled from those bytes.
 //
 // States are DSperate's own format and never cross cores: a melonDS state isn't loaded here (2 from
 // pk_nds_state_matches_save, so a resume boots from the save file instead), nor this core's there. A state is loaded
@@ -18,6 +20,7 @@
 
 #include "pk_nds_cores.h"
 #include "pk_nds_field.h"
+#include "pk_nds_call_memory.h"
 
 #include "core/nds.h"
 #include "core/state/state.h"
@@ -94,6 +97,8 @@ struct Ds {
     bool draw = true, drawNext = true;       // pk_nds_set_draw
     bool drawn = true;                       // pk_nds_frame_drawn
     std::vector<ds::cheat::Code> cheats;     // what pk_nds_set_cheats gave (a loaded state's console gets them too)
+    PkNdsHelpers helpers {};                 // the code-patch helpers (pk_nds_helpers_tick), as on melonDS
+    bool hmFree = false;                     // NO HMS NEEDED (pk_nds_call_hm_free: its hooks in or out)
 };
 
 Ds* d = nullptr;
@@ -271,6 +276,58 @@ void mainWrite32(u32 addr, u32 v)
     for (int i = 0; i < 4; i++) m[(addr + i) & mask] = (u8) (v >> (8 * i));
 }
 
+// Code in main RAM or the ITCM written from outside the game (the helpers' patches, INSTANT TEXT's routine, NO HMS NEEDED's
+// hooks): through DSperate's own store for code (mem::store_code), which tells the recompiler to drop its translations of
+// those bytes (an unchanged value is no write at all). With no recompiler attached (the interpreter) it's a plain write.
+u8* hostOf(u32 addr)
+{
+    ds::mem::Bus& bus = d->nds->bus;
+    if ((addr & 0xFF000000u) == MAIN_RAM) return bus.main_ram.get() + (addr & (bus.main_ram_size() - 1));
+    if (addr < MAIN_RAM) return bus.itcm.get() + (addr & (ds::mem::Bus::ITCM_SIZE - 1));   // the ITCM, mirrored below main RAM
+    return nullptr;
+}
+
+void codeWrite(u32 addr, const void* src, u32 len)
+{
+    // A store never crosses a DSperate page (2 KB) the hook can't see: one call a byte run within each.
+    const u8* b = static_cast<const u8*>(src);
+    while (len > 0) {
+        u8* host = hostOf(addr);
+        if (!host) return;
+        const u32 room = ds::mem::PAGE_SIZE - (addr & (ds::mem::PAGE_SIZE - 1));
+        const u32 n = std::min(len, room);
+        ds::mem::store_code(host, b, n);
+        addr += n; b += n; len -= n;
+    }
+}
+
+void codeWrite16(u32 addr, u16 v)
+{
+    const u8 b[2] = {(u8) v, (u8) (v >> 8)};
+    codeWrite(addr, b, 2);
+}
+
+// pk_nds_call.cpp's view of this console (NO HMS NEEDED's hooks, INSTANT TEXT's ITCM routine): every write as code.
+PkNdsCallMemory callMemory()
+{
+    return {
+        nullptr,
+        [](void*, u32 addr) { return mainRead32(addr); },
+        [](void*, u32 addr, u32 v) {
+            const u8 b[4] = {(u8) v, (u8) (v >> 8), (u8) (v >> 16), (u8) (v >> 24)};
+            if ((addr & 0xFF000000u) == MAIN_RAM) codeWrite(addr, b, 4);
+        },
+        [](void*, u32 addr, void* dst, u32 len) {
+            u8* out = static_cast<u8*>(dst);
+            for (u32 i = 0; i < len; i++) {
+                const u8* h = hostOf((addr + i) & 0x01FFFFFFu);
+                out[i] = h ? *h : 0;
+            }
+        },
+        [](void*, u32 addr, const void* src, u32 len) { codeWrite(addr & 0x01FFFFFFu, src, len); },
+    };
+}
+
 // A screen of one colour (pk_nds.cpp's oneColour): black between scenes, or a top screen with nothing on it.
 bool oneColour(const u32* px)
 {
@@ -419,6 +476,12 @@ void pk_ndsd_run_frame(void)
     }
     takeAudio();
     d->fieldBits = pk_ndsd_field_bits();
+    // The code-patch helpers after every frame, as melonDS's runFrame (pk_nds_helpers_tick), then NO HMS NEEDED's hooks.
+    if (d->field) {
+        pk_nds_helpers_tick(d->field, &d->helpers, mainRead32, mainWrite32, codeWrite16);
+        uint32_t changed[8];
+        pk_nds_call_hm_free(callMemory(), d->field, d->hmFree, pk_nds_hm_owned(), changed);
+    }
     const u32 writes = n.cart->sram_writes();
     if (writes != d->saveWrites) {
         d->saveWrites = writes;
@@ -568,6 +631,11 @@ void pk_ndsd_read(uint32_t addr, uint8_t* dst, int len)
         }
         return;
     }
+    // Our part of the ITCM (the hooks' code), as melonDS's pk_ndsm_read gives it: the bus can't see the TCM.
+    if (addr >= PK_NDS_HOOK_ADDR && (uint64_t) addr + (uint64_t) len <= MAIN_RAM) {
+        for (int i = 0; i < len; i++) dst[i] = *hostOf(addr + (u32) i);
+        return;
+    }
     for (int i = 0; i < len; i++) dst[i] = n.bus.dma_read8(ds::Cpu::ARM9, addr + (u32) i);
 }
 
@@ -609,8 +677,30 @@ void pk_ndsd_set_wild_off(bool off)
     if (d) d->wildOff = off;
 }
 
-bool pk_ndsd_code_write(uint32_t, const uint8_t*, int) { return false; }
-void pk_ndsd_set_hm_free(bool) {}   // melonDS only (its code hooks); DSperate shows the row N/A
+// INSTANT TEXT / REUSABLE TMS's code (pk_ndsm_code_write's rules): main RAM, or our part of the ITCM.
+bool pk_ndsd_code_write(uint32_t addr, const uint8_t* src, int len)
+{
+    if (!d || !src || len <= 0) return false;
+    if ((addr & 0xFF000000u) == MAIN_RAM) {
+        codeWrite(addr, src, (u32) len);
+        return true;
+    }
+    if (addr >= PK_NDS_HOOK_ADDR && addr + (u32) len <= MAIN_RAM) {
+        pk_nds_call_itcm_write(callMemory(), addr, src, (u32) len);
+        return true;
+    }
+    return false;
+}
+// native-capture/dsp_dump's scriptgo: any of our ITCM (the job hook's code too), written as code. Nothing in the app calls it.
+void pk_ndsd_tool_itcm_write(uint32_t addr, const uint8_t* src, uint32_t len)
+{
+    if (d && src && addr >= PK_NDS_HOOK_ADDR && addr + len <= MAIN_RAM) codeWrite(addr, src, len);
+}
+
+void pk_ndsd_set_hm_free(bool on)
+{
+    if (d) d->hmFree = on;
+}
 
 void pk_ndsd_set_keep_start_menu(bool on)
 {
@@ -621,9 +711,15 @@ void pk_ndsd_set_cpu_boost(bool) {}
 void pk_ndsd_set_smooth(bool) {}   // DS 60 FPS: melonDS only
 void pk_ndsd_set_battle_zoom(int) {}   // BATTLE ZOOM: melonDS only
 
-// EXP SHARE: melonDS's alone (its FULL EXP patches the battle overlay's code, which DSperate's recompiler wouldn't see).
-void pk_ndsd_set_exp_share(int, uint32_t) {}
-void pk_ndsd_set_level_cap(int) {}
+// The code-patch helpers (pk_nds_helpers_tick, after every frame in pk_ndsd_run_frame): what each is set to.
+void pk_ndsd_set_exp_share(int mode, uint32_t mask)
+{
+    if (d) { d->helpers.expShare = mode; d->helpers.expMask = mask; }
+}
+void pk_ndsd_set_level_cap(int level)
+{
+    if (d) d->helpers.levelCap = level;
+}
 
 int pk_ndsd_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats)
 {

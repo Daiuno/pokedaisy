@@ -280,17 +280,17 @@ object MgbaCore {
     /** DS LAYOUT floats the X menu (one screen): it comes back after a menu screen left by touch, as after B (the game
      * closes it then: HeartGold / SoulSilver's menuInputState). Emu thread. */
     external fun pkNdsKeepStartMenu(on: Boolean)
-    /** EXP SHARE on the DS (Gen 4, melonDS: pk_nds.cpp's expShareTick): [mode] 0 off / 1 SPLIT / 2 FULL EXP, [mask] the
+    /** EXP SHARE on the DS (pk_nds_field.cpp's pk_nds_exp_share_tick, every DS core): [mode] 0 off / 1 SPLIT / 2 FULL EXP, [mask] the
      * party slots that aren't eggs. Emu thread. */
     external fun pkNdsExpShare(mode: Int, mask: Int)
     /** LEVEL CAP on the DS (pk_nds_field.cpp's pk_nds_level_cap_tick): 1..99, 0 = none. Emu thread. */
     external fun pkNdsLevelCap(level: Int)
 
     /** Code of ours into a DS game ([com.pokedaisy.app.companion.data.DsInstantText]): main RAM or the spare ITCM, the JIT
-     * told. False on DSperate. Emu thread. */
+     * told (every DS core). Emu thread. */
     external fun pkNdsCodeWrite(addr: Long, bytes: ByteArray): Boolean
 
-    /** NO HMS NEEDED on Platinum / HeartGold / SoulSilver (melonDS): the party move checks' hooks in or out. Emu thread. */
+    /** NO HMS NEEDED on Platinum / HeartGold / SoulSilver (every DS core): the party move checks' hooks in or out. Emu thread. */
     external fun pkNdsHmFree(on: Boolean)
     /** NO HMS NEEDED in Gen 5: the HMs the bag holds ([com.pokedaisy.app.companion.data.DsHmFree.ownedMask]). */
     external fun pkNdsHmOwned(mask: Int)

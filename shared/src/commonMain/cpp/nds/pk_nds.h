@@ -87,16 +87,16 @@ void pk_nds_action_cancel(void);
 // WILD ENCOUNTERS OFF: no random encounters (the field read holds the map's grass / surf rates at 0). Emu thread.
 void pk_nds_set_wild_off(bool off);
 /** Code of ours into the game (INSTANT TEXT, DsInstantText.kt): main RAM or the spare ITCM (0x01FFC000..), and the JIT
- * told, so a block it compiled from there is compiled again. False on DSperate (no calls into the game there). Emu thread. */
+ * told, so a block it compiled from there is compiled again: every DS core's recompiler. Emu thread. */
 bool pk_nds_code_write(uint32_t addr, const uint8_t* src, int len);
 /** DS LAYOUT floats the X menu: it comes back after a menu screen left by touch (the game closes it then). */
 void pk_nds_set_keep_start_menu(bool on);
-/** EXP SHARE (Gen 4, melonDS): 0 off, 1 SPLIT, 2 FULL EXP; [mask] the party slots that aren't eggs. Emu thread. */
+/** EXP SHARE (Gen 4 / Gen 5, every DS core): 0 off, 1 SPLIT, 2 FULL EXP; [mask] the party slots that aren't eggs. Emu thread. */
 void pk_nds_set_exp_share(int mode, uint32_t mask);
-/** LEVEL CAP (Platinum, HG / SS, Black / White / Black 2 / White 2 US; melonDS): 1..99, 0 = none. Emu thread. */
+/** LEVEL CAP (Platinum, HG / SS, Black / White / Black 2 / White 2 US; every DS core): 1..99, 0 = none. Emu thread. */
 void pk_nds_set_level_cap(int level);
 
-/** NO HMS NEEDED (Platinum / HG / SS, Black / White / Black 2 / White 2; melonDS): the party move checks' hooks in or out, after every frame. */
+/** NO HMS NEEDED (Platinum / HG / SS, Black / White / Black 2 / White 2; every DS core): the party move checks' hooks in or out, after every frame. */
 void pk_nds_set_hm_free(bool on);
 /** NO HMS NEEDED's Gen 5 gate: the HMs the bag holds (bit i = HM0i+1; Gen 4 ignores it). Any thread. */
 void pk_nds_set_hm_owned(uint32_t mask);

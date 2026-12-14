@@ -1412,6 +1412,14 @@ int pk_nds_level_cap_tick(const PkNdsFieldGame* g, int cap, int written, uint32_
     return 0;
 }
 
+void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*read32)(uint32_t),
+                         void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t))
+{
+    if (!g || !h) return;
+    h->expPatched = pk_nds_exp_share_tick(g, h->expShare, h->expMask, h->expPatched, read32, write32, write16);
+    h->levelCapIn = pk_nds_level_cap_tick(g, h->levelCap, h->levelCapIn, read32, write16);
+}
+
 /** The battle's app is past its battle and on to evolution: its state (OverlayManager +0x14) is 13 or 14 - Platinum's
  * BATTLE_STATE_CHECK_EVOLUTION / WAIT_FOR_EVOLUTION, HeartGold's BSTATE_EVOLUTION_INIT / MAIN (the same numbers). The
  * evolution scene runs in the battle's app after its BattleSystem is freed: read as a battle, EXPAND carried the battle's

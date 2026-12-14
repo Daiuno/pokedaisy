@@ -190,9 +190,9 @@ class LevelCapTest {
             assertEquals(fixture, top?.takeIf { it < 100 }?.let { LevelCap.Cap(it, boss.title) }, LevelCap.next(snap))
             println("$fixture: cap $top (${boss?.title})")
         }
-        assertEquals(true, LevelCap.dsFind("IREO", 0, dsperate = false, hack = false)?.ds)
-        assertNull(LevelCap.dsFind("IREO", 0, dsperate = false, hack = true))
-        assertNull(LevelCap.dsFind("IPKF", 0, dsperate = false, hack = false))
+        assertEquals(true, LevelCap.dsFind("IREO", 0, hack = false)?.ds)
+        assertNull(LevelCap.dsFind("IREO", 0, hack = true))
+        assertNull(LevelCap.dsFind("IPKF", 0, hack = false))
     }
 
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)

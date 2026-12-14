@@ -133,6 +133,10 @@ void pk_ndsb_deinit(void);
 bool pk_ndsb_active(void);
 // BananaDS keeps its own copy of the field read (its library's): WILD ENCOUNTERS' rates go to it too.
 void pk_ndsb_set_wild_rates(const int32_t* triples, int n);
+// ... and the HMs the bag holds, for its own NO HMS NEEDED (pk_nds_set_hm_owned).
+void pk_ndsb_set_hm_owned(uint32_t mask);
+// The HMs the bag holds as pk_nds_set_hm_owned last said (DSperate's NO HMS NEEDED, in libpokedaisy with melonDS's).
+uint32_t pk_nds_hm_owned(void);
 // ... and a game kit's DS cart (pk_nds_field_set_kit).
 void pk_ndsb_set_kit_port(int base, const char* code, int revision, const uint32_t* words, int count);
 // ... and a game kit's Boundless Black 2 build (pk_nds_field_set_kit_arm9).

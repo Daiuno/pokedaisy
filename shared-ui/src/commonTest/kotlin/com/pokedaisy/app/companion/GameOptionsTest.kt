@@ -256,10 +256,9 @@ class GameOptionsTest {
         val options = GameOptions(core, { true }, dispatcher,
             capLookup = { LevelCap.Cap(24, "boss") }, bossesLookup = { true })
         try {
-            assertEquals(null, LevelCap.dsFind("CPUE", 1, dsperate = true, hack = false))
-            assertEquals(null, LevelCap.dsFind("CPUE", 1, dsperate = false, hack = true))
-            assertEquals(null, LevelCap.dsFind("CPUE", 0, dsperate = false, hack = false))
-            val ds = LevelCap.dsFind("IPKE", 0, dsperate = false, hack = false)!!
+            assertEquals(null, LevelCap.dsFind("CPUE", 1, hack = true))
+            assertEquals(null, LevelCap.dsFind("CPUE", 0, hack = false))
+            val ds = LevelCap.dsFind("IPKE", 0, hack = false)!!
             options.setLevelCapFound(ds)
             assertSame(ds, options.discovery.cap)
             options.setLevelCapEnabled(true)

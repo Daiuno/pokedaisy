@@ -170,6 +170,23 @@ bool pk_nds_exp_share_tick(const PkNdsFieldGame* game, int mode, uint32_t mask, 
 int pk_nds_level_cap_tick(const PkNdsFieldGame* game, int cap, int written, uint32_t (*read32)(uint32_t),
                           void (*write16)(uint32_t, uint16_t));
 
+/** What the code-patch helpers above are set to, and what they hold now, for one running game: every DS core keeps one. */
+typedef struct PkNdsHelpers {
+    int expShare;            /* EXP SHARE: 0 off, 1 SPLIT, 2 FULL EXP */
+    uint32_t expMask;        /* the party slots that aren't eggs */
+    bool expPatched;         /* FULL EXP's patch is ours (pk_nds_exp_share_tick's answer) */
+    int levelCap;            /* LEVEL CAP: 1..99, 0 = none */
+    int levelCapIn;          /* the cap the battle's checks hold now (0 = the game's own) */
+} PkNdsHelpers;
+
+/**
+ * Every helper above after a frame, in this order: EXP SHARE, LEVEL CAP. The same on every DS core: only [write16] is the
+ * core's, and it must drop the core's compiled copy of the code it changes (melonDS's and BananaDS's JIT.CheckAndInvalidate,
+ * DSperate's mem::store_code). [write32] writes data (the battle's EXP masks). Nothing without a [game].
+ */
+void pk_nds_helpers_tick(const PkNdsFieldGame* game, PkNdsHelpers* helpers, uint32_t (*read32)(uint32_t),
+                         void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t));
+
 /** The running battle's BattleContext (Gen 4's battle engine: Platinum, HeartGold / SoulSilver), or 0: no battle, or not that engine. */
 uint32_t pk_nds_battle_context(const PkNdsFieldGame* game, uint32_t (*read32)(uint32_t addr));
 /** Gen 5's battle touch screen as the touch rules read it: [out] = the panel's kind, whether it takes taps, the screen

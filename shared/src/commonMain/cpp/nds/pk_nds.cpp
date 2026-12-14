@@ -74,8 +74,7 @@
 using namespace melonDS;
 
 extern "C" {
-static void expShareTick(void);   // EXP SHARE, after every frame (below; the definition is in the C API block)
-static void levelCapTick(void);   // LEVEL CAP, after every frame (below)
+static void expWrite16(uint32_t a, uint16_t v);   // the code-patch helpers' writes, the JIT told (below)
 }
 
 namespace {
@@ -103,11 +102,7 @@ struct Ds {
     int fieldBits = 0;                       // the field read after the last frame
     bool wildOff = false;                    // WILD ENCOUNTERS OFF (pk_nds_field.cpp holds the map's rates at 0)
     bool keepStartMenu = false;              // DS LAYOUT floats the X menu: it comes back after a screen left by touch
-    int expShare = 0;                        // EXP SHARE: 0 off, 1 SPLIT, 2 FULL EXP (expShareTick)
-    uint32_t expMask = 0;                    // the party slots that aren't eggs (sideGetExpMask's bits)
-    bool expPatched = false;                 // FULL EXP's patch is ours, so taking it out puts the game's back
-    int levelCap = 0;                        // LEVEL CAP: 1..99, 0 = none (levelCapTick)
-    int levelCapIn = 0;                      // the cap the battle's checks hold now (0 = the game's own)
+    PkNdsHelpers helpers {};                 // EXP SHARE, LEVEL CAP (pk_nds_helpers_tick)
     bool hmFree = false;                     // NO HMS NEEDED (pk_nds_call_hm_free_frame: its hooks in or out)
     bool smooth = false;                     // DS 60 FPS on (pk_nds_set_smooth)
     int battleZoom = 100;                    // BATTLE ZOOM, percent (pk_nds_set_battle_zoom)
@@ -529,8 +524,7 @@ static void runFrame(bool flushSave, bool releaseMemLock)
         ds->zoomShown = std::abs(want - ds->zoomShown) <= step ? want : ds->zoomShown + (want > ds->zoomShown ? step : -step);
         nds->GPU.GPU3D.PkZoom = ds->zoomShown;
     }
-    expShareTick();
-    levelCapTick();
+    if (ds->field) pk_nds_helpers_tick(ds->field, &ds->helpers, mainRead32, mainWrite32, expWrite16);
     pk_nds_call_frame(nds, ds->field);
     pk_nds_call_hm_free_frame(nds, ds->field, ds->hmFree);
     if (ds->wide) {
@@ -960,28 +954,15 @@ static void expWrite16(uint32_t a, uint16_t v)
 #endif
 }
 
-// EXP SHARE (pk_nds_exp_share_tick): the battle's masks and FULL EXP's patch, after every frame.
-static void expShareTick(void)
-{
-    if (!ds || !ds->field) return;
-    ds->expPatched = pk_nds_exp_share_tick(ds->field, ds->expShare, ds->expMask, ds->expPatched, mainRead32, mainWrite32, expWrite16);
-}
-
+// The code-patch helpers (pk_nds_helpers_tick, after every frame): what each is set to.
 void pk_ndsm_set_exp_share(int mode, uint32_t mask)
 {
-    if (ds) { ds->expShare = mode; ds->expMask = mask; }
-}
-
-// LEVEL CAP (pk_nds_level_cap_tick): the battle's EXP checks at the cap while its code is loaded.
-static void levelCapTick(void)
-{
-    if (!ds || !ds->field) return;
-    ds->levelCapIn = pk_nds_level_cap_tick(ds->field, ds->levelCap, ds->levelCapIn, mainRead32, expWrite16);
+    if (ds) { ds->helpers.expShare = mode; ds->helpers.expMask = mask; }
 }
 
 void pk_ndsm_set_level_cap(int level)
 {
-    if (ds) ds->levelCap = level;
+    if (ds) ds->helpers.levelCap = level;
 }
 
 void pk_ndsm_set_clock_offset(int64_t seconds)
