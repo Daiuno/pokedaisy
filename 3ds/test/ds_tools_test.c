@@ -386,6 +386,27 @@ static void editor_moves(void) {
     char name[24];
     pd_ds_box_name(&s, 4, name, sizeof name);
     CHECK(!strcmp(name, "BOX 5"), "a box without a name");
+
+    // The bag: HG / SS's struct Bag at 0x644 (items 165, key items 50, TMs / HMs 101, mail 12, medicine 40, ...).
+    int kinds[8];
+    CHECK(pd_ds_bag_pockets(&s, kinds) == 8 && kinds[0] == PD_DSB_ITEMS && kinds[1] == PD_DSB_MEDICINE && kinds[7] == PD_DSB_KEY,
+          "the bag screen's order");
+    uint8_t* items = s.general + 0x644;
+    uint8_t* medicine = s.general + 0x644 + (165 + 50 + 101 + 12) * 4;
+    uint8_t* key = s.general + 0x644 + 165 * 4;
+    put16(medicine, 17); put16(medicine + 2, 5);   // Potion x5
+    put16(medicine + 4, 23); put16(medicine + 6, 1); // Full Restore x1
+    put16(items, 50); put16(items + 2, 3);
+    put16(key, 445); put16(key + 2, 1);
+    int it[8], n[8];
+    CHECK(pd_ds_bag_stacks(&s, PD_DSB_MEDICINE, it, n, 8) == 2 && it[0] == 17 && n[0] == 5, "medicine's stacks");
+    CHECK(pd_ds_bag_most(&s, PD_DSB_MEDICINE, 17) == 999 && pd_ds_bag_most(&s, PD_DSB_TMHM, 328) == 99 &&
+              pd_ds_bag_most(&s, PD_DSB_TMHM, 420) == 0 && pd_ds_bag_most(&s, PD_DSB_KEY, 445) == 0, "how many a stack holds");
+    CHECK(pd_ds_bag_set(&s, PD_DSB_MEDICINE, 0, 1000) != NULL, "past 999");
+    CHECK(pd_ds_bag_set(&s, PD_DSB_KEY, 0, 0) != NULL && u16(key + 2) == 1, "a key item stays");
+    CHECK(pd_ds_bag_set(&s, PD_DSB_MEDICINE, 0, 42) == NULL && u16(medicine + 2) == 42, "a count");
+    CHECK(pd_ds_bag_set(&s, PD_DSB_MEDICINE, 0, 0) == NULL && u16(medicine) == 23 && u16(medicine + 4) == 0, "out, the next moves up");
+    CHECK(u16(items) == 50 && u16(items + 2) == 3, "the other pockets untouched");
 }
 
 int main(void) {

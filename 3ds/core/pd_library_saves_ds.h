@@ -40,6 +40,17 @@ void lib_dsed_draw_mon(struct pd_canvas* c, int at, int x, int y, bool faded);
 const char* lib_dsed_move(int from, int to);
 const char* lib_dsed_release(int at);
 
+// BAG: pocket [p] of the bag screen's (0 .. lib_dsed_pockets() - 1), its stacks, a stack's most (0 = it stays).
+#define LIB_DS_BAG_MAX 310 // a pocket's most slots (Gen 5's ITEMS)
+int lib_dsed_pockets(void);
+const char* lib_dsed_pocket_name(int p);
+int lib_dsed_stacks(int p, int* items, int* counts, int max);
+int lib_dsed_stack_most(int p, int item);
+const char* lib_dsed_set_count(int p, int index, int count);
+const char* lib_dsed_item_name(int item, char* buf, size_t len);
+// BAG's top screen: the stack on [row] of pocket [p].
+void lib_dsed_draw_bag_top(struct pd_canvas* c, int p, int row, const char* hint);
+
 long lib_dsed_money(void);
 const char* lib_dsed_set_money(long money);
 

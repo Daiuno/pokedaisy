@@ -445,8 +445,7 @@ static bool write_sides(struct pd_library* l, int n) {
 }
 
 static void ask_write(struct pd_library_saves* s) {
-    if (s->sides[0].ds && !lib_dsed_changed()) message(s, "NOTHING CHANGED", "Move a Pokémon or change the money", "first.");
-    else if (side_changed(&s->sides[0]))
+    if (side_changed(&s->sides[0]))
         confirm(s, C_WRITE, 0, "SAVE", "Write these changes to the save?", "A backup of it is kept first.");
     else message(s, "NOTHING CHANGED", "Change a Pokémon, the bag or the trainer", "first.");
 }
@@ -521,7 +520,10 @@ static void number_done(struct pd_library_saves* s, bool ok) {
         evs[s->numberArg] = (int) v;
         done_or_why(s, pd_save_set_evs(sv, at, evs));
         break;
-    case N_QUANTITY: done_or_why(s, pd_save_set_quantity(sv, (enum pd_save_pocket) s->pocket, s->numberArg, (int) v)); break;
+    case N_QUANTITY:
+        if (s->sides[0].ds) done_or_why(s, lib_dsed_set_count(s->pocket, s->numberArg, (int) v));
+        else done_or_why(s, pd_save_set_quantity(sv, (enum pd_save_pocket) s->pocket, s->numberArg, (int) v));
+        break;
     case N_ADD: done_or_why(s, pd_save_add_item(sv, (enum pd_save_pocket) s->pocket, s->numberArg, (int) v)); break;
     }
 }
@@ -841,11 +843,31 @@ static void page_move_row(struct pd_library_saves* s, int dy) {
 // --- BAG ---
 
 static int bag_count(struct pd_library_saves* s) {
+    static int items[LIB_DS_BAG_MAX], counts[LIB_DS_BAG_MAX];
+    if (s->sides[0].ds) return lib_dsed_stacks(s->pocket, items, counts, LIB_DS_BAG_MAX);
     struct pd_stack st[64];
     return pd_save_pocket(&s->sides[0].save, (enum pd_save_pocket) s->pocket, st, 64);
 }
 
+// A DS save's stack: how many (the game's most), or why it stays.
+static void bag_act_ds(struct pd_library_saves* s) {
+    static int items[LIB_DS_BAG_MAX], counts[LIB_DS_BAG_MAX];
+    int n = lib_dsed_stacks(s->pocket, items, counts, LIB_DS_BAG_MAX);
+    if (s->bagRow >= n) return;
+    int most = lib_dsed_stack_most(s->pocket, items[s->bagRow]);
+    if (!most) {
+        bool hm = items[s->bagRow] >= 420 && items[s->bagRow] <= 427, key = !strcmp(lib_dsed_pocket_name(s->pocket), "KEY ITEMS");
+        message(s, "IT STAYS", key ? "Key items come from the story and stay." : hm ? "HMs are handed out once and stay." : "A TM is one of each in this game.",
+                NULL);
+    }
+    else edit_number(s, N_QUANTITY, s->bagRow, counts[s->bagRow], 0, most);
+}
+
 static void bag_act(struct pd_library_saves* s) {
+    if (s->sides[0].ds) {
+        bag_act_ds(s);
+        return;
+    }
     struct pd_save* sv = &s->sides[0].save;
     enum pd_save_pocket p = (enum pd_save_pocket) s->pocket;
     struct pd_stack st[64];
@@ -862,7 +884,9 @@ static void bag_act(struct pd_library_saves* s) {
 }
 
 static void step_pocket(struct pd_library_saves* s, int step) {
-    s->pocket = (s->pocket + step + PD_BAG_POCKETS) % PD_BAG_POCKETS;
+    int n = s->sides[0].ds ? lib_dsed_pockets() : PD_BAG_POCKETS;
+    if (n < 1) return;
+    s->pocket = (s->pocket + step + n) % n;
     s->bagRow = s->bagScroll = 0;
 }
 
@@ -1307,18 +1331,17 @@ void lib_saves_keys(struct pd_library* l, unsigned down) {
         }
         if (down & PD_LIB_SELECT) {
             s->tab = (s->tab + 1) % TABS;
-            if (s->sides[0].ds && s->tab == TAB_BAG) s->tab = TAB_TRAINER; // a DS save: POKéMON and TRAINER
             s->held = PD_AT_NONE;
             s->missingOpen = false;
             return;
         }
         if (s->tab == TAB_BAG) {
-            int n = bag_count(s);
-            if (dy) s->bagRow = (s->bagRow + dy + n + 1) % (n + 1); // past the last stack: ADD AN ITEM
+            int n = bag_count(s), rows = s->sides[0].ds ? n : n + 1; // past the last stack: ADD AN ITEM (GBA)
+            if (dy && rows) s->bagRow = (s->bagRow + dy + rows) % rows;
             if (down & PD_LIB_L) step_pocket(s, -1);
             if (down & PD_LIB_R) step_pocket(s, 1);
             if (down & PD_LIB_A) bag_act(s);
-            if (down & PD_LIB_Y) pick_add_item(s);
+            if (down & PD_LIB_Y && !s->sides[0].ds) pick_add_item(s);
             if (down & PD_LIB_B) leave(l);
             return;
         }
@@ -1424,7 +1447,9 @@ void lib_saves_tap(struct pd_library* l, int hit) {
                 int r = hit - HIT_EDIT_ROW;
                 if (r == s->bagRow) bag_act(s);
                 s->bagRow = r;
-            } else if (hit == HIT_BUTTON) pick_add_item(s);
+            } else if (hit == HIT_BUTTON && !s->sides[0].ds) pick_add_item(s);
+            else if (hit == HIT_BOX_PREV) step_pocket(s, -1);
+            else if (hit == HIT_BOX_NEXT) step_pocket(s, 1);
             else if (hit == HIT_WRITE) ask_write(s);
             return;
         }
@@ -1627,10 +1652,8 @@ static const char* tool_title(const struct pd_library_saves* s) {
 static void editor_tabs(struct pd_library* l, struct pd_canvas* c) {
     struct pd_library_saves* s = S(l);
     static const char* const NAMES[TABS] = { "POKéMON", "BAG", "TRAINER" };
-    // A DS save has POKéMON and TRAINER (the bag is the app's alone for now).
-    static const int ALL[TABS] = { TAB_MONS, TAB_BAG, TAB_TRAINER }, DS[2] = { TAB_MONS, TAB_TRAINER };
-    const int* tabs = s->sides[0].ds ? DS : ALL;
-    int n = s->sides[0].ds ? 2 : TABS;
+    static const int tabs[TABS] = { TAB_MONS, TAB_BAG, TAB_TRAINER };
+    int n = TABS;
     int y = TITLE_Y, gap = 4, bw = lib_battery_width() ? lib_battery_width() + 14 : 0;
     int w = (PAGE_W - gap * (n - 1) - (bw ? bw + gap : 0)) / n;
     if (bw) lib_battery_box(c, PAGE_X + PAGE_W - bw, y, bw, TITLE_H);
@@ -1794,8 +1817,44 @@ static void mon_page(struct pd_library* l, struct pd_canvas* c) {
 
 static const char* const POCKET_NAMES[PD_BAG_POCKETS] = { "ITEMS", "BALLS", "TMs", "BERRIES", "KEY" };
 
+// A DS save's bag: the pocket between its arrows (L / R: eight of them, too many for chips), its stacks.
+static void bag_tab_ds(struct pd_library* l, struct pd_canvas* c) {
+    struct pd_library_saves* s = S(l);
+    static int items[LIB_DS_BAG_MAX], counts[LIB_DS_BAG_MAX];
+    int y = TITLE_Y + TITLE_H + LIB_M;
+    int n = lib_dsed_stacks(s->pocket, items, counts, LIB_DS_BAG_MAX);
+    char head[48];
+    snprintf(head, sizeof head, "%s  %d", pd_tr(lib_dsed_pocket_name(s->pocket)), n);
+    arrow_head(c, PAGE_X, y, PAGE_W, head);
+    y += 23;
+    if (s->bagRow >= n) s->bagRow = n ? n - 1 : 0;
+    static struct row_draw rows[LIB_DS_BAG_MAX];
+    static int ids[LIB_DS_BAG_MAX];
+    static char names[LIB_DS_BAG_MAX][32];
+    for (int i = 0; i < n; i++) {
+        memset(&rows[i], 0, sizeof rows[i]);
+        ids[i] = i;
+        rows[i].label = lib_dsed_item_name(items[i], names[i], sizeof names[i]);
+        int most = lib_dsed_stack_most(s->pocket, items[i]);
+        if (most || counts[i] > 1) snprintf(rows[i].value, sizeof rows[i].value, "x%d", counts[i]);
+        rows[i].muted = !most;
+    }
+    static int lastRow = -1, lastPocket = -1;
+    bool follow = lastRow != s->bagRow || lastPocket != s->pocket;
+    row_list(l, c, y, LIB_H - y - BUTTON_H - 2 * LIB_M, rows, ids, n, s->bagRow, &s->bagScroll, PAGE_W - 76, follow);
+    lastRow = s->bagRow;
+    lastPocket = s->pocket;
+    static const char* const LABELS[1] = { "SAVE" };
+    static const int HITS[1] = { HIT_WRITE };
+    bottom_buttons(l, c, 1, LABELS, HITS);
+}
+
 static void bag_tab(struct pd_library* l, struct pd_canvas* c) {
     struct pd_library_saves* s = S(l);
+    if (s->sides[0].ds) {
+        bag_tab_ds(l, c);
+        return;
+    }
     struct pd_save* sv = &s->sides[0].save;
     // The pockets' chips, each as wide as its name and the room left shared out (BERRIES is the long one).
     int y = TITLE_Y + TITLE_H + LIB_M, gap = 3, text = 0;
@@ -2091,7 +2150,7 @@ static void tool_help(struct pd_library* l, struct pd_library_saves* s, struct p
                                             i == 5 ? PD_MUTED_SHADOW : PD_LABEL_SHADOW);
     // The DS games (the desktop): their party, boxes and money.
     if (ds) pd_text_fit(c, TOP_M + lf + 8, TOP_BODY_Y + lf + 6 + 6 * 20, TOP_W - 2 * TOP_M - 2 * lf - 16,
-                        pd_tr("DS games: the party, the boxes and the money."), PD_MUTED, PD_MUTED_SHADOW);
+                        pd_tr("DS games: the party, the boxes, the bag and the money."), PD_MUTED, PD_MUTED_SHADOW);
 }
 
 // The save at a glance (right of the top screen).
@@ -2219,6 +2278,10 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
     if (s->stage == PICK_A || s->stage == PICK_B || s->stage == LOADING) {
         tool_help(l, s, c);
         lib_hint_bar(c, s->stage == LOADING ? pd_tr("Loading...") : s->stage == PICK_B ? pd_tr("A: OPEN THE SECOND SAVE   B: BACK") : pd_tr("A: OPEN ITS SAVE   B: GAMES"));
+        return;
+    }
+    if (s->page == PD_PAGE_EDITOR && s->sides[0].ds && s->tab == TAB_BAG) {
+        lib_dsed_draw_bag_top(c, s->pocket, s->bagRow, pd_tr("A: HOW MANY   L R: POCKETS   X: SAVE   SELECT: TABS"));
         return;
     }
     if (s->page == PD_PAGE_EDITOR && s->sides[0].ds) {

@@ -432,9 +432,10 @@ asked for:
         `pd_save_ds.h` and `pd_ds_save.h` share struct names). `make -C 3ds test-ds-tools`' editor_moves; the library
         preview's `dsed-*` shots (`PD_DS_ROM`, `PD_DSED_SAVE`, `PD_DSED_OUT`). An edited HeartGold save booted in nds_dump,
         its party read by the game, saved in game on top and read back with every change; an edited Black save booted
-        with its party.
-  - [ ] The rest: a Pokémon's page (Gen4Save's legal values: the cart's learnsets, items), the bag, the Pokédex, box
-        names / sort, and TRADE between DS saves.
+        with its party. BAG the same day: a stack's count by Gen4Save / Gen5SaveEditor's rules (`pd_ds_bag_*`: 999, a
+        Gen 4 TM 99, key items, HMs and Gen 5's TMs stay; 0 takes a stack out and the rest move up).
+  - [ ] The rest: a Pokémon's page (Gen4Save's legal values: the cart's learnsets, items), adding an item (the cart's
+        pocket of each item), the Pokédex, box names / sort, and TRADE between DS saves.
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /
       PixelCJK by `3ds/tools/gen_font_cjk.py` into one table a language (`pd_font_cjk_gen.c`: only the letters the menus'

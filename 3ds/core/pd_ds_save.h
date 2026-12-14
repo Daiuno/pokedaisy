@@ -113,6 +113,16 @@ const char* pd_ds_party_release(struct pd_ds_save* s, int slot);
 const char* pd_ds_box_release(struct pd_ds_save* s, int box, int slot);
 const char* pd_ds_deposit_at(struct pd_ds_save* s, int partySlot, int box, int slot);
 
+// The bag (SAVE EDITOR's BAG, Gen4Save / Gen5SaveEditor's rules): its pockets in the bag screen's order, each pocket's
+// stacks in the save's order. A stack's count goes from 1 to its most (Gen 4: 999, 99 a TM; Gen 5: 999, a TM is one),
+// 0 takes it out and the stacks after it move up. Key items and HMs stay as they are (pd_ds_bag_most 0).
+enum pd_ds_bag_kind { PD_DSB_ITEMS, PD_DSB_MEDICINE, PD_DSB_BALLS, PD_DSB_TMHM, PD_DSB_BERRIES, PD_DSB_MAIL, PD_DSB_BATTLE, PD_DSB_KEY };
+#define PD_DS_BAG_MAX_SLOTS 310
+int pd_ds_bag_pockets(const struct pd_ds_save* s, int kinds[8]);
+int pd_ds_bag_stacks(const struct pd_ds_save* s, int kind, int* items, int* counts, int max);
+int pd_ds_bag_most(const struct pd_ds_save* s, int kind, int item);
+const char* pd_ds_bag_set(struct pd_ds_save* s, int kind, int index, int count);
+
 // PAL PARK: a Gen 3 box record's 136-byte Gen 4 record for [dst]'s game (PalPark.convert), from a [gbaVersion] cart
 // (pd_ds_palpark_version: Deoxys' form follows it).
 const char* pd_ds_palpark_record_for(const struct pd_ds_save* dst, const struct pd_box_mon* m, int gbaVersion, uint8_t out[136]);

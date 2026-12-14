@@ -393,13 +393,22 @@ static void dsed_shots(void) {
     keys(PD_LIB_A);
     shot("dsed-withdrawn");
     keys(PD_LIB_R);
-    keys(PD_LIB_UP);
-    keys(PD_LIB_UP);
-    for (int i = 0; i < 4; i++) keys(PD_LIB_DOWN); // RELEASE
-    shot("dsed-buttons");
-    keys(PD_LIB_A);
+    tap_at(75, 75); // BOX 1's first Pokémon picked up ...
+    keys(PD_LIB_B); // ... and put back: the cursor stays on it
+    tap_at(92, 225); // RELEASE
     shot("dsed-release");
     keys(PD_LIB_B); // no
+    keys(PD_LIB_SELECT);
+    shot("dsed-bag");
+    keys(PD_LIB_R); // MEDICINE
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_A);
+    shot("dsed-bag-number");
+    keys(PD_LIB_B);
+    for (int i = 0; i < 6; i++) keys(PD_LIB_R); // KEY ITEMS
+    keys(PD_LIB_A);
+    shot("dsed-bag-key");
+    keys(PD_LIB_A);
     keys(PD_LIB_SELECT);
     shot("dsed-trainer");
     keys(PD_LIB_A);

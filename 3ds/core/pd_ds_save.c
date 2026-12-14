@@ -953,6 +953,97 @@ const char* pd_ds_deposit_at(struct pd_ds_save* s, int partySlot, int box, int s
     return pd_ds_live_move(s, box, first, box, slot);
 }
 
+// Where a pocket's slots are in the general block (u16 item, u16 count each).
+struct bag_pocket { int kind, off, slots; };
+
+static int bag_list(const struct pd_ds_save* s, struct bag_pocket out[8]) {
+    if (s->l.gen5) {
+        static const struct bag_pocket G5[5] = {
+            { PD_DSB_ITEMS, 0x18400, 310 }, { PD_DSB_MEDICINE, 0x18400 + 0x7D8, 48 }, { PD_DSB_TMHM, 0x18400 + 0x624, 109 },
+            { PD_DSB_BERRIES, 0x18400 + 0x898, 64 }, { PD_DSB_KEY, 0x18400 + 0x4D8, 83 },
+        };
+        memcpy(out, G5, sizeof G5);
+        return 5;
+    }
+    // struct Bag's order: items, key items, TMs / HMs, mail, medicine, berries, balls, battle items.
+    static const int KINDS[8] = { PD_DSB_ITEMS, PD_DSB_KEY, PD_DSB_TMHM, PD_DSB_MAIL, PD_DSB_MEDICINE, PD_DSB_BERRIES, PD_DSB_BALLS, PD_DSB_BATTLE };
+    static const int HGSS[8] = { 165, 50, 101, 12, 40, 64, 24, 30 }, SINNOH[8] = { 165, 50, 100, 12, 40, 64, 15, 30 };
+    const int* sizes = s->l.kind == PD_DS_HGSS ? HGSS : SINNOH;
+    int off = s->l.kind == PD_DS_HGSS ? 0x644 : s->l.kind == PD_DS_PLATINUM ? 0x630 : 0x624;
+    struct bag_pocket byStruct[8];
+    for (int p = 0; p < 8; p++) {
+        byStruct[p] = (struct bag_pocket){ KINDS[p], off, sizes[p] };
+        off += sizes[p] * 4;
+    }
+    // The bag screen's order.
+    static const int SCREEN[8] = { PD_DSB_ITEMS, PD_DSB_MEDICINE, PD_DSB_BALLS, PD_DSB_TMHM, PD_DSB_BERRIES, PD_DSB_MAIL, PD_DSB_BATTLE, PD_DSB_KEY };
+    for (int i = 0; i < 8; i++)
+        for (int p = 0; p < 8; p++)
+            if (byStruct[p].kind == SCREEN[i]) out[i] = byStruct[p];
+    return 8;
+}
+
+static const struct bag_pocket* bag_find(const struct pd_ds_save* s, int kind, struct bag_pocket all[8]) {
+    int n = bag_list(s, all);
+    for (int i = 0; i < n; i++)
+        if (all[i].kind == kind) return &all[i];
+    return NULL;
+}
+
+int pd_ds_bag_pockets(const struct pd_ds_save* s, int kinds[8]) {
+    struct bag_pocket all[8];
+    int n = bag_list(s, all);
+    for (int i = 0; i < n; i++) kinds[i] = all[i].kind;
+    return n;
+}
+
+int pd_ds_bag_stacks(const struct pd_ds_save* s, int kind, int* items, int* counts, int max) {
+    struct bag_pocket all[8];
+    const struct bag_pocket* p = bag_find(s, kind, all);
+    int n = 0;
+    for (int i = 0; p && i < p->slots && n < max; i++) {
+        const uint8_t* slot = s->general + p->off + i * 4;
+        if (!u16(slot) || !u16(slot + 2)) continue;
+        items[n] = u16(slot);
+        counts[n++] = u16(slot + 2);
+    }
+    return n;
+}
+
+static bool ds_hm(const struct pd_ds_save* s, int item) { return item >= 420 && item <= (s->l.gen5 ? 425 : 427); }
+
+int pd_ds_bag_most(const struct pd_ds_save* s, int kind, int item) {
+    if (kind == PD_DSB_KEY || ds_hm(s, item)) return 0;
+    if (kind == PD_DSB_TMHM) return s->l.gen5 ? 0 : 99;
+    return 999;
+}
+
+const char* pd_ds_bag_set(struct pd_ds_save* s, int kind, int index, int count) {
+    struct bag_pocket all[8];
+    const struct bag_pocket* p = bag_find(s, kind, all);
+    if (!p) return "no such pocket";
+    int at = -1, seen = 0;
+    for (int i = 0; i < p->slots && at < 0; i++) {
+        const uint8_t* slot = s->general + p->off + i * 4;
+        if (u16(slot) && u16(slot + 2) && seen++ == index) at = i;
+    }
+    if (at < 0) return "no such stack";
+    uint8_t* slot = s->general + p->off + at * 4;
+    int item = u16(slot), most = pd_ds_bag_most(s, kind, item);
+    if (!most) return "That item stays in the bag.";
+    if (count < 0 || count > most) return "The game doesn't hold that many.";
+    if (count == u16(slot + 2)) return NULL;
+    if (count) put16(slot, 2, (unsigned) count);
+    else {
+        // Out, and the stacks after it move up (the bag keeps no gaps).
+        uint8_t* first = s->general + p->off;
+        memmove(slot, slot + 4, (size_t) (p->slots - at - 1) * 4);
+        memset(first + (p->slots - 1) * 4, 0, 4);
+    }
+    s->dirty = true;
+    return NULL;
+}
+
 static bool in_set(const uint16_t* set, int n, int v) {
     for (int i = 0; i < n; i++) if (set[i] == v) return true;
     return false;

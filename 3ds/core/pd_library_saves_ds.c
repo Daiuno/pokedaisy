@@ -18,6 +18,8 @@
 #define ICONS 40
 #define TOP_W 400
 
+static void stats_window(struct pd_canvas* c, const struct pd_ds_mon* m, int x, int y, int w, int h);
+
 static struct {
     bool open;
     struct pd_ds_save save;
@@ -211,6 +213,75 @@ const char* lib_dsed_release(int at) {
     if (!ed.open) return "no save";
     if (PD_AT_IS_PARTY(at)) return pd_ds_party_release(&ed.save, PD_AT_PARTY_INDEX(at));
     return pd_ds_box_release(&ed.save, at / PD_SAVE_BOX_SLOTS, at % PD_SAVE_BOX_SLOTS);
+}
+
+// --- the bag ---
+
+static int pocket_kind(int p) {
+    int kinds[8], n = ed.open ? pd_ds_bag_pockets(&ed.save, kinds) : 0;
+    return p >= 0 && p < n ? kinds[p] : -1;
+}
+
+int lib_dsed_pockets(void) {
+    int kinds[8];
+    return ed.open ? pd_ds_bag_pockets(&ed.save, kinds) : 0;
+}
+
+const char* lib_dsed_pocket_name(int p) {
+    static const char* const NAMES[8] = { "ITEMS", "MEDICINE", "POKé BALLS", "TMs & HMs", "BERRIES", "MAIL", "BATTLE ITEMS", "KEY ITEMS" };
+    int k = pocket_kind(p);
+    return k >= 0 ? NAMES[k] : "";
+}
+
+int lib_dsed_stacks(int p, int* items, int* counts, int max) {
+    int k = pocket_kind(p);
+    return k >= 0 ? pd_ds_bag_stacks(&ed.save, k, items, counts, max) : 0;
+}
+
+int lib_dsed_stack_most(int p, int item) {
+    int k = pocket_kind(p);
+    return k >= 0 ? pd_ds_bag_most(&ed.save, k, item) : 0;
+}
+
+const char* lib_dsed_set_count(int p, int index, int count) {
+    int k = pocket_kind(p);
+    return k >= 0 ? pd_ds_bag_set(&ed.save, k, index, count) : "no such pocket";
+}
+
+const char* lib_dsed_item_name(int item, char* buf, size_t len) {
+    const char* n = pd_ds_cart_item(ed.cart, item);
+    if (n && *n) snprintf(buf, len, "%s", n);
+    else snprintf(buf, len, pd_tr("ITEM %d"), item);
+    return buf;
+}
+
+void lib_dsed_draw_bag_top(struct pd_canvas* c, int p, int row, const char* hint) {
+    if (!ed.open) return;
+    static int items[PD_DS_BAG_MAX_SLOTS], counts[PD_DS_BAG_MAX_SLOTS];
+    int n = lib_dsed_stacks(p, items, counts, PD_DS_BAG_MAX_SLOTS), x = TOP_M, w = 236, h = TOP_BODY_END - TOP_M;
+    int f = pd_title_box(c, x, TOP_M, w, h, PD_TITLE_FILL);
+    int lx = x + f + 6, ty = TOP_M + f + 4, cw = w - 2 * f - 12;
+    pd_text(c, lx, ty, pd_tr(lib_dsed_pocket_name(p)), PD_MUTED, PD_MUTED_SHADOW);
+    char text[64], name[40];
+    if (row < 0 || row >= n) {
+        pd_text_fit(c, lx, ty + 24, cw, pd_tr("This pocket is empty."), PD_LABEL, PD_LABEL_SHADOW);
+    } else {
+        int most = lib_dsed_stack_most(p, items[row]);
+        pd_text_fit(c, lx, ty + 24, cw, lib_dsed_item_name(items[row], name, sizeof name), PD_LABEL, PD_LABEL_SHADOW);
+        if (pocket_kind(p) != PD_DSB_KEY) {
+            if (most) snprintf(text, sizeof text, pd_tr("x%d  (a stack holds %d)"), counts[row], most);
+            else snprintf(text, sizeof text, "x%d", counts[row]);
+            pd_text_fit(c, lx, ty + 42, cw, text, PD_VALUE, PD_VALUE_SHADOW);
+        }
+        if (!most)
+            pd_text_wrap(c, lx, ty + 70, cw, 16, 3,
+                         pocket_kind(p) == PD_DSB_KEY ? pd_tr("Key items stay: the story needs them.")
+                         : items[row] >= 420 && items[row] <= 427 ? pd_tr("HMs are handed out once and stay.")
+                                                                   : pd_tr("A TM is one of each in this game."),
+                         PD_MUTED, PD_MUTED_SHADOW);
+    }
+    stats_window(c, NULL, TOP_M + 242, TOP_M, TOP_W - 2 * TOP_M - 242, TOP_BODY_END - TOP_M);
+    lib_hint_bar(c, hint);
 }
 
 long lib_dsed_money(void) { return ed.open ? pd_ds_money(&ed.save) : 0; }
