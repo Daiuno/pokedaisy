@@ -107,8 +107,11 @@ object Gen6Reader {
         /** The foe's own record, its party and wild or trainer are read in this game's battles ([foeSide]). */
         val foeRecords: Boolean = battleUi != 0,
         /** A battler's record: its stats as the battle has them (u16 Attack, Defense, Sp. Atk, Sp. Def, Speed) at this
-         * offset and its seven stat stages 0x10 on (bytes, 6 = none: those five, accuracy, evasion); 0 = not read. */
+         * offset and its seven stat stages at [recordStagesAt] (bytes, 6 = none: those five, accuracy, evasion); 0 = not
+         * read. */
         val recordStatsAt: Int = 0,
+        /** Where [recordStatsAt]'s stages are: Sun / Moon 0x10 after the stats, X / ORAS 0xE. */
+        val recordStagesAt: Int = if (recordStatsAt != 0) recordStatsAt + 0x10 else 0,
     )
 
     class Pocket(val offset: Int, val capacity: Int, val companionPocket: Int)
@@ -267,6 +270,12 @@ object Gen6Reader {
         fieldMenuOffset = 0x4C,
         fieldHold = 0x08D1E3FC,
         battleUi = 0x0852FCF0,
+        // A battler's stats and stages (headless, 2026-12-15: an Omega Ruby wild battle on Route 110 dumped before and
+        // after the player's Nasty Plot and the foe's Howl: the Sp. Atk byte at +0x106 6 -> 8, the Attack one at +0x104
+        // 6 -> 7; Azelf Lv100's 245 / 159 / 382 / 212 / 248 and Electrike Lv10's 17 / 13 / 17 / 13 / 21 at +0xF6, after
+        // the species at +0xF4).
+        recordStatsAt = 0xF6,
+        recordStagesAt = 0x104,
         camera = Camera(
             root = 0x08C57660, path = intArrayOf(0xE8, 0x5C, 0xAF8), setupAt = CAMERA_SETUP,
             pitch = 0x4, yaw = 0x8, distance = CAMERA_DISTANCE,
@@ -616,7 +625,7 @@ object Gen6Reader {
 
     /** What [battleMon] reads of a battler's record in [c]'s game. */
     fun battleMonBytes(c: Config): Int = maxOf(c.battleMovesAt + 4 * 14, if (c.foeRecords) c.recordBattle + 4 else 0,
-        if (c.recordStatsAt != 0) c.recordStatsAt + STAGES_AT + 7 else 0)
+        if (c.recordStatsAt != 0) maxOf(c.recordStatsAt + 10, c.recordStagesAt + 7) else 0)
 
     /** The command panel's address in [ui] (0 = none), where the battlers' record pointers are. */
     fun commandPanel(ui: ByteArray?): Int =
@@ -641,9 +650,12 @@ object Gen6Reader {
 
     /** A battler's record: +0xC species, +0xE max HP, +0x10 HP, +0x18 level, from +0x116 four 14-byte moves (id, PP,
      * max PP, then the move as it was). Null for an empty or broken one. */
-    fun battleMon(rec: ByteArray?, c: Config): BattleMon? = battleMon(rec, c.battleMovesAt, c.recordBattle, c.recordStatsAt)
+    fun battleMon(rec: ByteArray?, c: Config): BattleMon? = battleMon(rec, c.battleMovesAt, c.recordBattle, c.recordStatsAt, c.recordStagesAt)
 
-    fun battleMon(rec: ByteArray?, movesAt: Int = 0x116, recordBattle: Int = RECORD_BATTLE, statsAt: Int = 0): BattleMon? {
+    fun battleMon(
+        rec: ByteArray?, movesAt: Int = 0x116, recordBattle: Int = RECORD_BATTLE, statsAt: Int = 0,
+        stagesAt: Int = if (statsAt != 0) statsAt + 0x10 else 0,
+    ): BattleMon? {
         if (rec == null || rec.size < movesAt + 4 * 14) return null
         val b = ByteBuffer.wrap(rec).order(ByteOrder.LITTLE_ENDIAN)
         val species = b.getShort(0xC).toInt() and 0xFFFF
@@ -655,9 +667,9 @@ object Gen6Reader {
         }
         val full = rec.size >= recordBattle + 4
         // The record's order (Attack, Defense, Sp. Atk, Sp. Def, Speed) put in the companion's (Speed third).
-        val read = statsAt != 0 && rec.size >= statsAt + STAGES_AT + 7
+        val read = statsAt != 0 && rec.size >= maxOf(statsAt + 10, stagesAt + 7)
         val stats = if (!read) null else IntArray(5) { b.getShort(statsAt + 2 * it).toInt() and 0xFFFF }
-        val stages = if (!read) null else IntArray(7) { rec[statsAt + STAGES_AT + it].toInt() and 0xFF }.takeIf { st -> st.all { it in 0..12 } }
+        val stages = if (!read) null else IntArray(7) { rec[stagesAt + it].toInt() and 0xFF }.takeIf { st -> st.all { it in 0..12 } }
         return BattleMon(
             species, rec[0x18].toInt() and 0xFF, b.getShort(0x10).toInt() and 0xFFFF, b.getShort(0xE).toInt() and 0xFFFF, moves,
             source = if (full) b.getInt(0) else 0, battle = if (full) b.getInt(recordBattle) else 0,
@@ -671,7 +683,6 @@ object Gen6Reader {
      * and read the same in a dump of one of X's (2026-12-04). Sun / Moon: +0x2F8, 0xD4 ([Config.recordBattle]). */
     const val RECORD_BATTLE = 0x210
     private const val PARTY_COUNT_AT = 0x18
-    private const val STAGES_AT = 0x10
 
     /** Reads [n] bytes of the game's memory at an address, whole or not at all. */
     fun interface Memory { fun read(address: Int, n: Int): ByteArray? }

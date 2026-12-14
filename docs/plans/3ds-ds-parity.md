@@ -40,6 +40,9 @@ Done, each with tests or renders but **none of it tried on a device**:
   Then their battle stats and stat stages (record +0x1DA: Attack, Defense, Sp. Atk, Sp. Def, Speed, then seven stage bytes
   0x10 on, 6 = none; a Granbull's Intimidate read -1 and Swords Dance +2 on top, Attack's place seen, the rest by Black /
   White's order) and FOE TEAM's member that's out following its record's HP.
+- 3DS, eighth session (2026-12-15): Omega Ruby / Alpha Sapphire's battle stats and stat stages (record +0xF6, the stages
+  at +0x104; X not yet, no X record looked at), RESUME GAMES for 3DS games (item 23: `N3dsResume`, a state and the save
+  folder's digest beside it), the HUD's Poke Balls (item 12's half: Gen 6 / 7 keep them in the Items pocket, counted by id).
 - DS, fourth session: GUIDE > HERE's PEOPLE (gifts, eggs, in-game trades) for Platinum and HeartGold / SoulSilver.
 - 3DS, fourth session: the move page's description (the cart's own text) and its type lists by Gen 6's chart
   (`OwnTypeChart`: the shared type tables had fallen back to the old games'); HT / WT on a DEX entry; a TM named with its
@@ -88,10 +91,14 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
     (named with the cart's words, its icon right) and a catch joins the run; BOSS RETRY's card after a lost trainer battle,
     RETRY back at its start (the state is written as the battle is first read: check it isn't too late or too slow).
     Sun / Moon / Ultra Sun / Ultra Moon the same (item 7's Sun / Moon reads, 2026-12-14).
+20. 3DS RESUME GAMES: leave a game (HOME, CLOSE GAME, another game) and open it again: back where it was. Save in the
+    game, close it with the app killed in the background, open it: it starts from the save (the resume point set aside).
+    RESTART GAME starts from the save. A state while the game's async work runs is skipped (the native side), so a resume
+    may sometimes be missing: how often? The HUD's Poke Balls in a 3DS game; Omega Ruby's STATS pills after a stat move.
 
 
-Next, in order: the device checks above; the 3DS battle's records still open (doubles everywhere, X / ORAS's stat stages:
-items 6 and 7); then the write features (32 on).
+Next, in order: the device checks above; the 3DS battle's records still open (doubles everywhere, X's stat stages, a
+trainer battle: items 6 and 7); the HUD's REPEL steps (12); then the write features (32 on).
 
 ## Part 1: 3DS games
 
@@ -108,14 +115,14 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 3 | Base stats, abilities per species, growth rate, egg groups | dex INFO, stat recompute | S | Same personal records |
 | 4 | ~~Level-up moves, evolutions, TMs / HMs~~ done 2026-12-04: the machines' moves are a u16 list in the game's code in the items' order (`Gen6Code`, every family), who can use one is the personal record's bits at +0x28; shown in the DEX entry and as LEARN's TMs IN THE BAG | DEX MOVES / EVOLVE, LEARN | S | Cart GARCs (level-up, evolution, personal's TM bits), found per family |
 | 5 | ~~Item descriptions~~ and ~~item icons~~ done 2026-12-04 (X / Y `a/0/9/4`, Omega Ruby / Alpha Sapphire `a/0/9/2`: 30 x 30 pictures in the species icons' format; which picture an item draws is a u32 table in the game's code, found by its contents: `Gen6Code`; Sun / Moon `a/0/6/1`, 32 x 32 BFLIMs stored turned like their species icons). A held item's picture in the summary goes through `itemIconLookup` | bag text + icons | S | |
-| 6 | ~~Battlers~~: the player's from its party record, the foe's from its own record since 2026-12-04 (form, gender, shininess, nature, IVs, ability, item: item 7). Stat stages and the battle's stats in Sun / Moon / Ultra Sun / Ultra Moon since 2026-12-14 (`Config.recordStatsAt`). Left: X / ORAS's stat stages (not looked for: no X / ORAS dump at hand), doubles | INFO cards, FOE DETAILS | M | |
+| 6 | ~~Battlers~~: the player's from its party record, the foe's from its own record since 2026-12-04 (form, gender, shininess, nature, IVs, ability, item: item 7). Stat stages and the battle's stats in Sun / Moon / Ultra Sun / Ultra Moon since 2026-12-14 (`Config.recordStatsAt`), Omega Ruby / Alpha Sapphire since 2026-12-15 (+0xF6, stages +0x104: `recordStagesAt`). Left: X's (likely ORAS's places: check one X battle), doubles | INFO cards, FOE DETAILS | M | |
 | 7 | ~~Foe team, trainer vs wild~~ read 2026-12-04 in X / Y and Omega Ruby / Alpha Sapphire (`Gen6Reader.foeSide`): a battler's record +0 is the game's own Pokémon object (its record at the word +4, the party's layout), +0x210 points 0x74 into the battle's table of parties (six objects and a count each); a wild foe carries the player's trainer ID. Found by walking an Omega Ruby save headless from Slateport to Route 110's grass (`n3ds_dump` fed live) and dumping two wild battles; `aRealBattlesFoe` reads such dumps (opt-in). X reads the same (an early save walked from Vaniville to Route 2's grass, a wild battle dumped). **Not yet seen: a trainer battle (the wild test, a party of several), a device.** Sun / Moon / Ultra Sun / Ultra Moon since 2026-12-14: the same objects, the record's link at +0x2F8 (0xD4 into the table) and the object's party stats apart at its +8 (`Config.recordBattle` / `battleBack` / `battleStatsAt`); an Ultra Sun encounter save's Tapu Koko and a Moon wild battle in Poni Wilds dumped. FOE TEAM's member that's out follows its record's HP (`N3dsCompanionData.withActiveHp`); the others keep what they had when last out. Left: doubles | FOE TEAM, BOSS RETRY, SHINY ALERT | M | |
 | 8 | ~~Trainer: name, ID, money, play time, badges~~ read 2026-12-04 (`Gen6Reader.SaveBlocks`, every family): money on the status bar, HOME's TRAINER card. No CARD tab yet | status bar money, HOME TRAINER, CARD | M | Save blocks live in RAM beside the bag (MyStatus is mapped; Misc / PlayTime / badges to map) |
 | 9 | ~~Pokedex seen / caught~~ read 2026-12-04, per species (HOME's counts, the DEX tab's marks) | DEX tab, GUIDE "N of M caught here", SPOILERS | M | Zukan block |
 | 10 | ~~PC boxes~~ read 2026-12-04 (31 boxes, Sun / Moon 32), BOXES tab on; drawn in the GBA PC's pixel look, the 3DS smooth look still to do | BOXES tab, DEX PARTY + PC, MISSING | M | Box block in RAM, PK6 box records |
 | 11 | Event flags / progress: the block's address is mapped (X / Y, OR / AS; Sun / Moon's unchecked), nothing reads it yet | GUIDE done marks, NEXT BOSS | M | EventWork block |
 | 11b | A trainer's beaten bit (X / Y): in the save file from 0x14D7F, a bit a trainer number (2026-12-04: all thirteen bosses' bits set in four post-League saves, none in six early ones). Not usable as NEXT BOSS's done mark: other post-League saves have League and gym bits clear again (the game resets some), so badges stay the signal. The League's done mark is the Hall of Fame's first entry instead (`SaveBlocks.hallOfFame`: bag + 0x170A0 in X / Y, + 0x17BC8 in Omega Ruby / Alpha Sapphire, the save file's block at 0x19400 / 0x19E00, found in the dumps of two real saves) | - | - | |
-| 12 | Repel steps, ball count | HUD REPEL / balls | M | Misc block; balls are in the Items pocket by id |
+| 12 | Repel steps; ~~ball count~~ done 2026-12-15 (`N3DS_BALL_ITEMS`: the HUD finds them in the Items pocket by id) | HUD REPEL / balls | M | Misc block |
 | 13 | Player tile position (XY / ORAS) | exact map pin | M | Sun / Moon has it through the camera target |
 
 ### 1b. Companion tabs
@@ -136,10 +143,10 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
-| 23 | Resume state on launch, undo save / load | M | States exist; the save-matches-state rule must hold first |
+| 23 | ~~Resume state on launch~~ done 2026-12-15 (`N3dsResume`: written as the game goes to the background or is left, loaded as it opens only over the save it was taken with, by the save folder's digest; another core's waits). Left: undo save / load | M | |
 | 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). GAME SPEED too (the row was there and did nothing). SPEED CYCLE too. Left: SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
-| 25 | RESTORE BACKUP in the library | S | `n3ds/backups/<title id>` isn't listed |
-| 26 | Stray library items on a `.3ds` (SAVE EDITOR, LINK PLAY, CHEATS) | S | Hide until they work |
+| 25 | ~~RESTORE BACKUP in the library~~ done (lists `N3dsSaves.backups`) | S | |
+| 26 | ~~Stray library items on a `.3ds`~~ done (no SAVE EDITOR, LINK PLAY, CHEATS or SAVE FOLDER there) | S | |
 | 26b | ~~Stray companion SETTINGS rows~~ done 2026-12-04: REWIND, CHEATS, SPEED OPTIONS (FF MODE, FF MUSIC, SCENE SPEEDS), SHADERS and OVERLAY are left out on a 3DS game (`CompanionSettings.notInThisGame`). GAME VOLUME / MUTE GAME reach Azahar since 2026-12-04 (`N3dsNative.setVolume`, a new JNI call: **written without a native build**, this worktree has the 3DS core off, so build it and listen). Still to look at: ASPECT, and each QUALITY OF LIFE row's N/A | S | |
 | 27 | ~~RESOLUTION setting~~ done 2026-12-04: `3DS RESOLUTION` on both screens, ORIGINAL to 5x, 3x by default (not tried on a device) | S | `setResolution` exists |
 | 28 | Cloud sync of the save | M | `Cloud.kt` turns 3DS away |

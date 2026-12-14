@@ -2639,10 +2639,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     private fun loadRom(romFile: File) {
         if (::engine.isInitialized) engine.playback.close()
-        endN3ds()
+        endN3ds(resume = true)
         if (com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS.contains(romFile.extension.lowercase()) && FeatureFlags.n3ds()) {
             lookSession.clear()
-            load3ds(romFile)
+            load3ds(romFile, launch = true)
             return
         }
         if (!recoverSaveTrade()) { finish(); return }
@@ -3897,7 +3897,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         gameTips.detach()
         Hotkeys.dsActive = { false }
         Hotkeys.dsOwnKeys = { emptySet() }
-        endN3ds()
+        endN3ds(resume = true)
         com.pokedaisy.app.companion.WildPins.host = null
         com.pokedaisy.app.companion.WildPins.setPinned(null)
         fieldLevelUpAll.close()
@@ -3987,7 +3987,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         SecondScreenHolder.close()
         ffMusicPlayer.release()
         // A 3DS game holds between two frames (its own thread, its surfaces may go meanwhile); it stops in onDestroy.
-        n3ds?.let { it.setPaused(true); exportN3dsSave(it.titleId, n3dsSaveCopy); view.onPause(); return }
+        n3ds?.let {
+            it.setPaused(true)
+            exportN3dsSave(it.titleId, n3dsSaveCopy)
+            // RESUME GAMES: the game may not come back from the background (Android takes the memory); leaving it for
+            // good writes its own (endN3ds).
+            if (!isFinishing) n3dsResumeTarget(it)?.let { (state, save) -> it.saveResume(state, save) }
+            view.onPause()
+            return
+        }
         if (::engine.isInitialized && romKey.isNotEmpty()) {
             Prefs(this).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
         }
@@ -4732,7 +4740,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * working, idle); Azahar draws into [com.pokedaisy.app.n3ds.N3dsSession]'s two surfaces: the top screen laid exactly
      * over the game's box ([GameViewportView.gameCover]), the touch screen in DS LAYOUT's touch box ([dsTouchView]).
      */
-    private fun load3ds(romFile: File) {
+    /** [launch]: the game opening (not RESTART GAME, not the restart for a turned phone): RESUME GAMES may pick it up. */
+    private fun load3ds(romFile: File, launch: Boolean = false) {
         val header = com.pokedaisy.app.n3ds.N3dsCart.header(romFile)
         // Started from a frontend before the 3DS core was downloaded: the library offers the download.
         if (com.pokedaisy.app.n3ds.N3dsNative.missingPack(this) != null) {
@@ -4834,6 +4843,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         n3dsZoomStep = Prefs(this).zoomLevelFor(key).coerceIn(0, N3DS_CAMERA_PULLS.size - 1)
         session.cameraZoom = N3DS_CAMERA_PULLS[n3dsZoomStep]
         syncGameScreen()
+        if (launch) resumeN3ds(session)
     }
 
     /**
@@ -4902,7 +4912,38 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** The 3DS game stopped and its views gone (another game, the activity leaving). */
-    private fun endN3ds() {
+    /** RESUME GAMES' state for [session]'s game and the save folder it's taken over; null with the setting off. */
+    private fun n3dsResumeTarget(session: com.pokedaisy.app.n3ds.N3dsSession): Pair<File, File>? {
+        if (!Prefs(this).autoResume) return null
+        val st = states ?: return null
+        return st.resumeFile to com.pokedaisy.app.n3ds.N3dsSaves.saveFolder(this, session.titleId)
+    }
+
+    /**
+     * A 3DS game opening ([load3ds] from a launch): RESUME GAMES' state loaded once the game is up, where it's the save's
+     * ([com.pokedaisy.app.n3ds.N3dsResume.check]). One the save moved on from is set aside; another core's waits for it.
+     */
+    private fun resumeN3ds(session: com.pokedaisy.app.n3ds.N3dsSession) {
+        val (state, save) = n3dsResumeTarget(session) ?: return
+        val verdict = runCatching { com.pokedaisy.app.n3ds.N3dsResume.check(state, save, session.core.name) }
+            .getOrDefault(com.pokedaisy.app.n3ds.N3dsResume.Verdict.NONE)
+        Log.i("pokedaisy/n3ds", "resume: $verdict")
+        when (verdict) {
+            com.pokedaisy.app.n3ds.N3dsResume.Verdict.LOAD -> Unit
+            com.pokedaisy.app.n3ds.N3dsResume.Verdict.SAVE_CHANGED -> { com.pokedaisy.app.n3ds.N3dsResume.setAside(state); return }
+            else -> return
+        }
+        var restored = false
+        // The cover stays over the boot until the state is in: the title screen never flashes up first.
+        startCover.show(libraryTitle) { if (restored) gameFrames() else 0L }
+        session.loadStateWhenUp(state) { loaded ->
+            restored = true
+            if (!loaded && n3ds === session) showHud(com.pokedaisy.app.companion.i18n.tr("Couldn't pick up where you were: the game started from its save."))
+        }
+    }
+
+    /** [resume]: leaving the game for good (the activity going, another game): RESUME GAMES' state written first. */
+    private fun endN3ds(resume: Boolean = false) {
         val session = n3ds ?: return
         n3ds = null
         romIs3ds = false
@@ -4917,7 +4958,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // The views go once Azahar has let go of their surfaces (stop waits for it off the UI thread).
         val copy = n3dsSaveCopy
         n3dsSaveCopy = null
-        session.stop {
+        session.stop(if (resume) n3dsResumeTarget(session) else null) {
             // Azahar is down, its save written: the copy with the player's saves catches up.
             exportN3dsSave(session.titleId, copy)
             (session.topView.parent as? android.view.ViewGroup)?.removeView(session.topView)
@@ -7051,7 +7092,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             return
         }
         val r = rom ?: return
-        if (romIs3ds) { endN3ds(); load3ds(r); startGame(); return }
+        if (romIs3ds) {
+            // From the save, as RESTART GAME means: RESUME GAMES' state goes.
+            states?.resumeFile?.let { com.pokedaisy.app.n3ds.N3dsResume.drop(it) }
+            endN3ds(); load3ds(r); startGame(); return
+        }
         if (!::engine.isInitialized || !recoverSaveTrade()) return
         // Unbind the GL view from the current framebuffer FIRST and wait for
         // it to take — engine.stop() frees the native buffer the GL thread

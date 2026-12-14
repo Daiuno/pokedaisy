@@ -74,6 +74,16 @@ val GameKind?.isUsum: Boolean get() = this == GameKind.POKEMON_ULTRA_SUN || this
 /** A 3DS game (any of them): the companion's 3DS tabs, the smooth look, the battle corner. */
 val GameKind?.isN3ds: Boolean get() = isXy || isOras || isSm
 
+/**
+ * The Poke Balls' item ids in X / Y and later (one numbering from Gen 4 on): Master to Cherish, the Johto balls (Fast to
+ * Park), Dream and Beast. Those games keep them in the bag's Items pocket, not a pocket of their own, so the HUD's ball
+ * count finds them by id ([isN3dsBall]).
+ */
+val N3DS_BALL_ITEMS: Set<Int> = (1..16).toSet() + (492..500) + 576 + 851
+
+/** [itemId] is a Poke Ball in the running 3DS game. */
+fun isN3dsBall(itemId: Int): Boolean = activeGame.isN3ds && itemId in N3DS_BALL_ITEMS
+
 /** A PC fan game ([GameKind.ESSENTIALS]): names, types, moves and icons all come with its own data. */
 val GameKind?.isPcGame: Boolean get() = this == GameKind.ESSENTIALS
 

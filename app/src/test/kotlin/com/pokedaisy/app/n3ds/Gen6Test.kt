@@ -813,8 +813,25 @@ class Gen6Test {
         // A stage past +6 isn't a stage: none read.
         rec[c.recordStatsAt + 0x10] = 13
         assertEquals(null, Gen6Reader.battleMon(rec, c)!!.stages)
-        // X / ORAS's records aren't mapped for them.
+        // X's records aren't mapped for them yet.
         assertEquals(null, Gen6Reader.battleMon(rec, Gen6Reader.POKEMON_X_USA)?.stats)
+    }
+
+    /**
+     * Omega Ruby / Alpha Sapphire's battler record: the stats at +0xF6 in Sun / Moon's order and the stages at +0x104,
+     * 0xE on (an Omega Ruby battle: Nasty Plot put the Sp. Atk byte from 6 to 8, Howl the foe's Attack byte to 7).
+     */
+    @Test fun readsOmegaRubysBattleStatsAndStages() {
+        val c = Gen6Reader.POKEMON_ORAS_USA
+        val rec = ByteArray(Gen6Reader.battleMonBytes(c))
+        val r = ByteBuffer.wrap(rec).order(ByteOrder.LITTLE_ENDIAN)
+        r.putShort(0xC, 482); r.putShort(0xE, 300); r.putShort(0x10, 219); rec[0x18] = 100
+        intArrayOf(245, 159, 382, 212, 248).forEachIndexed { i, v -> r.putShort(0xF6 + 2 * i, v.toShort()) }
+        r.putShort(0x100, 3341); r.putShort(0x102, 530)
+        byteArrayOf(6, 6, 8, 6, 6, 6, 6).copyInto(rec, 0x104)
+        val mon = Gen6Reader.battleMon(rec, c)!!
+        assertEquals(listOf(245, 159, 248, 382, 212), mon.stats)
+        assertEquals(listOf(0, 0, 0, 2, 0, 0, 0), mon.stages)
     }
 
     /** FOE TEAM's member that's out follows the battle record's HP; a record of another Pokémon changes nothing. */
@@ -865,9 +882,10 @@ class Gen6Test {
             assertEquals(foe.level, side.active.level)
             assertEquals(foe.maxHp, side.active.maxHp)
             assertEquals(foe.moves.map { it.id }, side.active.moves.filter { it != 0 }.toList())
-            // Where the record's stats are read (Sun / Moon), they're the party's at a battle's start, no stage moved.
+            // Where the record's stats are read (Sun / Moon, Omega Ruby), they're the party's. No stage moved at a battle's
+            // start; a dump named ...-moved is from later in one (each stage then within -6..+6).
             foe.stats?.let { assertEquals(side.active.stats.toList(), it) }
-            foe.stages?.let { assertEquals(List(7) { 0 }, it) }
+            foe.stages?.let { st -> if (dump.name.endsWith("-moved")) assertTrue(st.all { it in -6..6 }) else assertEquals(List(7) { 0 }, st) }
             assertEquals(1, side.team.size)
             assertEquals(0, side.activeIndex)
             assertTrue(side.active.ivs.all { it in 0..31 } && side.active.nature in 0..24)

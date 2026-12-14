@@ -121,7 +121,8 @@ class N3dsSession(
         running = true
         thread = Thread({
             // The game before this one may still be shutting down ([stop]): Azahar is one per process.
-            runCatching { stopping?.join(STOP_WAIT_MS) }
+            // (Its RESUME GAMES' state comes first: a few seconds more at most.)
+            runCatching { stopping?.join(STOP_WAIT_MS * 3) }
             // 3DS CORE: this game's core gets the natives (docs/plans/azahar-rf-core.md). The surfaces went to the core
             // bound before (surfaceChanged on the UI thread): that one lets them go, this one takes them.
             if (N3dsNative.bound != core) {
@@ -173,8 +174,33 @@ class N3dsSession(
         if (coreReady) N3dsNative.setPaused(p)
     }
 
-    /** Stops the game for good (the activity leaves it); blocks until Azahar has shut down, a few seconds at most. */
-    fun stop(after: () -> Unit = {}) {
+    /**
+     * RESUME GAMES' state ([N3dsResume]) into [file] now, on the calling thread (never the UI's): Azahar's state and,
+     * beside it, the digest of the save in [saveFolder] and this game's core. Under the camera's lock like [saveState],
+     * so two never meet in Azahar's one request slot. False when Azahar took none (still booting, its async work running,
+     * a lost GPU): what was there before stays, with its own digest.
+     */
+    private fun writeResume(file: File, saveFolder: File): Boolean {
+        if (!coreReady) return false
+        file.parentFile?.mkdirs()
+        val ok = synchronized(cameraLock) {
+            cameraRestore()
+            N3dsNative.saveState(file.absolutePath)
+        }
+        if (!ok) return false
+        return runCatching { N3dsResume.note(file, saveFolder, core.name); true }
+            .getOrElse { Log.w(TAG, "resume digest failed", it); N3dsResume.drop(file); false }
+    }
+
+    /** [writeResume] off the UI thread: the game goes to the background (it may not come back if Android needs the memory). */
+    fun saveResume(file: File, saveFolder: File) {
+        if (!coreReady) return
+        Thread({ writeResume(file, saveFolder) }, "pokedaisy-n3ds-resume").start()
+    }
+
+    /** Stops the game for good (the activity leaves it); blocks until Azahar has shut down, a few seconds at most.
+     * [resume]: RESUME GAMES' state and the save folder it's taken over, written first ([writeResume]). */
+    fun stop(resume: Pair<File, File>? = null, after: () -> Unit = {}) {
         retired = true
         wanted = false
         running = false
@@ -194,9 +220,11 @@ class N3dsSession(
         // the views it draws into) runs on the UI thread once it's down.
         stopping = Thread({
             // Left while the core was still loading: its natives come with the bind, so wait for it (or the game
-            // thread giving up) before asking it to stop.
+            // thread giving up) before asking it to stop. RESUME GAMES' state only from a game still running (one
+            // that ended, a lost GPU's, left nothing to trust).
             val until = android.os.SystemClock.uptimeMillis() + STOP_WAIT_MS
             while (!coreReady && game.isAlive && android.os.SystemClock.uptimeMillis() < until) runCatching { Thread.sleep(10) }
+            if (coreReady && resume != null && game.isAlive) runCatching { writeResume(resume.first, resume.second) }
             if (coreReady) N3dsNative.stop()
             runCatching { game.join(STOP_WAIT_MS) }
             ui.post(after)

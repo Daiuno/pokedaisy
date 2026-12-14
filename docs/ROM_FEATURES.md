@@ -1606,7 +1606,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     party and mid-turn, `SmBattleDumpTest`'s POKEDAISY_USUM_DUMPS), Sun / Moon's battle addresses and tap places held;
     the European carts run the same code byte for byte (Ultra Sun's checked in memory). Battle INFO (2026-12-14): in the Alola
     games the battlers' stats and stat stages come from their battle records (+0x1DA, the stages 0x10 on: a Moon battle's
-    Intimidate and Swords Dance read headless), and FOE TEAM's member that's out follows its record's HP.
+    Intimidate and Swords Dance read headless), and FOE TEAM's member that's out follows its record's HP. Omega Ruby / Alpha
+    Sapphire's too (2026-12-15): the stats at +0xF6 and the stages at +0x104 (an Omega Ruby battle's Nasty Plot and Howl read
+    headless); X / Y's not yet.
 73. PC items from the bag (2026-11-28, `GbPcItems.kt`): on Gold, Silver and Crystal (every language) and Red, Blue (every language)
     and Yellow (English and German), the bag's `PC` button switches the list to the PC's item storage, with WITHDRAW / DEPOSIT and a
     quantity, by the games' own functions as their PC does: Gen 2 ReceiveItem (TossItem + 0x13 in every cart) and TossItem on
