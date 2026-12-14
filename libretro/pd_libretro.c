@@ -33,6 +33,7 @@
 #include "pd_best_effort.h"
 #include "pd_engine_sites.h"
 #include "pd_expansion_auto.h"
+#include "pd_area_map.h"
 #include "pd_mon_art.h"
 #ifndef PD_ARMGBA
 #include "pk_gb_follow.h"
@@ -3725,8 +3726,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.expandMenusSupported = wideSupported;
   host.sideBarsSupported = true; // the canvas round the game: black, or MY PICTURES (side_bars.c)
   pk_wide_menu_bars(!settings.expandMenus);
-  // AREA maps (pd_area_map.h): a GBA game whose CRC32 has a row in gamedata/gen3/area_maps.toml.
-  host.areaMapSupported = PD_BE_IS_GBA() && game.rom;
+  // AREA maps (pd_area_map.h): a GBA game whose CRC32 has a row in gamedata/gen3/area_maps.toml, a Game Boy cart whose
+  // maps read (pd_area_gb.c: Red, Blue, Yellow, Gold, Silver, Crystal).
+  host.areaMapSupported = game.rom && (PD_BE_IS_GBA() || pd_area_gb_tables(&game));
   host.romCrc = romCrc;
   // FF MUSIC STEADY: a GBA game or a Game Boy cart whose music it knows (Gen1Music's), the recorder found, a frontend
   // that plays real-speed sound under FF. Its clips per ROM.

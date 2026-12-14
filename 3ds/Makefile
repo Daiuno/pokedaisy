@@ -19,7 +19,7 @@ CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 CORE_SRC := $(wildcard core/*.c)
 DEVKITARM_IMAGE := devkitpro/devkitarm:latest
 
-.PHONY: test-old3ds test-best-effort
+.PHONY: test-old3ds test-best-effort test-area-gb
 # Portable scheduling, pixel conversion, worker fallback and log-buffer tests.
 # The separate rom_memory_test executable optionally accepts a user's own ROM.
 test-old3ds:
@@ -120,6 +120,15 @@ $(BUILD)/pd_area_map_test: $(CORE_SRC) $(wildcard core/*.h) test/area_map_test.c
 test-area-map: $(BUILD)/pd_area_map_test
 	python3 tools/gen_area_maps.py --check
 	ROM_DIR="$(ROM_DIR)" $(BUILD)/pd_area_map_test
+
+$(BUILD)/pd_area_gb_test: $(CORE_SRC) $(wildcard core/*.h) test/area_gb_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/area_gb_test.c -lm
+
+# make test-area-gb [GB_ROM_DIR=<dir>]: the Game Boy games' AREA maps (pd_area_gb.c) vs the app's Gen1AreaMapTest /
+# Gen2AreaMapTest on English Red, Blue, Yellow, Crystal rev 1 and Gold (a cart that isn't there is skipped).
+test-area-gb: $(BUILD)/pd_area_gb_test
+	$(BUILD)/pd_area_gb_test "$(GB_ROM_DIR)"
 
 # make test-missions ROMS=<dir with the ROMs>: MISSIONS (pd_missions.c) vs the app's MissionsTest / QuestMenuMissionsTest on
 # the same saves (Unbound, Lazarus, Super Mariomon, Odyssey; a ROM that isn't there is skipped). FIXTURES may list several

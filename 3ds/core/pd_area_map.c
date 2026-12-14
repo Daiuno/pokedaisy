@@ -23,6 +23,9 @@
 #define TILES_TOTAL 1024
 #define METATILES_TOTAL 1024
 
+bool pd_area_gb_find(const struct pd_game* g, int group, int num, struct pd_area* out);
+uint32_t* pd_area_gb_render(const struct pd_game* g, int group, int num, int* w, int* h);
+
 static bool in_rom(uint32_t a) { return a >= 0x08000000u && a < 0x0A000000u; }
 static uint32_t le32(const uint8_t* b) { return b[0] | (uint32_t) b[1] << 8 | (uint32_t) b[2] << 16 | (uint32_t) b[3] << 24; }
 static int le16(const uint8_t* b) { return b[0] | b[1] << 8; }
@@ -96,6 +99,7 @@ const struct pd_area_tables* pd_area_tables_for(const struct pd_game* g, uint32_
     static uint32_t checkedCrc;
     static const struct pd_area_tables* ok;
     if (!g || !g->rom) return NULL;
+    if (g->kind == PD_GAME_GB) return pd_area_gb_tables(g);
     unsigned id = pd_rom_id(g);
     if (checkedGame == g && checkedRom == id && checkedCrc == crc) return ok;
     checkedGame = g;
@@ -142,6 +146,7 @@ static int cmp_floor(const void* a, const void* b) {
 bool pd_area_find(const struct pd_game* g, const struct pd_area_tables* t, int group, int num, struct pd_area* out) {
     static struct info found[MAX_MAPS]; // a few KB each: kept off the stack
     struct info start;
+    if (t && t->gb) return pd_area_gb_find(g, group, num, out);
     memset(out, 0, sizeof *out);
     if (!t || !info(g, t, group, num, &start)) return false;
     out->group = group;
@@ -225,7 +230,7 @@ bool pd_area_place_map(const struct pd_game* g, const struct pd_area_tables* t, 
     static const struct pd_area_tables* forT;
     static unsigned forRom;
     static int16_t outdoor[SECS][2], first[SECS][2], entered[SECS][2];
-    if (!t || mapsec < 0 || mapsec >= SECS) return false;
+    if (!t || t->gb || mapsec < 0 || mapsec >= SECS) return false; // a Game Boy place: not yet
     unsigned rom = pd_rom_id(g);
     if (forT != t || forRom != rom) {
         forT = t;
@@ -274,7 +279,8 @@ bool pd_area_worth(const struct pd_area* a) { return a && (a->outdoor || a->coun
 bool pd_area_opens_on(const struct pd_area* a, int group, int num) {
     int i = pd_area_index(a, group, num);
     if (!a || a->outdoor || i < 0) return false;
-    return a->floors[i].width > PD_AREA_SCREEN_W || a->floors[i].height > PD_AREA_SCREEN_H;
+    const int sw = a->screenW ? a->screenW : PD_AREA_SCREEN_W, sh = a->screenH ? a->screenH : PD_AREA_SCREEN_H;
+    return a->floors[i].width > sw || a->floors[i].height > sh;
 }
 
 // A tileset's tiles (4bpp), palettes (16 x 32 bytes) and metatiles, malloc'd.
@@ -342,6 +348,7 @@ static uint32_t bgr555(int c) {
 uint32_t* pd_area_render(const struct pd_game* g, const struct pd_area_tables* t, int group, int num, int* outW, int* outH) {
     struct info m;
     uint8_t lb[0x1C];
+    if (t && t->gb) return pd_area_gb_render(g, group, num, outW, outH);
     if (!t || !info(g, t, group, num, &m) || !rd(g, m.layout, lb, sizeof lb)) return NULL;
     // Heart and Soul: a layout's own numbers by its kind (+0x18).
     const struct pd_area_numbers* n = t->alt.tiles && lb[0x18] ? &t->alt : &t->primary;
@@ -446,7 +453,7 @@ int pd_area_markers(const struct pd_game* g, const struct pd_area_tables* t, int
                     struct pd_area_marker* out, int cap) {
     struct info m;
     uint8_t eb[0x14];
-    if (!t || !info(g, t, group, num, &m) || !rd(g, rd32(g, m.header + 4), eb, sizeof eb)) return 0;
+    if (!t || t->gb || !info(g, t, group, num, &m) || !rd(g, rd32(g, m.header + 4), eb, sizeof eb)) return 0; // no balls on a Game Boy map yet
     int count = 0;
     // The balls: the shared ball script with its item in the object's u16 at +0xE, or a classic script
     // (setvar 0x8000 item; setvar 0x8001 qty; callstd 1).

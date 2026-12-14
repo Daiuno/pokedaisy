@@ -1,8 +1,8 @@
 // AREA maps (the app's AreaMap.kt / AreaMarkers.kt): the map the player is in (a cave, a building, a town or a route)
 // drawn whole from the ROM, with the area's other floors (the maps joined to it by warps that share its map section and
 // aren't outdoors), and the item balls / hidden items its events hold. A ROM needs only its row of
-// gamedata/gen3/area_maps.toml (pd_area_maps_gen.c, by its CRC32); nothing is bundled. GBA games only for now (the app's
-// Gen1AreaMap / Gen2AreaMap aren't ported).
+// gamedata/gen3/area_maps.toml (pd_area_maps_gen.c, by its CRC32); nothing is bundled. Red, Blue, Yellow, Gold, Silver
+// and Crystal too, from the cart (pd_area_gb.c: a row with `gb` set, which the calls below hand to it).
 #ifndef PD_AREA_MAP_H
 #define PD_AREA_MAP_H
 
@@ -29,12 +29,17 @@ struct pd_area_tables {
     uint32_t itemBallScript;             // the shared item ball script, 0 = classic balls only
     int hiddenFlagBase;                  // a hidden item's flag base, -1 = unknown (never greyed)
     bool hiddenIdWide;                   // its id a u16 at +10 of the event, else a u8
+    bool gb;                             // a Game Boy cart's (pd_area_gb.c), not a generated row
 };
 extern const struct pd_area_tables pd_area_tables[];
 extern const int pd_area_tables_count;
 
-// The row for a ROM's CRC32 when its map table reads as one in this ROM (checked once per ROM), else NULL.
+// The row for a ROM's CRC32 when its map table reads as one in this ROM (checked once per ROM), else NULL. A Game Boy
+// cart's own row where its maps read (pd_area_gb_tables).
 const struct pd_area_tables* pd_area_tables_for(const struct pd_game* g, uint32_t crc);
+const struct pd_area_tables* pd_area_gb_tables(const struct pd_game* g);
+// Gen 2's colours: wBGPals1 (WRAM bank 5, 64 bytes) as the game loaded them, for the next Game Boy render; NULL = grey.
+void pd_area_gb_palettes(const uint8_t* bg64);
 
 #define PD_AREA_MAX_FLOORS 64
 #define PD_AREA_SCREEN_W 15 // the GBA's screen, in metatiles
@@ -48,6 +53,7 @@ struct pd_area_floor {
 struct pd_area {
     int group, num, mapsec; // where it was asked from
     bool outdoor;           // a town or a route: one floor, no label
+    int screenW, screenH;   // the screen in its units (0 = the GBA's, PD_AREA_SCREEN_W / H)
     int count;
     struct pd_area_floor floors[PD_AREA_MAX_FLOORS];
 };

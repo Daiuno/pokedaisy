@@ -828,6 +828,8 @@ struct pd_area_minimap {
     int markerCount;
     const char* floor;
 };
+// The MAP tab's last draw showed an AREA map (a host's region-map tile cursor stays off it).
+bool pd_ui_map_area_shown(void);
 bool pd_ui_area_minimap(struct pd_ui* ui, const struct pd_game* g, const struct pd_snapshot* s,
                         const struct pd_host_info* host, struct pd_area_minimap* out);
 // SETTINGS' rail: LEFT from the rows takes the cursor onto the group tabs, UP / DOWN move it, A opens the group

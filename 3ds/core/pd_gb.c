@@ -596,12 +596,17 @@ void pd_gb_snapshot_read(struct pd_snapshot* s, const struct pd_config* cfg, pd_
             s->vars[0] = team;
             s->flagsOk = s->partyCount > 0;
         }
-        uint8_t map;
+        uint8_t map, at[2];
         if (s->partyCount > 0 && rd(read, ctx, r->curMap, &map, 1)) {
             s->posOk = true;
             s->mapGroup = 0;
             s->mapNum = map;
             s->mapsec = pd_gb_gen1_area[map];
+            // wYCoord / wXCoord, 3 and 4 bytes on in every Gen 1 cart: the steps the AREA map puts the head on
+            if (rd(read, ctx, r->curMap + 3, at, 2)) {
+                s->y = at[0];
+                s->x = at[1];
+            }
         }
     }
 
@@ -622,11 +627,18 @@ void pd_gb_snapshot_read(struct pd_snapshot* s, const struct pd_config* cfg, pd_
 
     // --- Gen 2's place: the map's landmark, a SPECIAL one (0) named by the backup map (gen2Landmark) ---
     if (g->landmarks && s->partyCount > 0) {
-        uint8_t map[2], backup[2];
+        uint8_t map[4], backup[2];
         if (rd(read, ctx, g->mapGroup, map, 2) && rd(read, ctx, g->backupMapGroup, backup, 2)) {
             s->posOk = true;
             s->mapGroup = map[0];
             s->mapNum = map[1];
+            // Crystal and Gold / Silver: wYCoord / wXCoord right after the map (the AREA map's head), and the map's colours
+            if ((cfg->gb == &pd_gb_crystal || cfg->gb == &pd_gb_crystal_de || cfg->gb == &pd_gb_gold || cfg->gb == &pd_gb_gold_de) &&
+                rd(read, ctx, g->mapGroup, map, 4)) {
+                s->y = map[2];
+                s->x = map[3];
+                s->gbBgPalsOk = rd(read, ctx, PD_WRAMX(5, 0xD000), s->gbBgPals, sizeof s->gbBgPals);
+            }
             s->mapsec = gb_landmark(g, map[0] << 8 | map[1]);
             if (s->mapsec == 0) s->mapsec = gb_landmark(g, backup[0] << 8 | backup[1]);
         }

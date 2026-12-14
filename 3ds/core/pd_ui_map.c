@@ -289,7 +289,7 @@ static int areaFloorShown = -1, areaHereFloor = -1;
 static int areaImgW, areaImgH;
 
 static const struct pd_area_tables* area_tables(const struct pd_game* g, const struct pd_host_info* host) {
-    return host && host->areaMapSupported && g && g->kind != PD_GAME_GB ? pd_area_tables_for(g, host->romCrc) : NULL;
+    return host && host->areaMapSupported && g ? pd_area_tables_for(g, host->romCrc) : NULL;
 }
 
 // A place's AREA map (picked on the region map), when it has one worth showing; NULL otherwise.
@@ -412,6 +412,7 @@ static void area_pane(struct pd_ui* ui, struct pd_canvas* c, const struct pd_gam
     areaFloorShown = shown;
     areaHereFloor = here;
     const struct pd_area_floor* f = &a->floors[shown];
+    pd_area_gb_palettes(s->gbBgPalsOk ? s->gbBgPals : NULL); // Gen 2's colours as the game has them now
     const uint32_t* px = area_image(g, t, f->group, f->num);
     if (!px) {
         ui_notice(c, "NO MAP", "This game's map isn't drawn", "here yet.");
@@ -530,6 +531,8 @@ static void area_pane(struct pd_ui* ui, struct pd_canvas* c, const struct pd_gam
     }
 }
 
+bool pd_ui_map_area_shown(void) { return areaShown != NULL; }
+
 bool pd_ui_area_minimap(struct pd_ui* ui, const struct pd_game* g, const struct pd_snapshot* s,
                         const struct pd_host_info* host, struct pd_area_minimap* out) {
     static struct { unsigned rom; int group, num; uint32_t* px; int w, h; } mini = { .group = -1 };
@@ -544,6 +547,7 @@ bool pd_ui_area_minimap(struct pd_ui* ui, const struct pd_game* g, const struct 
         mini.group = s->mapGroup;
         mini.num = s->mapNum;
         int w, h;
+        pd_area_gb_palettes(s->gbBgPalsOk ? s->gbBgPals : NULL);
         uint32_t* full = pd_area_render(g, t, s->mapGroup, s->mapNum, &w, &h);
         if (full) mini.px = pd_area_shrink(full, w, h, 4, &mini.w, &mini.h);
         free(full);

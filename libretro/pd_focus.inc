@@ -50,7 +50,8 @@ static struct {
 } mapCursor;
 static void map_cursor_sync(const struct pd_ui *u, const struct pd_game *g,
                             const struct pd_snapshot *s) {
-  if (u->tab != PD_TAB_MAP) {
+  // Not on the MAP tab, nor over an AREA map: the tile cursor is the region map's.
+  if (u->tab != PD_TAB_MAP || pd_ui_map_area_shown()) {
     mapCursor.ready = false;
     return;
   }
