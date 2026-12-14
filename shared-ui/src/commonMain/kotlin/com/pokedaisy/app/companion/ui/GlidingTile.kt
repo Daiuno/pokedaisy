@@ -8,29 +8,45 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import com.pokedaisy.app.companion.LightCompanion
 import com.pokedaisy.app.companion.LivePosition
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
 
 /**
  * The player's tile on [mapGroup] / [mapNum] as an [Offset] (tiles, x / y), gliding: [LivePosition.current] while it's on
  * that map, else [sampleX] / [sampleY]. A move of up to [GLIDE_MAX_TILES] (a few tiles between two reads in fast-forward)
- * glides there over [GLIDE_MS] at a steady speed (a new read on the way carries on from where it is); a longer jump, another
- * map (a warp, FLY) or LIGHT COMPANION moves at once. Read its value inside a draw block so only the picture redraws.
+ * glides there over [GLIDE_MS] at a steady speed (a new read on the way carries on from where it is); a longer jump or
+ * LIGHT COMPANION moves at once. While the live read is already on another map (a door or a border crossed, the sample not
+ * there yet) the head stays where it is: falling back to the sample there slid it back to where the player was a second
+ * before. The live read is followed inside an effect, never read in composition, so a new tile redraws the picture only;
+ * read the value inside a draw block.
  */
 @Composable
 fun rememberGlidingTile(mapGroup: Int, mapNum: Int, sampleX: Int, sampleY: Int): State<Offset> {
-    val live = LivePosition.current?.takeIf { it.mapGroup == mapGroup && it.mapNum == mapNum }
-    val target = Offset((live?.x ?: sampleX).toFloat(), (live?.y ?: sampleY).toFloat())
-    val anim = remember(mapGroup, mapNum) { Animatable(target, Offset.VectorConverter) }
-    val light = LightCompanion.on
-    LaunchedEffect(anim, target, light) {
-        val from = anim.value
-        if (light || abs(target.x - from.x) > GLIDE_MAX_TILES || abs(target.y - from.y) > GLIDE_MAX_TILES) {
-            anim.snapTo(target)
-        } else if (target != from) {
-            anim.animateTo(target, tween(GLIDE_MS, easing = LinearEasing))
+    val sample = Offset(sampleX.toFloat(), sampleY.toFloat())
+    val anim = remember(mapGroup, mapNum) { Animatable(sample, Offset.VectorConverter) }
+    val sampleNow = rememberUpdatedState(sample)
+    LaunchedEffect(anim) {
+        snapshotFlow {
+            val live = LivePosition.current
+            val target = when {
+                live == null -> sampleNow.value
+                live.mapGroup == mapGroup && live.mapNum == mapNum -> Offset(live.x.toFloat(), live.y.toFloat())
+                else -> null
+            }
+            target to LightCompanion.on
+        }.collectLatest { (target, light) ->
+            if (target == null) return@collectLatest
+            val from = anim.value
+            if (light || abs(target.x - from.x) > GLIDE_MAX_TILES || abs(target.y - from.y) > GLIDE_MAX_TILES) {
+                anim.snapTo(target)
+            } else if (target != from) {
+                anim.animateTo(target, tween(GLIDE_MS, easing = LinearEasing))
+            }
         }
     }
     return anim.asState()

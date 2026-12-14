@@ -1321,6 +1321,7 @@ object PokeDaisyHost {
         evolution = null
         playback?.close()
         playback = null
+        com.pokedaisy.app.companion.LivePosition.clear()
         battle = null
         companionBattleInput = null
         screen?.close()

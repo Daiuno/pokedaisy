@@ -24,7 +24,7 @@ object LivePosition {
 
     /**
      * Called by the host's emulator loop after a frame (on that thread: the read must not race a running frame). Reads
-     * every [POLL_MS] (every [LightCompanion.MIN_UPDATE_MS] while the companion runs light) with the game's own
+     * every [POLL_MS] (not at all while the companion runs light: the sample alone, as before) with the game's own
      * position reader ([activePositionReader]); a game without one clears it.
      */
     fun poll(nowMs: Long, reader: MemoryReader) {
@@ -33,8 +33,13 @@ object LivePosition {
             if (current != null) current = null
             return
         }
-        val every = if (LightCompanion.on) LightCompanion.MIN_UPDATE_MS else POLL_MS
-        if (lastMs != Long.MIN_VALUE && nowMs >= lastMs && nowMs - lastMs < every) return
+        // LIGHT COMPANION: no reads of its own, the maps follow the (throttled) sample as before.
+        if (LightCompanion.on) {
+            if (current != null) current = null
+            lastMs = Long.MIN_VALUE
+            return
+        }
+        if (lastMs != Long.MIN_VALUE && nowMs >= lastMs && nowMs - lastMs < POLL_MS) return
         lastMs = nowMs
         // Equal positions don't notify (structural equality): standing still redraws nothing.
         current = read(reader)

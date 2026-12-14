@@ -1666,7 +1666,7 @@ class EmulatorEngine(
                 fpsSampleWork += took
                 if (took > fpsMaxSample) fpsMaxSample = took
             }
-            // The player's tile between samples, for the AREA maps to follow (LivePosition: a few bytes every 100 ms).
+            // The player's tile between samples, for the AREA maps to follow (LivePosition: a few bytes every 50 ms).
             runCatching { com.pokedaisy.app.companion.LivePosition.poll(nowMs, com.pokedaisy.app.companion.data.InProcessReader) }
             if (cadence.shouldPollBattle(nowMs, battleInput.holdFrame)) {
                 runCatching { battle.poll() }
