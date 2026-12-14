@@ -437,6 +437,7 @@ enum pd_overlay {
     PD_OVERLAY_SPOILER_ASK,      // SPOILERS: play without spoilers? (pd_spoil.asking)
     PD_OVERLAY_CONFIRM_RETRY,    // BOSS RETRY: a trainer battle lost, try it again from its start?
     PD_OVERLAY_PICK_SHINY_ODDS,  // SHINY ODDS: NORMAL, then 1 in 4096 .. 128
+    PD_OVERLAY_PICK_MISSION_FILTER, // MISSIONS' filter: SHOW ALL, ACTIVE ONLY, REWARD WAITING, DONE ONLY (MissionFilter)
     PD_OVERLAY_PICK_GAME,        // WHICH GAME IS THIS? over the companion (SETTINGS > PLAYS AS)
     PD_OVERLAY_WRONG_GAME,       // WRONG GAME?: the player's pick doesn't hold with the party (KEEP / PICK AGAIN)
 };

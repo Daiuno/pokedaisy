@@ -275,8 +275,8 @@ asked for:
       3DS target's configs (`gamedata/targets/3ds.toml`; pd_config's mission* fields sit before FLY's, which pd_game.c's
       overlay copies over). Unbound (EN / FR / IT / ES), Lazarus, Odyssey, Mariomon 1.2.1 / 1.2.2 / 1.3 / 1.5.1 / 1.5.2, read
       by the GBA core while the tab is open. `make -C 3ds test-missions` checks it against MissionsTest /
-      QuestMenuMissionsTest's saves and answers. Left: Rhythm and Mariomon 1.4.2 (no C config yet); the filter steps on a
-      press (the app's is a pick-list).
+      QuestMenuMissionsTest's saves and answers. Left: Rhythm and Mariomon 1.4.2 (no C config yet). The filter is a pick-list as
+      the app's (2026-12-15, `PD_OVERLAY_PICK_MISSION_FILTER`).
       ThumbEval is the big part; the tables are gamedata already.
 - [x] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): `libretro/pd_ffmusic.c` in the mGBA
       core (a private mGBA session of the ROM on a thread: M4aSongs' signatures, `pk_call` m4aSongNumStart after parking,

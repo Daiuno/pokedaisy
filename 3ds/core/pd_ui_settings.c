@@ -1261,6 +1261,11 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
     case PD_OVERLAY_PICK_FF_MUSIC:
         pick_list(ui, c, "FF MUSIC", FF_MUSIC_NAMES, 3, ff_music_of(ui->settings, true));
         break;
+    case PD_OVERLAY_PICK_MISSION_FILTER: {
+        static const char* const NAMES[] = { "SHOW ALL", "ACTIVE ONLY", "REWARD WAITING", "DONE ONLY" };
+        pick_list(ui, c, "FILTER", NAMES, 4, ui->missionFilter & 3);
+        break;
+    }
     case PD_OVERLAY_PICK_GAME_CLOCK:
         pick_list(ui, c, "GAME CLOCK", GAME_CLOCK_NAMES, 4,
                   ui->settings->gameClock >= 0 && ui->settings->gameClock < 4 ? ui->settings->gameClock : 0);

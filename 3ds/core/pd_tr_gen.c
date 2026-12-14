@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1169] = {
+const struct pd_tr_entry pd_tr_table[1173] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -96,6 +96,7 @@ const struct pd_tr_entry pd_tr_table[1169] = {
     { "ACHIEVEMENT POPUPS", { "ACHIEVEMENT POPUPS", "POP-UPS DE SUCCÈS", "ERFOLGS-POP-UPS", "POP-UP OBIETTIVI", "VENTANAS DE LOGROS", "POP-UPS DE CONQUISTAS", "POP-UPS DE CONQUISTAS", "じっせきの ポップアップ", "업적 팝업", "成就弹窗" } },
     { "ACHIEVEMENTS", { "ACHIEVEMENTS", "SUCCÈS", "ERFOLGE", "OBIETTIVI", "LOGROS", "CONQUISTAS", "CONQUISTAS", "じっせき", "업적", "成就" } },
     { "ACTIVE", { "ACTIVE", "EN COURS", "AKTIV", "ATTIVE", "ACTIVAS", "ATIVOS", "ATIVAS", "ちょうせんちゅう", "진행 중", "进行中" } },
+    { "ACTIVE ONLY", { "ACTIVE ONLY", "EN COURS SEULEMENT", "NUR LAUFENDE", "SOLO IN CORSO", "SOLO EN CURSO", "SÓ EM ANDAMENTO", "SÓ EM CURSO", "しんこうちゅうだけ", "진행 중만", "仅进行中" } },
     { "ADD AN ITEM", { "ADD AN ITEM", "AJOUTER UN OBJET", "ITEM HINZUFÜGEN", "AGGIUNGI STRUMENTO", "AÑADIR UN OBJETO", "ADICIONAR ITEM", "ADICIONAR ITEM", NULL, NULL, NULL } },
     { "ADD AN ITEM offers what this game files in this pocket, and only that.", { "ADD AN ITEM offers what this game files in this pocket, and only that.", "AJOUTER UN OBJET propose ce que le jeu range dans cette poche, rien d'autre.", "ITEM HINZUFÜGEN bietet nur an, was das Spiel in dieser Tasche ablegt.", "AGGIUNGI STRUMENTO offre solo ciò che il gioco mette in questa tasca.", "AÑADIR UN OBJETO ofrece solo lo que el juego guarda en este bolsillo.", "ADICIONAR ITEM oferece só o que o jogo coloca neste bolso.", "ADICIONAR ITEM oferece só o que o jogo põe neste bolso.", NULL, NULL, NULL } },
     { "ADD CODE", { "ADD CODE", "AJOUTER CODE", "CODE HINZUFÜGEN", "AGGIUNGI CODICE", "AÑADIR CÓDIGO", "ADICIONAR CÓDIGO", "ADICIONAR CÓDIGO", "コードを ついか", "코드 추가", "添加代码" } },
@@ -249,6 +250,7 @@ const struct pd_tr_entry pd_tr_table[1169] = {
     { "DOCK", { "DOCK", "BARRE", "LEISTE", "BARRA", "BARRA", "BARRA", "BARRA", "した", "독", "停靠" } },
     { "DON'T", { "DON'T", "NON", "NICHT", "NO", "NO", "NÃO", "NÃO", NULL, NULL, NULL } },
     { "DONE", { "DONE", "TERMINÉ", "FERTIG", "FINE", "LISTO", "PRONTO", "CONCLUÍDO", "おわり", "완료", "完成" } },
+    { "DONE ONLY", { "DONE ONLY", "FINIES SEULEMENT", "NUR ERLEDIGTE", "SOLO FATTE", "SOLO HECHAS", "SÓ FEITAS", "SÓ FEITAS", "クリアだけ", "완료만", "仅已完成" } },
     { "DONE?", { "DONE?", "TERMINÉ ?", "FERTIG?", "FINITO?", "¿TERMINADO?", "TERMINOU?", "TERMINADO?", "おわり?", "끝났나요?", "完成了？" } },
     { "DRIVE", { "DRIVE", "LECTEUR", "LAUFWERK", "UNITÀ", "UNIDAD", "UNIDADE", "UNIDADE", NULL, NULL, NULL } },
     { "DS", { "DS", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
@@ -799,6 +801,7 @@ const struct pd_tr_entry pd_tr_table[1169] = {
     { "RETRY", { "RETRY", "RÉESSAYER", "ERNEUT", "RIPROVA", "REINTENTAR", "TENTAR DE NOVO", "TENTAR DE NOVO", "もういちど", "다시 시도", "重试" } },
     { "REUSABLE TMS", { "REUSABLE TMS", "CT ILLIMITÉES", "TM BLEIBEN", "MT ILLIMITATE", "MT ILIMITADAS", "MT ILIMITADOS", "MT ILIMITADOS", "マシン むげん", "기술머신 재사용", "秘籍机可重复使用" } },
     { "REWARD", { "REWARD", "RÉCOMPENSE", "BELOHNUNG", "RICOMPENSA", "RECOMPENSA", "RECOMPENSA", "RECOMPENSA", "おれい", "보수", NULL } },
+    { "REWARD WAITING", { "REWARD WAITING", "RÉCOMPENSE À PRENDRE", "BELOHNUNG WARTET", "RICOMPENSA DA RITIRARE", "RECOMPENSA PENDIENTE", "RECOMPENSA À ESPERA", "RECOMPENSA À ESPERA", "ほうしゅう あり", "보상 대기", "待领奖励" } },
     { "REWIND", { "REWIND", "RETOUR ARRIÈRE", "ZURÜCKSPULEN", "RIAVVOLGI", "REBOBINAR", "REBOBINAR", "REBOBINAR", "まきもどし", "되감기", "倒带" } },
     { "REWIND is off: turn it on in the menu", { "REWIND is off: turn it on in the menu", "RETOUR ARRIÈRE est désactivé : activez-le dans le menu", "ZURÜCKSPULEN ist aus: schalte es im Menü an", "RIAVVOLGI è spento: attivalo nel menu", "REBOBINAR está desactivado: actívalo en el menú", "REBOBINAR está desligado: ligue no menu", "REBOBINAR está desligado: liga-o no menu", NULL, NULL, NULL } },
     { "RIGHT", { "RIGHT", "DROITE", "RECHTS", "DESTRA", "DERECHA", "DIREITA", "DIREITA", "みぎ", "오른쪽", "右侧" } },
@@ -869,6 +872,7 @@ const struct pd_tr_entry pd_tr_table[1169] = {
     { "SHINY HUNT", { "SHINY HUNT", "CHASSE AUX CHROMATIQUES", "SHINY-JAGD", "CACCIA AI CROMATICI", "CAZA DE VARIOCOLOR", "CAÇA A BRILHANTES", "CAÇA A BRILHANTES", "いろちがい さがし", "이로치 사냥", "刷闪光" } },
     { "SHINY ODDS", { "SHINY ODDS", "CHANCE CHROMA", "SHINY-CHANCE", "PROB. CROMATICI", "PROB. VARIOCOLOR", "CHANCE DE SHINY", "CHANCE DE SHINY", "いろちがい かくりつ", "이로치 확률", "闪光概率" } },
     { "SHOW", { "SHOW", "AFFICHER", "ZEIGEN", "MOSTRA", "MOSTRAR", "MOSTRAR", "MOSTRAR", "ひょうじ", "보이기", "显示" } },
+    { "SHOW ALL", { "SHOW ALL", "TOUT AFFICHER", "ALLE ZEIGEN", "MOSTRA TUTTI", "MOSTRAR TODOS", "MOSTRAR TUDO", "MOSTRAR TUDO", "すべて ひょうじ", "모두 보기", "显示全部" } },
     { "SHOW EVERYTHING", { "SHOW EVERYTHING", "TOUT MONTRER", "ALLES ZEIGEN", "MOSTRA TUTTO", "MOSTRAR TODO", "MOSTRAR TUDO", "MOSTRAR TUDO", "ぜんぶ みせる", "모두 보기", "全部显示" } },
     { "SHOW IT", { "SHOW IT", "AFFICHER", "ZEIGEN", "MOSTRA", "MOSTRAR", "MOSTRAR", "MOSTRAR", "みせる", "보기", "显示" } },
     { "SHOWN", { "SHOWN", "AFFICHÉ", "SICHTBAR", "VISIBILE", "VISIBLE", "VISÍVEL", "VISÍVEL", "ひょうじ", "표시", "已显示" } },
@@ -1173,4 +1177,4 @@ const struct pd_tr_entry pd_tr_table[1169] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1169;
+const int pd_tr_table_count = 1173;

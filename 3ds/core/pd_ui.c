@@ -648,6 +648,15 @@ static void act(struct pd_ui* ui, int id) {
     if (ui->overlay != PD_OVERLAY_NONE) {
         if (id >= HIT_OPTION && id < HIT_OPTION + 16) {
             int i = id - HIT_OPTION;
+            if (ui->overlay == PD_OVERLAY_PICK_MISSION_FILTER) { // not a setting: the list's own, kept while it runs
+                if (i < 4) {
+                    ui->missionFilter = i;
+                    ui->missionScroll = 0;
+                    ui->missionOpen = -1;
+                }
+                close_overlay(ui, PD_ACTION_NONE);
+                return;
+            }
             if (ui->overlay == PD_OVERLAY_PICK_THEME) {
                 int n = 0;
                 time_t now = time(NULL);

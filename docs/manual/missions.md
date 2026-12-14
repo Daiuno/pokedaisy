@@ -41,4 +41,4 @@ The missions' names and texts are your game's own, read from your ROM while you 
 
 ## On Linux, the Steam Deck, Windows and the Switch
 
-The `MISSIONS` tab is there too, under `MORE`, in Unbound (all four languages), Lazarus, Odyssey and Super Mariomon 1.2.1, 1.2.2, 1.3, 1.5.1 and 1.5.2. It works as above, with one difference: the button in the title steps through `ALL`, `ACTIVE`, `REWARD` and `DONE` each time you press it, instead of opening a list. Rhythm and Super Mariomon 1.4.2 don't run with the companion there yet.
+The `MISSIONS` tab is there too, under `MORE`, in Unbound (all four languages), Lazarus, Odyssey and Super Mariomon 1.2.1, 1.2.2, 1.3, 1.5.1 and 1.5.2. It works as above. Rhythm and Super Mariomon 1.4.2 don't run with the companion there yet.
