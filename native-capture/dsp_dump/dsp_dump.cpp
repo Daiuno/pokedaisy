@@ -338,6 +338,7 @@ int main(int argc, char** argv)
             printf("scriptgo %s: %s\n", a, seq ? "started" : "refused");
         } else if (!strcmp(cmd, "alwayscatch")) { pk_ndsd_set_always_catch(num(a) != 0); printf("alwayscatch: %s\n", num(a) ? "on" : "off"); }
         else if (!strcmp(cmd, "lowhpquiet")) { pk_ndsd_set_low_hp_quiet(num(a) != 0); printf("lowhpquiet: %s\n", num(a) ? "on" : "off"); }
+        else if (!strcmp(cmd, "fieldpoisonquiet")) { pk_ndsd_set_field_poison_quiet(num(a) != 0); printf("fieldpoisonquiet: %s\n", num(a) ? "on" : "off"); }
         else if (!strcmp(cmd, "easyfishing")) { pk_ndsd_set_easy_fishing(num(a) != 0); printf("easyfishing: %s\n", num(a) ? "on" : "off"); }
         else if (!strcmp(cmd, "levelcap")) { pk_ndsd_set_level_cap((int) num(a)); printf("levelcap: cap %d\n", (int) num(a)); }
         else if (!strcmp(cmd, "expshare")) { pk_ndsd_set_exp_share((int) num(a), num(b)); printf("expshare: mode %d mask %X\n", (int) num(a), num(b)); }

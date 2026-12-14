@@ -30,6 +30,15 @@ object QuietPatches {
     fun dsBeepFind(code: String, rev: Int, hack: Boolean): Boolean =
         !hack && (code to rev) in DS_BEEP_CARTS
 
+    /** The DS carts FIELD POISON OFF was played on (code to revision): Platinum (USA, rev 1), HeartGold and SoulSilver
+     * (USA), whose field step pk_nds_field.cpp's pk_nds_field_poison_quiet_tick keeps from the poison damage while the field's
+     * code is loaded. */
+    val DS_POISON_CARTS = setOf("CPUE" to 1, "IPKE" to 0, "IPGE" to 0)
+
+    /** Whether a DS game has FIELD POISON OFF: one of [DS_POISON_CARTS] (on every DS core), and not a hack on a retail header. */
+    fun dsPoisonFind(code: String, rev: Int, hack: Boolean): Boolean =
+        !hack && (code to rev) in DS_POISON_CARTS
+
     class Found(val beep: InstantText.Patch?, val poison: InstantText.Patch?)
 
     private const val ROM_BASE = 0x08000000L

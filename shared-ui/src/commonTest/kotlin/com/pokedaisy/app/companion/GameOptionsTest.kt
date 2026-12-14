@@ -334,6 +334,26 @@ class GameOptionsTest {
         assertFalse(options.dsEasyFishing)
     }
 
+    @Test fun aGen4CartsFieldPoisonOffIsTheNativeSidesAndLeavesTheRomAlone() {
+        assertFalse(QuietPatches.dsPoisonFind("IPKE", 0, hack = true))
+        assertFalse(QuietPatches.dsPoisonFind("IREO", 0, hack = false))   // Gen 5: no field poison damage
+        assertFalse(QuietPatches.dsPoisonFind("CPUE", 0, hack = false))
+        for ((code, rev) in listOf("CPUE" to 1, "IPKE" to 0, "IPGE" to 0)) assertTrue(QuietPatches.dsPoisonFind(code, rev, hack = false))
+        val core = Core()
+        val options = GameOptions(core, { true })
+        try {
+            assertFalse(options.fieldPoisonSupported)
+            options.setDsPoisonFound(true)
+            assertTrue(options.fieldPoisonSupported)
+            options.setQuietOptions(beep = true, poison = true); assertFalse(options.dsFieldPoisonQuiet)
+            options.setQuietOptions(beep = true, poison = false); assertTrue(options.dsFieldPoisonQuiet)
+            assertFalse(options.dsLowHpQuiet)   // the beep's own switch
+            // Nothing written into the ROM: the field's code is patched natively.
+            options.tick(); assertTrue(core.active.isEmpty())
+            options.setQuietOptions(beep = true, poison = true); assertFalse(options.dsFieldPoisonQuiet)
+        } finally { options.close() }
+    }
+
     @Test fun retiredOptionsCannotClearTheCurrentGamesHmPolicy() {
         val old = GameOptions(Core(), { true }); old.close()
         val current = GameOptions(Core(), { true })

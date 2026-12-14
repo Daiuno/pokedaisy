@@ -985,6 +985,10 @@ void pk_ndsb_set_easy_fishing(bool on)
 {
     if (ds) ds->helpers.easyFishing = on;
 }
+void pk_ndsb_set_field_poison_quiet(bool on)
+{
+    if (ds) ds->helpers.fieldPoisonQuiet = on;
+}
 void pk_ndsb_set_smooth(bool) {}   // DS 60 FPS: its melonDS has none of our hooks
 void pk_ndsb_set_battle_zoom(int) {}   // BATTLE ZOOM: the same
 

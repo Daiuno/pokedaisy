@@ -291,6 +291,8 @@ object MgbaCore {
     external fun pkNdsLowHpQuiet(on: Boolean)
     /** EASY FISHING on the DS (pk_nds_field.cpp's pk_nds_easy_fishing_tick: Black / White / Black 2 / White 2). Emu thread. */
     external fun pkNdsEasyFishing(on: Boolean)
+    /** FIELD POISON off on the DS (pk_nds_field.cpp's pk_nds_field_poison_quiet_tick: Platinum, HeartGold / SoulSilver). Emu thread. */
+    external fun pkNdsFieldPoisonQuiet(on: Boolean)
 
     /** Code of ours into a DS game ([com.pokedaisy.app.companion.data.DsInstantText]): main RAM or the spare ITCM, the JIT
      * told (every DS core). Emu thread. */

@@ -1396,6 +1396,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsEasyFishing(JNIEnv* env, jobject thiz, jboo
     if (pk_nds_active()) pk_nds_set_easy_fishing(on != JNI_FALSE);
 }
 
+// FIELD POISON off on the DS (pk_nds.cpp's fieldPoisonQuietTick). Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsFieldPoisonQuiet(JNIEnv* env, jobject thiz, jboolean on) {
+    if (pk_nds_active()) pk_nds_set_field_poison_quiet(on != JNI_FALSE);
+}
+
 // INSTANT TEXT on the DS: our code into the game (pk_nds_code_write). Emu thread.
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsCodeWrite(JNIEnv* env, jobject thiz, jlong addr, jbyteArray bytes) {

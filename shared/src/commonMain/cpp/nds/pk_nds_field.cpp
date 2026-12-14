@@ -1699,6 +1699,37 @@ bool pk_nds_easy_fishing_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read3
     return on && (now == FISH_BLS || now == FISH_OURS);
 }
 
+// FIELD POISON off on the DS (Gen 4; Gen 5 hurts no poisoned Pokémon on the field). Every step the field's
+// Field_UpdatePoison (pokeplatinum's overlay005/field_control.c, pokeheartgold's FieldSystem_UpdatePoison: the field
+// overlay, 5 / 1) counts the save's poison steps modulo 4 and on 0 calls Pokemon_DoPoisonDamage on the party
+// (`ands r1, r2; strh; ldrh r0, [r0]; cmp r0, #0; beq; movs r0, #0; pop`). With that `beq` a `nop`, every step returns
+// FALSE before the damage: no HP lost, no flash, no fainting on the way; the counter keeps counting. Found by the party
+// record's HP write in a poisoned walk (nds_dump's watch, its callers), played headless on each cart's save.
+namespace {
+struct PoisonGame { int callSet; uint32_t beq; };
+const PoisonGame POISON_GAMES[] = {
+    {1, 0x021D2BBC},   // Platinum (USA, rev 1), overlay 5
+    {2, 0x021E7974},   // HeartGold / SoulSilver (USA), overlay 1
+};
+constexpr uint16_t POISON_BEQ = 0xD001, POISON_CMP = 0x2800, POISON_MOVS = 0x2000, POISON_POP = 0xBD38, POISON_ANDS = 0x4011;
+}
+
+bool pk_nds_field_poison_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*read32)(uint32_t),
+                                    void (*write16)(uint32_t, uint16_t))
+{
+    if (!g || g->gen == 5) return false;
+    const PoisonGame* e = nullptr;
+    for (const PoisonGame& x : POISON_GAMES) if (x.callSet == g->callSet) e = &x;
+    if (!e) return false;
+    auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
+    if (r16(e->beq - 2) != POISON_CMP || r16(e->beq + 2) != POISON_MOVS || r16(e->beq + 4) != POISON_POP
+        || r16(e->beq - 8) != POISON_ANDS) return false;
+    const uint16_t now = r16(e->beq);
+    if (quiet && now == POISON_BEQ) write16(e->beq, THUMB_NOP);
+    else if (!quiet && now == THUMB_NOP) write16(e->beq, POISON_BEQ);
+    return quiet && (now == POISON_BEQ || now == THUMB_NOP);
+}
+
 void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*read32)(uint32_t),
                          void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t))
 {
@@ -1708,6 +1739,7 @@ void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*re
     pk_nds_always_catch_tick(g, h->alwaysCatch, read32, write16);
     pk_nds_low_hp_quiet_tick(g, h->lowHpQuiet, read32, write16);
     pk_nds_easy_fishing_tick(g, h->easyFishing, read32, write16);
+    pk_nds_field_poison_quiet_tick(g, h->fieldPoisonQuiet, read32, write16);
 }
 
 /** The battle's app is past its battle and on to evolution: its state (OverlayManager +0x14) is 13 or 14 - Platinum's

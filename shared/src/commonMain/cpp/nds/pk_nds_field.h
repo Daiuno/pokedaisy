@@ -194,6 +194,14 @@ bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* game, bool quiet, uint32_t (
 bool pk_nds_easy_fishing_tick(const PkNdsFieldGame* game, bool on, uint32_t (*read32)(uint32_t),
                               void (*write16)(uint32_t, uint16_t));
 
+/**
+ * FIELD POISON off on the DS (Platinum US rev 1, HeartGold / SoulSilver US), after every frame: while [quiet] and the
+ * field's code is loaded, a poisoned party loses no HP while walking (no flash, no fainting on the way). Returns whether
+ * the patch is in.
+ */
+bool pk_nds_field_poison_quiet_tick(const PkNdsFieldGame* game, bool quiet, uint32_t (*read32)(uint32_t),
+                                    void (*write16)(uint32_t, uint16_t));
+
 /** What the code-patch helpers above are set to, and what they hold now, for one running game: every DS core keeps one. */
 typedef struct PkNdsHelpers {
     int expShare;            /* EXP SHARE: 0 off, 1 SPLIT, 2 FULL EXP */
@@ -204,13 +212,14 @@ typedef struct PkNdsHelpers {
     bool alwaysCatch;        /* ALWAYS CATCH */
     bool lowHpQuiet;         /* LOW HP BEEP off */
     bool easyFishing;        /* EASY FISHING */
+    bool fieldPoisonQuiet;   /* FIELD POISON off */
 } PkNdsHelpers;
 
 /**
- * Every helper above after a frame, in this order: EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP, EASY FISHING. The same on
- * every DS core: only [write16] is the core's, and it must drop the core's compiled copy of the code it changes (melonDS's
- * and BananaDS's JIT.CheckAndInvalidate, DSperate's mem::store_code). [write32] writes data (the battle's EXP masks). Nothing
- * without a [game].
+ * Every helper above after a frame, in this order: EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP, EASY FISHING, FIELD
+ * POISON. The same on every DS core: only [write16] is the core's, and it must drop the core's compiled copy of the code it
+ * changes (melonDS's and BananaDS's JIT.CheckAndInvalidate, DSperate's mem::store_code). [write32] writes data (the battle's
+ * EXP masks). Nothing without a [game].
  */
 void pk_nds_helpers_tick(const PkNdsFieldGame* game, PkNdsHelpers* helpers, uint32_t (*read32)(uint32_t),
                          void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t));

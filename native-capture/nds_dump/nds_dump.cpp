@@ -133,6 +133,8 @@ static int lowHpQuiet = 0;       // lowhpquiet 1: LOW HP BEEP off as the app run
 static bool lowHpQuietIn = false;   // the patch is in now
 static int easyFishing = 0;      // easyfishing 1: EASY FISHING as the app runs it (pk_nds_easy_fishing_tick), every frame
 static bool easyFishingIn = false;   // the patch is in now
+static int fieldPoisonQuiet = 0;   // fieldpoisonquiet 1: FIELD POISON off as the app runs it (pk_nds_field_poison_quiet_tick), every frame
+static bool fieldPoisonQuietIn = false;   // the patch is in now
 static int wildPinState = 0;      // wildpin: the pin's state as last printed (pk_nds_field_wild_pin_state)
 
 static void onSave(PkNdsHost*, const uint8_t* data, uint32_t len, uint32_t, uint32_t)
@@ -336,6 +338,9 @@ static void runFrames(int n, u32 keys)
                 const bool fishIn = pk_nds_easy_fishing_tick(g, easyFishing != 0, read32, write16);
                 if (fishIn != easyFishingIn) printf("easyfishing: %s (frame %llu)\n", fishIn ? "in" : "out", (unsigned long long) frameCount);
                 easyFishingIn = fishIn;
+                const bool poisonIn = pk_nds_field_poison_quiet_tick(g, fieldPoisonQuiet != 0, read32, write16);
+                if (poisonIn != fieldPoisonQuietIn) printf("fieldpoisonquiet: %s (frame %llu)\n", poisonIn ? "in" : "out", (unsigned long long) frameCount);
+                fieldPoisonQuietIn = poisonIn;
                 const int pinNow = pk_nds_field_wild_pin_state();
                 if (pinNow != wildPinState) printf("wildpin: state %d (frame %llu)\n", pinNow, (unsigned long long) frameCount);
                 wildPinState = pinNow;
@@ -886,6 +891,10 @@ int main(int argc, char** argv)
             // alwayscatch 1 / 0: ALWAYS CATCH from now on, as the app runs it; a line each time the patch goes in or out
             alwaysCatch = (int) num(a);
             printf("alwayscatch: %s\n", alwaysCatch ? "on" : "off");
+        } else if (!strcmp(cmd, "fieldpoisonquiet")) {
+            // fieldpoisonquiet 1 / 0: FIELD POISON off from now on, as the app runs it; a line each time the patch goes in or out
+            fieldPoisonQuiet = (int) num(a);
+            printf("fieldpoisonquiet: %s\n", fieldPoisonQuiet ? "on" : "off");
         } else if (!strcmp(cmd, "lowhpquiet")) {
             // lowhpquiet 1 / 0: LOW HP BEEP off from now on, as the app runs it; a line each time the patch goes in or out
             lowHpQuiet = (int) num(a);

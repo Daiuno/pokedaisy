@@ -2028,8 +2028,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so): TRADE
      * EVOS alone, which runs the game's own routines through pk_nds_call's job caller (melonDS's). The code patches
-     * (EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP, EASY FISHING, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on
-     * every DS core: each one's glue tells its recompiler of the write. */
+     * (EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP, FIELD POISON, EASY FISHING, NO HMS NEEDED, INSTANT TEXT, REUSABLE
+     * TMS) run on every DS core: each one's glue tells its recompiler of the write. */
     private fun dsMelonDsOnly(): Set<com.pokedaisy.app.companion.SharedSetting> {
         if (!romIsNds || romBlocked != null || !dsperate) return emptySet()
         return if (dsCart.tradeEvo) setOf(com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS) else emptySet()
@@ -7562,6 +7562,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // EASY FISHING: the Gen 5 carts' bite roll in the field's code, patched natively (EasyFishing.dsFind).
         val fish = com.pokedaisy.app.companion.data.EasyFishing.dsFind(romCode, romRev, hackHeader)
         options.setDsFishFound(fish)
+        // FIELD POISON OFF: the Gen 4 carts' field poison step, patched natively (QuietPatches.dsPoisonFind).
+        val noPoison = com.pokedaisy.app.companion.data.QuietPatches.dsPoisonFind(romCode, romRev, hackHeader)
+        options.setDsPoisonFound(noPoison)
         // INSTANT TEXT: the Gen 5 carts' text printer, found in the ARM9 by its code (DsInstantText.findGen5).
         dsGen5Text = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.DsInstantText.GEN5_CARTS
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")

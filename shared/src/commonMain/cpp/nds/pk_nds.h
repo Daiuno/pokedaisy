@@ -101,6 +101,8 @@ void pk_nds_set_always_catch(bool on);
 void pk_nds_set_low_hp_quiet(bool on);
 /** EASY FISHING (Black / White / Black 2 / White 2 US / Europe; every DS core): every cast gets a bite where something lives. Emu thread. */
 void pk_nds_set_easy_fishing(bool on);
+/** FIELD POISON off (Platinum US rev 1, HeartGold / SoulSilver US; every DS core): no poison damage while walking while [on]. Emu thread. */
+void pk_nds_set_field_poison_quiet(bool on);
 
 /** NO HMS NEEDED (Platinum / HG / SS, Black / White / Black 2 / White 2; every DS core): the party move checks' hooks in or out, after every frame. */
 void pk_nds_set_hm_free(bool on);

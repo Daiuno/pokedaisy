@@ -1171,7 +1171,8 @@ private fun homeRows(
         SettingRow(
             tk("FIELD POISON"), if (s.fieldPoisonSupported) onOff(s.fieldPoison) else tk("N/A"), setting = SharedSetting.FIELD_POISON,
             enabled = s.fieldPoisonSupported, labelBadge = s.fieldPoisonBadge ?: NewFeatures.badge(NewFeatures.FIELD_POISON),
-            subtitle = "Poison hurts while you walk",
+            subtitle = melonDsOnly(s, SharedSetting.FIELD_POISON, "Poison hurts while you walk"),
+            alwaysSubtitle = SharedSetting.FIELD_POISON in s.dsMelonDsOnly,
         ) {
             if (s.fieldPoisonSupported) { s.setFieldPoison(!s.fieldPoison); changed() }
         },

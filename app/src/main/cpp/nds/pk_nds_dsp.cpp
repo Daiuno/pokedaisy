@@ -739,6 +739,10 @@ void pk_ndsd_set_easy_fishing(bool on)
 {
     if (d) d->helpers.easyFishing = on;
 }
+void pk_ndsd_set_field_poison_quiet(bool on)
+{
+    if (d) d->helpers.fieldPoisonQuiet = on;
+}
 
 int pk_ndsd_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats)
 {
