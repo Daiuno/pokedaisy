@@ -359,6 +359,12 @@ The game list is the app's library: `GAMES`, `TOOLS` and `SETTINGS` down the lef
 beside them, and the views over them, each with how many games it holds: `ALL`, `FAVORITES`, `RECENT`, one per console
 and `HACKS`.
 
+The first time PokeDaisy starts, a short setup opens over the game list, one card at a time: `IMPORT SETTINGS FILE`
+when the data folder holds a [settings file](#the-game-list) from another device, the `ROMS FOLDER` your games are in
+and the folder for `GAME SAVES` (each `PICK A FOLDER` opens the same folder browser as `SETTINGS`), your `CONTROLLER`
+and `KEYBOARD` buttons, then a `THEME` and `DARK MODE`. `NEXT` skips a card, `B` goes back one, and `DONE` opens the
+list. Run it again from `SETTINGS` > `RUN SETUP`.
+
 | Button | What it does |
 | --- | --- |
 | D-pad | Moves through the games. Up from the top row reaches the views and the header's buttons, left reaches the rail. |

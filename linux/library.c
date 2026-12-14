@@ -130,6 +130,11 @@ enum { SF_OFF, SF_MENU, SF_LIST };
 static int sfStage;
 static char sfFiles[PD_SETTINGS_FILE_MAX][96];
 static int sfCount;
+/* First-time setup (the app's SetupScreen): a card a step over the game list on a new install, and from SETTINGS >
+ * RUN SETUP. A settings file (when DATA has one), the games' folder, the saves' folder, the controller, the look. */
+enum { SU_FILE, SU_ROMS, SU_SAVES, SU_BUTTONS, SU_LOOK, SU_COUNT };
+static bool setupOpen, setupDone, setupAsked; // setupAsked: opened from SETTINGS (B on the first step closes it)
+static int setupSteps[SU_COUNT], setupCount, setupStep;
 static bool infoOpen;   // a game's INFO window (its menu's INFO)
 static bool licensesOpen; // SETTINGS > LICENSES' text over the library (licenses.h)
 static int licensesTop;   // its first line shown
@@ -158,7 +163,7 @@ static const char *picked;
 enum {
   LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_SEARCH, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE, LIB_HIT_SORT_PICK, LIB_HIT_IMPORT,
   LIB_HIT_PATCH, LIB_HIT_LINK, LIB_HIT_COLLECTION, LIB_HIT_DS_ROW,
-  LIB_HIT_RA_ROW, LIB_HIT_SEASONAL, LIB_HIT_CHEAT, LIB_HIT_BUG, LIB_HIT_LICENSES, LIB_HIT_RESTORE, LIB_HIT_SF,
+  LIB_HIT_RA_ROW, LIB_HIT_SEASONAL, LIB_HIT_CHEAT, LIB_HIT_BUG, LIB_HIT_LICENSES, LIB_HIT_RESTORE, LIB_HIT_SF, LIB_HIT_SETUP,
 };
 struct lib_hit {
   int x, y, w, h, action, arg;
@@ -181,6 +186,7 @@ static void patch_keys(unsigned down);
 static void patch_pointer(int x, int y, bool click, int wheel);
 static void patch_draw(struct pd_canvas *c);
 static void say(const char *text);
+static void setup_start(bool asked);
 
 /* LINK PLAY: two to four GBA games, run together by armGBA (a pair file). Player 1 keeps the keyboard and controller 1;
  * player 2 has WASD, K / L, U / I and O / P, player 3 the numpad, player 4 T / F / G / H and R / Y. */
@@ -524,6 +530,7 @@ static void collection_pointer(int x, int y, bool click, int wheel) {
 }
 
 static void say(const char *text);
+static void setup_start(bool asked);
 static void state_save(void);
 
 /* ---- TOOLS: the 3DS library's SAVE EDITOR and TRADE SAVES, drawn on this host's canvas ----
@@ -1996,6 +2003,8 @@ static void state_save(void) {
   if (!f)
     return;
   fprintf(f, "view=%d\nsort=%d\ngrid=%d\nfaces=%d\nseasonal=%s\n", view, sortBy, grid, faceColors, seasonalShown);
+  if (setupDone)
+    fprintf(f, "setup=1\n");
   for (int i = 0; i < gameCount; i++) {
     if (games[i].favSet)
       fprintf(f, "fav\t%d\t%s\n", games[i].fav, games[i].rom);
@@ -2034,6 +2043,8 @@ static void state_load(void) {
       grid = v != 0;
     else if (sscanf(line, "faces=%d", &v) == 1)
       faceColors = v == 1;
+    else if (sscanf(line, "setup=%d", &v) == 1)
+      setupDone = v == 1;
     else if (!strncmp(line, "seasonal=", 9))
       snprintf(seasonalShown, sizeof seasonalShown, "%s", line + 9);
     else if (sscanf(line, "fav\t%d\t%255[^\n]", &v, file) == 2 && by_rom(file)) {
@@ -2069,7 +2080,7 @@ static void state_load(void) {
 // Once a season: the first time its window opens, offer its limited theme. The key is kept in library.txt so the notice is
 // not repeated until the next window (Android's seasonal announcement, desktop's own copy).
 static void seasonal_check(void) {
-  if (getenv("POCKET_NO_SEASONAL")) // the host test: its scripted keys are the game list's
+  if (getenv("POCKET_NO_SEASONAL") || setupOpen) // the host test: its scripted keys are the game list's; setup first
     return;
   const time_t now = time(NULL);
   for (int i = 0; i < pd_theme_count; i++) {
@@ -3092,7 +3103,13 @@ void library_open(char *const *paths, int count, const char *data, const char *s
     name_game(g);
     check_saves(g);
   }
+  // A new install (no library.txt yet) opens on the first-time setup; POCKET_NO_SETUP: the host tests' scripted keys.
+  FILE *had = fopen(stateFile, "r");
+  if (had)
+    fclose(had);
   state_load();
+  if (!had && !setupDone && !setupOpen && !getenv("POCKET_NO_SETUP"))
+    setup_start(false);
   seasonal_check();
   // DATE ADDED (the app's RomAdded): a game the list hasn't dated gets today; the whole list the first time the dates
   // are kept is dated as it was (never NEW: an update mustn't tag every game NEW), later ones are new.
@@ -3411,10 +3428,12 @@ static void step_view(int dir) {
  * LICENSES. */
 enum { SET_DARK, SET_THEME, SET_ASPECT, SET_OWN };
 static int host_rows(void) { return host ? host->settings : 0; }
-// + BUTTON COLORS, HIDDEN GAMES, SETTINGS FILE, SEND A BUG REPORT (where this build can send one), VERSION, LICENSES
+// + BUTTON COLORS, HIDDEN GAMES, SETTINGS FILE, RUN SETUP, SEND A BUG REPORT (where this build can send one), VERSION,
+// LICENSES
 static int sf_row(void) { return SET_OWN + host_rows() + 2; }
-static int bug_row(void) { return pd_bug_available() ? SET_OWN + host_rows() + 3 : -1; }
-static int settings_rows(void) { return SET_OWN + host_rows() + (pd_bug_available() ? 6 : 5); }
+static int setup_row(void) { return SET_OWN + host_rows() + 3; }
+static int bug_row(void) { return pd_bug_available() ? SET_OWN + host_rows() + 4 : -1; }
+static int settings_rows(void) { return SET_OWN + host_rows() + (pd_bug_available() ? 7 : 6); }
 static int licenses_row(void) { return settings_rows() - 1; }
 static int hidden_count(void) {
   int n = 0;
@@ -3457,6 +3476,8 @@ static void setting_label(int row, char *label, int llen, char *value, int vlen)
       snprintf(value, (size_t)vlen, "NONE");
   } else if (row == sf_row()) {
     snprintf(label, (size_t)llen, "SETTINGS FILE");
+  } else if (row == setup_row()) {
+    snprintf(label, (size_t)llen, "RUN SETUP");
   } else if (row == bug_row()) {
     snprintf(label, (size_t)llen, "SEND A BUG REPORT");
     // The last code sent this session, to read it again; while one is on its way, says so.
@@ -3505,6 +3526,8 @@ static void setting_step(int row, int dir) {
   } else if (row == sf_row()) {
     sfStage = SF_MENU;
     menuCursor = 0;
+  } else if (row == setup_row() && dir > 0) {
+    setup_start(true);
   } else if (row == bug_row()) {
     bugAsk = true;
     bugAskCrash = false;
@@ -3563,6 +3586,202 @@ static void sf_import(int i) {
     return;
   }
   say_for("Settings loaded. Close PokeDaisy and open it again to use them all", 8000);
+}
+
+/* ---- First-time setup ---- */
+
+// A host row by its label (ROMS FOLDER, CONTROLLER ...), -1 when this build hasn't got it.
+static int host_row_named(const char *label) {
+  for (int i = 0; i < host_rows(); i++)
+    if (!strcmp(host->label(i), label))
+      return i;
+  return -1;
+}
+static void setup_start(bool asked) {
+  setupCount = 0;
+  char names[PD_SETTINGS_FILE_MAX][96];
+  if (pd_settings_file_list(dataDir, names, PD_SETTINGS_FILE_MAX))
+    setupSteps[setupCount++] = SU_FILE;
+  if (host_row_named("ROMS FOLDER") >= 0)
+    setupSteps[setupCount++] = SU_ROMS;
+  if (host_row_named("SAVES FOLDER") >= 0)
+    setupSteps[setupCount++] = SU_SAVES;
+  if (host_row_named("CONTROLLER") >= 0 || host_row_named("KEYBOARD") >= 0)
+    setupSteps[setupCount++] = SU_BUTTONS;
+  setupSteps[setupCount++] = SU_LOOK;
+  setupStep = 0;
+  setupOpen = true;
+  setupAsked = asked;
+  menuCursor = 0;
+}
+static void setup_finish(void) {
+  setupOpen = false;
+  setupDone = true;
+  state_save();
+  seasonal_check();
+}
+// A step's rows: its actions, then NEXT (DONE on the last). Returns how many.
+static int setup_rows(const char *rows[4], int acts[4]) {
+  enum { A_IMPORT, A_ROMS, A_SAVES, A_CONTROLLER, A_KEYBOARD, A_THEME, A_DARK, A_NEXT };
+  int n = 0;
+  switch (setupSteps[setupStep]) {
+  case SU_FILE:
+    rows[n] = "IMPORT SETTINGS FILE", acts[n++] = A_IMPORT;
+    break;
+  case SU_ROMS:
+    rows[n] = "PICK A FOLDER", acts[n++] = A_ROMS;
+    break;
+  case SU_SAVES:
+    rows[n] = "PICK A FOLDER", acts[n++] = A_SAVES;
+    break;
+  case SU_BUTTONS:
+    if (host_row_named("CONTROLLER") >= 0)
+      rows[n] = "CONTROLLER", acts[n++] = A_CONTROLLER;
+    if (host_row_named("KEYBOARD") >= 0)
+      rows[n] = "KEYBOARD", acts[n++] = A_KEYBOARD;
+    break;
+  case SU_LOOK:
+    rows[n] = "THEME", acts[n++] = A_THEME;
+    rows[n] = "DARK MODE", acts[n++] = A_DARK;
+    break;
+  }
+  rows[n] = setupStep == setupCount - 1 ? "DONE" : "NEXT", acts[n++] = A_NEXT;
+  return n;
+}
+static void setup_back(void) {
+  if (setupStep > 0) {
+    setupStep--;
+    menuCursor = 0;
+  } else if (setupAsked)
+    setupOpen = false;
+}
+// A row picked (dir: A = +1, LEFT / RIGHT step THEME and DARK MODE). A host page (a folder browser, the controller)
+// opens over the card; the card has gone on to the next step by the time it closes.
+static void setup_choose(int i, int dir) {
+  const char *rows[4];
+  int acts[4];
+  int n = setup_rows(rows, acts);
+  if (i < 0 || i >= n)
+    return;
+  const char *host_label = NULL;
+  switch (acts[i]) {
+  case 0: // IMPORT A SETTINGS FILE: the list over the card (an import starts the program again)
+    sf_menu_choose(1);
+    return;
+  case 1:
+    host_label = "ROMS FOLDER";
+    break;
+  case 2:
+    host_label = "SAVES FOLDER";
+    break;
+  case 3:
+    host_label = "CONTROLLER";
+    break;
+  case 4:
+    host_label = "KEYBOARD";
+    break;
+  case 5:
+    setting_step(SET_THEME, dir);
+    return;
+  case 6:
+    setting_step(SET_DARK, dir);
+    return;
+  default:
+    if (dir < 0)
+      return;
+    if (setupStep == setupCount - 1)
+      setup_finish();
+    else {
+      setupStep++;
+      menuCursor = 0;
+    }
+    return;
+  }
+  if (dir < 0 || !host_label || host_row_named(host_label) < 0)
+    return;
+  // The folders' steps go on as their browser opens; the buttons' step stays (CONTROLLER, then KEYBOARD maybe).
+  if (setupSteps[setupStep] == SU_ROMS || setupSteps[setupStep] == SU_SAVES) {
+    if (setupStep < setupCount - 1)
+      setupStep++;
+    menuCursor = 0;
+  }
+  host->step(host_row_named(host_label), 1);
+}
+static void setup_keys(unsigned down) {
+  const char *rows[4];
+  int acts[4];
+  int n = setup_rows(rows, acts);
+  if (down & LIB_UP)
+    menuCursor = (menuCursor + n - 1) % n;
+  if (down & LIB_DOWN)
+    menuCursor = (menuCursor + 1) % n;
+  if (down & (LIB_LEFT | LIB_RIGHT))
+    setup_choose(menuCursor, down & LIB_LEFT ? -1 : 1);
+  else if (down & LIB_A)
+    setup_choose(menuCursor, 1);
+  else if (down & LIB_B)
+    setup_back();
+}
+static void setup_draw(struct pd_canvas *c) {
+  static const char *const HEADS[SU_COUNT] = {"SETTINGS FILE", "ROMS FOLDER", "GAME SAVES", "BUTTONS", "MAKE IT YOURS (OPTIONAL)"};
+  static const char *const TEXTS[SU_COUNT] = {
+      "Coming from another computer or handheld? Import the settings file you copied into the data folder.",
+      "PokeDaisy lists the games in this folder and in the folders inside it. Keep the data folder's own if your games are there.",
+      "Where your games' saves are kept. Pick the folder your other emulator keeps them in to play the same saves.",
+      "Set which button does what on your controller or keyboard.",
+      "A theme and dark mode for the game list and the companion. You can change them any time in SETTINGS.",
+  };
+  const int step = setupSteps[setupStep];
+  const char *rows[4];
+  int acts[4];
+  int n = setup_rows(rows, acts);
+  const int w = c->w - 40 < 440 ? c->w - 40 : 440;
+  const int lines = pd_text_wrap(NULL, 0, 0, w - 2 * 8 - 20, 16, 4, pd_tr(TEXTS[step]), 0, 0); // NULL: counted only
+  const int textH = (lines > 0 ? lines : 1) * 16 + 8;
+  bool showNow = step == SU_ROMS || step == SU_SAVES;
+  int h = 27 + 8 + 22 + textH + (showNow ? 18 : 0) + n * 24 + 10;
+  int x = (c->w - w) / 2, y = (c->h - h) / 2;
+  if (y < 4)
+    y = 4;
+  char title[64];
+  snprintf(title, sizeof title, "%s  %d / %d", pd_tr("SETUP"), setupStep + 1, setupCount);
+  int f;
+  if (pd_style) {
+    int hf = pd_header_box(c, x, y, w, 26);
+    pd_text_fit(c, x + hf + 6, pd_text_y(y, 26), w - 2 * hf - 12, title, PD_HEADER_TEXT, PD_HEADER_SHADOW);
+    f = pd_list_box(c, x, y + 27, w, h - 27);
+  } else {
+    f = pd_title_box(c, x, y, w, h, PD_TITLE_FILL);
+    pd_text_fit(c, x + f + 8, y + f + 4, w - 2 * f - 16, title, PD_VALUE, PD_VALUE_SHADOW);
+  }
+  int ty = y + 27 + 6;
+  pd_text_fit(c, x + f + 10, ty, w - 2 * f - 20, pd_tr(HEADS[step]), PD_VALUE, PD_VALUE_SHADOW);
+  ty += 22;
+  pd_text_wrap(c, x + f + 10, ty, w - 2 * f - 20, 16, 4, pd_tr(TEXTS[step]), PD_LABEL, PD_LABEL_SHADOW);
+  ty += textH;
+  if (showNow) {
+    char value[256] = "", now[300];
+    host->value(host_row_named(step == SU_ROMS ? "ROMS FOLDER" : "SAVES FOLDER"), value, sizeof value);
+    snprintf(now, sizeof now, "%s: %s", pd_tr("NOW"), pd_tr(value));
+    pd_text_fit(c, x + f + 10, ty, w - 2 * f - 20, now, PD_MUTED, PD_MUTED_SHADOW);
+    ty += 18;
+  }
+  for (int i = 0; i < n; i++) {
+    int ry = ty + i * 24;
+    if (i == menuCursor) {
+      pd_fill(c, x + f + 2, ry, w - 2 * f - 4, 22, PD_ROW_SELECTED);
+      pd_triangle(c, x + f + 6, ry + 6, 8, PD_RIGHT, PD_VALUE);
+    }
+    pd_text_fit(c, x + f + 18, pd_text_y(ry, 22), w / 2, pd_tr(rows[i]), PD_LABEL, PD_LABEL_SHADOW);
+    char label[64], value[64] = "";
+    if (acts[i] == 5)
+      setting_label(SET_THEME, label, sizeof label, value, sizeof value);
+    else if (acts[i] == 6)
+      setting_label(SET_DARK, label, sizeof label, value, sizeof value);
+    if (value[0])
+      pd_text_right(c, x + w - f - 10, pd_text_y(ry, 22), pd_tr(value), PD_VALUE, PD_VALUE_SHADOW);
+    hit_add(x + f + 2, ry, w - 2 * f - 4, 22, LIB_HIT_SETUP, i);
+  }
 }
 
 static void play(void) {
@@ -4346,6 +4565,10 @@ void library_keys(unsigned down) {
         sf_import(menuCursor < sfCount ? menuCursor : -1);
     } else if (down & (LIB_B | LIB_START | LIB_MENU))
       sfStage = SF_OFF;
+    return;
+  }
+  if (setupOpen) {
+    setup_keys(down);
     return;
   }
   if (bugAsk) {
@@ -5414,7 +5637,7 @@ static void draw_licenses(struct pd_canvas *c) {
   }
 }
 
-bool library_dimmed(void) { return licensesOpen || menuOpen || closeAsk || bugAsk || sfStage || sortOpen || infoOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen || renameOpen || restoreOpen; }
+bool library_dimmed(void) { return licensesOpen || menuOpen || closeAsk || bugAsk || sfStage || setupOpen || sortOpen || infoOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen || renameOpen || restoreOpen; }
 
 void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   pd_fill(c, 0, 0, c->w, c->h, clear);
@@ -5427,7 +5650,7 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   if (collectionOpen)
     return;
   // The button legend, floating bottom right (the launcher's ButtonLegend).
-  if (!licensesOpen && !menuOpen && !closeAsk && !bugAsk && !sfStage && !sortOpen && !infoOpen && !importAsk && !seasonalAsk && !cheatsOpen &&
+  if (!licensesOpen && !menuOpen && !closeAsk && !bugAsk && !sfStage && !setupOpen && !sortOpen && !infoOpen && !importAsk && !seasonalAsk && !cheatsOpen &&
       !cheatFormOpen && !renameOpen && !restoreOpen) {
     static const char *const GAMES_LEGEND[][2] = {{"A", "OPEN"}, {"B", "OPTIONS"}, {"Y", "SETTINGS"}};
     static const char *const PAGE_LEGEND[][2] = {{"A", "CHOOSE"}, {"B", "BACK"}};
@@ -5597,6 +5820,8 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
     for (int i = 0; i < 2; i++)
       hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_SEASONAL, i);
   }
+  if (setupOpen)
+    setup_draw(c);
   if (sfStage) {
     static char labels[PD_SETTINGS_FILE_MAX + 1][48];
     const char *rows[PD_SETTINGS_FILE_MAX + 1];
@@ -5801,7 +6026,7 @@ void library_search_key(int key) {
 
 bool library_search_shortcut(int sym) {
   if (sym != '/' || searchOpen || cheatFormOpen || renameOpen || restoreOpen || page != P_GAMES || patchStage != PS_NONE || linkStage || collectionOpen ||
-      dsStage || toolOpen || menuOpen || closeAsk || importAsk || bugAsk || sfStage || sortOpen || infoOpen || seasonalAsk || cheatsOpen)
+      dsStage || toolOpen || menuOpen || closeAsk || importAsk || bugAsk || sfStage || setupOpen || sortOpen || infoOpen || seasonalAsk || cheatsOpen)
     return false;
   searchOpen = true;
   focus = F_GAMES;
@@ -5809,7 +6034,7 @@ bool library_search_shortcut(int sym) {
 }
 
 void library_menu_at(int x, int y) {
-  if (menuOpen || closeAsk || sortOpen || infoOpen || bugAsk || sfStage || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen ||
+  if (menuOpen || closeAsk || sortOpen || infoOpen || bugAsk || sfStage || setupOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen ||
       renameOpen || restoreOpen || page != P_GAMES)
     return;
   int under = hit_under(x, y);
@@ -5969,6 +6194,14 @@ void library_pointer(int x, int y, bool click, int wheel) {
         sf_import(i < sfCount ? i : -1);
     } else if (wheel)
       menuCursor = (menuCursor + (wheel > 0 ? n - 1 : 1)) % n;
+    return;
+  }
+  if (setupOpen) {
+    if (click && h && h->action == LIB_HIT_SETUP) {
+      menuCursor = h->arg;
+      setup_choose(h->arg, 1);
+    } else if (wheel)
+      setup_keys(wheel > 0 ? LIB_UP : LIB_DOWN);
     return;
   }
   if (bugAsk) {

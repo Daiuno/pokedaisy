@@ -402,7 +402,7 @@ asked for:
       overEnglishGames); the SDL host now answers GET_LANGUAGE from the system's (Windows' UI language, the locale
       elsewhere), as both DS cores ask it. The 3DS gets them too (its console language). Checked on Emerald in the
       test host in all three; the companion's tab bar and SETTINGS in Korean.
-- [ ] **SETTINGS FILE, per-game settings (SETTINGS FOR), first-time setup**.
+- [x] **SETTINGS FILE, per-game settings (SETTINGS FOR), first-time setup**.
   - [x] Per-game settings (2026-12-15), the GBA / Game Boy cores: `pd_settings_save_game` & co. (pd_settings.c, line by
         line over settings.ini's own writing, so the two never disagree): `<pdDir>/games/<CRC32>.ini` holds only the keys
         the game has its own value of (`pd_settings_per_game_key`: PerGameSettings' settings by this file's names) and
@@ -414,8 +414,8 @@ asked for:
         FLIGHT AREA, BATTLE BUTTONS) beside pd_settings' through `pd_settings_extra_game_keys`; the whole file split by
         `pd_settings_store_game`, read back through `pd_settings_merge_game`. SETTINGS FOR / RESET THIS GAME first in GAME,
         THIS GAME listing only `row_key`'s rows, the diamond on host-owned option rows (`pd_option_row.marked`).
-        `ds-settings` covers it (a change kept for one cart, another cart's every-game value, the reset). Left: SETTINGS
-        FILE, first-time setup.
+        `ds-settings` covers it (a change kept for one cart, another cart's every-game value, the reset). SETTINGS FILE
+        and first-time setup below.
   - [x] SETTINGS FILE (2026-12-15), the game list's SETTINGS > APP: `linux/settings_file.c` bundles host.ini,
         library.txt / library-titles.txt, both cores' settings.ini, the games' own .ini files and the cheat files into
         DATA/pokedaisy-settings-<date>.txt (text, each line after a `|`); IMPORT lists those files, keeps the settings it
@@ -424,6 +424,10 @@ asked for:
         host starts again (`lib_settings_imported`: execv, `_execv` on Windows, the Switch's relaunch; the log's pipe
         handed back first, `pd_bug_before_exec`). Not the app's JSON: the keys differ. `linux-settings-file-test`; tried
         in the host headless (EXPORT, IMPORT, the restart).
+  - [x] First-time setup (2026-12-15): the game list opens a card a step on a new install (no library.txt yet; `setup=1`
+        in it after DONE) and from SETTINGS > RUN SETUP: IMPORT SETTINGS FILE (when DATA holds one), ROMS FOLDER and
+        GAME SAVES (the host's own folder browser, by its row's label), CONTROLLER / KEYBOARD (the host's pages), THEME and
+        DARK MODE. The host tests set POCKET_NO_SETUP (like POCKET_NO_SEASONAL). Tried headless from a fresh DATA.
 - [ ] **ScreenScraper** only once it's on in the Android app.
 
 ### 5. The Switch
