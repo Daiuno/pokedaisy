@@ -2478,11 +2478,12 @@ static bool gbDeviceScreen(const uint32_t* frame) {
         gbDevPeriod(frame, 1, 0, GBH - 1))
         return true;
     // ... and a text box over the whole screen (OPTION): its sides' 6 outer columns the same as the middle row's on 112+
-    // rows, with the box's lines in them.
+    // rows, with the box's lines in them - more than one colour in those columns (blank ones, the copyright screen's,
+    // are no box: its text took the screen for one before).
     if (gbGen == 1) {
         const uint32_t* mid = frame + (GBH / 2) * GBW;
         bool lines = false;
-        for (int x = 0; x < 6; x++) lines = lines || mid[x] != mid[GB_DEV_CUT] || mid[GBW - 1 - x] != mid[GB_DEV_CUT];
+        for (int x = 1; x < 6; x++) lines = lines || mid[x] != mid[0] || mid[GBW - 1 - x] != mid[GBW - 1];
         int same = 0;
         for (int y = 0; lines && y < GBH; y++) {
             const uint32_t* f = frame + y * GBW;
