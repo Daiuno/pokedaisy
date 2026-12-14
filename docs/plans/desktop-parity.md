@@ -268,8 +268,16 @@ asked for:
       QuestMenuMissionsTest's saves and answers. Left: Rhythm and Mariomon 1.4.2 (no C config yet); the filter steps on a
       press (the app's is a pick-list).
       ThumbEval is the big part; the tables are gamedata already.
-- [ ] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): a second core instance rendering each
-      song alone, then the clip player. The biggest item here; SPED-UP and OFF exist.
+- [x] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): `libretro/pd_ffmusic.c` in the mGBA
+      core (a private mGBA session of the ROM on a thread: M4aSongs' signatures, `pk_call` m4aSongNumStart after parking,
+      M4aLoopWatch / M4aLoopSplice), `pd_ffmusic_common.c` (the live key, the clip files: `pokedaisy/ffmusic/<crc>/
+      song_<header>.pdfm`, raw s16) in both GBA cores; the armGBA core `dlopen`s the mGBA core beside it for the recorder.
+      FF MUSIC is a STEADY / SPED-UP / OFF pick-list where the host answers `PD_ENV_SET_AUDIO_REALTIME` (the SDL host: every
+      sample kept while the core sends the clip). Songs recorded only once FF has run in the game; silent through FF while
+      a clip is coming, SPED-UP for a song that never gets one. `ffmusic_test ROM DIR ID...` records songs headless,
+      `pd_lr_host` with `PD_FF` / `PD_LR_REALTIME` / `PD_LR_AUDIO` the live side. Left: no background pass over every song,
+      no size budget or compression (the app's FLAC / `FfMusicBudget`), Game Boy songs (Gen1MusicRenderer), not on the
+      Switch; the armGBA side checked by its build only (armGBA doesn't load games on a Mac).
 - [ ] **MAKEOVER** (PLAYER LOOK, RIVAL LOOK, TEXT LOOK, FOLLOWER, DAY AND NIGHT, RIDE ON): the drawing is in `pk_wide.c`
       already (follower, ride, palette tint); the patches are built in Kotlin (`PlayerLook.kt`, `TextLook.kt`, `RideOn.kt`)
       from the player's own ROMs. Port the builders or run them once and keep the blocks; never a downloaded sprite pack.

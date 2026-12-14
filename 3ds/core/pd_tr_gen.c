@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1136] = {
+const struct pd_tr_entry pd_tr_table[1137] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -891,6 +891,7 @@ const struct pd_tr_entry pd_tr_table[1136] = {
     { "STATS", { "STATS", NULL, "WERTE", NULL, NULL, NULL, NULL, "のうりょく", "능력치", "能力" } },
     { "STATUS", { "STATUS", "STATUT", NULL, "STATO", "ESTADO", "ESTADO", "ESTADO", "へんか", "변화", "状态" } },
     { "STATUS BAR", { "STATUS BAR", "BARRE D'ÉTAT", "STATUSLEISTE", "BARRA DI STATO", "BARRA DE ESTADO", "BARRA DE STATUS", "BARRA DE ESTADO", "ステータスバー", "상태 바", "状态栏" } },
+    { "STEADY", { "STEADY", "STABLE", "KONSTANT", "COSTANTE", "CONSTANTE", "CONTÍNUA", "CONTÍNUA", "そのまま", "일정하게", "保持原速" } },
     { "STEP", { "STEP", "PAS", "SCHRITT", "PASSO", "PASO", "PASSO", "PASSO", "ふやすかず", "단위", "步长" } },
     { "STILL AHEAD", { "STILL AHEAD", "ENCORE À VENIR", "NOCH VOR DIR", "ANCORA DA AFFRONTARE", "AÚN POR DELANTE", "AINDA PELA FRENTE", "AINDA PELA FRENTE", "このあと", "앞으로 남은 보스", "尚在前方" } },
     { "STORY", { "STORY", "HISTOIRE", "GESCHICHTE", "STORIA", "HISTORIA", "HISTÓRIA", "HISTÓRIA", "ストーリー", "스토리", "剧情" } },
@@ -1140,4 +1141,4 @@ const struct pd_tr_entry pd_tr_table[1136] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1136;
+const int pd_tr_table_count = 1137;

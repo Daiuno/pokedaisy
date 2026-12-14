@@ -194,6 +194,11 @@ enum pd_sound { PD_SOUND_CLICK = 0, PD_SOUND_BEEP = 1 };
  * it keeps its own (black). MY PICTURES: [dir]'s look/bar-left.png and bar-right.png (side_bars.h), each cropped to fill
  * its side. A NULL [data] is the probe: true = the host draws them. */
 #define PD_ENV_SET_SIDE_BARS 0x2001B
+
+/* FF MUSIC STEADY: what the core sends now is at the song's real speed even under fast-forward (a recorded clip,
+ * libretro/pd_ffmusic.h), so the host plays every sample instead of keeping one in N. [data] is a bool, sent as it
+ * changes; a NULL [data] is the probe: true = the host does this, and the core offers STEADY. */
+#define PD_ENV_SET_AUDIO_REALTIME 0x2001C
 enum { PD_SIDE_BARS_DEFAULT, PD_SIDE_BARS_BLACK, PD_SIDE_BARS_PICTURES };
 struct pd_side_bars {
   int mode;        /* PD_SIDE_BARS_* */

@@ -2449,6 +2449,7 @@ static SDL_Texture *sideBarsTex[2];
 static int sideBarsTexW[2], sideBarsTexH[2];
 static bool coreSceneSpeeds;    // the core asked (PD_ENV_SET_SCENE_SPEED's probe): GAME SPEED is its row too
 static int ffSpeedNow = 1;
+static bool audioRealtime; // PD_ENV_SET_AUDIO_REALTIME (defined with the audio below)
 static bool hwOn; // the core draws into an OpenGL framebuffer this host reads back (the Dolphin core)
 
 #if PD_HW_RENDER
@@ -2924,6 +2925,10 @@ static bool environment(unsigned cmd, void *data) {
     return true;
   case PD_ENV_SET_SHINY_ODDS_ACTIVE:
     coreShinyOdds = data && *(const bool *)data;
+    return true;
+  case PD_ENV_SET_AUDIO_REALTIME:
+    if (data)
+      audioRealtime = *(const bool *)data;
     return true;
   case PD_ENV_SET_SIDE_BARS:
     if (data) {
@@ -3793,6 +3798,7 @@ static bool capture(const char *path) {
 static double resamplePos;
 static int16_t prevL, prevR;
 static unsigned audioSkip, audioKeepEvery = 1;
+// audioRealtime: PD_ENV_SET_AUDIO_REALTIME, the core sends real-speed sound under FF (STEADY's clip)
 static bool muted;
 static int soundKind, soundLeft, soundTotal;
 static double soundPhase;
@@ -3846,7 +3852,7 @@ static size_t audio_batch(const int16_t *in, size_t frames) {
   double step = srcRate * rateTrim / OUT_RATE;
   const bool room = SDL_GetQueuedAudioSize(audio) < OUT_RATE * 4 / 5; // never more than 200 ms behind
   for (size_t i = 0; i < frames; i++) {
-    if (audioSkip++ % audioKeepEvery)
+    if (!audioRealtime && audioSkip++ % audioKeepEvery)
       continue;
     int16_t l = in[2 * i], r = in[2 * i + 1];
 #ifdef POCKET_TEST_AUDIO
@@ -4740,6 +4746,7 @@ static int cloud_ask(struct pd_menu *q) {
 }
 #endif
 static void run_game(const char *path, int maxFrames, const char *shot, bool fromList) {
+  audioRealtime = false; // a new core says it again
   wideOffRom = path && strstr(path, "hns-legends") != NULL;
   const char *romPath = path;
   char unzipped[PATH_MAX - 8]; // its name and .sav still fit sav below

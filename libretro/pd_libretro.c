@@ -40,6 +40,7 @@
 #include "pk_wide.h"
 #include "quick_menu.h"
 #include "pd_env.h"
+#include "pd_ffmusic.h"
 #include "wild.h"
 #include "pd_boxes.h"
 #include "pd_missions.h"
@@ -2847,9 +2848,185 @@ static retro_audio_sample_batch_t realAudio;
 static bool audioQuiet;
 /* Fast-forward as the frontend runs it: the companion's FF row and chip show it (held or toggled). */
 static bool ffShown;
+
+/* FF MUSIC STEADY (pd_ffmusic.h): the song the game plays, recorded alone on a private mGBA session of the ROM as it's
+ * heard, then played at its real speed under fast-forward from where the song is by now (the app's FfMusicPlayer). The
+ * recorder lives in the mGBA core; the armGBA core finds it beside itself at run time. Only where the frontend takes the
+ * sound at its real speed (PD_ENV_SET_AUDIO_REALTIME): elsewhere STEADY isn't offered. */
+struct ffm_api {
+  struct pd_ffm *(*open)(const void *, size_t, int, const char *);
+  void (*close)(struct pd_ffm *);
+  void (*request)(struct pd_ffm *, uint32_t);
+  int (*state)(struct pd_ffm *, uint32_t);
+};
+static struct ffm_api ffmApi;
+static bool ffmApiTried, ffmApiOk;
+static struct pd_ffm *ffm;
+static char ffmDir[1100];
+static int ffmRate = 32768;
+static uint32_t songKey;       // the BGM's song header now (ROM offset), 0 = none
+static uint64_t songPos;       // where the song is, in samples at the core's rate since it started
+static int songState;          // pd_ffm_state for songKey, rechecked every few frames
+static int songCheck;
+static struct pd_ffm_clip songClip; // loaded while it's songKey's
+static uint32_t songClipKey;
+static bool steadyOn;          // the clip is playing now (and the frontend told so)
+static double steadyCarry, steadyRuns = 1;
+static bool realtimeSent;
+static bool ffUsed;            // FF ran in this game: only then are songs recorded (a player who never fast-forwards
+static uint32_t songAsked;     // keeps their disk), each heard one asked for once
+
+#if defined(PD_ARMGBA) && !defined(__SWITCH__)
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+/* The mGBA core's file beside this one (the release ships both): its recorder. */
+static bool ffm_api_load(void) {
+  char path[2048];
+#ifdef _WIN32
+  HMODULE self = NULL;
+  if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          (LPCSTR)(void *)ffm_api_load, &self) ||
+      !GetModuleFileNameA(self, path, sizeof path))
+    return false;
+#else
+  Dl_info info;
+  if (!dladdr((void *)ffm_api_load, &info) || !info.dli_fname)
+    return false;
+  snprintf(path, sizeof path, "%s", info.dli_fname);
+#endif
+  char *name = strstr(path, "pokedaisy_gba_libretro");
+  if (!name)
+    return false;
+  memcpy(name, "pokedaisy_gbc_libretro", 22);
+#ifdef _WIN32
+  HMODULE lib = LoadLibraryA(path);
+#define FFM_SYM(n) (void *)GetProcAddress(lib, n)
+#else
+  void *lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+#define FFM_SYM(n) dlsym(lib, n)
+#endif
+  if (!lib)
+    return false;
+  *(void **)&ffmApi.open = FFM_SYM("pd_ffm_open");
+  *(void **)&ffmApi.close = FFM_SYM("pd_ffm_close");
+  *(void **)&ffmApi.request = FFM_SYM("pd_ffm_request");
+  *(void **)&ffmApi.state = FFM_SYM("pd_ffm_state");
+#undef FFM_SYM
+  return ffmApi.open && ffmApi.close && ffmApi.request && ffmApi.state;
+}
+#elif !defined(__SWITCH__)
+static bool ffm_api_load(void) {
+  ffmApi = (struct ffm_api){pd_ffm_open, pd_ffm_close, pd_ffm_request, pd_ffm_state};
+  return true;
+}
+#else
+static bool ffm_api_load(void) { return false; } // the Switch: no second session (its cores are linked in whole)
+#endif
+
+static bool steady_supported(void) {
+  if (!ffmApiTried) {
+    ffmApiTried = true;
+    ffmApiOk = ffm_api_load();
+  }
+  return ffmApiOk && realEnv && realEnv(PD_ENV_SET_AUDIO_REALTIME, NULL);
+}
+static void steady_realtime(bool on) {
+  if (on == realtimeSent || !realEnv)
+    return;
+  realtimeSent = on;
+  realEnv(PD_ENV_SET_AUDIO_REALTIME, &on);
+}
+static void steady_stop(void) {
+  if (ffm)
+    ffmApi.close(ffm);
+  ffm = NULL;
+  pd_ffm_clip_free(&songClip);
+  songClipKey = songKey = songAsked = 0;
+  ffUsed = false;
+  songPos = 0;
+  steadyOn = false;
+  steady_realtime(false);
+}
+static int steady_read(void *ctx, uint32_t addr, void *out, int n) {
+  return pd_lr_read_memory(ctx, addr, out, (size_t)n);
+}
+/* Each frame: the song the game plays, what its clip says, and whether FF plays it now. [ff] the frontend fast-forwards
+ * at [runs] game frames a refresh. */
+static void steady_tick(bool ff, double runs) {
+  const bool wanted = settings.ffMusicSteady && !settings.ffMusicOff && host.ffSteadySupported && PD_BE_IS_GBA();
+  if (!wanted) {
+    if (ffm || steadyOn)
+      steady_stop();
+    return;
+  }
+  // The song is followed from the start (where it is when FF comes), the recorder opened only once FF has run.
+  uint32_t key = rewinding ? songKey : pd_ffm_live_key(steady_read, core);
+  if (key != songKey) {
+    if (getenv("PD_FFM_DEBUG"))
+      fprintf(stderr, "ffm: song %07x at frame %u\n", (unsigned)key, (unsigned)frames);
+    songKey = key;
+    songPos = 0;
+    songCheck = 0;
+  }
+  ffUsed |= ff;
+  if (!ffUsed)
+    return;
+  if (!ffm && romData && *ffmDir)
+    ffm = ffmApi.open(romData, romLen, ffmRate, ffmDir);
+  if (!ffm)
+    return;
+  if (songKey && songAsked != songKey) {
+    songAsked = songKey;
+    ffmApi.request(ffm, songKey);
+  }
+  if (songKey && --songCheck <= 0) {
+    songState = ffmApi.state(ffm, songKey);
+    songCheck = 15;
+  }
+  if (songKey && songState == 1 && songClipKey != songKey) {
+    pd_ffm_clip_free(&songClip);
+    songClipKey = pd_ffm_clip_load(ffmDir, songKey, &songClip) ? songKey : 0;
+  }
+  const bool play = ff && songKey && songClipKey == songKey && songClip.rate == ffmRate;
+  if (play != steadyOn)
+    steadyCarry = 0;
+  steadyOn = play;
+  steadyRuns = runs >= 1 ? runs : 1;
+  steady_realtime(play);
+  // Waiting for a clip that's coming: silence through FF, as the app (never the song sped up halfway).
+  audioQuiet = ff && (settings.ffMusicOff || (songKey && songState == 0 && !play));
+}
+/* The clip's next [n] stereo frames from where the song is, into the frontend. */
+static void steady_play(size_t frames) {
+  steadyCarry += (double)frames / steadyRuns;
+  size_t n = (size_t)steadyCarry;
+  steadyCarry -= (double)n;
+  int16_t out[2 * 512];
+  const uint32_t intro = songClip.introFrames, loop = songClip.loopFrames;
+  while (n > 0) { // GAME VOLUME is the frontend's, as for the game's own sound
+    size_t k = n > 512 ? 512 : n;
+    for (size_t i = 0; i < k; i++, songPos++) {
+      uint64_t at = songPos < intro ? songPos : intro + (songPos - intro) % loop;
+      out[2 * i] = songClip.pcm[2 * at];
+      out[2 * i + 1] = songClip.pcm[2 * at + 1];
+    }
+    realAudio(out, k);
+    n -= k;
+  }
+}
+
 static size_t quiet_audio(const int16_t *d, size_t frames) {
   if (!realAudio)
     return frames;
+  if (steadyOn) {
+    steady_play(frames);
+    return frames;
+  }
+  if (songKey)
+    songPos += frames; // the song goes on at the game's own pace
   if (!audioQuiet)
     return realAudio(d, frames);
   static const int16_t zeros[2 * 1024];
@@ -3457,6 +3634,15 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.expandMenusSupported = wideSupported;
   host.sideBarsSupported = true; // the canvas round the game: black, or MY PICTURES (side_bars.c)
   pk_wide_menu_bars(!settings.expandMenus);
+  // FF MUSIC STEADY: a GBA game, the recorder found, a frontend that plays real-speed sound under FF. Its clips per ROM.
+  steady_stop();
+  host.ffSteadySupported = PD_BE_IS_GBA() && *pdDir && steady_supported();
+  if (host.ffSteadySupported) {
+    struct retro_system_av_info av;
+    retro_get_system_av_info(&av);
+    ffmRate = (int)(av.timing.sample_rate + 0.5);
+    snprintf(ffmDir, sizeof ffmDir, "%s/ffmusic/%08x", pdDir, (unsigned)romCrc);
+  }
   // The app's SETTINGS page, groups and all, where the host answers our playback env (the SDL frontends do: they own
   // the audio device, the frame loop and rewind). A launcher that owns them keeps the short list.
   playbackHost = realEnv && realEnv(PD_ENV_SET_PLAYBACK, NULL);
@@ -4071,6 +4257,7 @@ RETRO_API void retro_unload_game(void) {
   pd_flight_area_end();
   pk_flight_set_area(NULL, 0);
   freeFlight = takeOff = flightFrame = false;
+  steady_stop(); // the recorder's session goes with the game
   pk_wide_configure(0);
   WIDE_CHECK_REPORT();
   CALL_TEST_REPORT();
@@ -5156,17 +5343,26 @@ RETRO_API void retro_run(void) {
   // Fast-forward uses the same reconstructed view. If the frontend signals audio pressure, repeat a whole
   // gameplay frame rather than drawing a sharp center over soft margins.
   bool ff = false;
+  double got_rate = 0; // the frontend's frames a second (fps x FF's speed), for STEADY's real-speed sound
   if (realEnv) {
     struct retro_throttle_state th = {0, 0.0f};
     bool got = realEnv(RETRO_ENVIRONMENT_GET_THROTTLE_STATE, &th);
-    if (got)
+    if (got) {
       ff = th.mode == RETRO_THROTTLE_FAST_FORWARD;
+      got_rate = th.rate;
+    }
     // Older frontends (including minarch) only expose the fast-forward flag.
     else if (!realEnv(RETRO_ENVIRONMENT_GET_FASTFORWARDING, &ff))
       ff = false;
     rewinding = got && th.mode == RETRO_THROTTLE_REWINDING;
   }
   audioQuiet = ff && settings.ffMusicOff;
+  {
+    struct retro_system_av_info av;
+    retro_get_system_av_info(&av);
+    double runs = ff && got_rate > 0 && av.timing.fps > 0 ? got_rate / av.timing.fps : 1;
+    steady_tick(ff, runs);
+  }
   ffShown = ff;
   if (battleInputOn && companion && pd_binput_busy(&gameInput))
     companion = false; // The native battle / Bag / party resumes with the selected action.

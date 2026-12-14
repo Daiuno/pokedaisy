@@ -37,13 +37,26 @@ static unsigned char *gbWram; // a Game Boy core's Color WRAM (its C000 memory d
 #define PD_ENV_SET_PLAYBACK 0x20008
 #define PD_ENV_GET_PLAYBACK 0x20009
 #define PD_ENV_SET_SCENE_SPEED 0x2001A
+#define PD_ENV_SET_AUDIO_REALTIME 0x2001C
 static int frame;
+/* PD_LR_AUDIO=FILE: every sample the core sends, raw interleaved stereo s16, into FILE; PD_LR_REALTIME=1 answers FF MUSIC
+ * STEADY's call (pd_env.h's PD_ENV_SET_AUDIO_REALTIME) and prints when the core says its sound is at real speed. */
+static FILE *audioOut;
+static bool realtimeNow;
 static bool playback_env(unsigned cmd, void *data, bool *answer) {
-  if (!getenv("PD_LR_PLAYBACK")) return false;
+  if (!getenv("PD_LR_PLAYBACK") && !(cmd == PD_ENV_SET_AUDIO_REALTIME && getenv("PD_LR_REALTIME"))) return false;
   if (cmd == PD_ENV_SET_PLAYBACK) { *answer = true; return true; }
   if (cmd == PD_ENV_GET_PLAYBACK) {
     int *p = data; // struct pd_playback: volume, muted, ffSpeed, rewind, gameSpeed
     if (p) { p[0] = 100; p[1] = 0; p[2] = 4; p[3] = 0; p[4] = 0; }
+    *answer = true;
+    return true;
+  }
+  if (cmd == PD_ENV_SET_AUDIO_REALTIME && getenv("PD_LR_REALTIME")) {
+    if (data && *(const bool *)data != realtimeNow) {
+      realtimeNow = *(const bool *)data;
+      printf("real-speed sound %s at frame %d\n", realtimeNow ? "on" : "off", frame);
+    }
     *answer = true;
     return true;
   }
@@ -80,10 +93,11 @@ static bool env(unsigned cmd, void *data) {
     return false;
   }
   case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE: *(bool *)data = false; return true;
-  case RETRO_ENVIRONMENT_GET_THROTTLE_STATE: {   // PD_FF=1: the frontend says it is fast-forwarding, PD_RW=1: rewinding
+  case RETRO_ENVIRONMENT_GET_THROTTLE_STATE: {   // PD_FF=1 (or =FRAME: from that frame on): fast-forwarding at 4x, PD_RW=1: rewinding
     struct retro_throttle_state *t = data;
-    t->mode = getenv("PD_RW") ? RETRO_THROTTLE_REWINDING : getenv("PD_FF") ? RETRO_THROTTLE_FAST_FORWARD : RETRO_THROTTLE_VSYNC;
-    t->rate = 0;
+    const bool ffNow = getenv("PD_FF") && frame >= atoi(getenv("PD_FF"));
+    t->mode = getenv("PD_RW") ? RETRO_THROTTLE_REWINDING : ffNow ? RETRO_THROTTLE_FAST_FORWARD : RETRO_THROTTLE_VSYNC;
+    t->rate = ffNow ? 4 * 59.7275f : 0;
     return true;
   }
   case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS: return true;
@@ -108,7 +122,11 @@ static void video(const void *d, unsigned w, unsigned h, size_t pitch) {
     }
 }
 static void audio_one(int16_t l, int16_t r) { (void)l; (void)r; }
-static size_t audio(const int16_t *d, size_t n) { (void)d; return n; }
+static size_t audio(const int16_t *d, size_t n) {
+  if (!audioOut && getenv("PD_LR_AUDIO")) audioOut = fopen(getenv("PD_LR_AUDIO"), "wb");
+  if (audioOut) fwrite(d, 4, n, audioOut);
+  return n;
+}
 static void poll(void) {}
 /* -t FRAME:FX:FY[:HOLD] - a finger at (FX, FY), 0..1 of the picture, from FRAME for HOLD frames (default 3): the libretro
  * pointer, as the RG Rotate's diatom passes its panel. */

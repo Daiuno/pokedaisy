@@ -26,6 +26,11 @@ static const char* const BATTLE_VIEW_NAMES[3] = { "BUTTONS", "INFO", "SUGGESTION
 // GAME CLOCK (GameClock.Time in the app): the time of day a game starts at.
 static const char* const GAME_CLOCK_NAMES[4] = { "REAL", "MORNING", "DAY", "NIGHT" };
 static const char* const SIDE_BARS_NAMES[3] = { "DEFAULT", "BLACK", "MY PICTURES" };
+// FF MUSIC where the host has STEADY (the app's FfMusicMode, in its order: OFF last).
+static const char* const FF_MUSIC_NAMES[3] = { "STEADY", "SPED-UP", "OFF" };
+static int ff_music_of(const struct pd_settings* st, bool steady) {
+    return st->ffMusicOff ? 2 : steady && st->ffMusicSteady ? 0 : 1;
+}
 static const char* flight_vehicle_label(int v) { return FLY_ON_NAMES[v >= 0 && v < 4 ? v : 0]; }
 
 const char* pd_aspect_name(int aspect) {
@@ -600,7 +605,8 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         if (full || !host || !host->frontendOwnsPlayback) setting(ui, c, ix, &y, iw, SETTING_FF, full ? "FF SPEED" : "FAST-FORWARD", buf);
         if (full) {
             setting(ui, c, ix, &y, iw, SETTING_FF_MODE, "FF MODE", st->ffNormal ? "NORMAL" : "SMART");
-            setting(ui, c, ix, &y, iw, SETTING_FF_MUSIC, "FF MUSIC", st->ffMusicOff ? "OFF" : "SPED-UP");
+            setting(ui, c, ix, &y, iw, SETTING_FF_MUSIC, "FF MUSIC",
+                    FF_MUSIC_NAMES[ff_music_of(st, host && host->ffSteadySupported)]);
             // The SDL hosts run the frame loop themselves: their REWIND sits here, and GAME SPEED / SCENE SPEEDS (which they
             // don't pace) stay out. A host that does pace them (the 3DS) keeps the app's rows.
             if (host->frontendOwnsPlayback && !host->hasSceneSpeeds)
@@ -1135,6 +1141,9 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
     case PD_OVERLAY_PICK_SIDE_BARS:
         pick_list(ui, c, "SIDE BARS", SIDE_BARS_NAMES, 3,
                   ui->settings->sideBars >= 0 && ui->settings->sideBars < 3 ? ui->settings->sideBars : 0);
+        break;
+    case PD_OVERLAY_PICK_FF_MUSIC:
+        pick_list(ui, c, "FF MUSIC", FF_MUSIC_NAMES, 3, ff_music_of(ui->settings, true));
         break;
     case PD_OVERLAY_PICK_GAME_CLOCK:
         pick_list(ui, c, "GAME CLOCK", GAME_CLOCK_NAMES, 4,

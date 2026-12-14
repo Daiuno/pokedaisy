@@ -260,7 +260,13 @@ game). In the Game Boy and Game Boy Advance games, [`SCENE SPEEDS`](fast-forward
 follows it in `FF / SPEED`: `BATTLE SPEED`, `TEXT SPEED`, `MENU SPEED`, `BIKE SPEED` and `SURF SPEED`, as in the app. Above `1x` the game
 runs more than one frame a turn; below it, frames repeat with their sound, so the picture and the audio slow together.
 `SPEED OPTIONS` opens a page with `FF SPEED`, `GAME SPEED`, the `SCENE SPEEDS` rows (on the melonDS core) and `FF MODE`; `SMART` runs fast-forward at `1x` while the
-game waits for you, and `NORMAL` keeps it at the chosen rate. `AUDIO EFFECTS` turns the companion's own sounds on or
+game waits for you, and `NORMAL` keeps it at the chosen rate.
+In the Game Boy Advance games, `FF MUSIC` set to `STEADY` (where it starts) keeps the music at its own tempo while you
+fast-forward, as in the app: once you have fast-forwarded in a game, each song you hear is recorded once in the
+background, and from then on it plays at normal speed while the game races. Until a song's recording is ready,
+fast-forward is quiet. `SPED-UP` plays the game's own sound faster and higher, and `OFF` fast-forwards in silence. The
+recordings sit in the `pokedaisy/ffmusic` folder beside your saves (a few MB a song); delete it to get the space back.
+The Nintendo Switch version has `SPED-UP` and `OFF` only. `AUDIO EFFECTS` turns the companion's own sounds on or
 off, and `CLICK SOUND` adds a short click to its buttons. `LOW HP BEEP` beeps while a battle runs and a party member is
 in the red. `BOSS RETRY` keeps the state a trainer battle starts from and loads it back if your party is wiped out.
 On the desktop builds, `LAST BALL` warns when a battle starts with one ball left, and `ITEM POPUPS` says what the bag

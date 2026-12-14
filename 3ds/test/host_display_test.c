@@ -258,6 +258,43 @@ static void test_handheld_navigation(void) {
     host.gameClockSupported = false;
     pd_ui_draw(&ui, &canvas, &game, &snap, &host);
     assert(!has(&ui, HIT_SETTING + SETTING_GAME_CLOCK)); // greyed N/A: no tap
+    // FF MUSIC: ON / OFF's two values flip in place; with the host's STEADY, the app's three-way pick-list.
+    {
+        const bool offWas = settings.ffMusicOff, steadyWas = settings.ffMusicSteady;
+        settings.ffMusicOff = false;
+        settings.ffMusicSteady = true;
+        const int scrollWas = ui.settingsScroll;
+        tap(&ui, HIT_SETTINGS_GROUP + 1); // FF / SPEED
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_FF_MUSIC && n < 20; n++) {
+            if (!pd_ui_settings_control(&ui, 1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_FF_MUSIC);
+        tap(&ui, HIT_SETTING + SETTING_FF_MUSIC);
+        assert(ui.overlay == PD_OVERLAY_NONE && settings.ffMusicOff);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        host.ffSteadySupported = true;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_SETTING + SETTING_FF_MUSIC);
+        assert(ui.overlay == PD_OVERLAY_PICK_FF_MUSIC);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        if (getenv("PD_SHOT_DIR")) shot(&canvas, "ff-music-pick.ppm");
+        tap(&ui, HIT_OPTION + 0); // STEADY
+        assert(ui.overlay == PD_OVERLAY_NONE && !settings.ffMusicOff && settings.ffMusicSteady);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_SETTING + SETTING_FF_MUSIC);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_OPTION + 1); // SPED-UP
+        assert(!settings.ffMusicOff && !settings.ffMusicSteady);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        host.ffSteadySupported = false;
+        settings.ffMusicOff = offWas;
+        settings.ffMusicSteady = steadyWas;
+        ui.settingsScroll = scrollWas;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    }
     // EXPAND MENUS: under AUTO ZOOM IN's screens while EXPAND is on, ON / OFF in place.
     {
         const int aspectWas = settings.aspect;
