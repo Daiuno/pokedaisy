@@ -233,6 +233,8 @@ enum setting_row {
     SETTING_FOLLOWER,
     SETTING_RIDE_ON,
     SETTING_TEXT_LOOK,
+    SETTING_PLAYER_LOOK,
+    SETTING_RIVAL_LOOK,
     SETTING_NUZLOCKE,
     SETTING_LANGUAGE,   // LANGUAGE: a pick-list, AUTO first
     SETTING_RESUME,     // RESUME GAMES: ON / OFF (the host's own resume state)

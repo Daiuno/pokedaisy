@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1177] = {
+const struct pd_tr_entry pd_tr_table[1180] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -722,6 +722,7 @@ const struct pd_tr_entry pd_tr_table[1177] = {
     { "PLAY WITHOUT SPOILERS?", { "PLAY WITHOUT SPOILERS?", "JOUER SANS SPOILERS ?", "OHNE SPOILER SPIELEN?", "GIOCARE SENZA SPOILER?", "¿JUGAR SIN SPOILERS?", "JOGAR SEM SPOILERS?", "JOGAR SEM SPOILERS?", "ネタバレ なしで あそぶ?", "스포일러 없이 플레이할까요?", "无剧透游玩？" } },
     { "PLAY still starts it.", { "PLAY still starts it.", "JOUER le lance quand même.", "SPIELEN startet es trotzdem.", "GIOCA lo avvia comunque.", "JUGAR lo inicia igualmente.", "JOGAR ainda inicia o jogo.", "JOGAR continua a iniciá-lo.", "あそぶで はじめられます", "플레이로 시작할 수 있어요", NULL } },
     { "PLAYER", { "PLAYER", "JOUEUR", "SPIELER", "GIOCATORE", "JUGADOR", "JOGADOR", "JOGADOR", NULL, NULL, NULL } },
+    { "PLAYER LOOK", { "PLAYER LOOK", "HÉROS", "HELD", "EROE", "HÉROE", "HERÓI", "HERÓI", "しゅじんこう", "플레이어 외형", "主角外观" } },
     { "PLAYS AS", { "PLAYS AS", "LU COMME", "GELESEN ALS", "LETTO COME", "LEÍDO COMO", "LIDO COMO", "LIDO COMO", "よみとり", "인식된 게임", "识别为" } },
     { "POCKET FULL", { "POCKET FULL", "POCHE PLEINE", "TASCHE VOLL", "TASCA PIENA", "BOLSILLO LLENO", "BOLSO CHEIO", "BOLSO CHEIO", NULL, NULL, NULL } },
     { "POISON", { "POISON", NULL, "GIFT", "VELENO", "VENENO", "VENENO", "VENENO", "どく", "독", "中毒" } },
@@ -774,6 +775,7 @@ const struct pd_tr_entry pd_tr_table[1177] = {
     { "RAILS", { "RAILS", "CÔTÉS", "SEITEN", "LATI", "LADOS", "LATERAIS", "LATERAIS", "りょうはし", "레일", "条框" } },
     { "REAL", { "REAL", "RÉEL", "ECHT", "REALE", NULL, NULL, NULL, "ほんとうの じかん", "실제", "真实时间" } },
     { "RECENT", { "RECENT", "RÉCENTS", "ZULETZT", "RECENTI", "RECIENTES", "RECENTES", "RECENTES", "さいきん", "최근", "最近" } },
+    { "RED", { "RED", "ROUGE", "ROT", "ROSSO", "ROJO", "VERMELHO", "VERMELHO", "あか", "빨강", "红色" } },
     { "RED A", { "RED A", "A ROUGE", "ROTES A", "A ROSSO", "A ROJO", "A VERMELHO", "A VERMELHO", NULL, NULL, NULL } },
     { "REGION MAP", { "REGION MAP", "CARTE RÉGION", "REGIONSKARTE", "MAPPA REGIONE", "MAPA REGIÓN", "MAPA REGIÃO", "MAPA REGIÃO", "タウンマップ", "지방 지도", "地区地图" } },
     { "REGISTER", { "REGISTER", "ENREGISTRER", "EINTRAGEN", "REGISTRA", "REGISTRAR", "REGISTRAR", "REGISTAR", NULL, NULL, NULL } },
@@ -808,6 +810,7 @@ const struct pd_tr_entry pd_tr_table[1177] = {
     { "RIDE ON", { "RIDE ON", "MONTURE AU SOL", "FAHRZEUG", "VEICOLO", "VEHÍCULO", "VEÍCULO", "VEÍCULO", "じてんしゃの かわり", "탈것", "骑乘" } },
     { "RIGHT", { "RIGHT", "DROITE", "RECHTS", "DESTRA", "DERECHA", "DIREITA", "DIREITA", "みぎ", "오른쪽", "右侧" } },
     { "RING", { "RING", "ANNEAU", NULL, "ANELLO", "ANILLO", "ANEL", "ANEL", "リング", "링", "圆环" } },
+    { "RIVAL LOOK", { "RIVAL LOOK", "RIVAL", "RIVALE", "RIVALE", "RIVAL", "RIVAL", "RIVAL", "ライバル", "라이벌 외형", "劲敌外观" } },
     { "ROCK", { "ROCK", "ROCHER", "FELS", "ROCCIA", "ROCA", "ROCHA", "ROCHA", NULL, NULL, NULL } },
     { "ROCK SMASH", { "ROCK SMASH", "ÉCLATE-ROC", "ZERTRÜMMERER", "SPACCAROCCIA", "GOLPE ROCA", "QUEBRA-PEDRA", "QUEBRA-PEDRA", "いわくだき", "바위깨기", "碎岩" } },
     { "ROM folder changed", { "ROM folder changed", "Dossier des ROM changé", "ROM-Ordner geändert", "Cartella ROM cambiata", "Carpeta de ROMs cambiada", "Pasta de ROMs alterada", "Pasta de ROMs alterada", NULL, NULL, NULL } },
@@ -1181,4 +1184,4 @@ const struct pd_tr_entry pd_tr_table[1177] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1177;
+const int pd_tr_table_count = 1180;

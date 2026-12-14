@@ -122,6 +122,23 @@ static void compose(const uint8_t* rider, const struct pd_ride_art* art, int vie
 static const uint8_t NINE[9] = { 0, 1, 2, 0, 0, 1, 1, 2, 2 };
 static const uint8_t ACRO_MORE[18] = { 0, 3, 0, 4, 1, 5, 1, 6, 2, 7, 2, 8, 3, 4, 5, 6, 7, 8 };
 
+int pd_ride_sheet(int vehicle, bool acro, const uint8_t* sheet, const uint8_t* pal, uint8_t* made) {
+    if (vehicle < 1 || vehicle > PD_RIDE_VEHICLES) return 0;
+    const struct pd_ride_art* art = &pd_ride_vehicles[vehicle - 1];
+    const int leg = nearest(pal, LEG);
+    int order[27], frames = 0;
+    for (int k = 0; k < 9; k++) order[frames++] = NINE[k];
+    if (acro)
+        for (int k = 0; k < 18; k++) order[frames++] = NINE[ACRO_MORE[k]];
+    uint8_t standing[3][32 * 32], px[32 * 32];
+    for (int k = 0; k < 3; k++) decode(sheet, k, standing[k]);
+    for (int k = 0; k < frames; k++) {
+        compose(standing[order[k]], art, order[k], leg, px);
+        encode(px, made, k);
+    }
+    return frames * 512;
+}
+
 int pd_ride_blocks(const struct pd_game* g, bool female, int vehicle, struct pd_ride_block* out, int cap) {
     const int engine = engine_of(g);
     if (engine == ENGINE_NONE || vehicle < 1 || vehicle > PD_RIDE_VEHICLES || !g->rom) return 0;

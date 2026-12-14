@@ -127,6 +127,8 @@ struct pd_settings {
     bool flightAnywhere;  // FLIGHT AREA: ANYWHERE; off = VISITED, the app's WHERE YOU'VE BEEN (only the maps this save has seen)
     int flightVehicle;    // FLY ON: linux/flight.h's enum flight_vehicle (0 the game's bird)
     int rideVehicle;      // RIDE ON: what the player rides for the bike (RideVehicle: 0 BIKE, 1 MOTORCYCLE, 2 SCOOTER)
+    int playerLook;       // PLAYER LOOK: the hero the player wears (0 their own, else pd_player_look.h's PD_LOOK_* + 1)
+    bool rivalLook;       // RIVAL LOOK: the rival wears the look's counterpart too (the app's default: on)
     bool textLook;        // TEXT LOOK: the other game's dialogue box and letters (FireRed's in Emerald, Emerald's in FireRed)
     int gameSpeed;   // GAME SPEED: an index into PD_GAME_SPEEDS
     int gameVolume;  // GAME VOLUME: 20 ... 100
@@ -379,6 +381,8 @@ struct pd_host_info {
     bool wildPinSupported;    // WILD PIN: the host can put a pin into the game it runs
     bool dayNightSupported;   // DAY AND NIGHT: the host tints this game's overworld (a GBA game without its own clock)
     bool rideSupported;       // RIDE ON: the host can put a vehicle in this game's bike sheets (pd_ride_supported)
+    unsigned playerLooks;     // PLAYER LOOK: the heroes this game's player can wear (kept, not their own), a bit each
+    bool rivalLookSupported;  // RIVAL LOOK: the game has a rival who is the other hero (Emerald, Ruby / Sapphire)
     const char* textLookName; // TEXT LOOK: the other game's look kept for this one ("FIRERED" / "EMERALD"), NULL = none
     bool followerSupported;   // FOLLOWER: the host can draw a following Pokémon in this game
     bool followerReady;       // ... and has the sprites for one (kept from a hack with following Pokémon)
@@ -426,6 +430,7 @@ enum pd_overlay {
     PD_OVERLAY_PICK_VOLUME,
     PD_OVERLAY_PICK_FLY_ON, // FLY ON: what FREE FLIGHT flies on
     PD_OVERLAY_PICK_RIDE_ON, // RIDE ON: BIKE, MOTORCYCLE, SCOOTER
+    PD_OVERLAY_PICK_PLAYER_LOOK, // PLAYER LOOK: OFF, then the heroes host.playerLooks offers
     PD_OVERLAY_CONFIRM_RESTART,
     PD_OVERLAY_FLY,     // MAP's FLY: the towns
     PD_OVERLAY_CONFIRM_RESET, // RESET SETTINGS asked
@@ -742,6 +747,7 @@ struct pd_ui {
     // SHINY HUNT (pd_ui_hunt.c): the tab's page (0 the counter or START A HUNT, 1 OPTIONS, 2 a pick, 3 a confirm), which
     // pick or confirm, its list's scroll, the hunt an EARLIER HUNTS row picked.
     bool huntAvailable;
+    unsigned playerLooks;  // PLAYER LOOK: the host's offer, for the pick-list (pd_host_info.playerLooks)
     bool battleCoachAvailable; // the host's battleCoachSupported
     bool ffSteadyAvailable;    // the host's ffSteadySupported: FF MUSIC is a pick-list of three
     int huntView, huntPick, huntScroll;

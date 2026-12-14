@@ -37,6 +37,15 @@ static const char* flight_vehicle_label(int v) { return FLY_ON_NAMES[v >= 0 && v
 static const char* const RIDE_ON_NAMES[3] = { "BIKE", "MOTORCYCLE", "SCOOTER" };
 static const char* ride_vehicle_label(int v) { return RIDE_ON_NAMES[v >= 0 && v < 3 ? v : 0]; }
 
+// PLAYER LOOK's heroes (pd_player_look.h's order): the row shows the name, the pick-list the game it comes from too.
+static const char* const LOOK_ROW[8] = { "RED", "LEAF", "BRENDAN", "MAY", "BRENDAN (RS)", "MAY (RS)", "GOLD", "KRIS" };
+static const char* const LOOK_PICK[8] = { "RED (FIRERED)", "LEAF (LEAFGREEN)", "BRENDAN (EMERALD)", "MAY (EMERALD)",
+                                          "BRENDAN (RUBY)", "MAY (SAPPHIRE)", "GOLD (HEART AND SOUL)", "KRIS (HEART AND SOUL)" };
+static const char* player_look_label(const struct pd_ui* ui) {
+    const int c = ui->settings->playerLook - 1;
+    return c >= 0 && c < 8 && (ui->playerLooks >> c & 1) ? LOOK_ROW[c] : "OFF";
+}
+
 const char* pd_aspect_name(int aspect) {
     return aspect >= 0 && aspect < PD_ASPECTS ? ASPECT_NAMES[aspect] : "";
 }
@@ -131,7 +140,7 @@ static const struct { int row; const char* keys; } GAME_ROWS[] = {
     { SETTING_SHINY_ODDS, "shinyodds" }, { SETTING_BOSS_RETRY, "bossretry" }, { SETTING_HEAL_PARTY, "healparty" },
     { SETTING_RUNNING_SHOES, "runningshoes" }, { SETTING_HIDE_BATTLE_MENU, "hidebattlemenu" },
     { SETTING_TRADE_EVOS, "tradeevos" }, { SETTING_QUICK_HATCH, "quickhatch" }, { SETTING_UNDO_TURN, "undoturn" },
-    { SETTING_WILD_PIN, "wildpin" }, { SETTING_DAY_NIGHT, "daynight" }, { SETTING_FOLLOWER, "follower" }, { SETTING_RIDE_ON, "rideon" }, { SETTING_TEXT_LOOK, "textlook" }, { SETTING_ALWAYS_CATCH, "alwayscatch" }, { SETTING_EASY_FISHING, "easyfishing" },
+    { SETTING_WILD_PIN, "wildpin" }, { SETTING_DAY_NIGHT, "daynight" }, { SETTING_FOLLOWER, "follower" }, { SETTING_RIDE_ON, "rideon" }, { SETTING_TEXT_LOOK, "textlook" }, { SETTING_PLAYER_LOOK, "playerlook" }, { SETTING_RIVAL_LOOK, "rivallook" }, { SETTING_ALWAYS_CATCH, "alwayscatch" }, { SETTING_EASY_FISHING, "easyfishing" },
     { SETTING_FLY_STYLE, "flyclassic" }, { SETTING_FLIGHT_AREA, "flightanywhere" }, { SETTING_FLY_ON, "flyon" },
     { SETTING_BATTLE_STYLE, "gen5" }, { SETTING_ONE_TAP, "onetap" }, { SETTING_BATTLE_COACH, "battlecoach" },
     { SETTING_HINTS, "nohints" },
@@ -420,6 +429,12 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
         pendingGroup = "MAKEOVER";
         setting(ui, c, ix, yp, iw, SETTING_FLY_ON, "FLY ON", flight_vehicle_label(st->flightVehicle));
     }
+    if (host && host->playerLooks) {
+        pendingGroup = "MAKEOVER";
+        setting(ui, c, ix, yp, iw, SETTING_PLAYER_LOOK, "PLAYER LOOK", player_look_label(ui));
+        if (host->rivalLookSupported && strcmp(player_look_label(ui), "OFF"))
+            setting(ui, c, ix, yp, iw, SETTING_RIVAL_LOOK, "RIVAL LOOK", st->rivalLook ? "ON" : "OFF");
+    }
     if (host && host->textLookName) {
         pendingGroup = "MAKEOVER";
         setting(ui, c, ix, yp, iw, SETTING_TEXT_LOOK, "TEXT LOOK", st->textLook ? host->textLookName : "OFF");
@@ -682,10 +697,17 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         if (!strncmp(v, "Pokémon ", strlen("Pokémon "))) v += strlen("Pokémon ");
         setting(ui, c, ix, &y, iw, SETTING_PLAYS_AS, "PLAYS AS", v);
     }
-    if (full && host && (host->followerSupported || host->dayNightSupported || host->rideSupported || host->textLookName)) {
+    if (full && host && (host->followerSupported || host->dayNightSupported || host->rideSupported || host->textLookName || host->playerLooks)) {
         // MAKEOVER (the app's first group): the party's lead following the player (MonArt's sprites, N/A until a hack
         // with following Pokémon has been played), the overworld by the clock (DayNight.kt).
         group(c, ix, &y, "MAKEOVER");
+        // PLAYER LOOK (PlayerLook.kt): another game's hero, once a ROM of that game has been played or sits beside this one;
+        // RIVAL LOOK dresses the rival as the look's counterpart.
+        if (host->playerLooks) {
+            setting(ui, c, ix, &y, iw, SETTING_PLAYER_LOOK, "PLAYER LOOK", player_look_label(ui));
+            if (host->rivalLookSupported && strcmp(player_look_label(ui), "OFF"))
+                setting(ui, c, ix, &y, iw, SETTING_RIVAL_LOOK, "RIVAL LOOK", st->rivalLook ? "ON" : "OFF");
+        }
         // TEXT LOOK (TextLook.kt): the other game's box and letters, once a ROM of it has been played or sits beside this one.
         if (host->textLookName)
             setting(ui, c, ix, &y, iw, SETTING_TEXT_LOOK, "TEXT LOOK", st->textLook ? host->textLookName : "OFF");
@@ -1324,6 +1346,17 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
         static const char* names[PD_SHINY_ODDS_CHOICES];
         for (int i = 0; i < PD_SHINY_ODDS_CHOICES; i++) names[i] = shiny_odds_label(i);
         pick_list(ui, c, "SHINY ODDS", names, PD_SHINY_ODDS_CHOICES, ui->settings->shinyOdds);
+        break;
+    }
+    case PD_OVERLAY_PICK_PLAYER_LOOK: {
+        const char* opts[9] = { "OFF" };
+        int n = 1, cur = 0;
+        for (int k = 0; k < 8; k++)
+            if ((ui->playerLooks >> k & 1)) {
+                if (ui->settings->playerLook == k + 1) cur = n;
+                opts[n++] = LOOK_PICK[k];
+            }
+        pick_list(ui, c, "PLAYER LOOK", opts, n, cur);
         break;
     }
     case PD_OVERLAY_PICK_RIDE_ON:

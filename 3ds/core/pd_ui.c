@@ -480,6 +480,7 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     ui->foeIvsSetting = host && (host->showFoeIvs || (host->hasCoreRows && host->fullSettings));
     ui->nuzlockeAvailable = host && host->nuzlockeSupported;
     ui->huntAvailable = host && host->huntSupported;
+    ui->playerLooks = host ? host->playerLooks : 0;
     ui->battleCoachAvailable = host && host->battleCoachSupported;
     ui->ffSteadyAvailable = host && host->ffSteadySupported;
     // SPOILERS: a save that never answered is asked over the DEX or the GUIDE the first time one opens (pd_spoil_sample
@@ -691,6 +692,13 @@ static void act(struct pd_ui* ui, int id) {
             if (ui->overlay == PD_OVERLAY_PICK_VOLUME) ui->settings->gameVolume = (i + 1) * 20;
             if (ui->overlay == PD_OVERLAY_PICK_FLY_ON && i < 4) ui->settings->flightVehicle = i;
             if (ui->overlay == PD_OVERLAY_PICK_RIDE_ON && i < 3) ui->settings->rideVehicle = i;
+            if (ui->overlay == PD_OVERLAY_PICK_PLAYER_LOOK) {
+                // OFF, then the offered heroes in order.
+                int look = 0;
+                for (int k = 0, n = 0; k < 8 && i > 0; k++)
+                    if ((ui->playerLooks >> k & 1) && ++n == i) look = k + 1;
+                ui->settings->playerLook = look;
+            }
             if (ui->overlay == PD_OVERLAY_PICK_SHINY_ODDS && i < PD_SHINY_ODDS_CHOICES) ui->settings->shinyOdds = i;
             if (ui->overlay == PD_OVERLAY_PICK_LANGUAGE && i <= PD_LANGS) ui->settings->language = i == 0 ? PD_LANG_AUTO : i - 1;
             close_overlay(ui, PD_ACTION_SETTINGS_CHANGED);
@@ -767,6 +775,8 @@ static void act(struct pd_ui* ui, int id) {
         ui->action = PD_ACTION_NUZLOCKE_TOGGLE;
     } else if (id == HIT_SETTING + SETTING_FLY_ON) {
         ui->overlay = PD_OVERLAY_PICK_FLY_ON;
+    } else if (id == HIT_SETTING + SETTING_PLAYER_LOOK) {
+        ui->overlay = PD_OVERLAY_PICK_PLAYER_LOOK;
     } else if (id == HIT_SETTING + SETTING_RIDE_ON) {
         ui->overlay = PD_OVERLAY_PICK_RIDE_ON;
     } else if (id == HIT_SETTING + SETTING_SHINY_ODDS) {
@@ -843,7 +853,7 @@ static void act(struct pd_ui* ui, int id) {
                id == HIT_SETTING + SETTING_INSTANT_TEXT || id == HIT_SETTING + SETTING_AUTO_REFILL ||
                id == HIT_SETTING + SETTING_LOW_HP_BEEP || id == HIT_SETTING + SETTING_FIELD_POISON ||
                id == HIT_SETTING + SETTING_SHINY_ALERT || id == HIT_SETTING + SETTING_TRADE_EVOS ||
-               id == HIT_SETTING + SETTING_QUICK_HATCH || id == HIT_SETTING + SETTING_UNDO_TURN || id == HIT_SETTING + SETTING_WILD_PIN || id == HIT_SETTING + SETTING_DAY_NIGHT || id == HIT_SETTING + SETTING_FOLLOWER || id == HIT_SETTING + SETTING_TEXT_LOOK ||
+               id == HIT_SETTING + SETTING_QUICK_HATCH || id == HIT_SETTING + SETTING_UNDO_TURN || id == HIT_SETTING + SETTING_WILD_PIN || id == HIT_SETTING + SETTING_DAY_NIGHT || id == HIT_SETTING + SETTING_FOLLOWER || id == HIT_SETTING + SETTING_TEXT_LOOK || id == HIT_SETTING + SETTING_RIVAL_LOOK ||
                id == HIT_SETTING + SETTING_REWIND || id == HIT_SETTING + SETTING_NO_HMS ||
                id == HIT_SETTING + SETTING_EXP_SHARE || id == HIT_SETTING + SETTING_LEVEL_CAP ||
                id == HIT_SETTING + SETTING_BOSS_RETRY ||
@@ -866,7 +876,7 @@ static void act(struct pd_ui* ui, int id) {
             : id == HIT_SETTING + SETTING_WILD_PIN ? &st->wildPin
             : id == HIT_SETTING + SETTING_DAY_NIGHT ? &st->dayNight
             : id == HIT_SETTING + SETTING_FOLLOWER ? &st->follower
-            : id == HIT_SETTING + SETTING_TEXT_LOOK ? &st->textLook
+            : id == HIT_SETTING + SETTING_TEXT_LOOK ? &st->textLook : id == HIT_SETTING + SETTING_RIVAL_LOOK ? &st->rivalLook
             : id == HIT_SETTING + SETTING_REWIND ? &st->rewind
             : id == HIT_SETTING + SETTING_NO_HMS ? &st->noHms : id == HIT_SETTING + SETTING_EXP_SHARE ? &st->expShare
             : id == HIT_SETTING + SETTING_LEVEL_CAP ? &st->levelCap

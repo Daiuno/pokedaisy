@@ -309,6 +309,17 @@ asked for:
         no battle or menu). The row in MAKEOVER, N/A until a source is kept; not in the sources themselves or SoulGold.
         Seen headless: Emerald beside Seaglass, ABRA following on Route 114. Left: armGBA, the library's other folders
         (only the game's own is looked in).
+  - [x] PLAYER LOOK and RIVAL LOOK (2026-12-15), the mGBA core: `3ds/core/pd_player_look.c` = PlayerLook.kt + LookArt
+        (every hero kept under `<pokedaisy>/look/<hero>/` in the app's layout from the running ROM and the ROMs beside it
+        in `follow_scan`; the scan, `wear`, the sheets matched across engines, the tail's literal LZ77 pictures, `settle`
+        / `settleBoth`), the fingerprints from the app's by `3ds/tools/gen_player_look.py`. One appearance patch in the core
+        (`ride_tick`): the look, the rival's, RIDE ON's rider over the worn bike sheets (`pd_ride_sheet`), all or none, the
+        loaded palettes swapped (`pk_cheats_repalette`; again after a state load, not a rewind step) and the sprite set up
+        on the field (`pk_look_refresh`). The MAP's head follows (`pd_map_head_worn`). Rows `playerlook` (a pick-list of
+        the kept heroes, OFF first) and `rivallook` (on), per-game keys. `make -C 3ds test-player-look APP=<app/build/
+        player-look>`: 274 patches over the retail carts and the four hacks, 260 the app's byte for byte (palettes as
+        sets). Seen headless: Red in Emerald on Route 114, on the motorcycle, the minimap's head his. Left: armGBA,
+        walking as a Pokémon (`buildMon`), the picker's walking tiles (a list of names here).
   - [x] TEXT LOOK (2026-12-15), the mGBA core: `3ds/core/pd_text_look.c` = TextLook.kt + TextArt (each game's box,
         palette, font and widths kept under `<pokedaisy>/look/text/<style>/` from the running ROM and the ROMs beside it,
         `follow_scan` reading each file once for both; the box cut into the other game's slots, Emerald's frame code put
@@ -323,8 +334,7 @@ asked for:
         carts the app dresses). The core patches the sheets in as blocks (`pk_cheats_block`) for the save's hero and shows
         the ride on the field (`ride_tick`, GameRide.step). The row in MAKEOVER (`rideon`, a per-game key). `make -C 3ds
         test-ride`: RideOnTest's checks on English FireRed, LeafGreen, Emerald, Ruby and Sapphire. Seen headless on
-        Emerald's Route 114 (the Mach bike as the motorcycle and the scooter). Left: armGBA, PLAYER LOOK's worn hero
-        under it (no PLAYER LOOK yet).
+        Emerald's Route 114 (the Mach bike as the motorcycle and the scooter). Left: armGBA.
   - [x] FOLLOWER on the Game Boy games (2026-12-15): `pk_gb_follow.c` in the mGBA core (so Linux, Windows, the Mac and
         the Switch), its colours through `gbf_native` under the core's 16-bit renderer; the lead's icon in both poses from
         the cart (`pd_gb_icon_frames`), drawn into the frame before EXPAND reads it, the path dropped on a state load.

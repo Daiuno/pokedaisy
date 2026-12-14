@@ -19,7 +19,7 @@ CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 CORE_SRC := $(wildcard core/*.c)
 DEVKITARM_IMAGE := devkitpro/devkitarm:latest
 
-.PHONY: test-old3ds test-best-effort test-area-gb test-ride test-text-look
+.PHONY: test-old3ds test-best-effort test-area-gb test-ride test-text-look test-player-look
 # Portable scheduling, pixel conversion, worker fallback and log-buffer tests.
 # The separate rom_memory_test executable optionally accepts a user's own ROM.
 test-old3ds:
@@ -132,6 +132,17 @@ $(BUILD)/pd_ride_test: $(CORE_SRC) $(wildcard core/*.h) test/ride_test.c
 $(BUILD)/pd_text_look_test: $(CORE_SRC) $(wildcard core/*.h) test/text_look_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/text_look_test.c -lm
+
+$(BUILD)/pd_player_look_test: $(CORE_SRC) $(wildcard core/*.h) test/player_look_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/player_look_test.c -lm
+
+# make test-player-look [ROM_DIR=<dir>] [APP=<the app's app/build/player-look>]: PLAYER LOOK (pd_player_look.c) on the
+# retail carts and the hacks the app dresses, PlayerLookTest.everyHeroInEveryGame; with APP each patch is compared with
+# the app's own (run that test first). gen_player_look.py --check first.
+test-player-look: $(BUILD)/pd_player_look_test
+	python3 tools/gen_player_look.py --check
+	$(BUILD)/pd_player_look_test "$(ROM_DIR)" $(APP)
 
 # make test-text-look [ROM_DIR=<dir>] [OUT=<dir>]: TEXT LOOK (pd_text_look.c) on English FireRed, LeafGreen and Emerald,
 # the app's PlayerLookTest.textLooks; OUT gets each patch as romblocks text. gen_text_look.py --check first.

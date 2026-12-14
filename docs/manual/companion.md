@@ -165,6 +165,8 @@ Your save stays exactly as it was. The change only lives in the game's memory wh
 
 You can also walk around as one of your own Pokémon. With a game whose Pokémon follow you (Heart and Soul, R.O.W.E., Recharged Yellow or Emerald Seaglass) played here or in your library, the tiles also show the Pokémon in your party, walking as they follow you in that game. With more than one of those games, each Pokémon comes from one of them only, and its tile says which. Pick one and it takes your place on the map (walking, running, on a bike and surfing), on the trainer card and with its back to you in battle. Only the first 386 can be picked, and a few of the very biggest aren't among them. You keep your current look while the costume is getting ready. If it can't be put on or the Pokémon leaves your party, your own hero returns.
 
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the same games on the Switch: a pick-list of the heroes you can wear, each with the game it comes from, taken from a copy of that game you've played there or one in the same folder as the game you play. The MAP and the HUD's map show the hero you wear. Walking as one of your Pokémon isn't there yet, and the Game Boy Advance core the computer versions play with can't take a look yet, so the row isn't there.
+
 ### RIVAL LOOK
 
 In Ruby, Sapphire and Emerald your rival is the game's other hero. With `RIVAL LOOK` on (it starts on), they dress up too, as the other hero of the game you picked: wear FireRed's boy and your rival turns up as its girl, on the map and in battle. Turn it `OFF` and your rival keeps their own look while you wear another. It shows `N/A` until you pick a `PLAYER LOOK`, and FireRed and LeafGreen don't have it (their rival isn't one of the heroes).
@@ -197,7 +199,7 @@ In Red, Blue, Green (Translated), Gold, Silver and Crystal it needs nothing else
 
 It works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (both of Emerald's bikes), and in the hacks where `PLAYER LOOK` works. It keeps its own colours whoever rides it, and it goes along with `PLAYER LOOK`: another game's hero rides it too. Your game and your save don't change, and your pick is the same in every game.
 
-In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the same games on the Switch, where your own hero rides it (`PLAYER LOOK` isn't there yet). The Game Boy Advance core the computer versions play with can't draw the vehicle yet, so the row isn't there.
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the same games on the Switch, ridden by the hero you wear with `PLAYER LOOK`. The Game Boy Advance core the computer versions play with can't draw the vehicle yet, so the row isn't there.
 
 ### FLY ON
 

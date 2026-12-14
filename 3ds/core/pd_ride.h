@@ -55,4 +55,9 @@ struct pd_ride_block {
 // every frame.
 int pd_ride_blocks(const struct pd_game* g, bool female, int vehicle, struct pd_ride_block* out, int cap);
 
+// One bike sheet with the rider for [vehicle] made from [sheet] (its standing frames, as worn) in the hero's overworld
+// palette [pal] (16 RGB555 colours): into [made], 9 frames (27 for the Acro bike) of 512 bytes; returns the size, 0 for the
+// bike. PLAYER LOOK's builder runs it over the worn sheets (RideOn.withAppearance).
+int pd_ride_sheet(int vehicle, bool acro, const uint8_t* sheet, const uint8_t* pal, uint8_t* made);
+
 #endif

@@ -147,6 +147,36 @@ int pd_romart_find_every(const uint8_t* rom, size_t size, const struct pd_blob_s
     return n;
 }
 
+void pd_romart_find_all(const uint8_t* rom, size_t size, const struct pd_blob_sig* const* sigs, int n, long** at, int* count,
+                        int cap) {
+    static uint64_t bits[1024];
+    memset(bits, 0, sizeof(bits));
+    uint32_t biggest = 0;
+    for (int k = 0; k < n; k++) {
+        count[k] = 0;
+        if (!sigs[k]->size) continue;
+        bits[sigs[k]->pre >> 6] |= 1ull << (sigs[k]->pre & 63);
+        if (sigs[k]->size > biggest) biggest = sigs[k]->size;
+    }
+    uint8_t* buf = biggest ? malloc(biggest) : NULL;
+    if (!buf) return;
+    for (size_t i = 0; i + 16 <= size; i++) {
+        const uint16_t p = prefilter(u64le(rom + i));
+        if (!(bits[p >> 6] >> (p & 63) & 1)) continue;
+        const uint64_t h = head_hash(rom + i);
+        for (int k = 0; k < n; k++) {
+            const struct pd_blob_sig* sig = sigs[k];
+            if (!sig->size || sig->head != h || i < sig->headOff || count[k] >= cap) continue;
+            if (decode(rom, size, i - sig->headOff, sig, buf)) at[k][count[k]++] = (long) (i - sig->headOff);
+        }
+    }
+    free(buf);
+}
+
+bool pd_romart_decode(const uint8_t* rom, size_t size, long off, const struct pd_blob_sig* sig, uint8_t* out) {
+    return off >= 0 && (size_t) off < size && decode(rom, size, (size_t) off, sig, out);
+}
+
 // Where a game's blobs sit, kept per ROM (by its SHA-1) once found: the pass over a 32 MB ROM cost a 3DS a second or more on
 // every start. A text file: "romart 1 <blob count> <signatures' key>", then a line a wanted blob, "<blob> <offset>" (-1: not in this ROM).
 // Each one read back is decoded and its CRC checked again; anything off and it's the scan as before.

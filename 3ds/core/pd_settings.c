@@ -55,6 +55,8 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->flightAnywhere = false;
     s->flightVehicle = 0;
     s->rideVehicle = 0;
+    s->playerLook = 0;
+    s->rivalLook = true;
     s->gameSpeed = 0;
     s->reusableTms = s->instantText = s->tradeEvos = false;
     s->quickHatch = s->undoTurn = false;
@@ -193,6 +195,7 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
         else if (!strcmp(key, "volume")) int_in(value, 20, 100, &s->gameVolume);
         else if (!strcmp(key, "flyon")) int_in(value, 0, 3, &s->flightVehicle);
         else if (!strcmp(key, "rideon")) int_in(value, 0, 2, &s->rideVehicle);
+        else if (!strcmp(key, "playerlook")) int_in(value, 0, 8, &s->playerLook);
         else if (!strcmp(key, "shinyodds")) int_in(value, 0, 4, &s->shinyOdds); // 0 NORMAL, 1-4: 1 in 4096 .. 128
         else if (!strncmp(key, "scene", 5) && key[5] >= '0' && key[5] < '0' + PD_SCENES && !key[6])
             int_in(value, 0, PD_SCENE_SPEED_COUNT - 1, &s->sceneSpeed[key[5] - '0']);
@@ -235,7 +238,7 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
                     : !strcmp(key, "shinyalert") ? &s->shinyAlert : !strcmp(key, "tradeevos") ? &s->tradeEvos
                     : !strcmp(key, "quickhatch") ? &s->quickHatch : !strcmp(key, "undoturn") ? &s->undoTurn : !strcmp(key, "wildpin") ? &s->wildPin
                     : !strcmp(key, "daynight") ? &s->dayNight : !strcmp(key, "follower") ? &s->follower
-                    : !strcmp(key, "textlook") ? &s->textLook
+                    : !strcmp(key, "textlook") ? &s->textLook : !strcmp(key, "rivallook") ? &s->rivalLook
                     : !strcmp(key, "nohms") ? &s->noHms : !strcmp(key, "expshare") ? &s->expShare
                     : !strcmp(key, "levelcap") ? &s->levelCap
                     : !strcmp(key, "bossretry") ? &s->bossRetry : !strcmp(key, "healparty") ? &s->healParty
@@ -304,8 +307,8 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
     fprintf(f, "flyclassic=%d\nflightanywhere=%d\nflyon=%d\n", s->flyClassic ? 1 : 0, s->flightAnywhere ? 1 : 0, s->flightVehicle);
     fprintf(f, "reusabletms=%d\ninstanttext=%d\ntradeevos=%d\nquickhatch=%d\nundoturn=%d\nwildpin=%d\n", s->reusableTms ? 1 : 0,
             s->instantText ? 1 : 0, s->tradeEvos ? 1 : 0, s->quickHatch ? 1 : 0, s->undoTurn ? 1 : 0, s->wildPin ? 1 : 0);
-    fprintf(f, "daynight=%d\nfollower=%d\nrideon=%d\ntextlook=%d\n", s->dayNight ? 1 : 0, s->follower ? 1 : 0, s->rideVehicle,
-            s->textLook ? 1 : 0);
+    fprintf(f, "daynight=%d\nfollower=%d\nrideon=%d\ntextlook=%d\nplayerlook=%d\nrivallook=%d\n", s->dayNight ? 1 : 0,
+            s->follower ? 1 : 0, s->rideVehicle, s->textLook ? 1 : 0, s->playerLook, s->rivalLook ? 1 : 0);
     fprintf(f, "autorefill=%d\nlowhpbeep=%d\nfieldpoison=%d\nshinyalert=%d\n", s->autoRefill ? 1 : 0, s->lowHpBeep ? 1 : 0,
             s->fieldPoison ? 1 : 0, s->shinyAlert ? 1 : 0);
     fprintf(f, "nohms=%d\nexpshare=%d\nlevelcap=%d\nshinyodds=%d\nbossretry=%d\nhealparty=%d\nrunningshoes=%d\n",
@@ -342,7 +345,7 @@ static const char* const PER_GAME_KEYS[] = {
     "speed", "ff", "ffnormal", "ffmusic", "ffsteady", "rewind", "aspect", "zoom", "autozoom", "aztext", "azmenu",
     "azbattle", "azother", "expandmenus", "lcd", "overlay", "wildoff", "autorun", "runindoors", "reusabletms",
     "instanttext", "autorefill", "lowhpbeep", "fieldpoison", "shinyalert", "nohms", "expshare", "levelcap", "shinyodds",
-    "bossretry", "healparty", "runningshoes", "hidebattlemenu", "tradeevos", "quickhatch", "undoturn", "wildpin", "daynight", "follower", "rideon", "textlook",
+    "bossretry", "healparty", "runningshoes", "hidebattlemenu", "tradeevos", "quickhatch", "undoturn", "wildpin", "daynight", "follower", "rideon", "textlook", "playerlook", "rivallook",
     "alwayscatch", "easyfishing", "flyclassic", "flightanywhere", "flyon", "gen5", "onetap", "battlecoach", "nohints",
 };
 

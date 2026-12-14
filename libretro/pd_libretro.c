@@ -37,6 +37,7 @@
 #include "pd_mon_art.h"
 #include "pd_ride.h"
 #include "pd_text_look.h"
+#include "pd_player_look.h"
 #ifndef PD_ARMGBA
 #include "pk_gb_follow.h"
 #endif
@@ -4079,6 +4080,8 @@ static void *follow_scan(void *arg) {
     pd_mon_art_keep(game.rom, game.romSize, pdDir);
   if (game.rom && pd_text_look_host(&game)) // TEXT LOOK's own look of this game, for the other one
     pd_text_look_keep(game.rom, game.romSize, pdDir);
+  if (game.rom && (pd_look_engine(game.code) != PD_LOOK_NONE || strstr(game.title ? game.title : "", "Heart and Soul")))
+    pd_look_keep_rom(game.rom, game.romSize, pdDir); // PLAYER LOOK: this game's heroes, for the others
   char folder[1050], list[1100], path[2200], id[1300];
   snprintf(folder, sizeof folder, "%s", pdGamePath);
   char *slash = strrchr(folder, '/');
@@ -4090,7 +4093,8 @@ static void *follow_scan(void *arg) {
   DIR *d = slash ? opendir(folder) : NULL;
   struct dirent *e;
   while (d && (e = readdir(d)) &&
-         (pd_mon_art_sources(pdDir) < 4 || !pd_text_look_kept(pdDir, PD_TEXT_FIRERED) || !pd_text_look_kept(pdDir, PD_TEXT_EMERALD))) {
+         (pd_mon_art_sources(pdDir) < 4 || !pd_text_look_kept(pdDir, PD_TEXT_FIRERED) || !pd_text_look_kept(pdDir, PD_TEXT_EMERALD) ||
+          pd_look_kept(pdDir) != 0xFFu)) {
     const char *dot = strrchr(e->d_name, '.');
     if (!dot || strcasecmp(dot, ".gba"))
       continue;
@@ -4100,8 +4104,8 @@ static void *follow_scan(void *arg) {
     struct stat st;
     if (stat(path, &st) != 0 || st.st_size < 0x800000 || st.st_size > 0x2000000)
       continue;
-    // 2: FOLLOWER's sprites and TEXT LOOK's boxes (1 was the sprites alone: those files are read once more).
-    snprintf(id, sizeof id, "2|%s|%lld|%lld", e->d_name, (long long)st.st_size, (long long)st.st_mtime);
+    // 3: FOLLOWER's sprites, TEXT LOOK's boxes and PLAYER LOOK's heroes (files read for less are read once more).
+    snprintf(id, sizeof id, "3|%s|%lld|%lld", e->d_name, (long long)st.st_size, (long long)st.st_mtime);
     if (follow_scanned(list, id))
       continue;
     FILE *f = fopen(path, "rb");
@@ -4109,6 +4113,7 @@ static void *follow_scan(void *arg) {
     if (bytes && fread(bytes, 1, (size_t)st.st_size, f) == (size_t)st.st_size) {
       pd_mon_art_keep(bytes, (size_t)st.st_size, pdDir);
       pd_text_look_keep(bytes, (size_t)st.st_size, pdDir);
+      pd_look_keep_rom(bytes, (size_t)st.st_size, pdDir);
     }
     free(bytes);
     if (f)
@@ -4165,14 +4170,34 @@ static void gb_follow_frame(void) {
 #endif
 }
 
-/* RIDE ON (the app's RideOn / GameRide): the bike swapped for one of our vehicles. The rider goes into the hero's own
- * bike sheets as ROM blocks (pk_cheats_block: the file's bytes kept, the Poller's and RetroAchievements' hashes see the
- * file), the vehicle is pk_wide.c's ride sprite behind them while they're on the bike. The carts the app dresses only
- * (pd_ride_supported); armGBA's renderer can't be hooked. */
-#define RIDE_MAX_BLOCKS 4
+/* PLAYER LOOK and RIDE ON (the app's PlayerLook / RideOn / GamePlayerLook / GameRide): one patch for the player's
+ * appearance. PLAYER LOOK dresses the hero as another game's (and with RIVAL LOOK the rival as its counterpart), RIDE ON
+ * puts the rider over the bike sheets as worn; both go in as ROM blocks (pk_cheats_block: the file's bytes kept, the
+ * Poller's and RetroAchievements' hashes see the file), all or none. Then the palettes the game already loaded are swapped
+ * (pk_cheats_repalette), again after a state load, and the player's sprite set up again on the field (pk_look_refresh).
+ * The vehicle is pk_wide.c's ride sprite behind the rider while they're on the bike. The carts the app dresses only
+ * (pd_ride_supported); the heroes come from the ROMs played here or beside this one (follow_scan); armGBA's renderer
+ * can't be hooked. */
+#define RIDE_MAX_BLOCKS 96
 static struct { uint32_t addr; int len; } rideBlocks[RIDE_MAX_BLOCKS];
 static int rideBlockCount, rideSentVehicle = -1, rideSentGender = -2, rideFrames;
 static bool rideShown;
+static int lookEngine = PD_LOOK_NONE, lookSent = -1, lookRivalSent = -1, lookRefreshFrames;
+static struct pd_look_scan *lookScan;
+static struct pd_look_pal lookPals[4];
+static int lookPalCount;
+static uint8_t lookPlayerPal[32];
+static bool lookHasPlayerPal, lookWorn, lookSettlePending, lookFirstLoad;
+static unsigned lookKept;
+static unsigned long long lookSettleFrame;
+
+static void look_settle(void) {
+#ifndef PD_ARMGBA
+  for (int i = 0; i < lookPalCount; i++)
+    pk_cheats_repalette(core, &lookPals[i].from[0][0], lookPals[i].n, lookPals[i].to);
+#endif
+  lookRefreshFrames = lookHasPlayerPal ? 600 : 0;
+}
 
 static void ride_unblock(void) {
 #ifndef PD_ARMGBA
@@ -4238,11 +4263,22 @@ static void ride_setup(void) {
   rideSentGender = -2;
   rideShown = false;
   rideFrames = 0;
+  lookSent = lookRivalSent = -1;
+  lookPalCount = 0;
+  lookHasPlayerPal = lookWorn = lookSettlePending = false;
+  lookFirstLoad = true;
+  lookRefreshFrames = 0;
 #ifndef PD_ARMGBA
   host.rideSupported = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game);
+  lookEngine = host.rideSupported ? pd_look_engine(game.code) : PD_LOOK_NONE;
+  lookKept = lookEngine != PD_LOOK_NONE && *pdDir ? pd_look_kept(pdDir) : 0;
 #else
   host.rideSupported = false;
+  lookEngine = PD_LOOK_NONE;
+  lookKept = 0;
 #endif
+  host.playerLooks = 0;
+  host.rivalLookSupported = lookEngine == PD_LOOK_EMERALD || lookEngine == PD_LOOK_RUBY;
 }
 
 static void ride_stop(void) {
@@ -4261,6 +4297,12 @@ static void ride_stop(void) {
   rideSentGender = -2;
   rideShown = false;
   host.rideSupported = false;
+  pd_look_scan_free(lookScan);
+  lookScan = NULL;
+  pd_map_head_worn(NULL, NULL);
+  lookEngine = PD_LOOK_NONE;
+  host.playerLooks = 0;
+  host.rivalLookSupported = false;
 }
 
 static void ride_tick(void) {
@@ -4268,30 +4310,65 @@ static void ride_tick(void) {
 #ifndef PD_ARMGBA
   if (!host.rideSupported)
     return;
-  // The hero by the save's gender (the bike sheets are theirs); nothing until it's read.
+  // The hero by the save's gender (the sheets are theirs); nothing until it's read.
   const int gender = snap.valid && (snap.gender == 0 || snap.gender == 1) ? snap.gender : -1;
+  const int me = gender >= 0 && lookEngine != PD_LOOK_NONE ? pd_look_self(lookEngine, gender == 1) : -1;
+  host.playerLooks = me >= 0 ? lookKept & ~(1u << me) : 0;
   const int want = gender >= 0 && settings.rideVehicle > 0 && settings.rideVehicle <= PD_RIDE_VEHICLES ? settings.rideVehicle : 0;
-  if (want != rideSentVehicle || (want && gender != rideSentGender)) {
+  const int look = me >= 0 && settings.playerLook > 0 && (host.playerLooks >> (settings.playerLook - 1) & 1) ? settings.playerLook - 1 : -1;
+  const int rival = look >= 0 && host.rivalLookSupported && settings.rivalLook ? 1 : 0;
+  if (want != rideSentVehicle || gender != rideSentGender || look != lookSent || rival != lookRivalSent) {
     ride_unblock();
     static uint8_t frames[PD_RIDE_SPRITE_BYTES], pal[32];
     int width = 32;
     bool sprite = false;
-    if (want) {
-      struct pd_ride_block b[RIDE_MAX_BLOCKS];
-      const int n = pd_ride_blocks(&game, gender == 1, want, b, RIDE_MAX_BLOCKS);
-      for (int i = 0; i < n; i++) {
-        const uint32_t addr = 0x08000000u + b[i].off;
-        if (pk_cheats_block(core, addr, b[i].data, b[i].len, b[i].crc))
-          rideBlocks[rideBlockCount].addr = addr, rideBlocks[rideBlockCount++].len = b[i].len;
-        free(b[i].data);
+    struct pd_look_patch patch;
+    // Their own look and the bike needs nothing, unless a look was worn: then its palettes go back.
+    const bool build = me >= 0 && (want || look >= 0 || lookWorn);
+    if (build && !lookScan)
+      lookScan = pd_look_scan_rom(game.rom, game.romSize);
+    if (build && pd_look_build(lookScan, me, look, rival, want, pdDir, &patch)) {
+      bool all = true;
+      for (int i = 0; i < patch.n && all; i++) {
+        const uint32_t addr = 0x08000000u + patch.blocks[i].off;
+        all = rideBlockCount < RIDE_MAX_BLOCKS && pk_cheats_block(core, addr, patch.blocks[i].data, patch.blocks[i].len, patch.blocks[i].crc);
+        if (all)
+          rideBlocks[rideBlockCount].addr = addr, rideBlocks[rideBlockCount++].len = patch.blocks[i].len;
       }
-      sprite = rideBlockCount > 0 && pd_ride_sprite(want, frames, pal, &width);
+      if (!all) { // the ROM didn't match: left as it is
+        ride_unblock();
+        fprintf(stderr, "pokedaisy: player look: the ROM didn't match, left as it is\n");
+      }
+      lookPalCount = all ? patch.npals : 0;
+      memcpy(lookPals, patch.pals, sizeof lookPals);
+      lookHasPlayerPal = all && patch.hasPlayerPal;
+      memcpy(lookPlayerPal, patch.playerPal, 32);
+      pd_look_patch_free(&patch);
+      look_settle();
+      if (look >= 0 && all)
+        lookWorn = true;
+      // The companion's MAP and the HUD's minimap show the worn hero's head, as the game's own map does.
+      uint8_t head[128], headPal[32];
+      const bool worn = look >= 0 && all && pd_look_head(pdDir, look, head, headPal);
+      pd_map_head_worn(worn ? head : NULL, worn ? headPal : NULL);
+      sprite = want && rideBlockCount > 0 && pd_ride_sprite(want, frames, pal, &width);
     }
     pk_ride_set(sprite ? frames : NULL, sprite ? pal : NULL, width);
-    rideSentVehicle = sprite ? want : 0;
+    rideSentVehicle = want;
     rideSentGender = gender;
-    if (!sprite && want)
-      rideSentVehicle = want; // the sheets didn't take: asked once, not every frame
+    lookSent = look;
+    lookRivalSent = rival;
+  }
+  // A state loaded (not a rewind step): its palettes put right, at most twice a second; the first one of the session
+  // too, should it have been made in a look (the resume).
+  if (lookSettlePending && me >= 0 && wall_ms() - lookSettleFrame >= 500) {
+    lookSettlePending = false;
+    lookSettleFrame = wall_ms();
+    if (lookPalCount)
+      look_settle();
+    else if (lookFirstLoad && host.playerLooks)
+      lookWorn = true, lookSent = -2; // builds the game's own palettes back on the next frame
+    lookFirstLoad = false;
   }
   // GameRide.step: on the field the player walks (no battle, menu or region map); pk_wide.c checks the bike itself.
   const int scene = wideSupported ? pk_wide_scene() : PK_WIDE_SCENE_FIELD;
@@ -4300,6 +4377,15 @@ static void ride_tick(void) {
   if (field != rideShown || (field && ++rideFrames % 60 == 0)) {
     pk_ride_show(core, field);
     rideShown = field;
+  }
+  // PLAYER LOOK: the player's sprite set up again from its record and its palette slot in the look's colours, once the
+  // field shows it (GamePlayerLook.fieldFrame; tried for ten seconds).
+  const bool onField = snap.valid && !snap.inBattle && fieldKnown && !(fieldFlags & PK_FIELD_BATTLE) && scene == PK_WIDE_SCENE_FIELD;
+  if (lookRefreshFrames > 0 && onField) {
+    if (pk_look_refresh(core, lookPlayerPal))
+      lookRefreshFrames = 0;
+    else
+      lookRefreshFrames--;
   }
 #endif
 }
@@ -4365,6 +4451,8 @@ static void follower_tick(void) {
     followScanDone = 2;
     host.followerReady = pd_mon_art_sources(pdDir) > 0;
     text_look_refresh();
+    if (lookEngine != PD_LOOK_NONE)
+      lookKept = pd_look_kept(pdDir);
     followSent = -1;
   }
   if (!host.followerSupported)
@@ -4731,6 +4819,8 @@ RETRO_API bool retro_unserialize(const void *d, size_t n) {
     pk_gb_follow_lost(); // FOLLOWER: the game jumped, the path starts again with the next step
 #endif
   pd_shiny_roller_forget(&shinyRoller); // SHINY ODDS' gifts watch: the party may be another one now
+  if (!rewinding)
+    lookSettlePending = true; // PLAYER LOOK: the state's palettes may be another look's
   // SHINY HUNT: a shiny on screen holds LOAD STATE a moment (its battle, a few seconds after it showed); not a rewind step
   // or UNDO TURN's own load.
   if (haveGame && !undoOwnLoad && !rewinding && pd_hunt_load_held(wall_ms())) {
