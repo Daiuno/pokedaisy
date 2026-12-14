@@ -49,6 +49,7 @@
 #include "pd_settings.h"
 #include "pd_tables.h"
 #include "bug_report.h"
+#include "settings_file.h"
 #include "rom_zip.h"
 #ifdef PD_RETROACHIEVEMENTS
 #include "ra.h"
@@ -124,6 +125,11 @@ static char importSrc[PATH_MAX];
 static int importGame;
 /* SEND A BUG REPORT's question (bug_report.h): asked from SETTINGS, or by itself after a crash ([bugAskCrash]). */
 static bool bugAsk, bugAskCrash;
+/* SETTINGS FILE (settings_file.h): its EXPORT / IMPORT question, then IMPORT's list of the files in DATA. */
+enum { SF_OFF, SF_MENU, SF_LIST };
+static int sfStage;
+static char sfFiles[PD_SETTINGS_FILE_MAX][96];
+static int sfCount;
 static bool infoOpen;   // a game's INFO window (its menu's INFO)
 static bool licensesOpen; // SETTINGS > LICENSES' text over the library (licenses.h)
 static int licensesTop;   // its first line shown
@@ -152,7 +158,7 @@ static const char *picked;
 enum {
   LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_SEARCH, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE, LIB_HIT_SORT_PICK, LIB_HIT_IMPORT,
   LIB_HIT_PATCH, LIB_HIT_LINK, LIB_HIT_COLLECTION, LIB_HIT_DS_ROW,
-  LIB_HIT_RA_ROW, LIB_HIT_SEASONAL, LIB_HIT_CHEAT, LIB_HIT_BUG, LIB_HIT_LICENSES, LIB_HIT_RESTORE,
+  LIB_HIT_RA_ROW, LIB_HIT_SEASONAL, LIB_HIT_CHEAT, LIB_HIT_BUG, LIB_HIT_LICENSES, LIB_HIT_RESTORE, LIB_HIT_SF,
 };
 struct lib_hit {
   int x, y, w, h, action, arg;
@@ -3162,6 +3168,7 @@ void library_close(void) {
   ds_close_saves();
   dsStage = DS_OFF;
   menuOpen = closeAsk = importAsk = seasonalAsk = cheatsOpen = cheatFormOpen = renameOpen = restoreOpen = false;
+  sfStage = SF_OFF;
   page = P_GAMES;
   focus = F_GAMES;
   railCursor = toolCursor = 0;
@@ -3404,9 +3411,10 @@ static void step_view(int dir) {
  * LICENSES. */
 enum { SET_DARK, SET_THEME, SET_ASPECT, SET_OWN };
 static int host_rows(void) { return host ? host->settings : 0; }
-// + BUTTON COLORS, HIDDEN GAMES, SEND A BUG REPORT (where this build can send one), VERSION, LICENSES
-static int bug_row(void) { return pd_bug_available() ? SET_OWN + host_rows() + 2 : -1; }
-static int settings_rows(void) { return SET_OWN + host_rows() + (pd_bug_available() ? 5 : 4); }
+// + BUTTON COLORS, HIDDEN GAMES, SETTINGS FILE, SEND A BUG REPORT (where this build can send one), VERSION, LICENSES
+static int sf_row(void) { return SET_OWN + host_rows() + 2; }
+static int bug_row(void) { return pd_bug_available() ? SET_OWN + host_rows() + 3 : -1; }
+static int settings_rows(void) { return SET_OWN + host_rows() + (pd_bug_available() ? 6 : 5); }
 static int licenses_row(void) { return settings_rows() - 1; }
 static int hidden_count(void) {
   int n = 0;
@@ -3447,6 +3455,8 @@ static void setting_label(int row, char *label, int llen, char *value, int vlen)
       snprintf(value, (size_t)vlen, "%d", hidden_count());
     else
       snprintf(value, (size_t)vlen, "NONE");
+  } else if (row == sf_row()) {
+    snprintf(label, (size_t)llen, "SETTINGS FILE");
   } else if (row == bug_row()) {
     snprintf(label, (size_t)llen, "SEND A BUG REPORT");
     // The last code sent this session, to read it again; while one is on its way, says so.
@@ -3492,6 +3502,9 @@ static void setting_step(int row, int dir) {
   } else if (row == licenses_row()) {
     licensesOpen = true;
     licensesTop = 0;
+  } else if (row == sf_row()) {
+    sfStage = SF_MENU;
+    menuCursor = 0;
   } else if (row == bug_row()) {
     bugAsk = true;
     bugAskCrash = false;
@@ -3508,6 +3521,48 @@ static void bug_answer(bool yes) {
   if (bugAskCrash)
     pd_bug_crash_asked();
   bugAsk = false;
+}
+
+/* SETTINGS FILE's question: EXPORT writes today's file into DATA, IMPORT lists the files there. */
+static void sf_menu_choose(int i) {
+  sfStage = SF_OFF;
+  if (i == 0) {
+    char name[96], text[160];
+    if (pd_settings_file_export(dataDir, savesDir, time(NULL), NULL, name, sizeof name)) {
+      snprintf(text, sizeof text, "%s %s", pd_tr("Saved in the data folder:"), name);
+      say_for(text, 6000);
+    } else
+      say("Couldn't write the settings file");
+  } else if (i == 1) {
+    sfCount = pd_settings_file_list(dataDir, sfFiles, PD_SETTINGS_FILE_MAX);
+    if (!sfCount) {
+      say("No settings file in the data folder yet: EXPORT makes one");
+      return;
+    }
+    sfStage = SF_LIST;
+    menuCursor = 0;
+  }
+}
+/* A file picked from IMPORT's list (-1: CANCEL / B): every setting replaced by its, then the host starts again. */
+static void sf_import(int i) {
+  sfStage = SF_OFF;
+  if (i < 0 || i >= sfCount)
+    return;
+  if (pd_settings_file_import(dataDir, savesDir, sfFiles[i]) <= 0) {
+    say("That file holds no settings");
+    return;
+  }
+  // The game list's own settings as the file has them, so nothing it writes later puts the old ones back.
+  pd_settings_defaults(&settings);
+  pd_settings_load(&settings, settingsFile);
+  pd_look_apply(NULL, &settings);
+  state_load();
+  relist();
+  if (host && host->settingsImported && host->settingsImported()) {
+    quit = true;
+    return;
+  }
+  say_for("Settings loaded. Close PokeDaisy and open it again to use them all", 8000);
 }
 
 static void play(void) {
@@ -4276,6 +4331,21 @@ void library_keys(unsigned down) {
       seasonal_finish(menuCursor == 0);
     if (down & (LIB_B | LIB_START | LIB_MENU))
       seasonal_finish(false);
+    return;
+  }
+  if (sfStage) {
+    const int n = sfStage == SF_MENU ? 3 : sfCount + 1; // EXPORT, IMPORT, CANCEL / the files, then CANCEL
+    if (down & LIB_UP)
+      menuCursor = (menuCursor + n - 1) % n;
+    if (down & LIB_DOWN)
+      menuCursor = (menuCursor + 1) % n;
+    if (down & LIB_A) {
+      if (sfStage == SF_MENU)
+        sf_menu_choose(menuCursor);
+      else
+        sf_import(menuCursor < sfCount ? menuCursor : -1);
+    } else if (down & (LIB_B | LIB_START | LIB_MENU))
+      sfStage = SF_OFF;
     return;
   }
   if (bugAsk) {
@@ -5344,7 +5414,7 @@ static void draw_licenses(struct pd_canvas *c) {
   }
 }
 
-bool library_dimmed(void) { return licensesOpen || menuOpen || closeAsk || bugAsk || sortOpen || infoOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen || renameOpen || restoreOpen; }
+bool library_dimmed(void) { return licensesOpen || menuOpen || closeAsk || bugAsk || sfStage || sortOpen || infoOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen || renameOpen || restoreOpen; }
 
 void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   pd_fill(c, 0, 0, c->w, c->h, clear);
@@ -5357,7 +5427,7 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   if (collectionOpen)
     return;
   // The button legend, floating bottom right (the launcher's ButtonLegend).
-  if (!licensesOpen && !menuOpen && !closeAsk && !bugAsk && !sortOpen && !infoOpen && !importAsk && !seasonalAsk && !cheatsOpen &&
+  if (!licensesOpen && !menuOpen && !closeAsk && !bugAsk && !sfStage && !sortOpen && !infoOpen && !importAsk && !seasonalAsk && !cheatsOpen &&
       !cheatFormOpen && !renameOpen && !restoreOpen) {
     static const char *const GAMES_LEGEND[][2] = {{"A", "OPEN"}, {"B", "OPTIONS"}, {"Y", "SETTINGS"}};
     static const char *const PAGE_LEGEND[][2] = {{"A", "CHOOSE"}, {"B", "BACK"}};
@@ -5526,6 +5596,29 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
     int f = window(c, x, y, w, h, title, rows, 2, menuCursor);
     for (int i = 0; i < 2; i++)
       hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_SEASONAL, i);
+  }
+  if (sfStage) {
+    static char labels[PD_SETTINGS_FILE_MAX + 1][48];
+    const char *rows[PD_SETTINGS_FILE_MAX + 1];
+    int n;
+    if (sfStage == SF_MENU) {
+      rows[0] = "EXPORT";
+      rows[1] = "IMPORT";
+      rows[2] = "CANCEL";
+      n = 3;
+    } else {
+      for (int i = 0; i < sfCount; i++) {
+        pd_settings_file_label(sfFiles[i], labels[i], sizeof labels[i]);
+        rows[i] = labels[i];
+      }
+      rows[sfCount] = "CANCEL";
+      n = sfCount + 1;
+    }
+    int w = 280, h = 2 * 6 + 24 + n * 24 + 4;
+    int x = (c->w - w) / 2, y = (c->h - h) / 2;
+    int f = window(c, x, y, w, h, pd_tr(sfStage == SF_MENU ? "SETTINGS FILE" : "IMPORT"), rows, n, menuCursor);
+    for (int i = 0; i < n; i++)
+      hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_SF, i);
   }
   if (bugAsk) {
     // After a crash: what happened, then the choice; from SETTINGS: the question alone. NO / NOT NOW leaves it be.
@@ -5708,7 +5801,7 @@ void library_search_key(int key) {
 
 bool library_search_shortcut(int sym) {
   if (sym != '/' || searchOpen || cheatFormOpen || renameOpen || restoreOpen || page != P_GAMES || patchStage != PS_NONE || linkStage || collectionOpen ||
-      dsStage || toolOpen || menuOpen || closeAsk || importAsk || bugAsk || sortOpen || infoOpen || seasonalAsk || cheatsOpen)
+      dsStage || toolOpen || menuOpen || closeAsk || importAsk || bugAsk || sfStage || sortOpen || infoOpen || seasonalAsk || cheatsOpen)
     return false;
   searchOpen = true;
   focus = F_GAMES;
@@ -5716,7 +5809,7 @@ bool library_search_shortcut(int sym) {
 }
 
 void library_menu_at(int x, int y) {
-  if (menuOpen || closeAsk || sortOpen || infoOpen || bugAsk || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen ||
+  if (menuOpen || closeAsk || sortOpen || infoOpen || bugAsk || sfStage || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen ||
       renameOpen || restoreOpen || page != P_GAMES)
     return;
   int under = hit_under(x, y);
@@ -5864,6 +5957,18 @@ void library_pointer(int x, int y, bool click, int wheel) {
       sort_choose(h && h->action == LIB_HIT_SORT_PICK ? h->arg : -1); // beside it: closed, as B
     else if (wheel)
       menuCursor = (menuCursor + (wheel > 0 ? S_COUNT - 1 : 1)) % S_COUNT;
+    return;
+  }
+  if (sfStage) {
+    const int n = sfStage == SF_MENU ? 3 : sfCount + 1;
+    if (click) {
+      int i = h && h->action == LIB_HIT_SF ? h->arg : -1; // beside it: closed
+      if (sfStage == SF_MENU)
+        sf_menu_choose(i);
+      else
+        sf_import(i < sfCount ? i : -1);
+    } else if (wheel)
+      menuCursor = (menuCursor + (wheel > 0 ? n - 1 : 1)) % n;
     return;
   }
   if (bugAsk) {

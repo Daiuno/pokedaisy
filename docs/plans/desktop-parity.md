@@ -416,6 +416,14 @@ asked for:
         THIS GAME listing only `row_key`'s rows, the diamond on host-owned option rows (`pd_option_row.marked`).
         `ds-settings` covers it (a change kept for one cart, another cart's every-game value, the reset). Left: SETTINGS
         FILE, first-time setup.
+  - [x] SETTINGS FILE (2026-12-15), the game list's SETTINGS > APP: `linux/settings_file.c` bundles host.ini,
+        library.txt / library-titles.txt, both cores' settings.ini, the games' own .ini files and the cheat files into
+        DATA/pokedaisy-settings-<date>.txt (text, each line after a `|`); IMPORT lists those files, keeps the settings it
+        replaces as pokedaisy-settings-backup.txt (BEFORE THE LAST IMPORT), writes only the listed paths (host.ini keeps
+        the device's window and any folder it doesn't have), drops a game's own settings the file hasn't got, then the
+        host starts again (`lib_settings_imported`: execv, `_execv` on Windows, the Switch's relaunch; the log's pipe
+        handed back first, `pd_bug_before_exec`). Not the app's JSON: the keys differ. `linux-settings-file-test`; tried
+        in the host headless (EXPORT, IMPORT, the restart).
 - [ ] **ScreenScraper** only once it's on in the Android app.
 
 ### 5. The Switch

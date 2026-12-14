@@ -37,6 +37,9 @@ struct lib_host {
   const char *(*pickCover)(const char *title);
   /* SAVE FOLDER: the host's folder browser for the game at romPath (its pick kept by pd_set_game_save_folder). */
   void (*pickSaveFolder)(const char *romPath);
+  /* SETTINGS FILE's IMPORT wrote the files back: the host reads its own again and starts over (true: the game list
+   * closes for it); false where it can't start itself again, and the player is told to. NULL = the same. */
+  bool (*settingsImported)(void);
 };
 
 /* A cover's place this frame: canvas pixels, the clip it's drawn within, its square of pixels (size x size). */

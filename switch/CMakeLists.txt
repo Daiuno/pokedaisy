@@ -54,7 +54,7 @@ string(REPLACE "\"" "" PD_VERSION_TEXT "${POCKET_VERSION}")
 
 # No web.c: the web companion is a server, and this build opens no socket (web_off.c answers "off").
 add_executable(pokedaisy ../linux/main.c ../linux/library.c ../linux/test_runs.c ../linux/cover_png.c ../linux/side_bars.c ../linux/rom_zip.c
-  ../linux/shared_save.c ../linux/status_bar.c ../linux/web_off.c ../linux/static_cores.c ../linux/switch_host.c ../3ds/desktop/pd_png.c
+  ../linux/shared_save.c ../linux/settings_file.c ../linux/status_bar.c ../linux/web_off.c ../linux/static_cores.c ../linux/switch_host.c ../3ds/desktop/pd_png.c
   rename.c ${PD_CORE})
 target_include_directories(pokedaisy PRIVATE ../3ds/core ../linux ../third_party/mgba/src/platform/libretro)
 target_compile_definitions(pokedaisy PRIVATE PD_SWITCH POCKET_STATIC_CORES POCKET_STATIC_DS POCKET_STATIC_DS_FALLBACK

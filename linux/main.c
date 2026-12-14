@@ -49,6 +49,9 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <process.h> // _execv: SETTINGS FILE starts the program again
+#endif
 #include "pd_fs.h"
 #ifdef __APPLE__
 #include <mach-o/dyld.h> // _NSGetExecutablePath: macOS has no /proc/self/exe
@@ -6689,10 +6692,54 @@ static void lib_step(int row, int dir) {
 #ifndef POCKET_BUILD
 #define POCKET_BUILD 0
 #endif
+/* SETTINGS FILE's IMPORT (settings_file.h) wrote the files back: host.ini read again (so a later write keeps them),
+ * then this program starts over, as the app does. The Switch's loader starts the .nro again once the game list closes;
+ * elsewhere it replaces itself (a packaged Windows app can't: the player is told to). */
+static char selfExe[PATH_MAX];
+static char **mainArgv;
+static bool lib_settings_imported(void) {
+  host_load();
+#if defined(PD_SWITCH)
+  return pd_switch_relaunch(NULL);
+#elif defined(PD_UWP)
+  return false;
+#else
+  if (!mainArgv || !mainArgv[0])
+    return false;
+  // The program and its DATA folder only: a game named on the command line isn't started again.
+  static char *args[4];
+  int n = 0;
+  args[n++] = mainArgv[0];
+  for (int i = 1; mainArgv[i]; i++)
+    if (!strcmp(mainArgv[i], "--data") && mainArgv[i + 1]) {
+      args[n++] = mainArgv[i];
+      args[n++] = mainArgv[i + 1];
+      break;
+    }
+  args[n] = NULL;
+  fprintf(stderr, "SETTINGS FILE: imported, starting again\n");
+  fflush(stderr);
+  pd_bug_before_exec();
+#ifdef _WIN32
+  // _execv joins its arguments with spaces as they are: each one quoted, a path with spaces kept whole.
+  static char quoted[3][PATH_MAX + 2];
+  for (int i = 0; i < n; i++) {
+    snprintf(quoted[i], sizeof quoted[i], "\"%s\"", args[i]);
+    args[i] = quoted[i];
+  }
+  _execv(selfExe[0] ? selfExe : mainArgv[0], (const char *const *)args);
+#else
+  if (selfExe[0])
+    execv(selfExe, args);
+  execvp(mainArgv[0], args);
+#endif
+  return false; // still here: the files are in, the next start reads them
+#endif
+}
 // SHARED SAVES only with folders to share, FULLSCREEN only on a desktop (windowedHost): lib_rows_build counts them.
 static struct lib_host libraryHost = {HR_CONTROLLER + 1, lib_label, lib_group,         lib_value,
                                       lib_step,           pick_save_file, PD_DESKTOP_VERSION, pick_cover_file,
-                                      host_pick_game_save_folder};
+                                      host_pick_game_save_folder, lib_settings_imported};
 
 /* The game list's source: the ROM folder (or LocalState's roms), then POCKET_ROM_DIRS. */
 static int cmp(const void *a, const void *b);
@@ -6966,6 +7013,8 @@ static void exe_dir(const char *argv0) {
     p[n] = 0;
   else
     snprintf(p, sizeof p, "%s", argv0);
+  // SETTINGS FILE's start over: an AppImage's own file (its mount point goes when it closes), else this one.
+  snprintf(selfExe, sizeof selfExe, "%s", getenv("APPIMAGE") && *getenv("APPIMAGE") ? getenv("APPIMAGE") : p);
 #if !defined(_WIN32) && !defined(PD_SWITCH) && !defined(__APPLE__)
   // ADD TO DESKTOP starts this program: an AppImage's own file (its mount point goes when it closes), else this one.
   library_set_exe(getenv("APPIMAGE") && *getenv("APPIMAGE") ? getenv("APPIMAGE") : p);
@@ -7020,6 +7069,7 @@ int main(int argc, char **argv) {
     else
       rom = argv[i];
   }
+  mainArgv = argv;
   exe_dir(argv[0]);
 #ifdef PD_SWITCH
   /* DATA beside the .nro, as the Linux build keeps it beside itself, and stderr (where the host says what it does) into

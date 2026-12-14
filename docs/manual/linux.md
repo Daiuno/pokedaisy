@@ -417,6 +417,17 @@ its Pokédex, as the real Pal Park and Poké Transfer make them. Both saves are 
 before they change, as the save editor's are. The DS games' saves are the `.sav` files beside the `.nds` games in
 `saves`; the Gen 4 game's held items go back into its bag when its Pokémon leave for Gen 5.
 
+`SETTINGS FILE` keeps every setting in one file, to set up another computer or handheld the same way or to keep
+before you start over. `EXPORT` writes it into the data folder as `pokedaisy-settings-` and the day's date, `.txt`.
+Copy it into another device's data folder, then `IMPORT` there lists the settings files it finds, newest first: pick
+one, your settings are replaced by its, and PokeDaisy starts again (on the Switch it closes and opens again by itself).
+The settings you had are kept first as `BEFORE THE LAST IMPORT` in the same list, so you can go back. The file holds
+the program's settings, the companion's (the GBA and Game Boy games' and the DS games'), each game's own settings,
+your cheats, and the game list's views, favorites and names. The window's size and place stay the device's own, and a
+games or saves folder the other device doesn't have is left as it was. Your RetroAchievements account, cloud sign-in
+and cover key never go in it, nor your games, saves or save states. It isn't the app's settings file: the Android app
+and this program each read their own.
+
 `SEND A BUG REPORT` sends us the log of your last sessions, and after a crash
 the game list asks about it by itself: see [Bug reports](troubleshooting.md#on-steam-deck-linux-and-windows).
 
