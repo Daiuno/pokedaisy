@@ -171,9 +171,9 @@ int pk_nds_level_cap_tick(const PkNdsFieldGame* game, int cap, int written, uint
                           void (*write16)(uint32_t, uint16_t));
 
 /**
- * ALWAYS CATCH on the DS (Black / White / Black 2 / White 2 US / Europe), after every frame: the battle's catch routine
- * gives every ball the Master Ball's catch while [on] and its code is loaded, the game's own rule again when off. Returns
- * whether the patch is in.
+ * ALWAYS CATCH on the DS (Platinum US rev 1, HeartGold / SoulSilver US, Black / White / Black 2 / White 2 US / Europe),
+ * after every frame: the battle's catch routine gives every ball the Master Ball's catch while [on] and its code is
+ * loaded, the game's own rule again when off. Returns whether the patch is in.
  */
 bool pk_nds_always_catch_tick(const PkNdsFieldGame* game, bool on, uint32_t (*read32)(uint32_t),
                               void (*write16)(uint32_t, uint16_t));

@@ -1845,7 +1845,7 @@ class EmulatorEngine(
                     MgbaCore.pkNdsLevelCap(cap)
                     dsLevelCapSent = cap
                 }
-                // ALWAYS CATCH (Gen 5): the battle's catch routine, patched natively while its code is loaded.
+                // ALWAYS CATCH (Gen 4 and 5): the battle's catch routine, patched natively while its code is loaded.
                 val catchAll = gameOptions.dsAlwaysCatch
                 if (catchAll != dsAlwaysCatchSent) {
                     MgbaCore.pkNdsAlwaysCatch(catchAll)

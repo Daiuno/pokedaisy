@@ -7559,7 +7559,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val cap = com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, hack)
         options.setLevelCapFound(cap)
         Log.i("pokedaisy", "level cap: ${if (cap != null) "found (DS)" else "not found"}")
-        // ALWAYS CATCH: the Gen 5 carts' battle catch routine, patched natively (AlwaysCatch.dsFind); hacks on a retail
+        // ALWAYS CATCH: the Gen 4 and Gen 5 carts' battle catch routine, patched natively (AlwaysCatch.dsFind); hacks on a retail
         // header only once their code is proven the retail cart's.
         val hackHeader = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(it.toOkioPath(), romCode) } ?: true
         val catchAll = com.pokedaisy.app.companion.data.AlwaysCatch.dsFind(romCode, romRev, hackHeader)

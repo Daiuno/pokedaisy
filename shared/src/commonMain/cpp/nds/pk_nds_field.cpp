@@ -1576,23 +1576,36 @@ int pk_nds_level_cap_tick(const PkNdsFieldGame* g, int cap, int written, uint32_
     return 0;
 }
 
-// ALWAYS CATCH on the DS (Gen 5; no decomp: Black 2's overlay 167 read by hand, the others found by its code). The battle
-// server's catch routine (the foe, the ball, out: the shakes and whether it's caught) opens with the Master Ball's own rule:
+// ALWAYS CATCH on the DS. Gen 4 (pret's pokeplatinum BattleScript_CalcCatchShakes / pokeheartgold
+// BattleSystem_CalculateBallShakes, the ball throw's command in the battle overlay: Platinum's 16, HeartGold / SoulSilver's
+// 12): after the shake loop `if (itemTemp == ITEM_MASTER_BALL) shakes = BALL_3_SHAKES_SUCCESS` - `ldr r0, [ctx, #0x128];
+// cmp r0, #1; bne +0; movs r5, #4` - its bne made a nop, so every ball that reaches the formula gets the four shakes (one at a full catch rate
+// already does). HeartGold and SoulSilver share the code and its address (callSet 2).
+// Gen 5 (no decomp: Black 2's overlay 167 read by hand, the others found by its code). The battle server's catch routine
+// (the foe, the ball, out: the shakes and whether it's caught) opens with the Master Ball's own rule:
 // `cmp r0, #1; bne <the formula>; movs r0, #3; strb r0, [shakes]; ... return 1`. With that bne a nop every ball gets three
-// shakes and the catch. Its caller turns trainer battles away before it. The routine is in the battle's overlay (Black /
-// White 93, Black 2 / White 2 167), loaded only in a battle, so the patch goes in whenever the code there is the game's
-// (the overlay loaded again) and comes out when turned off; the bytes around it say it's that routine, not another
-// overlay at the same address. Played headless on Black 2: a Lv 4 PURRLOIN at full HP broke out of a POKé BALL, and with
-// the patch the same throw caught it.
+// shakes and the catch. Its caller turns trainer battles away before it (Gen 4's too). The routine is in the battle's
+// overlay (Black / White 93, Black 2 / White 2 167), loaded only in a battle, so the patch goes in whenever the code there
+// is the game's (the overlay loaded again) and comes out when turned off; the bytes around it say it's that routine, not
+// another overlay at the same address. Played headless on Black 2: a Lv 4 PURRLOIN at full HP broke out of a POKé BALL,
+// and with the patch the same throw caught it; on Platinum, HeartGold and SoulSilver a Lv 70 MEWTWO the same way.
 namespace {
-struct CatchGame { int callSet; uint32_t bne; };
-const CatchGame CATCH_GAMES[] = {
-    {3, 0x021CBB4C},   // Black (overlay 93)
-    {4, 0x021CBB6C},   // White
-    {5, 0x021AF6C8},   // Black 2 (overlay 167)
-    {6, 0x021AF708},   // White 2
+struct CatchGame {
+    int callSet;
+    uint32_t bne;
+    uint16_t bneOrig;
+    int guardOff; uint16_t guard;   // a third word of the routine's, this far from the bne
+    uint16_t movs;                  // the bne's next instruction: the Master Ball's shakes
 };
-constexpr uint16_t CATCH_PUSH = 0xB5F8, CATCH_CMP = 0x2801, CATCH_BNE = 0xD104, CATCH_MOVS = 0x2003;
+const CatchGame CATCH_GAMES[] = {
+    {1, 0x0224A94A, 0xD100, -4, 0x5820, 0x2504},   // Platinum (USA, rev 1; overlay 16)
+    {2, 0x02247614, 0xD100, -4, 0x5820, 0x2504},   // HeartGold / SoulSilver (USA; overlay 12)
+    {3, 0x021CBB4C, 0xD104, -0x18, 0xB5F8, 0x2003},   // Black (overlay 93)
+    {4, 0x021CBB6C, 0xD104, -0x18, 0xB5F8, 0x2003},   // White
+    {5, 0x021AF6C8, 0xD104, -0x18, 0xB5F8, 0x2003},   // Black 2 (overlay 167)
+    {6, 0x021AF708, 0xD104, -0x18, 0xB5F8, 0x2003},   // White 2
+};
+constexpr uint16_t CATCH_CMP = 0x2801;
 }
 
 bool pk_nds_always_catch_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read32)(uint32_t), void (*write16)(uint32_t, uint16_t))
@@ -1602,11 +1615,11 @@ bool pk_nds_always_catch_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read3
     for (const CatchGame& x : CATCH_GAMES) if (x.callSet == g->callSet) e = &x;
     if (!e) return false;
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
-    if (r16(e->bne - 0x18) != CATCH_PUSH || r16(e->bne - 2) != CATCH_CMP || r16(e->bne + 2) != CATCH_MOVS) return false;
+    if (r16(e->bne + e->guardOff) != e->guard || r16(e->bne - 2) != CATCH_CMP || r16(e->bne + 2) != e->movs) return false;
     const uint16_t now = r16(e->bne);
-    if (on && now == CATCH_BNE) write16(e->bne, THUMB_NOP);
-    else if (!on && now == THUMB_NOP) write16(e->bne, CATCH_BNE);
-    return on && (now == CATCH_BNE || now == THUMB_NOP);
+    if (on && now == e->bneOrig) write16(e->bne, THUMB_NOP);
+    else if (!on && now == THUMB_NOP) write16(e->bne, e->bneOrig);
+    return on && (now == e->bneOrig || now == THUMB_NOP);
 }
 
 // LOW HP BEEP off on the DS (Gen 4 below; Gen 5, no decomp: Black 2's battle sound manager read by hand, found in the others by its

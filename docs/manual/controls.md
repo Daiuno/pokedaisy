@@ -381,7 +381,7 @@ While it's on, [achievements](achievements.md) are paused, since some sets rewar
 
 It's off during a [Nuzlocke](nuzlocke.md) run, since a sure catch would break the run's rules: the row says so, and your choice comes back once the run ends.
 
-It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks that kept their catching code, such as Royal Sapphire, Crystal Advance Redux and Modern Emerald. On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal. There too the game still says no where it always did: a trainer's Pokémon, the ghost you can't see yet, and a full box. On the DS it works in the English Black, White, Black 2 and White 2, on any DS core. Hacks that catch their own way (Unbound, Amethyst and most hacks rebuilt from newer source code), the other DS games and the DS hacks show `N/A` for now.
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks that kept their catching code, such as Royal Sapphire, Crystal Advance Redux and Modern Emerald. On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal. There too the game still says no where it always did: a trainer's Pokémon, the ghost you can't see yet, and a full box. On the DS it works in the English Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, on any DS core. Hacks that catch their own way (Unbound, Amethyst and most hacks rebuilt from newer source code), the other DS games and the DS hacks show `N/A` for now.
 
 ## EXP SHARE
 

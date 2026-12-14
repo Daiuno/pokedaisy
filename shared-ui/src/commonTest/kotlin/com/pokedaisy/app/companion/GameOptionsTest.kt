@@ -276,10 +276,12 @@ class GameOptionsTest {
         } finally { options.close() }
     }
 
-    @Test fun aGen5CartsAlwaysCatchIsTheNativeSidesAndLeavesTheRomAlone() {
+    @Test fun aDsCartsAlwaysCatchIsTheNativeSidesAndLeavesTheRomAlone() {
         assertFalse(AlwaysCatch.dsFind("IREO", 0, hack = true))
-        assertFalse(AlwaysCatch.dsFind("IPKE", 0, hack = false))   // Gen 4: not yet
-        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(AlwaysCatch.dsFind(code, 0, hack = false))
+        assertFalse(AlwaysCatch.dsFind("CPUE", 0, hack = false))   // Platinum rev 0: not checked
+        assertFalse(AlwaysCatch.dsFind("IPKD", 0, hack = false))   // other languages: not yet
+        assertTrue(AlwaysCatch.dsFind("CPUE", 1, hack = false))
+        for (code in listOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO")) assertTrue(AlwaysCatch.dsFind(code, 0, hack = false))
         val core = Core()
         val options = GameOptions(core, { true })
         try {
