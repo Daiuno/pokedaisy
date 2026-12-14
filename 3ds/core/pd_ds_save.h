@@ -112,6 +112,10 @@ const char* pd_ds_party_swap(struct pd_ds_save* s, int a, int b);
 const char* pd_ds_party_release(struct pd_ds_save* s, int slot);
 const char* pd_ds_box_release(struct pd_ds_save* s, int box, int slot);
 const char* pd_ds_deposit_at(struct pd_ds_save* s, int partySlot, int box, int slot);
+// A box's name (Gen4Save / Gen5SaveEditor.renameBox): 1 to 8 characters the games' charset has. NULL = done, else why not.
+const char* pd_ds_rename_box(struct pd_ds_save* s, int box, const char* utf8);
+// A box sorted (pd_save_sort_box's rules: by = 0 Pokédex number, 1 level, 2 name): eggs after, Bad Eggs last, gaps closed.
+void pd_ds_sort_box(struct pd_ds_save* s, int box, int by);
 
 // The bag (SAVE EDITOR's BAG, Gen4Save / Gen5SaveEditor's rules): its pockets in the bag screen's order, each pocket's
 // stacks in the save's order. A stack's count goes from 1 to its most (Gen 4: 999, 99 a TM; Gen 5: 999, a TM is one),

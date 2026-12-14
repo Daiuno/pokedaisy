@@ -953,6 +953,116 @@ const char* pd_ds_deposit_at(struct pd_ds_save* s, int partySlot, int box, int s
     return pd_ds_live_move(s, box, first, box, slot);
 }
 
+// UTF-8 to code points; -1 = not UTF-8.
+static int utf8_points(const char* t, unsigned* out, int max) {
+    int n = 0;
+    const unsigned char* p = (const unsigned char*) t;
+    while (*p) {
+        unsigned u;
+        int extra;
+        if (*p < 0x80) u = *p, extra = 0;
+        else if ((*p & 0xE0) == 0xC0) u = *p & 0x1F, extra = 1;
+        else if ((*p & 0xF0) == 0xE0) u = *p & 0x0F, extra = 2;
+        else return -1;
+        p++;
+        for (int i = 0; i < extra; i++, p++) {
+            if ((*p & 0xC0) != 0x80) return -1;
+            u = u << 6 | (*p & 0x3F);
+        }
+        if (n >= max) return max + 1;
+        out[n++] = u;
+    }
+    return n;
+}
+
+// The Gen 4 code for a UTF-16 unit (Gen4Text.encode's charmap, read backwards); 0 when there's none.
+static unsigned gen4_code(unsigned u) {
+    for (int i = 0; i < pd_ds_gen4_chars_count; i++)
+        if (pd_ds_gen4_chars[i][1] == u && pd_ds_gen4_chars[i][0] != 0xFFFF) return pd_ds_gen4_chars[i][0];
+    return 0;
+}
+
+const char* pd_ds_rename_box(struct pd_ds_save* s, int box, const char* utf8) {
+    if (box < 0 || box >= s->l.boxes) return "No such box";
+    unsigned points[16];
+    int n = utf8_points(utf8, points, 8), blank = 1;
+    if (n < 1 || n > 8) return "A box's name is 1 to 8 characters.";
+    for (int i = 0; i < n; i++)
+        if (!is_space(points[i])) blank = 0;
+    if (blank) return "A box's name is 1 to 8 characters.";
+    uint16_t codes[8];
+    for (int i = 0; i < n; i++) {
+        unsigned c = gen4_code(points[i]);
+        if (!c) return "The games can't write that name.";
+        codes[i] = (uint16_t) (s->l.gen5 ? (points[i] == 0x2642 ? 0x246D : points[i] == 0x2640 ? 0x246E : points[i]) : c);
+    }
+    uint8_t* b = s->l.gen5 ? s->general + 4 + 0x28 * box : s->pc ? s->pc + s->l.boxNames + 0x28 * box : NULL;
+    if (!b) return "No such box";
+    memset(b, 0, 0x28);
+    for (int i = 0; i < n; i++) put16(b, i * 2, codes[i]);
+    put16(b, n * 2, 0xFFFF);
+    mark_box(s, box);
+    s->dirty = true;
+    return NULL;
+}
+
+struct ds_sort_entry { uint8_t raw[DS_RECORD]; bool empty, egg, bad; int dex, level; char name[24]; };
+static int dsSortBy;
+
+static int ds_sort_cmp(const void* pa, const void* pb) {
+    const struct ds_sort_entry *a = pa, *b = pb;
+    if (a->empty != b->empty) return a->empty - b->empty;
+    if (a->empty) return 0;
+    if (a->bad != b->bad) return a->bad - b->bad;
+    if (a->bad) return 0;
+    if (a->egg != b->egg) return a->egg - b->egg;
+    if (dsSortBy == 2) {
+        int c = strcmp(a->name, b->name);
+        if (c) return c;
+    }
+    if (dsSortBy == 1 && a->level != b->level) return b->level - a->level;
+    if (a->dex != b->dex) return a->dex - b->dex;
+    return b->level - a->level;
+}
+
+void pd_ds_sort_box(struct pd_ds_save* s, int box, int by) {
+    if (box < 0 || box >= s->l.boxes) return;
+    static struct ds_sort_entry e[30];
+    for (int i = 0; i < 30; i++) {
+        struct pd_ds_mon m;
+        memcpy(e[i].raw, pc_data(s) + box_off(s, box, i), DS_RECORD);
+        e[i].empty = !pd_ds_box_mon(s, box, i, &m) || m.empty;
+        e[i].bad = !e[i].empty && m.badEgg;
+        e[i].egg = !e[i].empty && m.egg;
+        e[i].dex = e[i].empty ? 0 : m.species;
+        e[i].level = e[i].empty ? 0 : m.level;
+        snprintf(e[i].name, sizeof e[i].name, "%s", e[i].empty ? "" : m.nickname);
+    }
+    dsSortBy = by;
+    // A stable sort: qsort isn't, so the slot breaks ties.
+    for (int i = 1; i < 30; i++) {
+        struct ds_sort_entry x = e[i];
+        int j = i - 1;
+        while (j >= 0 && ds_sort_cmp(&e[j], &x) > 0) {
+            e[j + 1] = e[j];
+            j--;
+        }
+        e[j + 1] = x;
+    }
+    bool moved = false;
+    for (int i = 0; i < 30; i++) {
+        uint8_t* at = pc_data(s) + box_off(s, box, i);
+        if (memcmp(at, e[i].raw, DS_RECORD)) {
+            memcpy(at, e[i].raw, DS_RECORD);
+            moved = true;
+        }
+    }
+    if (moved) {
+        mark_box(s, box);
+        s->dirty = true;
+    }
+}
+
 // Where a pocket's slots are in the general block (u16 item, u16 count each).
 struct bag_pocket { int kind, off, slots; };
 

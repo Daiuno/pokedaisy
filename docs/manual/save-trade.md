@@ -80,7 +80,7 @@ The 3DS app has the same editor for FireRed, LeafGreen, Emerald, Ruby and Sapphi
 
 On Linux, Windows, the Steam Deck and the Switch, the same editor also opens DS saves: HeartGold, SoulSilver, Platinum, Diamond, Pearl, Black, White, Black 2 and White 2 (not the Japanese or Korean carts). It reads the game's `.sav` in `saves`, and the names and pictures come from the game itself, so keep the `.nds` in your games folder. A DS save has three tabs:
 
-- `POKéMON`: **L** and **R** go through your party and the boxes, and **A** picks a Pokémon up and puts it down, as the game's PC does. One put on another trades places with it; one from a box joins the party with its stats worked out from your game; Mail and your last Pokémon that can fight stay. `RELEASE` lets the Pokémon under the cursor go (it asks first), and `UNDO ALL` drops every change since you last saved. The top screen shows its level, nature, item, moves, IVs and EVs.
+- `POKéMON`: **L** and **R** go through your party and the boxes, and **A** picks a Pokémon up and puts it down, as the game's PC does. One put on another trades places with it; one from a box joins the party with its stats worked out from your game; Mail and your last Pokémon that can fight stay. `RELEASE` lets the Pokémon under the cursor go (it asks first). `BOX` renames the box or sorts it by Pokédex number, level or name, and its `UNDO ALL` drops every change since you last saved. The top screen shows its level, nature, item, moves, IVs and EVs.
 - `BAG`: **L** and **R** go through the pockets, and **A** changes how many of an item you have (0 takes it out). Key items and HMs stay, and so do the TMs of Black, White, Black 2 and White 2 (one of each in those games).
 - `TRAINER`: your money (**A** changes it).
 

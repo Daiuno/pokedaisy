@@ -398,6 +398,14 @@ static void dsed_shots(void) {
     tap_at(92, 225); // RELEASE
     shot("dsed-release");
     keys(PD_LIB_B); // no
+    tap_at(190, 225); // BOX
+    shot("dsed-box-menu");
+    keys(PD_LIB_A); // RENAME THE BOX: "DAISY"
+    tap_at(190, 225);
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_A); // SORT BY LEVEL
+    shot("dsed-box-sorted");
     keys(PD_LIB_SELECT);
     shot("dsed-bag");
     keys(PD_LIB_R); // MEDICINE

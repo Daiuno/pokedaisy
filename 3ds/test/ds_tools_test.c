@@ -407,6 +407,27 @@ static void editor_moves(void) {
     CHECK(pd_ds_bag_set(&s, PD_DSB_MEDICINE, 0, 42) == NULL && u16(medicine + 2) == 42, "a count");
     CHECK(pd_ds_bag_set(&s, PD_DSB_MEDICINE, 0, 0) == NULL && u16(medicine) == 23 && u16(medicine + 4) == 0, "out, the next moves up");
     CHECK(u16(items) == 50 && u16(items + 2) == 3, "the other pockets untouched");
+
+    // A box's name: the games' charset, 1 to 8 characters, 0xFFFF after it.
+    CHECK(pd_ds_rename_box(&s, 2, "DAISY") == NULL, "a box name");
+    pd_ds_box_name(&s, 2, name, sizeof name);
+    CHECK(!strcmp(name, "DAISY") && u16(s.pc + s.l.boxNames + 0x28 * 2 + 10) == 0xFFFF, "read back");
+    CHECK(pd_ds_rename_box(&s, 2, "NINE CHARS") != NULL && pd_ds_rename_box(&s, 2, "   ") != NULL, "too long, blank");
+    // A sort: by Pokédex number, the gaps closed.
+    uint8_t r1[136], r2[136], r3[136];
+    struct pd_box_mon m1 = gba_mon(150, 0x1111, 0, "MEWTWO"), m2 = gba_mon(1, 0x2222, 0, "BULBA"), m3 = gba_mon(25, 0x3333, 0, "ZAP");
+    CHECK(!pd_ds_palpark_record_for(&s, &m1, 3, r1) && !pd_ds_palpark_record_for(&s, &m2, 3, r2) &&
+              !pd_ds_palpark_record_for(&s, &m3, 3, r3), "sort records");
+    pd_ds_put_record(&s, 6, 2, r1);
+    pd_ds_put_record(&s, 6, 7, r2);
+    pd_ds_put_record(&s, 6, 20, r3);
+    pd_ds_sort_box(&s, 6, 0);
+    struct pd_ds_mon sm;
+    CHECK(pd_ds_box_mon(&s, 6, 0, &sm) && sm.species == 1 && pd_ds_box_mon(&s, 6, 1, &sm) && sm.species == 25 &&
+              pd_ds_box_mon(&s, 6, 2, &sm) && sm.species == 150 && pd_ds_slot_empty(&s, 6, 3) && pd_ds_slot_empty(&s, 6, 20),
+          "sorted by number");
+    pd_ds_sort_box(&s, 6, 2);
+    CHECK(pd_ds_box_mon(&s, 6, 0, &sm) && sm.pid == 0x2222 && pd_ds_box_mon(&s, 6, 2, &sm) && sm.pid == 0x3333, "sorted by name");
 }
 
 int main(void) {

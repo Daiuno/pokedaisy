@@ -656,8 +656,32 @@ static void pick_add_item(struct pd_library_saves* s) {
     open_pick(s, P_ADD_ITEM, 0, "ADD AN ITEM", -1);
 }
 
+// A DS save's BOX: rename and sort a box, and (on the party too) UNDO ALL.
+static void pick_box_menu_ds(struct pd_library_saves* s) {
+    struct side* side = active_side(s);
+    s->pickCount = 0;
+    if (side->box != PARTY_VIEW) {
+        pick_add(s, 0, "RENAME THE BOX");
+        pick_add(s, 1, "SORT BY POKéDEX NUMBER");
+        pick_add(s, 2, "SORT BY LEVEL");
+        pick_add(s, 3, "SORT BY NAME");
+    }
+    if (lib_dsed_changed()) pick_add(s, 4, "UNDO ALL");
+    if (!s->pickCount) {
+        message(s, "THE PARTY", "Sort and rename are for the PC's boxes.", "Move a Pokémon with A.");
+        return;
+    }
+    char name[24] = "THE PARTY";
+    if (side->box != PARTY_VIEW) lib_dsed_box_name(side->box, name, sizeof name);
+    open_pick(s, P_BOX_MENU, 0, name, -1);
+}
+
 static void pick_box_menu(struct pd_library_saves* s) {
     struct side* side = active_side(s);
+    if (side->ds) {
+        pick_box_menu_ds(s);
+        return;
+    }
     if (side->box == PARTY_VIEW) {
         message(s, "THE PARTY", "Sort and rename are for the PC's boxes.", "Move a Pokémon with A.");
         return;
@@ -677,7 +701,8 @@ static void type_name(struct pd_library* l, bool box) {
     const struct pd_library_host* h = l->host;
     struct pd_save* sv = &s->sides[0].save;
     char initial[32], out[64];
-    if (box) pd_save_box_name(sv, s->sides[0].box, initial, sizeof initial);
+    if (box && s->sides[0].ds) lib_dsed_box_name(s->sides[0].box, initial, sizeof initial);
+    else if (box) pd_save_box_name(sv, s->sides[0].box, initial, sizeof initial);
     else {
         struct pd_mon m;
         pd_save_mon_at(sv, s->monAt, &m);
@@ -688,7 +713,8 @@ static void type_name(struct pd_library* l, bool box) {
         return;
     }
     if (!h->edit_text(h->ctx, box ? "Box name (8 letters)" : "Nickname (10 letters)", initial, box ? 8 : 10, out, sizeof out)) return;
-    done_or_why(s, box ? pd_save_rename_box(sv, s->sides[0].box, out) : pd_save_set_nickname(sv, s->monAt, out));
+    if (box && s->sides[0].ds) done_or_why(s, lib_dsed_rename_box(s->sides[0].box, out));
+    else done_or_why(s, box ? pd_save_rename_box(sv, s->sides[0].box, out) : pd_save_set_nickname(sv, s->monAt, out));
 }
 
 static void pick_done(struct pd_library* l, bool ok) {
@@ -714,6 +740,8 @@ static void pick_done(struct pd_library* l, bool ok) {
     case P_ADD_ITEM: edit_number(s, N_ADD, id, 1, 1, pd_save_stack_max(sv, (enum pd_save_pocket) s->pocket, id)); break;
     case P_BOX_MENU:
         if (id == 0) type_name(l, true);
+        else if (id == 4) confirm(s, C_LEAVE, 1, "UNDO ALL", "Drop every change since the last save?", NULL);
+        else if (s->sides[0].ds) lib_dsed_sort_box(s->sides[0].box, id - 1);
         else pd_save_sort_box(sv, s->sides[0].box, id == 1 ? PD_SORT_DEX : id == 2 ? PD_SORT_LEVEL : PD_SORT_NAME);
         break;
     }
@@ -1138,10 +1166,8 @@ static void act_button_ds(struct pd_library_saves* s, int b) {
             snprintf(line, sizeof line, pd_tr("Release %s?"), v.name);
             confirm(s, C_RELEASE, at, "RELEASE", line, "It's gone for good once you save.");
         }
-    } else if (b == 1) {
-        if (lib_dsed_changed()) confirm(s, C_LEAVE, 1, "UNDO ALL", "Drop every change since the last save?", NULL);
-        else message(s, "NOTHING CHANGED", "There's nothing to undo.", NULL);
-    } else ask_write(s);
+    } else if (b == 1) pick_box_menu(s);
+    else ask_write(s);
 }
 
 static void act_button(struct pd_library* l, int b) {
@@ -2015,7 +2041,7 @@ void lib_saves_draw(struct pd_library* l, struct pd_canvas* c) {
             int top = TITLE_Y + TITLE_H + LIB_M;
             box_view(l, c, &s->sides[0], top, LIB_H - top - BUTTON_H - 2 * LIB_M);
             static const char* const LABELS[BUTTONS] = { "EDIT", "BOX", "SAVE" };
-            static const char* const DS_LABELS[BUTTONS] = { "RELEASE", "UNDO ALL", "SAVE" };
+            static const char* const DS_LABELS[BUTTONS] = { "RELEASE", "BOX", "SAVE" };
             buttons(l, c, s->sides[0].ds ? DS_LABELS : LABELS, -1);
         }
     } else {

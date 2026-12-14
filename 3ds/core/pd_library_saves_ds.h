@@ -53,6 +53,9 @@ void lib_dsed_draw_bag_top(struct pd_canvas* c, int p, int row, const char* hint
 
 long lib_dsed_money(void);
 const char* lib_dsed_set_money(long money);
+// BOX's menu: a box's new name, a box sorted (0 Pokédex number, 1 level, 2 name).
+const char* lib_dsed_rename_box(int box, const char* utf8);
+void lib_dsed_sort_box(int box, int by);
 
 bool lib_dsed_changed(void);
 // Back to the save as it was read (or last written).

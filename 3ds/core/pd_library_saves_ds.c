@@ -287,6 +287,12 @@ void lib_dsed_draw_bag_top(struct pd_canvas* c, int p, int row, const char* hint
 long lib_dsed_money(void) { return ed.open ? pd_ds_money(&ed.save) : 0; }
 const char* lib_dsed_set_money(long money) { return ed.open ? pd_ds_set_money(&ed.save, money) : "no save"; }
 
+const char* lib_dsed_rename_box(int box, const char* utf8) { return ed.open ? pd_ds_rename_box(&ed.save, box, utf8) : "no save"; }
+
+void lib_dsed_sort_box(int box, int by) {
+    if (ed.open) pd_ds_sort_box(&ed.save, box, by);
+}
+
 bool lib_dsed_changed(void) { return ed.open && ed.save.dirty; }
 
 void lib_dsed_revert(void) {
