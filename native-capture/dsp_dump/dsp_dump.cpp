@@ -302,6 +302,10 @@ int main(int argc, char** argv)
             u32 v = 0;
             pk_ndsd_read(num(a), (u8*) &v, 4);
             printf("peek32 %08X: %08X\n", num(a), v);
+            fflush(stdout);
+        } else if (!strcmp(cmd, "echo")) {
+            printf("%s", line + 5);
+            fflush(stdout);
         } else if (!strcmp(cmd, "ards")) {
             // ards W W ...: one Action Replay DS cheat as pk_nds_set_cheats takes it; ards alone takes it out
             std::vector<u32> words;

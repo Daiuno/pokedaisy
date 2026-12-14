@@ -21,9 +21,9 @@ You'll find it in two places:
 
 ## Built-in cheats
 
-Some cheats need no code at all. In a GBA game whose battles and money the companion reads, and in the English Black, White, Black 2 and White 2 on the DS, the companion's `SETTINGS` > `CHEATS` starts with a `BUILT IN` group, above your own codes:
+Some cheats need no code at all. In a GBA game whose battles and money the companion reads, and in the English Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 on the DS, the companion's `SETTINGS` > `CHEATS` starts with a `BUILT IN` group, above your own codes:
 
-- `INFINITE HP`: your Pokémon's HP stays full in battle (in a double or triple battle, each of yours that's out). A single hit bigger than its whole HP can still knock it out, and so can the hit it takes back from its own move.
+- `INFINITE HP`: your Pokémon's HP stays full in battle (in a double or triple battle, each of yours that's out). A single hit bigger than its whole HP can still knock it out, and so can the hit it takes back from its own move. In Platinum, HeartGold and SoulSilver the HP bar on screen can still show the last hit until your Pokémon's HP changes again; it's at full all the same.
 - `INFINITE PP`: your moves never run out of PP in battle.
 - `MAX MONEY`: your money stays at the most the game allows. Your save keeps it once you save in the game.
 

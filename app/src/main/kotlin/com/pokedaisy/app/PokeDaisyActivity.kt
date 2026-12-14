@@ -2041,7 +2041,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** QUICK HATCH on this DS game: a retail Gen 5 cart ([com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS]), set
      * with the core's other helpers (syncDsExpShare). */
     @Volatile private var dsQuickHatch = false
-    /** CHEATS' BUILT IN on this DS game: a retail Gen 5 cart ([com.pokedaisy.app.companion.data.BuiltInCheats.GEN5_CARTS]),
+    /** CHEATS' BUILT IN on this DS game: a retail Gen 4 / Gen 5 cart ([com.pokedaisy.app.companion.data.BuiltInCheats.GEN4_CARTS],
+     * [com.pokedaisy.app.companion.data.BuiltInCheats.GEN5_CARTS]),
      * set with the core's other helpers (syncDsExpShare); plain memory writes between frames, so on every DS core. */
     @Volatile private var dsBuiltInCheats = false
     /** A Gen 4 cart's day care for QUICK HATCH ([com.pokedaisy.app.companion.data.GEN4_QUICK_HATCH_CARTS]), else null. */
@@ -3692,7 +3693,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         cheats.apply()
     }
 
-    /** CHEATS' BUILT IN rows this game can run: a GBA game's by its config, a DS game's only on the Gen 5 carts
+    /** CHEATS' BUILT IN rows this game can run: a GBA game's by its config, a DS game's only on the Gen 4 / Gen 5 carts
      * ([dsBuiltInCheats]), none on a Game Boy game. */
     private fun builtInCheatKinds(): List<com.pokedaisy.app.companion.data.BuiltInCheats.Kind> = when {
         romKey.isEmpty() || romIsGameBoy -> emptyList()
@@ -3710,7 +3711,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (enabled && coopOn) {
             if (!coopCheatNoticed) { coopCheatNoticed = true; showHud(com.pokedaisy.app.companion.i18n.tr("Not while co-op is on.")) }
         } else coopCheatNoticed = false
-        // BUILT IN: the ones on for this ROM, with CHEATS on and no co-op (BuiltInCheats: GBA games, the Gen 5 DS carts).
+        // BUILT IN: the ones on for this ROM, with CHEATS on and no co-op (BuiltInCheats: GBA games, the Gen 4 / Gen 5 DS carts).
         engine.builtInCheats = if (!enabled || coopOn) emptySet() else {
             val names = Prefs(this).builtInCheatsFor(romKey)
             builtInCheatKinds().filter { it.name in names }.toSet()

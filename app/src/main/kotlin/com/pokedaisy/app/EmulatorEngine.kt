@@ -2511,13 +2511,18 @@ class EmulatorEngine(
         backupWhilePlaying()
         autoState()
         // CHEATS > BUILT IN: between frames, a GBA game the companion maps (its battle by gMain.inBattle, FfMenuWatch), or a
-        // Gen 5 DS game (its battle read from the running proc, BuiltInCheats.stepGen5).
+        // Gen 5 / Gen 4 DS game (its battle read from the running proc / the field's child app, BuiltInCheats.stepGen5 / stepGen4).
         val builtIn = builtInCheats
         if (gba && builtIn.isNotEmpty()) com.pokedaisy.app.companion.data.activeNativeConfig?.let { cfg ->
             builtInSession.step(cfg, builtIn, com.pokedaisy.app.companion.data.FfMenuWatch.battling,
                 { a, n -> MgbaCore.pkReadBytes(a, n) }, { a, b -> MgbaCore.pkWriteBytes(a, b) })
-        } else if (nds && builtIn.isNotEmpty()) com.pokedaisy.app.companion.data.gen5ConfigFor(com.pokedaisy.app.companion.data.activeGame)?.let { cfg ->
-            builtInSession.stepGen5(cfg, builtIn, { a, n -> MgbaCore.pkReadBytes(a, n) }, { a, b -> MgbaCore.pkWriteBytes(a, b) })
+        } else if (nds && builtIn.isNotEmpty()) {
+            val game = com.pokedaisy.app.companion.data.activeGame
+            val gen5 = com.pokedaisy.app.companion.data.gen5ConfigFor(game)
+            val read = { a: Long, n: Int -> MgbaCore.pkReadBytes(a, n) }
+            val write = { a: Long, b: ByteArray -> MgbaCore.pkWriteBytes(a, b) }
+            if (gen5 != null) builtInSession.stepGen5(gen5, builtIn, read, write)
+            else com.pokedaisy.app.companion.data.gen4ConfigFor(game)?.let { builtInSession.stepGen4(it, builtIn, read, write) }
         }
         pendingSuspend?.let { target ->
             pendingSuspend = null

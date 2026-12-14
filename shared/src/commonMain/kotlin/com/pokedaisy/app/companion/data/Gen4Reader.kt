@@ -974,7 +974,7 @@ private const val BATTLE_POCKET_LAST = 3
 private const val GEN4_COMMAND_SELECTING = 5L
 
 /** The running battle's BattleSystem (the field's child process's data), or null. */
-private fun gen4BattleSystem(r: MemoryReader, b: Gen4Battle): Long? {
+internal fun gen4BattleSystem(r: MemoryReader, b: Gen4Battle): Long? {
     val fs = u32(r.readCoreMemory(b.fieldSystemPtr, 4), 0)
     if (!inMain(fs)) return null
     val pm = u32(r.readCoreMemory(fs, 4), 0)

@@ -21,7 +21,7 @@ Like nds_dump it **writes every save the game makes back to `SAVE.sav`**: give i
 
 As nds_dump's: `wait N`, `keys K`, `press K`, `hold K N`, `touch X Y [N]`, `shot FILE` (both screens, 256x384 PNG),
 `dump DIR` (`mainram.bin`, `dtcm.bin`), `savestate FILE` / `loadstate FILE` (the app's DSperate states), `fieldinfo`,
-`trace N`, `peek32 ADDR`, `ards W W ...` (one Action Replay cheat; `ards` alone takes it out), `bench N`. Its own:
+`trace N`, `peek32 ADDR`, `echo TEXT`, `ards W W ...` (one Action Replay cheat; `ards` alone takes it out), `bench N`. Its own:
 
 | Command | What it does |
 | --- | --- |
