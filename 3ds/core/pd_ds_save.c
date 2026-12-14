@@ -1481,6 +1481,36 @@ const char* pd_ds_bag_set(struct pd_ds_save* s, int kind, int index, int count) 
     return NULL;
 }
 
+// Bag_TakeItem / Bag_AddItem, one at a time: off its stack (the stacks after an emptied one move up), or onto its stack,
+// else a new one in the first free slot (Gen 4's TMs and berries kept in order). False when it can't.
+static bool bag_one(struct pd_ds_save* s, int kind, int item, bool take) {
+    struct bag_pocket all[8];
+    const struct bag_pocket* p = bag_find(s, kind, all);
+    if (!p) return false;
+    uint8_t* first = s->general + p->off;
+    for (int i = 0; i < p->slots; i++) {
+        uint8_t* slot = first + i * 4;
+        if (u16(slot) != item || !u16(slot + 2)) continue;
+        int count = u16(slot + 2);
+        if (take) {
+            if (count > 1) put16(slot, 2, (unsigned) (count - 1));
+            else {
+                memmove(slot, slot + 4, (size_t) (p->slots - i - 1) * 4);
+                memset(first + (p->slots - 1) * 4, 0, 4);
+            }
+            s->dirty = true;
+            return true;
+        }
+        int most = kind == PD_DSB_TMHM ? (s->l.gen5 ? 1 : 99) : 999;
+        if (count + 1 > most) return false;
+        put16(slot, 2, (unsigned) (count + 1));
+        s->dirty = true;
+        return true;
+    }
+    if (take) return false;
+    return pd_ds_bag_add(s, kind, item, 1) == NULL;
+}
+
 int pd_ds_bag_slots(const struct pd_ds_save* s, int kind) {
     struct bag_pocket all[8];
     const struct bag_pocket* p = bag_find(s, kind, all);
@@ -1761,4 +1791,36 @@ const char* pd_ds_transfer_record(const uint8_t in[136], uint8_t out[136]) {
     gen4_name_to_gen5(d + 96, 8);
     encode_record(pid, 0, d, out);
     return NULL;
+}
+
+const char* pd_ds_set_held_item(struct pd_ds_save* s, int box, int slot, int item, int itemKind, int heldKind,
+                                const struct pd_ds_species_data* data) {
+    struct pd_ds_mon m;
+    const char* why = page_mon(s, box, slot, &m);
+    if (why) return why;
+    if (item == m.heldItem) return NULL;
+    if (mail_item(m.heldItem)) return "Mail stays with its letter";
+    if (item && (mail_item(item) || ds_hm(s, item) || itemKind == PD_DSB_KEY)) return "That item isn't held";
+    // The bag's pockets as they were, put back if a step can't be made.
+    struct bag_pocket all[8];
+    int n = bag_list(s, all), lo = 0x7FFFFFFF, hi = 0;
+    for (int i = 0; i < n; i++) {
+        if (all[i].off < lo) lo = all[i].off;
+        if (all[i].off + all[i].slots * 4 > hi) hi = all[i].off + all[i].slots * 4;
+    }
+    uint8_t* before = malloc((size_t) (hi - lo));
+    if (!before) return "Out of memory";
+    memcpy(before, s->general + lo, (size_t) (hi - lo));
+    why = NULL;
+    if (item && !bag_one(s, itemKind, item, true)) why = "The bag hasn't that item";
+    else if (m.heldItem && !bag_one(s, heldKind, m.heldItem, false)) why = "The bag has no room for it";
+    if (!why) {
+        uint8_t logical[128];
+        memcpy(logical, m.logical, 128);
+        put16(logical, 2, (unsigned) item);
+        why = page_write(s, box, slot, logical, data);
+    }
+    if (why) memcpy(s->general + lo, before, (size_t) (hi - lo));
+    free(before);
+    return why;
 }

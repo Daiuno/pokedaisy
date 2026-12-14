@@ -588,7 +588,33 @@ static void open_pick(struct pd_library_saves* s, int of, int arg, const char* t
     s->pickScroll = s->pickSelected * ROW_H - 3 * ROW_H;
 }
 
+static void pick_item_ds(struct pd_library_saves* s) {
+    struct lib_ds_page p;
+    if (!lib_dsed_page(s->monAt, &p)) return;
+    if (lib_dsed_is_mail(p.heldItem)) {
+        message(s, "MAIL", "A Pokémon keeps its mail: take it off in", "the game.");
+        return;
+    }
+    static uint16_t items[PICK_MAX];
+    int n = lib_dsed_holdable(items, PICK_MAX - 2);
+    char name[LABEL_LEN];
+    s->pickCount = 0;
+    pick_add(s, 0, "NONE");
+    bool listed = p.heldItem == 0;
+    for (int i = 0; i < n; i++) {
+        pick_add(s, items[i], lib_dsed_item_name(items[i], name, sizeof name));
+        listed |= items[i] == p.heldItem;
+    }
+    if (!listed) pick_add(s, p.heldItem, lib_dsed_item_name(p.heldItem, name, sizeof name)); // what it holds stays offered
+    sort_pick(s, 1);
+    open_pick(s, P_ITEM, 0, "ITEM", p.heldItem);
+}
+
 static void pick_item(struct pd_library_saves* s) {
+    if (s->sides[0].ds) {
+        pick_item_ds(s);
+        return;
+    }
     struct pd_box_mon m;
     if (!pd_save_record_at(&s->sides[0].save, s->monAt, &m)) return;
     if (pd_save_is_mail(pd_box_mon_item(&m))) {
@@ -780,7 +806,10 @@ static void pick_done(struct pd_library* l, bool ok) {
         if (s->sides[0].ds) done_or_why(s, lib_dsed_set_nature(s->monAt, id));
         else done_or_why(s, pd_save_reroll(sv, s->monAt, id, -1, -1, -1));
         break;
-    case P_ITEM: done_or_why(s, pd_save_set_held_item(sv, s->monAt, id)); break;
+    case P_ITEM:
+        if (s->sides[0].ds) done_or_why(s, lib_dsed_set_item(s->monAt, id));
+        else done_or_why(s, pd_save_set_held_item(sv, s->monAt, id));
+        break;
     case P_MOVE: {
         struct pd_box_mon m;
         pd_save_record_at(sv, s->monAt, &m);
@@ -811,7 +840,7 @@ static void pick_done(struct pd_library* l, bool ok) {
 
 static bool row_shown(const struct pd_library_saves* s, int r) {
     // A DS save's page: LEVEL, FRIENDSHIP, IVs and EVs for now (the rest is the phone app's).
-    if (s->sides[0].ds) return r == R_LEVEL || r == R_NATURE || r == R_FRIENDSHIP || (r >= G_IVS && r < G_MOVES);
+    if (s->sides[0].ds) return r == R_LEVEL || r == R_NATURE || r == R_FRIENDSHIP || r == R_ITEM || (r >= G_IVS && r < G_MOVES);
     return r != R_RELEASE || !PD_AT_IS_PARTY(s->monAt);
 }
 
@@ -928,6 +957,7 @@ static void page_act_ds(struct pd_library_saves* s) {
     if (r == R_LEVEL) edit_number(s, N_LEVEL, 0, p.level, p.levelMin, 100);
     else if (r == R_NATURE) pick_nature(s);
     else if (r == R_FRIENDSHIP) edit_number(s, N_FRIENDSHIP, 0, p.friendship, 0, 255);
+    else if (r == R_ITEM) pick_item(s);
     else if (r >= R_IV && r < R_IV + 6) edit_number(s, N_IV, r - R_IV, p.ivs[r - R_IV], 0, 31);
     else if (r >= R_EV && r < R_EV + 6) {
         int i = r - R_EV, room = 510 - total + p.evs[i];
@@ -1914,6 +1944,11 @@ static void mon_page_ds(struct pd_library* l, struct pd_canvas* c) {
             d->label = "FRIENDSHIP";
             snprintf(d->value, sizeof d->value, "%d", p.friendship);
             d->steps = true;
+        } else if (r == R_ITEM) {
+            char name[32];
+            d->label = "ITEM";
+            snprintf(d->value, sizeof d->value, "%s", p.heldItem ? lib_dsed_item_name(p.heldItem, name, sizeof name) : "NONE");
+            d->muted = lib_dsed_is_mail(p.heldItem);
         } else if (r == G_IVS) {
             d->label = "IVs";
             snprintf(d->value, sizeof d->value, "0 - 31");

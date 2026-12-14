@@ -389,6 +389,12 @@ static void dsed_shots(void) {
     keys(PD_LIB_A);
     shot("dsed-page-natured");
     keys(PD_LIB_DOWN);
+    keys(PD_LIB_DOWN); // ITEM
+    keys(PD_LIB_A);
+    shot("dsed-page-item");
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_A); // the first item in the bag
+    shot("dsed-page-given");
     keys(PD_LIB_DOWN); // HP's IV
     keys(PD_LIB_A);
     shot("dsed-page-number");

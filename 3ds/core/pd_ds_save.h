@@ -119,6 +119,11 @@ const char* pd_ds_set_evs(struct pd_ds_save* s, int box, int slot, const int evs
 // Its nature: Gen 5's own byte; in Gen 4 a new personality with that nature, the same gender (by [genderRatio], the
 // cart's), shininess and ability slot (Gen4Save.reroll). The record's block order follows the new personality.
 const char* pd_ds_set_nature(struct pd_ds_save* s, int box, int slot, int nature, int genderRatio, const struct pd_ds_species_data* data);
+// GIVE / TAKE as the party menu does them (Gen4Save.setHeldItem): one [item] out of the bag's [itemKind] pocket (0 takes
+// what it holds), the old one back into [heldKind]'s; nothing changes when the bag hasn't the item or has no room for the
+// old one. Mail stays with its letter, HMs are never held.
+const char* pd_ds_set_held_item(struct pd_ds_save* s, int box, int slot, int item, int itemKind, int heldKind,
+                                const struct pd_ds_species_data* data);
 
 // SAVE EDITOR on the desktop (SaveEditorActivity's POKéMON and TRAINER for Gen 4 / 5, Gen4Save / Gen5SaveEditor): the
 // trainer's ID and money (PlayerProfile +0x14 in Gen 4, Gen 5's money block), a party slot to another place, a Pokémon

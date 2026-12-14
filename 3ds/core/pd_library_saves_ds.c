@@ -255,6 +255,7 @@ bool lib_dsed_page(int at, struct lib_ds_page* out) {
     if (out->levelMin > out->level) out->levelMin = out->level;
     out->friendship = m.friendship;
     out->nature = m.nature;
+    out->heldItem = m.heldItem;
     memcpy(out->ivs, m.ivs, sizeof out->ivs);
     memcpy(out->evs, m.evs, sizeof out->evs);
     snprintf(out->nickname, sizeof out->nickname, "%s", m.nickname);
@@ -302,6 +303,46 @@ const char* lib_dsed_set_nature(int at, int nature) {
     page_place(at, &box, &slot);
     if (!mon_at(at, &m)) return "There's no POKéMON there";
     return pd_ds_set_nature(&ed.save, box, slot, nature, ed.cart ? pd_ds_cart_gender_ratio(ed.cart, m.species) : -1, page_data(at, &d));
+}
+
+bool lib_dsed_is_mail(int item) { return item >= 137 && item <= 148; }
+
+int lib_dsed_holdable(uint16_t* items, int max) {
+    if (!ed.open) return 0;
+    int kinds[8], pockets = pd_ds_bag_pockets(&ed.save, kinds), n = 0;
+    static int have[PD_DS_BAG_MAX_SLOTS], counts[PD_DS_BAG_MAX_SLOTS];
+    for (int p = 0; p < pockets; p++) {
+        if (kinds[p] == PD_DSB_KEY || kinds[p] == PD_DSB_MAIL) continue;
+        int k = pd_ds_bag_stacks(&ed.save, kinds[p], have, counts, PD_DS_BAG_MAX_SLOTS);
+        for (int i = 0; i < k && n < max; i++) {
+            int item = have[i];
+            if (lib_dsed_is_mail(item) || (item >= 420 && item <= (ed.save.l.gen5 ? 425 : 427))) continue;
+            bool dup = false;
+            for (int j = 0; j < n && !dup; j++) dup = items[j] == item;
+            if (!dup) items[n++] = (uint16_t) item;
+        }
+    }
+    return n;
+}
+
+// The bag pocket an item goes into, by the cart's filing (Gen 5's five pockets mapped to the bag's), -1 unknown.
+static int bag_kind_of(int item) {
+    static const int GEN5_KIND[5] = { PD_DSB_ITEMS, PD_DSB_MEDICINE, PD_DSB_TMHM, PD_DSB_BERRIES, PD_DSB_KEY };
+    int cp = ed.cart ? pd_ds_cart_item_pocket(ed.cart, item) : -1;
+    if (cp < 0) return -1;
+    if (ed.save.l.gen5) return cp <= 4 ? GEN5_KIND[cp] : -1;
+    return cp <= 7 ? cp : -1;
+}
+
+const char* lib_dsed_set_item(int at, int item) {
+    struct pd_ds_species_data d;
+    struct pd_ds_mon m;
+    int box, slot;
+    page_place(at, &box, &slot);
+    if (!mon_at(at, &m)) return "There's no POKéMON there";
+    int itemKind = item ? bag_kind_of(item) : 0, heldKind = m.heldItem ? bag_kind_of(m.heldItem) : 0;
+    if (itemKind < 0 || heldKind < 0) return "That item's pocket can't be read here";
+    return pd_ds_set_held_item(&ed.save, box, slot, item, itemKind, heldKind, page_data(at, &d));
 }
 
 const char* lib_dsed_set_evs(int at, const int evs[6]) {

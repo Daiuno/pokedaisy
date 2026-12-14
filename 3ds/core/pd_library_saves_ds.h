@@ -41,7 +41,7 @@ const char* lib_dsed_move(int from, int to);
 const char* lib_dsed_release(int at);
 // A Pokémon's page on a DS save: LEVEL (from the level the file had, up to 100), FRIENDSHIP, IVs and EVs, by Gen4Save's
 // rules. lib_dsed_page_editable says why one can't be (an egg, nothing there), else NULL.
-struct lib_ds_page { int level, levelMin, friendship, nature, ivs[6], evs[6]; char nickname[24]; };
+struct lib_ds_page { int level, levelMin, friendship, nature, heldItem, ivs[6], evs[6]; char nickname[24]; };
 const char* lib_dsed_page_editable(int at);
 bool lib_dsed_page(int at, struct lib_ds_page* out);
 const char* lib_dsed_set_level(int at, int level);
@@ -49,6 +49,10 @@ const char* lib_dsed_set_friendship(int at, int value);
 const char* lib_dsed_set_ivs(int at, const int ivs[6]);
 const char* lib_dsed_set_evs(int at, const int evs[6]);
 const char* lib_dsed_set_nature(int at, int nature);
+// ITEM: what may be given (one of each item the bag holds outside the key items, mail and HMs), and the give / take.
+int lib_dsed_holdable(uint16_t* items, int max);
+const char* lib_dsed_set_item(int at, int item);
+bool lib_dsed_is_mail(int item);
 
 // BAG: pocket [p] of the bag screen's (0 .. lib_dsed_pockets() - 1), its stacks, a stack's most (0 = it stays).
 #define LIB_DS_BAG_MAX 310 // a pocket's most slots (Gen 5's ITEMS)

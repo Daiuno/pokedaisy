@@ -457,7 +457,9 @@ asked for:
         NATURE too (`pd_ds_set_nature`: Gen 5's own byte; Gen 4 a new personality keeping the gender by the cart's
         ratio, the shine, the ability's slot, Wurmple's and Unown's, the record's block order and the party fields'
         encryption following it).
-  - [ ] The rest: the page's ability / moves / item / nickname (Gen4Save's legal values: the cart's learnsets)
+        ITEM too (`pd_ds_set_held_item`, Gen4Save.setHeldItem: one out of its pocket, the old one back into its own,
+        the bag put back when a step can't be made; the pockets by the cart's filing).
+  - [ ] The rest: the page's ability / moves / nickname (Gen4Save's legal values: the cart's learnsets)
         and TRADE between DS saves.
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /

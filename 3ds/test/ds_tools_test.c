@@ -486,6 +486,21 @@ static void editor_moves(void) {
               pm.nature == otherNature && pm.pid != before.pid && (pm.pid & 1) == (before.pid & 1) &&
               ((pm.pid & 0xFF) < 127) == ((before.pid & 0xFF) < 127) && pm.level == 50 && pm.ivs[5] == 31 && pm.species == before.species,
           "a new nature");
+    // GIVE / TAKE: one out of the bag, what it held back in.
+    pd_ds_set_held_item(&s, -1, 0, 0, 0, PD_DSB_ITEMS, &sd); // nothing held to start
+    int gi[8], gn[8], gk;
+    CHECK(pd_ds_set_held_item(&s, -1, 0, 17, PD_DSB_MEDICINE, 0, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.heldItem == 17, "given");
+    gk = pd_ds_bag_stacks(&s, PD_DSB_MEDICINE, gi, gn, 8);
+    CHECK(gk == 2 && gi[1] == 17 && gn[1] == 2, "one out of the bag");
+    CHECK(pd_ds_set_held_item(&s, -1, 0, 23, PD_DSB_MEDICINE, PD_DSB_MEDICINE, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.heldItem == 23,
+          "swapped");
+    gk = pd_ds_bag_stacks(&s, PD_DSB_MEDICINE, gi, gn, 8);
+    CHECK(gk == 1 && gi[0] == 17 && gn[0] == 3, "the last one's stack gone, the old one back");
+    CHECK(pd_ds_set_held_item(&s, -1, 0, 50, PD_DSB_ITEMS, PD_DSB_MEDICINE, &sd) == NULL, "an item from ITEMS");
+    CHECK(pd_ds_set_held_item(&s, -1, 0, 999, PD_DSB_ITEMS, PD_DSB_ITEMS, &sd) != NULL && pd_ds_party_mon(&s, 0, &pm) && pm.heldItem == 50,
+          "one the bag hasn't: nothing changes");
+    CHECK(pd_ds_set_held_item(&s, -1, 0, 0, 0, PD_DSB_ITEMS, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.heldItem == 0, "taken");
+    CHECK(pd_ds_set_held_item(&s, -1, 0, 420, PD_DSB_TMHM, 0, &sd) != NULL, "an HM isn't held");
 }
 
 int main(void) {
