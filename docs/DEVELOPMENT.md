@@ -3259,7 +3259,7 @@ Gen II Graphics patches on Red's / Yellow's.
   stats pages, the Pokégear's clock and phone pages; party, PACK, SAVE, OPTION and the AREA page came out byte for byte as
   before, and so did a battle with a ball thrown (300 frames). Not tried: Gold / Silver, a picture that touches its
   panel's side, the Pokégear's map and radio pages, an upright or zoomed view.
-- **Gen 1's menu screens are wider too** (the user's call, 2026-12-14; EXPAND MENUS on): Red / Blue / Yellow had the
+- **Gen 1's menu screens are wider too** (2026-12-14; EXPAND MENUS on): Red / Blue / Yellow had the
   trainer card cut apart (its top box run on by the text-box rule, its badge box not) and a narrow Pokédex. Through
   `gbDeviceLayout`, with the screen's paper (the frame's commonest colour) past the moved sides and above and below,
   never the border's outer pixel carried on: the trainer card (the frame's first and last rows patterned from both sides;

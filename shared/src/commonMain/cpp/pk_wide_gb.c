@@ -2513,6 +2513,7 @@ static void gbDevBoxSide(const uint32_t* frame, int side, struct GbDevSide* d) {
     memset(d->tile, 0, sizeof d->tile);
     memset(d->shift, 0, sizeof d->shift);
     memset(d->end, 0, sizeof d->end);
+    memset(d->period, 0, sizeof d->period); // only the paper rows set theirs below: a line's row must not keep another screen's
     for (int y = 0; y < GBH; y++) {
         int e = y < GB_TILE || y >= GBH - GB_TILE ? GB_TILE : b;
         d->edge[y] = (uint8_t) e;
