@@ -490,12 +490,19 @@ private const val MAX_MAP_SIDE = 1024
 private var bagTick = 0
 private var lastBag: List<Item> = emptyList()
 private var bagValid = false
+/** This battle's battlers have matched the parties once ([freshBattlers]); false again out of battle. */
+private var battlersFresh = false
+/** gMain's frame counter when this battle was first seen; -1 out of battle. */
+private var battleSeenAt = -1L
+/** A battle whose battlers never match (a hack whose party read masks species another way) shows them after this. */
+private const val FRESH_BATTLERS_GIVE_UP_FRAMES = 600L
 
 /** Forget the cached bag: it's process-wide, so a newly launched game (or the
  * next game's test) would otherwise show the previous game's bag until the
  * next throttled refresh. */
 fun resetNativeBagCache() {
     bagTick = 0; lastBag = emptyList(); bagValid = false
+    battlersFresh = false; battleSeenAt = -1L
     synchronized(pcBoxesLock) {
         lastStorageRaw = null
         lastStorage = null
@@ -558,6 +565,20 @@ internal fun teraTyped(client: MemoryReader, cfg: NativeConfig, battler: Int, po
         val tera = (client.readCoreMemory(party + slot.toLong() * cfg.monStride + cfg.teraTypeOff, 1)[0].toInt() and 0xFF) - 1
         if (tera == TERA_STELLAR || tera == TERA_UNSET || tera !in activeTypeNames) mon else mon.copy(type1 = tera, type2 = tera, type3 = TYPE_NONE)
     }.getOrDefault(mon)
+}
+
+/**
+ * Whether the battlers read are this battle's: every foe battler is one of gEnemyParty's Pokémon and every player battler
+ * one of the party's (species and level). A side with nothing to compare against (no party read) doesn't count against it.
+ */
+internal fun freshBattlers(battleMons: List<BattleMon>, party: List<Mon>, foes: List<Mon>): Boolean {
+    fun fits(pos: Int, side: List<Mon>): Boolean {
+        val b = battleMons[pos]
+        return b.species == 0 || side.isEmpty() || side.any { it.species == b.species && it.level == b.level }
+    }
+    if (battleMons.all { it.species == 0 }) return false
+    return fits(BATTLE_POS_OPPONENT_LEFT, foes) && fits(BATTLE_POS_OPPONENT_RIGHT, foes) &&
+        fits(BATTLE_POS_PLAYER_LEFT, party) && fits(BATTLE_POS_PLAYER_RIGHT, party)
 }
 
 fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: MoveLearningWatch? = null): Telemetry {
@@ -706,6 +727,16 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
             if (mon.shiny) battleMons[pos] = b.copy(shiny = true)
         }
     }
+    if (!inBattle) { battlersFresh = false; battleSeenAt = -1L }
+    else if (!battlersFresh) {
+        if (battleSeenAt < 0 || frameCounter < battleSeenAt) battleSeenAt = frameCounter
+        battlersFresh = freshBattlers(battleMons, party, battleFoes) ||
+            frameCounter - battleSeenAt > FRESH_BATTLERS_GIVE_UP_FRAMES
+    }
+    // The first frames of a battle: the game has set inBattle and built gEnemyParty, but gBattleMons still hold the last
+    // battle's Pokémon until the intro copies the new ones in. Show no battlers until they match the parties once (after
+    // that a Transform may change a battler's species, so it isn't checked again).
+    if (inBattle && !battlersFresh) { for (i in battleMons.indices) battleMons[i] = emptyBattleMon(); catchRead = null }
     val enemyParty = if (isTrainer) battleFoes else emptyList()
     // The foe (left) that's out, and the one it's about to send in.
     var enemyActive = -1
