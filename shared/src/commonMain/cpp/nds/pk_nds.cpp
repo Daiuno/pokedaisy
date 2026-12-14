@@ -1049,6 +1049,11 @@ void pk_ndsm_set_wild_pin(int zone, int first, int count, const uint32_t* orig, 
     pk_nds_field_set_wild_pin(zone, first, count, orig, species, min, max);
 }
 
+void pk_ndsm_set_wild_pin_writes(int map, const uint32_t* triples, int n)
+{
+    pk_nds_field_set_wild_pin_writes(map, triples, n);
+}
+
 int pk_ndsm_wild_pin_state(void)
 {
     return pk_nds_field_wild_pin_state();

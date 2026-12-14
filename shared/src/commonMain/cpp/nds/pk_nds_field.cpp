@@ -1107,6 +1107,50 @@ constexpr int PIN_PAST = 8;
 PinPast pinPast[PIN_PAST];
 int pinPastNext = 0;
 
+// Gen 4's pin (pk_nds_field_set_wild_pin_writes): the map's loaded table rewritten value by value, [first] -1 in the
+// request. Each write: its offset in the table, its width (1, 2 or 4), whether its value now must be the cart's ([check]:
+// the slots HERE read; the swarm / radar / radio / dual-slot words that may stand in for them are taken whatever they hold).
+struct PinWrite { uint16_t off = 0; uint8_t width = 0, check = 0; uint32_t orig = 0, value = 0; };
+constexpr int PIN_WRITES = 96;
+// Platinum's WildEncounters (0x1A8 bytes) is the larger of the two tables.
+constexpr uint32_t PIN_GEN4_TABLE_BYTES = 0x1A8;
+PinWrite pinWrites[PIN_WRITES];
+int pinWriteCount = 0;
+uint32_t pinWriteSaved[PIN_WRITES] = {};
+// A pin replaced while it was in: its writes, taken out on the next field frame before the new one goes in.
+PinWrite undoWrites[PIN_WRITES];
+uint32_t undoSaved[PIN_WRITES] = {}, undoTable = 0;
+int undoCount = 0;
+// The last Gen 4 pins put in, with the game's own values ([pinPast]'s twin): a state or a REWIND entry made while one was in
+// brings its values back, and [pinHeal4] puts the game's own back on that map's next field frame with no pin of ours in.
+struct PinPast4 { int map = -1, count = 0; PinWrite writes[PIN_WRITES]; uint32_t saved[PIN_WRITES] = {}; };
+constexpr int PIN_PAST4 = 4;
+PinPast4 pinPast4[PIN_PAST4];
+int pinPast4Next = 0;
+
+uint32_t pinGet(uint32_t (*read32)(uint32_t), uint32_t a, int width)
+{
+    const uint32_t w = read32(a & ~3u);
+    const int shift = (int) (a & 3) * 8;
+    return width == 4 ? w : (w >> shift) & (width == 2 ? 0xFFFFu : 0xFFu);
+}
+
+void pinPut(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), uint32_t a, int width, uint32_t v)
+{
+    if (width == 4) { write32(a, v); return; }
+    const int shift = (int) (a & 3) * 8;
+    const uint32_t mask = (width == 2 ? 0xFFFFu : 0xFFu) << shift;
+    const uint32_t w = read32(a & ~3u);
+    write32(a & ~3u, (w & ~mask) | ((v << shift) & mask));
+}
+
+bool pinWritesIn(uint32_t (*read32)(uint32_t), uint32_t table)
+{
+    for (int i = 0; i < pinWriteCount; i++)
+        if (pinGet(read32, table + pinWrites[i].off, pinWrites[i].width) != pinWrites[i].value) return false;
+    return true;
+}
+
 uint32_t pinSlotWord(uint32_t species, uint32_t min, uint32_t max) { return (species & 0xFFFF) | (min & 0xFF) << 16 | (max & 0xFF) << 24; }
 // The slot's species and levels, its form left out (the app's tables have none).
 uint32_t pinMasked(uint32_t w) { return w & 0xFFFF07FFu; }
@@ -1120,7 +1164,13 @@ bool pinIsPinned(uint32_t (*read32)(uint32_t), uint32_t slots)
 
 void pinRestore(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t))
 {
-    if (pinApplied && inMainRam(pinTable)) {
+    if (pinApplied && inMainRam(pinTable) && pinReq.first < 0) {
+        // Gen 4: each value we wrote that's still there goes back.
+        for (int i = 0; i < pinWriteCount; i++) {
+            const PinWrite& w = pinWrites[i];
+            if (pinGet(read32, pinTable + w.off, w.width) == w.value) pinPut(read32, write32, pinTable + w.off, w.width, pinWriteSaved[i]);
+        }
+    } else if (pinApplied && inMainRam(pinTable)) {
         const uint32_t slots = pinTable + 8 + 4 * pinReq.first;
         // Only what we wrote goes back (the game may have loaded another table there since).
         for (int i = 0; i < pinReq.count; i++)
@@ -1191,6 +1241,65 @@ void pinField(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t),
     pinState = PIN_IN;
 }
 
+void pinHeal4(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), uint32_t table, uint32_t map)
+{
+    for (const PinPast4& p : pinPast4) {
+        if (p.map < 0 || (uint32_t) p.map != map) continue;
+        bool ours = true;
+        for (int i = 0; i < p.count && ours; i++) ours = pinGet(read32, table + p.writes[i].off, p.writes[i].width) == p.writes[i].value;
+        for (int i = 0; i < p.count && ours; i++) pinPut(read32, write32, table + p.writes[i].off, p.writes[i].width, p.saved[i]);
+    }
+}
+
+// Gen 4's free field: the map's table [table] (its MapHeaderData's WildEncounters / EncounterData) for map header [map].
+void pinField4(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), uint32_t table, uint32_t map)
+{
+    if (undoCount) {
+        for (int i = 0; i < undoCount && inMainRam(undoTable); i++) {
+            const PinWrite& w = undoWrites[i];
+            if (pinGet(read32, undoTable + w.off, w.width) == w.value) pinPut(read32, write32, undoTable + w.off, w.width, undoSaved[i]);
+        }
+        undoCount = 0;
+    }
+    if (pinReq.zone < 0) pinRestore(read32, write32);
+    if (!pinApplied) pinHeal4(read32, write32, table, map);
+    if (pinReq.zone < 0) return;
+    if (pinReq.first >= 0) return;                                      // a Gen 5 pin: not this game's
+    if (map != (uint32_t) pinReq.zone) { pinApplied = 0; return; }      // another map's table: nothing of ours in it
+    if (pinApplied && table == pinTable && pinWritesIn(read32, table)) { pinState = PIN_IN; return; }
+    pinApplied = 0;
+    bool own = true;
+    for (int i = 0; i < pinWriteCount && own; i++)
+        own = !pinWrites[i].check || pinGet(read32, table + pinWrites[i].off, pinWrites[i].width) == pinWrites[i].orig;
+    const bool stale = !own && pinWritesIn(read32, table);
+    if (!own && !stale) {
+        pinState = PIN_REFUSED;
+        return;
+    }
+    for (int i = 0; i < pinWriteCount; i++) {
+        const PinWrite& w = pinWrites[i];
+        // A stale pin (a state taken with one in): the checked values go back as the cart's, the others as the pin's own
+        // (what they held before isn't known; the next map load brings the cart's back anyway).
+        pinWriteSaved[i] = own ? pinGet(read32, table + w.off, w.width) : w.check ? w.orig : w.value;
+    }
+    for (int i = 0; i < pinWriteCount; i++) pinPut(read32, write32, table + pinWrites[i].off, pinWrites[i].width, pinWrites[i].value);
+    pinTable = table;
+    pinApplied = 1;
+    int at = pinPast4Next;
+    for (int i = 0; i < PIN_PAST4; i++) {
+        const PinPast4& p = pinPast4[i];
+        bool same = p.map == pinReq.zone && p.count == pinWriteCount;
+        for (int j = 0; same && j < p.count; j++) same = p.writes[j].off == pinWrites[j].off && p.writes[j].value == pinWrites[j].value;
+        if (same) at = i;
+    }
+    if (at == pinPast4Next) pinPast4Next = (pinPast4Next + 1) % PIN_PAST4;
+    PinPast4& past = pinPast4[at];
+    past.map = pinReq.zone;
+    past.count = pinWriteCount;
+    for (int i = 0; i < pinWriteCount; i++) { past.writes[i] = pinWrites[i]; past.saved[i] = pinWriteSaved[i]; }
+    pinState = PIN_IN;
+}
+
 // A battle's first frames: [competitor] 0 a wild Pokémon, else a trainer's (-1 unreadable yet: wait).
 void pinBattle(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), int competitor)
 {
@@ -1231,6 +1340,41 @@ void pk_nds_field_set_wild_pin(int zone, int first, int count, const uint32_t* o
     pinState = PIN_WAITING;
 }
 
+void pk_nds_field_set_wild_pin_writes(int map, const uint32_t* triples, int n)
+{
+    bool ok = map >= 0 && triples && n >= 1 && n <= PIN_WRITES;
+    for (int i = 0; ok && i < n; i++) {
+        const uint32_t off = triples[3 * i] & 0xFFFF, width = triples[3 * i] >> 16 & 0xFF;
+        ok = (width == 1 || width == 2 || width == 4) && off % width == 0 && off + width <= PIN_GEN4_TABLE_BYTES;
+    }
+    if (!ok) {
+        pinReq.zone = -1;   // out on the next field frame
+        if (pinState != PIN_ENDED) pinState = PIN_NONE;
+        return;
+    }
+    bool same = pinApplied && pinReq.first < 0 && map == pinReq.zone && n == pinWriteCount;
+    for (int i = 0; same && i < n; i++) same = pinWrites[i].off == (triples[3 * i] & 0xFFFF) && pinWrites[i].value == triples[3 * i + 2];
+    if (pinApplied && !same && pinReq.first < 0) {
+        // The pin in now comes out on the next field frame (pinField4), before this one goes in.
+        for (int i = 0; i < pinWriteCount; i++) { undoWrites[i] = pinWrites[i]; undoSaved[i] = pinWriteSaved[i]; }
+        undoCount = pinWriteCount;
+        undoTable = pinTable;
+    }
+    if (!same) pinApplied = 0;
+    pinReq.zone = map;
+    pinReq.first = -1;
+    pinReq.count = 0;
+    pinWriteCount = n;
+    for (int i = 0; i < n; i++) {
+        pinWrites[i].off = (uint16_t) (triples[3 * i] & 0xFFFF);
+        pinWrites[i].width = (uint8_t) (triples[3 * i] >> 16 & 0xFF);
+        pinWrites[i].check = (uint8_t) (triples[3 * i] >> 24 & 1);
+        pinWrites[i].orig = triples[3 * i + 1];
+        pinWrites[i].value = triples[3 * i + 2];
+    }
+    pinState = PIN_WAITING;
+}
+
 int pk_nds_field_wild_pin_state(void)
 {
     return pinState;
@@ -1241,6 +1385,7 @@ void pk_nds_field_reset_wild(void)
     holding = holding5 = checked = 0;
     pinApplied = 0;   // a new RAM image: the pin goes in again (or is found there) on the field
     pinOld.pending = 0;
+    undoCount = 0;
     checkedData = checkedMap = 0;
     heldData = heldMap = heldTable = heldZone5 = 0;
     gen5SwitchAsked = gen5ForgetAsked = 0;
@@ -1820,6 +1965,12 @@ int pk_nds_field_state(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t), vo
     if (inMainRam(child)) {
         // The battle's child process starts from gBattleApplicationTemplate (its template is copied in whole).
         int battle = read32(child) == read32(g->battleTemplate) && !battleEvolving(read32, child);
+        // WILD PIN: the battle's setup (the child's param, ShinyOdds.DsRoller's read) says wild or a trainer's
+        // (BATTLE_TYPE_TRAINER, bit 0): a wild one ends the pin, its foe made by then.
+        if (battle && pinApplied && write32 && pinReq.first < 0) {
+            const uint32_t setup = read32(child + 0x18);
+            pinBattle(read32, write32, inMainRam(setup) ? (int) (read32(setup) & 1) : -1);
+        }
         bits |= battle ? PK_NDS_FIELD_BATTLE : PK_NDS_FIELD_MENU;
         // (A top-screen page wants no touch screen: the game alone, not side by side.)
         if (touch) bits |= battle ? battleTouch(g, touch, read32, child)
@@ -1876,9 +2027,11 @@ int pk_nds_field_state(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t), vo
                 checkedMap = map;
             }
         }
+        // WILD PIN (Gen 4): the pinned species over the map's slots that way (pk_nds_field_set_wild_pin_writes).
+        pinField4(read32, write32, data + g->offGrassRate, map);
         if (holding) bits |= PK_NDS_FIELD_WILD_HELD;
         // OTHER VERSION: the loaded table (HeartGold / SoulSilver's EncounterData, its walking rate first).
-        else if (g->rateBytes) rollOtherVersion(read32, write32, data + g->offGrassRate, map);
+        else if (g->rateBytes && !pinApplied) rollOtherVersion(read32, write32, data + g->offGrassRate, map);
     }
     uint32_t avatar = read32(fs + g->offPlayerAvatar);
     if (inMainRam(avatar)) {

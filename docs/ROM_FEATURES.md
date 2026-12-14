@@ -52,14 +52,14 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Ruby / Sapphire | ES / DE / FR / IT | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ | ✅ | — |
 | Ruby / Sapphire | JP | ✅ | ✅ | ✅ | — | ✅ | ✅ ³⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ | ✅ | — |
 | Mystery Dungeon: Red Rescue Team | USA, Europe | — | n/a | n/a | n/a | n/a | n/a | n/a | — | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| Platinum (DS) | USA rev 1 | ✅ ¹⁴ | ✅ ²⁶ | — | ✅ ⁵⁰ | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ✅ ⁵⁴ | ✅ ¹⁰⁹ | — | — ³⁶ | — |
+| Platinum (DS) | USA rev 1 | ✅ ¹⁴ | ✅ ²⁶ | — | ✅ ⁵⁰ | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ✅ ⁵⁴ | ✅ ¹⁰⁹ | — | — ³⁶ | ✅ ⁶³ |
 | Platinum (DS) | France rev 0 | ✅ ¹⁴ | ✅ ²⁶ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | — | — | — | — ³⁶ | — |
 | Platinum (DS) | Spain, Germany rev 0, USA rev 0, Europe rev 10 ³¹ | ✅ ¹⁴ | ✅ ²⁶ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ³¹ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | — | — | — | — ³⁶ | — |
 | Diamond / Pearl (DS) | USA rev 5 ⁶⁷ | — | — | — | — | — | — | — | — | — | — | — | — | n/a | — | — | — | — | — |
-| HeartGold (DS) | USA | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ✅ ⁵⁴ | ✅ ¹⁰⁹ | — | — ³⁶ | — |
+| HeartGold (DS) | USA | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ✅ ⁵⁴ | ✅ ¹⁰⁹ | — | — ³⁶ | ✅ ⁶³ |
 | HeartGold (DS) | France rev 0 | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | — | — | — | — ³⁶ | — |
 | HeartGold (DS) | Spain, Italy, Japan, Korea rev 0; Europe rev 10 ³¹ | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ◐ ⁵⁴ | — | — | — ³⁶ | — |
-| SoulSilver (DS) | USA | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ✅ ⁵⁴ | ✅ ¹⁰⁹ | — | — ³⁶ | — |
+| SoulSilver (DS) | USA | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ✅ ⁵⁴ | ✅ ¹⁰⁹ | — | — ³⁶ | ✅ ⁶³ |
 | SoulSilver (DS) | France rev 0 | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | — | — | — | — ³⁶ | — |
 | SoulSilver (DS) | Spain, Italy, Japan, Korea rev 0; Europe rev 10 ³¹ | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ◐ ⁵⁴ | — | — | — ³⁶ | — |
 | HeartGold (DS) | Germany rev 0 | ✅ ¹⁴ | ✅ ²⁵ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | — | — | — | — ³⁶ | — |
@@ -1490,7 +1490,22 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     (a state taken with one in), its form from its own slot, and puts the slots back as a battle starts: BATTLE_SETUP_PARAM's
     competitor 0 (wild) ends it, a trainer's keeps it for the field. Played headless (nds_dump `wildpin`): Black / White's zone 317
     grass gave each of PATRAT and LILLIPUP when pinned, Black 2 / White 2's zone 437 PATRAT pinned where PURRLOIN came unpinned (and
-    PURRLOIN pinned), the cart's slots back after each. Not yet: Gen 4, the other languages, the DS hacks (Boundless Black 2 keeps
+    PURRLOIN pinned), the cart's slots back after each.
+    Gen 4 (2026-12-13): Platinum USA rev 1, HeartGold and SoulSilver USA, grass (Platinum's day / night, swarm, radar and dual-slot
+    words; HG / SS's morning / day / night lists and the radio / swarm species), surfing, rock smash (HG / SS) and the three rods
+    (HG / SS's night and swarm fish too). The map's table is in RAM (the FieldSystem's MapHeaderData + 0x920 in both: Platinum's
+    WildEncounters, 0x1A8 bytes; HG / SS's EncounterData, 0xC4), and its layouts differ, so the app hands over the writes value by
+    value (`GuideGen4.pinWrites`: offset, width, the cart's value, the pin's; `WildPin.gen4Pin`, `pk_nds_field_set_wild_pin_writes`):
+    the slots HERE reads go in only while they hold the cart's values (a RANDOMIZE cart's from `DsRandomizer`), the stand-in words
+    whatever they hold, and every one goes back as the battle starts (the battle template's setup + 0x18 bit 0 clear ends it, a
+    trainer's keeps it), and a state or REWIND entry made with one in gets the cart's values back on that map's next field frame (`pinHeal4`, as Gen 5's `pinHeal`); the OTHER VERSION roll waits while one is in. Every DS core takes it (melonDS, DSperate, BananaDS: the field
+    read's own code). Played headless (nds_dump `wildpin`, the player's own saves warped into a cave, map 254 / 99): Platinum's
+    Ravaged Path grass gave PSYDUCK Lv4 unpinned and ZUBAT Lv3 pinned, the same on DSperate (dsp_dump, x86_64 interpreter, an
+    in-game save made there); HeartGold's Union Cave grass GEODUDE Lv6 unpinned, ONIX Lv6 pinned, its water WOOPER Lv13 unpinned,
+    QUAGSIRE Lv19 pinned; SoulSilver's grass ZUBAT Lv6 / ONIX Lv6, water WOOPER Lv16 / QUAGSIRE Lv13; the table equal to an unpinned
+    run's after each. Platinum's surfing and every game's rods: the writes checked going in and coming back out in RAM, not met in a
+    battle. Not pinned: the Great Marsh's daily lists, the Trophy Garden, the Bug-Catching Contest, Safari Zone and headbutt trees
+    (their own tables). BananaDS not run (no headless tool). Not yet: the other languages, the DS hacks (Boundless Black 2 keeps
     the table's shape).
 64. Bag USE on Gold / Silver (2026-11-24, `GEN2_ITEM_CALLS_GOLD` / `_SILVER` / `_GOLD_DE` / `_SILVER_DE` in `Gen2ItemUse.kt`,
     `GbField.GoldSilver(itemCalls)`; English and German, each by its code): note 62's whole set, the same way, from pret/pokegold's

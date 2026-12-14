@@ -377,8 +377,9 @@ object MgbaCore {
      *  empty = off. Emu thread, once the DS core is up. */
     external fun pkNdsOtherVersion(quads: IntArray)
 
-    /** WILD PIN on a Gen 5 DS game (every core): [zone, first slot, species, min, max, the cart's slot words...] (each
-     *  species | min << 16 | max << 24), or an empty array to take it out. Emu thread. */
+    /** WILD PIN on a DS game (every core): Gen 5 [zone, first slot, species, min, max, the cart's slot words...] (each
+     *  species | min << 16 | max << 24); Gen 4 [map, -1, species, min, max, (offset | width << 16 | check << 24, orig,
+     *  value) triples...]; or an empty array to take it out. Emu thread. */
     external fun pkNdsWildPin(pin: IntArray)
 
     /** The DS pin's state: 0 none, 1 waiting for its zone, 2 in, 3 ended by its wild battle, 4 refused. Emu thread. */

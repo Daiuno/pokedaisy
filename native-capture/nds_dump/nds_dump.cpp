@@ -904,13 +904,15 @@ int main(int argc, char** argv)
             easyFishing = (int) num(a);
             printf("easyfishing: %s\n", easyFishing ? "on" : "off");
         } else if (!strcmp(cmd, "wildpin")) {
-            // wildpin FILE: WILD PIN (Gen 5) as the app hands it over - [zone first species min max] then the cart's slot
+            // wildpin FILE: WILD PIN (Gen 5, or Gen 4 with first -1) as the app hands it over - [zone first species min max] then the cart's slot
             // words (species | min << 16 | max << 24), whitespace apart; wildpin off takes it out. A line per state change.
             std::vector<int64_t> t;
             if (strcmp(a, "off")) if (FILE* f = fopen(a, "r")) { long long v; while (fscanf(f, "%lli", &v) == 1) t.push_back(v); fclose(f); }
             std::vector<uint32_t> orig;
             for (size_t i = 5; i < t.size(); i++) orig.push_back((uint32_t) t[i]);
             if (t.size() < 6) pk_nds_field_set_wild_pin(-1, 0, 0, nullptr, 0, 0, 0);
+            // Gen 4: first -1, then (offset | width << 16 | check << 24, orig, value) triples (WildPin.Pin.toNative's).
+            else if ((int32_t) t[1] == -1) pk_nds_field_set_wild_pin_writes((int) t[0], orig.data(), (int) orig.size() / 3);
             else pk_nds_field_set_wild_pin((int) t[0], (int) t[1], (int) orig.size(), orig.data(), (int) t[2], (int) t[3], (int) t[4]);
             printf("wildpin: %s\n", t.size() < 6 ? "off" : "set");
             fflush(stdout);

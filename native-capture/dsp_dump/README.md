@@ -3,7 +3,7 @@
 `nds_dump`'s twin for the app's second DS core (docs/DEVELOPMENT.md's "DSperate, the second DS core"). It builds DSperate's
 core as the app does (`app/src/main/cpp/nds/dsperate.cmake`) and drives the app's own wrapper (`nds/pk_nds_dsp.cpp`, its
 `pk_ndsd_*` calls) with nds_dump's script commands, so one script runs on both cores and their outputs compare. DSperate's
-recompilers and fast memory are Linux / Android only: build it in an arm64 Linux container (or on an arm64 Linux box).
+recompilers and fast memory are Linux / Android only: build it in an arm64 Linux container (or on an arm64 Linux box). On an x86_64 Linux PC it builds as is with DSperate's interpreter (no recompiler: slower, but the field reads and `wildpin` run the same).
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src debian:bookworm bash -c '
@@ -25,6 +25,7 @@ As nds_dump's: `wait N`, `keys K`, `press K`, `hold K N`, `touch X Y [N]`, `shot
 
 | Command | What it does |
 | --- | --- |
+| `wildpin FILE` / `wildpin off` | WILD PIN as nds_dump's `wildpin` takes it, held by DSperate's field read (run every frame from then on, as the app does); a `wildpin: state N` line as it changes. |
 | `matches FILE` | `pk_nds_state_matches_save` on FILE: 1 the save matches, 0 it doesn't, -1 can't tell, 2 another core's state. |
 | `poke8` / `poke16` / `poke32 ADDR V` | A plain write into the game's RAM (`pk_ndsd_write`). |
 | `codewrite ADDR HEX` | Bytes into the game's code as the app's INSTANT TEXT / REUSABLE TMS write them (`pk_ndsd_code_write`: main RAM, or the ITCM from 0x01FFD000; the JIT told); prints 1 / 0. |

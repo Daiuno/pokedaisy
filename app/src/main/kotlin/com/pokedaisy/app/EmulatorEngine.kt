@@ -225,15 +225,15 @@ class EmulatorEngine(
         gameOptions.setWildPin(gb?.rom)
         gbPinRunner.select(gb)
         gbPin = pin.takeIf { gb != null }
-        // A Gen 5 DS game's ([dsPin]): the zone's slots in RAM, through the core's field read.
-        dsPin = pin.takeIf { it?.ds != null }
-        playerLook.selectPin(pin.takeIf { gb == null && it?.ds == null })
+        // A DS game's ([dsPin]): Gen 5's zone slots, Gen 4's table writes, in RAM through the core's field read.
+        dsPin = pin.takeIf { it?.ds != null || it?.dsWrites != null }
+        playerLook.selectPin(pin.takeIf { gb == null && it?.ds == null && it?.dsWrites == null })
         syncWildPinAchievements()
     }
     /** The Game Boy pin that's in ([setWildPin]), and its frames (emu thread). */
     @Volatile private var gbPin: com.pokedaisy.app.companion.data.WildPin.Pin? = null
     private val gbPinRunner = com.pokedaisy.app.companion.data.GbWildPin.Runner()
-    /** A Gen 5 DS game's pin ([com.pokedaisy.app.companion.data.WildPin.dsPin]): handed to the core's field read on the emu
+    /** A DS game's pin ([com.pokedaisy.app.companion.data.WildPin.dsPin], Gen 4's [com.pokedaisy.app.companion.data.WildPin.gen4Pin]): handed to the core's field read on the emu
      * thread ([MgbaCore.pkNdsWildPin]), which writes it over the zone's slots in RAM and ends it at its wild battle. */
     @Volatile private var dsPin: com.pokedaisy.app.companion.data.WildPin.Pin? = null
     /** The DS pin the core has now (emu thread). */
@@ -1869,7 +1869,7 @@ class EmulatorEngine(
                     MgbaCore.pkNdsFieldPoisonQuiet(noPoison)
                     dsFieldPoisonQuietSent = noPoison
                 }
-                // WILD PIN (Gen 5): the zone's slots in RAM, held by the field read every DS core runs (pk_nds_field_set_wild_pin).
+                // WILD PIN (Gen 4 / 5): the map's slots in RAM, held by the field read every DS core runs (pk_nds_field_set_wild_pin*).
                 val pinNow = dsPin
                 if (pinNow !== dsPinSent) {
                     MgbaCore.pkNdsWildPin(pinNow?.toNative() ?: IntArray(0))

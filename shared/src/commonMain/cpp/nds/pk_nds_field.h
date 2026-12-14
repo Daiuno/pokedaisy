@@ -281,6 +281,12 @@ void pk_nds_field_set_other_version(const int32_t* quads, int n);
  * until a wild battle starts (then out, the pin ended), the player leaves the zone, or a call with [zone] -1 takes it out.
  * Emu thread. */
 void pk_nds_field_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max);
+/** WILD PIN (Gen 4): map header [map]'s loaded encounter table (Platinum's WildEncounters, HG / SS's EncounterData, at
+ * MapHeaderData + 0x920) rewritten while the pin is in, [n] writes of three words each: offset in the table | width (1, 2,
+ * 4) << 16 | 1 << 24 when the value now must be [orig] (the cart's, else the pin is refused), [orig], [value]. Same
+ * rules as Gen 5's: in on the free field, out as a wild battle starts (the pin ended), a trainer's keeps it; the other
+ * call's [zone] -1 takes it out. Emu thread. */
+void pk_nds_field_set_wild_pin_writes(int map, const uint32_t* triples, int n);
 /** The pin now: 0 none, 1 waiting for its zone, 2 in, 3 ended by its wild battle, 4 refused (the table wasn't the
  * cart's). Emu thread. */
 int pk_nds_field_wild_pin_state(void);

@@ -251,12 +251,25 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
     }
 
-    /** WILD PIN on a Gen 5 DS game: the zone's slots that way from the cart's tables ([com.pokedaisy.app.companion.data.Gen5World.pinSlots]),
-     * handed to the engine, whose core writes the pin over them in RAM while the field is free. */
+    /** WILD PIN on a DS game: the zone's slots that way from the cart's tables ([com.pokedaisy.app.companion.data.Gen5World.pinSlots];
+     * Gen 4: the map's loaded table, [com.pokedaisy.app.companion.data.Gen4World.pinWrites]), handed to the engine, whose core
+     * writes the pin over them in RAM while the field is free. */
     private fun pinWildDs(method: com.pokedaisy.app.companion.data.WildPin.Method, species: Int) {
         val snap = telemetry.snapshot.value
         if (!com.pokedaisy.app.companion.WildPins.dsOffered || !::engine.isInitialized) return
         if (com.pokedaisy.app.companion.data.WildPin.blocked(com.pokedaisy.app.companion.Nuzlocke.on, snap.inBattle, coop = currentCoopPair != null) != null) return
+        com.pokedaisy.app.companion.data.gen4World(romCode)?.let { world4 ->
+            val map = snap.mapNum
+            val writes = world4.pinWrites(map, snap.progress, method, species)
+            val pin = writes?.let { com.pokedaisy.app.companion.data.WildPin.gen4Pin(species, method, it) }
+            if (pin == null) {
+                Log.w("pokedaisy", "wild pin: species $species isn't in map $map's $method slots")
+                return
+            }
+            com.pokedaisy.app.companion.WildPins.setPinned(pin)
+            engine.setWildPin(pin)
+            return
+        }
         val world = com.pokedaisy.app.companion.data.gen5World(romCode) ?: return
         val (way, first) = com.pokedaisy.app.companion.data.WildPin.gen5Way(method) ?: return
         val zone = snap.mapNum
@@ -3068,7 +3081,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             com.pokedaisy.app.companion.FavoriteItems.load(prefs.favoriteItemsFor(crc)) { prefs.setFavoriteItemsFor(crc, it) }
             com.pokedaisy.app.companion.WildPins.load(prefs.wildPin) { prefs.wildPin = it }
             com.pokedaisy.app.companion.WildPins.setPinned(null)
-            com.pokedaisy.app.companion.WildPins.dsOffered = false   // a Gen 5 cart's set once its core is known (syncDsExpShare)
+            com.pokedaisy.app.companion.WildPins.dsOffered = false   // a Gen 4 / 5 cart's set once its core is known (syncDsExpShare)
             com.pokedaisy.app.companion.WildPins.host = com.pokedaisy.app.companion.WildPins.Host(::pinWild, ::unpinWild) { currentCoopPair != null }
         }
         // RetroAchievements unlocks play the game's level-up fanfare, rendered the same way.
@@ -7581,7 +7594,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // CHEATS' BUILT IN: the Gen 5 carts' battle and money in RAM (BuiltInCheats.stepGen5); the engine's set again.
         val builtIn = com.pokedaisy.app.companion.data.BuiltInCheats.supportedDs(romCode, romRev, hackHeader).isNotEmpty()
         if (builtIn != dsBuiltInCheats) { dsBuiltInCheats = builtIn; syncCheats() }
-        // WILD PIN: the Gen 5 carts' zone slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).
+        // WILD PIN: the Gen 4 / Gen 5 carts' encounter slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).
         com.pokedaisy.app.companion.WildPins.dsOffered = com.pokedaisy.app.companion.data.WildPin.dsOffered(romCode, romRev, hack = hackHeader)
         applyGameOptions(options)
     }

@@ -131,6 +131,9 @@ void pk_nds_keep_itcm(uint32_t addr, const uint8_t* bytes, uint32_t len);
 // [zone] -1 takes it out); its state (pk_nds_field_wild_pin_state). Emu thread.
 void pk_nds_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max);
 int pk_nds_wild_pin_state(void);
+// WILD PIN (Gen 4, every DS core): map [map]'s loaded table rewritten by [n] (offset | width << 16 | check << 24, orig, value)
+// triples (pk_nds_field_set_wild_pin_writes). Emu thread.
+void pk_nds_set_wild_pin_writes(int map, const uint32_t* triples, int n);
 // OTHER VERSION: [map, offset, own species, other species] x n (pk_nds_field_set_other_version; 0 = off). Emu thread.
 void pk_nds_set_other_version(const int32_t* quads, int n);
 // A game kit's DS cart, its port row (pk_nds_field_set_kit: base 0 clears it), for every core's field read. Before the

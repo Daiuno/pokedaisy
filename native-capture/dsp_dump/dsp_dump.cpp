@@ -189,6 +189,9 @@ static PkNdsCallMemory toolMemory()
 static const PkNdsFieldGame* toolGame = nullptr;
 static bool jobs = false;   // scriptgo posted one: pk_nds_call_frame after every frame
 
+static bool pinWatch = false;   // wildpin: the field read every frame, as the app runs it, and the pin's state changes
+static int pinState = 0;
+
 static void runFrames(int n, u32 keys)
 {
     for (int i = 0; i < n; i++) {
@@ -196,6 +199,12 @@ static void runFrames(int n, u32 keys)
         pk_ndsd_touch(touching, touchX, touchY);
         pk_ndsd_run_frame();
         if (jobs) pk_nds_call_frame(toolMemory(), toolGame);
+        if (pinWatch) {
+            pk_ndsd_field_bits();
+            const int now = pk_ndsd_wild_pin_state();
+            if (now != pinState) printf("wildpin: state %d (frame %llu)\n", now, frameCount);
+            pinState = now;
+        }
         int got = pk_ndsd_read_audio(audioOut.data(), (int) audioOut.size() / 2);
         audioFrames += got;
         frameCount++;
@@ -257,7 +266,18 @@ int main(int argc, char** argv)
         else if (!strcmp(cmd, "matches")) printf("matches %s: %d\n", a, pk_ndsd_state_matches_save(a));
         else if (!strcmp(cmd, "flush")) printf("flush: %d\n", pk_ndsd_flush_save());
         else if (!strcmp(cmd, "finishsave")) printf("finishsave: %d frames\n", pk_ndsd_finish_save((int) num(a)));
-        else if (!strcmp(cmd, "fieldinfo")) printf("fieldinfo frame %llu: bits 0x%X scene %d fade %04X\n", frameCount,
+        else if (!strcmp(cmd, "wildpin")) {
+            // wildpin FILE / off: WILD PIN as the app hands it over (nds_dump's format), held by DSperate's field read
+            std::vector<long long> t;
+            if (strcmp(a, "off")) if (FILE* f = fopen(a, "r")) { long long v; while (fscanf(f, "%lli", &v) == 1) t.push_back(v); fclose(f); }
+            std::vector<uint32_t> rest;
+            for (size_t i = 5; i < t.size(); i++) rest.push_back((uint32_t) t[i]);
+            if (t.size() < 6) pk_ndsd_set_wild_pin(-1, 0, 0, nullptr, 0, 0, 0);
+            else if ((int32_t) t[1] == -1) pk_ndsd_set_wild_pin_writes((int) t[0], rest.data(), (int) rest.size() / 3);
+            else pk_ndsd_set_wild_pin((int) t[0], (int) t[1], (int) rest.size(), rest.data(), (int) t[2], (int) t[3], (int) t[4]);
+            pinWatch = true;
+            printf("wildpin: %s\n", t.size() < 6 ? "off" : "set");
+        } else if (!strcmp(cmd, "fieldinfo")) printf("fieldinfo frame %llu: bits 0x%X scene %d fade %04X\n", frameCount,
             pk_ndsd_field_bits(), pk_ndsd_wide_scene(), pk_ndsd_fade());
         else if (!strcmp(cmd, "fieldtouch")) {
             // fieldtouch: HeartGold / SoulSilver's field touch task (FieldSystem +0xD8): its mode, phase and the script
