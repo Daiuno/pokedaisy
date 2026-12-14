@@ -941,7 +941,7 @@ static int followWhy, followDbg[8];                                        // wh
 static int followOam = -1, followSlot = -1;                  // this frame's OAM entry / palette slot (-1: not drawn)
 static int followShown[2] = { -1, -1 };                  // the last frame's, kept after followEnd put them back (followinfo)
 static uint16_t followSavedOam[4];
-// Its reflection in still water, as the game gives every object one (followReflection): its OAM entry and palette slot
+// Its reflection in water or ice, as the game gives every object one (followReflection): its OAM entry and palette slot
 // this frame (-1: none) and the entry's own values; the palette's per-channel line from the player's own colours to
 // their reflection's (x256), refitted whenever the player's reflection shows ([followReflectFit]).
 static int followRefOam = -1, followRefSlot = -1, followRefShown = -1;   // Shown: kept for followinfo
@@ -3116,13 +3116,29 @@ static bool followReflective(int b) {
     }
 }
 
+/** MetatileBehavior_IsIce: the engine's MB_ICE (Ruby / Sapphire / Emerald 0x20, FireRed 0x23), which the game checks first
+ * and reflects still; every other reflective tile ripples. */
+static bool followIce(int b) {
+    return F.family == PK_WIDE_FAMILY_FR ? b == 0x23 : b == 0x20;
+}
+
+/** GetReflectionTypeByMetatileBehavior: 0 none, 1 ice (still), 2 water (rippling). */
+static int followReflectionType(int b) {
+    return !followReflective(b) ? 0 : followIce(b) ? 1 : 2;
+}
+
 /** ObjectEventGetNearbyReflectionType for a 32x32 object at (x, y) (and its last tile): the two rows below it, a tile
- * either side. */
-static bool followOverWater(int x, int y, int lx, int ly) {
-    for (int i = 1; i <= 2; i++)
-        for (int j = -1; j <= 1; j++)
-            if (followReflective(followBehaviorAt(x + j, y + i)) || followReflective(followBehaviorAt(lx + j, ly + i))) return true;
-    return false;
+ * either side, in the game's order (the first reflective tile found decides ice or water). */
+static int followOverWater(int x, int y, int lx, int ly) {
+    for (int i = 1; i <= 2; i++) {
+        // This tile, the last, then this +1 / -1, the last +1 / -1.
+        const int at[6][2] = { { x, y }, { lx, ly }, { x + 1, y }, { x - 1, y }, { lx + 1, ly }, { lx - 1, ly } };
+        for (int k = 0; k < 6; k++) {
+            int t = followReflectionType(followBehaviorAt(at[k][0], at[k][1] + i));
+            if (t) return t;
+        }
+    }
+    return 0;
 }
 
 /** The player's own palette and their reflection's on screen: a straight line per channel from one to the other (x256),
@@ -3274,19 +3290,28 @@ static void followBegin(struct GBAVideoRenderer* r) {
     followSlot = slot;
     followShown[0] = entry; followShown[1] = slot;
     followWhy = 0;
-    // Its reflection, the game's way for an object by still water (field_effect_helpers.c): the same frame flipped upright,
-    // 30 px lower (the sprite's height - 2), at priority 3 under the map's top layers, in a lighter palette of its own.
-    // Behind everything: a free entry after all the game's; the follower's tile and the one it's leaving, as the game checks.
+    // Its reflection, the game's way for an object by reflective water (field_effect_helpers.c): the same frame flipped
+    // upright, 30 px lower (the sprite's height - 2), at priority 3 under the map's top layers, in a lighter palette of its
+    // own. Behind everything: a free entry after all the game's; the follower's tile and the one it's leaving, as the game
+    // checks. On water (not ice) it ripples as the game's do: affine, on rot/scale matrix 0 (1 facing east), which the
+    // game's two hidden REFLECTION_DISTORTION sprites (CreateReflectionEffectSprites, on every map load) animate - their
+    // matrices carry the flip themselves.
     int ry = oy + 30;
-    if (ry < 160 && followOverWater(cx + followToX, cy + followToY, cx + followFromX, cy + followFromY)) {
+    int rtype = ry < 160 ? followOverWater(cx + followToX, cy + followToY, cx + followFromX, cy + followFromY) : 0;
+    if (rtype) {
         int rentry = -1, rslot = -1;
         for (int k = 127; k >= 0; k--) if (k != entry && oamHidden(raw[k * 4])) { rentry = k; break; }
         for (int k = 15; k >= 0; k--) if (k != slot && !used[k]) { rslot = k; break; }
         if (rentry >= 0 && rslot >= 0) {
             memcpy(followRefSavedOam, &raw[rentry * 4], 8);
             uint16_t* rw = &raw[rentry * 4];
-            rw[0] = (uint16_t) (ry & 0xFF);
-            rw[1] = (uint16_t) ((ox & 0x1FF) | (2 << 14) | 0x2000 | (followDir == 3 ? 0x1000 : 0));
+            if (rtype == 2) {
+                rw[0] = (uint16_t) ((ry & 0xFF) | 0x100);
+                rw[1] = (uint16_t) ((ox & 0x1FF) | (2 << 14) | (followDir == 3 ? 1 : 0) << 9);
+            } else {
+                rw[0] = (uint16_t) (ry & 0xFF);
+                rw[1] = (uint16_t) ((ox & 0x1FF) | (2 << 14) | 0x2000 | (followDir == 3 ? 0x1000 : 0));
+            }
             rw[2] = (uint16_t) (FOLLOW_TILE | 3 << 10 | rslot << 12);
             for (int i = 0; i < 3; i++) r->writeOAM(r, (uint32_t) rentry * 4 + (uint32_t) i);
             for (int i = 0; i < 16; i++) {
