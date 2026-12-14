@@ -69,8 +69,9 @@ void lib_draw_logo_24(struct pd_canvas *c, int x, int y);
 #define PILL_H 22
 #define GAP 8
 
-enum console { C_GB, C_GBC, C_GBA, C_DS, C_GC };
-enum view { V_ALL, V_FAV, V_RECENT, V_GB, V_GBC, V_GBA, V_DS, V_GC, V_HACKS, V_COUNT };
+enum console { C_GB, C_GBC, C_GBA, C_DS, C_GC, C_3DS };
+// (by number in the state file: a new view goes last)
+enum view { V_ALL, V_FAV, V_RECENT, V_GB, V_GBC, V_GBA, V_DS, V_GC, V_HACKS, V_3DS, V_COUNT };
 enum page {
   P_GAMES, P_TOOLS, P_SETTINGS,
 #ifdef PD_RETROACHIEVEMENTS
@@ -2847,8 +2848,8 @@ static int work(void *unused) {
   }
   for (int i = 0; i < gameCount && !stopping(); i++) {
     struct game *g = &games[i];
-    // DS carts run to 512 MB: they go by their file name.
-    if (g->console == C_DS || SDL_AtomicGet(&g->hashed))
+    // DS carts run to 512 MB and 3DS ones to 4 GB: they go by their file name.
+    if (g->console == C_DS || g->console == C_3DS || SDL_AtomicGet(&g->hashed))
       continue;
     struct pd_sha1 s;
     pd_sha1_init(&s);
@@ -2916,6 +2917,7 @@ static bool in_view(const struct game *g, int v) {
   case V_GBA: return g->console == C_GBA;
   case V_DS: return g->console == C_DS;
   case V_GC: return g->console == C_GC;
+  case V_3DS: return g->console == C_3DS;
   case V_HACKS: return g->hack;
   default: return false;
   }
@@ -3048,6 +3050,7 @@ void library_open(char *const *paths, int count, const char *data, const char *s
     snprintf(g->rom, sizeof g->rom, "%s", rom);
     const char *ext = strrchr(g->rom, '.');
     g->console = !ext ? C_GBA : !strcasecmp(ext, ".nds") ? C_DS
+                 : !strcasecmp(ext, ".3ds") || !strcasecmp(ext, ".cci") || !strcasecmp(ext, ".cxi") ? C_3DS
                  : !strcasecmp(ext, ".iso") || !strcasecmp(ext, ".gcm") || !strcasecmp(ext, ".ciso") || !strcasecmp(ext, ".rvz") ||
                    !strcasecmp(ext, ".gcz") || !strcasecmp(ext, ".wbfs") || !strcasecmp(ext, ".wia") || !strcasecmp(ext, ".tgc") ? C_GC
                  : !strcasecmp(ext, ".gbc") ? C_GBC
@@ -4325,9 +4328,9 @@ static const struct look LOOKS[V_COUNT] = {
     {0x2F7FD8, 0x2670C4, 0xFFFFFF, 0x0C315E}, {0x8A8A94, 0x7A7A84, 0xFFFFFF, 0x3A3A42},
     {0xF5C524, 0xE6B312, 0xFFFFFF, 0x8A5A00}, {0x6A35A8, 0x5A2A94, 0xFFFFFF, 0x24093F},
     {0x1FB8AA, 0x17A396, 0xFFFFFF, 0x0A4C46}, {0x453C8E, 0x383074, 0xFFFFFF, 0x120C34},
-    {0xD9302E, 0xC22422, 0xFFFFFF, 0x5C0A0A},
+    {0xD9302E, 0xC22422, 0xFFFFFF, 0x5C0A0A}, {0x2B9C5A, 0x22874D, 0xFFFFFF, 0x0B3D22},
 };
-static const char *const VIEW_NAMES[V_COUNT] = {"ALL", "FAVORITES", "RECENT", "GB", "GBC", "GBA", "DS", "GC", "HACKS"};
+static const char *const VIEW_NAMES[V_COUNT] = {"ALL", "FAVORITES", "RECENT", "GB", "GBC", "GBA", "DS", "GC", "HACKS", "3DS"};
 static const char *const PAGE_NAMES[P_COUNT] = {"GAMES", "TOOLS", "SETTINGS"
 #ifdef PD_RETROACHIEVEMENTS
                                                 , "RETRO"
@@ -4582,12 +4585,14 @@ static void category_art(struct pd_canvas *c, const struct game *g, int x, int y
           : g->console == C_GBC ? V_GBC
           : g->console == C_GBA ? V_GBA
           : g->console == C_GC ? V_GC
+          : g->console == C_3DS ? V_3DS
                                : V_DS;
   const char *label = g->hack ? "HACK"
                       : g->console == C_GB ? "GB"
                       : g->console == C_GBC ? "GBC"
                       : g->console == C_GBA ? "GBA"
                       : g->console == C_GC ? "GC"
+                      : g->console == C_3DS ? "3DS"
                                            : "NDS";
   const struct look *k = &LOOKS[v];
   enum { GRID = 18 };
@@ -4712,6 +4717,7 @@ static void draw_games(struct pd_canvas *c) {
               : g->console == C_GBC ? V_GBC
               : g->console == C_GBA ? V_GBA
               : g->console == C_GC ? V_GC
+              : g->console == C_3DS ? V_3DS
                                    : V_DS;
       const char *tags[2] = {pd_tr(VIEW_NAMES[v]), g->hack ? pd_tr("HACK") : NULL};
       int lv[2] = {v, V_HACKS};
@@ -4988,7 +4994,7 @@ static void draw_info(struct pd_canvas *c, const struct game *g) {
   char *slash = strrchr(folder, '/');
   if (slash)
     *slash = 0;
-  static const char *const CONSOLES[] = {"GB", "GBC", "GBA", "DS", "GC"}; // by enum console
+  static const char *const CONSOLES[] = {"GB", "GBC", "GBA", "DS", "GC", "3DS"}; // by enum console
   const char *labels[6] = {"FILE", "FOLDER", "SIZE", "CONSOLE", "SHA-1", "SAVE"};
   const char *values[6] = {g->file, folder, size, CONSOLES[g->console], g->sha1Known ? g->sha1 : "...",
                            infoSave[0] ? infoSave : pd_tr("none yet")};

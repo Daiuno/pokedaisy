@@ -89,6 +89,17 @@ target_include_directories(pokedaisy-linux PRIVATE
 target_compile_definitions(pokedaisy-linux PRIVATE PD_RETROACHIEVEMENTS=1 PD_HW_RENDER=1)
 target_compile_options(pokedaisy-linux PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(pokedaisy-linux PRIVATE pd_host_ui pd_puff pd_inflate pd_rcheevos ${SDL2_LIBRARY} m Threads::Threads ${CMAKE_DL_LIBS})
+# POCKET_VULKAN: a Vulkan context for a core that asks for one (the 3DS core, Azahar's: hw_vk.c), its frames read back.
+# The Vulkan library is loaded when a 3DS game starts (MoltenVK beside the app on a Mac), so only the headers are needed
+# here: Azahar's copy, else the system's. On by default where they are found.
+find_path(PD_VULKAN_INCLUDE vulkan/vulkan.h HINTS ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/azahar/externals/vulkan-headers/include)
+option(POCKET_VULKAN "A Vulkan context for the 3DS core (hw_vk.c)" ON)
+if(POCKET_VULKAN AND PD_VULKAN_INCLUDE)
+  target_sources(pokedaisy-linux PRIVATE hw_vk.c)
+  target_include_directories(pokedaisy-linux PRIVATE ${PD_VULKAN_INCLUDE})
+  target_compile_definitions(pokedaisy-linux PRIVATE POCKET_VULKAN=1)
+  message(STATUS "Vulkan for the 3DS core: ${PD_VULKAN_INCLUDE}")
+endif()
 # A small JSON reader: the PC games' companion snapshot and CLOUD SYNC's answers.
 add_library(pd_json STATIC pc_json.c)
 target_compile_options(pd_json PRIVATE -Wall -Wextra)
