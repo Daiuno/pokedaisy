@@ -36,6 +36,7 @@
 #include "pd_area_map.h"
 #include "pd_mon_art.h"
 #include "pd_ride.h"
+#include "pd_text_look.h"
 #ifndef PD_ARMGBA
 #include "pk_gb_follow.h"
 #endif
@@ -1711,6 +1712,7 @@ static void follower_setup(uint32_t crc);
 static void ride_setup(void);
 static void ride_stop(void);
 static void ride_tick(void);
+static void text_look_refresh(void);
 static void follower_stop(void);
 
 static void snapshot(void) {
@@ -4075,6 +4077,8 @@ static void *follow_scan(void *arg) {
   (void)arg;
   if (followOwn && game.rom)
     pd_mon_art_keep(game.rom, game.romSize, pdDir);
+  if (game.rom && pd_text_look_host(&game)) // TEXT LOOK's own look of this game, for the other one
+    pd_text_look_keep(game.rom, game.romSize, pdDir);
   char folder[1050], list[1100], path[2200], id[1300];
   snprintf(folder, sizeof folder, "%s", pdGamePath);
   char *slash = strrchr(folder, '/');
@@ -4085,7 +4089,8 @@ static void *follow_scan(void *arg) {
   snprintf(list, sizeof list, "%s/look/scanned.txt", pdDir);
   DIR *d = slash ? opendir(folder) : NULL;
   struct dirent *e;
-  while (d && (e = readdir(d)) && pd_mon_art_sources(pdDir) < 4) {
+  while (d && (e = readdir(d)) &&
+         (pd_mon_art_sources(pdDir) < 4 || !pd_text_look_kept(pdDir, PD_TEXT_FIRERED) || !pd_text_look_kept(pdDir, PD_TEXT_EMERALD))) {
     const char *dot = strrchr(e->d_name, '.');
     if (!dot || strcasecmp(dot, ".gba"))
       continue;
@@ -4095,13 +4100,16 @@ static void *follow_scan(void *arg) {
     struct stat st;
     if (stat(path, &st) != 0 || st.st_size < 0x800000 || st.st_size > 0x2000000)
       continue;
-    snprintf(id, sizeof id, "1|%s|%lld|%lld", e->d_name, (long long)st.st_size, (long long)st.st_mtime);
+    // 2: FOLLOWER's sprites and TEXT LOOK's boxes (1 was the sprites alone: those files are read once more).
+    snprintf(id, sizeof id, "2|%s|%lld|%lld", e->d_name, (long long)st.st_size, (long long)st.st_mtime);
     if (follow_scanned(list, id))
       continue;
     FILE *f = fopen(path, "rb");
     uint8_t *bytes = f ? malloc((size_t)st.st_size) : NULL;
-    if (bytes && fread(bytes, 1, (size_t)st.st_size, f) == (size_t)st.st_size)
+    if (bytes && fread(bytes, 1, (size_t)st.st_size, f) == (size_t)st.st_size) {
       pd_mon_art_keep(bytes, (size_t)st.st_size, pdDir);
+      pd_text_look_keep(bytes, (size_t)st.st_size, pdDir);
+    }
     free(bytes);
     if (f)
       fclose(f);
@@ -4175,7 +4183,57 @@ static void ride_unblock(void) {
   rideBlockCount = 0;
 }
 
+/* TEXT LOOK (the app's TextLook / TextArt): the other game's dialogue box and font in this one, FireRed's in Emerald and
+ * Emerald's in FireRed / LeafGreen, as ROM blocks over the game's own. Each game's look is kept under <pokedaisy>/look/text
+ * from a ROM of it: the running one, or one in the same folder (follow_scan). The carts RIDE ON dresses. */
+#define TEXT_MAX_BLOCKS 24
+static struct { uint32_t addr; int len; } textBlocks[TEXT_MAX_BLOCKS];
+static int textBlockCount, textHost, textSent = -1;
+
+static void text_look_unblock(void) {
+#ifndef PD_ARMGBA
+  for (int i = 0; i < textBlockCount; i++)
+    if (core)
+      pk_cheats_unblock_range(core, textBlocks[i].addr, (uint32_t)textBlocks[i].len);
+#endif
+  textBlockCount = 0;
+}
+
+// The row's value: the other game's look, once it's kept.
+static void text_look_refresh(void) {
+  const int other = textHost == PD_TEXT_FIRERED ? PD_TEXT_EMERALD : PD_TEXT_FIRERED;
+  host.textLookName = textHost && *pdDir && pd_text_look_kept(pdDir, other) ? (other == PD_TEXT_FIRERED ? "FIRERED" : "EMERALD") : NULL;
+}
+
+static void text_look_tick(void) {
+#ifndef PD_ARMGBA
+  const int want = textHost && host.textLookName && settings.textLook ? 1 : 0;
+  if (want == textSent)
+    return;
+  text_look_unblock();
+  if (want) {
+    struct pd_ride_block b[TEXT_MAX_BLOCKS];
+    const int other = textHost == PD_TEXT_FIRERED ? PD_TEXT_EMERALD : PD_TEXT_FIRERED;
+    const int n = pd_text_look_build(&game, textHost, other, pdDir, b, TEXT_MAX_BLOCKS);
+    for (int i = 0; i < n; i++) {
+      const uint32_t addr = 0x08000000u + b[i].off;
+      if (textBlockCount < TEXT_MAX_BLOCKS && pk_cheats_block(core, addr, b[i].data, b[i].len, b[i].crc))
+        textBlocks[textBlockCount].addr = addr, textBlocks[textBlockCount++].len = b[i].len;
+      free(b[i].data);
+    }
+  }
+  textSent = want;
+#endif
+}
+
 static void ride_setup(void) {
+#ifndef PD_ARMGBA
+  textHost = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game) ? pd_text_look_host(&game) : 0;
+#else
+  textHost = 0;
+#endif
+  textSent = -1;
+  text_look_refresh();
   rideSentVehicle = -1;
   rideSentGender = -2;
   rideShown = false;
@@ -4189,6 +4247,10 @@ static void ride_setup(void) {
 
 static void ride_stop(void) {
   ride_unblock();
+  text_look_unblock();
+  textHost = 0;
+  textSent = -1;
+  host.textLookName = NULL;
 #ifndef PD_ARMGBA
   if (rideSentVehicle > 0 || rideShown) {
     pk_ride_show(core, 0);
@@ -4202,6 +4264,7 @@ static void ride_stop(void) {
 }
 
 static void ride_tick(void) {
+  text_look_tick();
 #ifndef PD_ARMGBA
   if (!host.rideSupported)
     return;
@@ -4301,6 +4364,7 @@ static void follower_tick(void) {
   if (followScanDone == 1) { // the thread kept what it found: the row and the lead's sprite look again
     followScanDone = 2;
     host.followerReady = pd_mon_art_sources(pdDir) > 0;
+    text_look_refresh();
     followSent = -1;
   }
   if (!host.followerSupported)

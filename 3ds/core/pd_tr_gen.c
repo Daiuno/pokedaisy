@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1176] = {
+const struct pd_tr_entry pd_tr_table[1177] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -990,6 +990,7 @@ const struct pd_tr_entry pd_tr_table[1176] = {
     { "TEACHABLE MOVES", { "TEACHABLE MOVES", "CAPACITÉS ENSEIGNABLES", "ERLERNBARE ATTACKEN", "MOSSE INSEGNABILI", "MOV. ENSEÑABLES", "GOLPES ENSINÁVEIS", "GOLPES ENSINÁVEIS", NULL, NULL, NULL } },
     { "TEACHES  %s", { "TEACHES  %s", "APPREND  %s", "LEHRT  %s", "INSEGNA  %s", "ENSEÑA  %s", "ENSINA  %s", "ENSINA  %s", NULL, NULL, NULL } },
     { "TEAM", { "TEAM", "ÉQUIPE", NULL, "SQUADRA", "EQUIPO", "EQUIPE", "EQUIPA", "なかま", "팀", "队伍" } },
+    { "TEXT LOOK", { "TEXT LOOK", "TEXTE", "TEXT", "TESTO", "TEXTO", "TEXTO", "TEXTO", "メッセージ", "텍스트 외형", "文字外观" } },
     { "TEXT SPEED", { "TEXT SPEED", "VITESSE TEXTE", "TEXTTEMPO", "VELOCITÀ TESTO", "VEL. TEXTO", "VEL. TEXTO", "VEL. TEXTO", "メッセージ そくど", "텍스트 속도", "文字速度" } },
     { "THE GAME WOULDN'T", { "THE GAME WOULDN'T", "LE JEU REFUSE", "DAS SPIEL LÄSST ES NICHT ZU", "IL GIOCO NON LO PERMETTE", "EL JUEGO NO LO PERMITE", "O JOGO NÃO PERMITE", "O JOGO NÃO PERMITE", NULL, NULL, NULL } },
     { "THE GAMES WON'T", { "THE GAMES WON'T", "LES JEUX REFUSENT", "DIE SPIELE LASSEN ES NICHT ZU", "I GIOCHI NON LO PERMETTONO", "LOS JUEGOS NO LO PERMITEN", "OS JOGOS NÃO PERMITEM", "OS JOGOS NÃO PERMITEM", NULL, NULL, NULL } },
@@ -1180,4 +1181,4 @@ const struct pd_tr_entry pd_tr_table[1176] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1176;
+const int pd_tr_table_count = 1177;

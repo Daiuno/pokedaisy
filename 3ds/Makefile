@@ -19,7 +19,7 @@ CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 CORE_SRC := $(wildcard core/*.c)
 DEVKITARM_IMAGE := devkitpro/devkitarm:latest
 
-.PHONY: test-old3ds test-best-effort test-area-gb test-ride
+.PHONY: test-old3ds test-best-effort test-area-gb test-ride test-text-look
 # Portable scheduling, pixel conversion, worker fallback and log-buffer tests.
 # The separate rom_memory_test executable optionally accepts a user's own ROM.
 test-old3ds:
@@ -128,6 +128,16 @@ $(BUILD)/pd_area_gb_test: $(CORE_SRC) $(wildcard core/*.h) test/area_gb_test.c
 $(BUILD)/pd_ride_test: $(CORE_SRC) $(wildcard core/*.h) test/ride_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/ride_test.c -lm
+
+$(BUILD)/pd_text_look_test: $(CORE_SRC) $(wildcard core/*.h) test/text_look_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/text_look_test.c -lm
+
+# make test-text-look [ROM_DIR=<dir>] [OUT=<dir>]: TEXT LOOK (pd_text_look.c) on English FireRed, LeafGreen and Emerald,
+# the app's PlayerLookTest.textLooks; OUT gets each patch as romblocks text. gen_text_look.py --check first.
+test-text-look: $(BUILD)/pd_text_look_test
+	python3 tools/gen_text_look.py --check
+	$(BUILD)/pd_text_look_test "$(ROM_DIR)" $(OUT)
 
 # make test-ride [ROM_DIR=<dir>]: RIDE ON (pd_ride.c) on English FireRed, LeafGreen, Emerald, Ruby and Sapphire, the app's
 # RideOnTest's checks; gen_ride.py --check first.

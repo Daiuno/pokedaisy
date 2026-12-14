@@ -309,6 +309,14 @@ asked for:
         no battle or menu). The row in MAKEOVER, N/A until a source is kept; not in the sources themselves or SoulGold.
         Seen headless: Emerald beside Seaglass, ABRA following on Route 114. Left: armGBA, the library's other folders
         (only the game's own is looked in).
+  - [x] TEXT LOOK (2026-12-15), the mGBA core: `3ds/core/pd_text_look.c` = TextLook.kt + TextArt (each game's box,
+        palette, font and widths kept under `<pokedaisy>/look/text/<style>/` from the running ROM and the ROMs beside it,
+        `follow_scan` reading each file once for both; the box cut into the other game's slots, Emerald's frame code put
+        in its last 2 KB, every copy of the font: `pd_romart_find_every`), its data from the app's Kotlin by
+        `3ds/tools/gen_text_look.py`. Blocks through `pk_cheats_block` (`text_look_tick`); the row (`textlook`, OFF / the
+        other game's name) once the other look is kept, on the carts RIDE ON dresses. `make -C 3ds test-text-look`
+        = PlayerLookTest.textLooks; with `OUT=` its patches were the app's byte for byte (Emerald with FireRed's, FireRed
+        and LeafGreen with Emerald's). Seen headless: Emerald's SELECT message in FireRed's box. Left: armGBA.
   - [x] RIDE ON (2026-12-15), the mGBA core: `3ds/core/pd_ride.c` = RideOn.kt (the rider into the hero's bike sheets,
         found by PlayerLook's fingerprints, `pd_romart_find_at`; the vehicle's sprite for `pk_ride_set`), the data from the
         app's generated Kotlin by `3ds/tools/gen_ride.py` (`pd_ride_gen.c`: the two vehicles, the sheets' fingerprints, the

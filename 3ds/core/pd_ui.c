@@ -843,7 +843,7 @@ static void act(struct pd_ui* ui, int id) {
                id == HIT_SETTING + SETTING_INSTANT_TEXT || id == HIT_SETTING + SETTING_AUTO_REFILL ||
                id == HIT_SETTING + SETTING_LOW_HP_BEEP || id == HIT_SETTING + SETTING_FIELD_POISON ||
                id == HIT_SETTING + SETTING_SHINY_ALERT || id == HIT_SETTING + SETTING_TRADE_EVOS ||
-               id == HIT_SETTING + SETTING_QUICK_HATCH || id == HIT_SETTING + SETTING_UNDO_TURN || id == HIT_SETTING + SETTING_WILD_PIN || id == HIT_SETTING + SETTING_DAY_NIGHT || id == HIT_SETTING + SETTING_FOLLOWER ||
+               id == HIT_SETTING + SETTING_QUICK_HATCH || id == HIT_SETTING + SETTING_UNDO_TURN || id == HIT_SETTING + SETTING_WILD_PIN || id == HIT_SETTING + SETTING_DAY_NIGHT || id == HIT_SETTING + SETTING_FOLLOWER || id == HIT_SETTING + SETTING_TEXT_LOOK ||
                id == HIT_SETTING + SETTING_REWIND || id == HIT_SETTING + SETTING_NO_HMS ||
                id == HIT_SETTING + SETTING_EXP_SHARE || id == HIT_SETTING + SETTING_LEVEL_CAP ||
                id == HIT_SETTING + SETTING_BOSS_RETRY ||
@@ -866,6 +866,7 @@ static void act(struct pd_ui* ui, int id) {
             : id == HIT_SETTING + SETTING_WILD_PIN ? &st->wildPin
             : id == HIT_SETTING + SETTING_DAY_NIGHT ? &st->dayNight
             : id == HIT_SETTING + SETTING_FOLLOWER ? &st->follower
+            : id == HIT_SETTING + SETTING_TEXT_LOOK ? &st->textLook
             : id == HIT_SETTING + SETTING_REWIND ? &st->rewind
             : id == HIT_SETTING + SETTING_NO_HMS ? &st->noHms : id == HIT_SETTING + SETTING_EXP_SHARE ? &st->expShare
             : id == HIT_SETTING + SETTING_LEVEL_CAP ? &st->levelCap

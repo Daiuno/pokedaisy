@@ -103,6 +103,8 @@ const uint8_t* pd_romart_blob(const struct pd_game* g, enum pd_blob b);
 void pd_romart_find(const struct pd_game* g, const struct pd_blob_sig* const* sigs, int n, uint8_t** out);
 // The same, and where each starts in the ROM ([at], -1 = not found).
 void pd_romart_find_at(const struct pd_game* g, const struct pd_blob_sig* const* sigs, int n, uint8_t** out, long* at);
+// Every copy of one blob in [rom] (FireRed keeps its font four times): where each starts, at most [cap]; how many.
+int pd_romart_find_every(const uint8_t* rom, size_t size, const struct pd_blob_sig* sig, long* at, int cap);
 
 
 // GBA BIOS LZ77 (type 0x10); returns the decoded size or 0.
