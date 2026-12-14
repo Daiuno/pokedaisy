@@ -170,6 +170,32 @@ object DsCenter {
         CenterResult.OK
     }.getOrElse { CenterResult.FAILED }
 
+    /**
+     * RELEARN A MOVE: [move] (one of [relearnableMoves]' list, its cart PP [basePp]) back into slot [slot] ([personality]), in its
+     * first empty move slot or over [forgetIndex] (never an HM's [hmMoves]), the way the game's Move Reminder leaves it: the
+     * cart's PP, no PP Ups. Its screen is an overlay of the game's own the field can't open, so this is a RAM write. Emu thread.
+     */
+    fun relearn(game: GameKind?, calls: GameCalls, fieldBits: Int, slot: Int, personality: Long, move: Int, forgetIndex: Int,
+                basePp: Int, hmMoves: Set<Int>): CenterResult = runCatching {
+        if (fieldBits and GameField.BATTLE != 0) return CenterResult.IN_BATTLE
+        if (!fieldFree(fieldBits)) return CenterResult.NOT_NOW
+        if (move <= 0 || basePp <= 0) return CenterResult.FAILED
+        val p = party(game, calls::read) ?: return CenterResult.FAILED
+        if (slot !in 0 until p.count) return CenterResult.PARTY_CHANGED
+        val at = p.records + slot.toLong() * p.size
+        val raw = calls.read(at, p.size)
+        val o = open(raw, p.gen5) ?: return CenterResult.FAILED
+        if (o.personality != personality) return CenterResult.PARTY_CHANGED
+        if (o.isEgg) return CenterResult.EGG
+        if (!DsTm.teach(o, move, forgetIndex, basePp, hmMoves)) return CenterResult.PARTY_CHANGED
+        val record = o.close()
+        if (!calls.write(at, record) || !calls.read(at, p.size).contentEquals(record)) {
+            calls.write(at, raw)
+            return CenterResult.FAILED
+        }
+        CenterResult.OK
+    }.getOrElse { CenterResult.FAILED }
+
     /** FORGET A MOVE: slot [slot] ([personality])'s move [moveIndex], which must still be [move]. Emu thread. */
     fun forget(game: GameKind?, calls: GameCalls, fieldBits: Int, slot: Int, personality: Long, moveIndex: Int, move: Int,
                hmFree: Boolean = false): CenterResult = runCatching {

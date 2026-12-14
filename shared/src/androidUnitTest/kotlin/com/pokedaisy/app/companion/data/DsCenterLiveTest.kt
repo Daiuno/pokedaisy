@@ -12,6 +12,7 @@ import okio.Path.Companion.toPath
  * - `heal`: HEAL THE PARTY,
  * - `forget:SLOT:INDEX`: FORGET A MOVE,
  * - `tm:ITEM:MOVE:SLOT:INDEX`: a TM / HM used from the bag ([DsTm]),
+ * - `relearn:SLOT:MOVE:INDEX`: RELEARN A MOVE (INDEX -1 = a free slot),
  * - `check`: print the party as the companion reads it.
  * Several modes run one after the other, comma separated. The words that changed go to `<dir>/pokes.txt` as nds_dump `poke32` lines.
  */
@@ -48,7 +49,7 @@ class DsCenterLiveTest {
             return Triple(body + cfg.partyOff + 8, u32le(calls.read(body + cfg.partyOff + 4, 4), 0).toInt(), GEN4_MON_SIZE)
         }
         val (base, count, size) = records()
-        // Several modes in one run, comma separated (tm:..,heal), each on the RAM the last left.
+        // Several modes in one run, comma separated (tm:..,relearn:..), each on the RAM the last left.
         for (mode in (System.getenv("DS_CENTER_MODE") ?: "check").split(",")) when {
             mode == "damage" -> for (s in 0 until count) {
                 val o = DsCenter.open(calls.read(base + s * size, size), gen5) ?: error("slot $s doesn't open")
@@ -76,6 +77,12 @@ class DsCenterLiveTest {
                 val hm = item in 420..427
                 println("tm: " + DsTm.use(game, calls, free, item, move, basePp(move) ?: 0, hm, HM_MOVES,
                     slot, mon.personality, index))
+            }
+            mode.startsWith("relearn:") -> {
+                // relearn:SLOT:MOVE:INDEX (INDEX -1 = into a free slot)
+                val (slot, move, index) = mode.removePrefix("relearn:").split(":").map { it.toInt() }
+                val mon = decodeGen4PartyMon(calls.read(base + slot * size, size), 0, if (gen5) 1000 else 600, size)!!
+                println("relearn: " + DsCenter.relearn(game, calls, free, slot, mon.personality, move, index, basePp(move) ?: 0, HM_MOVES))
             }
             mode.startsWith("forget:") -> {
                 val (slot, index) = mode.removePrefix("forget:").split(":").map { it.toInt() }

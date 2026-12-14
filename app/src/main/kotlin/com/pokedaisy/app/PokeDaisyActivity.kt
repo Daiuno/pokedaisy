@@ -979,9 +979,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // The POKéMON CENTER on the DS games (DsCenter): HEAL and FORGET as RAM writes, on every DS core.
         private fun dsCenter() = romIsNds && dsFieldActions.canCenter()
         override fun center() = if (dsCenter())
-            com.pokedaisy.app.companion.CenterSupport(heal = true, nickname = false, forget = true, relearn = false)
+            com.pokedaisy.app.companion.CenterSupport(heal = true, nickname = false, forget = true, relearn = true)
             else sharedItemUse.center()
         override val centerBadge get() = if (romIsNds) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_CENTER) else null
+        override val relearnBadge get() = if (romIsNds) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_RELEARN) else sharedItemUse.relearnBadge
+        override fun relearnsHere() = dsCenter()
+        override fun forgettable(moveId: Int) = !dsCenter() || dsFieldActions.forgettable(moveId)
+        override fun centerRelearnMove(slot: Int, personality: Long, move: Int, forgetIndex: Int, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
+            if (dsCenter()) dsFieldActions.centerRelearn(slot, personality, move, forgetIndex, done) else done(com.pokedaisy.app.companion.data.CenterResult.FAILED)
         override fun centerHeal(done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
             if (dsCenter()) dsFieldActions.centerHeal(done) else sharedItemUse.centerHeal(done)
         override fun centerForget(slot: Int, personality: Long, moveIndex: Int, move: Int, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =

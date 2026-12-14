@@ -192,6 +192,10 @@ fun MonDetailScreen(
     var centerMenu by remember { mutableStateOf(initialCenterMenu) }
     var forgetPick by remember { mutableStateOf(false) }
     var forgetAsk by remember { mutableStateOf<Int?>(null) }
+    // RELEARN picked on the companion (the DS games): the move, then the one it replaces when it knows four, then the question.
+    var relearnPick by remember { mutableStateOf(false) }
+    var relearnMove by remember { mutableStateOf<Int?>(null) }
+    var relearnAsk by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val centerMon = party.getOrNull(index)?.takeIf { !it.isEgg && it.personality != 0L }
     // What the Move Tutor would list for it (its level-up moves so far it doesn't know); null = not known here.
     val relearnable by androidx.compose.runtime.produceState<List<Int>?>(null, centerMon?.species, centerMon?.level, centerMon?.moves, learn) {
@@ -422,7 +426,8 @@ fun MonDetailScreen(
                     centerMenu = false
                     when (o) {
                         "HEAL THE PARTY" -> itemUse.centerHeal { r -> centerDone(r, tr("Your POKéMON are fully healed.")) }
-                        "RELEARN A MOVE" -> itemUse.centerRelearn(i, cm.personality) { r -> centerDone(r, null) }
+                        "RELEARN A MOVE" -> if (itemUse.relearnsHere()) relearnPick = true
+                            else itemUse.centerRelearn(i, cm.personality) { r -> centerDone(r, null) }
                         "FORGET A MOVE" -> forgetPick = true
                         "NICKNAME" -> itemUse.centerNickname(i, cm.personality) { r -> centerDone(r, null) }
                     }
@@ -439,6 +444,53 @@ fun MonDetailScreen(
                 m = m,
                 onPick = { forgetPick = false; forgetAsk = it },
                 onDismiss = { forgetPick = false },
+            )
+        }
+        val relearnList = relearnable.orEmpty()
+        if (relearnPick && relearnList.isNotEmpty()) {
+            OptionSelector(
+                title = tr("Relearn which move?"),
+                options = relearnList,
+                selected = -1,
+                label = { com.pokedaisy.app.companion.data.lookupMove(it).name },
+                m = m,
+                onPick = { move ->
+                    relearnPick = false
+                    // A free move slot takes it; with four, the one it replaces is asked for.
+                    if (moves.size < 4) {
+                        val learnsName = com.pokedaisy.app.companion.data.lookupMove(move).name
+                        itemUse.centerRelearnMove(i, cm.personality, move, -1) { r -> centerDone(r, tr("{0} learned {1}.", cm.name, learnsName)) }
+                    } else relearnMove = move
+                },
+                onDismiss = { relearnPick = false },
+            )
+        }
+        relearnMove?.let { learns ->
+            val replaceable = moves.filter { itemUse.forgettable(it.id) }
+            OptionSelector(
+                title = tr("Forget which move?"),
+                options = replaceable.indices.toList(),
+                selected = -1,
+                label = { replaceable[it].name },
+                m = m,
+                onPick = { relearnMove = null; relearnAsk = learns to cm.moves.indexOf(replaceable[it]) },
+                onDismiss = { relearnMove = null },
+            )
+        }
+        relearnAsk?.let { (learns, k) ->
+            val learnsName = com.pokedaisy.app.companion.data.lookupMove(learns).name
+            val forgets = cm.moves.getOrNull(k)?.name
+            if (forgets == null) relearnAsk = null
+            else OptionConfirm(
+                title = tr("FORGET {0}", forgets),
+                message = tr("{0} will forget {1} for good to learn {2}.", cm.name, forgets, learnsName),
+                confirmLabel = tk("FORGET"),
+                m = m,
+                onConfirm = {
+                    relearnAsk = null
+                    itemUse.centerRelearnMove(i, cm.personality, learns, k) { r -> centerDone(r, tr("{0} learned {1}.", cm.name, learnsName)) }
+                },
+                onDismiss = { relearnAsk = null },
             )
         }
         forgetAsk?.let { k ->

@@ -202,6 +202,18 @@ open class DsFieldActions(
         }
     }
 
+    /** Whether RELEARN / a TM may write over [moveId]: not an HM's (the game won't forget one either). */
+    fun forgettable(moveId: Int): Boolean = snapshot().pokedex?.tables?.let { moveId !in hmMoves(it) } ?: true
+
+    /** RELEARN A MOVE ([DsCenter.relearn]): [move] back into [slot] ([personality]), over [forgetIndex] when it knows four. */
+    fun centerRelearn(slot: Int, personality: Long, move: Int, forgetIndex: Int, done: (CenterResult) -> Unit) {
+        val t = snapshot().pokedex?.tables
+        val pp = DsMoveStats.stats(move)?.pp ?: 0
+        if (t == null || pp <= 0) return deliver { done(CenterResult.FAILED) }
+        val hms = hmMoves(t)
+        centerJob(done) { calls -> DsCenter.relearn(snapshot().game, calls, fieldState(), slot, personality, move, forgetIndex, pp, hms) }
+    }
+
     /** The party's order (PARTY's drag, the summary's SWITCH) and a Pokémon's moves' order, in the records in RAM: every DS core. */
     fun canReorder(): Boolean = canCenter()
 
