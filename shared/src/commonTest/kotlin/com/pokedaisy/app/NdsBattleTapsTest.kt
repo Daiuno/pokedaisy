@@ -82,7 +82,7 @@ class NdsBattleTapsTest {
         assertEquals(listOf(30 to 172, 222 to 172, 128 to 178, 191 to 104, 230 to 175), presses())
         assertEquals(NdsBattleTaps.GEN5, NdsBattleTaps.layoutFor("IRAO"))
         assertEquals(NdsBattleTaps.GEN5, NdsBattleTaps.layoutFor("IREO"))
-        assertEquals(NdsBattleTaps.GEN4, NdsBattleTaps.layoutFor("CPUE"))
+        assertEquals(NdsBattleTaps.HEARTGOLD, NdsBattleTaps.layoutFor("CPUE"))
         assertEquals(NdsBattleTaps.HEARTGOLD, NdsBattleTaps.layoutFor("IPKE"))
     }
 
@@ -121,13 +121,13 @@ class NdsBattleTapsTest {
         assertFalse(taps.busy)
     }
 
-    // Platinum's arrow isn't checked, so its BACK stays the move panel's alone.
+    // Platinum's bag and party screen close by HeartGold's arrow (headless, 2026-12-15).
     @Test
-    fun platinumsBackLeavesTheBag() {
+    fun platinumsBackClosesTheBag() {
         taps.layout = NdsBattleTaps.layoutFor("CPUE")
         taps.onState(BATTLE_INPUT_BAG_OPEN)
         taps.back(); run(100)
-        assertEquals(emptyList<Pair<Int, Int>>(), presses())
+        assertEquals(listOf(236 to 172), presses())
     }
 
     @Test

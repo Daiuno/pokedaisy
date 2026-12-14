@@ -38,6 +38,13 @@ class Gen4SwitchSlotTest {
         assertNull(gen4SwitchSlot(r, b, 0x55555555L))
     }
 
+    @Test fun notWhenTheOrderIsntTheParty() {
+        battle(listOf(0, 1, 1, 3, 4, 5))
+        assertNull(gen4SwitchSlot(r, b, pids[1]))
+        battle(listOf(0, 9, 2, 3, 4, 5))
+        assertNull(gen4SwitchSlot(r, b, pids[2]))
+    }
+
     @Test fun notInADouble() {
         battle(listOf(0, 1, 2, 3, 4, 5), type = 0x2)
         assertNull(gen4SwitchSlot(r, b, pids[2]))

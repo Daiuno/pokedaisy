@@ -200,7 +200,7 @@ against GBA:
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
 | D13 | Language carts: bag USE / GIVE / TAKE, HM-free, trade evos, LEVEL CAP, SHINY ODDS only on the US carts | M each | `port_nds_fns.py` + a headless run per cart |
-| D14 | POKéMON switch on Platinum and Black / White | L | HG / SS and B2 / W2 have it |
+| D14 | ~~POKéMON switch on Platinum and Black / White~~ done 2026-12-15 (HeartGold's panels and arrow on Platinum, Black 2's on Black: each played headless, the reads over the dumps in `PlatinumSwitchDumpTest` / `BlackSwitchDumpTest`) | L | |
 | D15 | LAST BALL | L | Bag tap sequence through `NdsBattleTaps` |
 | D16 | INSTANT TEXT on Gen 5 | L | |
 | D17 | BIKE / ROD on Gen 5 and the hacks | L | Registered-item shortcut |

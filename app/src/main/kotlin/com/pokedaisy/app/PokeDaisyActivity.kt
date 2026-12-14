@@ -1302,20 +1302,24 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     ) { runOnUiThread { showHud(com.pokedaisy.app.companion.ui.itemUseMessage(
         com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW))) } }
 
-    /** The DS battle the POKéMON switch reads: HeartGold / SoulSilver and their ports (their party screen played headless;
-     * Platinum's, likely the same, not seen yet; not Origin HeartGold, whose battles are its own engine). */
+    /** The DS battle the POKéMON switch reads: HeartGold / SoulSilver, Platinum and their ports (their party screens played
+     * headless: Platinum's on 2026-12-15, a wild battle with three, a SHIFT each way; not Origin HeartGold, whose battles are
+     * its own engine). */
     private fun dsSwitchBattle(): com.pokedaisy.app.companion.data.Gen4Battle? {
         val game = telemetry.snapshot.value.game
-        if (!game.isHgss) return null
+        if (!game.isHgss && game != com.pokedaisy.app.companion.data.GameKind.PLATINUM) return null
+        // Renegade Platinum, the Redux builds and Following Platinum's Fairy build run battle overlays of their own: not tried.
+        if (game == com.pokedaisy.app.companion.data.GameKind.PLATINUM && com.pokedaisy.app.companion.data.renegadePlatinum) return null
         return com.pokedaisy.app.companion.data.gen4ConfigFor(game)?.battle
             ?.takeIf { it.offBattleInput != 0 && !com.pokedaisy.app.companion.data.originHeartGold }
     }
 
-    /** Black 2 / White 2's (and the hacks on them: the Redux builds, Boundless Black 2): their party screen played headless
-     * on Black 2 and Boundless (NdsBattleTaps.GEN5). Black / White's battle structs are read with other offsets: not tried. */
+    /** Black 2 / White 2's (and the hacks on them: the Redux builds, Boundless Black 2) and Black / White's: their party
+     * screens played headless on Black 2, Boundless and Black (2026-12-15: a wild battle with six, a SHIFT; NdsBattleTaps.GEN5).
+     * Not Blaze Black / Volt White, whose battle isn't tried. */
     private fun dsSwitchBattle5(): com.pokedaisy.app.companion.data.Gen5Battle? {
         val game = telemetry.snapshot.value.game
-        if (!game.isBw2) return null
+        if (!game.isGen5 || (!game.isBw2 && com.pokedaisy.app.companion.data.blazeBlack)) return null
         return com.pokedaisy.app.companion.data.gen5ConfigFor(game)?.battle?.takeIf { it.offView != 0 }
     }
 

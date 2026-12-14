@@ -197,14 +197,16 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
             partySlots = listOf(64 to 23, 192 to 23, 64 to 71, 192 to 71, 64 to 119, 192 to 119),
             shift = 128 to 80,
         )
-        /** HeartGold / SoulSilver's: [GEN4] and the bag's and party screen's return arrow, bottom right (headless on
-         * HeartGold and Origin HeartGold; Heartfelt Gold runs HeartGold's battle screens; Platinum's isn't checked). */
+        /** HeartGold / SoulSilver's and Platinum's: [GEN4] and the bag's and party screen's return arrow, bottom right
+         * (headless on HeartGold and Origin HeartGold; Heartfelt Gold runs HeartGold's battle screens; on Platinum,
+         * 2026-12-15, the arrow closed both, and a party panel 60 frames after POKéMON then SHIFT switched). */
         val HEARTGOLD = Layout(GEN4.actions, GEN4.moves, GEN4.cancel, GEN4.partySlots, GEN4.shift, screenBack = 236 to 172)
         /** Black / White's and their sequels' (headless in White and Black 2: FIGHT the big plate up top, BAG / RUN /
          * POKéMON along the bottom, the cards 2 x 2 from y 35, the return arrow bottom right). The party screen's panels and
          * the SHIFT a panel opens are HeartGold's places (headless on Black 2, 2026-11-30: a panel then SHIFT switched). It's
          * reported up 11 frames after POKéMON, but a panel tapped 66 frames after POKéMON was lost and one at 65 opened
-         * another Pokémon's page; from 72 on each took: so 75 frames' settle (the panel at about 86). */
+         * another Pokémon's page; from 72 on each took: so 75 frames' settle (the panel at about 86; on Black, 2026-12-15, a panel
+         * at 86 took). */
         val GEN5 = Layout(
             actions = listOf(128 to 80, 30 to 172, 222 to 172, 128 to 178),
             moves = listOf(63 to 56, 191 to 56, 63 to 104, 191 to 104),
@@ -215,10 +217,10 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
         )
 
         /** The panels of the DS game with this header code: Black, White and their sequels' start IR, and Boundless
-         * Black 2 is Black 2 under a code of its own. */
+         * Black 2 is Black 2 under a code of its own; Platinum is CPU. */
         fun layoutFor(gameCode: String) = when {
             gameCode.startsWith("IR") || gameCode == com.pokedaisy.app.companion.data.BoundlessBlack2.CODE -> GEN5
-            gameCode.startsWith("IPK") || gameCode.startsWith("IPG") -> HEARTGOLD
+            gameCode.startsWith("IPK") || gameCode.startsWith("IPG") || gameCode.startsWith("CPU") -> HEARTGOLD
             else -> GEN4
         }
 

@@ -899,6 +899,8 @@ fun gen4SwitchSlot(r: MemoryReader, b: Gen4Battle, personality: Long): Int? {
     val raw = r.readCoreMemory(party + 8, PARTY_SIZE * GEN4_MON_SIZE)
     val index = (0 until count).firstOrNull { u32(raw, it * GEN4_MON_SIZE) == personality } ?: return null
     val order = r.readCoreMemory(ctx + b.offPartyOrder, PARTY_SIZE)
+    // The battle's order is the party shuffled: anything else (a hack whose BattleContext moved) would tap a wrong panel.
+    if ((0 until count).map { order[it].toInt() }.sorted() != (0 until count).toList()) return null
     val place = (0 until PARTY_SIZE).firstOrNull { order[it].toInt() == index } ?: return null
     return place.takeIf { it > 0 }
 }
