@@ -2413,6 +2413,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         // Two screens, a DS game: its battle's bag / party is on the touch screen, under the companion.
         lookGender.launch { telemetry.snapshot.collect { snap -> if (!romIs3ds) syncDsBottomForBattle(snap.battleInputState) } }
+        // The prompts come and go between samples that change nothing the snapshot holds, so the field read is polled too.
+        lookGender.launch {
+            while (true) {
+                kotlinx.coroutines.delay(100)
+                if (romIsNds) syncDsBottomForBattle(telemetry.snapshot.value.battleInputState)
+            }
+        }
         // HIDE BATTLE MENU follows the game being detected, the companion and the second screen.
         lookGender.launch {
             while (true) {
@@ -4358,7 +4365,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (!twoScreenGame) return
         val up = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN ||
             (input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN && !battleInput.canSwitch)
-        dsBottomBattle.next(up, host.showingCompanion)?.let { companion ->
+        // A DS prompt the game answers on its touch screen: the move-learning ones, "Use next Pokémon?".
+        val prompt = romIsNds && ::engine.isInitialized &&
+            DsBottomBattle.asksOnTouchScreen(engine.fieldState, input)
+        val wanted = dsBottomBattle.wantsTouchScreen(up, prompt, android.os.SystemClock.elapsedRealtime())
+        dsBottomBattle.next(wanted, host.showingCompanion)?.let { companion ->
             host.showForNow(companion)
             // The buttons go with the screen: on the companion's they'd steer a page nobody sees (merge request !64).
             if (!companion) setBottomFocus(false, keepScreen = true)
