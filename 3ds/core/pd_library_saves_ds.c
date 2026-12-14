@@ -1,0 +1,363 @@
+// SAVE EDITOR on a DS game's save: pd_library_saves_ds.h. The save is read once (and kept as it was read, for UNDO and
+// LEAVE), edited in pd_ds_save.c's copy and written the games' way (pd_ds_build: the copy the game didn't load).
+#include "pd_library_saves_ds.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "pd_ds_cart.h"
+#include "pd_ds_save.h"
+#include "pd_icon.h"
+#include "pd_library_internal.h"
+#include "pd_tables.h"
+#include "pd_tr.h"
+#include "pd_ui.h"
+
+#define READ_MAX (0x80000 + 0x1000) // a save and an emulator's footer after it (kept as it is)
+#define ICONS 40
+#define TOP_W 400
+
+static struct {
+    bool open;
+    struct pd_ds_save save;
+    uint8_t* orig; // the file as read or last written
+    size_t origLen;
+    struct pd_ds_cart* cart;
+    struct { const struct pd_library_host* host; char file[512]; } rom;
+    struct { int key; bool ok; uint32_t px[32 * 32]; } icons[ICONS];
+    int iconNext;
+} ed;
+
+static bool is_ds_code(const char* code) {
+    static const char* const KNOWN[] = { "IPK", "IPG", "CPU", "ADA", "APA", "IRB", "IRA", "IRE", "IRD" };
+    for (size_t i = 0; i < sizeof KNOWN / sizeof *KNOWN; i++)
+        if (!strncmp(code, KNOWN[i], 3)) return code[3] && code[3] != 'J' && code[3] != 'K';
+    return false;
+}
+
+bool lib_dsed_editable(const struct pd_library* l, const struct pd_library_game* g) {
+    return l->host && l->host->dsSaves && g->console == PD_CONSOLE_DS && !g->hack && is_ds_code(g->code);
+}
+
+void lib_dsed_close(void) {
+    pd_ds_close(&ed.save);
+    pd_ds_cart_close(ed.cart);
+    free(ed.orig);
+    memset(&ed, 0, sizeof ed);
+}
+
+static const char* reopen(void) {
+    pd_ds_close(&ed.save);
+    return pd_ds_open(&ed.save, ed.orig, ed.origLen);
+}
+
+const char* lib_dsed_load(struct pd_library* l, int game) {
+    lib_dsed_close();
+    const struct pd_library_host* h = l->host;
+    const struct pd_library_game* g = &l->games[game];
+    uint8_t* buf = malloc(READ_MAX);
+    if (!buf) return "Out of memory.";
+    long n = h && h->read_save ? h->read_save(h->ctx, g->file, buf, READ_MAX) : -1;
+    if (n <= 0) {
+        free(buf);
+        return "This game has no save yet.";
+    }
+    ed.orig = buf;
+    ed.origLen = (size_t) n;
+    const char* why = reopen();
+    if (why) {
+        lib_dsed_close();
+        return "It isn't a save this editor reads.";
+    }
+    ed.open = true;
+    ed.rom.host = h;
+    snprintf(ed.rom.file, sizeof ed.rom.file, "%s", g->file);
+    for (int i = 0; i < ICONS; i++) ed.icons[i].key = -1;
+    return NULL;
+}
+
+static size_t cart_read(void* ctx, uint32_t off, void* buf, size_t len) {
+    (void) ctx;
+    long n = ed.rom.host->read_rom(ed.rom.host->ctx, ed.rom.file, (long) off, buf, (long) len);
+    return n < 0 ? 0 : (size_t) n;
+}
+
+void lib_dsed_cart(struct pd_library* l, int game) {
+    if (!ed.open || ed.cart || !ed.rom.host || !ed.rom.host->read_rom) return;
+    ed.cart = pd_ds_cart_open(cart_read, NULL, l->games[game].code);
+}
+
+// --- what the views show ---
+
+int lib_dsed_boxes(void) { return ed.open ? ed.save.l.boxes : 0; }
+int lib_dsed_current_box(void) {
+    int b = ed.open ? pd_ds_current_box(&ed.save) : 0;
+    return b >= 0 && b < lib_dsed_boxes() ? b : 0;
+}
+int lib_dsed_party_count(void) { return ed.open ? pd_ds_party_count(&ed.save) : 0; }
+int lib_dsed_box_count(int box) { return ed.open ? pd_ds_box_count(&ed.save, box) : 0; }
+
+void lib_dsed_box_name(int box, char* out, size_t len) {
+    if (ed.open) pd_ds_box_name(&ed.save, box, out, len);
+    else snprintf(out, len, "BOX %d", box + 1);
+}
+
+static bool mon_at(int at, struct pd_ds_mon* m) {
+    if (!ed.open || at == PD_AT_NONE) return false;
+    bool ok = PD_AT_IS_PARTY(at) ? pd_ds_party_mon(&ed.save, PD_AT_PARTY_INDEX(at), m)
+                                 : pd_ds_box_mon(&ed.save, at / PD_SAVE_BOX_SLOTS, at % PD_SAVE_BOX_SLOTS, m);
+    return ok && !m->empty;
+}
+
+// The species' data from the cart (base stats, growth): what a box Pokémon needs to join the party, and its level.
+static bool species_data(int species, struct pd_ds_species_data* d) {
+    return ed.cart && pd_ds_cart_base(ed.cart, species, d->base, &d->growth);
+}
+
+static int level_of(const struct pd_ds_mon* m, bool party) {
+    struct pd_ds_species_data d;
+    if (!party && !m->egg && species_data(m->species, &d)) {
+        int lv = pd_ds_level_for(d.growth, m->exp);
+        if (lv > 0) return lv;
+    }
+    return m->level;
+}
+
+static const char* species_name(int species, char* buf, size_t len) {
+    const char* n = pd_ds_cart_species(ed.cart, species);
+    if (n && *n) snprintf(buf, len, "%s", n);
+    else snprintf(buf, len, "%s", pd_ds_save_species_name(species));
+    return buf;
+}
+
+bool lib_dsed_mon(int at, struct lib_ds_view* out) {
+    struct pd_ds_mon m;
+    if (!mon_at(at, &m)) return false;
+    memset(out, 0, sizeof *out);
+    out->egg = m.egg || m.badEgg;
+    out->species = m.species;
+    out->level = level_of(&m, PD_AT_IS_PARTY(at));
+    if (out->egg) snprintf(out->name, sizeof out->name, "%s", pd_tr("EGG"));
+    else if (m.nickname[0]) snprintf(out->name, sizeof out->name, "%s", m.nickname);
+    else species_name(m.species, out->name, sizeof out->name);
+    return true;
+}
+
+static const uint32_t* icon_of(int species, bool egg) {
+    int key = species | (egg ? 0x10000 : 0);
+    for (int i = 0; i < ICONS; i++)
+        if (ed.icons[i].key == key) return ed.icons[i].ok ? ed.icons[i].px : NULL;
+    int i = ed.iconNext;
+    ed.iconNext = (ed.iconNext + 1) % ICONS;
+    ed.icons[i].key = key;
+    ed.icons[i].ok = pd_ds_cart_icon(ed.cart, species, egg, ed.icons[i].px);
+    return ed.icons[i].ok ? ed.icons[i].px : NULL;
+}
+
+static void blit(struct pd_canvas* c, const uint32_t* px, int x, int y, int scale, bool faded) {
+    for (int r = 0; r < 32; r++)
+        for (int col = 0; col < 32; col++) {
+            uint32_t v = px[r * 32 + col];
+            if (!(v >> 24)) continue;
+            uint32_t rgb = v & 0xFFFFFF;
+            if (faded) rgb = pd_mix(rgb, PD_LIST_FILL, 150);
+            pd_fill(c, x + col * scale, y + r * scale, scale, scale, rgb);
+        }
+}
+
+static void draw_icon(struct pd_canvas* c, const struct pd_ds_mon* m, int x, int y, int scale, bool faded) {
+    const uint32_t* px = icon_of(m->species, m->egg || m->badEgg);
+    if (px) blit(c, px, x, y, scale, faded);
+    else pd_draw_party_ball(c, x + (32 * scale - 20) / 2, y + (32 * scale - 20) / 2);
+}
+
+void lib_dsed_draw_mon(struct pd_canvas* c, int at, int x, int y, bool faded) {
+    struct pd_ds_mon m;
+    if (mon_at(at, &m)) draw_icon(c, &m, x, y, 1, faded);
+}
+
+// --- edits ---
+
+const char* lib_dsed_move(int from, int to) {
+    if (!ed.open || from == to) return NULL;
+    struct pd_ds_save* s = &ed.save;
+    int count = pd_ds_party_count(s);
+    struct pd_ds_mon m;
+    if (PD_AT_IS_PARTY(from) && PD_AT_IS_PARTY(to)) {
+        int b = PD_AT_PARTY_INDEX(to);
+        return pd_ds_party_swap(s, PD_AT_PARTY_INDEX(from), b >= count ? count - 1 : b);
+    }
+    if (PD_AT_IS_PARTY(from)) {
+        int box = to / PD_SAVE_BOX_SLOTS, slot = to % PD_SAVE_BOX_SLOTS;
+        if (pd_ds_slot_empty(s, box, slot)) return pd_ds_deposit_at(s, PD_AT_PARTY_INDEX(from), box, slot);
+        struct pd_ds_species_data d;
+        if (!pd_ds_box_mon(s, box, slot, &m)) return "There's no POKéMON there";
+        return pd_ds_live_swap(s, PD_AT_PARTY_INDEX(from), box, slot, species_data(m.species, &d) ? &d : NULL);
+    }
+    int box = from / PD_SAVE_BOX_SLOTS, slot = from % PD_SAVE_BOX_SLOTS;
+    if (PD_AT_IS_PARTY(to)) {
+        struct pd_ds_species_data d;
+        if (!pd_ds_box_mon(s, box, slot, &m)) return "There's no POKéMON there";
+        const struct pd_ds_species_data* data = species_data(m.species, &d) ? &d : NULL;
+        int p = PD_AT_PARTY_INDEX(to);
+        if (p >= count) return pd_ds_live_withdraw(s, box, slot, data);
+        return pd_ds_live_swap(s, p, box, slot, data);
+    }
+    return pd_ds_live_move(s, box, slot, to / PD_SAVE_BOX_SLOTS, to % PD_SAVE_BOX_SLOTS);
+}
+
+const char* lib_dsed_release(int at) {
+    if (!ed.open) return "no save";
+    if (PD_AT_IS_PARTY(at)) return pd_ds_party_release(&ed.save, PD_AT_PARTY_INDEX(at));
+    return pd_ds_box_release(&ed.save, at / PD_SAVE_BOX_SLOTS, at % PD_SAVE_BOX_SLOTS);
+}
+
+long lib_dsed_money(void) { return ed.open ? pd_ds_money(&ed.save) : 0; }
+const char* lib_dsed_set_money(long money) { return ed.open ? pd_ds_set_money(&ed.save, money) : "no save"; }
+
+bool lib_dsed_changed(void) { return ed.open && ed.save.dirty; }
+
+void lib_dsed_revert(void) {
+    if (ed.open) reopen();
+}
+
+const char* lib_dsed_build(uint8_t** out, size_t* len) {
+    if (!ed.open) return "no save";
+    return pd_ds_build(&ed.save, out, len);
+}
+
+void lib_dsed_written(const uint8_t* bytes, size_t len) {
+    uint8_t* copy = malloc(len);
+    if (!copy) return;
+    memcpy(copy, bytes, len);
+    free(ed.orig);
+    ed.orig = copy;
+    ed.origLen = len;
+    reopen();
+}
+
+// --- the top screen ---
+
+static void money_text(long v, char* buf, size_t len) {
+    char n[24];
+    pd_ui_format_money(v, n, sizeof n);
+    snprintf(buf, len, "$%s", n);
+}
+
+// The Pokémon: its icon at twice its size, who it is, its nature, item and moves, then IVs / EVs and its OT.
+static void mon_window(struct pd_canvas* c, const struct pd_ds_mon* m, bool party, int x, int y, int w, int h, const char* heading) {
+    int f = pd_title_box(c, x, y, w, h, PD_TITLE_FILL);
+    if (heading) pd_text_fit(c, x + f + 6, y + f + 2, w - 2 * f - 12, pd_tr(heading), PD_MUTED, PD_MUTED_SHADOW);
+    int top = y + f + (heading ? 20 : 4);
+    if (!m) {
+        pd_text_fit(c, x + f + 6, top + 4, w - 2 * f - 12, pd_tr("An empty place."), PD_LABEL, PD_LABEL_SHADOW);
+        return;
+    }
+    int well = 70;
+    pd_round_rect(c, x + f + 4, top, well, well, 4, PD_LIST_FILL);
+    draw_icon(c, m, x + f + 4 + 3, top - 1, 2, false);
+    int tx = x + f + well + 10, tw = x + w - f - 6 - tx;
+    char text[64], name[32];
+    bool egg = m->egg || m->badEgg;
+    pd_text_fit(c, tx, top, tw, egg ? pd_tr("EGG") : m->nickname[0] ? m->nickname : species_name(m->species, name, sizeof name), PD_LABEL,
+                PD_LABEL_SHADOW);
+    if (egg) snprintf(text, sizeof text, "%s", pd_tr("EGG"));
+    else snprintf(text, sizeof text, "Lv%d  %s", level_of(m, party), species_name(m->species, name, sizeof name));
+    pd_text_fit(c, tx, top + 18, tw, text, PD_VALUE, PD_VALUE_SHADOW);
+    if (egg) return;
+    const char* nature = m->nature >= 0 && m->nature < pd_nature_names_count ? pd_nature_names[m->nature] : "";
+    snprintf(text, sizeof text, "%s%s", nature, pd_ds_shiny(m) ? "  SHINY" : "");
+    pd_text_fit(c, tx, top + 36, tw, text, PD_LABEL, PD_LABEL_SHADOW);
+    const char* item = m->heldItem ? pd_ds_cart_item(ed.cart, m->heldItem) : "";
+    if (m->heldItem && !*item) snprintf(name, sizeof name, "#%d", m->heldItem);
+    else snprintf(name, sizeof name, "%s", m->heldItem ? item : pd_tr("NONE"));
+    snprintf(text, sizeof text, pd_tr("ITEM  %s"), name);
+    pd_text_fit(c, tx, top + 54, tw, text, PD_MUTED, PD_MUTED_SHADOW);
+    int my = top + well + 6, cw = (w - 2 * f - 12) / 2;
+    for (int i = 0; i < 4; i++) {
+        if (!m->moves[i]) continue;
+        int ry = my + (i / 2) * 18;
+        if (ry + 16 > y + h - f) break;
+        const char* mv = pd_ds_cart_move(ed.cart, m->moves[i]);
+        if (!*mv) snprintf(name, sizeof name, "#%d", m->moves[i]);
+        pd_text_fit(c, x + f + 6 + (i % 2) * cw, ry, cw - 4, *mv ? mv : name, PD_LABEL, PD_LABEL_SHADOW);
+    }
+}
+
+static void stats_window(struct pd_canvas* c, const struct pd_ds_mon* m, int x, int y, int w, int h) {
+    int f = pd_list_box(c, x, y, w, h);
+    int lx = x + f + 6, ty = y + f + 4, cw = w - 2 * f - 12;
+    if (!m || m->egg || m->badEgg) {
+        char name[24], text[40];
+        pd_ds_trainer_name(&ed.save, name, sizeof name);
+        pd_text(c, lx, ty, pd_tr("PLAYER"), PD_LABEL, PD_LABEL_SHADOW);
+        pd_text_fit(c, lx, ty + 16, cw, name, PD_VALUE, PD_VALUE_SHADOW);
+        pd_text(c, lx, ty + 38, pd_tr("MONEY"), PD_LABEL, PD_LABEL_SHADOW);
+        money_text(pd_ds_money(&ed.save), text, sizeof text);
+        pd_text_fit(c, lx, ty + 54, cw, text, PD_VALUE, PD_VALUE_SHADOW);
+        if (ed.save.dirty) pd_text_fit(c, lx, ty + 84, cw, pd_tr("Not saved yet"), PD_MUTED, PD_MUTED_SHADOW);
+        return;
+    }
+    static const char* const SHORT[6] = { "HP", "ATK", "DEF", "SPD", "SP.A", "SP.D" };
+    // pd_ds_mon keeps the stats in the games' order (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def).
+    int up = m->nature / 5 + 1, down = m->nature % 5 + 1;
+    pd_text_right(c, lx + cw - 34, ty, pd_tr("IV"), PD_MUTED, PD_MUTED_SHADOW);
+    pd_text_right(c, lx + cw, ty, pd_tr("EV"), PD_MUTED, PD_MUTED_SHADOW);
+    for (int i = 0; i < 6; i++) {
+        int ry = ty + 18 + i * 17;
+        uint32_t lc = up != down && i == up ? PD_VALUE : up != down && i == down ? 0x3060D0 : PD_LABEL;
+        pd_text(c, lx, ry, SHORT[i], lc, PD_LABEL_SHADOW);
+        char v[16];
+        snprintf(v, sizeof v, "%d", m->ivs[i]);
+        pd_text_right(c, lx + cw - 34, ry, v, m->ivs[i] == 31 ? PD_VALUE : PD_LABEL, m->ivs[i] == 31 ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
+        snprintf(v, sizeof v, "%d", m->evs[i]);
+        pd_text_right(c, lx + cw, ry, v, PD_LABEL, PD_LABEL_SHADOW);
+    }
+    char text[48];
+    snprintf(text, sizeof text, "OT %s", m->otName);
+    pd_text_fit(c, lx, ty + 18 + 6 * 17 + 6, cw, text, PD_MUTED, PD_MUTED_SHADOW);
+    snprintf(text, sizeof text, "IDNo. %05d", m->otTid);
+    pd_text_fit(c, lx, ty + 18 + 6 * 17 + 24, cw, text, PD_MUTED, PD_MUTED_SHADOW);
+}
+
+static void trainer_window(struct pd_canvas* c) {
+    int x = TOP_M, w = TOP_W - 2 * TOP_M, h = TOP_BODY_END - TOP_M;
+    int f = pd_title_box(c, x, TOP_M, w, h, PD_TITLE_FILL);
+    int lx = x + f + 8, ty = TOP_M + f + 6, vx = lx + 140;
+    char name[24], text[64];
+    pd_ds_trainer_name(&ed.save, name, sizeof name);
+    pd_text(c, lx, ty, name, PD_VALUE, PD_VALUE_SHADOW);
+    snprintf(text, sizeof text, "IDNo. %05d", pd_ds_trainer_id(&ed.save));
+    pd_text_right(c, x + w - f - 8, ty, text, PD_LABEL, PD_LABEL_SHADOW);
+    int pc = 0;
+    for (int b = 0; b < ed.save.l.boxes; b++) pc += pd_ds_box_count(&ed.save, b);
+    struct { const char* label; char value[40]; } lines[4];
+    lines[0].label = "MONEY";
+    money_text(pd_ds_money(&ed.save), lines[0].value, sizeof lines[0].value);
+    lines[1].label = "PARTY";
+    snprintf(lines[1].value, sizeof lines[1].value, "%d/6", pd_ds_party_count(&ed.save));
+    lines[2].label = "PC";
+    snprintf(lines[2].value, sizeof lines[2].value, "%d/%d", pc, ed.save.l.boxes * 30);
+    lines[3].label = "POKéDEX";
+    snprintf(lines[3].value, sizeof lines[3].value, "%s", pd_ds_national_dex(&ed.save) ? "NATIONAL" : "REGIONAL");
+    for (int i = 0; i < 4; i++) {
+        int ry = ty + 30 + i * 22;
+        pd_text(c, lx, ry, pd_tr(lines[i].label), PD_LABEL, PD_LABEL_SHADOW);
+        pd_text_fit(c, vx, ry, x + w - f - 8 - vx, pd_tr(lines[i].value), PD_VALUE, PD_VALUE_SHADOW);
+    }
+    if (ed.save.dirty) pd_text(c, lx, ty + 30 + 4 * 22 + 4, pd_tr("Not saved yet"), PD_MUTED, PD_MUTED_SHADOW);
+}
+
+void lib_dsed_draw_top(struct pd_canvas* c, int at, bool trainer, const char* hint) {
+    if (!ed.open) return;
+    if (trainer) {
+        trainer_window(c);
+    } else {
+        struct pd_ds_mon m;
+        bool has = mon_at(at, &m);
+        mon_window(c, has ? &m : NULL, PD_AT_IS_PARTY(at), TOP_M, TOP_M, 236, TOP_BODY_END - TOP_M, NULL);
+        stats_window(c, has ? &m : NULL, TOP_M + 242, TOP_M, TOP_W - 2 * TOP_M - 242, TOP_BODY_END - TOP_M);
+    }
+    lib_hint_bar(c, hint);
+}

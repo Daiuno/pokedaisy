@@ -16,6 +16,7 @@
 #include "../core/pd_game.h"
 #include "../core/pd_library.h"
 #include "../core/pd_library_internal.h"
+#include "../core/pd_library_saves_ds.h"
 #include "../core/pd_save.h"
 #include "../core/pd_settings.h"
 #include "../core/pd_snapshot.h"
@@ -74,8 +75,17 @@ static long read_rom(void* ctx, const char* file, long offset, void* buf, long l
     return n;
 }
 
+static bool dsedMode; // the desktop's SAVE EDITOR on a DS save: read_save hands PD_DSED_SAVE over for the DS game
+
 static long read_save(void* ctx, const char* file, uint8_t* buf, long max) {
     (void) ctx;
+    if (dsedMode && !strcmp(file, DS_FILE)) {
+        FILE* f = fopen(getenv("PD_DSED_SAVE"), "rb");
+        if (!f) return -1;
+        long n = (long) fread(buf, 1, (size_t) max, f);
+        fclose(f);
+        return n;
+    }
     char base[512], path[1024];
     snprintf(base, sizeof base, "%s", file);
     char* dot = strrchr(base, '.');
@@ -342,6 +352,67 @@ static void ds_shots(const struct pd_library_host* host) {
     lib_ds_close(&lib);
 }
 
+// SAVE EDITOR on a DS save, the desktop's way (dsSaves): PD_DS_ROM the cart, PD_DSED_SAVE its save, PD_DSED_OUT the
+// shots and the written save. The party, a box, a Pokémon moved into the party and one into the box, one released,
+// the money changed, SAVE.
+static void dsed_shots(void) {
+    const char* out = getenv("PD_DSED_OUT");
+    if (!getenv("PD_DS_ROM") || !getenv("PD_DSED_SAVE") || !out) {
+        printf("DS save editor: skipped (PD_DS_ROM / PD_DSED_SAVE / PD_DSED_OUT not set)\n");
+        return;
+    }
+    outDir = out;
+    dsMode = 0;
+    dsedMode = true;
+    static const struct pd_library_host host = {
+        NULL, read_rom, read_save, write_saves, load_rom, read_card, settings_changed, cache_changed, "desktop", NULL, edit_text, NULL, true,
+    };
+    pd_settings_defaults(&lib_settings);
+    pd_library_init(&lib, &lib_settings, &host);
+    lib.batteryPct = 82;
+    lib.games[lib.count++].file = DS_FILE;
+    pd_library_refresh(&lib);
+    for (int i = 0; i < 8; i++) pd_library_tick(&lib);
+    tap_at(20, 3 + 45 + 20); // SAVE EDITOR on the rail
+    shot("dsed-pick");
+    keys(PD_LIB_A);
+    shot("dsed-box");
+    for (int i = 0, n = lib_dsed_current_box(); i <= n; i++) keys(PD_LIB_L); // back to the party
+    shot("dsed-party");
+    keys(PD_LIB_A); // pick up the lead
+    keys(PD_LIB_R);
+    shot("dsed-moving");
+    keys(PD_LIB_A); // into BOX 1's first place
+    shot("dsed-deposited");
+    keys(PD_LIB_RIGHT);
+    keys(PD_LIB_A); // the next box Pokémon ...
+    keys(PD_LIB_L); // ... to the party's end
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_RIGHT);
+    keys(PD_LIB_A);
+    shot("dsed-withdrawn");
+    keys(PD_LIB_R);
+    keys(PD_LIB_UP);
+    keys(PD_LIB_UP);
+    for (int i = 0; i < 4; i++) keys(PD_LIB_DOWN); // RELEASE
+    shot("dsed-buttons");
+    keys(PD_LIB_A);
+    shot("dsed-release");
+    keys(PD_LIB_B); // no
+    keys(PD_LIB_SELECT);
+    shot("dsed-trainer");
+    keys(PD_LIB_A);
+    keys(PD_LIB_UP); // the first digit up: +100,000 where there's room
+    shot("dsed-money");
+    keys(PD_LIB_A);
+    keys(PD_LIB_X);
+    shot("dsed-save");
+    keys(PD_LIB_A);
+    shot("dsed-saved");
+    dsedMode = false;
+}
+
 int main(int argc, char** argv) {
     if (getenv("PD_PREVIEW_LANG")) pd_tr_force(pd_lang_of_code(getenv("PD_PREVIEW_LANG"))); // DE, FR, IT, ES, BR, PT
     if (argc != 4 && argc != 6) {
@@ -355,7 +426,7 @@ int main(int argc, char** argv) {
     static struct pd_settings settings;
     pd_settings_defaults(&settings);
     static const struct pd_library_host host = {
-        NULL, read_rom, read_save, write_saves, load_rom, read_card, settings_changed, cache_changed, "1.6.0 (3DS)", NULL, edit_text, read_ds_save,
+        NULL, read_rom, read_save, write_saves, load_rom, read_card, settings_changed, cache_changed, "1.6.0 (3DS)", NULL, edit_text, read_ds_save, false,
     };
     pd_library_init(&lib, &settings, &host);
     lib.batteryPct = 82;   // the 3DS host reads the console's
@@ -547,5 +618,6 @@ int main(int argc, char** argv) {
     keys(PD_LIB_A);
     printf("%d saves written to %s\n", writes, outDir);
     ds_shots(&host);
+    dsed_shots();
     return 0;
 }

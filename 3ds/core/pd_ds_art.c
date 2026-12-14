@@ -1,5 +1,6 @@
 #include "pd_ds_art.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "pd_ds_art_tables.h"
@@ -187,4 +188,44 @@ int pd_ds_level_from_exp(struct pd_ds_art* a, int species, uint32_t exp) {
     int level = 1;
     while (level < 100 && exp >= pd_experience_tables[g][level + 1]) level++;
     return level;
+}
+
+// --- pd_ds_cart.h ---
+
+#include "pd_ds_cart.h"
+
+struct pd_ds_cart { struct pd_ds_art art; };
+
+struct pd_ds_cart* pd_ds_cart_open(pd_nds_read_fn read, void* ctx, const char* code4) {
+    enum pd_ds_game game = pd_ds_game_from_code(code4);
+    if (game == PD_DS_NONE || !pd_ds_code_readable(code4)) return NULL;
+    struct pd_ds_cart* c = calloc(1, sizeof *c);
+    if (!c) return NULL;
+    if (!pd_ds_art_open(&c->art, read, ctx, game)) {
+        free(c);
+        return NULL;
+    }
+    return c;
+}
+
+void pd_ds_cart_close(struct pd_ds_cart* c) {
+    if (!c) return;
+    pd_ds_art_close(&c->art);
+    free(c);
+}
+
+const char* pd_ds_cart_species(struct pd_ds_cart* c, int species) { return c ? pd_ds_species_name(&c->art, species) : ""; }
+const char* pd_ds_cart_move(struct pd_ds_cart* c, int move) { return c ? pd_ds_move_name(&c->art, move) : ""; }
+const char* pd_ds_cart_item(struct pd_ds_cart* c, int item) { return c ? pd_ds_item_name(&c->art, item) : ""; }
+bool pd_ds_cart_icon(struct pd_ds_cart* c, int species, bool egg, uint32_t* out) { return c && pd_ds_icon(&c->art, species, egg, out); }
+
+bool pd_ds_cart_base(struct pd_ds_cart* c, int species, uint8_t base[6], int* growth) {
+    if (!c) return false;
+    struct pd_ds_art* a = &c->art;
+    int g = pd_ds_growth(a, species);
+    uint32_t off, len;
+    if (g < 0 || !pd_narc_member(&a->personal, (uint32_t) species, &off, &len) || len < 6 || a->nds.read(a->nds.ctx, off, base, 6) != 6)
+        return false;
+    *growth = g;
+    return true;
 }

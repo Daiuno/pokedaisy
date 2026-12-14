@@ -349,9 +349,49 @@ static void gen4_data(void) {
     CHECK(m.metLevel == 10, "met at its own level");
 }
 
+// SAVE EDITOR's own moves (the desktop's DS editor): a party reorder, a deposit into a chosen place, a release, money.
+static void editor_moves(void) {
+    static uint8_t image[0x80000];
+    struct pd_ds_save s;
+    hgss(&s, image, PD_DS_HGSS);
+    uint8_t first[136], second[136], third[136];
+    struct pd_box_mon a = gba_mon(25, 0x12345678, 0, "PIKACHU"), b = gba_mon(25, 0x2468ACE0, 0, "SPARKY"),
+                      c = gba_mon(25, 0x11223344, 0, "BOLT");
+    CHECK(!pd_ds_palpark_record_for(&s, &a, 3, first) && !pd_ds_palpark_record_for(&s, &b, 3, second) &&
+              !pd_ds_palpark_record_for(&s, &c, 3, third), "records");
+    uint8_t* count = s.general + s.l.party + 4;
+    uint8_t* flags = s.pc + s.l.modifiedFlags;
+    put_party(&s, 0, first, 20);
+    put_party(&s, 1, second, 15);
+    put_party(&s, 2, third, 0);
+    put32(count, 3);
+    struct pd_ds_mon m;
+    CHECK(pd_ds_party_swap(&s, 0, 2) == NULL, "a reorder");
+    CHECK(pd_ds_party_mon(&s, 0, &m) && m.pid == 0x11223344 && pd_ds_party_mon(&s, 2, &m) && m.pid == 0x12345678, "swapped");
+    // Into box 4's sixth place, not its first free one.
+    put32(flags, 0);
+    CHECK(pd_ds_deposit_at(&s, 1, 3, 5) == NULL, "a deposit into a chosen place");
+    CHECK(u32(count) == 2 && pd_ds_slot_empty(&s, 3, 0) && pd_ds_box_mon(&s, 3, 5, &m) && m.pid == 0x2468ACE0, "at that place");
+    CHECK(u32(flags) == 1u << 3, "its box flagged");
+    CHECK(pd_ds_deposit_at(&s, 0, 3, 5) != NULL, "not onto another Pokémon");
+    // A release: the party moves up; the last one that can fight stays (the fainted lead can't).
+    CHECK(pd_ds_party_release(&s, 1) != NULL && u32(count) == 2, "the last one that can fight stays");
+    CHECK(pd_ds_party_release(&s, 0) == NULL && u32(count) == 1, "a fainted one goes");
+    CHECK(pd_ds_party_mon(&s, 0, &m) && m.pid == 0x12345678, "the party moved up");
+    CHECK(pd_ds_box_release(&s, 3, 5) == NULL && pd_ds_slot_empty(&s, 3, 5), "a box one goes");
+    CHECK(pd_ds_box_release(&s, 3, 5) != NULL, "nothing there");
+    // Money: PlayerProfile + 0x14, up to 999,999.
+    CHECK(pd_ds_set_money(&s, 1000000) != NULL, "past 999,999");
+    CHECK(pd_ds_set_money(&s, 123456) == NULL && pd_ds_money(&s) == 123456 && u32(s.general + s.l.trainer + 0x14) == 123456, "money");
+    char name[24];
+    pd_ds_box_name(&s, 4, name, sizeof name);
+    CHECK(!strcmp(name, "BOX 5"), "a box without a name");
+}
+
 int main(void) {
     pal_park();
     live_moves();
+    editor_moves();
     pokedex();
     gen4_data();
     if (failures) {

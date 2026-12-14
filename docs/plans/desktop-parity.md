@@ -423,6 +423,18 @@ asked for:
       folder's `pokedaisy-backups`. `linux-io-test`'s test_save_folder.
 - [ ] **The save editor for DS saves** (Gen 4 / 5): `3ds/core/pd_ds_save.c` already reads and writes them for PAL PARK and
       POKé TRANSFER; the editor's pages and TRADE between DS saves are the rest (`Gen4Save.kt`, `Gen5SaveEditor`).
+  - [x] POKéMON and TRAINER (2026-12-15): SAVE EDITOR lists the DS games where the host hands their saves over
+        (`pd_library_host.dsSaves`: Linux, Windows, the Switch; not the 3DS, whose DS saves are TWiLight Menu++'s).
+        `pd_library_saves.c` hands a DS side to `pd_library_saves_ds.c` (the box view, the dialogs and the buttons are the
+        GBA editor's): the party and the boxes, a Pokémon moved by the PC's rules (`pd_ds_deposit_at`, `pd_ds_live_swap` /
+        `_withdraw` with the cart's base stats through `pd_ds_cart.h`, `pd_ds_party_swap`), RELEASE, UNDO ALL, the money,
+        written by `pd_ds_build`. Names and icons from the cart (`pd_ds_cart.h`: pd_ds_art behind a handle, as
+        `pd_save_ds.h` and `pd_ds_save.h` share struct names). `make -C 3ds test-ds-tools`' editor_moves; the library
+        preview's `dsed-*` shots (`PD_DS_ROM`, `PD_DSED_SAVE`, `PD_DSED_OUT`). An edited HeartGold save booted in nds_dump,
+        its party read by the game, saved in game on top and read back with every change; an edited Black save booted
+        with its party.
+  - [ ] The rest: a Pokémon's page (Gen4Save's legal values: the cart's learnsets, items), the bag, the Pokédex, box
+        names / sort, and TRADE between DS saves.
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /
       PixelCJK by `3ds/tools/gen_font_cjk.py` into one table a language (`pd_font_cjk_gen.c`: only the letters the menus'

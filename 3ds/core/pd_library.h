@@ -88,6 +88,8 @@ struct pd_library_host {
     bool (*edit_text)(void* ctx, const char* hint, const char* initial, int max, char* out, size_t outLen);
     // A DS game's save (TWiLight Menu++'s, beside its ROM): its length, -1 = none.
     long (*read_ds_save)(void* ctx, const char* file, uint8_t* buf, long max);
+    // read_save / write_saves take a DS game's save too (the desktop): SAVE EDITOR then lists the DS games.
+    bool dsSaves;
 };
 
 enum pd_library_page { PD_PAGE_GAMES, PD_PAGE_EDITOR, PD_PAGE_TRADE, PD_PAGE_SETTINGS, PD_PAGE_COUNT };

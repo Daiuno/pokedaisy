@@ -1,0 +1,27 @@
+// A DS cart's names, icons and personal data for code that also reads saves with pd_ds_save.h (whose struct names
+// pd_save_ds.h shares, so the two can't be in one file): pd_ds_art behind an opaque handle.
+#ifndef PD_DS_CART_H
+#define PD_DS_CART_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "pd_nds.h"
+
+struct pd_ds_cart;
+
+// The cart behind [read] for its header's game code; NULL when the code isn't a DS game the art knows or its files
+// aren't there. Free with pd_ds_cart_close.
+struct pd_ds_cart* pd_ds_cart_open(pd_nds_read_fn read, void* ctx, const char* code4);
+void pd_ds_cart_close(struct pd_ds_cart* c);
+// UTF-8 in the cart's casing, "" when unknown.
+const char* pd_ds_cart_species(struct pd_ds_cart* c, int species);
+const char* pd_ds_cart_move(struct pd_ds_cart* c, int move);
+const char* pd_ds_cart_item(struct pd_ds_cart* c, int item);
+// Icon frame 0, 32x32 0xAARRGGBB.
+bool pd_ds_cart_icon(struct pd_ds_cart* c, int species, bool egg, uint32_t* out);
+// The species' base stats (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def: the personal record's first six bytes) and its
+// growth rate (0-5); false when the cart's personal data can't be read.
+bool pd_ds_cart_base(struct pd_ds_cart* c, int species, uint8_t base[6], int* growth);
+
+#endif

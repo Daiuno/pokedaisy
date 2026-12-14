@@ -1554,13 +1554,14 @@ static const struct pd_library_host toolHost = {
     .cache_changed = tool_cache_changed,
     .version = "PokeDaisy",
     .edit_text = tool_edit_text,
+    .dsSaves = true,
 };
 
 static void tool_fill_game(struct pd_library_game *out, const struct game *g) {
   memset(out, 0, sizeof *out);
   out->file = g->path;
   snprintf(out->title, sizeof out->title, "%s", g->title);
-  out->console = g->console == C_GBA ? PD_CONSOLE_GBA : g->console == C_GBC ? PD_CONSOLE_GBC : PD_CONSOLE_GB;
+  out->console = g->console == C_GBA ? PD_CONSOLE_GBA : g->console == C_GBC ? PD_CONSOLE_GBC : g->console == C_DS ? PD_CONSOLE_DS : PD_CONSOLE_GB;
   out->size = g->size;
   out->hack = g->hack;
   out->named = true;
@@ -1571,6 +1572,19 @@ static void tool_fill_game(struct pd_library_game *out, const struct game *g) {
       uint8_t h[0xC0];
       if (fseek(f, 0, SEEK_SET) == 0 && fread(h, 1, sizeof h, f) == sizeof h)
         memcpy(out->code, h + 0xAC, 4);
+      fclose(f);
+    }
+    out->code[4] = 0;
+    for (int i = 0; i < 4; i++)
+      if (out->code[i] < 0x20 || out->code[i] > 0x7E)
+        out->code[0] = 0;
+  } else if (g->console == C_DS) {
+    // The DS editor's too: the header's game code (IPKE, CPUE, IRBO, ...) at 0x0C.
+    FILE *f = fopen(g->path, "rb");
+    if (f) {
+      uint8_t h[0x10];
+      if (fread(h, 1, sizeof h, f) == sizeof h)
+        memcpy(out->code, h + 0x0C, 4);
       fclose(f);
     }
     out->code[4] = 0;

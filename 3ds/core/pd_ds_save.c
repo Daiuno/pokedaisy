@@ -879,6 +879,80 @@ const char* pd_ds_live_withdraw(struct pd_ds_save* s, int box, int slot, const s
     return NULL;
 }
 
+int pd_ds_trainer_id(const struct pd_ds_save* s) {
+    return u16(s->general + s->l.trainer + (s->l.gen5 ? 0x14 : 0x10));
+}
+
+void pd_ds_box_name(const struct pd_ds_save* s, int box, char* out, size_t len) {
+    if (len) out[0] = 0;
+    if (box >= 0 && box < s->l.boxes) {
+        if (s->l.gen5) decode_name5(s->general + 4 + 0x28 * box, 0, 10, out, len);
+        else if (s->pc) decode_name4(s->pc + s->l.boxNames + 0x28 * box, 0, 16, out, len);
+    }
+    if (len && !out[0]) snprintf(out, len, "BOX %d", box + 1);
+}
+
+static int money_at(const struct pd_ds_save* s) { return s->l.gen5 ? s->l.money : s->l.trainer + 0x14; }
+
+long pd_ds_money(const struct pd_ds_save* s) {
+    return (long) u32(s->general + money_at(s));
+}
+
+const char* pd_ds_set_money(struct pd_ds_save* s, long money) {
+    if (money < 0 || money > PD_DS_MAX_MONEY) return "The game holds up to 999,999.";
+    if (pd_ds_money(s) == money) return NULL;
+    put32(s->general, money_at(s), (uint32_t) money);
+    s->dirty = true;
+    return NULL;
+}
+
+const char* pd_ds_party_swap(struct pd_ds_save* s, int a, int b) {
+    const int count = pd_ds_party_count(s);
+    if (a < 0 || a >= count || b < 0 || b >= count) return "no such party slot";
+    if (a == b) return NULL;
+    const int size = party_size(s);
+    uint8_t* party = s->general + s->l.partyMons;
+    uint8_t t[DS_PARTY_MAX];
+    memcpy(t, party + a * size, size);
+    memcpy(party + a * size, party + b * size, size);
+    memcpy(party + b * size, t, size);
+    s->dirty = true;
+    return NULL;
+}
+
+const char* pd_ds_party_release(struct pd_ds_save* s, int slot) {
+    const int count = pd_ds_party_count(s);
+    struct pd_ds_mon m;
+    if (slot < 0 || slot >= count || !pd_ds_party_mon(s, slot, &m) || m.empty) return "no such party slot";
+    if (mail_item(m.heldItem)) return "Take the Mail off first.";
+    if (!others_fight(s, slot)) return "That's your last POKéMON that can fight.";
+    const int size = party_size(s);
+    uint8_t* party = s->general + s->l.partyMons;
+    if (slot < count - 1) memmove(party + slot * size, party + (slot + 1) * size, (size_t) (count - 1 - slot) * size);
+    memset(party + (count - 1) * size, 0, size);
+    put32(s->general + s->l.party, 4, (uint32_t) (count - 1));
+    s->dirty = true;
+    return NULL;
+}
+
+const char* pd_ds_box_release(struct pd_ds_save* s, int box, int slot) {
+    struct pd_ds_mon m;
+    if (box < 0 || box >= s->l.boxes || slot < 0 || slot >= 30 || !pd_ds_box_mon(s, box, slot, &m) || m.empty)
+        return "There's no POKéMON there";
+    if (mail_item(m.heldItem)) return "Take the Mail off first.";
+    return pd_ds_take_out(s, box, slot);
+}
+
+const char* pd_ds_deposit_at(struct pd_ds_save* s, int partySlot, int box, int slot) {
+    if (box < 0 || box >= s->l.boxes || slot < 0 || slot >= 30) return "no such box slot";
+    if (!pd_ds_slot_empty(s, box, slot)) return "That place isn't free.";
+    int first = -1;
+    for (int i = 0; i < 30 && first < 0; i++) if (pd_ds_slot_empty(s, box, i)) first = i;
+    const char* why = pd_ds_live_deposit(s, partySlot, box);
+    if (why || first == slot) return why;
+    return pd_ds_live_move(s, box, first, box, slot);
+}
+
 static bool in_set(const uint16_t* set, int n, int v) {
     for (int i = 0; i < n; i++) if (set[i] == v) return true;
     return false;

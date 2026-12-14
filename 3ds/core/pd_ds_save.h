@@ -98,6 +98,21 @@ const char* pd_ds_live_swap(struct pd_ds_save* s, int partySlot, int box, int sl
 // Two box slots (empty ones included) trade their records, as a drag from one slot to another does.
 const char* pd_ds_live_move(struct pd_ds_save* s, int fromBox, int fromSlot, int toBox, int toSlot);
 
+// SAVE EDITOR on the desktop (SaveEditorActivity's POKéMON and TRAINER for Gen 4 / 5, Gen4Save / Gen5SaveEditor): the
+// trainer's ID and money (PlayerProfile +0x14 in Gen 4, Gen 5's money block), a party slot to another place, a Pokémon
+// let go, a party Pokémon put into a chosen box slot. Each refuses what the game's PC would (Mail, the last one that can
+// fight) and returns NULL on success.
+#define PD_DS_MAX_MONEY 999999
+int pd_ds_trainer_id(const struct pd_ds_save* s);
+// The box's name as the PC shows it (UTF-8); "BOX n" when it has none.
+void pd_ds_box_name(const struct pd_ds_save* s, int box, char* out, size_t len);
+long pd_ds_money(const struct pd_ds_save* s);
+const char* pd_ds_set_money(struct pd_ds_save* s, long money);
+const char* pd_ds_party_swap(struct pd_ds_save* s, int a, int b);
+const char* pd_ds_party_release(struct pd_ds_save* s, int slot);
+const char* pd_ds_box_release(struct pd_ds_save* s, int box, int slot);
+const char* pd_ds_deposit_at(struct pd_ds_save* s, int partySlot, int box, int slot);
+
 // PAL PARK: a Gen 3 box record's 136-byte Gen 4 record for [dst]'s game (PalPark.convert), from a [gbaVersion] cart
 // (pd_ds_palpark_version: Deoxys' form follows it).
 const char* pd_ds_palpark_record_for(const struct pd_ds_save* dst, const struct pd_box_mon* m, int gbaVersion, uint8_t out[136]);

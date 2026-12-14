@@ -1,0 +1,57 @@
+// SAVE EDITOR on a DS game's save (the desktop's TOOLS; pd_library_saves.c hands its open save over to this file):
+// HeartGold / SoulSilver, Platinum, Diamond / Pearl, Black / White and their sequels, as the app's Gen4Save /
+// Gen5SaveEditor read them. Its party and boxes (a Pokémon picked up and put down by the PC's rules, released) and the
+// trainer's money; names and icons from the game's own cart. A Pokémon's page, the bag and the Pokédex are the app's
+// alone for now.
+#ifndef PD_LIBRARY_SAVES_DS_H
+#define PD_LIBRARY_SAVES_DS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "pd_library.h"
+
+struct pd_canvas;
+
+// A game whose save this editor opens: a retail DS cart it reads, on a host that hands DS saves over (dsSaves).
+bool lib_dsed_editable(const struct pd_library* l, const struct pd_library_game* g);
+// Reads [game]'s save; NULL = open, else why not.
+const char* lib_dsed_load(struct pd_library* l, int game);
+// The game's cart for names and icons (after LOADING has shown: it reads a few KB of the cart).
+void lib_dsed_cart(struct pd_library* l, int game);
+void lib_dsed_close(void);
+
+int lib_dsed_boxes(void);
+int lib_dsed_current_box(void);
+int lib_dsed_party_count(void);
+int lib_dsed_box_count(int box);
+void lib_dsed_box_name(int box, char* out, size_t len);
+
+// What a place holds (an `at`, pd_save.h's PD_AT_PARTY / PD_AT_BOX).
+struct lib_ds_view {
+    bool egg;
+    int species, level;
+    char name[24];
+};
+bool lib_dsed_mon(int at, struct lib_ds_view* out);
+void lib_dsed_draw_mon(struct pd_canvas* c, int at, int x, int y, bool faded);
+// The Pokémon at [from] put at [to], the PC's way: NULL = done, else why not.
+const char* lib_dsed_move(int from, int to);
+const char* lib_dsed_release(int at);
+
+long lib_dsed_money(void);
+const char* lib_dsed_set_money(long money);
+
+bool lib_dsed_changed(void);
+// Back to the save as it was read (or last written).
+void lib_dsed_revert(void);
+// The whole file with the edits in it, the game's way (allocated: free it).
+const char* lib_dsed_build(uint8_t** out, size_t* len);
+// What was written is the save now.
+void lib_dsed_written(const uint8_t* bytes, size_t len);
+
+// The top screen: the Pokémon at [at] (with the player and money beside it), or the trainer; [hint] its help bar.
+void lib_dsed_draw_top(struct pd_canvas* c, int at, bool trainer, const char* hint);
+
+#endif
