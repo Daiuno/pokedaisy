@@ -692,12 +692,11 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
     var enemyParty = emptyList<Mon>()
     var enemyActive = -1
     var battleFoes = emptyList<Mon>()
-    var enemyRaw = ByteArray(0)
     if (inBattle) {
         val size = if (cfg.polished) POLISHED_BATTLE_MON_SIZE else GEN2_BATTLE_MON_SIZE
         fun battler(raw: ByteArray) = if (cfg.polished) decodePolishedBattleMon(raw) else decodeGen2BattleMon(raw, cfg.speciesCount)
         battler(r.readCoreMemory(cfg.battleMon, size))?.let { battleMons[BATTLE_POS_PLAYER_LEFT] = it }
-        enemyRaw = r.readCoreMemory(cfg.enemyMon, size)
+        val enemyRaw = r.readCoreMemory(cfg.enemyMon, size)
         battler(enemyRaw)?.let { battleMons[BATTLE_POS_OPPONENT_LEFT] = it }
         if (battle == 1) battleFoes = listOfNotNull(gen2WildFoe(enemyRaw, cfg, cfg.enemyStats.takeIf { it >= 0 }?.let { r.readCoreMemory(it, 10) }))
         if (battle == 2) {
@@ -720,7 +719,9 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
     val t = r.readCoreMemory(cfg.gameTime, 5)
     val frames = (((be16(t, 0) * 60L + u8(t, 2)) * 60L + u8(t, 3)) * 60L + u8(t, 4))
     // The first moments of a battle still hold the last battle's Pokémon (StaleBattlers): none shown until the new ones are in.
-    if (!gen2StaleBattlers.fresh(inBattle, frames, enemyRaw, battleMons, party)) {
+    val battleInput = if (inBattle) readGen2BattleInput(r, cfg).first else BATTLE_INPUT_NONE
+    val trainerParty = if (battle == 2) enemyParty else null
+    if (!gen2StaleBattlers.fresh(inBattle, frames, battleMons, party, trainerParty, battleInput != BATTLE_INPUT_NONE)) {
         for (i in battleMons.indices) battleMons[i] = EMPTY_BATTLE_MON
         if (battle == 1) battleFoes = emptyList()
     }
@@ -740,7 +741,7 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
         partyCount = party.size,
         party = party,
         battleMons = battleMons,
-        battleInputState = if (inBattle) readGen2BattleInput(r, cfg).first else BATTLE_INPUT_NONE,
+        battleInputState = battleInput,
         itemCount = items.size,
         items = items,
         enemyParty = enemyParty,

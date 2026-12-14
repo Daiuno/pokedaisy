@@ -518,10 +518,9 @@ fun readGen1Telemetry(r: MemoryReader, cfg: Gen1Config): Telemetry {
     var enemyParty = emptyList<Mon>()
     var enemyActive = -1
     var battleFoes = emptyList<Mon>()
-    var enemyRaw = ByteArray(0)
     if (inBattle) {
         decodeGen1BattleMon(r.readCoreMemory(cfg.battleMon, GEN1_BATTLE_MON_SIZE), cfg)?.let { battleMons[BATTLE_POS_PLAYER_LEFT] = it }
-        enemyRaw = r.readCoreMemory(cfg.enemyMon, GEN1_BATTLE_MON_SIZE)
+        val enemyRaw = r.readCoreMemory(cfg.enemyMon, GEN1_BATTLE_MON_SIZE)
         decodeGen1BattleMon(enemyRaw, cfg)?.let { battleMons[BATTLE_POS_OPPONENT_LEFT] = it }
         if (battle == 1) battleFoes = listOfNotNull(gen1WildFoe(enemyRaw, r.readCoreMemory(cfg.enemyUnmodified, 10), cfg))
         if (battle == 2) {
@@ -538,7 +537,9 @@ fun readGen1Telemetry(r: MemoryReader, cfg: Gen1Config): Telemetry {
         (((u8(t, 0) * 60L + u8(t, 2)) * 60L + u8(t, 3)) * 60L + u8(t, 4))
     }
     // The first moments of a battle still hold the last battle's Pokémon (StaleBattlers): none shown until the new ones are in.
-    if (!gen1StaleBattlers.fresh(inBattle, frames, enemyRaw, battleMons, party)) {
+    val battleInput = if (inBattle) readGen1BattleInput(r, cfg).first else BATTLE_INPUT_NONE
+    val trainerParty = if (battle == 2) enemyParty else null
+    if (!gen1StaleBattlers.fresh(inBattle, frames, battleMons, party, trainerParty, battleInput != BATTLE_INPUT_NONE)) {
         for (i in battleMons.indices) battleMons[i] = EMPTY_BATTLE_MON
         if (battle == 1) battleFoes = emptyList()
     }
@@ -557,7 +558,7 @@ fun readGen1Telemetry(r: MemoryReader, cfg: Gen1Config): Telemetry {
         partyCount = party.size,
         party = party,
         battleMons = battleMons,
-        battleInputState = if (inBattle) readGen1BattleInput(r, cfg).first else BATTLE_INPUT_NONE,
+        battleInputState = battleInput,
         itemCount = items.size,
         items = items,
         enemyParty = enemyParty,

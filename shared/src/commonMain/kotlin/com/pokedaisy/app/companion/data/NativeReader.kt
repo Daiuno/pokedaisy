@@ -492,17 +492,13 @@ private var lastBag: List<Item> = emptyList()
 private var bagValid = false
 /** This battle's battlers have matched the parties once ([freshBattlers]); false again out of battle. */
 private var battlersFresh = false
-/** gMain's frame counter when this battle was first seen; -1 out of battle. */
-private var battleSeenAt = -1L
-/** A battle whose battlers never match (a hack whose party read masks species another way) shows them after this. */
-private const val FRESH_BATTLERS_GIVE_UP_FRAMES = 600L
 
 /** Forget the cached bag: it's process-wide, so a newly launched game (or the
  * next game's test) would otherwise show the previous game's bag until the
  * next throttled refresh. */
 fun resetNativeBagCache() {
     bagTick = 0; lastBag = emptyList(); bagValid = false
-    battlersFresh = false; battleSeenAt = -1L
+    battlersFresh = false
     synchronized(pcBoxesLock) {
         lastStorageRaw = null
         lastStorage = null
@@ -727,15 +723,15 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
             if (mon.shiny) battleMons[pos] = b.copy(shiny = true)
         }
     }
-    if (!inBattle) { battlersFresh = false; battleSeenAt = -1L }
-    else if (!battlersFresh) {
-        if (battleSeenAt < 0 || frameCounter < battleSeenAt) battleSeenAt = frameCounter
-        battlersFresh = freshBattlers(battleMons, party, battleFoes) ||
-            frameCounter - battleSeenAt > FRESH_BATTLERS_GIVE_UP_FRAMES
-    }
+    if (!inBattle) battlersFresh = false
+    // The battle menu waiting for the player: the game has loaded both sides by then (and a game whose party read
+    // doesn't match its battlers - a hack masking species another way - still gets its battlers there).
+    else if (!battlersFresh) battlersFresh = freshBattlers(battleMons, party, battleFoes) ||
+        (battleInput?.second ?: BATTLE_INPUT_NONE) != BATTLE_INPUT_NONE
     // The first frames of a battle: the game has set inBattle and built gEnemyParty, but gBattleMons still hold the last
     // battle's Pokémon until the intro copies the new ones in. Show no battlers until they match the parties once (after
-    // that a Transform may change a battler's species, so it isn't checked again).
+    // that a Transform may change a battler's species, so it isn't checked again). A trainer's "wants to battle!" waits as
+    // long as the player likes, so there's no time limit.
     if (inBattle && !battlersFresh) { for (i in battleMons.indices) battleMons[i] = emptyBattleMon(); catchRead = null }
     val enemyParty = if (isTrainer) battleFoes else emptyList()
     // The foe (left) that's out, and the one it's about to send in.
