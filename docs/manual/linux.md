@@ -361,7 +361,7 @@ and `HACKS`.
 | --- | --- |
 | D-pad | Moves through the games. Up from the top row reaches the views and the header's buttons, left reaches the rail. |
 | A | Plays the game. |
-| B | The game's menu: `PLAY`, `FAVORITE` or `UNFAVORITE`, `CHEATS`, `IMPORT SAVE`, `RESTORE BACKUP`, `RENAME`, `REPLACE COVER`, `INFO` (the file, its folder and size, the console, its SHA-1 and where its save is) and `HIDE`, which takes it off the list until `SETTINGS` > `HIDDEN GAMES` puts every hidden game back. On a Linux desktop it also has `ADD TO DESKTOP`, which puts the game in your desktop's app menu, with its cover as the icon: picking it there starts PokeDaisy straight into the game. Steam's "Add a Non-Steam Game" lists it too, so on a Steam Deck you can add it to Steam from desktop mode. |
+| B | The game's menu: `PLAY`, `FAVORITE` or `UNFAVORITE`, `CHEATS`, `IMPORT SAVE`, `RESTORE BACKUP`, `SAVE FOLDER`, `RENAME`, `REPLACE COVER`, `INFO` (the file, its folder and size, the console, its SHA-1 and where its save is) and `HIDE`, which takes it off the list until `SETTINGS` > `HIDDEN GAMES` puts every hidden game back. On a Linux desktop it also has `ADD TO DESKTOP`, which puts the game in your desktop's app menu, with its cover as the icon: picking it there starts PokeDaisy straight into the game. Steam's "Add a Non-Steam Game" lists it too, so on a Steam Deck you can add it to Steam from desktop mode. |
 | Y | `SETTINGS`. |
 | X | Switches between covers and a list. |
 | L, R | The previous or next view. |
@@ -379,6 +379,8 @@ that turned up in the last day carries a green `NEW` tag (the games already ther
 button beside it switches between covers and a list.
 
 `IMPORT SAVE` puts another emulator's save into the game: pick a `.sav`, `.dsv` or `.srm` file. If the game already has a save, it asks first and keeps the old one in `saves/pokedaisy-backups`; the imported file becomes the game's own save, ready the next time you play it.
+
+`SAVE FOLDER` gives the game its own saves folder, such as another emulator's: pick it in the folder list and choose `USE THIS FOLDER`, or `DEFAULT` to go back to the saves folder. The game's save is copied there if that folder has none yet; the old one stays where it was. If the folder isn't there when you start the game (a drive that's unplugged), PokeDaisy says so and doesn't open the game, rather than starting it without its save. Backups stay in `saves/pokedaisy-backups`.
 
 `RESTORE BACKUP` lists the copies of the game's save that PokeDaisy keeps in `saves/pokedaisy-backups` (one is made each time the game starts, the newest 10 kept), newest first by date and time. Pick one and it becomes the game's save again; the save it replaces is kept as a backup too, so you can go back.
 

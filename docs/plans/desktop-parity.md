@@ -355,9 +355,12 @@ asked for:
       the Switch's keyboard), REPLACE COVER (a PNG through the host's file dialog, `covers/<file>.own.png`, first on the
       next start; this session's copy is the UI thread's own `ownPx`, so it never races the cover worker). LOAD SAVE is
       IMPORT SAVE. The menu goes to two columns on a short screen (Android's way).
-- [ ] **SAVE FOLDER** (a game's own saves folder, Android's `Prefs.romSaveDir`): every save path in the host goes through
-      `pd_save_path` (GBA / GB, the DS run, LINK PLAY, cloud sync, the library's tools), so it needs one lookup they
-      all share before the menu row.
+- [x] **SAVE FOLDER** (2026-12-15; a game's own saves folder, Android's `Prefs.romSaveDir`): the one lookup is in
+      `pd_save_path_named` itself (pd_fs.h: `<saves>/pokedaisy/save-folders.txt`, "<name its saves go by><tab><folder>"),
+      so the game's run, the library's tools, cloud sync, zips and the Windows DS core all follow it. The game menu's
+      row opens the host's folder browser (`FOLDER_GAME_SAVES`): USE THIS FOLDER copies the save over when the folder
+      has none (never moves it), DEFAULT undoes it; a game whose folder is gone doesn't open. Backups stay in the saves
+      folder's `pokedaisy-backups`. `linux-io-test`'s test_save_folder.
 - [ ] **The save editor for DS saves** (Gen 4 / 5): `3ds/core/pd_ds_save.c` already reads and writes them for PAL PARK and
       POKé TRANSFER; the editor's pages and TRADE between DS saves are the rest (`Gen4Save.kt`, `Gen5SaveEditor`).
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional

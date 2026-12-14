@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1147] = {
+const struct pd_tr_entry pd_tr_table[1148] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -811,6 +811,7 @@ const struct pd_tr_entry pd_tr_table[1147] = {
     { "SAVE", { "SAVE", "SAUVER", "SICHERN", "SALVA", "GUARDAR", "SALVAR", "GUARDAR", "セーブ", "저장", "存档" } },
     { "SAVE BOTH?", { "SAVE BOTH?", "SAUVER LES DEUX ?", "BEIDE SICHERN?", "SALVARE ENTRAMBI?", "¿GUARDAR AMBAS?", "SALVAR OS DOIS?", "GUARDAR AS DUAS?", "りょうほう セーブ しますか?", "둘 다 저장할까요?", "两边都保存？" } },
     { "SAVE EDITOR", { "SAVE EDITOR", "ÉDITEUR DE SAUVEGARDE", "SPIELSTANDEDITOR", "EDITOR SALVATAGGI", "EDITOR DE PARTIDAS", "EDITOR DE SAVE", "EDITOR DE GRAVAÇÕES", "セーブ エディター", "세이브 에디터", "存档编辑器" } },
+    { "SAVE FOLDER", { "SAVE FOLDER", "DOSSIER DE SAUVEGARDE", "SPEICHERORDNER", "CARTELLA SALVATAGGI", "CARPETA DE GUARDADO", "PASTA DE SAVES", "PASTA DE GRAVAÇÕES", "セーブの フォルダ", "세이브 폴더", "存档文件夹" } },
     { "SAVE STATE", { "SAVE STATE", "SAUVER ÉTAT", "SAVESTATE SICHERN", "SALVA STATO", "GUARDAR ESTADO", "SALVAR ESTADO", "GUARDAR ESTADO", "ステート セーブ", "스테이트 저장", "保存即时存档" } },
     { "SAVE STATES", { "SAVE STATES", "ÉTATS SAUVEGARDÉS", "SAVESTATES", "STATI SALVATI", "ESTADOS GUARDADOS", "ESTADOS SALVOS", "ESTADOS GUARDADOS", "ステート", "세이브 스테이트", "即时存档" } },
     { "SAVED", { "SAVED", "SAUVÉ", "GESICHERT", "SALVATO", "GUARDADO", "SALVO", "GUARDADO", NULL, NULL, NULL } },
@@ -1151,4 +1152,4 @@ const struct pd_tr_entry pd_tr_table[1147] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1147;
+const int pd_tr_table_count = 1148;

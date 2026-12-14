@@ -4890,6 +4890,17 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     snprintf(sav, sizeof sav, "%s", saveFile);
     snprintf(backups, sizeof backups, "%s/backups", root);
   } else {
+    // SAVE FOLDER on a drive that isn't there: no game rather than a blank one writing a new save elsewhere.
+    char ownFolder[PATH_MAX];
+    struct stat ownSt;
+    if (pd_game_save_folder(savesDir, pd_base_name(path), ownFolder, sizeof ownFolder) &&
+        (stat(ownFolder, &ownSt) || !S_ISDIR(ownSt.st_mode))) {
+      free(rom);
+      dlclose(core.dl);
+      appError = 1;
+      notice("This game's save folder isn't there; game not opened");
+      return;
+    }
     pd_save_path(savesDir, path, sav, sizeof sav);
     snprintf(backups, sizeof backups, "%s/pokedaisy-backups", savesDir);
   }
@@ -6245,6 +6256,9 @@ static const char *pick_cover_file(const char *title) { return pick_file(title, 
 #endif
 static bool libraryReload;   // a folder changed: the loop rescans and opens the list again
 static int libraryFolderPick; // the SETTINGS row picked (HR_ROMS_FOLDER / HR_SAVES_FOLDER), 0 = none
+// SAVE FOLDER (a game's menu): the browser's third target, for the game at folderGameRom.
+#define FOLDER_GAME_SAVES (HR_COUNT + 1)
+static char folderGameRom[PATH_MAX];
 static bool folderPage;       // the folder browser over the game list
 static int folderTarget;      // HR_ROMS_FOLDER or HR_SAVES_FOLDER
 static char folderCwd[PATH_MAX];
@@ -6307,12 +6321,15 @@ static void folder_add_drives(int *count) {
   (void)count;
 #endif
 }
+static const char *folder_title(void) {
+  return folderTarget == HR_ROMS_FOLDER ? "ROMS FOLDER" : folderTarget == FOLDER_GAME_SAVES ? "SAVE FOLDER" : "SAVES FOLDER";
+}
 static void folder_page_list(void) {
   int count = 0;
   if (folderDrivesPage) {
     folder_row(&count, "DEFAULT", 5, 0);
     folder_add_drives(&count);
-    pd_menu_init(&folderMenu, folderTarget == HR_ROMS_FOLDER ? "ROMS FOLDER" : "SAVES FOLDER", folderPtrs, count);
+    pd_menu_init(&folderMenu, folder_title(), folderPtrs, count);
     folderMenu.fixed = 1;
     folderMenu.overlay = true;
     return;
@@ -6341,7 +6358,7 @@ static void folder_page_list(void) {
     folder_row(&count, "(cannot open this folder)", 4, 0);
   }
   folder_add_drives(&count);
-  pd_menu_init(&folderMenu, folderTarget == HR_ROMS_FOLDER ? "ROMS FOLDER" : "SAVES FOLDER", folderPtrs, count);
+  pd_menu_init(&folderMenu, folder_title(), folderPtrs, count);
   folderMenu.fixed = 3; // USE THIS FOLDER, DEFAULT and .. stay above the scrolling folders
   folderMenu.overlay = true;
 }
@@ -6349,6 +6366,12 @@ static void folder_page_open(int row) {
   folderTarget = row;
   folderDrivesPage = false;
   const char *current = row == HR_ROMS_FOLDER ? romsDir : savesDir;
+  char own[PATH_MAX];
+  char gameName[256];
+  if (row == FOLDER_GAME_SAVES && !rom_save_name(folderGameRom, savesDir, gameName, sizeof gameName))
+    snprintf(gameName, sizeof gameName, "%s", pd_base_name(folderGameRom));
+  if (row == FOLDER_GAME_SAVES && pd_game_save_folder(savesDir, gameName, own, sizeof own))
+    current = own; // the game's own folder, where it has one
   snprintf(folderCwd, sizeof folderCwd, "%s", current);
   path_normalize(folderCwd);
   DIR *d = opendir(folderCwd);
@@ -6404,7 +6427,41 @@ static void carry_settings(const char *fromSaves, const char *toSaves) {
   closedir(d);
   fprintf(stderr, "Settings: %d file(s) copied from %s to %s\n", copied, from, to);
 }
+/* SAVE FOLDER picked ([folder]) or DEFAULT (NULL) for the game at folderGameRom. Its save is copied into the new place
+ * when that has none (never moved: the save it had stays where it was, as Android's SAVE FOLDER does). */
+static void game_save_folder_set(const char *folder) {
+  folderPage = false;
+  char before[PATH_MAX * 2], after[PATH_MAX * 2], name[256];
+  if (!rom_save_name(folderGameRom, savesDir, name, sizeof name))
+    snprintf(name, sizeof name, "%s", pd_base_name(folderGameRom));
+  pd_save_path_named(savesDir, folderGameRom, name, before, sizeof before);
+  if (!pd_set_game_save_folder(savesDir, name, folder)) {
+    notice("Couldn't keep the save folder");
+    return;
+  }
+  pd_save_path_named(savesDir, folderGameRom, name, after, sizeof after);
+  if (strcmp(before, after) && exists(before) && !exists(after)) {
+    size_t n = 0;
+    unsigned char *data = read_file(before, &n, 64u << 20);
+    bool ok = data && n && write_file(after, data, n, true);
+    free(data);
+    if (!ok)
+      notice("The save couldn't be copied there");
+  }
+  libraryReload = true;
+  notice(folder ? "Save folder set for this game" : "Save folder set to default");
+}
+void host_pick_game_save_folder(const char *romPath);
+void host_pick_game_save_folder(const char *romPath) {
+  snprintf(folderGameRom, sizeof folderGameRom, "%s", romPath ? romPath : "");
+  if (*folderGameRom)
+    libraryFolderPick = FOLDER_GAME_SAVES; // the loop opens the browser over the list
+}
 static void folder_page_choose(void) {
+  if (folderTarget == FOLDER_GAME_SAVES) {
+    game_save_folder_set(folderCwd);
+    return;
+  }
   if (folderTarget == HR_ROMS_FOLDER) {
     snprintf(romsDir, sizeof romsDir, "%s", folderCwd);
     snprintf(hostSet.romDir, sizeof hostSet.romDir, "%s", folderCwd);
@@ -6424,6 +6481,10 @@ static void folder_page_choose(void) {
   notice(folderTarget == HR_ROMS_FOLDER ? "ROM folder changed" : "Save folder changed");
 }
 static void folder_page_default(void) {
+  if (folderTarget == FOLDER_GAME_SAVES) {
+    game_save_folder_set(NULL);
+    return;
+  }
   if (folderTarget == HR_ROMS_FOLDER) {
     hostSet.romDir[0] = 0;
     path_child(romsDir, sizeof romsDir, root, "roms");
@@ -6630,7 +6691,8 @@ static void lib_step(int row, int dir) {
 #endif
 // SHARED SAVES only with folders to share, FULLSCREEN only on a desktop (windowedHost): lib_rows_build counts them.
 static struct lib_host libraryHost = {HR_CONTROLLER + 1, lib_label, lib_group,         lib_value,
-                                      lib_step,           pick_save_file, PD_DESKTOP_VERSION, pick_cover_file};
+                                      lib_step,           pick_save_file, PD_DESKTOP_VERSION, pick_cover_file,
+                                      host_pick_game_save_folder};
 
 /* The game list's source: the ROM folder (or LocalState's roms), then POCKET_ROM_DIRS. */
 static int cmp(const void *a, const void *b);

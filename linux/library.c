@@ -3790,7 +3790,7 @@ static void import_pick(void) {
 }
 
 
-/* The game's B menu (PLAY / FAVORITE / CHEATS / IMPORT SAVE / RESTORE BACKUP / RENAME / REPLACE COVER / INFO / HIDE /
+/* The game's B menu (PLAY / FAVORITE / CHEATS / IMPORT SAVE / RESTORE BACKUP / SAVE FOLDER / RENAME / REPLACE COVER / INFO / HIDE /
  * ADD TO DESKTOP / CANCEL): A, or a click on its row. */
 static const char *const SORT_NAMES[S_COUNT] = {"NAME", "LAST PLAYED", "DATE ADDED"};
 static void sort_choose(int v) {
@@ -3820,7 +3820,7 @@ static bool desktop_entries(void) {
 }
 
 /* The game menu's rows: PLAY, FAVORITE, CHEATS, IMPORT SAVE, INFO, HIDE, [ADD TO DESKTOP], CANCEL. */
-static int menu_rows(void) { return desktop_entries() ? 11 : 10; }
+static int menu_rows(void) { return desktop_entries() ? 12 : 11; }
 
 /* A desktop entry's Exec argument, quoted: ", `, $ and \ escaped (the spec's rules). */
 static void exec_quote(FILE *f, const char *s) {
@@ -4036,26 +4036,33 @@ static void menu_choose(void) {
     menuOpen = false;
     restore_open(shown[selected]);
     return;
-  case 5:
+  case 5: // SAVE FOLDER: the host's folder browser, its pick kept in <saves>/pokedaisy/save-folders.txt
+    menuOpen = false;
+    if (host && host->pickSaveFolder)
+      host->pickSaveFolder(g->path);
+    else
+      say("Picking a folder isn't available here");
+    return;
+  case 6:
     menuOpen = false;
     renameGame = shown[selected];
     snprintf(renameText, sizeof renameText, "%s", g->title);
     renameOpen = true;
     return;
-  case 6:
+  case 7:
     menuOpen = false;
     cover_replace(shown[selected]);
     return;
-  case 7:
+  case 8:
     info_open(g);
     break;
-  case 8:
+  case 9:
     g->hidden = true; // the app's HIDE: SETTINGS > HIDDEN GAMES brings it back
     state_save();
     relist();
     say("Hidden: SETTINGS > HIDDEN GAMES shows it again");
     break;
-  case 9:
+  case 10:
     if (desktop)
       desktop_entry(g);
     break;
@@ -5420,10 +5427,10 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   if (menuOpen && selected < shownCount) {
     const struct game *g = &games[shown[selected]];
     const int rowsN = menu_rows();
-    const char *rows[11] = {"PLAY",   g->fav ? "UNFAVORITE" : "FAVORITE", "CHEATS", "IMPORT SAVE", "RESTORE BACKUP",
-                            "RENAME", "REPLACE COVER", "INFO", "HIDE", "ADD TO DESKTOP", "CANCEL"};
-    if (rowsN == 10)
-      rows[9] = "CANCEL";
+    const char *rows[12] = {"PLAY",   g->fav ? "UNFAVORITE" : "FAVORITE", "CHEATS", "IMPORT SAVE", "RESTORE BACKUP",
+                            "SAVE FOLDER", "RENAME", "REPLACE COVER", "INFO", "HIDE", "ADD TO DESKTOP", "CANCEL"};
+    if (rowsN == 11)
+      rows[10] = "CANCEL";
     int w = 240, h = 2 * 6 + 24 + rowsN * 24 + 4;
     menuHalf = 0;
     if (h > c->h - 8 && c->w >= 2 * 150 + 8) { // too tall for the screen: two columns, down the first then the second

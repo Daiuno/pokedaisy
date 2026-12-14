@@ -35,6 +35,8 @@ struct lib_host {
   const char *version;
   /* A PNG picture for REPLACE COVER, the same way; NULL when there's no dialog. */
   const char *(*pickCover)(const char *title);
+  /* SAVE FOLDER: the host's folder browser for the game at romPath (its pick kept by pd_set_game_save_folder). */
+  void (*pickSaveFolder)(const char *romPath);
 };
 
 /* A cover's place this frame: canvas pixels, the clip it's drawn within, its square of pixels (size x size). */
