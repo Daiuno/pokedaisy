@@ -321,8 +321,11 @@ asked for:
         sets). Seen headless: Red in Emerald on Route 114, on the motorcycle, the minimap's head his. Walking as a party
         Pokémon too (`pd_look_build_mon` = buildMon over FOLLOWER's kept records, `pd_mon_art_record`; `playerlook` =
         100 + its number, offered while it's in the party): the test's 42 as the app's byte for byte, Kadabra seen
-        walking Route 114. The pick-list goes to two columns when one doesn't fit (`pick_list`, LANGUAGE's 13 too). Left:
-        armGBA, the picker's walking tiles (a list of names here).
+        walking Route 114. The pick-list goes to two columns when one doesn't fit (`pick_list`, LANGUAGE's 13 too). On
+        armGBA too (2026-12-15): its blocks go straight into armGBA's ROM with the recompiler told (`agba_block` /
+        `agba_unblock_range` in pd_libretro.c), the palettes swapped by `pd_agba_repalette`, the ROMs' scan on its thread
+        there too (joined before the ROM is freed: `retro_unload_game` used to free it first). Seen in an arm64 Linux
+        container: Red on Route 114 in Emerald. Not Windows (no scan thread there). Left: the picker's walking tiles.
   - [x] TEXT LOOK (2026-12-15), the mGBA core: `3ds/core/pd_text_look.c` = TextLook.kt + TextArt (each game's box,
         palette, font and widths kept under `<pokedaisy>/look/text/<style>/` from the running ROM and the ROMs beside it,
         `follow_scan` reading each file once for both; the box cut into the other game's slots, Emerald's frame code put
@@ -330,14 +333,16 @@ asked for:
         `3ds/tools/gen_text_look.py`. Blocks through `pk_cheats_block` (`text_look_tick`); the row (`textlook`, OFF / the
         other game's name) once the other look is kept, on the carts RIDE ON dresses. `make -C 3ds test-text-look`
         = PlayerLookTest.textLooks; with `OUT=` its patches were the app's byte for byte (Emerald with FireRed's, FireRed
-        and LeafGreen with Emerald's). Seen headless: Emerald's SELECT message in FireRed's box. Left: armGBA.
+        and LeafGreen with Emerald's). Seen headless: Emerald's SELECT message in FireRed's box, on armGBA too (the same blocks, PLAYER LOOK's above).
   - [x] RIDE ON (2026-12-15), the mGBA core: `3ds/core/pd_ride.c` = RideOn.kt (the rider into the hero's bike sheets,
         found by PlayerLook's fingerprints, `pd_romart_find_at`; the vehicle's sprite for `pk_ride_set`), the data from the
         app's generated Kotlin by `3ds/tools/gen_ride.py` (`pd_ride_gen.c`: the two vehicles, the sheets' fingerprints, the
         carts the app dresses). The core patches the sheets in as blocks (`pk_cheats_block`) for the save's hero and shows
         the ride on the field (`ride_tick`, GameRide.step). The row in MAKEOVER (`rideon`, a per-game key). `make -C 3ds
         test-ride`: RideOnTest's checks on English FireRed, LeafGreen, Emerald, Ruby and Sapphire. Seen headless on
-        Emerald's Route 114 (the Mach bike as the motorcycle and the scooter). Left: armGBA.
+        Emerald's Route 114 (the Mach bike as the motorcycle and the scooter). Left: armGBA, whose renderer takes none of
+        pk_wide.c's palette writes (`noPalette` in pd_agba_view.c), so the vehicle and FOLLOWER's sprite would draw in
+        another sprite's colours: they need a palette of the view's own first.
   - [x] FOLLOWER on the Game Boy games (2026-12-15): `pk_gb_follow.c` in the mGBA core (so Linux, Windows, the Mac and
         the Switch), its colours through `gbf_native` under the core's 16-bit renderer; the lead's icon in both poses from
         the cart (`pd_gb_icon_frames`), drawn into the frame before EXPAND reads it, the path dropped on a state load.

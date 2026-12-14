@@ -4045,8 +4045,8 @@ static void day_night_tick(void) {
  * player, drawn by pk_wide.c as one more hardware sprite (never in the game's memory or states). Its sprites are the
  * following Pokémon of Heart and Soul, R.O.W.E., Recharged Yellow or Seaglass, from the player's own ROM: kept under
  * <pokedaisy>/look/mon the first time one of those runs, or found beside the game in its folder (a thread at load, once
- * per file: look/scanned.txt). Those games have followers of their own, so none here; armGBA's renderer can't be hooked. */
-#if !defined(PD_ARMGBA) && !defined(_WIN32)
+ * per file: look/scanned.txt). Those games have followers of their own, so none here. */
+#if !defined(_WIN32)
 #include <dirent.h>
 #include <pthread.h>
 #define FOLLOW_THREADS 1
@@ -4176,12 +4176,67 @@ static void gb_follow_frame(void) {
  * Poller's and RetroAchievements' hashes see the file), all or none. Then the palettes the game already loaded are swapped
  * (pk_cheats_repalette), again after a state load, and the player's sprite set up again on the field (pk_look_refresh).
  * The vehicle is pk_wide.c's ride sprite behind the rider while they're on the bike. The carts the app dresses only
- * (pd_ride_supported); the heroes come from the ROMs played here or beside this one (follow_scan); armGBA's renderer
- * can't be hooked. */
+ * (pd_ride_supported); the heroes come from the ROMs played here or beside this one (follow_scan). */
+#ifdef PD_ARMGBA
+/* armGBA's ROM blocks (pk_cheats.c's on mGBA): the bytes go into the ROM armGBA runs (its own copy of the file), the
+ * originals kept, the recompiler told; a block over another one, or over bytes that aren't the ones it was built
+ * from, is refused. The loaded palettes are swapped by pd_agba_repalette (pd_lr_mem_agba.c). */
+#define AGBA_MAX_BLOCKS 160
+static struct { uint32_t addr; int len; uint8_t *orig; } agbaBlocks[AGBA_MAX_BLOCKS];
+static int agbaBlockCount;
+int pd_agba_repalette(const uint8_t *from, int n, const uint8_t *to);
+
+static int agba_block(uint32_t addr, const uint8_t *data, int len, uint32_t crc) {
+  uint8_t *rom = core ? (uint8_t *)PD_BE_ROM() : NULL;
+  const uint32_t off = addr - 0x08000000u;
+  if (!rom || len < 1 || agbaBlockCount >= AGBA_MAX_BLOCKS || addr < 0x08000000u || (size_t)off + (size_t)len > PD_BE_ROM_LEN())
+    return 0;
+  for (int i = 0; i < agbaBlockCount; i++)
+    if (addr < agbaBlocks[i].addr + (uint32_t)agbaBlocks[i].len && agbaBlocks[i].addr < addr + (uint32_t)len)
+      return 0;
+  if (pd_be_crc32(rom + off, (size_t)len) != crc)
+    return 0;
+  uint8_t *orig = malloc((size_t)len);
+  if (!orig)
+    return 0;
+  memcpy(orig, rom + off, (size_t)len);
+  memcpy(rom + off, data, (size_t)len);
+  jitInvalidate(gba, addr, (uint32_t)len);
+  agbaBlocks[agbaBlockCount].addr = addr;
+  agbaBlocks[agbaBlockCount].len = len;
+  agbaBlocks[agbaBlockCount++].orig = orig;
+  return 1;
+}
+
+// The blocks inside [addr, addr + len) taken out (the file's bytes back), the others kept.
+static int agba_unblock_range(uint32_t addr, uint32_t len) {
+  uint8_t *rom = core ? (uint8_t *)PD_BE_ROM() : NULL; // none once the game is gone: the originals are only let go
+  int removed = 0, kept = 0;
+  for (int i = 0; i < agbaBlockCount; i++) {
+    if (agbaBlocks[i].addr >= addr && agbaBlocks[i].addr + (uint32_t)agbaBlocks[i].len <= addr + len) {
+      if (rom) {
+        memcpy(rom + (agbaBlocks[i].addr - 0x08000000u), agbaBlocks[i].orig, (size_t)agbaBlocks[i].len);
+        jitInvalidate(gba, agbaBlocks[i].addr, (uint32_t)agbaBlocks[i].len);
+      }
+      free(agbaBlocks[i].orig);
+      removed++;
+    } else {
+      agbaBlocks[kept++] = agbaBlocks[i];
+    }
+  }
+  agbaBlockCount = kept;
+  return removed;
+}
+#define pk_cheats_block(c, a, d, l, k) ((void)(c), agba_block((a), (d), (l), (k)))
+#define pk_cheats_unblock_range(c, a, l) ((void)(c), agba_unblock_range((a), (l)))
+#define pk_cheats_repalette(c, f, n, t) ((void)(c), pd_agba_repalette((f), (n), (t)))
+#endif
+
 #define RIDE_MAX_BLOCKS 96
 static struct { uint32_t addr; int len; } rideBlocks[RIDE_MAX_BLOCKS];
 static int rideBlockCount, rideSentVehicle = -1, rideSentGender = -2, rideFrames;
 static bool rideShown;
+static bool dressSupported; // PLAYER LOOK / RIDE ON's carts (pd_ride_supported)
 static int lookEngine = PD_LOOK_NONE, lookSent = -1, lookRivalSent = -1, lookRefreshFrames;
 static struct pd_look_scan *lookScan;
 static struct pd_look_pal lookPals[4];
@@ -4193,19 +4248,15 @@ static int lookPartySpecies[6] = {-1}; // the party the Pokémon looks were foun
 static unsigned long long lookSettleFrame;
 
 static void look_settle(void) {
-#ifndef PD_ARMGBA
   for (int i = 0; i < lookPalCount; i++)
     pk_cheats_repalette(core, &lookPals[i].from[0][0], lookPals[i].n, lookPals[i].to);
-#endif
   lookRefreshFrames = lookHasPlayerPal ? 600 : 0;
 }
 
 static void ride_unblock(void) {
-#ifndef PD_ARMGBA
   for (int i = 0; i < rideBlockCount; i++)
     if (core)
       pk_cheats_unblock_range(core, rideBlocks[i].addr, (uint32_t)rideBlocks[i].len);
-#endif
   rideBlockCount = 0;
 }
 
@@ -4217,11 +4268,9 @@ static struct { uint32_t addr; int len; } textBlocks[TEXT_MAX_BLOCKS];
 static int textBlockCount, textHost, textSent = -1;
 
 static void text_look_unblock(void) {
-#ifndef PD_ARMGBA
   for (int i = 0; i < textBlockCount; i++)
     if (core)
       pk_cheats_unblock_range(core, textBlocks[i].addr, (uint32_t)textBlocks[i].len);
-#endif
   textBlockCount = 0;
 }
 
@@ -4232,7 +4281,6 @@ static void text_look_refresh(void) {
 }
 
 static void text_look_tick(void) {
-#ifndef PD_ARMGBA
   const int want = textHost && host.textLookName && settings.textLook ? 1 : 0;
   if (want == textSent)
     return;
@@ -4249,15 +4297,10 @@ static void text_look_tick(void) {
     }
   }
   textSent = want;
-#endif
 }
 
 static void ride_setup(void) {
-#ifndef PD_ARMGBA
   textHost = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game) ? pd_text_look_host(&game) : 0;
-#else
-  textHost = 0;
-#endif
   textSent = -1;
   text_look_refresh();
   rideSentVehicle = -1;
@@ -4271,15 +4314,14 @@ static void ride_setup(void) {
   lookRefreshFrames = 0;
   lookPartySpecies[0] = -1; // the party's looks found again
   host.lookMonCount = 0;
-#ifndef PD_ARMGBA
-  host.rideSupported = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game);
-  lookEngine = host.rideSupported ? pd_look_engine(game.code) : PD_LOOK_NONE;
-  lookKept = lookEngine != PD_LOOK_NONE && *pdDir ? pd_look_kept(pdDir) : 0;
+  dressSupported = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game);
+#ifdef PD_ARMGBA
+  host.rideSupported = false; // its renderer takes none of our palette writes: the vehicle couldn't be drawn in its colours
 #else
-  host.rideSupported = false;
-  lookEngine = PD_LOOK_NONE;
-  lookKept = 0;
+  host.rideSupported = dressSupported;
 #endif
+  lookEngine = dressSupported ? pd_look_engine(game.code) : PD_LOOK_NONE;
+  lookKept = lookEngine != PD_LOOK_NONE && *pdDir ? pd_look_kept(pdDir) : 0;
   host.playerLooks = 0;
   host.rivalLookSupported = lookEngine == PD_LOOK_EMERALD || lookEngine == PD_LOOK_RUBY;
 }
@@ -4287,19 +4329,20 @@ static void ride_setup(void) {
 static void ride_stop(void) {
   ride_unblock();
   text_look_unblock();
+#ifdef PD_ARMGBA
+  agba_unblock_range(0x08000000u, 0x02000000u); // whatever ride_unblock passed by (no core) let go
+#endif
   textHost = 0;
   textSent = -1;
   host.textLookName = NULL;
-#ifndef PD_ARMGBA
   if (rideSentVehicle > 0 || rideShown) {
     pk_ride_show(core, 0);
     pk_ride_set(NULL, NULL, 32);
   }
-#endif
   rideSentVehicle = -1;
   rideSentGender = -2;
   rideShown = false;
-  host.rideSupported = false;
+  host.rideSupported = dressSupported = false;
   pd_look_scan_free(lookScan);
   lookScan = NULL;
   pd_map_head_worn(NULL, NULL);
@@ -4310,8 +4353,7 @@ static void ride_stop(void) {
 
 static void ride_tick(void) {
   text_look_tick();
-#ifndef PD_ARMGBA
-  if (!host.rideSupported)
+  if (!dressSupported)
     return;
   // The hero by the save's gender (the sheets are theirs); nothing until it's read.
   const int gender = snap.valid && (snap.gender == 0 || snap.gender == 1) ? snap.gender : -1;
@@ -4344,7 +4386,7 @@ static void ride_tick(void) {
       }
     }
   }
-  const int want = gender >= 0 && settings.rideVehicle > 0 && settings.rideVehicle <= PD_RIDE_VEHICLES ? settings.rideVehicle : 0;
+  const int want = gender >= 0 && host.rideSupported && settings.rideVehicle > 0 && settings.rideVehicle <= PD_RIDE_VEHICLES ? settings.rideVehicle : 0;
   int look = me >= 0 && settings.playerLook > 0 && settings.playerLook <= PD_LOOK_CHARS && (host.playerLooks >> (settings.playerLook - 1) & 1)
                  ? settings.playerLook - 1 : -1;
   // A Pokémon look while it's in the party (the app's: only then), as PD_LOOK_MON + its number.
@@ -4439,7 +4481,6 @@ static void ride_tick(void) {
     else
       lookRefreshFrames--;
   }
-#endif
 }
 
 static void follower_setup(uint32_t crc) {
@@ -4467,7 +4508,11 @@ static void follower_setup(uint32_t crc) {
   if (!core || !PD_BE_IS_GBA() || !game.rom || !*pdDir)
     return;
   followOwn = pd_mon_art_source(game.rom, game.romSize) != NULL || game.guide == PD_GUIDE_SOULGOLD;
+#ifdef PD_ARMGBA
+  host.followerSupported = false; // the sprite's palette goes through the renderer, which armGBA's doesn't take
+#else
   host.followerSupported = fieldKnown && !followOwn;
+#endif
   host.followerReady = pd_mon_art_sources(pdDir) > 0;
   followOwn = followOwn && game.guide != PD_GUIDE_SOULGOLD; // SoulGold isn't a source of sprites
   followThreadOn = pthread_create(&followThread, NULL, follow_scan, NULL) == 0;
@@ -4931,6 +4976,10 @@ RETRO_API void retro_reset(void) {
 }
 
 RETRO_API void retro_unload_game(void) {
+  // Before the core goes: the ROMs' scan reads the game's ROM, and the looks' blocks and sprites go back through the core
+  // (after it, mGBA's core was already freed: a crash on closing a game in a look).
+  follower_stop();
+  ride_stop();
   *gameSettingsPath = *gameSettingsKeys = 0; // the next game's own settings, or none
   host.perGameSettings = host.settingsThisGame = false;
   if (game.picked && game.cfg != game.picked->cfg)
