@@ -29,9 +29,9 @@ test-old3ds:
 
 .PHONY: ds-bench-host preview library-preview docs-shots test-scroll test-save test-missions test-lib-saves 3ds-dev cia test-shiny test-shiny-odds test-roms test-gbguide test-gbdex test-dex test-font test-card-scale test-tr 3ds decomps fixture-roms azahar-test azahar-battle-test tables clean
 
-$(BUILD)/pd_font_test: core/pd_canvas.c core/pd_canvas.h core/pd_font.h core/pd_font_gen.c test/font_test.c
+$(BUILD)/pd_font_test: core/pd_canvas.c core/pd_canvas.h core/pd_font.h core/pd_font_gen.c core/pd_font_cjk_gen.c core/pd_tr.c core/pd_tr_gen.c test/font_test.c
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) -o $@ core/pd_canvas.c core/pd_font_gen.c test/font_test.c -lm
+	$(CC) $(CFLAGS) -o $@ core/pd_canvas.c core/pd_font_gen.c core/pd_font_cjk_gen.c core/pd_tr.c core/pd_tr_gen.c test/font_test.c -lm
 
 test-font: $(BUILD)/pd_font_test
 	$(BUILD)/pd_font_test
@@ -237,6 +237,7 @@ tables:
 	python3 tools/gen_gb_world.py
 	python3 tools/gen_randomized.py
 	python3 tools/gen_font.py
+	python3 tools/gen_font_cjk.py
 	python3 tools/gen_tr.py
 	python3 tools/gen_icon.py
 	python3 tools/gen_icons.py

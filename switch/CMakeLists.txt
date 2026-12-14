@@ -84,7 +84,10 @@ pd_embed_licenses(pokedaisy
   "zlib license (SDL2 for Switch)" ${CMAKE_CURRENT_SOURCE_DIR}/licenses/SDL2.txt
   "MIT license (Mesa: EGL, glapi)" ${CMAKE_CURRENT_SOURCE_DIR}/licenses/mesa.txt
   "MIT license (libdrm_nouveau)" ${CMAKE_CURRENT_SOURCE_DIR}/licenses/libdrm.txt
-  "newlib's licences (the C library)" ${CMAKE_CURRENT_SOURCE_DIR}/licenses/newlib.txt)
+  "newlib's licences (the C library)" ${CMAKE_CURRENT_SOURCE_DIR}/licenses/newlib.txt
+  "M+ FONT LICENSE (PixelMplus10: the Japanese menus)" ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/fonts/LICENSE-PixelMplus.txt
+  "SIL Open Font License 1.1 (Galmuri9: the Korean menus)" ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/fonts/LICENSE-Galmuri.txt
+  "SIL Open Font License 1.1 (Fusion Pixel Font: the Chinese menus)" ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/assets/fonts/LICENSE-PixelCJK.txt)
 
 # The Homebrew Menu's entry: our name, our icon (switch/make_icon.py), the version. Nothing of Nintendo's.
 nx_generate_nacp(pokedaisy.nacp NAME "PokeDaisy" AUTHOR "PokeDaisy" VERSION "${PD_VERSION_TEXT}")

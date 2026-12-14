@@ -63,6 +63,7 @@ static bool ds_load_state_keeping_save(const void* data,size_t n){
 }
 extern "C" {
 #include "pd_style.h"
+#include "pd_tr.h"
 #include "pd_ui.h"
 #include "../hud.h"
 #include "../quick_menu.h"
@@ -1823,6 +1824,8 @@ RETRO_API void retro_get_system_av_info(retro_system_av_info* info){
   info->geometry={512,384,pd_ds::uiMaxW,pd_ds::uiMaxH,4.f/3.f};
 }
 RETRO_API bool retro_load_game(const retro_game_info* info){
+  unsigned lang=0; // LANGUAGE's AUTO with no game language the menus have: the frontend's
+  if(pd_ds::environment&&pd_ds::environment(RETRO_ENVIRONMENT_GET_LANGUAGE,&lang))pd_tr_set_system(pd_lang_of_libretro(lang));
   pd_ds::clear();pd_ds::width=512;pd_ds::height=384;
   pd_ds::perfOn=std::getenv("PD_DS_PERF")!=nullptr;
   pd_ds::ownSkip=false;pd_ds::reset_skip();

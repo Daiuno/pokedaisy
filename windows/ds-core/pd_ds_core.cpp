@@ -24,6 +24,7 @@ extern "C" {
 #include "layout.h"
 extern "C" {
 #include "pd_fs.h" // pd_save_path: the host's own rule for which .sav is this game's
+#include "pd_tr.h"
 }
 
 // The game's page owns both screens at once (HeartGold / SoulSilver's summary, the PC, ...): ONE SCREEN lays it out side by
@@ -1408,6 +1409,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game)
     if (!game || !game->path) return false;
     const char* dir = nullptr;
     if (env_cb && env_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &dir) && dir) saveDir = dir;
+    unsigned lang = 0; // LANGUAGE's AUTO with no game language the menus have: the frontend's
+    if (env_cb && env_cb(RETRO_ENVIRONMENT_GET_LANGUAGE, &lang)) pd_tr_set_system(pd_lang_of_libretro(lang));
     sideBarsWas = -1; // the new game's companion says its own SIDE BARS on its first frame
     romPath = game->path;
     const std::string saveRoot = saveDir.empty() ? std::string(".") : saveDir;

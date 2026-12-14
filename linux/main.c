@@ -2668,6 +2668,44 @@ static void hw_close(void) {
 static void hw_resize(int w, int h) { (void)w; (void)h; }
 static void hw_close(void) { hwOn = false; }
 #endif
+/* The system's language as libretro names it (GET_LANGUAGE): what LANGUAGE's AUTO uses in the cores' menus, before a
+ * game's own language. Windows: the UI language; elsewhere the locale's variables (LC_ALL, LC_MESSAGES, LANG). */
+static unsigned system_language(void) {
+  char code[8] = "";
+#ifdef _WIN32
+  LANGID id = GetUserDefaultUILanguage();
+  switch (PRIMARYLANGID(id)) {
+  case LANG_FRENCH: return RETRO_LANGUAGE_FRENCH;
+  case LANG_GERMAN: return RETRO_LANGUAGE_GERMAN;
+  case LANG_ITALIAN: return RETRO_LANGUAGE_ITALIAN;
+  case LANG_SPANISH: return RETRO_LANGUAGE_SPANISH;
+  case LANG_PORTUGUESE:
+    return SUBLANGID(id) == SUBLANG_PORTUGUESE_BRAZILIAN ? RETRO_LANGUAGE_PORTUGUESE_BRAZIL : RETRO_LANGUAGE_PORTUGUESE_PORTUGAL;
+  case LANG_JAPANESE: return RETRO_LANGUAGE_JAPANESE;
+  case LANG_KOREAN: return RETRO_LANGUAGE_KOREAN;
+  case LANG_CHINESE: return RETRO_LANGUAGE_CHINESE_SIMPLIFIED;
+  default: return RETRO_LANGUAGE_ENGLISH;
+  }
+#else
+  const char *vars[] = {"LC_ALL", "LC_MESSAGES", "LANG"};
+  for (size_t i = 0; i < sizeof vars / sizeof *vars && !code[0]; i++) {
+    const char *v = getenv(vars[i]);
+    if (v && *v && strcmp(v, "C") && strcmp(v, "POSIX"))
+      snprintf(code, sizeof code, "%s", v);
+  }
+  if (!strncmp(code, "fr", 2)) return RETRO_LANGUAGE_FRENCH;
+  if (!strncmp(code, "de", 2)) return RETRO_LANGUAGE_GERMAN;
+  if (!strncmp(code, "it", 2)) return RETRO_LANGUAGE_ITALIAN;
+  if (!strncmp(code, "es", 2)) return RETRO_LANGUAGE_SPANISH;
+  if (!strncmp(code, "pt_BR", 5)) return RETRO_LANGUAGE_PORTUGUESE_BRAZIL;
+  if (!strncmp(code, "pt", 2)) return RETRO_LANGUAGE_PORTUGUESE_PORTUGAL;
+  if (!strncmp(code, "ja", 2)) return RETRO_LANGUAGE_JAPANESE;
+  if (!strncmp(code, "ko", 2)) return RETRO_LANGUAGE_KOREAN;
+  if (!strncmp(code, "zh", 2)) return RETRO_LANGUAGE_CHINESE_SIMPLIFIED;
+  return RETRO_LANGUAGE_ENGLISH;
+#endif
+}
+
 static void core_log(enum retro_log_level level, const char *fmt, ...) {
   if (level < RETRO_LOG_WARN && !getenv("POCKET_CORE_LOG"))
     return;
@@ -2865,6 +2903,11 @@ static bool environment(unsigned cmd, void *data) {
     return true;
   case RETRO_ENVIRONMENT_GET_FASTFORWARDING:
     *(bool *)data = ffNow;
+    return true;
+  case RETRO_ENVIRONMENT_GET_LANGUAGE: // LANGUAGE's AUTO in the cores' menus: the system's
+    if (!data)
+      return false;
+    *(unsigned *)data = system_language();
     return true;
   case RETRO_ENVIRONMENT_SHUTDOWN: // as the menu's QUIT: the game closes the usual way (its save, its resume state)
     coreShutdown = true;

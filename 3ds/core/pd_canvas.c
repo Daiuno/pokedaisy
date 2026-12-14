@@ -5,6 +5,7 @@
 
 #include "pd_font.h"
 #include "pd_style.h"
+#include "pd_tr.h"
 
 bool pd_whole_scale_art;
 
@@ -231,13 +232,32 @@ static int small_font;
 void pd_font_size_set(int small) { small_font = small ? 1 : 0; }
 int pd_font_size_small(void) { return small_font; }
 int pd_font_text_small(void) { return small_font && !custom_count; }
+// A Japanese / Korean / Chinese letter (pd_font_cjk_gen.c): the language on screen's table first, then the others.
+static const struct pd_glyph* cjk_glyph(uint32_t cp) {
+    int first = pd_tr_language() - PD_LANG_JA;
+    if (first < 0 || first > 2) first = 0;
+    const int order[3] = { first, first == 0 ? 1 : 0, first == 2 ? 1 : 2 };
+    for (int k = 0; k < 3; k++) {
+        const struct pd_font_cjk* t = &pd_font_cjk[order[k]];
+        int lo = 0, hi = t->count - 1;
+        while (lo <= hi) {
+            int mid = (lo + hi) / 2;
+            uint32_t c = t->glyphs[mid].codepoint;
+            if (c == cp) return &t->glyphs[mid];
+            if (c < cp) lo = mid + 1;
+            else hi = mid - 1;
+        }
+    }
+    return NULL;
+}
 const struct pd_glyph* pd_font_glyph(uint32_t cp) {
     // A game's own font (a Game Boy game's) is the game's look: it wins over the size.
     if (!small_font || custom_count) return pd_font_pixel_glyph(cp);
     if (cp >= 32 && cp < 127) return &pd_font_small_glyphs[cp - 32];
     for (int i = 95; i < pd_font_small_glyph_count; i++)
         if (pd_font_small_glyphs[i].codepoint == cp) return &pd_font_small_glyphs[i];
-    return &pd_font_small_glyphs['?' - 32];
+    const struct pd_glyph* g = cp >= 0x1100 ? cjk_glyph(cp) : NULL; // the small font has none: the normal size's
+    return g ? g : &pd_font_small_glyphs['?' - 32];
 }
 const struct pd_glyph* pd_font_pixel_glyph(uint32_t cp) {
     for (int i = 0; i < custom_count; i++)
@@ -246,7 +266,8 @@ const struct pd_glyph* pd_font_pixel_glyph(uint32_t cp) {
     for (int i = 95; i < pd_font_glyph_count; i++) {
         if (pd_font_glyphs[i].codepoint == cp) return &pd_font_glyphs[i];
     }
-    return &pd_font_glyphs['?' - 32];
+    const struct pd_glyph* g = cp >= 0x1100 ? cjk_glyph(cp) : NULL;
+    return g ? g : &pd_font_glyphs['?' - 32];
 }
 
 // A smoothed letter's pixel, [k] / 256 of [color] over [dst]. The HUD / QUICK MENU's overlay keeps opacity in the top

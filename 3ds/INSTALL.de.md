@@ -88,7 +88,7 @@ Während du vorspulst, hörst du das Spiel weiterhin, schneller abgespielt: Die 
 
 Um ein Spiel zu verlassen, nutze `CLOSE GAME` ganz unten in den `SETTINGS` des Assistenten. Die **HOME**-Taste und das Zuklappen der Konsole funktionieren auch.
 
-Die Menüs gibt es auf Englisch, Französisch, Deutsch, Italienisch, Spanisch und Portugiesisch. `LANGUAGE` in den `SETTINGS` der Bibliothek (und ganz unten in denen des Assistenten) wählt eine aus; `AUTO` folgt der Sprache des Spiels, sonst der deines 3DS.
+Die Menüs gibt es auf Englisch, Französisch, Deutsch, Italienisch, Spanisch, Portugiesisch, Japanisch, Koreanisch und Chinesisch. `LANGUAGE` in den `SETTINGS` der Bibliothek (und ganz unten in denen des Assistenten) wählt eine aus; `AUTO` folgt der Sprache des Spiels, sonst der deines 3DS.
 
 ![Die SETTINGS-Seite der Bibliothek auf einem 3DS: VIEW, SORT, THEME, DARK MODE, SCREEN, ASPECT und der Ton](../docs/manual/shots/3ds-settings.png "Die SETTINGS der Bibliothek: Aussehen und Bildschirm für alle Spiele")
 

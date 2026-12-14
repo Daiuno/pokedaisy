@@ -88,7 +88,7 @@ While you fast-forward, you still hear the game, sped up to match: the music pla
 
 To leave a game, use `CLOSE GAME` at the bottom of the companion's `SETTINGS`. The **HOME** button and closing the lid work too.
 
-The menus come in English, French, German, Italian, Spanish and Portuguese. `LANGUAGE` in the library's `SETTINGS` (and at the end of the companion's) picks one; `AUTO` follows the game's language, else your 3DS's.
+The menus come in English, French, German, Italian, Spanish, Portuguese, Japanese, Korean and Chinese. `LANGUAGE` in the library's `SETTINGS` (and at the end of the companion's) picks one; `AUTO` follows the game's language, else your 3DS's.
 
 ![The library's SETTINGS page on a 3DS: VIEW, SORT, THEME, DARK MODE, SCREEN, ASPECT and the sound](../docs/manual/shots/3ds-settings.png "The library's SETTINGS: the look and screen settings for every game")
 

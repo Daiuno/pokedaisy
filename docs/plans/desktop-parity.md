@@ -342,8 +342,14 @@ asked for:
       all share before the menu row.
 - [ ] **The save editor for DS saves** (Gen 4 / 5): `3ds/core/pd_ds_save.c` already reads and writes them for PAL PARK and
       POKé TRANSFER; the editor's pages and TRADE between DS saves are the rest (`Gen4Save.kt`, `Gen5SaveEditor`).
-- [ ] **Japanese, Korean, Chinese menus**: `pd_tr.h` has seven languages; the fonts are what's missing (the app's
-      `PixelMplusJP` / `GalmuriKO` / `PixelCJK` cut for the C font tables).
+- [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
+      columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /
+      PixelCJK by `3ds/tools/gen_font_cjk.py` into one table a language (`pd_font_cjk_gen.c`: only the letters the menus'
+      translations use, about 1,250), the language on screen's table looked in first (kanji and hanzi share
+      codepoints). AUTO: the game's letter (J / K / C), a Chinese system's over an English game (the app's
+      overEnglishGames); the SDL host now answers GET_LANGUAGE from the system's (Windows' UI language, the locale
+      elsewhere), as both DS cores ask it. The 3DS gets them too (its console language). Checked on Emerald in the
+      test host in all three; the companion's tab bar and SETTINGS in Korean.
 - [ ] **SETTINGS FILE, per-game settings (SETTINGS FOR), first-time setup**.
 - [ ] **ScreenScraper** only once it's on in the Android app.
 
