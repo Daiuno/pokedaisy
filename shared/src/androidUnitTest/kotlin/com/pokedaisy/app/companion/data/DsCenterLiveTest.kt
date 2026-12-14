@@ -55,6 +55,16 @@ class DsCenterLiveTest {
                 calls.write(base + s * size, o.close())
             }
             mode == "heal" -> println("heal: " + DsCenter.heal(game, calls, free, basePp))
+            mode.startsWith("moves:") -> {
+                val (slot, from, to) = mode.removePrefix("moves:").split(":").map { it.toInt() }
+                val mon = decodeGen4PartyMon(calls.read(base + slot * size, size), 0, if (gen5) 1000 else 600, size)!!
+                println("moves: " + DsPartyOrder.reorderMoves(game, calls, free, slot, mon.personality, from, to))
+            }
+            mode.startsWith("swap:") -> {
+                val (a, b) = mode.removePrefix("swap:").split(":").map { it.toInt() }
+                fun pers(s: Int) = u32le(calls.read(base + s * size, 4), 0)
+                println("swap: " + DsPartyOrder.swap(game, calls, free, a, b, pers(a), pers(b)))
+            }
             mode.startsWith("forget:") -> {
                 val (slot, index) = mode.removePrefix("forget:").split(":").map { it.toInt() }
                 val mon = decodeGen4PartyMon(calls.read(base + slot * size, size), 0, if (gen5) 1000 else 600, size)!!

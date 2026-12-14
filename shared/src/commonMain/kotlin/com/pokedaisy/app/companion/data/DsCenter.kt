@@ -27,7 +27,9 @@ object DsCenter {
         game != null && !diamondPearl && (gen4ConfigFor(game) != null || gen5ConfigFor(game) != null) && DsMoveStats.known()
 
     /** Where the party is now: its first record's address, its count, the record size, Gen 5's or not; null before a save is up. */
-    private class Party(val records: Long, val count: Int, val size: Int, val gen5: Boolean)
+    internal class Party(val records: Long, val count: Int, val size: Int, val gen5: Boolean)
+
+    internal fun partyAt(game: GameKind?, read: (Long, Int) -> ByteArray): Party? = party(game, read)
 
     private fun party(game: GameKind?, read: (Long, Int) -> ByteArray): Party? {
         gen5ConfigFor(game)?.let { cfg ->
@@ -65,6 +67,22 @@ object DsCenter {
             for (i in 0 until partyLen) {
                 out[GEN4_BOX_SIZE + i] = (record[GEN4_BOX_SIZE + i].toInt() xor oldPlain[i].toInt() xor party[i].toInt()).toByte()
             }
+            return out
+        }
+
+        /**
+         * This record's Pokémon written in the form [slot]'s record was found in (its flags, plaintext or encrypted blocks and
+         * party fields): what goes into [slot]'s place when two Pokémon trade slots.
+         */
+        fun closeAs(slot: Open): ByteArray {
+            var sum = 0
+            for (i in 0 until 0x80 step 2) sum += u16(blocks, i)
+            val checksum = sum and 0xFFFF
+            val out = record.copyOf()
+            out[4] = slot.record[4]; out[5] = slot.record[5]
+            out[6] = checksum.toByte(); out[7] = (checksum shr 8).toByte()
+            (if (slot.blocksPlain) blocks else gen4Crypt(blocks, 0, 0x80, checksum.toLong())).copyInto(out, 8)
+            (if (slot.partyPlain) party else gen4Crypt(party, 0, party.size, personality)).copyInto(out, GEN4_BOX_SIZE)
             return out
         }
     }

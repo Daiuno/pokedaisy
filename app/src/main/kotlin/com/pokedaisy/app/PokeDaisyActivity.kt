@@ -991,18 +991,26 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (dsBag()) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.TAKE, 0, target, 0, done) else sharedItemUse.take(target, done)
 
         // The summary's moves: SetMonData on the party record, so the game re-encrypts it and its checksum follows.
-        override fun canReorderMoves() = !romIsNds && !romIsGameBoy && ::engine.isInitialized && engine.running &&
+        // A DS game's: the records in RAM (DsPartyOrder), on every DS core.
+        override fun canReorderMoves() = if (romIsNds) dsFieldActions.canReorder() && !telemetry.snapshot.value.inBattle
+            else !romIsGameBoy && ::engine.isInitialized && engine.running &&
             !telemetry.snapshot.value.inBattle && fieldItemSupport()?.fns?.let { it.party != null && it.bagActions } == true
         override fun reorderMoves(
             slot: Int, personality: Long, from: Int, to: Int,
             done: (com.pokedaisy.app.companion.data.MoveOrderResult) -> Unit,
-        ) = sharedItemUse.onGame(com.pokedaisy.app.companion.data.MoveOrderResult.FAILED, done) { s, calls, busy ->
+        ) = if (romIsNds) dsFieldActions.reorderMoves(slot, personality, from, to, done)
+            else sharedItemUse.onGame(com.pokedaisy.app.companion.data.MoveOrderResult.FAILED, done) { s, calls, busy ->
             com.pokedaisy.app.companion.data.reorderMoves(s.fns, slot, personality, from, to, busy, calls)
         }
         /** Crystal / Gold / Silver's party order: the party menu's own SWITCH ([gbPartySwapField]); every other game's [partyActions]'. */
-        override fun canReorderParty() = if (romIsGameBoy) gbPartySwapField() != null else partyActions.canReorderParty()
+        override fun canReorderParty() = when {
+            romIsNds -> dsFieldActions.canReorder()
+            romIsGameBoy -> gbPartySwapField() != null
+            else -> partyActions.canReorderParty()
+        }
 
         override fun reorderParty(a: Int, b: Int, done: (com.pokedaisy.app.companion.data.PartySwapResult) -> Unit) {
+            if (romIsNds) return dsFieldActions.reorderParty(a, b, done)
             if (!romIsGameBoy) return partyActions.reorderParty(a, b, done)
             val field = gbPartySwapField()
             val r = rom

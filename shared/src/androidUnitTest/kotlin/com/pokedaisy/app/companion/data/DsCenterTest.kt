@@ -125,4 +125,40 @@ class DsCenterTest {
         assertEquals(CenterResult.OK, DsCenter.forget(GameKind.HEARTGOLD, ram, free, 1, 0x55556666L, 0, 57, hmFree = true))
         assertArrayEquals(intArrayOf(33, 0, 0, 0), decodeGen4PartyMon(ram.record(1), 0)!!.moves)
     }
+
+    @Test
+    fun `a move moved with its PP and PP Ups, the record still decodes in its own form`() {
+        for (encrypted in listOf(true, false)) {
+            val raw = record(0x0BADCAFEL, 25, intArrayOf(33, 45, 57, 98), intArrayOf(1, 2, 3, 4), intArrayOf(0, 1, 2, 3),
+                hp = 10, maxHp = 54, status = 0, encrypted = encrypted)
+            val ram = Ram(GEN4_HEARTGOLD_US, listOf(raw))
+            assertEquals(MoveOrderResult.NOT_NOW, DsPartyOrder.reorderMoves(GameKind.HEARTGOLD, ram, free or GameField.MENU, 0, 0x0BADCAFEL, 0, 3))
+            assertEquals(MoveOrderResult.CHANGED, DsPartyOrder.reorderMoves(GameKind.HEARTGOLD, ram, free, 0, 0x12345678L, 0, 3))
+            assertEquals(MoveOrderResult.REORDERED, DsPartyOrder.reorderMoves(GameKind.HEARTGOLD, ram, free, 0, 0x0BADCAFEL, 0, 3))
+            val mon = decodeGen4PartyMon(ram.record(0), 0)!!
+            assertEquals(listOf(45, 57, 98, 33), mon.moves.toList())
+            assertEquals(listOf(2, 3, 4, 1), mon.pp.toList())
+            val o = DsCenter.open(ram.record(0), false)!!
+            assertEquals(listOf(1, 2, 3, 0), (0 until 4).map { o.blocks[o.block('B') + 0x0C + it].toInt() })
+            // Its blocks stay in the form they were in.
+            val plainSum = (0 until 0x80 step 2).sumOf { u16(ram.record(0), 8 + it) } and 0xFFFF
+            assertEquals(!encrypted, plainSum == u16(ram.record(0), 6))
+        }
+    }
+
+    @Test
+    fun `two Pokemon trade slots, each written in the form of the slot it lands in`() {
+        val a = record(0x11112222L, 25, intArrayOf(33, 0, 0, 0), intArrayOf(5, 0, 0, 0), intArrayOf(0, 0, 0, 0), 7, 30, 0)
+        val b = record(0x33334444L, 152, intArrayOf(45, 0, 0, 0), intArrayOf(9, 0, 0, 0), intArrayOf(0, 0, 0, 0), 20, 40, 0, encrypted = false)
+        val ram = Ram(GEN4_HEARTGOLD_US, listOf(a, b))
+        assertEquals(PartySwapResult.FAILED, DsPartyOrder.swap(GameKind.HEARTGOLD, ram, free, 0, 1, 0x11112222L, 0x99999999L))
+        assertEquals(PartySwapResult.SWAPPED, DsPartyOrder.swap(GameKind.HEARTGOLD, ram, free, 0, 1, 0x11112222L, 0x33334444L))
+        val first = decodeGen4PartyMon(ram.record(0), 0)!!
+        val second = decodeGen4PartyMon(ram.record(1), 0)!!
+        assertEquals(152 to 20, first.species to first.hp)
+        assertEquals(25 to 7, second.species to second.hp)
+        fun plain(r: ByteArray) = ((0 until 0x80 step 2).sumOf { u16(r, 8 + it) } and 0xFFFF) == u16(r, 6)
+        assertEquals(false, plain(ram.record(0)))
+        assertEquals(true, plain(ram.record(1)))
+    }
 }

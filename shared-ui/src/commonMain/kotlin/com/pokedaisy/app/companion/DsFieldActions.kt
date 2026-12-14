@@ -3,6 +3,9 @@ package com.pokedaisy.app.companion
 import com.pokedaisy.app.companion.data.CenterResult
 import com.pokedaisy.app.companion.data.DsBag
 import com.pokedaisy.app.companion.data.DsCenter
+import com.pokedaisy.app.companion.data.DsPartyOrder
+import com.pokedaisy.app.companion.data.MoveOrderResult
+import com.pokedaisy.app.companion.data.PartySwapResult
 import com.pokedaisy.app.companion.data.DsCartFeatures
 import com.pokedaisy.app.companion.data.DsTradeEvo
 import com.pokedaisy.app.companion.data.DsWildRates
@@ -148,6 +151,38 @@ open class DsFieldActions(
     /** FORGET A MOVE: [slot] ([personality])'s move [moveIndex], still [move]. */
     fun centerForget(slot: Int, personality: Long, moveIndex: Int, move: Int, done: (CenterResult) -> Unit) = centerJob(done) { calls ->
         DsCenter.forget(snapshot().game, calls, fieldState(), slot, personality, moveIndex, move, hmFree())
+    }
+
+    /** The party's order (PARTY's drag, the summary's SWITCH) and a Pokémon's moves' order, in the records in RAM: every DS core. */
+    fun canReorder(): Boolean = canCenter()
+
+    /** Party slots [a] and [b] trade places. */
+    fun reorderParty(a: Int, b: Int, done: (PartySwapResult) -> Unit) {
+        val party = snapshot()
+        if (a !in party.party.indices || b !in party.party.indices) return deliver { done(PartySwapResult.FAILED) }
+        val pa = party.party[a].personality
+        val pb = party.party[b].personality
+        orderJob(PartySwapResult.FAILED, PartySwapResult.IN_BATTLE, PartySwapResult.NOT_NOW, done) { calls ->
+            DsPartyOrder.swap(snapshot().game, calls, fieldState(), a, b, pa, pb)
+        }
+    }
+
+    /** [slot] ([personality])'s move [from] moved to [to]. */
+    fun reorderMoves(slot: Int, personality: Long, from: Int, to: Int, done: (MoveOrderResult) -> Unit) =
+        orderJob(MoveOrderResult.FAILED, MoveOrderResult.IN_BATTLE, MoveOrderResult.NOT_NOW, done) { calls ->
+            DsPartyOrder.reorderMoves(snapshot().game, calls, fieldState(), slot, personality, from, to)
+        }
+
+    private fun <R> orderJob(failed: R, inBattle: R, notNow: R, done: (R) -> Unit, work: (GameCalls) -> R) {
+        val currentSession = session().takeIf { canReorder() } ?: return deliver { done(failed) }
+        if (snapshot().inBattle) return deliver { done(inBattle) }
+        val visit = generation.value
+        currentSession.requestField(false) { calls, busy ->
+            if (!isCurrent(visit)) return@requestField
+            val out = if (busy) notNow else runCatching { work(calls) }.getOrElse { Logs.i("DS order failed: $it"); failed }
+            Logs.i("DS order: $out")
+            send(visit) { done(out) }
+        }
     }
 
     private fun centerJob(done: (CenterResult) -> Unit, work: (GameCalls) -> CenterResult) {
