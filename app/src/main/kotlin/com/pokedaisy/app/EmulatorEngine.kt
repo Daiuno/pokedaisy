@@ -1272,6 +1272,7 @@ class EmulatorEngine(
             videoBuf = null
             runCatching { finishSave() }
             MgbaCore.pkDeinit()
+            com.pokedaisy.app.companion.LivePosition.clear()
             runCatching { RetroAchievements.onCoreStopped() }
             // A pin and its pause end with the core: the next game (a GB / DS one never services the pin) starts unpaused.
             playerLook.pin?.let(::endPin)
@@ -1663,6 +1664,8 @@ class EmulatorEngine(
                 fpsSampleWork += took
                 if (took > fpsMaxSample) fpsMaxSample = took
             }
+            // The player's tile between samples, for the AREA maps to follow (LivePosition: a few bytes every 100 ms).
+            runCatching { com.pokedaisy.app.companion.LivePosition.poll(nowMs, com.pokedaisy.app.companion.data.InProcessReader) }
             if (cadence.shouldPollBattle(nowMs, battleInput.holdFrame)) {
                 runCatching { battle.poll() }
                 // UNDO TURN: a turn's state as its action menu opens (between frames, never in a co-op battle).
