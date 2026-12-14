@@ -196,6 +196,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * the NUZLOCKE tracker on (the PIN is greyed then). */
     private fun pinWild(method: com.pokedaisy.app.companion.data.WildPin.Method, species: Int) {
         val snap = telemetry.snapshot.value
+        if (romIsNds) { pinWildDs(method, species); return }
         val t = snap.guideTables ?: return
         if (!com.pokedaisy.app.companion.data.WildPin.offered(t) || !::engine.isInitialized) return
         if (com.pokedaisy.app.companion.data.WildPin.blocked(com.pokedaisy.app.companion.Nuzlocke.on, snap.inBattle, coop = currentCoopPair != null) != null) return
@@ -219,6 +220,25 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             com.pokedaisy.app.companion.WildPins.setPinned(pin)
             engine.setWildPin(pin)
         }
+    }
+
+    /** WILD PIN on a Gen 5 DS game: the zone's slots that way from the cart's tables ([com.pokedaisy.app.companion.data.Gen5World.pinSlots]),
+     * handed to the engine, whose core writes the pin over them in RAM while the field is free. */
+    private fun pinWildDs(method: com.pokedaisy.app.companion.data.WildPin.Method, species: Int) {
+        val snap = telemetry.snapshot.value
+        if (!com.pokedaisy.app.companion.WildPins.dsOffered || !::engine.isInitialized) return
+        if (com.pokedaisy.app.companion.data.WildPin.blocked(com.pokedaisy.app.companion.Nuzlocke.on, snap.inBattle, coop = currentCoopPair != null) != null) return
+        val world = com.pokedaisy.app.companion.data.gen5World(romCode) ?: return
+        val (way, first) = com.pokedaisy.app.companion.data.WildPin.gen5Way(method) ?: return
+        val zone = snap.mapNum
+        val words = world.pinSlots(zone, snap.progress, way) ?: return
+        val pin = com.pokedaisy.app.companion.data.WildPin.dsPin(species, zone, method, com.pokedaisy.app.companion.data.WildPin.DsSlots(zone, first, words))
+        if (pin == null) {
+            Log.w("pokedaisy", "wild pin: species $species isn't in zone $zone's $method slots")
+            return
+        }
+        com.pokedaisy.app.companion.WildPins.setPinned(pin)
+        engine.setWildPin(pin)
     }
 
     private fun unpinWild() {
@@ -1931,7 +1951,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val nuzlockeSupported get() = ::engine.isInitialized && engine.playback.nuzlockeSupported
         override val nuzlocke get() = com.pokedaisy.app.companion.Nuzlocke.on
         override fun setNuzlocke(on: Boolean) = com.pokedaisy.app.companion.Nuzlocke.setOn(on)
-        override val wildPinSupported get() = telemetry.snapshot.value.let { !it.unsupported && com.pokedaisy.app.companion.data.WildPin.offered(it.guideTables) }
+        override val wildPinSupported get() = telemetry.snapshot.value.let {
+            !it.unsupported && (com.pokedaisy.app.companion.WildPins.dsOffered || com.pokedaisy.app.companion.data.WildPin.offered(it.guideTables))
+        }
         override val shinyOdds get() = if (::engine.isInitialized) engine.shiny.odds else com.pokedaisy.app.companion.data.ShinyOdds.NORMAL
         override fun setShinyOdds(odds: Int) {
             if (::engine.isInitialized) engine.shiny.setOdds(odds)
@@ -2680,6 +2702,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             com.pokedaisy.app.companion.FavoriteItems.load(prefs.favoriteItemsFor(crc)) { prefs.setFavoriteItemsFor(crc, it) }
             com.pokedaisy.app.companion.WildPins.load(prefs.wildPin) { prefs.wildPin = it }
             com.pokedaisy.app.companion.WildPins.setPinned(null)
+            com.pokedaisy.app.companion.WildPins.dsOffered = false   // a Gen 5 cart's set once its core is known (syncDsExpShare)
             com.pokedaisy.app.companion.WildPins.host = com.pokedaisy.app.companion.WildPins.Host(::pinWild, ::unpinWild) { currentCoopPair != null }
         }
         // RetroAchievements unlocks play the game's level-up fanfare, rendered the same way.
@@ -6982,6 +7005,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val catchAll = com.pokedaisy.app.companion.data.AlwaysCatch.dsFind(romCode, romRev, hackHeader)
         options.setDsCatchFound(catchAll)
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
+        // WILD PIN: the Gen 5 carts' zone slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).
+        com.pokedaisy.app.companion.WildPins.dsOffered = com.pokedaisy.app.companion.data.WildPin.dsOffered(romCode, romRev, hack = hackHeader)
         applyGameOptions(options)
     }
 

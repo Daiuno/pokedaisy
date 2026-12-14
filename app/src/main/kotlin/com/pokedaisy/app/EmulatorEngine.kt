@@ -217,7 +217,27 @@ class EmulatorEngine(
 
     /** WILD PIN ([com.pokedaisy.app.companion.data.WildPin]): its block goes into the ROM with PLAYER LOOK's ([playerLook]:
      * one call replaces every block), on the next frame boundary; it comes out on the frame a wild battle starts. */
-    fun setWildPin(pin: com.pokedaisy.app.companion.data.WildPin.Pin?) = playerLook.selectPin(pin)
+    fun setWildPin(pin: com.pokedaisy.app.companion.data.WildPin.Pin?) {
+        if (pin?.ds != null) {
+            dsPin = pin
+            return
+        }
+        dsPin = null
+        playerLook.selectPin(pin)
+    }
+    /** A Gen 5 DS game's pin ([com.pokedaisy.app.companion.data.WildPin.dsPin]): handed to the core's field read on the emu
+     * thread ([MgbaCore.pkNdsWildPin]), which writes it over the zone's slots in RAM and ends it at its wild battle. */
+    @Volatile private var dsPin: com.pokedaisy.app.companion.data.WildPin.Pin? = null
+    /** The DS pin the core has now (emu thread). */
+    private var dsPinSent: com.pokedaisy.app.companion.data.WildPin.Pin? = null
+    /** Achievements are paused for the DS pin (emu thread): in, or its battle on. */
+    private var dsPinPaused = false
+
+    /** A DS pin out by itself (emu thread): its wild battle started, or the zone's table wasn't the cart's. */
+    private fun endDsPin(pin: com.pokedaisy.app.companion.data.WildPin.Pin) {
+        if (dsPin === pin) dsPin = null
+        runCatching { onWildPinEnded?.invoke(pin) }.onFailure { Log.e("pokedaisy", "wild pin end hook failed", it) }
+    }
     /** Whether a battle was up last frame (a pin ends on the frame one starts). */
     private var pinWasBattling = false
     /** The pin's block is in the ROM (emu thread, from [playerLook]'s result). */
@@ -1211,6 +1231,9 @@ class EmulatorEngine(
         gameOptions.tick()
         // A pin never outlives the core it was put into (a restart, another ROM, a resume): the player pins again.
         playerLook.pin?.let(::endPin)
+        dsPin?.let(::endDsPin)
+        dsPinSent = null
+        dsPinPaused = false
         pinWasBattling = false
         pinBattleHold = false
         if (gba) playerLook.service(force = true)
@@ -1275,6 +1298,9 @@ class EmulatorEngine(
             runCatching { RetroAchievements.onCoreStopped() }
             // A pin and its pause end with the core: the next game (a GB / DS one never services the pin) starts unpaused.
             playerLook.pin?.let(::endPin)
+            dsPin?.let(::endDsPin)
+            dsPinSent = null
+            dsPinPaused = false
             pinInstalled = false
             pinBattleHold = false
             runCatching { onSaveSettled?.invoke(true) }
@@ -1726,6 +1752,9 @@ class EmulatorEngine(
                     dsLevelCapSent = -1
                     dsAlwaysCatchSent = null
                     dsHmFreeSent = null
+                    // The field read's pin outlives a core (its statics): taken out, then the current one sent again below.
+                    MgbaCore.pkNdsWildPin(IntArray(0))
+                    dsPinSent = null
                 }
                 val keepStart = dsKeepStartMenu
                 if (keepStart != dsKeepStartMenuSent) {
@@ -1768,6 +1797,12 @@ class EmulatorEngine(
                     MgbaCore.pkNdsAlwaysCatch(catchAll)
                     dsAlwaysCatchSent = catchAll
                 }
+                // WILD PIN (Gen 5): the zone's slots in RAM, held by the field read every DS core runs (pk_nds_field_set_wild_pin).
+                val pinNow = dsPin
+                if (pinNow !== dsPinSent) {
+                    MgbaCore.pkNdsWildPin(pinNow?.toNative() ?: IntArray(0))
+                    dsPinSent = pinNow
+                }
                 // NO HMS NEEDED's hooks: pk_nds_call_hm_free_frame puts them in or takes them out after each frame.
                 val hmFree = dsHmFree
                 if (hmFree != dsHmFreeSent) {
@@ -1800,6 +1835,35 @@ class EmulatorEngine(
                     syncWildPinAchievements()
                 }
                 pinWasBattling = battling
+            }
+            // WILD PIN on a DS game: the field read ends it as its wild battle starts (or refuses a table not the cart's).
+            if (nds) {
+                val battling = fieldState and MgbaCore.FIELD_BATTLE != 0
+                val pin = dsPinSent
+                val installed = pin != null && when (MgbaCore.pkNdsWildPinState()) {
+                    DS_PIN_ENDED -> {
+                        Log.i("pokedaisy", "wild pin: its battle started, the zone's slots go back")
+                        pinBattleHold = true
+                        dsPinSent = null   // the field read let it go itself
+                        endDsPin(pin)
+                        false
+                    }
+                    DS_PIN_REFUSED -> {
+                        Log.w("pokedaisy", "wild pin: the zone's table isn't the cart's, no pin")
+                        endDsPin(pin)   // sent out next frame
+                        false
+                    }
+                    DS_PIN_IN -> true
+                    else -> false
+                }
+                if (pinBattleHold && pinWasBattling && !battling) pinBattleHold = false
+                pinWasBattling = battling
+                val paused = installed || pinBattleHold
+                pinInstalled = installed
+                if (paused != dsPinPaused) {
+                    dsPinPaused = paused
+                    syncWildPinAchievements()
+                }
             }
             if (!nds) gameOptions.markExp(InProcessReader::readCoreMemory, MgbaCore::pkWriteBytes)
             playback.fieldChanged(fieldState)
@@ -2857,3 +2921,8 @@ internal fun EmulatorEngine.Companion.loopAction(held: Boolean, stopRequested: B
     !shouldRunFrame(held) -> LoopAction.HOLD
     else -> LoopAction.RUN
 }
+
+// pk_nds_field_wild_pin_state's answers (WILD PIN on a DS game).
+private const val DS_PIN_IN = 2
+private const val DS_PIN_ENDED = 3
+private const val DS_PIN_REFUSED = 4

@@ -697,6 +697,12 @@ void pk_ndsd_tool_itcm_write(uint32_t addr, const uint8_t* src, uint32_t len)
     if (d && src && addr >= PK_NDS_HOOK_ADDR && addr + len <= MAIN_RAM) codeWrite(addr, src, len);
 }
 
+// WILD PIN: the shared field read holds it (pk_nds_field_set_wild_pin*), as on melonDS.
+void pk_ndsd_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max)
+{
+    pk_nds_field_set_wild_pin(zone, first, count, orig, species, min, max);
+}
+int pk_ndsd_wild_pin_state(void) { return pk_nds_field_wild_pin_state(); }
 void pk_ndsd_set_hm_free(bool on)
 {
     if (d) d->hmFree = on;

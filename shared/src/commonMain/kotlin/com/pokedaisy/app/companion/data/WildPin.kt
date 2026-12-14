@@ -73,10 +73,12 @@ object WildPin {
     class Pin internal constructor(
         val species: Int, val group: Int, val num: Int, val set: Int,
         val slotSets: List<Slots>, val minLevel: Int, val maxLevel: Int,
+        val method: Method = slotSets.first().method,
+        /** A Gen 5 DS game's pin ([dsPin]): no ROM blocks, the zone's encounter table in RAM instead. */
+        val ds: DsSlots? = null,
     ) {
-        /** The primary slot array (first of [slotSets]; the only one on single-set games). */
+        /** The primary slot array (first of [slotSets]; the only one on single-set games; none on a DS pin). */
         val slots: Slots get() = slotSets.first()
-        val method: Method get() = slots.method
 
         /** The blocks that put it in: each active table's slots rewritten, guarded by its file bytes' CRC32. */
         val blocks: List<RomBlock> = slotSets.map { s ->
@@ -88,12 +90,55 @@ object WildPin {
 
         fun onMap(group: Int, num: Int): Boolean = group == this.group && num == this.num
 
+        /** A DS pin as `pk_nds_set_wild_pin` takes it ([com.pokedaisy.app.MgbaCore.pkNdsWildPin]): zone, first slot,
+         * species, levels, then the cart's slot words; empty for a GBA pin. */
+        fun toNative(): IntArray {
+            val d = ds ?: return IntArray(0)
+            return intArrayOf(d.zone, d.first, species, minLevel, maxLevel) + d.words
+        }
+
         /** mgba_dump's `romblocks` lines (headless checks of exactly what the app puts in). */
         fun toText(): String = blocks.joinToString("") { b ->
             "block ${hex8(b.addr)} ${hex8(b.crc)} " +
                 b.data.joinToString("") { (it.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0') } + "\n"
         }
     }
+
+    /** A Gen 5 zone's slots for one way, as the cart has them: [first] = the first slot's place in the zone's encounter table
+     * (56 slots after its 8 rate bytes), [words] = each slot's species | min << 16 | max << 24 (the species without a form). */
+    class DsSlots(val zone: Int, val first: Int, words: IntArray) {
+        private val raw = words.copyOf()
+        val words: IntArray get() = raw.copyOf()
+    }
+
+    /** Gen 5's ways HERE pins, in the encounter table's order (grass 12 from 0, dark grass, rustling grass, surf 5 from 36,
+     * rippling surf, fishing 5 from 46, rippling fishing): the way's index ([Gen5World.pinSlots]) and its first slot. */
+    fun gen5Way(method: Method): Pair<Int, Int>? = when (method) {
+        Method.LAND -> 0 to 0
+        Method.WATER -> 3 to 36
+        Method.FISHING -> 5 to 46
+        Method.ROCK_SMASH -> null
+    }
+
+    /** [species] pinned in Gen 5 zone [zone] from [slots] ([gen5Way]'s), or null when they don't hold it. Its levels are its
+     * own slots' range; the native side writes it over those slots in RAM while the field is free ([Pin.toNative]). */
+    fun dsPin(species: Int, zone: Int, method: Method, slots: DsSlots): Pin? {
+        val words = slots.words
+        val count = gen5Way(method)?.let { if (method == Method.LAND) 12 else 5 } ?: return null
+        if (species !in 1..0x7FF || words.size != count) return null
+        val mine = words.filter { w -> w and 0x7FF == species && (w shr 16 and 0xFF) in 1..100 && (w ushr 24) in (w shr 16 and 0xFF)..100 }
+        if (mine.isEmpty()) return null
+        return Pin(
+            species, 0, zone, 0, emptyList(), mine.minOf { it shr 16 and 0xFF }, mine.maxOf { it ushr 24 }, method = method, ds = slots,
+        )
+    }
+
+    /** The DS carts WILD PIN works in (code + revision): the English Black, White, Black 2 and White 2 (US / Europe), each
+     * played headless (the pinned species met in the zone's next wild battle, the cart's slots back after). On every DS
+     * core: it writes the game's data, not its code, through the field read they all run. Not on a DS hack's header ([hack]). */
+    val DS_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
+
+    fun dsOffered(code: String, rev: Int, hack: Boolean): Boolean = !hack && (code to rev) in DS_CARTS
 
     /** Whether slot [index] in [bytes] is a real encounter entry (non-zero species, 1 <= min <= max <= 100). */
     fun isValidSlot(bytes: ByteArray, index: Int): Boolean =

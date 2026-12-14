@@ -1080,9 +1080,111 @@ static int gen5BattleTouch(const PkNdsFieldGame* g, const PkNdsGen5Touch* t, uin
 static uint32_t heldTable, heldZone5, heldRates[2];
 static int holding5;
 
+// WILD PIN on Gen 5 (WildPin.kt's DS pin): the zone's encounter table in RAM (the event data's, rates first: 8 bytes, then
+// 56 slots of {u16 species | form << 11, u8 min, u8 max}: 12 grass, 12 dark grass, 12 rustling grass, 5 surf, 5 rippling
+// surf, 5 fishing, 5 rippling fishing), one way's slots ([first], [count]) rewritten on the free field as the pinned
+// species at its own slots' level range (its form from its own slot), so the next encounter that way is it. Only over the
+// cart's own slots (their species and levels, [orig], as the app read them from the cart), or over a pin already there (a
+// state taken with one in): anything else is refused. Out again as a battle starts: a wild one ends the pin (its
+// encounter is made by then), a trainer's keeps it for the field. A zone change loads the zone's own table.
+namespace {
+enum { PIN_NONE = 0, PIN_WAITING = 1, PIN_IN = 2, PIN_ENDED = 3, PIN_REFUSED = 4 };
+constexpr int PIN_MAX = 12, PIN_TABLE_SLOTS = 56;
+struct WildPinReq { int zone = -1, first = 0, count = 0; uint32_t orig[PIN_MAX] = {}; uint16_t species = 0; uint8_t min = 0, max = 0; };
+WildPinReq pinReq;
+int pinState = PIN_NONE, pinApplied = 0;
+uint32_t pinTable = 0, pinSaved[PIN_MAX] = {}, pinWord = 0;
+
+uint32_t pinSlotWord(uint32_t species, uint32_t min, uint32_t max) { return (species & 0xFFFF) | (min & 0xFF) << 16 | (max & 0xFF) << 24; }
+// The slot's species and levels, its form left out (the app's tables have none).
+uint32_t pinMasked(uint32_t w) { return w & 0xFFFF07FFu; }
+
+bool pinIsPinned(uint32_t (*read32)(uint32_t), uint32_t slots)
+{
+    for (int i = 0; i < pinReq.count; i++)
+        if (pinMasked(read32(slots + 4 * i)) != pinSlotWord(pinReq.species, pinReq.min, pinReq.max)) return false;
+    return true;
+}
+
+void pinRestore(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t))
+{
+    if (pinApplied && inMainRam(pinTable)) {
+        const uint32_t slots = pinTable + 8 + 4 * pinReq.first;
+        // Only what we wrote goes back (the game may have loaded another table there since).
+        for (int i = 0; i < pinReq.count; i++)
+            if (read32(slots + 4 * i) == pinWord) write32(slots + 4 * i, pinSaved[i]);
+    }
+    pinApplied = 0;
+}
+
+// The free field: in on the pinned zone, out (or forgotten) elsewhere.
+void pinField(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), uint32_t table, uint32_t zone)
+{
+    if (pinReq.zone < 0) { pinRestore(read32, write32); return; }
+    if (zone != (uint32_t) pinReq.zone) { pinApplied = 0; return; }   // another zone's table: nothing of ours in it
+    const uint32_t slots = table + 8 + 4 * pinReq.first;
+    if (pinApplied && table == pinTable && pinIsPinned(read32, slots)) { pinState = PIN_IN; return; }
+    pinApplied = 0;
+    bool own = true;
+    for (int i = 0; i < pinReq.count && own; i++) own = pinMasked(read32(slots + 4 * i)) == pinReq.orig[i];
+    const bool stale = !own && pinIsPinned(read32, slots);
+    if (!own && !stale) {
+        pinState = PIN_REFUSED;
+        return;
+    }
+    uint32_t form = 0;
+    for (int i = 0; i < pinReq.count; i++) {
+        const uint32_t w = read32(slots + 4 * i);
+        pinSaved[i] = own ? w : pinReq.orig[i];
+        if (own && (w & 0x7FF) == pinReq.species && !form) form = w & 0xF800;
+    }
+    pinWord = pinSlotWord(pinReq.species | form, pinReq.min, pinReq.max);
+    for (int i = 0; i < pinReq.count; i++) write32(slots + 4 * i, pinWord);
+    pinTable = table;
+    pinApplied = 1;
+    pinState = PIN_IN;
+}
+
+// A battle's first frames: [competitor] 0 a wild Pokémon, else a trainer's (-1 unreadable yet: wait).
+void pinBattle(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), int competitor)
+{
+    if (!pinApplied || competitor < 0) return;
+    pinRestore(read32, write32);
+    if (competitor == 0) {
+        pinReq.zone = -1;
+        pinState = PIN_ENDED;
+    }
+}
+}
+
+void pk_nds_field_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max)
+{
+    if (zone < 0 || first < 0 || count < 1 || count > PIN_MAX || first + count > PIN_TABLE_SLOTS || !orig
+        || species <= 0 || species > 0x7FF || min < 1 || max < min || max > 100) {
+        pinReq.zone = -1;   // out on the next field frame
+        if (pinState != PIN_ENDED) pinState = PIN_NONE;
+        return;
+    }
+    if (pinApplied && (zone != pinReq.zone || first != pinReq.first || species != pinReq.species)) pinApplied = 0;
+    pinReq.zone = zone;
+    pinReq.first = first;
+    pinReq.count = count;
+    for (int i = 0; i < count; i++) pinReq.orig[i] = pinMasked(orig[i]);
+    pinReq.species = (uint16_t) species;
+    pinReq.min = (uint8_t) min;
+    pinReq.max = (uint8_t) max;
+    pinState = PIN_WAITING;
+}
+
+int pk_nds_field_wild_pin_state(void)
+{
+    return pinState;
+}
+
 void pk_nds_field_reset_wild(void)
 {
     holding = holding5 = checked = 0;
+    pinApplied = 0;   // a new RAM image: the pin goes in again (or is found there) on the field
     checkedData = checkedMap = 0;
     heldData = heldMap = heldTable = heldZone5 = 0;
     gen5SwitchAsked = gen5ForgetAsked = 0;
@@ -1112,6 +1214,11 @@ static int gen5FieldState(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t),
     uint32_t event = read32(gs + g->offEvent);
     if (overlay == g->battleOverlay) {
         gen5SinceBattle = 0;
+        // WILD PIN: BATTLE_SETUP_PARAM (the proc's param) competitor, 0 a wild Pokémon (ShinyOdds.DsRoller's read).
+        if (pinApplied && write32) {
+            const uint32_t param = read32(proc + 0x10);
+            pinBattle(read32, write32, inMainRam(param) ? (int) read32(param) : -1);
+        }
         return bits | PK_NDS_FIELD_BATTLE | PK_NDS_FIELD_LOCKED | (touch ? gen5BattleTouch(g, touch, read32, proc) : 0);
     }
     gen5SwitchAsked = gen5ForgetAsked = 0;
@@ -1158,6 +1265,7 @@ static void gen5Wild(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t), void
     if (!inMainRam(ev)) return;
     uint32_t table = ev + g->offEncounterRates;
     uint32_t zone = read32(gd + g->offZone) & 0xFFFF;
+    pinField(read32, write32, table, zone);
     uint32_t w0 = read32(table), w1 = read32(table + 4);
     if (holding5 && (table != heldTable || zone != heldZone5)) holding5 = 0;   // a new zone loaded its own table
     if (wildOff) {

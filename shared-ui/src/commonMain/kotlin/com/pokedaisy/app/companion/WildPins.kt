@@ -23,6 +23,10 @@ object WildPins {
 
     @Volatile var host: Host? = null
 
+    /** A Gen 5 DS game WILD PIN works in ([WildPin.dsOffered]), set by the activity once the game's core is known: its pins
+     * come from the zone's slots in RAM, not the GUIDE tables' ROM. */
+    @Volatile var dsOffered: Boolean = false
+
     /** GAMEPLAY > WILD PIN (ON by default): OFF hides every PIN. */
     val on: Boolean get() = onState.value
     val pinned: WildPin.Pin? get() = pinState.value
@@ -56,7 +60,7 @@ object WildPins {
             return PinControl(method, species, pinned = species == p.pinned && method == p.method, blocked = WildPin.blocked(p.nuzlocke, inBattle = false))
         }
         val h = host
-        if (!on || species <= 0 || h == null || snapshot.unsupported || !WildPin.offered(snapshot.guideTables)) return null
+        if (!on || species <= 0 || h == null || snapshot.unsupported || !(dsOffered || WildPin.offered(snapshot.guideTables))) return null
         val p = pinned
         return PinControl(
             method, species, pinned = p != null && p.species == species && p.method == method && p.onMap(snapshot.mapGroup, snapshot.mapNum),

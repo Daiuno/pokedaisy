@@ -249,6 +249,15 @@ void pk_nds_field_set_rates(const int32_t* triples, int n);
  * gets one version's species or the other's at random, so wild Pokémon can be either game's. Emu thread. */
 void pk_nds_field_set_other_version(const int32_t* quads, int n);
 
+/** WILD PIN (Gen 5): zone [zone]'s encounter table slots [first] .. [first] + [count] (at most 12; the cart's own
+ * {species, min, max} words in [orig], species without its form) held as [species] at [min]..[max] on the free field
+ * until a wild battle starts (then out, the pin ended), the player leaves the zone, or a call with [zone] -1 takes it out.
+ * Emu thread. */
+void pk_nds_field_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max);
+/** The pin now: 0 none, 1 waiting for its zone, 2 in, 3 ended by its wild battle, 4 refused (the table wasn't the
+ * cart's). Emu thread. */
+int pk_nds_field_wild_pin_state(void);
+
 /** Forget the previous RAM image's held rates after reset or state load. Emu thread. */
 void pk_nds_field_reset_wild(void);
 

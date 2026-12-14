@@ -1026,6 +1026,18 @@ void pk_nds_set_wild_rates(const int32_t* triples, int n)
 #endif
 }
 
+// WILD PIN: data, not code, held by the shared field read (pk_nds_field.cpp), so every core takes it the same way:
+// DSperate's glue shares these statics, BananaDS's library its own copy (pk_ndsb_set_wild_pin).
+void pk_ndsm_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max)
+{
+    pk_nds_field_set_wild_pin(zone, first, count, orig, species, min, max);
+}
+
+int pk_ndsm_wild_pin_state(void)
+{
+    return pk_nds_field_wild_pin_state();
+}
+
 void pk_nds_set_other_version(const int32_t* quads, int n)
 {
     // melonDS's field read only: BananaDS keeps its own copy, which doesn't take it (yet).

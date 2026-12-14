@@ -371,6 +371,13 @@ object MgbaCore {
      *  empty = off. Emu thread, once the DS core is up. */
     external fun pkNdsOtherVersion(quads: IntArray)
 
+    /** WILD PIN on a Gen 5 DS game (every core): [zone, first slot, species, min, max, the cart's slot words...] (each
+     *  species | min << 16 | max << 24), or an empty array to take it out. Emu thread. */
+    external fun pkNdsWildPin(pin: IntArray)
+
+    /** The DS pin's state: 0 none, 1 waiting for its zone, 2 in, 3 ended by its wild battle, 4 refused. Emu thread. */
+    external fun pkNdsWildPinState(): Int
+
     /** A game kit's DS cart (docs/plans/game-kits.md): its port row for the native side's field read and calls, before
      *  the game starts ([base] 0 clears it; com.pokedaisy.app.companion.data.NdsPortBase.native / nativeWords). False =
      *  refused. */

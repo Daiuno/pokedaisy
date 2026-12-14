@@ -926,6 +926,12 @@ bool pk_ndsb_code_write(uint32_t addr, const uint8_t* src, int len)
 // The DS bag's USE runs the game's own functions (pk_nds_call.cpp): melonDS only (PokeDaisyActivity.dsCalls), as on
 // DSperate. Every pk_nds_cores.h call must be here, or pk_nds_bnd_load.cpp's dlsym fails and BananaDS doesn't load.
 void pk_ndsb_item5_effect(const uint32_t[6]) {}
+// WILD PIN: the shared field read holds it (pk_nds_field_set_wild_pin*), as on melonDS.
+void pk_ndsb_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max)
+{
+    pk_nds_field_set_wild_pin(zone, first, count, orig, species, min, max);
+}
+int pk_ndsb_wild_pin_state(void) { return pk_nds_field_wild_pin_state(); }
 void pk_ndsb_set_hm_free(bool on)
 {
     if (ds) ds->hmFree = on;

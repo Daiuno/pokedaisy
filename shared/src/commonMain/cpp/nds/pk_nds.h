@@ -121,6 +121,10 @@ void pk_nds_set_wild_rates(const int32_t* triples, int n);
 // A hack's own code in the ITCM our jobs borrow (Boundless Black 2's), [len] bytes from [addr] as its cart has them: put back
 // after every job and over a loaded state's (pk_nds_call_keep_itcm). [len] 0 = none. Emu thread.
 void pk_nds_keep_itcm(uint32_t addr, const uint8_t* bytes, uint32_t len);
+// WILD PIN (Gen 5, every DS core): zone [zone]'s slots [first] .. + [count] held as [species] at [min]..[max] (pk_nds_field_set_wild_pin;
+// [zone] -1 takes it out); its state (pk_nds_field_wild_pin_state). Emu thread.
+void pk_nds_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max);
+int pk_nds_wild_pin_state(void);
 // OTHER VERSION: [map, offset, own species, other species] x n (pk_nds_field_set_other_version; 0 = off). Emu thread.
 void pk_nds_set_other_version(const int32_t* quads, int n);
 // A game kit's DS cart, its port row (pk_nds_field_set_kit: base 0 clears it), for every core's field read. Before the
