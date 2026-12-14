@@ -512,6 +512,31 @@ static void area_pane(struct pd_ui* ui, struct pd_canvas* c, const struct pd_gam
     }
 }
 
+bool pd_ui_area_minimap(struct pd_ui* ui, const struct pd_game* g, const struct pd_snapshot* s,
+                        const struct pd_host_info* host, struct pd_area_minimap* out) {
+    static struct { unsigned rom; int group, num; uint32_t* px; int w, h; } mini = { .group = -1 };
+    const struct pd_area* a = s ? player_area(g, s, host) : NULL;
+    if (!a || !area_shows(ui, g, s, a, host)) return false;
+    const struct pd_area_tables* t = area_tables(g, host);
+    unsigned rom = pd_rom_id(g);
+    if (mini.rom != rom || mini.group != s->mapGroup || mini.num != s->mapNum) {
+        free(mini.px);
+        mini.px = NULL;
+        mini.rom = rom;
+        mini.group = s->mapGroup;
+        mini.num = s->mapNum;
+        int w, h;
+        uint32_t* full = pd_area_render(g, t, s->mapGroup, s->mapNum, &w, &h);
+        if (full) mini.px = pd_area_shrink(full, w, h, 4, &mini.w, &mini.h);
+        free(full);
+    }
+    if (!mini.px) return false;
+    const int i = pd_area_index(a, s->mapGroup, s->mapNum);
+    *out = (struct pd_area_minimap) { mini.px, mini.w, mini.h, 4, s->x, s->y, NULL, 0, i >= 0 ? a->floors[i].label : "" };
+    if (ui->settings && ui->settings->mapItems) out->markers = area_markers(g, t, s->mapGroup, s->mapNum, &out->markerCount);
+    return true;
+}
+
 void ui_map_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
                 const struct pd_host_info* host) {
     lastGame = g;

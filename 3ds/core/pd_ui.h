@@ -803,6 +803,20 @@ enum pd_map_input {
 enum pd_map_input pd_ui_map_control(int* action, int count, int dx, int dy, bool accept, bool back, bool places);
 int pd_ui_list_step(int selected, int count, int step);
 bool pd_ui_settings_control(struct pd_ui*, int dy, bool accept);
+
+// The HUD minimap's AREA map (HudAreaMap): the player's floor a quarter size (a metatile [cell] pixels), where the MAP
+// tab would show the AREA map now, the player at (playerX, playerY) of it, MAP ITEMS' markers (none while it's off) and
+// the floor's label. False = the region map.
+struct pd_area_marker;
+struct pd_area_minimap {
+    const uint32_t* px;
+    int w, h, cell, playerX, playerY;
+    const struct pd_area_marker* markers;
+    int markerCount;
+    const char* floor;
+};
+bool pd_ui_area_minimap(struct pd_ui* ui, const struct pd_game* g, const struct pd_snapshot* s,
+                        const struct pd_host_info* host, struct pd_area_minimap* out);
 // SETTINGS' rail: LEFT from the rows takes the cursor onto the group tabs, UP / DOWN move it, A opens the group
 // (like a tap: the list jumps to its first setting), RIGHT goes back to the rows.
 bool pd_ui_settings_rail_control(struct pd_ui*, int dx, int dy, bool accept);

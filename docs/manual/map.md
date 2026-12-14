@@ -49,7 +49,7 @@ With `MAP ITEMS` on and `MAP OPENS ON` at `AUTO`, a small room with an item stil
 
 ### The AREA map on a computer and the Switch
 
-The Linux, Windows, Mac and Nintendo Switch versions have the AREA map in the GBA games, with `MAP OPENS ON` and `MAP ITEMS` in `SETTINGS` > `COMPANION`. `ZOOM` shows the map at the game's own size around you and `ZOOM OUT` the whole floor again; the floor buttons, `ME`, `REGION MAP` and `AREA MAP` work as above, and a click on a marker names its item. Not there yet: the AREA map of a place you picked on the region map (only your own place's), the HUD's minimap of a floor, and the Game Boy games' AREA maps.
+The Linux, Windows, Mac and Nintendo Switch versions have the AREA map in the GBA games, with `MAP OPENS ON` and `MAP ITEMS` in `SETTINGS` > `COMPANION`. `ZOOM` shows the map at the game's own size around you and `ZOOM OUT` the whole floor again; the floor buttons, `ME`, `REGION MAP` and `AREA MAP` work as above, a click on a marker names its item, and the HUD's minimap shows the floor around you with the items' dots. Not there yet: the AREA map of a place you picked on the region map (only your own place's) and the Game Boy games' AREA maps.
 
 ## Tap a spot to name it
 

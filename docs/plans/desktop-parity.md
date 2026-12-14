@@ -227,7 +227,9 @@ asked for:
         (`mapopens` / `mapitems`). `make -C 3ds test-area-map` checks the app's AreaMapTest cases on FireRed rev 1, Emerald
         and Unbound; seen headless on Emerald's Route 114 (fitted, ZOOM, a ball named, REGION MAP / AREA MAP). Left: a
         picked place's AREA map from the region map, the HUD minimap's floor and dots, pinch / drag zoom (the button's two
-        sizes only), the Game Boy games (Gen1AreaMap / Gen2AreaMap), the 3DS port (its memory).
+        sizes only), the Game Boy games (Gen1AreaMap / Gen2AreaMap), the 3DS port (its memory). The HUD's minimap the
+        same day: `pd_ui_area_minimap` hands `hud_state.area` the player's floor a quarter size (`pd_area_shrink`) with
+        MAP ITEMS' dots where the MAP tab shows the AREA map (seen on Route 114 with MAP OPENS ON at AREA MAP).
 - [x] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
       the row. SIDE BARS: BLACK / a picture beside the game.
   - [x] EXPAND MENUS (2026-12-13): the shared SETTINGS row (`SETTING_EXPAND_MENUS`, `host.expandMenusSupported`, `expandmenus`

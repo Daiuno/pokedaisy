@@ -376,6 +376,28 @@ uint32_t* pd_area_render(const struct pd_game* g, const struct pd_area_tables* t
     return img;
 }
 
+uint32_t* pd_area_shrink(const uint32_t* px, int w, int h, int f, int* outW, int* outH) {
+    int ow = w / f > 0 ? w / f : 1, oh = h / f > 0 ? h / f : 1;
+    uint32_t* out = malloc(sizeof *out * (size_t) ow * (size_t) oh);
+    if (!out) return NULL;
+    for (int oy = 0; oy < oh; oy++)
+        for (int ox = 0; ox < ow; ox++) {
+            unsigned r = 0, gg = 0, b = 0, n = 0;
+            for (int y = oy * f; y < oy * f + f && y < h; y++)
+                for (int x = ox * f; x < ox * f + f && x < w; x++) {
+                    uint32_t c = px[(size_t) y * (size_t) w + (size_t) x];
+                    r += (c >> 16) & 0xFF;
+                    gg += (c >> 8) & 0xFF;
+                    b += c & 0xFF;
+                    n++;
+                }
+            out[(size_t) oy * (size_t) ow + (size_t) ox] = n ? (r / n) << 16 | (gg / n) << 8 | b / n : 0;
+        }
+    *outW = ow;
+    *outH = oh;
+    return out;
+}
+
 int pd_area_markers(const struct pd_game* g, const struct pd_area_tables* t, int group, int num,
                     struct pd_area_marker* out, int cap) {
     struct info m;

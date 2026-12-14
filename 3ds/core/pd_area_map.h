@@ -65,6 +65,10 @@ bool pd_area_opens_on(const struct pd_area* a, int group, int num);
 // black. A malloc'd 0xRRGGBB picture (*w x *h) the caller frees, NULL when it can't be read.
 uint32_t* pd_area_render(const struct pd_game* g, const struct pd_area_tables* t, int group, int num, int* w, int* h);
 
+// [px] (w x h) [f] times smaller, each pixel the average of its f x f block (the HUD minimap's floor: a metatile 4
+// pixels). A malloc'd picture the caller frees, NULL if out of memory.
+uint32_t* pd_area_shrink(const uint32_t* px, int w, int h, int f, int* outW, int* outH);
+
 // The item balls, then the hidden items, of map (group, num).
 struct pd_area_marker {
     bool hidden;

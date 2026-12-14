@@ -5842,6 +5842,9 @@ RETRO_API void retro_run(void) {
       hudState.pc = pcOk || gbf || polishedActions;
       hudState.wild = hud_wild_uncaught(&game, &snap);
       hud_hunt_state();
+      // MAP OPENS ON's AREA map on the minimap where the MAP tab would show it (HudAreaMap).
+      static struct pd_area_minimap hudArea;
+      hudState.area = pd_ui_area_minimap(&ui, &game, &snap, &host, &hudArea) ? &hudArea : NULL;
       draw_hud();
     } else {
       // Hidden (a menu, a battle): drawn again from scratch when it comes back. Its cached picture's key alone stayed
