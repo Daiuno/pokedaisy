@@ -170,6 +170,11 @@ fun gameScreenFrames(width: Int, height: Int, gameHeight: Int, gripHeight: Int,
     }
     val a = side.arrange(w)
     val panel = if (side.isWindow) rect(0, h) else rect(0, h, left = w - a.panelWidth)
-    return GameScreenFrames(rect(0, h, w - a.gameRightMargin), rect(0, h, w - a.controlsRightMargin),
+    val controlsW = w - a.controlsRightMargin
+    val controlsTop = if (side.controlsBelowGame && gameHeight in 1 until h && PortraitLayout.padInGap(controlsW, h - gameHeight)) {
+        gameHeight
+    } else 0
+    val gameBottom = if (controlsTop > 0) controlsTop else h
+    return GameScreenFrames(rect(0, gameBottom, w - a.gameRightMargin), rect(controlsTop, h, controlsW),
         panel, side.shown)
 }

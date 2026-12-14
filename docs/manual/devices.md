@@ -163,8 +163,8 @@ With `ASPECT` set to `EXPAND`, the game fills everything above the companion, so
 On a folding phone, PokeDaisy uses the fold the way a two-screen handheld uses its two screens. It switches as soon as you fold or unfold, mid-game.
 
 - **Half open like a laptop** (the fold across the screen, the bottom half resting on a table): the game is on the top half and the companion fills the bottom half. In a DS game the touch screen takes the bottom half, like on a DS, with its `COMPANION` switch to bring the companion up. With no controller, the touch controls sit on the top half, beside the game. To have them on the bottom half instead, either side of a narrower companion, set `TABLETOP CONTROLS` to `BOTTOM SIDES`.
-- **Half open like a book** (the fold down the middle): the game is on the left page and the companion on the right. `BACK` goes back inside the companion, and the companion stays open.
-- **Fully open or closed:** the usual layouts for one screen, sideways or upright, as above.
+- **Half open like a book** (the fold down the middle): the game is on the left page and the companion on the right. `BACK` goes back inside the companion, and the companion stays open. (On iPhone Duo, landscape stays in standard landscape mode whether half-open or flat, instead of Book side-by-side.)
+- **Fully open or closed:** the usual layouts for one screen, sideways or upright, as above. On iPhone Duo, portrait (half-open or flat) uses the top-and-bottom split, landscape (half-open or flat) uses standard landscape mode, and the closed 5.4-inch cover screen uses single-screen window mode so the game keeps the full width and the companion (and DS touch screen) open in a floating window.
 
 The `FOLD LAYOUT` setting (in the `SCREENS` group, on both screens) picks when this happens:
 

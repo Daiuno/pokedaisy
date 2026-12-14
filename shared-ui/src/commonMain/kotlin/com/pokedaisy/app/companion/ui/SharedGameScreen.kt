@@ -106,7 +106,7 @@ fun GameScreen(
         val handle = items[5].measure(loose)
         val close = items[6].measure(loose)
         val open = items[7].measure(loose)
-        val gh = gameHeight(w)
+        val gh = gameHeight(if (portrait.enabled) w else (w - side.arrange(w).gameRightMargin).coerceAtLeast(0))
         // Upright, everything starts under the camera cutout and the screen's rounded top corners ([GameScreenState.topSafe]).
         val top = if (portrait.enabled && portrait.hinge == null) state.topSafe.coerceIn(0, h / 4) else 0
         state.width = w; state.height = h - top; state.gameHeight = gh; state.gripHeight = grip.height
@@ -148,8 +148,12 @@ fun GameScreen(
             surface.place(frames.game.left.roundToInt(), frames.game.top.roundToInt())
             underlay.place(frames.game.left.roundToInt(), frames.game.top.roundToInt())
             // Placed later = drawn and hit above: the controls over the HUD only, still under the companion and pop-ups.
+            // In Tabletop BOTTOM SIDES, the companion / DS touch screen sits between the left/right thumb controls on
+            // the same half, so place panel under pad (with passMisses) so controls are never hidden by it.
             val padX = frames.controls.left.roundToInt()
             val padY = frames.controls.top.roundToInt()
+            val panelUnderControls = portrait.enabled && portrait.hinge != null && portrait.controlsBelowHinge
+            if (panelUnderControls) panel?.place(panelLeft, frames.companion.top.roundToInt())
             if (controlsOnTop()) {
                 hud.place(picture.left.roundToInt(), picture.top.roundToInt())
                 pad.place(padX, padY)
@@ -157,7 +161,7 @@ fun GameScreen(
                 pad.place(padX, padY)
                 hud.place(picture.left.roundToInt(), picture.top.roundToInt())
             }
-            panel?.place(panelLeft, frames.companion.top.roundToInt())
+            if (!panelUnderControls) panel?.place(panelLeft, frames.companion.top.roundToInt())
             grip.place(gripRect.left.roundToInt(), gripRect.top.roundToInt())
             handle.place(handleRect.left.roundToInt(), handleRect.top.roundToInt())
             close.place(closeRect.left.roundToInt(), closeRect.top.roundToInt())
