@@ -84,6 +84,14 @@ $(BUILD)/pd_missions_test: $(CORE_SRC) $(wildcard core/*.h) test/missions_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/missions_test.c -lm
 
+$(BUILD)/pd_settings_game_test: $(CORE_SRC) $(wildcard core/*.h) test/settings_game_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/settings_game_test.c -lm
+
+# make test-settings-game: per-game settings (pd_settings_save_game: SETTINGS FOR's files).
+test-settings-game: $(BUILD)/pd_settings_game_test
+	$(BUILD)/pd_settings_game_test
+
 $(BUILD)/pd_area_map_test: $(CORE_SRC) $(wildcard core/*.h) test/area_map_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/area_map_test.c -lm

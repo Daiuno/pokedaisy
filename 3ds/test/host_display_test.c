@@ -316,6 +316,32 @@ static void test_handheld_navigation(void) {
         host.areaMapSupported = false;
         pd_ui_draw(&ui, &canvas, &game, &snap, &host);
         assert(!has(&ui, HIT_SETTING + SETTING_MAP_OPENS_ON));
+        // SETTINGS FOR (per-game settings): first in GAME; THIS GAME lists only the rows a game can keep its own value
+        // of, RESET THIS GAME once it has some.
+        host.perGameSettings = true;
+        tap(&ui, HIT_SETTINGS_GROUP + 0);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(has(&ui, HIT_SETTING + SETTING_SETTINGS_FOR) && !has(&ui, HIT_SETTING + SETTING_RESET_GAME));
+        tap(&ui, HIT_SETTING + SETTING_SETTINGS_FOR);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_SCOPE);
+        host.settingsThisGame = true;
+        host.gameKeys = " ff reusabletms ";
+        ui.settingsScroll = 0;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(has(&ui, HIT_SETTING + SETTING_RESET_GAME) && has(&ui, HIT_SETTING + SETTING_FF));
+        for (int n = 0; n < 40; n++) { // walk the whole list: never a row a game can't keep its own value of
+            assert(!has(&ui, HIT_SETTING + SETTING_THEME) && !has(&ui, HIT_SETTING + SETTING_VOLUME) &&
+                   !has(&ui, HIT_SETTING + SETTING_LANGUAGE) && !has(&ui, HIT_SETTING + SETTING_TAB_BAR));
+            if (!pd_ui_settings_control(&ui, 1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        tap(&ui, HIT_SETTINGS_GROUP + 0);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_SETTING + SETTING_RESET_GAME);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_RESET_GAME);
+        shot(&canvas, "settings_this_game");
+        host.perGameSettings = host.settingsThisGame = false;
+        host.gameKeys = NULL;
         host.ffSteadySupported = false;
         settings.ffMusicOff = offWas;
         settings.ffMusicSteady = steadyWas;

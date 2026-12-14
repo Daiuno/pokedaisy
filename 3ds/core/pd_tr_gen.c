@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1143] = {
+const struct pd_tr_entry pd_tr_table[1147] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -104,6 +104,7 @@ const struct pd_tr_entry pd_tr_table[1143] = {
     { "ALL BEATEN", { "ALL BEATEN", "TOUS BATTUS", "ALLE BESIEGT", "TUTTI BATTUTI", "TODOS VENCIDOS", "TODOS VENCIDOS", "TODOS VENCIDOS", NULL, NULL, NULL } },
     { "ALL CAUGHT", { "ALL CAUGHT", "TOUS CAPTURÉS", "ALLE GEFANGEN", "TUTTI CATTURATI", "TODOS CAPTURADOS", "TODOS CAPTURADOS", "TODOS CAPTURADOS", "ぜんぶ つかまえた", "모두 잡음", "全部已捕获" } },
     { "ALL DONE", { "ALL DONE", "TOUT EST FAIT", "ALLES ERLEDIGT", "TUTTO FATTO", "TODO HECHO", "TUDO FEITO", "TUDO FEITO", "ぜんぶ クリア", "모두 완료", "全部完成" } },
+    { "ALL GAMES", { "ALL GAMES", "TOUS LES JEUX", "ALLE SPIELE", "TUTTI I GIOCHI", "TODOS LOS JUEGOS", "TODOS OS JOGOS", "TODOS OS JOGOS", "すべての ゲーム", "모든 게임", "全部游戏" } },
     { "ALL SEEN", { "ALL SEEN", "TOUS VUS", "ALLE GESEHEN", "TUTTI VISTI", "TODOS VISTOS", "TODOS VISTOS", "TODOS VISTOS", "ぜんぶ みた", "모두 봄", "全部已见" } },
     { "ALWAYS CATCH", { "ALWAYS CATCH", "CAPTURE ASSURÉE", "IMMER FANGEN", "CATTURA SICURA", "CAPTURA SEGURA", "CAPTURA GARANTIDA", "CAPTURA GARANTIDA", "かならず つかまえる", "반드시 잡기", "必定捕获" } },
     { "AN EGG", { "AN EGG", "UN ŒUF", "EIN EI", "UN UOVO", "UN HUEVO", "UM OVO", "UM OVO", "タマゴ", "알", "一枚蛋" } },
@@ -770,6 +771,7 @@ const struct pd_tr_entry pd_tr_table[1143] = {
     { "RESERVE", { "RESERVE", "RÉSERVE", NULL, "RISERVA", "RESERVA", "RESERVA", "RESERVA", "ひかえ", "대기", "待命" } },
     { "RESET", { "RESET", "RÉINIT.", "ZURÜCKSETZEN", "RIPRISTINA", "RESTABLECER", "REDEFINIR", "REPOR", "もどす", "초기화", "重置" } },
     { "RESET SETTINGS", { "RESET SETTINGS", "RÉINITIALISER", "EINSTELLUNGEN ZURÜCKSETZEN", "RIPRISTINA IMPOSTAZIONI", "RESTABLECER AJUSTES", "REDEFINIR AJUSTES", "REPOR DEFINIÇÕES", NULL, NULL, NULL } },
+    { "RESET THIS GAME", { "RESET THIS GAME", "RÉINITIALISER CE JEU", "DIESES SPIEL ZURÜCKSETZEN", "RIPRISTINA QUESTO GIOCO", "RESTABLECER ESTE JUEGO", "REDEFINIR ESTE JOGO", "REPOR ESTE JOGO", "この ゲームを もとに もどす", "이 게임 초기화", "重置本游戏" } },
     { "RESETS", { "RESETS", NULL, NULL, "RESET", "REINICIOS", NULL, NULL, "リセット", "리셋", "重置" } },
     { "RESIST", { "RESIST", "RÉSISTE", "RESISTENT", "RESISTE", "RESISTE", "RESISTE", "RESISTE", NULL, NULL, NULL } },
     { "RESISTED", { "RESISTED", "RÉSISTÉ", "RESISTIERT", "RESISTITA", "RESISTIDO", "RESISTIDO", "RESISTIDO", NULL, NULL, NULL } },
@@ -841,6 +843,7 @@ const struct pd_tr_entry pd_tr_table[1143] = {
     { "SEND IT ANYWAY", { "SEND IT ANYWAY", "L'ENVOYER QUAND MÊME", "TROTZDEM SENDEN", "INVIA LO STESSO", "ENVIARLA IGUAL", "ENVIAR MESMO ASSIM", "ENVIAR NA MESMA", "それでも おくる", "그래도 보내기", NULL } },
     { "SET", { "SET", NULL, NULL, NULL, NULL, NULL, NULL, "セット", "세트", "已设定" } },
     { "SETTINGS", { "SETTINGS", "OPTIONS", "EINSTELLUNGEN", "OPZIONI", "AJUSTES", "CONFIGURAÇÕES", "DEFINIÇÕES", "せってい", "설정", "设置" } },
+    { "SETTINGS FOR", { "SETTINGS FOR", "RÉGLAGES POUR", "EINSTELLUNGEN FÜR", "IMPOSTAZIONI PER", "AJUSTES PARA", "AJUSTES PARA", "DEFINIÇÕES PARA", "せっていの たいしょう", "설정 대상", "设置适用于" } },
     { "SETTINGS has what was detected.", { "SETTINGS has what was detected.", "PARAMÈTRES montre ce qui a été détecté.", "EINSTELLUNGEN zeigt, was erkannt wurde.", "IMPOSTAZIONI mostra cosa è stato rilevato.", "AJUSTES muestra lo detectado.", "AJUSTES mostra o que foi detectado.", "DEFINIÇÕES mostra o que foi detetado.", NULL, NULL, NULL } },
     { "SHADERS", { "SHADERS", NULL, "SHADER", "SHADER", NULL, NULL, NULL, "シェーダー", "셰이더", "滤镜" } },
     { "SHARED SAVES", { "SHARED SAVES", "SAUVEGARDES PARTAGÉES", "GETEILTE SPIELSTÄNDE", "SALVATAGGI CONDIVISI", "PARTIDAS COMPARTIDAS", "SAVES COMPARTILHADOS", "JOGOS GUARDADOS PARTILHADOS", NULL, NULL, NULL } },
@@ -966,6 +969,7 @@ const struct pd_tr_entry pd_tr_table[1143] = {
     { "THE PARTY", { "THE PARTY", "L'ÉQUIPE", "DAS TEAM", "LA SQUADRA", "EL EQUIPO", "A EQUIPE", "A EQUIPA", NULL, NULL, NULL } },
     { "THEME", { "THEME", "THÈME", "THEMA", "TEMA", "TEMA", "TEMA", "TEMA", "テーマ", "테마", "主题" } },
     { "THIS DEVICE", { "THIS DEVICE", "CET APPAREIL", "DIESES GERÄT", "QUESTO DISPOSITIVO", "ESTE DISPOSITIVO", "ESTE DISPOSITIVO", "ESTE DISPOSITIVO", "この デバイス", "이 기기", NULL } },
+    { "THIS GAME", { "THIS GAME", "CE JEU", "DIESES SPIEL", "QUESTO GIOCO", "ESTE JUEGO", "ESTE JOGO", "ESTE JOGO", "この ゲーム", "이 게임", "本游戏" } },
     { "THIS HUNT", { "THIS HUNT", "CETTE CHASSE", "DIESE JAGD", "QUESTA CACCIA", "ESTA CAZA", "ESTA CAÇA", "ESTA CAÇA", "この さがし", "이번 사냥", "本次刷闪" } },
     { "THIS MAP", { "THIS MAP", "CETTE CARTE", "DIESE KARTE", "QUESTA MAPPA", "ESTE MAPA", "ESTE MAPA", "ESTE MAPA", "この マップ", "이 지도", "本图" } },
     { "TIME", { "TIME", "TEMPS", "ZEIT", "TEMPO", "TIEMPO", "TEMPO", "TEMPO", "プレイじかん", "플레이 시간", "时间" } },
@@ -1147,4 +1151,4 @@ const struct pd_tr_entry pd_tr_table[1143] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1143;
+const int pd_tr_table_count = 1147;

@@ -961,7 +961,19 @@ static void open_link(const char *url) {
   if (!realEnv || !realEnv(PD_ENV_OPEN_URL, (void *)url)) notice("Couldn't open the link");
 }
 static char settingsPath[1100];
+// Per-game settings (SETTINGS FOR): this game's own file, <pdDir>/games/<CRC32>.ini ("" = none), its keys for the rows.
+static char gameSettingsPath[1100];
+static char gameSettingsKeys[700];
+static void settings_store(void);
 static char pdDir[1050]; // <save dir>/pokedaisy: settings.ini and FLIGHT AREA's seen maps ("" = none)
+/* The settings written back: through the game's own file while a game has one (SETTINGS FOR), else settings.ini. */
+static void settings_store(void) {
+  if (*gameSettingsPath) {
+    pd_settings_save_game(&settings, settingsPath, gameSettingsPath, host.settingsThisGame);
+    pd_settings_game_keys(gameSettingsPath, gameSettingsKeys, sizeof gameSettingsKeys);
+  } else
+    pd_settings_save(&settings, settingsPath);
+}
 /* SIDE BARS to the host, which draws beside the picture it shows (PD_ENV_SET_SIDE_BARS): the margins past this canvas
  * (a GBA game on ORIGINAL is its own 240x160 frame) are the host's, the ones inside it this core's. */
 static void side_bars_send(void) {
@@ -2815,7 +2827,7 @@ static void zoom_cycle(void) {
   if (z < 0 || z >= n)
     z = 0;
   settings.zoom = (z + 1) % n;
-  pd_settings_save(&settings, settingsPath);
+  settings_store();
   canvas_update(true);
 }
 
@@ -3437,7 +3449,22 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
     snprintf(settingsPath, sizeof settingsPath, "pokedaisy-settings.ini");
     snprintf(pdStateRoot, sizeof pdStateRoot, ".");
   }
-  pd_settings_load(&settings, settingsPath);
+  // Per-game settings: this game's own values over every game's (its file only where the core keeps a folder).
+  *gameSettingsPath = *gameSettingsKeys = 0;
+  if (*pdDir && romCrc) {
+    char games[1100];
+    snprintf(games, sizeof games, "%s/games", pdDir);
+    pd_mkdir(games);
+    snprintf(gameSettingsPath, sizeof gameSettingsPath, "%s/%08x.ini", games, (unsigned)romCrc);
+  }
+  host.perGameSettings = *gameSettingsPath != 0;
+  host.settingsThisGame = host.perGameSettings && pd_settings_game_this(gameSettingsPath);
+  host.gameKeys = gameSettingsKeys;
+  if (*gameSettingsPath) {
+    pd_settings_load_game(&settings, settingsPath, gameSettingsPath);
+    pd_settings_game_keys(gameSettingsPath, gameSettingsKeys, sizeof gameSettingsKeys);
+  } else
+    pd_settings_load(&settings, settingsPath);
   pick_setup(); // WHICH GAME IS THIS?'s pick, before the config sets anything up
   side_bars_load(*pdDir ? pdDir : "."); // SIDE BARS' MY PICTURES
   sideBarPictures = settings.sideBars == SIDE_BARS_PICTURES;
@@ -4251,6 +4278,8 @@ RETRO_API void retro_reset(void) {
 }
 
 RETRO_API void retro_unload_game(void) {
+  *gameSettingsPath = *gameSettingsKeys = 0; // the next game's own settings, or none
+  host.perGameSettings = host.settingsThisGame = false;
   if (game.picked && game.cfg != game.picked->cfg)
     game.cfg = NULL; // a config moved onto the ROM (pd_be_moved) goes with pickText
   pd_be_text_free(pickText); // BEST EFFORT's names for the ROM going away
@@ -5005,7 +5034,7 @@ RETRO_API void retro_run(void) {
         break;
       case QUICK_WILD:
         settings.wildOff = !settings.wildOff;
-        pd_settings_save(&settings, settingsPath);
+        settings_store();
         notice(settings.wildOff ? "Wild encounters off" : "Wild encounters on");
         break;
       case QUICK_SAVE_STATE:
@@ -5314,9 +5343,21 @@ RETRO_API void retro_run(void) {
     case PD_ACTION_OPEN_HELP:
       open_link("https://pokedaisy.com/docs/");
       break;
+    case PD_ACTION_SETTINGS_SCOPE:
+      // SETTINGS FOR flipped: kept in the game's file; nothing else changes.
+      host.settingsThisGame = !host.settingsThisGame;
+      pd_settings_set_game_this(gameSettingsPath, host.settingsThisGame);
+      ui.settingsScroll = 0;
+      break;
+    case PD_ACTION_SETTINGS_RESET_GAME:
     case PD_ACTION_SETTINGS_CHANGED:
+      if (uiAction == PD_ACTION_SETTINGS_RESET_GAME) {
+        // RESET THIS GAME: the game's own values gone, every game's read back in their place.
+        pd_settings_reset_game(gameSettingsPath);
+        pd_settings_load_game(&settings, settingsPath, gameSettingsPath);
+      }
       app_prefs_push();
-      pd_settings_save(&settings, settingsPath);
+      settings_store();
       pd_look_apply(&game, &settings); // DARK MODE, or every setting after RESET SETTINGS
       wingsDirty = true;
       rom_options_apply();             // REUSABLE TMS / INSTANT TEXT, on or off
@@ -5390,7 +5431,7 @@ RETRO_API void retro_run(void) {
     if (polishedActions && !rewinding && settings.wildOff &&
         !polished_wild_hold(core, game.sha1, pd_lr_read_memory, core)) {
       settings.wildOff = false;
-      pd_settings_save(&settings, settingsPath);
+      settings_store();
       notice("Wild encounters restored");
     }
     const bool fieldStarted = polishedActions && gameInput.field.result == PD_FIELD_RUNNING;

@@ -13,4 +13,20 @@ void pd_settings_defaults(struct pd_settings* s);
 bool pd_settings_load(struct pd_settings* s, const char* path);
 bool pd_settings_save(const struct pd_settings* s, const char* path);
 
+// Per-game settings (the app's SETTINGS FOR, PerGameSettings): a game's own file ([gamePath], key=value lines like
+// settings.ini) holds only the keys it has its own value of, every one of them a per-game key.
+bool pd_settings_per_game_key(const char* key);
+// The settings every game uses from [path], [gamePath]'s own values over them. False if [path] isn't there.
+bool pd_settings_load_game(struct pd_settings* s, const char* path, const char* gamePath);
+// Writes [s] back: a key [gamePath] already holds goes there, and with [thisGame] (SETTINGS FOR: THIS GAME) also a
+// per-game key whose value differs from [path]'s; everything else goes to [path]. A game file left empty is removed.
+bool pd_settings_save_game(const struct pd_settings* s, const char* path, const char* gamePath, bool thisGame);
+// The keys [gamePath] holds, as " key key ... " in [out] (empty: none); how many.
+int pd_settings_game_keys(const char* gamePath, char* out, int outSize);
+// SETTINGS FOR, kept in the game's file (thisgame=1): whether THIS GAME is picked; set it.
+bool pd_settings_game_this(const char* gamePath);
+bool pd_settings_set_game_this(const char* gamePath, bool thisGame);
+// RESET THIS GAME: every one of the game's own values gone (SETTINGS FOR stays).
+bool pd_settings_reset_game(const char* gamePath);
+
 #endif

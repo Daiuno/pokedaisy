@@ -247,6 +247,8 @@ enum setting_row {
     SETTING_PLAYS_AS,     // hosts with gameOptions: the game an unknown build is read as (WHICH GAME IS THIS?)
     SETTING_MAP_OPENS_ON, // hosts with areaMapSupported: AUTO / AREA MAP / REGION MAP (a pick-list)
     SETTING_MAP_ITEMS,    // hosts with areaMapSupported: ON / OFF
+    SETTING_SETTINGS_FOR, // hosts with perGameSettings: ALL GAMES / THIS GAME, flips in place
+    SETTING_RESET_GAME,   // ... RESET THIS GAME, once the game has its own values
     // ZOOM must stay out of SETTING_SCENE's block: its rows are SETTING_SCENE + i, so a setting sat inside it read
     // as a scene row (ZOOM's tap opened a scene's pick-list instead and the step never changed).
     SETTING_FRONT,      // + i: the frontend's own rows (pd_host_info.front*), 8 of them at most

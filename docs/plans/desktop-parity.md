@@ -369,6 +369,13 @@ asked for:
       elsewhere), as both DS cores ask it. The 3DS gets them too (its console language). Checked on Emerald in the
       test host in all three; the companion's tab bar and SETTINGS in Korean.
 - [ ] **SETTINGS FILE, per-game settings (SETTINGS FOR), first-time setup**.
+  - [x] Per-game settings (2026-12-15), the GBA / Game Boy cores: `pd_settings_save_game` & co. (pd_settings.c, line by
+        line over settings.ini's own writing, so the two never disagree): `<pdDir>/games/<CRC32>.ini` holds only the keys
+        the game has its own value of (`pd_settings_per_game_key`: PerGameSettings' settings by this file's names) and
+        `thisgame=1` for SETTINGS FOR; loaded over settings.ini at the game's start. SETTINGS FOR (flips in place) and
+        RESET THIS GAME first in GAME; THIS GAME lists only those rows (`GAME_ROWS`), a game's own value marked with a
+        diamond (no subtitles here). `make -C 3ds test-settings-game` (in CI's Linux job). Left: the DS core
+        (`companion_ui.cpp`'s own `ds_*` keys), SETTINGS FILE, first-time setup.
 - [ ] **ScreenScraper** only once it's on in the Android app.
 
 ### 5. The Switch

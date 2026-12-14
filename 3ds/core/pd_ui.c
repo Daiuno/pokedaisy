@@ -802,6 +802,10 @@ static void act(struct pd_ui* ui, int id) {
         ui->overlay = PD_OVERLAY_PICK_GAME_CLOCK;
     } else if (id == HIT_SETTING + SETTING_MAP_OPENS_ON) {
         ui->overlay = PD_OVERLAY_PICK_MAP_OPENS;
+    } else if (id == HIT_SETTING + SETTING_SETTINGS_FOR) {
+        ui->action = PD_ACTION_SETTINGS_SCOPE;
+    } else if (id == HIT_SETTING + SETTING_RESET_GAME) {
+        ui->action = PD_ACTION_SETTINGS_RESET_GAME;
     } else if (id == HIT_SETTING + SETTING_MAP_ITEMS) {
         ui->settings->mapItems = !ui->settings->mapItems;
         ui->action = PD_ACTION_SETTINGS_CHANGED;

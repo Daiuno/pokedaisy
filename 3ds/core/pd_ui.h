@@ -262,6 +262,8 @@ enum pd_action {
     PD_ACTION_LAST_BALL,       // LAST BALL: ui.lastBallItem thrown, without the bag
     PD_ACTION_GAME_PICK,       // WHICH GAME IS THIS?: ui.gamePick, an index into pd_host_info.gameOptions (-1 = NONE OF THESE)
     PD_ACTION_GAME_KEEP,       // WRONG GAME?'s KEEP (or BACK): the pick stays, no longer doubted
+    PD_ACTION_SETTINGS_SCOPE,  // SETTINGS FOR: ALL GAMES <-> THIS GAME (the host keeps which)
+    PD_ACTION_SETTINGS_RESET_GAME, // RESET THIS GAME: this game's own values gone, every game's back
 };
 
 // A party slot in USE / GIVE's pick: dimmed, or which of its moves it would help.
@@ -361,6 +363,10 @@ struct pd_host_info {
     bool ffSteadySupported;    // FF MUSIC STEADY: the host records the songs and plays them at their speed (a pick-list)
     bool areaMapSupported;     // AREA maps (pd_area_map.h): the ROM is whole in pd_game, its CRC32 below
     uint32_t romCrc;           // the running ROM's CRC32 (the AREA map tables' key)
+    // Per-game settings (SETTINGS FOR, pd_settings_save_game): the host keeps a game's own values; THIS GAME picked;
+    // the keys this game has its own value of (" key key ", pd_settings_game_keys), NULL / "" = none.
+    bool perGameSettings, settingsThisGame;
+    const char* gameKeys;
     bool hasSceneSpeeds; // a frontendOwnsPlayback host that paces GAME SPEED and SCENE SPEEDS (PD_ENV_SET_SCENE_SPEED)
     bool bossRetrySupported, healPartySupported, runningShoesSupported;
     bool hideBattleMenuSupported, lastBallSupported, turboASupported, turboBSupported;
