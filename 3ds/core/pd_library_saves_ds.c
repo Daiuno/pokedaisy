@@ -335,6 +335,47 @@ void lib_dsed_dex(int* seen, int* caught, int* total) {
     if (ed.open) pd_ds_dex_counts(&ed.save, seen, caught, total);
 }
 
+// The cart's regional Pokédex, 1 per species in it (read once per editor's cart); NULL when it can't be read.
+static const uint8_t* regional_list(void) {
+    static uint8_t in[650];
+    static const struct pd_ds_cart* readFor;
+    static bool ok;
+    if (!ed.cart) return NULL;
+    if (readFor != ed.cart) {
+        readFor = ed.cart;
+        ok = pd_ds_cart_regional(ed.cart, 1) != -2;
+        for (int sp = 1; sp < 650; sp++) in[sp] = ok && pd_ds_cart_regional(ed.cart, sp) >= 0;
+    }
+    return ok ? in : NULL;
+}
+
+bool lib_dsed_dex_listed(int* seen, int* caught, int* total) {
+    *seen = *caught = *total = 0;
+    if (!ed.open) return false;
+    const bool national = pd_ds_national_dex(&ed.save);
+    const uint8_t* regional = national ? NULL : regional_list();
+    const int last = ed.save.l.gen5 ? 649 : 493;
+    for (int sp = 1; sp <= last; sp++) {
+        if (regional && !regional[sp]) continue;
+        bool s, c;
+        pd_ds_dex_has(&ed.save, sp, &s, &c);
+        *total += 1;
+        *seen += s;
+        *caught += c;
+    }
+    return national || !regional;
+}
+
+void lib_dsed_mark_all(bool caught) {
+    if (!ed.open) return;
+    static uint8_t ratio[650];
+    for (int sp = 1; sp < 650; sp++) {
+        int r = ed.cart ? pd_ds_cart_gender_ratio(ed.cart, sp) : -1;
+        ratio[sp] = (uint8_t) (r < 0 ? 127 : r);
+    }
+    pd_ds_mark_all_dex(&ed.save, caught, ratio, regional_list());
+}
+
 int lib_dsed_register_owned(void) { return ed.open ? pd_ds_register_owned(&ed.save) : 0; }
 
 bool lib_dsed_changed(void) { return ed.open && ed.save.dirty; }

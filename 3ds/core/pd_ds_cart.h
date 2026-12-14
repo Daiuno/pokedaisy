@@ -27,5 +27,10 @@ bool pd_ds_cart_base(struct pd_ds_cart* c, int species, uint8_t base[6], int* gr
 // 6 battle items, 7 key items; Gen 5 0 items, 1 medicine, 2 TMs / HMs, 3 berries, 4 key items. -1 for an unused id or
 // one that can't be read.
 int pd_ds_cart_item_pocket(struct pd_ds_cart* c, int item);
+// The species' gender ratio (the personal record's: 0 always male, 254 always female, 255 genderless), -1 unknown.
+int pd_ds_cart_gender_ratio(struct pd_ds_cart* c, int species);
+// The species' number in the game's regional Pokédex (Johto, Sinnoh, Unova; Unova's VICTINI is 0), -1 when it isn't in
+// it, -2 when the cart's list can't be read.
+int pd_ds_cart_regional(struct pd_ds_cart* c, int species);
 
 #endif

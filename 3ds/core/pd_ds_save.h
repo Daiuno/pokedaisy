@@ -75,8 +75,15 @@ const char* pd_ds_put_record(struct pd_ds_save* s, int box, int slot, const uint
 void pd_ds_register_caught(struct pd_ds_save* s, const uint8_t record[136]);
 // The Pokédex's seen and caught counts (National numbers 1 .. [total]: 493 in Gen 4, 649 in Gen 5).
 void pd_ds_dex_counts(const struct pd_ds_save* s, int* seen, int* caught, int* total);
+// One species' marks in the Pokédex (a National Dex number).
+void pd_ds_dex_has(const struct pd_ds_save* s, int species, bool* seen, bool* caught);
 // Every Pokémon in the party and the PC registered as received (the editor's REGISTER, Gen4Save.registerOwned). How many.
 int pd_ds_register_owned(struct pd_ds_save* s);
+// ALL SEEN / ALL CAUGHT (Gen4Save / Gen5SaveEditor.markAllDex): every species the Pokédex lists (the regional ones until
+// the National Pokédex) marked as meeting one does, with its usual gender (male where it has both) and first form; species
+// already seen keep what they have. [ratio] (a gender ratio per species, 1..649) and [regional] (1 = in the regional
+// Pokédex; NULL when the cart's list isn't known: every species) come from the cart.
+void pd_ds_mark_all_dex(struct pd_ds_save* s, bool caught, const uint8_t ratio[650], const uint8_t* regional);
 const char* pd_ds_take_out(struct pd_ds_save* s, int box, int slot);
 
 // The running game's save, not a save file: [general] points at the save image's first block in RAM

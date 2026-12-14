@@ -200,6 +200,8 @@ struct pd_ds_cart {
     struct pd_ds_art art;
     struct pd_narc itemData; // HeartGold's /a/0/1/7, Gen 5's /a/0/2/4: opened on the first pocket asked
     int itemDataState;       // 0 not tried, 1 open, -1 not there
+    struct pd_narc zukan;    // Gen 4's regional numbers (member 0)
+    int zukanState;
 };
 
 struct pd_ds_cart* pd_ds_cart_open(pd_nds_read_fn read, void* ctx, const char* code4) {
@@ -234,6 +236,41 @@ bool pd_ds_cart_base(struct pd_ds_cart* c, int species, uint8_t base[6], int* gr
         return false;
     *growth = g;
     return true;
+}
+
+int pd_ds_cart_gender_ratio(struct pd_ds_cart* c, int species) {
+    if (!c) return -1;
+    struct pd_ds_art* a = &c->art;
+    uint32_t off, len;
+    uint8_t r;
+    if (!a->personalOk || species < 1 || species > (a->gen5 ? 649 : 493) || !pd_narc_member(&a->personal, (uint32_t) species, &off, &len) ||
+        len < 0x14 || a->nds.read(a->nds.ctx, off + (a->gen5 ? 0x12 : 0x10), &r, 1) != 1)
+        return -1;
+    return r;
+}
+
+int pd_ds_cart_regional(struct pd_ds_cart* c, int species) {
+    if (!c || species < 1) return -2;
+    struct pd_ds_art* a = &c->art;
+    uint32_t off, len;
+    uint8_t b[2];
+    if (a->gen5) {
+        // NdsArt.readGen5SaveTables: the personal archive's member 668 (Black / White) or 709 (the sequels), 999 = not in it.
+        const uint32_t member = a->game == PD_DS_BLACK2 || a->game == PD_DS_WHITE2 ? 709 : 668;
+        if (!a->personalOk || !pd_narc_member(&a->personal, member, &off, &len)) return -2;
+        if ((uint32_t) species * 2 + 2 > len || a->nds.read(a->nds.ctx, off + (uint32_t) species * 2, b, 2) != 2) return -1;
+        int v = b[0] | b[1] << 8;
+        return v == 999 ? -1 : v;
+    }
+    if (!c->zukanState) {
+        const char* path = a->game == PD_DS_PLATINUM ? "/poketool/pl_pokezukan.narc"
+                         : a->game == PD_DS_DIAMOND || a->game == PD_DS_PEARL ? "/poketool/pokezukan.narc" : "/a/1/3/8";
+        c->zukanState = pd_narc_open(&c->zukan, &a->nds, path) ? 1 : -1;
+    }
+    if (c->zukanState < 0 || !pd_narc_member(&c->zukan, 0, &off, &len)) return -2;
+    if ((uint32_t) species * 2 + 2 > len || a->nds.read(a->nds.ctx, off + (uint32_t) species * 2, b, 2) != 2) return -1;
+    int v = b[0] | b[1] << 8;
+    return v ? v : -1;
 }
 
 int pd_ds_cart_item_pocket(struct pd_ds_cart* c, int item) {

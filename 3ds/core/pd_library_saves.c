@@ -961,6 +961,8 @@ static int trainer_rows(const struct pd_library_saves* s, int* ids) {
     if (s->sides[0].ds) { // a DS save: its money and REGISTER (the rest is the app's for now)
         ids[n++] = TG_DEX;
         ids[n++] = T_REGISTER;
+        ids[n++] = T_SEEN;
+        ids[n++] = T_CAUGHT;
         return n;
     }
     ids[n++] = T_COINS;
@@ -1006,6 +1008,14 @@ static void trainer_act(struct pd_library* l) {
     if (s->sides[0].ds) {
         if (r == T_MONEY) edit_number(s, N_MONEY, 0, lib_dsed_money(), 0, 999999);
         else if (r == T_REGISTER) confirm(s, C_REGISTER, 0, "POKéDEX", "Mark every Pokémon in the party and the PC", "as caught?");
+        else if (r == T_SEEN || r == T_CAUGHT) {
+            int seen, caught, total;
+            bool national = lib_dsed_dex_listed(&seen, &caught, &total);
+            char line[96];
+            snprintf(line, sizeof line, pd_tr("Mark all of the %s Pokédex as %s?"), pd_tr(national ? "National" : "regional"),
+                     pd_tr(r == T_SEEN ? "seen" : "caught"));
+            confirm(s, r == T_SEEN ? C_SEEN : C_CAUGHT, 0, "POKéDEX", line, national ? NULL : "The regional one: no National Dex yet.");
+        }
         return;
     }
     struct pd_save_dex d;
@@ -1310,6 +1320,8 @@ static void answer(struct pd_library* l, bool yes) {
         lib_dsed_register_owned();
     } else if (d == C_REGISTER) {
         pd_save_register_owned(sv);
+    } else if ((d == C_SEEN || d == C_CAUGHT) && s->sides[0].ds) {
+        lib_dsed_mark_all(d == C_CAUGHT);
     } else if (d == C_SEEN || d == C_CAUGHT) {
         pd_save_mark_all_dex(sv, d == C_CAUGHT);
     } else if (d == C_EVENT) {
@@ -2033,14 +2045,19 @@ static void trainer_tab(struct pd_library* l, struct pd_canvas* c) {
             r->group = true;
             if (s->sides[0].ds) {
                 int seen, caught, total;
-                lib_dsed_dex(&seen, &caught, &total);
-                snprintf(r->value, sizeof r->value, "%d/%d", caught, total);
+                snprintf(r->value, sizeof r->value, "%s", lib_dsed_dex_listed(&seen, &caught, &total) ? "NATIONAL" : "REGIONAL");
             } else snprintf(r->value, sizeof r->value, "%s", d.national ? "NATIONAL" : d.region);
         } else if (id == T_REGISTER) {
             r->label = "REGISTER";
             snprintf(r->value, sizeof r->value, "PARTY + PC");
         } else if (id == T_SEEN || id == T_CAUGHT) {
             r->label = id == T_SEEN ? "ALL SEEN" : "ALL CAUGHT";
+            if (s->sides[0].ds) {
+                int seen, caught, total;
+                lib_dsed_dex_listed(&seen, &caught, &total);
+                snprintf(r->value, sizeof r->value, "%d/%d", id == T_SEEN ? seen : caught, total);
+                continue;
+            }
             int have = id == T_SEEN ? (d.national ? d.seen : d.regionalSeen) : (d.national ? d.caught : d.regionalCaught);
             snprintf(r->value, sizeof r->value, "%d/%d", have, d.national ? 386 : d.regionalSize);
         } else if (id == T_MISSING) {

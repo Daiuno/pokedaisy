@@ -448,6 +448,22 @@ static void editor_moves(void) {
     pd_ds_dex_counts(&s, &seen, &caught, &total);
     CHECK(caught >= 3 && seen == caught, "counted");
     CHECK((s.general[s.l.dex + 0x04] & 1) && (s.general[s.l.dex + 0x04 + 149 / 8] >> (149 % 8) & 1), "BULBASAUR's and MEWTWO's bits");
+
+    // ALL SEEN / ALL CAUGHT: the regional list only until the National Pokédex; a female-only species seen as female.
+    static uint8_t ratio[650], regional[650];
+    for (int sp = 1; sp < 650; sp++) ratio[sp] = 127;
+    ratio[29] = 254;                    // NIDORAN♀
+    regional[29] = regional[172] = 1;   // and PICHU
+    memset(s.general + s.l.dex + 0x04, 0, 0x100);
+    s.general[s.l.dex + 0x337] = 0;     // no National Pokédex
+    pd_ds_mark_all_dex(&s, false, ratio, regional);
+    pd_ds_dex_counts(&s, &seen, &caught, &total);
+    CHECK(seen == 2 && caught == 0, "the regional two seen, none caught");
+    CHECK((s.general[s.l.dex + 0x84 + 28 / 8] >> (28 % 8) & 1) && (s.general[s.l.dex + 0xC4 + 28 / 8] >> (28 % 8) & 1), "seen as female");
+    s.general[s.l.dex + 0x337] = 1;
+    pd_ds_mark_all_dex(&s, true, ratio, regional);
+    pd_ds_dex_counts(&s, &seen, &caught, &total);
+    CHECK(seen == 493 && caught == 493, "with the National Pokédex: all 493");
 }
 
 int main(void) {

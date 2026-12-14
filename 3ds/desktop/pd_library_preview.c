@@ -441,6 +441,12 @@ static void dsed_shots(void) {
     shot("dsed-register");
     keys(PD_LIB_A); // yes
     shot("dsed-registered");
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_DOWN); // ALL CAUGHT
+    keys(PD_LIB_A);
+    shot("dsed-all-caught");
+    keys(PD_LIB_A); // yes
+    shot("dsed-all-caught-done");
     keys(PD_LIB_X);
     shot("dsed-save");
     keys(PD_LIB_A);

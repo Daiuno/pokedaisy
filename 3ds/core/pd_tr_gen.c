@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1197] = {
+const struct pd_tr_entry pd_tr_table[1198] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -1191,6 +1191,7 @@ const struct pd_tr_entry pd_tr_table[1197] = {
     { "not yet", { "not yet", "pas encore", "noch nicht", "non ancora", "aún no", "ainda não", "ainda não", NULL, NULL, NULL } },
     { "password", { "password", "mot de passe", "Passwort", NULL, "contraseña", "senha", "palavra-passe", "パスワード", "비밀번호", "密码" } },
     { "picked up", { "picked up", "ramassé", "aufgehoben", "raccolto", "recogido", "pego", "apanhado", "とった", "주웠음", "已拾取" } },
+    { "regional", { "regional", "régional", "Regional", "regionale", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "save shows here.", { "save shows here.", "sauvegarde s'affiche ici.", "steht sein Spielstand hier.", "salvataggio appare qui.", "partida aparecerá aquí.", "aparece aqui.", "guardado aparece aqui.", NULL, NULL, NULL } },
     { "seen", { "seen", "vu", "gesehen", "visto", "visto", "visto", "visto", NULL, NULL, NULL } },
     { "the GBA games the companion reads.", { "the GBA games the companion reads.", "les jeux GBA que le compagnon lit.", "die GBA-Spiele, die der Begleiter liest.", "i giochi GBA che il compagno legge.", "los juegos de GBA que lee el compañero.", "os jogos de GBA que o companheiro lê.", "os jogos de GBA que o companheiro lê.", NULL, NULL, NULL } },
@@ -1201,4 +1202,4 @@ const struct pd_tr_entry pd_tr_table[1197] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1197;
+const int pd_tr_table_count = 1198;

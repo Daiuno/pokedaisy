@@ -65,6 +65,10 @@ const char* lib_dsed_rename_box(int box, const char* utf8);
 void lib_dsed_sort_box(int box, int by);
 // TRAINER's POKéDEX: seen / caught / how many the Pokédex has; REGISTER (how many registered).
 void lib_dsed_dex(int* seen, int* caught, int* total);
+// The Pokédex the save lists now: National (true) or the regional one; its counts over the species it lists.
+bool lib_dsed_dex_listed(int* seen, int* caught, int* total);
+// ALL SEEN / ALL CAUGHT over the listed species.
+void lib_dsed_mark_all(bool caught);
 int lib_dsed_register_owned(void);
 
 bool lib_dsed_changed(void);

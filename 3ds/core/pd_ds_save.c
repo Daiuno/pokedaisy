@@ -587,6 +587,21 @@ static void register_gen4(struct pd_ds_save* s, const struct pd_ds_mon* m) {
     dex_set(g, seenOff, n, true);
 }
 
+void pd_ds_dex_has(const struct pd_ds_save* s, int species, bool* seen, bool* caught) {
+    const uint8_t* g = s->general;
+    const int dex = s->l.dex, i = species - 1;
+    *seen = *caught = false;
+    if (species < 1 || species > (s->l.gen5 ? 649 : 493)) return;
+    if (s->l.gen5) {
+        *caught = dex_bit(g, dex + 0x08, i);
+        for (int r = 0; r < 4; r++) *seen |= dex_bit(g, dex + 0x5C + r * 0x54, i);
+    } else {
+        *caught = dex_bit(g, dex + 0x04, i);
+        *seen = dex_bit(g, dex + 0x44, i);
+    }
+    *seen |= *caught;
+}
+
 void pd_ds_dex_counts(const struct pd_ds_save* s, int* seen, int* caught, int* total) {
     const uint8_t* g = s->general;
     const int dex = s->l.dex, n = s->l.gen5 ? 649 : 493;
@@ -622,6 +637,122 @@ int pd_ds_register_owned(struct pd_ds_save* s) {
                 n++;
             }
     return n;
+}
+
+// Pokedex_TryAppendSeenForm for a species not seen before (form 0 / [state] into an empty form byte).
+static void dex4_first_form(uint8_t* g, int o, int state, bool three) {
+    if (three) g[o] = (uint8_t) ((g[o] & ~3) | state);
+    else g[o] = (uint8_t) ((g[o] & ~3) | state | state << 1);
+}
+
+static void dex4_deoxys(uint8_t* g, int caughtOff, int seenOff, int form) {
+    // Four nibbles: the caught and seen arrays' last word, bits 24-31 each; 15 = none yet.
+    int at = -1;
+    for (int i = 0; i < 4; i++) {
+        int o = (i < 2 ? caughtOff : seenOff) + 60, sh = 24 + 4 * (i % 2);
+        int v = (int) ((u32(g + o) >> sh) & 15);
+        if (v == form) return;
+        if (v == 15 && at < 0) at = i;
+    }
+    if (at < 0) return;
+    int o = (at < 2 ? caughtOff : seenOff) + 60, sh = 24 + 4 * (at % 2);
+    put32(g, o, (u32(g + o) & ~(15u << sh)) | ((uint32_t) (form & 15) << sh));
+}
+
+static int lang_shift4(int language) {
+    static const int ORDER[6] = {1, 2, 3, 5, 4, 7};
+    for (int i = 0; i < 6; i++) if (ORDER[i] == language) return i;
+    return -1;
+}
+
+static void mark_all_gen4(struct pd_ds_save* s, bool caught, const uint8_t ratio[650], const uint8_t* regional) {
+    // Gen4Layout's Pokédex offsets: languages, Unown's caught letters, Pichu, Rotom, Shaymin, Giratina (-1: none).
+    int languages, unownCaught = -1, pichu = -1, rotom = -1, shaymin = -1, giratina = -1;
+    bool meister = false;
+    switch (s->l.kind) {
+        case PD_DS_HGSS: languages = 0x144; unownCaught = 0x128; pichu = 0x33E; rotom = 0x338; shaymin = 0x33C; giratina = 0x33D; break;
+        case PD_DS_PLATINUM: languages = 0x128; rotom = 0x31C; shaymin = 0x320; giratina = 0x321; break;
+        case PD_DS_DP: languages = 0x129; meister = true; break;
+        default: return;
+    }
+    uint8_t* g = s->general;
+    const int dex = s->l.dex, caughtOff = dex + 0x04, seenOff = dex + 0x44, g0 = dex + 0x84, g1 = dex + 0xC4, forms = dex + 0x108;
+    const bool national = pd_ds_national_dex(s) || !regional;
+    const int shift = lang_shift4(pd_ds_trainer_language(s));
+    for (int sp = 1; sp <= 493; sp++) {
+        if (!national && !regional[sp]) continue;
+        const int n = sp - 1;
+        if (!dex_bit(g, seenOff, n)) {
+            const int female = ratio[sp] == 254; // genderless is recorded as male too
+            dex_set(g, g0, n, female);
+            dex_set(g, g1, n, female);
+            switch (sp) {
+                case 201: dex4_append_unown(g, dex + 0x10C, 0); break;
+                case 412: dex4_first_form(g, forms + 2, 0, true); break;  // Burmy
+                case 413: dex4_first_form(g, forms + 3, 0, true); break;  // Wormadam
+                case 422: dex4_first_form(g, forms, 0, false); break;     // Shellos
+                case 423: dex4_first_form(g, forms + 1, 0, false); break; // Gastrodon
+                case 492: if (shaymin >= 0) dex4_first_form(g, dex + shaymin, 0, false); break;
+                case 487: if (giratina >= 0) dex4_first_form(g, dex + giratina, 0, false); break;
+                case 172: if (pichu >= 0) dex4_first_form(g, dex + pichu, female, true); break;
+                case 386: dex4_deoxys(g, caughtOff, seenOff, 0); break;
+                case 479: if (rotom >= 0) put32(g, dex + rotom, u32(g + dex + rotom) & ~7u); break; // the first of six 3-bit slots
+                default: break;
+            }
+            dex_set(g, seenOff, n, true);
+        }
+        if (caught && !dex_bit(g, caughtOff, n)) {
+            if (sp == 201 && unownCaught >= 0) dex4_append_unown(g, dex + unownCaught, 0);
+            int lang = -1;
+            if (!meister) lang = languages + sp;
+            else for (int i = 0; i < 14; i++) if (MEISTER_SPECIES[i] == sp) { lang = languages + i; break; }
+            if (shift >= 0 && lang >= 0) g[dex + lang] |= (uint8_t) (1 << shift);
+            dex_set(g, caughtOff, n, true);
+        }
+    }
+}
+
+static bool gen5_form_index(enum pd_ds_kind kind, int sp, int* base, int* count);
+
+static void mark_all_gen5(struct pd_ds_save* s, bool caught, const uint8_t ratio[650], const uint8_t* regional) {
+    const bool b2 = s->l.kind == PD_DS_B2W2;
+    const int formLen = b2 ? 11 : 9, languages = b2 ? 0x328 : 0x320, spinda = b2 ? 0x4D8 : 0x4D0;
+    uint8_t* w = s->general;
+    const int dex = s->l.dex, forms = dex + 0x2FC;
+    const bool national = pd_ds_national_dex(s) || !regional;
+    static const int8_t LANG_BIT[9] = {-1, 0, 1, 2, 3, 4, -1, 5, 6};
+    const int language = pd_ds_trainer_language(s);
+    for (int sp = 1; sp <= 649; sp++) {
+        if (!national && !regional[sp]) continue;
+        const int n = sp - 1, region = ratio[sp] == 254 ? 1 : 0;
+        bool seen = false, shown = false;
+        for (int r = 0; r < 4; r++) {
+            seen |= dex_bit(w, dex + 0x5C + r * 0x54, n);
+            shown |= dex_bit(w, dex + 0x1AC + r * 0x54, n);
+        }
+        if (!seen) {
+            if (sp == DEX_SPINDA) put32(w, dex + spinda, 0);
+            dex_set(w, dex + 0x5C + region * 0x54, n, true);
+            if (!shown) dex_set(w, dex + 0x1AC + region * 0x54, n, true);
+            int base, count;
+            if (gen5_form_index(s->l.kind, sp, &base, &count)) {
+                dex_set(w, forms, base, true);
+                bool any = false;
+                for (int i = 0; i < count; i++) any |= dex_bit(w, forms + 2 * formLen, base + i) || dex_bit(w, forms + 3 * formLen, base + i);
+                if (!any) dex_set(w, forms + 2 * formLen, base, true);
+            }
+        }
+        if (caught && !dex_bit(w, dex + 0x08, n)) {
+            if (sp <= 493 && language >= 0 && language < 9 && LANG_BIT[language] >= 0) dex_set(w, dex + languages, n * 7 + LANG_BIT[language], true);
+            dex_set(w, dex + 0x08, n, true);
+        }
+    }
+}
+
+void pd_ds_mark_all_dex(struct pd_ds_save* s, bool caught, const uint8_t ratio[650], const uint8_t* regional) {
+    if (s->l.gen5) mark_all_gen5(s, caught, ratio, regional);
+    else mark_all_gen4(s, caught, ratio, regional);
+    s->dirty = true;
 }
 
 // The species' first bit in Gen 5's form areas and how many forms it has.
