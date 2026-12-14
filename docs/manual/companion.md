@@ -129,7 +129,7 @@ The settings a game can have its own value of: the fast-forward and speed ones (
 
 A setting this game has its own value of says `Set for this game only` under its name, whichever way `SETTINGS FOR` is set, and changing it changes this game's value. `RESET THIS GAME` (under `SETTINGS FOR`, once the game has any) puts every one of them back to the settings every game uses.
 
-On a computer and the Switch, `SETTINGS FOR` and `RESET THIS GAME` are in the GBA and Game Boy games' `SETTINGS` too, in the `GAME` group. A setting this game has its own value of has a small diamond before its name there instead of the line under it. The DS games don't have them there yet.
+On a computer and the Switch, `SETTINGS FOR` and `RESET THIS GAME` are in every game's `SETTINGS` too, the DS games' included, in the `GAME` group. A setting this game has its own value of has a small diamond before its name there instead of the line under it.
 
 A game's own settings are only made in that game: the top screen's Settings always shows and changes the ones every game uses. They go into your [settings file](install.md#move-your-settings-to-another-device) with the rest.
 

@@ -342,8 +342,14 @@ static const char* const PER_GAME_KEYS[] = {
     "alwayscatch", "easyfishing", "flyclassic", "flightanywhere", "flyon", "gen5", "onetap", "battlecoach", "nohints",
 };
 
+static const char* const* extraGameKeys;
+
+void pd_settings_extra_game_keys(const char* const* keys) { extraGameKeys = keys; }
+
 bool pd_settings_per_game_key(const char* key) {
     if (!strncmp(key, "scene", 5) && key[5] >= '0' && key[5] <= '9') return true; // SCENE SPEEDS
+    for (const char* const* k = extraGameKeys; k && *k; k++)
+        if (!strcmp(key, *k)) return true;
     for (size_t i = 0; i < sizeof PER_GAME_KEYS / sizeof *PER_GAME_KEYS; i++)
         if (!strcmp(key, PER_GAME_KEYS[i])) return true;
     return false;
@@ -438,10 +444,32 @@ bool pd_settings_load_game(struct pd_settings* s, const char* path, const char* 
     return had;
 }
 
+bool pd_settings_merge_game(const char* path, const char* gamePath, const char* merged) {
+    static struct kv all, own;
+    if (!gamePath || !*gamePath || !kv_read(&own, gamePath) || own.n == 0) return false;
+    if (!kv_read(&all, path)) all.n = 0;
+    for (int i = 0; i < own.n; i++)
+        if (pd_settings_per_game_key(own.key[i])) kv_set(&all, own.key[i], own.val[i]);
+    return kv_write(&all, merged);
+}
+
+static struct kv cur;
+static bool split_game(const char* path, const char* gamePath, bool thisGame);
+
+bool pd_settings_store_game(const char* full, const char* path, const char* gamePath, bool thisGame) {
+    if (!kv_read(&cur, full)) return false;
+    if (!gamePath || !*gamePath) return kv_write(&cur, path);
+    return split_game(path, gamePath, thisGame);
+}
+
 bool pd_settings_save_game(const struct pd_settings* s, const char* path, const char* gamePath, bool thisGame) {
     if (!gamePath || !*gamePath) return pd_settings_save(s, path);
-    static struct kv cur, all, own;
     if (!kv_of(&cur, s, path)) return false;
+    return split_game(path, gamePath, thisGame);
+}
+
+static bool split_game(const char* path, const char* gamePath, bool thisGame) {
+    static struct kv all, own;
     if (!kv_read(&all, path)) { // no settings.ini yet: every game's values are the defaults
         struct pd_settings d;
         pd_settings_defaults(&d);

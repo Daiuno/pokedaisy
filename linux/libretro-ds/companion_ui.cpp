@@ -84,6 +84,7 @@ static const char* page_title(int page){
 }
 int group_of(int row){
   if(row>=DsCompanionUi::GameTitle && row<=DsCompanionUi::GameHost)return GAME;
+  if(row==DsCompanionUi::SettingsFor || row==DsCompanionUi::ResetGame)return GAME;
   if(row>=DsCompanionUi::Ff && row<=DsCompanionUi::SpeedOptions)return FF_SPEED;
   if(row>=DsCompanionUi::SceneBattle && row<=DsCompanionUi::SceneSurf)return FF_SPEED;
   if(row==DsCompanionUi::FfMode)return FF_SPEED;
@@ -173,8 +174,43 @@ const char* const labels[DsCompanionUi::Rows]={
   "TWEAKS",
   "TAB ANIMATIONS","JUMP TO BATTLE","GAME BUTTONS","HOTKEYS","TOUCH CONTROLS",
   "TIPS","HELP","VERSION","POKéMON PICTURES","RESUME GAMES","DISCORD","SEND A BUG REPORT","GAME CLOCK","SEASON",
-  "BATTLE SPEED","TEXT SPEED","MENU SPEED","BIKE SPEED","SURF SPEED"
+  "BATTLE SPEED","TEXT SPEED","MENU SPEED","BIKE SPEED","SURF SPEED","SETTINGS FOR","RESET THIS GAME"
 };
+// Per-game settings: the DS core's own keys a game can keep its own value of (the app's PerGameSettings: DS LAYOUT,
+// DS RESOLUTION, DS CPU BOOST, EXP SHARE, SHINY ODDS, AUTO-RUN, FLIGHT AREA, BATTLE BUTTONS), beside pd_settings' own.
+const char* const dsGameKeys[]={"ds_layout","ds_resolution","ds_cpuboost","ds_expshare","ds_shinyodds","ds_autorun",
+  "ds_flightanywhere","ds_battlestrip",nullptr};
+// The key a row is kept under, where a game can have its own value of it; nullptr for the rest.
+const char* row_key(int row){
+  switch(row){
+    case DsCompanionUi::Layout:return "ds_layout";
+    case DsCompanionUi::DsResolution:return "ds_resolution";
+    case DsCompanionUi::CpuBoost:return "ds_cpuboost";
+    case DsCompanionUi::ExpShare:return "ds_expshare";
+    case DsCompanionUi::ShinyOdds:return "ds_shinyodds";
+    case DsCompanionUi::AutoRun:return "ds_autorun";
+    case DsCompanionUi::FlightArea:return "ds_flightanywhere";
+    case DsCompanionUi::BattleButtons:return "ds_battlestrip";
+    case DsCompanionUi::Wild:return "wildoff";
+    case DsCompanionUi::InstantText:return "instanttext";
+    case DsCompanionUi::ReusableTms:return "reusabletms";
+    case DsCompanionUi::AutoRefill:return "autorefill";
+    case DsCompanionUi::NoHms:return "nohms";
+    case DsCompanionUi::LevelCap:return "levelcap";
+    case DsCompanionUi::TradeEvos:return "tradeevos";
+    case DsCompanionUi::ShinyAlert:return "shinyalert";
+    case DsCompanionUi::BossRetry:return "bossretry";
+    case DsCompanionUi::LowHpBeep:return "lowhpbeep";
+    case DsCompanionUi::Aspect:return "aspect";
+    case DsCompanionUi::Zoom:return "zoom";
+    case DsCompanionUi::AutoZoom:return "autozoom";
+    case DsCompanionUi::HideBattleMenu:return "hidebattlemenu";
+    case DsCompanionUi::OneTap:return "onetap";
+    case DsCompanionUi::BattleStyle:return "gen5";
+    case DsCompanionUi::BattleHints:return "nohints";
+    default:return nullptr;
+  }
+}
 const char* const* languageChoices(){
   static const char* names[1+PD_LANGS];
   static bool ready=false;
@@ -281,7 +317,8 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   // The host's box moves: the running game's own RAM, kept across the reset below (the Windows / DS cores set them
   // before init).
   const auto boxMoveHost=boxMoveFn, boxMoveToHost=boxMoveToFn;
-  *this=DsCompanionUi{};hasExpand=expandHost;expandZoom=zoomHost;hasCpuBoost=cpuHost;hasAutoRefill=refillHost;
+  const std::string gameIdHost=gameId;
+  *this=DsCompanionUi{};gameId=gameIdHost;hasExpand=expandHost;expandZoom=zoomHost;hasCpuBoost=cpuHost;hasAutoRefill=refillHost;
   hasExpShare=expHost;hasBattleStrip=stripHost;hasAutoBattles=autoBattlesHost;isMelonds=melondsHost;
   hasStatusBar=statusHost;hasPerf=perfHost;hasFfAudio=ffAudioHost;hasPenSpeed=penHost;hasOneTap=oneTapHost;
   hasShaders=shadersHost;hasLookAround=lookHost;hasCompanionView=viewHost;hasDsResolution=resHost;
@@ -293,23 +330,49 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   flightAnywhere=flightValueHost;shinyCount=shinyCountHost;shinyGame=shinyGameHost;
   playback=playbackHost;playbackFn=playbackFnHost;
   boxMoveFn=boxMoveHost;boxMoveToFn=boxMoveToHost;
-  defaults();layout=std::clamp(legacyLayout,0,4);settings.hud=legacyHud;
-  bool sawZoom=false;
+  legacyLayoutValue=std::clamp(legacyLayout,0,4);legacyHudValue=legacyHud;settingsDir=directory;
+  defaults();layout=legacyLayoutValue;settings.hud=legacyHud;
   if(!directory.empty()){
     const std::string sub=directory+"/pokedaisy-ds";
     if(mkdir(sub.c_str(),0755)==0 || errno==EEXIST)path=sub+"/settings.ini";
   }
+  bool sawZoom=false;
+  if(!path.empty() && !gameId.empty()){
+    const std::string games=path.substr(0,path.size()-std::strlen("/settings.ini"))+"/games";
+    if(mkdir(games.c_str(),0755)==0 || errno==EEXIST)gamePath=games+"/"+gameId+".ini";
+  }
+  pd_settings_extra_game_keys(dsGameKeys);
+  thisGame=!gamePath.empty() && pd_settings_game_this(gamePath.c_str());
+  refresh_game_keys();
+  const bool loaded=load_settings(sawZoom);
+  // A host with EXPAND, on a settings file from before ZOOM (the row is new): EXPAND on, as the host's WIDESCREEN used to
+  // force. A file with zoom= keeps whatever ASPECT the player picked, on or off.
+  if(hasExpand && (!loaded || !sawZoom))settings.aspect=PD_ASPECT_EXPAND;
+  finish_init();
+}
+void DsCompanionUi::refresh_game_keys(){
+  char keys[1024];
+  gameKeys.clear();
+  if(!gamePath.empty() && pd_settings_game_keys(gamePath.c_str(),keys,sizeof keys)>0)gameKeys=keys;
+}
+// settings.ini with this game's own values over it (SETTINGS FOR), then the DS core's own keys from the same lines.
+bool DsCompanionUi::load_settings(bool& sawZoom){
+  sawZoom=false;
+  defaults();layout=legacyLayoutValue;settings.hud=legacyHudValue;
   bool loaded=false;
   if(!path.empty()){
     std::string loadPath=path;
     // Only migrate a DS-authored legacy file; never import the GB/GBA settings.
     if(access(path.c_str(),F_OK)!=0){
-      const std::string legacy=directory+"/pokedaisy/settings.ini";
+      const std::string legacy=settingsDir+"/pokedaisy/settings.ini";
       std::ifstream old(legacy);std::string line;
       while(std::getline(old,line))if(line.rfind("ds_layout=",0)==0){loadPath=legacy;break;}
     }
+    std::string merged;
+    if(!gamePath.empty() && pd_settings_merge_game(loadPath.c_str(),gamePath.c_str(),(path+".game").c_str()))
+      merged=loadPath=path+".game";
     loaded=pd_settings_load(&settings,loadPath.c_str());
-    if(!loaded){defaults();layout=std::clamp(legacyLayout,0,4);settings.hud=legacyHud;}
+    if(!loaded){defaults();layout=legacyLayoutValue;settings.hud=legacyHudValue;}
     std::ifstream file(loadPath);std::string line;
     while(std::getline(file,line)){
       auto at=line.find('=');if(at==std::string::npos)continue;
@@ -343,10 +406,11 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
       if(key.size()==11 && key.compare(0,10,"ds_season_")==0 && key[10]>='0' && key[10]<'8' && v<5)seasonFor[key[10]-'0']=v;
       if(key=="zoom")sawZoom=true;
     }
+    if(!merged.empty())std::remove(merged.c_str());
   }
-  // A host with EXPAND, on a settings file from before ZOOM (the row is new): EXPAND on, as the host's WIDESCREEN used to
-  // force. A file with zoom= keeps whatever ASPECT the player picked, on or off.
-  if(hasExpand && (!loaded || !sawZoom))settings.aspect=PD_ASPECT_EXPAND;
+  return loaded;
+}
+void DsCompanionUi::finish_init(){
   if(companionButton==screenButton)screenButton=(companionButton+1)%4;
   if(hud_id()<0)settings.hudBtn=PD_BTN_NONE;
   settings.tabBar &= dsTabs;
@@ -359,7 +423,6 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   frame.hudLayoutFixed=true; // hud_ds_draw has one layout
   frame.guideController=true;
   frame.contentCtx=this;frame.content=[](void* ctx,pd_ui* u,pd_canvas* c){static_cast<DsCompanionUi*>(ctx)->draw_body(u,c);};
-  (void)loaded;
 }
 bool DsCompanionUi::save(){
   if(path.empty()){error="Settings storage unavailable";return false;}
@@ -376,6 +439,16 @@ bool DsCompanionUi::save(){
       if(clockFor[g] || seasonFor[g])ok=std::fprintf(f,"ds_clock_%d=%d\nds_season_%d=%d\n",g,clockFor[g],g,seasonFor[g])>0;
     if(std::fflush(f) || fsync(fileno(f)))ok=false;
     if(std::fclose(f))ok=false;
+  }
+  if(ok && !gamePath.empty()){
+    // SETTINGS FOR: the whole file split between settings.ini and this game's own (pd_settings_store_game).
+    ok=pd_settings_store_game(temp.c_str(),path.c_str(),gamePath.c_str(),thisGame);
+    std::remove(temp.c_str());
+    const bool had=!gameKeys.empty();
+    refresh_game_keys();
+    if(had!=!gameKeys.empty())build_order(); // RESET THIS GAME comes and goes with the game's own values
+    if(ok){error.clear();return true;}
+    error="Could not save settings";return false;
   }
   if(ok && pd_rename(temp.c_str(),path.c_str())==0){error.clear();return true;}
   std::remove(temp.c_str());error="Could not save settings";return false;
@@ -721,6 +794,8 @@ std::string DsCompanionUi::value_text(int row)const{
     case GamePlace:return snapshot&&snapshot->valid?ds_place(snapshot->map,game):"-";
     case GameMoney:pd_ui_format_money(snapshot&&snapshot->valid?snapshot->money:-1,buf,sizeof buf);return buf;
     case GameHost:return "PokeDaisy core";
+    case SettingsFor:return thisGame?"THIS GAME":"ALL GAMES";
+    case ResetGame:return "...";
     case Ff:return ffFn?(ff?"ON":"OFF"):"N/A";
     case FfSpeed:return ffSpeedNames[value(FfSpeed)];
     case GameSpeed:return PD_GAME_SPEEDS[std::clamp(settings.gameSpeed,0,PD_GAME_SPEED_COUNT-1)];
@@ -985,8 +1060,15 @@ void DsCompanionUi::apply(int row,int v){
 void DsCompanionUi::build_order(){
   order.clear();
   int lastGroup=-1;
+  // SETTINGS FOR: THIS GAME lists only the rows a game can keep its own value of (the app's GameSettings).
+  const bool filtering=!gamePath.empty() && thisGame;
+  if(!gamePath.empty()){
+    order.push_back(SettingsFor);
+    if(!gameKeys.empty())order.push_back(ResetGame);
+    lastGroup=GAME;
+  }
   auto fronts=[&](int group){
-    if(group<0)return;
+    if(group<0 || filtering)return;
     for(int i=0;i<frontCount;++i)if(front_group(frontGroup[i])==group)order.push_back(Row(Rows+i));
   };
   for(const Row row:defaultOrder){
@@ -1002,12 +1084,13 @@ void DsCompanionUi::build_order(){
     if(row==ShinyAlert && !hasShinyAlert)continue;
     if((row==ShaderGrid || row==GbaColors || row==UnlitScreen || row==CompanionShaders) && !hasShaders)continue;
     if((row==BattleHints || row==BattleView) && settings.noBattleInfo)continue;
+    if(filtering && !row_key(row))continue;
     const int group=group_of(row);
     if(group!=lastGroup){fronts(group);lastGroup=group;}
     order.push_back(row);
   }
   for(int group=0;group<GROUPS;++group)if(group!=lastGroup)fronts(group);
-  if(std::find(order.begin(),order.end(),setting)==order.end())setting=GameTitle;
+  if(std::find(order.begin(),order.end(),setting)==order.end())setting=order.empty()?int(GameTitle):int(order.front());
 }
 void DsCompanionUi::set_front_rows(int count,const char (*labels)[24],const char (*values)[24],const char (*groups)[16]){
   count=std::clamp(count,0,FrontMax);
@@ -1052,7 +1135,10 @@ void DsCompanionUi::draw_settings(pd_canvas* c){
     const int group=row>=Rows?front_group(frontGroup[row-Rows]):group_of(row);
     const bool groupStart=group>=0 && group!=lastGroup;
     const char* label=row>=Rows?frontLabel[row-Rows].c_str():labels[row];
-    rows[n++]={pd_tr(label),pd_tr(values[i].c_str()),groupStart?pd_tr(groupNames[group]):nullptr};
+    // A row this game has its own value of gets the mark (SETTINGS FOR).
+    const char* key=row<Rows?row_key(row):nullptr;
+    const bool own=key && !gameKeys.empty() && gameKeys.find(std::string(" ")+key+" ")!=std::string::npos;
+    rows[n++]={pd_tr(label),pd_tr(values[i].c_str()),groupStart?pd_tr(groupNames[group]):nullptr,false,own};
     if(group>=0)lastGroup=group;
   }
   // A click on the rail opens that group at the top, rather than only bringing its first row into view.
@@ -1621,6 +1707,20 @@ void DsCompanionUi::activate_setting(){
   if(muted_row(setting))return;
   // The GAME rows are facts (the game, the place, the money, the host): nothing to open or flip.
   if(setting>=GameTitle && setting<=GameHost)return;
+  if(setting==SettingsFor){ // who a change is for: flips in place, the list follows
+    thisGame=!thisGame;
+    if(!pd_settings_set_game_this(gamePath.c_str(),thisGame))error="Could not save settings";
+    refresh_game_keys();build_order();
+    return;
+  }
+  if(setting==ResetGame){ // every one of this game's own values gone: it uses every game's again
+    if(!pd_settings_reset_game(gamePath.c_str())){error="Could not save settings";return;}
+    bool sawZoom=false;
+    load_settings(sawZoom);
+    push_playback();
+    refresh_game_keys();build_order();
+    return;
+  }
   if(setting==Discord || setting==SendBugReport || setting==Help){
     const char* url=setting==Discord?"https://discord.gg/vcmyKZZV5q":setting==SendBugReport?"https://pokedaisy.com/feedback/#bug":"https://pokedaisy.com/docs/";
     if(!openUrlFn || !openUrlFn(url))error="Couldn't open the link";

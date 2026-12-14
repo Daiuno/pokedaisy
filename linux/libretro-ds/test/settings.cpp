@@ -726,6 +726,36 @@ int main(int argc,char** argv){
     ds_hunt_hooks(DsGame::Unsupported,nullptr);
     ui.frame.tab=PD_TAB_PARTY;
   }
+  // SETTINGS FOR (per-game settings): first in GAME once the cart is known; THIS GAME lists only the rows a game can keep
+  // its own value of, a change there goes to the game's own file, another cart keeps every game's, RESET THIS GAME
+  // puts it back.
+  {
+    const std::string gamePath=temp_dir("pdds-pergame");
+    const auto listed=[&](DsCompanionUi& view,int row){
+      return std::find(view.order.begin(),view.order.end(),row)!=view.order.end();
+    };
+    DsCompanionUi first;first.gameId="aaaa";first.init(gamePath);
+    assert(!first.gamePath.empty() && first.order.front()==DsCompanionUi::SettingsFor && !first.thisGame);
+    assert(!listed(first,DsCompanionUi::ResetGame) && listed(first,DsCompanionUi::Volume));
+    first.layout=1;assert(first.save());
+    first.frame.tab=PD_TAB_SETTINGS;first.setting=DsCompanionUi::SettingsFor;
+    press(first,RETRO_DEVICE_ID_JOYPAD_A);
+    assert(first.thisGame && listed(first,DsCompanionUi::Layout) && listed(first,DsCompanionUi::Wild));
+    assert(!listed(first,DsCompanionUi::Volume) && !listed(first,DsCompanionUi::GameTitle));
+    first.layout=3;first.settings.instantText=true;assert(first.save());
+    assert(first.gameKeys.find(" ds_layout ")!=std::string::npos && first.gameKeys.find(" instanttext ")!=std::string::npos);
+    assert(listed(first,DsCompanionUi::ResetGame));
+    first.setting=DsCompanionUi::Wild;first.draw(&c,s,true,{},{});
+    ppm((std::string(argv[2])+"/settings-this-game.ppm").c_str(),px);
+    DsCompanionUi again;again.gameId="aaaa";again.init(gamePath);
+    assert(again.thisGame && again.layout==3 && again.settings.instantText);
+    DsCompanionUi other;other.gameId="bbbb";other.init(gamePath);
+    assert(!other.thisGame && other.layout==1 && !other.settings.instantText);
+    again.frame.tab=PD_TAB_SETTINGS;again.setting=DsCompanionUi::ResetGame;
+    press(again,RETRO_DEVICE_ID_JOYPAD_A);
+    assert(again.layout==1 && !again.settings.instantText && again.gameKeys.empty() && again.thisGame);
+    std::filesystem::remove_all(gamePath);
+  }
   if(!std::getenv("PD_KEEP_SHOTS"))std::filesystem::remove_all(path);
   puts("PASS shared frame, choice/cancel, preferences, remapping conflicts, atomic reload, reset, failure feedback and SHINY HUNT");
 }

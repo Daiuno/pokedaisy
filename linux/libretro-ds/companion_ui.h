@@ -60,6 +60,8 @@ struct DsCompanionUi {
     GameClock, Season,
     // SPEED OPTIONS' SCENE SPEEDS (PD_SCENE_BATTLE .. PD_SCENE_SURF, in that order): the host paces them.
     SceneBattle, SceneText, SceneMenu, SceneBike, SceneSurf,
+    // GAME's SETTINGS FOR and RESET THIS GAME (the app's per-game settings): drawn first in GAME where there's a game.
+    SettingsFor, ResetGame,
     Rows };
   pd_settings settings{};
   // A host whose picture can EXPAND (the desktop core, the aarch64 DS core's): its SETTINGS gain ASPECT, and it lays the
@@ -188,6 +190,16 @@ struct DsCompanionUi {
   enum SubPage { SubNone, SubSpeed, SubDisplay, SubTweaks };
   int subPage=SubNone, subRow=0;
   std::string path,error;
+  // Per-game settings (SETTINGS FOR): the cart's id (its SHA-1, set by the core before init), its own file
+  // (<pokedaisy-ds>/games/<id>.ini), SETTINGS FOR's THIS GAME, and the keys it holds (" key key ").
+  std::string gameId,gamePath,gameKeys;
+  bool thisGame=false;
+  bool load_settings(bool& sawZoom);
+  void finish_init();
+  std::string settingsDir;
+  int legacyLayoutValue=0;
+  bool legacyHudValue=true;
+  void refresh_game_keys();
   std::string nuzDir; // <pokedaisy-ds>/nuzlocke, made by nuz_load
   bool nuzLoaded=false;
   void init(const std::string& directory,int legacyLayout=0,bool legacyHud=true);

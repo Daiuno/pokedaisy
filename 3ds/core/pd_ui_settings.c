@@ -622,6 +622,12 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 } else {
                     ui_list_row_back(c, ix, ry, iw, parity, i == selected);
                     ui_row(c, ix + ROW_ARROW, ry, iw - ROW_ARROW, row->label, row->value, false);
+                    if (row->marked && i != selected) { // set for this game only, as setting()'s diamond
+                        const int cy = ry + ROW_H / 2;
+                        pd_fill(c, ix + 1, cy - 1, 3, 3, PD_VALUE);
+                        pd_fill(c, ix + 2, cy - 2, 1, 5, PD_VALUE);
+                        pd_fill(c, ix, cy, 5, 1, PD_VALUE);
+                    }
                     // A host-owned list's rows: a tap is the row (its info rows take none).
                     if (i >= infoCount) ui_add_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + (i - infoCount));
                 }

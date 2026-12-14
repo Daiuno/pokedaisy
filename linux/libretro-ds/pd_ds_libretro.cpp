@@ -1852,6 +1852,7 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
     uint8_t hash[20];ds::crypto::sha1(rom.data(),rom.size(),hash);
     char dump[41];for(int i=0;i<20;++i)std::sprintf(dump+2*i,"%02x",hash[i]);
     const char* hex=ds_open_cart(dump);
+    pd_ds::shell.gameId=dump; // SETTINGS FOR: this cart's own settings file, by the file's SHA-1
     pd_ds::supported=!std::strcmp(hex,pd_ds_data::sha1);
     pd_ds::companionGame=ds_companion_game(hex);
     pd_ds::soulSilver=!std::strcmp(hex,pd_ds_data::soulSilverSha1);

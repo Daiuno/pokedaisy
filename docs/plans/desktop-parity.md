@@ -393,8 +393,14 @@ asked for:
         the game has its own value of (`pd_settings_per_game_key`: PerGameSettings' settings by this file's names) and
         `thisgame=1` for SETTINGS FOR; loaded over settings.ini at the game's start. SETTINGS FOR (flips in place) and
         RESET THIS GAME first in GAME; THIS GAME lists only those rows (`GAME_ROWS`), a game's own value marked with a
-        diamond (no subtitles here). `make -C 3ds test-settings-game` (in CI's Linux job). Left: the DS core
-        (`companion_ui.cpp`'s own `ds_*` keys), SETTINGS FILE, first-time setup.
+        diamond (no subtitles here). `make -C 3ds test-settings-game` (in CI's Linux job).
+  - [x] The DS cores (2026-12-15): `DsCompanionUi` keeps `<pokedaisy-ds>/games/<cart SHA-1>.ini` the same way, its own
+        keys a game can keep (`dsGameKeys`: DS LAYOUT, DS RESOLUTION, DS CPU BOOST, EXP SHARE, SHINY ODDS, AUTO-RUN,
+        FLIGHT AREA, BATTLE BUTTONS) beside pd_settings' through `pd_settings_extra_game_keys`; the whole file split by
+        `pd_settings_store_game`, read back through `pd_settings_merge_game`. SETTINGS FOR / RESET THIS GAME first in GAME,
+        THIS GAME listing only `row_key`'s rows, the diamond on host-owned option rows (`pd_option_row.marked`).
+        `ds-settings` covers it (a change kept for one cart, another cart's every-game value, the reset). Left: SETTINGS
+        FILE, first-time setup.
 - [ ] **ScreenScraper** only once it's on in the Android app.
 
 ### 5. The Switch

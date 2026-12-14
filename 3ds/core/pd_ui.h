@@ -534,7 +534,8 @@ struct pd_map_source {
 // heading: a group's title over the rows after it (the app's groupTitle), not a row: no value, no hit, but it keeps its
 // place in the list (a tap's HIT_OPTION + i counts it).
 // A host-owned row: [group], when set, is the heading band drawn above it (the app's GAMEPLAY / SCREEN / COMPANION).
-struct pd_option_row { const char* label; const char* value; const char* group; bool heading; };
+// [marked]: set for this game only (SETTINGS FOR), drawn as the settings page's diamond.
+struct pd_option_row { const char* label; const char* value; const char* group; bool heading; bool marked; };
 struct pd_option_source { const char* title; const struct pd_option_row* rows; int count, infoCount; };
 struct pd_guide_row {
     const char *title, *detail, *hint, *answer;
