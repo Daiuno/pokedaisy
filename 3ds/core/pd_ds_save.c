@@ -1027,6 +1027,106 @@ const char* pd_ds_live_move(struct pd_ds_save* s, int fromBox, int fromSlot, int
     return NULL;
 }
 
+// --- A Pokémon's page ---
+
+static uint8_t* record_at(struct pd_ds_save* s, int box, int slot) {
+    if (box < 0) return slot >= 0 && slot < pd_ds_party_count(s) ? s->general + s->l.partyMons + slot * party_size(s) : NULL;
+    return box < s->l.boxes && slot >= 0 && slot < 30 ? pc_data(s) + box_off(s, box, slot) : NULL;
+}
+
+static const char* page_mon(struct pd_ds_save* s, int box, int slot, struct pd_ds_mon* m) {
+    bool ok = box < 0 ? pd_ds_party_mon(s, slot, m) : pd_ds_box_mon(s, box, slot, m);
+    if (!ok || m->empty) return "There's no POKéMON there";
+    if (m->badEgg || !m->checksumOk || m->egg) return "Eggs and Bad Eggs aren't edited";
+    return NULL;
+}
+
+// The changed [logical] blocks back into the record (Gen4Save.put): a party Pokémon's level and stats again.
+static const char* page_write(struct pd_ds_save* s, int box, int slot, const uint8_t logical[128], const struct pd_ds_species_data* data) {
+    uint8_t* raw = record_at(s, box, slot);
+    if (!raw) return "no such slot";
+    if (box < 0 && (!data || data->growth < 0 || data->growth > 5)) return "Its stats can't be worked out here";
+    uint8_t record[DS_RECORD];
+    encode_record(u32(raw), u16(raw + 4), logical, record);
+    if (box >= 0) return pd_ds_put_record(s, box, slot, record);
+    const int ext = party_size(s) - DS_RECORD;
+    uint8_t tail[DS_PARTY_MAX - DS_RECORD];
+    memcpy(tail, raw + DS_RECORD, ext);
+    crypt(tail, ext, u32(raw));
+    struct pd_ds_mon m;
+    read_record(record, true, tail, s->l.gen5, &m);
+    int level = pd_ds_level_for(data->growth, m.exp), stats[6];
+    if (level < 1) level = 1;
+    pd_ds_calc_stats(&m, data->base, level, stats);
+    const int oldMax = u16(tail + 8), hp = u16(tail + 6);
+    int newHp = hp == 0 ? 0 : hp + stats[0] - oldMax;
+    if (hp != 0 && newHp < 1) newHp = 1;
+    if (newHp > stats[0]) newHp = stats[0];
+    tail[4] = (uint8_t) level;
+    put16(tail, 6, (unsigned) newHp);
+    put16(tail, 8, (unsigned) stats[0]);
+    for (int i = 1; i < 6; i++) put16(tail, 10 + (i - 1) * 2, (unsigned) stats[i]);
+    crypt(tail, ext, u32(raw));
+    memcpy(raw, record, DS_RECORD);
+    memcpy(raw + DS_RECORD, tail, ext);
+    s->dirty = true;
+    return NULL;
+}
+
+const char* pd_ds_set_level(struct pd_ds_save* s, int box, int slot, int level, const struct pd_ds_species_data* data) {
+    struct pd_ds_mon m;
+    const char* why = page_mon(s, box, slot, &m);
+    if (why) return why;
+    if (!data || data->growth < 0 || data->growth > 5) return "Its growth rate can't be read here";
+    if (level < 1 || level > 100) return "A level is 1 to 100";
+    uint8_t logical[128];
+    memcpy(logical, m.logical, 128);
+    put32(logical, 8, pd_experience_tables[data->growth][level]);
+    return page_write(s, box, slot, logical, data);
+}
+
+const char* pd_ds_set_friendship(struct pd_ds_save* s, int box, int slot, int value, const struct pd_ds_species_data* data) {
+    struct pd_ds_mon m;
+    const char* why = page_mon(s, box, slot, &m);
+    if (why) return why;
+    if (value < 0 || value > 255) return "Friendship is 0 to 255";
+    uint8_t logical[128];
+    memcpy(logical, m.logical, 128);
+    logical[0x0C] = (uint8_t) value;
+    return page_write(s, box, slot, logical, data);
+}
+
+const char* pd_ds_set_ivs(struct pd_ds_save* s, int box, int slot, const int ivs[6], const struct pd_ds_species_data* data) {
+    struct pd_ds_mon m;
+    const char* why = page_mon(s, box, slot, &m);
+    if (why) return why;
+    uint32_t w = u32(m.logical + 32 + 0x10) & 0xC0000000u; // the egg and nickname bits stay
+    for (int i = 0; i < 6; i++) {
+        if (ivs[i] < 0 || ivs[i] > 31) return "An IV is 0 to 31";
+        w |= (uint32_t) ivs[i] << (5 * i);
+    }
+    uint8_t logical[128];
+    memcpy(logical, m.logical, 128);
+    put32(logical, 32 + 0x10, w);
+    return page_write(s, box, slot, logical, data);
+}
+
+const char* pd_ds_set_evs(struct pd_ds_save* s, int box, int slot, const int evs[6], const struct pd_ds_species_data* data) {
+    struct pd_ds_mon m;
+    const char* why = page_mon(s, box, slot, &m);
+    if (why) return why;
+    int total = 0;
+    for (int i = 0; i < 6; i++) {
+        if (evs[i] < 0 || evs[i] > 255) return "An EV is 0 to 255";
+        total += evs[i];
+    }
+    if (total > 510) return "EVs are 510 in all";
+    uint8_t logical[128];
+    memcpy(logical, m.logical, 128);
+    for (int i = 0; i < 6; i++) logical[0x10 + i] = (uint8_t) evs[i];
+    return page_write(s, box, slot, logical, data);
+}
+
 const char* pd_ds_live_withdraw(struct pd_ds_save* s, int box, int slot, const struct pd_ds_species_data* data) {
     const int count = pd_ds_party_count(s);
     if (count >= 6) return "the party is full";

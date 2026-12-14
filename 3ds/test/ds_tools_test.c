@@ -1,6 +1,7 @@
 // pd_ds_save.c's PAL PARK / POKé TRANSFER records and the DS companion's live PC moves, against the app's PalPark.kt,
 // PokeTransfer.kt and the PC's rules, on a save image built here (no ROM, no fixture). make test-ds-tools.
 #include "../core/pd_ds_save.h"
+#include "../core/pd_experience.h"
 #include "../core/pd_save.h"
 
 #include <stdio.h>
@@ -464,6 +465,19 @@ static void editor_moves(void) {
     pd_ds_mark_all_dex(&s, true, ratio, regional);
     pd_ds_dex_counts(&s, &seen, &caught, &total);
     CHECK(seen == 493 && caught == 493, "with the National Pokédex: all 493");
+
+    // A Pokémon's page: the record rewritten (checksum, block order), a party one's level and stats again.
+    struct pd_ds_species_data sd = { { 50, 60, 70, 80, 90, 100 }, 0 };
+    struct pd_ds_mon pm;
+    int sixes[6] = { 31, 31, 31, 31, 31, 31 }, evsIn[6] = { 252, 0, 0, 252, 6, 0 }, tooMany[6] = { 255, 255, 1, 0, 0, 0 };
+    CHECK(pd_ds_set_ivs(&s, -1, 0, sixes, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.checksumOk && pm.ivs[5] == 31, "IVs");
+    CHECK(pd_ds_set_evs(&s, -1, 0, evsIn, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.evs[3] == 252, "EVs");
+    CHECK(pd_ds_set_evs(&s, -1, 0, tooMany, &sd) != NULL, "past 510");
+    CHECK(pd_ds_set_level(&s, -1, 0, 50, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.level == 50 && pm.exp == pd_experience_tables[0][50],
+          "level 50");
+    CHECK(pd_ds_set_friendship(&s, -1, 0, 200, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.friendship == 200 && pm.level == 50, "friendship");
+    CHECK(pd_ds_set_friendship(&s, -1, 0, 200, NULL) != NULL, "a party one needs its stats");
+    CHECK(pd_ds_set_friendship(&s, 6, 0, 70, NULL) == NULL && pd_ds_box_mon(&s, 6, 0, &pm) && pm.friendship == 70 && pm.checksumOk, "a box one doesn't");
 }
 
 int main(void) {

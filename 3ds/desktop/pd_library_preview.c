@@ -379,6 +379,17 @@ static void dsed_shots(void) {
     shot("dsed-box");
     for (int i = 0, n = lib_dsed_current_box(); i <= n; i++) keys(PD_LIB_L); // back to the party
     shot("dsed-party");
+    keys(PD_LIB_Y); // the lead's page
+    shot("dsed-page");
+    keys(PD_LIB_RIGHT); // a level up
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_DOWN); // HP's IV
+    keys(PD_LIB_A);
+    shot("dsed-page-number");
+    keys(PD_LIB_UP);
+    keys(PD_LIB_A);
+    shot("dsed-page-done");
+    keys(PD_LIB_B);
     keys(PD_LIB_A); // pick up the lead
     keys(PD_LIB_R);
     shot("dsed-moving");

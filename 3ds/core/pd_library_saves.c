@@ -500,6 +500,20 @@ static void number_done(struct pd_library_saves* s, bool ok) {
     }
     int at = s->monAt, ivs[6], evs[6];
     struct pd_box_mon m;
+    struct lib_ds_page dp;
+    if (s->sides[0].ds && s->numberOf >= N_LEVEL && s->numberOf <= N_EV) {
+        if (!lib_dsed_page(at, &dp)) return;
+        if (s->numberOf == N_LEVEL) done_or_why(s, lib_dsed_set_level(at, (int) v));
+        else if (s->numberOf == N_FRIENDSHIP) done_or_why(s, lib_dsed_set_friendship(at, (int) v));
+        else if (s->numberOf == N_IV) {
+            dp.ivs[s->numberArg] = (int) v;
+            done_or_why(s, lib_dsed_set_ivs(at, dp.ivs));
+        } else {
+            dp.evs[s->numberArg] = (int) v;
+            done_or_why(s, lib_dsed_set_evs(at, dp.evs));
+        }
+        return;
+    }
     switch (s->numberOf) {
     case N_MONEY:
         if (s->sides[0].ds) done_or_why(s, lib_dsed_set_money(v));
@@ -785,14 +799,20 @@ static void pick_done(struct pd_library* l, bool ok) {
 // --- a Pokémon's page ---
 
 static bool row_shown(const struct pd_library_saves* s, int r) {
+    // A DS save's page: LEVEL, FRIENDSHIP, IVs and EVs for now (the rest is the phone app's).
+    if (s->sides[0].ds) return r == R_LEVEL || r == R_FRIENDSHIP || (r >= G_IVS && r < G_MOVES);
     return r != R_RELEASE || !PD_AT_IS_PARTY(s->monAt);
 }
 
 static bool row_group(int r) { return r == G_IVS || r == G_EVS || r == G_MOVES; }
 
+static const char* mon_editable(struct pd_library_saves* s, int at) {
+    return s->sides[0].ds ? lib_dsed_page_editable(at) : pd_save_editable(&s->sides[0].save, at);
+}
+
 static void open_mon_page(struct pd_library_saves* s, int at) {
     if (at == PD_AT_NONE) return;
-    const char* why = pd_save_editable(&s->sides[0].save, at);
+    const char* why = mon_editable(s, at);
     if (why) {
         message(s, "NOT THIS ONE", why, NULL);
         return;
@@ -810,7 +830,7 @@ static void step_mon(struct pd_library_saves* s, int step) {
     int slot = PD_AT_IS_PARTY(s->monAt) ? PD_AT_PARTY_INDEX(s->monAt) : s->monAt % BOX_SLOTS;
     for (int k = 1; k < slots; k++) {
         int i = (slot + step * k + slots * 2) % slots, at = at_of(side, i);
-        if (!pd_save_editable(&side->save, at)) {
+        if (!mon_editable(s, at)) {
             s->monAt = at;
             s->cursor = i;
             if (s->row == R_RELEASE && PD_AT_IS_PARTY(at)) s->row = R_LEVEL;
@@ -819,7 +839,35 @@ static void step_mon(struct pd_library_saves* s, int step) {
     }
 }
 
+static void page_step_ds(struct pd_library_saves* s, int dir) {
+    struct lib_ds_page p;
+    int at = s->monAt, r = s->row;
+    if (!lib_dsed_page(at, &p)) return;
+    if (r == R_LEVEL) {
+        if (p.level + dir >= p.levelMin && p.level + dir <= 100) done_or_why(s, lib_dsed_set_level(at, p.level + dir));
+    } else if (r == R_FRIENDSHIP) {
+        if (p.friendship + dir >= 0 && p.friendship + dir <= 255) done_or_why(s, lib_dsed_set_friendship(at, p.friendship + dir));
+    } else if (r >= R_IV && r < R_IV + 6) {
+        int i = r - R_IV;
+        if (p.ivs[i] + dir >= 0 && p.ivs[i] + dir <= 31) {
+            p.ivs[i] += dir;
+            done_or_why(s, lib_dsed_set_ivs(at, p.ivs));
+        }
+    } else if (r >= R_EV && r < R_EV + 6) {
+        int i = r - R_EV, total = 0;
+        for (int k = 0; k < 6; k++) total += p.evs[k];
+        if (p.evs[i] + dir >= 0 && p.evs[i] + dir <= 255 && total + dir <= 510) {
+            p.evs[i] += dir;
+            done_or_why(s, lib_dsed_set_evs(at, p.evs));
+        }
+    }
+}
+
 static void page_step(struct pd_library_saves* s, int dir) {
+    if (s->sides[0].ds) {
+        page_step_ds(s, dir);
+        return;
+    }
     struct pd_save* sv = &s->sides[0].save;
     int at = s->monAt, r = s->row;
     struct pd_box_mon m;
@@ -859,8 +907,26 @@ static void page_step(struct pd_library_saves* s, int dir) {
     }
 }
 
+static void page_act_ds(struct pd_library_saves* s) {
+    struct lib_ds_page p;
+    int r = s->row, total = 0;
+    if (!lib_dsed_page(s->monAt, &p)) return;
+    for (int i = 0; i < 6; i++) total += p.evs[i];
+    if (r == R_LEVEL) edit_number(s, N_LEVEL, 0, p.level, p.levelMin, 100);
+    else if (r == R_FRIENDSHIP) edit_number(s, N_FRIENDSHIP, 0, p.friendship, 0, 255);
+    else if (r >= R_IV && r < R_IV + 6) edit_number(s, N_IV, r - R_IV, p.ivs[r - R_IV], 0, 31);
+    else if (r >= R_EV && r < R_EV + 6) {
+        int i = r - R_EV, room = 510 - total + p.evs[i];
+        edit_number(s, N_EV, i, p.evs[i], 0, room < 255 ? room : 255);
+    }
+}
+
 static void page_act(struct pd_library* l) {
     struct pd_library_saves* s = S(l);
+    if (s->sides[0].ds) {
+        page_act_ds(s);
+        return;
+    }
     struct pd_save* sv = &s->sides[0].save;
     int at = s->monAt, r = s->row;
     struct pd_box_mon m;
@@ -1447,7 +1513,7 @@ void lib_saves_keys(struct pd_library* l, unsigned down) {
         if (s->button >= 0) act_button(l, s->button);
         else act_slot(l, s->cursor);
     }
-    if (s->page == PD_PAGE_EDITOR && down & PD_LIB_Y && s->button < 0 && s->held == PD_AT_NONE && !s->sides[0].ds) open_mon_page(s, cursor_at(s));
+    if (s->page == PD_PAGE_EDITOR && down & PD_LIB_Y && s->button < 0 && s->held == PD_AT_NONE) open_mon_page(s, cursor_at(s));
     if (s->page == PD_PAGE_TRADE && down & PD_LIB_X) s->active = 1 - s->active;
     if (s->page == PD_PAGE_TRADE && down & PD_LIB_Y) start_trade(l);
     if (s->page == PD_PAGE_TRADE && down & PD_LIB_SELECT) ask_write_trades(s);
@@ -1800,8 +1866,66 @@ static void row_list(struct pd_library* l, struct pd_canvas* c, int y, int h, co
     lib_scroll_bar(c, x + w - f - 8, top + 1, view - 2, total, view, scroll);
 }
 
+// A DS save's page: its name between the arrows, LEVEL, FRIENDSHIP, IVs and EVs.
+static void mon_page_ds(struct pd_library* l, struct pd_canvas* c) {
+    struct pd_library_saves* s = S(l);
+    struct lib_ds_page p;
+    if (!lib_dsed_page(s->monAt, &p)) {
+        s->monPage = false;
+        return;
+    }
+    int y = TITLE_Y + TITLE_H + LIB_M;
+    arrow_head(c, PAGE_X, y, PAGE_W, p.nickname);
+    y += 23;
+    int total = 0;
+    for (int i = 0; i < 6; i++) total += p.evs[i];
+    static struct row_draw rows[ROW_COUNT];
+    static int ids[ROW_COUNT];
+    int n = 0;
+    for (int r = 0; r < ROW_COUNT; r++) {
+        if (!row_shown(s, r)) continue;
+        struct row_draw* d = &rows[n];
+        memset(d, 0, sizeof *d);
+        ids[n++] = r;
+        d->group = row_group(r);
+        if (r == R_LEVEL) {
+            d->label = "LEVEL";
+            snprintf(d->value, sizeof d->value, "%d", p.level);
+            d->steps = true;
+        } else if (r == R_FRIENDSHIP) {
+            d->label = "FRIENDSHIP";
+            snprintf(d->value, sizeof d->value, "%d", p.friendship);
+            d->steps = true;
+        } else if (r == G_IVS) {
+            d->label = "IVs";
+            snprintf(d->value, sizeof d->value, "0 - 31");
+        } else if (r >= R_IV && r < R_IV + 6) {
+            d->label = STAT_NAMES[r - R_IV];
+            snprintf(d->value, sizeof d->value, "%d", p.ivs[r - R_IV]);
+            d->steps = true;
+        } else if (r == G_EVS) {
+            d->label = "EVs";
+            snprintf(d->value, sizeof d->value, "%d / 510", total);
+        } else if (r >= R_EV && r < R_EV + 6) {
+            d->label = STAT_NAMES[r - R_EV];
+            snprintf(d->value, sizeof d->value, "%d", p.evs[r - R_EV]);
+            d->steps = true;
+        }
+    }
+    static int lastRow = -1;
+    row_list(l, c, y, LIB_H - y - BUTTON_H - 2 * LIB_M, rows, ids, n, s->row, &s->rowScroll, 104, lastRow != s->row);
+    lastRow = s->row;
+    static const char* const LABELS[2] = { "DONE", "SAVE" };
+    static const int HITS[2] = { HIT_DONE, HIT_WRITE };
+    bottom_buttons(l, c, 2, LABELS, HITS);
+}
+
 static void mon_page(struct pd_library* l, struct pd_canvas* c) {
     struct pd_library_saves* s = S(l);
+    if (s->sides[0].ds) {
+        mon_page_ds(l, c);
+        return;
+    }
     struct pd_save* sv = &s->sides[0].save;
     struct pd_box_mon m;
     struct pd_mon pm;
@@ -2374,11 +2498,12 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
         return;
     }
     if (s->page == PD_PAGE_EDITOR && s->sides[0].ds) {
-        bool trainer = s->tab == TAB_TRAINER;
-        int at = s->held != PD_AT_NONE ? s->held : cursor_at(s);
-        lib_dsed_draw_top(c, at, trainer, trainer ? pd_tr("A: CHANGE   X: SAVE   SELECT: TABS   B: CLOSE")
+        bool trainer = s->tab == TAB_TRAINER && !s->monPage;
+        int at = s->monPage ? s->monAt : s->held != PD_AT_NONE ? s->held : cursor_at(s);
+        lib_dsed_draw_top(c, at, trainer, s->monPage ? pd_tr("LEFT RIGHT: CHANGE   A: PICK   L R: NEXT   X: SAVE   B: BACK")
+                                          : trainer ? pd_tr("A: CHANGE   X: SAVE   SELECT: TABS   B: CLOSE")
                                           : s->held != PD_AT_NONE ? pd_tr("A: PUT IT HERE   L R: PARTY / BOXES   B: PUT IT BACK")
-                                                                  : pd_tr("A: MOVE   L R: PARTY / BOXES   X: SAVE   SELECT: TABS"));
+                                                                  : pd_tr("A: MOVE   Y: EDIT   L R: PARTY / BOXES   X: SAVE   SELECT: TABS"));
         return;
     }
     if (s->page == PD_PAGE_EDITOR) {

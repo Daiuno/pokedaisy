@@ -215,6 +215,92 @@ const char* lib_dsed_release(int at) {
     return pd_ds_box_release(&ed.save, at / PD_SAVE_BOX_SLOTS, at % PD_SAVE_BOX_SLOTS);
 }
 
+// --- a Pokémon's page ---
+
+const char* lib_dsed_page_editable(int at) {
+    struct pd_ds_mon m;
+    if (!mon_at(at, &m)) return "There's no POKéMON there";
+    if (m.egg || m.badEgg || !m.checksumOk) return "Eggs and Bad Eggs aren't edited";
+    return NULL;
+}
+
+// The level the file had (the save as read: ed.orig), found by its personality and trainer: the page never takes a
+// Pokémon below it (Gen4Save.levelAsRead). Kept for the last Pokémon asked.
+static int level_as_read(const struct pd_ds_mon* m, bool party) {
+    static uint32_t forPid, forOt;
+    static int level;
+    if (forPid == m->pid && forOt == m->otId && level) return level;
+    forPid = m->pid;
+    forOt = m->otId;
+    level = level_of(m, party);
+    static struct pd_ds_save was;
+    if (!ed.orig || pd_ds_open(&was, ed.orig, ed.origLen)) return level;
+    struct pd_ds_mon o;
+    bool found = false;
+    for (int i = 0; i < pd_ds_party_count(&was) && !found; i++)
+        if (pd_ds_party_mon(&was, i, &o) && o.pid == m->pid && o.otId == m->otId) found = true, level = o.level;
+    for (int b = 0; b < was.l.boxes && !found; b++)
+        for (int k = 0; k < 30 && !found; k++)
+            if (pd_ds_box_mon(&was, b, k, &o) && o.pid == m->pid && o.otId == m->otId) found = true, level = level_of(&o, false);
+    pd_ds_close(&was);
+    return level;
+}
+
+bool lib_dsed_page(int at, struct lib_ds_page* out) {
+    struct pd_ds_mon m;
+    if (!mon_at(at, &m) || m.egg || m.badEgg) return false;
+    const bool party = PD_AT_IS_PARTY(at);
+    out->level = level_of(&m, party);
+    out->levelMin = level_as_read(&m, party);
+    if (out->levelMin > out->level) out->levelMin = out->level;
+    out->friendship = m.friendship;
+    memcpy(out->ivs, m.ivs, sizeof out->ivs);
+    memcpy(out->evs, m.evs, sizeof out->evs);
+    snprintf(out->nickname, sizeof out->nickname, "%s", m.nickname);
+    return true;
+}
+
+static void page_place(int at, int* box, int* slot) {
+    if (PD_AT_IS_PARTY(at)) *box = -1, *slot = PD_AT_PARTY_INDEX(at);
+    else *box = at / PD_SAVE_BOX_SLOTS, *slot = at % PD_SAVE_BOX_SLOTS;
+}
+
+static const struct pd_ds_species_data* page_data(int at, struct pd_ds_species_data* d) {
+    struct pd_ds_mon m;
+    return mon_at(at, &m) && species_data(m.species, d) ? d : NULL;
+}
+
+const char* lib_dsed_set_level(int at, int level) {
+    struct pd_ds_species_data d;
+    int box, slot;
+    page_place(at, &box, &slot);
+    struct lib_ds_page p;
+    if (!lib_dsed_page(at, &p)) return "There's no POKéMON there";
+    if (level < p.levelMin) return "It can't go below the level it had.";
+    return pd_ds_set_level(&ed.save, box, slot, level, page_data(at, &d));
+}
+
+const char* lib_dsed_set_friendship(int at, int value) {
+    struct pd_ds_species_data d;
+    int box, slot;
+    page_place(at, &box, &slot);
+    return pd_ds_set_friendship(&ed.save, box, slot, value, page_data(at, &d));
+}
+
+const char* lib_dsed_set_ivs(int at, const int ivs[6]) {
+    struct pd_ds_species_data d;
+    int box, slot;
+    page_place(at, &box, &slot);
+    return pd_ds_set_ivs(&ed.save, box, slot, ivs, page_data(at, &d));
+}
+
+const char* lib_dsed_set_evs(int at, const int evs[6]) {
+    struct pd_ds_species_data d;
+    int box, slot;
+    page_place(at, &box, &slot);
+    return pd_ds_set_evs(&ed.save, box, slot, evs, page_data(at, &d));
+}
+
 // --- the bag ---
 
 static int pocket_kind(int p) {

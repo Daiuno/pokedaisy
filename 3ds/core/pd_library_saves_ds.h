@@ -39,6 +39,15 @@ void lib_dsed_draw_mon(struct pd_canvas* c, int at, int x, int y, bool faded);
 // The Pokémon at [from] put at [to], the PC's way: NULL = done, else why not.
 const char* lib_dsed_move(int from, int to);
 const char* lib_dsed_release(int at);
+// A Pokémon's page on a DS save: LEVEL (from the level the file had, up to 100), FRIENDSHIP, IVs and EVs, by Gen4Save's
+// rules. lib_dsed_page_editable says why one can't be (an egg, nothing there), else NULL.
+struct lib_ds_page { int level, levelMin, friendship, ivs[6], evs[6]; char nickname[24]; };
+const char* lib_dsed_page_editable(int at);
+bool lib_dsed_page(int at, struct lib_ds_page* out);
+const char* lib_dsed_set_level(int at, int level);
+const char* lib_dsed_set_friendship(int at, int value);
+const char* lib_dsed_set_ivs(int at, const int ivs[6]);
+const char* lib_dsed_set_evs(int at, const int evs[6]);
 
 // BAG: pocket [p] of the bag screen's (0 .. lib_dsed_pockets() - 1), its stacks, a stack's most (0 = it stays).
 #define LIB_DS_BAG_MAX 310 // a pocket's most slots (Gen 5's ITEMS)

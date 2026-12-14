@@ -451,7 +451,11 @@ asked for:
         ALL SEEN / ALL CAUGHT too (`pd_ds_mark_all_dex`, Gen4Save / Gen5SaveEditor.markAllDex: the usual gender, the
         first form; the cart gives the gender ratios and the regional list, `pd_ds_cart_gender_ratio` /
         `pd_ds_cart_regional`). An edited HeartGold save's own Pokédex read SEEN 493, OBTAINED 493 in nds_dump.
-  - [ ] The rest: a Pokémon's page (Gen4Save's legal values: the cart's learnsets, items) and TRADE between DS saves.
+        A Pokémon's page too (Y): LEVEL (from the level the file had: `level_as_read` over `ed.orig`), FRIENDSHIP, IVs
+        and EVs (`pd_ds_set_*`: the record encoded again, a party Pokémon's level and stats from the cart's base stats and
+        growth, its HP moved by as much as its most, Gen4Save.writePartyMon). An edited HeartGold save booted.
+  - [ ] The rest: the page's nature / ability / moves / item / nickname (Gen4Save's legal values: the cart's learnsets)
+        and TRADE between DS saves.
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /
       PixelCJK by `3ds/tools/gen_font_cjk.py` into one table a language (`pd_font_cjk_gen.c`: only the letters the menus'

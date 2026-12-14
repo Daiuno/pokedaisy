@@ -108,6 +108,14 @@ const char* pd_ds_live_withdraw(struct pd_ds_save* s, int box, int slot, const s
 const char* pd_ds_live_swap(struct pd_ds_save* s, int partySlot, int box, int slot, const struct pd_ds_species_data* data);
 // Two box slots (empty ones included) trade their records, as a drag from one slot to another does.
 const char* pd_ds_live_move(struct pd_ds_save* s, int fromBox, int fromSlot, int toBox, int toSlot);
+// A Pokémon's page (Gen4Save / Gen5SaveEditor's setLevel, setFriendship, setIvs, setEvs): [box] < 0 = the party's
+// [slot]. The record is written back the game's way (its checksum, its blocks' order) and a party Pokémon's level and
+// stats worked out again from [data] (its HP moved by as much as its most). Eggs and Bad Eggs aren't edited; the level
+// is set by its EXP (the growth rate in [data]), IVs 0-31, EVs 0-255 and 510 in all, friendship 0-255.
+const char* pd_ds_set_level(struct pd_ds_save* s, int box, int slot, int level, const struct pd_ds_species_data* data);
+const char* pd_ds_set_friendship(struct pd_ds_save* s, int box, int slot, int value, const struct pd_ds_species_data* data);
+const char* pd_ds_set_ivs(struct pd_ds_save* s, int box, int slot, const int ivs[6], const struct pd_ds_species_data* data);
+const char* pd_ds_set_evs(struct pd_ds_save* s, int box, int slot, const int evs[6], const struct pd_ds_species_data* data);
 
 // SAVE EDITOR on the desktop (SaveEditorActivity's POKéMON and TRAINER for Gen 4 / 5, Gen4Save / Gen5SaveEditor): the
 // trainer's ID and money (PlayerProfile +0x14 in Gen 4, Gen 5's money block), a party slot to another place, a Pokémon
