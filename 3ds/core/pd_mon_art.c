@@ -399,3 +399,18 @@ int pd_mon_art_sources(const char* dir) {
     }
     return n;
 }
+
+bool pd_mon_art_record(const char* dir, int national, uint8_t record[PD_MON_ART_SIZE]) {
+    if (!dir || !*dir || national < 1 || national > PD_MON_ART_LAST) return false;
+    char file[1200];
+    for (int s = 0; s < SRC_COUNT; s++) {
+        snprintf(file, sizeof file, "%s/look/mon/%s/%d.bin", dir, TAGS[s], national);
+        FILE* f = fopen(file, "rb");
+        if (!f) continue;
+        const size_t n = fread(record, 1, PD_MON_ART_SIZE, f);
+        const bool whole = n == PD_MON_ART_SIZE && fgetc(f) == EOF;
+        fclose(f);
+        if (whole) return true;
+    }
+    return false;
+}

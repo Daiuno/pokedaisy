@@ -7,6 +7,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "../core/pd_mon_art.h"
 #include "../core/pd_player_look.h"
 
 static int bad, checked, compared;
@@ -239,6 +240,47 @@ int main(int argc, char** argv) {
             }
         }
     }
+    // Walking as a Pokémon (PlayerLookTest.pokemonLooks): Heart and Soul's followers kept, each retail game's heroes as
+    // three of them, no other look known.
+    char mon[] = "/tmp/pd_player_look_mon_XXXXXX";
+    int mons = 0;
+    if (scans[7] && mkdtemp(mon) && pd_mon_art_keep(roms[7], sizes[7], mon) >= PD_MON_ART_LAST - 5) {
+        static uint8_t rec[PD_MON_ART_SIZE];
+        for (int r = 0; r < 7; r++) {
+            if (!scans[r]) continue;
+            for (int me = 0; me < PD_LOOK_CHARS; me++) {
+                if (!(pd_look_scan_chars(scans[r]) >> me & 1)) continue;
+                static const int NS[3] = { 25, 64, 258 };
+                for (int k = 0; k < 3; k++) {
+                    struct pd_look_patch p;
+                    if (!pd_mon_art_record(mon, NS[k], rec) || !pd_look_build_mon(scans[r], me, rec, NULL, 0, mon, &p)) {
+                        printf("FAIL %s %s as #%d\n", ROMS[r].key, NAMES[me], NS[k]);
+                        bad++;
+                        continue;
+                    }
+                    mons++;
+                    uint32_t e = 0;
+                    for (int i = 0; i < p.n; i++) {
+                        if (p.blocks[i].off < e || pd_crc32(roms[r] + p.blocks[i].off, (size_t) p.blocks[i].len) != p.blocks[i].crc) {
+                            printf("FAIL %s %s as #%d: block at %X\n", ROMS[r].key, NAMES[me], NS[k], p.blocks[i].off);
+                            bad++;
+                        }
+                        e = p.blocks[i].off + (uint32_t) p.blocks[i].len;
+                    }
+                    char name[200];
+                    snprintf(name, sizeof name, "%s-%s-as-mon%d.txt", ROMS[r].key, NAMES[me], NS[k]);
+                    char* t = text_of(&p, true, true);
+                    compare(appDir, name, t);
+                    free(t);
+                    pd_look_patch_free(&p);
+                }
+            }
+        }
+        char rmm[256];
+        snprintf(rmm, sizeof rmm, "rm -rf '%s'", mon);
+        if (system(rmm)) { /* a temp folder left behind */ }
+    }
+    checked += mons;
     for (int r = 0; r < N; r++) {
         pd_look_scan_free(scans[r]);
         free(roms[r]);
@@ -250,6 +292,6 @@ int main(int argc, char** argv) {
         printf("%d failures (%d patches, %d compared with the app's)\n", bad, checked, compared);
         return 1;
     }
-    printf("PASS PLAYER LOOK: %d patches built, %d the app's byte for byte\n", checked, compared);
+    printf("PASS PLAYER LOOK: %d patches built (%d as a Pokemon), %d the app's byte for byte\n", checked, mons, compared);
     return 0;
 }

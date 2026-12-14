@@ -481,6 +481,11 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     ui->nuzlockeAvailable = host && host->nuzlockeSupported;
     ui->huntAvailable = host && host->huntSupported;
     ui->playerLooks = host ? host->playerLooks : 0;
+    ui->lookMonCount = host ? host->lookMonCount : 0;
+    for (int i = 0; i < ui->lookMonCount && i < 6; i++) {
+        ui->lookMons[i] = host->lookMons[i];
+        memcpy(ui->lookMonNames[i], host->lookMonNames[i], sizeof ui->lookMonNames[i]);
+    }
     ui->battleCoachAvailable = host && host->battleCoachSupported;
     ui->ffSteadyAvailable = host && host->ffSteadySupported;
     // SPOILERS: a save that never answered is asked over the DEX or the GUIDE the first time one opens (pd_spoil_sample
@@ -693,10 +698,12 @@ static void act(struct pd_ui* ui, int id) {
             if (ui->overlay == PD_OVERLAY_PICK_FLY_ON && i < 4) ui->settings->flightVehicle = i;
             if (ui->overlay == PD_OVERLAY_PICK_RIDE_ON && i < 3) ui->settings->rideVehicle = i;
             if (ui->overlay == PD_OVERLAY_PICK_PLAYER_LOOK) {
-                // OFF, then the offered heroes in order.
-                int look = 0;
-                for (int k = 0, n = 0; k < 8 && i > 0; k++)
+                // OFF, then the offered heroes in order, then the party's Pokémon.
+                int look = 0, n = 0;
+                for (int k = 0; k < 8 && i > 0; k++)
                     if ((ui->playerLooks >> k & 1) && ++n == i) look = k + 1;
+                for (int k = 0; k < ui->lookMonCount && i > 0 && !look; k++)
+                    if (++n == i) look = PD_LOOK_MON + ui->lookMons[k];
                 ui->settings->playerLook = look;
             }
             if (ui->overlay == PD_OVERLAY_PICK_SHINY_ODDS && i < PD_SHINY_ODDS_CHOICES) ui->settings->shinyOdds = i;

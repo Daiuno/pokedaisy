@@ -1,6 +1,8 @@
 // PLAYER LOOK: PlayerLook.kt and LookArt (pd_player_look.h).
 #include "pd_player_look.h"
 
+#include "pd_mon_art.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -358,6 +360,46 @@ static bool wear(int me, int look, art_t art, art_t own, struct worn* w) {
     return wear_with(me, art[OW_PAL], srcRefl, counts, own, w);
 }
 
+// A follower record's parts (pd_mon_art's layout: frames, overworld palette, front, back, battle palette).
+#define MON_FRAMES(m) (m)
+#define MON_OW_PAL(m) ((m) + PD_MON_ART_FRAMES)
+#define MON_FRONT(m) ((m) + PD_MON_ART_FRAMES + 32)
+#define MON_BACK(m) ((m) + PD_MON_ART_FRAMES + 32 + PD_MON_ART_PIC)
+#define MON_PAL(m) ((m) + PD_MON_ART_FRAMES + 32 + PD_MON_ART_PIC * 2)
+
+// PlayerLook.wearMon: a Pokémon's overworld palette worn in [me]'s slot.
+static bool wear_mon(int me, const uint8_t* mon, art_t own, struct worn* w) {
+    long counts[16] = { 0 };
+    for (int i = 0; i < PD_MON_ART_FRAMES; i++) {
+        counts[MON_FRAMES(mon)[i] & 15]++;
+        counts[MON_FRAMES(mon)[i] >> 4 & 15]++;
+    }
+    counts[0] = 0; // see-through, never a colour to place
+    uint8_t refl[32];
+    reflect(MON_OW_PAL(mon), refl);
+    return wear_with(me, MON_OW_PAL(mon), refl, counts, own, w);
+}
+
+// MonArt.asTrainerBack: a back picture moved down until its lowest drawn row is the frame's last.
+static void as_trainer_back(const uint8_t* back, uint8_t* out) {
+#define PX(b, x, y) ((b)[(((y) / 8) * 8 + (x) / 8) * 32 + ((y) % 8) * 4 + ((x) % 8) / 2] >> ((x) % 2 ? 4 : 0) & 15)
+    int last = -1;
+    for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 64 && last != y; x++)
+            if (PX(back, x, y)) last = y;
+    const int shift = last < 0 ? 0 : 63 - last;
+    memcpy(out, back, PD_MON_ART_PIC);
+    if (!shift) return;
+    memset(out, 0, PD_MON_ART_PIC);
+    for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 64; x++) {
+            const int sy = y - shift, v = sy >= 0 && sy < 64 ? PX(back, x, sy) : 0;
+            const int i = ((y / 8) * 8 + x / 8) * 32 + (y % 8) * 4 + (x % 8) / 2;
+            out[i] = (uint8_t) (x % 2 == 0 ? (out[i] & 0xF0) | v : (out[i] & 0x0F) | v << 4);
+        }
+#undef PX
+}
+
 // ---- frames ----
 
 struct frames {
@@ -709,9 +751,12 @@ static void repoint(struct dress_ctx* d, const uint8_t* data, size_t len, const 
 
 // PlayerLook.dress: [me]'s graphics as [look]'s ([art]), into the writes; compressed ones go in the empty tail from
 // [d->free]. False: not this ROM.
-static bool dress(struct dress_ctx* d, int me, int look, art_t art, art_t own, struct worn* worn) {
+static uint32_t mon_records(struct dress_ctx* d, int me, const uint32_t frameAt[6]);
+
+// [mon] (a follower record) instead of [look]: its frames go in through the overworld records, not the sheets.
+static bool dress(struct dress_ctx* d, int me, int look, art_t art, art_t own, struct worn* worn, const uint8_t* mon) {
     const struct pd_look_scan* s = d->s;
-    if (!wear(me, look, art, own, worn)) return false;
+    if (!(mon ? wear_mon(me, mon, own, worn) : wear(me, look, art, own, worn))) return false;
     // The overworld palette goes in where the object-event palette table gives the hero's tag.
     bool palIn = false;
     for (int pass = 0; pass < 2; pass++) {
@@ -731,6 +776,21 @@ static bool dress(struct dress_ctx* d, int me, int look, art_t art, art_t own, s
     const struct look_ctx x = { me, look, art, own };
     for (int p = 0; p < PD_LOOK_PARTS; p++) {
         if (!PART_W[p] || !has_sig(me, p) || !s->nhits[me][p]) continue;
+        if (mon) {
+            // A Pokémon throws nothing: its back picture in every frame of the throw.
+            if (p != BACK) continue;
+            uint8_t back[PD_MON_ART_PIC];
+            as_trainer_back(MON_BACK(mon), back);
+            const uint32_t size = pd_look_sigs[me][p].size;
+            uint8_t* bytes = malloc(size);
+            if (!bytes) continue;
+            for (uint32_t i = 0; i < size; i++) bytes[i] = back[i % PD_MON_ART_PIC];
+            if (pd_look_sigs[me][p].lz) repoint(d, bytes, size, sites, refs_of(s, me, p, sites, 64));
+            else
+                for (int h = 0; h < s->nhits[me][p]; h++) add(d->ws, (size_t) s->hits[me][p][h], bytes, size);
+            free(bytes);
+            continue;
+        }
         struct frames f;
         if (!sheet(&x, p, &f)) continue;
         const size_t size = (size_t) f.n * (size_t) f.fb;
@@ -786,16 +846,155 @@ static bool dress(struct dress_ctx* d, int me, int look, art_t art, art_t own, s
         for (int j = 0; j < nBack; j++) back |= backSites[j]->at == frontPal[i]->at;
         if (frontPal[i]->half0 == frontTag && !back) frontSites[nFs++] = frontPal[i];
     }
-    if (art[FRONT]) repoint(d, art[FRONT], pd_look_sigs[look][FRONT].size, front, nFront);
+    if (art[FRONT]) repoint(d, art[FRONT], mon ? PD_MON_ART_PIC : pd_look_sigs[look][FRONT].size, front, nFront);
     if (art[FRONT_PAL]) repoint(d, art[FRONT_PAL], 32, frontSites, nFs);
     if (art[BACK_PAL]) repoint(d, art[BACK_PAL], 32, backSites, nBack);
-    if (art[MAP_HEAD]) {
+    if (!mon && art[MAP_HEAD]) {
         if (pd_look_sigs[me][MAP_HEAD].lz) repoint(d, art[MAP_HEAD], pd_look_sigs[look][MAP_HEAD].size, sites, refs_of(s, me, MAP_HEAD, sites, 64));
         else
             for (int h = 0; h < s->nhits[me][MAP_HEAD]; h++)
                 add(d->ws, (size_t) s->hits[me][MAP_HEAD][h], art[MAP_HEAD], pd_look_sigs[look][MAP_HEAD].size);
     }
+    if (mon) {
+        // The overworld: the Pokémon's six frames (in the slot's colours) in the tail once, then every one of the hero's
+        // records made 32x32 over a frame table of its own pointing at them.
+        uint32_t frameAt[6];
+        uint8_t frame[512];
+        for (int i = 0; i < 6; i++) {
+            if (d->free + 512 > s->size) return false;
+            for (int b = 0; b < 512; b++) {
+                const uint8_t v = MON_FRAMES(mon)[i * 512 + b];
+                frame[b] = (uint8_t) (worn->map[v & 15] | worn->map[v >> 4 & 15] << 4);
+            }
+            frameAt[i] = (uint32_t) d->free;
+            add(d->ws, d->free, frame, 512);
+            d->free += 512;
+        }
+        const uint32_t next = mon_records(d, me, frameAt);
+        if (!next) return false;
+        d->free = next;
+    }
     return true;
+}
+
+// Which way each of a record's [n] frames faces (0 south, 1 north, 2 west, 3 east) and whether it stands: from its
+// animation table at [anims] (in fours: south, north, west, east; the first four stand), the first animation deciding.
+static void facings(const uint8_t* rom, size_t size, long anims, int n, int8_t* dir, int8_t* stand) {
+    for (int i = 0; i < n; i++) dir[i] = -1, stand[i] = 1;
+    if (anims < 0 || (size_t) anims + 4 > size) return;
+    for (int k = 0; k < 40; k++) {
+        if ((size_t) anims + (size_t) k * 4 + 4 > size) break;
+        const long p = (long) le32(rom + anims + k * 4) - 0x08000000L;
+        if (p < 0 || (size_t) p + 4 > size) break;
+        for (int c = 0; c < 64; c++) {
+            if ((size_t) p + (size_t) c * 4 + 2 > size) break;
+            const int v = le16(rom + p + c * 4);
+            if (v == 0xFFFF || v == 0xFFFE) break;
+            if (v == 0xFFFD) continue;
+            if (v < n && dir[v] < 0) dir[v] = (int8_t) (k % 4), stand[v] = k < 4;
+        }
+    }
+}
+
+// PlayerLook.monRecords: every overworld record of [me]'s, found through its frame table (its entries point into one of
+// the hero's sheets), set to 32x32 frames from [frameAt] (south, south step, north, north step, west, west step). Returns
+// the tail's next free byte, 0 with no record found.
+static uint32_t mon_records(struct dress_ctx* d, int me, const uint32_t frameAt[6]) {
+    const struct pd_look_scan* s = d->s;
+    const uint8_t* rom = s->rom;
+    // Each sheet's range; the walking sheet's tables run on into the running one.
+    long lo[PD_LOOK_PARTS], hi[PD_LOOK_PARTS];
+    for (int p = 0; p < PD_LOOK_PARTS; p++) {
+        lo[p] = hi[p] = -1;
+        if (PART_W[p] && p != BACK && has_sig(me, p) && s->nhits[me][p])
+            lo[p] = s->hits[me][p][0], hi[p] = lo[p] + (long) pd_look_sigs[me][p].size;
+    }
+    const int running = lo[EM_RUNNING] >= 0 ? EM_RUNNING : lo[FR_SURF_RUN] >= 0 ? FR_SURF_RUN : -1;
+    // The tables: entries pointing at a sheet's first frame, back to the first entry inside its frames. [own] is the
+    // sheet (and the running one) each table's entries may point into; a later sheet's wins a table both find.
+    struct table {
+        long t;
+        int own[2];
+    };
+    struct table tables[256];
+    int nt = 0;
+#define INSIDE(o, ow)                                                                                                            ((size_t) (o) + 8 <= s->size &&                                                                                               ((long) le32(rom + (o)) - 0x08000000L >= lo[(ow)[0]] && (long) le32(rom + (o)) - 0x08000000L < hi[(ow)[0]] ||                 ((ow)[1] >= 0 && (long) le32(rom + (o)) - 0x08000000L >= lo[(ow)[1]] && (long) le32(rom + (o)) - 0x08000000L < hi[(ow)[1]])))
+    for (int p = 0; p < PD_LOOK_PARTS; p++) {
+        if (lo[p] < 0) continue;
+        const int own[2] = { p, running >= 0 && (p == EM_WALKING || p == FR_NORMAL) ? running : -1 };
+        for (int r = 0; r < s->nrefs; r++) {
+            const struct ref* ref = &s->refs[r];
+            if ((long) ref->target != lo[p] || (ref->half0 != 128 && ref->half0 != 256 && ref->half0 != 512)) continue;
+            long t = ref->at;
+            while (t >= 8 && INSIDE(t - 8, own) && le16(rom + t - 4) == ref->half0) t -= 8;
+            int k = 0;
+            while (k < nt && tables[k].t != t) k++;
+            if (k == nt) {
+                if (nt == 256) continue;
+                nt++;
+            }
+            tables[k] = (struct table) { t, { own[0], own[1] } };
+        }
+    }
+    if (!nt) return 0;
+    // The records: a word pointing at a table, 0x1C into a record of the hero's (tag 0xFFFF).
+    long records[256][2];
+    int nr = 0;
+    for (size_t o = 0x1C; o + 4 <= s->size && nr < 256; o += 4) {
+        const long t = (long) le32(rom + o) - 0x08000000L;
+        for (int k = 0; k < nt; k++)
+            if (tables[k].t == t && le16(rom + o - 0x1C) == 0xFFFF) {
+                records[nr][0] = (long) o - 0x1C;
+                records[nr++][1] = k;
+                break;
+            }
+    }
+    // The 32x32 shapes: a record of the hero's already that size (a bike's).
+    long big = -1;
+    for (int i = 0; i < nr && big < 0; i++)
+        if (le16(rom + records[i][0] + 8) == 32 && le16(rom + records[i][0] + 10) == 32) big = records[i][0];
+    if (big < 0) return 0;
+    uint8_t oam[8];
+    memcpy(oam, rom + big + 0x10, 8);
+    size_t tail = d->free;
+    for (int i = 0; i < nr; i++) {
+        const long r = records[i][0], t = tables[records[i][1]].t;
+        const int* own = tables[records[i][1]].own;
+        const int size = le16(rom + t + 4);
+        int n = 0;
+        while ((size_t) (t + n * 8 + 8) <= s->size && le16(rom + t + n * 8 + 4) == size && INSIDE(t + n * 8, own)) n++;
+        if (!n) continue;
+        int8_t dir[128], stand[128];
+        if (n > 128) n = 128;
+        facings(rom, s->size, (long) le32(rom + r + 0x18) - 0x08000000L, n, dir, stand);
+        uint8_t* table = calloc((size_t) n, 8);
+        if (!table) return 0;
+        static const int FIRST[4] = { 0, 2, 4, 4 };
+        for (int k = 0; k < n; k++) {
+            const int f = (dir[k] < 0 ? 0 : FIRST[dir[k]]) + (dir[k] < 0 || stand[k] ? 0 : 1);
+            put32(table + k * 8, 0x08000000u + frameAt[f]);
+            table[k * 8 + 4] = 0x00;
+            table[k * 8 + 5] = 0x02; // 512 bytes
+        }
+        if (tail + (size_t) n * 8 > s->size) {
+            free(table);
+            return 0;
+        }
+        add(d->ws, tail, table, (size_t) n * 8);
+        free(table);
+        static const uint8_t SHAPE[6] = { 0x00, 0x02, 32, 0, 32, 0 };
+        add(d->ws, (size_t) r + 6, SHAPE, 6);
+        // A Pokémon leaves footprints, not a bike's tyre tracks (TRACKS_BIKE_TIRE 2 -> TRACKS_FOOT 1).
+        if (rom[r + 0xD] == 2) {
+            static const uint8_t FOOT = 1;
+            add(d->ws, (size_t) r + 0xD, &FOOT, 1);
+        }
+        add(d->ws, (size_t) r + 0x10, oam, 8);
+        ptr_write(d->ws, (uint32_t) r + 0x1C, (uint32_t) tail);
+        tail = (tail + (size_t) n * 8 + 3) & ~(size_t) 3;
+    }
+#undef INSIDE
+    return (uint32_t) tail;
 }
 
 // ---- palettes back ----
@@ -810,7 +1009,8 @@ static void from_add(struct pd_look_pal* pal, const uint8_t* p) {
 
 // PlayerLook.settle: whatever [me]'s slot held in another look (any kept hero's, or the game's own) becomes [worn]'s, or
 // the game's own with [worn] NULL. Up to two palettes (the overworld one, the reflection one).
-static int settle(const struct pd_look_scan* s, int me, const struct worn* worn, art_t* known, struct pd_look_pal* out) {
+static int settle(const struct pd_look_scan* s, int me, const struct worn* worn, art_t* known, const struct worn* extra, int nextra,
+                  struct pd_look_pal* out) {
     art_t own = { 0 };
     for (int p = 0; p < PD_LOOK_PARTS; p++) own[p] = scan_data(s, me, p);
     int n = 0;
@@ -826,6 +1026,7 @@ static int settle(const struct pd_look_scan* s, int me, const struct worn* worn,
             pal->n = 0;
             memcpy(pal->to, worn ? (pass ? worn->refl : worn->pal) : ownPal, 32);
             for (int i = 0; i < na; i++) from_add(pal, pass ? all[i].refl : all[i].pal);
+            for (int i = 0; i < nextra; i++) from_add(pal, pass ? extra[i].refl : extra[i].pal);
             from_add(pal, ownPal);
             if (pal->n) n++;
         }
@@ -837,15 +1038,15 @@ static int settle(const struct pd_look_scan* s, int me, const struct worn* worn,
 // PlayerLook.settleBoth: the player's slot and, in a game with a rival, the rival's; a palette the other slot now takes
 // isn't swapped.
 static int settle_both(const struct pd_look_scan* s, int me, const struct worn* worn, const struct worn* rivalWorn, art_t* known,
-                       struct pd_look_pal* out) {
+                       const struct worn* extra, int nextra, struct pd_look_pal* out) {
     struct pd_look_pal mine[2], theirs[2];
-    const int nm = settle(s, me, worn, known, mine);
+    const int nm = settle(s, me, worn, known, extra, nextra, mine);
     const int other = counterpart(me);
     if (!has_rival(CHARS[me].engine) || other < 0 || !(s->chars >> other & 1)) {
         memcpy(out, mine, sizeof(struct pd_look_pal) * (size_t) nm);
         return nm;
     }
-    const int nt = settle(s, other, rivalWorn, known, theirs);
+    const int nt = settle(s, other, rivalWorn, known, NULL, 0, theirs);
     int n = 0;
     for (int side = 0; side < 2; side++) {
         const struct pd_look_pal* list = side ? theirs : mine;
@@ -880,7 +1081,7 @@ bool pd_look_build(const struct pd_look_scan* s, int me, int look, bool rival, i
     struct worn worn, rivalWorn;
     bool ok = true, rivalIn = false;
     if (look >= 0) {
-        ok = known[look][OW_PAL] && dress(&d, me, look, known[look], own, &worn);
+        ok = known[look][OW_PAL] && dress(&d, me, look, known[look], own, &worn, NULL);
         const int other = counterpart(me), otherLook = counterpart(look);
         if (ok && rival && has_rival(CHARS[me].engine) && other >= 0 && otherLook >= 0 && other != otherLook && known[otherLook][OW_PAL] &&
             (s->chars >> other & 1)) {
@@ -888,7 +1089,7 @@ bool pd_look_build(const struct pd_look_scan* s, int me, int look, bool rival, i
             for (int p = 0; p < PD_LOOK_PARTS; p++) otherOwn[p] = scan_data(s, other, p);
             struct writes rw = { 0 };
             struct dress_ctx rd = { s, &rw, d.free };
-            if (dress(&rd, other, otherLook, known[otherLook], otherOwn, &rivalWorn)) {
+            if (dress(&rd, other, otherLook, known[otherLook], otherOwn, &rivalWorn, NULL)) {
                 for (int i = 0; i < rw.n; i++) add(&ws, rw.w[i].off, rw.w[i].data, (size_t) rw.w[i].len);
                 rivalIn = true;
             }
@@ -897,7 +1098,7 @@ bool pd_look_build(const struct pd_look_scan* s, int me, int look, bool rival, i
         }
     }
     if (ok) {
-        out->npals = settle_both(s, me, look >= 0 ? &worn : NULL, rivalIn ? &rivalWorn : NULL, known, out->pals);
+        out->npals = settle_both(s, me, look >= 0 ? &worn : NULL, rivalIn ? &rivalWorn : NULL, known, NULL, 0, out->pals);
         if (look >= 0) memcpy(out->playerPal, worn.pal, 32), out->hasPlayerPal = true;
         else if (own[OW_PAL]) memcpy(out->playerPal, own[OW_PAL], 32), out->hasPlayerPal = true;
         // RIDE ON (RideOn.withAppearance): the rider over the bike sheets as worn, in the worn palette.
@@ -956,5 +1157,38 @@ bool pd_look_head(const char* dir, int c, uint8_t gfx[128], uint8_t pal[32]) {
         ok = f && fread(k ? pal : gfx, 1, k ? 32 : 128, f) == (size_t) (k ? 32 : 128);
         if (f) fclose(f);
     }
+    return ok;
+}
+
+bool pd_look_build_mon(const struct pd_look_scan* s, int me, const uint8_t* mon, const uint8_t* const* party, int nparty, const char* dir,
+                       struct pd_look_patch* out) {
+    memset(out, 0, sizeof *out);
+    if (!s || !mon || me < 0 || me >= PD_LOOK_CHARS || !(s->chars >> me & 1)) return false;
+    art_t known[PD_LOOK_CHARS];
+    for (int c = 0; c < PD_LOOK_CHARS; c++)
+        if (!dir || !*dir || !art_load(dir, c, known[c])) memset(known[c], 0, sizeof(art_t));
+    art_t own = { 0 };
+    for (int p = 0; p < PD_LOOK_PARTS; p++) own[p] = scan_data(s, me, p);
+    // The other party Pokémon a state may have loaded.
+    struct worn extra[6];
+    int nextra = 0;
+    for (int i = 0; i < nparty && nextra < 6; i++)
+        if (party[i] && wear_mon(me, party[i], own, &extra[nextra])) nextra++;
+    art_t art = { 0 };
+    art[FRONT] = (uint8_t*) MON_FRONT(mon);
+    art[FRONT_PAL] = art[BACK_PAL] = (uint8_t*) MON_PAL(mon);
+    struct writes ws = { 0 };
+    struct dress_ctx d = { s, &ws, (s->free + 0x103) & ~(size_t) 3 };
+    struct worn worn;
+    const bool ok = dress(&d, me, -1, art, own, &worn, mon);
+    if (ok) {
+        out->npals = settle_both(s, me, &worn, NULL, known, extra, nextra, out->pals);
+        memcpy(out->playerPal, worn.pal, 32);
+        out->hasPlayerPal = true;
+        out->n = merge(s->rom, &ws, &out->blocks);
+    }
+    writes_free(&ws);
+    art_free(own);
+    for (int c = 0; c < PD_LOOK_CHARS; c++) art_free(known[c]);
     return ok;
 }

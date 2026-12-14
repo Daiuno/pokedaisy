@@ -40,10 +40,18 @@ static const char* ride_vehicle_label(int v) { return RIDE_ON_NAMES[v >= 0 && v 
 // PLAYER LOOK's heroes (pd_player_look.h's order): the row shows the name, the pick-list the game it comes from too.
 static const char* const LOOK_ROW[8] = { "RED", "LEAF", "BRENDAN", "MAY", "BRENDAN (RS)", "MAY (RS)", "GOLD", "KRIS" };
 static const char* const LOOK_PICK[8] = { "RED (FIRERED)", "LEAF (LEAFGREEN)", "BRENDAN (EMERALD)", "MAY (EMERALD)",
-                                          "BRENDAN (RUBY)", "MAY (SAPPHIRE)", "GOLD (HEART AND SOUL)", "KRIS (HEART AND SOUL)" };
+                                          "BRENDAN (RUBY)", "MAY (SAPPHIRE)", "GOLD (HNS)", "KRIS (HNS)" };
 static const char* player_look_label(const struct pd_ui* ui) {
     const int c = ui->settings->playerLook - 1;
-    return c >= 0 && c < 8 && (ui->playerLooks >> c & 1) ? LOOK_ROW[c] : "OFF";
+    if (c >= 0 && c < 8) return ui->playerLooks >> c & 1 ? LOOK_ROW[c] : "OFF";
+    for (int k = 0; k < ui->lookMonCount; k++)
+        if (ui->settings->playerLook == PD_LOOK_MON + ui->lookMons[k]) return ui->lookMonNames[k];
+    return "OFF";
+}
+// RIVAL LOOK goes with a hero, not a Pokémon.
+static bool player_look_hero(const struct pd_ui* ui) {
+    const int c = ui->settings->playerLook - 1;
+    return c >= 0 && c < 8 && (ui->playerLooks >> c & 1);
 }
 
 const char* pd_aspect_name(int aspect) {
@@ -425,31 +433,26 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
     struct pd_settings* st = ui->settings;
     char buf[40];
     frontScrolled = false;
+    pendingGroup = "MAKEOVER"; // its heading over the first of its rows; none of them, no heading
     if (host && host->flightSupported) {
-        pendingGroup = "MAKEOVER";
         setting(ui, c, ix, yp, iw, SETTING_FLY_ON, "FLY ON", flight_vehicle_label(st->flightVehicle));
     }
-    if (host && host->playerLooks) {
-        pendingGroup = "MAKEOVER";
+    if (host && (host->playerLooks || host->lookMonCount)) {
         setting(ui, c, ix, yp, iw, SETTING_PLAYER_LOOK, "PLAYER LOOK", player_look_label(ui));
-        if (host->rivalLookSupported && strcmp(player_look_label(ui), "OFF"))
+        if (host->rivalLookSupported && player_look_hero(ui))
             setting(ui, c, ix, yp, iw, SETTING_RIVAL_LOOK, "RIVAL LOOK", st->rivalLook ? "ON" : "OFF");
     }
     if (host && host->textLookName) {
-        pendingGroup = "MAKEOVER";
         setting(ui, c, ix, yp, iw, SETTING_TEXT_LOOK, "TEXT LOOK", st->textLook ? host->textLookName : "OFF");
     }
     if (host && host->rideSupported) {
-        pendingGroup = "MAKEOVER";
         setting(ui, c, ix, yp, iw, SETTING_RIDE_ON, "RIDE ON", ride_vehicle_label(st->rideVehicle));
     }
     if (host && host->followerSupported) {
-        pendingGroup = "MAKEOVER";
         if (host->followerReady) setting(ui, c, ix, yp, iw, SETTING_FOLLOWER, "FOLLOWER", st->follower ? "ON" : "OFF");
         else muted_row(c, ix, yp, iw, "FOLLOWER", "N/A");
     }
     if (host && host->dayNightSupported) {
-        pendingGroup = "MAKEOVER";
         setting(ui, c, ix, yp, iw, SETTING_DAY_NIGHT, "DAY AND NIGHT", st->dayNight ? "ON" : "OFF");
     }
     pendingGroup = "FF / SPEED";
@@ -697,15 +700,15 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         if (!strncmp(v, "Pokémon ", strlen("Pokémon "))) v += strlen("Pokémon ");
         setting(ui, c, ix, &y, iw, SETTING_PLAYS_AS, "PLAYS AS", v);
     }
-    if (full && host && (host->followerSupported || host->dayNightSupported || host->rideSupported || host->textLookName || host->playerLooks)) {
+    if (full && host && (host->followerSupported || host->dayNightSupported || host->rideSupported || host->textLookName || host->playerLooks || host->lookMonCount)) {
         // MAKEOVER (the app's first group): the party's lead following the player (MonArt's sprites, N/A until a hack
         // with following Pokémon has been played), the overworld by the clock (DayNight.kt).
         group(c, ix, &y, "MAKEOVER");
         // PLAYER LOOK (PlayerLook.kt): another game's hero, once a ROM of that game has been played or sits beside this one;
         // RIVAL LOOK dresses the rival as the look's counterpart.
-        if (host->playerLooks) {
+        if (host->playerLooks || host->lookMonCount) {
             setting(ui, c, ix, &y, iw, SETTING_PLAYER_LOOK, "PLAYER LOOK", player_look_label(ui));
-            if (host->rivalLookSupported && strcmp(player_look_label(ui), "OFF"))
+            if (host->rivalLookSupported && player_look_hero(ui))
                 setting(ui, c, ix, &y, iw, SETTING_RIVAL_LOOK, "RIVAL LOOK", st->rivalLook ? "ON" : "OFF");
         }
         // TEXT LOOK (TextLook.kt): the other game's box and letters, once a ROM of it has been played or sits beside this one.
@@ -1088,19 +1091,21 @@ static void pick_list(struct pd_ui* ui, struct pd_canvas* c, const char* title, 
     int y = CONTENT_Y + 8;
     title_window(c, y, title);
     y += TITLE_H + 4;
-    int lf = pd_list_box(c, x, y, w, n * ROW_H + 2 * 7 + 4);
-    int ix = x + lf + 4, iw = w - 2 * (lf + 4);
-    int ry = y + lf + 2;
+    // Two columns when one doesn't fit the screen (down the first, then the second, like the app's long menus).
+    const int cols = y + n * ROW_H + 2 * 7 + 4 > c->h - MARGIN ? 2 : 1, rows = (n + cols - 1) / cols;
+    int lf = pd_list_box(c, x, y, w, rows * ROW_H + 2 * 7 + 4);
+    const int colW = (w - 2 * (lf + 4)) / cols;
     ui->startId = HIT_OPTION + current; // the D-pad starts on the current choice
     for (int i = 0; i < n; i++) {
+        const int ix = x + lf + 4 + (i / rows) * colW, iw = colW - (cols > 1 ? 6 : 0);
+        const int ry = y + lf + 2 + (i % rows) * ROW_H;
         bool on = i == current || ui->pressedId == HIT_OPTION + i;
         if (on) pd_fill(c, ix - 4, ry, iw + 8, ROW_H, PD_ROW_SELECTED);
         pd_text(c, ix + 10, pd_text_y(ry, ROW_H), pd_tr(options[i]), on ? PD_VALUE : PD_LABEL,
                 on ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
         if (i == current) pd_triangle(c, ix, ry + 4, 5, PD_RIGHT, PD_VALUE);
         ui_add_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + i);
-        if (i < n - 1) ui_row_divider(c, ix - 2, ry + ROW_H - 1, iw + 4);
-        ry += ROW_H;
+        if (i % rows < rows - 1 && i < n - 1) ui_row_divider(c, ix - 2, ry + ROW_H - 1, iw + 4);
     }
 }
 
@@ -1349,13 +1354,17 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
         break;
     }
     case PD_OVERLAY_PICK_PLAYER_LOOK: {
-        const char* opts[9] = { "OFF" };
+        const char* opts[15] = { "OFF" };
         int n = 1, cur = 0;
         for (int k = 0; k < 8; k++)
             if ((ui->playerLooks >> k & 1)) {
                 if (ui->settings->playerLook == k + 1) cur = n;
                 opts[n++] = LOOK_PICK[k];
             }
+        for (int k = 0; k < ui->lookMonCount && n < 15; k++) {
+            if (ui->settings->playerLook == PD_LOOK_MON + ui->lookMons[k]) cur = n;
+            opts[n++] = ui->lookMonNames[k];
+        }
         pick_list(ui, c, "PLAYER LOOK", opts, n, cur);
         break;
     }

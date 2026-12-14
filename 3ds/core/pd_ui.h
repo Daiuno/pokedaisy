@@ -80,6 +80,9 @@ enum pd_scaling { PD_SCALE_INTEGER, PD_SCALE_FIT, PD_SCALE_STRETCH, PD_SCALINGS 
 enum pd_auto_zoom_scene { PD_AUTO_ZOOM_1X, PD_AUTO_ZOOM_KEEP, PD_AUTO_ZOOM_ORIGINAL, PD_AUTO_ZOOM_SCENES };
 
 // What the player set; the host loads and saves it (pd_settings.h).
+// PLAYER LOOK's settings value for a Pokémon: this plus its national number.
+#define PD_LOOK_MON 100
+
 struct pd_settings {
     int screenMode; // enum pd_screen_mode
     int ffSpeed;    // PD_FF_MIN..PD_FF_MAX
@@ -127,7 +130,8 @@ struct pd_settings {
     bool flightAnywhere;  // FLIGHT AREA: ANYWHERE; off = VISITED, the app's WHERE YOU'VE BEEN (only the maps this save has seen)
     int flightVehicle;    // FLY ON: linux/flight.h's enum flight_vehicle (0 the game's bird)
     int rideVehicle;      // RIDE ON: what the player rides for the bike (RideVehicle: 0 BIKE, 1 MOTORCYCLE, 2 SCOOTER)
-    int playerLook;       // PLAYER LOOK: the hero the player wears (0 their own, else pd_player_look.h's PD_LOOK_* + 1)
+    int playerLook;       // PLAYER LOOK: the hero the player wears (0 their own, else pd_player_look.h's PD_LOOK_* + 1, or
+                          // PD_LOOK_MON + a party Pokémon's national number)
     bool rivalLook;       // RIVAL LOOK: the rival wears the look's counterpart too (the app's default: on)
     bool textLook;        // TEXT LOOK: the other game's dialogue box and letters (FireRed's in Emerald, Emerald's in FireRed)
     int gameSpeed;   // GAME SPEED: an index into PD_GAME_SPEEDS
@@ -382,6 +386,9 @@ struct pd_host_info {
     bool dayNightSupported;   // DAY AND NIGHT: the host tints this game's overworld (a GBA game without its own clock)
     bool rideSupported;       // RIDE ON: the host can put a vehicle in this game's bike sheets (pd_ride_supported)
     unsigned playerLooks;     // PLAYER LOOK: the heroes this game's player can wear (kept, not their own), a bit each
+    int lookMons[6];          // PLAYER LOOK's Pokémon: the party's (national numbers) whose following sprite is kept
+    char lookMonNames[6][16]; // ... and their names as the game writes them
+    int lookMonCount;
     bool rivalLookSupported;  // RIVAL LOOK: the game has a rival who is the other hero (Emerald, Ruby / Sapphire)
     const char* textLookName; // TEXT LOOK: the other game's look kept for this one ("FIRERED" / "EMERALD"), NULL = none
     bool followerSupported;   // FOLLOWER: the host can draw a following Pokémon in this game
@@ -747,6 +754,8 @@ struct pd_ui {
     // SHINY HUNT (pd_ui_hunt.c): the tab's page (0 the counter or START A HUNT, 1 OPTIONS, 2 a pick, 3 a confirm), which
     // pick or confirm, its list's scroll, the hunt an EARLIER HUNTS row picked.
     bool huntAvailable;
+    int lookMons[6], lookMonCount; // PLAYER LOOK's Pokémon (pd_host_info's)
+    char lookMonNames[6][16];
     unsigned playerLooks;  // PLAYER LOOK: the host's offer, for the pick-list (pd_host_info.playerLooks)
     bool battleCoachAvailable; // the host's battleCoachSupported
     bool ffSteadyAvailable;    // the host's ffSteadySupported: FF MUSIC is a pick-list of three

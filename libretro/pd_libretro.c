@@ -4189,6 +4189,7 @@ static int lookPalCount;
 static uint8_t lookPlayerPal[32];
 static bool lookHasPlayerPal, lookWorn, lookSettlePending, lookFirstLoad;
 static unsigned lookKept;
+static int lookPartySpecies[6] = {-1}; // the party the Pokémon looks were found for
 static unsigned long long lookSettleFrame;
 
 static void look_settle(void) {
@@ -4268,6 +4269,8 @@ static void ride_setup(void) {
   lookHasPlayerPal = lookWorn = lookSettlePending = false;
   lookFirstLoad = true;
   lookRefreshFrames = 0;
+  lookPartySpecies[0] = -1; // the party's looks found again
+  host.lookMonCount = 0;
 #ifndef PD_ARMGBA
   host.rideSupported = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game);
   lookEngine = host.rideSupported ? pd_look_engine(game.code) : PD_LOOK_NONE;
@@ -4314,9 +4317,41 @@ static void ride_tick(void) {
   const int gender = snap.valid && (snap.gender == 0 || snap.gender == 1) ? snap.gender : -1;
   const int me = gender >= 0 && lookEngine != PD_LOOK_NONE ? pd_look_self(lookEngine, gender == 1) : -1;
   host.playerLooks = me >= 0 ? lookKept & ~(1u << me) : 0;
+  // PLAYER LOOK's Pokémon: the party's whose following sprite is kept (a FOLLOWER source played here or beside the
+  // game), found again when the party changes.
+  if (me >= 0 && snap.valid) {
+    int species[6];
+    for (int i = 0; i < 6; i++)
+      species[i] = i < snap.partyCount ? snap.party[i].species : 0;
+    if (memcmp(species, lookPartySpecies, sizeof species)) {
+      memcpy(lookPartySpecies, species, sizeof species);
+      host.lookMonCount = 0;
+      static uint8_t rec[PD_MON_ART_SIZE];
+      for (int i = 0; i < 6 && host.followerReady; i++) {
+        if (species[i] <= 0 || species[i] == PD_SPECIES_EGG)
+          continue;
+        int national = pd_dex_national(&game, species[i]);
+        if (!national && species[i] <= 251)
+          national = species[i];
+        bool dup = false;
+        for (int k = 0; k < host.lookMonCount; k++)
+          dup |= host.lookMons[k] == national;
+        if (dup || national < 1 || national > PD_MON_ART_LAST || !pd_mon_art_record(pdDir, national, rec))
+          continue;
+        char buf[32];
+        snprintf(host.lookMonNames[host.lookMonCount], sizeof host.lookMonNames[0], "%s", pd_species_name(&game, species[i], buf, sizeof buf));
+        host.lookMons[host.lookMonCount++] = national;
+      }
+    }
+  }
   const int want = gender >= 0 && settings.rideVehicle > 0 && settings.rideVehicle <= PD_RIDE_VEHICLES ? settings.rideVehicle : 0;
-  const int look = me >= 0 && settings.playerLook > 0 && (host.playerLooks >> (settings.playerLook - 1) & 1) ? settings.playerLook - 1 : -1;
-  const int rival = look >= 0 && host.rivalLookSupported && settings.rivalLook ? 1 : 0;
+  int look = me >= 0 && settings.playerLook > 0 && settings.playerLook <= PD_LOOK_CHARS && (host.playerLooks >> (settings.playerLook - 1) & 1)
+                 ? settings.playerLook - 1 : -1;
+  // A Pokémon look while it's in the party (the app's: only then), as PD_LOOK_MON + its number.
+  for (int k = 0; me >= 0 && look < 0 && k < host.lookMonCount; k++)
+    if (settings.playerLook == PD_LOOK_MON + host.lookMons[k])
+      look = settings.playerLook;
+  const int rival = look >= 0 && look < PD_LOOK_CHARS && host.rivalLookSupported && settings.rivalLook ? 1 : 0;
   if (want != rideSentVehicle || gender != rideSentGender || look != lookSent || rival != lookRivalSent) {
     ride_unblock();
     static uint8_t frames[PD_RIDE_SPRITE_BYTES], pal[32];
@@ -4327,7 +4362,24 @@ static void ride_tick(void) {
     const bool build = me >= 0 && (want || look >= 0 || lookWorn);
     if (build && !lookScan)
       lookScan = pd_look_scan_rom(game.rom, game.romSize);
-    if (build && pd_look_build(lookScan, me, look, rival, want, pdDir, &patch)) {
+    bool built = false;
+    if (build && look >= PD_LOOK_MON) {
+      // The Pokémon, the party's others for the palettes a state may hold; no vehicle under a Pokémon (the app's).
+      static uint8_t recs[6][PD_MON_ART_SIZE];
+      const uint8_t *party[6];
+      int np = 0, mine = -1;
+      for (int k = 0; k < host.lookMonCount; k++)
+        if (pd_mon_art_record(pdDir, host.lookMons[k], recs[k])) {
+          if (PD_LOOK_MON + host.lookMons[k] == look)
+            mine = k;
+          else
+            party[np++] = recs[k];
+        }
+      built = mine >= 0 && pd_look_build_mon(lookScan, me, recs[mine], party, np, pdDir, &patch);
+    } else if (build) {
+      built = pd_look_build(lookScan, me, look, rival, want, pdDir, &patch);
+    }
+    if (built) {
       bool all = true;
       for (int i = 0; i < patch.n && all; i++) {
         const uint32_t addr = 0x08000000u + patch.blocks[i].off;
@@ -4349,9 +4401,9 @@ static void ride_tick(void) {
         lookWorn = true;
       // The companion's MAP and the HUD's minimap show the worn hero's head, as the game's own map does.
       uint8_t head[128], headPal[32];
-      const bool worn = look >= 0 && all && pd_look_head(pdDir, look, head, headPal);
+      const bool worn = look >= 0 && look < PD_LOOK_CHARS && all && pd_look_head(pdDir, look, head, headPal);
       pd_map_head_worn(worn ? head : NULL, worn ? headPal : NULL);
-      sprite = want && rideBlockCount > 0 && pd_ride_sprite(want, frames, pal, &width);
+      sprite = want && look < PD_LOOK_MON && rideBlockCount > 0 && pd_ride_sprite(want, frames, pal, &width);
     }
     pk_ride_set(sprite ? frames : NULL, sprite ? pal : NULL, width);
     rideSentVehicle = want;
@@ -4453,6 +4505,7 @@ static void follower_tick(void) {
     text_look_refresh();
     if (lookEngine != PD_LOOK_NONE)
       lookKept = pd_look_kept(pdDir);
+    lookPartySpecies[0] = -1; // a FOLLOWER source may have come: the party's Pokémon looked for again
     followSent = -1;
   }
   if (!host.followerSupported)

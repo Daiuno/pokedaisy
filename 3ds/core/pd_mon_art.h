@@ -21,6 +21,9 @@ const char* pd_mon_art_source(const uint8_t* rom, size_t size);
 int pd_mon_art_keep(const uint8_t* rom, size_t size, const char* dir);
 // [national]'s following frames and their palette, from the first source (in the app's order) that has it.
 bool pd_mon_art_load(const char* dir, int national, uint8_t frames[PD_MON_ART_FRAMES], uint8_t pal[32]);
+// [national]'s whole record from the first source that has it: frames, overworld palette, front and back pictures, the
+// battle palette (PLAYER LOOK's Pokémon).
+bool pd_mon_art_record(const char* dir, int national, uint8_t record[PD_MON_ART_SIZE]);
 // How many of the four sources have something kept under [dir].
 int pd_mon_art_sources(const char* dir);
 

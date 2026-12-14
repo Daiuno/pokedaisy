@@ -73,6 +73,12 @@ struct pd_look_patch {
 // the ROM, or [look] isn't kept or can't be worn here.
 bool pd_look_build(const struct pd_look_scan* s, int me, int look, bool rival, int vehicle, const char* dir, struct pd_look_patch* out);
 void pd_look_patch_free(struct pd_look_patch* p);
+// PlayerLook.buildMon: the patch walking [me] as a Pokémon - [mon] a follower record (pd_mon_art_record) - its six frames
+// in every one of the hero's overworld records (made 32x32), its back picture through the throw, its front picture on
+// the card. [party] are the other party Pokémon's records (a state may have loaded their palettes). False where the
+// records or the palette aren't found.
+bool pd_look_build_mon(const struct pd_look_scan* s, int me, const uint8_t* mon, const uint8_t* const* party, int nparty, const char* dir,
+                       struct pd_look_patch* out);
 // [c]'s kept region map head (16x16, 4bpp) and its palette, for the companion's MAP while it's worn.
 bool pd_look_head(const char* dir, int c, uint8_t gfx[128], uint8_t pal[32]);
 
