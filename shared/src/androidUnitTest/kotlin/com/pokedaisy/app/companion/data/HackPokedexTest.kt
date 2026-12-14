@@ -297,6 +297,15 @@ class HackPokedexTest {
         assertEquals(443, chimchar.species)
         assertEquals("Chimp", chimchar.category)
         assertFalse(t.hasRegional)
+        // Its female HIPPOWDON (907) has a name and a picture but no stats: a link to it opens the usual page.
+        assertEquals(PokedexSource.entry(t, 450), PokedexSource.entry(t, 450, 907))
+    }
+
+    @Test
+    fun `Unbound entries and forms`() = roms("Pokemon Unbound (v2.1.1.1).gba", GameKind.UNBOUND, POKEDEX_UNBOUND) { t ->
+        assertEquals(26, PokedexSource.formsOf(t, 201).species.size)
+        // UNOWN's last two have no name here: a link to one opens the usual page, not an untitled one.
+        assertEquals(PokedexSource.entry(t, 201), PokedexSource.entry(t, 201, 438))
     }
 
     @Test
@@ -702,6 +711,23 @@ class HackPokedexTest {
             val order = PokedexSource.regionalOrder(t)!!
             assertEquals(t.regionalCount, order.size)
             assertTrue("regional entries are national numbers", order.all { it in listed })
+        }
+        // Forms: each number's own species first, every other one a species of that number with a page and a picture.
+        for (n in listed) {
+            val forms = PokedexSource.formsOf(t, n).species
+            assertEquals(PokedexSource.speciesFor(t, n), forms.first())
+            for (s in forms.drop(1)) {
+                assertEquals(n, PokedexSource.nationalOf(t, s))
+                assertEquals(n to s, PokedexSource.entry(t, n, s)!!.let { it.national to it.species })
+                assertNotNull("$file: No.$n form $s (${speciesName(s)}) has no picture", PokedexSource.frontSprite(t, s))
+            }
+        }
+        // A link's species id opens a page the forms' icons know, or the number's usual one: never an empty slot's.
+        for (s in 1 until t.speciesCount) {
+            val n = PokedexSource.nationalOf(t, s)
+            if (n !in listed) continue
+            val forms = PokedexSource.formsOf(t, n)
+            assertTrue("$file: No.$n, species $s", forms.shown(PokedexSource.entry(t, n, s)!!.species) in forms.species)
         }
         for (n in listed) {
             val e = PokedexSource.entry(t, n)

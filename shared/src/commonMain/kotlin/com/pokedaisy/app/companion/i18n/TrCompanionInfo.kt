@@ -128,6 +128,7 @@ internal val trCompanionInfo: Map<String, Tr> = mapOf(
     "Caught" to Tr(ja = "つかまえた", fr = "Pris", de = "Gefangen", it = "Preso", es = "Capturado", br = "Capturado", pt = "Capturado", ko = "잡음", zh = "已捕捉"),
     "Seen" to Tr(ja = "みつけた", fr = "Vu", de = "Gesehen", it = "Visto", es = "Visto", br = "Visto", pt = "Visto", ko = "발견함", zh = "已见过"),
     "{0}: DEX entry" to Tr(ja = "{0}の ずかん", fr = "{0} : fiche du DEX", de = "{0}: DEX-Eintrag", it = "{0}: voce del DEX", es = "{0}: entrada del DEX", br = "{0}: registro da DEX", pt = "{0}: registo da DEX", ko = "{0} 도감", zh = "{0}的图鉴"),
+    "{0}: form {1}" to Tr(ja = "{0}の すがた {1}", fr = "{0} : forme {1}", de = "{0}: Form {1}", it = "{0}: forma {1}", es = "{0}: forma {1}", br = "{0}: forma {1}", pt = "{0}: forma {1}", ko = "{0} 모습 {1}", zh = "{0}：形态{1}"),
     "Previous entry" to Tr(ja = "まえの ページ", fr = "Entrée précédente", de = "Vorheriger Eintrag", it = "Voce precedente", es = "Entrada anterior", br = "Registro anterior", pt = "Registo anterior", ko = "이전 항목", zh = "上一条"),
     "Next entry" to Tr(ja = "つぎの ページ", fr = "Entrée suivante", de = "Nächster Eintrag", it = "Voce successiva", es = "Entrada siguiente", br = "Próximo registro", pt = "Próximo registo", ko = "다음 항목", zh = "下一条"),
     "HT" to Tr(ja = "たかさ", fr = "TAILLE", de = "GRÖSSE", it = "ALT.", es = "ALT.", br = "ALT.", pt = "ALT.", ko = "키", zh = "身高"),

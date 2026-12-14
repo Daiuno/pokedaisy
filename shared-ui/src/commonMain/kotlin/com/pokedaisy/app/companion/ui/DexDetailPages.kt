@@ -119,14 +119,14 @@ private class FamilyRow(val link: EvoLink, val fromNo: Int, val toNo: Int)
  * The family, grouped by the Pokémon that evolves: its name, then a line per
  * evolution ("→ [icon] TO") over how (method + parameter). The open species
  * is in the value red; a tap on another opens its page ([onOpen], with its
- * dex number).
+ * dex number and species id: a regional form's family is its own).
  */
 @Composable
 internal fun DexEvolveSection(
     t: PokedexTables, species: Int, m: GbaTextMetrics, small: GbaTextMetrics,
     /** SPOILERS: whether a family member (dex number, species) has been seen; an unseen one is ??? while hiding. */
     known: (Int, Int) -> Boolean = { _, _ -> true },
-    onOpen: (Int) -> Unit,
+    onOpen: (Int, Int) -> Unit,
 ) {
     val rows by produceKeyedState(DexDetails.cachedFamily(t, species)?.let { rowsOf(t, it) }, t, species) {
         if (value == null && species > 0) value = withContext(Dispatchers.IO) {
@@ -165,7 +165,7 @@ private fun rowsOf(t: PokedexTables, links: List<EvoLink>) =
 
 @Composable
 private fun FamilyMon(
-    species: Int, national: Int, current: Int, m: GbaTextMetrics, onOpen: (Int) -> Unit, modifier: Modifier,
+    species: Int, national: Int, current: Int, m: GbaTextMetrics, onOpen: (Int, Int) -> Unit, modifier: Modifier,
     known: (Int, Int) -> Boolean = { _, _ -> true },
 ) {
     val here = species == current
@@ -183,7 +183,7 @@ private fun FamilyMon(
     Row(
         // The D-pad's cursor (the companion's window): the white row.
         modifier.background(if (focused) OptionColors.rowSelected else Color.Transparent)
-            .soundClickable(interactionSource = noRipple, indication = null, enabled = !here && national > 0) { onOpen(national) },
+            .soundClickable(interactionSource = noRipple, indication = null, enabled = !here && national > 0) { onOpen(national, species) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SpeciesPicture(species, spriteAsset("pokemon", species), size = m.lineHeight * 1.5f, fit = true)
