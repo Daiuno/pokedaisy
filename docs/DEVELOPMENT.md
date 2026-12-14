@@ -3266,8 +3266,10 @@ Gen II Graphics patches on Red's / Yellow's.
   a line inside the border runs on in its colour from the cut, else it started a few pixels in), Yellow's framed Pokédex
   entry (Gen 2's rule: both outer columns one saturated colour) and a text box over the whole screen (`gbDevBoxSide`:
   OPTION, Red / Blue's three stacked boxes; the sides' 6 outer columns the middle row's on 112+ rows; the cut right after
-  the border, the corner rows a whole tile, each row past it in the colour of its first 8 px run - no glyph cut, OPTION's
-  BATTLESTYLE:SHIFT ends 6 px from the border). Gen 1's OPTION is no longer held as the field (`gbFromStart` with
+  the border, the corner rows a whole tile, each row past it in the colour of a line across the box (48+ px) or with its pattern
+  (the entry's dotted rule), else the paper - no glyph cut, OPTION's BATTLESTYLE:SHIFT ends 6 px from the border; Yellow's
+  entry takes this path too, its brown border the same on every row, and an 8 px run there was a picture's whisker,
+  carried on as lines from the border to the picture). Gen 1's OPTION is no longer held as the field (`gbFromStart` with
   `GB_START_OPTION` is Gen 2's now): its bars, drawn as the field, came out black. The Pokédex list (`gbDex1Layout`): a
   rule 96..136 in (broken only at its boxes, whose insides are paper), the menu right of it; the list moves out to a
   dialogue box's distance from the view's left, the rule and menu to the same from the right, and between them each row

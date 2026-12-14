@@ -2437,6 +2437,7 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
 
 #define GB_DEV_PAPER 40          // a patterned border's paper is read this far in
 #define GB_DEV_EDGE 32           // ... and a row's own edge (border + corner piece) ends within this
+#define GB_DEV_LINE 48           // ... and a line across it is a run this long
 #define GB_DEV_BOX_ROWS 112      // Gen 1: a text box over the whole screen has its sides on this many rows
 #define GB_DEV_PERIOD 48        // a border's pattern: the row repeats every 8 or 16 px this far in from the cut
 
@@ -2498,18 +2499,16 @@ static bool gbDeviceScreen(const uint32_t* frame) {
     return rows >= GB_DEV_ROWS;
 }
 
-/** One side's cut column, each row's background beside it, and the narrow panels whose content is centred (by `room`,
- * how far the side moves out). */
 /** Gen 1's text box over the whole screen: its border is the last line within the first tile of the middle row; the
- * corner tiles' rows (the first and last 8) move out a whole tile. Past it each row goes on in the colour of its first
- * 8 px run within the next 24 px (the box's top and bottom lines), else the paper: a glyph close to the border (OPTION's
- * BATTLESTYLE:SHIFT ends 6 px from it) is never cut. */
+ * corner tiles' rows (the first and last 8) move out a whole tile. Past it each row goes on in the colour of a line
+ * across the box (a run of 48+ px starting within the next 24 px: its top and bottom lines), else the paper: a glyph
+ * close to the border (OPTION's BATTLESTYLE:SHIFT ends 6 px from it) is never cut, and a picture's short runs (the
+ * Pokédex entry's whiskers, which takes this path too: its brown border is the same on every row) don't run on. */
 static void gbDevBoxSide(const uint32_t* frame, int side, struct GbDevSide* d) {
     int b = 0;
     uint32_t paper = gbDevPx(frame, side, GB_DEV_CUT, GBH / 2);
     for (int x = 0; x < GB_TILE; x++) if (gbDevPx(frame, side, x, GBH / 2) != paper) b = x + 1;
     d->cut = b;
-    memset(d->period, 0, sizeof d->period);
     memset(d->tile, 0, sizeof d->tile);
     memset(d->shift, 0, sizeof d->shift);
     memset(d->end, 0, sizeof d->end);
@@ -2519,12 +2518,16 @@ static void gbDevBoxSide(const uint32_t* frame, int side, struct GbDevSide* d) {
         d->fill[y] = paper;
         for (int x = e; x < e + 24; x++) {
             int n = gbDevRun(frame, side, x, y);
-            if (n >= GB_TILE) { d->fill[y] = gbDevPx(frame, side, x, y); break; }
+            if (n >= GB_DEV_LINE) { d->fill[y] = gbDevPx(frame, side, x, y); break; }
             x += n - 1;
         }
+        // ... or a patterned one (the entry's dotted rule, its boxes every 16 px) with its pattern.
+        if (d->fill[y] == paper) d->period[y] = (uint8_t) gbDevPeriod(frame, side, b, y);
     }
 }
 
+/** One side's cut column, each row's background beside it, and the narrow panels whose content is centred (by `room`,
+ * how far the side moves out). */
 static void gbDevSide(const uint32_t* frame, int side, int room, struct GbDevSide* d) {
     if (gbDevBox) { gbDevBoxSide(frame, side, d); return; }
     static uint8_t valid[GBH];
