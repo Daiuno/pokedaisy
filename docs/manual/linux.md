@@ -355,7 +355,7 @@ and `HACKS`.
 | --- | --- |
 | D-pad | Moves through the games. Up from the top row reaches the views and the header's buttons, left reaches the rail. |
 | A | Plays the game. |
-| B | The game's menu: `PLAY`, `FAVORITE` or `UNFAVORITE`, `CHEATS`, `IMPORT SAVE`, `INFO` (the file, its folder and size, the console, its SHA-1 and where its save is) and `HIDE`, which takes it off the list until `SETTINGS` > `HIDDEN GAMES` puts every hidden game back. On a Linux desktop it also has `ADD TO DESKTOP`, which puts the game in your desktop's app menu, with its cover as the icon: picking it there starts PokeDaisy straight into the game. Steam's "Add a Non-Steam Game" lists it too, so on a Steam Deck you can add it to Steam from desktop mode. |
+| B | The game's menu: `PLAY`, `FAVORITE` or `UNFAVORITE`, `CHEATS`, `IMPORT SAVE`, `RESTORE BACKUP`, `RENAME`, `REPLACE COVER`, `INFO` (the file, its folder and size, the console, its SHA-1 and where its save is) and `HIDE`, which takes it off the list until `SETTINGS` > `HIDDEN GAMES` puts every hidden game back. On a Linux desktop it also has `ADD TO DESKTOP`, which puts the game in your desktop's app menu, with its cover as the icon: picking it there starts PokeDaisy straight into the game. Steam's "Add a Non-Steam Game" lists it too, so on a Steam Deck you can add it to Steam from desktop mode. |
 | Y | `SETTINGS`. |
 | X | Switches between covers and a list. |
 | L, R | The previous or next view. |
@@ -373,6 +373,12 @@ that turned up in the last day carries a green `NEW` tag (the games already ther
 button beside it switches between covers and a list.
 
 `IMPORT SAVE` puts another emulator's save into the game: pick a `.sav`, `.dsv` or `.srm` file. If the game already has a save, it asks first and keeps the old one in `saves/pokedaisy-backups`; the imported file becomes the game's own save, ready the next time you play it.
+
+`RESTORE BACKUP` lists the copies of the game's save that PokeDaisy keeps in `saves/pokedaisy-backups` (one is made each time the game starts, the newest 10 kept), newest first by date and time. Pick one and it becomes the game's save again; the save it replaces is kept as a backup too, so you can go back.
+
+`RENAME` gives the game a name of your own in the list. Type it and press Enter; Escape leaves it as it was. Clear the field and press Enter to get the game's own name back.
+
+`REPLACE COVER` puts a picture of your own on the game's card: pick a PNG file and it shows at once, in place of any cover PokeDaisy found. It's kept in the `covers` folder, so it stays until you pick another. On a small screen the menu lays its rows out in two columns.
 
 The game's menu opens `CHEATS`, the app's own file for the game: `saves/pokedaisy/cheats/<ROM CRC32>.cheats`. `ALL CHEATS` is the master switch and each row under it is one code, `ON` or `OFF`: `A` flips it, `X` edits its name and code, `Y` adds a new one, `SELECT` removes the picked one and `B` closes the page. `TAB` switches between the name and the code while adding or editing, `ENTER` saves it. A DS game takes Action Replay DS codes (lines like `02000000 00000063`), on the melonDS core: turn on the companion's `CHEATS` for them to run. RetroAchievements pause while any code runs.
 

@@ -6130,8 +6130,8 @@ static int lib_rows_build(void) {
 static int lib_row(int row) { return row >= 0 && row < libRowCount ? libRows[row] : row; }
 static bool libraryController; // its CONTROLLER row was picked: the loop opens that page
 #ifdef _WIN32
-/* The library's IMPORT SAVE: Windows' own open dialog, filtered to save files. */
-static const char *pick_save_file(const char *title) {
+/* The library's IMPORT SAVE / REPLACE COVER: Windows' own open dialog, filtered to save files or to PNG pictures. */
+static const char *pick_file(const char *title, bool picture) {
   static char out[PATH_MAX];
   char file[PATH_MAX] = "";
   OPENFILENAMEA ofn;
@@ -6140,7 +6140,8 @@ static const char *pick_save_file(const char *title) {
   ofn.lpstrFile = file;
   ofn.nMaxFile = (DWORD)sizeof file;
   ofn.lpstrTitle = title;
-  ofn.lpstrFilter = "Save files (*.sav;*.dsv;*.srm)\0*.sav;*.dsv;*.srm\0All files (*.*)\0*.*\0\0";
+  ofn.lpstrFilter = picture ? "PNG pictures (*.png)\0*.png\0\0"
+                            : "Save files (*.sav;*.dsv;*.srm)\0*.sav;*.dsv;*.srm\0All files (*.*)\0*.*\0\0";
   ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
   if (!GetOpenFileNameA(&ofn))
     return NULL;
@@ -6149,18 +6150,27 @@ static const char *pick_save_file(const char *title) {
 }
 #elif defined(PD_SWITCH)
 #define pick_save_file NULL // no file dialog on the console (and no popen in libnx): the game list says so
+#define pick_cover_file NULL
 #else
 /* zenity (GNOME / SteamOS), then kdialog (KDE): whichever the desktop has; a Mac's own open dialog through osascript. */
-static const char *pick_save_file(const char *title) {
+static const char *pick_file(const char *title, bool picture) {
   static char out[PATH_MAX];
-  const char *cmds[] = {
+  const char *saves[] = {
 #ifdef __APPLE__
       "osascript -e 'POSIX path of (choose file with prompt \"%s\" of type {\"sav\", \"dsv\", \"srm\"})' 2>/dev/null",
 #endif
       "zenity --file-selection --title='%s' --file-filter='Save files | *.sav *.dsv *.srm' 2>/dev/null",
       "kdialog --getopenfilename . 'Save files (*.sav *.dsv *.srm)' --title '%s' 2>/dev/null",
   };
-  for (size_t i = 0; i < sizeof cmds / sizeof *cmds; i++) {
+  const char *pictures[] = {
+#ifdef __APPLE__
+      "osascript -e 'POSIX path of (choose file with prompt \"%s\" of type {\"png\"})' 2>/dev/null",
+#endif
+      "zenity --file-selection --title='%s' --file-filter='PNG pictures | *.png' 2>/dev/null",
+      "kdialog --getopenfilename . 'PNG pictures (*.png)' --title '%s' 2>/dev/null",
+  };
+  const char *const *cmds = picture ? pictures : saves;
+  for (size_t i = 0; i < sizeof saves / sizeof *saves; i++) { // both lists hold the same programs
     char cmd[512];
     snprintf(cmd, sizeof cmd, cmds[i], title);
     FILE *p = popen(cmd, "r");
@@ -6178,6 +6188,10 @@ static const char *pick_save_file(const char *title) {
   }
   return NULL;
 }
+#endif
+#ifndef PD_SWITCH
+static const char *pick_save_file(const char *title) { return pick_file(title, false); }
+static const char *pick_cover_file(const char *title) { return pick_file(title, true); }
 #endif
 static bool libraryReload;   // a folder changed: the loop rescans and opens the list again
 static int libraryFolderPick; // the SETTINGS row picked (HR_ROMS_FOLDER / HR_SAVES_FOLDER), 0 = none
@@ -6565,8 +6579,8 @@ static void lib_step(int row, int dir) {
 #define POCKET_BUILD 0
 #endif
 // SHARED SAVES only with folders to share, FULLSCREEN only on a desktop (windowedHost): lib_rows_build counts them.
-static struct lib_host libraryHost = {HR_CONTROLLER + 1, lib_label, lib_group, lib_value, lib_step, pick_save_file,
-                                      PD_DESKTOP_VERSION};
+static struct lib_host libraryHost = {HR_CONTROLLER + 1, lib_label, lib_group,         lib_value,
+                                      lib_step,           pick_save_file, PD_DESKTOP_VERSION, pick_cover_file};
 
 /* The game list's source: the ROM folder (or LocalState's roms), then POCKET_ROM_DIRS. */
 static int cmp(const void *a, const void *b);
@@ -7124,11 +7138,12 @@ int main(int argc, char **argv) {
                                 : NULL);
         held = pressed = 0;
       } else if (library_searching() && !library_cheat_form()) {
-        char typed[64];
-        if (pd_switch_keyboard(pd_tr("SEARCH"), library_query(), typed, sizeof typed))
+        char typed[96];
+        const char *renaming = library_renaming(); // RENAME: the name, else SEARCH
+        if (pd_switch_keyboard(pd_tr(renaming ? "RENAME" : "SEARCH"), renaming ? renaming : library_query(), typed, sizeof typed))
           library_search_set(typed);
         else
-          library_search_key(LIB_SEARCH_DONE);
+          library_search_key(renaming ? LIB_SEARCH_CANCEL : LIB_SEARCH_DONE);
         held = pressed = 0;
       }
 #else

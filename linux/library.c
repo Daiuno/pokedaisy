@@ -97,12 +97,14 @@ struct game {
   bool sha1Known, named;
   // Filled by the worker: the cover's pixels, then its state; a hash, then hashed.
   uint32_t *coverPx;
+  uint32_t *ownPx; // REPLACE COVER's picture, picked this session: the UI thread's alone (the worker never sees it)
   SDL_atomic_t coverState, hashed;
   char workerSha1[41]; // the worker's own copy (it never reads sha1, the UI thread's): set, then hashed = 2
   unsigned serial;
   char coverFile[PATH_MAX]; // DATA/covers/<file>.png: a fetched cover
   bool coverFit;            // a box (no square icon on SteamGridDB): drawn whole
   char code[5];             // a DS cart's game code
+  char custom[96];          // RENAME (a game's menu): the player's own name for it, "" = the game's
 };
 
 static struct game *games;
@@ -113,6 +115,7 @@ static const struct lib_host *host;
 static struct pd_settings settings;
 static int page = P_GAMES, focus = F_GAMES, view = V_ALL, sortBy = S_NAME, railCursor, headerCursor;
 static bool grid = true, quit, menuOpen, closeAsk, importAsk;
+static int menuHalf; // the game's menu in two columns (a short screen): the first column's rows, else 0
 // A seasonal theme's window opened: its one-time "a limited theme is here" notice (once a season, kept in library.txt).
 static bool seasonalAsk;
 static int seasonalTheme;
@@ -136,13 +139,20 @@ static int faceColors = 1;
 static int selected, scroll, columns = 4, menuCursor, settingsCursor, settingsScroll, toolCursor;
 static int toolScroll;
 static bool cheatsOpen, cheatFormOpen;
+/* RENAME (a game's menu): the name typed, kept in library.txt; and RESTORE BACKUP: the save's backups (the host keeps the
+ * newest 10 in <saves>/pokedaisy-backups before each start), newest first, one put back over the save. */
+static bool renameOpen, restoreOpen;
+static int renameGame = -1, restoreGame = -1, restoreCount;
+static char renameText[96];
+#define RESTORE_MAX 16
+static char restoreFiles[RESTORE_MAX][256];
 static const char *picked;
 
 /* What the last draw laid out under the pointer: the same rectangles it drew, so clicks need no second copy of the layout. */
 enum {
   LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_SEARCH, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE, LIB_HIT_SORT_PICK, LIB_HIT_IMPORT,
   LIB_HIT_PATCH, LIB_HIT_LINK, LIB_HIT_COLLECTION, LIB_HIT_DS_ROW,
-  LIB_HIT_RA_ROW, LIB_HIT_SEASONAL, LIB_HIT_CHEAT, LIB_HIT_BUG, LIB_HIT_LICENSES,
+  LIB_HIT_RA_ROW, LIB_HIT_SEASONAL, LIB_HIT_CHEAT, LIB_HIT_BUG, LIB_HIT_LICENSES, LIB_HIT_RESTORE,
 };
 struct lib_hit {
   int x, y, w, h, action, arg;
@@ -1945,6 +1955,11 @@ static void pretty(const char *tidy, char *out, size_t len) {
 }
 
 static void name_game(struct game *g) {
+  if (g->custom[0]) { // RENAME wins over every name the list would give it
+    snprintf(g->title, sizeof g->title, "%s", g->custom);
+    g->named = true;
+    return;
+  }
   bool hack = false, supported = false;
   char tidy[96];
   pd_library_title(g->rom, tidy, sizeof tidy, &hack, &supported);
@@ -1962,7 +1977,8 @@ static void name_by_sha1(struct game *g) {
   const struct pd_game_entry *e = pd_game_entry_for(g->sha1);
   if (!e)
     return;
-  snprintf(g->title, sizeof g->title, "%s", e->title);
+  if (!g->custom[0])
+    snprintf(g->title, sizeof g->title, "%s", e->title);
   g->hack = strncmp(e->file, "Pokemon - ", 10) && strncmp(e->file, "Pocket Monsters - ", 18);
   g->named = true;
 }
@@ -1983,6 +1999,8 @@ static void state_save(void) {
       fprintf(f, "added\t%lld\t%d\t%s\n", games[i].added, games[i].addedInitial, games[i].rom);
     if (games[i].hidden)
       fprintf(f, "hidden\t%s\n", games[i].rom);
+    if (games[i].custom[0])
+      fprintf(f, "name\t%s\t%s\n", games[i].rom, games[i].custom);
   }
   fclose(f);
 }
@@ -2019,6 +2037,14 @@ static void state_load(void) {
       by_rom(file)->played = t;
     else if (sscanf(line, "hidden\t%255[^\n]", file) == 1 && by_rom(file))
       by_rom(file)->hidden = true;
+    else if (!strncmp(line, "name\t", 5)) {
+      char custom[96];
+      struct game *g;
+      if (sscanf(line, "name\t%255[^\t]\t%95[^\n]", file, custom) == 2 && (g = by_rom(file))) {
+        snprintf(g->custom, sizeof g->custom, "%s", custom);
+        name_game(g);
+      }
+    }
     else {
       long long when;
       if (sscanf(line, "added\t%lld\t%d\t%255[^\n]", &when, &v, file) == 3) {
@@ -3095,6 +3121,10 @@ void library_open(char *const *paths, int count, const char *data, const char *s
   for (int i = 0; i < gameCount; i++) {
     struct game *g = &games[i];
     snprintf(g->coverFile, sizeof g->coverFile, "%s/%.*s.png", covers, (int)(strrchr(g->file, '.') ? strrchr(g->file, '.') - g->file : (long)strlen(g->file)), g->file);
+    char own[PATH_MAX + 8];
+    snprintf(own, sizeof own, "%.*s.own.png", (int)strlen(g->coverFile) - 4, g->coverFile);
+    if (is_png(own)) // REPLACE COVER's, over every other
+      snprintf(g->coverPath, sizeof g->coverPath, "%s", own);
     cover_guess(g);
     char box[PATH_MAX + 8];
     snprintf(box, sizeof box, "%.*s.box.png", (int)strlen(g->coverFile) - 4, g->coverFile);
@@ -3131,7 +3161,7 @@ void library_close(void) {
   collectionOpen = 0;
   ds_close_saves();
   dsStage = DS_OFF;
-  menuOpen = closeAsk = importAsk = seasonalAsk = cheatsOpen = cheatFormOpen = false;
+  menuOpen = closeAsk = importAsk = seasonalAsk = cheatsOpen = cheatFormOpen = renameOpen = restoreOpen = false;
   page = P_GAMES;
   focus = F_GAMES;
   railCursor = toolCursor = 0;
@@ -3141,8 +3171,10 @@ void library_close(void) {
     SDL_WaitThread(worker, NULL);
     worker = NULL;
   }
-  for (int i = 0; games && i < gameCount; i++)
+  for (int i = 0; games && i < gameCount; i++) {
     free(games[i].coverPx);
+    free(games[i].ownPx);
+  }
   free(games);
   games = NULL;
   gameCount = shownCount = 0;
@@ -3758,7 +3790,8 @@ static void import_pick(void) {
 }
 
 
-/* The game's B menu (PLAY / FAVORITE / CHEATS / IMPORT SAVE / INFO / HIDE / ADD TO DESKTOP / CANCEL): A, or a click on its row. */
+/* The game's B menu (PLAY / FAVORITE / CHEATS / IMPORT SAVE / RESTORE BACKUP / RENAME / REPLACE COVER / INFO / HIDE /
+ * ADD TO DESKTOP / CANCEL): A, or a click on its row. */
 static const char *const SORT_NAMES[S_COUNT] = {"NAME", "LAST PLAYED", "DATE ADDED"};
 static void sort_choose(int v) {
   sortOpen = false;
@@ -3787,7 +3820,7 @@ static bool desktop_entries(void) {
 }
 
 /* The game menu's rows: PLAY, FAVORITE, CHEATS, IMPORT SAVE, INFO, HIDE, [ADD TO DESKTOP], CANCEL. */
-static int menu_rows(void) { return desktop_entries() ? 8 : 7; }
+static int menu_rows(void) { return desktop_entries() ? 11 : 10; }
 
 /* A desktop entry's Exec argument, quoted: ", `, $ and \ escaped (the spec's rules). */
 static void exec_quote(FILE *f, const char *s) {
@@ -3843,6 +3876,138 @@ static void info_open(const struct game *g) {
   infoOpen = true;
 }
 
+/* RESTORE BACKUP: the backups the host made of this game's save (save_backup_as in main.c: <saves>/pokedaisy-backups/
+ * STEM.backup-YYYYmmdd-HHMMSS.EXT, STEM the save file's name or a shared save's), newest first. */
+static int restore_newest_first(const void *a, const void *b) {
+  const char *x = strstr((const char *)a, ".backup-"), *y = strstr((const char *)b, ".backup-");
+  return -strcmp(x ? x : (const char *)a, y ? y : (const char *)b);
+}
+static void restore_open(int gi) {
+  char save[PATH_MAX], dir[PATH_MAX], stem[2][300];
+  tool_save_path(games[gi].path, save, sizeof save);
+  const char *file = strrchr(save, '/');
+  file = file ? file + 1 : save;
+  const char *dot = strrchr(file, '.');
+  snprintf(stem[0], sizeof stem[0], "%.*s.backup-", dot && dot != file ? (int)(dot - file) : (int)strlen(file), file);
+  char name[256];
+  if (!rom_save_name(games[gi].path, savesDir, name, sizeof name))
+    snprintf(name, sizeof name, "%s", file_name_of(games[gi].path));
+  const char *ndot = strrchr(name, '.');
+  snprintf(stem[1], sizeof stem[1], "%.*s.backup-", ndot && ndot != name ? (int)(ndot - name) : (int)strlen(name), name);
+  snprintf(dir, sizeof dir, "%s/pokedaisy-backups", savesDir);
+  restoreCount = 0;
+  DIR *d = opendir(dir);
+  for (struct dirent *e; d && (e = readdir(d)) && restoreCount < RESTORE_MAX;) {
+    if (strstr(e->d_name, ".tmp") || strlen(e->d_name) >= sizeof restoreFiles[0])
+      continue;
+    if (!strncmp(e->d_name, stem[0], strlen(stem[0])) || !strncmp(e->d_name, stem[1], strlen(stem[1])))
+      snprintf(restoreFiles[restoreCount++], sizeof restoreFiles[0], "%s", e->d_name);
+  }
+  if (d)
+    closedir(d);
+  if (!restoreCount) {
+    say("No backups of this save yet: one is made each time the game starts");
+    return;
+  }
+  qsort(restoreFiles, restoreCount, sizeof restoreFiles[0], restore_newest_first);
+  save_seen(save); // the save as the list was opened: what import_write checks it still is
+  restoreGame = gi;
+  restoreOpen = true;
+  menuCursor = 0;
+}
+// A backup's row: its date and time, from the name the host gave it.
+static void restore_label(int i, char *out, size_t len) {
+  const char *at = strstr(restoreFiles[i], ".backup-");
+  int yr, mo, dy, hr, mi, se;
+  if (at && sscanf(at + 8, "%4d%2d%2d-%2d%2d%2d", &yr, &mo, &dy, &hr, &mi, &se) == 6)
+    snprintf(out, len, "%04d-%02d-%02d %02d:%02d", yr, mo, dy, hr, mi);
+  else
+    snprintf(out, len, "%s", restoreFiles[i]);
+}
+// A backup picked (or -1, CANCEL / B): written over the save as IMPORT SAVE writes one, which keeps the save it
+// replaces among the backups first.
+static void restore_choose(int i) {
+  restoreOpen = false;
+  if (i < 0 || i >= restoreCount || restoreGame < 0 || restoreGame >= gameCount)
+    return;
+  char src[PATH_MAX];
+  snprintf(src, sizeof src, "%s/pokedaisy-backups/%s", savesDir, restoreFiles[i]);
+  if (import_write(src, restoreGame))
+    say("Backup restored");
+}
+/* REPLACE COVER: a PNG the player picks, kept as DATA/covers/<file>.own.png (it wins over the firmware's and
+ * SteamGridDB's from the next start on) and shown at once from a copy only the UI thread touches. */
+static void cover_replace(int gi) {
+  if (!host || !host->pickCover) {
+    say("Picking a cover isn't available here");
+    return;
+  }
+  const char *src = host->pickCover("REPLACE COVER");
+  if (!src || !*src || gi < 0 || gi >= gameCount)
+    return;
+  struct game *g = &games[gi];
+  uint32_t *px = malloc((size_t)COVER * COVER * 4);
+  if (!px || !cover_png_square(src, COVER, px, false)) {
+    free(px);
+    say("That isn't a PNG picture PokeDaisy can read");
+    return;
+  }
+  char own[PATH_MAX + 8], tmp[PATH_MAX + 16];
+  snprintf(own, sizeof own, "%.*s.own.png", (int)strlen(g->coverFile) - 4, g->coverFile);
+  snprintf(tmp, sizeof tmp, "%s.tmp", own);
+  FILE *in = fopen(src, "rb"), *out = in ? fopen(tmp, "wb") : NULL;
+  bool ok = in && out;
+  char buf[65536];
+  for (size_t n; ok && (n = fread(buf, 1, sizeof buf, in)) > 0;)
+    ok = fwrite(buf, 1, n, out) == n;
+  ok = ok && !ferror(in);
+  if (in)
+    fclose(in);
+  if (out && fclose(out))
+    ok = false;
+  if (!ok || rename(tmp, own)) {
+    remove(tmp);
+    free(px);
+    say("Couldn't keep that cover");
+    return;
+  }
+  free(g->ownPx);
+  g->ownPx = px;
+  g->serial++; // the host uploads the new picture
+  say("Cover replaced");
+}
+
+// RENAME done: the name typed, or the game's own again when the field is left empty.
+static void rename_done(bool keep) {
+  renameOpen = false;
+  if (!keep || renameGame < 0 || renameGame >= gameCount)
+    return;
+  struct game *g = &games[renameGame];
+  char clean[96];
+  size_t n = 0;
+  for (const char *p = renameText; *p && n + 1 < sizeof clean; p++)
+    if (*p != '\t' && *p != '\n' && *p != '\r')
+      clean[n++] = *p;
+  while (n && clean[n - 1] == ' ')
+    n--;
+  clean[n] = 0;
+  const char *start = clean;
+  while (*start == ' ')
+    start++;
+  // The game's own name, worked out again: a name typed as it is (or left as it was) keeps no RENAME.
+  g->custom[0] = 0;
+  g->named = false;
+  name_game(g);
+  if (g->sha1Known)
+    name_by_sha1(g);
+  if (*start && strcmp(start, g->title)) {
+    snprintf(g->custom, sizeof g->custom, "%s", start);
+    name_game(g);
+  }
+  state_save();
+  relist();
+}
+
 static void menu_choose(void) {
   if (selected < 0 || selected >= shownCount) {
     menuOpen = false;
@@ -3868,15 +4033,29 @@ static void menu_choose(void) {
     import_pick();
     break;
   case 4:
+    menuOpen = false;
+    restore_open(shown[selected]);
+    return;
+  case 5:
+    menuOpen = false;
+    renameGame = shown[selected];
+    snprintf(renameText, sizeof renameText, "%s", g->title);
+    renameOpen = true;
+    return;
+  case 6:
+    menuOpen = false;
+    cover_replace(shown[selected]);
+    return;
+  case 7:
     info_open(g);
     break;
-  case 5:
+  case 8:
     g->hidden = true; // the app's HIDE: SETTINGS > HIDDEN GAMES brings it back
     state_save();
     relist();
     say("Hidden: SETTINGS > HIDDEN GAMES shows it again");
     break;
-  case 6:
+  case 9:
     if (desktop)
       desktop_entry(g);
     break;
@@ -4118,6 +4297,30 @@ void library_keys(unsigned down) {
       infoOpen = false;
     return;
   }
+  if (renameOpen) {
+#ifdef PD_SWITCH
+    if (down & (LIB_B | LIB_MENU))
+      rename_done(false);
+#else
+    if (down & LIB_START)
+      rename_done(true);
+    if (down & LIB_MENU)
+      rename_done(false);
+#endif
+    return; // typed: Enter keeps it, Esc cancels (library_search_key)
+  }
+  if (restoreOpen) {
+    const int n = restoreCount + 1; // the backups, then CANCEL
+    if (down & LIB_UP)
+      menuCursor = (menuCursor + n - 1) % n;
+    if (down & LIB_DOWN)
+      menuCursor = (menuCursor + 1) % n;
+    if (down & LIB_A)
+      restore_choose(menuCursor < restoreCount ? menuCursor : -1);
+    if (down & (LIB_B | LIB_START))
+      restoreOpen = false;
+    return;
+  }
   if (sortOpen) {
     if (down & LIB_UP)
       menuCursor = (menuCursor + S_COUNT - 1) % S_COUNT;
@@ -4134,6 +4337,10 @@ void library_keys(unsigned down) {
       menuCursor = (menuCursor + menu_rows() - 1) % menu_rows();
     if (down & LIB_DOWN)
       menuCursor = (menuCursor + 1) % menu_rows();
+    if (menuHalf && (down & (LIB_LEFT | LIB_RIGHT))) { // the other column's row beside it
+      int to = menuCursor < menuHalf ? menuCursor + menuHalf : menuCursor - menuHalf;
+      menuCursor = to < menu_rows() ? to : menu_rows() - 1;
+    }
     if (down & LIB_A)
       menu_choose();
     if (down & (LIB_B | LIB_START))
@@ -4626,7 +4833,10 @@ static int spotCount;
 static void cover_well(struct pd_canvas *c, const struct game *g, int x, int y, int s, int clipY, int clipH) {
   struct pd_layer frame[2] = {{pd_cur->frameDark, 1}, {pd_cur->frameLight, 1}};
   pd_layered_box(c, x, y, s, s, 3, frame, 2, pd_cur->imageWell);
-  if (SDL_AtomicGet((SDL_atomic_t *)&g->coverState) == CS_READY && spotCount < 64) {
+  if (g->ownPx && spotCount < 64)
+    spots[spotCount++] = (struct lib_cover){x + 2, y + 2, s - 4, s - 4, contentX, clipY, contentW, clipH,
+                                            (int)(g - games), g->serial, g->ownPx, COVER};
+  else if (SDL_AtomicGet((SDL_atomic_t *)&g->coverState) == CS_READY && spotCount < 64) {
     SDL_MemoryBarrierAcquire();
     spots[spotCount++] = (struct lib_cover){x + 2, y + 2, s - 4, s - 4, contentX, clipY, contentW, clipH,
                                             (int)(g - games), g->serial, g->coverPx, COVER};
@@ -5127,7 +5337,7 @@ static void draw_licenses(struct pd_canvas *c) {
   }
 }
 
-bool library_dimmed(void) { return licensesOpen || menuOpen || closeAsk || bugAsk || sortOpen || infoOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen; }
+bool library_dimmed(void) { return licensesOpen || menuOpen || closeAsk || bugAsk || sortOpen || infoOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen || renameOpen || restoreOpen; }
 
 void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   pd_fill(c, 0, 0, c->w, c->h, clear);
@@ -5141,7 +5351,7 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
     return;
   // The button legend, floating bottom right (the launcher's ButtonLegend).
   if (!licensesOpen && !menuOpen && !closeAsk && !bugAsk && !sortOpen && !infoOpen && !importAsk && !seasonalAsk && !cheatsOpen &&
-      !cheatFormOpen) {
+      !cheatFormOpen && !renameOpen && !restoreOpen) {
     static const char *const GAMES_LEGEND[][2] = {{"A", "OPEN"}, {"B", "OPTIONS"}, {"Y", "SETTINGS"}};
     static const char *const PAGE_LEGEND[][2] = {{"A", "CHOOSE"}, {"B", "BACK"}};
     bool gamesPage = page == P_GAMES;
@@ -5210,18 +5420,68 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   if (menuOpen && selected < shownCount) {
     const struct game *g = &games[shown[selected]];
     const int rowsN = menu_rows();
-    const char *rows[8] = {"PLAY", g->fav ? "UNFAVORITE" : "FAVORITE", "CHEATS", "IMPORT SAVE", "INFO",
-                           "HIDE", "ADD TO DESKTOP", "CANCEL"};
-    if (rowsN == 7)
-      rows[6] = "CANCEL";
+    const char *rows[11] = {"PLAY",   g->fav ? "UNFAVORITE" : "FAVORITE", "CHEATS", "IMPORT SAVE", "RESTORE BACKUP",
+                            "RENAME", "REPLACE COVER", "INFO", "HIDE", "ADD TO DESKTOP", "CANCEL"};
+    if (rowsN == 10)
+      rows[9] = "CANCEL";
     int w = 240, h = 2 * 6 + 24 + rowsN * 24 + 4;
+    menuHalf = 0;
+    if (h > c->h - 8 && c->w >= 2 * 150 + 8) { // too tall for the screen: two columns, down the first then the second
+      menuHalf = (rowsN + 1) / 2;
+      w = c->w - 8 < 2 * 200 ? c->w - 8 : 2 * 200;
+      h = 2 * 6 + 24 + menuHalf * 24 + 4;
+    }
     int x = (c->w - w) / 2, y = (c->h - h) / 2;
-    int f = window(c, x, y, w, h, g->title, rows, rowsN, menuCursor);
-    for (int i = 0; i < rowsN; i++)
-      hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_MENU, i);
+    if (!menuHalf) {
+      int f = window(c, x, y, w, h, g->title, rows, rowsN, menuCursor);
+      for (int i = 0; i < rowsN; i++)
+        hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_MENU, i);
+    } else {
+      int f = window(c, x, y, w, h, g->title, NULL, 0, -1), colW = (w - 2 * f) / 2;
+      for (int i = 0; i < rowsN; i++) {
+        int cx = x + f + (i < menuHalf ? 0 : colW), ry = y + f + 4 + 24 + (i % menuHalf) * 24;
+        if (i == menuCursor) {
+          pd_fill(c, cx + 2, ry, colW - 4, 22, PD_ROW_SELECTED);
+          pd_triangle(c, cx + 6, ry + 6, 8, PD_RIGHT, PD_VALUE);
+        }
+        pd_text_fit(c, cx + 18, pd_text_y(ry, 22), colW - 26, pd_tr(rows[i]), PD_LABEL, PD_LABEL_SHADOW);
+        hit_add(cx + 2, ry, colW - 4, 22, LIB_HIT_MENU, i);
+      }
+    }
   }
   if (infoOpen && selected < shownCount)
     draw_info(c, &games[shown[selected]]);
+  if (restoreOpen) {
+    static char labels[RESTORE_MAX + 1][32];
+    const char *rows[RESTORE_MAX + 1];
+    for (int i = 0; i < restoreCount; i++) {
+      restore_label(i, labels[i], sizeof labels[i]);
+      rows[i] = labels[i];
+    }
+    rows[restoreCount] = "CANCEL";
+    const int n = restoreCount + 1;
+    int w = 260, h = 2 * 6 + 24 + n * 24 + 4;
+    int x = (c->w - w) / 2, y = (c->h - h) / 2;
+    int f = window(c, x, y, w, h, pd_tr("RESTORE BACKUP"), rows, n, menuCursor);
+    for (int i = 0; i < n; i++)
+      hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_RESTORE, i);
+  }
+  if (renameOpen) {
+    int w = c->w * 3 / 4 < 360 ? c->w * 3 / 4 : 360, h = 112, x = (c->w - w) / 2, y = (c->h - h) / 2;
+    int f = pd_title_box(c, x, y, w, h, PD_TITLE_FILL);
+    pd_text_fit(c, x + f + 8, y + f + 4, w - 2 * f - 16, pd_tr("RENAME"), PD_VALUE, PD_VALUE_SHADOW);
+    int fx = x + f + 8, fw = w - 2 * f - 16, fy = y + f + 32;
+    pd_round_rect(c, fx, fy, fw, 20, 3, PD_ROW_SELECTED);
+    char shown_[100];
+    snprintf(shown_, sizeof shown_, "%s_", renameText);
+    pd_text_fit(c, fx + 5, fy + 4, fw - 10, shown_, PD_VALUE, PD_VALUE_SHADOW);
+#ifdef PD_SWITCH
+    pd_text_fit(c, fx, y + h - f - 20, fw, "B CANCEL", PD_LABEL, PD_LABEL_SHADOW);
+#else
+    pd_text_fit(c, fx, y + h - f - 38, fw, "EMPTY: THE GAME'S OWN NAME", PD_LABEL, PD_LABEL_SHADOW);
+    pd_text_fit(c, fx, y + h - f - 20, fw, "ENTER SAVE   ESC CANCEL", PD_LABEL, PD_LABEL_SHADOW);
+#endif
+  }
   if (licensesOpen)
     draw_licenses(c);
   if (sortOpen) {
@@ -5315,7 +5575,8 @@ static void wheel_games(int dir) {
 }
 
 /* SEARCH's field or CHEATS' ADD / EDIT form takes the keyboard: the host turns text input on. */
-bool library_searching(void) { return searchOpen || cheatFormOpen; }
+bool library_searching(void) { return searchOpen || cheatFormOpen || renameOpen; }
+const char *library_renaming(void) { return renameOpen ? renameText : NULL; }
 
 #ifdef PD_SWITCH
 bool library_cheat_form(void) { return cheatFormOpen; }
@@ -5351,6 +5612,12 @@ void library_text(const char *utf8) {
     cheat_form_append(utf8);
     return;
   }
+  if (renameOpen) {
+    size_t n = strlen(renameText), add = strlen(utf8);
+    if (n + add < sizeof renameText)
+      memcpy(renameText + n, utf8, add + 1);
+    return;
+  }
   size_t n = strlen(query), add = strlen(utf8);
   if (!searchOpen || n + add >= sizeof query)
     return;
@@ -5361,6 +5628,11 @@ void library_text(const char *utf8) {
 const char *library_query(void) { return query; }
 
 void library_search_set(const char *utf8) {
+  if (renameOpen) { // the Switch's keyboard: the whole name
+    snprintf(renameText, sizeof renameText, "%s", utf8);
+    rename_done(true);
+    return;
+  }
   if (!searchOpen)
     return;
   snprintf(query, sizeof query, "%s", utf8);
@@ -5370,6 +5642,20 @@ void library_search_set(const char *utf8) {
 }
 
 void library_search_key(int key) {
+  if (renameOpen) {
+    if (key == LIB_SEARCH_BACKSPACE) {
+      size_t n = strlen(renameText);
+      while (n && ((unsigned char)renameText[n - 1] & 0xC0) == 0x80)
+        n--;
+      if (n)
+        n--;
+      renameText[n] = 0;
+    } else if (key == LIB_SEARCH_DONE || key == LIB_SEARCH_NEWLINE)
+      rename_done(true);
+    else if (key == LIB_SEARCH_CANCEL)
+      rename_done(false);
+    return;
+  }
   if (cheatFormOpen) {
     char *dst = cheatFormField == 0 ? cheatFormName : cheatFormCode;
     if (key == LIB_SEARCH_BACKSPACE) {
@@ -5414,7 +5700,7 @@ void library_search_key(int key) {
 }
 
 bool library_search_shortcut(int sym) {
-  if (sym != '/' || searchOpen || cheatFormOpen || page != P_GAMES || patchStage != PS_NONE || linkStage || collectionOpen ||
+  if (sym != '/' || searchOpen || cheatFormOpen || renameOpen || restoreOpen || page != P_GAMES || patchStage != PS_NONE || linkStage || collectionOpen ||
       dsStage || toolOpen || menuOpen || closeAsk || importAsk || bugAsk || sortOpen || infoOpen || seasonalAsk || cheatsOpen)
     return false;
   searchOpen = true;
@@ -5423,7 +5709,8 @@ bool library_search_shortcut(int sym) {
 }
 
 void library_menu_at(int x, int y) {
-  if (menuOpen || closeAsk || sortOpen || infoOpen || bugAsk || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen || page != P_GAMES)
+  if (menuOpen || closeAsk || sortOpen || infoOpen || bugAsk || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen ||
+      renameOpen || restoreOpen || page != P_GAMES)
     return;
   int under = hit_under(x, y);
   const struct lib_hit *h = under >= 0 ? &libHits[under] : NULL;
@@ -5499,8 +5786,15 @@ void library_pointer(int x, int y, bool click, int wheel) {
   if (searchOpen && click && (!h || h->action != LIB_HIT_SEARCH))
     searchOpen = false; // a click elsewhere leaves the field; what it found stays
 
-  if (cheatFormOpen) {
+  if (cheatFormOpen || renameOpen) {
     return; // the name and code are typed; Enter saves, Esc cancels
+  }
+  if (restoreOpen) {
+    if (click)
+      restore_choose(h && h->action == LIB_HIT_RESTORE && h->arg < restoreCount ? h->arg : -1); // CANCEL or beside: closed
+    else if (wheel)
+      menuCursor = (menuCursor + (wheel > 0 ? restoreCount : 1)) % (restoreCount + 1);
+    return;
   }
   if (cheatsOpen) {
     if (click) {

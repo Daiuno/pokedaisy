@@ -332,8 +332,14 @@ asked for:
       did) with CreateProcessW, arguments quoted by the C runtime's rules (tested alone), the key in a file in the
       user's temp folder. Compiles as Windows code (MinGW, `-Wall` clean); not run on Windows yet: check a hack's cover
       arrives with a key in `steamgriddb-key.txt`.
-- [ ] **A game's menu**: RENAME, REPLACE COVER, RESTORE BACKUP, LOAD SAVE, SAVE FOLDER (Android's `GameSaves`,
-      `SaveBackups`; the host keeps backups already, it only lacks the page).
+- [x] **A game's menu**: RESTORE BACKUP (the save's copies in `pokedaisy-backups`, newest first, put back through
+      IMPORT SAVE's write, which backs up the save it replaces), RENAME (`name` lines in library.txt, typed like SEARCH,
+      the Switch's keyboard), REPLACE COVER (a PNG through the host's file dialog, `covers/<file>.own.png`, first on the
+      next start; this session's copy is the UI thread's own `ownPx`, so it never races the cover worker). LOAD SAVE is
+      IMPORT SAVE. The menu goes to two columns on a short screen (Android's way).
+- [ ] **SAVE FOLDER** (a game's own saves folder, Android's `Prefs.romSaveDir`): every save path in the host goes through
+      `pd_save_path` (GBA / GB, the DS run, LINK PLAY, cloud sync, the library's tools), so it needs one lookup they
+      all share before the menu row.
 - [ ] **The save editor for DS saves** (Gen 4 / 5): `3ds/core/pd_ds_save.c` already reads and writes them for PAL PARK and
       POKé TRANSFER; the editor's pages and TRADE between DS saves are the rest (`Gen4Save.kt`, `Gen5SaveEditor`).
 - [ ] **Japanese, Korean, Chinese menus**: `pd_tr.h` has seven languages; the fonts are what's missing (the app's
