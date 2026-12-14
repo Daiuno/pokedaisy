@@ -37,7 +37,7 @@ INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, LEVEL CAP, TRADE E
 LOW HP BEEP, FIELD POISON, LAST BALL, SHINY ODDS, ALWAYS CATCH, EASY FISHING: qol-parity.md), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
 off as on Android), TOOLS (SAVE EDITOR and TRADE SAVES for GBA saves, PATCH A ROM, COLLECTION, PAL PARK, POKé TRANSFER,
 LINK PLAY), SDL controllers with gamecontrollerdb. The DS core has its own companion with SWAP SCREENS, SINGLE SCREEN,
-DS RESOLUTION, COMPANION VIEW, the battle strip (DSperate only), and the QoL rows that are its own (WILD ENCOUNTERS,
+DS RESOLUTION, COMPANION VIEW, the battle strip (both cores), and the QoL rows that are its own (WILD ENCOUNTERS,
 AUTO REFILL, EXP SHARE, INSTANT TEXT, REUSABLE TMS, BOSS RETRY, LOW HP BEEP, SHINY ALERT).
 
 ## Phases
@@ -67,8 +67,12 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
         RetroAchievements on PD_ENV_SET_SHINY_ODDS_ACTIVE.
   - [x] FIELD POISON, FLY STYLE, RUN INDOORS: GBA-only in the app as well (`N/A` on a DS game there), so `N/A` on
         the desktop DS cores is parity. Nothing to port.
-- [ ] **The battle strip on melonDS**: BATTLE BUTTONS is the DSperate core's strip (`battle_strip.cpp`); the melonDS core
-      has the field read's battle state, so the strip can be drawn there too.
+- [x] **The battle strip on melonDS**: the DSperate core's strip (`battle_strip.cpp`) on the melonDS core too
+      (`pd_ds_overlay.cpp`'s `overlay_strip_*`, drawn by `pd_ds_core.cpp`'s compose over the top screen's lower rows,
+      handed to a host that draws `PD_ENV_SET_TOUCH_PANEL`, else into the canvas; its picks are taps on the game's touch
+      screen). Checked headless on HeartGold with the player's save (a wild battle started by a field script, FIGHT and a
+      move picked from the pad, on ONE SCREEN and on EXPAND). `DS CORE`'s value no longer goes by `hasBattleStrip`
+      (`isMelonds`).
 - [ ] **DS menus as pop-ups over the game** (beta 4 report). Android's ONE SCREEN layout floats the touch screen over the
       dimmed game when the game wants it (`DsTouchWindow`, `PK_NDS_FIELD_TOUCH` / `_TOUCH_ONLY` / `_TOP_ONLY` from
       `pk_nds_field.cpp`), and the strip's battle buttons sit beside the text box (`DsBattleMenu`). The desktop swaps

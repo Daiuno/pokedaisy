@@ -31,7 +31,9 @@
 #include "shiny_odds.h"
 #include "pk_nds_field.h"
 #include "sha1/sha1.hpp"
+#include <algorithm>
 #include <cstddef>
+#include <cstring>
 #ifndef _WIN32
 #include <ctime>
 #include <sys/resource.h>
@@ -1541,6 +1543,41 @@ void draw_hud(std::vector<uint32_t>& frame, int w, int h)
             }
 }
 
+// ---- BATTLE BUTTONS: the battle strip (the DSperate core's, linux/libretro-ds/pd_ds_libretro.cpp: keep the two in step) ----
+// ONE SCREEN in a battle: the game's touch screen doesn't float in; its commands and moves are a strip over the text box
+// rows of the top screen, the D-pad and A on it, each pick a tap on the game's own touch screen.
+const DsBattleStyle* battleStyle = nullptr; // the game's look (ds_battle_style), null where it has none
+DsBattleStrip strip;
+DsBattleView stripView, stripBalls;
+std::string stripName;
+std::vector<uint32_t> stripArt;             // Platinum's own command / move art, copied off its touch screen
+bool stripArtValid = false;
+unsigned stripHeld = 0;                     // the keys the strip has taken, kept from the game until let go
+int stripHold = 0, stripGrace = 0;          // frames the strip stays through a fade; presses ignored after a load
+bool stripActive = false, stripInject = false, stripWasInBattle = false;
+DsBattleTap stripTap;
+constexpr unsigned kStripKeys = (1u << RETRO_DEVICE_ID_JOYPAD_A) | (1u << RETRO_DEVICE_ID_JOYPAD_B) |
+                                (1u << RETRO_DEVICE_ID_JOYPAD_UP) | (1u << RETRO_DEVICE_ID_JOYPAD_DOWN) |
+                                (1u << RETRO_DEVICE_ID_JOYPAD_LEFT) | (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT);
+
+void strip_clear()
+{
+    strip = {};
+    stripView = stripBalls = {};
+    stripName.clear();
+    stripArtValid = false;
+    stripHeld = 0;
+    stripHold = 0;
+    stripActive = stripInject = stripWasInBattle = false;
+    stripTap = {};
+}
+
+bool strip_wanted(bool peek)
+{
+    const int layout = shell.settings.singleScreen ? DS_ONE : shell.layout;
+    return fieldGame && battleStyle && shell.battleStrip && layout == DS_ONE && !peek && !companionShown && !quickShown;
+}
+
 } // namespace
 
 void overlay_set_achievements(const struct pd_achievements* achievements)
@@ -1663,6 +1700,8 @@ void overlay_load(const char* romPath, const char* saveDir)
         soulSilver = std::strcmp(id, pd_ds_data::soulSilverSha1) == 0;
         companionGame = ds_companion_game(id);
         fieldGame = pk_nds_field_game_rom(rom.data(), (uint32_t) rom.size());
+        // BATTLE BUTTONS: the strip in the game's own look, where there is one (as the DSperate core picks it).
+        battleStyle = fieldGame ? ds_battle_style(hex) : nullptr;
         // PD_DS_OVERLAY: which ROM the companion took, and the digest it read (a dump it doesn't know gets no tabs).
         static const bool log = std::getenv("PD_DS_OVERLAY") != nullptr;
         if (log)
@@ -1678,13 +1717,16 @@ void overlay_load(const char* romPath, const char* saveDir)
     }
     // The desktop's picture can EXPAND and ZOOM (the wide renderer): the companion's SETTINGS gain the app's ASPECT,
     // ZOOM and AUTO ZOOM IN rows (the Linux DS core doesn't set this and keeps its own list). The melonDS core also has
-    // DS CPU BOOST and the app's native EXP SHARE / AUTO REFILL; it has no battle strip, so those DSperate rows stay out.
+    // DS CPU BOOST and the app's native EXP SHARE / AUTO REFILL. BATTLE BUTTONS is the strip where the game has a look for
+    // it (ds_battle_style); the DSperate core's battle list row (Battles) stays out.
     shell.hasExpand = true;
     shell.hasCpuBoost = true;
     shell.hasAutoRefill = fieldGame != nullptr;
     shell.hasExpShare = fieldGame != nullptr;
-    shell.hasBattleStrip = false;
+    shell.hasBattleStrip = battleStyle != nullptr;
     shell.hasAutoBattles = false;
+    shell.isMelonds = true;
+    strip_clear();
     shell.hasStatusBar = true; // PD_ENV_SET_STATUS_BAR: the Windows host draws the strip itself
     shell.hasPerf = true;      // FPS / CPU is drawn into this core's frame
     shell.hasFfAudio = true;   // the audio batch is silenced while the host fast-forwards
@@ -1800,6 +1842,8 @@ void overlay_reset()
     noticeFrames = 0;
     notice.clear();
     scene.reset();
+    strip_clear();
+    stripGrace = 4; // a press held through the load isn't a pick on the strip that comes back
     hudPixels.clear();
     hudHits.n = 0;
     hudFocus = -1;
@@ -2001,9 +2045,13 @@ void overlay_tick(int fieldBits)
     update_game_clock();
     update_scene_speed();
     if (cheatsIn != (shell.hasCheats && shell.settings.cheats && !cheatLengths.empty())) cheats_apply();
-    // Windows has no battle strip, so the game's own command and move panels float in with the rest of its touch
-    // screens, as they do with the app's ONE SCREEN layout.
-    scene.tick(fieldBits, one_colour(pk_ndsm_top()), one_colour(pk_ndsm_bottom()), true);
+    // The game's own command and move panels float in with the rest of its touch screens, as they do with the app's ONE
+    // SCREEN layout, unless BATTLE BUTTONS' strip has them; while a move is being committed from the strip the stale move
+    // panel stays off the screen (the bag and party keep their fade).
+    int displayBits = fieldBits;
+    if ((fieldBits & PK_NDS_FIELD_BATTLE) && strip.moveCommitFrames > 0 && !(fieldBits & PK_NDS_FIELD_TOUCH_FADES))
+        displayBits &= ~(PK_NDS_FIELD_TOUCH | PK_NDS_FIELD_TOUCH_BATTLE_MENU);
+    scene.tick(displayBits, one_colour(pk_ndsm_top()), one_colour(pk_ndsm_bottom()), !stripActive);
     ++tick;
     // FF MODE > SMART: tell the host when the game waits for the player, so FF runs at 1x there.
     if (retro_environment_t env = pd_ds_environment()) {
@@ -2367,4 +2415,118 @@ unsigned overlay_keys(unsigned pressed, unsigned heldKeys)
         return kAll;
     }
     return kAll;
+}
+
+unsigned overlay_strip_frame(int fieldBits, unsigned pressed, unsigned held, bool peek,
+                             const uint32_t* bottomXrgb)
+{
+    stripHeld &= held;
+    if (!strip_wanted(peek)) {
+        strip = {};
+        stripTap = {};
+        stripInject = stripActive = false;
+        stripHold = 0;
+        stripView = {};
+        return 0;
+    }
+    const bool inBattle = (fieldBits & PK_NDS_FIELD_BATTLE) != 0;
+    const DsBattleView view = ds_read_battle(fieldGame, read_word, fieldBits);
+    if (view.panel != DsBattlePanel::Native) stripHeld |= held & kStripKeys;
+    if (stripGrace > 0) {
+        --stripGrace;
+        pressed = 0;
+    }
+    strip.select(view, (int) hit(pressed, RETRO_DEVICE_ID_JOYPAD_RIGHT) - (int) hit(pressed, RETRO_DEVICE_ID_JOYPAD_LEFT),
+                 (int) hit(pressed, RETRO_DEVICE_ID_JOYPAD_DOWN) - (int) hit(pressed, RETRO_DEVICE_ID_JOYPAD_UP),
+                 hit(pressed, RETRO_DEVICE_ID_JOYPAD_A), hit(pressed, RETRO_DEVICE_ID_JOYPAD_B));
+    stripInject = strip.tapFrames > 0;
+    stripTap = strip.tick();
+    const bool wasUp = stripActive;
+    stripActive = view.panel != DsBattlePanel::Native;
+    if (stripActive) {
+        const bool changed = stripView.panel != view.panel || stripView.personality != view.personality ||
+                             stripView.partySlot != view.partySlot || stripView.species != view.species ||
+                             (view.panel == DsBattlePanel::Moves && (stripView.moves != view.moves || stripView.pp != view.pp));
+        if (changed) stripArtValid = false;
+        // The ball rows change with the turn: read them when the panel changes and when the strip comes back.
+        if (changed || !wasUp) {
+            stripBalls = view;
+            if (view.panel == DsBattlePanel::Actions && companionGame != DsGame::Unsupported && ram)
+                ds_read_battle_balls(fieldGame, read_word, ram, ramSize, ds_read_companion(ram, ramSize, companionGame),
+                                     stripBalls);
+        }
+        if (supported && !stripArtValid && bottomXrgb) {
+            const bool ready = view.panel == DsBattlePanel::Actions ? ds_platinum_has_command_art(bottomXrgb)
+                                                                     : ds_platinum_has_move_art(bottomXrgb, view);
+            if (ready) {
+                stripArt.assign(bottomXrgb, bottomXrgb + PK_NDS_W * PK_NDS_H);
+                stripArtValid = true;
+            }
+        }
+        if (stripView.personality != view.personality || stripView.partySlot != view.partySlot ||
+            stripView.species != view.species || stripName.empty()) {
+            stripName = ds_battle_species(view);
+            if (companionGame != DsGame::Unsupported && ram) {
+                // The prompt names the Pokemon by its nickname, as the game does: Gen 4 by personality, Gen 5 by its
+                // party slot, the species checked either way.
+                const auto party = ds_read_companion(ram, ramSize, companionGame).party;
+                auto mon = party.end();
+                if (view.gen5) {
+                    if (view.partySlot >= 0 && (size_t) view.partySlot < party.size()) mon = party.begin() + view.partySlot;
+                } else {
+                    mon = std::find_if(party.begin(), party.end(),
+                                       [&](const DsMon& c) { return c.personality == view.personality; });
+                }
+                if (mon != party.end() && mon->species == view.species && !mon->nickname.empty()) stripName = mon->nickname;
+            }
+        }
+        stripView = view;
+        stripView.balls = stripBalls.balls;
+        stripView.partyBalls = stripBalls.partyBalls;
+        stripView.foeBalls = stripBalls.foeBalls;
+        stripHold = 18;
+    } else if (!inBattle || ((fieldBits & PK_NDS_FIELD_TOUCH_BATTLE_MENU) && !(strip.moveCommitFrames > 0 && strip.cancelingMove))) {
+        stripHold = 0;
+        stripView = {};
+        stripArtValid = false;
+    } else if (stripHold > 0 && !(fieldBits & PK_NDS_FIELD_TOUCH_FADES)) {
+        --stripHold;
+    }
+    stripWasInBattle = inBattle;
+    return stripHeld;
+}
+
+bool overlay_strip_active()
+{
+    return stripActive;
+}
+
+bool overlay_strip_tap(bool& down, int& x, int& y)
+{
+    if (!stripInject) return false;
+    down = stripTap.down;
+    x = stripTap.x;
+    y = stripTap.y;
+    return true;
+}
+
+int overlay_strip_draw(std::vector<uint32_t>& stage, const uint32_t* topXrgb)
+{
+    if (stripHold <= 0 || scene.dark || !battleStyle || !topXrgb) return -1;
+    stage.resize(512 * 384);
+    for (int y = 0; y < 384; ++y)
+        for (int x = 0; x < 512; ++x) stage[(size_t) y * 512 + x] = topXrgb[(y / 2) * PK_NDS_W + x / 2] & 0xFFFFFFu;
+    static std::vector<uint32_t> before;
+    before = stage;
+    const bool moves = stripView.panel == DsBattlePanel::Moves;
+    // A tap in flight shows on the plate it lands on: B's is the move panel's back plate.
+    const bool pressed = strip.tapFrames > 0;
+    const int focus = !moves ? strip.actionFocus : pressed && strip.cancelingMove ? 4 : strip.moveFocus;
+    ds_draw_battle_strip(stage.data(), *battleStyle, stripView, stripName, focus, stripActive && !pressed,
+                         shell.settings.lightCompanion ? 0 : tick, stripArtValid ? stripArt.data() : nullptr, pressed);
+    // The rows the strip drew on, from the first one it changed (a whole DS row: an even stage row).
+    for (int y = 0; y < 384; ++y)
+        if (std::memcmp(&stage[(size_t) y * 512], &before[(size_t) y * 512], 512 * sizeof(uint32_t)))
+            return y & ~1;
+    return -1;
 }

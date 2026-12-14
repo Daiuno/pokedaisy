@@ -116,7 +116,8 @@ end.
 
 Turn on `BATTLE STRIP` in the companion settings to choose battle commands with the D-pad. A selects a command or
 move, and B goes back from the move list. The move cards show the game's current and maximum PP. The bag and party
-open in the game's own floating panels. Doubles use the native battle controls.
+open in the game's own floating panels. Doubles use the native battle controls. Both DS cores have it, DSperate and
+melonDS, with `ONE SCREEN` as the DS layout (or `SINGLE SCREEN` on), in a game the strip has a look for.
 
 ## Cores for your own frontend
 
@@ -268,8 +269,7 @@ picture while it is peeked. `FOE IVS` adds the foe's IVs to its `FOE DETAILS` pa
 starts, and `JUMP TO BATTLE` takes the companion to `BATTLE` when a battle starts. The `TWEAKS` page on the desktop
 DS core holds `JUMP TO BATTLE`; its `TAB ANIMATIONS` stays `N/A`. `GAME BUTTONS` and `HOTKEYS` show `IN MENU`; they
 change in the host's own menu. `ONE-TAP MOVES`, `HIDE BATTLE MENU`, `COMPANION LOOK`, `CHALLENGE ICONS` and
-`TOUCH CONTROLS` stay `N/A` on the desktop cores, `STYLUS SPEED` is `N/A` where the host has no pen cursor (Windows),
-and `BATTLE BUTTONS` is `N/A` on the melonDS core, which has no battle strip.
+`TOUCH CONTROLS` stay `N/A` on the desktop cores, and `STYLUS SPEED` is `N/A` where the host has no pen cursor (Windows).
 
 On the aarch64 builds the DS core is DSperate unless you set `DS CORE` to `MELONDS`, and DSperate has no wide
 renderer: it draws only what the DS's own registers ask for, so there is no map to carry past the screens. `EXPAND`
@@ -594,11 +594,10 @@ Its `SETTINGS` also has `WILD ENCOUNTERS`, `FLIGHT AREA` (`VISITED` or `ANYWHERE
 this save) and `SHINY ALERT` (counts wild battles, says so and stops fast-forward when a shiny foe appears), and the
 `BATTLE` tab's `BATTLE INFO`, `BATTLE HINTS`, `BATTLE VIEW`, `ONE-TAP MOVES`
 and `BATTLE STYLE`. Where the DS core is melonDS, `DS CPU BOOST` and `EXP SHARE` join them; DSperate keeps
-`AUTO BATTLES` and `BATTLE STRIP`, which the Windows melonDS core leaves out because its battles use the touch screen. On
+`AUTO BATTLES`. `BATTLE STRIP` and `BATTLE BUTTONS` work on both cores in the games the strip has a look for. On
 Windows the mouse is the stylus, so `STYLUS SPEED` says `N/A`, and the battle tab has no touch controls there, so
-`ONE-TAP MOVES` says `N/A` too. `MINIMAL HUD`, `AUTO-RUN` and `SCREEN BUTTON` all work there. `BATTLE BUTTONS` says
-`N/A` on the Windows core for the same reason as `BATTLE STRIP`; `DS CORE` says which core is running, `DSPERATE` or
-`MELONDS`.
+`ONE-TAP MOVES` says `N/A` too. `MINIMAL HUD`, `AUTO-RUN` and `SCREEN BUTTON` all work there. `DS CORE` says which core
+is running, `DSPERATE` or `MELONDS`.
 
 ## The menu
 

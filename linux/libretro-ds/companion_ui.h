@@ -87,6 +87,7 @@ struct DsCompanionUi {
   // battle patch or AUTO REFILL's direct bag writes. A host that has no battle strip (the Windows melonDS core) keeps its
   // own battle screens, so those two DSperate rows would do nothing there.
   bool hasCpuBoost=false,hasAutoRefill=false,hasExpShare=false,hasBattleStrip=true,hasAutoBattles=true;
+  bool isMelonds=false; // the core is melonDS (the desktop's windows/ds-core), not DSperate: DS CORE's value
   // Hosts that can draw the game's status bar, FPS / CPU and silent fast-forward. A host without one keeps the row, as
   // N/A, so the app's groups stay whole.
   bool hasStatusBar=false,hasPerf=false,hasFfAudio=false;

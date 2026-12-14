@@ -265,7 +265,7 @@ void DsCompanionUi::defaults(){
 }
 void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool legacyHud){
   const bool expandHost=hasExpand,zoomHost=expandZoom,cpuHost=hasCpuBoost,refillHost=hasAutoRefill,expHost=hasExpShare;
-  const bool stripHost=hasBattleStrip,autoBattlesHost=hasAutoBattles;
+  const bool stripHost=hasBattleStrip,autoBattlesHost=hasAutoBattles,melondsHost=isMelonds;
   const bool statusHost=hasStatusBar,perfHost=hasPerf,ffAudioHost=hasFfAudio;
   const bool penHost=hasPenSpeed,oneTapHost=hasOneTap;
   const bool shadersHost=hasShaders,lookHost=hasLookAround,viewHost=hasCompanionView,resHost=hasDsResolution;
@@ -282,7 +282,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   // before init).
   const auto boxMoveHost=boxMoveFn, boxMoveToHost=boxMoveToFn;
   *this=DsCompanionUi{};hasExpand=expandHost;expandZoom=zoomHost;hasCpuBoost=cpuHost;hasAutoRefill=refillHost;
-  hasExpShare=expHost;hasBattleStrip=stripHost;hasAutoBattles=autoBattlesHost;
+  hasExpShare=expHost;hasBattleStrip=stripHost;hasAutoBattles=autoBattlesHost;isMelonds=melondsHost;
   hasStatusBar=statusHost;hasPerf=perfHost;hasFfAudio=ffAudioHost;hasPenSpeed=penHost;hasOneTap=oneTapHost;
   hasShaders=shadersHost;hasLookAround=lookHost;hasCompanionView=viewHost;hasDsResolution=resHost;
   hasFlightArea=flightHost;hasShinyAlert=shinyHost;hasRaPopups=raPopupsHost;
@@ -759,7 +759,7 @@ std::string DsCompanionUi::value_text(int row)const{
     case BattleButtons:return hasBattleStrip?(battleStrip?"ON":"OFF"):"N/A";
     case HideBattleMenu:return "N/A";
     case GameButtons:case Hotkeys:return "IN MENU";
-    case DsCore:return hasBattleStrip?"DSPERATE":"MELONDS";
+    case DsCore:return isMelonds?"MELONDS":"DSPERATE";
     case Rewind:return playback.rewind?"ON":"OFF";
     case Volume:snprintf(buf,sizeof buf,"%d%%",std::clamp(playback.volume,0,100));return buf;
     case Mute:return playback.muted?"ON":"OFF";

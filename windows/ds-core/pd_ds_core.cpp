@@ -572,6 +572,9 @@ void compose()
     const uint32_t* bottom = pk_ndsm_bottom();
     const bool battle = overlay_battle();
     const bool touch = overlay_touch_screen();
+    // Where the top screen sits on the canvas this frame (BATTLE BUTTONS' strip is laid over its lower rows).
+    DsRect screenRect {layout.x, layout.y, PK_NDS_W * std::max(1, layoutScale), PK_NDS_H * std::max(1, layoutScale)};
+    if (layout.mode == Layout::Arrange) screenRect = arrangement.floating || arrangement.modal ? DsRect {} : arrangement.top;
     switch (layout.mode) {
     case Layout::Arrange: {
         // An arrangement: a chosen DS LAYOUT, ONE SCREEN's floating touch or two-screen page, or R2's bottom screen.
@@ -598,8 +601,11 @@ void compose()
         // canvas's scale. It replaces the software slices, which are drawn once per DS pixel.
         if (gpu > 1) {
             if (pk_nds_gl_window(-layout.x / gpu + (int) llround(lookX), -layout.y / gpu + (int) llround(lookY),
-                                 layout.w / gpu, layout.h / gpu, layout.w, layout.h, canvas.data()))
+                                 layout.w / gpu, layout.h / gpu, layout.w, layout.h, canvas.data())) {
+                screenRect.x -= lookOffX;
+                screenRect.y -= lookOffY;
                 break;
+            }
         }
         const int scene = pk_ndsm_wide_scene();
         bool wide = false;
@@ -630,6 +636,8 @@ void compose()
         lastScene = scene;
         lastWideScene = wide;
         if (wide) {
+            screenRect.x -= lookOffX;
+            screenRect.y -= lookOffY;
             for (auto& pixel : canvas) pixel = xrgb(pixel);
             if (hold_wide(scene, battle)) fade_frame(canvas, pk_ndsm_fade() & 0xFF);
             if (screen_is_card(top)) {
@@ -658,7 +666,34 @@ void compose()
     // layouts that show both screens (large + small, picture in picture, side by side, stacked) hand over the bottom screen
     // in its own rectangle. The panel is opened before the companion / quick menu so those still take the frame.
     bool native_panel = false;
-    if (!overlay_menu_open() && bottom) {
+    // BATTLE BUTTONS: the strip, drawn at twice the DS's pixels over the top screen's lower rows. A host that draws the
+    // panel scales it once to its place; else it goes into the canvas here. The game's touch screen isn't shown with it.
+    static std::vector<uint32_t> stripStage;
+    int stripRow = -1;
+    if (!overlay_menu_open() && screenRect.w > 0 && screenRect.h > 0) {
+        static std::vector<uint32_t> topXrgb;
+        topXrgb.resize(PK_NDS_W * PK_NDS_H);
+        for (size_t i = 0; i < topXrgb.size(); ++i) topXrgb[i] = top ? xrgb(top[i]) : 0xFF000000u;
+        stripRow = overlay_strip_draw(stripStage, topXrgb.data());
+    }
+    if (stripRow >= 0) {
+        for (size_t i = (size_t) stripRow * 512; i < stripStage.size(); ++i) stripStage[i] |= 0xFF000000u;
+        const int y0 = screenRect.y + (int) ((long) screenRect.h * stripRow / 384);
+        const int h = screenRect.y + screenRect.h - y0;
+        pd_touch_panel msg { stripStage.data() + (size_t) stripRow * 512, 512, 384 - stripRow, screenRect.x, y0, screenRect.w, h, 1 };
+        native_panel = env_cb && env_cb(PD_ENV_SET_TOUCH_PANEL, &msg);
+        if (!native_panel) {
+            for (int y = std::max(0, y0); y < std::min(layout.h, y0 + h); ++y)
+                for (int x = std::max(0, screenRect.x); x < std::min(layout.w, screenRect.x + screenRect.w); ++x) {
+                    const int sx = (int) ((long) (x - screenRect.x) * 512 / screenRect.w);
+                    const int sy = stripRow + (int) ((long) (y - y0) * (384 - stripRow) / h);
+                    canvas[(size_t) y * layout.w + x] = stripStage[(size_t) sy * 512 + sx];
+                }
+            native_panel = true; // drawn: no touch panel either
+            pd_touch_panel off {};
+            if (env_cb) env_cb(PD_ENV_SET_TOUCH_PANEL, &off);
+        }
+    } else if (!overlay_menu_open() && bottom) {
         int px = 0, py = 0, pw = 0, ph = 0;
         if (layout.mode == Layout::Wide && touch) {
             const DsRect panel = touch_panel_rect(battle);
@@ -686,7 +721,7 @@ void compose()
         pd_touch_panel msg {};
         env_cb(PD_ENV_SET_TOUCH_PANEL, &msg);
     }
-    if (layout.mode == Layout::Wide && touch) draw_touch_panel(canvas, layout.w, layout.h, battle, native_panel);
+    if (layout.mode == Layout::Wide && touch && stripRow < 0) draw_touch_panel(canvas, layout.w, layout.h, battle, native_panel);
     if (DsRect r; !native_panel && touch_rect(r)) draw_stylus(canvas.data(), layout.w, layout.h, r);
     // OVERLAY: a frame around the game's picture, DAISY or PIXEL.
     if (const int style = overlay_style(); style && !overlay_menu_open()) {
@@ -800,6 +835,15 @@ void update_touch(bool overlayOnly)
     const int modelX = page ? webTouchNX * presentedW / 65535 : (int) ((long) (nx + 0x7FFF) * layout.w / 0xFFFE);
     const int modelY = page ? webTouchNY * presentedH / 65535 : (int) ((long) (ny + 0x7FFF) * layout.h / 0xFFFE);
     const int px = modelX, py = modelY;
+    // BATTLE BUTTONS: the strip's pick is a tap on the game's own touch screen, whatever the pointer does.
+    if (!overlayOnly) {
+        bool stripDown = false;
+        int sx = 0, sy = 0;
+        if (overlay_strip_tap(stripDown, sx, sy)) {
+            pk_ndsm_touch(stripDown, sx, sy);
+            return;
+        }
+    }
     // The stylus cursor stands in for a pointer that isn't pressed (a real touch on the screen still wins).
     if (stylus.shown && !down && !overlayOnly) {
         static const bool stylusLog = std::getenv("PD_DS_TOUCH") != nullptr;
@@ -1051,7 +1095,20 @@ RETRO_API void retro_run(void)
     uint32_t heldInput = read_input_mask();
     // The stylus cursor first: while it is up the companion button is the stylus, so the overlay never sees it.
     if (update_stylus(overlay_open(), heldInput)) heldInput &= ~(1u << overlay_companion_button());
-    const uint32_t eaten = overlay_keys(heldInput & ~lastInputMask, heldInput);
+    uint32_t eaten = overlay_keys(heldInput & ~lastInputMask, heldInput);
+    // BATTLE BUTTONS: the strip takes the D-pad, A and B while a battle's commands or moves wait (Platinum's art read off
+    // the touch screen, as XRGB words).
+    {
+        const int bits = pk_ndsm_field_bits();
+        const uint32_t* bottom = (bits & PK_NDS_FIELD_BATTLE) ? pk_ndsm_bottom() : nullptr;
+        static std::vector<uint32_t> bottomXrgb;
+        if (bottom) {
+            bottomXrgb.resize(PK_NDS_W * PK_NDS_H);
+            for (size_t i = 0; i < bottomXrgb.size(); ++i) bottomXrgb[i] = xrgb(bottom[i]) & 0xFFFFFFu;
+        }
+        eaten |= overlay_strip_frame(bits, heldInput & ~lastInputMask & ~eaten, heldInput, touchView || stylus.shown,
+                                     bottom ? bottomXrgb.data() : nullptr);
+    }
     lastInputMask = heldInput;
     // The companion and screen buttons are the host's, never the game's (a remap onto X or Y would press it there too),
     // and AUTO-RUN holds B for the player while the field lets them run.

@@ -29,6 +29,17 @@ bool overlay_menu_open();
 bool overlay_touch_screen();
 // This frame's field read says a battle runs: the core lets EXPAND carry the battle into the wide margins.
 bool overlay_battle();
+// BATTLE BUTTONS (the DSperate core's strip, linux/libretro-ds/battle_strip.h): once a frame after overlay_keys, the battle
+// read, the strip's D-pad / A / B ([pressed] / [held], libretro ids) and Platinum's art off [bottomXrgb] (the touch screen,
+// XRGB, may be null). [peek]: the touch screen is on show by hand (R2, the stylus cursor), so no strip. Returns the keys the
+// game must not see. While overlay_strip_active the battle's command and move screens don't float in.
+unsigned overlay_strip_frame(int fieldBits, unsigned pressed, unsigned held, bool peek, const uint32_t* bottomXrgb);
+bool overlay_strip_active();
+// The strip's tap on the game's touch screen this frame (DS pixels), false when it has none.
+bool overlay_strip_tap(bool& down, int& x, int& y);
+// The strip over [topXrgb] (the 256x192 top screen) at twice its size in [stage] (512x384), and the first stage row it
+// drew on (even); -1 when no strip shows this frame.
+int overlay_strip_draw(std::vector<uint32_t>& stage, const uint32_t* topXrgb);
 // The companion's SCREENS rows: SINGLE SCREEN (one screen only), SWAP SCREENS (top and touch trade places), DS TOUCH
 // SCREEN (the peeked touch screen fills the picture) and OVERLAY (0 none, 1 DAISY, 2 PIXEL).
 bool overlay_single_screen();
