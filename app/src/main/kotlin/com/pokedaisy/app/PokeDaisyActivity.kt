@@ -7581,7 +7581,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // LOW HP BEEP OFF: the Gen 4 / 5 carts' battle red-gauge check, patched natively (QuietPatches.dsBeepFind).
         val quiet = com.pokedaisy.app.companion.data.QuietPatches.dsBeepFind(romCode, romRev, hackHeader)
         options.setDsQuietFound(quiet)
-        // EASY FISHING: the Gen 5 carts' bite roll in the field's code, patched natively (EasyFishing.dsFind).
+        // EASY FISHING: the Gen 4 / 5 carts' bite roll in the field's code, patched natively (EasyFishing.dsFind).
         val fish = com.pokedaisy.app.companion.data.EasyFishing.dsFind(romCode, romRev, hackHeader)
         options.setDsFishFound(fish)
         // FIELD POISON OFF: the Gen 4 carts' field poison step, patched natively (QuietPatches.dsPoisonFind).

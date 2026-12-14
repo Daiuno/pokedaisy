@@ -317,10 +317,13 @@ class GameOptionsTest {
         } finally { options.close() }
     }
 
-    @Test fun aGen5CartsEasyFishingIsTheNativeSidesAndLeavesTheRomAlone() {
+    @Test fun aDsCartsEasyFishingIsTheNativeSidesAndLeavesTheRomAlone() {
         assertFalse(EasyFishing.dsFind("IREO", 0, hack = true))
-        assertFalse(EasyFishing.dsFind("CPUE", 0, hack = false))   // Gen 4: not yet
-        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(EasyFishing.dsFind(code, 0, hack = false))
+        assertFalse(EasyFishing.dsFind("CPUE", 0, hack = false))   // Platinum rev 0: not checked
+        assertFalse(EasyFishing.dsFind("IPKD", 0, hack = false))   // other languages: not yet
+        assertFalse(EasyFishing.dsFind("IPKE", 0, hack = true))
+        assertTrue(EasyFishing.dsFind("CPUE", 1, hack = false))
+        for (code in listOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO")) assertTrue(EasyFishing.dsFind(code, 0, hack = false))
         val core = Core()
         val options = GameOptions(core, { true })
         try {

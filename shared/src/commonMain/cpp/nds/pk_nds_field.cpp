@@ -1822,7 +1822,7 @@ bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*re
     return quiet && (now == QUIET_CMP || now == QUIET_OURS);
 }
 
-// EASY FISHING on the DS (Gen 5, no decomp: Black 2's field code read by hand, found in the others by its code). As the
+// EASY FISHING on the DS. Gen 5 (no decomp: Black 2's field code read by hand, found in the others by its code). As the
 // rod is cast the field asks whether something bites: no fishing rate here (the zone's rate byte, 5 / 6 for a rippling
 // spot) = nothing; a rippling spot always bites; else the rate (doubled by the lead's ability, `bl <rate>`) against a
 // random 0..99 (`cmp r0, r4; bls <bite>`, then the "not even a nibble" return 0). With that `bls` made a `b`, every cast
@@ -1830,16 +1830,29 @@ bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*re
 // by the reads of the zone's fishing rate byte as the rod went out (Black 2, nds_dump's watch); played headless on each
 // cart's save with 20 random seeds: 10 of 20 casts bit without the patch, 20 of 20 with, and A on the bite started the
 // battle.
+// Gen 4 (pret's pokeplatinum WildEncounters_TryFishingEncounter, overlay 6; pokeheartgold
+// FieldSystem_PerformFishEncounterCheck, the field's encounter code): as the rod goes out, no rate for this rod on the
+// map = nothing; else the rate (Suction Cups / Sticky Hold doubling it, HG / SS's walking Pokemon's friendship adding to
+// it) against LCRNG_RandMod(100) / LCRandRange(100), `cmp <rand>, <rate>; blt <bite>`, then the "not even a nibble"
+// return FALSE. That `blt` made a `b`: every cast on a map with fish bites, the game still picking which one. The wait
+// (one to four seconds), the window for A (the rod's: 45 / 30 / 15 frames), "reeled it in too quickly" and "the Pokemon
+// got away" stay the game's. Found by their code in each cart's field overlay (the fishing check's ability call with
+// TRUE, the safari flag after it); HeartGold and SoulSilver share the address.
 namespace {
-struct FishGame { int callSet; uint32_t bls; };
+struct FishGuard { int off; uint16_t value; };
+struct FishGame { int callSet; uint32_t branch; uint16_t orig, ours; FishGuard guards[4]; };
 const FishGame FISH_GAMES[] = {
-    {3, 0x021AA1E6},   // Black
-    {4, 0x021AA206},   // White
-    {5, 0x021A1A5C},   // Black 2
-    {6, 0x021A1A9C},   // White 2
+    // Platinum (USA, rev 1): cmp r5, r6; blt; add sp, #0x94; movs r0, #0 (the cmp r5, #100 of the assert before it)
+    {1, 0x022410DA, 0xDB02, 0xE002, {{-2, 0x42B5}, {2, 0xB025}, {4, 0x2000}, {-10, 0x2D64}}},
+    // HeartGold / SoulSilver (USA): cmp r0, r4; blt; add sp, #0xa0; movs r0, #0 (the lsls r0, r1, #16 before it)
+    {2, 0x02246FD2, 0xDB02, 0xE002, {{-2, 0x42A0}, {2, 0xB028}, {4, 0x2000}, {-6, 0x0408}}},
+    // Black / White / Black 2 / White 2: cmp r0, r4; bls; add sp, #0x58; movs r0, #0; pop; add r6, sp, #0x30
+    {3, 0x021AA1E6, 0xD902, 0xE002, {{-2, 0x42A0}, {2, 0xB016}, {4, 0x2000}, {6, 0xBDF8}}},
+    {4, 0x021AA206, 0xD902, 0xE002, {{-2, 0x42A0}, {2, 0xB016}, {4, 0x2000}, {6, 0xBDF8}}},
+    {5, 0x021A1A5C, 0xD902, 0xE002, {{-2, 0x42A0}, {2, 0xB016}, {4, 0x2000}, {6, 0xBDF8}}},
+    {6, 0x021A1A9C, 0xD902, 0xE002, {{-2, 0x42A0}, {2, 0xB016}, {4, 0x2000}, {6, 0xBDF8}}},
 };
-constexpr uint16_t FISH_BLS = 0xD902, FISH_OURS = 0xE002, FISH_CMP = 0x42A0, FISH_ADD_SP = 0xB016, FISH_MOVS0 = 0x2000,
-                   FISH_POP = 0xBDF8, FISH_ADD_R6 = 0xAE0C;
+constexpr uint16_t FISH_ADD_R6 = 0xAE0C;   // Gen 5's fifth guard word, +8
 }
 
 bool pk_nds_easy_fishing_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read32)(uint32_t), void (*write16)(uint32_t, uint16_t))
@@ -1849,12 +1862,12 @@ bool pk_nds_easy_fishing_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read3
     for (const FishGame& x : FISH_GAMES) if (x.callSet == g->callSet) e = &x;
     if (!e) return false;
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
-    if (r16(e->bls - 2) != FISH_CMP || r16(e->bls + 2) != FISH_ADD_SP || r16(e->bls + 4) != FISH_MOVS0
-        || r16(e->bls + 6) != FISH_POP || r16(e->bls + 8) != FISH_ADD_R6) return false;
-    const uint16_t now = r16(e->bls);
-    if (on && now == FISH_BLS) write16(e->bls, FISH_OURS);
-    else if (!on && now == FISH_OURS) write16(e->bls, FISH_BLS);
-    return on && (now == FISH_BLS || now == FISH_OURS);
+    for (const FishGuard& k : e->guards) if (r16(e->branch + k.off) != k.value) return false;
+    if (g->gen == 5 && r16(e->branch + 8) != FISH_ADD_R6) return false;
+    const uint16_t now = r16(e->branch);
+    if (on && now == e->orig) write16(e->branch, e->ours);
+    else if (!on && now == e->ours) write16(e->branch, e->orig);
+    return on && (now == e->orig || now == e->ours);
 }
 
 // FIELD POISON off on the DS (Gen 4; Gen 5 hurts no poisoned Pokémon on the field). Every step the field's

@@ -339,7 +339,7 @@ GameCube cores don't offer them yet.
 
 With `EASY FISHING` on, in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, the rod always gets a bite where there's something to fish, and one press of A reels it in: no extra rounds of dots, and no coming up empty by bad luck. Pressing A before the bite still scares it away. It's `OFF` until you turn it on.
 
-It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code, and on the Game Boy in Red, Blue, Yellow, Gold, Silver and Crystal. On the DS it works in the English Black, White, Black 2 and White 2, on any DS core: every cast gets its bite wherever there's something to fish, and you still press A in time to reel it in, as the game asks. Elsewhere it shows `N/A`. The change applies at once, no restart needed.
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code, and on the Game Boy in Red, Blue, Yellow, Gold, Silver and Crystal. On the DS it works in the English Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, on any DS core: every cast gets its bite wherever there's something to fish, and you still press A in time to reel it in, as the game asks. Elsewhere it shows `N/A`. The change applies at once, no restart needed.
 
 On the Game Boy the rod has no rounds of dots to wait through: with `EASY FISHING` on, the cast simply never comes up empty where the water has fish. In Red, Blue and Yellow that's the two better rods (the first rod always bites anyway).
 

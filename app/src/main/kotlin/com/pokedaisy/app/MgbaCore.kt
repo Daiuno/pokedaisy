@@ -289,7 +289,7 @@ object MgbaCore {
     external fun pkNdsAlwaysCatch(on: Boolean)
     /** LOW HP BEEP off on the DS (pk_nds_field.cpp's pk_nds_low_hp_quiet_tick: Platinum, HeartGold / SoulSilver, Black / White / Black 2 / White 2). Emu thread. */
     external fun pkNdsLowHpQuiet(on: Boolean)
-    /** EASY FISHING on the DS (pk_nds_field.cpp's pk_nds_easy_fishing_tick: Black / White / Black 2 / White 2). Emu thread. */
+    /** EASY FISHING on the DS (pk_nds_field.cpp's pk_nds_easy_fishing_tick: Platinum, HeartGold / SoulSilver, Black / White / Black 2 / White 2). Emu thread. */
     external fun pkNdsEasyFishing(on: Boolean)
     /** FIELD POISON off on the DS (pk_nds_field.cpp's pk_nds_field_poison_quiet_tick: Platinum, HeartGold / SoulSilver). Emu thread. */
     external fun pkNdsFieldPoisonQuiet(on: Boolean)

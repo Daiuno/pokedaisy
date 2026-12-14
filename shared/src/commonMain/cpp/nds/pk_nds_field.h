@@ -188,7 +188,8 @@ bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* game, bool quiet, uint32_t (
                               void (*write16)(uint32_t, uint16_t));
 
 /**
- * EASY FISHING on the DS (Black / White / Black 2 / White 2 US / Europe), after every frame: while [on] and the field's
+ * EASY FISHING on the DS (Platinum US rev 1, HeartGold / SoulSilver US, Black / White / Black 2 / White 2 US / Europe),
+ * after every frame: while [on] and the field's
  * code is loaded, every cast where something can be fished gets a bite. Returns whether the patch is in.
  */
 bool pk_nds_easy_fishing_tick(const PkNdsFieldGame* game, bool on, uint32_t (*read32)(uint32_t),

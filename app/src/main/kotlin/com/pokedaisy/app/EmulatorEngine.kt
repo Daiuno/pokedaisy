@@ -1857,7 +1857,7 @@ class EmulatorEngine(
                     MgbaCore.pkNdsLowHpQuiet(quiet)
                     dsLowHpQuietSent = quiet
                 }
-                // EASY FISHING (Gen 5): the field's bite roll, patched natively while its code is loaded.
+                // EASY FISHING (Gen 4 / 5): the field's bite roll, patched natively while its code is loaded.
                 val fish = gameOptions.dsEasyFishing
                 if (fish != dsEasyFishingSent) {
                     MgbaCore.pkNdsEasyFishing(fish)
