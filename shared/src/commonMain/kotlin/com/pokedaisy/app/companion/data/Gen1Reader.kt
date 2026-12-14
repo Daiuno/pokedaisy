@@ -488,6 +488,11 @@ fun bcd(b: ByteArray): Long = b.fold(0L) { acc, x -> acc * 100 + ((x.toInt() shr
 
 private val EMPTY_BATTLE_MON = BattleMon(0, 0, 0, 0, 0, 0, 0, IntArray(4), IntArray(4))
 
+/** The player's map and tile alone, as [readGen1Telemetry] reads them (LivePosition, between samples): group 0, wCurMap. */
+fun readGen1Position(r: MemoryReader, cfg: Gen1Config): PlayerPosition? = runCatching {
+    PlayerPosition(0, u8(r.readCoreMemory(cfg.curMap, 1), 0), u8(r.readCoreMemory(cfg.xCoord, 1), 0), u8(r.readCoreMemory(cfg.yCoord, 1), 0))
+}.getOrNull()
+
 fun readGen1Telemetry(r: MemoryReader, cfg: Gen1Config): Telemetry {
     val count = u8(r.readCoreMemory(cfg.partyCount, 1), 0).coerceAtMost(PARTY_SIZE)
     val partyRaw = r.readCoreMemory(cfg.partyMons, PARTY_SIZE * GEN1_PARTY_MON_SIZE)

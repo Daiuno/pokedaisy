@@ -20,6 +20,7 @@ class TelemetrySampler {
     private val moveWatch = MoveLearningWatch()
 
     init {
+        activePositionReader = null
         resetNativeBagCache()
         RomItemText.use(null)
         RomMissionText.clear()
@@ -28,6 +29,15 @@ class TelemetrySampler {
     }
 
     private var kind: GameKind? = null
+
+    /** What [activePositionReader] reads with for this game: the config or WRAM its sample reads the location from. */
+    private fun positionReader(): ((MemoryReader) -> PlayerPosition?)? {
+        val k = kind ?: return null
+        gen1Cfg?.takeIf { k.isGen1 }?.let { c -> return { r -> readGen1Position(r, c) } }
+        gen2Cfg?.takeIf { k.isGen2 }?.let { c -> return { r -> readGen2Position(r, c) } }
+        val cfg = if (k == GameKind.UNBOUND) nativeCfg ?: unboundCfg else nativeCfg
+        return cfg?.let { c -> { r -> readNativePosition(r, c) } }
+    }
     private var nativeCfg: NativeConfig? = null
         set(v) {
             // A hack gets the shiny marks, shiny icons and SHINY ODDS only by its hash, at its own shiny check (measured
@@ -642,6 +652,7 @@ class TelemetrySampler {
                 )
             }
 
+            activePositionReader = positionReader()
             val telemetry = when (kind) {
                 // English Unbound leaves nativeCfg null (see detect()); its French translation sets its own.
                 GameKind.UNBOUND -> readNativeTelemetry(reader, nativeCfg ?: unboundCfg, moveWatch)

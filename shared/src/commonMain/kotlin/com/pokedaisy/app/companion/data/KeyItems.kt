@@ -58,6 +58,12 @@ object KeyItems {
 @Volatile
 var activeNativeConfig: NativeConfig? = null
 
+/** How the running game's sample reads the player's map and tile, for LivePosition to read between samples: a GBA game's
+ * config (English Unbound's too, which the Poller reads through without handing it out), a Game Boy game's WRAM. Null
+ * where it isn't known (the DS games). */
+@Volatile
+var activePositionReader: ((MemoryReader) -> PlayerPosition?)? = null
+
 /** [activeNativeConfig] as detect() picked it, before the Poller marked a hack's shiny check by its hash (a copy): what
  * goes by a config's identity (QUICK HATCH's games) asks this one. */
 @Volatile
