@@ -186,6 +186,13 @@ bool pk_nds_always_catch_tick(const PkNdsFieldGame* game, bool on, uint32_t (*re
 bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* game, bool quiet, uint32_t (*read32)(uint32_t),
                               void (*write16)(uint32_t, uint16_t));
 
+/**
+ * EASY FISHING on the DS (Black / White / Black 2 / White 2 US / Europe), after every frame: while [on] and the field's
+ * code is loaded, every cast where something can be fished gets a bite. Returns whether the patch is in.
+ */
+bool pk_nds_easy_fishing_tick(const PkNdsFieldGame* game, bool on, uint32_t (*read32)(uint32_t),
+                              void (*write16)(uint32_t, uint16_t));
+
 /** What the code-patch helpers above are set to, and what they hold now, for one running game: every DS core keeps one. */
 typedef struct PkNdsHelpers {
     int expShare;            /* EXP SHARE: 0 off, 1 SPLIT, 2 FULL EXP */
@@ -195,12 +202,13 @@ typedef struct PkNdsHelpers {
     int levelCapIn;          /* the cap the battle's checks hold now (0 = the game's own) */
     bool alwaysCatch;        /* ALWAYS CATCH */
     bool lowHpQuiet;         /* LOW HP BEEP off */
+    bool easyFishing;        /* EASY FISHING */
 } PkNdsHelpers;
 
 /**
- * Every helper above after a frame, in this order: EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP. The same on every DS
- * core: only [write16] is the core's, and it must drop the core's compiled copy of the code it changes (melonDS's and
- * BananaDS's JIT.CheckAndInvalidate, DSperate's mem::store_code). [write32] writes data (the battle's EXP masks). Nothing
+ * Every helper above after a frame, in this order: EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP, EASY FISHING. The same on
+ * every DS core: only [write16] is the core's, and it must drop the core's compiled copy of the code it changes (melonDS's
+ * and BananaDS's JIT.CheckAndInvalidate, DSperate's mem::store_code). [write32] writes data (the battle's EXP masks). Nothing
  * without a [game].
  */
 void pk_nds_helpers_tick(const PkNdsFieldGame* game, PkNdsHelpers* helpers, uint32_t (*read32)(uint32_t),

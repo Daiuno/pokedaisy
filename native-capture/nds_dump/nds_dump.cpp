@@ -131,6 +131,8 @@ static int alwaysCatch = 0;      // alwayscatch 1: ALWAYS CATCH as the app runs 
 static bool alwaysCatchIn = false;   // the patch is in now
 static int lowHpQuiet = 0;       // lowhpquiet 1: LOW HP BEEP off as the app runs it (pk_nds_low_hp_quiet_tick), every frame
 static bool lowHpQuietIn = false;   // the patch is in now
+static int easyFishing = 0;      // easyfishing 1: EASY FISHING as the app runs it (pk_nds_easy_fishing_tick), every frame
+static bool easyFishingIn = false;   // the patch is in now
 static int wildPinState = 0;      // wildpin: the pin's state as last printed (pk_nds_field_wild_pin_state)
 
 static void onSave(PkNdsHost*, const uint8_t* data, uint32_t len, uint32_t, uint32_t)
@@ -331,6 +333,9 @@ static void runFrames(int n, u32 keys)
                 const bool quietIn = pk_nds_low_hp_quiet_tick(g, lowHpQuiet != 0, read32, write16);
                 if (quietIn != lowHpQuietIn) printf("lowhpquiet: %s (frame %llu)\n", quietIn ? "in" : "out", (unsigned long long) frameCount);
                 lowHpQuietIn = quietIn;
+                const bool fishIn = pk_nds_easy_fishing_tick(g, easyFishing != 0, read32, write16);
+                if (fishIn != easyFishingIn) printf("easyfishing: %s (frame %llu)\n", fishIn ? "in" : "out", (unsigned long long) frameCount);
+                easyFishingIn = fishIn;
                 const int pinNow = pk_nds_field_wild_pin_state();
                 if (pinNow != wildPinState) printf("wildpin: state %d (frame %llu)\n", pinNow, (unsigned long long) frameCount);
                 wildPinState = pinNow;
@@ -884,6 +889,10 @@ int main(int argc, char** argv)
             // lowhpquiet 1 / 0: LOW HP BEEP off from now on, as the app runs it; a line each time the patch goes in or out
             lowHpQuiet = (int) num(a);
             printf("lowhpquiet: %s\n", lowHpQuiet ? "on" : "off");
+        } else if (!strcmp(cmd, "easyfishing")) {
+            // easyfishing 1 / 0: EASY FISHING from now on, as the app runs it; a line each time the patch goes in or out
+            easyFishing = (int) num(a);
+            printf("easyfishing: %s\n", easyFishing ? "on" : "off");
         } else if (!strcmp(cmd, "wildpin")) {
             // wildpin FILE: WILD PIN (Gen 5) as the app hands it over - [zone first species min max] then the cart's slot
             // words (species | min << 16 | max << 24), whitespace apart; wildpin off takes it out. A line per state change.

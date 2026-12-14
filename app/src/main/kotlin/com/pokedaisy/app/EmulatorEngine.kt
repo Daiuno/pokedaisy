@@ -1343,6 +1343,7 @@ class EmulatorEngine(
         var dsLevelCapSent = -1
         var dsAlwaysCatchSent: Boolean? = null
         var dsLowHpQuietSent: Boolean? = null
+        var dsEasyFishingSent: Boolean? = null
         var dsHmFreeSent: Boolean? = null
         var next = System.nanoTime()
         var fpsFrames = 0
@@ -1753,6 +1754,7 @@ class EmulatorEngine(
                     dsLevelCapSent = -1
                     dsAlwaysCatchSent = null
                     dsLowHpQuietSent = null
+                    dsEasyFishingSent = null
                     dsHmFreeSent = null
                     // The field read's pin outlives a core (its statics): taken out, then the current one sent again below.
                     MgbaCore.pkNdsWildPin(IntArray(0))
@@ -1804,6 +1806,12 @@ class EmulatorEngine(
                 if (quiet != dsLowHpQuietSent) {
                     MgbaCore.pkNdsLowHpQuiet(quiet)
                     dsLowHpQuietSent = quiet
+                }
+                // EASY FISHING (Gen 5): the field's bite roll, patched natively while its code is loaded.
+                val fish = gameOptions.dsEasyFishing
+                if (fish != dsEasyFishingSent) {
+                    MgbaCore.pkNdsEasyFishing(fish)
+                    dsEasyFishingSent = fish
                 }
                 // WILD PIN (Gen 5): the zone's slots in RAM, held by the field read every DS core runs (pk_nds_field_set_wild_pin).
                 val pinNow = dsPin

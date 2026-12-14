@@ -734,6 +734,10 @@ void pk_ndsd_set_low_hp_quiet(bool on)
 {
     if (d) d->helpers.lowHpQuiet = on;
 }
+void pk_ndsd_set_easy_fishing(bool on)
+{
+    if (d) d->helpers.easyFishing = on;
+}
 
 int pk_ndsd_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats)
 {

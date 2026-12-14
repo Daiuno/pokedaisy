@@ -44,7 +44,9 @@ class GameOptions internal constructor(
                          /** A DS game's ALWAYS CATCH ([AlwaysCatch.dsFind]: its native side patches the battle's code, each frame). */
                          val dsCatch: Boolean = false,
                          /** A DS game's LOW HP BEEP OFF ([QuietPatches.dsBeepFind]: its native side patches the battle's code). */
-                         val dsQuiet: Boolean = false)
+                         val dsQuiet: Boolean = false,
+                         /** A DS game's EASY FISHING ([EasyFishing.dsFind]: its native side patches the field's code). */
+                         val dsFish: Boolean = false)
     private data class Patches(val sites: List<ReusableTms.Site> = emptyList(), val tms: Boolean = false,
                                val text: InstantText.Patch? = null, val instant: Boolean = false,
                                val hm: HmFree.Patch? = null, val full: ExpShare.Found? = null,
@@ -118,7 +120,9 @@ class GameOptions internal constructor(
         (desired.value.catchAll != null || found.value.dsCatch && catchWanted.value)
     /** A DS game's ALWAYS CATCH ([Discovery.dsCatch]): on while it's wanted, never in a Nuzlocke run. */
     val dsAlwaysCatch: Boolean get() = alwaysCatchActive && found.value.dsCatch
-    val easyFishingSupported get() = allowed() && discovery.fish != null
+    val easyFishingSupported get() = allowed() && (discovery.fish != null || discovery.dsFish)
+    /** A DS game's EASY FISHING ([Discovery.dsFish]): in while it's wanted. */
+    val dsEasyFishing: Boolean get() = !closed.value && allowed() && found.value.dsFish && fishWanted.value
     val levelCapSupported get() = allowed() && discovery.cap != null && capBosses.value != false
     val levelCapNow: LevelCap.Cap? get() { revision; return capNow.value }
     /** A DS game's LEVEL CAP ([LevelCap.Found.ds]: its native side patches the battle's checks itself, each frame): the cap
@@ -212,6 +216,12 @@ class GameOptions internal constructor(
     fun setDsCatchFound(found: Boolean) {
         if (closed.value) return
         this.found.update { it.copy(dsCatch = found) }
+        revision++
+    }
+    /** EASY FISHING found by the host outside [start]'s GBA scan (a DS cart by its header: [EasyFishing.dsFind]). */
+    fun setDsFishFound(found: Boolean) {
+        if (closed.value) return
+        this.found.update { it.copy(dsFish = found) }
         revision++
     }
     /** LOW HP BEEP OFF found by the host outside [start]'s GBA scan (a DS cart by its header: [QuietPatches.dsBeepFind]). */

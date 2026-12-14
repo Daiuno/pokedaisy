@@ -1586,6 +1586,41 @@ bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*re
     return quiet && (now == QUIET_CMP || now == QUIET_OURS);
 }
 
+// EASY FISHING on the DS (Gen 5, no decomp: Black 2's field code read by hand, found in the others by its code). As the
+// rod is cast the field asks whether something bites: no fishing rate here (the zone's rate byte, 5 / 6 for a rippling
+// spot) = nothing; a rippling spot always bites; else the rate (doubled by the lead's ability, `bl <rate>`) against a
+// random 0..99 (`cmp r0, r4; bls <bite>`, then the "not even a nibble" return 0). With that `bls` made a `b`, every cast
+// where something lives gets its bite; the wait, the window for A and "reeled it in too quickly" stay the game's. Found
+// by the reads of the zone's fishing rate byte as the rod went out (Black 2, nds_dump's watch); played headless on each
+// cart's save with 20 random seeds: 10 of 20 casts bit without the patch, 20 of 20 with, and A on the bite started the
+// battle.
+namespace {
+struct FishGame { int callSet; uint32_t bls; };
+const FishGame FISH_GAMES[] = {
+    {3, 0x021AA1E6},   // Black
+    {4, 0x021AA206},   // White
+    {5, 0x021A1A5C},   // Black 2
+    {6, 0x021A1A9C},   // White 2
+};
+constexpr uint16_t FISH_BLS = 0xD902, FISH_OURS = 0xE002, FISH_CMP = 0x42A0, FISH_ADD_SP = 0xB016, FISH_MOVS0 = 0x2000,
+                   FISH_POP = 0xBDF8, FISH_ADD_R6 = 0xAE0C;
+}
+
+bool pk_nds_easy_fishing_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read32)(uint32_t), void (*write16)(uint32_t, uint16_t))
+{
+    if (!g) return false;
+    const FishGame* e = nullptr;
+    for (const FishGame& x : FISH_GAMES) if (x.callSet == g->callSet) e = &x;
+    if (!e) return false;
+    auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
+    if (r16(e->bls - 2) != FISH_CMP || r16(e->bls + 2) != FISH_ADD_SP || r16(e->bls + 4) != FISH_MOVS0
+        || r16(e->bls + 6) != FISH_POP || r16(e->bls + 8) != FISH_ADD_R6) return false;
+    const uint16_t now = r16(e->bls);
+    if (on && now == FISH_BLS) write16(e->bls, FISH_OURS);
+    else if (!on && now == FISH_OURS) write16(e->bls, FISH_BLS);
+    return on && (now == FISH_BLS || now == FISH_OURS);
+}
+
 void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*read32)(uint32_t),
                          void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t))
 {
@@ -1594,6 +1629,7 @@ void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*re
     h->levelCapIn = pk_nds_level_cap_tick(g, h->levelCap, h->levelCapIn, read32, write16);
     pk_nds_always_catch_tick(g, h->alwaysCatch, read32, write16);
     pk_nds_low_hp_quiet_tick(g, h->lowHpQuiet, read32, write16);
+    pk_nds_easy_fishing_tick(g, h->easyFishing, read32, write16);
 }
 
 /** The battle's app is past its battle and on to evolution: its state (OverlayManager +0x14) is 13 or 14 - Platinum's

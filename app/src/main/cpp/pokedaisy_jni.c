@@ -1390,6 +1390,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsLowHpQuiet(JNIEnv* env, jobject thiz, jbool
     if (pk_nds_active()) pk_nds_set_low_hp_quiet(on != JNI_FALSE);
 }
 
+// EASY FISHING on the DS (pk_nds_field.cpp's pk_nds_easy_fishing_tick). Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsEasyFishing(JNIEnv* env, jobject thiz, jboolean on) {
+    if (pk_nds_active()) pk_nds_set_easy_fishing(on != JNI_FALSE);
+}
+
 // INSTANT TEXT on the DS: our code into the game (pk_nds_code_write). Emu thread.
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsCodeWrite(JNIEnv* env, jobject thiz, jlong addr, jbyteArray bytes) {

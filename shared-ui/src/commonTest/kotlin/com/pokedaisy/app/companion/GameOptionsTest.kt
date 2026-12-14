@@ -314,6 +314,25 @@ class GameOptionsTest {
         } finally { options.close() }
     }
 
+    @Test fun aGen5CartsEasyFishingIsTheNativeSidesAndLeavesTheRomAlone() {
+        assertFalse(EasyFishing.dsFind("IREO", 0, hack = true))
+        assertFalse(EasyFishing.dsFind("CPUE", 0, hack = false))   // Gen 4: not yet
+        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(EasyFishing.dsFind(code, 0, hack = false))
+        val core = Core()
+        val options = GameOptions(core, { true })
+        try {
+            assertFalse(options.easyFishingSupported)
+            options.setDsFishFound(true)
+            assertTrue(options.easyFishingSupported)
+            options.setEasyFishing(false); assertFalse(options.dsEasyFishing)
+            options.setEasyFishing(true); assertTrue(options.dsEasyFishing)
+            // Nothing written into the ROM: the field's code is patched natively.
+            options.tick(); assertTrue(core.active.isEmpty())
+            options.setEasyFishing(false); assertFalse(options.dsEasyFishing)
+        } finally { options.close() }
+        assertFalse(options.dsEasyFishing)
+    }
+
     @Test fun retiredOptionsCannotClearTheCurrentGamesHmPolicy() {
         val old = GameOptions(Core(), { true }); old.close()
         val current = GameOptions(Core(), { true })
