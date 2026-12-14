@@ -73,7 +73,11 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
       screen). Checked headless on HeartGold with the player's save (a wild battle started by a field script, FIGHT and a
       move picked from the pad, on ONE SCREEN and on EXPAND). `DS CORE`'s value no longer goes by `hasBattleStrip`
       (`isMelonds`).
-- [ ] **DS menus as pop-ups over the game** (beta 4 report). Android's ONE SCREEN layout floats the touch screen over the
+- [x] **DS menus as pop-ups over the game** (beta 4 report; 2026-12-15 on the melonDS core: `pd_ds_core.cpp`'s
+      `update_held`, the DSperate core's fieldFrame / fieldMenuFlow rules: the free field's picture, EXPAND's canvas
+      too, held from X to the page and back, one-screen pages floating over it, two-screen pages side by side over it,
+      R2 floating the touch screen on ONE SCREEN / PIP. Checked headless: Platinum's X menu, bag and Poketch, HeartGold's
+      Pokedex, with and without EXPAND). Android's ONE SCREEN layout floats the touch screen over the
       dimmed game when the game wants it (`DsTouchWindow`, `PK_NDS_FIELD_TOUCH` / `_TOUCH_ONLY` / `_TOP_ONLY` from
       `pk_nds_field.cpp`), and the strip's battle buttons sit beside the text box (`DsBattleMenu`). The desktop swaps
       the whole screen. The field read already gives the flags: draw the float in the DS core's frame.

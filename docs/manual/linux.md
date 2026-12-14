@@ -232,8 +232,14 @@ on the field eases back in while `AUTO ZOOM IN` is on, as in the app; battles an
 its touch screen, in a menu or in a battle's commands, bag or party, it floats over the wide picture in a framed window
 like the app's `ONE SCREEN`: click or tap inside it to use it, and the game keeps running behind it. Outside a battle the
 window is centred and large. In a battle it is smaller and sits on the left, under the enemy's HP bar, so the
-battlefield, both Pokemon and their bars stay in view. R2 still switches to the bottom screen by itself until pressed
-again. Fullscreen, windowed and every size in between lay it out again.
+battlefield, both Pokemon and their bars stay in view. Fullscreen, windowed and every size in between lay it out again.
+
+On `ONE SCREEN`, the game's menus stay over the field you left, as in the app. From the X menu to the page you open and
+back, the last picture of the field stays behind, dimmed, instead of the screen jumping between the wide picture, a
+page and black fades. A page that uses one screen (the Pokedex's first page, the party, the options) floats over that
+field in the same framed window, and a page that uses both (the bag, a summary) shows them side by side over it. On
+`ONE SCREEN` and `PICTURE IN PICTURE`, R2 floats the touch screen over the dimmed game until you
+press it again; with `DS TOUCH SCREEN` on `STRETCH` it fills the picture instead.
 
 The DS companion's `SETTINGS` carries the rows that used to be `N/A` on the desktop builds. `SHADERS` draws the
 game's picture through `FILTER` (`LCD`, `LCD PAPER`, `SCANLINES` and `CRT`), `GRID` and `GBA COLORS` at the window's
@@ -581,7 +587,7 @@ each through the game's
 own menus. The companion keeps the game running, sound and all,
 and reads the save live: `PARTY`, `BOXES` (with `WITHDRAW`, the full party's swap and `DEPOSIT`), the `POKéDEX`, the region map in the cartridge's own art, the bag, the guide, and its
 `SETTINGS`, which keeps its own file in `saves/pokedaisy-ds`. `B` closes it, and `L` and `R` change tab. R2 shows the
-touch screen by itself until pressed again. The HUD over a DS game works as it does over a GBA game: the party row,
+touch screen until pressed again: floating over the game on `ONE SCREEN`, by itself in the other layouts. The HUD over a DS game works as it does over a GBA game: the party row,
 the minimap, your Poké Balls, the keep-away spray's steps and the PC, BAG, WILD and COMPANION buttons, drawn over the
 top screen and out of the way while the game shows text, a menu or a battle. `HUD` in its `SETTINGS` opens the same HUD
 page as a GBA game's, with `LOOK`, `SIZE` (`SMALL`, `NORMAL` or `LARGE`) and which parts show. The quick menu's `HUD`
