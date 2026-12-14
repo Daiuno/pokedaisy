@@ -118,7 +118,7 @@ class IosFoldTest {
             topAligned = true,
         )
         assertEquals(0f, dsPlan.topRect?.top)
-        assertEquals(1049f, dsPlan.topRect?.bottom)
+        assertEquals(1048f, dsPlan.topRect?.bottom) // 1398 x 3/4 = 1048.5, rounded down
 
         // Closed Landscape (5.4" 2034x1398): Window mode + full-screen game with landscape side thumbs.
         val land = computeIosFoldLayout(closedHinge, 0, 0, 2034, 1398, FoldMode.HALF_OPEN, touchVisible = true, aspect = 1.5f)

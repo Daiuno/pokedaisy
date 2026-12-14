@@ -4,6 +4,10 @@ import PokeDaisyUI
 /// Wraps a child view controller and observes foldable hinge posture and division reserved regions on iOS 27.1+
 /// (iPhone Duo), forwarding window-pixel coordinates to `PokeDaisyHost.shared.updateHinge(...)`.
 /// On non-foldable devices or iOS versions earlier than 27.1 this is a zero-overhead pass-through container.
+///
+/// `UIHingeInteraction` and the division reserved regions exist only in the iOS 27.1 SDK and later, so the hinge code
+/// is compiled only against those SDKs (UIKit 9127.1 and up; the iOS 26.5 SDK's UIKit is 9126.5). Built with an older
+/// Xcode the app has no fold layout, and still builds.
 final class HingeContainerViewController: UIViewController {
     private let child: UIViewController
     private var hingePresent = false
@@ -31,9 +35,11 @@ final class HingeContainerViewController: UIViewController {
         view.addSubview(child.view)
         child.didMove(toParent: self)
 
+        #if canImport(UIKit, _underlyingVersion: 9127.1)
         if #available(iOS 27.1, *) {
             installHingeObserver()
         }
+        #endif
     }
 
     override func viewDidLayoutSubviews() {
@@ -41,9 +47,11 @@ final class HingeContainerViewController: UIViewController {
         if child.view.frame != view.bounds {
             child.view.frame = view.bounds
         }
+        #if canImport(UIKit, _underlyingVersion: 9127.1)
         if #available(iOS 27.1, *) {
             publishCurrentRegion()
         }
+        #endif
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -53,6 +61,7 @@ final class HingeContainerViewController: UIViewController {
         }
     }
 
+    #if canImport(UIKit, _underlyingVersion: 9127.1)
     @available(iOS 27.1, *)
     private func installHingeObserver() {
         let interaction = UIHingeInteraction { [weak self] _, update in
@@ -112,4 +121,5 @@ final class HingeContainerViewController: UIViewController {
             PokeDaisyHost.shared.clearHinge()
         }
     }
+    #endif
 }
