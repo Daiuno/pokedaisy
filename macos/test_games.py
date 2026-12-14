@@ -8,11 +8,12 @@ nothing is ever written next to them (every run gets a scratch DATA folder and a
 Given a build folder instead of the app, the host is <folder>/pokedaisy-linux and the cores come from $POCKET_CORE_DIR.
 Prints one line per game with its frame timings; exits 1 if a game that was found failed."""
 from pathlib import Path
-import argparse, os, re, shutil, struct, subprocess, sys, tempfile, zlib
+import argparse, os, re, shutil, struct, subprocess, sys, tempfile, zipfile, zlib
 
 HOME = Path.home()
 ROMS = Path(os.environ.get('POKEDAISY_ROM_DIR', HOME / 'Downloads/Game ROMs & Emulation/gba')).parent
 SAVES = Path(os.environ.get('POKEDAISY_SAVE_DIR', HOME / 'Documents/RetroArch/saves/mGBA'))
+N3DS_SAVES = Path(os.environ.get('POKEDAISY_3DS_SAVE_DIR', HOME / 'Downloads'))
 
 # name, ROM (under ROMS), save (under SAVES), frames, scripted keys (POCKET_KEYS: tick:key:hold) past the title to the field
 GAMES = [
@@ -31,6 +32,36 @@ GAMES = [
      'Pokemon - Black Version (USA, Europe) (NDSi Enhanced).sav', 2400,
      '900:a:6,1100:a:6,1300:a:6,1500:a:6,1700:a:6,1900:a:6'),
 ]
+
+# The 3DS games (with the 3DS core beside the host): name, ROM (under ROMS), save (under N3DS_SAVES: the game's `main`, or
+# a zip holding it; None = a new game, to its first screen), frames, keys, title id. The save goes into Azahar's SD card
+# under the scratch DATA folder without its format file, as a player would copy it in: the host must write the format.
+A_PRESSES = ','.join(f'{t}:a:4' for t in range(300, 2300, 200))
+GAMES_3DS = [
+    ('x', '3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds', 'main', 2400, A_PRESSES, 0x0004000000055D00),
+    ('omega-ruby', '3ds/Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds', '3ds-saves/main (1)', 2400,
+     A_PRESSES, 0x000400000011C400),
+    ('alpha-sapphire', '3ds/Pokemon Alpha Sapphire (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds', '3ds-saves/5. After Elite 4',
+     2400, A_PRESSES, 0x000400000011C500),
+    ('moon', '3ds/Pokemon Moon (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds', '3ds-saves/main Deadshot626.zip', 3000, A_PRESSES,
+     0x0004000000175E00),
+    ('y', '3ds/Pokemon Y (USA) (En,Ja,Fr,De,Es,It,Ko).3ds', None, 1800, '', 0x0004000000055E00),
+    ('sun', '3ds/Pokemon Sun (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds', None, 2400, '', 0x0004000000164800),
+    ('ultra-moon', '3ds/Pokemon Ultra Moon (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds', None, 2400, '', 0x00040000001B5100),
+]
+
+
+def put_3ds_save(save, data, title):
+    """The game's save where Azahar's core looks for it under the DATA folder, as Azahar keeps a cart's."""
+    folder = (data / 'saves/Azahar/sdmc/Nintendo 3DS' / ('0' * 32) / ('0' * 32) / 'title' /
+              f'{title >> 32:08x}' / f'{title & 0xFFFFFFFF:08x}' / 'data/00000001')
+    folder.mkdir(parents=True)
+    if save.suffix == '.zip':
+        with zipfile.ZipFile(save) as z:
+            (folder / 'main').write_bytes(z.read('main'))
+    else:
+        shutil.copy2(save, folder / 'main')
+    return folder
 
 
 def png_pixels(path):
@@ -101,20 +132,32 @@ def main():
         host = a.app / 'pokedaisy-linux'
     out = a.out or Path(tempfile.mkdtemp(prefix='pokedaisy-mac-games-'))
     failed = ran = 0
-    for name, rom, save, frames, keys in GAMES:
+    cores_dir = Path(env.get('POCKET_CORE_DIR', a.app))
+    has_3ds = any(cores_dir.glob('pokedaisy_3ds_libretro.*'))
+    games = [(*g, None) for g in GAMES] + [g for g in GAMES_3DS if has_3ds]
+    if not has_3ds:
+        print('3DS games: skipped (no pokedaisy_3ds_libretro beside the host)')
+    for name, rom, save, frames, keys, title in games:
         if a.only and a.only != name:
             continue
-        rom, save = ROMS / rom, SAVES / save
-        if not rom.is_file() or not save.is_file():
+        rom = ROMS / rom
+        save = (N3DS_SAVES if title else SAVES) / save if save else None
+        if not rom.is_file() or (save and not save.is_file()):
             print(f'{name}: skipped (ROM or save not found)')
             continue
         ran += 1
         run = out / name
         shutil.rmtree(run, ignore_errors=True)
         (run / 'data').mkdir(parents=True)
-        shutil.copy2(save, run / 'save.sav')
+        save_arg = []
+        saved = None
+        if title and save:
+            saved = put_3ds_save(save, run / 'data', title)
+        elif save:
+            shutil.copy2(save, run / 'save.sav')
+            save_arg = ['--save', str(run / 'save.sav')]
         shot = run / 'shot.png'
-        cmd = (['arch', '-' + a.arch] if a.arch else []) + [str(host), '--data', str(run / 'data'), '--save', str(run / 'save.sav'),
+        cmd = (['arch', '-' + a.arch] if a.arch else []) + [str(host), '--data', str(run / 'data'), *save_arg,
                '--frames', str(a.frames or frames), '--shot', str(shot), str(rom)]
         try:
             p = subprocess.run(cmd, env=dict(env, POCKET_KEYS=keys), capture_output=True, text=True, timeout=600)
@@ -131,6 +174,9 @@ def main():
             problem = 'no screenshot'
         else:
             problem = picture_check(shot)
+        # A 3DS save must still be there, with the format file the host wrote beside it.
+        if not problem and saved and not ((saved / 'main').is_file() and (saved.parent / '00000001.metadata').is_file()):
+            problem = 'the save or its format file is missing after the run'
         cores = [float(m) for m in re.findall(r'core ([0-9.]+) ms', log)]
         timing = f'core {sum(cores) / len(cores):.2f} ms a frame' if cores else 'no timings'
         print(f'{name}: {"ok" if not problem else "FAILED: " + problem} ({timing}) {shot}')

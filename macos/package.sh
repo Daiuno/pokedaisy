@@ -4,7 +4,8 @@
 #
 #   PokeDaisy.app/Contents/MacOS/PokeDaisy               the host
 #   PokeDaisy.app/Contents/Frameworks/*.dylib            SDL2 and the cores: pokedaisy_gbc (GB / GBC, mGBA),
-#                                                        pokedaisy_gba (GBA, armGBA), pokedaisy_ds (DS, the app's melonDS)
+#                                                        pokedaisy_gba (GBA, armGBA), pokedaisy_ds (DS, the app's melonDS),
+#                                                        pokedaisy_3ds (3DS, Azahar's) and MoltenVK (Vulkan on Metal)
 #   PokeDaisy.app/Contents/Resources/                    the icon, LICENSE, NOTICE, licenses/, SOURCE.txt
 #
 #   macos/package.sh <out dir> [version] [commit]
@@ -13,6 +14,10 @@
 # them. SDL2 is built from source: $SDL2_SRC, else Azahar's copy (third_party/azahar/externals/sdl2/SDL), else a clone of
 # the pinned tag. MACOS_ARCHS="arm64" builds one CPU (a quicker local build). The build folder is build/macos
 # ($MACOS_BUILD to move it).
+#
+# The 3DS core (libretro/n3ds) is built from $AZAHAR_DIR, else third_party/azahar (git submodule update --init
+# --recursive third_party/azahar): with neither, the app has no 3DS core and says so. It draws through Vulkan (the host's
+# hw_vk.c), on MoltenVK's release, downloaded once and checked by its SHA-256 (MACOS_N3DS=0 leaves both out).
 #
 # Signing: ad hoc by default (players open it with right-click > Open the first time: docs/manual/macos.md). With
 # ~/.config/pokedaisy/macos/notary.env (MACOS_SIGN_IDENTITY="Developer ID Application: ..." and MACOS_NOTARY_PROFILE,
@@ -27,8 +32,16 @@ build_number=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' "$root/app/build.gr
 commit=${3:-$(git -C "$root" rev-parse HEAD)}
 archs=${MACOS_ARCHS:-arm64 x86_64}
 build=${MACOS_BUILD:-$root/build/macos}
-min_macos=11.0
+min_macos=12.0 # MoltenVK's own minimum
 sdl_tag=release-2.32.10
+moltenvk_version=v1.4.2
+moltenvk_sha256=f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e
+azahar=${AZAHAR_DIR:-$root/third_party/azahar}
+n3ds=${MACOS_N3DS:-1}
+if [ "$n3ds" = 1 ] && [ ! -f "$azahar/externals/dynarmic/CMakeLists.txt" ]; then
+  echo "no Azahar at $azahar: the app is built without its 3DS core" >&2
+  n3ds=0
+fi
 name="PokeDaisy-${version}-macos"
 jobs=$(sysctl -n hw.ncpu)
 mkdir -p "$build"
@@ -59,6 +72,18 @@ sdl_lib="$sdl_prefix/lib/libSDL2-2.0.0.dylib"
 sdl_license="$sdl_src/LICENSE.txt"
 [ -f "$sdl_license" ] || sdl_license="$sdl_src/COPYING.txt"
 
+# ---- MoltenVK (the 3DS core's Vulkan; one universal dylib in its release) ----
+moltenvk="$build/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS"
+if [ "$n3ds" = 1 ] && [ ! -f "$moltenvk/libMoltenVK.dylib" ]; then
+  mkdir -p "$build/moltenvk"
+  curl -sSL -o "$build/moltenvk/MoltenVK-macos.tar" \
+    "https://github.com/KhronosGroup/MoltenVK/releases/download/$moltenvk_version/MoltenVK-macos.tar"
+  echo "$moltenvk_sha256  $build/moltenvk/MoltenVK-macos.tar" | shasum -a 256 -c - >/dev/null ||
+    { echo "MoltenVK's download doesn't match its SHA-256" >&2; exit 1; }
+  tar -xf "$build/moltenvk/MoltenVK-macos.tar" -C "$build/moltenvk"
+  rm "$build/moltenvk/MoltenVK-macos.tar"
+fi
+
 # ---- the host and the cores, one CPU at a time ----
 for arch in $archs; do
   b="$build/$arch"
@@ -75,8 +100,13 @@ for arch in $archs; do
   step "$arch-gba-build" cmake --build "$b/gba" --target pokedaisy_gba_libretro -j "$jobs"
   step "$arch-ds" cmake -S "$root/linux/ds-core" -B "$b/ds" "${common[@]}"
   step "$arch-ds-build" cmake --build "$b/ds" -j "$jobs"
+  if [ "$n3ds" = 1 ]; then
+    step "$arch-3ds" cmake -S "$root/libretro/n3ds" -B "$b/n3ds" "${common[@]}" -DAZAHAR_DIR="$azahar"
+    step "$arch-3ds-build" cmake --build "$b/n3ds" --target pokedaisy_3ds_libretro -j "$jobs"
+  fi
   step "$arch-host" cmake -S "$root/linux" -B "$b/host" "${common[@]}" -DBUILD_TESTING=OFF \
-    -DSDL2_INCLUDE_DIR="$sdl_prefix/include/SDL2" -DSDL2_LIBRARY="$sdl_lib"
+    -DSDL2_INCLUDE_DIR="$sdl_prefix/include/SDL2" -DSDL2_LIBRARY="$sdl_lib" \
+    -DPD_VULKAN_INCLUDE="$azahar/externals/vulkan-headers/include"
   step "$arch-host-build" cmake --build "$b/host" --target pokedaisy-linux -j "$jobs"
 done
 
@@ -96,6 +126,10 @@ join "$app/Contents/Frameworks/pokedaisy_gbc_libretro.dylib" $(files gbc/pokedai
 join "$app/Contents/Frameworks/pokedaisy_gba_libretro.dylib" $(files gba/pokedaisy_gba_libretro.dylib)
 join "$app/Contents/Frameworks/pokedaisy_ds_libretro.dylib" $(files ds/pokedaisy_ds_libretro.so)
 cp "$sdl_lib" "$app/Contents/Frameworks/libSDL2-2.0.0.dylib"
+if [ "$n3ds" = 1 ]; then
+  join "$app/Contents/Frameworks/pokedaisy_3ds_libretro.dylib" $(files n3ds/pokedaisy_3ds_libretro.dylib)
+  cp "$moltenvk/libMoltenVK.dylib" "$app/Contents/Frameworks/libMoltenVK.dylib"
+fi
 # The host finds SDL2 in Contents/Frameworks.
 install_name_tool -id @rpath/libSDL2-2.0.0.dylib "$app/Contents/Frameworks/libSDL2-2.0.0.dylib"
 old_sdl=$(otool -L "$app/Contents/MacOS/PokeDaisy" | awk '/libSDL2/ {print $1; exit}')
@@ -103,7 +137,9 @@ install_name_tool -change "$old_sdl" @rpath/libSDL2-2.0.0.dylib "$app/Contents/M
 install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/PokeDaisy"
 # The cores' own names (a library's first entry in otool -L), so none names a build folder. The DS core is a module
 # (no name of its own).
-for core in gbc gba; do
+cores="gbc gba"
+[ "$n3ds" = 1 ] && cores="$cores 3ds"
+for core in $cores; do
   install_name_tool -id "@rpath/pokedaisy_${core}_libretro.dylib" "$app/Contents/Frameworks/pokedaisy_${core}_libretro.dylib"
 done
 
@@ -150,6 +186,18 @@ cp "$root/third_party/melonds/LICENSE" "$l/melonDS-GPL-3.0.txt"
 cp "$root/third_party/zlib/LICENSE" "$l/zlib.txt"
 cp "$root/third_party/rcheevos/LICENSE" "$l/rcheevos-MIT.txt"
 cp "$sdl_license" "$l/SDL2-zlib.txt"
+if [ "$n3ds" = 1 ]; then
+  cp "$azahar/license.txt" "$l/Azahar-GPL.txt"
+  cp "$build/moltenvk/MoltenVK/LICENSE" "$l/MoltenVK-Apache-2.0.txt"
+  sed -n '1,/\*\//p' "$root/linux/libretro_vulkan.h" > "$l/libretro_vulkan-MIT.txt"
+  # Azahar's externals keep their own licenses: every one's text, by the folder it came from.
+  mkdir -p "$l/azahar-externals"
+  for d in "$azahar"/externals/*/; do
+    for f in "$d"LICENSE* "$d"COPYING* "$d"LICENCE* "$d"license*; do
+      [ -f "$f" ] && cp "$f" "$l/azahar-externals/$(basename "$d")-$(basename "$f")"
+    done
+  done
+fi
 echo 'Pixel Operator by Jayvee Enaguas. CC0. See NOTICE.' > "$l/PixelOperator.txt"
 printf 'Source: https://gitlab.com/pokedaisy/pokedaisy\nVersion: %s\nCommit: %s\nBuild: macos/package.sh at this commit\n' \
   "$version" "$commit" > "$r/SOURCE.txt"

@@ -25,7 +25,7 @@ every desktop host, tried on the Mac first; public from the next beta; one unive
 | armGBA | `ARMGBA_JIT=OFF` on Apple builds (both CPUs). A `MAP_JIT` recompiler (`pthread_jit_write_protect_np` around code writes) is a later speed-up, not needed. |
 | DS core | melonDS's JIT on Apple Silicon: check it's really on (melonDS upstream handles `MAP_JIT`), else the interpreter. Platinum, HeartGold / SoulSilver, Black / White / Black 2 from real saves. |
 | SDL2 | Homebrew's `sdl2` is now `sdl2-compat` over SDL3, arm64 only. The app carries its own SDL2 (2.32.x from source, universal, a dylib in `Contents/Frameworks`), its licence in the licences page. |
-| Universal | Each CPU is configured and built apart (`CMAKE_OSX_ARCHITECTURES` one at a time: melonDS and armGBA pick their CPU code at configure time), then joined with `lipo`. Minimum macOS 11. |
+| Universal | Each CPU is configured and built apart (`CMAKE_OSX_ARCHITECTURES` one at a time: melonDS and armGBA pick their CPU code at configure time), then joined with `lipo`. Minimum macOS 12 (MoltenVK's). |
 | Bundle | `macos/package.sh`: build both CPUs, `lipo`, `PokeDaisy.app` (Info.plist, the flower as `.icns` from `linux/icon.png`, licences), ad hoc `codesign`, `ditto` zip `PokeDaisy-macos.zip`. With `~/.config/pokedaisy/macos/notary.env` present (a Developer ID and a notarytool profile) it signs with the hardened runtime and the JIT entitlement and notarizes instead. |
 | Tests | `macos/test_games.py`: real games from the ROM folder with copies of their saves, headless, through the packed app's own binary and cores (skips quietly without ROMs). CTest's host tests run on the Mac build too. |
 | CI and release | A `macos` job on the Mac runner (tags and `ci/*`), `stage_files.sh` stages the zip, the site's download card (`downloads.js`, a drawing of our own), README's install section, the manual's `macos.md` (install, the right-click > Open step, where DATA is). |
@@ -47,7 +47,17 @@ renderer (its CMake turns it off on Apple), so the core draws in **software** (w
 4. The companion: the C companion (`3ds/core`) reads Gen 3 data only. A 3DS companion means porting `Gen6Reader`'s
    reads (party, bag, battle) to C over the core's memory (`RETRO_ENVIRONMENT_GET_MEMORY_MAPS` or a PokeDaisy env call).
 
-Phase 2 ships behind `POCKET_N3DS` (off) until step 3 runs a game at full speed.
+Status (2026-12-15): steps 1-3 are done on the Mac. `libretro/n3ds` builds the core (both CPUs in `macos/package.sh`,
+from `$AZAHAR_DIR` or the submodule), the host lists and starts 3DS games when the core is beside it (no flag: a build
+without the core has none), and `linux/hw_vk.c` gives the core Vulkan (MoltenVK 1.4.2 in the app, pinned by SHA-256).
+Software drawing ran X at ~5 fps; Vulkan takes ~4 ms a frame on X's 3D field (M4 Pro). `macos/test_games.py` plays X,
+Omega Ruby, Alpha Sapphire and Moon into their games from the player's saves (copies, put in without their format file:
+the host writes it, as the app's `N3dsSaves` does, and backs the saves up first) and boots Y, Sun and Ultra Moon to their
+first screen. Left: step 4 (the companion), and the Linux / Windows builds of the core (step 5 below).
+
+5. Linux and Windows: the same core and `hw_vk.c` with the system's Vulkan loader. The Linux x86_64 zip and the Windows
+   zip carry `pokedaisy_3ds_libretro` once it builds in their images (the Linux job gets Azahar's submodule; MinGW is an
+   Azahar target of its own).
 
 ## Not in scope
 

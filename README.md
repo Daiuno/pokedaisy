@@ -189,7 +189,7 @@ Windows 10 or 11, on a 64-bit PC: `PokeDaisy-<version>-windows-x86_64.zip` on
 
 ### macOS
 
-macOS 11 or newer, on Apple silicon and Intel Macs: `PokeDaisy-<version>-macos.zip` on
+macOS 12 or newer, on Apple silicon and Intel Macs: `PokeDaisy-<version>-macos.zip` on
 [PokeDaisy's website](https://pokedaisy.com/#download-macos). Unzip it, drag `PokeDaisy` to Applications and open it
 the first time with a right click > Open (it isn't signed with an Apple developer account yet). Guide:
 [Install on a Mac](docs/manual/macos-install.md). Built by [`macos/package.sh`](macos/package.sh).

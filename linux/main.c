@@ -240,23 +240,24 @@ static unsigned repeatAt[NKEYS];
  * host.ini (kb_*). A floor of a keyboard can't follow a game pad's layout, so each action has its own key. SDL
  * keycodes; SDLK_UNKNOWN = the row is off. */
 enum {
-  KB_A, KB_B, KB_X, KB_Y, KB_L, KB_R, KB_L2, KB_R2, KB_START, KB_SELECT,
+  KB_A, KB_B, KB_X, KB_Y, KB_L, KB_R, KB_L2, KB_R2, KB_L3, KB_START, KB_SELECT,
   KB_UP, KB_DOWN, KB_LEFT, KB_RIGHT, KB_MENU, KB_FF, KB_REWIND, KB_SAVE, KB_LOAD, KB_FULLSCREEN, KB_COUNT
 };
-static const char *const kbIds[KB_COUNT] = {"a",      "b",     "x",      "y",    "l1", "r1",     "l2",     "r2",
+// L3: a 3DS game's swap of its two screens (the 3DS core's own button); the GBA / DS cores' quick menu too.
+static const char *const kbIds[KB_COUNT] = {"a",      "b",     "x",      "y",    "l1", "r1",     "l2",     "r2", "l3",
                                             "start",  "select", "up",    "down", "left", "right", "menu", "ff",
                                             "rewind", "savestate", "loadstate", "fullscreen"};
-static const char *const kbLabels[KB_COUNT] = {"A",   "B",   "X",     "Y",    "L1",   "R1",     "L2",    "R2",
+static const char *const kbLabels[KB_COUNT] = {"A",   "B",   "X",     "Y",    "L1",   "R1",     "L2",    "R2", "L3",
                                                "START", "SELECT", "UP", "DOWN", "LEFT", "RIGHT", "MENU",
                                                "FAST FORWARD", "REWIND", "SAVE STATE", "LOAD STATE", "FULLSCREEN"};
-static const int kbTargets[KB_COUNT] = {A,    B,    X,   Y,    L,      R,      L2,     R2,      START,   SELECT,
+static const int kbTargets[KB_COUNT] = {A,    B,    X,   Y,    L,      R,      L2,     R2,      L3,  START,   SELECT,
                                         UP,   DOWN, LEFT, RIGHT, MENU,  FFKEY,  RWKEY,  SAVEKEY, LOADKEY, -1};
 static int kbKeys[KB_COUNT] = {SDLK_z,   SDLK_x,       SDLK_TAB,  SDLK_f,     SDLK_q,     SDLK_e,   SDLK_1,
-                               SDLK_2,   SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
+                               SDLK_2,   SDLK_3,       SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
                                SDLK_ESCAPE, SDLK_SPACE, SDLK_r,   SDLK_F2,    SDLK_F4,  SDLK_F11};
 static int kbCapture = -1; // the KEYBOARD page's row waiting for a key, -1 none
 static const int kbDefaults[KB_COUNT] = {SDLK_z,   SDLK_x,       SDLK_TAB,  SDLK_f,     SDLK_q,     SDLK_e,   SDLK_1,
-                                         SDLK_2,   SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
+                                         SDLK_2,   SDLK_3,       SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
                                          SDLK_ESCAPE, SDLK_SPACE, SDLK_r,   SDLK_F2,    SDLK_F4,  SDLK_F11};
 /* A and B always have a key (without them a keyboard player can't press anything on a page): never OFF, and a key one of
  * them has goes to another row only by swapping - A or B takes that row's old key. Returns NULL, or why it was refused. */
@@ -2256,7 +2257,8 @@ static char windowValue[32];   // the window the picture is drawn in, whatever P
 static bool wideOffRom;        // this ROM stays 4:3 (Heart and Soul Legends: EXPAND's strips show its sea)
 static bool optionsChanged;
 static bool coreIsDolphin; // the GameCube / Wii core, loaded for an .iso / .ciso / .rvz
-static bool coreIsN3ds;    // the 3DS core (Azahar's): no companion yet, the host's quick menu, its saves in its folder
+static bool coreIsN3ds;    // the 3DS core (Azahar's): no companion yet, its saves in its folder, L3 its own (swap screens)
+static char coreSaid[160]; // the 3DS core's last message (SET_MESSAGE): why a game didn't load, shown in its place
 static bool n3dsVulkan;    // ... drawing with Vulkan (hw_vk.c): this build has it and the machine has a Vulkan library
 static bool coreIsDs;      // a DS core: GAME SPEED is its companion's setting, not the other cores'
 static bool gcGameIsXD;    // the USA XD disc, which has its own 16:9 code; the hack stretches its map transitions
@@ -2369,6 +2371,11 @@ static const char *option_value(const char *key, const char *value) {
     // (docs/plans/macos-port.md's phase 2); Auto would ask for one and fail to start.
     if (!strcmp(key, "citra_graphics_api"))
       return n3dsVulkan ? "Vulkan" : "Software";
+    // One big screen and the other small beside it: a desktop window is wide. L3 (the core's own) swaps them.
+    if (!strcmp(key, "citra_layout_option"))
+      return "large_screen";
+    if (!strcmp(key, "citra_large_screen_proportion"))
+      return "3.00"; // Azahar's 4x left the touch screen too small to click
   }
   if (coreIsDolphin && key) {
     if (!strcmp(key, "dolphin_main_cpu_thread"))
@@ -2728,7 +2735,8 @@ static bool environment(unsigned cmd, void *data) {
       v->value = gc_efb_scale();
     if (coreIsDolphin && !strcmp(v->key, "dolphin_cheats_enabled"))
       v->value = gcGameIsXD && gcActiveAspect ? "enabled" : "disabled";
-    if (coreIsN3ds && !strcmp(v->key, "citra_graphics_api"))
+    if (coreIsN3ds && (!strcmp(v->key, "citra_graphics_api") || !strcmp(v->key, "citra_layout_option") ||
+                       !strcmp(v->key, "citra_large_screen_proportion")))
       v->value = option_value(v->key, NULL);
     for (int i = 0; i < optionN && !v->value; i++)
       if (!strcmp(options[i].key, v->key))
@@ -2809,6 +2817,13 @@ static bool environment(unsigned cmd, void *data) {
     *(const void **)data = hwvk_interface();
     return true;
 #endif
+  case RETRO_ENVIRONMENT_SET_MESSAGE:
+    // The 3DS core says why a game won't start (an encrypted dump, a format it doesn't read): shown as the notice.
+    if (!coreIsN3ds || !data || !((const struct retro_message *)data)->msg)
+      return false;
+    snprintf(coreSaid, sizeof coreSaid, "%s", ((const struct retro_message *)data)->msg);
+    notice(coreSaid);
+    return true;
   case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
     *(const char **)data = savesDir;
     return true;
@@ -4770,6 +4785,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   }
   coreIsDolphin = !strcmp(coreName, "dolphin_libretro" PD_CORE_EXT);
   coreIsN3ds = !strcmp(coreName, N3DS_CORE);
+  coreSaid[0] = 0;
   n3dsVulkan = false;
 #ifdef POCKET_VULKAN
   // POCKET_N3DS_SOFTWARE=1: the software renderer (slow), to compare with.
@@ -4985,7 +5001,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     coreIsN3ds = false;
     free(rom);
     appError = 1;
-    notice("ROM load failed");
+    notice(coreSaid[0] ? coreSaid : "ROM load failed");
     return;
   }
   if (coreIsDolphin && core.set_controller_port_device) {
@@ -5098,11 +5114,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   int rewindMB = getenv("POCKET_REWIND_MB") ? atoi(getenv("POCKET_REWIND_MB")) : 32;
   rewindBudget = (size_t)(rewindMB > 0 ? rewindMB : 32) << 20; // a bad value (negative, 0) is the default
   rewindTick = 0;
-  // A PC game's state is 512 MB: a step back every other frame can't be kept.
+  // A PC game's state is 512 MB and a 3DS game's tens of MB: a step back every few frames can't be kept.
 #ifdef POCKET_PC_GAMES
-  const bool noRewind = pcGame;
+  const bool noRewind = pcGame || coreIsN3ds;
 #else
-  const bool noRewind = false;
+  const bool noRewind = coreIsN3ds;
 #endif
   bool menuOpen = false, leave = false;
   struct pd_menu menu = {0}, hkMenu = {0};
@@ -5248,7 +5264,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     for (int i = 0; i < HK_ACTIONS; i++)
       if (hotkeys[i] == L3)
         quickHotkey = true;
-    const bool quickKey = (coreIsDolphin || coreIsN3ds) && !menuOpen && hostSet.modifier != L3 && !quickHotkey && down(L3);
+    const bool quickKey = coreIsDolphin && !menuOpen && hostSet.modifier != L3 && !quickHotkey && down(L3);
     bool quickFrame = quickOpen;
     if (quickKey) {
       quickOpen = !quickOpen;

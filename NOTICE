@@ -222,7 +222,12 @@ The app shows every license below in full under Settings > LICENSES.
   Copyright Citra Emulator Project and Azahar Emulator Project, GNU GPL 2.0 or later (used here under the
   GPL 3.0) - https://github.com/azahar-emu/azahar, with third_party/patches/azahar-pokedaisy.patch; its
   built-in console key blob is forced off (n3ds/src/main/cpp/CMakeLists.txt). Its externals that the build
-  links keep their own licenses, each on the LICENSES page.
+  links keep their own licenses, each on the LICENSES page. The desktop hosts' 3DS core
+  (pokedaisy_3ds_libretro, libretro/n3ds) is Azahar's own libretro core over the same patch, the key blob
+  forced off the same way; the macOS app carries every external's license text in its licenses folder.
+- MoltenVK (the macOS app's libMoltenVK.dylib, Vulkan for the 3DS core), Copyright The Brenwill Workshop Ltd.
+  and the Khronos Group, Apache License 2.0 - https://github.com/KhronosGroup/MoltenVK.
+- linux/libretro_vulkan.h, libretro's Vulkan interface header, Copyright The RetroArch team, MIT license.
 - Azahar RF (third_party/azahar-rf, the second 3DS core since 1.7.2, the n3dsrf module, libpk_n3ds_rf.so),
   rfandango's experimental fork of Azahar for Adreno GPUs, GNU GPL 3.0 - https://github.com/rfandango/azahar-rf,
   with third_party/patches/azahar-rf-pokedaisy.patch; its key blob is forced off the same way
