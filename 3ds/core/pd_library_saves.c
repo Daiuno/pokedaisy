@@ -779,9 +779,13 @@ static void type_name(struct pd_library* l, bool box) {
     const struct pd_library_host* h = l->host;
     struct pd_save* sv = &s->sides[0].save;
     char initial[32], out[64];
+    struct lib_ds_page dp;
     if (box && s->sides[0].ds) lib_dsed_box_name(s->sides[0].box, initial, sizeof initial);
     else if (box) pd_save_box_name(sv, s->sides[0].box, initial, sizeof initial);
-    else {
+    else if (s->sides[0].ds) {
+        if (!lib_dsed_page(s->monAt, &dp)) return;
+        snprintf(initial, sizeof initial, "%s", dp.nickname);
+    } else {
         struct pd_mon m;
         pd_save_mon_at(sv, s->monAt, &m);
         snprintf(initial, sizeof initial, "%s", m.nickname);
@@ -792,6 +796,7 @@ static void type_name(struct pd_library* l, bool box) {
     }
     if (!h->edit_text(h->ctx, box ? "Box name (8 letters)" : "Nickname (10 letters)", initial, box ? 8 : 10, out, sizeof out)) return;
     if (box && s->sides[0].ds) done_or_why(s, lib_dsed_rename_box(s->sides[0].box, out));
+    else if (s->sides[0].ds) done_or_why(s, lib_dsed_set_nickname(s->monAt, out));
     else done_or_why(s, box ? pd_save_rename_box(sv, s->sides[0].box, out) : pd_save_set_nickname(sv, s->monAt, out));
 }
 
@@ -840,7 +845,7 @@ static void pick_done(struct pd_library* l, bool ok) {
 
 static bool row_shown(const struct pd_library_saves* s, int r) {
     // A DS save's page: LEVEL, FRIENDSHIP, IVs and EVs for now (the rest is the phone app's).
-    if (s->sides[0].ds) return r == R_LEVEL || r == R_NATURE || r == R_FRIENDSHIP || r == R_ITEM || (r >= G_IVS && r < G_MOVES);
+    if (s->sides[0].ds) return r == R_LEVEL || r == R_NATURE || r == R_FRIENDSHIP || r == R_NICKNAME || r == R_ITEM || (r >= G_IVS && r < G_MOVES);
     return r != R_RELEASE || !PD_AT_IS_PARTY(s->monAt);
 }
 
@@ -949,7 +954,8 @@ static void page_step(struct pd_library_saves* s, int dir) {
     }
 }
 
-static void page_act_ds(struct pd_library_saves* s) {
+static void page_act_ds(struct pd_library* l) {
+    struct pd_library_saves* s = S(l);
     struct lib_ds_page p;
     int r = s->row, total = 0;
     if (!lib_dsed_page(s->monAt, &p)) return;
@@ -958,7 +964,10 @@ static void page_act_ds(struct pd_library_saves* s) {
     else if (r == R_NATURE) pick_nature(s);
     else if (r == R_FRIENDSHIP) edit_number(s, N_FRIENDSHIP, 0, p.friendship, 0, 255);
     else if (r == R_ITEM) pick_item(s);
-    else if (r >= R_IV && r < R_IV + 6) edit_number(s, N_IV, r - R_IV, p.ivs[r - R_IV], 0, 31);
+    else if (r == R_NICKNAME) {
+        if (!p.own) message(s, "NOT YOURS", "Only the trainer who caught it can rename", "it (the Name Rater's rule).");
+        else type_name(l, false);
+    } else if (r >= R_IV && r < R_IV + 6) edit_number(s, N_IV, r - R_IV, p.ivs[r - R_IV], 0, 31);
     else if (r >= R_EV && r < R_EV + 6) {
         int i = r - R_EV, room = 510 - total + p.evs[i];
         edit_number(s, N_EV, i, p.evs[i], 0, room < 255 ? room : 255);
@@ -968,7 +977,7 @@ static void page_act_ds(struct pd_library_saves* s) {
 static void page_act(struct pd_library* l) {
     struct pd_library_saves* s = S(l);
     if (s->sides[0].ds) {
-        page_act_ds(s);
+        page_act_ds(l);
         return;
     }
     struct pd_save* sv = &s->sides[0].save;
@@ -1944,6 +1953,10 @@ static void mon_page_ds(struct pd_library* l, struct pd_canvas* c) {
             d->label = "FRIENDSHIP";
             snprintf(d->value, sizeof d->value, "%d", p.friendship);
             d->steps = true;
+        } else if (r == R_NICKNAME) {
+            d->label = "NICKNAME";
+            snprintf(d->value, sizeof d->value, "%s", p.nickname);
+            d->muted = !p.own;
         } else if (r == R_ITEM) {
             char name[32];
             d->label = "ITEM";

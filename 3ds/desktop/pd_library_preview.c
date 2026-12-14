@@ -389,6 +389,9 @@ static void dsed_shots(void) {
     keys(PD_LIB_A);
     shot("dsed-page-natured");
     keys(PD_LIB_DOWN);
+    keys(PD_LIB_DOWN); // NICKNAME
+    keys(PD_LIB_A); // typed DAISY
+    shot("dsed-page-named");
     keys(PD_LIB_DOWN); // ITEM
     keys(PD_LIB_A);
     shot("dsed-page-item");

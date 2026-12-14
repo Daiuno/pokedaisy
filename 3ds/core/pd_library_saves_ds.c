@@ -256,6 +256,7 @@ bool lib_dsed_page(int at, struct lib_ds_page* out) {
     out->friendship = m.friendship;
     out->nature = m.nature;
     out->heldItem = m.heldItem;
+    out->own = pd_ds_is_own(&ed.save, &m);
     memcpy(out->ivs, m.ivs, sizeof out->ivs);
     memcpy(out->evs, m.evs, sizeof out->evs);
     snprintf(out->nickname, sizeof out->nickname, "%s", m.nickname);
@@ -303,6 +304,16 @@ const char* lib_dsed_set_nature(int at, int nature) {
     page_place(at, &box, &slot);
     if (!mon_at(at, &m)) return "There's no POKéMON there";
     return pd_ds_set_nature(&ed.save, box, slot, nature, ed.cart ? pd_ds_cart_gender_ratio(ed.cart, m.species) : -1, page_data(at, &d));
+}
+
+const char* lib_dsed_set_nickname(int at, const char* utf8) {
+    struct pd_ds_species_data d;
+    struct pd_ds_mon m;
+    int box, slot;
+    char name[32];
+    page_place(at, &box, &slot);
+    if (!mon_at(at, &m)) return "There's no POKéMON there";
+    return pd_ds_set_nickname(&ed.save, box, slot, utf8, species_name(m.species, name, sizeof name), page_data(at, &d));
 }
 
 bool lib_dsed_is_mail(int item) { return item >= 137 && item <= 148; }

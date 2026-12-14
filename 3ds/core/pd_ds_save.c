@@ -1824,3 +1824,38 @@ const char* pd_ds_set_held_item(struct pd_ds_save* s, int box, int slot, int ite
     free(before);
     return why;
 }
+
+bool pd_ds_is_own(const struct pd_ds_save* s, const struct pd_ds_mon* m) {
+    char trainer[24];
+    pd_ds_trainer_name(s, trainer, sizeof trainer);
+    return m->otId == u32(s->general + s->l.trainer + (s->l.gen5 ? 0x14 : 0x10)) && !strcmp(m->otName, trainer);
+}
+
+const char* pd_ds_set_nickname(struct pd_ds_save* s, int box, int slot, const char* utf8, const char* speciesName,
+                               const struct pd_ds_species_data* data) {
+    struct pd_ds_mon m;
+    const char* why = page_mon(s, box, slot, &m);
+    if (why) return why;
+    if (!pd_ds_is_own(s, &m)) return "Only its own trainer renames it";
+    int most = m.language == 1 || m.language == 8 ? 5 : 10;
+    unsigned points[16];
+    int n = utf8_points(utf8, points, 12), blank = 1;
+    for (int i = 0; i < n; i++)
+        if (!is_space(points[i])) blank = 0;
+    if (n < 1 || n > most || blank) return most == 5 ? "A nickname is 1 to 5 characters." : "A nickname is 1 to 10 characters.";
+    uint8_t logical[128];
+    memcpy(logical, m.logical, 128);
+    uint8_t* c = logical + 64;
+    memset(c, 0, 22);
+    for (int i = 0; i < n; i++) {
+        unsigned code = gen4_code(points[i]);
+        if (!code) return "The games can't write that name.";
+        put16(c, i * 2, s->l.gen5 ? (points[i] == 0x2642 ? 0x246D : points[i] == 0x2640 ? 0x246E : points[i]) : code);
+    }
+    put16(c, n * 2, 0xFFFF);
+    uint32_t iv = u32(logical + 32 + 0x10);
+    bool nicknamed = !speciesName || strcmp(utf8, speciesName) != 0;
+    iv = nicknamed ? iv | 1u << 31 : iv & ~(1u << 31);
+    put32(logical + 32, 0x10, iv);
+    return page_write(s, box, slot, logical, data);
+}

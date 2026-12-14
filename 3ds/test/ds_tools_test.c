@@ -501,6 +501,20 @@ static void editor_moves(void) {
           "one the bag hasn't: nothing changes");
     CHECK(pd_ds_set_held_item(&s, -1, 0, 0, 0, PD_DSB_ITEMS, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.heldItem == 0, "taken");
     CHECK(pd_ds_set_held_item(&s, -1, 0, 420, PD_DSB_TMHM, 0, &sd) != NULL, "an HM isn't held");
+    // NICKNAME: its own trainer's only, the nicknamed bit by the species' own name.
+    pd_ds_party_mon(&s, 0, &pm);
+    CHECK(!pd_ds_is_own(&s, &pm) && pd_ds_set_nickname(&s, -1, 0, "Daisy", "MEGANIUM", &sd) != NULL, "not its trainer's");
+    memcpy(s.general + s.l.trainer, pm.logical + 96, 16); // the save's trainer made its OT
+    for (int i = 0; i < 4; i++) s.general[s.l.trainer + 0x10 + i] = (uint8_t) (pm.otId >> (8 * i));
+    CHECK(pd_ds_is_own(&s, &pm), "its trainer's now");
+    CHECK(pd_ds_set_nickname(&s, -1, 0, "Daisy", "MEGANIUM", &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.checksumOk &&
+              !strcmp(pm.nickname, "Daisy") && (u32(pm.logical + 32 + 0x10) >> 31) == 1 && pm.level == 50,
+          "renamed");
+    CHECK(pd_ds_set_nickname(&s, -1, 0, "MEGANIUM", "MEGANIUM", &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) &&
+              (u32(pm.logical + 32 + 0x10) >> 31) == 0 && !strcmp(pm.nickname, "MEGANIUM"),
+          "its own name clears the bit");
+    CHECK(pd_ds_set_nickname(&s, -1, 0, "ABCDEFGHIJK", "MEGANIUM", &sd) != NULL, "too long");
+    CHECK(pd_ds_set_nickname(&s, -1, 0, "  ", "MEGANIUM", &sd) != NULL, "blank");
 }
 
 int main(void) {
