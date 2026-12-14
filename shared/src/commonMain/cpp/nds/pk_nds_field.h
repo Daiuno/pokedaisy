@@ -170,6 +170,14 @@ bool pk_nds_exp_share_tick(const PkNdsFieldGame* game, int mode, uint32_t mask, 
 int pk_nds_level_cap_tick(const PkNdsFieldGame* game, int cap, int written, uint32_t (*read32)(uint32_t),
                           void (*write16)(uint32_t, uint16_t));
 
+/**
+ * ALWAYS CATCH on the DS (Black / White / Black 2 / White 2 US / Europe), after every frame: the battle's catch routine
+ * gives every ball the Master Ball's catch while [on] and its code is loaded, the game's own rule again when off. Returns
+ * whether the patch is in.
+ */
+bool pk_nds_always_catch_tick(const PkNdsFieldGame* game, bool on, uint32_t (*read32)(uint32_t),
+                              void (*write16)(uint32_t, uint16_t));
+
 /** What the code-patch helpers above are set to, and what they hold now, for one running game: every DS core keeps one. */
 typedef struct PkNdsHelpers {
     int expShare;            /* EXP SHARE: 0 off, 1 SPLIT, 2 FULL EXP */
@@ -177,12 +185,14 @@ typedef struct PkNdsHelpers {
     bool expPatched;         /* FULL EXP's patch is ours (pk_nds_exp_share_tick's answer) */
     int levelCap;            /* LEVEL CAP: 1..99, 0 = none */
     int levelCapIn;          /* the cap the battle's checks hold now (0 = the game's own) */
+    bool alwaysCatch;        /* ALWAYS CATCH */
 } PkNdsHelpers;
 
 /**
- * Every helper above after a frame, in this order: EXP SHARE, LEVEL CAP. The same on every DS core: only [write16] is the
- * core's, and it must drop the core's compiled copy of the code it changes (melonDS's and BananaDS's JIT.CheckAndInvalidate,
- * DSperate's mem::store_code). [write32] writes data (the battle's EXP masks). Nothing without a [game].
+ * Every helper above after a frame, in this order: EXP SHARE, LEVEL CAP, ALWAYS CATCH. The same on every DS core: only
+ * [write16] is the core's, and it must drop the core's compiled copy of the code it changes (melonDS's and BananaDS's
+ * JIT.CheckAndInvalidate, DSperate's mem::store_code). [write32] writes data (the battle's EXP masks). Nothing without a
+ * [game].
  */
 void pk_nds_helpers_tick(const PkNdsFieldGame* game, PkNdsHelpers* helpers, uint32_t (*read32)(uint32_t),
                          void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t));

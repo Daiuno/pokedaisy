@@ -285,6 +285,8 @@ object MgbaCore {
     external fun pkNdsExpShare(mode: Int, mask: Int)
     /** LEVEL CAP on the DS (pk_nds_field.cpp's pk_nds_level_cap_tick): 1..99, 0 = none. Emu thread. */
     external fun pkNdsLevelCap(level: Int)
+    /** ALWAYS CATCH on the DS (pk_nds_field.cpp's pk_nds_always_catch_tick: Black / White / Black 2 / White 2). Emu thread. */
+    external fun pkNdsAlwaysCatch(on: Boolean)
 
     /** Code of ours into a DS game ([com.pokedaisy.app.companion.data.DsInstantText]): main RAM or the spare ITCM, the JIT
      * told (every DS core). Emu thread. */

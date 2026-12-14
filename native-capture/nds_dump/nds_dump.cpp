@@ -127,6 +127,8 @@ static uint32_t expShareMask = 0;
 static bool expSharePatched = false;
 static int levelCap = 0;         // levelcap N: LEVEL CAP as the app runs it (pk_nds_level_cap_tick), every frame
 static int levelCapIn = 0;       // the cap the battle's checks hold now (0 = the game's own)
+static int alwaysCatch = 0;      // alwayscatch 1: ALWAYS CATCH as the app runs it (pk_nds_always_catch_tick), every frame
+static bool alwaysCatchIn = false;   // the patch is in now
 
 static void onSave(PkNdsHost*, const uint8_t* data, uint32_t len, uint32_t, uint32_t)
 {
@@ -320,6 +322,9 @@ static void runFrames(int n, u32 keys)
                 const int capIn = pk_nds_level_cap_tick(g, levelCap, levelCapIn, read32, write16);
                 if (capIn != levelCapIn) printf("levelcap: %d in (frame %llu)\n", capIn, (unsigned long long) frameCount);
                 levelCapIn = capIn;
+                const bool catchIn = pk_nds_always_catch_tick(g, alwaysCatch != 0, read32, write16);
+                if (catchIn != alwaysCatchIn) printf("alwayscatch: %s (frame %llu)\n", catchIn ? "in" : "out", (unsigned long long) frameCount);
+                alwaysCatchIn = catchIn;
                 pk_nds_call_frame(nds, g);
                 pk_nds_call_hm_free_frame(nds, g, hmFree != 0);
                 battle = (bits & PK_NDS_FIELD_BATTLE) != 0;
@@ -862,6 +867,10 @@ int main(int argc, char** argv)
             // levelcap N: LEVEL CAP from now on (1..99, 0 = none), as the app runs it; a line each time the cap goes in or out
             levelCap = (int) num(a);
             printf("levelcap: cap %d\n", levelCap);
+        } else if (!strcmp(cmd, "alwayscatch")) {
+            // alwayscatch 1 / 0: ALWAYS CATCH from now on, as the app runs it; a line each time the patch goes in or out
+            alwaysCatch = (int) num(a);
+            printf("alwayscatch: %s\n", alwaysCatch ? "on" : "off");
         } else if (!strcmp(cmd, "wildoff")) {
             // wildoff 1 / 0: WILD ENCOUNTERS OFF / back on; battles counts the battles started since
             wildOff = (int) num(a);

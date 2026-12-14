@@ -56,6 +56,7 @@ static inline bool pk_nds_abi_translated(void)
     X(void, set_keep_start_menu, (bool on), (on)) \
     X(void, set_exp_share, (int mode, uint32_t mask), (mode, mask)) \
     X(void, set_level_cap, (int level), (level)) \
+    X(void, set_always_catch, (bool on), (on)) \
     X(void, set_hm_free, (bool on), (on)) \
     X(void, set_cpu_boost, (bool on), (on)) \
     X(void, set_smooth, (bool on), (on)) \

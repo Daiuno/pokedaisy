@@ -1412,12 +1412,46 @@ int pk_nds_level_cap_tick(const PkNdsFieldGame* g, int cap, int written, uint32_
     return 0;
 }
 
+// ALWAYS CATCH on the DS (Gen 5; no decomp: Black 2's overlay 167 read by hand, the others found by its code). The battle
+// server's catch routine (the foe, the ball, out: the shakes and whether it's caught) opens with the Master Ball's own rule:
+// `cmp r0, #1; bne <the formula>; movs r0, #3; strb r0, [shakes]; ... return 1`. With that bne a nop every ball gets three
+// shakes and the catch. Its caller turns trainer battles away before it. The routine is in the battle's overlay (Black /
+// White 93, Black 2 / White 2 167), loaded only in a battle, so the patch goes in whenever the code there is the game's
+// (the overlay loaded again) and comes out when turned off; the bytes around it say it's that routine, not another
+// overlay at the same address. Played headless on Black 2: a Lv 4 PURRLOIN at full HP broke out of a POKé BALL, and with
+// the patch the same throw caught it.
+namespace {
+struct CatchGame { int callSet; uint32_t bne; };
+const CatchGame CATCH_GAMES[] = {
+    {3, 0x021CBB4C},   // Black (overlay 93)
+    {4, 0x021CBB6C},   // White
+    {5, 0x021AF6C8},   // Black 2 (overlay 167)
+    {6, 0x021AF708},   // White 2
+};
+constexpr uint16_t CATCH_PUSH = 0xB5F8, CATCH_CMP = 0x2801, CATCH_BNE = 0xD104, CATCH_MOVS = 0x2003;
+}
+
+bool pk_nds_always_catch_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read32)(uint32_t), void (*write16)(uint32_t, uint16_t))
+{
+    if (!g) return false;
+    const CatchGame* e = nullptr;
+    for (const CatchGame& x : CATCH_GAMES) if (x.callSet == g->callSet) e = &x;
+    if (!e) return false;
+    auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
+    if (r16(e->bne - 0x18) != CATCH_PUSH || r16(e->bne - 2) != CATCH_CMP || r16(e->bne + 2) != CATCH_MOVS) return false;
+    const uint16_t now = r16(e->bne);
+    if (on && now == CATCH_BNE) write16(e->bne, THUMB_NOP);
+    else if (!on && now == THUMB_NOP) write16(e->bne, CATCH_BNE);
+    return on && (now == CATCH_BNE || now == THUMB_NOP);
+}
+
 void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*read32)(uint32_t),
                          void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t))
 {
     if (!g || !h) return;
     h->expPatched = pk_nds_exp_share_tick(g, h->expShare, h->expMask, h->expPatched, read32, write32, write16);
     h->levelCapIn = pk_nds_level_cap_tick(g, h->levelCap, h->levelCapIn, read32, write16);
+    pk_nds_always_catch_tick(g, h->alwaysCatch, read32, write16);
 }
 
 /** The battle's app is past its battle and on to evolution: its state (OverlayManager +0x14) is 13 or 14 - Platinum's

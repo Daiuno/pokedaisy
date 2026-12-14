@@ -1669,8 +1669,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so): TRADE
      * EVOS alone, which runs the game's own routines through pk_nds_call's job caller (melonDS's). The code patches
-     * (EXP SHARE, LEVEL CAP, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every DS core: each one's glue tells its
-     * recompiler of the write. */
+     * (EXP SHARE, LEVEL CAP, ALWAYS CATCH, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every DS core: each one's glue
+     * tells its recompiler of the write. */
     private fun dsMelonDsOnly(): Set<com.pokedaisy.app.companion.SharedSetting> {
         if (!romIsNds || romBlocked != null || !dsperate) return emptySet()
         return if (dsCart.tradeEvo) setOf(com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS) else emptySet()
@@ -6976,6 +6976,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val cap = com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, hack)
         options.setLevelCapFound(cap)
         Log.i("pokedaisy", "level cap: ${if (cap != null) "found (DS)" else "not found"}")
+        // ALWAYS CATCH: the Gen 5 carts' battle catch routine, patched natively (AlwaysCatch.dsFind); hacks on a retail
+        // header only once their code is proven the retail cart's.
+        val hackHeader = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(it.toOkioPath(), romCode) } ?: true
+        val catchAll = com.pokedaisy.app.companion.data.AlwaysCatch.dsFind(romCode, romRev, hackHeader)
+        options.setDsCatchFound(catchAll)
+        Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
         applyGameOptions(options)
     }
 

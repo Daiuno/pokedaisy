@@ -40,7 +40,9 @@ class GameOptions internal constructor(
                          /** ALWAYS CATCH's patch ([AlwaysCatch]). */
                          val catchAll: InstantText.Patch? = null,
                          /** EASY FISHING's patch ([EasyFishing]). */
-                         val fish: InstantText.Patch? = null)
+                         val fish: InstantText.Patch? = null,
+                         /** A DS game's ALWAYS CATCH ([AlwaysCatch.dsFind]: its native side patches the battle's code, each frame). */
+                         val dsCatch: Boolean = false)
     private data class Patches(val sites: List<ReusableTms.Site> = emptyList(), val tms: Boolean = false,
                                val text: InstantText.Patch? = null, val instant: Boolean = false,
                                val hm: HmFree.Patch? = null, val full: ExpShare.Found? = null,
@@ -105,9 +107,12 @@ class GameOptions internal constructor(
     val runningShoesSupported get() = allowed() && discovery.gbRun != null
     val lowHpBeepSupported get() = allowed() && (discovery.quiet?.beep ?: discovery.gbBeep) != null
     val fieldPoisonSupported get() = allowed() && (discovery.quiet?.poison ?: discovery.gbPoison) != null
-    val alwaysCatchSupported get() = allowed() && discovery.catchAll != null
+    val alwaysCatchSupported get() = allowed() && (discovery.catchAll != null || discovery.dsCatch)
     /** ALWAYS CATCH is in (RetroAchievements idle meanwhile, like SHINY ODDS). */
-    val alwaysCatchActive get() = !closed.value && allowed() && desired.value.catchAll != null && !Nuzlocke.on
+    val alwaysCatchActive get() = !closed.value && allowed() && !Nuzlocke.on &&
+        (desired.value.catchAll != null || found.value.dsCatch && catchWanted.value)
+    /** A DS game's ALWAYS CATCH ([Discovery.dsCatch]): on while it's wanted, never in a Nuzlocke run. */
+    val dsAlwaysCatch: Boolean get() = alwaysCatchActive && found.value.dsCatch
     val easyFishingSupported get() = allowed() && discovery.fish != null
     val levelCapSupported get() = allowed() && discovery.cap != null && capBosses.value != false
     val levelCapNow: LevelCap.Cap? get() { revision; return capNow.value }
@@ -195,6 +200,12 @@ class GameOptions internal constructor(
         if (closed.value) return
         found.update { it.copy(cap = cap) }
         setLevelCap(cap, if (capEnabled.value && capBosses.value != false) capNow.value?.level ?: 0 else 0)
+        revision++
+    }
+    /** ALWAYS CATCH found by the host outside [start]'s GBA scan (a DS cart by its header: [AlwaysCatch.dsFind]). */
+    fun setDsCatchFound(found: Boolean) {
+        if (closed.value) return
+        this.found.update { it.copy(dsCatch = found) }
         revision++
     }
     fun setLevelCapEnabled(on: Boolean) {

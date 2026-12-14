@@ -95,6 +95,8 @@ void pk_nds_set_keep_start_menu(bool on);
 void pk_nds_set_exp_share(int mode, uint32_t mask);
 /** LEVEL CAP (Platinum, HG / SS, Black / White / Black 2 / White 2 US; every DS core): 1..99, 0 = none. Emu thread. */
 void pk_nds_set_level_cap(int level);
+/** ALWAYS CATCH (Black / White / Black 2 / White 2 US / Europe; every DS core): every ball thrown at a wild Pokémon catches it. Emu thread. */
+void pk_nds_set_always_catch(bool on);
 
 /** NO HMS NEEDED (Platinum / HG / SS, Black / White / Black 2 / White 2; every DS core): the party move checks' hooks in or out, after every frame. */
 void pk_nds_set_hm_free(bool on);

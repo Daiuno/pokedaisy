@@ -965,6 +965,10 @@ void pk_ndsb_set_level_cap(int level)
 {
     if (ds) ds->helpers.levelCap = level;
 }
+void pk_ndsb_set_always_catch(bool on)
+{
+    if (ds) ds->helpers.alwaysCatch = on;
+}
 void pk_ndsb_set_smooth(bool) {}   // DS 60 FPS: its melonDS has none of our hooks
 void pk_ndsb_set_battle_zoom(int) {}   // BATTLE ZOOM: the same
 

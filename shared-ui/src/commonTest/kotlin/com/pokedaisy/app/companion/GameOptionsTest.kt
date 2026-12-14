@@ -276,6 +276,25 @@ class GameOptionsTest {
         } finally { options.close() }
     }
 
+    @Test fun aGen5CartsAlwaysCatchIsTheNativeSidesAndLeavesTheRomAlone() {
+        assertFalse(AlwaysCatch.dsFind("IREO", 0, hack = true))
+        assertFalse(AlwaysCatch.dsFind("IPKE", 0, hack = false))   // Gen 4: not yet
+        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(AlwaysCatch.dsFind(code, 0, hack = false))
+        val core = Core()
+        val options = GameOptions(core, { true })
+        try {
+            assertFalse(options.alwaysCatchSupported)
+            options.setDsCatchFound(true)
+            assertTrue(options.alwaysCatchSupported)
+            assertFalse(options.dsAlwaysCatch)
+            options.setAlwaysCatch(true)
+            assertTrue(options.dsAlwaysCatch); assertTrue(options.alwaysCatchActive)
+            // Nothing written into the ROM: the battle's code is patched natively.
+            options.tick(); assertTrue(core.active.isEmpty())
+            options.setAlwaysCatch(false); assertFalse(options.dsAlwaysCatch)
+        } finally { options.close() }
+    }
+
     @Test fun retiredOptionsCannotClearTheCurrentGamesHmPolicy() {
         val old = GameOptions(Core(), { true }); old.close()
         val current = GameOptions(Core(), { true })

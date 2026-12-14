@@ -1315,6 +1315,7 @@ class EmulatorEngine(
         var dsExpShareModeSent = -1
         var dsExpShareMaskSent = -1
         var dsLevelCapSent = -1
+        var dsAlwaysCatchSent: Boolean? = null
         var dsHmFreeSent: Boolean? = null
         var next = System.nanoTime()
         var fpsFrames = 0
@@ -1723,6 +1724,7 @@ class EmulatorEngine(
                     dsExpShareModeSent = -1
                     dsExpShareMaskSent = -1
                     dsLevelCapSent = -1
+                    dsAlwaysCatchSent = null
                     dsHmFreeSent = null
                 }
                 val keepStart = dsKeepStartMenu
@@ -1759,6 +1761,12 @@ class EmulatorEngine(
                 if (cap != dsLevelCapSent) {
                     MgbaCore.pkNdsLevelCap(cap)
                     dsLevelCapSent = cap
+                }
+                // ALWAYS CATCH (Gen 5): the battle's catch routine, patched natively while its code is loaded.
+                val catchAll = gameOptions.dsAlwaysCatch
+                if (catchAll != dsAlwaysCatchSent) {
+                    MgbaCore.pkNdsAlwaysCatch(catchAll)
+                    dsAlwaysCatchSent = catchAll
                 }
                 // NO HMS NEEDED's hooks: pk_nds_call_hm_free_frame puts them in or takes them out after each frame.
                 val hmFree = dsHmFree

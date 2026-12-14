@@ -1041,7 +1041,7 @@ where `DevicePerformance.looksWeak` or a 32-bit process: `companion/DsCoreSettin
 calls to `pk_nds.cpp` (`pk_ndsm_*`) or `pk_nds_dsp.cpp` (`pk_ndsd_*`); a new pk_nds call goes in `pk_nds_cores.h`'s list and
 both cores. `nds/dsperate.cmake` makes the NDK fixes in the build directory, never in the submodule (the Linux port builds it
 unmodified; a moved line fails the configure). On DSperate EXPAND, DS RESOLUTION, PC / FLY / TRADE EVOS calls (pk_nds_call's job caller) and DS CPU
-BOOST are off and greyed out (`PokeDaisyActivity.dsperate`). The code helpers (EXP SHARE, LEVEL CAP,
+BOOST are off and greyed out (`PokeDaisyActivity.dsperate`). The code helpers (EXP SHARE, LEVEL CAP, ALWAYS CATCH,
 NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every core: `pk_nds_helpers_tick` +
 `pk_nds_call_hm_free` after each frame, writes through a write16 that tells that core's recompiler (DSperate's `ds::mem::store_code`,
 melonDS / BananaDS's `JIT.CheckAndInvalidate`); a new code helper goes there, never in one core's glue alone. States never cross cores (`pk_nds_state_matches_save` 2; the other core's

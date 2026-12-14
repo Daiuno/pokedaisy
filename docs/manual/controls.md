@@ -379,7 +379,7 @@ While it's on, [achievements](achievements.md) are paused, since some sets rewar
 
 It's off during a [Nuzlocke](nuzlocke.md) run, since a sure catch would break the run's rules: the row says so, and your choice comes back once the run ends.
 
-It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks that kept their catching code, such as Royal Sapphire, Crystal Advance Redux and Modern Emerald. Hacks that catch their own way (Unbound, Amethyst and most hacks rebuilt from newer source code), the Game Boy games and the DS games show `N/A`.
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks that kept their catching code, such as Royal Sapphire, Crystal Advance Redux and Modern Emerald. On the DS it works in the English Black, White, Black 2 and White 2, on any DS core. Hacks that catch their own way (Unbound, Amethyst and most hacks rebuilt from newer source code), the Game Boy games, the other DS games and the DS hacks show `N/A` for now.
 
 ## EXP SHARE
 

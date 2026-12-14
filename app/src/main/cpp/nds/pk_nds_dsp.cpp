@@ -720,6 +720,10 @@ void pk_ndsd_set_level_cap(int level)
 {
     if (d) d->helpers.levelCap = level;
 }
+void pk_ndsd_set_always_catch(bool on)
+{
+    if (d) d->helpers.alwaysCatch = on;
+}
 
 int pk_ndsd_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats)
 {
