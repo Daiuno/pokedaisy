@@ -219,6 +219,50 @@ bool pd_area_find(const struct pd_game* g, const struct pd_area_tables* t, int g
     return true;
 }
 
+bool pd_area_place_map(const struct pd_game* g, const struct pd_area_tables* t, int mapsec, int* group, int* num) {
+    // Per ROM: each section's outdoor map, its first map, and the map a warp from outdoors leads into.
+    enum { SECS = 1024 };
+    static const struct pd_area_tables* forT;
+    static unsigned forRom;
+    static int16_t outdoor[SECS][2], first[SECS][2], entered[SECS][2];
+    if (!t || mapsec < 0 || mapsec >= SECS) return false;
+    unsigned rom = pd_rom_id(g);
+    if (forT != t || forRom != rom) {
+        forT = t;
+        forRom = rom;
+        memset(outdoor, 0xFF, sizeof outdoor);
+        memset(first, 0xFF, sizeof first);
+        memset(entered, 0xFF, sizeof entered);
+        static uint16_t secOf[256][256]; // every map's section (0xFFFF = none), for the warps' targets
+        memset(secOf, 0xFF, sizeof secOf);
+        for (int gi = 0; gi < t->groupCount && gi < 256; gi++)
+            for (int n = 0; n < t->groupSizes[gi] && n < 256; n++) {
+                struct info m;
+                if (!info(g, t, gi, n, &m) || m.mapsec >= SECS) continue;
+                secOf[gi][n] = (uint16_t) m.mapsec;
+                if (first[m.mapsec][0] < 0) first[m.mapsec][0] = (int16_t) gi, first[m.mapsec][1] = (int16_t) n;
+                if (outdoor_type(m.type) && outdoor[m.mapsec][0] < 0)
+                    outdoor[m.mapsec][0] = (int16_t) gi, outdoor[m.mapsec][1] = (int16_t) n;
+            }
+        for (int gi = 0; gi < t->groupCount && gi < 256; gi++)
+            for (int n = 0; n < t->groupSizes[gi] && n < 256; n++) {
+                struct info m;
+                if (secOf[gi][n] == 0xFFFF || !info(g, t, gi, n, &m) || !outdoor_type(m.type)) continue;
+                for (int w = 0; w < m.warpCount; w++) {
+                    int wg = m.warps[w][0], wn = m.warps[w][1];
+                    uint16_t sec = secOf[wg][wn];
+                    if (sec != 0xFFFF && sec != m.mapsec && entered[sec][0] < 0)
+                        entered[sec][0] = (int16_t) wg, entered[sec][1] = (int16_t) wn;
+                }
+            }
+    }
+    const int16_t* pick = outdoor[mapsec][0] >= 0 ? outdoor[mapsec] : entered[mapsec][0] >= 0 ? entered[mapsec] : first[mapsec];
+    if (pick[0] < 0) return false;
+    *group = pick[0];
+    *num = pick[1];
+    return true;
+}
+
 int pd_area_index(const struct pd_area* a, int group, int num) {
     for (int i = 0; a && i < a->count; i++)
         if (a->floors[i].group == group && a->floors[i].num == num) return i;

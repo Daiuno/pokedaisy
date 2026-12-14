@@ -221,7 +221,7 @@ void pd_ui_init(struct pd_ui* ui, struct pd_settings* settings) {
     ui->mapPage = -1;
     ui->mapSel = -1;
     ui->mapDungeon = -1;
-    ui->areaFloor = ui->areaMarker = ui->areaPickShow = ui->areaHeldGroup = -1;
+    ui->areaFloor = ui->areaMarker = ui->areaPickShow = ui->areaHeldGroup = ui->areaPlace = -1;
     ui->achOpen = -1;
     ui->missionOpen = -1;
     pd_ui_guide_reset(ui);
@@ -1307,6 +1307,10 @@ bool pd_ui_back(struct pd_ui* ui) {
     if (ui->tab == PD_TAB_DEX && ui->dexOpen) {
         if (ui->handheldDex) ui->dexReturn = ui->dexOpen;
         ui->dexOpen = 0;
+        return true;
+    }
+    if (ui->tab == PD_TAB_MAP && ui->areaPlace >= 0) { // a picked place's AREA map: back to the region map
+        ui->areaPlace = ui->areaFloor = ui->areaMarker = -1;
         return true;
     }
     if (ui->tab == PD_TAB_MAP && (ui->mapSel >= 0 || ui->mapDungeon >= 0 || ui->mapPage >= 0)) {

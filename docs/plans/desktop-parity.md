@@ -225,11 +225,11 @@ asked for:
         `pd_ui_map.c` (the place and floor in a bar with ME / REGION MAP / ZOOM, the floor chips, the head, the markers, a
         click naming one) and the region map's AREA MAP; MAP OPENS ON (pick-list) and MAP ITEMS rows in COMPANION
         (`mapopens` / `mapitems`). `make -C 3ds test-area-map` checks the app's AreaMapTest cases on FireRed rev 1, Emerald
-        and Unbound; seen headless on Emerald's Route 114 (fitted, ZOOM, a ball named, REGION MAP / AREA MAP). Left: a
-        picked place's AREA map from the region map, the HUD minimap's floor and dots, pinch / drag zoom (the button's two
-        sizes only), the Game Boy games (Gen1AreaMap / Gen2AreaMap), the 3DS port (its memory). The HUD's minimap the
+        and Unbound; seen headless on Emerald's Route 114 (fitted, ZOOM, a ball named, REGION MAP / AREA MAP). Left: pinch / drag zoom (the button's two sizes only), the Game Boy games (Gen1AreaMap / Gen2AreaMap), the 3DS port (its memory). The HUD's minimap the
         same day: `pd_ui_area_minimap` hands `hud_state.area` the player's floor a quarter size (`pd_area_shrink`) with
-        MAP ITEMS' dots where the MAP tab shows the AREA map (seen on Route 114 with MAP OPENS ON at AREA MAP).
+        MAP ITEMS' dots where the MAP tab shows the AREA map (seen on Route 114 with MAP OPENS ON at AREA MAP). A picked
+        place's AREA map too (`pd_area_place_map`, AreaMap.placeMap: every header read once per ROM; the region map's AREA
+        MAP on a pick, REGION MAP / BACK back; seen on Fortree City).
 - [x] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
       the row. SIDE BARS: BLACK / a picture beside the game.
   - [x] EXPAND MENUS (2026-12-13): the shared SETTINGS row (`SETTING_EXPAND_MENUS`, `host.expandMenusSupported`, `expandmenus`

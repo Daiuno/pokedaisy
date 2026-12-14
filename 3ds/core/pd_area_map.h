@@ -54,6 +54,9 @@ struct pd_area {
 
 // The area around map (group, num), or false where it can't be read.
 bool pd_area_find(const struct pd_game* g, const struct pd_area_tables* t, int group, int num, struct pd_area* out);
+// The map a place (a map section) opens its AREA map on (AreaMap.placeMap): its outdoor map, else the one a warp from
+// outdoors leads into, else its first. Every header is read once per ROM (the first ask). False = no map of it.
+bool pd_area_place_map(const struct pd_game* g, const struct pd_area_tables* t, int mapsec, int* group, int* num);
 // Its floor that is map (group, num), -1 if none.
 int pd_area_index(const struct pd_area* a, int group, int num);
 // Worth a map of its own: a town or route, or a cave / building with a floor read.

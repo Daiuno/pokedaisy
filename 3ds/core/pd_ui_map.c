@@ -284,11 +284,29 @@ static struct {
     struct pd_area_marker m[PD_AREA_MAX_MARKERS];
 } areaMarks = { .group = -1 };
 static const struct pd_area* areaShown; // what ui_map_tab drew (for ui_map_act)
+static bool areaShownPlace;             // ... a picked place's, not the player's
 static int areaFloorShown = -1, areaHereFloor = -1;
 static int areaImgW, areaImgH;
 
 static const struct pd_area_tables* area_tables(const struct pd_game* g, const struct pd_host_info* host) {
     return host && host->areaMapSupported && g && g->kind != PD_GAME_GB ? pd_area_tables_for(g, host->romCrc) : NULL;
+}
+
+// A place's AREA map (picked on the region map), when it has one worth showing; NULL otherwise.
+static const struct pd_area* place_area(const struct pd_game* g, const struct pd_host_info* host, int mapsec) {
+    static struct { const struct pd_area_tables* t; unsigned rom; int sec; bool ok; struct pd_area area; } cache = { .sec = -1 };
+    const struct pd_area_tables* t = area_tables(g, host);
+    if (!t || mapsec < 0) return NULL;
+    unsigned rom = pd_rom_id(g);
+    if (cache.t != t || cache.rom != rom || cache.sec != mapsec) {
+        cache.t = t;
+        cache.rom = rom;
+        cache.sec = mapsec;
+        int group, num;
+        cache.ok = pd_area_place_map(g, t, mapsec, &group, &num) && pd_area_find(g, t, group, num, &cache.area) &&
+                   pd_area_worth(&cache.area);
+    }
+    return cache.ok ? &cache.area : NULL;
 }
 
 // The player's area, when it's worth a map and they're on one of its floors; NULL otherwise.
@@ -551,6 +569,17 @@ void ui_map_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
         if (ui->areaHeldGroup != s->mapGroup || ui->areaHeldNum != s->mapNum) ui->areaHeldGroup = -1;
     }
     areaShown = NULL;
+    areaShownPlace = false;
+    // A place picked on the region map, its AREA map opened from there: REGION MAP / BACK come back.
+    if (ui->areaPlace >= 0) {
+        const struct pd_area* pa = place_area(g, host, ui->areaPlace);
+        if (pa) {
+            area_pane(ui, c, g, s, host, pa);
+            areaShownPlace = true;
+            return;
+        }
+        ui->areaPlace = -1;
+    }
     if (area && area_shows(ui, g, s, area, host)) {
         area_pane(ui, c, g, s, host, area);
         return;
@@ -619,8 +648,10 @@ void ui_map_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
             map_button(ui, c, "ME", HIT_MAP_ME);
         if (art->pages > 1) map_button(ui, c, pd_map_page_name(g, (page + 1) % art->pages), HIT_MAP_REGION);
     }
-    // AREA MAP: the player's place has a map of its own (outdoors or in), its own map a button away.
-    if (area && ui->mapPage < 0 && ui->mapSel < 0 && ui->mapDungeon < 0) {
+    // AREA MAP: the player's place has a map of its own (outdoors or in), its own map a button away; or the place picked
+    // on the map has one (the app's pick card).
+    if ((area && ui->mapPage < 0 && ui->mapSel < 0 && ui->mapDungeon < 0) ||
+        (ui->mapSel >= 0 && place_area(g, host, ui->mapDungeon >= 0 ? ui->mapDungeon : ui->mapSel))) {
         buttonRight = view.x + view.w - 4;
         buttonTop += 26;
         map_button(ui, c, "AREA MAP", HIT_MAP_AREA);
@@ -758,6 +789,10 @@ bool ui_map_act(struct pd_ui* ui, int id) {
             return true;
         }
         case HIT_MAP_REGION:
+            if (areaShownPlace) { // back to the region map, the place still picked
+                ui->areaPlace = ui->areaFloor = ui->areaMarker = -1;
+                return true;
+            }
             ui->areaPickGroup = a->floors[0].group;
             ui->areaPickNum = a->floors[0].num;
             ui->areaPickShow = 0;
@@ -772,6 +807,11 @@ bool ui_map_act(struct pd_ui* ui, int id) {
         default:
             return false;
         }
+    }
+    if (id == HIT_MAP_AREA && ui->mapSel >= 0) {
+        ui->areaPlace = ui->mapDungeon >= 0 ? ui->mapDungeon : ui->mapSel;
+        ui->areaFloor = ui->areaMarker = -1;
+        return true;
     }
     if (id == HIT_MAP_AREA && areaHere.ok) {
         ui->areaPickGroup = areaHere.area.floors[0].group;

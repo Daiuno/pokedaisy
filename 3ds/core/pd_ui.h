@@ -741,6 +741,7 @@ struct pd_ui {
     // (-1 = none), REGION MAP / AREA MAP's pick for the area whose first floor is areaPick* (areaPickShow -1 = none, 0
     // region, 1 area), and the floor held on its AREA map by MAP ITEMS (an item still there when the player came in).
     int areaFloor, areaMarker, areaPickGroup, areaPickNum, areaPickShow, areaHeldGroup, areaHeldNum;
+    int areaPlace; // a place picked on the region map whose AREA map is open (its map section), -1 = none
     bool areaZoom;
     unsigned blinkMs;
     int placesScroll;
