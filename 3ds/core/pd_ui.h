@@ -161,6 +161,7 @@ struct pd_settings {
     bool tradeEvos;      // TRADE EVOS: the summary's EVOLVE for a Pokémon that evolves by trading
     bool quickHatch;     // QUICK HATCH: the summary's HATCH for an Egg in the party
     bool wildPin;        // WILD PIN: a PIN on GUIDE > HERE's wild rows (on by default)
+    bool dayNight;       // DAY AND NIGHT: the overworld tinted by the clock (MAKEOVER; off by default)
     bool undoTurn;       // UNDO TURN: a state as each battle turn starts, the BATTLE page's UNDO goes back to one
     // The desktop companion's own switches (the DS core's SETTINGS rows): pictures, battle focus, popups, the click and
     // the overlay. Defaults keep every look and sound the desktop builds had.
@@ -373,6 +374,7 @@ struct pd_host_info {
     bool tradeEvoSupported;
     bool quickHatchSupported; // QUICK HATCH: the host can make a party Egg hatch on the next step
     bool wildPinSupported;    // WILD PIN: the host can put a pin into the game it runs
+    bool dayNightSupported;   // DAY AND NIGHT: the host tints this game's overworld (a GBA game without its own clock)
     bool undoTurnSupported;   // UNDO TURN: the host keeps battle turns' states and can load one back
     bool spoilersSupported;   // SPOILERS: the host keeps pd_spoil per game and feeds it each sample (pd_spoilers.h)
     bool battleCoachSupported; // BATTLE COACH: a GBA game on the original games' moves, its battlers' stats read

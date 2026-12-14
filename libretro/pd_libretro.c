@@ -1699,6 +1699,9 @@ static void xauto_setup(void) {
           xauto.minor, xauto.patch, xauto.speciesCount, xauto.moveCount, xauto.itemCount, xauto.sectionCount);
 }
 
+static bool day_night_game(void);
+static void day_night_reset(void);
+
 static void snapshot(void) {
   if (xautoCfg && game.cfg == xautoCfg)
     pd_xauto_settle(xautoCfg, &xauto, pd_lr_read_memory, core); // reads only; the key once, the battle's layout in a battle
@@ -3691,6 +3694,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // WILD PIN: HERE's PINs where the app has them.
   wild_pin_reset();
   host.wildPinSupported = wild_pin_game();
+  host.dayNightSupported = day_night_game();
+  day_night_reset();
   // EXPAND MENUS: a GBA menu screen's back layer carried out, a Game Boy game's Pokedex, card and bag wider (pk_wide_gb.c).
   host.expandMenusSupported = wideSupported;
   host.sideBarsSupported = true; // the canvas round the game: black, or MY PICTURES (side_bars.c)
@@ -3930,6 +3935,73 @@ static void wild_pin_set(int species, int method) {
 }
 
 /* Each frame, after the snapshot: the PINs' state for HERE, and the pin's end. */
+/* DAY AND NIGHT (the app's DayNight.kt and GameRuntime.stepTint): the overworld tinted by the clock, outdoors and on
+ * the field, eased in and out 4 of 256 a frame; pk_wide.c's tintPalettes draws it (the renderer's palette copy only:
+ * the game, its states and its save never see it). armGBA's renderer can't be hooked; the games with their own time of
+ * day (Unbound, Heart and Soul, Elite Redux) keep theirs. */
+static int dayTint[3] = {256, 256, 256}, daySent[3] = {256, 256, 256}, dayFrames;
+
+static bool day_night_game(void) {
+#ifdef PD_ARMGBA
+  return false;
+#else
+  return core && PD_BE_IS_GBA() && game.guide != PD_GUIDE_UNBOUND && game.guide != PD_GUIDE_HEART_AND_SOUL &&
+         game.guide != PD_GUIDE_ELITE_REDUX;
+#endif
+}
+
+/* DayNight.at: the tint at [hour] (a night, a warm dawn, plain day, an orange dusk), straight between the keys. */
+static void day_night_at(float hour, int out[3]) {
+  static const float H[] = {0, 4.5f, 6, 7.5f, 16.5f, 18, 19.5f, 24};
+  static const int C[][3] = {{135, 150, 225}, {135, 150, 225}, {245, 220, 220}, {256, 256, 256},
+                             {256, 256, 256}, {255, 200, 165}, {135, 150, 225}, {135, 150, 225}};
+  int i = 0;
+  while (i < 6 && H[i + 1] <= hour)
+    i++;
+  float t = H[i + 1] > H[i] ? (hour - H[i]) / (H[i + 1] - H[i]) : 0;
+  for (int c = 0; c < 3; c++)
+    out[c] = (int)(C[i][c] + (C[i + 1][c] - C[i][c]) * t);
+}
+
+static void day_night_reset(void) {
+  for (int c = 0; c < 3; c++)
+    dayTint[c] = daySent[c] = 256;
+  dayFrames = 0;
+}
+
+static void day_night_tick(void) {
+#ifndef PD_ARMGBA
+  if (!host.dayNightSupported)
+    return;
+  int want[3] = {256, 256, 256};
+  // DayNight.outdoors: town, city, route, ocean route; unknown counts as outdoors. On the field: not in a battle or a
+  // menu screen (a text box keeps it, as the app's onField does).
+  const int mapType = snap.posOk ? snap.mapType : -1;
+  const bool outdoors = mapType < 0 || mapType == 1 || mapType == 2 || mapType == 3 || mapType == 6;
+  const int scene = wideSupported ? pk_wide_scene() : PK_WIDE_SCENE_FIELD;
+  const bool field = snap.valid && !snap.inBattle && !(fieldFlags & PK_FIELD_BATTLE) &&
+                     (scene == PK_WIDE_SCENE_FIELD || scene == PK_WIDE_SCENE_TEXT || scene == PK_WIDE_SCENE_FADE);
+  if (settings.dayNight && outdoors && field) {
+    time_t now = time(NULL);
+    struct tm lt;
+    if (localtime_r(&now, &lt))
+      day_night_at((float)lt.tm_hour + lt.tm_min / 60.0f, want);
+  }
+  bool changed = false;
+  for (int c = 0; c < 3; c++) {
+    const int d = want[c] - dayTint[c];
+    dayTint[c] = d > -4 && d < 4 ? want[c] : dayTint[c] + (d > 0 ? 4 : -4);
+    if (dayTint[c] != daySent[c]) {
+      daySent[c] = dayTint[c];
+      changed = true;
+    }
+  }
+  // Sent again now and then while tinted: a state load or a reset leaves the renderer's own colours.
+  if (changed || (++dayFrames % 60 == 0 && (daySent[0] != 256 || daySent[1] != 256 || daySent[2] != 256)))
+    pk_tint_set(core, daySent[0], daySent[1], daySent[2]);
+#endif
+}
+
 static void wild_pin_tick(void) {
   const bool on = host.wildPinSupported && settings.wildPin;
   ui.wildPinOffered = on;
@@ -4401,6 +4473,8 @@ RETRO_API void retro_unload_game(void) {
   ballThrowFrames = -1;
   wild_pin_reset();
   host.wildPinSupported = false;
+  host.dayNightSupported = false;
+  day_night_reset();
   spoil_save();
   pd_spoil_reset();
   spoilPath[0] = 0;
@@ -5555,6 +5629,7 @@ RETRO_API void retro_run(void) {
   if (frames % 120 == 0) // LEVEL CAP: worked out every two seconds, as the app's level-cap thread does
     level_cap_tick();
   wild_pin_tick();
+  day_night_tick();
   spoil_tick();
   hunt_tick();
   if (settings.autoRefill && frames % 30 == 0)

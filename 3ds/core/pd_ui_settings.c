@@ -128,7 +128,7 @@ static const struct { int row; const char* keys; } GAME_ROWS[] = {
     { SETTING_SHINY_ODDS, "shinyodds" }, { SETTING_BOSS_RETRY, "bossretry" }, { SETTING_HEAL_PARTY, "healparty" },
     { SETTING_RUNNING_SHOES, "runningshoes" }, { SETTING_HIDE_BATTLE_MENU, "hidebattlemenu" },
     { SETTING_TRADE_EVOS, "tradeevos" }, { SETTING_QUICK_HATCH, "quickhatch" }, { SETTING_UNDO_TURN, "undoturn" },
-    { SETTING_WILD_PIN, "wildpin" }, { SETTING_ALWAYS_CATCH, "alwayscatch" }, { SETTING_EASY_FISHING, "easyfishing" },
+    { SETTING_WILD_PIN, "wildpin" }, { SETTING_DAY_NIGHT, "daynight" }, { SETTING_ALWAYS_CATCH, "alwayscatch" }, { SETTING_EASY_FISHING, "easyfishing" },
     { SETTING_FLY_STYLE, "flyclassic" }, { SETTING_FLIGHT_AREA, "flightanywhere" }, { SETTING_FLY_ON, "flyon" },
     { SETTING_BATTLE_STYLE, "gen5" }, { SETTING_ONE_TAP, "onetap" }, { SETTING_BATTLE_COACH, "battlecoach" },
     { SETTING_HINTS, "nohints" },
@@ -417,6 +417,10 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
         pendingGroup = "MAKEOVER";
         setting(ui, c, ix, yp, iw, SETTING_FLY_ON, "FLY ON", flight_vehicle_label(st->flightVehicle));
     }
+    if (host && host->dayNightSupported) {
+        pendingGroup = "MAKEOVER";
+        setting(ui, c, ix, yp, iw, SETTING_DAY_NIGHT, "DAY AND NIGHT", st->dayNight ? "ON" : "OFF");
+    }
     pendingGroup = "FF / SPEED";
     if (st->ffSpeed) snprintf(buf, sizeof(buf), "%dx", st->ffSpeed);
     else snprintf(buf, sizeof(buf), "MAX");
@@ -655,6 +659,11 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         const char* v = cur >= 0 && cur < host->gameOptionCount ? host->gameOptions[cur] : "NONE";
         if (!strncmp(v, "Pokémon ", strlen("Pokémon "))) v += strlen("Pokémon ");
         setting(ui, c, ix, &y, iw, SETTING_PLAYS_AS, "PLAYS AS", v);
+    }
+    if (full && host && host->dayNightSupported) {
+        // MAKEOVER (the app's first group): the overworld by the clock (DayNight.kt).
+        group(c, ix, &y, "MAKEOVER");
+        setting(ui, c, ix, &y, iw, SETTING_DAY_NIGHT, "DAY AND NIGHT", st->dayNight ? "ON" : "OFF");
     }
     if (s->valid && !filtering) {
         const char* place = pd_mapsec_name(g, s->mapsec);

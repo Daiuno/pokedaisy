@@ -316,6 +316,16 @@ static void test_handheld_navigation(void) {
         host.areaMapSupported = false;
         pd_ui_draw(&ui, &canvas, &game, &snap, &host);
         assert(!has(&ui, HIT_SETTING + SETTING_MAP_OPENS_ON));
+        // DAY AND NIGHT (MAKEOVER): only where the host tints the game; a tap flips it.
+        assert(!has(&ui, HIT_SETTING + SETTING_DAY_NIGHT));
+        host.dayNightSupported = true;
+        tap(&ui, HIT_SETTINGS_GROUP + 0);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(has(&ui, HIT_SETTING + SETTING_DAY_NIGHT));
+        tap(&ui, HIT_SETTING + SETTING_DAY_NIGHT);
+        assert(settings.dayNight && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.dayNight = false;
+        host.dayNightSupported = false;
         // SETTINGS FOR (per-game settings): first in GAME; THIS GAME lists only the rows a game can keep its own value
         // of, RESET THIS GAME once it has some.
         host.perGameSettings = true;

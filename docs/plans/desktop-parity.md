@@ -145,7 +145,7 @@ asked for:
       supports), and counts only once the player has walked the field (the title isn't a menu, as in the app): Emerald's
       Pokedex sends MENU's speed at a 16:9 panel, its title nothing; the same on armGBA on Linux. The melonDS DS core the same way from its field bits (MENU, BATTLE, TEXT, SURF, BIKE), its rows on SPEED
       OPTIONS; DSperate keeps them N/A.
-- [ ] **UNDO TURN, QUICK HATCH, WILD PIN, BATTLE COACH, MAP ITEMS, MAP OPENS ON**: each a small port of its Kotlin
+- [x] **UNDO TURN, QUICK HATCH, WILD PIN, BATTLE COACH, MAP ITEMS, MAP OPENS ON**: each a small port of its Kotlin
       (`QuickHatch.kt`, `WildPin.kt`, ...) to the C companion.
   - [x] QUICK HATCH (2026-12-13), GBA core: the shared row and the summary's HATCH (`PD_ACTION_QUICK_HATCH`), `quick_hatch`
         (hatchSoon's calls through the config's `partyFns`). English FireRed / LeafGreen / Emerald (`game.retail`) and English
@@ -291,6 +291,13 @@ asked for:
 - [ ] **MAKEOVER** (PLAYER LOOK, RIVAL LOOK, TEXT LOOK, FOLLOWER, DAY AND NIGHT, RIDE ON): the drawing is in `pk_wide.c`
       already (follower, ride, palette tint); the patches are built in Kotlin (`PlayerLook.kt`, `TextLook.kt`, `RideOn.kt`)
       from the player's own ROMs. Port the builders or run them once and keep the blocks; never a downloaded sprite pack.
+  - [x] DAY AND NIGHT (2026-12-15), the mGBA core (the Switch's GBA games, and the Mac's test host): `day_night_tick` in
+        `pd_libretro.c` = DayNight.kt's keys and GameRuntime.stepTint's ease (4 of 256 a frame, outdoors by the snapshot's
+        map type, on the field by the wide scene: FIELD / TEXT / FADE), drawn by `pk_tint_set` (pk_wide.c's
+        `tintPalettes`, the renderer's palette copy). The shared row first in MAKEOVER (`SETTING_DAY_NIGHT`, `daynight`, OFF,
+        a per-game key); not for Unbound / Heart and Soul / Elite Redux. Seen headless on Emerald's Route 114 at night (the
+        map blue, the HUD its own). Left: armGBA (Linux / Windows' GBA core: its renderer can't be hooked, so its picture
+        would need its own tint), the DS cores (the app has none for them either).
 - [ ] **LEVEL UP ALL** (Monomyth only) last.
 
 ### 3. Games the desktop doesn't recognise
