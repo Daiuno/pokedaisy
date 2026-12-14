@@ -47,6 +47,10 @@ Turn on `MAP ITEMS` (SETTINGS > COMPANION, on both screens; it's off at first, s
 
 With `MAP ITEMS` on and `MAP OPENS ON` at `AUTO`, a small room with an item still in it starts on its AREA map, and stays on it until you leave that floor. This works in the GBA games and hacks the AREA map knows; a hack the companion hasn't learned the items of shows only the ones lying on the ground, or none. The other Game Boy games (the hacks), the DS games and a few hacks keep the region map everywhere for now.
 
+### The AREA map on a computer and the Switch
+
+The Linux, Windows, Mac and Nintendo Switch versions have the AREA map in the GBA games, with `MAP OPENS ON` and `MAP ITEMS` in `SETTINGS` > `COMPANION`. `ZOOM` shows the map at the game's own size around you and `ZOOM OUT` the whole floor again; the floor buttons, `ME`, `REGION MAP` and `AREA MAP` work as above, and a click on a marker names its item. Not there yet: the AREA map of a place you picked on the region map (only your own place's), the HUD's minimap of a floor, and the Game Boy games' AREA maps.
+
 ## Tap a spot to name it
 
 Tap anywhere on the map to move the cursor there and see what it is. The label shows the place's name and the cursor frames all of it, so tapping one end of a long route highlights the whole route. Tapping the sea or empty land shows no name.

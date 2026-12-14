@@ -32,6 +32,8 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->ffAudio = false;
     s->ffMusicOff = false;
     s->ffMusicSteady = true;
+    s->mapOpensOn = 0;
+    s->mapItems = false;
     s->rewind = false;
     s->runIndoors = false;
     s->quickGrid = false;
@@ -130,6 +132,8 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
         else if (!strcmp(key, "fontpixel")) s->fontPixel = atoi(value) != 0;
         else if (!strcmp(key, "ffmusic")) s->ffMusicOff = atoi(value) == 0;
         else if (!strcmp(key, "ffsteady")) s->ffMusicSteady = atoi(value) != 0;
+        else if (!strcmp(key, "mapopens")) s->mapOpensOn = atoi(value) >= 0 && atoi(value) <= 2 ? atoi(value) : 0;
+        else if (!strcmp(key, "mapitems")) s->mapItems = atoi(value) != 0;
         else if (!strcmp(key, "ffnormal")) s->ffNormal = atoi(value) != 0;
         else if (!strcmp(key, "cheats")) s->cheats = atoi(value) != 0;
         else if (!strcmp(key, "theme")) int_in(value, 0, 99, &s->theme);
@@ -286,6 +290,7 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
             s->ffNormal, s->cheats);
     fprintf(f, "fontpixel=%d\nffmusic=%d\nffsteady=%d\n", s->fontPixel ? 1 : 0, s->ffMusicOff ? 0 : 1,
             s->ffMusicSteady ? 1 : 0);
+    fprintf(f, "mapopens=%d\nmapitems=%d\n", s->mapOpensOn, s->mapItems ? 1 : 0);
     fprintf(f, "librarygrid=%d\nlibraryrecent=%d\n", s->libraryGrid, s->libraryRecent);
     fprintf(f, "speed=%d\nvolume=%d\nnohints=%d\nonetap=%d\nmute=%d\nautorun=%d\nperf=%d\n", s->gameSpeed,
             s->gameVolume, s->hideHints, s->oneTapMoves, s->gameMuted, s->autoRun, s->showPerf ? 1 : 0);

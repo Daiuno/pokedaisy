@@ -289,6 +289,33 @@ static void test_handheld_navigation(void) {
         tap(&ui, HIT_OPTION + 1); // SPED-UP
         assert(!settings.ffMusicOff && !settings.ffMusicSteady);
         assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        // MAP OPENS ON / MAP ITEMS: in COMPANION where the host draws AREA maps.
+        host.areaMapSupported = true;
+        tap(&ui, HIT_SETTINGS_GROUP + 6); // COMPANION
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_MAP_OPENS_ON && n < 20; n++) {
+            if (!pd_ui_settings_control(&ui, 1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_MAP_OPENS_ON);
+        tap(&ui, HIT_SETTING + SETTING_MAP_OPENS_ON);
+        assert(ui.overlay == PD_OVERLAY_PICK_MAP_OPENS);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_OPTION + 2); // REGION MAP
+        assert(ui.overlay == PD_OVERLAY_NONE && settings.mapOpensOn == 2);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(!settings.mapItems);
+        pd_ui_settings_control(&ui, 1, false);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_MAP_ITEMS);
+        tap(&ui, HIT_SETTING + SETTING_MAP_ITEMS);
+        assert(settings.mapItems && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.mapOpensOn = 0;
+        settings.mapItems = false;
+        host.areaMapSupported = false;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(!has(&ui, HIT_SETTING + SETTING_MAP_OPENS_ON));
         host.ffSteadySupported = false;
         settings.ffMusicOff = offWas;
         settings.ffMusicSteady = steadyWas;

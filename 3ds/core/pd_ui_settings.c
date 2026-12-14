@@ -28,6 +28,7 @@ static const char* const GAME_CLOCK_NAMES[4] = { "REAL", "MORNING", "DAY", "NIGH
 static const char* const SIDE_BARS_NAMES[3] = { "DEFAULT", "BLACK", "MY PICTURES" };
 // FF MUSIC where the host has STEADY (the app's FfMusicMode, in its order: OFF last).
 static const char* const FF_MUSIC_NAMES[3] = { "STEADY", "SPED-UP", "OFF" };
+static const char* const MAP_OPENS_NAMES[3] = { "AUTO", "AREA MAP", "REGION MAP" };
 static int ff_music_of(const struct pd_settings* st, bool steady) {
     return st->ffMusicOff ? 2 : steady && st->ffMusicSteady ? 0 : 1;
 }
@@ -784,6 +785,11 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             front_rows(ui, c, ix, &y, iw, host, "SCREEN");
             group(c, ix, &y, "COMPANION");
             if (host->spoilersSupported) setting(ui, c, ix, &y, iw, SETTING_SPOILERS, "SPOILERS", pd_spoil_hiding() ? "HIDE" : "SHOW");
+            if (host->areaMapSupported) {
+                setting(ui, c, ix, &y, iw, SETTING_MAP_OPENS_ON, "MAP OPENS ON",
+                        MAP_OPENS_NAMES[st->mapOpensOn >= 0 && st->mapOpensOn < 3 ? st->mapOpensOn : 0]);
+                setting(ui, c, ix, &y, iw, SETTING_MAP_ITEMS, "MAP ITEMS", st->mapItems ? "ON" : "OFF");
+            }
             if (host->hasCoreRows) muted_row(c, ix, &y, iw, "POKEMON PICTURES", "N/A");
             setting(ui, c, ix, &y, iw, SETTING_BATTLE_INFO, "BATTLE INFO", st->noBattleInfo ? "OFF" : "ON");
             if (!st->noBattleInfo) {
@@ -1141,6 +1147,10 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
     case PD_OVERLAY_PICK_SIDE_BARS:
         pick_list(ui, c, "SIDE BARS", SIDE_BARS_NAMES, 3,
                   ui->settings->sideBars >= 0 && ui->settings->sideBars < 3 ? ui->settings->sideBars : 0);
+        break;
+    case PD_OVERLAY_PICK_MAP_OPENS:
+        pick_list(ui, c, "MAP OPENS ON", MAP_OPENS_NAMES, 3,
+                  ui->settings->mapOpensOn >= 0 && ui->settings->mapOpensOn < 3 ? ui->settings->mapOpensOn : 0);
         break;
     case PD_OVERLAY_PICK_FF_MUSIC:
         pick_list(ui, c, "FF MUSIC", FF_MUSIC_NAMES, 3, ff_music_of(ui->settings, true));

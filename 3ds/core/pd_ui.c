@@ -221,6 +221,7 @@ void pd_ui_init(struct pd_ui* ui, struct pd_settings* settings) {
     ui->mapPage = -1;
     ui->mapSel = -1;
     ui->mapDungeon = -1;
+    ui->areaFloor = ui->areaMarker = ui->areaPickShow = ui->areaHeldGroup = -1;
     ui->achOpen = -1;
     ui->missionOpen = -1;
     pd_ui_guide_reset(ui);
@@ -668,6 +669,10 @@ static void act(struct pd_ui* ui, int id) {
             if (ui->overlay == PD_OVERLAY_PICK_BATTLE_VIEW && i < 3) ui->settings->battleView = i;
             if (ui->overlay == PD_OVERLAY_PICK_GAME_CLOCK && i < 4) ui->settings->gameClock = i;
             if (ui->overlay == PD_OVERLAY_PICK_SIDE_BARS && i < 3) ui->settings->sideBars = i;
+            if (ui->overlay == PD_OVERLAY_PICK_MAP_OPENS && i < 3) {
+                ui->settings->mapOpensOn = i;
+                ui->areaPickShow = -1; // the new pick shows at once
+            }
             if (ui->overlay == PD_OVERLAY_PICK_FF_MUSIC && i < 3) {
                 ui->settings->ffMusicOff = i == 2;
                 if (i < 2) ui->settings->ffMusicSteady = i == 0;
@@ -795,6 +800,11 @@ static void act(struct pd_ui* ui, int id) {
         ui->overlay = PD_OVERLAY_PICK_BATTLE_VIEW;
     } else if (id == HIT_SETTING + SETTING_GAME_CLOCK) {
         ui->overlay = PD_OVERLAY_PICK_GAME_CLOCK;
+    } else if (id == HIT_SETTING + SETTING_MAP_OPENS_ON) {
+        ui->overlay = PD_OVERLAY_PICK_MAP_OPENS;
+    } else if (id == HIT_SETTING + SETTING_MAP_ITEMS) {
+        ui->settings->mapItems = !ui->settings->mapItems;
+        ui->action = PD_ACTION_SETTINGS_CHANGED;
     } else if (id == HIT_SETTING + SETTING_SPOILERS) {
         pd_spoil.choice = pd_spoil_hiding() ? PD_SPOIL_SHOW : PD_SPOIL_HIDE;
         pd_spoil.dirty = true;

@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1137] = {
+const struct pd_tr_entry pd_tr_table[1143] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -45,6 +45,7 @@ const struct pd_tr_entry pd_tr_table[1137] = {
     { "%s wins: %d hits, it needs %d on you.", { "%s wins: %d hits, it needs %d on you.", "%s gagne : %d coups, il lui en faut %d.", "%s gewinnt: %d Treffer, es braucht %d.", "%s vince: %d colpi, a lui ne servono %d.", "%s gana: %d golpes, él necesita %d.", "%s vence: %d golpes, ele precisa de %d.", "%s vence: %d golpes, ele precisa de %d.", "%sで かてる %dかい あいては %dかい", "%s: 이겨요. %d번, 상대는 %d번.", "%s 占优：你需 %d 击，它需 %d 击。" } },
     { "%s's %s Lv%d (%s) evolves into it as it arrives: TRADE SAVES.", { "%s's %s Lv%d (%s) evolves into it as it arrives: TRADE SAVES.", "%s : %s N.%d (%s) évolue en lui à l'arrivée : ÉCHANGER SAUVEGARDES.", "%s: %s Lv%d (%s) entwickelt sich bei Ankunft dazu: SPIELSTÄNDE TAUSCHEN.", "%s: %s Lv%d (%s) si evolve in lui all'arrivo: SCAMBIA SALVATAGGI.", "%s: %s Nv%d (%s) evoluciona a él al llegar: CAMBIAR PARTIDAS.", "%s: %s Nv%d (%s) evolui para ele ao chegar: TROCAR SAVES.", "%s: %s Nv%d (%s) evolui para ele ao chegar: TROCAR JOGOS.", NULL, NULL, NULL } },
     { "(cannot open this folder)", { "(cannot open this folder)", "(impossible d'ouvrir ce dossier)", "(Ordner lässt sich nicht öffnen)", "(impossibile aprire la cartella)", "(no se puede abrir la carpeta)", "(não foi possível abrir a pasta)", "(não foi possível abrir a pasta)", NULL, NULL, NULL } },
+    { "(hidden)", { "(hidden)", "(caché)", "(versteckt)", "(nascosto)", "(oculto)", "(escondido)", "(escondido)", "(かくれている)", "(숨겨진)", "（隐藏）" } },
     { ". HOLDS %s", { ". HOLDS %s", ". TIENT %s", ". TRÄGT %s", ". TIENE %s", ". LLEVA %s", ". SEGURA %s", ". SEGURA %s", NULL, NULL, NULL } },
     { "1 IN %s", { "1 IN %s", "1 SUR %s", "1 ZU %s", "1 SU %s", "1 DE %s", "1 EM %s", "1 EM %s", "%sぶんの 1", "%s분의 1", "%s 分之一" } },
     { "1 IN {0}", { "1 IN {0}", "1 SUR {0}", "1 ZU {0}", "1 SU {0}", "1 DE {0}", "1 EM {0}", "1 EM {0}", "{0}ぶんの 1", "{0}분의 1", "{0} 分之一" } },
@@ -112,6 +113,7 @@ const struct pd_tr_entry pd_tr_table[1137] = {
     { "ANYWHERE", { "ANYWHERE", "LIBRE", "ÜBERALL", "LIBERA", "LIBRE", "LIVRE", "LIVRE", "ぜんぶ", "어디든", "全部" } },
     { "APP", { "APP", "APPLI", NULL, NULL, NULL, NULL, NULL, "アプリ", "앱", "应用" } },
     { "AREA", { "AREA", "ZONE", "GEBIET", "ZONA", "ÁREA", "ÁREA", "ÁREA", "ぶんぷ", "분포", "区域" } },
+    { "AREA MAP", { "AREA MAP", "CARTE ZONE", "ORTSKARTE", "MAPPA ZONA", "MAPA ZONA", "MAPA LOCAL", "MAPA LOCAL", "このばしょ", "구역 지도", "区域地图" } },
     { "ASPECT", { "ASPECT", "FORMAT", "FORMAT", "FORMATO", "FORMATO", "PROPORÇÃO", "PROPORÇÃO", "アスペクト", "화면 비율", "画面比例" } },
     { "ATK", { "ATK", "ATQ", "ANG", "ATT", "ATQ", "ATQ", "ATQ", "こうげき", "공격", "攻击" } },
     { "ATTACK", { "ATTACK", "ATTAQUE", "ANGRIFF", "ATTACCO", "ATAQUE", "ATAQUE", "ATAQUE", "こうげき", "공격", "攻击" } },
@@ -515,6 +517,8 @@ const struct pd_tr_entry pd_tr_table[1137] = {
     { "MAKEOVER", { "MAKEOVER", "RELOOKING", "NEUER LOOK", "NUOVO LOOK", "CAMBIO DE LOOK", "VISUAL NOVO", "VISUAL NOVO", "イメチェン", "꾸미기", "换装" } },
     { "MALE", { "MALE", "MÂLE", "MÄNNLICH", "MASCHIO", "MACHO", "MACHO", "MACHO", "オス", "수컷", "雄性" } },
     { "MAP", { "MAP", "CARTE", "KARTE", "MAPPA", "MAPA", "MAPA", "MAPA", "マップ", "지도", "地图" } },
+    { "MAP ITEMS", { "MAP ITEMS", "OBJETS SUR LA CARTE", "ITEMS AUF DER KARTE", "STRUMENTI SULLA MAPPA", "OBJETOS EN EL MAPA", "ITENS NO MAPA", "ITENS NO MAPA", "マップの どうぐ", "지도 도구", "地图道具" } },
+    { "MAP OPENS ON", { "MAP OPENS ON", "CARTE AU DÉPART", "KARTE ZUERST", "MAPPA INIZIALE", "MAPA INICIAL", "MAPA INICIAL", "MAPA INICIAL", "さいしょの マップ", "처음 지도", "地图默认显示" } },
     { "MAX", { "MAX", NULL, NULL, NULL, "MÁX", "MÁX.", "MÁX.", NULL, "최대", "最大" } },
     { "MAY FAINT", { "MAY FAINT", "K.O. POSSIBLE", "EVTL. K.O.", "FORSE K.O.", "PUEDE CAER", "PODE DESMAIAR", "PODE DESMAIAR", "たおれるかも", "쓰러질 수도", "可能倒下" } },
     { "ME", { "ME", "MOI", "ICH", "IO", "YO", "EU", "EU", "じぶん", "나", "我" } },
@@ -754,6 +758,7 @@ const struct pd_tr_entry pd_tr_table[1137] = {
     { "REAL", { "REAL", "RÉEL", "ECHT", "REALE", NULL, NULL, NULL, "ほんとうの じかん", "실제", "真实时间" } },
     { "RECENT", { "RECENT", "RÉCENTS", "ZULETZT", "RECENTI", "RECIENTES", "RECENTES", "RECENTES", "さいきん", "최근", "最近" } },
     { "RED A", { "RED A", "A ROUGE", "ROTES A", "A ROSSO", "A ROJO", "A VERMELHO", "A VERMELHO", NULL, NULL, NULL } },
+    { "REGION MAP", { "REGION MAP", "CARTE RÉGION", "REGIONSKARTE", "MAPPA REGIONE", "MAPA REGIÓN", "MAPA REGIÃO", "MAPA REGIÃO", "タウンマップ", "지방 지도", "地区地图" } },
     { "REGISTER", { "REGISTER", "ENREGISTRER", "EINTRAGEN", "REGISTRA", "REGISTRAR", "REGISTRAR", "REGISTAR", NULL, NULL, NULL } },
     { "RELEASE", { "RELEASE", "RELÂCHER", "FREILASSEN", "LIBERA", "LIBERAR", "SOLTAR", "LIBERTAR", "にがす", "놓아주기", "放生" } },
     { "RENAME", { "RENAME", "RENOMMER", "UMBENENNEN", "RINOMINA", "RENOMBRAR", "RENOMEAR", "MUDAR NOME", "なまえを かえる", "이름 변경", "重命名" } },
@@ -1131,6 +1136,7 @@ const struct pd_tr_entry pd_tr_table[1137] = {
     { "none yet", { "none yet", "aucun pour l'instant", "noch keiner", "ancora nessuno", "ninguno aún", "nenhum ainda", "ainda nenhum", NULL, NULL, NULL } },
     { "not yet", { "not yet", "pas encore", "noch nicht", "non ancora", "aún no", "ainda não", "ainda não", NULL, NULL, NULL } },
     { "password", { "password", "mot de passe", "Passwort", NULL, "contraseña", "senha", "palavra-passe", "パスワード", "비밀번호", "密码" } },
+    { "picked up", { "picked up", "ramassé", "aufgehoben", "raccolto", "recogido", "pego", "apanhado", "とった", "주웠음", "已拾取" } },
     { "save shows here.", { "save shows here.", "sauvegarde s'affiche ici.", "steht sein Spielstand hier.", "salvataggio appare qui.", "partida aparecerá aquí.", "aparece aqui.", "guardado aparece aqui.", NULL, NULL, NULL } },
     { "seen", { "seen", "vu", "gesehen", "visto", "visto", "visto", "visto", NULL, NULL, NULL } },
     { "the GBA games the companion reads.", { "the GBA games the companion reads.", "les jeux GBA que le compagnon lit.", "die GBA-Spiele, die der Begleiter liest.", "i giochi GBA che il compagno legge.", "los juegos de GBA que lee el compañero.", "os jogos de GBA que o companheiro lê.", "os jogos de GBA que o companheiro lê.", NULL, NULL, NULL } },
@@ -1141,4 +1147,4 @@ const struct pd_tr_entry pd_tr_table[1137] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1137;
+const int pd_tr_table_count = 1143;

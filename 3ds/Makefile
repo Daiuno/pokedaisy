@@ -84,6 +84,16 @@ $(BUILD)/pd_missions_test: $(CORE_SRC) $(wildcard core/*.h) test/missions_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/missions_test.c -lm
 
+$(BUILD)/pd_area_map_test: $(CORE_SRC) $(wildcard core/*.h) test/area_map_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/area_map_test.c -lm
+
+# make test-area-map [ROM_DIR=<dir>]: AREA maps (pd_area_map.c) vs the app's AreaMapTest on English FireRed rev 1, Emerald
+# and Unbound (a ROM that isn't there is skipped); gen_area_maps.py --check first.
+test-area-map: $(BUILD)/pd_area_map_test
+	python3 tools/gen_area_maps.py --check
+	ROM_DIR="$(ROM_DIR)" $(BUILD)/pd_area_map_test
+
 # make test-missions ROMS=<dir with the ROMs>: MISSIONS (pd_missions.c) vs the app's MissionsTest / QuestMenuMissionsTest on
 # the same saves (Unbound, Lazarus, Super Mariomon, Odyssey; a ROM that isn't there is skipped). FIXTURES may list several
 # folders, ':' between them.
@@ -242,6 +252,7 @@ tables:
 	python3 tools/gen_icon.py
 	python3 tools/gen_icons.py
 	python3 tools/gen_save_tables.py
+	python3 tools/gen_area_maps.py
 
 # The repo is mounted whole: the build needs third_party/mgba next to 3ds/.
 3ds:

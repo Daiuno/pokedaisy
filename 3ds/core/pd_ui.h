@@ -116,6 +116,8 @@ struct pd_settings {
     bool battleGen5;  // BATTLE STYLE: GEN 5 (Black / White's touch screen); off = GEN 4
     bool noBattleInfo;    // BATTLE INFO off: the battle buttons alone, no INFO / SUGGESTIONS or move ratings
     int battleView;      // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS (what the BATTLE tab opens on)
+    int mapOpensOn;      // MAP OPENS ON: 0 AUTO, 1 AREA MAP, 2 REGION MAP (the app's MapOpensOn)
+    bool mapItems;       // MAP ITEMS: the AREA map's item balls and hidden items (OFF: it shows where things are)
     int gameClock;       // GAME CLOCK: the running game's (0 REAL, 1 MORNING, 2 DAY, 3 NIGHT); the host keeps it per game
     bool expandMenus;    // EXPAND MENUS: a menu screen's sides wide too (off: plain black beside it, the app's default)
     int sideBars;        // SIDE BARS beside a game that doesn't fill the screen: 0 DEFAULT, 1 BLACK, 2 MY PICTURES
@@ -357,6 +359,8 @@ struct pd_host_info {
     bool expandMenusSupported; // EXPAND MENUS: the host's EXPAND can carry a menu screen's back layer out (pk_wide.c)
     bool sideBarsSupported;    // SIDE BARS: the host fills the room beside the game (DEFAULT / BLACK / MY PICTURES)
     bool ffSteadySupported;    // FF MUSIC STEADY: the host records the songs and plays them at their speed (a pick-list)
+    bool areaMapSupported;     // AREA maps (pd_area_map.h): the ROM is whole in pd_game, its CRC32 below
+    uint32_t romCrc;           // the running ROM's CRC32 (the AREA map tables' key)
     bool hasSceneSpeeds; // a frontendOwnsPlayback host that paces GAME SPEED and SCENE SPEEDS (PD_ENV_SET_SCENE_SPEED)
     bool bossRetrySupported, healPartySupported, runningShoesSupported;
     bool hideBattleMenuSupported, lastBallSupported, turboASupported, turboBSupported;
@@ -418,6 +422,7 @@ enum pd_overlay {
     PD_OVERLAY_PICK_GAME_CLOCK,  // GAME CLOCK: REAL, MORNING, DAY or NIGHT
     PD_OVERLAY_PICK_SIDE_BARS,   // SIDE BARS: DEFAULT, BLACK or MY PICTURES
     PD_OVERLAY_PICK_FF_MUSIC,    // FF MUSIC: STEADY, SPED-UP or OFF (hosts with ffSteadySupported)
+    PD_OVERLAY_PICK_MAP_OPENS,   // MAP OPENS ON: AUTO, AREA MAP or REGION MAP
     PD_OVERLAY_SPOILER_ASK,      // SPOILERS: play without spoilers? (pd_spoil.asking)
     PD_OVERLAY_CONFIRM_RETRY,    // BOSS RETRY: a trainer battle lost, try it again from its start?
     PD_OVERLAY_PICK_SHINY_ODDS,  // SHINY ODDS: NORMAL, then 1 in 4096 .. 128
@@ -732,6 +737,11 @@ struct pd_ui {
     // MAP: the page shown (-1 = the player's), the tapped place, the cursor's blink.
     int mapPage, mapSel, mapDungeon, mapSelTx, mapSelTy;
     bool mapBlink;
+    // The AREA map (pd_area_map.h): the floor shown (-1 = the player's), ZOOM (the game's own size), the tapped marker
+    // (-1 = none), REGION MAP / AREA MAP's pick for the area whose first floor is areaPick* (areaPickShow -1 = none, 0
+    // region, 1 area), and the floor held on its AREA map by MAP ITEMS (an item still there when the player came in).
+    int areaFloor, areaMarker, areaPickGroup, areaPickNum, areaPickShow, areaHeldGroup, areaHeldNum;
+    bool areaZoom;
     unsigned blinkMs;
     int placesScroll;
     const char* const* flyNames; // FLY's towns, as the host found them

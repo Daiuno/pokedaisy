@@ -218,8 +218,16 @@ asked for:
         app finds them (retail in every language, Glazed, Modern Emerald's catch; not the CFRU hacks' catch). ALWAYS CATCH
         played headless on Emerald: the Great Ball that broke free with it off caught the foe with it on. EASY FISHING not
         played (no save at a fishing spot).
-  - [ ] MAP OPENS ON and MAP ITEMS need the AREA map first (`AreaMap.kt`, `area_maps.toml`): the desktop has only the
-        region map. Not small: a port of its own.
+  - [x] MAP OPENS ON and MAP ITEMS (2026-12-15), the GBA cores: the AREA map itself first, `3ds/core/pd_area_map.c`
+        (AreaMap.kt / AreaMarkers.kt in C: the area's floors and their labels, a floor drawn from the ROM, its item balls
+        and hidden items), its tables `pd_area_maps_gen.c` from `gamedata/gen3/area_maps.toml` by `3ds/tools/gen_area_maps.py`
+        (keyed by the ROM's CRC32, `host.romCrc`, offered where `host.areaMapSupported`). The MAP tab's AREA map pane in
+        `pd_ui_map.c` (the place and floor in a bar with ME / REGION MAP / ZOOM, the floor chips, the head, the markers, a
+        click naming one) and the region map's AREA MAP; MAP OPENS ON (pick-list) and MAP ITEMS rows in COMPANION
+        (`mapopens` / `mapitems`). `make -C 3ds test-area-map` checks the app's AreaMapTest cases on FireRed rev 1, Emerald
+        and Unbound; seen headless on Emerald's Route 114 (fitted, ZOOM, a ball named, REGION MAP / AREA MAP). Left: a
+        picked place's AREA map from the region map, the HUD minimap's floor and dots, pinch / drag zoom (the button's two
+        sizes only), the Game Boy games (Gen1AreaMap / Gen2AreaMap), the 3DS port (its memory).
 - [x] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
       the row. SIDE BARS: BLACK / a picture beside the game.
   - [x] EXPAND MENUS (2026-12-13): the shared SETTINGS row (`SETTING_EXPAND_MENUS`, `host.expandMenusSupported`, `expandmenus`
