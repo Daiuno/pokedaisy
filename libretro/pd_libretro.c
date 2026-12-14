@@ -2929,6 +2929,8 @@ static double steadyCarry, steadyRuns = 1;
 static bool realtimeSent;
 static bool ffUsed;            // FF ran in this game: only then are songs recorded (a player who never fast-forwards
 static uint32_t songAsked;     // keeps their disk), each heard one asked for once
+/* A Game Boy game's music (pd_ffm_gb_tables, the app's Gen1Music): its songs recorded by the mGBA core itself. */
+static const struct pd_ffm_gb *gbMusic;
 
 #if defined(PD_ARMGBA) && !defined(__SWITCH__)
 #ifdef _WIN32
@@ -3007,17 +3009,29 @@ static void steady_stop(void) {
 static int steady_read(void *ctx, uint32_t addr, void *out, int n) {
   return pd_lr_read_memory(ctx, addr, out, (size_t)n);
 }
+#ifndef PD_ARMGBA
+static int steady_read_gb(void *ctx, uint32_t addr, void *out, int n) { // the Game Boy's bus (audio RAM in WRAM bank 0)
+  struct mCore *c = ctx;
+  for (int i = 0; i < n; i++)
+    ((uint8_t *)out)[i] = (uint8_t)c->busRead8(c, addr + (uint32_t)i);
+  return 1;
+}
+#endif
 /* Each frame: the song the game plays, what its clip says, and whether FF plays it now. [ff] the frontend fast-forwards
  * at [runs] game frames a refresh. */
 static void steady_tick(bool ff, double runs) {
-  const bool wanted = settings.ffMusicSteady && !settings.ffMusicOff && host.ffSteadySupported && PD_BE_IS_GBA();
+  const bool wanted = settings.ffMusicSteady && !settings.ffMusicOff && host.ffSteadySupported && (PD_BE_IS_GBA() || gbMusic);
   if (!wanted) {
     if (ffm || steadyOn)
       steady_stop();
     return;
   }
   // The song is followed from the start (where it is when FF comes), the recorder opened only once FF has run.
+#ifndef PD_ARMGBA
+  uint32_t key = rewinding ? songKey : gbMusic ? pd_ffm_gb_key(gbMusic, steady_read_gb, core) : pd_ffm_live_key(steady_read, core);
+#else
   uint32_t key = rewinding ? songKey : pd_ffm_live_key(steady_read, core);
+#endif
   if (key != songKey) {
     if (getenv("PD_FFM_DEBUG"))
       fprintf(stderr, "ffm: song %07x at frame %u\n", (unsigned)key, (unsigned)frames);
@@ -3028,7 +3042,11 @@ static void steady_tick(bool ff, double runs) {
   ffUsed |= ff;
   if (!ffUsed)
     return;
-  if (!ffm && romData && *ffmDir)
+#ifndef PD_ARMGBA
+  if (!ffm && romData && *ffmDir && gbMusic)
+    ffm = pd_ffm_open_gb(romData, romLen, ffmRate, ffmDir, gbMusic);
+#endif
+  if (!ffm && romData && *ffmDir && !gbMusic)
     ffm = ffmApi.open(romData, romLen, ffmRate, ffmDir);
   if (!ffm)
     return;
@@ -3710,9 +3728,13 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // AREA maps (pd_area_map.h): a GBA game whose CRC32 has a row in gamedata/gen3/area_maps.toml.
   host.areaMapSupported = PD_BE_IS_GBA() && game.rom;
   host.romCrc = romCrc;
-  // FF MUSIC STEADY: a GBA game, the recorder found, a frontend that plays real-speed sound under FF. Its clips per ROM.
+  // FF MUSIC STEADY: a GBA game or a Game Boy cart whose music it knows (Gen1Music's), the recorder found, a frontend
+  // that plays real-speed sound under FF. Its clips per ROM.
   steady_stop();
-  host.ffSteadySupported = PD_BE_IS_GBA() && *pdDir && steady_supported();
+#ifndef PD_ARMGBA
+  gbMusic = PD_BE_IS_GBA() ? NULL : pd_ffm_gb_tables(game.sha1);
+#endif
+  host.ffSteadySupported = (PD_BE_IS_GBA() || gbMusic) && *pdDir && steady_supported();
   if (host.ffSteadySupported) {
     struct retro_system_av_info av;
     retro_get_system_av_info(&av);
@@ -4627,6 +4649,7 @@ RETRO_API void retro_unload_game(void) {
   pk_flight_set_area(NULL, 0);
   freeFlight = takeOff = flightFrame = false;
   steady_stop(); // the recorder's session goes with the game
+  gbMusic = NULL;
   pk_wide_configure(0);
   WIDE_CHECK_REPORT();
   CALL_TEST_REPORT();

@@ -16,6 +16,9 @@
 #include <mgba-util/vfs.h>
 #include <mgba/internal/arm/arm.h>
 #include <mgba/internal/arm/isa-inlines.h>
+#include <mgba/internal/gb/gb.h>
+#include <mgba/internal/gb/io.h>
+#include <mgba/internal/sm83/sm83.h>
 
 #include "pk_call.h"
 
@@ -213,6 +216,7 @@ struct pd_ffm {
     int rate;
     char dir[900];
     struct songs songs;
+    const struct pd_ffm_gb* gb; // a Game Boy game's music (pd_ffm_open_gb), else the m4a engine's
     pd_lock lock;
     uint32_t queue[QUEUE];
     int queued;
@@ -480,6 +484,294 @@ static void never(struct pd_ffm* f, uint32_t key) {
 
 enum { REC_CACHED, REC_ENDED, REC_FAILED, REC_STOPPED };
 
+/* ---- the Game Boy games (the app's Gen1Music, Gen1MusicRenderer, Gen1LoopWatch) ---- */
+
+enum { GBM_GEN1, GBM_CRYSTAL, GBM_POLISHED };
+struct pd_ffm_gb {
+    const char* sha1;
+    int kind;
+    uint16_t playMusic; // PlayMusic in bank 0: Gen 1 a = id, c = bank; Crystal's engine the id in DE
+    uint16_t spin;      // a `jr @` nothing jumps to, or two WRAM bytes the parked game never touches (written there)
+    uint16_t channel1;  // Crystal's engine: wChannel1
+};
+#define GEN1(sha, play, spin) { sha, GBM_GEN1, play, spin, 0 }
+#define CRYSTAL(sha, play, spin) { sha, GBM_CRYSTAL, play, spin, 0xC101 }
+#define GOLD(sha, play, spin) { sha, GBM_CRYSTAL, play, spin, 0xC001 }
+#define POLISHED(sha, play, spin) { sha, GBM_POLISHED, play, spin, 0xCB7F }
+/* Gen1Music.kt's carts, keep in step. */
+static const struct pd_ffm_gb GB_SONGS[] = {
+    GEN1("cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1", 0x2211, 0x1757), // Yellow
+    GEN1("8e3d5a2b508ad832b86ae1dea72dd6d646b634c0", 0x21FF, 0x1745), // Yellow Gen II Graphics V1.1
+    GEN1("42f3714eec6eca25200d42461ff08d57c98f6d1d", 0x2216, 0x1757), // Yellow DE
+    GEN1("0aceec0ef7aa2ca5aa831554598d91f61a925591", 0x220D, 0x1754), // Yellow FR
+    GEN1("05bb8e99f24d498613930949730afa8024e77d08", 0x2211, 0x1757), // Yellow IT
+    GEN1("1dc242039218fba50928d1afb66b70565b6b9daf", 0x2210, 0x1757), // Yellow ES
+    GEN1("2ac87de42afc70ef6016805acb3b206644417f97", 0x21AE, 0x1763), // Yellow Legacy v1.0.10
+    GEN1("ea9bcae617fdf159b045185467ae58b2e4a48b9a", 0x23A1, 0xCD39), // Red
+    GEN1("ad1adc824456f593f5bdb4cbfeb0ec12b24abb6d", 0x23A1, 0xCD39), // Red Gen II Graphics V2.0
+    GEN1("d7037c83e1ae5b39bde3c30787637ba1d4c48ce2", 0x23A1, 0xCD39), // Blue
+    GEN1("87d523fe1a0c548db7c5477b451ddec1eb083c06", 0x23A1, 0xCD39), // Red DE
+    GEN1("20e72dc6f41493eee1fdd0cef54214e6c3389688", 0x23A1, 0xCD39), // Blue DE
+    GEN1("47a7622fa30e6402a3891fe65b3a930bf9bd7aec", 0x239D, 0xCD39), // Red FR
+    GEN1("47faa910d0e073c600665bf9c83b6bd17babdf8a", 0x239D, 0xCD39), // Blue FR
+    GEN1("65b97cf8f2f1cff711a6d08c6c894c8ce65ce522", 0x23A1, 0xCD39), // Red IT
+    GEN1("f69ed1a1332f04c24c7db899a09019bb045fa8b3", 0x23A1, 0xCD39), // Blue IT
+    GEN1("fc17c5b904d551b1b908054ccd1c493f755f832a", 0x23A0, 0xCD39), // Red ES
+    GEN1("7715e7b133e8634df48918b9138374110212a108", 0x23A0, 0xCD39), // Blue ES
+    GEN1("a2fcbaeaeac0ca6ef13776147aeedba301775028", 0x0E35, 0xCD39), // Green (LandaR's translation)
+    GEN1("2e94d09c1e16a57eb079404c030f26fdeeac949d", 0x21D1, 0x0DAE), // PureRed v2.7.6
+    GEN1("d419fe244fa17196f7df46ddab47c840e7573652", 0x21D1, 0x0DAE), // PureBlue v2.7.6
+    GEN1("fe4c63a67c8b28770916cc7b1788f9eeb04ccf02", 0x21D1, 0x0DAE), // PureGreen v2.7.6
+    CRYSTAL("f4cd194bdee0d04ca4eac29e09b8e4e9d818c133", 0x3B97, 0x28B2), // Crystal
+    CRYSTAL("f2f52230b536214ef7c9924f483392993e226cfb", 0x3B97, 0x28B2), // Crystal rev 1
+    CRYSTAL("a0fc810f1d4e124434f7be2c989ab5b5892ddf36", 0x3B97, 0x28B2), // Crystal (Australia)
+    CRYSTAL("accb584293ba056152f1fd908439b019017ff2fe", 0x3B81, 0x289C), // Crystal DE
+    CRYSTAL("c055992b16b7399c687647725cdd1f4f13a2f75c", 0x3B68, 0x2893), // Crystal FR
+    CRYSTAL("6cee05e5b95beeae74b8365ad18ec4a07a8c4af8", 0x3B85, 0x2894), // Crystal IT
+    CRYSTAL("889a06fc0bb863666865aa69def0adf97945ac2a", 0x3B65, 0x2890), // Crystal ES
+    CRYSTAL("74a6727e4406c35bc2d4f81347a5c5fdb8970663", 0x3B62, 0x287B), // Crystal Legacy v1.3.1
+    CRYSTAL("a1c4da6b0057c98fe4ebea45d6812a484fc69abd", 0x3CDC, 0x28C8), // Crystal Clear v2.5.11
+    CRYSTAL("6fc677bf7a9db103cb9ee11ac08d26782e69ae41", 0x3CDC, 0x28C8), // ... Color Filter
+    CRYSTAL("84d5c4924c3f1f3fc690669148b7e392948fb23d", 0x3CDC, 0x28C8), // Crystal Clear v2.6.0
+    CRYSTAL("534876e4e4d0d79a82fef3bbe5bea11c40451727", 0x3CDC, 0x28C8), // ... Color Filter
+    GOLD("d8b8a3600a465308c9953dfa04f0081c05bdcb94", 0x3D98, 0x29A3), // Gold
+    GOLD("49b163f7e57702bc939d642a18f591de55d92dae", 0x3D98, 0x29A3), // Silver
+    GOLD("9254195d461ea942eaaa08cc4b83de3cf82aea0d", 0x3D8F, 0x29D0), // Gold DE
+    GOLD("8ecc58d621faaedf2a934bd2583d527220df7bb9", 0x3D8F, 0x29D0), // Silver DE
+    GOLD("c147c0d8c2b71b7628a7233436f5c052b5b17081", 0x3D27, 0x29B5), // Gold FR
+    GOLD("a4a7e8079b7a53e4d9ef43382bbb1090b9d45d1a", 0x3D27, 0x29B5), // Silver FR
+    GOLD("032608fe8947b627584a4a0eccc7bf9ad3588426", 0x3D87, 0x29C8), // Gold IT
+    GOLD("c9eca9d0a837beb9137bb7d779e469c54e9f8d77", 0x3D87, 0x29C8), // Silver IT
+    GOLD("162ea54c6a3cff374642e6dd842f9bffac847e7b", 0x3D39, 0x29C7), // Gold ES
+    GOLD("05bd978ab2cb104b0aff3f696896e30885203a18", 0x3D39, 0x29C7), // Silver ES
+    POLISHED("e55859484c5cda70e05daed59b14662e0a0f8eac", 0x394F, 0x220A), // Polished Crystal 3.2.0
+    POLISHED("79ebf9984eac8081f488d15a35a6c5d11b4f84e2", 0x394F, 0x220A), // 3.2.1
+    POLISHED("beb8b38280af59e9ef84be12684a6ecf09021c9b", 0x3967, 0x220A), // 3.2.2
+    POLISHED("6930b48af5844d373e3c9130f26d6dd1084cf4ed", 0x3967, 0x220A), // 3.2.3
+    POLISHED("11d461629363402fc15b5005ef51b8f44e726140", 0x394F, 0x220A), // 3.2.0 debug
+    POLISHED("9c13585eb34efdcd881c2e68f029b820bddf349d", 0x394F, 0x220A), // 3.2.1 debug
+    POLISHED("bea9804dc88a4ee370af62ff3139fdf1380277bf", 0x3967, 0x220A), // 3.2.2 debug
+    POLISHED("457d61dfc28a17388b87792595433ba20bd1c1ed", 0x3967, 0x220A), // 3.2.3 debug
+    POLISHED("b012f6d55c34c972778f5566e1cc910962dd7ab5", 0x3941, 0x21FC), // 3.2.0 faithful
+    POLISHED("666f8edfb9efd8c301adbc14d38ccfaae33a047d", 0x3941, 0x21FC), // 3.2.1 faithful
+    POLISHED("e63b1e52a9f71c3948e3e7e515e9939d728fc679", 0x3959, 0x21FC), // 3.2.2 faithful
+    POLISHED("3ff091a8e94a0c031372b6f0275e12620fe3d766", 0x3959, 0x21FC), // 3.2.3 faithful
+    POLISHED("c0a2c70d73ce68830a891ddd292300c90766acdd", 0x3941, 0x21FC), // 3.2.0 faithful debug
+    POLISHED("c4bd263e58325c6c04c34462c1b4a37fba085e9c", 0x3941, 0x21FC), // 3.2.1 faithful debug
+    POLISHED("772858dd5a3e66dea4454d5f83b48c83d732ca69", 0x3959, 0x21FC), // 3.2.2 faithful debug
+    POLISHED("b5393eb27fec51970cc9186f36c34e94494bfd39", 0x3959, 0x21FC), // 3.2.3 faithful debug
+};
+
+const struct pd_ffm_gb* pd_ffm_gb_tables(const char* sha1) {
+    for (size_t i = 0; sha1 && i < sizeof GB_SONGS / sizeof *GB_SONGS; i++)
+        if (!strcmp(GB_SONGS[i].sha1, sha1)) return &GB_SONGS[i];
+    return NULL;
+}
+
+#define GBM_KEY(bank, id) (0x0F000000u | (uint32_t) (bank) << 8 | (uint32_t) (id))
+#define GBM_STILL_FRAMES 90
+#define GBM_MIN_PERIOD 120
+#define GBM_BOOT_FRAMES 600 // ~10 s: past the logos (and Yellow's Pikachu) to the title screen
+#define GBM_STATE 64
+
+static int gb_stride(const struct pd_ffm_gb* t) { return t->kind == GBM_POLISHED ? 0x24 : 0x32; }
+static uint16_t gb_flags(const struct pd_ffm_gb* t, int ch) {
+    return (uint16_t) (t->channel1 + (t->kind == GBM_POLISHED ? 7 : 3) + gb_stride(t) * ch);
+}
+
+uint32_t pd_ffm_gb_key(const struct pd_ffm_gb* t, pd_ffm_read_fn read, void* ctx) {
+    uint8_t b[4];
+    if (!t) return 0;
+    if (t->kind != GBM_GEN1) {
+        // The first music channel that's on: its own MusicID (the struct's first word, before its flags byte).
+        for (int ch = 0; ch < 4; ch++) {
+            const uint16_t flags = gb_flags(t, ch);
+            if (!read(ctx, flags, b, 1)) return 0;
+            if (!(b[0] & 1)) continue;
+            if (!read(ctx, (uint32_t) (flags - (t->kind == GBM_POLISHED ? 7 : 3)), b, 2)) return 0;
+            const int id = b[0] | b[1] << 8;
+            return id >= 1 && id <= 0xFF ? GBM_KEY(0, id) : 0;
+        }
+        return 0;
+    }
+    // Gen 1: the first of wChannelSoundIDs' music channels playing, from wAudioROMBank's bank.
+    if (!read(ctx, 0xC026, b, 4)) return 0;
+    for (int i = 0; i < 4; i++)
+        if (b[i]) {
+            uint8_t bank;
+            return read(ctx, 0xC0EF, &bank, 1) ? GBM_KEY(bank, b[i]) : 0;
+        }
+    return 0;
+}
+
+/* The music channels' state Gen1LoopWatch compares: what plays next follows from it alone. */
+static int gb_state(struct pd_ffm* f, uint8_t* out) {
+    struct mCore* core = f->core;
+    const struct pd_ffm_gb* t = f->gb;
+    int n = 0;
+    if (t->kind == GBM_GEN1) {
+        static const uint16_t R[][2] = { { 0xC006, 8 }, { 0xC016, 8 }, { 0xC026, 4 }, { 0xC0B6, 4 }, { 0xC0BE, 4 } };
+        for (size_t r = 0; r < sizeof R / sizeof *R; r++)
+            for (int i = 0; i < R[r][1]; i++) out[n++] = (uint8_t) core->busRead8(core, (uint32_t) R[r][0] + (uint32_t) i);
+        return n;
+    }
+    static const uint8_t CRYSTAL_R[][2] = { { 3, 1 }, { 6, 4 }, { 0x15, 1 }, { 0x18, 1 } };
+    static const uint8_t POLISHED_R[][2] = { { 7, 1 }, { 3, 4 }, { 0x12, 1 }, { 0x14, 1 } };
+    const uint8_t (*R)[2] = t->kind == GBM_POLISHED ? POLISHED_R : CRYSTAL_R;
+    for (int ch = 0; ch < 4; ch++)
+        for (int r = 0; r < 4; r++)
+            for (int i = 0; i < R[r][1]; i++)
+                out[n++] = (uint8_t) core->busRead8(core, (uint32_t) (t->channel1 + gb_stride(t) * ch + R[r][0] + i));
+    return n;
+}
+
+/* pk_sound_renderer.c's pk_api_sound_park_gb: the main loop parked on a `jr @`, only VBlank keeps the sound engine going. */
+static bool gb_park(struct pd_ffm* f) {
+    struct mCore* core = f->core;
+    struct GB* gb = (struct GB*) core->board;
+    struct SM83Core* cpu = (struct SM83Core*) core->cpu;
+    const uint16_t spin = f->gb->spin;
+    for (int i = 0; i < 5000000; i++) {
+        core->step(core);
+        if (gb->memory.ime && (gb->memory.ie & 1) && (gb->memory.io[GB_REG_LCDC] & 0x80) && !cpu->halted && !cpu->irqPending) {
+            if (spin >= 0xC000 && spin < 0xDFFF) { // Red / Blue: no `jr @` in bank 0, so one in WRAM
+                core->busWrite8(core, spin, 0x18);
+                core->busWrite8(core, (uint16_t) (spin + 1), 0xFE);
+            }
+            cpu->pc = spin;
+            cpu->memory.setActiveRegion(cpu, cpu->pc);
+            return true;
+        }
+    }
+    return false;
+}
+
+/* pk_api_sound_call_gb: the game's [fn] with A = a, C = c (and DE = c) from the park, back at the park, interrupts held. */
+static bool gb_call(struct pd_ffm* f, uint16_t fn, uint8_t a, uint8_t c) {
+    struct mCore* core = f->core;
+    struct GB* gb = (struct GB*) core->board;
+    struct SM83Core* cpu = (struct SM83Core*) core->cpu;
+    const uint16_t ret = f->gb->spin;
+    bool ime = gb->memory.ime, pending = cpu->irqPending;
+    gb->memory.ime = false;
+    cpu->irqPending = false;
+    cpu->sp -= 2;
+    core->busWrite8(core, cpu->sp, (uint8_t) (ret & 0xFF));
+    core->busWrite8(core, (uint16_t) (cpu->sp + 1), (uint8_t) (ret >> 8));
+    cpu->a = a;
+    cpu->c = c;
+    cpu->d = 0;
+    cpu->e = c;
+    cpu->halted = false;
+    cpu->pc = fn;
+    cpu->memory.setActiveRegion(cpu, cpu->pc);
+    bool ok = false;
+    for (int i = 0; i < 2000000 && !ok; i++) {
+        core->step(core);
+        ok = cpu->pc == ret;
+    }
+    gb->memory.ime = ime;
+    cpu->irqPending = pending;
+    return ok;
+}
+
+static uint32_t gb_now(struct pd_ffm* f) { return pd_ffm_gb_key(f->gb, core_read, f->core); }
+
+/* Gen1MusicRenderer.start: PlayMusic from the park (Crystal's engine silenced first by PlayMusic(0): its _PlayMusic leaves
+ * the channels a song doesn't use playing the last one's), true once the channels play it. */
+static bool gb_start(struct pd_ffm* f, uint32_t key) {
+    const int bank = (int) (key >> 8 & 0xFF), id = (int) (key & 0xFF);
+    const bool crystal = f->gb->kind != GBM_GEN1;
+    if (crystal && !gb_call(f, f->gb->playMusic, 0, 0)) return false;
+    if (!gb_call(f, f->gb->playMusic, (uint8_t) id, (uint8_t) (crystal ? id : bank))) return false;
+    for (int i = 0; i < START_FRAMES; i++) {
+        frame(f, NULL, 0);
+        if (gb_now(f) == key) return true;
+    }
+    return false;
+}
+
+/* Gen1MusicRenderer.record with Gen1LoopWatch: the first frame the channels' state repeats an earlier one's (at least 2 s
+ * apart) is where the song came round; a state that stops changing is a song that ended (a fanfare). */
+static int record_gb(struct pd_ffm* f, uint32_t key) {
+    uint8_t* states = malloc((size_t) (WATCHDOG_FRAMES + 1) * GBM_STATE);
+    if (!states) return REC_FAILED;
+    int result = REC_FAILED;
+    for (int attempt = 0; attempt < ATTEMPTS && result == REC_FAILED; attempt++) {
+        if (!gb_start(f, key)) {
+            result = REC_ENDED;
+            break;
+        }
+        if (clip_there(f, key)) {
+            result = REC_CACHED;
+            break;
+        }
+        size_t pos = 0, stopAt = f->bufFrames;
+        int frames = 0, seen = 0, still = 0, start = -1, end = -1, len = 0;
+        int* first = malloc(sizeof(int) * (WATCHDOG_FRAMES + 1)); // each kept state's frame
+        if (!first) break;
+        bool spoiled = false, ended = false;
+        uint8_t now[GBM_STATE], last[GBM_STATE];
+        while (pos < stopAt && frames < WATCHDOG_FRAMES && !f->stop) {
+            f->frameStart[frames++] = (int) pos;
+            pos += (size_t) frame(f, f->buf + pos * 2, f->bufFrames - pos);
+            uint32_t k = gb_now(f);
+            if (k != key) {
+                ended = !k;
+                spoiled = true;
+                break;
+            }
+            if (end >= 0) continue;
+            const int fr = frames - 1;
+            const int n = gb_state(f, now);
+            still = fr > 0 && n == len && !memcmp(now, last, (size_t) n) ? still + 1 : 0;
+            memcpy(last, now, (size_t) n);
+            len = n;
+            if (still >= GBM_STILL_FRAMES) {
+                ended = spoiled = true;
+                break;
+            }
+            int j = 0;
+            while (j < seen && memcmp(states + (size_t) j * GBM_STATE, now, (size_t) n)) j++;
+            if (j == seen) {
+                memcpy(states + (size_t) seen * GBM_STATE, now, (size_t) n);
+                first[seen++] = fr;
+            } else if (fr - first[j] >= GBM_MIN_PERIOD) {
+                start = first[j] + 1;
+                end = fr + 1;
+                size_t tail = pos + (size_t) f->rate * LOOP_TAIL_SECONDS;
+                stopAt = tail < f->bufFrames ? tail : f->bufFrames;
+            }
+        }
+        f->frameStart[frames] = (int) pos;
+        free(first);
+        if (f->stop) {
+            result = REC_STOPPED;
+            break;
+        }
+        if (ended) {
+            result = REC_ENDED;
+            break;
+        }
+        if (spoiled) continue;
+        int from, n;
+        if (end >= 0 && end <= frames &&
+            splice(f->buf, (int) pos, f->frameStart[start], f->frameStart[end], f->rate, &from, &n)) {
+            result = write_clip(f, key, f->buf, from, f->buf + (size_t) from * 2, n) ? REC_CACHED : REC_FAILED;
+            if (result == REC_CACHED)
+                fprintf(stderr, "FF music: recorded song %02x:%02x as song_%07x, a %.1f s loop\n", (unsigned) (key >> 8 & 0xFF),
+                        (unsigned) (key & 0xFF), (unsigned) key, (double) n / f->rate);
+            break;
+        }
+        if (pos >= f->bufFrames) {
+            result = write_clip(f, key, f->buf, 0, f->buf, (int) pos) ? REC_CACHED : REC_FAILED;
+            break;
+        }
+    }
+    free(states);
+    return result;
+}
+
 /* FfMusicRenderer.record: the song alone from its first note until its loop is seen (or CAPTURE_SECONDS), cut. */
 static int record(struct pd_ffm* f, int id) {
     for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
@@ -540,10 +832,16 @@ static void run(struct pd_ffm* f) {
         fprintf(stderr, "FF music: the render session didn't start\n");
         return;
     }
-    // Boot past the logos (the sound engine set up), then wait for the game's own music, then park.
-    for (int i = 0; i < BOOT_FRAMES && !f->stop; i++) frame(f, NULL, 0);
-    for (int i = BOOT_FRAMES; i < MAX_BOOT_FRAMES && !f->stop && !core_key(f->core); i++) frame(f, NULL, 0);
-    if (!park(f)) fprintf(stderr, "FF music: couldn't park the render session\n");
+    // Boot past the logos (the sound engine set up), then wait for the game's own music, then park. A Game Boy game:
+    // to its title screen, then its main loop parks.
+    if (f->gb) {
+        for (int i = 0; i < GBM_BOOT_FRAMES && !f->stop; i++) frame(f, NULL, 0);
+        if (!gb_park(f)) fprintf(stderr, "FF music: couldn't park the render session\n");
+    } else {
+        for (int i = 0; i < BOOT_FRAMES && !f->stop; i++) frame(f, NULL, 0);
+        for (int i = BOOT_FRAMES; i < MAX_BOOT_FRAMES && !f->stop && !core_key(f->core); i++) frame(f, NULL, 0);
+        if (!park(f)) fprintf(stderr, "FF music: couldn't park the render session\n");
+    }
     while (!f->stop) {
         uint32_t key = 0;
         bool got = false;
@@ -559,6 +857,15 @@ static void run(struct pd_ffm* f) {
             continue;
         }
         if (clip_there(f, key)) continue;
+        if (f->gb) {
+            int r = record_gb(f, key);
+            if (r == REC_ENDED || r == REC_FAILED) {
+                fprintf(stderr, "FF music: song %02x:%02x %s - played sped up\n", (unsigned) (key >> 8 & 0xFF), (unsigned) (key & 0xFF),
+                        r == REC_ENDED ? "ends by itself or didn't start" : "kept getting interrupted");
+                never(f, key);
+            }
+            continue;
+        }
         int id = song_id(&f->songs, key);
         int r = id < 0 ? REC_ENDED : record(f, id);
         if (r == REC_ENDED || r == REC_FAILED) {
@@ -596,7 +903,17 @@ static void make_dirs(const char* dir) {
     make_dir(p);
 }
 
+static struct pd_ffm* open_session(const void* rom, size_t size, int rate, const char* dir, const struct pd_ffm_gb* gb);
+
 struct pd_ffm* pd_ffm_open(const void* rom, size_t size, int rate, const char* dir) {
+    return open_session(rom, size, rate, dir, NULL);
+}
+
+struct pd_ffm* pd_ffm_open_gb(const void* rom, size_t size, int rate, const char* dir, const struct pd_ffm_gb* gb) {
+    return gb ? open_session(rom, size, rate, dir, gb) : NULL;
+}
+
+static struct pd_ffm* open_session(const void* rom, size_t size, int rate, const char* dir, const struct pd_ffm_gb* gb) {
     if (!rom || size < 0x200 || size > (64u << 20) || rate < 8000 || !dir || !*dir) return NULL;
     struct pd_ffm* f = calloc(1, sizeof *f);
     if (!f) return NULL;
@@ -609,7 +926,8 @@ struct pd_ffm* pd_ffm_open(const void* rom, size_t size, int rate, const char* d
     f->size = size;
     f->rate = rate;
     snprintf(f->dir, sizeof f->dir, "%s", dir);
-    if (!locate(f->rom, size, &f->songs)) {
+    f->gb = gb;
+    if (!gb && !locate(f->rom, size, &f->songs)) {
         free(f->songs.list);
         free(f->rom);
         free(f);
@@ -691,6 +1009,6 @@ int pd_ffm_state(struct pd_ffm* f, uint32_t header) {
     for (int i = 0; i < f->nevers; i++)
         if (f->never[i] == header) r = -1;
     lock_off(&f->lock);
-    if (!r && song_id(&f->songs, header) < 0) r = -1;
+    if (!r && (f->gb ? (header >> 24) != 0x0F : song_id(&f->songs, header) < 0)) r = -1;
     return r;
 }

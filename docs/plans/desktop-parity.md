@@ -286,8 +286,11 @@ asked for:
       sample kept while the core sends the clip). Songs recorded only once FF has run in the game; silent through FF while
       a clip is coming, SPED-UP for a song that never gets one. `ffmusic_test ROM DIR ID...` records songs headless,
       `pd_lr_host` with `PD_FF` / `PD_LR_REALTIME` / `PD_LR_AUDIO` the live side. Left: no background pass over every song,
-      no size budget or compression (the app's FLAC / `FfMusicBudget`), Game Boy songs (Gen1MusicRenderer), not on the
+      no size budget or compression (the app's FLAC / `FfMusicBudget`), not on the
       Switch; the armGBA side checked by its build only (armGBA doesn't load games on a Mac).
+      Game Boy songs (2026-12-15): Gen1Music / Gen1MusicRenderer / Gen1LoopWatch in `pd_ffmusic.c` (`pd_ffm_open_gb`,
+      `record_gb`: the same carts by SHA-1, the parked main loop, PlayMusic called, cut where the channels' state comes
+      round), keys `0x0F000000 | bank << 8 | id`. Crystal rev 1's ROUTE 29 recorded headless with the app's 62.3 s loop.
 - [ ] **MAKEOVER** (PLAYER LOOK, RIVAL LOOK, TEXT LOOK, FOLLOWER, DAY AND NIGHT, RIDE ON): the drawing is in `pk_wide.c`
       already (follower, ride, palette tint); the patches are built in Kotlin (`PlayerLook.kt`, `TextLook.kt`, `RideOn.kt`)
       from the player's own ROMs. Port the builders or run them once and keep the blocks; never a downloaded sprite pack.

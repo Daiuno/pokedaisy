@@ -42,6 +42,15 @@ uint32_t pd_ffm_header_of(struct pd_ffm* f, int id);
 typedef int (*pd_ffm_read_fn)(void* ctx, uint32_t addr, void* out, int n);
 uint32_t pd_ffm_live_key(pd_ffm_read_fn read, void* ctx);
 
+/* The Game Boy games (the app's Gen1Music, Gen1MusicRenderer, Gen1LoopWatch): Red / Blue / Yellow's engine and Crystal's,
+ * a song played from its parked main loop by the game's own PlayMusic and cut where its channels' state comes round. Its
+ * key: 0x0F000000 | bank << 8 | id. NULL / 0 for a cart it doesn't know (by its file's SHA-1, lowercase hex). Not
+ * exported: a Game Boy game runs on the mGBA core itself. */
+struct pd_ffm_gb;
+const struct pd_ffm_gb* pd_ffm_gb_tables(const char* sha1);
+uint32_t pd_ffm_gb_key(const struct pd_ffm_gb* t, pd_ffm_read_fn read, void* ctx);
+struct pd_ffm* pd_ffm_open_gb(const void* rom, size_t size, int rate, const char* dir, const struct pd_ffm_gb* gb);
+
 /* A clip read back: [pcm] intro then loop, interleaved stereo. */
 struct pd_ffm_clip {
     int16_t* pcm;

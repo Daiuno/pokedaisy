@@ -261,7 +261,7 @@ follows it in `FF / SPEED`: `BATTLE SPEED`, `TEXT SPEED`, `MENU SPEED`, `BIKE SP
 runs more than one frame a turn; below it, frames repeat with their sound, so the picture and the audio slow together.
 `SPEED OPTIONS` opens a page with `FF SPEED`, `GAME SPEED`, the `SCENE SPEEDS` rows (on the melonDS core) and `FF MODE`; `SMART` runs fast-forward at `1x` while the
 game waits for you, and `NORMAL` keeps it at the chosen rate.
-In the Game Boy Advance games, `FF MUSIC` set to `STEADY` (where it starts) keeps the music at its own tempo while you
+In the Game Boy Advance games, and in Red, Blue, Yellow, Gold, Silver, Crystal and the hacks built on their sound (Crystal Clear, Polished Crystal and others), `FF MUSIC` set to `STEADY` (where it starts) keeps the music at its own tempo while you
 fast-forward, as in the app: once you have fast-forwarded in a game, each song you hear is recorded once in the
 background, and from then on it plays at normal speed while the game races. Until a song's recording is ready,
 fast-forward is quiet. `SPED-UP` plays the game's own sound faster and higher, and `OFF` fast-forwards in silence. The
