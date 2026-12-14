@@ -3259,6 +3259,27 @@ Gen II Graphics patches on Red's / Yellow's.
   stats pages, the Pokégear's clock and phone pages; party, PACK, SAVE, OPTION and the AREA page came out byte for byte as
   before, and so did a battle with a ball thrown (300 frames). Not tried: Gold / Silver, a picture that touches its
   panel's side, the Pokégear's map and radio pages, an upright or zoomed view.
+- **Gen 1's menu screens are wider too** (the user's call, 2026-12-14; EXPAND MENUS on): Red / Blue / Yellow had the
+  trainer card cut apart (its top box run on by the text-box rule, its badge box not) and a narrow Pokédex. Through
+  `gbDeviceLayout`, with the screen's paper (the frame's commonest colour) past the moved sides and above and below,
+  never the border's outer pixel carried on: the trainer card (the frame's first and last rows patterned from both sides;
+  a line inside the border runs on in its colour from the cut, else it started a few pixels in), Yellow's framed Pokédex
+  entry (Gen 2's rule: both outer columns one saturated colour) and a text box over the whole screen (`gbDevBoxSide`:
+  OPTION, Red / Blue's three stacked boxes; the sides' 6 outer columns the middle row's on 112+ rows; the cut right after
+  the border, the corner rows a whole tile, each row past it in the colour of a line across the box (48+ px) or with its pattern
+  (the entry's dotted rule), else the paper - no glyph cut, OPTION's BATTLESTYLE:SHIFT ends 6 px from the border; Yellow's
+  entry takes this path too, its brown border the same on every row, and an 8 px run there was a picture's whisker,
+  carried on as lines from the border to the picture). Gen 1's OPTION is no longer held as the field (`gbFromStart` with
+  `GB_START_OPTION` is Gen 2's now): its bars, drawn as the field, came out black. The Pokédex list (`gbDex1Layout`): a
+  rule 96..136 in (broken only at its boxes, whose insides are paper), the menu right of it; the list moves out to a
+  dialogue box's distance from the view's left, the rule and menu to the same from the right, and between them each row
+  carries on its period (a name's dashes) or the paper; rows that reach the frame's side in a colour (the double line
+  under OWN) go on to the view's side. Back from an entry the game draws the list a third a frame (English Yellow from the top, German Yellow the
+  middle third first): the rule only has to run through the rows drawn so far (the others all paper), or those two
+  frames were narrow and the width jumped. Checked headless on English Yellow and German Red: the Pokédex list, Yellow's
+  entry, the card, OPTION, and the list and card opening and closing frame by frame; party, both stats pages, the item
+  list, SAVE came out byte for byte as before, and so did 13 battle recordings (Yellow, German Red, Gold). Not tried:
+  Blue on its own, a Pokédex entry in Red / Blue, the town map, the PC's screens, an upright or zoomed view.
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
   (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
   battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)
