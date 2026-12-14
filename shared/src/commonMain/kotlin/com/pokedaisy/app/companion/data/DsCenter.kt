@@ -196,6 +196,81 @@ object DsCenter {
         CenterResult.OK
     }.getOrElse { CenterResult.FAILED }
 
+    /** A nickname's most characters: ten (five for a Japanese or Korean Pokémon, its language byte 1 / 8 at block A + 0x0F). */
+    internal fun nicknameMax(o: Open): Int = when (u8(o.blocks, o.block('A') + 0x0F)) { 1, 8 -> 5; else -> 10 }
+
+    /** [name] as block C's 22 bytes: Gen 4's character codes ([Gen4Text]) or Gen 5's UTF-16, the 0xFFFF end, zeroes after. */
+    internal fun nameBytes(name: String, gen5: Boolean): ByteArray? {
+        if (name.isEmpty() || name.length > 10) return null
+        val codes = if (gen5) {
+            if (Gen4Text.encode(name) == null) return null
+            IntArray(name.length) { i -> when (name[i]) { '♂' -> 0x246D; '♀' -> 0x246E; else -> name[i].code } }
+        } else Gen4Text.encode(name) ?: return null
+        val out = ByteArray(22)
+        codes.forEachIndexed { i, c -> out[i * 2] = c.toByte(); out[i * 2 + 1] = (c shr 8).toByte() }
+        out[codes.size * 2] = 0xFF.toByte(); out[codes.size * 2 + 1] = 0xFF.toByte()
+        return out
+    }
+
+    /** The trainer's ID word (TID | SID << 16) and name (8 u16s) as the save keeps them; null before a save is up. */
+    private fun trainer(game: GameKind?, read: (Long, Int) -> ByteArray): Pair<Long, ByteArray>? {
+        gen5ConfigFor(game)?.let { cfg ->
+            val img = gen5Image(read, cfg)
+            if (img < 0) return null
+            val t = read(img + cfg.trainerOff, 0x18)
+            return u32(t, 0x14) to t.copyOfRange(4, 0x14)
+        }
+        val cfg = gen4ConfigFor(game) ?: return null
+        val ptr = u32(read(cfg.saveDataPtr, 4), 0)
+        if (ptr !in 0x02000000L until 0x023E0000L) return null
+        val t = read(ptr + cfg.bodyOff + cfg.trainerOff, 0x14)
+        return u32(t, 0x10) to t.copyOfRange(0, 0x10)
+    }
+
+    /** Two names of 8 u16s the same up to their 0xFFFF end. */
+    private fun sameName(a: ByteArray, b: ByteArray): Boolean {
+        for (i in 0 until 8) {
+            val x = u16(a, i * 2)
+            if (x != u16(b, i * 2)) return false
+            if (x == 0xFFFF) return true
+        }
+        return true
+    }
+
+    /**
+     * NICKNAME: [name] written into slot [slot] ([personality])'s block C, its "nicknamed" bit (block B + 0x10's bit 31) set
+     * unless the name is its species' own ([speciesName]). The Name Rater's rules: not an egg, not a Pokémon from a trade (its
+     * OT's ID and name must be the trainer's). The game's naming screen is an overlay the field can't open, so the name is
+     * typed on the companion. Emu thread, between frames with the field free.
+     */
+    fun nickname(game: GameKind?, calls: GameCalls, fieldBits: Int, slot: Int, personality: Long, name: String,
+                 speciesName: String): CenterResult = runCatching {
+        if (fieldBits and GameField.BATTLE != 0) return CenterResult.IN_BATTLE
+        if (!fieldFree(fieldBits)) return CenterResult.NOT_NOW
+        val p = party(game, calls::read) ?: return CenterResult.FAILED
+        if (slot !in 0 until p.count) return CenterResult.PARTY_CHANGED
+        val at = p.records + slot.toLong() * p.size
+        val raw = calls.read(at, p.size)
+        val o = open(raw, p.gen5) ?: return CenterResult.FAILED
+        if (o.personality != personality) return CenterResult.PARTY_CHANGED
+        if (o.isEgg) return CenterResult.EGG
+        val (id, trainerName) = trainer(game, calls::read) ?: return CenterResult.FAILED
+        val d = o.block('D')
+        if (u32(o.blocks, o.block('A') + 4) != id || !sameName(o.blocks.copyOfRange(d, d + 0x10), trainerName)) return CenterResult.TRADED
+        if (name.length > nicknameMax(o)) return CenterResult.FAILED
+        val bytes = nameBytes(name, p.gen5) ?: return CenterResult.FAILED
+        bytes.copyInto(o.blocks, o.block('C'))
+        val b = o.block('B') + 0x10
+        val iv = (u32(o.blocks, b) and 0x7FFFFFFFL) or (if (name != speciesName) 1L shl 31 else 0L)
+        for (k in 0 until 4) o.blocks[b + k] = (iv shr (8 * k)).toByte()
+        val record = o.close()
+        if (!calls.write(at, record) || !calls.read(at, p.size).contentEquals(record)) {
+            calls.write(at, raw)
+            return CenterResult.FAILED
+        }
+        CenterResult.OK
+    }.getOrElse { CenterResult.FAILED }
+
     /** FORGET A MOVE: slot [slot] ([personality])'s move [moveIndex], which must still be [move]. Emu thread. */
     fun forget(game: GameKind?, calls: GameCalls, fieldBits: Int, slot: Int, personality: Long, moveIndex: Int, move: Int,
                hmFree: Boolean = false): CenterResult = runCatching {

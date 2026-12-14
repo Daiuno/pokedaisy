@@ -100,7 +100,7 @@ The games' own rules stay: an egg gets none of these, a Pokémon keeps at least 
 > [!NOTE]
 > `CENTER` works in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code. In hacks that changed the naming screen (Unbound and other CFRU hacks), `NICKNAME` isn't offered. `RELEARN A MOVE` needs the game's move lists, which PokeDaisy reads for most games.
 >
-> On the DS (Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2) `CENTER` has `HEAL THE PARTY` and `FORGET A MOVE`, and the quick menu has `HEAL`, on every DS core. The heal is quiet there (no jingle). `RELEARN A MOVE` there lists the moves it could have learned by now and doesn't know, picked on the companion: with four moves you pick one to forget for it (never a hidden machine's move). It costs nothing. `NICKNAME` isn't on the DS yet: it opens the game's own naming screen, which PokeDaisy can't call there yet.
+> On the DS (Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2) `CENTER` has `HEAL THE PARTY` and `FORGET A MOVE`, and the quick menu has `HEAL`, on every DS core. The heal is quiet there (no jingle). `RELEARN A MOVE` there lists the moves it could have learned by now and doesn't know, picked on the companion: with four moves you pick one to forget for it (never a hidden machine's move). It costs nothing. `NICKNAME` there opens a row of letter keys on the companion: type the name (`abc` and `ABC` switch the letters' case, `DEL` takes one back) and press `OK`. As the game's name changer does, it only names a Pokémon you caught yourself, never an egg.
 
 ## STATS: IVs, EVs, nature and ability
 

@@ -214,6 +214,10 @@ open class DsFieldActions(
         centerJob(done) { calls -> DsCenter.relearn(snapshot().game, calls, fieldState(), slot, personality, move, forgetIndex, pp, hms) }
     }
 
+    /** NICKNAME ([DsCenter.nickname]): [slot] ([personality]) named [name], typed on the companion; [speciesName] its own name. */
+    fun centerNickname(slot: Int, personality: Long, name: String, speciesName: String, done: (CenterResult) -> Unit) =
+        centerJob(done) { calls -> DsCenter.nickname(snapshot().game, calls, fieldState(), slot, personality, name, speciesName) }
+
     /** The party's order (PARTY's drag, the summary's SWITCH) and a Pokémon's moves' order, in the records in RAM: every DS core. */
     fun canReorder(): Boolean = canCenter()
 

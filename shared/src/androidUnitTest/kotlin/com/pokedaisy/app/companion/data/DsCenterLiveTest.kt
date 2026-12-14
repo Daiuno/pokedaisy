@@ -13,6 +13,7 @@ import okio.Path.Companion.toPath
  * - `forget:SLOT:INDEX`: FORGET A MOVE,
  * - `tm:ITEM:MOVE:SLOT:INDEX`: a TM / HM used from the bag ([DsTm]),
  * - `relearn:SLOT:MOVE:INDEX`: RELEARN A MOVE (INDEX -1 = a free slot),
+ * - `nick:SLOT:NAME:SPECIES_NAME`: NICKNAME,
  * - `check`: print the party as the companion reads it.
  * Several modes run one after the other, comma separated. The words that changed go to `<dir>/pokes.txt` as nds_dump `poke32` lines.
  */
@@ -49,7 +50,7 @@ class DsCenterLiveTest {
             return Triple(body + cfg.partyOff + 8, u32le(calls.read(body + cfg.partyOff + 4, 4), 0).toInt(), GEN4_MON_SIZE)
         }
         val (base, count, size) = records()
-        // Several modes in one run, comma separated (tm:..,relearn:..), each on the RAM the last left.
+        // Several modes in one run, comma separated (tm:..,relearn:..,nick:..), each on the RAM the last left.
         for (mode in (System.getenv("DS_CENTER_MODE") ?: "check").split(",")) when {
             mode == "damage" -> for (s in 0 until count) {
                 val o = DsCenter.open(calls.read(base + s * size, size), gen5) ?: error("slot $s doesn't open")
@@ -83,6 +84,12 @@ class DsCenterLiveTest {
                 val (slot, move, index) = mode.removePrefix("relearn:").split(":").map { it.toInt() }
                 val mon = decodeGen4PartyMon(calls.read(base + slot * size, size), 0, if (gen5) 1000 else 600, size)!!
                 println("relearn: " + DsCenter.relearn(game, calls, free, slot, mon.personality, move, index, basePp(move) ?: 0, HM_MOVES))
+            }
+            mode.startsWith("nick:") -> {
+                // nick:SLOT:NAME:SPECIES_NAME
+                val (slot, name, species) = mode.removePrefix("nick:").split(":")
+                val mon = decodeGen4PartyMon(calls.read(base + slot.toInt() * size, size), 0, if (gen5) 1000 else 600, size)!!
+                println("nick: " + DsCenter.nickname(game, calls, free, slot.toInt(), mon.personality, name, species))
             }
             mode.startsWith("forget:") -> {
                 val (slot, index) = mode.removePrefix("forget:").split(":").map { it.toInt() }

@@ -657,6 +657,8 @@ fun eggSnapshot(): SnapshotView = snapshot().let { s -> s.copy(party = s.party.m
 
 /** MOVE on a box Pokémon's summary (Gold / Silver / Crystal's box to box move): set by the shots that show it. */
 var previewBoxMove = false
+/** The DS games' POKéMON CENTER: NICKNAME typed on the companion. */
+var previewCenterHere = false
 
 /**
  * USE / GIVE as retail FireRed rev 1 answers them (FieldItems.kt), for every game's preview - so each
@@ -689,6 +691,9 @@ class PreviewItemUse(private val party: List<MonView>, private val bagFull: Bool
     // The POKéMON CENTER: every service; HEAL and FORGET go through, NICKNAME / RELEARN would open the game's screens.
     override fun center() = com.pokedaisy.app.companion.CenterSupport(heal = true, nickname = true, forget = true, relearn = true)
     override fun centerHeal(done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) = done(com.pokedaisy.app.companion.data.CenterResult.OK)
+    override fun nicknamesHere() = previewCenterHere
+    override fun centerNicknameTo(slot: Int, personality: Long, name: String, speciesName: String, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.CenterResult.OK)
     override fun centerForget(slot: Int, personality: Long, moveIndex: Int, move: Int, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
         done(com.pokedaisy.app.companion.data.CenterResult.OK)
     // QUICK HATCH: an Egg's summary has HATCH; confirming it says to take a step.
@@ -1632,6 +1637,7 @@ fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIn
         look.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.AUTO, com.pokedaisy.app.companion.ui.theme.MenuBarSize.AUTO)
         look.previewApp = null; look.previewCompanion = null; look.previewBars = null
         previewBoxMove = false
+        previewCenterHere = false
     }
     if (com.pokedaisy.app.companion.ui.theme.AppFonts.setting == com.pokedaisy.app.companion.ui.theme.AppFont.CUSTOM) {
         com.pokedaisy.app.companion.ui.theme.AppFonts.set(com.pokedaisy.app.companion.ui.theme.AppFont.DEFAULT)
@@ -2595,6 +2601,15 @@ fun main(args: Array<String>) {
         Shot("$g-party-detail-center-healed", bw, bh, bd, companion("PARTY", mon = 1, items = true, snap = ::centerSnapshot)) {
             onNodeWithText(com.pokedaisy.app.companion.i18n.tr("CENTER")).performSemanticsAction(SemanticsActions.OnClick)
             onNodeWithText(com.pokedaisy.app.companion.i18n.tr("HEAL THE PARTY")).performSemanticsAction(SemanticsActions.OnClick)
+        },
+        // The DS games' NICKNAME: the letter keys on the companion, a name half typed.
+        Shot("$g-party-detail-center-nickname", bw, bh, bd, run {
+            val c = companion("PARTY", mon = 1, items = true, snap = ::centerSnapshot)
+            ({ previewCenterHere = true; c() })
+        }) {
+            onNodeWithText(com.pokedaisy.app.companion.i18n.tr("CENTER")).performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText(com.pokedaisy.app.companion.i18n.tr("NICKNAME")).performSemanticsAction(SemanticsActions.OnClick)
+            for (k in listOf("Z", "E", "D")) onNodeWithText(k).performSemanticsAction(SemanticsActions.OnClick)
         },
         // QUICK HATCH: the lead as an Egg gets HATCH; its question; what it says once done.
         Shot("$g-party-detail-hatch", bw, bh, bd, companion("PARTY", mon = 0, items = true, snap = ::eggSnapshot)),
