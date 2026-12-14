@@ -1391,6 +1391,16 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     Black 2 save, then White 2's / Black's / White's by Black 2's code with calls masked and by shape (Black / White's bag
     calls take a heap: HEAPID 1, which the field always has). Each proved like Gen 4 (every case, an in-game save through
     the X menu, a cold reboot), Black and White on the player's Black save, Black 2 and White 2 on the Black 2 one.
+    The QUICK MENU's BIKE / ROD (2026-12-14): Platinum and HeartGold / SoulSilver write the item into the bag's register
+    (`gen4RegisterAddr`); Black / White and their sequels keep Y's items as a list of places in the game's list of items that
+    can be registered, in the save's misc block (`Gen5Config.registerOff`: Black's 0x21500, its end 0x19; Black 2's 0x1C05C,
+    its end 0xFF; the BICYCLE place 0, the SUPER ROD 4: `GEN5_REGISTER_INDEX`), found by ticking key items in the game's bag
+    headless and diffing the save image. The list made the one item (two bytes: its place, the end), Y held 2 frames, the
+    two bytes put back 30 frames later. Played headless on Black and Black 2 (their own saves, Black 2's with a SUPER ROD
+    poked into the key items): the list cleared, Y did nothing; two items ticked, Y opened the game's menu of both; the
+    BICYCLE alone, the player rode; the SUPER ROD alone, the game's "no fishing here" line, the list back as it was after.
+    White / White 2 share their pair's save, every language its own pointers (`DsPorts`), Black 2 251 Edition Black 2's code;
+    Blaze Black 2 / Volt White 2 Redux and Boundless Black 2 are left out (untried).
 62. Bag USE on Crystal (2026-11-23, `Gen2ItemCalls` in `Gen2ItemUse.kt`, `GbField.CrystalEngine.useItem`; rev 0 / rev 1 / AU and the
     German cart, each by its code): healing items, status cures, REVIVE / MAX REVIVE, FULL RESTORE, ETHER / ELIXER kinds and the
     three Repels, the BICYCLE and the three rods, on the field only (the engine's `free`). The BICYCLE and the rods run ReanchorMap first, as SELECT's item

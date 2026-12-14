@@ -1409,14 +1409,21 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     private fun dsKeyItemsWork(): Boolean = romBlocked == null &&
         !com.pokedaisy.app.companion.data.originHeartGold && !com.pokedaisy.app.companion.data.renegadePlatinum &&
-        !com.pokedaisy.app.companion.data.diamondPearl &&
-        com.pokedaisy.app.companion.data.gen4ConfigFor(telemetry.snapshot.value.game) != null
+        !com.pokedaisy.app.companion.data.diamondPearl && (
+            com.pokedaisy.app.companion.data.gen4ConfigFor(telemetry.snapshot.value.game) != null ||
+                gen5KeyItemsConfig() != null)
+
+    /** Black / White and their sequels (every language): Y's list is mapped there; not the hacks on Black 2 (untried). */
+    private fun gen5KeyItemsConfig(): com.pokedaisy.app.companion.data.Gen5Config? =
+        if (com.pokedaisy.app.companion.data.black2Redux || com.pokedaisy.app.companion.data.boundlessBlack2) null
+        else com.pokedaisy.app.companion.data.gen5ConfigFor(telemetry.snapshot.value.game)?.takeIf { it.registerOff != null }
 
     /** A DS game's BIKE / ROD: the item written into the Bag's register (HG / SS: the first slot, the second cleared so Y uses it
      * at once), Y held 2 frames, the player's own registration put back after. The field free by its own read, as the Repel's. */
     private fun useDsKeyItem(itemId: Int) {
-        val cfg = com.pokedaisy.app.companion.data.gen4ConfigFor(telemetry.snapshot.value.game) ?: return
         if (!::engine.isInitialized || !engine.running) return
+        gen5KeyItemsConfig()?.let { useGen5KeyItem(it, itemId); return }
+        val cfg = com.pokedaisy.app.companion.data.gen4ConfigFor(telemetry.snapshot.value.game) ?: return
         fun le32(v: Long) = ByteArray(4) { (v shr (8 * it)).toByte() }
         fun u32(b: ByteArray) = (0 until 4).fold(0L) { a, i -> a or ((b[i].toLong() and 0xFF) shl (8 * i)) }
         engine.requestFieldItemJob(false) { calls, _ ->
@@ -1430,6 +1437,29 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 input.setPress(CoreKey.Y)
                 engine.requestFieldItemJob(false, delayFrames = 2) { _, _ -> input.setPress(0) }
                 engine.requestFieldItemJob(false, delayFrames = 30) { c, _ -> if (u32(c.read(addr, 4)) == itemId.toLong()) c.write(addr, le32(old)) }
+                true
+            }.getOrDefault(false)
+            if (!ok) runOnUiThread { showHud(com.pokedaisy.app.companion.ui.itemUseMessage(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW))) }
+        }
+    }
+
+    /** Black / White's BIKE / ROD: Y's list made the one item ([GEN5_REGISTER_INDEX]'s place, then the list's end, so Y uses it at
+     * once rather than open its menu), Y held 2 frames, the list's first two bytes put back after. */
+    private fun useGen5KeyItem(cfg: com.pokedaisy.app.companion.data.Gen5Config, itemId: Int) {
+        val index = com.pokedaisy.app.companion.data.GEN5_REGISTER_INDEX[itemId] ?: return
+        val mine = byteArrayOf(index.toByte(), cfg.registerNone.toByte())
+        engine.requestFieldItemJob(false) { calls, _ ->
+            val ok = runCatching {
+                val f = engine.fieldState
+                if (f and MgbaCore.FIELD_SCREEN == 0 || f and (MgbaCore.FIELD_LOCKED or MgbaCore.FIELD_MENU or MgbaCore.FIELD_BATTLE) != 0) return@runCatching false
+                val addr = com.pokedaisy.app.companion.data.gen5RegisterAddr(cfg, calls::read) ?: return@runCatching false
+                val old = calls.read(addr, 2)
+                // Places in the list (or its end): anything else isn't the list after all.
+                if (old.size < 2 || old.any { (it.toInt() and 0xFF) >= 0x40 && (it.toInt() and 0xFF) != cfg.registerNone } ||
+                    !calls.write(addr, mine)) return@runCatching false
+                input.setPress(CoreKey.Y)
+                engine.requestFieldItemJob(false, delayFrames = 2) { _, _ -> input.setPress(0) }
+                engine.requestFieldItemJob(false, delayFrames = 30) { c, _ -> if (c.read(addr, 2).contentEquals(mine)) c.write(addr, old) }
                 true
             }.getOrDefault(false)
             if (!ok) runOnUiThread { showHud(com.pokedaisy.app.companion.ui.itemUseMessage(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW))) }
