@@ -460,7 +460,10 @@ asked for:
         ITEM too (`pd_ds_set_held_item`, Gen4Save.setHeldItem: one out of its pocket, the old one back into its own,
         the bag put back when a step can't be made; the pockets by the cart's filing).
         NICKNAME too (`pd_ds_set_nickname`: its own trainer's only, the nicknamed bit by the cart's species name).
-  - [ ] The rest: the page's ability / moves (Gen4Save's legal values: the cart's learnsets)
+        MOVES too (`pd_ds_cart_learnable`: the cart's level-up moves to its level, its machines by the personal record's
+        bits, and the same for what it evolved from; Smeargle any move; `pd_ds_set_moves` keeps a known move's PP and PP
+        Ups, a new one gets the cart's PP). Checked on HeartGold and Black.
+  - [ ] The rest: the page's ability (Gen4Save's legal values: the cart's learnsets)
         and TRADE between DS saves.
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /

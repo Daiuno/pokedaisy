@@ -122,6 +122,10 @@ const char* pd_ds_set_nature(struct pd_ds_save* s, int box, int slot, int nature
 // GIVE / TAKE as the party menu does them (Gen4Save.setHeldItem): one [item] out of the bag's [itemKind] pocket (0 takes
 // what it holds), the old one back into [heldKind]'s; nothing changes when the bag hasn't the item or has no room for the
 // old one. Mail stays with its letter, HMs are never held.
+// Its moves (Gen4Save.setMoves): 1 to 4 moves, none twice, each one it knows or one of [learnable] (the cart's,
+// pd_ds_cart_learnable); a kept move keeps its PP and PP Ups, a new one gets [pp] of it (the move's base PP).
+const char* pd_ds_set_moves(struct pd_ds_save* s, int box, int slot, const int* moves, int count, const uint16_t* learnable,
+                            int learnableCount, const int* pp, const struct pd_ds_species_data* data);
 // Caught by this save's trainer: its OT's ID (both halves) and name are the save's.
 bool pd_ds_is_own(const struct pd_ds_save* s, const struct pd_ds_mon* m);
 // A new nickname (Gen4Save.setNickname): only for a Pokémon this trainer caught, 1 to 10 characters (5 for a Japanese or

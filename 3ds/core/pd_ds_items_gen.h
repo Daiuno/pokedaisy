@@ -12,4 +12,10 @@ extern const uint16_t pd_ds_hgss_item_record[PD_DS_HGSS_ITEMS];
 // Platinum: each item id's field pocket (0 items .. 7 key items; -1 an unused id).
 extern const int8_t pd_ds_platinum_item_pocket[PD_DS_PLATINUM_ITEMS];
 
+// Each machine's move, in the personal records' bit order (Gen 4: TM01..TM92, HM01..HM08; Gen 5: TM01..TM95,
+// HM01..HM06).
+extern const uint16_t pd_ds_tm_moves_hgss[100];
+extern const uint16_t pd_ds_tm_moves_platinum[100];
+extern const uint16_t pd_ds_tm_moves_black[101];
+
 #endif

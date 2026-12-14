@@ -515,6 +515,19 @@ static void editor_moves(void) {
           "its own name clears the bit");
     CHECK(pd_ds_set_nickname(&s, -1, 0, "ABCDEFGHIJK", "MEGANIUM", &sd) != NULL, "too long");
     CHECK(pd_ds_set_nickname(&s, -1, 0, "  ", "MEGANIUM", &sd) != NULL, "blank");
+    // MOVES: a kept move keeps its PP and PP Ups, a new one gets the move's PP; one it can't learn is refused.
+    pd_ds_party_mon(&s, 0, &pm);
+    int keepMove = pm.moves[0], keepPp = pm.pp[0], keepUps = pm.ppBonuses & 3;
+    const uint16_t learn[2] = { 89, 15 };
+    const int newMoves[2] = { 89, keepMove }, newPp[2] = { 10, 35 };
+    CHECK(pd_ds_set_moves(&s, -1, 0, newMoves, 2, learn, 2, newPp, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.checksumOk &&
+              pm.moves[0] == 89 && pm.pp[0] == 10 && pm.moves[1] == keepMove && pm.pp[1] == keepPp &&
+              ((pm.ppBonuses >> 2) & 3) == keepUps && !pm.moves[2] && !pm.moves[3] && pm.level == 50,
+          "moves set");
+    const int badMoves[1] = { 57 }, badPp[1] = { 15 };
+    CHECK(pd_ds_set_moves(&s, -1, 0, badMoves, 1, learn, 2, badPp, &sd) != NULL, "one it can't learn");
+    const int twice[2] = { 89, 89 };
+    CHECK(pd_ds_set_moves(&s, -1, 0, twice, 2, learn, 2, newPp, &sd) != NULL, "none twice");
 }
 
 int main(void) {

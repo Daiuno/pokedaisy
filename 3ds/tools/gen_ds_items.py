@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Writes 3ds/core/pd_ds_items_gen.c / .h: the Gen 4 item tables the DS SAVE EDITOR's ADD AN ITEM needs to know each
 item's pocket, from the app's SaveGen4ItemsGen.kt (numbers only): HeartGold / SoulSilver's item data record of each item
-(the cart's /a/0/1/7 holds the pocket) and Platinum's pocket of each item (Diamond / Pearl use it too).
+(the cart's /a/0/1/7 holds the pocket) and Platinum's pocket of each item (Diamond / Pearl use it too). Also each machine's
+move in the order the personal records keep their bits (HeartGold, Platinum / Diamond / Pearl, Black and its sequels), for a
+Pokémon's page's MOVES.
 
     python3 3ds/tools/gen_ds_items.py [--check]
 """
@@ -13,10 +15,14 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SRC = os.path.join(ROOT, "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/save/SaveGen4ItemsGen.kt")
 OUT_C = os.path.join(ROOT, "3ds/core/pd_ds_items_gen.c")
 OUT_H = os.path.join(ROOT, "3ds/core/pd_ds_items_gen.h")
+DATA = os.path.join(ROOT, "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data")
+MACHINES = (("pd_ds_tm_moves_hgss", "Gen4TablesHeartGold.kt", "tmMovesHeartGold"),
+            ("pd_ds_tm_moves_platinum", "Gen4MachinesPlatinum.kt", "tmMovesPlatinum"),
+            ("pd_ds_tm_moves_black", "Gen5DexBlack.kt", "tmMovesBlack"))
 
 
 def array(text, name):
-    m = re.search(r"val " + name + r" = intArrayOf\(([^)]*)\)", text)
+    m = re.search(r"val " + name + r"(?:: IntArray)? = intArrayOf\(([^)]*)\)", text)
     if not m:
         sys.exit("gen_ds_items: no " + name)
     return [int(v) for v in re.findall(r"-?\d+", m.group(1))]
@@ -39,9 +45,17 @@ def main():
          "// HeartGold / SoulSilver: each item id's record in the cart's item data (/a/0/1/7).\n"
          "extern const uint16_t pd_ds_hgss_item_record[PD_DS_HGSS_ITEMS];\n"
          "// Platinum: each item id's field pocket (0 items .. 7 key items; -1 an unused id).\n"
-         "extern const int8_t pd_ds_platinum_item_pocket[PD_DS_PLATINUM_ITEMS];\n\n#endif\n") % (len(index), len(pockets))
+         "extern const int8_t pd_ds_platinum_item_pocket[PD_DS_PLATINUM_ITEMS];\n\n"
+         "// Each machine's move, in the personal records' bit order (Gen 4: TM01..TM92, HM01..HM08; Gen 5: TM01..TM95,\n"
+         "// HM01..HM06).\n") % (len(index), len(pockets))
+    machines = [(cname, array(open(os.path.join(DATA, f)).read(), kname)) for cname, f, kname in MACHINES]
+    for cname, values in machines:
+        h += "extern const uint16_t %s[%d];\n" % (cname, len(values))
+    h += "\n#endif\n"
     c = header + '#include "pd_ds_items_gen.h"\n\n' + c_array("uint16_t", "pd_ds_hgss_item_record", index) + "\n" + \
         c_array("int8_t", "pd_ds_platinum_item_pocket", pockets)
+    for cname, values in machines:
+        c += "\n" + c_array("uint16_t", cname, values)
     stale = [p for p, s in ((OUT_C, c), (OUT_H, h)) if not os.path.exists(p) or open(p).read() != s]
     if "--check" in sys.argv:
         if stale:

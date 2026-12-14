@@ -257,6 +257,7 @@ bool lib_dsed_page(int at, struct lib_ds_page* out) {
     out->nature = m.nature;
     out->heldItem = m.heldItem;
     out->own = pd_ds_is_own(&ed.save, &m);
+    for (int i = 0; i < 4; i++) out->moves[i] = m.moves[i];
     memcpy(out->ivs, m.ivs, sizeof out->ivs);
     memcpy(out->evs, m.evs, sizeof out->evs);
     snprintf(out->nickname, sizeof out->nickname, "%s", m.nickname);
@@ -304,6 +305,31 @@ const char* lib_dsed_set_nature(int at, int nature) {
     page_place(at, &box, &slot);
     if (!mon_at(at, &m)) return "There's no POKéMON there";
     return pd_ds_set_nature(&ed.save, box, slot, nature, ed.cart ? pd_ds_cart_gender_ratio(ed.cart, m.species) : -1, page_data(at, &d));
+}
+
+int lib_dsed_learnable(int at, uint16_t* out, int max) {
+    struct pd_ds_mon m;
+    if (!ed.cart || !mon_at(at, &m)) return 0;
+    struct lib_ds_page p;
+    if (!lib_dsed_page(at, &p)) return 0;
+    return pd_ds_cart_learnable(ed.cart, m.species, p.level, out, max);
+}
+
+const char* lib_dsed_move_name(int move) {
+    const char* n = ed.cart ? pd_ds_cart_move(ed.cart, move) : NULL;
+    return n && n[0] ? n : "?";
+}
+
+const char* lib_dsed_set_moves(int at, const int* moves, int count) {
+    static uint16_t learn[1024];
+    struct pd_ds_species_data d;
+    struct pd_ds_mon m;
+    int box, slot, pp[4] = { 0 };
+    page_place(at, &box, &slot);
+    if (!ed.cart || !mon_at(at, &m)) return "There's no POKéMON there";
+    for (int i = 0; i < count && i < 4; i++) pp[i] = pd_ds_cart_move_pp(ed.cart, moves[i]);
+    int n = lib_dsed_learnable(at, learn, 1024);
+    return pd_ds_set_moves(&ed.save, box, slot, moves, count, learn, n, pp, page_data(at, &d));
 }
 
 const char* lib_dsed_set_nickname(int at, const char* utf8) {

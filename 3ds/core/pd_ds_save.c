@@ -1859,3 +1859,32 @@ const char* pd_ds_set_nickname(struct pd_ds_save* s, int box, int slot, const ch
     put32(logical + 32, 0x10, iv);
     return page_write(s, box, slot, logical, data);
 }
+
+const char* pd_ds_set_moves(struct pd_ds_save* s, int box, int slot, const int* moves, int count, const uint16_t* learnable,
+                            int learnableCount, const int* pp, const struct pd_ds_species_data* data) {
+    struct pd_ds_mon m;
+    const char* why = page_mon(s, box, slot, &m);
+    if (why) return why;
+    if (count < 1 || count > 4) return "A Pokémon knows 1 to 4 moves";
+    for (int i = 0; i < count; i++) {
+        if (moves[i] <= 0 || pp[i] <= 0) return "Not one it can have";
+        for (int j = 0; j < i; j++)
+            if (moves[j] == moves[i]) return "Not one it can have";
+        bool ok = false;
+        for (int k = 0; k < 4 && !ok; k++) ok = m.moves[k] == moves[i];
+        for (int k = 0; k < learnableCount && !ok; k++) ok = learnable[k] == moves[i];
+        if (!ok) return "It can't learn that move";
+    }
+    uint8_t logical[128];
+    memcpy(logical, m.logical, 128);
+    uint8_t* b = logical + 32;
+    for (int i = 0; i < 4; i++) {
+        int mv = i < count ? moves[i] : 0, keep = -1;
+        for (int k = 0; k < 4 && keep < 0; k++)
+            if (mv && m.moves[k] == mv) keep = k;
+        put16(b, i * 2, (unsigned) mv);
+        b[8 + i] = (uint8_t) (!mv ? 0 : keep >= 0 ? m.pp[keep] : pp[i]);
+        b[0x0C + i] = (uint8_t) (keep >= 0 ? (m.ppBonuses >> (keep * 2)) & 3 : 0);
+    }
+    return page_write(s, box, slot, logical, data);
+}

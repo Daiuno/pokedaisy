@@ -637,7 +637,34 @@ static void pick_item(struct pd_library_saves* s) {
     open_pick(s, P_ITEM, 0, "ITEM", now);
 }
 
+// A DS Pokémon's MOVE n: the moves it knows or could learn by the cart, none twice (Gen4Save.setMoves' rule).
+static void pick_move_ds(struct pd_library_saves* s, int slot) {
+    struct lib_ds_page p;
+    if (!lib_dsed_page(s->monAt, &p)) return;
+    static uint16_t learn[1024];
+    int n = lib_dsed_learnable(s->monAt, learn, 1024), count = 0;
+    for (int i = 0; i < 4; i++) count += p.moves[i] != 0;
+    s->pickCount = 0;
+    if (p.moves[slot] && count > 1) pick_add(s, 0, "FORGET IT");
+    for (int i = -4; i < n && s->pickCount < PICK_MAX; i++) {
+        int mv = i < 0 ? p.moves[i + 4] : learn[i];
+        if (!mv) continue;
+        bool listed = false;
+        for (int k = 0; k < s->pickCount && !listed; k++) listed = s->pickIds[k] == mv;
+        for (int k = 0; k < 4 && !listed; k++) listed = k != slot && p.moves[k] == mv;
+        if (!listed) pick_add(s, mv, lib_dsed_move_name(mv));
+    }
+    sort_pick(s, s->pickCount && s->pickIds[0] == 0 ? 1 : 0);
+    char title[24];
+    snprintf(title, sizeof title, pd_tr("MOVE %d"), slot + 1);
+    open_pick(s, P_MOVE, slot, title, p.moves[slot]);
+}
+
 static void pick_move(struct pd_library_saves* s, int slot) {
+    if (s->sides[0].ds) {
+        pick_move_ds(s, slot);
+        return;
+    }
     struct pd_box_mon m;
     if (!pd_save_record_at(&s->sides[0].save, s->monAt, &m)) return;
     uint8_t learn[(PD_SAVE_LAST_MOVE + 8) / 8];
@@ -816,6 +843,17 @@ static void pick_done(struct pd_library* l, bool ok) {
         else done_or_why(s, pd_save_set_held_item(sv, s->monAt, id));
         break;
     case P_MOVE: {
+        if (s->sides[0].ds) {
+            struct lib_ds_page p;
+            int moves[4], n = 0;
+            if (!lib_dsed_page(s->monAt, &p)) break;
+            for (int i = 0; i < 4; i++) {
+                int mv = i == s->pickArg ? id : p.moves[i];
+                if (mv) moves[n++] = mv;
+            }
+            done_or_why(s, lib_dsed_set_moves(s->monAt, moves, n));
+            break;
+        }
         struct pd_box_mon m;
         pd_save_record_at(sv, s->monAt, &m);
         int moves[4], n = 0;
@@ -845,7 +883,7 @@ static void pick_done(struct pd_library* l, bool ok) {
 
 static bool row_shown(const struct pd_library_saves* s, int r) {
     // A DS save's page: LEVEL, FRIENDSHIP, IVs and EVs for now (the rest is the phone app's).
-    if (s->sides[0].ds) return r == R_LEVEL || r == R_NATURE || r == R_FRIENDSHIP || r == R_NICKNAME || r == R_ITEM || (r >= G_IVS && r < G_MOVES);
+    if (s->sides[0].ds) return r != R_GENDER && r != R_SHINY && r != R_ABILITY && r != R_RELEASE;
     return r != R_RELEASE || !PD_AT_IS_PARTY(s->monAt);
 }
 
@@ -971,6 +1009,10 @@ static void page_act_ds(struct pd_library* l) {
     else if (r >= R_EV && r < R_EV + 6) {
         int i = r - R_EV, room = 510 - total + p.evs[i];
         edit_number(s, N_EV, i, p.evs[i], 0, room < 255 ? room : 255);
+    } else if (r >= R_MOVE && r < R_MOVE + 4) {
+        int slot = r - R_MOVE, count = 0;
+        for (int i = 0; i < 4; i++) count += p.moves[i] != 0;
+        pick_move(s, slot < count ? slot : count); // an empty place: the next move
     }
 }
 
@@ -1976,6 +2018,14 @@ static void mon_page_ds(struct pd_library* l, struct pd_canvas* c) {
             d->label = STAT_NAMES[r - R_EV];
             snprintf(d->value, sizeof d->value, "%d", p.evs[r - R_EV]);
             d->steps = true;
+        } else if (r == G_MOVES) {
+            d->label = "MOVES";
+        } else if (r >= R_MOVE && r < R_MOVE + 4) {
+            static const char* const MOVES[4] = { "MOVE 1", "MOVE 2", "MOVE 3", "MOVE 4" };
+            int mv = p.moves[r - R_MOVE];
+            d->label = MOVES[r - R_MOVE];
+            snprintf(d->value, sizeof d->value, "%s", mv ? lib_dsed_move_name(mv) : "-");
+            d->muted = !mv;
         }
     }
     static int lastRow = -1;

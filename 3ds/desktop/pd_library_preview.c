@@ -404,6 +404,13 @@ static void dsed_shots(void) {
     keys(PD_LIB_UP);
     keys(PD_LIB_A);
     shot("dsed-page-done");
+    for (int i = 0; i < 12; i++) keys(PD_LIB_DOWN); // past the IVs and EVs to MOVE 1
+    keys(PD_LIB_A);
+    shot("dsed-page-move");
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_A);
+    shot("dsed-page-moved");
     keys(PD_LIB_B);
     keys(PD_LIB_A); // pick up the lead
     keys(PD_LIB_R);

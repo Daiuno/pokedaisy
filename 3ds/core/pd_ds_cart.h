@@ -27,6 +27,11 @@ bool pd_ds_cart_base(struct pd_ds_cart* c, int species, uint8_t base[6], int* gr
 // 6 battle items, 7 key items; Gen 5 0 items, 1 medicine, 2 TMs / HMs, 3 berries, 4 key items. -1 for an unused id or
 // one that can't be read.
 int pd_ds_cart_item_pocket(struct pd_ds_cart* c, int item);
+// A move's PP (its move record's), 0 when it can't be read.
+int pd_ds_cart_move_pp(struct pd_ds_cart* c, int move);
+// What [species] (or what it evolved from) could know at [level]: its level-up moves to then and its machines (into [out],
+// at most [max]); its count.
+int pd_ds_cart_learnable(struct pd_ds_cart* c, int species, int level, uint16_t* out, int max);
 // The species' gender ratio (the personal record's: 0 always male, 254 always female, 255 genderless), -1 unknown.
 int pd_ds_cart_gender_ratio(struct pd_ds_cart* c, int species);
 // The species' number in the game's regional Pokédex (Johto, Sinnoh, Unova; Unova's VICTINI is 0), -1 when it isn't in
