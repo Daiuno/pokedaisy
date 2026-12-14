@@ -26,7 +26,7 @@ fun RunningGameStatusBar(gameName: String, snapshot: SnapshotView, clockText: (L
             delay(60_000L - now.mod(60_000L))
         }
     }
-    GameStatusBar(gameName, snapshot.location.mapSecName.takeIf { snapshot.connected },
+    GameStatusBar(gameName, placeText(snapshot.location.mapSecName).takeIf { snapshot.connected },
         snapshot.money.takeIf { snapshot.connected }, time)
 }
 

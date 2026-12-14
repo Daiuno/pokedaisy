@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.data
 
+import androidx.compose.runtime.Immutable
+import com.pokedaisy.app.companion.i18n.GameNamesZh
 import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -145,6 +147,9 @@ data class PokedexTables(
     /** u16 species per dex number, from No. 0 - read instead of inverting
      * [speciesToNational] (Celia's hack, whose table is only this way round). */
     val nationalToSpecies: Long = 0,
+    /** Species ids that carry their base form's dex number but are never its entry (forms put in low, once-empty slots:
+     * Unbound ES v1.25's Mega Evolutions at 254-276), skipped when a dex number looks for its species. */
+    val notDexEntries: IntRange? = null,
     /** [entries] is indexed by species, not by dex number (Celia's hack). */
     val entriesBySpecies: Boolean = false,
     /** The dex page lives in gSpeciesInfo (pokeemerald-expansion); null = vanilla tables. */
@@ -191,6 +196,9 @@ data class PokedexTables(
     /** A per-species pointer table of {u16 move, u16 level} level-up lists ending at move 0xFFFF, for
      * games whose [GuideTables] has none (Quetzal, R.O.W.E.); 0 = none. */
     val levelUpLearnsets: Long = 0,
+    /** gLevelUpLearnsets in vanilla's shape (a pointer per species to u16 level << 9 | move, ending 0xFFFF), read before
+     * [GuideTables.learnsets]: a game with two (Modern Emerald's, picked by the save's MODERN MOVES); 0 = none. */
+    val levelUpVanilla: Long = 0,
     /** sTMHMLearnsets (a u64 per species: TM01-TM50, then HM01-HM08) and sTMHMMoves (u16 x 58), for the
      * DEX's MOVES page; 0 = not located. Found by BULBASAUR's bits and FOCUS PUNCH, DRAGON CLAW, ...
      * (TM01-04); both are checked before use, so a port that copied English's addresses gets none. */
@@ -214,7 +222,17 @@ data class BaseStatsLayout(
     val catchRateOff: Int = 8,
     /** Both egg groups packed into the byte at [eggGroupsOff], a nibble each (Monomyth's), not a byte each. */
     val eggGroupsPacked: Boolean = false,
+    /** A second set of base stats at this offset, in the first set's order, each used where it isn't 0 (Modern Emerald's
+     * `baseHP_old` .. `baseSpDefense_old`, which its NEW STATS off plays by); -1 = none. */
+    val oldStatsOff: Int = -1,
 )
+
+/** The stat at [i] (0..5, the struct's order) of a vanilla-shaped record, its [BaseStatsLayout.oldStatsOff] one where set. */
+private fun BaseStatsLayout.stat(info: ByteArray, i: Int): Int {
+    if (statsU16) return (info[i * 2].toInt() and 0xFF) or ((info[i * 2 + 1].toInt() and 0xFF) shl 8)
+    val old = if (oldStatsOff >= 0) info[oldStatsOff + i].toInt() and 0xFF else 0
+    return if (old != 0) old else info[i].toInt() and 0xFF
+}
 
 val VANILLA_BASE_STATS = BaseStatsLayout()
 
@@ -285,6 +303,30 @@ val POKEDEX_UNBOUND_ES = POKEDEX_UNBOUND.copy(
     categorySuffix = "",
     metric = true,
     probeCategory = "Semilla",
+)
+
+/** Unbound v2.1.1.1 ES (v1.25, with Legends Z-A's Mega Evolutions): the No ZA build's page, its base stats, pictures,
+ * palettes and species-to-National list moved for its 43 added forms (1314 species ids; the dex entries, Borrius order,
+ * ability names and evolutions where English keeps them, the Mega forms' rows added in place). */
+val POKEDEX_UNBOUND_ES_ZA = POKEDEX_UNBOUND_ES.copy(
+    speciesInfo = 0x0963BC90L,
+    frontPics = 0x09FE6C64L,
+    palettes = 0x09FEBE84L,
+    speciesToNational = 0x09FF7C70L,
+    speciesCount = 1314,
+    // The forms in once-empty slots carry their base forms' numbers: the dex keeps its own species for them.
+    notDexEntries = 254..276,
+)
+
+/** English Unbound with the unofficial ZA Megas patch v1.2: English's page, the Spanish ZA build's moved tables (the same
+ * forms, at the same addresses). */
+val POKEDEX_UNBOUND_ZA = POKEDEX_UNBOUND.copy(
+    speciesInfo = 0x0963BC90L,
+    frontPics = 0x09FE6C64L,
+    palettes = 0x09FEBE84L,
+    speciesToNational = 0x09FF7C70L,
+    speciesCount = 1314,
+    notDexEntries = 254..276,
 )
 
 /** Ruby (rev 1 and rev 2 share every address): Emerald's flag rules,
@@ -1278,6 +1320,16 @@ val POKEDEX_ELITE_REDUX_V2_65_3B = POKEDEX_ELITE_REDUX_V2_65_4_1B.copy(
     abilityNames = 0x08FC6DE4L,
 )
 
+/** 2.65.5.2b: the same shapes at its own addresses (each found from 2.65.4.1b's by its code's words and its contents). */
+val POKEDEX_ELITE_REDUX_V2_65_5_2B = POKEDEX_ELITE_REDUX_V2_65_4_1B.copy(
+    entries = 0x08B4B580L,
+    frontPics = 0x0896CC0CL,
+    palettes = 0x085841CCL,
+    speciesInfo = 0x08C0FEDCL,
+    speciesToNational = 0x08C0CFA6L,
+    abilityNames = 0x08FEB49CL,
+)
+
 /**
  * Pokémon Recharged Yellow: FireRed's dex - Kanto (1-151) + National, FireRed's species ids -
  * with its own entry shape: categoryName[14] ("Seed"), height +0x0E, weight +0x10, the text
@@ -1356,6 +1408,29 @@ val POKEDEX_RECHARGED_EMERALD_V2_2_8 = rechargedEmeraldDex(
 val POKEDEX_RECHARGED_EMERALD_REBALANCED_V2_2_8 = rechargedEmeraldDex(
     0x088C72B4L, 0x086FBBB8L, 0x086F4FF4L, 0x088D224CL, 0x088CE73CL, 0x086AF914L,
     0x088CA394L, 0x088CEA74L, 0x088D7354L, 0x088D0714L, 0x088C4ED0L, lead = 4,
+)
+
+/**
+ * Pokémon Modern Emerald v3.6 (resetes12's pokeemerald, tag Release3.6): vanilla's tables, grown. Every address is its
+ * build's symbol found in the release by its bytes (ROM pointers masked; a pointer table by what its pointers point at):
+ * gPokedexEntries, gMonFootprintTable, gSpeciesInfo (0x28 bytes: the `_old` stats at +0x1A), sSpeciesToNationalPokedexNum,
+ * sHoennToNationalOrder, gEvolutionTable (8 of {method, param, target, pad} a species), gTMHMLearnsets_Old (the one its
+ * CanMonLearnTMHM reads) and gLevelUpLearnsets_Original; the GF ROM header names the pictures, palettes and abilities. Its
+ * dex numbers are its own (432: Deoxys' 386, then the Sinnoh evolutions, a few later ones and the Galar birds), its Hoenn
+ * dex 215; the flags sit in a struct Pokedex of 58-byte arrays at SaveBlock2 + 0x1C (the header's pokedexOffset), the
+ * seen copies at SaveBlock1 + 0xA78 / + 0x3B28 (its seen1Offset / seen2Offset). A save's NEW STATS and MODERN MOVES pick
+ * the stats and learnsets: [ModernEmerald.dexFor].
+ */
+val POKEDEX_MODERN_EMERALD = POKEDEX_EMERALD.copy(
+    entries = 0x088D6C04L, frontPics = 0x086D8528L, palettes = 0x086D0204L, speciesInfo = 0x088E5960L,
+    speciesToNational = 0x088E1DD8L, abilityNames = 0x086874D8L, footprints = 0x088DA328L, regionalOrder = 0x088E2174L,
+    baseStats = BaseStatsLayout(stride = 0x28, oldStatsOff = 0x1A),
+    speciesCount = 462, nationalCount = 432, regionalCount = 215,
+    categorySuffix = "Pokémon", probeCategory = "Seed",
+    flags = DexFlags(DexFlagBlock.SAVE_BLOCK_2, 0x66, 0x2C, 58, listOf(0xA78L, 0x3B28L)),
+    sb2DexOff = 0x1C,
+    evolutions = 0, evoLayout = EvoLayout(EvoScheme.MODERN_EMERALD, table = 0x088F0100L, perMon = 8, record = 8),
+    levelUpVanilla = 0x088F7BB8L, tmhmLearnsets = 0x088E3C24L, tmhmMoves = 0x088C4C58L,
 )
 
 /**
@@ -1471,6 +1546,14 @@ val POKEDEX_MARIOMON_V1_5_2 = POKEDEX_MARIOMON_V1_5_1.copy(
     evoLayout = EvoLayout(EvoScheme.EXPANSION, table = 0x08458C10L, perMon = 10), levelUpLearnsets = 0x08474230L,
 )
 
+/** v1.4.2: v1.5's species (TIPTRON, NUM_SPECIES 1402) and its 152-entry WORLD list, 154 dex pages (v1.5 has 155). */
+val POKEDEX_MARIOMON_V1_4_2 = POKEDEX_MARIOMON_V1_5_1.copy(
+    entries = 0x087D1A78L, frontPics = 0x083F9BCCL, palettes = 0x083E6E2CL, speciesInfo = 0x0842BA9CL,
+    speciesToNational = 0x0842911AL, abilityNames = 0x0841F6BAL, regionalOrder = 0x08429C0CL,
+    evoLayout = EvoLayout(EvoScheme.EXPANSION, table = 0x0844A7ACL, perMon = 10), levelUpLearnsets = 0x08465DCCL,
+    nationalCount = 154,
+)
+
 /** v1.3 / v1.2.x: one species fewer (no TIPTRON: NUM_SPECIES 1401), 153 dex numbers, 151 in the WORLD list. */
 val POKEDEX_MARIOMON_V1_3 = POKEDEX_MARIOMON_V1_5_1.copy(
     entries = 0x087CCE9CL, frontPics = 0x083F5B88L, palettes = 0x083E2E20L, speciesInfo = 0x08427A0CL,
@@ -1576,6 +1659,7 @@ fun pokedexMatchesRom(c: MemoryReader, t: PokedexTables): Boolean = runCatching 
 }.getOrDefault(false)
 
 /** The save's dex progress, by national dex number (1-based). */
+@Immutable
 data class PokedexState(
     val tables: PokedexTables,
     val seen: Set<Int>,
@@ -1584,6 +1668,34 @@ data class PokedexState(
     val national: Boolean,
 )
 
+private val dexStateLock = SynchronizedObject()
+private var dexCacheTables: PokedexTables? = null
+private var dexCacheSeen: ByteArray? = null
+private var dexCacheCaught: ByteArray? = null
+private var dexCacheCopies: Array<ByteArray>? = null
+private var dexCacheNational: Boolean = false
+private var dexCacheState: PokedexState? = null
+
+private val dexScratchPtr = ByteArray(4)
+private val dexScratchByte = ByteArray(1)
+private var dexScratchSeen: ByteArray? = null
+private var dexScratchCaught: ByteArray? = null
+private var dexScratchCaughtTmp: ByteArray? = null
+private var dexScratchCopies: Array<ByteArray>? = null
+
+internal fun resetPokedexStateCache() = synchronized(dexStateLock) {
+    dexCacheTables = null
+    dexCacheSeen = null
+    dexCacheCaught = null
+    dexCacheCopies = null
+    dexCacheNational = false
+    dexCacheState = null
+    dexScratchSeen = null
+    dexScratchCaught = null
+    dexScratchCaughtTmp = null
+    dexScratchCopies = null
+}
+
 /**
  * The seen / caught flags ([PokedexTables.flags]), checked the way the game's
  * own GetSetPokedexFlag does: where there are anti-cheat copies of `seen`
@@ -1591,47 +1703,154 @@ data class PokedexState(
  * needs seen too. Null if the save blocks aren't loaded yet (title screen).
  */
 fun readPokedexState(c: MemoryReader, cfg: NativeConfig, t: PokedexTables): PokedexState? {
-    val sb1 = saveBlock1(c, cfg)
-    val sb2 = saveBlock2(c, cfg)
-    if (sb1 !in 0x02000000L until 0x04000000L || sb2 !in 0x02000000L until 0x04000000L) return null
     val f = t.flags
-    val base = when (f.block) {
-        DexFlagBlock.SAVE_BLOCK_1 -> sb1
-        DexFlagBlock.SAVE_BLOCK_2 -> sb2
-        DexFlagBlock.FIXED -> 0L
-    }
-    val seenBits = c.readCoreMemory(base + f.seen, if (f.seenLevels) f.bytes * 4 else f.bytes)
-    val caughtBits = if (f.caughtFromLevel) ByteArray(0)
-        else if (f.caughtRegions.isEmpty()) c.readCoreMemory(base + f.caught, f.bytes)
-        else f.caughtRegions.map { c.readCoreMemory(base + it, f.bytes) }.reduce { a, b -> ByteArray(a.size) { (a[it].toInt() or b[it].toInt()).toByte() } }
-    val copies = f.seenCopies.map { c.readCoreMemory(sb1 + it, f.bytes) }
-    fun bit(b: ByteArray, n: Int): Boolean {
-        val i = n - f.firstBit
-        if (f.seenLevels && (b === seenBits || (f.caughtFromLevel && b === caughtBits))) {
-            // 8 three-bit levels per u32 word; any level but 0 is seen (2 and up caught, where that's how it's kept).
-            val w = i / 8
-            val least = if (b === caughtBits) 2L else 1L
-            return i >= 0 && w * 4 + 3 < seenBits.size && ((u32le(seenBits, w * 4) ushr (3 * (i % 8))) and 7L) >= least
+    val seenLen = if (f.seenLevels) f.bytes * 4 else f.bytes
+    val caughtLen = if (f.caughtFromLevel) 0 else f.bytes
+    val copyCount = f.seenCopies.size
+
+    lateinit var seenBits: ByteArray
+    lateinit var caughtBits: ByteArray
+    lateinit var copies: Array<ByteArray>
+    var national = false
+
+    synchronized(dexStateLock) {
+        val sb1 = if (cfg.staticSaveBlocks) cfg.saveBlock1Ptr else {
+            if (!c.readInto(cfg.saveBlock1Ptr, dexScratchPtr, 0, 4)) return null
+            u32le(dexScratchPtr, 0)
         }
-        return i >= 0 && i / 8 < b.size && (b[i / 8].toInt() shr (i % 8)) and 1 != 0
+        val sb2 = if (cfg.staticSaveBlocks) cfg.saveBlock2Ptr else {
+            if (!c.readInto(cfg.saveBlock2Ptr, dexScratchPtr, 0, 4)) return null
+            u32le(dexScratchPtr, 0)
+        }
+        if (sb1 !in 0x02000000L until 0x04000000L || sb2 !in 0x02000000L until 0x04000000L) return null
+        val base = when (f.block) {
+            DexFlagBlock.SAVE_BLOCK_1 -> sb1
+            DexFlagBlock.SAVE_BLOCK_2 -> sb2
+            DexFlagBlock.FIXED -> 0L
+        }
+
+        var seenScratch = dexScratchSeen
+        if (seenScratch == null || seenScratch.size != seenLen) {
+            seenScratch = ByteArray(seenLen)
+            dexScratchSeen = seenScratch
+        }
+        if (!c.readInto(base + f.seen, seenScratch, 0, seenLen)) return null
+
+        val caughtScratch: ByteArray? = if (caughtLen == 0) null else {
+            var buf = dexScratchCaught
+            if (buf == null || buf.size != caughtLen) {
+                buf = ByteArray(caughtLen)
+                dexScratchCaught = buf
+            }
+            if (f.caughtRegions.isEmpty()) {
+                if (!c.readInto(base + f.caught, buf, 0, caughtLen)) return null
+            } else {
+                if (!c.readInto(base + f.caughtRegions[0], buf, 0, caughtLen)) return null
+                if (f.caughtRegions.size > 1) {
+                    var tmp = dexScratchCaughtTmp
+                    if (tmp == null || tmp.size != caughtLen) {
+                        tmp = ByteArray(caughtLen)
+                        dexScratchCaughtTmp = tmp
+                    }
+                    for (r in 1 until f.caughtRegions.size) {
+                        if (!c.readInto(base + f.caughtRegions[r], tmp, 0, caughtLen)) return null
+                        for (i in 0 until caughtLen) {
+                            buf[i] = (buf[i].toInt() or tmp[i].toInt()).toByte()
+                        }
+                    }
+                }
+            }
+            buf
+        }
+
+        val copiesScratch: Array<ByteArray>? = if (copyCount == 0) null else {
+            var arr = dexScratchCopies
+            if (arr == null || arr.size != copyCount || arr[0].size != f.bytes) {
+                arr = Array(copyCount) { ByteArray(f.bytes) }
+                dexScratchCopies = arr
+            }
+            for (k in 0 until copyCount) {
+                if (!c.readInto(sb1 + f.seenCopies[k], arr[k], 0, f.bytes)) return null
+            }
+            arr
+        }
+
+        national = if (t.nationalMagicOff < 0) true else {
+            if (!c.readInto(sb2 + t.sb2DexOff + t.nationalMagicOff, dexScratchByte, 0, 1)) return null
+            (dexScratchByte[0].toInt() and 0xFF) == t.nationalMagic
+        }
+
+        val cachedState = dexCacheState
+        if (cachedState != null &&
+            (dexCacheTables === t || dexCacheTables == t) &&
+            dexCacheNational == national
+        ) {
+            val prevSeen = dexCacheSeen
+            val prevCaught = dexCacheCaught
+            val prevCopies = dexCacheCopies
+            val seenOk = prevSeen != null && prevSeen.size == seenLen && bytesEqual(seenScratch, prevSeen, seenLen)
+            val caughtOk = if (caughtLen == 0) {
+                prevCaught != null && prevCaught.isEmpty()
+            } else {
+                prevCaught != null && prevCaught.size == caughtLen && bytesEqual(caughtScratch!!, prevCaught, caughtLen)
+            }
+            var copiesOk = prevCopies != null && prevCopies.size == copyCount
+            if (copiesOk && copyCount > 0) {
+                val arr = copiesScratch!!
+                val prev = prevCopies!!
+                for (k in 0 until copyCount) {
+                    if (prev[k].size != f.bytes || !bytesEqual(arr[k], prev[k], f.bytes)) {
+                        copiesOk = false
+                        break
+                    }
+                }
+            }
+            if (seenOk && caughtOk && copiesOk) return cachedState
+        }
+
+        seenBits = seenScratch.copyOf()
+        caughtBits = caughtScratch?.copyOf() ?: ByteArray(0)
+        copies = if (copyCount == 0) emptyArray() else Array(copyCount) { copiesScratch!![it].copyOf() }
     }
+
+    fun levelAt(i: Int): Long {
+        val w = i / 8
+        return if (i >= 0 && w * 4 + 3 < seenBits.size) (u32le(seenBits, w * 4) ushr (3 * (i % 8))) and 7L else 0L
+    }
+    fun plainBit(b: ByteArray, i: Int): Boolean =
+        i >= 0 && i / 8 < b.size && ((b[i / 8].toInt() shr (i % 8)) and 1) != 0
+
     val seen = mutableSetOf<Int>()
     val caught = mutableSetOf<Int>()
     for (n in 1..t.nationalCount) {
-        val i = if (f.bySpecies) PokedexSource.speciesFor(t, n).takeIf { it > 0 } ?: continue else n
-        val c = bit(caughtBits, i)
-        val s = bit(seenBits, i) || (f.seenOrCaught && c)
+        val rawIdx = if (f.bySpecies) PokedexSource.speciesFor(t, n).takeIf { it > 0 } ?: continue else n
+        val i = rawIdx - f.firstBit
+        val cFlag = if (f.seenLevels && f.caughtFromLevel) levelAt(i) >= 2L else plainBit(caughtBits, i)
+        val sFlag = (if (f.seenLevels) levelAt(i) >= 1L else plainBit(seenBits, i)) || (f.seenOrCaught && cFlag)
         if (copies.isEmpty()) {
-            if (s) seen.add(n)
-            if (c) caught.add(n)
-        } else if (s && copies.all { bit(it, i) }) {
+            if (sFlag) seen.add(n)
+            if (cFlag) caught.add(n)
+        } else if (sFlag && copies.all { plainBit(it, i) }) {
             seen.add(n)
-            if (c) caught.add(n)
+            if (cFlag) caught.add(n)
         }
     }
-    val national = t.nationalMagicOff < 0 ||
-        (c.readCoreMemory(sb2 + t.sb2DexOff + t.nationalMagicOff, 1)[0].toInt() and 0xFF) == t.nationalMagic
-    return PokedexState(t, seen, caught, national)
+    val state = PokedexState(t, seen, caught, national)
+    // A by-species dex (Emerald Rogue) also hangs on PokedexSource.speciesFor, which answers 0 while the ROM can't be
+    // read yet: such a state could be short, so it's worked out again on each sample, as before the cache.
+    if (f.bySpecies) {
+        synchronized(dexStateLock) { dexCacheState = null }
+        return state
+    }
+    synchronized(dexStateLock) {
+        dexCacheTables = t
+        dexCacheSeen = seenBits
+        dexCacheCaught = caughtBits
+        dexCacheCopies = copies
+        dexCacheNational = national
+        dexCacheState = state
+    }
+    return state
 }
 
 /** One dex page, straight from the ROM. */
@@ -1657,8 +1876,27 @@ data class DexEntry(
     val weightLbs10: Int? = null,
     /** Too Many Types 2's third type; TYPE_NONE elsewhere. */
     val type3: Int = TYPE_NONE,
+    /** [abilities]' ids, in the same order, and [hiddenAbility]'s (0 = none), for [abilitiesShown]. */
+    val abilityIds: List<Int> = emptyList(),
+    val hiddenAbilityId: Int = 0,
 ) {
     val types: List<String> get() = monTypes(type1, type2, type3)
+
+    /** [abilities] as drawn: in Chinese on a Chinese screen ([abilityText]), else as the ROM has them. */
+    fun abilitiesShown(): List<String> = abilities.mapIndexed { i, name -> abilityText(name, abilityIds.getOrElse(i) { 0 }) }
+    fun hiddenAbilityShown(): String? = hiddenAbility?.let { abilityText(it, hiddenAbilityId) }
+
+    /** The category line's word as drawn: the Chinese genus on a Chinese screen ([GameNamesZh.genus]), else the ROM's. */
+    fun categoryShown(): String = GameNamesZh.genus(national, activeSpeciesNames[species], category) ?: category
+}
+
+/**
+ * Ability [id]'s name as drawn: on a Chinese screen the official Chinese one, by the ROM's English [name] or, where the
+ * ROM's text doesn't read (a translated ROM), by Gen 3's own id in a game that numbers them so; elsewhere [name].
+ */
+fun abilityText(name: String, id: Int): String {
+    val gen3 = activeGame == GameKind.FIRERED || activeGame == GameKind.EMERALD
+    return GameNamesZh.ability(name.trim(), if (gen3) id else 0) ?: name
 }
 
 /**
@@ -1764,8 +2002,8 @@ object PokedexSource {
         val bs = t.baseStats
         val stride = t.expansion?.stride ?: bs.stride
         return runCatching {
-            val info = rd(t.speciesInfo + species.toLong() * stride, 12)
-            IntArray(6) { if (t.expansion == null && bs.statsU16) u16le(info, it * 2) else info[it].toInt() and 0xFF }
+            val info = rd(t.speciesInfo + species.toLong() * stride, if (t.expansion == null) maxOf(12, bs.oldStatsOff + 6) else 12)
+            IntArray(6) { if (t.expansion == null) bs.stat(info, it) else info[it].toInt() and 0xFF }
         }.getOrNull()?.also { baseStats[species] = it }
     }
 
@@ -1790,6 +2028,7 @@ object PokedexSource {
      */
     fun romChanged() {
         synchronized(lock) { cachedFor = null }
+        resetPokedexStateCache()
         DexDetails.romChanged()
         GuideRomSource.romChanged()
         EvolutionSource.romChanged()
@@ -1881,7 +2120,7 @@ object PokedexSource {
                 IntArray(t.nationalCount + 1).also { out ->
                     for (s in 1 until t.speciesCount) {
                         val n = nat[s]
-                        if (n in 1..t.nationalCount && out[n] == 0) out[n] = s
+                        if (n in 1..t.nationalCount && out[n] == 0 && t.notDexEntries?.contains(s) != true) out[n] = s
                     }
                 }
             }
@@ -1996,6 +2235,54 @@ object PokedexSource {
             ?.also { abilityNames[t to id] = it }
     }
 
+    private val abilityTexts = LockedMap<PokedexTables, Map<String, String>>()
+
+    /**
+     * What ability [name] does, in the running game's own words (gAbilityDescriptionPointers, read from the ROM, never
+     * bundled), for the summary's ABILITY row; null where it can't be read. The games keep the description pointers
+     * beside the names table: right before it (FireRed, LeafGreen, Ruby, Sapphire) or right after it (Emerald), so a run
+     * of ROM pointers at either end is taken, its first entries checked to be text. Games whose names sit behind pointers
+     * or in a struct of their own (the expansion's) get none.
+     */
+    fun abilityDescription(t: PokedexTables, name: String): String? {
+        if (t.abilityNames == 0L || t.abilityNamePtr || t.expansion != null) return null
+        val texts = abilityTexts[t] ?: runCatching { readAbilityTexts(t) }.getOrDefault(emptyMap()).also { abilityTexts[t] = it }
+        return texts[name.trim().uppercase()]
+    }
+
+    private fun readAbilityTexts(t: PokedexTables): Map<String, String> {
+        val stride = (if (t.abilityNameStride > 0) t.abilityNameStride else t.abilityNameLength).toLong()
+        val names = t.abilityNames
+        fun word(at: Long) = Gfx.u32(rd(at, 4), 0)
+        // Before the names: pointers ending where they begin.
+        val end = names and 3L.inv()
+        var before = 0
+        while (before < 512 && Gfx.inRom(word(end - 4L * (before + 1)))) before++
+        val (start, count) = if (before >= 40) (end - 4L * before) to before else {
+            // After the names: the first run of ROM pointers past them, its length at least the names counted to it.
+            var at = (names + 40 * stride + 3) and 3L.inv()
+            val stop = names + 512 * stride
+            while (at < stop && !(Gfx.inRom(word(at)) && !Gfx.inRom(word(at - 4)))) at += 4
+            if (at >= stop) return emptyMap()
+            var n = 0
+            while (n < 512 && Gfx.inRom(word(at + 4L * n))) n++
+            at to minOf(n, ((at - names) / stride).toInt())
+        }
+        if (count < 40) return emptyMap()
+        val out = HashMap<String, String>()
+        for (id in 1 until count) {
+            val name = runCatching { ability(t, id) }.getOrNull()?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: continue
+            val ptr = word(start + 4L * id).takeIf(Gfx::inRom) ?: continue
+            val bytes = rd(ptr, 96)
+            val stopAt = bytes.indexOf(0xFF.toByte()).takeIf { it > 0 } ?: continue
+            val text = Gen3Text.decode(bytes.copyOf(stopAt)).replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+            if (text.isEmpty() || Gen3Text.UNKNOWN in text) continue
+            if (name !in out) out[name] = text
+        }
+        // Too few readable: not the table.
+        return if (out.size >= count / 2) out else emptyMap()
+    }
+
     private fun ability(t: PokedexTables, id: Int): String {
         val stride = if (t.abilityNameStride > 0) t.abilityNameStride else t.abilityNameLength
         val at = t.abilityNames + id.toLong() * stride
@@ -2013,9 +2300,11 @@ object PokedexSource {
         val info = rd(t.speciesInfo + species.toLong() * bs.stride, bs.stride)
         fun b(i: Int) = info[i].toInt() and 0xFF
         fun abilityAt(off: Int) = if (bs.abilityU16) u16le(info, off) else b(off)
-        val abilities = listOf(abilityAt(bs.abilitiesOff), abilityAt(bs.abilitiesOff + if (bs.abilityU16) 2 else 1))
-            .filter { it != 0 }.distinct().map { ability(t, it) }
-        val hidden = t.hiddenAbilityOff.takeIf { it >= 0 }?.let { abilityAt(it) }?.takeIf { it != 0 }?.let { ability(t, it) }
+        val abilityIds = listOf(abilityAt(bs.abilitiesOff), abilityAt(bs.abilitiesOff + if (bs.abilityU16) 2 else 1))
+            .filter { it != 0 }.distinct()
+        val abilities = abilityIds.map { ability(t, it) }
+        val hiddenId = t.hiddenAbilityOff.takeIf { it >= 0 }?.let { abilityAt(it) }?.takeIf { it != 0 }
+        val hidden = hiddenId?.let { ability(t, it) }
         val category = if (t.entryCategoryPtr) Gfx.u32(e, 0).takeIf(Gfx::inRom)?.let { Gen3Text.decode(rd(it, t.entryCategoryLen + 1)) }.orEmpty()
             else Gen3Text.decode(e, 0, t.entryCategoryLen)
         return DexEntry(
@@ -2030,9 +2319,11 @@ object PokedexSource {
             ).joinToString(" ") { Gen3Text.decode(rd(it, 200)) },
             type1 = b(bs.typesOff),
             type2 = b(bs.typesOff + 1),
-            baseStats = listOf(0, 1, 2, 4, 5, 3).map { if (bs.statsU16) u16le(info, it * 2) else b(it) },
+            baseStats = listOf(0, 1, 2, 4, 5, 3).map { bs.stat(info, it) },
             abilities = abilities,
             hiddenAbility = hidden,
+            abilityIds = abilityIds,
+            hiddenAbilityId = hiddenId ?: 0,
             catchRate = b(bs.catchRateOff),
             genderRatio = b(bs.genderOff),
             eggGroups = (if (bs.eggGroupsPacked) listOf(b(bs.eggGroupsOff) shr 4, b(bs.eggGroupsOff) and 0x0F)
@@ -2059,6 +2350,8 @@ object PokedexSource {
             baseStats = listOf(b(0), b(1), b(2), b(4), b(5), b(3)),
             abilities = ids.take(2).filter { it != 0 }.distinct().map { ability(t, it) },
             hiddenAbility = ids[2].takeIf { it != 0 }?.let { ability(t, it) },
+            abilityIds = ids.take(2).filter { it != 0 }.distinct(),
+            hiddenAbilityId = ids[2],
             catchRate = b(x.catchRateOff),
             genderRatio = b(x.genderOff),
             eggGroups = listOf(b(x.eggGroupsOff), b(x.eggGroupsOff + 1)).distinct().mapNotNull { EGG_GROUP_NAMES.getOrNull(it) },
@@ -2089,6 +2382,10 @@ private val EGG_GROUP_NAMES = listOf(
 /** The dex page's category line, worded as [t]'s game does: "SEED POKéMON", "KÜKEN", "POKéMON POLLUELO". */
 fun dexCategoryLine(t: PokedexTables, category: String): String =
     listOf(t.categoryPrefix, category, t.categorySuffix).filter { it.isNotEmpty() }.joinToString(t.categorySeparator)
+
+/** [e]'s category line as drawn: a Chinese screen's genus is the whole line already ("种子宝可梦"), else [dexCategoryLine]. */
+fun dexCategoryLine(t: PokedexTables, e: DexEntry): String =
+    e.categoryShown().takeIf { it != e.category } ?: dexCategoryLine(t, e.category)
 
 /** HT as [t]'s game prints it: "2'04"" or, in the European releases, "0,7 m". */
 /** HT / WT for [e] - a Gen 1 page's own feet / inches and pounds when it has them. */

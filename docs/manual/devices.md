@@ -66,11 +66,11 @@ The companion is still there:
 - **On the bottom screen:** tap `COMPANION` in the bar under the touch screen and the companion takes the touch screen's place. The bar takes a little of its height, so its text is a size smaller there, as on a small screen. Tap `GAME SCREEN` in the same spot to bring the touch screen back. `BACK` with nothing left to go back from also returns to the touch screen. PokeDaisy remembers which of the two you had. In a battle, the game's own bag and party screens are on the touch screen, so while one is open the touch screen shows by itself, and the companion comes back once you close it. In HeartGold and SoulSilver, the companion's `BACK` closes them for you, as if you'd tapped the return arrow at the screen's bottom right. On a 4:3 bottom screen, like the Retroid Pocket Duo's, there's no room under the touch screen, so it's drawn a little smaller to leave room for the bar.
 - **Over the game:** tap `BACK` and the companion opens over the top screen, as on a one-screen handheld (see [The window](#the-window)).
 
-Rather have the touch screen fill your whole bottom screen, without the bar? Set `DS TOUCH SCREEN` to `STRETCH` in SETTINGS (DS group). The touch screen is stretched a little taller then, and `COMPANION` becomes a small tab on the right edge, halfway down, where the games keep nothing you need to tap. It works the same way: tap it for the companion, and tap it again there for the touch screen.
+`DS TOUCH SCREEN` in SETTINGS (DS group) moves the touch screen. `TOP` is the layout above. `MIDDLE` centres it, with the bar in the room under it, and `BOTTOM` puts it at the bottom with the bar above it. Rather have the touch screen fill your whole bottom screen, without the bar? Set it to `STRETCH`. The touch screen is stretched a little taller then, and `COMPANION` becomes a small tab on the right edge, halfway down, where the games keep nothing you need to tap. It works the same way: tap it for the companion, and tap it again there for the touch screen.
 
 `SWAP SCREENS` trades a DS game's two screens too: the top screen goes on your bottom screen, and the touch screen, with its `COMPANION` button, on the top one. The touch screen stays up whatever `CLOSE COMPANION` says. `REWIND` isn't available in DS games.
 
-Turn off `COMPANION BUTTON` in the companion's SETTINGS and the touch screen's `COMPANION` button goes too, bar and tab, along with the small one on the top screen's edge. The touch screen then has the whole bottom screen, and the `COMPANION` hotkey and `BACK` still switch. The hotkey also gives your buttons to the companion, with a silver strip along the bottom of the game: tap the strip to play on with the companion still showing.
+Turn off `COMPANION BUTTON` in the companion's SETTINGS and the touch screen's `COMPANION` button goes too, bar and tab, along with the small one on the top screen's edge. The touch screen then sits on black where `DS TOUCH SCREEN` puts it (`MIDDLE`: right in the middle), and the `COMPANION` hotkey and `BACK` still switch. The hotkey also gives your buttons to the companion, with a silver strip along the bottom of the game: tap the strip to play on with the companion still showing.
 
 On a handheld or phone with one screen, a DS game shows both of its screens on it. Held upright, the touch screen sits under the game, where the companion would be. Its `COMPANION` button swaps it for the companion (and `GAME SCREEN` brings the touch screen back), the same switch as on a dual-screen device. With `COMPANION BUTTON` off that button is gone and the touch screen stays.
 
@@ -115,7 +115,7 @@ On a tall screen, about 2.5 inches high or more like the Retroid Pocket 6, the c
 ### The window
 
 - **Open it:** tap `BACK`, or tap the small button at the bottom of the screen's right edge.
-- **Use your buttons:** while the window is open, your controls work the companion instead of the game. The D-pad moves the cursor and `A` picks what it's on, the way the game's own menus work. Hold a direction to keep moving through a long list. `L` and `R` move between the tabs, and `B` goes back. When there's nothing left to go back from, `B` closes the window. `START` closes it from anywhere. Your buttons follow your `GAME BUTTONS` settings, so if you moved `A` and `B`, the window follows.
+- **Use your buttons:** while the window is open, your controls work the companion instead of the game. The D-pad moves the cursor and `A` picks what it's on, the way the game's own menus work. Hold a direction to keep moving through a long list. `L` and `R` move between the tabs, and `B` goes back. On `SETTINGS`, `L2` and `R2` step through its groups. When there's nothing left to go back from, `B` closes the window. `START` closes it from anywhere. Your buttons follow your `GAME BUTTONS` settings, so if you moved `A` and `B`, the window follows.
 - **Close it:** press `B` or `BACK` until it closes, press `START`, tap the X at its top right, or tap anywhere outside it.
 
 In the bag, moving the cursor shows each item's description, and `A` on the item goes to its `USE` and `GIVE` buttons. In a battle, the window's `BATTLE` tab shows `INFO` and `SUGGESTIONS` only, without the battle buttons: close the window and pick your move in the game's own menu. `FLY` on the map closes the window, so you see the flight.
@@ -177,6 +177,8 @@ It only shows up once your phone has reported a fold. `TABLETOP CONTROLS`, right
 ## Rotating the device
 
 On a device with one screen, PokeDaisy follows the way you hold it. Turn it sideways and you get the window or the side panel; turn it upright and you get the docked companion. It switches as you rotate, mid-game.
+
+Rather keep the game one way? Set `ROTATION` in SETTINGS (`SCREENS` group, on both screens) to `SIDEWAYS` or `UPRIGHT`, and the game stays that way however you hold the device (it still flips when you turn it upside down). `AUTO` follows the device, its own rotation lock too.
 
 With a second screen, PokeDaisy stays in landscape.
 

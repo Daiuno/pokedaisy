@@ -211,6 +211,10 @@ struct pd_team_mon {
 // The boss's trainer id for this save, and its team from the ROM.
 int pd_boss_trainer(const struct pd_guide* gd, const struct pd_boss* b, const struct pd_snapshot* s);
 int pd_trainer_team(const struct pd_game* g, int trainer, struct pd_team_mon* out);
+// LEVEL CAP (the app's LevelCap.next): the top level of the first boss NEXT BOSS has ahead (a boss whose team the save
+// can't settle counts its highest; the League's run, its members fought one after another, counts all of it), 0 = none
+// (no bosses, every one beaten, a team not read, or 100). title: that boss's name. A GBA game's ROM teams only.
+int pd_level_cap(const struct pd_game* g, const struct pd_snapshot* s, const char** title);
 // The species' types from the ROM's base stats.
 void pd_species_types(const struct pd_game* g, int species, int* t1, int* t2);
 
@@ -227,5 +231,14 @@ struct pd_wild_set {
 };
 bool pd_wild_here(const struct pd_game* g, const struct pd_snapshot* s, struct pd_wild_set* out);
 const char* pd_wild_method_name(int method);
+
+// WILD PIN (the app's WildPin.Method): the slot array a HERE method's rows pin - 0 land (grass / cave), 1 water
+// (surfing), 2 rock smash, 3 fishing (the three rods' 10 slots, so any rod catches it) - or -1 (headbutt: no PIN).
+int pd_wild_pin_method(int hereMethod);
+// The pin method's slot count (12, 5, 5, 10).
+int pd_wild_pin_slots(int pinMethod);
+// Where map [group].[num]'s slot array for [pinMethod] is in the ROM (its WildPokemonInfo's wildPokemon, 4 bytes a slot:
+// min, max, u16 species), vanilla's one-set 20-byte headers only (the app's GuideRomSource.pinSlots). 0 = none.
+uint32_t pd_wild_pin_addr(const struct pd_game* g, int group, int num, int pinMethod);
 
 #endif

@@ -91,7 +91,7 @@ object DsRetailCode {
     }
 
     /** ARM9 overlay [id]: where it loads and its bytes unpacked (the overlay table at the header's 0x50, its file in the FAT, 0x48). */
-    private fun overlay(f: FileHandle, header: ByteArray, id: Int): Pair<Long, ByteArray>? {
+    internal fun overlay(f: FileHandle, header: ByteArray, id: Int): Pair<Long, ByteArray>? {
         val table = u32le(header, 0x50)
         if (id * 32L + 32 > u32le(header, 0x54)) return null
         val entry = f.readFully(table + id * 32L, 32)

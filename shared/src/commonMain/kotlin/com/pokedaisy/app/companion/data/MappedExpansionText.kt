@@ -17,7 +17,8 @@ internal class MappedExpansionText(
     /** The ROM's size when it isn't the running core's to ask (a ROM file read in a test). */
     private val romSize: Long? = null,
 ) {
-    fun read(reader: MemoryReader): HackText {
+    /** [romSize]: the ROM's size when the running core isn't the one to ask (a ROM file read in a test). */
+    fun read(reader: MemoryReader, romSize: Long? = this.romSize): HackText {
         val textAt = expansionTextReader(reader, romSize)
 
         val speciesRecords = reader.readCoreMemory(speciesBase, speciesCount * speciesStride)
@@ -83,6 +84,33 @@ internal val CRESTFALL_ROM_TEXT = MappedExpansionText(
     speciesBase = 0x08A057B0L, speciesCount = 1573,
     movesBase = 0x089F66BCL, moveStride = 0x40, moveCount = 848,
     itemsBase = 0x089EBCBCL, itemCount = 884, sectionsBase = 0x08D235C4L,
+)
+// Crestfall 2.1.0: its GF ROM header's tables, every one 0x1820 past 2.0.0's; gRegionMapEntries' same 209 places, 0x191C on.
+internal val CRESTFALL_V2_1_0_ROM_TEXT = MappedExpansionText(
+    speciesBase = 0x08A06FD0L, speciesCount = 1573,
+    movesBase = 0x089F7EDCL, moveStride = 0x40, moveCount = 848,
+    itemsBase = 0x089ED4DCL, itemCount = 884, sectionsBase = 0x08D24EE0L,
+)
+// Pokémon Journey v1.0.3: its GF ROM header's gSpeciesInfo / gMovesInfo / gItemsInfo and gRegionMapEntries' 213 places
+// (ExpansionAuto read the same; checked against the game's own screens in JourneyDecodeTest).
+internal val JOURNEY_ROM_TEXT = MappedExpansionText(
+    speciesBase = 0x08ABB51CL, speciesCount = 1573,
+    movesBase = 0x08B20C4CL, moveStride = 0x40, moveCount = 863,
+    itemsBase = 0x08AAF85CL, itemCount = 984, sectionsBase = 0x08EEBBC0L, sectionCount = 213,
+)
+// Journey v1.0.4: the same tables, moved (its GF ROM header's words in 1.0.3's slots; gRegionMapEntries found by its 213
+// places' geometry, every name equal).
+internal val JOURNEY_V1_0_4_ROM_TEXT = MappedExpansionText(
+    speciesBase = 0x089C5278L, speciesCount = 1573,
+    movesBase = 0x0896F6C0L, moveStride = 0x40, moveCount = 863,
+    itemsBase = 0x088C8524L, itemCount = 984, sectionsBase = 0x08F8BF40L, sectionCount = 213,
+)
+// Pokémon Homestead v1.0.1 (expansion 1.16.3): its GF ROM header's tables and gRegionMapEntries' 210 places (ExpansionAuto
+// read the same; checked against the game's own screens in HomesteadDecodeTest).
+internal val HOMESTEAD_ROM_TEXT = MappedExpansionText(
+    speciesBase = 0x0871A784L, speciesCount = 1573,
+    movesBase = 0x086E9904L, moveStride = 0x44, moveCount = 848,
+    itemsBase = 0x086BB404L, itemCount = 876, sectionsBase = 0x08CBE870L, sectionCount = 210,
 )
 internal val PETALBURG_DYNASTY_ROM_TEXT = MappedExpansionText(
     speciesBase = 0x0874BC34L, speciesCount = 1574,

@@ -69,6 +69,7 @@ class MoneyTest {
         // Elite Redux's save in both builds: plain (it zeroes the encryption key), its trainer card shows BP instead.
         assertEquals(999_900L, money("elite_redux", NATIVE_ELITE_REDUX_V2_65_4_1B))
         assertEquals(999_900L, money("elite_redux_v2653", NATIVE_ELITE_REDUX_V2_65_3B))
+        assertEquals(999_900L, money("elite_redux_v2655", NATIVE_ELITE_REDUX_V2_65_5_2B))
         // Monomyth's (the user's save): SaveBlock1 +0x494 XOR the key at SaveBlock2 +0x40.
         assertEquals(1968L, money("monomyth", NATIVE_MONOMYTH))
         assertEquals(1968L, money("monomyth_v1_1", NATIVE_MONOMYTH_V1_1))
@@ -86,6 +87,8 @@ class MoneyTest {
         assertEquals(3000L, money("gen3_evolved", NATIVE_GEN3_EVOLVED))
         assertEquals(3000L, money("gen3_evolved_v1_0_17", NATIVE_GEN3_EVOLVED_V1_0_17))
         assertEquals(3000L, money("gen3_evolved_v1_0_26", NATIVE_GEN3_EVOLVED_V1_0_26))
+        assertEquals(5000L, money("journey", NATIVE_JOURNEY))
+        assertEquals(5000L, money("journey_v1_0_4", NATIVE_JOURNEY_V1_0_4))
         // Dreamstone Mysteries' new game (its save screen and START menu): SaveBlock1 +0x490 XOR SaveBlock2 +0xAC.
         assertEquals(3000L, money("dreamstone", NATIVE_DREAMSTONE))
         // Ghost Grey's 1.0.3 save in each build (its trainer card: ₽163300).
@@ -114,7 +117,7 @@ class MoneyTest {
         assertEquals(185092L, money("epsilon_emerald_v1_0_5", NATIVE_EPSILON_EMERALD_V1_0_5))
         // Super Mariomon: vanilla's offsets in every release (its card says P3100).
         for ((key, cfg) in listOf("mariomon_v1_5_2" to NATIVE_MARIOMON_V1_5_2, "mariomon_v1_5_1" to NATIVE_MARIOMON_V1_5_1,
-                "mariomon_v1_3" to NATIVE_MARIOMON_V1_3, "mariomon_v1_2_2" to NATIVE_MARIOMON_V1_2_2, "mariomon_v1_2_1" to NATIVE_MARIOMON_V1_2_1)) {
+                "mariomon_v1_4_2" to NATIVE_MARIOMON_V1_4_2, "mariomon_v1_3" to NATIVE_MARIOMON_V1_3, "mariomon_v1_2_2" to NATIVE_MARIOMON_V1_2_2, "mariomon_v1_2_1" to NATIVE_MARIOMON_V1_2_1)) {
             assertEquals(key, 3100L, money(key, cfg))
         }
     }

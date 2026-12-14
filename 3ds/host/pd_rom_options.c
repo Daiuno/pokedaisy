@@ -240,3 +240,122 @@ int pd_field_poison_find(const uint8_t* rom, size_t size, struct pd_rom_write* o
     memcpy(w->value, NO_POISON, 4);
     return 1;
 }
+
+// --- ALWAYS CATCH (AlwaysCatch.kt) ---
+
+#define CMD_HANDLEBALLTHROW 0xEF
+#define CATCH_FN_REACH 0x600 // how far before the site handleballthrow may start (agbcc's 0x30F, gcc's 0x2FE)
+
+static uint32_t u32le(const uint8_t* rom, size_t o) {
+    return (uint32_t) rom[o] | (uint32_t) rom[o + 1] << 8 | (uint32_t) rom[o + 2] << 16 | (uint32_t) rom[o + 3] << 24;
+}
+
+// `movs rS, #4` after the `bne`, the shake loop's `bcc` back just before the `ldrh`.
+static bool catch_agbcc(const uint8_t* rom, size_t o) {
+    if ((u16(rom, o + 4) & 0xF8FF) != 0x2004) return false;
+    for (int k = 2; k <= 7; k++)
+        if (o >= (size_t) (2 * k) && (u16(rom, o - 2 * (size_t) k) & 0xFF80) == 0xD380) return true;
+    return false;
+}
+
+// `b T; movs r1, rS; movs r0, #0; bl F` after the `bne`, T being `movs r1, #4; movs r0, #0; bl F`.
+static bool catch_gcc(const uint8_t* rom, size_t size, size_t o) {
+    unsigned b = u16(rom, o + 4);
+    if ((b & 0xF800) != 0xE000) return false;
+    long t = (long) o + 8 + ((long) ((int) ((b & 0x7FF) ^ 0x400) - 0x400) << 1);
+    if (t < 0 || (size_t) t + 8 > size) return false;
+    if (u16(rom, (size_t) t) != 0x2104 || u16(rom, (size_t) t + 2) != 0x2000) return false;
+    if ((u16(rom, o + 6) & 0xFFC7) != 0x0001 || u16(rom, o + 8) != 0x2000) return false;
+    long f = quiet_bl_target(rom, size, o + 10);
+    return f >= 0 && f == quiet_bl_target(rom, size, (size_t) t + 4);
+}
+
+int pd_always_catch_find(const uint8_t* rom, size_t size, struct pd_rom_write* out) {
+    if (size < 64) return 0;
+    long at = -1;
+    for (size_t o = 16; o + 16 < size; o += 2) {
+        unsigned c = u16(rom, o);
+        if ((c & 0xF8FF) != 0x2801 || u16(rom, o + 2) != 0xD100) continue;
+        unsigned ra = c >> 8 & 7, load = u16(rom, o - 2);
+        if ((load & 0xFFC0) != 0x8800 || (load & 7) != ra || !(catch_agbcc(rom, o) || catch_gcc(rom, size, o))) continue;
+        if (at >= 0) return 0; // more than one: not sure which
+        at = (long) o + 2;
+    }
+    if (at < 0) return 0;
+    // The function round the site must run: entry 0xEF of a table whose address the code loads.
+    const uint32_t lo = ROM_BASE + (uint32_t) at - CATCH_FN_REACH, hi = ROM_BASE + (uint32_t) at;
+    const size_t n = size & ~(size_t) 3;
+    uint32_t fn = 0;
+    for (size_t o = CMD_HANDLEBALLTHROW * 4; o + 4 <= n; o += 4) {
+        uint32_t w = u32le(rom, o);
+        if (w >= lo && w < hi && (w & 1) && (u16(rom, w - 1 - ROM_BASE) & 0xFF00) == 0xB500 && w > fn) fn = w;
+    }
+    if (!fn) return 0;
+    enum { MAX_TABLES = 16 };
+    uint32_t tables[MAX_TABLES];
+    int nt = 0;
+    for (size_t o = CMD_HANDLEBALLTHROW * 4; o + 4 <= n && nt < MAX_TABLES; o += 4)
+        if (u32le(rom, o) == fn) tables[nt++] = ROM_BASE + (uint32_t) (o - CMD_HANDLEBALLTHROW * 4);
+    bool loaded = false;
+    for (size_t o = 0; o + 4 <= n && !loaded; o += 4) {
+        uint32_t w = u32le(rom, o);
+        for (int i = 0; i < nt && !loaded; i++) loaded = w == tables[i];
+    }
+    if (!loaded) return 0;
+    struct pd_rom_write* w = &out[0];
+    memset(w, 0, sizeof *w);
+    w->addr = ROM_BASE + (uint32_t) at - 2;
+    w->len = 4;
+    memcpy(w->expect, rom + at - 2, 4);
+    w->value[0] = rom[at - 2], w->value[1] = rom[at - 1], w->value[2] = 0xC0, w->value[3] = 0x46; // the cmp kept, `bne` -> nop
+    return 1;
+}
+
+// --- EASY FISHING (EasyFishing.kt) ---
+
+static long push_lr_before(const uint8_t* rom, size_t at, size_t reach) {
+    for (long o = (long) (at & ~(size_t) 1); o >= 0 && at - (size_t) o <= reach; o -= 2)
+        if ((u16(rom, (size_t) o) & 0xFF00) == 0xB500) return o;
+    return -1;
+}
+
+int pd_easy_fishing_find(const uint8_t* rom, size_t size, struct pd_rom_write* out) {
+    long bite = -1, dots = -1;
+    for (size_t i = 4; i + 12 < size; i += 2) {
+        unsigned h = u16(rom, i);
+        // bl Random; movs r1, #1; ands r1, r0; cmp r1, #0; beq bite; movs r0, #FISHING_NO_BITE; strh r0, [task, #8]
+        if (h == 0x2101 && u16(rom, i + 2) == 0x4001 && u16(rom, i + 4) == 0x2900 && (u16(rom, i + 6) & 0xFF80) == 0xD000 &&
+            (u16(rom, i + 8) & 0xF8FF) == 0x200B && (u16(rom, i + 10) & 0xFFC0) == 0x8100 &&
+            (u16(rom, i - 4) & 0xF800) == 0xF000 && (u16(rom, i - 2) & 0xF800) == 0xF800) {
+            if (bite >= 0) return 0;
+            bite = (long) i + 6;
+        }
+        // cmp r1, r0; ble +2; movs r0, #FISHING_START_ROUND; strh r0, [task, #8]
+        if (h == 0x4281 && u16(rom, i + 2) == 0xDD01 && u16(rom, i + 4) == 0x2003 && (u16(rom, i + 6) & 0xFFC7) == 0x8100) {
+            if (dots >= 0) return 0;
+            dots = (long) i + 6;
+        }
+    }
+    if (bite < 0 || dots < 0) return 0;
+    long biteFn = push_lr_before(rom, (size_t) bite, 0x100), dotsFn = push_lr_before(rom, (size_t) dots, 0x100);
+    if (biteFn < 0 || dotsFn < 0) return 0;
+    // The task's step table: CHECK_MORE_DOTS three entries after CHECK_FOR_BITE.
+    const uint32_t biteWord = ROM_BASE + (uint32_t) biteFn + 1, dotsWord = ROM_BASE + (uint32_t) dotsFn + 1;
+    bool stepped = false;
+    int seen = 0;
+    for (size_t i = 0; i + 4 <= size && seen < 8 && !stepped; i += 4) {
+        if (u32le(rom, i) != biteWord) continue;
+        seen++;
+        stepped = i + 16 <= size && u32le(rom, i + 12) == dotsWord;
+    }
+    if (!stepped) return 0;
+    const unsigned b = 0xE000u | (u16(rom, (size_t) bite) & 0xFF);
+    memset(out, 0, 2 * sizeof *out);
+    out[0].addr = ROM_BASE + (uint32_t) bite, out[0].len = 2;
+    memcpy(out[0].expect, rom + bite, 2);
+    out[0].value[0] = (uint8_t) b, out[0].value[1] = (uint8_t) (b >> 8);
+    out[1].addr = ROM_BASE + (uint32_t) dots, out[1].len = 2;
+    memcpy(out[1].expect, rom + dots, 2);
+    out[1].value[0] = 0xC0, out[1].value[1] = 0x46;
+    return PD_FISHING_WRITES;
+}

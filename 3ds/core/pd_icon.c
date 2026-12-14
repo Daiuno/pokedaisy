@@ -311,7 +311,15 @@ static const struct icon* icon_for(const struct pd_game* g, int species, bool sh
     return e;
 }
 
+const uint32_t* (*pd_mon_icon_hook)(int species, bool shiny);
+
+static const uint32_t* hooked_icon(const struct pd_game* g, int species, bool shiny) {
+    return pd_mon_icon_hook && !(g && g->cfg) && species > 0 ? pd_mon_icon_hook(species, shiny) : NULL;
+}
+
 const uint32_t* pd_mon_icon_pixels(const struct pd_game* g, int species, bool shiny) {
+    const uint32_t* own = hooked_icon(g, species, shiny);
+    if (own) return own;
     if (!pd_rom_id(g)) return NULL;
     const struct icon* icon = icon_for(g, species, shiny && species != PD_SPECIES_EGG);
     return icon->ok ? icon->px : NULL;
@@ -328,16 +336,20 @@ bool pd_draw_mon_icon_scaled(struct pd_canvas* c, const struct pd_game* g, int s
 
 bool pd_draw_mon_icon_shiny(struct pd_canvas* c, const struct pd_game* g, int species, bool shiny, int x, int y, int scale,
                             bool faded) {
-    if (!pd_rom_id(g)) return false;
-    const struct icon* e = icon_for(g, species, shiny && species != PD_SPECIES_EGG);
-    if (!e->ok) return false;
+    const uint32_t* px = hooked_icon(g, species, shiny);
+    if (!px) {
+        if (!pd_rom_id(g)) return false;
+        const struct icon* e = icon_for(g, species, shiny && species != PD_SPECIES_EGG);
+        if (!e->ok) return false;
+        px = e->px;
+    }
     if (scale < 1) scale = 1;
     for (int py = 0; py < PD_ICON * scale; py++) {
         int sy = y + py;
         if (sy < c->cy0 || sy >= c->cy1) continue;
-        for (int px = 0; px < PD_ICON * scale; px++) {
-            int sx = x + px;
-            uint32_t v = e->px[py / scale * PD_ICON + px / scale];
+        for (int qx = 0; qx < PD_ICON * scale; qx++) {
+            int sx = x + qx;
+            uint32_t v = px[py / scale * PD_ICON + qx / scale];
             if (v == CLEAR || sx < c->cx0 || sx >= c->cx1) continue;
             uint32_t* d = &c->px[sy * c->w + sx];
             if (faded) {

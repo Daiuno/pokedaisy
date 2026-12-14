@@ -145,6 +145,12 @@ Java_com_pokedaisy_app_MgbaCore_pkFinishSave(JNIEnv* env, jobject thiz, jint max
 /** CLOUD SYNC's copy while a game runs: only a save the game isn't writing.
  * DS saves sync when the game closes or sleeps. */
 JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkSaveReadOnly(JNIEnv* env, jobject thiz) {
+    if (pk_nds_active()) return JNI_FALSE;
+    return pk_api_save_read_only() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSaveDirty(JNIEnv* env, jobject thiz) {
     if (pk_nds_active()) return JNI_TRUE;
     return pk_api_save_dirty() ? JNI_TRUE : JNI_FALSE;
@@ -157,8 +163,11 @@ Java_com_pokedaisy_app_MgbaCore_pkRunFrame(JNIEnv* env, jobject thiz) {
         g.audioAvail = 2 * pk_nds_read_audio(g.audio, PK_AUDIO_SCRATCH_SAMPLES);
         // EXPAND: the camera's window around the frame (the margins drawn on the overworld only)
         g.wideSkipped = false;
-        // Not drawn (fast-forward's unseen frames, or one whose 3D the frame before skipped): nothing new to show.
-        if (g.wide && g.wideCrc && g.viewW > 0 && g.viewH > 0 && (g.wideSkipNext || !pk_nds_frame_drawn())) {
+        // Not drawn (fast-forward's unseen frames, or one whose 3D the frame before skipped): nothing new to show, with
+        // EXPAND or without. Only EXPAND's were kept back once: without it, DS RESOLUTION's unseen frames went out as the
+        // plain 1x copy between the GPU path's, the picture flipping between the two at every fast-forward speed
+        // (Discord, 1.7.1-beta.2: Diamond at 4x and 6x "a constant visual stutter"; Platinum, with EXPAND, was fine).
+        if (!pk_nds_frame_drawn() || (g.wide && g.wideCrc && g.viewW > 0 && g.viewH > 0 && g.wideSkipNext)) {
             g.wideSkipped = true;
         } else if (pk_nds_scale() <= 1 && g.wide && g.wideCrc && g.viewW > 0 && g.viewH > 0 &&
                    pk_nds_wide_draw(g.wide, g.viewX, g.viewY, g.viewW, g.viewH)) {
@@ -1296,6 +1305,18 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsCpuBoost(JNIEnv* env, jobject thiz, jboolea
     if (pk_nds_active()) pk_nds_set_cpu_boost(on == JNI_TRUE);
 }
 
+// DS 60 FPS: the DS games' 30 fps 3D with in-between scenes (melonDS). Emu thread, between frames.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsSmooth(JNIEnv* env, jobject thiz, jboolean on) {
+    if (pk_nds_active()) pk_nds_set_smooth(on == JNI_TRUE);
+}
+
+// BATTLE ZOOM: a Gen 5 battle's 3D drawn [percent] / 100 times further back (melonDS). Emu thread, between frames.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsBattleZoom(JNIEnv* env, jobject thiz, jint percent) {
+    if (pk_nds_active()) pk_nds_set_battle_zoom(percent);
+}
+
 // DS CORE: which DS core the next pkInit of a DS cart starts (companion.DsCore.CORE_*: 0 melonDS, 1 DSperate, 2 BananaDS). Emu thread.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsSetCore(JNIEnv* env, jobject thiz, jint core) {
@@ -1379,6 +1400,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsFade(JNIEnv* env, jobject thiz) {
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsSetScale(JNIEnv* env, jobject thiz, jint scale) {
     if (pk_nds_active()) pk_nds_set_scale(scale);
+}
+
+// The GPU path waits on the GPU every frame (pk_nds_gpu_waits: the game keeps capturing the 3D). Emu thread, after a frame.
+JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsGpuWaits(JNIEnv* env, jobject thiz) {
+    return pk_nds_active() && pk_nds_gpu_waits() ? JNI_TRUE : JNI_FALSE;
 }
 
 // The scale in effect (1: software), and whether the GPU path can run here (-1 not tried yet, 0 no, 1 yes).

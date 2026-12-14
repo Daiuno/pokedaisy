@@ -24,7 +24,8 @@ checkout of that repository (the scripts live in `scripts/`, the app's game data
    revision: `BPRE` FireRed, `BPGE` LeafGreen, `BPEE` Emerald, `AXVE` Ruby, `AXPE` Sapphire (other letters: other
    languages). A DS cart (`.nds`) can have a kit only as another language or build of HeartGold / SoulSilver (`IPK`,
    `IPG`), Platinum (`CPU`), Black / White (`IRB`, `IRA`) or Black 2 / White 2 (`IRE`, `IRD`): follow the guide's "A DS
-   cart" (its words from `scripts/port_nds_fns.py`, never guessed), then go to step 6. Anything else: a kit can't help
+   cart" (its words from `scripts/port_nds_fns.py`, never guessed), then go to step 6. A hack edited in place on
+   retail Black / White's own header: the guide's "A hack of Black or White on its own header". Anything else: a kit can't help
    yet; say so and stop.
 2. **Already supported?** If PokéDaisy already supports it, no kit is needed: check the README's Supported games table,
    and `grep -ri <the sha1> shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt`.
@@ -45,6 +46,9 @@ checkout of that repository (the scripts live in `scripts/`, the app's game data
    game does its own way, or that misbehaves in it, goes in `[features]`' `off`; a feature's moved code gets a place
    from `python3 scripts/kit_check.py --place "<ROM>" <address>` (the guide's "Quality of life features" lists which
    function each one is). Only give a place you found in the code, never a guess.
+   A game with its own species, moves, items or places gets `[names]` (the guide's "A game with its own Pokémon,
+   moves or items": its records' shapes too, for a rebuilt hack), a redrawn Emerald-style region map `[map]`, and a
+   Black / White hack on retail's header `[cart] ownTables`; the examples in `docs/game-kits/examples/` show each.
 6. **Check** with `python3 scripts/kit_check.py <folder> --rom "<ROM>"` and fix every line it prints, until it says the
    app would take it. A field that names a value must name one the app has: the error says which; pick the closest from
    the games in `gamedata/gen3/`.

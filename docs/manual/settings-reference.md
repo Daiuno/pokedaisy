@@ -22,7 +22,7 @@ Many rows are on both. They're the same setting, so changing it on one screen ch
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
 | `DESCRIPTIONS` | **`SHOWN`**, `HIDDEN` | The grey line under each setting. Also on the companion's SETTINGS, the same switch. | [Companion](companion.md) |
-| `GROUP TABS` | **`SHOWN`**, `HIDDEN` | The group buttons beside the list. Hidden, the list takes the whole width. Also on the companion's SETTINGS. With a controller, L and R step to the previous or next group, and after tapping one the D-pad starts on its first setting. | [Companion](companion.md) |
+| `GROUP TABS` | **`SHOWN`**, `HIDDEN` | The group buttons beside the list. Hidden, the list takes the whole width. Also on the companion's SETTINGS. With a controller, L and R step to the previous or next group (L2 and R2 in the companion's window), and after tapping one the D-pad starts on its first setting. | [Companion](companion.md) |
 
 ### FF and speed
 
@@ -55,8 +55,9 @@ The `SPEED OPTIONS` page:
 | `SIDE BARS` | **`DEFAULT`**, `BLACK`, `MY PICTURES` | What's beside a game that doesn't fill the screen: your theme's pictures or the app's own (a DS game's picture blurred), black, or your own pictures. | [Screen](screen.md#side-bars) |
 | `AUTO ZOOM: TEXT / SIGNS`, `AUTO ZOOM: FULL MENUS`, `AUTO ZOOM: BATTLES`, `AUTO ZOOM: TITLE / OTHER` | **`1x`**, `KEEP ZOOM`, `NO EXPAND` | Only with `ASPECT` on `EXPAND`: what each kind of screen does with your `ZOOM` step. `1x` pulls in, `KEEP ZOOM` stays out, `NO EXPAND` shows the game's own picture. At `ZOOM` `1x`, `KEEP ZOOM` does what `1x` does. | [Screen](screen.md) |
 | `LOOK AROUND` | **`ON`**, `OFF` | Only with `ASPECT` on `EXPAND`: the right stick moves the view. | [Screen](screen.md) |
-| `DISPLAY OPTIONS` | a page | `STATUS BAR`, `SHADERS`, `OVERLAY`, `LIGHT COMPANION` and, on a phone, `COMPANION`; see the next table. | [Screen](screen.md) |
+| `DISPLAY OPTIONS` | a page | `STATUS BAR`, `SHADERS`, `OVERLAY`, `CAMERA NOTCH` (on a screen with a camera in it), `LIGHT COMPANION` and, on a phone, `COMPANION`; see the next table. | [Screen](screen.md) |
 | `FPS / CPU` | `ON`, **`OFF`** | Frames per second and the app's CPU use in the game's corner. Tap it for more. | [Screen](screen.md) |
+| `SPEED ON SCREEN` | **`ON`**, `OFF` | The game's speed in its corner whenever it isn't `1x`: `FF` and its speed in gold while fast-forward is on, else the speed itself (`2x`, `0.5x`). | [Screen](screen.md) |
 
 The `DISPLAY OPTIONS` page:
 
@@ -65,6 +66,7 @@ The `DISPLAY OPTIONS` page:
 | `STATUS BAR` | **`OFF`**, `GAME`, `COMPANION` | A strip with the game, location, money, clock and battery, over the game or over the companion's tabs. | [Screen](screen.md) |
 | `SHADERS` | a page (shows the current filter) | `FILTER`, `GRID`, `SMOOTHING`, `GBA COLORS`, `UNLIT SCREEN` and `ON COMPANION`; see the next table. | [Screen](screen.md) |
 | `OVERLAY` | **`NONE`**, `DAISY`, `BEZEL`, your imports (a page) | A frame around the game. Import your own RetroArch overlays here with `IMPORT FILE`. | [Screen](screen.md) |
+| `CAMERA NOTCH` | **`IGNORE`**, `AVOID` | Only on a screen with a front camera in it. `AVOID` keeps the game, its HUD and the touch controls clear of the camera, with black where it is. | [Screen](screen.md) |
 | `LIGHT COMPANION` | **`AUTO`**, `ON`, `OFF` | For slow devices: the companion redraws less and without animations, so your buttons don't reach the game late. `AUTO` turns it on where it's needed. | [Screen](screen.md#light-companion-for-slow-devices) |
 | `COMPANION` | `AT BOTTOM`, **`UNDER GAME`** | Only on a device with one screen: where the companion sits when you hold it upright. `UNDER GAME` always keeps the touch controls their own space at the bottom, so they never cover the game. With `EXPAND` it's greyed out without touch controls. | [Devices](devices.md) |
 
@@ -95,6 +97,7 @@ The `SHADERS` page:
 | `COMPANION BUTTON` | **`ON`**, `OFF` | Where `COMPANION VIEW` shows: the buttons on the game screen that open the companion: the small one at the bottom of the screen's right edge and the HUD's `COMPANION` (in a DS game, also the touch screen's `COMPANION` / `GAME SCREEN` switch). Off, `BACK`, the `COMPANION` hotkey and the quick menu still do. | [Devices](devices.md) |
 | `SWAP SCREENS` | `ON`, **`OFF`** | Only on a device with two screens: the game on the second screen and the companion on the main one. With a TV as the second screen it starts `ON`: the game on the TV. | [Devices](devices.md) |
 | `SINGLE SCREEN` | `ON`, **`OFF`** | Only on a device with two screens: play on one, the second screen free for other apps and the companion as a window over the game. | [Devices](devices.md#single-screen) |
+| `ROTATION` | **`AUTO`**, `SIDEWAYS`, `UPRIGHT` | Only on a device with one screen (or with `SINGLE SCREEN` on): the game turns with the device, or stays sideways or upright however you hold it. | [Devices](devices.md#rotating-the-device) |
 | `FOLD LAYOUT` | **`HALF OPEN`**, `ALWAYS`, `OFF` | Only on a folding phone: the game goes on one side of the fold and the companion on the other, while it's half open or (`ALWAYS`) unfolded flat too. | [Devices](devices.md#folding-phones) |
 | `TABLETOP CONTROLS` | **`ON GAME`**, `BOTTOM SIDES` | Only on a folding phone, with `FOLD LAYOUT` on: with the fold across the screen, the touch controls beside the game or on the bottom half, either side of the companion. | [Devices](devices.md#folding-phones) |
 
@@ -103,9 +106,12 @@ The `SHADERS` page:
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
 | `DS LAYOUT` | **`ONE SCREEN`**, `SIDE BY SIDE`, `LARGE + SMALL`, `PICTURE IN PICTURE`, `STACKED` | Only on a device with one screen (or with `SINGLE SCREEN` on): where a DS game's two screens go when you hold it sideways. Opens a list with a picture of each. | [Devices](devices.md#ds-layout-two-screens-on-one) |
-| `DS TOUCH SCREEN` | **`ORIGINAL`**, `STRETCH` | Only on a device with two screens: a DS game's touch screen at its own shape with the `COMPANION` bar under it, or stretched over the whole bottom screen with a small tab for the switch. | [Devices](devices.md#ds-games) |
+| `DS TOUCH SCREEN` | **`TOP`**, `MIDDLE`, `BOTTOM`, `STRETCH` | Only on a device with two screens: where a DS game's touch screen sits on the bottom screen at its own shape, with the `COMPANION` bar in the room it leaves, or stretched over the whole bottom screen with a small tab for the switch. | [Devices](devices.md#ds-games) |
 | `DS RESOLUTION` | **`ORIGINAL`**, `2x` to `8x` | The DS games' 3D drawn sharper by your device's graphics chip (OpenGL ES on Android, Metal through ANGLE on iPhone and iPad). `N/A` on a device that can't, or on DSperate or BananaDS. | [Screen](screen.md#ds-resolution-sharper-3d) |
 | `3DS RESOLUTION` | `ORIGINAL`, `2x`, **`3x`**, `4x`, `5x` | How sharp a 3DS game is drawn: this many times the console's own picture. Starts on `ORIGINAL` on a device with less power. Lower it if a 3DS game runs slow. Android only. | [3DS games](3ds-games.md) |
+| `3DS CORE` | **`AZAHAR`**, `AZAHAR RF` | Which emulator runs 3DS games. `AZAHAR RF` is an experimental version made for Adreno graphics chips, a download of its own the first time a game starts on it. Shown only on a device with an Adreno chip. Android only. | [3DS games](3ds-games.md#two-3ds-cores) |
+| `DS 60 FPS` | **`OFF`**, `ON` | The DS games' 3D world drawn 60 times a second instead of 30, a picture from a halfway camera on every frame the game skipped. `EXPAND`'s extra space moves with it. `N/A` on DSperate and BananaDS. | [Screen](screen.md#ds-60-fps-smoother-3d) |
+| `BATTLE ZOOM` | **`OFF`**, `1.25x`, `1.5x` | A battle drawn from further back, its boxes and menus as they are: Black, White and their sequels on melonDS, and the 3DS games. | [Screen](screen.md#battle-zoom-see-more-of-the-battle) |
 | `DS CPU BOOST` | `OFF`, **`ON`** (**`OFF`** on slower devices) | The DS's processor twice as fast, so the games' own slow frames go. `N/A` on DSperate. | [Screen](screen.md#ds-cpu-boost-fewer-slowdowns) |
 | `DS CORE` | **`AUTO`**, `MELONDS`, `DSPERATE`, `BANANADS` | Which emulator runs DS games: melonDS has every feature, DSperate needs far less from your device, BananaDS is the one from BananaOS. `AUTO` picks DSperate on a weak device. iPhone and iPad use melonDS. | [Screen](screen.md#ds-core-ds-games-on-weaker-devices) |
 
@@ -153,7 +159,7 @@ The `SHADERS` page:
 | `GAME BUTTONS` | a page | Which button presses A, B, L, R, `START`, `SELECT`, `TURBO A` and `TURBO B` in every game, the DS games' `X` and `Y`, and the GBA and Game Boy games' `START 2`, `SELECT 2` and `TO COMPANION`. Press the button you want on each row. | [Controls](controls.md) |
 | `HOTKEYS` | **`ON`**, `OFF` (a page) | Shortcuts for save states, fast-forward, slow motion, rewind, `ZOOM`, muting the game, opening the companion and leaving the game. Each can be a combination of buttons, or cleared with `CLEAR`. Off, every button goes to the game. | [Controls](controls.md) |
 | `QUICK MENU` | a page | Its `STYLE` (**`RING`**, `GRID`), `LABELS` (**`ON`**, `OFF`) and which actions it shows (all of them to start with). Its button is the `QUICK MENU` hotkey. | [Controls](controls.md) |
-| `TOUCH CONTROLS` | a page | The on-screen buttons: `SHOW` (**`AUTO`**, `ALWAYS`, `NEVER`), `LAYOUT` (**`SIDES`**, `CLASSIC`, `COMPACT`, `MIRRORED`, `RAISED`, then your own: `MY LAYOUT 1` and on), `EDIT LAYOUT`, `NEW LAYOUT`, `DELETE LAYOUT`, `POSITION` (`TOP`, **`MIDDLE`**, `BOTTOM`), `COMPANION` (upright, one-screen devices), `SIZE`, `LOOK` (**`GLASS`**, `SOLID`, `OUTLINE`, `CONSOLE`), `COLORS` (**`DARK`** and eight more), `OPACITY`, `D-PAD`, `FADE WHEN IDLE`, `VIBRATION` (and its `STRENGTH` while it's on), the skins (`GBA SKIN`, `GAME BOY SKIN`, `IMPORT SKIN`, `DELETE SKIN`) and the extra buttons (`FF`, `QUICK MENU`, turbo, save and load state, `ZOOM`, `REWIND`, `X AND Y`). A preview shows the result. | [Controls](controls.md#touch-controls) |
+| `TOUCH CONTROLS` | a page | The on-screen buttons: `SHOW` (**`AUTO`**, `ALWAYS`, `NEVER`), `LAYOUT` (**`SIDES`**, `CLASSIC`, `COMPACT`, `MIRRORED`, `RAISED`, then your own: `MY LAYOUT 1` and on), `EDIT LAYOUT`, `NEW LAYOUT`, `DELETE LAYOUT`, `POSITION` (`TOP`, **`MIDDLE`**, `BOTTOM`), `COMPANION` (upright, one-screen devices), `SIZE`, `LOOK` (**`GLASS`**, `SOLID`, `OUTLINE`, `CONSOLE`), `COLORS` (**`DARK`** and eight more), `OPACITY`, `D-PAD`, `3DS GAMES` (**`STICK`**, `D-PAD`, `BOTH`), `FADE WHEN IDLE`, `VIBRATION` (and its `STRENGTH` while it's on), the skins (`GBA SKIN`, `GAME BOY SKIN`, `IMPORT SKIN`, `DELETE SKIN`) and the extra buttons (`FF`, `QUICK MENU`, turbo, save and load state, `ZOOM`, `REWIND`, `X AND Y`). A preview shows the result. | [Controls](controls.md#touch-controls) |
 
 ### App
 
@@ -166,7 +172,7 @@ The `SHADERS` page:
 | `CRASH REPORTS` | `ON`, **`OFF`** | Sends a short report when the app crashes, only if you turn it on. Only in official builds. | [Troubleshooting](troubleshooting.md#what-does-pokedaisy-send-over-the-internet) |
 | `TIPS` | **`ON`**, `OFF` | Now and then, a card about a feature you haven't tried yet, shown in a game while you walk around. On Linux and Windows it shows a short tip a few seconds after a game starts. | [The companion](companion.md#tips) |
 | `LICENSES` | a page | The licenses of PokeDaisy and everything it includes. | |
-| `LANGUAGE` | **`AUTO`**, `ENGLISH`, `日本語`, `FRANÇAIS`, `DEUTSCH`, `ITALIANO`, `ESPAÑOL`, `PORTUGUÊS (BR)`, `PORTUGUÊS (PT)`, `한국어`, `中文` | The app's own text. `AUTO` follows the game's language in game and the device's in the library. Game names (Pokémon, moves, items) stay as the game has them. | [The companion](companion.md) |
+| `LANGUAGE` | **`AUTO`**, `ENGLISH`, `日本語`, `FRANÇAIS`, `DEUTSCH`, `ITALIANO`, `ESPAÑOL`, `PORTUGUÊS (BR)`, `PORTUGUÊS (PT)`, `한국어`, `中文` | The app's own text. `AUTO` follows the game's language in game and the device's in the library. Game names (Pokémon, moves, items) stay as the game has them, except in `中文`, which shows them in Chinese. | [The companion](companion.md) |
 | `DISCORD` | | Opens PokeDaisy's Discord server, where you can get help, report a bug, share an idea or just chat. The `Discord` link under the list opens it too. | [Troubleshooting](troubleshooting.md#how-do-i-report-a-bug-or-ask-for-a-game) |
 | `SEND A BUG REPORT` | a page | Sends us what the app noted (the device, the settings, the log of your last sessions) and gives you a code to paste in Discord or the feedback form. `SHARE FILE` makes it a file instead. | [Troubleshooting](troubleshooting.md#bug-reports) |
 | `HELP` | a page | This manual, with a search box. It keeps a copy for reading offline. | [Welcome](welcome.md) |
@@ -262,18 +268,20 @@ The `SPEED OPTIONS` page:
 | `WILD PIN` | **`ON`**, `OFF` | A `PIN` on the wild rows of GUIDE > HERE and the HUD's `WILD` (grass and caves, surfing, rock smash and the rods): your next wild Pokémon met that way there is the one you pinned. `OFF` hides every `PIN`. `N/A` where it can't work. | [Guide](guide.md#pin-your-next-wild-encounter) |
 | `SHINY ODDS` | **`NORMAL`**, `1 IN 4096`, `1 IN 1024`, `1 IN 512`, `1 IN 128` | How often a wild Pokémon is shiny, and in the original GBA games your starter and the Pokémon you're given. Pauses achievements while raised. `N/A` where it can't work. | [Controls](controls.md#shiny-odds) |
 | `SHINY ALERT` | `ON`, **`OFF`** | Counts your wild battles in this game and, when a shiny one shows up, stops fast-forward and turbo and says so. `N/A` where it can't work. | [Controls](controls.md#shiny-alert) |
+| `ALWAYS CATCH` | `ON`, **`OFF`** | Every ball you throw at a wild Pokémon catches it. Pauses achievements while on. `N/A` where it can't work. | [Controls](controls.md#always-catch) |
 | `BOSS RETRY` | `ON`, **`OFF`** | Keeps a state as each trainer battle starts, and after a loss offers to go back to it. | [Controls](controls.md#boss-retry) |
 | `UNDO TURN` | `ON`, **`OFF`** | Keeps a state at each turn of a single battle, so the `BATTLE` page can take a turn back. | [Controls](controls.md#undo-turn) |
 | `LOW HP BEEP` | **`ON`**, `OFF` | `OFF` stops the beeping while your Pokémon's health is in the red. `N/A` where it can't work. | [Controls](controls.md#low-hp-beep-and-field-poison) |
-| `FIELD POISON` | **`ON`**, `OFF` | `OFF` stops poison hurting your Pokémon while you walk. `N/A` where it can't work. |
+| `FIELD POISON` | **`ON`**, `OFF` | `OFF` stops poison hurting your Pokémon while you walk. `N/A` where it can't work. | [Controls](controls.md#low-hp-beep-and-field-poison) |
 | `GAME CLOCK` | **`REAL`**, `MORNING`, `DAY`, `NIGHT` | The time of day this game starts at, its clock running on from there. Kept per game. | [Controls](controls.md#game-clock) |
-| `SEASON` | **`REAL`**, `SPRING`, `SUMMER`, `AUTUMN`, `WINTER` | Black, White, Black 2 and White 2: the season this game is in. Kept per game. | [Controls](controls.md#game-clock) | [Controls](controls.md#low-hp-beep-and-field-poison) |
+| `SEASON` | **`REAL`**, `SPRING`, `SUMMER`, `AUTUMN`, `WINTER` | Black, White, Black 2 and White 2: the season this game is in. Kept per game. | [Controls](controls.md#game-clock) |
+| `EASY FISHING` | `ON`, **`OFF`** | `ON` makes a rod always bite, reeled in with one press. `N/A` where it can't work. | [Controls](controls.md#easy-fishing) |
 
 ### Game screen
 
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
-| `ASPECT` | as on the top screen | A pick-list here. `EXPAND` is tagged `NOT YET` in a game that doesn't have it. | [Screen](screen.md) |
+| `ASPECT` | as on the top screen | A pick-list here. `EXPAND` is tagged `NOT YET` in a game that doesn't have it. In a 3DS game, `EXPAND` widens the top screen to yours. | [Screen](screen.md) |
 | `ZOOM` | **`1x`**, then each step out (`1.4x`, `1.7x`...) | Only with `ASPECT` on `EXPAND`: how much of the map you see, the same steps as the `ZOOM` hotkey. Each game keeps its own. | [Screen](screen.md) |
 | `SIDE BARS` | as on the top screen | The pictures are picked on the top screen, under `MY LOOK`. | [Screen](screen.md#side-bars) |
 | `AUTO ZOOM: TEXT / SIGNS`, `AUTO ZOOM: FULL MENUS`, `AUTO ZOOM: BATTLES`, `AUTO ZOOM: TITLE / OTHER` | as on the top screen | Only with `ASPECT` on `EXPAND`. `KEEP ZOOM` shows once a `ZOOM` step above `1x` is picked. This game's own values with `SETTINGS FOR` on `THIS GAME`. | [Screen](screen.md) |
@@ -281,6 +289,7 @@ The `SPEED OPTIONS` page:
 | `LOOK AROUND` | as on the top screen | Only with `ASPECT` on `EXPAND`. | [Screen](screen.md) |
 | `DISPLAY OPTIONS` | a page | As on the top screen. | [Screen](screen.md) |
 | `FPS / CPU` | as on the top screen | The performance readout. | [Screen](screen.md) |
+| `SPEED ON SCREEN` | as on the top screen | The game's speed in its corner when it isn't `1x`. | [Screen](screen.md) |
 
 The `DISPLAY OPTIONS` page:
 
@@ -307,6 +316,7 @@ The `DISPLAY OPTIONS` page:
 | `COMPANION BUTTON` | as on the top screen | With `COMPANION VIEW`, and in a DS game on two screens. Switches right away. | [Devices](devices.md) |
 | `SWAP SCREENS` | as on the top screen | Only with two screens. | [Devices](devices.md) |
 | `SINGLE SCREEN` | as on the top screen | Only with two screens. Switches right away, and the companion opens over the game. | [Devices](devices.md#single-screen) |
+| `ROTATION` | as on the top screen | Only on one screen (or with `SINGLE SCREEN` on). Turns the game right away. | [Devices](devices.md#rotating-the-device) |
 | `FOLD LAYOUT` | as on the top screen | Only on a folding phone. Switches right away. | [Devices](devices.md#folding-phones) |
 | `TABLETOP CONTROLS` | as on the top screen | Only on a folding phone, with `FOLD LAYOUT` on. Switches right away. | [Devices](devices.md#folding-phones) |
 
@@ -318,7 +328,10 @@ The `DISPLAY OPTIONS` page:
 | `DS TOUCH SCREEN` | as on the top screen | Only while a DS game is running on two screens. Changes the game straight away. | [Devices](devices.md#ds-games) |
 | `DS RESOLUTION` | as on the top screen | Only while a DS game is running. Changes the game straight away. | [Screen](screen.md#ds-resolution-sharper-3d) |
 | `3DS RESOLUTION` | as on the top screen | Only while a 3DS game is running. Changes the game straight away. | [3DS games](3ds-games.md) |
+| `3DS CORE` | as on the top screen | Only while a 3DS game is running, on a device with an Adreno chip. Takes effect at `RESTART GAME` or the game's next start. | [3DS games](3ds-games.md#two-3ds-cores) |
 | `DS CPU BOOST` | as on the top screen | Only while a DS game is running. Changes the game straight away. | [Screen](screen.md#ds-cpu-boost-fewer-slowdowns) |
+| `DS 60 FPS` | as on the top screen | Only while a DS game is running. Changes the game straight away. | [Screen](screen.md#ds-60-fps-smoother-3d) |
+| `BATTLE ZOOM` | as on the top screen | Only while a DS or 3DS game is running. `N/A` in the older DS games and on DSperate and BananaDS. Changes the game straight away. | [Screen](screen.md#battle-zoom-see-more-of-the-battle) |
 | `DS CORE` | as on the top screen | Only while a DS game is running. Takes effect at `RESTART GAME` or the game's next start. | [Screen](screen.md#ds-core-ds-games-on-weaker-devices) |
 
 ### Look
@@ -342,6 +355,7 @@ The `DISPLAY OPTIONS` page:
 | `HOME TAB` | a page | What the `HOME` tab shows: CARDS (`PARTY`, `MAP`, `TRAINER`, each **`SHOWN`** or `HIDDEN`, moved up or down) and six SHORTCUTS, each a tab or `EMPTY`. | [The companion](companion.md#home) |
 | `MAP OPENS ON` | **`AUTO`**, `AREA MAP`, `REGION MAP` | Which map the `MAP` tab and the HUD's minimap start on where a place has a map of its own. `AUTO`: a big cave or building's own map, the region map in towns, on routes and in small rooms. `AREA MAP`: the place's own map wherever there is one, towns, routes and every building included. `REGION MAP`: always the region map. On both settings screens. | [Map](map.md#caves-and-buildings-the-area-map) |
 | `MAP ITEMS` | **`OFF`**, `ON` | The items lying on the ground and the hidden ones on the AREA map, and as dots on the HUD's minimap, grey once picked up. With `MAP OPENS ON` at `AUTO`, a small room with an item left in it starts on its AREA map. On both settings screens. | [Map](map.md#items-on-the-area-map) |
+| `GUIDE HINTS` | **`ON`**, `OFF` | `ON`: a `GUIDE` entry's first tap shows its hint and the next its answer. `OFF`: the first tap shows the answer straight away. On the top screen's Settings too. | [Guide](guide.md#hints-first-answers-second) |
 | `CLICK SOUND` | **`ON`**, `OFF` | The game's own menu click on every companion button. | [The companion](companion.md) |
 | `POKéMON PICTURES` | **`GAME`**, `DETAILED` | Pokémon Red, Blue, Yellow, Gold, Silver and Crystal only: `DETAILED` shows each Pokémon's own picture instead of the game's shared icons, on the `PARTY` tab and everywhere else the companion and the HUD draw one. | [Party](party.md) |
 | `ITEM POPUPS` | **`ON`**, `OFF` | The `OBTAINED` card over the game when your bag gains an item. | [Bag](bag.md#item-gains) |
@@ -359,6 +373,7 @@ The `DISPLAY OPTIONS` page:
 | `BATTLE STYLE` | **`GEN 4`**, `GEN 5` | The battle buttons' look, on the BATTLE tab and on one screen's `BATTLE BUTTONS`: big coloured buttons, or dark plates (round a red and white ball on the tab). Both work the same way. | [Battle](battle.md#battle-style) |
 | `ONE-TAP MOVES` | `ON`, **`OFF`** | Puts your moves on the battle's first menu, so one tap picks FIGHT and the move. | [Battle](battle.md#one-tap-moves) |
 | `BATTLE COACH` | `ON`, **`OFF`** | A line of advice on your turn's screen, and over your moves the foe's HP and Speed, who moves first, its hardest hit and how the turn ends with each move. | [Battle](battle.md#battle-coach) |
+| `HINTS ON GAME` | **`ON`**, `OFF` | How hard each move hits, as a coloured `2x`, `1x`, `½x` or `0x` at the end of its line in the game's own move list (Red, Blue, Yellow, Gold, Silver, Crystal). | [Battle](battle.md#hints-on-game) |
 | `LAST BALL` | **`ON`**, `OFF` | A button on your turn's screen in a wild battle that throws the ball you threw last, without the bag. | [Battle](battle.md#last-ball) |
 | `FOE IVS` | `ON`, **`OFF`** | A STATS page in battle with the foe's IVs, EVs and nature, and the foe's nature and IVs beside its stats on its own page (`BATTLE FOCUS` too). | [Battle](battle.md) |
 | `BATTLE FOCUS` | `ON`, **`OFF`** | Battle `INFO` as one page with no scrolling: one Pokémon's ability, item, stats, moves and matchups, a button to turn from the foe to yours, the foe's team down the side. No `SUGGESTIONS` or `STATS` there. | [Battle](battle.md) |

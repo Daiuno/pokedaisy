@@ -91,6 +91,26 @@ $table
         assertEquals(v.chart, two.builds.single().boundless!!.chart)
     }
 
+    /** A kit over v1.1.0 keeps its moved ARM9 and its machines' records unless it says otherwise; an older base, the
+     * defaults (from 1.7.1-beta.5). */
+    @Test
+    fun aBuildOnV1_1_0KeepsItsArm9OffsetAndMachines() {
+        val v = BoundlessBlack2.V1_1_0
+        val b = GameKits.read(kit("[boundless]\nbase = 'v1.1.0'\narm9Crc = 0x12345678\narm9Size = 0x92400"), official = false).boundless!!
+        assertEquals(listOf(v.arm9Offset, v.machineCount.toLong(), v.machineStride.toLong()),
+            listOf(b.arm9Offset, b.machineCount.toLong(), b.machineStride.toLong()))
+        assertEquals(0x92400L, b.arm9Size)
+        val old = GameKits.read(kit("[boundless]\nbase = 'v1.0.10'\narm9Crc = 0x12345678"), official = false).boundless!!
+        assertEquals(listOf(BoundlessBlack2.SIG_ARM9_OFFSET, 25L, 6L),
+            listOf(old.arm9Offset, old.machineCount.toLong(), old.machineStride.toLong()))
+        val set = GameKits.read(kit("[boundless]\nbase = 'v1.0.10'\narm9Offset = 0x1D176000\nmachineCount = 101\nmachineStride = 8"),
+            official = false).boundless!!
+        assertEquals(listOf(0x1D176000L, 101L, 8L), listOf(set.arm9Offset, set.machineCount.toLong(), set.machineStride.toLong()))
+        refused(kit("[boundless]\nbase = 'v1.1.0'\narm9Offset = 0x1D177000"), "arm9Offset")
+        refused(kit("[boundless]\nbase = 'v1.1.0'\nmachineCount = 0"), "machineCount")
+        refused(kit("[boundless]\nbase = 'v1.1.0'\nmachineStride = 2"), "machineStride")
+    }
+
     @Test
     fun whatABoundlessKitCantBe() {
         refused(kit("[boundless]\nbase = 'v1.0.9'", game = "engine = 'black2'\ncode = 'IREO'\nrevision = 0\ncrc32 = '0123abcd'"), "Boundless")
@@ -148,5 +168,20 @@ $table
         GameKitRegistry.kits = listOf(k)
         assertSame(k.boundless, GameKitRegistry.forRom(null, "0123abcd", 512L shl 20, "IMWE", 0)!!.boundless)
         assertNull(GameKitRegistry.forRom(null, "0123abcd", 512L shl 20, "IREO", 0))
+    }
+
+    /** The official kit (kits/official/boundless-black2/kit.toml) carries v1.0.10 for a 1.7.1 that doesn't know it yet:
+     * its build must be the app's own, field for field, and be found by the cart's CRC32. */
+    @Test
+    fun theOfficialKitsV1_0_10IsTheAppsOwn() {
+        val file = listOf(java.io.File("../kits/official/boundless-black2/kit.toml"), java.io.File("kits/official/boundless-black2/kit.toml"))
+            .first { it.isFile }
+        val k = GameKits.read(file.readText(), official = true)
+        val b = k.builds.single { it.game.gameVersion == "v1.0.10" }
+        assertEquals(BoundlessBlack2.V1_0_10.fields(), b.boundless!!.fields())
+        assertEquals(setOf(BoundlessBlack2.V1_0_10_SHA1), b.game.sha1s)
+        GameKitRegistry.enabled = true
+        GameKitRegistry.kits = listOf(k)
+        assertEquals(BoundlessBlack2.V1_0_10.arm9Crc, GameKitRegistry.forRom(null, "244b8704", 512L shl 20, "IMWE", 0)!!.boundless!!.arm9Crc)
     }
 }

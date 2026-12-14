@@ -46,6 +46,8 @@ class QuietPatchesTest {
         for ((name, at) in listOf(
             "Pokemon Dreamstone Mysteries.gba" to "08125E4C",
             "Pokemon Platinum Emerald (v0.52.1).gba" to "081058CC",
+            // Not inlined there: the `bl` itself, `subs r0, #2` after it.
+            "Pokemon Modern Emerald (v3.6).gba" to "08106506",
         )) {
             val rom = File(RETAIL_ROM_DIR + name).takeIf { it.isFile } ?: continue
             val w = QuietPatches.find(rom.toOkioPath())!!.poison!!.writes.single()

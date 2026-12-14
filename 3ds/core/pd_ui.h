@@ -40,6 +40,8 @@ enum pd_tab {
     PD_TAB_BOXES,
     PD_TAB_NUZLOCKE,
     PD_TAB_ACHIEVEMENTS,
+    PD_TAB_HUNT, // SHINY HUNT (pd_hunt.h): under MORE, on the bar while a hunt is going
+    PD_TAB_MISSIONS, // a game's own mission log (pd_missions.h): under MORE where the host reads one
     PD_TAB_HOME, // the house chip's page, first on the bar when the host shows one (not in TAB BAR's list)
     PD_TAB_COUNT,
 };
@@ -109,9 +111,13 @@ struct pd_settings {
     // The 3DS's (the companion's SETTINGS rows on hosts that show them):
     bool hideHints;  // BATTLE HINTS off
     bool oneTapMoves; // ONE-TAP MOVES: the moves on the action menu where FIGHT is
+    bool battleCoach; // BATTLE COACH: the battle's numbers where you pick your move (pd_battle_numbers.h)
     bool battleGen5;  // BATTLE STYLE: GEN 5 (Black / White's touch screen); off = GEN 4
     bool noBattleInfo;    // BATTLE INFO off: the battle buttons alone, no INFO / SUGGESTIONS or move ratings
     int battleView;      // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS (what the BATTLE tab opens on)
+    int gameClock;       // GAME CLOCK: the running game's (0 REAL, 1 MORNING, 2 DAY, 3 NIGHT); the host keeps it per game
+    bool expandMenus;    // EXPAND MENUS: a menu screen's sides wide too (off: plain black beside it, the app's default)
+    int sideBars;        // SIDE BARS beside a game that doesn't fill the screen: 0 DEFAULT, 1 BLACK, 2 MY PICTURES
     bool showFoeIvs;     // FOE IVS: the foe's IVs in FOE DETAILS
     bool expandOff;       // the one-time switch from 1.6.0's EXPAND to SHARP 1.5x done (1.6.1; ctr/main.c): a later pick stays
     bool flyClassic;      // FLY STYLE: CLASSIC (the game's own FLY); off = SCENIC, flown over the field where the game can
@@ -139,7 +145,9 @@ struct pd_settings {
     bool noHms;          // NO HMS NEEDED: field moves work once the badge is in (HmFree.kt)
     bool expShare;       // EXP SHARE: the whole party gains EXP from a win (ExpShare.kt)
     bool levelCap;       // LEVEL CAP: bosses stay at or under the player's best
-    bool shinyOdds;      // SHINY ODDS: wild shinies are more likely
+    int shinyOdds;       // SHINY ODDS: pd_shiny_odds[] index, 0 = the game's own 1 in 8192
+    bool alwaysCatch;    // ALWAYS CATCH: every ball catches a wild Pokémon (AlwaysCatch.kt), never in a Nuzlocke run
+    bool easyFishing;    // EASY FISHING: a rod always bites, one round of dots (EasyFishing.kt)
     bool bossRetry;      // BOSS RETRY: a lost boss battle can be tried again
     bool healParty;      // HEAL THE PARTY: the Pokémon Center service from the quick menu
     bool runningShoes;   // RUNNING SHOES on a Game Boy cart
@@ -148,6 +156,9 @@ struct pd_settings {
     bool turboA;         // TURBO A: holding A mashes it
     bool turboB;         // TURBO B: holding B mashes it
     bool tradeEvos;      // TRADE EVOS: the summary's EVOLVE for a Pokémon that evolves by trading
+    bool quickHatch;     // QUICK HATCH: the summary's HATCH for an Egg in the party
+    bool wildPin;        // WILD PIN: a PIN on GUIDE > HERE's wild rows (on by default)
+    bool undoTurn;       // UNDO TURN: a state as each battle turn starts, the BATTLE page's UNDO goes back to one
     // The desktop companion's own switches (the DS core's SETTINGS rows): pictures, battle focus, popups, the click and
     // the overlay. Defaults keep every look and sound the desktop builds had.
     bool pokemonPictures; // POKéMON PICTURES: icons and pictures in the party, the dex and battle info
@@ -171,6 +182,7 @@ struct pd_settings {
 // NUZLOCKE's changes from its tab (PD_ACTION_NUZLOCKE_EDIT).
 enum pd_nuz_edit { PD_NUZ_EDIT_OUTCOME = 1, PD_NUZ_EDIT_DEAD, PD_NUZ_EDIT_ALIVE, PD_NUZ_EDIT_NEW_RUN, PD_NUZ_EDIT_DUPES, PD_NUZ_EDIT_WARNINGS };
 struct pd_nuz_run;
+struct pd_mission_log;
 
 // SCENE SPEEDS' choices (the app's SCENE_SPEEDS): SAME = GAME SPEED's, then the speeds.
 #define PD_SCENE_SPEED_COUNT 6
@@ -190,7 +202,8 @@ extern const char* const PD_GAME_SPEEDS[PD_GAME_SPEED_COUNT];
 
 // The HUD's parts (the app's FieldHudPart, in its order) and SETTINGS > HUD's LAYOUT / LOOK / SIZE
 // (FieldHudSettings.kt). The buttons (PC, BAG, WILD) are reached with the HUD hotkey on a host without touch.
-enum pd_hud_part { PD_HUD_PARTY, PD_HUD_MAP, PD_HUD_BALLS, PD_HUD_REPEL, PD_HUD_PC, PD_HUD_BAG, PD_HUD_WILD, PD_HUD_PARTS };
+// SHINY HUNT last: its row only where the host keeps hunts (pd_ui.huntAvailable). hudHidden keeps a bit each, by index.
+enum pd_hud_part { PD_HUD_PARTY, PD_HUD_MAP, PD_HUD_BALLS, PD_HUD_REPEL, PD_HUD_PC, PD_HUD_BAG, PD_HUD_WILD, PD_HUD_HUNT, PD_HUD_PARTS };
 // WINGS (pd_wings.h) is stored last, as the app's enum keeps it, but offered after RAILS by a host that draws it
 // (pd_ui.hudWingsOffered: the desktop GBA / Game Boy core); elsewhere it reads as CORNERS.
 enum pd_hud_layout { PD_HUD_CORNERS, PD_HUD_CORNERS_2, PD_HUD_RAILS, PD_HUD_DOCK, PD_HUD_WINGS, PD_HUD_LAYOUTS };
@@ -235,10 +248,17 @@ enum pd_action {
     PD_ACTION_FLIGHT,    // MAP's TAKE OFF / LAND (FREE FLIGHT)
     PD_ACTION_PARTY_SWAP, // the summary's SWITCH: party slots ui.switchFrom and ui.switchTo trade places
     PD_ACTION_TRADE_EVOLVE, // the summary's EVOLVE (TRADE EVOS): party slot ui.summarySlot evolves as a trade would
+    PD_ACTION_QUICK_HATCH,  // the summary's HATCH (QUICK HATCH): party slot ui.summarySlot, an Egg, hatches on the next step
+    PD_ACTION_WILD_PIN,     // a HERE row's PIN / UNPIN (WILD PIN): ui.pinAskSpecies on ui.pinAskMethod, species 0 = unpin
+    PD_ACTION_UNDO_TURN,    // the BATTLE page's UNDO (UNDO TURN): the battle back at an earlier turn's menu
     PD_ACTION_NUZLOCKE_TOGGLE, // SETTINGS' NUZLOCKE / the tab's TURN ON: this game's tracking on or off
     PD_ACTION_NUZLOCKE_EDIT,   // the NUZLOCKE tab changed the run: ui.nuzEdit / nuzEditArg
     PD_ACTION_RA_POPUPS,       // ACHIEVEMENT POPUPS / PROGRESS POPUPS: ui.actionSlot 0 / 1
     PD_ACTION_FRONT_ROW,       // one of the frontend's own rows (pd_host_info.front*) was pressed: ui.frontRow
+    PD_ACTION_BOSS_RETRY,      // BOSS RETRY's RETRY: the lost trainer battle back at its start
+    PD_ACTION_LAST_BALL,       // LAST BALL: ui.lastBallItem thrown, without the bag
+    PD_ACTION_GAME_PICK,       // WHICH GAME IS THIS?: ui.gamePick, an index into pd_host_info.gameOptions (-1 = NONE OF THESE)
+    PD_ACTION_GAME_KEEP,       // WRONG GAME?'s KEEP (or BACK): the pick stays, no longer doubted
 };
 
 // A party slot in USE / GIVE's pick: dimmed, or which of its moves it would help.
@@ -260,6 +280,8 @@ struct pd_state_slot {
 
 // What the host tells the companion about itself.
 #define PD_UI_HOST_LINES 2
+#define PD_GAME_OPTIONS_MAX 96 // WHICH GAME IS THIS?'s list, at most
+
 struct pd_host_info {
     const char* labels[PD_UI_HOST_LINES]; // extra SETTINGS info rows (FILE, SPEED ...)
     char values[PD_UI_HOST_LINES][40];
@@ -320,10 +342,30 @@ struct pd_host_info {
     bool lowHpBeepSupported, fieldPoisonSupported; // QuietPatches found this game's code
     bool shinyAlertSupported;  // this game's shiny check is readable
     int shinyHuntCount;        // SHINY ALERT's wild battles since the last shiny (this game)
-    bool noHmsSupported, expShareSupported, levelCapSupported, shinyOddsSupported;
+    bool noHmsSupported, expShareSupported, levelCapSupported, shinyOddsSupported, alwaysCatchSupported, easyFishingSupported;
+    // WHICH GAME IS THIS? (an unknown build of a Gen 3 game): the games it can be read as, LIKELY where its party reads
+    // through them, and the one in use (-1: none). No options: NOT SUPPORTED, and no PLAYS AS row.
+    const char* const* gameOptions;
+    const bool* gameLikely;
+    int gameOptionCount, gameOptionCurrent;
+    bool gamePickDeclined; // NONE OF THESE: NOT SUPPORTED in the tab area, the picker from PLAYS AS only
+    // WRONG GAME? (the host opens PD_OVERLAY_WRONG_GAME): the game the party does read as instead, NULL = none sure.
+    const char* gameDoubtSuggest;
+    int levelCapLevel; // LEVEL CAP: the cap in force now (0 = none: every boss beaten, or not worked out yet)
+    bool gameClockSupported; // GAME CLOCK: the host can move the game's clock (settings.gameClock)
+    bool expandMenusSupported; // EXPAND MENUS: the host's EXPAND can carry a menu screen's back layer out (pk_wide.c)
+    bool sideBarsSupported;    // SIDE BARS: the host fills the room beside the game (DEFAULT / BLACK / MY PICTURES)
+    bool hasSceneSpeeds; // a frontendOwnsPlayback host that paces GAME SPEED and SCENE SPEEDS (PD_ENV_SET_SCENE_SPEED)
     bool bossRetrySupported, healPartySupported, runningShoesSupported;
     bool hideBattleMenuSupported, lastBallSupported, turboASupported, turboBSupported;
     bool tradeEvoSupported;
+    bool quickHatchSupported; // QUICK HATCH: the host can make a party Egg hatch on the next step
+    bool wildPinSupported;    // WILD PIN: the host can put a pin into the game it runs
+    bool undoTurnSupported;   // UNDO TURN: the host keeps battle turns' states and can load one back
+    bool spoilersSupported;   // SPOILERS: the host keeps pd_spoil per game and feeds it each sample (pd_spoilers.h)
+    bool battleCoachSupported; // BATTLE COACH: a GBA game on the original games' moves, its battlers' stats read
+    bool huntSupported;       // SHINY HUNT: the host keeps pd_hunts per game and feeds it (a game with shinies: not Gen 1)
+    bool huntCanRestart;      // a RESETS hunt's RESTART GAME button (PD_ACTION_RESTART_GAME)
     int evolveTo[6];   // TRADE EVOS: what each party slot would become by trading now (0 = nothing), while the summary's up
     bool nuzlockeSupported, nuzlockeOn; // NUZLOCKE (per game: pd_nuzlocke): the tab and its row
     const struct pd_achievements* achievements; // RetroAchievements, for the ACHIEVEMENTS tab
@@ -371,6 +413,13 @@ enum pd_overlay {
     PD_OVERLAY_NUZ_CONFIRM,   // NUZLOCKE: FAINTED? / BRING BACK? / NEW RUN?
     PD_OVERLAY_PICK_LANGUAGE, // LANGUAGE: AUTO, then the languages
     PD_OVERLAY_PICK_BATTLE_VIEW, // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS
+    PD_OVERLAY_PICK_GAME_CLOCK,  // GAME CLOCK: REAL, MORNING, DAY or NIGHT
+    PD_OVERLAY_PICK_SIDE_BARS,   // SIDE BARS: DEFAULT, BLACK or MY PICTURES
+    PD_OVERLAY_SPOILER_ASK,      // SPOILERS: play without spoilers? (pd_spoil.asking)
+    PD_OVERLAY_CONFIRM_RETRY,    // BOSS RETRY: a trainer battle lost, try it again from its start?
+    PD_OVERLAY_PICK_SHINY_ODDS,  // SHINY ODDS: NORMAL, then 1 in 4096 .. 128
+    PD_OVERLAY_PICK_GAME,        // WHICH GAME IS THIS? over the companion (SETTINGS > PLAYS AS)
+    PD_OVERLAY_WRONG_GAME,       // WRONG GAME?: the player's pick doesn't hold with the party (KEEP / PICK AGAIN)
 };
 
 // Optional presentation data for another emulator; IDs stay native to that backend.
@@ -602,12 +651,29 @@ struct pd_ui {
     bool summaryCanSwitch; // ... offered (set by the party tab from the host)
     int switchFrom, switchTo; // PD_ACTION_PARTY_SWAP's slots
     bool summaryEvolve;       // the summary's EVOLVE (TRADE EVOS): its Pokémon evolves by trading now
+    bool summaryHatch;        // the summary's HATCH (QUICK HATCH): its Pokémon is an Egg the host can hatch
+    // WILD PIN (the host sets them each frame): whether HERE's wild rows carry a PIN, why they're greyed (an English key,
+    // NULL = they work), and the pin in now (species 0 = none; method 0 land, 1 water, 2 rock smash, 3 fishing).
+    bool wildPinOffered;
+    const char* wildPinBlocked;
+    int pinnedSpecies, pinnedMethod;
+    int pinAskSpecies, pinAskMethod; // a PIN / UNPIN's ask, with PD_ACTION_WILD_PIN
+    int undoTurns;            // UNDO TURN: how many turns the host can take back now (0: no UNDO on the BATTLE page)
+    int lastBallItem, lastBallCount; // LAST BALL: the ball its button throws and how many the bag has (0: no button)
+    int gamePick;      // PD_ACTION_GAME_PICK's answer: an index into the host's gameOptions, -1 = NONE OF THESE
+    int pickerScroll;  // WHICH GAME IS THIS?'s list, in canvas pixels
+    bool pickerShown;  // the picker was the tab area's page in the last draw (a drag scrolls it)
+    int pickerCount;   // ... with this many games
     bool viewExpand; // VIEW's pick-list offers EXPAND (this game can)
     // ZOOM's steps for this game (hosts with zoomCount > 1), copied from the host for the pick-list.
     int zoomCount;
     const char* const* zoomLabels;
     // BOXES: what the host read (NULL = the tab isn't here), the box asked for, the picked slot and the box summary.
     const struct pd_boxes* boxes;
+    // MISSIONS: the log the host read (NULL = the tab isn't here), its list's scroll, the mission opened (-1 = none) and the
+    // filter (0 ALL, 1 ACTIVE, 2 REWARD, 3 DONE).
+    const struct pd_mission_log* missions;
+    int missionScroll, missionOpen, missionFilter;
     bool boxMoves;   // WITHDRAW / DEPOSIT / SWAP work here
     int boxShown, boxSlot, boxSummary, boxPartySlot, boxTarget;
     bool boxSwapPick, boxDepositing;
@@ -647,10 +713,18 @@ struct pd_ui {
     // ACHIEVEMENTS: its list's scroll, the open achievement (-1 = the list) and its filter (0 ALL, 1 LOCKED, 2 UNLOCKED).
     int achScroll, achOpen, achFilter;
     bool nuzlockeAvailable; // the host follows this game (the tab, under MORE)
+    // SHINY HUNT (pd_ui_hunt.c): the tab's page (0 the counter or START A HUNT, 1 OPTIONS, 2 a pick, 3 a confirm), which
+    // pick or confirm, its list's scroll, the hunt an EARLIER HUNTS row picked.
+    bool huntAvailable;
+    bool battleCoachAvailable; // the host's battleCoachSupported
+    int huntView, huntPick, huntScroll;
+    int64_t huntPicked;
     int nuzEdit, nuzArea, nuzValue;
     uint32_t nuzPersonality;
     char nuzTitle[48], nuzMessage[128], nuzWhere[32];
     int dexFilter, dexPage, dexDetailRow, dexLevelCount, dexMachineCount, dexLinkCount, dexSpotCount;
+    // SPOILERS: the MOVES row under the cursor is a move still to come (??? until A shows it); dexRevealMove 0 = none.
+    int dexRevealSpecies, dexRevealLevel, dexRevealMove;
     // MAP: the page shown (-1 = the player's), the tapped place, the cursor's blink.
     int mapPage, mapSel, mapDungeon, mapSelTx, mapSelTy;
     bool mapBlink;

@@ -853,18 +853,18 @@ internal class IosGameScreen(
         }
     }
 
-    fun hudClear(): Pair<Int, Int> {
-        val f = frames ?: return 0 to 0
-        val p = touch.placed?.takeIf { IosTouchPreferences.visible } ?: return 0 to 0
+    private fun hudTouchInsets(): HudTouchInsets {
+        val f = frames ?: return HudTouchInsets()
+        val p = touch.placed?.takeIf { IosTouchPreferences.visible } ?: return HudTouchInsets()
         val picture = stage(f, true).game
-        return TouchGeometry.hudClear(p, picture.left - f.controls.left, picture.right - f.controls.left)
+        val (clearTop, clearBottom) = TouchGeometry.hudClear(p, picture.left - f.controls.left, picture.right - f.controls.left)
+        val buttons = p.items.map { Rect(it.left, it.top, it.right, it.bottom) }
+        return hudTouchInsets(f.controls, f.game, clearTop, clearBottom, columns = null, buttons = buttons)
     }
 
-    fun hudAvoid(): List<Rect> = frames?.let { f ->
-        if (!IosTouchPreferences.visible) emptyList() else touch.placed?.items.orEmpty().map {
-            Rect(it.left, it.top, it.right, it.bottom).translate(f.controls.left - f.game.left, f.controls.top - f.game.top)
-        }
-    }.orEmpty()
+    fun hudClear(): Pair<Int, Int> = hudTouchInsets().let { it.clearTop to it.clearBottom }
+
+    fun hudAvoid(): List<Rect> = hudTouchInsets().avoid
 
     private fun controllerInput(buttons: Int) {
         if (!state.side.windowOpen && !quickMenu.open && !overlayCaptured && !rewindUnavailable && quickNotice == null) return

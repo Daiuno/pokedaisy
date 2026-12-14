@@ -13,6 +13,7 @@
 #include "pk_nds_cores.h"
 #include "pk_nds_field.h"
 #include "pk_nds_wide.h"
+#include "pk_nds_language.h"
 
 #include <NDS.h>
 #include <NDSCart.h>
@@ -492,7 +493,12 @@ void bnd_on_save(void* userdata, const u8* data, u32 len)
 
 void bnd_on_stop(void*) {}
 
+// The console's language for the next game's firmware (pk_ndsb_set_language; -1 = the generated firmware's English).
+static std::atomic<int> firmwareLanguage {-1};
+
 extern "C" {
+
+void pk_ndsb_set_language(int language) { firmwareLanguage.store(language); }
 
 bool pk_ndsb_init(const char* romPath, const char* savePath, int sampleRate)
 {
@@ -548,6 +554,7 @@ bool pk_ndsb_init(const char* romPath, const char* savePath, int sampleRate)
     ds->nds->Reset();
     bananaSetup(*ds->nds);
     setArm9Shift(boostShift());
+    pk_nds_firmware_language(*ds->nds, firmwareLanguage.load());   // before the boot copies the user settings, as melonDS's
     ds->nds->SetupDirectBoot("rom.nds");
     setClock();
     geomReject = ds->nds->GPU.GPU3D.GeomReject;
@@ -619,8 +626,9 @@ void pk_ndsb_run_frame(void)
     // EXPAND's slices for this frame are drawn only after a frame that promised it (drawNext). Fast-forward breaks that
     // promise when a group ends part-way (FF that can't keep its speed, 4x at DS RESOLUTION 4x; SMART's 1x; FF off):
     // such a frame isn't shown, its margins would be the backdrop (a flat blue in Black), and the next one is (as
-    // pk_nds.cpp does with a frame whose 3D was skipped)
-    bool show = ds->draw && (!ds->wide || ds->promisedNext);
+    // pk_nds.cpp does with a frame whose 3D was skipped). A frame whose 3D was skipped (the last one's line 215 said
+    // SkipDrawNext: melonds-expand.patch's GPU::SkippingFrame) can't be shown either: its 3D would be an older frame's.
+    bool show = ds->draw && !nds->GPU.SkippingFrame && (!ds->wide || ds->promisedNext);
     if (show && ds->showHz > 0) {
         timespec ts;
         clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -630,6 +638,8 @@ void pk_ndsb_run_frame(void)
     }
     const bool drawNext = ds->drawNext || (ds->draw && !show);
     ds->promisedNext = drawNext;
+    // A next frame nobody will see doesn't get its 3D rendered (started at this frame's line 215); its 2D still draws
+    nds->GPU.SkipDrawNext = !drawNext;
     // Fast-forward's frames nobody sees: the sound mixed less often (melonds-expand.patch's SPU::MixShift)
     nds->SPU.MixShift = show ? 0 : (u32) ds->coarseMix;
     nds->SetKeyMask(~ds->keys & 0xFFF);
@@ -644,7 +654,7 @@ void pk_ndsb_run_frame(void)
     pk_nds_wide_ground_fill(ds->field && ds->field->gen == 0);
     nds->RunFrame();
     pk_nds_field_foreign_props(ds->field, mainRead32, mainWrite32, 0);
-    // Every frame is drawn (BananaDS's melonDS has no draw skip); a frame fast-forward won't show isn't copied out.
+    // Every frame's 2D is drawn (only its 3D is skipped, above); a frame fast-forward won't show isn't copied out.
     ds->drawn = show;
     ds->presented = false;
     const u32* hiTop = nullptr;
@@ -880,6 +890,8 @@ void pk_ndsb_set_keep_start_menu(bool on)
 // looks up and wouldn't load: no game started on BananaDS (Discord, SoulSilver on 1.6.2-beta.1).
 void pk_ndsb_set_exp_share(int, uint32_t) {}
 void pk_ndsb_set_level_cap(int) {}
+void pk_ndsb_set_smooth(bool) {}   // DS 60 FPS: its melonDS has none of our hooks
+void pk_ndsb_set_battle_zoom(int) {}   // BATTLE ZOOM: the same
 
 void pk_ndsb_set_cpu_boost(bool on)
 {

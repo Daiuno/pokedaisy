@@ -9,6 +9,8 @@
 #include "pd_map.h"
 #include "pd_style.h"
 #include "pd_tables.h"
+#include "pd_tr.h"
+#include "pd_icons_gen.h"
 #include "quick_menu.h"
 #include <stdio.h>
 #include <string.h>
@@ -117,6 +119,7 @@ struct hud {
   struct pd_item ball[3];
   int balls;            // ball kinds shown, most first
   bool repel, map;      // REPEL STEPS showing; MINIMAP on and something to show
+  bool hunt;            // SHINY HUNT's count showing
   int button[5], buttons; // the buttons shown, in order (enum hud_target)
 };
 
@@ -831,6 +834,97 @@ static void repel_panel(struct hud *u, int x, int y, bool narrow) {
   repel_inner(u, x + PAD, y + PAD, narrow);
 }
 
+// ---- SHINY HUNT's count ---------------------------------------------------------------------------
+
+const struct pd_art *ui_tab_art(enum pd_tab t); // pd_ui.c: the HUNT tab's sparkles
+
+// The count with its thousands marked ("4,321"), the tiny digits' plain number.
+static void hunt_count_text(const struct hud *u, char *t, size_t n) {
+  char raw[24];
+  snprintf(raw, sizeof raw, "%d", u->h->huntCount > 0 ? u->h->huntCount : 0);
+  if (mini) {
+    snprintf(t, n, "%s", raw);
+    return;
+  }
+  const int len = (int)strlen(raw);
+  size_t at = 0;
+  for (int i = 0; i < len && at + 2 < n; i++) {
+    if (i && (len - i) % 3 == 0)
+      t[at++] = ',';
+    t[at++] = raw[i];
+  }
+  t[at] = 0;
+}
+// "{0}% BY NOW" for [percent] (at most 99, as the app).
+static void hunt_chance_text(int percent, char *out, size_t n) {
+  char num[8], line[64];
+  snprintf(num, sizeof num, "%d", percent > 99 ? 99 : percent < 0 ? 0 : percent);
+  PD_TRF1(line, "{0}% BY NOW", num);
+  snprintf(out, n, "%s", line);
+}
+#define HUNT_ICON (mini ? MINI_ICON : 24)
+static int hunt_inner_w(const struct hud *u, bool narrow) {
+  char t[24];
+  hunt_count_text(u, t, sizeof t);
+  if (mini)
+    return HUNT_ICON + 2 + tiny_width(t);
+  int words = pd_text_width(t);
+  if (!narrow && u->h->huntChance >= 0) {
+    char c[64];
+    hunt_chance_text(99, c, sizeof c);
+    int cw = pd_text_width(c);
+    words = cw > words ? cw : words;
+  }
+  return HUNT_ICON + 3 + words;
+}
+#define HUNT_INNER_H (mini ? MINI_ICON : 2 * LINE + 2)
+static int hunt_w(const struct hud *u, bool narrow) { return 2 * PAD + hunt_inner_w(u, narrow) + 2; }
+#define HUNT_H (2 * PAD + HUNT_INNER_H)
+
+// HuntCount: the species hunted as it looks shiny (the sparkles for any shiny) beside the count, the chance of a shiny
+// by now under it.
+static void hunt_inner(struct hud *u, int x, int y, bool narrow) {
+  const struct hud_state *h = u->h;
+  const int iy = y + (HUNT_INNER_H - HUNT_ICON) / 2;
+  if (h->huntTarget > 0 && mini) {
+    struct pd_canvas shrunk = icon_begin();
+    pd_draw_mon_icon_shiny(&shrunk, u->g, h->huntTarget, true, 0, 0, 1, false);
+    icon_half_draw(u->c, x, iy);
+  } else if (h->huntTarget > 0) { // a Pokémon stands at the bottom of its 32 px picture
+    pd_draw_mon_icon_shiny(u->c, u->g, h->huntTarget, true, x - (PD_ICON - HUNT_ICON) / 2, iy - (PD_ICON - HUNT_ICON), 1,
+                           false);
+  } else {
+    const struct pd_art *a = ui_tab_art(PD_TAB_HUNT);
+    const int off = a ? (HUNT_ICON - a->w) / 2 : 0;
+    for (int yy = 0; a && yy < a->h; yy++)
+      for (int xx = 0; xx < a->w && a->rows[yy][xx]; xx++) {
+        const char *k = a->rows[yy][xx] == '.' ? NULL : strchr(a->keys, a->rows[yy][xx]);
+        if (k)
+          pd_fill(u->c, x + off + xx, iy + off + yy, 1, 1, a->colors[k - a->keys]);
+      }
+  }
+  char t[24];
+  hunt_count_text(u, t, sizeof t);
+  const int tx = x + HUNT_ICON + (mini ? 2 : 3);
+  if (mini) {
+    tiny_text(u->c, tx, y + (MINI_ICON - 5) / 2, t, u->L->text, u->L->shadow);
+    return;
+  }
+  const bool chance = !narrow && h->huntChance >= 0;
+  text(u, tx, y - 2 + (chance ? 0 : LINE / 2), t, u->L->text);
+  if (chance) {
+    char c[64];
+    hunt_chance_text(h->huntChance, c, sizeof c);
+    text(u, tx, y - 2 + LINE, c, u->L->muted);
+  }
+}
+
+static void hunt_panel(struct hud *u, int x, int y, bool narrow) {
+  panel(u, x, y, hunt_w(u, narrow), HUNT_H);
+  hit(u, x, y, hunt_w(u, narrow), HUNT_H, HUD_HUNT);
+  hunt_inner(u, x + PAD, y + PAD, narrow);
+}
+
 // ---- Buttons ------------------------------------------------------------------------------------
 
 /* A satchel / a region map (FieldHud.kt's BAG_ICON / MAP_ICON). */
@@ -945,17 +1039,19 @@ static void buttons(struct hud *u, int x, int y, bool vertical, bool framed) {
 
 // ---- A column of windows: REPEL STEPS, the balls, the buttons -----------------------------------
 
-enum piece { P_REPEL, P_BALLS, P_BUTTONS };
+enum piece { P_HUNT, P_REPEL, P_BALLS, P_BUTTONS };
+#define PIECES 4
 
 static bool piece_on(const struct hud *u, enum piece p) {
-  return p == P_REPEL ? u->repel : p == P_BALLS ? u->balls > 0 : u->buttons > 0;
+  return p == P_HUNT ? u->hunt : p == P_REPEL ? u->repel : p == P_BALLS ? u->balls > 0 : u->buttons > 0;
 }
 static int piece_w(const struct hud *u, enum piece p, bool vertical) {
-  return !piece_on(u, p) ? 0 : p == P_REPEL ? repel_w(u, vertical) : p == P_BALLS ? balls_w(u, vertical)
-                                                                    : buttons_w(u, vertical);
+  return !piece_on(u, p) ? 0 : p == P_HUNT ? hunt_w(u, vertical) : p == P_REPEL ? repel_w(u, vertical)
+                            : p == P_BALLS ? balls_w(u, vertical) : buttons_w(u, vertical);
 }
 static int piece_h(const struct hud *u, enum piece p, bool vertical) {
-  return !piece_on(u, p) ? 0 : p == P_REPEL ? REPEL_H : p == P_BALLS ? balls_h(u, vertical) : buttons_h(u, vertical);
+  return !piece_on(u, p) ? 0 : p == P_HUNT ? HUNT_H : p == P_REPEL ? REPEL_H : p == P_BALLS ? balls_h(u, vertical)
+                            : buttons_h(u, vertical);
 }
 
 static int column_w(const struct hud *u, const enum piece *p, int n, bool vertical) {
@@ -980,7 +1076,9 @@ static void column(struct hud *u, const enum piece *p, int n, bool vertical, int
       continue;
     int pw = piece_w(u, p[i], vertical);
     int px = align < 0 ? x : align > 0 ? x + w - pw : x + (w - pw) / 2;
-    if (p[i] == P_REPEL)
+    if (p[i] == P_HUNT)
+      hunt_panel(u, px, y, vertical);
+    else if (p[i] == P_REPEL)
       repel_panel(u, px, y, vertical);
     else if (p[i] == P_BALLS)
       balls_panel(u, px, y, vertical);
@@ -992,8 +1090,9 @@ static void column(struct hud *u, const enum piece *p, int n, bool vertical, int
 
 // ---- Layouts ------------------------------------------------------------------------------------
 
-static const enum piece BOTTOM_UP[] = {P_REPEL, P_BALLS, P_BUTTONS}; // buttons toward the screen's edge
-static const enum piece TOP_DOWN[] = {P_BUTTONS, P_BALLS, P_REPEL};
+// HudStatus: REPEL's steps then the hunt's count by the balls, the buttons toward the screen's edge.
+static const enum piece BOTTOM_UP[] = {P_HUNT, P_REPEL, P_BALLS, P_BUTTONS};
+static const enum piece TOP_DOWN[] = {P_BUTTONS, P_BALLS, P_REPEL, P_HUNT};
 
 // The compact HUD (CompactLayout): no party or minimap - the balls over the buttons and a MAP button, bottom left.
 static void compact(struct hud *u) {
@@ -1012,11 +1111,11 @@ static void compact(struct hud *u) {
     u->buttons--;
   while (u->balls > 1 && balls_w(u, false) > avail)
     u->balls--;
-  column(u, BOTTOM_UP, 3, false, u->x0 + EDGE, column_w(u, BOTTOM_UP, 3, false), -1, u->c->h - EDGE, true);
+  column(u, BOTTOM_UP, PIECES, false, u->x0 + EDGE, column_w(u, BOTTOM_UP, PIECES, false), -1, u->c->h - EDGE, true);
 }
 
 static bool tight(const struct hud *u) {
-  return u->partyN && party_width(u) + column_w(u, BOTTOM_UP, 3, false) + 3 * EDGE > u->x1 - u->x0;
+  return u->partyN && party_width(u) + column_w(u, BOTTOM_UP, PIECES, false) + 3 * EDGE > u->x1 - u->x0;
 }
 
 // CORNERS / CORNERS 2 ([swapped]: the minimap bottom right, the buttons top right).
@@ -1030,11 +1129,11 @@ static void corners(struct hud *u, bool swapped) {
     minimap(u, R - EDGE - minimap_w(mw), swapped ? H - EDGE - minimap_h(mh, 1) : EDGE, mw, mh, 1);
   if (u->partyN)
     party_row(u, u->x0 + EDGE, H - EDGE - party_height(u));
-  int cw = column_w(u, BOTTOM_UP, 3, false);
+  int cw = column_w(u, BOTTOM_UP, PIECES, false);
   if (swapped)
-    column(u, TOP_DOWN, 3, false, R - EDGE - cw, cw, 1, EDGE, false);
+    column(u, TOP_DOWN, PIECES, false, R - EDGE - cw, cw, 1, EDGE, false);
   else
-    column(u, BOTTOM_UP, 3, false, R - EDGE - cw, cw, 1, H - EDGE, true);
+    column(u, BOTTOM_UP, PIECES, false, R - EDGE - cw, cw, 1, H - EDGE, true);
 }
 
 // RAILS: the party down the left, the minimap and the rest down the right, beside the GBA's 3:2.
@@ -1044,7 +1143,7 @@ static void rails(struct hud *u) {
   if (side < RAIL_MIN)
     side = RAIL_MIN;
   int x = W - side + 2, w = side - 4, inner = w - 2 * PAD, colH = 0;
-  for (int i = 0; i < 3; i++)
+  for (int i = 0; i < PIECES; i++)
     colH += piece_on(u, BOTTOM_UP[i]) ? piece_h(u, BOTTOM_UP[i], true) + GAP : 0;
   if (party_column_h(u) + 4 > H || (u->map ? minimap_h(inner, 2) + GAP : 0) + colH + 4 > H) {
     compact(u); // a picture too small for the rails (LARGE)
@@ -1057,17 +1156,17 @@ static void rails(struct hud *u) {
   }
   if (u->map)
     minimap(u, x, 2, inner, inner, 2);
-  column(u, BOTTOM_UP, 3, true, x, w, 0, H - 2, true);
+  column(u, BOTTOM_UP, PIECES, true, x, w, 0, H - 2, true);
 }
 
 // DOCK: the party, balls, REPEL and buttons in one bar along the bottom, the minimap top right; CORNERS where
 // the bar is wider than the screen.
 static void dock(struct hud *u) {
   int W = u->c->w, H = u->c->h;
-  int parts[4] = {tiles_width(u), u->balls ? balls_inline_w(u) : 0, u->repel ? repel_inner_w(u, false) : 0,
-                  buttons_w(u, false)};
+  int parts[5] = {tiles_width(u), u->balls ? balls_inline_w(u) : 0, u->repel ? repel_inner_w(u, false) : 0,
+                  u->hunt ? hunt_inner_w(u, false) : 0, buttons_w(u, false)};
   int inner = 0, shown = 0;
-  for (int i = 0; i < 4; i++)
+  for (int i = 0; i < 5; i++)
     if (parts[i])
       inner += parts[i] + (shown++ ? 2 * 3 + 1 : 0); // a divider between, 3 each side
   if (!shown) {
@@ -1076,7 +1175,7 @@ static void dock(struct hud *u) {
     return;
   }
   int contentH = u->partyN ? TILE_H + party_tag_height(u) : 0;
-  if ((u->buttons || u->balls || u->repel) && contentH < BUTTON_H)
+  if ((u->buttons || u->balls || u->repel || u->hunt) && contentH < BUTTON_H)
     contentH = BUTTON_H;
   int barW = 2 * 5 + inner, barH = 2 * PAD + 2 + contentH;
   if (barW + 2 * EDGE > W) {
@@ -1089,7 +1188,7 @@ static void dock(struct hud *u) {
   panel(u, x, y, barW, barH);
   x += 5;
   shown = 0;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 5; i++) {
     if (!parts[i])
       continue;
     if (shown++) { // DockDivider
@@ -1103,6 +1202,9 @@ static void dock(struct hud *u) {
     else if (i == 2) {
       hit(u, x - 2, mid - REPEL_INNER_H / 2 - 2, parts[i] + 4, REPEL_INNER_H + 4, HUD_REPEL);
       repel_inner(u, x, mid - REPEL_INNER_H / 2, false);
+    } else if (i == 3) {
+      hit(u, x - 2, mid - HUNT_INNER_H / 2 - 2, parts[i] + 4, HUNT_INNER_H + 4, HUD_HUNT);
+      hunt_inner(u, x, mid - HUNT_INNER_H / 2, false);
     } else
       buttons(u, x, mid - BUTTON_H / 2, false, false);
     x += parts[i];
@@ -1134,6 +1236,7 @@ bool hud_draw(struct pd_canvas *c, const struct pd_game *g, const struct pd_snap
   u.partyN = shows(&u, PD_HUD_PARTY) ? (s->partyCount < PD_PARTY_SIZE ? s->partyCount : PD_PARTY_SIZE) : 0;
   u.balls = shows(&u, PD_HUD_BALLS) ? balls(s, u.ball) : 0;
   u.repel = shows(&u, PD_HUD_REPEL) && h->repel > 0;
+  u.hunt = shows(&u, PD_HUD_HUNT) && h->hunting;
   u.map = shows(&u, PD_HUD_MAP) && has_minimap(&u);
   bool bag = false;
   for (int p = 0; s->bagOk && p < PD_POCKET_COUNT; p++)
@@ -1193,6 +1296,7 @@ void hud_ds_draw(struct pd_canvas *c, const struct pd_snapshot *s, const struct 
   u.partyN = !minimal && shows(&u, PD_HUD_PARTY) ? s->partyCount : 0;
   u.balls = shows(&u, PD_HUD_BALLS) ? balls(s, u.ball) : 0;
   u.repel = shows(&u, PD_HUD_REPEL) && h->repel > 0;
+  u.hunt = shows(&u, PD_HUD_HUNT) && h->hunting;
   if (!h->noButtons) {
     if (h->pc && shows(&u, PD_HUD_PC))
       u.button[u.buttons++] = HUD_PC;
@@ -1211,7 +1315,7 @@ void hud_ds_draw(struct pd_canvas *c, const struct pd_snapshot *s, const struct 
   while (u.balls > 1 && balls_w(&u, false) > available)
     u.balls--;
   if (minimal) {
-    if (!u.balls && !u.repel && !u.buttons && shows(&u, PD_HUD_PARTY) && s->partyCount) {
+    if (!u.balls && !u.repel && !u.hunt && !u.buttons && shows(&u, PD_HUD_PARTY) && s->partyCount) {
       u.partyN = 1;
       party_row(&u, EDGE, c->h - EDGE - party_height(&u));
     } else compact(&u);
@@ -1219,9 +1323,9 @@ void hud_ds_draw(struct pd_canvas *c, const struct pd_snapshot *s, const struct 
   }
   if (u.partyN)
     party_row(&u, EDGE, c->h - EDGE - party_height(&u));
-  int width = column_w(&u, BOTTOM_UP, 3, false);
+  int width = column_w(&u, BOTTOM_UP, PIECES, false);
   int bottom = c->h - EDGE - (tight(&u) ? party_height(&u) + GAP : 0);
-  column(&u, BOTTOM_UP, 3, false, right - EDGE - width, width, 1, bottom, true);
+  column(&u, BOTTOM_UP, PIECES, false, right - EDGE - width, width, 1, bottom, true);
 }
 
 void hud_ds_minimap(struct pd_canvas *c, const struct pd_settings *st, const char *name, hud_ds_map_fn draw, struct hud_hits *out) {
@@ -1249,6 +1353,10 @@ uint32_t hud_key(const struct pd_game *g, const struct pd_snapshot *s, const str
   MIX(h->repel);
   MIX(h->repelFull);
   MIX(h->repelItem);
+  MIX(h->hunting);
+  MIX(h->huntCount);
+  MIX(h->huntTarget);
+  MIX(h->huntChance);
   MIX(h->pc);
   MIX(h->wild);
   MIX(h->focus);

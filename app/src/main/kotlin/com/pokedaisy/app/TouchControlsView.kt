@@ -46,6 +46,10 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
     var shoulders by mutableStateOf(true)
     /** A DS game: X and Y on screen too. */
     var dsButtons by mutableStateOf(false)
+    /** A 3DS game: the circle pad too (TOUCH CONTROLS > 3DS GAMES). */
+    var n3dsButtons by mutableStateOf(false)
+    /** The circle pad's push, any thread (-1..1 a side, y down; 0 / 0 let go). */
+    var onStick: ((Float, Float) -> Unit)? = null
 
     /** Extras switched on that do nothing in this game now (ZOOM without EXPAND, REWIND off or a DS game): not drawn. */
     var unavailable by mutableStateOf<Set<TouchButton>>(emptySet())
@@ -116,6 +120,16 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
         val p = placed ?: return emptyList()
         if (visibility != VISIBLE) return emptyList()
         return p.items.map { android.graphics.RectF(it.left, it.top, it.right, it.bottom) }
+    }
+
+    /** Where the buttons would be drawn in a [w] x [h] area (px, from its corner) while this shows: WINGS asks before
+     * the stage is laid out whether its wings have room between them ([com.pokedaisy.app.companion.ui.WingsRoom.fits]).
+     * A skin's are where it put them. Empty while hidden. */
+    fun buttonsIn(w: Float, h: Float): List<androidx.compose.ui.geometry.Rect> {
+        if (visibility != VISIBLE) return emptyList()
+        val p = if (skin != null) placed ?: return emptyList()
+            else TouchGeometry.place(style, w, h, resources.displayMetrics.density, portrait, gameAspect, !shoulders, ds = dsButtons, unavailable = unavailable, n3ds = n3dsButtons)
+        return p.items.map { androidx.compose.ui.geometry.Rect(it.left, it.top, it.right, it.bottom) }
     }
 
     /** As [clearTop] / [clearBottom], for the controls across the columns [l, r) (px): a DS game's floating touch
@@ -195,8 +209,9 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
                         onKeys = { gba, turbo -> onMask?.invoke(gba, turbo) },
                         onAction = { b, down -> onMain { onAction?.invoke(b, down) } },
                         onPress = { TouchHaptics.buzz(context, style.vibration) },
+                        onStick = { x, y -> onStick?.invoke(x, y) },
                     ),
-                    gameAspect = gameAspect, gameBoy = !shoulders, ffOn = ffOn, ds = dsButtons, skin = skin,
+                    gameAspect = gameAspect, gameBoy = !shoulders, ffOn = ffOn, ds = dsButtons, n3ds = n3dsButtons, skin = skin,
                     modifier = androidx.compose.ui.Modifier.fillMaxSize(),
                     onPlaced = { placed = it; onPlaced?.invoke() },
                     tracker = tracker,

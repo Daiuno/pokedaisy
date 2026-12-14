@@ -74,7 +74,7 @@ string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
 # Bug reports' build number: the app's versionCode.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_BUILD_LINE REGEX "versionCode = [0-9]+")
 string(REGEX MATCH "[0-9]+" POCKET_BUILD "${POCKET_BUILD_LINE}")
-add_executable(pokedaisy-linux main.c library.c licenses.c test_runs.c bug_report.c cover_png.c rom_zip.c shared_save.c status_bar.c web.c ra.c)
+add_executable(pokedaisy-linux main.c library.c licenses.c test_runs.c bug_report.c cover_png.c side_bars.c rom_zip.c shared_save.c status_bar.c web.c ra.c)
 if(POCKET_VERSION)
   target_compile_definitions(pokedaisy-linux PRIVATE POCKET_VERSION=${POCKET_VERSION})
 endif()

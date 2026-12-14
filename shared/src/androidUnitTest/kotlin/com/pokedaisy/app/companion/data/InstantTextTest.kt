@@ -62,8 +62,11 @@ class InstantTextTest {
         "Pokemon - Ruby Version (USA, Europe) (Rev 2).gba" to true,
         "Pokemon - Sapphire Version (USA, Europe) (Rev 2).gba" to true,
         "Pokemon Royal Sapphire (v1.7).gba" to true,
+        "Pokemon Light Platinum (Light Platinum+).gba" to true,
         "Pokemon Emerald Legacy (v1.1.4).gba" to true,
         "Pokemon Unbound (v2.1.1.1).gba" to true,
+        "Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba" to true,
+        "Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba" to true,
         "Pokemon Radical Red (v4.1).gba" to true,
         "Pokemon Quetzal (Alpha 9.0) (English).gba" to true,
         // gcc's builds of the old text code: no room to change it in place.

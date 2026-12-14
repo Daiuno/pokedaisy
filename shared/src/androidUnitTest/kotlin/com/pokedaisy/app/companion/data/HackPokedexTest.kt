@@ -152,7 +152,7 @@ class HackPokedexTest {
     /** Super Mariomon: SaveBlock1 dexSeen / dexCaught by dex number - its TATTLEDEX said SEEN 2 / OWN 1. */
     @Test
     fun `Super Mariomon - PIRANHA P seen, BOB-OMB owned`() {
-        for ((key, cfg) in listOf("mariomon_v1_5_1" to NATIVE_MARIOMON_V1_5_1, "mariomon_v1_3" to NATIVE_MARIOMON_V1_3)) {
+        for ((key, cfg) in listOf("mariomon_v1_5_1" to NATIVE_MARIOMON_V1_5_1, "mariomon_v1_4_2" to NATIVE_MARIOMON_V1_4_2, "mariomon_v1_3" to NATIVE_MARIOMON_V1_3)) {
             val dex = state(key, cfg)
             assertEquals(setOf(1, 7), dex.seen)
             assertEquals(setOf(7), dex.caught)
@@ -450,6 +450,50 @@ class HackPokedexTest {
         assertEquals(listOf("Brasier"), charmander.abilities)
     }
 
+    /** Unbound ES v1.25 with Legends Z-A's Mega Evolutions: its base stats, pictures and species-to-National list moved (43
+     * forms added), its entries where the No ZA build keeps them: every National number reads the same in both. */
+    @Test
+    fun `Unbound ES entries - the ZA build's moved tables read as the No ZA build's`() {
+        val noZa = HashMap<Int, List<Any?>>()
+        roms("Pokemon Unbound (v2.1.1.1) (Spanish v1.25) (No ZA).gba", GameKind.UNBOUND, POKEDEX_UNBOUND_ES) { t ->
+            assertTrue(pokedexMatchesRom(PokedexSource.reader!!, t))
+            for (n in 1..t.nationalCount) PokedexSource.entry(t, n)?.let {
+                noZa[n] = listOf(it.species, it.category, it.heightDm, it.weightHg, it.abilities)
+            }
+        }
+        roms("Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba", GameKind.UNBOUND, POKEDEX_UNBOUND_ES_ZA) { t ->
+            assertTrue(pokedexMatchesRom(PokedexSource.reader!!, t))
+            val za = HashMap<Int, List<Any?>>()
+            for (n in 1..t.nationalCount) PokedexSource.entry(t, n)?.let {
+                za[n] = listOf(it.species, it.category, it.heightDm, it.weightHg, it.abilities)
+            }
+            assertEquals(905, za.size)
+            assertEquals(noZa, za)
+        }
+    }
+
+    /** English's ZA Megas patch: the same moved tables, read as English Unbound's dex (but for what the patch changed). */
+    @Test
+    fun `Unbound ZA Megas entries - read as English Unbound's`() {
+        val en = HashMap<Int, List<Any?>>()
+        roms("Pokemon Unbound (v2.1.1.1).gba", GameKind.UNBOUND, POKEDEX_UNBOUND) { t ->
+            for (n in 1..t.nationalCount) PokedexSource.entry(t, n)?.let {
+                en[n] = listOf(it.species, it.category, it.heightDm, it.weightHg, it.abilities)
+            }
+        }
+        roms("Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba", GameKind.UNBOUND, POKEDEX_UNBOUND_ZA) { t ->
+            assertTrue(pokedexMatchesRom(PokedexSource.reader!!, t))
+            val za = HashMap<Int, List<Any?>>()
+            for (n in 1..t.nationalCount) PokedexSource.entry(t, n)?.let {
+                za[n] = listOf(it.species, it.category, it.heightDm, it.weightHg, it.abilities)
+            }
+            assertEquals(905, za.size)
+            // Every entry as English's but GALLADE's (No. 475): the patch changed its last ability (byte 23: 0x76 -> 0x81).
+            if (en.isNotEmpty()) assertEquals(listOf(475), (en.keys + za.keys).filter { en[it] != za[it] })
+            assertEquals(listOf("Steadfast", "Strong Jaw"), za[475]!![4])
+        }
+    }
+
     @Test
     fun `Orange Islands entries - FireRed rev 0's tables, edited`() = roms("Pokemon Orange Islands.gba", GameKind.ORANGE_ISLANDS, POKEDEX_ORANGE_ISLANDS) { t ->
         val charmander = PokedexSource.entry(t, 4)!!
@@ -521,7 +565,8 @@ class HackPokedexTest {
     @Test
     fun `Elite Redux entries - by dex number, its fakemon past Gen 9`() {
         for ((file, tables) in listOf("Pokemon Elite Redux (2.65.4.1b).gba" to POKEDEX_ELITE_REDUX_V2_65_4_1B,
-                "Pokemon Elite Redux (2.65.3b).gba" to POKEDEX_ELITE_REDUX_V2_65_3B)) {
+                "Pokemon Elite Redux (2.65.3b).gba" to POKEDEX_ELITE_REDUX_V2_65_3B,
+                "Pokemon Elite Redux (2.65.5.2b).gba" to POKEDEX_ELITE_REDUX_V2_65_5_2B)) {
             roms(file, GameKind.ELITE_REDUX, tables) { t ->
                 val lucineon = PokedexSource.entry(t, 1072)!!
                 assertEquals(1071 to "Bioluminescent", lucineon.species to lucineon.category)
@@ -628,10 +673,11 @@ class HackPokedexTest {
     }
 
     @Test
-    fun `Super Mariomon v1_3, v1_2_2, v1_2_1, v1_5_2 entries`() {
-        for ((file, t) in listOf("Super Mariomon (v1.3).gba" to POKEDEX_MARIOMON_V1_3, "Super Mariomon (v1.2.2).gba" to POKEDEX_MARIOMON_V1_2_2,
+    fun `Super Mariomon v1_4_2, v1_3, v1_2_2, v1_2_1, v1_5_2 entries`() {
+        for ((file, t) in listOf("Super Mariomon (v1.4.2).gba" to POKEDEX_MARIOMON_V1_4_2, "Super Mariomon (v1.3).gba" to POKEDEX_MARIOMON_V1_3, "Super Mariomon (v1.2.2).gba" to POKEDEX_MARIOMON_V1_2_2,
                 "Super Mariomon (v1.2.1).gba" to POKEDEX_MARIOMON_V1_2_1, "Super Mariomon (v1.5.2 Anniversary).gba" to POKEDEX_MARIOMON_V1_5_2)) {
-            mariomonV13 = t !== POKEDEX_MARIOMON_V1_5_2
+            mariomonV14 = t === POKEDEX_MARIOMON_V1_4_2
+            mariomonV13 = t !== POKEDEX_MARIOMON_V1_5_2 && !mariomonV14
             roms(file, GameKind.MARIOMON, t) {
                 assertTrue(file, pokedexMatchesRom(PokedexSource.reader, t))
                 assertEquals("Explosive", PokedexSource.entry(t, 7)!!.category)

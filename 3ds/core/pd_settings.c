@@ -43,6 +43,9 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->battleGen5 = false;
     s->noBattleInfo = false;
     s->battleView = 0;
+    s->gameClock = 0;
+    s->expandMenus = false;
+    s->sideBars = 0;
     s->showFoeIvs = false; // the app's default: the foe's hidden stats stay off until asked for
     s->flyClassic = false;
     s->expandOff = false;
@@ -50,9 +53,13 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->flightVehicle = 0;
     s->gameSpeed = 0;
     s->reusableTms = s->instantText = s->tradeEvos = false;
+    s->quickHatch = s->undoTurn = false;
+    s->wildPin = true; // the app's WILD PIN: on
     s->autoRefill = s->shinyAlert = false;
     s->lowHpBeep = s->fieldPoison = true;
-    s->noHms = s->expShare = s->levelCap = s->shinyOdds = s->bossRetry = s->healParty = false;
+    s->noHms = s->expShare = s->levelCap = s->bossRetry = s->alwaysCatch = s->easyFishing = false;
+    s->shinyOdds = 0;
+    s->healParty = true; // HEAL THE PARTY: the quick menu's HEAL tile, there by default as in the app
     s->runningShoes = s->hideBattleMenu = s->turboA = s->turboB = false;
     s->lastBall = true; // LAST BALL on, as the app's default
     for (int i = 0; i < PD_SCENES; i++) s->sceneSpeed[i] = 0;
@@ -178,6 +185,7 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
         else if (!strcmp(key, "speed")) int_in(value, 0, PD_GAME_SPEED_COUNT - 1, &s->gameSpeed);
         else if (!strcmp(key, "volume")) int_in(value, 20, 100, &s->gameVolume);
         else if (!strcmp(key, "flyon")) int_in(value, 0, 3, &s->flightVehicle);
+        else if (!strcmp(key, "shinyodds")) int_in(value, 0, 4, &s->shinyOdds); // 0 NORMAL, 1-4: 1 in 4096 .. 128
         else if (!strncmp(key, "scene", 5) && key[5] >= '0' && key[5] < '0' + PD_SCENES && !key[6])
             int_in(value, 0, PD_SCENE_SPEED_COUNT - 1, &s->sceneSpeed[key[5] - '0']);
         else if (!strcmp(key, "battleview")) {
@@ -192,6 +200,8 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
             if (int_in(value, 0, 1, &n)) legacyInfoFirst = n != 0;
         }
         else if (!strcmp(key, "foeivs")) s->showFoeIvs = atoi(value) != 0;
+        else if (!strcmp(key, "expandmenus")) s->expandMenus = atoi(value) != 0;
+        else if (!strcmp(key, "sidebars")) s->sideBars = atoi(value) >= 0 && atoi(value) < 3 ? atoi(value) : 0;
         else if (!strcmp(key, "pokemonpictures")) s->pokemonPictures = atoi(value) != 0;
         else if (!strcmp(key, "battlefocus")) s->battleFocus = atoi(value) != 0;
         else if (!strcmp(key, "itempopups")) s->itemPopups = atoi(value) != 0;
@@ -215,12 +225,14 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
                     : !strcmp(key, "instanttext") ? &s->instantText : !strcmp(key, "autorefill") ? &s->autoRefill
                     : !strcmp(key, "lowhpbeep") ? &s->lowHpBeep : !strcmp(key, "fieldpoison") ? &s->fieldPoison
                     : !strcmp(key, "shinyalert") ? &s->shinyAlert : !strcmp(key, "tradeevos") ? &s->tradeEvos
+                    : !strcmp(key, "quickhatch") ? &s->quickHatch : !strcmp(key, "undoturn") ? &s->undoTurn : !strcmp(key, "wildpin") ? &s->wildPin
                     : !strcmp(key, "nohms") ? &s->noHms : !strcmp(key, "expshare") ? &s->expShare
-                    : !strcmp(key, "levelcap") ? &s->levelCap : !strcmp(key, "shinyodds") ? &s->shinyOdds
+                    : !strcmp(key, "levelcap") ? &s->levelCap
                     : !strcmp(key, "bossretry") ? &s->bossRetry : !strcmp(key, "healparty") ? &s->healParty
                     : !strcmp(key, "runningshoes") ? &s->runningShoes : !strcmp(key, "hidebattlemenu") ? &s->hideBattleMenu
+                    : !strcmp(key, "alwayscatch") ? &s->alwaysCatch : !strcmp(key, "easyfishing") ? &s->easyFishing
                     : !strcmp(key, "lastball") ? &s->lastBall : !strcmp(key, "turboa") ? &s->turboA
-                    : !strcmp(key, "turbob") ? &s->turboB
+                    : !strcmp(key, "turbob") ? &s->turboB : !strcmp(key, "battlecoach") ? &s->battleCoach
                     // FLIGHT AREA: "flightanywhere" as the Linux / libretro hosts write it, "flyanywhere" as 3DS builds did
                     : !strcmp(key, "flightanywhere") || !strcmp(key, "flyanywhere") ? &s->flightAnywhere
                     : !strcmp(key, "resume") ? &s->autoResume : !strcmp(key, "tips") ? &s->tips
@@ -276,15 +288,18 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
             s->gameVolume, s->hideHints, s->oneTapMoves, s->gameMuted, s->autoRun, s->showPerf ? 1 : 0);
     fprintf(f, "gen5=%d\nnoinfo=%d\nbattleview=%d\ninfofirst=%d\nfoeivs=%d\n", s->battleGen5 ? 1 : 0, s->noBattleInfo ? 1 : 0,
             s->battleView, s->battleView == 1 ? 1 : 0, s->showFoeIvs ? 1 : 0);
+    fprintf(f, "expandmenus=%d\nsidebars=%d\n", s->expandMenus ? 1 : 0, s->sideBars);
     fprintf(f, "flyclassic=%d\nflightanywhere=%d\nflyon=%d\n", s->flyClassic ? 1 : 0, s->flightAnywhere ? 1 : 0, s->flightVehicle);
-    fprintf(f, "reusabletms=%d\ninstanttext=%d\ntradeevos=%d\n", s->reusableTms ? 1 : 0, s->instantText ? 1 : 0, s->tradeEvos ? 1 : 0);
+    fprintf(f, "reusabletms=%d\ninstanttext=%d\ntradeevos=%d\nquickhatch=%d\nundoturn=%d\nwildpin=%d\n", s->reusableTms ? 1 : 0,
+            s->instantText ? 1 : 0, s->tradeEvos ? 1 : 0, s->quickHatch ? 1 : 0, s->undoTurn ? 1 : 0, s->wildPin ? 1 : 0);
     fprintf(f, "autorefill=%d\nlowhpbeep=%d\nfieldpoison=%d\nshinyalert=%d\n", s->autoRefill ? 1 : 0, s->lowHpBeep ? 1 : 0,
             s->fieldPoison ? 1 : 0, s->shinyAlert ? 1 : 0);
     fprintf(f, "nohms=%d\nexpshare=%d\nlevelcap=%d\nshinyodds=%d\nbossretry=%d\nhealparty=%d\nrunningshoes=%d\n",
-            s->noHms ? 1 : 0, s->expShare ? 1 : 0, s->levelCap ? 1 : 0, s->shinyOdds ? 1 : 0, s->bossRetry ? 1 : 0,
+            s->noHms ? 1 : 0, s->expShare ? 1 : 0, s->levelCap ? 1 : 0, s->shinyOdds, s->bossRetry ? 1 : 0,
             s->healParty ? 1 : 0, s->runningShoes ? 1 : 0);
-    fprintf(f, "hidebattlemenu=%d\nlastball=%d\nturboa=%d\nturbob=%d\n", s->hideBattleMenu ? 1 : 0, s->lastBall ? 1 : 0,
-            s->turboA ? 1 : 0, s->turboB ? 1 : 0);
+    fprintf(f, "alwayscatch=%d\neasyfishing=%d\n", s->alwaysCatch ? 1 : 0, s->easyFishing ? 1 : 0);
+    fprintf(f, "hidebattlemenu=%d\nlastball=%d\nturboa=%d\nturbob=%d\nbattlecoach=%d\n", s->hideBattleMenu ? 1 : 0,
+            s->lastBall ? 1 : 0, s->turboA ? 1 : 0, s->turboB ? 1 : 0, s->battleCoach ? 1 : 0);
     fprintf(f, "pokemonpictures=%d\nbattlefocus=%d\nitempopups=%d\nclicksound=%d\naudioeffects=%d\nlightcompanion=%d\n"
             "swapscreens=%d\nsinglescreen=%d\ntouchstretch=%d\ntabanimations=%d\njumpbattle=%d\noverlay=%d\n",
             s->pokemonPictures ? 1 : 0, s->battleFocus ? 1 : 0, s->itemPopups ? 1 : 0, s->clickSound ? 1 : 0,

@@ -230,6 +230,10 @@ class FlyTest {
         assertFalse(flyCodeMatches(FLY_EMERALD, reads[0]))
         // sMapHealLocations: LITTLEROOT TOWN is MAP_LITTLEROOT_TOWN (0.9), HEAL_LOCATION_LITTLEROOT_TOWN_BRENDANS_HOUSE_2F (1).
         assertEquals(listOf(0, 9, 1), reads[2](FLY_EMERALD.destinations, 3).map { it.toInt() })
+        // Its towns are the first 16 sections, PETALBURG CITY (7) among them though its map is 0.0: {0, 0, heal 3}.
+        val emeraldRows = reads[2](FLY_EMERALD.destinations, FLY_EMERALD.count * 3)
+        assertEquals(listOf(0, 0, 3), emeraldRows.copyOfRange(7 * 3, 8 * 3).map { it.toInt() })
+        assertEquals((0..15).toList(), flyLandingRows(emeraldRows, FLY_EMERALD.count))
         // sMapFlyDestinations: PALLET TOWN's entry is MAP_PALLET_TOWN (3.0) with HEAL_LOCATION_PALLET_TOWN (1).
         assertEquals(listOf(3, 0, 1), reads[0](FLY_FIRERED_REV1.destinations, 3).map { it.toInt() })
     }
@@ -291,7 +295,8 @@ class FlyTest {
             }
         }
         // Unbound: its own GetMapsecType / SetFlyWarpDestination (flyUnbound), and its 27 Borrius spots from Frozen Heights.
-        for (name in listOf("Pokemon Unbound (v2.1.1.1).gba", "Pokemon Unbound (v2.1.1.1) (French).gba")) read(name)?.let { r ->
+        for (name in listOf("Pokemon Unbound (v2.1.1.1).gba", "Pokemon Unbound (v2.1.1.1) (French).gba",
+            "Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba", "Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba")) read(name)?.let { r ->
             val ub = fieldItemsForGame(GameKind.UNBOUND, "BPRE", 0)!!.fly!!
             assertTrue(name, flyCodeMatches(ub, r))
             assertFalse(name, flyCodeMatches(fr0.fly!!, r))
@@ -345,5 +350,15 @@ class FlyTest {
         for (f in listOf(FIELD_ITEMS_SOULGOLD, FIELD_ITEMS_SOULGOLD_V1_2, FIELD_ITEMS_SOULGOLD_V1_2B, FIELD_ITEMS_SOULGOLD_V1_2C, FIELD_ITEMS_SOULGOLD_V1_2_1)) {
             assertEquals(NATIVE_SOULGOLD.monStride, f.party!!.monStride)
         }
+    }
+
+    @Test
+    fun landingRowsGoByTheHealByteAlone() {
+        // sMapHealLocations' shape (Emerald, Ruby, Sapphire, Quetzal): Littleroot {1, 0, heal 1}, Petalburg at map group 0
+        // num 0 {0, 0, heal 3}, Route 101 {0, 16, heal 0}, an unused row {0, 0, 0}, Ever Grande {0, 15, heal 11}.
+        val table = byteArrayOf(1, 0, 1, 0, 0, 3, 0, 16, 0, 0, 0, 0, 0, 15, 11)
+        assertEquals(listOf(0, 1, 4), flyLandingRows(table, 5))
+        // A heal location past 0x7F still counts; a table cut short reads only its whole rows.
+        assertEquals(listOf(0), flyLandingRows(byteArrayOf(3, 0, 0x90.toByte(), 0, 0), 2))
     }
 }

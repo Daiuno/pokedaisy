@@ -144,7 +144,10 @@ private fun gameItemNames(game: GameKind): Map<Int, String>? = when (game) {
 
 /** Games whose bag prints pocket titles in caps; their item tables already are. */
 /** [id]'s name as this game's bag writes it (its own casing and spelling: "EXP. SHARE"). */
-internal fun bagItemName(id: Int): String = gameItemNames(activeGame)?.get(id) ?: itemName(id)
+internal fun bagItemName(id: Int): String = zhItemName(id) ?: gameItemNames(activeGame)?.get(id) ?: itemName(id)
+
+/** A Chinese screen's name for item [id] ([GameNamesZh], by the game's English name), over the bag's own capitals; else null. */
+private fun zhItemName(id: Int): String? = com.pokedaisy.app.companion.i18n.GameNamesZh.item(com.pokedaisy.app.companion.data.activeItemNames[id])
 
 /**
  * Item names from a game the app's tables don't cover (a 3DS game, read from its cart: n3ds/Gen6Text.kt): set, the bag
@@ -911,7 +914,7 @@ private fun lightBagFor(game: GameKind, hgssPocket: Int = 0): BagPalette = when 
     GameKind.YELLOW, GameKind.YELLOW_LEGACY -> YellowBag
     GameKind.RED, GameKind.BLUE, GameKind.GREEN_JP -> RedBlueBag
     GameKind.BROWN -> BrownBag
-    GameKind.PURE_RED, GameKind.PURE_BLUE -> PureRgbBag
+    GameKind.PURE_RED, GameKind.PURE_BLUE, GameKind.PURE_GREEN -> PureRgbBag
     // Gold's and Silver's PACK is Crystal's, pixel for pixel (sampled headless in both).
     GameKind.CRYSTAL, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY -> CrystalBag
     GameKind.CRYSTAL_CLEAR -> CrystalClearBag
@@ -980,7 +983,7 @@ fun ItemsScreen(
     val ownNames = ownItemNames()
     val caps = if (ownNames != null) null else gameItemNames(activeGame)
     val shown = listed.map { item ->
-        val name = caps?.get(item.itemId) ?: item.name
+        val name = (if (ownNames != null) null else zhItemName(item.itemId)) ?: caps?.get(item.itemId) ?: item.name
         item.copy(name = (if (ownNames != null) null else tmMoves[item.itemId])?.let { "$name $it" } ?: name)
     }
     val m = rememberGbaTextMetrics()

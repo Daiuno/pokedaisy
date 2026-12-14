@@ -182,6 +182,8 @@ enum class GuideId {
     ULTRA_VIOLET, SWORD_SHIELD, ROCKET_EDITION, ASH_GRAY, GHOST_GREY, ELITE_REDUX, TEAM_ROCKET, WISHES, DREAMSTONE, MONOMYTH,
     // Monomyth v1.2: v1.0's guide, its own area data.
     MONOMYTH_V1_2,
+    // Pokémon Light Platinum+ (Ruby rev 0 edited in place): HERE only.
+    LIGHT_PLATINUM,
     // Let's Go Pikachu and Eevee share their text and maps, not their wild Pokémon.
     LETS_GO,
     // Pokémon FireRed & LeafGreen+: FireRed's bosses, its own maps.
@@ -195,6 +197,7 @@ enum class GuideId {
     ELYSIUM,
     RECHARGED_EMERALD,
     EMERALD_LEGACY,
+    MODERN_EMERALD,
     EPSILON_EMERALD,
     POLISHED_CRYSTAL,
     // The DS games: HeartGold and SoulSilver share their text, not their wild Pokémon.
@@ -223,17 +226,20 @@ fun guideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when
     // A DS game: its guide carries its own tables too (Gen4World).
     // Renegade Platinum runs as PLATINUM, but its wild Pokémon and trainers are its own: no guide.
     // Diamond / Pearl run as PLATINUM too, in a world of their own: no guide yet.
-    GameKind.PLATINUM -> if (renegadePlatinum || diamondPearl) null else GuideId.PLATINUM
+    // The Fairy Type build of Following Platinum is read Renegade's way but plays in Platinum's world: its guide stays.
+    GameKind.PLATINUM -> if (renegadePlatinum && !RenegadePlatinum.platinumWorld || diamondPearl) null else GuideId.PLATINUM
     // Origin HeartGold runs as HEARTGOLD, but its world isn't HeartGold's (its own wild Pokémon, trainers, story): no guide.
     // So does Heartfelt Gold (hg-engine over the US cart: its own wild Pokémon and trainers).
     // So do Sacred Gold / Storm Silver (Drayano's: their own wild Pokémon and trainers).
     GameKind.HEARTGOLD -> if (originHeartGold || heartfeltGold || sacredGold) null else GuideId.HEARTGOLD
     GameKind.SOULSILVER -> if (sacredGold) null else GuideId.SOULSILVER
-    GameKind.BLACK -> GuideId.BLACK
-    GameKind.WHITE -> GuideId.WHITE
+    // Blaze Black / Volt White run as BLACK / WHITE, but their wild Pokémon and trainers are their own: no guide.
+    GameKind.BLACK -> if (blazeBlack) null else GuideId.BLACK
+    GameKind.WHITE -> if (blazeBlack) null else GuideId.WHITE
     // Blaze Black 2 / Volt White 2 Redux run as BLACK2 / WHITE2, but their wild Pokémon and trainers are their own: no guide.
     // Nor has Boundless Black 2 (its own, and regions of its own).
-    GameKind.BLACK2 -> if (black2Redux || boundlessBlack2) null else GuideId.BLACK2
+    // So has Black 2 251 Edition (its wild areas and trainers' teams are the first two generations').
+    GameKind.BLACK2 -> if (black2Redux || boundlessBlack2 || black2Edition251) null else GuideId.BLACK2
     GameKind.WHITE2 -> if (black2Redux) null else GuideId.WHITE2
     else -> null
 }
@@ -278,6 +284,7 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
     GuideId.ELITE_REDUX -> GUIDE_ELITE_REDUX
     GuideId.TEAM_ROCKET -> GUIDE_TEAM_ROCKET
     GuideId.WISHES -> GUIDE_WISHES
+    GuideId.LIGHT_PLATINUM -> GUIDE_LIGHT_PLATINUM
     GuideId.CLOVER -> GUIDE_CLOVER
     GuideId.FRLG_PLUS -> GUIDE_FRLG_PLUS
     GuideId.ELYSIUM -> GUIDE_ELYSIUM
@@ -291,6 +298,7 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
     GuideId.MARIOMON -> GUIDE_MARIOMON
     GuideId.RECHARGED_EMERALD -> GUIDE_RECHARGED_EMERALD
     GuideId.EMERALD_LEGACY -> GUIDE_EMERALD_LEGACY
+    GuideId.MODERN_EMERALD -> GUIDE_MODERN_EMERALD
     GuideId.POLISHED_CRYSTAL -> GUIDE_POLISHED_CRYSTAL
     GuideId.PLATINUM -> GUIDE_PLATINUM
     GuideId.HEARTGOLD -> GUIDE_HEARTGOLD

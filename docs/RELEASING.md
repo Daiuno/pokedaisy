@@ -25,7 +25,8 @@ branch isn't protected, so no runner takes it (see "The runners"). Look at their
 git checkout main && git pull
 make bump V=1.2.0          # versionName 1.2.0, versionCode + 1
 # + the version's WHAT'S NEW in app/.../companion/WhatsNew.kt (a few lines; WhatsNewTest fails without them)
-# + its notes at the top of website/src/data/releases.json ("prerelease": true for a beta), and for a release
+# + its notes at the top of website/src/data/releases.json ("prerelease": true for a beta), with a "## Desktop" part
+#   when Linux / Windows / Switch files ship (what reached the desktop this version), and for a release
 #   website/firebase.json's /downloads/latest/ and /releases/latest redirects moved to v1.2.0
 git commit -am "Version 1.2.0" && git push
 make release               # tags v1.2.0 on main and pushes the tag (SWITCH=0: a release without the Switch build)
@@ -35,7 +36,7 @@ Then follow the tag's pipeline on GitLab (**Build > Pipelines**). Everything run
 a while (about an hour: CI, the ROM tests, every platform). When it's green, the release is a **draft**: the
 `stage-files` job's artifacts (**Browse**) hold `website/release-files/v1.2.0/` with every file
 (`PokeDaisy-1.2.0.apk`, since 1.7.0 the 3DS games' core it downloads, `libpk_n3ds-arm64-<hash>.so.gz`, which must sit beside
-it under this exact tag and name or no 3DS game starts, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the Switch's `pokedaisy.nro` (left out by `make release SWITCH=0`: the tag goes up
+it under this exact tag and name or no 3DS game starts, since 1.7.2 the second 3DS core, `libpk_n3ds_rf-arm64-<hash>.so.gz`, the same way, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the Switch's `pokedaisy.nro` (left out by `make release SWITCH=0`: the tag goes up
 with `-o ci.variable="SHIP_SWITCH=false"`, so the `switch` job doesn't run and `stage_files.sh` skips it; the site's
 SWITCH card keeps the newest release that has one), the source archive, the iOS IPA and AltStore `source.json`) and the `release-files.json` that lists them. Nothing is public yet. Look at them,
 then press **PUBLISH** (the `publish` job's play button). It:
@@ -289,7 +290,7 @@ nor in the zip. It attaches the zip to the draft. If it failed, or on a local re
 gh workflow run windows.yml --ref main -f tag=v1.2.0
 ```
 
-Locally, the same in Fedora with `mingw64-gcc-c++ mingw64-SDL2 mingw64-zlib mingw64-winpthreads-static cmake ninja-build
+Locally, the same in Fedora with `mingw64-gcc-c++ mingw64-SDL2 mingw64-zlib mingw64-zlib-static mingw64-winpthreads-static cmake ninja-build
 git zip`: the workflow's build step, then `windows/package.sh build/win out`.
 
 | File | For |

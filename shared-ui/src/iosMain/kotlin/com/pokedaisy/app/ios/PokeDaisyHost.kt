@@ -207,10 +207,18 @@ object PokeDaisyHost {
             // iOS's own hotkey actions, then the shared shortcuts: the hotkeys and the quick menu's tiles both come here.
             fun hostHotkey(e: com.pokedaisy.app.Hotkeys.Event) {
                 when (e.action) {
-                    com.pokedaisy.app.Hotkeys.Action.ZOOM -> if (e.pressed) currentSettings.cycleZoom()
+                    com.pokedaisy.app.Hotkeys.Action.ZOOM -> if (e.pressed) {
+                        if (currentSettings.battleZoomStep()) {
+                            panels.showItemNotice(0, tr("BATTLE ZOOM") + ": " + tr(com.pokedaisy.app.companion.BattleZoom.label(currentSettings.battleZoom ?: 100)))
+                        } else currentSettings.cycleZoom()
+                    }
                     com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (e.pressed && currentCoop?.refuseBattle() != true) {
-                        controller.softReset()
-                        panels.showItemNotice(0, tr("Soft reset"))
+                        // SHINY HUNT: not over a shiny (as Android's).
+                        if (currentRuntime.loadHeldForShiny()) panels.showItemNotice(0, tr("A shiny is out: SOFT RESET waits a moment"))
+                        else {
+                            controller.softReset()
+                            panels.showItemNotice(0, tr("Soft reset"))
+                        }
                     }
                     com.pokedaisy.app.Hotkeys.Action.CLOSE_APP -> if (e.pressed) finishClose()
                     com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT ->
@@ -602,6 +610,7 @@ object PokeDaisyHost {
             }
             g.ndsGameCode = code.orEmpty()
             g.ndsCpuBoost = gamePrefs.dsCpuBoost
+            g.ndsBattleZoom = gamePrefs.battleZoom
             g.ndsScale = gamePrefs.dsResolution
             g.onDsSoftwareModeApplied = {
                 if (g.ndsScale <= 1 && gamePrefs.dsResolution <= 1) DsGpuBootGuard.clear()
@@ -706,6 +715,7 @@ object PokeDaisyHost {
                         if (snap.connected) g.dsHmOwned = com.pokedaisy.app.companion.data.DsHmFree.ownedMask(snap.game.isGen5, snap.items.map { it.itemId })
                     }
                     g.ndsCpuBoost = gamePrefs.dsCpuBoost
+                    g.ndsBattleZoom = gamePrefs.battleZoom
                     val dsScale = if (DsGpuBootGuard.recoveredAtLaunch && gamePrefs.dsResolution > 1) {
                         gamePrefs.dsResolution = 1
                         1
@@ -1097,6 +1107,7 @@ object PokeDaisyHost {
                 if (gba && IosCoopHost.enabled) currentCoop.start(code, revision) { currentCheats.hasEnabledCheats }
                 ra.setShinyOddsActive(p.shiny?.active == true)
                 ra.setExpShareActive(currentOptions.expShareActive)
+                ra.setAlwaysCatchActive(currentOptions.alwaysCatchActive)
                 ra.setFlightAnywhere(false)
                 achievementsAttached = true
                 IosAchievements.attach(romPath.toPath(), restoredProgress, track = !blocked)
@@ -1153,6 +1164,7 @@ object PokeDaisyHost {
             ra.onFrame(g.completedFrameWork) {
                 ra.setShinyOddsActive(p.shiny?.active == true)
                 ra.setExpShareActive(currentOptions.expShareActive)
+                ra.setAlwaysCatchActive(currentOptions.alwaysCatchActive)
                 if (flewAnywhere && currentSettings.flightArea == com.pokedaisy.app.companion.FlightAreaMode.SEEN) {
                     flewAnywhere = false
                     ra.setFlightAnywhere(false)

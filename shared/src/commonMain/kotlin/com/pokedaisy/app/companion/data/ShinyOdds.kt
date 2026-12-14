@@ -129,6 +129,7 @@ object ShinyOdds {
         "20e91aecb3243eea7cd610659846f37062f5d709" to 256,
         "06e79d12afa578db97c23c1f7ba771fe2f8fe905" to 16, // Super Mariomon v1.5.2 (expansion)
         "831fe0f97301f17b24a9cd4a64ef0520835c4dde" to 16, // Super Mariomon v1.5.1 (expansion)
+        "c2ee8cc6b0a80bde0f4fb0d4a2e1fb984bccec77" to 16, // Super Mariomon v1.4.2 (expansion)
         "043512c2497871c018df606fb90ffbd4c81430f4" to 16, // Super Mariomon v1.3 (expansion)
         "08d1c275c0ba4d559b33427292702d61ad49fb5c" to 16, // Super Mariomon v1.2.2 (expansion)
         "43dd208b23eade69aa3384301e934ecafbf6c2b3" to 16, // Super Mariomon v1.2.1 (expansion)
@@ -318,6 +319,7 @@ object ShinyOdds {
         "20e91aecb3243eea7cd610659846f37062f5d709", // Dreamstone Mysteries
         "06e79d12afa578db97c23c1f7ba771fe2f8fe905", // Super Mariomon v1.5.2
         "831fe0f97301f17b24a9cd4a64ef0520835c4dde", // Super Mariomon v1.5.1
+        "c2ee8cc6b0a80bde0f4fb0d4a2e1fb984bccec77", // Super Mariomon v1.4.2
         "043512c2497871c018df606fb90ffbd4c81430f4", // Super Mariomon v1.3
         "08d1c275c0ba4d559b33427292702d61ad49fb5c", // Super Mariomon v1.2.2
         "43dd208b23eade69aa3384301e934ecafbf6c2b3", // Super Mariomon v1.2.1

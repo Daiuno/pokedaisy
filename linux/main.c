@@ -80,6 +80,7 @@ static bool open_url(const char *url) {
 #endif
 }
 #include "pd_env.h"
+#include "side_bars.h"
 #include "pd_version.h"
 
 #include "bug_report.h"
@@ -2151,6 +2152,15 @@ static bool coreShutdown; // the core asked to close the game (RETRO_ENVIRONMENT
 static bool ffWait; // FF MODE > SMART: the core says the game is waiting for the player (PD_ENV_SET_FF_WAIT)
 // CHEATS: the core says a cheat of its own is running (PD_ENV_SET_CHEATS_ACTIVE); [coreCheatsSaid] = it has said so at all.
 static bool coreCheats, coreCheatsSaid;
+// SHINY ODDS raised by the core (PD_ENV_SET_SHINY_ODDS_ACTIVE): achievements idle too.
+static bool coreShinyOdds;
+static int coreSceneSpeed = -1; // SCENE SPEEDS: the core's scene speed (a PD_GAME_SPEEDS index), -1 = GAME SPEED's
+/* SIDE BARS (PD_ENV_SET_SIDE_BARS): the core's row; MY PICTURES draws side_bars.c's pictures beside the picture. */
+static int sideBarsMode;
+static char sideBarsDir[1024];
+static SDL_Texture *sideBarsTex[2];
+static int sideBarsTexW[2], sideBarsTexH[2];
+static bool coreSceneSpeeds;    // the core asked (PD_ENV_SET_SCENE_SPEED's probe): GAME SPEED is its row too
 static int ffSpeedNow = 1;
 static bool hwOn; // the core draws into an OpenGL framebuffer this host reads back (the Dolphin core)
 
@@ -2540,6 +2550,31 @@ static bool environment(unsigned cmd, void *data) {
   case PD_ENV_SET_CHEATS_ACTIVE:
     coreCheats = data && *(const bool *)data;
     coreCheatsSaid = true;
+    return true;
+  case PD_ENV_SET_SHINY_ODDS_ACTIVE:
+    coreShinyOdds = data && *(const bool *)data;
+    return true;
+  case PD_ENV_SET_SIDE_BARS:
+    if (data) {
+      const struct pd_side_bars *b = data;
+      const bool reload = b->mode == PD_SIDE_BARS_PICTURES &&
+                          (sideBarsMode != PD_SIDE_BARS_PICTURES || (b->dir && strcmp(b->dir, sideBarsDir)));
+      sideBarsMode = b->mode;
+      if (b->dir)
+        snprintf(sideBarsDir, sizeof sideBarsDir, "%s", b->dir);
+      if (reload) {
+        side_bars_load(sideBarsDir);
+        for (int i = 0; i < 2; i++)
+          sideBarsTexW[i] = sideBarsTexH[i] = 0; // the pictures changed: remake both
+      }
+    }
+    return true;
+  case PD_ENV_SET_SCENE_SPEED:
+    if (data) {
+      const int v = *(const int *)data;
+      coreSceneSpeed = v >= 0 && v <= 4 ? v : -1;
+    } else
+      coreSceneSpeeds = true; // the core's probe: it shows GAME SPEED, which this host then paces for it too
     return true;
   case PD_ENV_SET_PLAYBACK: {
     // The companion's FF / SPEED and SOUND rows, and REWIND: they set the host's own values, and host.ini keeps them.
@@ -3126,6 +3161,36 @@ static void render_lcd(void) {
     SDL_RenderCopy(renderer, lcdTexture, NULL, NULL);
 }
 static double presentMs;
+/* SIDE BARS' MY PICTURES beside the core's picture (the rest of the window stays the clear colour, black). */
+static void draw_side_bars(int ow, int oh) {
+  if (sideBarsMode != PD_SIDE_BARS_PICTURES || !side_bars_have() || frameRect.w <= 0 || frameRect.h <= 0)
+    return;
+  int rooms[2][4];
+  side_bars_rooms(ow, oh, frameRect.x, frameRect.y, frameRect.w, frameRect.h, rooms);
+  for (int i = 0; i < 2; i++) {
+    const int w = rooms[i][2], h = rooms[i][3];
+    if (!w)
+      continue;
+    if (!sideBarsTex[i] || sideBarsTexW[i] != w || sideBarsTexH[i] != h) {
+      const uint32_t *pic = side_bars_picture(i, w, h);
+      if (!pic)
+        continue;
+      if (sideBarsTex[i] && (sideBarsTexW[i] != w || sideBarsTexH[i] != h)) {
+        SDL_DestroyTexture(sideBarsTex[i]);
+        sideBarsTex[i] = NULL;
+      }
+      if (!sideBarsTex[i])
+        sideBarsTex[i] = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB888, SDL_TEXTUREACCESS_STATIC, w, h);
+      if (!sideBarsTex[i] || SDL_UpdateTexture(sideBarsTex[i], NULL, pic, w * 4))
+        continue;
+      sideBarsTexW[i] = w;
+      sideBarsTexH[i] = h;
+    }
+    SDL_Rect r = {rooms[i][0], rooms[i][1], w, h};
+    SDL_RenderCopy(renderer, sideBarsTex[i], NULL, &r);
+  }
+}
+
 static void present_game(const struct pd_menu *menu) {
   int ow = W, oh = H;
   SDL_GetRendererOutputSize(renderer, &ow, &oh);
@@ -3138,6 +3203,7 @@ static void present_game(const struct pd_menu *menu) {
   // The bar owns the top strip while it is on: the game starts below it, so the game's own map-name banner or menu is
   // never under the bar. The core's canvas is untouched; when the frame still fits the remaining screen it keeps its size.
   frameRect = statusH ? frame_place_below(ow, oh, statusH) : frame_place(ow, oh);
+  draw_side_bars(ow, oh);
   // SHADERS (the DS core's page): the game's picture through FILTER / GRID / GBA COLORS / UNLIT SCREEN, drawn at the
   // window's own pixels so a grid line is a screen pixel. The HUD and the touch panel go over it unfiltered, as the
   // app's game view keeps its buttons crisp.
@@ -4014,9 +4080,11 @@ static bool pokemon_rom(const char *path, const char *name) {
     return false;
   }
   if (!strcasecmp(ext, ".nds")) {
-    static const char *const codes[] = {"ADA", "APA", "CPU", "IPK", "IPG", "IRB", "IRA", "IRE", "IRD"};
+    // Retail's first three letters; a hack's own code whole (Boundless Black 2's IMWE: its builds weren't listed in a
+    // firmware's folders).
+    static const char *const codes[] = {"ADA", "APA", "CPU", "IPK", "IPG", "IRB", "IRA", "IRE", "IRD", "IMWE"};
     for (size_t i = 0; n >= 0x10 && i < sizeof codes / sizeof *codes; i++)
-      if (!memcmp(h + 0x0C, codes[i], 3))
+      if (!memcmp(h + 0x0C, codes[i], strlen(codes[i])))
         return true;
     return false;
   }
@@ -4419,7 +4487,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   core.set_input_state(input_state);
   struct retro_game_info info = {path, rom, romSize, NULL};
   ra_memory_forget(); // a map from the last game must not outlive it
-  coreCheats = coreCheatsSaid = false; // the new game's core says its own (during load_game)
+  coreCheats = coreCheatsSaid = coreShinyOdds = coreSceneSpeeds = false; // the new game's core says its own (during load_game)
+  coreSceneSpeed = -1;
+  sideBarsMode = PD_SIDE_BARS_DEFAULT; // the new game's core says its own (a core that never does: black)
   if (!core.load_game(&info)) {
     hw_close(); // a hardware core may have made its context before the disc failed
     core.deinit();
@@ -4465,7 +4535,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       free(bytes);
     }
   }
-  bool raCheats = coreCheatsSaid ? coreCheats : cheats_loaded_now(false);
+  bool raCheats = (coreCheatsSaid ? coreCheats : cheats_loaded_now(false)) || coreShinyOdds;
 #endif
   bool gcCheatApplied = false;
   srcRate = av.timing.sample_rate > 0 ? av.timing.sample_rate : 32768;
@@ -5225,7 +5295,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       runs = runs < 2 ? 2 : runs > 30 ? 30 : runs;
       speedAccum = 0;
     } else {
-      const int sp = !coreIsDs ? 0 : hostSet.gameSpeed < 0 ? 0 : hostSet.gameSpeed > PD_GAME_SPEED_COUNT - 1 ? PD_GAME_SPEED_COUNT - 1 : hostSet.gameSpeed;
+      // GAME SPEED (the DS core's row, and the GBA / Game Boy core's where it says SCENE SPEEDS work), or the scene's.
+      const int sp = coreSceneSpeed >= 0 ? coreSceneSpeed
+                     : !coreIsDs && !coreSceneSpeeds ? 0
+                     : hostSet.gameSpeed < 0 ? 0 : hostSet.gameSpeed > PD_GAME_SPEED_COUNT - 1 ? PD_GAME_SPEED_COUNT - 1 : hostSet.gameSpeed;
       if (sp >= 1 && sp <= 4) {
         static const double ratio[5] = {1, 1.5, 2, 3, 4};
         speedAccum += ratio[sp];
@@ -5278,9 +5351,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #ifdef PD_RETROACHIEVEMENTS
       if (coreCheatsSaid || frames % 60 == 59) {
         const bool gc = gcCheatApplied && gcActiveAspect;
-        const bool now = coreCheatsSaid ? gc || coreCheats : cheats_loaded_now(gc);
+        const bool cheatsNow = coreCheatsSaid ? gc || coreCheats : cheats_loaded_now(gc);
+        const bool now = cheatsNow || coreShinyOdds;
         if (now != raCheats && pd_ra_game_loaded())
-          notice(now ? "Achievements paused: cheats are on" : "Achievements back on");
+          notice(!now ? "Achievements back on"
+                      : cheatsNow ? "Achievements paused: cheats are on" : "Achievements paused: SHINY ODDS is raised");
         raCheats = now;
       }
 #endif

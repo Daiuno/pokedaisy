@@ -141,7 +141,8 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 36 | POKéMON switch from the companion | L | Taps on the party screen, closed loop on the battle UI read |
 | 37 | TRADE EVOS, QUICK HATCH, PC anywhere, FLY | L | Need game calls; nothing calls a 3DS game yet. Last |
 | 38 | Save editor, trades, COLLECTION, MISSING for Gen 6 / 7 saves | L | A PK6 / PK7 save model behind `SaveModel.kt` |
-| - | EXPAND, REUSABLE TMS, EXP SHARE, MAKEOVER | n/a | ZOOM stands in; Gen 6+ has the other two itself |
+| - | REUSABLE TMS, EXP SHARE, MAKEOVER | n/a | Gen 6+ has the first two itself |
+| - | EXPAND | done | 2026-12-11, the top screen's 3D drawn wider (docs/plans/3ds-expand-battle-zoom.md); BATTLE ZOOM too |
 
 ## Part 2: DS games
 

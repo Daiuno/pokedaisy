@@ -18,6 +18,9 @@
 #include "pk_nds_field.h"
 #include "pk_nds_gl.h"
 #include "pd_env.h"
+extern "C" {
+#include "side_bars.h"
+}
 #include "layout.h"
 extern "C" {
 #include "pd_fs.h" // pd_save_path: the host's own rule for which .sav is this game's
@@ -546,8 +549,24 @@ void draw_stylus(uint32_t* pixels, int w, int h, const DsRect& r)
     }
 }
 
+// SIDE BARS: the companion's row, given to ds_compose and to the host (PD_ENV_SET_SIDE_BARS) when it changes; MY
+// PICTURES reads <save dir>/pokedaisy/look, the GBA core's folder.
+int sideBarsWas = -1;
+void side_bars_sync()
+{
+    const int mode = overlay_side_bars();
+    if (mode == sideBarsWas) return;
+    const std::string dir = (saveDir.empty() ? std::string(".") : saveDir) + "/pokedaisy";
+    if (mode == SIDE_BARS_PICTURES) side_bars_load(dir.c_str());
+    ds_side_bars(mode);
+    const pd_side_bars bars { mode, dir.c_str() };
+    if (env_cb) env_cb(PD_ENV_SET_SIDE_BARS, (void*) &bars);
+    sideBarsWas = mode;
+}
+
 void compose()
 {
+    side_bars_sync();
     canvas.assign((size_t) layout.w * layout.h, 0xFF000000u);
     const uint32_t* top = pk_ndsm_top();
     const uint32_t* bottom = pk_ndsm_bottom();
@@ -932,8 +951,11 @@ bool overlay_state_load()
     if (!state_exists(path)) return false;
     std::vector<uint8_t> bytes;
     if (!read_file(path, bytes)) return false;
+    if (overlay_hunt_load_held()) return false; // a shiny is out: SHINY HUNT keeps it
     overlay_reset();
-    return pk_ndsm_load_state_mem_keeping_save(bytes.data(), bytes.size());   // the battery save stays (retro_unserialize)
+    const bool ok = pk_ndsm_load_state_mem_keeping_save(bytes.data(), bytes.size());   // the battery save stays (retro_unserialize)
+    if (ok) overlay_hunt_loaded();
+    return ok;
 }
 
 bool overlay_fast_forward() { return quickFf; }
@@ -987,6 +1009,8 @@ RETRO_API void retro_set_controller_port_device(unsigned, unsigned) {}
 
 RETRO_API void retro_reset(void)
 {
+    if (overlay_hunt_load_held()) return; // a shiny is out: SHINY HUNT keeps it
+    overlay_hunt_loaded();
     overlay_reset();
     pk_ndsm_deinit();
     wideEnabled = false;
@@ -1147,8 +1171,11 @@ RETRO_API bool retro_serialize(void* data, size_t size)
 RETRO_API bool retro_unserialize(const void* data, size_t size)
 {
     if (!pk_ndsm_active() || !data || size > STATE_MAX) return false;
+    if (overlay_hunt_load_held()) return false; // a shiny is out: SHINY HUNT keeps it
     overlay_reset();
-    return pk_ndsm_load_state_mem_keeping_save(static_cast<const uint8_t*>(data), size);
+    const bool ok = pk_ndsm_load_state_mem_keeping_save(static_cast<const uint8_t*>(data), size);
+    if (ok) overlay_hunt_loaded();
+    return ok;
 }
 
 RETRO_API void* retro_get_memory_data(unsigned id)
@@ -1170,6 +1197,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game)
     if (!game || !game->path) return false;
     const char* dir = nullptr;
     if (env_cb && env_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &dir) && dir) saveDir = dir;
+    sideBarsWas = -1; // the new game's companion says its own SIDE BARS on its first frame
     romPath = game->path;
     const std::string saveRoot = saveDir.empty() ? std::string(".") : saveDir;
     // The host's rule (linux/pd_fs.h), so both name the same file: <rom>.sav, or another emulator's <base>.sav when no
@@ -1225,6 +1253,7 @@ RETRO_API void retro_unload_game(void)
     achievements.available = 0;
     achievementFrames = 0;
     overlay_set_achievements(NULL);
+    overlay_hunt_close();
     overlay_reset();
     if (hudHost && env_cb) { // the HUD's picture goes with the overlay's buffers
         pd_hud off {};

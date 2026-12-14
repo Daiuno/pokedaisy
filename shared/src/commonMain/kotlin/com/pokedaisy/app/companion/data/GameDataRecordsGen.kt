@@ -1419,6 +1419,105 @@ val FLIGHT_SAPPHIRE: FlightFns by lazy {
     )
 }
 
+// The TM screen (TmTeach.kt) and FLASH (Flash.kt) in Modern Emerald v3.6: its tag's build (Release3.6) is the map, the
+// release's RAM equal to the build's; functions found in the release by their bytes (ItemUseCB_TMHM by its first 16, CB2_InitPartyMenu
+// as the one InitPartyMenu's pool names, SetUpFieldMove_Flash and its two callbacks by FieldCallback_Flash's place and the
+// function's own pool). FLASH's badge is retail's (FLAG_BADGE02_GET), FLAG_SYS_USE_FLASH 0x888, gMapHeader.cave +0x15;
+// MON_DATA_MOVE1 / IS_EGG one later than retail's (FIELD_ITEMS_MODERN_EMERALD).
+val TM_MODERN_EMERALD: TmFns by lazy {
+    TmFns(
+        specialVarItemId = 0x0200C2F0L,
+        itemUseCb = 0x03003788L,
+        itemUseCbTmhm = 0x0816E880L,
+        showPartyMenuForItemUse = 0x0816D92CL,
+        partyMenu = 0x0201D7BCL,
+        partyMenuSlotOff = 9,
+        initPartyMenu = 0x08166918L,
+        mainCallback2 = 0x03001578L,
+        setMainCallback2 = 0x080005A8L,
+        returnToField = 0x08161C30L,
+        cleanupOverworld = 0x08161374L,
+        fadeScreen = 0x0811B06CL,
+        lockControls = 0x081D9358L,
+        unlockControls = 0x081D9364L,
+        codeCrcs = listOf(0x4D29227FL, 0x08D14DBDL, 0xE9CBB80AL, 0x39434944L, 0x3E50E636L, 0xD12A94F2L, 0x082D8068L, 0x94F36DE4L, 0x2B080C5AL),
+    )
+}
+
+val FLASH_MODERN_EMERALD: FlashFns by lazy {
+    FlashFns(
+        flagGet = 0x080EE244L,
+        badgeFlag = 0x868, // FLAG_BADGE02_GET
+        litFlag = 0x888, // FLAG_SYS_USE_FLASH
+        setUpFieldMoveFlash = 0x081207ACL,
+        menuFieldCallback = 0x03003778L,
+        postMenuFieldCallback = 0x0201D7E0L,
+        fieldCallbacks = listOf(0x08120818L, 0x080B9470L), // FieldCallback_Flash, SetUpPuzzleEffectRegisteel
+        partyMenuSlotId = 0x0201D7C5L,
+        mapHeader = 0x0200C22CL,
+        codeCrcs = listOf(0xF7861D9EL, 0x292B6EB2L, 0xDF95532DL, 0x9F8B8CDBL),
+        monMoveField = 14,
+        monEggField = 46,
+    )
+}
+
+// FREE FLIGHT for Modern Emerald v3.6 (resetes12's pokeemerald fork, a gcc `make modern` build): retail Emerald's flight
+// with its own addresses. RAM from a build of its tag (Release3.6; the release's RAM is the build's), functions found in
+// the release by their bytes (calls and literals masked) or beside their neighbours, the bird's template through the
+// game's own gFieldEffectObjectTemplatePointers (entry 26), map groups by their callers' pools. It keeps
+// pokeemerald-expansion's ObjectEvent (spriteId +0x23), loads object palettes on the fly (CreateFlyBirdSprite's
+// LoadObjectEventPalette: Brendan's tag, the bird's colours in both heroes' palettes) and has following Pokemon
+// (RemoveFollowingPokemon / UpdateFollowingPokemon). MUS_SURF is 337 in its song table. Flown headless on a new game.
+val FLIGHT_MODERN_EMERALD: FlightFns by lazy {
+    FLIGHT_EMERALD.copy(
+        objectEvents = 0x0200682CL,
+        playerAvatar = 0x02006A6CL,
+        sprites = 0x0203D86CL,
+        vmap = 0x030024F4L,
+        connectionFlags = 0x0200C254L,
+        saveBlock1Ptr = 0x030036F0L,
+        saveBlock2Ptr = 0x030036F4L,
+        main = 0x03001574L,
+        cb2Overworld = 0x08161908L,
+        lockByte = 0x03003B78L,
+        paletteFade = 0x0201D398L,
+        lockControls = 0x081D9358L,
+        unlockControls = 0x081D9364L,
+        createSprite = 0x080038D4L,
+        destroySprite = 0x08003C9CL,
+        startSpriteAnim = 0x08004F20L,
+        birdTemplate = 0x08814E1CL,
+        behaviorAt = 0x0811EB9CL,
+        collisionAt = 0x0811EAA8L,
+        elevationAt = 0x0811EA3CL,
+        objectAt = 0x080EE808L,
+        playSe = 0x081E8B64L,
+        spriteOffset = 0x0203EDF8L,
+        mapHeader = 0x0200C22CL,
+        drawMetatileAt = 0x08104F80L,
+        mapGroups = 0x08CDEC28L,
+        mapGroupSizes = listOf(57, 5, 6, 7, 8, 9, 10, 8, 8, 15, 9, 18, 11, 24, 14, 16, 17, 2, 2, 2, 3, 1, 1, 1, 126, 61, 94, 2, 1, 13, 1, 1, 3, 1),
+        healLocations = 0x088981E8L,
+        drawView = 0x08104D04L,
+        riderTemplate = 0x080EF4D8L,
+        riderGfx = 0x08110C74L,
+        spriteDummy = 0x0800400DL,
+        birdPalette = 0x080F1C88L,
+        birdPaletteTag = 0x1100,
+        objSpriteId = 0x23,
+        followerRemove = 0x080F045CL,
+        followerUpdate = 0x080F015CL,
+        codeCrcs = listOf(0x94F36DE4L, 0x2B080C5AL, 0x01285591L, 0xED199C78L, 0xC10D31ABL, 0x5386DEDAL, 0xD7BF0F8CL, 0xA18755F9L, 0x340A500AL, 0xB18C40C2L, 0xB064262AL, 0x202CFFFBL, 0x6D1B668AL, 0x0DB7E95BL, 0x0FD6C822L, 0x0E21B16DL, 0xD4576DF2L),
+        setAvatarTransition = 0x0810FCE4L,
+        flagGet = 0x080EE244L,
+        partyHasSurf = 0x08110CFCL,
+        musicChangeTo = 0x08160E18L,
+        musicDefault = 0x08160DF8L,
+        musSurf = 337,
+        surfCrcs = listOf(0x9B635AFCL, 0xF7861D9EL, 0x4F5DD672L, 0xF5F5DD93L, 0xD222688BL),
+    )
+}
+
 // ---- gamedata/gen3/records/expansion_flash.toml ----
 
 // Pokemon Lazarus (v2.0).gba: found by scripts/find_flash_expansion.py.
@@ -2681,6 +2780,18 @@ val MISSIONS_MARIOMON_V1_5_1: MissionTable by lazy {
         maxCount = 30,
         layout = 1,
         rewardText = 0x08E9809DL,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
+// Super Mariomon (v1.4.2).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_4_2: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E7CF58L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E7C979L,
         questBitsOff = 0xF44L,
         subBitsOff = 0xF58L,
     )

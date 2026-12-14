@@ -281,6 +281,9 @@ extern const uint16_t pd_save_tmhm_moves[PD_SAVE_TMHM];
 extern const uint8_t pd_save_move_accuracy[PD_SAVE_LAST_MOVE + 1];
 extern const uint8_t pd_save_move_pp[PD_SAVE_LAST_MOVE + 1];
 extern const int8_t pd_save_move_priority[PD_SAVE_LAST_MOVE + 1];
+extern const char* const pd_save_move_effect_names[];
+extern const int pd_save_move_effect_names_count;
+extern const uint8_t pd_save_move_effect[PD_SAVE_LAST_MOVE + 1];
 // Per pd_save_kind: what that game family may hold (the app's Gen3Legal).
 struct pd_save_legal {
     const uint16_t (*bag)[2]; // (item, pocket 1 items / 2 balls / 3 TMs & HMs / 4 berries); key items never listed

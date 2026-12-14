@@ -102,6 +102,12 @@ void pk_nds_set_hm_free(bool on);
 void pk_nds_set_hm_owned(uint32_t mask);
 /** DS CPU BOOST: the ARM9 at twice the DS's clock (fewer of a game's own slow frames). Emu thread, between frames. */
 void pk_nds_set_cpu_boost(bool on);
+/** DS 60 FPS (melonDS only, pk_nds_smooth.cpp): the 30 fps 3D's in-between scenes, EXPAND's margins too. Emu thread,
+ * between frames. */
+void pk_nds_set_smooth(bool on);
+/** BATTLE ZOOM (melonDS only): a Gen 5 battle's 3D drawn [percent] / 100 times further back (100 = the game's own; the
+ * boxes and menus, 2D, stay as they are), eased in and out. Emu thread, between frames. */
+void pk_nds_set_battle_zoom(int percent);
 /** GAME CLOCK: the DS clock [seconds] off the device's, from now and at every boot / state load (melonDS only: DSperate
  * and BananaDS keep the device's time). Any thread before the game starts; the emu thread while it runs. */
 void pk_nds_set_clock_offset(int64_t seconds);
@@ -167,6 +173,12 @@ void pk_nds_set_mem_lock(void (*lock)(void), void (*unlock)(void));
 int pk_nds_scale(void);
 // Whether the GPU path can run here: -1 not tried yet, 0 no, 1 yes.
 int pk_nds_gpu_supported(void);
+// melonDS's own (false on the other cores): the GPU path waits for the GPU every frame, because the game keeps capturing
+// the 3D (two screens of 3D, motion blur), so the 3D is read back at the next frame's first line. The CPU and GPU then
+// take turns, the GPU never looks busy, and Adreno's governor keeps it at its lowest clock (Boundless Black 2's title:
+// 37 fps at 2x and DS RESOLUTION 4x on a Thor, 125 MHz of 680). The engine asks for full clocks meanwhile
+// (GpuClocks.kt). Emu thread, after a frame.
+bool pk_nds_gpu_waits(void);
 // Whether the last frame went out through the GPU path (into the window pk_nds_gl_set_window gave it); otherwise the
 // screen shows pk_nds_top (in GPU mode its 1x copy). Emu thread.
 bool pk_nds_presented(void);

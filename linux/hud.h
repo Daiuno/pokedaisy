@@ -24,12 +24,16 @@ struct hud_state {
   bool noButtons;  // no PC / BAG / WILD / COMPANION buttons (a 3DS: no touch on the top screen, X opens the companion)
   int repelItem;   // the item the REPEL STEPS icon shows, 0 = the plain Repel (last, so positional initializers leave it 0)
   bool mini;       // the libretro cores' HUD: half-size icons, 3x5 digits, icon-only buttons, the compact layout
+  // SHINY HUNT's count while a hunt goes (FieldHud's HuntCount): [hunting] set by the host, the species hunted (0 = any
+  // shiny: the sparkles), the chance of a shiny by now in % (-1: not shown).
+  bool hunting;
+  int huntCount, huntTarget, huntChance;
 };
 
 /* How wide the compact HUD's minimap is, its frame included. */
 int hud_compact_map_width(void);
 
-/* What a press on the HUD can reach: a party slot, the minimap, the balls, REPEL STEPS, a button. */
+/* What a press on the HUD can reach: a party slot, the minimap, the balls, REPEL STEPS, a button, the hunt's count. */
 enum hud_target {
   HUD_SLOT = 0, // + party slot (0-5)
   HUD_MAP = 6,
@@ -40,6 +44,7 @@ enum hud_target {
   HUD_WILD,
   HUD_MAP_BUTTON, // the compact HUD's MAP (no minimap there)
   HUD_COMPANION,
+  HUD_HUNT, // SHINY HUNT's count: + on a BY HAND hunt, else the HUNT tab
   HUD_TARGETS
 };
 #define HUD_MAX_HITS 16

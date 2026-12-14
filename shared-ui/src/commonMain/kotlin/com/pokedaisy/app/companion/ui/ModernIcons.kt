@@ -34,6 +34,8 @@ enum class ModernGlyph(val top: Color, val low: Color) {
     GAMES(Color(0xFF6A9BF4), Color(0xFF3463D6)),
     TOOLS(Color(0xFFFFAE5C), Color(0xFFEE6A1E)),
     SETTINGS(Color(0xFF97A3BC), Color(0xFF5C6780)),
+    /** The library's CLOUD. */
+    CLOUD(Color(0xFF7CC8FF), Color(0xFF2F86E0)),
     PATCH(Color(0xFF5ED49A), Color(0xFF1F9E62)),
     LINK(Color(0xFFB08AF5), Color(0xFF7246D6)),
     EDIT(Color(0xFF5CCBF8), Color(0xFF1E7FE0)),
@@ -212,6 +214,11 @@ fun DrawScope.drawGlyph(glyph: ModernGlyph, c: Color) {
             for (i in 0 until 8) rotate(i * 45f, p(12f, 12f)) { rrect(10.4f, 2.2f, 3.2f, 5f, 1f) }
             circle(12f, 12f, 6.4f, fill = false, sw = 3.2f)
             circle(12f, 12f, 1.7f)
+        }
+        ModernGlyph.CLOUD -> {
+            // A cloud: two puffs over a flat base, an arrow up into it.
+            path { m(7f, 19f); q(2.5f, 19f, 2.5f, 15f); q(2.5f, 11f, 6.8f, 11f); q(7.8f, 5f, 12.8f, 5f); q(17.6f, 5f, 18.4f, 10f); q(21.5f, 10.5f, 21.5f, 14.5f); q(21.5f, 19f, 17f, 19f); l(7f, 19f) }
+            line(12f, 16.5f, 12f, 10.5f); path { m(9.4f, 13f); l(12f, 10.4f); l(14.6f, 13f) }
         }
         ModernGlyph.PATCH -> {
             // A bandage across, its dotted pad.

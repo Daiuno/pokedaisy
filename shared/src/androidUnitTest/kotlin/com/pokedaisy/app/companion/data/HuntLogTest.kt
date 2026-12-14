@@ -118,6 +118,13 @@ class HuntLogTest {
         // A second on: play.
         val next = dsPlayFrames(ByteArray(0x26).also { it[0x22] = 20; it[0x24] = 30; it[0x25] = 49 }, 0x22)
         assertFalse(HuntCounter.resetBetween(before = frames, now = next))
+        // A restart's title screen reads no time (0) before the save comes back: the drop is still seen from the last time.
+        var last = frames
+        for (now in listOf(0L, 0L, saved)) {
+            if (now == saved) assertTrue(HuntCounter.resetBetween(before = last, now = now))
+            last = HuntCounter.framesKept(last, now)
+        }
+        assertEquals(saved, last)
         // Not a time (a short read, minutes past 59): none.
         assertEquals(0, dsPlayFrames(ByteArray(4), 0x22))
         assertEquals(0, dsPlayFrames(ByteArray(0x26).also { it[0x24] = 61 }, 0x22))

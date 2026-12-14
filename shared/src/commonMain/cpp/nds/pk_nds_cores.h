@@ -58,6 +58,8 @@ static inline bool pk_nds_abi_translated(void)
     X(void, set_level_cap, (int level), (level)) \
     X(void, set_hm_free, (bool on), (on)) \
     X(void, set_cpu_boost, (bool on), (on)) \
+    X(void, set_smooth, (bool on), (on)) \
+    X(void, set_battle_zoom, (int percent), (percent)) \
     X(int, set_cheats, (const uint32_t* words, int nWords, const int32_t* lengths, int nCheats), (words, nWords, lengths, nCheats)) \
     X(int, bgm, (void), ()) \
     X(int, bgm_state, (void), ()) \
@@ -107,6 +109,12 @@ void pk_ndsm_deinit(void);
 bool pk_ndsm_active(void);
 // GAME CLOCK: melonDS's alone (pk_nds_set_clock_offset); DSperate and BananaDS keep the device's time.
 void pk_ndsm_set_clock_offset(int64_t seconds);
+// melonDS: the console language its firmware boots the next game with (pk_nds_set_language).
+void pk_ndsm_set_language(int language);
+// DSperate's and BananaDS's: the same, in their own generated firmware (a game that reads the chip, not the RAM copy:
+// Mystery Dungeon's European carts started in English there, Discord, 1.7.1-beta.4).
+void pk_ndsd_set_language(int language);
+void pk_ndsb_set_language(int language);
 // melonDS's main RAM and its mask: the DS companion reads the game's save out of it.
 const uint8_t* pk_ndsm_main_ram(void);
 uint32_t pk_ndsm_main_ram_size(void);

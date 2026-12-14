@@ -83,6 +83,7 @@ internal fun kitBaseTrainerCardSave(name: String): TrainerCardSave = when (name)
     "TRAINER_CARD_LAZARUS" -> TRAINER_CARD_LAZARUS
     "TRAINER_CARD_LEAFGREEN_ES" -> TRAINER_CARD_LEAFGREEN_ES
     "TRAINER_CARD_LEAFGREEN_IT" -> TRAINER_CARD_LEAFGREEN_IT
+    "TRAINER_CARD_MODERN_EMERALD" -> TRAINER_CARD_MODERN_EMERALD
     "TRAINER_CARD_SOULGOLD" -> TRAINER_CARD_SOULGOLD
     "TRAINER_CARD_SOULGOLD_V1_2" -> TRAINER_CARD_SOULGOLD_V1_2
     "TRAINER_CARD_UNBOUND" -> TRAINER_CARD_UNBOUND
@@ -295,6 +296,7 @@ internal fun kitBaseFieldItemFns(name: String): FieldItemFns = when (name) {
     "FIELD_ITEMS_FIRERED_REV1" -> FIELD_ITEMS_FIRERED_REV1
     "FIELD_ITEMS_LEAFGREEN_REV0" -> FIELD_ITEMS_LEAFGREEN_REV0
     "FIELD_ITEMS_LEAFGREEN_REV1" -> FIELD_ITEMS_LEAFGREEN_REV1
+    "FIELD_ITEMS_MODERN_EMERALD" -> FIELD_ITEMS_MODERN_EMERALD
     "FIELD_ITEMS_MONOMYTH" -> FIELD_ITEMS_MONOMYTH
     "FIELD_ITEMS_MONOMYTH_V1_1" -> FIELD_ITEMS_MONOMYTH_V1_1
     "FIELD_ITEMS_MONOMYTH_V1_2" -> FIELD_ITEMS_MONOMYTH_V1_2
@@ -435,6 +437,7 @@ internal fun kitBaseFlightFns(name: String): FlightFns = when (name) {
     "FLIGHT_LETS_GO" -> FLIGHT_LETS_GO
     "FLIGHT_MARIOMON_V1_5" -> FLIGHT_MARIOMON_V1_5
     "FLIGHT_MARIOMON_V1_5_2" -> FLIGHT_MARIOMON_V1_5_2
+    "FLIGHT_MODERN_EMERALD" -> FLIGHT_MODERN_EMERALD
     "FLIGHT_ODYSSEY" -> FLIGHT_ODYSSEY
     "FLIGHT_ORANGE_ISLANDS" -> FLIGHT_ORANGE_ISLANDS
     "FLIGHT_QUETZAL" -> FLIGHT_QUETZAL
@@ -558,6 +561,7 @@ internal fun kitBuildGuideTables(t: KitNode, base: GuideTables?): GuideTables {
         altMapSecGroups = t.intRangeOrNull("altMapSecGroups", b.altMapSecGroups, null),
         trainerHardPartyOff = t.int("trainerHardPartyOff", b.trainerHardPartyOff, null),
         wildSetVars = t.ref("wildSetVars", b.wildSetVars, false, null),
+        wildSetVar = t.ref("wildSetVar", b.wildSetVar, true, null),
         nightWild = t.ref("nightWild", b.nightWild, true, null),
         timeOfDayWild = t.ref("timeOfDayWild", b.timeOfDayWild, true, null),
         trainerIdVar = t.bool("trainerIdVar", b.trainerIdVar, null),
@@ -576,6 +580,7 @@ internal fun kitBaseGuideTables(name: String): GuideTables = when (name) {
     "GUIDE_TABLES_DREAMSTONE" -> GUIDE_TABLES_DREAMSTONE
     "GUIDE_TABLES_ELITE_REDUX_V2_65_3B" -> GUIDE_TABLES_ELITE_REDUX_V2_65_3B
     "GUIDE_TABLES_ELITE_REDUX_V2_65_4_1B" -> GUIDE_TABLES_ELITE_REDUX_V2_65_4_1B
+    "GUIDE_TABLES_ELITE_REDUX_V2_65_5_2B" -> GUIDE_TABLES_ELITE_REDUX_V2_65_5_2B
     "GUIDE_TABLES_ELYSIUM_A" -> GUIDE_TABLES_ELYSIUM_A
     "GUIDE_TABLES_ELYSIUM_B" -> GUIDE_TABLES_ELYSIUM_B
     "GUIDE_TABLES_EMERALD" -> GUIDE_TABLES_EMERALD
@@ -603,11 +608,14 @@ internal fun kitBaseGuideTables(name: String): GuideTables = when (name) {
     "GUIDE_TABLES_LEAFGREEN_REV1" -> GUIDE_TABLES_LEAFGREEN_REV1
     "GUIDE_TABLES_LETS_GO_EEVEE" -> GUIDE_TABLES_LETS_GO_EEVEE
     "GUIDE_TABLES_LETS_GO_PIKACHU" -> GUIDE_TABLES_LETS_GO_PIKACHU
+    "GUIDE_TABLES_LIGHT_PLATINUM" -> GUIDE_TABLES_LIGHT_PLATINUM
     "GUIDE_TABLES_MARIOMON_V1_2_1" -> GUIDE_TABLES_MARIOMON_V1_2_1
     "GUIDE_TABLES_MARIOMON_V1_2_2" -> GUIDE_TABLES_MARIOMON_V1_2_2
     "GUIDE_TABLES_MARIOMON_V1_3" -> GUIDE_TABLES_MARIOMON_V1_3
+    "GUIDE_TABLES_MARIOMON_V1_4_2" -> GUIDE_TABLES_MARIOMON_V1_4_2
     "GUIDE_TABLES_MARIOMON_V1_5_1" -> GUIDE_TABLES_MARIOMON_V1_5_1
     "GUIDE_TABLES_MARIOMON_V1_5_2" -> GUIDE_TABLES_MARIOMON_V1_5_2
+    "GUIDE_TABLES_MODERN_EMERALD" -> GUIDE_TABLES_MODERN_EMERALD
     "GUIDE_TABLES_MONOMYTH" -> GUIDE_TABLES_MONOMYTH
     "GUIDE_TABLES_MONOMYTH_V1_1" -> GUIDE_TABLES_MONOMYTH_V1_1
     "GUIDE_TABLES_MONOMYTH_V1_2" -> GUIDE_TABLES_MONOMYTH_V1_2
@@ -640,6 +648,7 @@ internal fun kitBaseGuideTables(name: String): GuideTables = when (name) {
     "GUIDE_TABLES_ULTRA_VIOLET" -> GUIDE_TABLES_ULTRA_VIOLET
     "GUIDE_TABLES_UNBOUND" -> GUIDE_TABLES_UNBOUND
     "GUIDE_TABLES_UNBOUND_FR" -> GUIDE_TABLES_UNBOUND_FR
+    "GUIDE_TABLES_UNBOUND_ZA" -> GUIDE_TABLES_UNBOUND_ZA
     "GUIDE_TABLES_WISHES" -> GUIDE_TABLES_WISHES
     else -> kitUnknown("base", name)
 }
@@ -720,6 +729,7 @@ internal fun kitBaseMissionTable(name: String): MissionTable = when (name) {
     "MISSIONS_MARIOMON_V1_2_1" -> MISSIONS_MARIOMON_V1_2_1
     "MISSIONS_MARIOMON_V1_2_2" -> MISSIONS_MARIOMON_V1_2_2
     "MISSIONS_MARIOMON_V1_3" -> MISSIONS_MARIOMON_V1_3
+    "MISSIONS_MARIOMON_V1_4_2" -> MISSIONS_MARIOMON_V1_4_2
     "MISSIONS_MARIOMON_V1_5_1" -> MISSIONS_MARIOMON_V1_5_1
     "MISSIONS_MARIOMON_V1_5_2" -> MISSIONS_MARIOMON_V1_5_2
     "MISSIONS_ODYSSEY" -> MISSIONS_ODYSSEY
@@ -845,6 +855,7 @@ internal fun kitBuildPokedexTables(t: KitNode, base: PokedexTables?): PokedexTab
         regionalOrderStride = t.int("regionalOrderStride", b.regionalOrderStride, null),
         regionalOrderIsSpecies = t.bool("regionalOrderIsSpecies", b.regionalOrderIsSpecies, null),
         nationalToSpecies = t.long("nationalToSpecies", b.nationalToSpecies, null),
+        notDexEntries = t.intRangeOrNull("notDexEntries", b.notDexEntries, null),
         entriesBySpecies = t.bool("entriesBySpecies", b.entriesBySpecies, null),
         expansion = t.record("expansion", b.expansion, true, null) { node, base, current -> kitBuildSpeciesInfoDex(node, base?.let { kitBaseSpeciesInfoDex(it) } ?: current) },
         gen1 = t.ref("gen1", b.gen1, true, null),
@@ -867,8 +878,9 @@ internal fun kitBuildPokedexTables(t: KitNode, base: PokedexTables?): PokedexTab
         categorySeparator = t.string("categorySeparator", b.categorySeparator, null),
         decimalPoint = t.char("decimalPoint", b.decimalPoint, null),
         unitSpace = t.bool("unitSpace", b.unitSpace, null),
-        evoLayout = t.ref("evoLayout", b.evoLayout, true, null),
+        evoLayout = t.evoLayout("evoLayout", b.evoLayout, null),
         levelUpLearnsets = t.long("levelUpLearnsets", b.levelUpLearnsets, null),
+        levelUpVanilla = t.long("levelUpVanilla", b.levelUpVanilla, null),
         tmhmLearnsets = t.long("tmhmLearnsets", b.tmhmLearnsets, null),
         tmhmMoves = t.long("tmhmMoves", b.tmhmMoves, null),
     )
@@ -884,6 +896,7 @@ internal fun kitBasePokedexTables(name: String): PokedexTables = when (name) {
     "POKEDEX_DREAMSTONE" -> POKEDEX_DREAMSTONE
     "POKEDEX_ELITE_REDUX_V2_65_3B" -> POKEDEX_ELITE_REDUX_V2_65_3B
     "POKEDEX_ELITE_REDUX_V2_65_4_1B" -> POKEDEX_ELITE_REDUX_V2_65_4_1B
+    "POKEDEX_ELITE_REDUX_V2_65_5_2B" -> POKEDEX_ELITE_REDUX_V2_65_5_2B
     "POKEDEX_ELYSIUM_A" -> POKEDEX_ELYSIUM_A
     "POKEDEX_ELYSIUM_B" -> POKEDEX_ELYSIUM_B
     "POKEDEX_EMERALD" -> POKEDEX_EMERALD
@@ -913,8 +926,10 @@ internal fun kitBasePokedexTables(name: String): PokedexTables = when (name) {
     "POKEDEX_MARIOMON_V1_2_1" -> POKEDEX_MARIOMON_V1_2_1
     "POKEDEX_MARIOMON_V1_2_2" -> POKEDEX_MARIOMON_V1_2_2
     "POKEDEX_MARIOMON_V1_3" -> POKEDEX_MARIOMON_V1_3
+    "POKEDEX_MARIOMON_V1_4_2" -> POKEDEX_MARIOMON_V1_4_2
     "POKEDEX_MARIOMON_V1_5_1" -> POKEDEX_MARIOMON_V1_5_1
     "POKEDEX_MARIOMON_V1_5_2" -> POKEDEX_MARIOMON_V1_5_2
+    "POKEDEX_MODERN_EMERALD" -> POKEDEX_MODERN_EMERALD
     "POKEDEX_MONOMYTH" -> POKEDEX_MONOMYTH
     "POKEDEX_MONOMYTH_V1_1" -> POKEDEX_MONOMYTH_V1_1
     "POKEDEX_MONOMYTH_V1_2" -> POKEDEX_MONOMYTH_V1_2
@@ -945,8 +960,10 @@ internal fun kitBasePokedexTables(name: String): PokedexTables = when (name) {
     "POKEDEX_ULTRA_VIOLET" -> POKEDEX_ULTRA_VIOLET
     "POKEDEX_UNBOUND" -> POKEDEX_UNBOUND
     "POKEDEX_UNBOUND_ES" -> POKEDEX_UNBOUND_ES
+    "POKEDEX_UNBOUND_ES_ZA" -> POKEDEX_UNBOUND_ES_ZA
     "POKEDEX_UNBOUND_FR" -> POKEDEX_UNBOUND_FR
     "POKEDEX_UNBOUND_IT" -> POKEDEX_UNBOUND_IT
+    "POKEDEX_UNBOUND_ZA" -> POKEDEX_UNBOUND_ZA
     "POKEDEX_WISHES" -> POKEDEX_WISHES
     else -> kitUnknown("base", name)
 }
@@ -1094,6 +1111,7 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_DREAMSTONE" -> POKEDEX_DREAMSTONE
     "POKEDEX_ELITE_REDUX_V2_65_3B" -> POKEDEX_ELITE_REDUX_V2_65_3B
     "POKEDEX_ELITE_REDUX_V2_65_4_1B" -> POKEDEX_ELITE_REDUX_V2_65_4_1B
+    "POKEDEX_ELITE_REDUX_V2_65_5_2B" -> POKEDEX_ELITE_REDUX_V2_65_5_2B
     "POKEDEX_ELYSIUM_A" -> POKEDEX_ELYSIUM_A
     "POKEDEX_ELYSIUM_B" -> POKEDEX_ELYSIUM_B
     "POKEDEX_EMERALD" -> POKEDEX_EMERALD
@@ -1123,8 +1141,10 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_MARIOMON_V1_2_1" -> POKEDEX_MARIOMON_V1_2_1
     "POKEDEX_MARIOMON_V1_2_2" -> POKEDEX_MARIOMON_V1_2_2
     "POKEDEX_MARIOMON_V1_3" -> POKEDEX_MARIOMON_V1_3
+    "POKEDEX_MARIOMON_V1_4_2" -> POKEDEX_MARIOMON_V1_4_2
     "POKEDEX_MARIOMON_V1_5_1" -> POKEDEX_MARIOMON_V1_5_1
     "POKEDEX_MARIOMON_V1_5_2" -> POKEDEX_MARIOMON_V1_5_2
+    "POKEDEX_MODERN_EMERALD" -> POKEDEX_MODERN_EMERALD
     "POKEDEX_MONOMYTH" -> POKEDEX_MONOMYTH
     "POKEDEX_MONOMYTH_V1_1" -> POKEDEX_MONOMYTH_V1_1
     "POKEDEX_MONOMYTH_V1_2" -> POKEDEX_MONOMYTH_V1_2
@@ -1155,8 +1175,10 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_ULTRA_VIOLET" -> POKEDEX_ULTRA_VIOLET
     "POKEDEX_UNBOUND" -> POKEDEX_UNBOUND
     "POKEDEX_UNBOUND_ES" -> POKEDEX_UNBOUND_ES
+    "POKEDEX_UNBOUND_ES_ZA" -> POKEDEX_UNBOUND_ES_ZA
     "POKEDEX_UNBOUND_FR" -> POKEDEX_UNBOUND_FR
     "POKEDEX_UNBOUND_IT" -> POKEDEX_UNBOUND_IT
+    "POKEDEX_UNBOUND_ZA" -> POKEDEX_UNBOUND_ZA
     "POKEDEX_WISHES" -> POKEDEX_WISHES
     else -> kitUnknown("pokedex", name)
 }
@@ -1171,6 +1193,7 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
     "GUIDE_TABLES_DREAMSTONE" -> GUIDE_TABLES_DREAMSTONE
     "GUIDE_TABLES_ELITE_REDUX_V2_65_3B" -> GUIDE_TABLES_ELITE_REDUX_V2_65_3B
     "GUIDE_TABLES_ELITE_REDUX_V2_65_4_1B" -> GUIDE_TABLES_ELITE_REDUX_V2_65_4_1B
+    "GUIDE_TABLES_ELITE_REDUX_V2_65_5_2B" -> GUIDE_TABLES_ELITE_REDUX_V2_65_5_2B
     "GUIDE_TABLES_ELYSIUM_A" -> GUIDE_TABLES_ELYSIUM_A
     "GUIDE_TABLES_ELYSIUM_B" -> GUIDE_TABLES_ELYSIUM_B
     "GUIDE_TABLES_EMERALD" -> GUIDE_TABLES_EMERALD
@@ -1198,11 +1221,14 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
     "GUIDE_TABLES_LEAFGREEN_REV1" -> GUIDE_TABLES_LEAFGREEN_REV1
     "GUIDE_TABLES_LETS_GO_EEVEE" -> GUIDE_TABLES_LETS_GO_EEVEE
     "GUIDE_TABLES_LETS_GO_PIKACHU" -> GUIDE_TABLES_LETS_GO_PIKACHU
+    "GUIDE_TABLES_LIGHT_PLATINUM" -> GUIDE_TABLES_LIGHT_PLATINUM
     "GUIDE_TABLES_MARIOMON_V1_2_1" -> GUIDE_TABLES_MARIOMON_V1_2_1
     "GUIDE_TABLES_MARIOMON_V1_2_2" -> GUIDE_TABLES_MARIOMON_V1_2_2
     "GUIDE_TABLES_MARIOMON_V1_3" -> GUIDE_TABLES_MARIOMON_V1_3
+    "GUIDE_TABLES_MARIOMON_V1_4_2" -> GUIDE_TABLES_MARIOMON_V1_4_2
     "GUIDE_TABLES_MARIOMON_V1_5_1" -> GUIDE_TABLES_MARIOMON_V1_5_1
     "GUIDE_TABLES_MARIOMON_V1_5_2" -> GUIDE_TABLES_MARIOMON_V1_5_2
+    "GUIDE_TABLES_MODERN_EMERALD" -> GUIDE_TABLES_MODERN_EMERALD
     "GUIDE_TABLES_MONOMYTH" -> GUIDE_TABLES_MONOMYTH
     "GUIDE_TABLES_MONOMYTH_V1_1" -> GUIDE_TABLES_MONOMYTH_V1_1
     "GUIDE_TABLES_MONOMYTH_V1_2" -> GUIDE_TABLES_MONOMYTH_V1_2
@@ -1235,6 +1261,7 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
     "GUIDE_TABLES_ULTRA_VIOLET" -> GUIDE_TABLES_ULTRA_VIOLET
     "GUIDE_TABLES_UNBOUND" -> GUIDE_TABLES_UNBOUND
     "GUIDE_TABLES_UNBOUND_FR" -> GUIDE_TABLES_UNBOUND_FR
+    "GUIDE_TABLES_UNBOUND_ZA" -> GUIDE_TABLES_UNBOUND_ZA
     "GUIDE_TABLES_WISHES" -> GUIDE_TABLES_WISHES
     else -> kitUnknown("guideTables", name)
 }
@@ -1254,6 +1281,7 @@ private fun kitRefNativeConfigFieldItems(name: String): FieldItemFns? = when (na
     "FIELD_ITEMS_FIRERED_REV1" -> FIELD_ITEMS_FIRERED_REV1
     "FIELD_ITEMS_LEAFGREEN_REV0" -> FIELD_ITEMS_LEAFGREEN_REV0
     "FIELD_ITEMS_LEAFGREEN_REV1" -> FIELD_ITEMS_LEAFGREEN_REV1
+    "FIELD_ITEMS_MODERN_EMERALD" -> FIELD_ITEMS_MODERN_EMERALD
     "FIELD_ITEMS_MONOMYTH" -> FIELD_ITEMS_MONOMYTH
     "FIELD_ITEMS_MONOMYTH_V1_1" -> FIELD_ITEMS_MONOMYTH_V1_1
     "FIELD_ITEMS_MONOMYTH_V1_2" -> FIELD_ITEMS_MONOMYTH_V1_2
@@ -1284,6 +1312,7 @@ private fun kitRefNativeConfigTrainerCard(name: String): TrainerCardSave? = when
     "TRAINER_CARD_LAZARUS" -> TRAINER_CARD_LAZARUS
     "TRAINER_CARD_LEAFGREEN_ES" -> TRAINER_CARD_LEAFGREEN_ES
     "TRAINER_CARD_LEAFGREEN_IT" -> TRAINER_CARD_LEAFGREEN_IT
+    "TRAINER_CARD_MODERN_EMERALD" -> TRAINER_CARD_MODERN_EMERALD
     "TRAINER_CARD_SOULGOLD" -> TRAINER_CARD_SOULGOLD
     "TRAINER_CARD_SOULGOLD_V1_2" -> TRAINER_CARD_SOULGOLD_V1_2
     "TRAINER_CARD_UNBOUND" -> TRAINER_CARD_UNBOUND
@@ -1294,8 +1323,10 @@ private fun kitRefNativeConfigGameCode(name: String): String = when (name) {
     "KAIZO_TEXT" -> KAIZO_TEXT
     "LEGACY_TEXT" -> LEGACY_TEXT
     "UNBOUND_ES_TEXT" -> UNBOUND_ES_TEXT
+    "UNBOUND_ES_ZA_TEXT" -> UNBOUND_ES_ZA_TEXT
     "UNBOUND_FR_TEXT" -> UNBOUND_FR_TEXT
     "UNBOUND_IT_TEXT" -> UNBOUND_IT_TEXT
+    "UNBOUND_ZA_CODE" -> UNBOUND_ZA_CODE
     else -> kitUnknown("gameCode", name)
 }
 
@@ -1313,6 +1344,7 @@ private fun kitRefNativeConfigBag4(name: String): Bag4Layout? = when (name) {
 private fun kitRefNativeConfigItemFlagsBag(name: String): ItemFlagsBag? = when (name) {
     "ItemFlagsBag(0x40AL, 440, itemPocketsEliteRedux)" -> ItemFlagsBag(0x40AL, 440, itemPocketsEliteRedux)
     "ItemFlagsBag(0x40AL, 440, itemPocketsEliteRedux265_3)" -> ItemFlagsBag(0x40AL, 440, itemPocketsEliteRedux265_3)
+    "ItemFlagsBag(0x40AL, 442, itemPocketsEliteRedux265_5)" -> ItemFlagsBag(0x40AL, 442, itemPocketsEliteRedux265_5)
     else -> kitUnknown("itemFlagsBag", name)
 }
 
@@ -1343,6 +1375,7 @@ private fun kitRefNativeConfigMissions(name: String): MissionTable? = when (name
     "MISSIONS_MARIOMON_V1_2_1" -> MISSIONS_MARIOMON_V1_2_1
     "MISSIONS_MARIOMON_V1_2_2" -> MISSIONS_MARIOMON_V1_2_2
     "MISSIONS_MARIOMON_V1_3" -> MISSIONS_MARIOMON_V1_3
+    "MISSIONS_MARIOMON_V1_4_2" -> MISSIONS_MARIOMON_V1_4_2
     "MISSIONS_MARIOMON_V1_5_1" -> MISSIONS_MARIOMON_V1_5_1
     "MISSIONS_MARIOMON_V1_5_2" -> MISSIONS_MARIOMON_V1_5_2
     "MISSIONS_ODYSSEY" -> MISSIONS_ODYSSEY
@@ -1393,6 +1426,7 @@ private fun kitRefFieldItemFnsFlight(name: String): FlightFns? = when (name) {
     "FLIGHT_LETS_GO" -> FLIGHT_LETS_GO
     "FLIGHT_MARIOMON_V1_5" -> FLIGHT_MARIOMON_V1_5
     "FLIGHT_MARIOMON_V1_5_2" -> FLIGHT_MARIOMON_V1_5_2
+    "FLIGHT_MODERN_EMERALD" -> FLIGHT_MODERN_EMERALD
     "FLIGHT_ODYSSEY" -> FLIGHT_ODYSSEY
     "FLIGHT_ORANGE_ISLANDS" -> FLIGHT_ORANGE_ISLANDS
     "FLIGHT_QUETZAL" -> FLIGHT_QUETZAL

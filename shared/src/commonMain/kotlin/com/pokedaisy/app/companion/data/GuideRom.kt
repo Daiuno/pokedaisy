@@ -92,6 +92,8 @@ data class GuideTables(
     /** Maps (group << 8 | num) with more than one wild header back to back, and the var whose value picks one:
      * GetCurrentMapWildMonHeaderId's `i += VarGet(VAR_*_WILD_SET)` after the map's first header (Emerald Legacy). */
     val wildSetVars: Map<Int, Int> = emptyMap(),
+    /** One var picks every map's header from its run ([WildSetVar]: Modern Emerald's VAR_ENCOUNTER_TABLE). */
+    val wildSetVar: WildSetVar? = null,
     /** A map's second wild header, right after its first, is its night set, picked by the game's clock (Lazarus). */
     val nightWild: NightWild? = null,
     /** [wildSets]' sets are the times of day, picked by the game's clock (Heart and Soul). */
@@ -142,6 +144,15 @@ data class TimeOfDayWild(val hourAddr: Long, val setByHour: List<Int>, val fallb
     }
 }
 
+/**
+ * One var for every map (Modern Emerald's VAR_ENCOUNTER_TABLE, wild_encounter.c's GetCurrentMapWildMonHeaderId): a value
+ * of 1..[max] reads the map's first header + (value - 1), anything else the first. Its game sets the var on each map's
+ * load from the save's ENCOUNTERS option and the clock: 1 the original set, [daySet] + 1 the modern day's, [nightSet] + 1
+ * the modern night's. A map without that many headers falls back, as the game does for the night's, to the one before
+ * (the game itself would read the next map's header for a day value on a one-header map; HERE shows the map's own).
+ */
+data class WildSetVar(val variable: Int, val max: Int = 4, val daySet: Int = 1, val nightSet: Int = 2)
+
 /** The game's clock hour (gLocalTime.hours, 0-23) as a var past the save's own, like the DS games' [GEN4_VAR_HOUR]. */
 const val GBA_VAR_HOUR = 0x10000
 
@@ -152,6 +163,7 @@ const val GBA_VAR_TRAINER_ID = 0x10010
  * [GuideTables.nightWild]'s clock); 0 = the first. */
 fun GuideTables.wildSetOf(group: Int, num: Int, p: SaveProgress?): Int {
     wildSetVars[group shl 8 or num]?.let { return p?.variable(it) ?: 0 }
+    wildSetVar?.let { v -> return (p?.variable(v.variable) ?: 0).let { if (it in 1..v.max) it - 1 else 0 } }
     timeOfDayWild?.let { return it.setOf(p) ?: wildSet }
     val night = nightWild?.takeIf { it.applies(group, num) } ?: return 0
     return if (night.isNight(p)) 1 else 0
@@ -159,10 +171,10 @@ fun GuideTables.wildSetOf(group: Int, num: Int, p: SaveProgress?): Int {
 
 /** The other time of day's set for map [group].[num] ([GuideTables.nightWild]), or null where the clock picks none. */
 fun GuideTables.otherTimeSetOf(group: Int, num: Int, p: SaveProgress?): Int? =
-    timeOfDayWild?.let { tod -> tod.setOf(p)?.let { if (it == tod.night) tod.fallback else tod.night } } ?: nightWild?.takeIf { (group shl 8 or num) !in wildSetVars && it.applies(group, num) }?.let { if (it.isNight(p)) 0 else 1 }
+    wildSetVar?.let { v -> return when (wildSetOf(group, num, p)) { v.daySet -> v.nightSet; v.nightSet -> v.daySet; else -> null } } ?: timeOfDayWild?.let { tod -> tod.setOf(p)?.let { if (it == tod.night) tod.fallback else tod.night } } ?: nightWild?.takeIf { (group shl 8 or num) !in wildSetVars && it.applies(group, num) }?.let { if (it.isNight(p)) 0 else 1 }
 
 /** Whether [set] (from [wildSetOf] / [otherTimeSetOf]) is the night's. */
-fun GuideTables.isNightSet(set: Int): Boolean = timeOfDayWild?.let { set == it.night } ?: (set == 1)
+fun GuideTables.isNightSet(set: Int): Boolean = wildSetVar?.let { set == it.nightSet } ?: timeOfDayWild?.let { set == it.night } ?: (set == 1)
 
 /** A WildPokemonHeader's size and the pointer slot (after the 4-byte map id) of each method. */
 /** A WildPokemonHeader's own shape: which pointer each method's table is (by its place after the map id), [sand] the
@@ -262,6 +274,21 @@ val GUIDE_TABLES_SAPPHIRE = GUIDE_TABLES_RUBY.copy(
 // gained grass). Checked against the game's own encounter tables: map group 0 num 0 reads Petalburg City's
 // Lv5 grass and 0/1 Slateport City's Lv14, and 40 of its 61 grass maps match species for species.
 val GUIDE_TABLES_ROYAL_SAPPHIRE = GUIDE_TABLES_SAPPHIRE.copy(wildHeaders = 0x0859E840L)
+
+// Pokémon Light Platinum+: retail Ruby rev 0 edited in place, so its trainers, learnsets and map groups are rev 0's tables
+// at rev 0's addresses with their contents rewritten (port_axve0's). Only gWildMonHeaders moved, to 0x08ACED20: all twelve
+// literal-pool sites that load it point there, retail's 20-byte header shape. Its trainers are its own (trainer 1 is
+// DIAMOND, its rival; rev 0's ROXANNE slot is blank), so the probe is trainer 1. Its own guide id: Ruby's hand-written pages
+// and area data are Hoenn's.
+val GUIDE_TABLES_LIGHT_PLATINUM = GUIDE_TABLES_RUBY.copy(
+    trainers = 0x081F04FCL,
+    learnsets = 0x08207BC8L,
+    wildHeaders = 0x08ACED20L,
+    mapGroups = 0x08308588L,
+    probeTrainer = 1,
+    probeName = "Diamond",
+    guide = GuideId.LIGHT_PLATINUM,
+)
 
 private const val TRAINER_PARTY_CUSTOM_MOVESET = 1
 private const val TRAINER_PARTY_HELD_ITEM = 2
@@ -459,11 +486,15 @@ object GuideRomSource {
 
     /** The header [set] places after the map's first ([first]), as the game counts them - only while it's still
      * this map's (a var out of range keeps the first rather than read another map's). */
-    private fun alternateHeader(t: GuideTables, first: Long, set: Int): Long {
+    private fun alternateHeader(t: GuideTables, first: Long, set: Int, exact: Boolean = false): Long {
         if (set <= 0) return first
         val id = rd(first, 2)
-        val alt = first + set.toLong() * wildHeaderStride(t)
-        return if (rd(alt, 2).contentEquals(id)) alt else first
+        // [GuideTables.wildSetVar]: the nearest header before it that's still the map's (the game's night fallback).
+        for (s in (if (t.wildSetVar != null && !exact) set downTo 1 else set..set)) {
+            val alt = first + s.toLong() * wildHeaderStride(t)
+            if (rd(alt, 2).contentEquals(id)) return alt
+        }
+        return first
     }
 
     /** Map [key]'s header for [set] in [NightWild.arrays]' day (0) / night (1) array, or null (not there, or no such arrays). */
@@ -482,10 +513,10 @@ object GuideRomSource {
             val key = group shl 8 or num
             return if (timedHeader(t, key, 0) != null || timedHeader(t, key, 1) != null) 2 else 1
         }
-        if ((group shl 8 or num) !in t.wildSetVars && t.nightWild?.applies(group, num) != true) return 1
+        if (t.wildSetVar == null && (group shl 8 or num) !in t.wildSetVars && t.nightWild?.applies(group, num) != true) return 1
         val first = headerIndex(t)[group shl 8 or num] ?: return 1
         var n = 1
-        while (n < 8 && alternateHeader(t, first, n) != first) n++
+        while (n < 8 && alternateHeader(t, first, n, exact = true) != first) n++
         return n
     }
 
@@ -746,6 +777,10 @@ val GUIDE_TABLES_UNBOUND = GuideTables(
     mapGroupsXor = 0x00B749DEL,
 )
 
+// Unbound v2.1.1.1 with the Mega Evolutions (Spanish v1.25's build, English's ZA Megas patch): English's trainers and wild
+// headers, the learnsets moved (43 forms added).
+val GUIDE_TABLES_UNBOUND_ZA = GUIDE_TABLES_UNBOUND.copy(learnsets = 0x09FF10A4L)
+
 // Unbound v2.1.1.1 FR: English's tables, its trainers renamed in place (MIRSKLE is Sylvain).
 val GUIDE_TABLES_UNBOUND_FR = GUIDE_TABLES_UNBOUND.copy(probeName = "Sylvain")
 
@@ -838,6 +873,25 @@ val GUIDE_TABLES_AMETHYST_V1_4_3 = GUIDE_TABLES_AMETHYST_V1_4_1.copy(
 // Pokémon Emerald Kaizo v2.0: retail's tables at retail's addresses, rewritten in place (its trainers' teams, base
 // stats, TM compatibility) - only gWildMonHeaders moved, to 0x08E3D4A4 (all 13 literal-pool refs).
 val GUIDE_TABLES_EMERALD_KAIZO = GUIDE_TABLES_EMERALD.copy(wildHeaders = 0x08E3D4A4L)
+
+/**
+ * Pokémon Modern Emerald v3.6: retail Emerald's shapes and trainer ids (ROXANNE 265, every boss's party custom), its own
+ * places, each found in the release: gTrainers by its records (SAWYER 1, SIDNEY 261, ROXANNE 265 with her Lv12 team, WALLACE 335), the two learnset tables back to back
+ * (gLevelUpLearnsets, then gLevelUpLearnsets_Original - vanilla's moves: [learnsets]), gWildMonHeaders (272 headers, several
+ * per map: [WildSetVar]) and gMapGroups through the live gMapHeader of Route 101. SaveBlock1's flags / vars past its
+ * 90-slot ITEMS pocket and settings, read in a headless save (a `setvar` landing at +0x1490, the system flags at +0x1364).
+ */
+val GUIDE_TABLES_MODERN_EMERALD = GUIDE_TABLES_EMERALD.copy(
+    trainers = 0x086DEE18L,
+    learnsets = 0x088F7BB8L,
+    wildHeaders = 0x08BDD84CL,
+    mapGroups = 0x08CDEC28L,
+    sb1FlagsOff = 0x1364L,
+    sb1VarsOff = 0x1490L,
+    probeName = "Roxanne",
+    guide = GuideId.MODERN_EMERALD,
+    wildSetVar = WildSetVar(0x4083),
+)
 
 // Pokémon Emerald Legacy v1.1.4: its own build's tables (its ELF's symbols). SaveBlock1's flags / vars moved past the
 // 120-slot ITEMS pocket and grew (960 trainer flags push the system flags to 0x8C0: offsetof / constants compiled with
@@ -1382,6 +1436,14 @@ val GUIDE_TABLES_ELITE_REDUX_V2_65_3B = GUIDE_TABLES_ELITE_REDUX_V2_65_4_1B.copy
     mapGroups = 0x0917995CL,
 )
 
+/** 2.65.5.2b's: its trainers are 0x3C bytes (4 more at the end), the rest the same shapes at its own addresses. */
+val GUIDE_TABLES_ELITE_REDUX_V2_65_5_2B = GUIDE_TABLES_ELITE_REDUX_V2_65_4_1B.copy(
+    trainers = 0x089C2084L,
+    trainerStride = 0x3C,
+    wildHeaders = 0x08FE57C4L,
+    mapGroups = 0x0920BB94L,
+)
+
 /** Pokémon Ghost Grey: rev 0's gTrainers (414 is its first leader, ASTON), learnsets and gMapGroups, its own
  * gWildMonHeaders (0x09300100, all 14 literal-pool words); mixed-case text. */
 val GUIDE_TABLES_GHOST_GREY = GUIDE_TABLES_ULTRA_VIOLET.copy(
@@ -1564,6 +1626,10 @@ val GUIDE_TABLES_MARIOMON_V1_5_1 = GuideTables(
 
 val GUIDE_TABLES_MARIOMON_V1_5_2 = GUIDE_TABLES_MARIOMON_V1_5_1.copy(
     trainers = 0x084177F0L, learnsets = 0x08474230L, wildHeaders = 0x087CBEC4L, mapGroups = 0x086986B0L,
+)
+
+val GUIDE_TABLES_MARIOMON_V1_4_2 = GUIDE_TABLES_MARIOMON_V1_5_1.copy(
+    trainers = 0x08409F88L, learnsets = 0x08465DCCL, wildHeaders = 0x087B3B08L, mapGroups = 0x0868438CL,
 )
 
 val GUIDE_TABLES_MARIOMON_V1_3 = GUIDE_TABLES_MARIOMON_V1_5_1.copy(

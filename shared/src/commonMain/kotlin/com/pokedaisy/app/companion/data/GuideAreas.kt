@@ -36,6 +36,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.LEAFGREEN -> GUIDE_AREAS_LEAFGREEN_RAW
     GuideId.EMERALD -> GUIDE_AREAS_EMERALD_RAW
     GuideId.EMERALD_LEGACY -> GUIDE_AREAS_EMERALD_LEGACY_RAW
+    GuideId.MODERN_EMERALD -> GUIDE_AREAS_MODERN_EMERALD_RAW
     // Keyed by landmark (the map section the companion names: gen2Landmark); trades' flags are wTradeFlags bits.
     GuideId.POLISHED_CRYSTAL -> GUIDE_AREAS_POLISHED_CRYSTAL_RAW
     // Ruby and Sapphire share their maps (pokeruby builds both from one tree).
@@ -66,6 +67,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.GLAZED, GuideId.IMPERIUM, GuideId.QUETZAL, GuideId.QUETZAL_V084, GuideId.LAZARUS, GuideId.SEAGLASS, GuideId.TMT2, GuideId.SOULGOLD,
     GuideId.MARIOMON, GuideId.RECHARGED_EMERALD, GuideId.ELITE_REDUX, GuideId.TEAM_ROCKET,
     GuideId.WISHES -> emptyList()
+    GuideId.LIGHT_PLATINUM -> emptyList()
     GuideId.CLOVER -> emptyList()
     GuideId.FRLG_PLUS -> emptyList()
     GuideId.ELYSIUM -> emptyList()

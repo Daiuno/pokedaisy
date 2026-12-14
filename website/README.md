@@ -124,30 +124,31 @@ carries the sums as `kits` (by id: site / app / auto / total), never in the site
 ## Feedback form (no GitHub account)
 
 `/feedback/` (`src/pages/feedback.astro`) lets anyone request a game, report a bug or suggest a feature. The
-fields, limits and the GitHub post's layout live in one file, `functions/feedback-form.js`, which mirrors
+fields and limits live in one file, `functions/feedback-form.js`, which mirrors
 `.github/DISCUSSION_TEMPLATE/*.yml` and `.github/ISSUE_TEMPLATE/bug_report.yml`; `firestore.rules` holds the same limits (`test/feedback.test.js` fails if they
 drift). A submission is written straight to Firestore's `feedback` collection (write-only: nobody can read one
-back through the API) and the Cloud Function in `functions/index.js` posts it on GitHub - a game request or an idea
-as a discussion (Game requests / Ideas), a bug as an issue - then notes the number on the document. The optional
-contact (email / Discord) stays in Firestore; it's never on the post.
-A submission with more than 3 links is held (`status: 'held'`) for a look in the Firebase console.
+back through the API) and the Cloud Function `feedbackToGithub` in `functions/index.js` checks it and stamps it:
+`status` `received`, `held` (more than 3 links) or `invalid`, plus `processedAt`, which the project hub's sync reads
+new submissions by. Nothing is posted anywhere: the project hub shows them. The optional contact (email / Discord)
+stays in Firestore.
 The bug form's optional "Bug report code" (`report_code`, `PD-` + 6 of the codes' letters, typed in any case) is the
 code from the app's SEND A BUG REPORT (see Bug reports below).
+
+Until 2026-12 the function posted each submission on GitHub (a discussion or an issue) with a personal token. That
+went with the old account: never post under a personal account again. If posting comes back, it's a GitHub App with
+access to the one repository (`toPost` in `feedback-form.js` still writes the layout). The export keeps its old name
+so a deploy replaces the running function in place.
 
 One-time setup (none of it goes through the website workflow, which deploys hosting only):
 
 1. Firebase console > Firestore: create the database if it isn't there yet.
-2. Switch the project to the **Blaze** plan (Cloud Functions and Secret Manager need it; this traffic stays
-   within the free tier).
-3. Make a GitHub **fine-grained token**: repository access *only* `lidor30/pokedaisy`, permission
-   *Issues: Read and write* and *Discussions: Read and write*, nothing else. Then, from `website/`:
-   `npx firebase-tools functions:secrets:set GITHUB_TOKEN` (paste the token).
-4. Deploy the function: `npx firebase-tools deploy --only functions:default` (redo after changing `functions/`).
+2. Switch the project to the **Blaze** plan (Cloud Functions need it; this traffic stays within the free tier).
+3. Deploy the function: `npx firebase-tools deploy --only functions:default` (redo after changing `functions/`).
    Firestore's rules are deployed from the private cloud repo, which puts its own block in at `firestore.rules`'
    `// @cloud-rules` line: after changing this file, bump its `pokedaisy` submodule and deploy the rules from there.
 
-Without step 2-4's function, submissions still land in Firestore (rules deployed) - read them in the console.
-Rotate the token by setting the secret again and redeploying the function. Test the rules locally with
+Without the function, submissions still land in Firestore (rules deployed), but the project hub's sync only sees
+them on its periodic full read. Test the rules locally with
 `npx firebase-tools emulators:exec --only firestore "<script>"` (no project needed).
 
 ## Known issues and roadmap
@@ -166,6 +167,42 @@ entries; `node test/fixtures/make-board.mjs` writes it again):
 ```
 PD_BOARD_FIXTURE=test/fixtures/board.json npm run dev
 ```
+
+## Game requests
+
+`/game-requests/` (every language) ranks the games players asked PokeDaisy to support, with an UPVOTE that needs no
+account (docs/plans/game-requests.md has the design). Each game is a Firestore document, `gameRequests/<id>`:
+`{ name, system (gba / gb / nds / 3ds / pc / other), counts: { votes, form, discord, github, gitlab, reddit },
+plannedIn, links: { game, kit, page }, hidden }`. Every platform's count is kept apart and the page shows their sum;
+a platform is added in `functions/game-requests.js`' `PLATFORMS` and `src/lib/gameRequests.js`' `PLATFORM_LABELS`.
+
+- `GET /api/game-requests/v1/list.json` and `POST /api/game-requests/v1/vote` (`{ game, device, undo? }`) are Hosting
+  rewrites to the `gameRequests` function (`functions/index.js`, pure parts in `functions/game-requests.js`,
+  `test/game-requests.test.js`). Only it changes `counts.votes`.
+- A vote: one per device (the page's random id in localStorage `pd-voter`, stored as its SHA-256 in
+  `gameRequestVotes`), at most `PER_IP_PER_GAME` (3) per address and game and `PER_HOUR` (30) an hour per address
+  (`gameRequestIpVotes` / `gameRequestLimits`, keyed by an HMAC of the address under the `VOTE_SALT` secret: never the
+  address). Address markers go after 30 days, hour counters after 2 (`gameRequestsCleanup`, daily). Someone who clears
+  their browser and changes address can vote again: it stops casual repeat votes, not a determined bot.
+- A game linked to a supported title (`links.game`, a title in this build's `compat.json` or the newest beta's) or an
+  official kit (`links.kit`, checked against the live catalog) leaves the ranking for NOW SUPPORTED and stops taking
+  votes; `plannedIn` shows as PLANNED FOR v<x>, then SUPPORTED IN v<x>. `links.page` links a game page (`/g/<slug>/`).
+- Blocked games (the app's `BlockedGames.kt` titles) are refused by the script and left off the page.
+- The build reads the live list for the static page (any failure: an empty list), the browser reads it again. Look at
+  the page with invented games: `PD_GAME_REQUESTS_FIXTURE=test/fixtures/game-requests.json npm run dev`.
+
+The owner sets everything but the votes with `node scripts/game-requests.mjs` (as themselves: gcloud application
+default credentials, firebase-admin from `functions/`, `npm ci --prefix functions` once): `list`, `add "<name>" --system
+gba`, `set <id> --discord 40 --github +2 --planned 1.7.2`, `link <id> --game "<title>" | --kit <id> | --page <slug>`,
+`sync [--write]` (links games whose name is a supported title or a kit), `import <file.json> [--write]`, `hide` /
+`show`, `merge <from> <into>`. The hub's numbers come in by hand: Claude reads the project hub (the form's game
+requests by game, Discord / GitHub / GitLab / Reddit threads and their upvotes), writes an import file, shows it, and
+imports it on the owner's OK.
+
+Deploying it (with a release): `firebase functions:secrets:set VOTE_SALT` once (a long random value; changing it lets
+every address vote again), then `firebase deploy --only functions:default` and the site. The explicit closed rules for
+its collections in `firestore.rules` change nothing (the catch-all already closes them): the cloud repo picks them up
+with its next rules deploy.
 
 ## Bug reports
 

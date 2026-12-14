@@ -146,6 +146,14 @@ class TrainerCardTest {
         assertEquals(listOf(LG_FRONT, LG_BACK, LG_STARS_FRONT, LG_STARS_BACK), got)
     }
 
+    @Test fun `Modern Emerald card - retail's card over its own save`() {
+        val art = art(RETAIL_ROM_DIR + "Pokemon Modern Emerald (v3.6).gba", CardStyle.MODERN_EMERALD)
+        val c = card("modern_emerald_modern", NATIVE_MODERN_EMERALD)
+        // Matched against headless screenshots of its own card for this save, front and back (the colon blinked off).
+        val got = rendered(art, c, false, "modern_emerald_front", colon = false) to rendered(art, c, true, "modern_emerald_back")
+        assertEquals(ME_FRONT to ME_BACK, got)
+    }
+
     @Test fun `Lazarus - its own save offsets and star rules`() {
         // Its card for this save (headless): Kir, IDNo.28999, ₽38071, Pokédex 105, 18:53, five badges, no stars.
         val c = card("lazarus_card", NATIVE_LAZARUS)
@@ -285,6 +293,8 @@ class TrainerCardTest {
         const val LG_BACK = "74484c21"
         const val LG_STARS_FRONT = "19efdadd"
         const val LG_STARS_BACK = "90074f39"
+        const val ME_FRONT = "2debcf9a"
+        const val ME_BACK = "b6ff7005"
         const val LZ_FRONT = "4daa6af1"
         const val LZ_BACK = "4c5a1651"
         const val LZ_FEMALE_FRONT = "cfef77a8"

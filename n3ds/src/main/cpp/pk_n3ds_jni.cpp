@@ -4,6 +4,12 @@
 // Screens: with two surfaces, the main one shows the top screen alone and the second one the touch screen alone (the
 // Thor's two displays, or ONE SCREEN's floating touch window); with one, the main surface shows both in the layout the
 // app asks for. Which it is is decided at boot, from the surfaces there are.
+//
+// Built twice: against Azahar (n3ds/, libpk_n3ds.so) and against Azahar RF (n3dsrf/, libpk_n3ds_rf.so, PK_N3DS_RF). Both
+// can be loaded in one process (3DS CORE switched between games), so neither exports its JNI functions by name: ART binds
+// a native method to the first library that has the symbol, and the second core would never run. Each exports one
+// function, N3dsNative.bindAzahar / bindAzaharRf (the version script, exports.map), which registers every N3dsNative
+// method to its own library; the app calls it before the core's first use and on every switch.
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
@@ -16,6 +22,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -24,7 +31,12 @@
 
 #include "audio_core/sink_details.h"
 #include "common/android_utils.h"
+// Azahar keeps it in its own folder; Azahar RF moved it up a level.
+#if __has_include("common/dynamic_library/dynamic_library.h")
 #include "common/dynamic_library/dynamic_library.h"
+#else
+#include "common/dynamic_library.h"
+#endif
 #include "common/file_util.h"
 #include "common/logging/backend.h"
 #include "common/logging/filter.h"
@@ -41,7 +53,17 @@
 #include "core/loader/loader.h"
 #include "core/perf_stats.h"
 #include "video_core/gpu.h"
+#ifndef PK_N3DS_RF
+#include "video_core/pk_wide.h" // EXPAND / BATTLE ZOOM: our Azahar patch only (not Azahar RF's yet)
+#endif
 #include "video_core/renderer_base.h"
+
+// From video_core/renderer_vulkan/vk_common.h (our Azahar patch), declared here: this target doesn't see Vulkan's headers.
+namespace Vulkan {
+bool DeviceLost() noexcept;
+void SetDeviceLost(const char* where) noexcept;
+void ClearDeviceLost() noexcept;
+} // namespace Vulkan
 
 #define PKLOG(...) __android_log_print(ANDROID_LOG_INFO, "pokedaisy/n3ds", __VA_ARGS__)
 
@@ -72,6 +94,9 @@ public:
     }
 };
 
+// EXPAND (video_core/pk_wide.h): the main surface's shape when it shows the top screen alone. Defined below.
+void applyWide();
+
 // One Android surface. Vulkan presents from the game thread itself, so there's no context to make current.
 class PkWindow final : public Frontend::EmuWindow {
 public:
@@ -87,7 +112,14 @@ public:
         window_info.type = Frontend::WindowSystemType::Android;
         window_info.render_surface = surface;
         UpdateCurrentFramebufferLayout(std::max(w, 1), std::max(h, 1), false);
+        if (!isSecondary()) applyWide();
         return true;
+    }
+    int Width() const {
+        return width;
+    }
+    int Height() const {
+        return height;
     }
     void PollEvents() override {
         ++frames;
@@ -106,6 +138,12 @@ private:
 };
 
 std::mutex surfaceMutex;
+
+// EXPAND and BATTLE ZOOM (setWide): what the app asks; the widening itself comes from the main surface.
+std::atomic_bool wideExpand{false};
+std::atomic<float> wideZoom{1.f};
+std::atomic<float> wideShown{1.f}; // the top screen's widening now (1 = 5:3)
+bool wideTwoSurfaces = false;      // this game's main surface shows the top screen alone (set at boot)
 std::condition_variable surfaceCv;         // a surface came (setSurface)
 ANativeWindow* surfaces[2] = {};           // [0] main, [1] second
 std::unique_ptr<PkWindow> windows[2];     // live while a game runs
@@ -114,6 +152,36 @@ std::unique_ptr<PkWindow> windows[2];     // live while a game runs
 // never shuts down (2026-11-29: the next 3DS game never started). Its frames are read and dropped so it never fills.
 AImageReader* standIns[2] = {};
 std::vector<AImageReader*> oldStandIns;    // replaced by a real surface mid-shutdown: deleted with the rest
+
+// The top screen widened to the main surface's shape (EXPAND: only while that surface shows the top screen alone and is
+// wider than 5:3), the top screen stretched to fill it, and the zoom passed on. Any thread.
+void applyWide() {
+#ifdef PK_N3DS_RF
+    // Azahar RF's patch has no pk_wide.h yet: the top screen keeps its shape and its battles their camera (the app says
+    // so on the rows: N3dsCore.AZAHAR_RF).
+    wideShown = 1.f;
+    return;
+#endif
+    float widen = 1.f;
+    PkWindow* main = windows[0].get();
+    if (wideExpand && wideTwoSurfaces && main && main->Width() > 0 && main->Height() > 0) {
+        const float aspect = static_cast<float>(main->Width()) / main->Height();
+        widen = std::clamp(aspect / (400.f / 240.f), 1.f, 2.5f);
+        if (widen < 1.01f) widen = 1.f; // a hair over 5:3: not worth a stretched picture
+    }
+    const bool stretch = widen > 1.f;
+    if (Settings::values.screen_top_stretch.GetValue() != stretch) {
+        Settings::values.screen_top_stretch = stretch;
+        Settings::values.screen_top_leftright_padding = 0;
+        Settings::values.screen_top_topbottom_padding = 0;
+        if (main && main->Width() > 0 && main->Height() > 0)
+            main->UpdateCurrentFramebufferLayout(main->Width(), main->Height(), false);
+    }
+    wideShown = widen;
+#ifndef PK_N3DS_RF
+    VideoCore::PkWide::Set(widen, wideZoom);
+#endif
+}
 
 void dropStandInImage(void*, AImageReader* reader) {
     AImage* image = nullptr;
@@ -327,7 +395,8 @@ void runRequests(Core::System& system) {
 
 bool request(bool save, const std::string& path) {
     std::unique_lock lock(requestMutex);
-    if (!Core::System::GetInstance().IsPoweredOn()) return false;
+    // A lost GPU: a state would hold whatever the dead device left in the cache's surfaces, not the game.
+    if (!Core::System::GetInstance().IsPoweredOn() || Vulkan::DeviceLost()) return false;
     (save ? saveStateRequest : loadStateRequest) = path;
     requestPending = true;
     pauseCv.notify_all(); // a paused game still serves requests
@@ -347,7 +416,11 @@ JNIEXPORT jstring JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_probe(JNIEnv* e
     u64 programId = 0;
     const Loader::ResultStatus status = loader->ReadProgramId(programId);
     std::string title;
+#ifdef PK_N3DS_RF
+    if (status == Loader::ResultStatus::Success) loader->ReadTitle(title, false); // the cart's own, not an update's
+#else
     if (status == Loader::ResultStatus::Success) loader->ReadTitle(title);
+#endif
     char id[17] = "";
     if (status == Loader::ResultStatus::Success) snprintf(id, sizeof id, "%016llx", (unsigned long long)programId);
     const std::string out = std::to_string(static_cast<int>(status)) + "\t" + id + "\t" + title;
@@ -363,6 +436,12 @@ JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_init(JNIEnv* e
     const std::string dir = fromJava(env, userDir);
     AndroidUtils::InitJNI(env, static_cast<jclass>(env->NewGlobalRef(utils)));
     FileUtil::SetUserPath(); // first: Azahar sets its paths once; on Android they're "/..." under the user folder
+#ifdef PK_N3DS_RF
+    // Azahar RF builds its pipelines its own way: its shader caches stay apart from Azahar's (the saves are shared).
+    const std::string rfShaders = FileUtil::GetUserPath(FileUtil::UserPath::UserDir) + "shaders-rf/";
+    FileUtil::CreateFullPath(rfShaders);
+    FileUtil::UpdateUserPath(FileUtil::UserPath::ShaderDir, rfShaders);
+#endif
     Common::Log::Initialize();
     Common::Log::Start();
     Common::Log::Filter filter;
@@ -405,7 +484,9 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setSurface(JNIEnv*
     }
 }
 
-// Boots path and runs it on this thread until stop(); returns Core::System::ResultStatus (0 = stopped normally).
+// Boots path and runs it on this thread until stop(); returns Core::System::ResultStatus (0 = stopped normally), or
+// RESULT_DEVICE_LOST when the GPU driver gave up on the device (the app says so and writes no resume state).
+constexpr jint RESULT_DEVICE_LOST = 100;
 JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, jclass, jstring jpath,
                                                                  jint oneSurfaceLayout, jboolean useSecond) {
     std::scoped_lock runLock(runMutex);
@@ -413,6 +494,7 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
     auto& system = Core::System::GetInstance();
     stopRun = false;
     paused = false;
+    Vulkan::ClearDeviceLost(); // a new device for this game
     // The surface lock is held through the boot (as Azahar's own front end does): a surface released meanwhile (the
     // screen waking, a lock screen closing) would leave Vulkan making its swapchain from a window that's gone. Vulkan
     // can't make one from no window either: wait for the main one, up to a few seconds.
@@ -435,8 +517,10 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
                                          : static_cast<Settings::LayoutOption>(std::clamp(oneSurfaceLayout, 0, 3));
     Settings::values.secondary_display_layout = Settings::SecondaryDisplayLayout::BottomScreenOnly;
     Settings::values.swap_screen = false;
-    windows[0] = std::make_unique<PkWindow>(surfaces[0], false);
+    wideTwoSurfaces = two;
     windows[1] = two ? std::make_unique<PkWindow>(surfaces[1], true) : nullptr;
+    windows[0] = std::make_unique<PkWindow>(surfaces[0], false);
+    applyWide();
     FileUtil::SetCurrentRomPath(path);
     Frontend::RegisterDefaultApplets(system);
     system.ApplySettings();
@@ -460,6 +544,11 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
     jint result = 0;
     auto lastPerf = std::chrono::steady_clock::now();
     while (!stopRun) {
+        if (Vulkan::DeviceLost()) {
+            PKLOG("the GPU driver lost the device: the game stops");
+            result = RESULT_DEVICE_LOST;
+            break;
+        }
         runRequests(system);
         runReads(system);
         if (paused) {
@@ -471,7 +560,20 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
             });
             continue;
         }
-        const auto r = system.RunLoop();
+        Core::System::ResultStatus r;
+        try {
+            r = system.RunLoop();
+        } catch (const std::exception& e) {
+            // A Vulkan call the device-lost checks don't cover throws out of the frame (vk::DeviceLostError): end the
+            // game like a lost device rather than taking the app down. Anything else is still a crash.
+            // vk::DeviceLostError's what() ends in its result's name ("...: ErrorDeviceLost"); this target can't name
+            // the type, so the flag may not be set yet when one comes from a call the patch doesn't check.
+            if (!Vulkan::DeviceLost() && std::strstr(e.what(), "ErrorDeviceLost")) Vulkan::SetDeviceLost("run loop");
+            if (!Vulkan::DeviceLost()) throw;
+            PKLOG("run loop threw after the device was lost: %s", e.what());
+            result = RESULT_DEVICE_LOST;
+            break;
+        }
         // The speed line every 5 s (logcat pokedaisy/n3ds): what to read first when a game runs slow.
         if (const auto now = std::chrono::steady_clock::now(); now - lastPerf > std::chrono::seconds(5)) {
             lastPerf = now;
@@ -561,6 +663,19 @@ JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_loadState(JNIE
 
 // The 3D picture's resolution, a multiple of the 3DS's own (1 = 400 x 240 on top); 0 = the window's size. Takes effect
 // on the next boot.
+// EXPAND (the top screen widened to the main surface when it shows it alone) and BATTLE ZOOM's zoom wanted now (1 = the
+// game's own; the session sets it in a battle). Any thread.
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setWide(JNIEnv*, jclass, jboolean expand, jfloat zoom) {
+    wideExpand = expand == JNI_TRUE;
+    wideZoom = std::clamp(static_cast<float>(zoom), 1.f, 2.f);
+    applyWide();
+}
+
+// How much wider than 5:3 the top screen is shown now (1 = not widened).
+JNIEXPORT jfloat JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_wideFactor(JNIEnv*, jclass) {
+    return wideShown.load();
+}
+
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setResolution(JNIEnv*, jclass, jint factor) {
     Settings::values.resolution_factor = static_cast<u32>(std::clamp(factor, 0, 10));
 }
@@ -646,6 +761,10 @@ bool shotInvert = false;
 extern "C" JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_screenshot(JNIEnv* env, jclass, jint w, jint h,
                                                                              jboolean bottom) {
     if (w <= 0 || h <= 0 || w > 4096 || h > 4096) return nullptr;
+    // EXPAND: the top screen drawn as shown (widened), the middle [w] columns kept, so a picture keeps its proportions.
+    const float widen = bottom == JNI_TRUE ? 1.f : wideShown.load();
+    const jint sw = std::min<jint>(4096, static_cast<jint>(w * widen + 0.5f));
+    const jint cut = (sw - w) / 2;
     auto& system = Core::System::GetInstance();
     std::unique_lock lock(shotMutex);
     {
@@ -653,7 +772,7 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_sc
         if (!system.IsPoweredOn() || stopRun || paused) return nullptr;
         auto& renderer = system.GPU().Renderer();
         if (renderer.IsScreenshotPending()) return nullptr;
-        shotBuf.assign(static_cast<size_t>(w) * h, 0);
+        shotBuf.assign(static_cast<size_t>(sw) * h, 0);
         shotDone = false;
         renderer.RequestScreenshot(
             shotBuf.data(),
@@ -663,12 +782,12 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_sc
                 shotDone = true;
                 shotCv.notify_all();
             },
-            Layout::SingleFrameLayout(static_cast<u32>(w), static_cast<u32>(h), bottom == JNI_TRUE, false));
+            Layout::SingleFrameLayout(static_cast<u32>(sw), static_cast<u32>(h), bottom == JNI_TRUE, false));
     }
     if (!shotCv.wait_for(lock, std::chrono::seconds(1), [] { return shotDone; })) return nullptr;
-    std::vector<jint> out(shotBuf.size());
+    std::vector<jint> out(static_cast<size_t>(w) * h);
     for (jint y = 0; y < h; y++) {
-        const size_t from = static_cast<size_t>(shotInvert ? h - 1 - y : y) * w;
+        const size_t from = static_cast<size_t>(shotInvert ? h - 1 - y : y) * sw + cut;
         for (jint x = 0; x < w; x++)
             out[static_cast<size_t>(y) * w + x] = static_cast<jint>(shotBuf[from + x] | 0xFF000000u);
     }
@@ -715,4 +834,48 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_wri
     pauseCv.notify_all();
     requestDone.wait(lock, [] { return !readJob.pending || stopRun; });
     return readJob.pending ? JNI_FALSE : JNI_TRUE;
+}
+
+// ---- The one exported function: N3dsNative's methods registered to this library ---------------------------------
+
+#ifdef PK_N3DS_RF
+#define PK_N3DS_BIND Java_com_pokedaisy_app_n3ds_N3dsNative_bindAzaharRf
+#else
+#define PK_N3DS_BIND Java_com_pokedaisy_app_n3ds_N3dsNative_bindAzahar
+#endif
+
+#define PK_N3DS_FN(name) reinterpret_cast<void*>(&Java_com_pokedaisy_app_n3ds_N3dsNative_##name)
+
+extern "C" JNIEXPORT jboolean JNICALL PK_N3DS_BIND(JNIEnv* env, jclass cls) {
+    static const JNINativeMethod methods[] = {
+        {"probe", "(Ljava/lang/String;)Ljava/lang/String;", PK_N3DS_FN(probe)},
+        {"init", "(Ljava/lang/String;Ljava/lang/Class;)Z", PK_N3DS_FN(init)},
+        {"setSurface", "(ILandroid/view/Surface;)V", PK_N3DS_FN(setSurface)},
+        {"run", "(Ljava/lang/String;IZ)I", PK_N3DS_FN(run)},
+        {"stop", "()V", PK_N3DS_FN(stop)},
+        {"setPaused", "(Z)V", PK_N3DS_FN(setPaused)},
+        {"setButtons", "(I)V", PK_N3DS_FN(setButtons)},
+        {"setStick", "(FF)V", PK_N3DS_FN(setStick)},
+        {"touch", "(IIII)V", PK_N3DS_FN(touch)},
+        {"saveState", "(Ljava/lang/String;)Z", PK_N3DS_FN(saveState)},
+        {"loadState", "(Ljava/lang/String;)Z", PK_N3DS_FN(loadState)},
+        {"setWide", "(ZF)V", PK_N3DS_FN(setWide)},
+        {"wideFactor", "()F", PK_N3DS_FN(wideFactor)},
+        {"setResolution", "(I)V", PK_N3DS_FN(setResolution)},
+        {"setCustomTextures", "(Z)V", PK_N3DS_FN(setCustomTextures)},
+        {"readMemory", "([I)[B", PK_N3DS_FN(readMemory)},
+        {"setSpeed", "(I)V", PK_N3DS_FN(setSpeed)},
+        {"setVolume", "(I)V", PK_N3DS_FN(setVolume)},
+        {"frames", "()J", PK_N3DS_FN(frames)},
+        {"gameFps", "()D", PK_N3DS_FN(gameFps)},
+        {"screenshot", "(IIZ)[I", PK_N3DS_FN(screenshot)},
+        {"writeMemory", "(I[B)Z", PK_N3DS_FN(writeMemory)},
+        {"modules", "(I)Ljava/lang/String;", PK_N3DS_FN(modules)},
+    };
+    if (env->RegisterNatives(cls, methods, sizeof methods / sizeof methods[0]) != JNI_OK) {
+        env->ExceptionClear();
+        PKLOG("bind: RegisterNatives failed");
+        return JNI_FALSE;
+    }
+    return JNI_TRUE;
 }

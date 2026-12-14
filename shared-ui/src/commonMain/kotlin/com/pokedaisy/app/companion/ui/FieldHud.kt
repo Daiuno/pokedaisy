@@ -85,6 +85,7 @@ import com.pokedaisy.app.companion.ItemUse
 import com.pokedaisy.app.companion.NewFeatures
 import com.pokedaisy.app.companion.data.GuideRomSource
 import com.pokedaisy.app.companion.data.wildSetOf
+import com.pokedaisy.app.companion.data.otherTimeSetOf
 import com.pokedaisy.app.companion.data.ItemUseOutcome
 import com.pokedaisy.app.companion.data.ItemUseResult
 import com.pokedaisy.app.companion.data.ItemView
@@ -145,6 +146,8 @@ data class HudWild(
     /** A PC fan game's own name and party icon for it (its species aren't Dex numbers); null = [species]'. */
     val name: String? = null,
     val icon: String? = null,
+    /** The time of day its list is for (a grass row of a game whose GUIDE follows the clock: "NIGHT", a season), an English word. */
+    val clock: String? = null,
 )
 
 /** The player's map's wild Pokémon ([hudWild]), read off the UI thread; null = no tables for this game. The HUD's WILD and
@@ -162,34 +165,54 @@ internal fun rememberWildHere(snapshot: SnapshotView): List<HudWild>? {
             GuideRomSource.encounters(live, snapshot.mapGroup, snapshot.mapNum, wildSet)
         }
     }
+    // The map's other time-of-day set (Lazarus's night headers): what only it has goes under AT NIGHT / BY DAY, like GUIDE > HERE.
+    val otherSet = live?.otherTimeSetOf(snapshot.mapGroup, snapshot.mapNum, snapshot.progress)
+    val other by produceState(
+        if (live != null && otherSet != null) GuideRomSource.cachedEncounters(live, snapshot.mapGroup, snapshot.mapNum, otherSet) else null,
+        live, snapshot.mapGroup, snapshot.mapNum, otherSet,
+    ) {
+        value = if (live != null && otherSet != null) withContext(Dispatchers.IO) {
+            GuideRomSource.encounters(live, snapshot.mapGroup, snapshot.mapNum, otherSet)
+        } else null
+    }
     // A game whose guide has its own tables (a DS game, Polished Crystal): GUIDE > HERE's world, for the save and clock.
     val world = if (live == null) remember(snapshot.game) { gameGuide(guideId(snapshot.game, null))?.world } else null
     val worldHere = remember(world, snapshot.mapGroup, snapshot.mapNum, snapshot.progress) {
         world?.encounters(snapshot.mapGroup, snapshot.mapNum, snapshot.progress)
     }
+    val clock = remember(world, snapshot.progress) { world?.clockNote(snapshot.progress) }
     return when {
-        live != null -> remember(read, snapshot.pokedex) { hudWild(read, snapshot.pokedex) }
-        world != null -> remember(worldHere, snapshot.pokedex) { hudWild(worldHere, snapshot.pokedex) }
+        live != null -> remember(read, other, snapshot.pokedex) {
+            hudWild(read, snapshot.pokedex, other = other.takeIf { otherSet != null }, otherIsNight = wildSet != 1)
+        }
+        world != null -> remember(worldHere, clock, snapshot.pokedex) { hudWild(worldHere, snapshot.pokedex, clock = clock) }
         else -> null
     }
 }
 
-/** [enc]'s slots merged per species and method, most common first; seen / caught from [dex] (null = all seen). */
-fun hudWild(enc: MapEncounters?, dex: PokedexState?): List<HudWild> {
+/** [enc]'s slots merged per species and method, most common first; seen / caught from [dex] (null = all seen). [other]: the map's
+ * other time-of-day set, whose own Pokémon follow under AT NIGHT ([otherIsNight]) or BY DAY. [clock]: the grass list's time. */
+fun hudWild(enc: MapEncounters?, dex: PokedexState?, other: MapEncounters? = null, otherIsNight: Boolean = false, clock: String? = null): List<HudWild> {
     if (enc == null) return emptyList()
     fun national(species: Int) = dex?.let { PokedexSource.nationalOf(it.tables, species) } ?: 0
-    return listOf(
-        tk("GRASS / CAVE") to enc.grass, tk("SAND") to enc.sand, tk("SURFING") to enc.water, tk("DIVING") to enc.dive, tk("ROCK SMASH") to enc.rockSmash,
-        tk("OLD ROD") to enc.oldRod, tk("GOOD ROD") to enc.goodRod, tk("SUPER ROD") to enc.superRod,
-    ).flatMap { (method, slots) ->
+    fun methods(e: MapEncounters) = listOf(
+        tk("GRASS / CAVE") to e.grass, tk("SAND") to e.sand, tk("SURFING") to e.water, tk("DIVING") to e.dive, tk("ROCK SMASH") to e.rockSmash,
+        tk("OLD ROD") to e.oldRod, tk("GOOD ROD") to e.goodRod, tk("SUPER ROD") to e.superRod,
+    )
+    fun rows(method: String, slots: List<com.pokedaisy.app.companion.data.EncounterSlot>, clock: String? = null) =
         slots.groupBy { it.species }.map { (species, s) ->
             val n = national(species)
             HudWild(
                 method, species, s.minOf { it.minLevel }, s.maxOf { it.maxLevel }, s.sumOf { it.percent },
                 seen = com.pokedaisy.app.companion.Spoilers.seenNational(n, species, dex), caught = dex != null && n in dex.caught,
+                clock = clock,
             )
         }.sortedByDescending { it.percent }
-    }
+    val now = methods(enc).flatMap { (method, slots) -> rows(method, slots, clock.takeIf { slots === enc.grass }) }
+    // The other time's Pokémon the lists above don't have, each once (its first method's odds), as GUIDE > HERE lists them.
+    val seenNow = now.map { it.species }.toSet()
+    val onlyThen = other?.let { o -> methods(o).flatMap { it.second }.filter { it.species !in seenNow }.distinctBy { it.species } }.orEmpty()
+    return now + rows(if (otherIsNight) tk("AT NIGHT") else tk("BY DAY"), onlyThen)
 }
 
 /** SETTINGS > HUD's page, the same on both screens: the switch, LAYOUT / LOOK / SIZE, then which parts show. */
@@ -239,6 +262,7 @@ fun fieldHudRows(
     ) + FieldHudPart.entries.filter { it != FieldHudPart.HUNT || com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt }.map { p ->
         SettingRow(p.label, onOff(style.shows(p)), enabled = on, labelBadge = when (p) {
             FieldHudPart.PC -> NewFeatures.badge(NewFeatures.HUD_PC)
+            FieldHudPart.HEAL -> NewFeatures.badge(NewFeatures.HUD_HEAL)
             FieldHudPart.REPEL -> NewFeatures.badge(NewFeatures.HUD_REPEL)
             FieldHudPart.MOVE_ADVICE -> NewFeatures.badge(NewFeatures.HUD_MOVE_ADVICE)
             FieldHudPart.HUNT -> NewFeatures.badge(NewFeatures.SHINY_HUNT)
@@ -262,6 +286,7 @@ private fun hudPartIcon(part: FieldHudPart): @Composable () -> Unit = {
         FieldHudPart.BALLS -> TabIcons.forTab("PARTY")?.let { PixelArt(it.bitmap, it.palette, fill) }
         FieldHudPart.REPEL -> PixelArt(REPEL_ROW_ICON, REPEL_ROW_COLORS, fill)
         FieldHudPart.PC -> PixelArt(PC_ICON, PC_COLORS, fill)
+        FieldHudPart.HEAL -> PixelArt(HEAL_ICON, HEAL_COLORS, fill)
         FieldHudPart.BAG -> PixelArt(BAG_ICON, BAG_COLORS, fill)
         FieldHudPart.WILD -> PixelArt(GRASS_ICON, GRASS_COLORS, fill)
         FieldHudPart.MOVE_ADVICE -> TabIcons.forTab("PARTY")?.let { PixelArt(it.bitmap, it.palette, fill) }
@@ -561,6 +586,9 @@ fun FieldHud(
     itemUse: ItemUse? = null,
     fly: FlyAction? = null,
     onOpenCompanion: (() -> Unit)? = null,
+    /** WILD: a seen Pokémon's icon tapped opens its DEX entry on the companion (its dex number); true = the companion now
+     * covers the game (one screen), so the panel closes. Null = the icons don't open anything. */
+    onOpenDex: ((Int) -> Boolean)? = null,
     /** A DS game whose touch screen floats in (DS LAYOUT): TOUCH opens it by hand ([DsTouchWindow]); null = no button. */
     onTouchScreen: (() -> Unit)? = null,
     /** A DS game's touch screen is in the screen's bottom right corner (DS LAYOUT's LARGE + SMALL, PICTURE IN PICTURE): the
@@ -601,6 +629,8 @@ fun FieldHud(
     var bagPocket by remember { mutableStateOf(-1) }
     // PC: why the game's PC didn't open (not now, in a battle), over the HUD for a moment.
     var pcNotice by remember { mutableStateOf<ItemNotice?>(null) }
+    // HEAL: asking whether to heal the party (YES / NO over the game).
+    var healAsk by remember { mutableStateOf(false) }
     // Gone (the game closed): SETTINGS no longer hears of a screen too small for it.
     DisposableEffect(Unit) { onDispose { FieldHudFit.tight = false } }
     // WILD's KEEP OPEN: no dim, the game plays on under it, and it's back after a battle.
@@ -660,12 +690,19 @@ fun FieldHud(
                 var repelFull by remember { mutableStateOf(0) }
                 if (repel <= 0) repelFull = 0
                 else if (repel > repelFull) repelFull = com.pokedaisy.app.companion.REPEL_KINDS.firstOrNull { it.second >= repel }?.second ?: repel
-                val parts = HudParts(snapshot, style, wildHere, m, onOpenCompanion, pc, repel, repelFull, onTouchScreen) { p, i ->
+                // HEAL: the POKéMON CENTER's heal, where the game has it; asked first, as the QUICK MENU does.
+                val heal = itemUse?.takeIf { it.center()?.heal == true }?.let { { onTap(); healAsk = true } }
+                val parts = HudParts(snapshot, style, wildHere, m, onOpenCompanion, pc, repel, repelFull, onTouchScreen, healOpen = heal) { p, i ->
                     onTap()
                     if (p == FieldHudPanel.SUMMARY) summary = i
                     if (p == FieldHudPanel.BAG) bagPocket = i
                     panel = p
                 }
+                // WINGS: room beside the picture, and each wing's room between the touch controls' rows (else CORNERS).
+                val wingsRoom = style.layout == FieldHudLayout.WINGS && minOf(inL, inR) / scale >= WingsRoom.MIN_WING_GBA * k
+                val wingMargin = WingsRoom.marginPx(base.density)
+                val leftClear = if (wingsRoom) WingsRoom.clears(avoid, 0f, inL, boxH, wingMargin, WingsRoom.minRoomPx(k)) else null
+                val rightClear = if (wingsRoom) WingsRoom.clears(avoid, boxW - inR, boxW, boxH, wingMargin, WingsRoom.minRoomPx(k)) else null
                 with(hudDensity) {
                     // Too narrow for the party beside its buttons (a docked side panel's game): every LAYOUT gives way to
                     // the compact HUD, and SETTINGS > HUD > LAYOUT says why it's off ([FieldHudFit]). Decided in the
@@ -691,12 +728,16 @@ fun FieldHud(
                                     CustomHudLayout(parts, if (editing) HudEditor.places else style.currentCustom!!.places, editing)
                                 }
                             }
-                        } else if (style.layout == FieldHudLayout.WINGS && minOf(inL, inR) / scale >= WingsRoom.MIN_WING_GBA * k) {
-                            // WINGS: the stage left room round the picture (WingsRoom), filled edge to edge.
+                        } else if (wingsRoom && leftClear != null && rightClear != null) {
+                            // WINGS: the stage left room round the picture (WingsRoom), filled edge to edge, each wing
+                            // between the touch controls' rows over it (they take every tap on their buttons).
+                            val (lt, lb) = leftClear
+                            val (rt, rb) = rightClear
                             Box(Modifier.fillMaxSize().hudScale(scale)) {
-                                WingsLayout(parts, (inL / scale).toDp(), (inT / scale).toDp(), (inR / scale).toDp(), (inB / scale).toDp(), clockText)
+                                WingsLayout(parts, (inL / scale).toDp(), (inT / scale).toDp(), (inR / scale).toDp(), (inB / scale).toDp(), clockText,
+                                    leftClear = (lt / scale).toDp() to (lb / scale).toDp(), rightClear = (rt / scale).toDp() to (rb / scale).toDp())
                             }
-                        } else if (style.layout == FieldHudLayout.RAILS || style.layout == FieldHudLayout.WINGS) {
+                        } else if (style.layout == FieldHudLayout.RAILS || style.layout == FieldHudLayout.WINGS && !wingsRoom) {
                             // (WINGS with no room beside the picture - a narrow screen, a docked side panel: RAILS over it.)
                             // RAILS use the room beside the picture: the whole box, told where the picture's sides are.
                             Box(Modifier.fillMaxSize().padding(top = railT.toDp(), bottom = railB.toDp()).hudScale(scale)) {
@@ -714,7 +755,8 @@ fun FieldHud(
                                 val obstacles = avoid.map { Rect((it.left - inL) / scale, (it.top - oy) / scale, (it.right - inL) / scale, (it.bottom - oy) / scale) }
                                 Box(Modifier.fillMaxSize().hudScale(scale)) {
                                     when (style.layout) {
-                                        FieldHudLayout.CORNERS -> if (dsCorner) DsCornerLayout(parts, dsClearBottom, obstacles) else CornersLayout(parts, swapped = false, obstacles)
+                                        // (WINGS whose wings have no room between the touch controls' rows: CORNERS, clear of them.)
+                                        FieldHudLayout.CORNERS, FieldHudLayout.WINGS -> if (dsCorner) DsCornerLayout(parts, dsClearBottom, obstacles) else CornersLayout(parts, swapped = false, obstacles)
                                         FieldHudLayout.CORNERS_2 -> if (dsCorner) DsCornerLayout(parts, dsClearBottom, obstacles) else CornersLayout(parts, swapped = true, obstacles)
                                         else -> DockLayout(parts)
                                     }
@@ -739,10 +781,21 @@ fun FieldHud(
             }
             if (editing) HudEditorBar(m, Modifier.align(Alignment.TopCenter).padding(inset).padding(top = m.u * 6))
             ItemNoticeHost(pcNotice, m, Modifier.align(Alignment.TopCenter).padding(inset).padding(top = m.u * 6, start = m.u * 8, end = m.u * 8)) { pcNotice = null }
+            if (healAsk) OptionConfirm(
+                tk("HEAL"), tr("Heal all your POKéMON?"), tk("YES"), m,
+                onConfirm = {
+                    healAsk = false
+                    itemUse?.centerHeal { r ->
+                        pcNotice = if (r == com.pokedaisy.app.companion.data.CenterResult.OK) ItemNotice(0, tr("Your POKéMON are fully healed."))
+                        else ItemNotice(0, centerMessage(r, ""), ok = false)
+                    }
+                },
+                onDismiss = { healAsk = false }, cancelLabel = tk("NO"),
+            )
             when (panel) {
                 FieldHudPanel.MAP -> HudMapPanel(snapshot, m, fly, close)
                 FieldHudPanel.BAG -> HudBagPanel(snapshot, m, itemUse, dock, top, inset, bagPocket, close)
-                FieldHudPanel.WILD -> HudWildPanel(snapshot, wildHere.orEmpty(), m, dock, top, inset, wildKept, { wildKept = !wildKept }) { wildKept = false; close() }
+                FieldHudPanel.WILD -> HudWildPanel(snapshot, wildHere.orEmpty(), m, dock, top, inset, wildKept, { wildKept = !wildKept }, onOpenDex) { wildKept = false; close() }
                 FieldHudPanel.SUMMARY -> HudSummaryPanel(snapshot, summary, { summary = it }, m, itemUse, close)
                 null -> Unit
             }
@@ -763,6 +816,40 @@ private const val HUD_SCALE = 1.125f
 /** The height the HUD keeps for itself between the touch controls' rows (HUD GBA pixels, before [HUD_SCALE]): CORNERS'
  * minimap over its balls and buttons, with their margins. */
 private const val HUD_MIN_ROOM = 150
+
+/** Touch-controls constraints for [FieldHud] (in the HUD's coordinates): edge clearances, middle-column frame and button boxes. */
+data class HudTouchInsets(
+    val clearTop: Int = 0,
+    val clearBottom: Int = 0,
+    val frame: Rect? = null,
+    val avoid: List<Rect> = emptyList(),
+)
+
+/**
+ * Translates the touch controls' edge clearances, middle columns ([columns]) and [buttons] (all in the controls' own
+ * coordinates) into the HUD's coordinates when [touchBounds] overlaps [hudBounds] (both in the same coordinate space,
+ * e.g. stage or window px). When the controls live in a separate region — e.g. a foldable's bottom half in tabletop
+ * mode — they don't overlap the game's HUD, so the HUD keeps the whole game area (full corners with EXPAND and ZOOM).
+ */
+fun hudTouchInsets(
+    touchBounds: Rect,
+    hudBounds: Rect,
+    clearTop: Int,
+    clearBottom: Int,
+    columns: Pair<Float, Float>?,
+    buttons: List<Rect>,
+): HudTouchInsets {
+    val overlaps = touchBounds.width > 0f && touchBounds.height > 0f &&
+        hudBounds.width > 0f && hudBounds.height > 0f &&
+        touchBounds.left < hudBounds.right && touchBounds.right > hudBounds.left &&
+        touchBounds.top < hudBounds.bottom && touchBounds.bottom > hudBounds.top
+    if (!overlaps) return HudTouchInsets()
+    val dx = touchBounds.left - hudBounds.left
+    val dy = touchBounds.top - hudBounds.top
+    val frame = columns?.let { (l, r) -> Rect(l + dx, 0f, r + dx, Float.MAX_VALUE) }
+    val avoid = buttons.map { Rect(it.left + dx, it.top + dy, it.right + dx, it.bottom + dy) }
+    return HudTouchInsets(clearTop, clearBottom, frame, avoid)
+}
 
 /**
  * The room the HUD keeps clear at the top and bottom of the picture (px, past its own insets [inT] / [inB]) for touch
@@ -810,6 +897,8 @@ internal class HudParts(
     val repelFull: Int,
     /** Opens a DS game's touch screen over the game (DS LAYOUT); null = no button for it. */
     val touch: (() -> Unit)?,
+    /** Asks to heal the party (the POKéMON CENTER's HEAL); null = this game can't. */
+    healOpen: (() -> Unit)? = null,
     /** Opens a panel; the index is the party member for SUMMARY, the pocket for BAG (-1: the first). */
     val open: (FieldHudPanel, Int) -> Unit,
 ) {
@@ -819,6 +908,7 @@ internal class HudParts(
     val wildButton = style.shows(FieldHudPart.WILD) && wild != null
     val map = style.shows(FieldHudPart.MAP)
     val pc = pcOpen?.takeIf { style.shows(FieldHudPart.PC) }
+    val heal = healOpen?.takeIf { style.shows(FieldHudPart.HEAL) }
     /** The balls' window shows. */
     val ballsRow = balls.isNotEmpty()
     /** Someone has a status tag (or fainted): the party's tiles get a row for the tags over their icons, and the party's
@@ -1196,7 +1286,7 @@ private fun DockLayout(p: HudParts) {
 private fun DockBar(p: HudParts, party: Boolean, modifier: Modifier) {
     val u = p.m.u
     val mons = if (party) p.party else emptyList()
-    val buttons = p.bag || p.wildButton || p.companion != null || p.pc != null || p.touch != null
+    val buttons = p.bag || p.wildButton || p.companion != null || p.pc != null || p.heal != null || p.touch != null
     if (mons.isEmpty() && !p.ballsRow && p.repel <= 0 && !buttons) return
     Row(
         modifier.hudPanel(u).padding(horizontal = u * 5, vertical = u * 4),
@@ -1536,6 +1626,7 @@ internal fun HudButtons(
     val buttons = buildList<@Composable () -> Unit> {
         // Left of BAG: the game's own PC, not a HUD panel: the corner arrow says it leaves for the game ([PixelIcons.inGame]).
         p.pc?.let { openPc -> add { HudButton(PC_ICON, PC_COLORS, tk("PC"), null, p.m, framed, inGame = true, onClick = openPc) } }
+        p.heal?.let { askHeal -> add { HudButton(HEAL_ICON, HEAL_COLORS, tk("HEAL"), null, p.m, framed, onClick = askHeal) } }
         // The game's own word for its bag (CUBE, PACK, ITEM...), as the tab chip has it.
         if (p.bag) add { HudButton(BAG_ICON, BAG_COLORS, companionTabLabel("ITEMS"), null, p.m, framed) { p.open(FieldHudPanel.BAG, -1) } }
         if (p.wildButton) {
@@ -1782,7 +1873,7 @@ internal fun HudMiniMap(
     val mm = rememberMiniMap(snapshot)
     val area = mm.area
     val small = rememberGbaTextMetrics(0.75f)
-    val name = snapshot.location.mapSecName
+    val name = placeText(snapshot.location.mapSecName)
     if (!mm.drawn && name.isEmpty()) return
     Column(
         modifier.hudPanel(u).soundClickable(onClick = onClick).padding(u * 4 + hudEdge(u)).padding(bottom = u),
@@ -1861,8 +1952,8 @@ private fun HudMapPanel(snapshot: SnapshotView, m: GbaTextMetrics, fly: FlyActio
             // The map at its own shape, never stretched: as tall as there's room for, or as wide.
             val mapW = minOf(maxWidth, mapH * aspect)
             Column(Modifier.width(mapW).then(window), verticalArrangement = Arrangement.spacedBy(gap)) {
-                if (glass) GlassTitle(tk("MAP"), gameCase(snapshot.location.mapSecName), titleM, onClose)
-                else OptionTitleWindow(tk("MAP"), titleM, trailing = gameCase(snapshot.location.mapSecName), onBack = onClose)
+                if (glass) GlassTitle(tk("MAP"), gameCase(placeText(snapshot.location.mapSecName)), titleM, onClose)
+                else OptionTitleWindow(tk("MAP"), titleM, trailing = gameCase(placeText(snapshot.location.mapSecName)), onBack = onClose)
                 // MapScreen draws its own frame: no window around it.
                 Box(Modifier.width(mapW).height(mapW / aspect)) { MapScreen(snapshot, fly = fly) }
             }
@@ -2122,12 +2213,24 @@ private fun HudBagPanel(
     }
 }
 
+/** The WILD POKéMON window's NOT CAUGHT (com.pokedaisy.app.Prefs.wildUncaughtOnly, 1.7.2): only the species not caught yet.
+ * Compose state, loaded at start (SharedStartup). */
+object WildUncaughtOnly {
+    var on by mutableStateOf(false)
+    var onChange: ((Boolean) -> Unit)? = null
+    fun set(on: Boolean) {
+        this.on = on
+        onChange?.invoke(on)
+    }
+}
+
 /**
  * WILD: this map's wild Pokémon by method - icon, name (??? until seen, a tap shows it, like GUIDE > HERE's), levels,
  * how often, a ball once caught.
  */
 @Composable
-private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaTextMetrics, dock: Boolean, top: Boolean, inset: PaddingValues, kept: Boolean, onKeep: () -> Unit, onClose: () -> Unit) {
+private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaTextMetrics, dock: Boolean, top: Boolean, inset: PaddingValues, kept: Boolean, onKeep: () -> Unit,
+    onOpenDex: ((Int) -> Boolean)?, onClose: () -> Unit) {
     val u = m.u
     val small = rememberGbaTextMetrics(0.75f)
     val icon = hudIconSize(m)
@@ -2145,21 +2248,34 @@ private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaText
             PanelHeading(GRASS_ICON, GRASS_COLORS, tk("WILD POKéMON"), m, onClose) {
                 // On: the party screen's orange, like a picked pocket.
                 HudPanelButton(tr("KEEP OPEN"), m, selected = kept, onClick = onKeep)
+                // NOT CAUGHT: the species the player hasn't caught yet, alone (kept across maps and games: WildUncaughtOnly).
+                HudPanelButton(tr("NOT CAUGHT"), m, selected = WildUncaughtOnly.on, onClick = { WildUncaughtOnly.set(!WildUncaughtOnly.on) })
             }
-            GbaText(gameCase(snapshot.location.mapSecName).uppercase().replace('É', 'é'), c.muted, c.shadow, small)
+            GbaText(gameCase(placeText(snapshot.location.mapSecName)).uppercase().replace('É', 'é'), c.muted, c.shadow, small)
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(u)) {
                 if (wild.isEmpty()) GbaText(tr("No wild POKéMON on this map."), c.text, c.shadow, small)
-                wild.groupBy { it.method }.forEach { (method, list) ->
+                val listed = if (WildUncaughtOnly.on) wild.filter { !it.caught } else wild
+                if (wild.isNotEmpty() && listed.isEmpty()) GbaText(tr("You've caught every POKéMON here."), c.text, c.shadow, small)
+                listed.groupBy { it.method }.forEach { (method, list) ->
                     GbaText(tr(method), c.accent, c.accentShadow, small, Modifier.padding(top = u * 2))
+                    // The list's time (a game whose wild Pokémon follow its clock), as GUIDE > HERE says it.
+                    list.firstNotNullOfOrNull { it.clock }?.let { GbaText(tr("For your game's clock: {0}.", tr(it)), c.muted, c.shadow, small) }
                     if (pinWhy != null && method == pinWhyAt) GbaText(tr("PIN: {0}", pinWhy), c.muted, c.shadow, small)
                     list.forEach { w ->
                         val shown = w.seen || w.species in revealed
                         val tap = if (w.seen) Modifier else Modifier.soundClickable {
                             if (w.species in revealed) revealed.remove(w.species) else revealed.add(w.species)
                         }
+                        // A shown one's icon opens its DEX entry (not a PC fan game's: its species aren't the dex's): a seen
+                        // one's, and with SPOILERS on SHOW one tapped open here too (the DEX shows unseen pages then; on
+                        // HIDE it opens nothing, as before). The rest of a tapped-open row hides it again.
+                        val national = if (onOpenDex != null && w.name == null && (w.seen || (shown && !com.pokedaisy.app.companion.Spoilers.hiding))) {
+                            snapshot.pokedex?.let { PokedexSource.nationalOf(it.tables, w.species) } ?: 0
+                        } else 0
+                        val toDex = if (national > 0) Modifier.soundClickable { if (onOpenDex!!(national)) onClose() } else Modifier
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().then(tap)) {
                             // An unseen Pokémon stays hidden until tapped, like GUIDE > HERE's.
-                            Box(Modifier.size(icon), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(icon).then(toDex), contentAlignment = Alignment.Center) {
                                 if (shown) { if (w.icon != null) HudSpecies(w.icon, icon) else if (LocalPokemonPictures.current != null) SpeciesPicture(w.species, null, icon, fit = true) else HudSpecies(spriteAsset("pokemon", w.species), icon) } else GbaText("?", c.muted, c.shadow, m)
                             }
                             Spacer(Modifier.width(u * 2))

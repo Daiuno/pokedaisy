@@ -51,6 +51,8 @@ With `MAP ITEMS` on and `MAP OPENS ON` at `AUTO`, a small room with an item stil
 
 Tap anywhere on the map to move the cursor there and see what it is. The label shows the place's name and the cursor frames all of it, so tapping one end of a long route highlights the whole route. Tapping the sea or empty land shows no name.
 
+On Android, iPhone and iPad, a small card opens beside a place you tap with its name and up to two buttons: `AREA MAP` opens that place's own map (a town, a route, a cave or a building), and `FLY` takes you there (see [Flying to a town](#flying-to-a-town)). Its `X` closes it, and so do `BACK` and tapping somewhere else. With a controller, press `A` on the map to reach the card's buttons.
+
 When the cursor isn't on you, a `ME` button appears, including after selecting an empty tile on Linux or 3DS. Tap it, or tap your character's head, to put the cursor back on where you are.
 
 ## PLACES: find any town or route
@@ -58,11 +60,11 @@ When the cursor isn't on you, a `ME` button appears, including after selecting a
 Tap `PLACES` for a list of every place on the game's maps:
 
 - `YOUR LOCATION` at the top takes you back to yourself.
-- `TOWNS & CITIES`, in the order the game lists them.
+- `TOWNS & CITIES`, the towns the game lets you fly to, in the game's own order. In a game the app can't fly in, and on a map or a part of one the game doesn't fly over, it's every place named like a town or a city.
 - `ROUTES`, by number.
 - `OTHER PLACES` (caves, forests, towers and the like), A to Z.
 
-Pick one and the map shows it with the cursor on it. This is the quickest way to answer "where is that?" when the [Guide](guide.md) or an in-game character mentions somewhere you haven't been.
+Pick one and the map shows it with the cursor on it, and its card with `AREA MAP` and `FLY`. This is the quickest way to answer "where is that?" when the [Guide](guide.md) or an in-game character mentions somewhere you haven't been.
 
 ## More than one map
 
@@ -74,19 +76,21 @@ In the `PLACES` list, places that aren't on the first map say which map they're 
 
 ## Flying to a town
 
-When someone in your party knows the move that carries you between towns, a blue button for it appears under `PLACES`. Tap it for the towns you can fly to right now, pick one, and the game takes you there with its own animation, just as if you'd used the move from the party menu. With [`NO HMS NEEDED`](controls.md#no-hms-needed) on, the badge is enough: the button shows even when nobody knows the move, and your first Pokémon carries you. In a game whose own party menu lets a Pokémon fly without knowing the move (Unbound and Lazarus: once you can fly there from the party menu), the button follows the game and the Pokémon its menu would pick carries you.
+When someone in your party knows the move that carries you between towns, a blue `FLY` button appears under `PLACES`. Tap it for the towns you can fly to right now and pick one. A town's card has the same `FLY`: blue when you can fly there right now, grey for a town you haven't been to yet, with the card saying what else is missing. Either way, the game takes you with its own animation, just as if you'd used the move from the party menu. With [`NO HMS NEEDED`](controls.md#no-hms-needed) on, the badge is enough: `FLY` shows even when nobody knows the move, and your first Pokémon carries you. In a game whose own party menu lets a Pokémon fly without knowing the move (Unbound and Lazarus: once you can fly there from the party menu), `FLY` follows the game and the Pokémon its menu would pick carries you.
 
-The game's own rules still apply: you need the badge that allows it and you have to be outdoors, walking around, with no menu or conversation open. If something's missing, the button tells you what instead of flying.
+The game's own rules still apply: you need the badge that allows it and you have to be outdoors, walking around, with no menu or conversation open. If something's missing, the button (or the card, under the town's name) says what instead of flying.
+
+In the DS games only the `FLY` button flies, not the cards.
 
 It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire in every language and on these hacks: Unbound, Radical Red, Ultra Violet, Let's Go, Gaia, Odyssey, Amethyst, Sword and Shield Ultimate Plus, Orange Islands, Glazed (its first region), Emerald Legacy, Heart and Soul, Hasep, SoulGold, Lazarus, Emerald Imperium, Emerald Seaglass, Too Many Types 2, R.O.W.E., Super Mariomon (1.5.1 and 1.5.2), Quetzal (Alpha 9, Hoenn's towns), Dreamstone Mysteries, Epsilon Emerald (the routes you've been to are on its list too, as in the game), Rocket Edition, Ash Gray and Emerald Kaizo (over the map only, see below). Emerald Rogue doesn't let anyone fly, so it has no button.
 
-On the Game Boy it works in Red, Blue, Yellow (in every language), Yellow Legacy, PureRed, PureBlue, Brown, Green (Translated), Gold, Silver, Crystal and Crystal Legacy. The list is the one the game's own map would give you: in Red, Blue, Yellow, Yellow Legacy, PureRed, PureBlue and Green (Translated) every town you've been to, in Brown the places you've been to in the order its own map lists them, and in Gold, Silver, Crystal and Crystal Legacy the towns you've been to in the region you're in (Kanto's once you've reached the Indigo Plateau).
+On the Game Boy it works in Red, Blue, Yellow (in every language), Yellow Legacy, PureRed, PureBlue, PureGreen, Brown, Green (Translated), Gold, Silver, Crystal and Crystal Legacy. The list is the one the game's own map would give you: in Red, Blue, Yellow, Yellow Legacy, PureRed, PureBlue, PureGreen and Green (Translated) every town you've been to, in Brown the places you've been to in the order its own map lists them, and in Gold, Silver, Crystal and Crystal Legacy the towns you've been to in the region you're in (Kanto's once you've reached the Indigo Plateau).
 
 On the DS it works in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2. Black, White and their sequels ask for no badge: once someone knows the move, every town you've arrived at is on the list.
 
 ## Flying over the map
 
-In FireRed, LeafGreen, Ruby, Sapphire and Emerald in every language, Emerald Legacy, and the hacks Radical Red, Unbound, Glazed, Ultra Violet, Orange Islands, Let's Go, Odyssey, Gaia, Amethyst, Sword and Shield Ultimate Plus, GS Chronicles, Rocket Edition, Ash Gray, Emerald Kaizo, Royal Sapphire, Emerald Imperium, Emerald Seaglass, Too Many Types 2, R.O.W.E., Super Mariomon, Quetzal, Lazarus, Heart and Soul, Hasep (from 2.0.6.PLUS.12) and SoulGold, a second blue button sits under the first one: `TAKE OFF`. Your Pokémon's bird swoops in, you climb on, and you can fly anywhere the game's world goes: over trees, mountains, water and buildings, from one route into the next town, with the D-pad. Hold `A` to fly faster. Nothing happens on the way: no wild Pokémon, no trainers spotting you, no doors pulling you in.
+In FireRed, LeafGreen, Ruby, Sapphire and Emerald in every language, Emerald Legacy, and the hacks Radical Red, Unbound, Glazed, Ultra Violet, Orange Islands, Let's Go, Odyssey, Gaia, Amethyst, Sword and Shield Ultimate Plus, GS Chronicles, Rocket Edition, Ash Gray, Emerald Kaizo, Royal Sapphire, Emerald Imperium, Emerald Seaglass, Too Many Types 2, R.O.W.E., Super Mariomon, Quetzal, Lazarus, Heart and Soul, Hasep (from 2.0.6.PLUS.12) and SoulGold, a second blue button sits under `FLY`: `TAKE OFF`. Your Pokémon's bird swoops in, you climb on, and you can fly anywhere the game's world goes: over trees, mountains, water and buildings, from one route into the next town, with the D-pad. Hold `A` to fly faster. Nothing happens on the way: no wild Pokémon, no trainers spotting you, no doors pulling you in.
 
 Rather ride something else? `FLY ON`, in `SETTINGS` under `MAKEOVER`, swaps the bird for an air balloon, a helicopter, a zeppelin or a small plane, with you inside. See [FLY ON](companion.md#fly-on).
 

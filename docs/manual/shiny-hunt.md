@@ -54,3 +54,14 @@ Shinies show up by themselves in the games where `SHINY ALERT` works: the GBA ga
 With one screen, the `HUD` shows the hunt's count beside the balls, with the target's picture and the chance so far. Tap it to open the companion, or on a `BY HAND` hunt to count one. Turn it off in `HUD`, `SHINY HUNT`.
 
 Your hunts go with your other settings when you save a [settings file](install.md#move-your-settings-to-another-device).
+
+## On Linux, the Steam Deck, Windows and the Switch
+
+The `HUNT` tab is there in the Game Boy Advance, Game Boy Color and DS games, under `MORE` (in the GBA and Game Boy Color games also on the tab bar while a hunt is going, if there's room). It works as above, with a few differences:
+
+- A shiny is spotted by itself in the Game Boy Advance games where `SHINY ALERT` works and in the DS games the companion reads. In the Game Boy Color games a hunt keeps its count and time, and you count with `+1`.
+- A `RESETS` hunt counts each state you load, each reset from the menu of the app you play in, and the game's own soft reset. `LOAD SLOT` is there in PokeDaisy's own app; `RESTART GAME` isn't, so reset from the menu.
+- While a shiny is out, loading a state or resetting from the menu waits, as above.
+- The `HUD` shows the count as above, in each of its layouts (`WINGS` lists it under the bag). Without a touch screen, reach it with the `HUD` cursor's button and press A.
+- There's no level-up tune.
+- Each game's hunts are kept in the `pokedaisy` folder beside your saves (the DS games' in `pokedaisy-ds`). They don't travel in a settings file.

@@ -192,6 +192,9 @@ void pd_gen3_text(const uint8_t* src, size_t maxLen, char* out, size_t outLen);
 bool pd_decode_party_mon(const uint8_t* raw, struct pd_mon* out);
 // ... by a config's layout (struct pd_party_layout; a plaintext box where the checksum fails).
 bool pd_decode_party_mon_l(const uint8_t* raw, const struct pd_party_layout* l, struct pd_mon* out);
+// BEST EFFORT's party check (the app's Fit.party): 1 to 6 Pokémon read through [cfg], each one that could be real
+// (decoded, a species id, a level and HP a Pokémon can have). WHICH GAME IS THIS? tags such configs LIKELY.
+bool pd_party_fits(const struct pd_config* cfg, pd_read_fn read, void* ctx);
 bool pd_decode_party_mon_c(const uint8_t* raw, const struct pd_party_layout* l, const struct pd_config* cfg,
                            struct pd_mon* out);
 // ... by the config's own layout (NULL = retail's).

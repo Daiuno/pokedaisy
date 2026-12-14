@@ -485,6 +485,39 @@ void testKeptItcmPutBackAfterAJob() {
     CHECK(itcm[PK_NDS_HOOK_ADDR & (ITCM_SIZE - 1)] == 0x5A, "expected nothing written once forgotten");
 }
 
+// Boundless Black 2's header (pk_nds_boundless_black2): Black 2's table for each of its builds' ARM9 sizes (v1.0 / v1.0.8's
+// 0x900A4, the Definitive Edition's 0x93D90, the Overworld Encounters add-on's 0x91564, v1.0.10's 0x910A4), none for another size,
+// offset, code or title.
+void testBoundlessBuildsByArm9Size() {
+    uint8_t head[0x30];
+    auto make = [&](const char* code, uint32_t off, uint32_t size) {
+        memset(head, 0, sizeof(head));
+        memcpy(head, "POKEMON B2", 10);
+        memcpy(head + 0xC, code, 4);
+        for (int i = 0; i < 4; i++) { head[0x20 + i] = (uint8_t) (off >> (8 * i)); head[0x2C + i] = (uint8_t) (size >> (8 * i)); }
+        return head;
+    };
+    const PkNdsFieldGame* black2 = pk_nds_field_game("IREO", 0);
+    CHECK(black2 != nullptr, "expected Black 2's field game");
+    static const uint32_t sizes[] = {0x900A4u, 0x93D90u, 0x91564u, 0x910A4u};
+    for (uint32_t size : sizes) {
+        CHECK(pk_nds_boundless_black2(make("IMWE", 0x1D0DA000u, size), sizeof(head)) == 1, "expected Boundless with ARM9 size 0x%X", size);
+        CHECK(pk_nds_field_game_rom(head, sizeof(head)) == black2, "expected Black 2's table with ARM9 size 0x%X", size);
+    }
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D0DA000u, 0x900A8u), sizeof(head)), "another ARM9 size isn't Boundless");
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D0DB000u, 0x93D90u), sizeof(head)), "another ARM9 offset isn't Boundless");
+    // v1.1.0 stored its ARM9 at 0x1D176000: that offset with its own size, and no other's.
+    CHECK(pk_nds_boundless_black2(make("IMWE", 0x1D176000u, 0x920A4u), sizeof(head)) == 1, "expected v1.1.0's ARM9 offset and size");
+    CHECK(pk_nds_field_game_rom(head, sizeof(head)) == black2, "expected Black 2's table for v1.1.0");
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D176000u, 0x910A4u), sizeof(head)), "v1.1.0's offset with another build's size isn't Boundless");
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D0DA000u, 0x920A4u), sizeof(head)), "v1.1.0's size at the old offset isn't Boundless");
+    CHECK(!pk_nds_boundless_black2(make("IREO", 0x1D0DA000u, 0x93D90u), sizeof(head)), "another game code isn't Boundless");
+    make("IMWE", 0x1D0DA000u, 0x93D90u);
+    head[0] = 'X';
+    CHECK(!pk_nds_boundless_black2(head, sizeof(head)), "another title isn't Boundless");
+    CHECK(!pk_nds_boundless_black2(head, 0x20), "a short header isn't Boundless");
+}
+
 } // namespace
 
 // HeartGold / SoulSilver's field touch task (FieldSystem +0xD8): a Poke Mart's list and the bank's number pad float the
@@ -535,11 +568,18 @@ void testBoundlessKitBuildsArm9Size() {
     put(0x20, 0x1D0DA000u);
     put(0x2C, 0x902A4u);
     CHECK(pk_nds_boundless_black2(head, sizeof head), "v1.0.9's ARM9 size is a build's");
+    put(0x2C, 0x910A4u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "v1.0.10's ARM9 size is a build's");
     put(0x2C, 0x90400u);
     CHECK(!pk_nds_boundless_black2(head, sizeof head), "an ARM9 size no build has gets no table");
     pk_nds_field_set_kit_arm9(0x90400u);
     CHECK(pk_nds_boundless_black2(head, sizeof head), "a kit's build's ARM9 size is taken");
     CHECK(pk_nds_field_game_rom(head, sizeof head) != nullptr, "and runs on Black 2's table");
+    put(0x20, 0x1D176000u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "a kit's build's ARM9 size is taken at v1.1.0's offset too");
+    put(0x20, 0x1D177000u);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "but at no other offset");
+    put(0x20, 0x1D0DA000u);
     pk_nds_field_set_kit_arm9(0x10u);
     CHECK(!pk_nds_boundless_black2(head, sizeof head), "a size out of range clears it");
     pk_nds_field_set_kit_arm9(0x90400u);
@@ -550,6 +590,7 @@ void testBoundlessKitBuildsArm9Size() {
 int main() {
     testKitPortIsItsBasesPort();
     testBoundlessKitBuildsArm9Size();
+    testBoundlessBuildsByArm9Size();
     testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit();
     testGen5FullExpRestoredOnFreshCoreWhenOff();
     testGen4WildRatesRestoredAfterStateLoadResetOnSameMap();

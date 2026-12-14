@@ -112,6 +112,14 @@ HACKS = [
          save="unbound_it", a=dict(MAP_GROUPS=0x08B70498, MAP_GROUPS_XOR=0x00B749DE, NORMAL_BG3=0, **CFRU_UNBOUND)),
     dict(name="Unbound v2.1.1.1 ES", sha1="e7573638cd25aa455b933090775de42338a0dcd7", family="FR", mapped=True,
          save="unbound_es", a=dict(MAP_GROUPS=0x08B70498, MAP_GROUPS_XOR=0x00B749DE, NORMAL_BG3=0, **CFRU_UNBOUND)),
+    # Its other v1.25 build (Legends Z-A's Mega Evolutions): its species / items tables moved, its maps and overworld
+    # graphics tables where the others keep them.
+    dict(name="Unbound v2.1.1.1 ES ZA", sha1="4f9d1c691828f62c227f9678eed92fe9d2c82905", family="FR", mapped=True,
+         save="unbound_es_za", a=dict(MAP_GROUPS=0x08B70498, MAP_GROUPS_XOR=0x00B749DE, NORMAL_BG3=0, **CFRU_UNBOUND)),
+    # English with the unofficial ZA Megas patch v1.2: the same added forms and Mega Stones as the Spanish ZA build, the
+    # same tables moved; its maps and overworld graphics where English keeps them.
+    dict(name="Unbound v2.1.1.1 ZA Megas v1.2", sha1="5a4354488753896608125d4dbdaa33451b1fbeb7", family="FR", mapped=True,
+         save="unbound_za", a=dict(MAP_GROUPS=0x08B70498, MAP_GROUPS_XOR=0x00B749DE, NORMAL_BG3=0, **CFRU_UNBOUND)),
     dict(name="Radical Red v4.1", sha1="964f951a0fdaf209e4ea1344883ef0d557bb3a80", family="FR", mapped=True,
          save="radical_red", a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0x08EB1000, OBJ_GFX_TABLES=0x091468CC,
                                     OBJ_GFX_TABLE_MAX=0xFE, **CFRU_FLAGS)),
@@ -273,6 +281,7 @@ HACKS = [
            a=dict(SPRITE_ORDER=0x02021774, MAP_GROUPS=groups))
       for v, sha, groups in [("1.5.2", "06e79d12afa578db97c23c1f7ba771fe2f8fe905", 0x086986B0),
                              ("1.5.1", "831fe0f97301f17b24a9cd4a64ef0520835c4dde", 0x0869821C),
+                             ("1.4.2", "c2ee8cc6b0a80bde0f4fb0d4a2e1fb984bccec77", 0x0868438C),
                              ("1.3", "043512c2497871c018df606fb90ffbd4c81430f4", 0x08680194),
                              ("1.2.2", "08d1c275c0ba4d559b33427292702d61ad49fb5c", 0x086801D4),
                              ("1.2.1", "43dd208b23eade69aa3384301e934ecafbf6c2b3", 0x086801F4)]],
@@ -603,7 +612,12 @@ HACKS = [
            dict(OBJ_GFX_INFO=0x08A69538, OBJ_PALETTES=0x08A6E13C, OBJ_FACING=0x08A66E14, ELEVATION_PRIO=0x08A70EE8)),
           ("2.65.4.1b", "2f3e17e55c6afe23da97ec0f96a067eeb142ad15", "elite_redux", 0x081F3984, 0x020277C0, 0x091F54A0,
            0x02021DC4, 0x0203D220, 0x0203E7AC, 0x0203E3E4,
-           dict(OBJ_GFX_INFO=0x08A76A00, OBJ_PALETTES=0x08A7B604, OBJ_FACING=0x08A742DC, ELEVATION_PRIO=0x08A7E3B0))]],
+           dict(OBJ_GFX_INFO=0x08A76A00, OBJ_PALETTES=0x08A7B604, OBJ_FACING=0x08A742DC, ELEVATION_PRIO=0x08A7E3B0)),
+          # 2.65.5.2b: the sprites and the camera's EWRAM 0x18 later, the map's and object events' 0x14, its ROM tables
+          # found from 2.65.4.1b's by the code's words pointing at them and their contents.
+          ("2.65.5.2b", "2528d43021b28e71a11736cfbf2ae683100ffbc9", "elite_redux_v2655", 0x081F3D30, 0x020277D4, 0x0920BB94,
+           0x02021DD8, 0x0203D238, 0x0203E7C4, 0x0203E3FC,
+           dict(OBJ_GFX_INFO=0x08A83128, OBJ_PALETTES=0x08A87D2C, OBJ_FACING=0x08A80A04, ELEVATION_PRIO=0x08A8AAD8))]],
 ]
 FAMILY = {"BPR": "FR", "BPG": "FR", "BPE": "EM", "AXV": "RS", "AXP": "RS"}
 # Hacks under a game code of their own (only taken by SHA-1, as every hack).

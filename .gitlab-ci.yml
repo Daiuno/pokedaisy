@@ -322,7 +322,7 @@ windows:
   needs: []
   timeout: 90m
   script:
-    - dnf install -y -q mingw64-gcc mingw64-gcc-c++ mingw64-SDL2 mingw64-zlib mingw64-winpthreads-static cmake make ninja-build python3 git zip && dnf clean all
+    - dnf install -y -q mingw64-gcc mingw64-gcc-c++ mingw64-SDL2 mingw64-zlib mingw64-zlib-static mingw64-winpthreads-static cmake make ninja-build python3 git zip && dnf clean all
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/melonds third_party/dsperate-lr
     - scripts/ci/windows.sh build/win windows-out

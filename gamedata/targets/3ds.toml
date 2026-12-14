@@ -432,6 +432,37 @@ dexTmhmMoves = 'pokedex.tmhmMoves'
 dexSpeciesCount = 'pokedex.speciesCount'
 dexMapGroups = 'guideTables.mapGroups'
 
+# MISSIONS (Missions.kt): the config's MissionTable record, field by field (a config without one: table 0).
+[part.missions]
+missionTable = 'missions.table'
+missionMax = 'missions.maxCount'
+missionLayout = 'missions.layout'
+missionFlagsAddr = 'missions.flagsAddr'
+missionFlagsFirst = 'missions.flagsFirst'
+missionFlagsCount = 'missions.flagsCount'
+missionVarsAddr = 'missions.varsAddr'
+missionVarsFirst = 'missions.varsFirst'
+missionVarsCount = 'missions.varsCount'
+missionLowFlagsOff = 'missions.lowFlagsOff'
+missionLowVarsOff = 'missions.lowVarsOff'
+missionGameStatsOff = 'missions.gameStatsOff'
+missionCaughtOff = 'missions.caughtOff'
+missionRivalNameOff = 'missions.rivalNameOff'
+missionRemainingText = 'missions.remainingText'
+missionRewardText = 'missions.rewardText'
+missionStoryFn = 'missions.storyFn'
+missionVarGet = 'missions.varGet'
+missionFlagGet = 'missions.flagGet'
+missionQuestBitsOff = 'missions.questBitsOff'
+missionSubBitsOff = 'missions.subBitsOff'
+missionStride = 'missions.recordStride'
+missionNameOff = 'missions.nameOff'
+missionTextOff = 'missions.textOff'
+missionUnlockOff = 'missions.unlockOff'
+missionDoneOff = 'missions.doneOff'
+missionMoreTables = 'missions.moreTables'
+missionMoreCounts = 'missions.moreCounts'
+missionCategoryNames = 'missions.categoryNames'
 
 # The configs, each with the parts the port reads for it so far (`name` is the C's: PD_CONFIG_<name>) and the
 # records `@name.` paths start from (`records`).
@@ -548,7 +579,7 @@ values = { partyMenu = 0x0203B0A0, partyMenuGrid = true }
 
 [config.odyssey]
 name = 'ODYSSEY'
-parts = ['ram', 'foes', 'dex', 'guide', 'battle', 'icons', 'engine', 'boxes', 'dexsec']
+parts = ['ram', 'foes', 'dex', 'guide', 'battle', 'icons', 'engine', 'boxes', 'dexsec', 'missions']
 values = { partyMenu = 0x0203B0A0, partyMenuGrid = true }
 
 [config.amethyst]
@@ -579,22 +610,22 @@ values = { partyMenu = 0x0203B0A0, partyMenuGrid = true }
 
 [config.unbound_with_dex]
 name = 'UNBOUND'
-parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes']
+parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes', 'missions']
 values = { partyMenu = 0x0203B0A0, partyMenuGrid = true, monIconTable = 0x09A217FC, monIconRecord = true, itemIconTable = 0x0825A554 }
 
 [config.unbound_fr]
 name = 'UNBOUND_FR'
-parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes']
+parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes', 'missions']
 values = { partyMenu = 0x0203B0A0, partyMenuGrid = true, monIconTable = 0x09A217FC, monIconRecord = true, itemIconTable = 0x0825A554 }
 
 [config.unbound_it]
 name = 'UNBOUND_IT'
-parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes']
+parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes', 'missions']
 values = { partyMenu = 0x0203B0A0, partyMenuGrid = true, monIconTable = 0x09A217FC, monIconRecord = true, itemIconTable = 0x0825A554 }
 
 [config.unbound_es]
 name = 'UNBOUND_ES'
-parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes']
+parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes', 'missions']
 values = { partyMenu = 0x0203B0A0, partyMenuGrid = true, monIconTable = 0x09A217FC, monIconRecord = true, itemIconTable = 0x0825A554 }
 
 # pokeemerald-expansion family (and Recharged Yellow): PARTY / BAG / BATTLE from RAM, party and bag icons from the ROM.
@@ -631,7 +662,7 @@ values = { partyMenu = 0x02019964 }
 
 [config.lazarus]
 name = 'LAZARUS'
-parts = ['ram', 'foes', 'icons', 'dex', 'card', 'guide', 'battle', 'engine', 'boxes']
+parts = ['ram', 'foes', 'icons', 'dex', 'card', 'guide', 'battle', 'engine', 'boxes', 'missions']
 values = { partyMenu = 0x0201B67C, partyMenuGrid = true }
 
 [config.wishes]
@@ -641,27 +672,27 @@ values = { partyMenu = 0x02031BB0 }
 
 [config.mariomon_v1_5_2]
 name = 'MARIOMON_V1_5_2'
-parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes']
+parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes', 'missions']
 values = { partyMenuGrid = true }
 
 [config.mariomon_v1_5_1]
 name = 'MARIOMON_V1_5_1'
-parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes']
+parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes', 'missions']
 values = { partyMenuGrid = true }
 
 [config.mariomon_v1_3]
 name = 'MARIOMON_V1_3'
-parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes']
+parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes', 'missions']
 values = { partyMenuGrid = true }
 
 [config.mariomon_v1_2_2]
 name = 'MARIOMON_V1_2_2'
-parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes']
+parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes', 'missions']
 values = { partyMenuGrid = true }
 
 [config.mariomon_v1_2_1]
 name = 'MARIOMON_V1_2_1'
-parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes']
+parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes', 'missions']
 values = { partyMenuGrid = true }
 
 [config.rowe]

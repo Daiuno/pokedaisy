@@ -405,7 +405,8 @@ void pd_wings_field(struct pd_canvas* c, const struct pd_game* g, const struct p
         y += LINE + 4;
     }
     // QUICK BAG under HERE: its room is kept first.
-    const int bagH = s->bagOk ? 4 * BAG_ROW + (info && info->repelSteps > 0 ? BAG_ROW : 0) + 4 : 0;
+    const bool hunting = info && info->huntCount >= 0;
+    const int bagH = s->bagOk ? 4 * BAG_ROW + (info && info->repelSteps > 0 ? BAG_ROW : 0) + (hunting ? BAG_ROW : 0) + 4 : 0;
     struct wild_row rows[WILD_MAX];
     int here = 0, kinds = wild_rows(g, s, rows, &here);
     if (kinds > 0 && y + LINE + HERE_ROW <= bottom - bagH) {
@@ -447,6 +448,13 @@ void pd_wings_field(struct pd_canvas* c, const struct pd_game* g, const struct p
             char r[16];
             snprintf(r, sizeof(r), "%d", info->repelSteps);
             pd_text_fit(c, x + 4, y, w - pd_text_width(r) - 10, pd_tr("REPEL STEPS"), PD_VALUE, PD_VALUE_SHADOW);
+            pd_text_right(c, x + w, y, r, PD_VALUE, PD_VALUE_SHADOW);
+            y += BAG_ROW;
+        }
+        if (hunting) { // HudStatus' hunt count, as the app's WINGS shows it under the bag
+            char r[16];
+            snprintf(r, sizeof(r), "%d", info->huntCount);
+            pd_text_fit(c, x + 4, y, w - pd_text_width(r) - 10, pd_tr("SHINY HUNT"), PD_VALUE, PD_VALUE_SHADOW);
             pd_text_right(c, x + w, y, r, PD_VALUE, PD_VALUE_SHADOW);
         }
     }

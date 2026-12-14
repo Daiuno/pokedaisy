@@ -249,6 +249,7 @@ class SettingsActivity : ComponentActivity() {
     private val dsBoosts get() = com.pokedaisy.app.companion.DsCore.boosts(prefs.dsCore.runs())
     /** DS RESOLUTION runs on the DS CORE picked (melonDS, BananaDS). */
     private val dsResOk get() = com.pokedaisy.app.companion.DsCore.hasResolution(prefs.dsCore.runs())
+    private val dsSmooths get() = com.pokedaisy.app.companion.DsCore.smooths(prefs.dsCore.runs())
     private val dsUnavailable get() = com.pokedaisy.app.companion.DsCore.unavailableOn(prefs.dsCore.runs())
 
     private val updates by lazy { AppUpdateFlow(this) }
@@ -276,6 +277,9 @@ class SettingsActivity : ComponentActivity() {
     /** Opened as the library's SETTINGS tab ([EXTRA_TAB]): the library's rail / bar beside the pages and its POKéDAISY
      * header over HOME, the library's GAMES / TOOLS handed back to it ([EXTRA_SECTION]). */
     private var tab = false
+    /** CLOUD SYNC's first page as the library's CLOUD tab: the docked header, no back arrow (the rail is the way out). */
+    private val cloudTabHome get() = tab && screen == Screen.CLOUD && cloud.page == CloudSettingsPages.Page.HOME && com.pokedaisy.app.companion.ui.LibrarySection.cloudShown
+
     /** The library's TOOLS carry a NEW tool (its rail's dot). */
     private var toolsNew = false
     /** The library's own text step (CompactTextOnSmallWindows'), for the rail and header: the pages here are a step smaller. */
@@ -299,6 +303,8 @@ class SettingsActivity : ComponentActivity() {
         intent?.getStringExtra(EXTRA_CLOUD_GAME)?.let { path -> cloudOnly = true; screen = Screen.CLOUD; cloud.openGame(File(path)) }
         when (intent?.getStringExtra(EXTRA_SCREEN)) {
             SCREEN_HELP -> { helpOnly = true; screen = Screen.HELP }
+            // The library's CLOUD tab: CLOUD SYNC's pages beside the rail, CLOUD lit.
+            SCREEN_CLOUD -> if (com.pokedaisy.app.cloud.Cloud.available(this)) { com.pokedaisy.app.cloud.Cloud.init(this); screen = Screen.CLOUD; cloud.page = CloudSettingsPages.Page.HOME }
             SCREEN_ROMS_FOLDERS -> { romsFoldersOnly = true; screen = Screen.ROMS_FOLDERS }
             SCREEN_MY_LOOK -> { myLookOnly = true; screen = Screen.MY_LOOK }
             SCREEN_GAME_KITS -> if (FeatureFlags.gameKits(this)) {
@@ -387,7 +393,7 @@ class SettingsActivity : ComponentActivity() {
             @androidx.compose.runtime.Composable
             fun menuBar(vertical: Boolean, far: Boolean) = LibraryLook { nm, ns ->
                 com.pokedaisy.app.companion.ui.LibraryNav(
-                    com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS, vertical = vertical, nm, ns, toolsBadge = toolsNew,
+                    if (screen == Screen.CLOUD) com.pokedaisy.app.companion.ui.LibrarySection.CLOUD else com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS, vertical = vertical, nm, ns, toolsBadge = toolsNew,
                     top = if (vertical) com.pokedaisy.app.companion.ui.libraryMargin else 0.dp, far = far, onPick = ::pickSection,
                 )
             }
@@ -396,9 +402,10 @@ class SettingsActivity : ComponentActivity() {
             Column(Modifier.weight(1f).fillMaxHeight()) {
             // The header along the screen's top edge and HOME's footer along its bottom, both full width (the library's
             // and TOOLS' look); the page between them keeps its margins.
-                if (tab && screen == Screen.HOME) {
+                if (tab && (screen == Screen.HOME || cloudTabHome)) {
                     LibraryLook { nm, _ ->
-                        com.pokedaisy.app.companion.ui.AppPageTitle(tk("SETTINGS"), nm, home = true, onHelp = { screen = Screen.HELP }, docked = true)
+                        if (cloudTabHome) com.pokedaisy.app.companion.ui.AppPageTitle(cloud.title(), nm, docked = true)
+                        else com.pokedaisy.app.companion.ui.AppPageTitle(tk("SETTINGS"), nm, home = true, onHelp = { screen = Screen.HELP }, docked = true)
                     }
                     if (place == MenuBarPlace.TOP) menuBar(vertical = false, far = true)
                 } else {
@@ -698,11 +705,15 @@ class SettingsActivity : ComponentActivity() {
     /** The tab's rail / bar: GAMES and TOOLS are the library's; SETTINGS again goes back to HOME. */
     private fun pickSection(section: com.pokedaisy.app.companion.ui.LibrarySection) {
         capture.cancel()
-        if (section == com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS) {
-            cheatRemoveMode = false
-            overlayRemoveMode = false
-            screen = Screen.HOME
-        } else finishTab(section)
+        when (section) {
+            com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS -> {
+                cheatRemoveMode = false
+                overlayRemoveMode = false
+                screen = Screen.HOME
+            }
+            com.pokedaisy.app.companion.ui.LibrarySection.CLOUD -> { com.pokedaisy.app.cloud.Cloud.init(this); cloud.page = CloudSettingsPages.Page.HOME; screen = Screen.CLOUD }
+            else -> finishTab(section)
+        }
     }
 
     /** Back to the library on [section], with no slide: the rail / bar stays put, only the page beside it changes. */
@@ -724,6 +735,8 @@ class SettingsActivity : ComponentActivity() {
             screen == Screen.COOP_PAIR || screen == Screen.COOP_JOIN -> { coop.leave(); screen = Screen.HOME }
             screen == Screen.CLOUD && cloud.back() -> {}
             screen == Screen.CLOUD && cloudOnly -> finish()
+            // The CLOUD tab's first page: back to the library's games, as from Settings' HOME.
+            screen == Screen.CLOUD && tab && com.pokedaisy.app.companion.ui.LibrarySection.cloudShown -> finishTab(com.pokedaisy.app.companion.ui.LibrarySection.GAMES)
             // WHAT'S SENT's text goes back to the report's page.
             screen == Screen.BUG_REPORT && bugReportUi.preview != null -> bugReportUi.preview = null
             screen == Screen.HOME && tab -> finishTab(com.pokedaisy.app.companion.ui.LibrarySection.GAMES)
@@ -915,6 +928,9 @@ class SettingsActivity : ComponentActivity() {
     private fun themeEditRows(): List<SettingRow> =
         com.pokedaisy.app.companion.ui.myLookThemeEditRows(myLook, myLookHost) { screen = Screen.MY_LOOK }
 
+    /** The main screen has a camera cutout (CAMERA NOTCH's row shows only then). */
+    private fun hasNotch(): Boolean = Screens.hasNotch(this)
+
     private fun displayRows(): List<SettingRow> {
         fun onOff(on: Boolean) = if (on) tk("ON") else tk("OFF")
         return listOfNotNull(
@@ -930,6 +946,8 @@ class SettingsActivity : ComponentActivity() {
             SettingRow(tk("SHADERS"), prefs.screenFilter.label, opensPage = true, subtitle = "LCD, CRT and scanline looks, smoothing") { screen = Screen.SHADERS },
             // A frame around the game: the built-in ones and imported RetroArch overlays, on their own page.
             SettingRow(tk("OVERLAY"), overlayLabel(overlayChoices(overlayStore), prefs.overlay), opensPage = true, subtitle = "A frame around the game") { screen = Screen.OVERLAYS },
+            // A phone's front camera in the screen: the game kept clear of it, or under it as before.
+            com.pokedaisy.app.companion.ui.cameraNotchRow(prefs.avoidNotch) { prefs.avoidNotch = it; revision++ }.takeIf { hasNotch() },
             // A slow device: the companion redrawn less, without animations, so the game's buttons don't wait on it.
             com.pokedaisy.app.companion.ui.lightCompanionRow({ title, choices, current, onPick -> selector = Selector(title, choices, current) { onPick(it); revision++ } }) {
                 com.pokedaisy.app.companion.LightCompanion.mode = it
@@ -1049,6 +1067,18 @@ class SettingsActivity : ComponentActivity() {
                     prefs.n3dsResolution = labels.indexOf(it) + 1
                 }
             }.takeIf { FeatureFlags.n3ds() },
+            // 3DS games: which build of Azahar runs them (companion.N3dsCore); AZAHAR RF only on an Adreno GPU, and its
+            // own download the first time a game starts on it.
+            SettingRow(
+                tk("3DS CORE"), prefs.n3dsCore.runs().label, subtitle = "AZAHAR RF is made for Adreno GPUs",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.N3DS_CORE_RF),
+            ) {
+                val cores = com.pokedaisy.app.companion.N3dsCore.offered()
+                selector = Selector(tk("3DS CORE"), cores.map { it.label }, prefs.n3dsCore.runs().label) { l ->
+                    prefs.n3dsCore = cores.first { it.label == l }
+                    revision++
+                }
+            }.takeIf { FeatureFlags.n3ds() && com.pokedaisy.app.companion.N3dsCore.rfRuns },
             // DS games: the emulated CPU at twice the DS's clock, so a game's own slow frames go.
             SettingRow(
                 tk("DS CPU BOOST"), if (!dsBoosts) tk("N/A") else onOff(prefs.dsCpuBoost), enabled = dsBoosts,
@@ -1059,13 +1089,38 @@ class SettingsActivity : ComponentActivity() {
                 prefs.dsCpuBoost = !prefs.dsCpuBoost
                 revision++
             }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
+            // DS games: the 30 fps 3D with an in-between scene every other frame (melonDS only).
+            SettingRow(
+                tk("DS 60 FPS"), if (!dsSmooths) tk("N/A") else onOff(prefs.dsSmooth), enabled = dsSmooths,
+                subtitle = if (!dsSmooths) dsUnavailable else "Smoother 3D in DS games",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_SMOOTH),
+            ) {
+                if (!dsSmooths) return@SettingRow
+                prefs.dsSmooth = !prefs.dsSmooth
+                revision++
+            }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
+            // DS and 3DS games: a battle's 3D further back, its boxes and menus as they are (DS: Black, White and their
+            // sequels on melonDS; the companion's row says where it can't).
+            SettingRow(
+                tk("BATTLE ZOOM"), com.pokedaisy.app.companion.BattleZoom.label(prefs.battleZoom),
+                subtitle = "Battles seen from further back",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BATTLE_ZOOM),
+            ) {
+                val labels = com.pokedaisy.app.companion.BattleZoom.labels()
+                selector = Selector(tk("BATTLE ZOOM"), labels, com.pokedaisy.app.companion.BattleZoom.label(prefs.battleZoom)) {
+                    prefs.battleZoom = com.pokedaisy.app.companion.BattleZoom.fromLabel(it)
+                }
+            }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT || FeatureFlags.n3ds() },
             // A DS game on two screens: its touch screen at its 4:3 with the COMPANION bar, or stretched over the second display.
             SettingRow(
-                tk("DS TOUCH SCREEN"), if (prefs.dsTouchFill) tk("STRETCH") else tk("ORIGINAL"), subtitle = "The touch screen on your second screen",
-                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_TOUCH_FILL),
+                tk("DS TOUCH SCREEN"), prefs.dsTouchPlace.label, subtitle = "The touch screen on your second screen",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_TOUCH_PLACE),
             ) {
-                prefs.dsTouchFill = !prefs.dsTouchFill
-                revision++
+                val places = com.pokedaisy.app.companion.DsTouchPlace.entries
+                selector = Selector(tk("DS TOUCH SCREEN"), places.map { it.label }, prefs.dsTouchPlace.label) { l ->
+                    prefs.dsTouchPlace = places.first { it.label == l }
+                    revision++
+                }
             }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT && usesSecondScreen },
             // A DS game on one screen held sideways: where its two screens go (DsLayout), picked from miniatures.
             SettingRow(
@@ -1130,6 +1185,17 @@ class SettingsActivity : ComponentActivity() {
                 prefs.singleScreen = !prefs.singleScreen
                 revision++
             }.takeIf { hasSecondScreen },
+            // One screen: which way a game turns (the device's rotation, or held one way).
+            SettingRow(
+                tk("ROTATION"), prefs.gameRotation.label, subtitle = "Turn with the device, or stay one way",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_ROTATION),
+            ) {
+                val all = com.pokedaisy.app.companion.GameRotation.entries
+                selector = Selector(tk("ROTATION"), all.map { it.label }, prefs.gameRotation.label) { l ->
+                    prefs.gameRotation = all.first { it.label == l }
+                    revision++
+                }
+            }.takeIf { !usesSecondScreen },
             // CUSTOMIZE: the look's settings below one step at a time, a preview companion beside them (or on the second screen).
             SettingRow(
                 tk("CUSTOMIZE"), null, subtitle = "Every look setting, step by step, with a preview", opensPage = true,
@@ -1221,6 +1287,12 @@ class SettingsActivity : ComponentActivity() {
                 prefs.showPerformance = !prefs.showPerformance
                 revision++
             },
+            // The game's speed in its corner while it isn't 1x.
+            SettingRow(tk("SPEED ON SCREEN"), onOff(prefs.showSpeed), subtitle = "The game's speed in its corner when it isn't 1x",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SPEED_ON_SCREEN)) {
+                prefs.showSpeed = !prefs.showSpeed
+                revision++
+            },
             groupTitle(tk("LIBRARY")),
             // On: a game opens where it was left. Off: at its title screen, from the save.
             SettingRow(tk("RESUME GAMES"), onOff(prefs.autoResume), subtitle = "Open a game right where you left it") {
@@ -1298,7 +1370,8 @@ class SettingsActivity : ComponentActivity() {
                 labelIcon = { GoldTrophy() }, opensPage = true,
             ) { screen = Screen.ACHIEVEMENTS },
             *coopRows().toTypedArray(),
-            *cloud.homeRows { screen = Screen.CLOUD }.toTypedArray(),
+            // CLOUD SYNC is the library's own tab (the rail's CLOUD) when this is that tab's Settings.
+            *(if (tab && com.pokedaisy.app.companion.ui.LibrarySection.cloudShown) emptyList() else cloud.homeRows { screen = Screen.CLOUD }).toTypedArray(),
             // Which map the companion's MAP and the HUD's minimap start on (AreaMapChoice.mode; regrouped under COMPANION).
             com.pokedaisy.app.companion.ui.mapOpensOnRow {
                 val modes = com.pokedaisy.app.companion.ui.MapOpensOn.entries
@@ -1307,6 +1380,8 @@ class SettingsActivity : ComponentActivity() {
             },
             // Item balls and hidden items on the AREA map and the minimap (AreaMapChoice.items; OFF by default).
             com.pokedaisy.app.companion.ui.mapItemsRow { revision++ },
+            // A GUIDE entry's hint before its answer, or the answer on the first tap (regrouped under COMPANION).
+            com.pokedaisy.app.companion.ui.guideHintsRow { revision++ },
             groupTitle(tk("CONTROLS")),
             SettingRow(tk("GAME BUTTONS"), null, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { screen = Screen.CONTROLS },
             SettingRow(tk("HOTKEYS"), onOff(prefs.hotkeysEnabled), opensPage = true, subtitle = "Button combos for states, FF and more") { screen = Screen.HOTKEYS },
@@ -1480,6 +1555,7 @@ class SettingsActivity : ComponentActivity() {
             expand = prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE, touchShown = touchWouldShow(style),
             skins = skins, skinUi = touchSkinUi, onImportSkin = { pickSkin.launch(arrayOf("*/*")) },
             feel = { TouchHaptics.buzz(this, it) },
+            n3dsRow = FeatureFlags.n3ds(),
         ), "TOUCH")
         val shot by produceState<ImageBitmap?>(null) {
             value = withContext(Dispatchers.IO) {
@@ -2328,7 +2404,7 @@ class SettingsActivity : ComponentActivity() {
         val custom = remember(tick) { com.pokedaisy.app.n3ds.N3dsSaves.customRoot(this@SettingsActivity) }
         val pick = rememberLauncherForActivityResult(StorageAccess.PickFolder()) { uri ->
             val path = pickedFolder(uri) ?: return@rememberLauncherForActivityResult
-            changeN3dsFolder(path)
+            changeN3dsFolder(com.pokedaisy.app.n3ds.N3dsSaves.azaharFolder(File(path)).absolutePath)
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             OptionListWindow(m, Modifier.fillMaxWidth()) {
@@ -2385,11 +2461,8 @@ class SettingsActivity : ComponentActivity() {
             folderTick++
             return
         }
-        // One inside the other: the copy would walk into itself (or the old folder's files would land in the new one twice).
-        if (toPath.startsWith("$fromPath/") || fromPath.startsWith("$toPath/")) {
-            Toast.makeText(this, tr("Pick a folder that isn't inside the 3DS folder, nor holds it"), Toast.LENGTH_LONG).show()
-            return
-        }
+        // One may hold the other (Azahar's `User` inside the `Azahar` folder in use): copyInto never walks the new folder
+        // as the old one's files, nor copies into the old one.
         if (!(to.isDirectory || to.mkdirs()) || !to.canWrite()) {
             Toast.makeText(this, tr("Can't write to that folder"), Toast.LENGTH_LONG).show()
             return
@@ -2793,7 +2866,7 @@ class SettingsActivity : ComponentActivity() {
 
     companion object {
         private val FOLDER_PAGES = setOf(Screen.ROMS_FOLDERS, Screen.SAVES_FOLDER, Screen.SAVE_SEARCH, Screen.STATES_FOLDER, Screen.BACKUPS, Screen.N3DS_FOLDER)
-        val RATES = floatArrayOf(0f, 1.5f, 2f, 3f, 4f, 5f, 6f, 8f, 10f)
+        val RATES = com.pokedaisy.app.companion.FF_SPEEDS.toFloatArray() // (0f, 1.25f, 1.5f, 2f, 3f, 4f, 5f, 6f, 8f, 10f)
         const val SITE_URL = com.pokedaisy.app.companion.ui.AppLinks.SITE_URL
         /** A ROM path: open straight on that game's CHEATS (its library menu). */
         const val EXTRA_CHEATS_ROM = "cheats_rom"
@@ -2810,6 +2883,8 @@ class SettingsActivity : ComponentActivity() {
         const val EXTRA_SECTION = "section"
         /** [EXTRA_SCREEN]: FOLDERS > ROMS FOLDERS alone (the library's + > MANAGE ROMS FOLDERS). */
         const val SCREEN_ROMS_FOLDERS = "ROMS_FOLDERS"
+        /** [EXTRA_SCREEN] with [EXTRA_TAB]: the library's CLOUD tab (CLOUD SYNC's pages, the rail's CLOUD lit). */
+        const val SCREEN_CLOUD = "CLOUD"
         /** MY LOOK alone (CUSTOMIZE's ADD A PICTURE), BACK closing it. */
         const val SCREEN_MY_LOOK = "MY_LOOK"
         /** [EXTRA_SCREEN]: GAME KITS alone, adding one (the library's + > ADD A GAME KIT). */

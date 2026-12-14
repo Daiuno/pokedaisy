@@ -293,8 +293,9 @@ fun MonDetailScreen(
                             val stats = mon.stats
                             if (showStats && stats != null) {
                                 if (cells != null) HeadedBlock(tr("STATS"), small, side, minBody = u * SUMMARY_STATS_MIN) { headed ->
-                                    MonStatsSection(stats, m, Modifier.fillMaxWidth().weight(1f).headedBody(headed, u), ability = individualAbility(mon, stats, dexTables))
-                                } else MonStatsSection(stats, m, side, ability = individualAbility(mon, stats, dexTables))
+                                    MonStatsSection(stats, m, Modifier.fillMaxWidth().weight(1f).headedBody(headed, u), ability = individualAbility(mon, stats, dexTables)
+                                        .let { a -> a?.let { it to abilityText(it, dexTables) } })
+                                } else MonStatsSection(stats, m, side, ability = individualAbility(mon, stats, dexTables).let { a -> a?.let { it to abilityText(it, dexTables) } })
                             } else MovesSection(
                                 mon, m, small, side, onMoveClick = { openMove = it },
                                 // Not an egg's: the game's summary doesn't move those either.
@@ -324,7 +325,9 @@ fun MonDetailScreen(
         val evolve = evolves != null && evoTarget != null && !showLearn
         val centers = center != null && centerMon != null && !showLearn
         val hatch = hatches != null && party.getOrNull(index)?.isEgg == true && !showLearn
-        if (stats || learns || evolve || hatch || centers || reorders != null || onDeposit != null || onWithdraw != null || onMove != null) {
+        // Its DEX entry (also a tap on it in the party column): last, so a full row puts it under MORE first.
+        val dexes = onOpenDex != null && party.getOrNull(index)?.isEgg == false && !showLearn
+        if (stats || learns || evolve || hatch || centers || dexes || reorders != null || onDeposit != null || onWithdraw != null || onMove != null) {
             val actions = buildList {
                 if (stats) add(SummaryAction(if (showStats) tr("MOVES") else tr("STATS"), StatsPurple, StatsPurpleDark) { showStats = !showStats })
                 if (learns) add(SummaryAction(if (showLearn) tr("MOVES") else tr("LEARN"), SuggestGold, SuggestGoldDark) { showLearn = !showLearn; learnPick = 0 })
@@ -336,6 +339,8 @@ fun MonDetailScreen(
                 if (onWithdraw != null) add(SummaryAction(tr("WITHDRAW"), PcGreen, PcGreenDark, partyBadge, onWithdraw))
                 if (onMove != null) add(SummaryAction(tr("MOVE"), PcGreen, PcGreenDark,
                     com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BOX_TO_BOX), onMove))
+                if (dexes) add(SummaryAction(tr("DEX"), DexRed, DexRedDark,
+                    com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SUMMARY_DEX)) { onOpenDex?.invoke(index) })
             }
             SummaryButtons(actions, SummaryButtonSize, m, Modifier.fillMaxWidth().height(SummaryButtonSize))
         }
@@ -581,11 +586,12 @@ private fun individualAbility(mon: MonView, stats: MonStats, tables: PokedexTabl
     val slot = stats.abilityNum ?: return null
     if (!abilitySlotReadable(tables)) return null
     return rememberLoaded(
-        tables, mon.species, slot,
+        // The language too: a Chinese screen's name for it (DexEntry.abilitiesShown).
+        tables, mon.species, slot, com.pokedaisy.app.companion.i18n.L10n.language,
         cached = { null },
         load = {
             val national = PokedexSource.nationalOf(tables, mon.species)
-            if (national > 0) PokedexSource.entry(tables, national)?.abilities?.let { abilityForSlot(it, slot) } else null
+            if (national > 0) PokedexSource.entry(tables, national)?.abilitiesShown()?.let { abilityForSlot(it, slot) } else null
         },
     )
 }
@@ -605,6 +611,13 @@ internal fun rememberDexNumber(mon: MonView?, tables: PokedexTables?): String? {
         else -> null
     }
     return number?.takeIf { it > 0 }?.toString()?.padStart(3, '0')
+}
+
+/** What [ability] does, in the game's own words ([PokedexSource.abilityDescription]); null where the ROM's table isn't read. */
+@Composable
+private fun abilityText(ability: String, tables: PokedexTables?): String? {
+    tables ?: return null
+    return rememberLoaded(tables, ability, cached = { null }, load = { PokedexSource.abilityDescription(tables, ability) })
 }
 
 /** The party as a column of slots on the right, like battle INFO's foe team: the one shown framed in red, a tap on
@@ -746,6 +759,9 @@ private val EvolveBlue = Color(0xFF5878E8)
 private val EvolveBlueDark = Color(0xFF3152CD)
 
 /** The POKéMON CENTER's button: its roof's pink. */
+/** The DEX button: the Pokédex's red. */
+private val DexRed = Color(0xFFD84838)
+private val DexRedDark = Color(0xFF982818)
 private val CenterPink = Color(0xFFE8687C)
 private val CenterPinkDark = Color(0xFFB03850)
 

@@ -37,17 +37,17 @@ time (below); this document covers the host side and the contract between them.
 
 ## Integration draft: current core pin
 
-Build Susanoo **`12ce7ed1c55460f138b7c10718821fe305ca512e`** (`agent/wasm-android-jni`) as a whole; no individual build-script
-checkout or local source patches are needed. This pin contains the GC/pacing fixes and the `susanoo_libretro_audio_more`
-export for FAST FORWARD audio. The revision is local until the Susanoo dependency is published. Do not silently substitute
-`main` or the historical `a02d406` core. In a clean Susanoo checkout at the pinned revision:
+Build [Susanoo `a12c8b4522811249e20017dfd1168c6a9e6b7555`](https://github.com/urioTV/susanoo/commit/a12c8b4522811249e20017dfd1168c6a9e6b7555)
+as a whole; no individual build-script checkout or local source patches are needed. This revision defaults to native CRuby,
+keeps the Font color wrappers alive across GC and permits exactly `<game>/susanoo/saves` as a native in-game save home.
+Do not substitute the historical WASM builds. In a clean Susanoo checkout at the pinned revision:
 
 ```sh
 nix develop .#default --option builders '' -c bash -c '
   set -e
   ./runtime/ruby-host/build.sh all
   ABI=arm64-v8a ./runtime/ruby-android/build.sh all
-  ABIS=arm64-v8a ./crates/susanoo-libretro/build-android.sh
+  RUNTIME=native PROFILE=release ABIS=arm64-v8a ./crates/susanoo-libretro/build-android.sh
   cp LICENSE android/out/libretro/LICENSE
 '
 ```

@@ -7,6 +7,7 @@
 extern "C" {
 #include "pd_boxes.h"
 #include "pd_nuzlocke.h"
+#include "pd_hunt.h"
 #include "pd_settings.h"
 }
 // The host's FF / SPEED and SOUND values (linux/pd_env.h's pd_playback): the SDL hosts own the frame loop and audio
@@ -55,6 +56,10 @@ struct DsCompanionUi {
     Tips, Help, TmVersion,
     // The app's COMPANION and APP rows the DS core cannot carry out: they stay, greyed N/A, so the groups match it.
     PokemonPictures, ResumeGames, Discord, SendBugReport,
+    // GAMEPLAY's GAME CLOCK and, in Black / White and their sequels, SEASON (GameClock in the app): per game.
+    GameClock, Season,
+    // SPEED OPTIONS' SCENE SPEEDS (PD_SCENE_BATTLE .. PD_SCENE_SURF, in that order): the host paces them.
+    SceneBattle, SceneText, SceneMenu, SceneBike, SceneSurf,
     Rows };
   pd_settings settings{};
   // A host whose picture can EXPAND (the desktop core, the aarch64 DS core's): its SETTINGS gain ASPECT, and it lays the
@@ -95,6 +100,16 @@ struct DsCompanionUi {
   // FLIGHT AREA (FLY's destinations: the towns the save has been to, or every town) and SHINY ALERT (count the wild
   // battles of a hunt and stop FF when a shiny foe is out). Both need the host's own FLY / battle reads.
   bool hasFlightArea=false,hasShinyAlert=false;
+  // NO HMS NEEDED (the engine's hooks of the party move checks, a proved retail cart on melonDS) and LEVEL CAP (the
+  // battle's EXP checks held at the next boss's top level, the carts the engine patches): the melonDS core's own.
+  bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false,hasCheats=false,hasShinyOdds=false,hasGameClock=false,hasSceneSpeeds=false;
+  // TRADE EVOS: what each party slot would become by trading now (the host's CHECK, 0 = nothing), and the slot whose
+  // EVOLVE was pressed for the host to start (-1 = none).
+  int evolveTo[6]={};
+  int evolveRequest=-1;
+  bool can_evolve()const;
+  // LEVEL CAP's level now (the host's NEXT BOSS read), shown in the row as the app does: "LV 14". 0 = none left / not read.
+  int levelCapNow=0;
   // ACHIEVEMENT POPUPS and PROGRESS POPUPS need a host whose RetroAchievements client answers the two switches.
   bool hasRaPopups=false;
   DsRaPopups raPopups{};
@@ -133,6 +148,11 @@ struct DsCompanionUi {
   pd_snapshot battle{};
   unsigned displayRevision=0;
   int layout=0, autoBattles=1, companionButton=0, screenButton=1, penSpeed=1, expShare=0;
+  int shinyOdds=0; // SHINY ODDS: an index into NORMAL, 1 IN 4096, 1024, 512, 128
+  // GAME CLOCK / SEASON per DsGame (GameClock.Time / Season ids: 0 = REAL), and the running game's.
+  int clockFor[8]={},seasonFor[8]={};
+  int game_clock()const{return clockFor[int(game)&7];}
+  int game_season()const{return ds_unova(game)?seasonFor[int(game)&7]:0;}
   bool cpuBoost=false;
   bool battleStrip=true,hudMinimal=false,darkMode=false,autoRun=false;
   // SHADERS: FILTER (ScreenFilter: NONE / LCD / LCD PAPER / SCANLINES / CRT), GRID (SOFT / MEDIUM / STRONG), GBA COLORS,
@@ -191,6 +211,15 @@ struct DsCompanionUi {
   // SHINY ALERT, fed once at the start of each wild battle: [shiny] = its foe is one. Counts the battle (or puts the
   // count back to 0 for a shiny) and returns true when the alert fired, so the host stops its fast-forward.
   bool shiny_wild(bool shiny);
+  // SHINY HUNT (pd_hunt.h, the app's HuntLog / HuntCounter): this game's hunts in <pokedaisy-ds>/hunts-<game>, the shared
+  // HUNT tab and the HUD's count. The core calls hunt_tick about once a second with the save and battle reads (it also
+  // writes the file when something changed) and hunt_state_loaded after a state load or restart (a RESETS try).
+  bool hunt_available() const { return !path.empty() && game!=DsGame::Unsupported; }
+  pd_hunt_found hunt_tick(const DsCompanion&, const pd_snapshot&, int64_t nowMs);
+  // A hunt is going (the hunts loaded first): the core's reads and the HUD's count are needed only then.
+  bool hunt_going();
+  void hunt_state_loaded();
+  void hunt_save();
   // A pointer (the Windows core's mouse): down / held / up at (x, y) on the companion's canvas, in its own pixels. A tap
   // runs the tab, row, button or gear under it as A would; a drag on a list moves it. True while the companion takes it.
   bool touch(int x, int y, bool down);
@@ -227,6 +256,10 @@ private:
   void draw_settings(pd_canvas*);
   void nuz_load();
   void nuz_save();
+  bool huntLoaded=false;
+  int huntGame=-1;   // the DsGame (+ 8 for SoulSilver) the loaded hunts belong to
+  void hunt_load();
+  std::string hunt_file() const;
   bool muted_row(int row) const;
   int value(int row) const;
   void apply(int row,int value);
@@ -234,3 +267,6 @@ private:
   void push_playback();
   void push_app_prefs();
 };
+// SHINY HUNT's names and icons for the shared tab and HUD (pd_species_name_hook, pd_mon_icon_hook): the running DS game's,
+// its cart's icons; DsGame::Unsupported clears them.
+void ds_hunt_hooks(DsGame, const std::vector<std::vector<uint32_t>>* icons);

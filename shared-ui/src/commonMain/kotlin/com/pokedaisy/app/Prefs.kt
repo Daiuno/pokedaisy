@@ -319,9 +319,18 @@ class Prefs(
         get() = p.getBoolean("running_shoes", false)
         set(v) = p.edit().putBoolean("running_shoes", v).apply()
 
+    /** ALWAYS CATCH (GAMEPLAY > QUALITY OF LIFE): every ball thrown at a wild Pokémon catches it ([com.pokedaisy.app.companion.data.AlwaysCatch]). Off by default. */
+    var alwaysCatch: Boolean
+        get() = p.getBoolean("always_catch", false)
+        set(v) = p.edit().putBoolean("always_catch", v).apply()
     var fieldPoison: Boolean
         get() = p.getBoolean("field_poison", true)
         set(v) = p.edit().putBoolean("field_poison", v).apply()
+
+    /** EASY FISHING: a rod always bites where there's something to fish, one round of dots (EasyFishing.kt). Off. */
+    var easyFishing: Boolean
+        get() = p.getBoolean("easy_fishing", false)
+        set(v) = p.edit().putBoolean("easy_fishing", v).apply()
 
     /** AUTO REFILL: another REPEL of the kind working goes on before it runs out (RepelRefill.kt). */
     var repelRefill: Boolean
@@ -530,6 +539,11 @@ class Prefs(
         get() = p.getBoolean("one_tap_moves", false)
         set(v) = p.edit().putBoolean("one_tap_moves", v).apply()
 
+    /** HINTS ON GAME: each move's verdict in the game's own move box (GameMoveHints.kt). On by default. */
+    var hintsOnGame: Boolean
+        get() = p.getBoolean("hints_on_game", true)
+        set(v) = p.edit().putBoolean("hints_on_game", v).apply()
+
     /** BATTLE COACH: the battle controls' numbers on one page - the advice line, the foe card (HP, Speeds, who moves first, its
      * hardest hit), each move's turn result and the better switch-in on POKéMON. Off by default, ONE-TAP MOVES or not. */
     var battleCoach: Boolean
@@ -640,6 +654,17 @@ class Prefs(
         get() = p.getBoolean("show_performance", false)
         set(v) = p.edit().putBoolean("show_performance", v).apply()
 
+    /** DISPLAY OPTIONS > CAMERA NOTCH AVOID: the game's screen kept clear of a phone's front camera (its cutout's safe
+     * insets as black margins); off, the game runs under it as before. */
+    var avoidNotch: Boolean
+        get() = p.getBoolean("avoid_notch", false)
+        set(v) = p.edit().putBoolean("avoid_notch", v).apply()
+
+    /** SETTINGS > SPEED ON SCREEN: the game's speed in its corner while it isn't 1x (FF, GAME SPEED, a scene's speed). */
+    var showSpeed: Boolean
+        get() = p.getBoolean("show_speed", true)
+        set(v) = p.edit().putBoolean("show_speed", v).apply()
+
     /** When each NEW-tagged feature was first seen (companion.NewFeatures), by id: "id:millis,id:millis". */
     var newFeatureSince: Map<String, Long>
         get() = p.getString("new_feature_since", null).orEmpty().split(',').mapNotNull { e ->
@@ -731,7 +756,9 @@ class Prefs(
                 look = pick(com.pokedaisy.app.companion.FieldHudLook.values(), "field_hud_look", d.look),
                 size = pick(com.pokedaisy.app.companion.FieldHudSize.values(), "field_hud_size", d.size),
                 hidden = p.getString("field_hud_hidden", null).orEmpty().split(',')
-                    .mapNotNull { n -> com.pokedaisy.app.companion.FieldHudPart.values().firstOrNull { it.name == n } }.toSet(),
+                    .mapNotNull { n -> com.pokedaisy.app.companion.FieldHudPart.values().firstOrNull { it.name == n } }.toSet()
+                    // HEAL shows only once the player has turned it on (field_hud_heal).
+                    .let { if (p.getBoolean("field_hud_heal", false)) it - com.pokedaisy.app.companion.FieldHudPart.HEAL else it + com.pokedaisy.app.companion.FieldHudPart.HEAL },
                 customs = p.getString("field_hud_layouts", null).orEmpty().lines().mapNotNull(com.pokedaisy.app.companion.HudCustom::decode),
             ).let { it.copy(custom = p.getInt("field_hud_custom", -1).takeIf { i -> com.pokedaisy.app.companion.FlaggedFeatures.modernLook && i in it.customs.indices } ?: -1) }
         }
@@ -739,7 +766,8 @@ class Prefs(
             .putString("field_hud_layout", v.layout.name)
             .putString("field_hud_look", v.look.name)
             .putString("field_hud_size", v.size.name)
-            .putString("field_hud_hidden", v.hidden.joinToString(",") { it.name })
+            .putString("field_hud_hidden", (v.hidden - com.pokedaisy.app.companion.FieldHudPart.HEAL).joinToString(",") { it.name })
+            .putBoolean("field_hud_heal", com.pokedaisy.app.companion.FieldHudPart.HEAL !in v.hidden)
             .putString("field_hud_layouts", v.customs.joinToString("\n") { it.encode() })
             .putInt("field_hud_custom", v.custom)
             .apply()
@@ -770,10 +798,29 @@ class Prefs(
         get() = if (p.contains("ds_cpu_boost")) p.getBoolean("ds_cpu_boost", true) else dsCpuBoostDefault()
         set(v) = p.edit().putBoolean("ds_cpu_boost", v).apply()
 
+    /** DS 60 FPS: the DS games' 3D at 60, an in-between scene from a halfway camera every other frame (MgbaCore.pkNdsSmooth,
+     * nds/pk_nds_smooth.cpp; melonDS only). Off by default. */
+    var dsSmooth: Boolean
+        get() = p.getBoolean("ds_smooth", false)
+        set(v) = p.edit().putBoolean("ds_smooth", v).apply()
+
+    /** BATTLE ZOOM: a battle's 3D this many percent further back (100 = the game's own, then 125 / 150), its boxes and
+     * menus kept as they are: the DS games whose battles are all 3D (Black, White and their sequels, on melonDS) and the
+     * 3DS games ([com.pokedaisy.app.companion.BattleZoom]). */
+    var battleZoom: Int
+        get() = p.getInt("battle_zoom", 100).let { if (it in com.pokedaisy.app.companion.BattleZoom.STEPS) it else 100 }
+        set(v) = p.edit().putInt("battle_zoom", v).apply()
+
     /** SCREEN > DS CORE: which emulator runs a DS game (companion.DsCore: AUTO, the default, MELONDS, DSPERATE). */
     var dsCore: com.pokedaisy.app.companion.DsCore
         get() = com.pokedaisy.app.companion.DsCore.of(p.getInt("ds_core", 0))
         set(v) = p.edit().putInt("ds_core", v.id).apply()
+
+    /** GAME SCREEN > 3DS CORE: which build of Azahar runs a 3DS game (companion.N3dsCore: AZAHAR, the default, or
+     * AZAHAR RF, offered on Adreno GPUs only). */
+    var n3dsCore: com.pokedaisy.app.companion.N3dsCore
+        get() = com.pokedaisy.app.companion.N3dsCore.of(p.getInt("n3ds_core", 0))
+        set(v) = p.edit().putInt("n3ds_core", v.id).apply()
 
     var dsResolution: Int
         get() = p.getInt("ds_resolution", 1).coerceIn(1, DS_RESOLUTION_MAX)
@@ -909,8 +956,31 @@ class Prefs(
     /** DS TOUCH SCREEN: a DS game's touch screen on the second display at its own 4:3 with the COMPANION bar under it
      *  (ORIGINAL, false), or stretched over the whole display with a tab for the switch (STRETCH, true). */
     var dsTouchFill: Boolean
-        get() = p.getBoolean("ds_touch_fill", false)
-        set(v) = p.edit().putBoolean("ds_touch_fill", v).apply()
+        get() = dsTouchPlace == com.pokedaisy.app.companion.DsTouchPlace.STRETCH
+        set(v) { dsTouchPlace = if (v) com.pokedaisy.app.companion.DsTouchPlace.STRETCH else com.pokedaisy.app.companion.DsTouchPlace.TOP }
+
+    /** DS TOUCH SCREEN's four places (DsTouchPlace, 1.7.2): TOP / MIDDLE / BOTTOM / STRETCH. A player who picked STRETCH
+     *  before ([dsTouchFill]'s old "ds_touch_fill") keeps it. */
+    var dsTouchPlace: com.pokedaisy.app.companion.DsTouchPlace
+        get() = if (p.contains("ds_touch_place")) com.pokedaisy.app.companion.DsTouchPlace.of(p.getInt("ds_touch_place", 0))
+            else if (p.getBoolean("ds_touch_fill", false)) com.pokedaisy.app.companion.DsTouchPlace.STRETCH
+            else com.pokedaisy.app.companion.DsTouchPlace.TOP
+        set(v) = p.edit().putInt("ds_touch_place", v.id).apply()
+
+    /** GUIDE HINTS (companion.ui.GuideHints): ON = a GUIDE entry's hint before its answer. */
+    var guideHints: Boolean
+        get() = p.getBoolean("guide_hints", true)
+        set(v) = p.edit().putBoolean("guide_hints", v).apply()
+
+    /** The HUD's WILD POKéMON window on NOT CAUGHT (companion.ui.WildUncaughtOnly). */
+    var wildUncaughtOnly: Boolean
+        get() = p.getBoolean("wild_uncaught_only", false)
+        set(v) = p.edit().putBoolean("wild_uncaught_only", v).apply()
+
+    /** ROTATION (GameRotation): which way a game turns on one screen. AUTO = the device's rotation. */
+    var gameRotation: com.pokedaisy.app.companion.GameRotation
+        get() = com.pokedaisy.app.companion.GameRotation.of(p.getInt("game_rotation", 0))
+        set(v) = p.edit().putInt("game_rotation", v.id).apply()
 
     /** Single-screen devices: the companion's side panel is locked beside the game (see [SidePanel]). */
     var sidePanelDocked: Boolean
@@ -1378,6 +1448,11 @@ class Prefs(
     var cloudCovers: Boolean
         get() = p.getBoolean("cloud_covers", true)
         set(v) = p.edit().putBoolean("cloud_covers", v).apply()
+
+    /** CLOUD SYNC > LIVE VIEW: the game as it stands goes up while it's played, for the website (cloud/CloudLive.kt). */
+    var cloudLiveView: Boolean
+        get() = p.getBoolean("cloud_live_view", true)
+        set(v) = p.edit().putBoolean("cloud_live_view", v).apply()
 
     /** CLOUD SYNC > MOBILE DATA: 0 SAVES ONLY (ROMs wait for Wi-Fi), 1 EVERYTHING, 2 NOTHING. */
     var cloudMobileData: Int

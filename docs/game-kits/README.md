@@ -141,6 +141,56 @@ typeChart = 0x0831ACE8
 mixedCase = true          # its names are written "Bulbasaur", not "BULBASAUR"
 ```
 
+Those are the old games' shapes, the defaults. A game built another way says how its records are laid out (from 1.7.2;
+an app before 1.7.2 refuses a kit with these keys):
+
+- **Names behind pointers**: `speciesPointers`, `movePointers` or `itemNamePointer = true`, the record holding the name's
+  address instead of the name.
+- **Names inside bigger records**: `speciesStride` / `speciesNameAt` (pokeemerald-expansion's gSpeciesInfo: 0x108 and
+  0x2C), `moveStride` / `moveNameAt`, `itemStride` / `itemNameAt` / `itemNameLength`.
+- **Base stats and moves of another size**: `baseStatsStride` with `typesAt`, `genderAt`, `growthAt`;
+  `battleMovesStride` with `powerAt` and `typeAt`. `movePacked = true` reads expansion's packed u16 at `typeAt` (type in
+  bits 0-4, power in bits 7-15).
+- **Places**: `mapSections` and `mapSectionCount`, the game's gRegionMapEntries (`{x, y, w, h, name pointer}`;
+  `mapSectionFirst`, `mapSectionStride`, `mapSectionNameAt` and `mapSectionNamePointer` for other shapes). The MAP tab,
+  the status bar and GUIDE name places from it.
+- **Types by name**: `typeNames = [[18, 'Fairy']]` says which of the app's types an id past the old 17 is (its colour, its
+  chart), when the game numbers them its own way.
+
+A `[names]` table works on any game, its tables or the base game's: the kit's names go over them. Worked examples:
+`docs/game-kits/examples/elite-redux-2.65.5.2b/` (pointers, other record sizes),
+`docs/game-kits/examples/journey-v1.0.3/` (pokeemerald-expansion's records).
+
+### Its own region map
+
+A game that redrew its region map on Emerald's region map code (an 8-bit screen, 64 tiles wide, and a cursor grid) can
+have it drawn from the ROM (from 1.7.2), with its places' boxes from `[names]` `mapSections`:
+
+```toml
+[map]
+style = 'emerald'         # the one kind a kit can draw so far
+tiles = 0x087F8E10        # its tiles, tilemap and palette, as the game loads them
+tilemap = 0x087F9BE0      # (tilesPacking / tilemapPacking: 'lz77', the default, 'smol' or 'none' with a size)
+palette = 0x083E5D60
+paletteColours = 32       # how many colours it loads, from colour 112 (firstColour)
+grid = 0x083E6E50         # the cursor grid: a section id per cell
+gridWidth = 28
+gridHeight = 15
+gridX = 1                 # where the grid's first cell is on the screen, in tiles
+gridY = 2
+gridNone = 0x58           # the id of a cell with no place
+```
+
+The picture is drawn once into the app's own files and the MAP tab shows it with the player's place, the cursor and the
+place names. Worked examples: `docs/game-kits/examples/light-platinum/`, `docs/game-kits/examples/super-mariomon-v1.4.2/`.
+
+### Its own evolutions
+
+`[config.pokedex]`'s `evoLayout` can name one of the app's layouts or spell one out (from 1.7.2):
+`evoLayout = { scheme = 'EXPANSION', table = 0x0844A7AC, perMon = 10 }`. `scheme` is how the game numbers its evolution
+methods (VANILLA, CFRU, EXPANSION, ...: `kit_check.py` lists them), `table` its evolution table, `perMon` how many a
+Pokémon has, `record` a record's size (8).
+
 ### Quality of life features
 
 The app finds the code each QoL feature changes (WILD ENCOUNTERS, INSTANT TEXT, REUSABLE TMS, NO HMS NEEDED, EXP SHARE,
@@ -244,6 +294,27 @@ sSaveDataPtr = 0x02000000
 - A DS kit has no `[config]`, `[wide]`, `[names]` or `[features]`. Builds work as above, each with its own `code`,
   `revision` and `crc32`, and its own `[build.<name>.ds]` with only the words that differ.
 
+### A hack of Black or White on its own header
+
+A hack edited in place on retail Black or White's cart, with its own species' types, moves, machines and wild rates (the
+way Blaze Black and Volt White are), can be named by its CRC32 and read with its tables from the cart (from 1.7.2):
+
+```toml
+[game]
+title = 'My Hack'
+engine = 'black'
+code = 'IRBO'             # or IRAO for White (kind = 'WHITE')
+revision = 0
+crc32 = '...'
+
+[cart]
+ownTables = true
+```
+
+There is no `[ds]`: the cart's words are Black's or White's own. The helpers that patch or call the game's code (NO HMS
+NEEDED, the bag's USE, PC and FLY) go by what the cart's code proves, as for any hack on a retail header. A worked
+example: `docs/game-kits/examples/blaze-black-volt-white-v3.1/`.
+
 ### A Boundless Black 2 build
 
 Boundless Black 2 moves the tables its added code keeps with every build, under the same header (code `IMWE`), so the
@@ -260,12 +331,17 @@ revision = 0
 crc32 = '...'
 
 [boundless]
-base = 'v1.0.9'                     # a build the app knows: v1.0, v1.0.8 or v1.0.9
+base = 'v1.0.9'                     # a build the app knows: v1.0, v1.0.8, v1.0.9, v1.0.10 or v1.1.0
 arm9Size = 0x902A4                  # the header's ARM9 size and the stored ARM9's CRC32 (kit_check.py --hash prints them)
 arm9Crc = 0x12345678
 itcmInArm9 = 0xBBBB4                # and any table that moved: chart, newSpecies, itemIconGaps, itemIconGapCount,
                                     # newMachines, itcmInArm9, ramShift (BoundlessBlack2.Build says what each is)
 ```
+
+From 1.7.1-beta.5 a build can also say `arm9Offset` (the header's ARM9 offset: 0x1D0DA000 until v1.1.0, which moved it to
+0x1D176000, the only two the app takes), `machineCount` and `machineStride` (the added machines' records: 25 of 6 bytes
+until v1.1.0's 100 of 8). Over `base = 'v1.1.0'` they're v1.1.0's; an earlier app refuses a kit that names them, or that
+starts from v1.0.10 or v1.1.0, so give such a kit the app version it needs.
 
 The game's RAM, save and overlays stay Black 2's, so the offsets are all a build needs. Find them as the app's own were
 (`docs/DEVELOPMENT.md`'s "Boundless Black 2": each table where the added code reads it), and check every tab in the game,

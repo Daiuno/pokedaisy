@@ -31,6 +31,8 @@ PokeDaisy looks for a game's save in this order, and uses the first place that h
 
 If none of them has a save yet, the game's first save goes into the saves folder (or its own folder, if it has one). Only the folders themselves are looked in, never the folders inside them.
 
+A DS game looks in one more place first: the folder its ROM is in, where melonDS and other DS emulators keep a game's save. A `.sav` next to the ROM wins over the saves folder, and a DS game's first save goes next to its ROM too, when PokeDaisy can write there. So if you move a DS game's save into the saves folder, move it rather than copy it: a copy left next to the ROM is the one the game keeps playing and saving. The game's `INFO` in the library shows which save file it uses.
+
 ### Change the saves folder
 
 Open Settings > `FOLDERS` > `GAME SAVES`. You'll see the current folder and the saves in it:
@@ -63,6 +65,8 @@ If you sync your saves between devices (with Syncthing, say), it's fine to point
 Sometimes only one game should use another folder, such as a hack you play in another emulator. Long-press it in the library, tap `SAVE FOLDER` and pick the folder.
 
 If that folder has no save for the game yet, your current save is copied there (copied, not moved: the old file stays where it was). From then on, the game reads and writes its save in that folder. `DEFAULT SAVE FOLDER` in the same menu sends it back to the usual folders.
+
+A 3DS game is different: its save stays in PokeDaisy's own folder, and the folder you pick gets a copy of it you can edit (see [3DS games](3ds-games.md#a-copy-you-can-edit)).
 
 ## Backups and RESTORE BACKUP
 

@@ -206,6 +206,24 @@ private fun flySections(fly: FlyFns, g: GameCalls): List<Int> {
 /** The map sections FLY could ever offer (visited or not): FLIGHT AREA's towns ([FlightArea]). */
 fun flyTownSections(fly: FlyFns, g: GameCalls): List<Int> = flySections(fly, g)
 
+/**
+ * The map sections FLY lands in (visited or not): the table's rows with a heal location (routes have a row too, with
+ * none) and [FlyFns.extraMapsecs]; a game of fly spots, every spot's section. The MAP's towns and its greyed FLY.
+ */
+fun flyLandingSections(fly: FlyFns, g: GameCalls): List<Int> {
+    if (fly.spots != null) return flySections(fly, g)
+    val landing = flyLandingRows(g.read(fly.destinations, fly.count * 3), fly.count).map { fly.firstMapsec + it }
+    return if (landing.isEmpty()) flySections(fly, g) else landing + fly.extraMapsecs
+}
+
+/**
+ * The rows of a {map group, map num, heal location} FLY table ([table], [count] rows) that land somewhere: those with a
+ * heal location. The heal byte alone decides: a route's row names its map with heal location 0, and a town's map can be
+ * group 0 num 0 (Petalburg City in Emerald, Ruby and Sapphire), so the map bytes say nothing.
+ */
+internal fun flyLandingRows(table: ByteArray, count: Int): List<Int> =
+    (0 until minOf(count, table.size / 3)).filter { table[it * 3 + 2].toInt() and 0xFF != 0 }
+
 /** The towns the game's own Fly map would list now ([FlyFns.flyTypes]), with no party or badge gate: FLIGHT AREA's start. */
 fun flyVisitedTowns(fly: FlyFns, g: GameCalls): List<Int> =
     flySections(fly, g).filter { g.call(fly.getMapsecType, it).toInt() in fly.flyTypes }

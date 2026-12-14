@@ -75,6 +75,8 @@ object MgbaCore {
     external fun pkFinishSave(maxFrames: Int): Int
     /** The game is writing its save now (a DS game: always true). Emulator thread, between frames. */
     external fun pkSaveDirty(): Boolean
+    /** The save file opened read-only: the game's saves won't reach it (GBA / Game Boy; false for a DS game). */
+    external fun pkSaveReadOnly(): Boolean
 
     /** WIDE ([WideScreen]): draw the game whose ROM has this CRC32 ([WideScreen.gameFor]; 0 = off). Emu thread. */
     external fun pkWideConfigure(crc: Int)
@@ -300,6 +302,11 @@ object MgbaCore {
     /** DS CPU BOOST: the emulated ARM9 at twice the DS's clock - a game's own slow frames (HeartGold walking) go. Emu thread. */
     external fun pkNdsCpuBoost(on: Boolean)
 
+    /** DS 60 FPS: the 30 fps 3D's in-between scenes (nds/pk_nds_smooth.cpp; melonDS only, EXPAND's margins too). Emu thread. */
+    external fun pkNdsSmooth(on: Boolean)
+    /** BATTLE ZOOM: a Gen 5 battle's 3D [percent] / 100 times further back (melonDS's GPU3D::PkZoom, eased). Emu thread. */
+    external fun pkNdsBattleZoom(percent: Int)
+
     /** DS CORE (companion.DsCore): the DS core the next [pkInit] of a DS cart starts, companion.DsCore.CORE_*. Emu thread. */
     external fun pkNdsSetCore(core: Int)
     /** The console's language the next DS game boots with: 0 Japanese, 1 English, 2 French, 3 German, 4 Italian, 5 Spanish
@@ -339,6 +346,8 @@ object MgbaCore {
     external fun pkNdsScale(): Int
     /** Whether the GPU path can run here: -1 not tried yet, 0 no (no OpenGL ES 3.2), 1 yes. Any thread. */
     external fun pkNdsGpuSupported(): Int
+    /** The GPU path waits on the GPU every frame: the game keeps capturing the 3D (melonDS only). Emu thread. */
+    external fun pkNdsGpuWaits(): Boolean
     /** The game screen's SurfaceTexture's Surface (an android.view.Surface; null: none) for the GPU path's frames. Any
      * thread. */
     external fun pkNdsGlSetWindow(surface: Any?)

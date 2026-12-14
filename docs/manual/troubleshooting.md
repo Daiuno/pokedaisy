@@ -49,6 +49,12 @@ On a Chromebook with an Intel or AMD processor, every DS game stayed on a white 
 
 If PokeDaisy says `INCOMPLETE DS ROM` when you start it, the file is smaller than the game it holds: part of the game was cut off when it was copied or patched, and the game stops on a black screen once it needs that part. Get a complete copy of your game. A trimmed copy, cut to the end of the game's own data, plays fine and doesn't get this warning.
 
+## A 3DS game stops and says the graphics driver stopped it
+
+Sometimes your device's graphics driver gives up partway through a 3DS game. Before version 1.7.1 the whole app closed when that happened. Now the game stops and PokeDaisy says so, and you can open the game again from the library.
+
+Anything you saved inside the game is kept. Progress since your last in-game save or save state isn't, because the game's picture at that moment can't be trusted, so no resume state is made then. If it happens often in one place, try a lower `3DS RESOLUTION` (see [3DS games](3ds-games.md)).
+
 ## My saves didn't carry over after updating from an old version
 
 Early versions of PokeDaisy had a different app id (the name Android knows an app by). It changed twice, from `com.pokedaisey.PokeDaiseyApp` to `com.pokedaisey.app` and then to `com.pokedaisy.app`, when the "Daisey" misspelling was fixed. To Android each of those is a different app, so a version with a new id starts empty, and your old games, saves, states and settings stay where the old one left them.
@@ -152,6 +158,7 @@ On the PokeDaisy website: the ROM check reads your file in your browser and neve
 - **Something went wrong in the app?** Open Settings > `SEND A BUG REPORT` (on the top screen, or in the companion's `SETTINGS` while you play), pick what went wrong and tap `SEND`. You get a short code like `PD-7KQ3MX`, already copied: paste it in your message on Discord or in the bug form on the feedback page, with what happened. See [Bug reports](#bug-reports) for what a report holds.
 - **Want help, or not sure it's a bug?** Ask on [PokeDaisy's Discord](https://discord.gg/vcmyKZZV5q) (Settings > `DISCORD` opens it). It's also the place for ideas and a chat.
 - **Report a bug, ask for a game or share an idea** on the [feedback page](https://pokedaisy.com/feedback/). No account needed.
+- **Want a game supported?** See if it's on the [game requests](https://pokedaisy.com/game-requests/) first and upvote it there: the games with the most votes, from the site, the request form, Discord, GitHub, GitLab and Reddit together, come first. No account needed, one vote per game.
 - **For a game the companion doesn't read,** `ASK FOR SUPPORT` on the companion's NOT SUPPORTED page (or in the game's library `INFO`) fills in the details we need.
 
 For a bug, it helps a lot to say which device you have, which game and version, what you did and what happened instead. Never attach a ROM: a file name and the SHA-1 from the game's `INFO` are enough.
@@ -175,7 +182,7 @@ If the picture stops following the game (the game keeps running behind a frozen 
 
 The desktop version keeps a log of your last few sessions too, in the `logs` folder inside its data folder. If PokeDaisy closes unexpectedly, it notes where it stopped, and the next time it starts the game list asks `POKéDAISY CLOSED UNEXPECTEDLY` with `SEND A BUG REPORT` and `NOT NOW`. You can also send one any time from the game list's `SETTINGS` > `SEND A BUG REPORT`.
 
-The report holds your device's name, the system and its version, the screens and controllers, the program's settings and the log of your last sessions, with your user folder's name hidden. It never holds your saves, your games or your SteamGridDB key, and it goes out only when you say yes. Its code is copied for you, ready to paste in Discord or the feedback form, and it stays on the `SEND A BUG REPORT` row until you close PokeDaisy.
+The report holds your device's name, the system and its version, the screens and controllers, the program's settings and the log of your last sessions, with your user folder's name hidden. It never holds your saves, your games or your SteamGridDB key, and it goes out only when you say yes. Its code is copied for you, ready to paste in Discord or the feedback form, and it stays on the `SEND A BUG REPORT` row until you close PokeDaisy. If it can't be sent (no network, or no `curl` on a Linux system), the report is left as `report.zip` in the `logs` folder and the game list says so: attach that file to your message instead.
 
 Sending uses your system's `curl`. Where there is none (some handhelds), PokeDaisy says so and leaves the report as `report.zip` in the same `logs` folder, for you to attach yourself.
 

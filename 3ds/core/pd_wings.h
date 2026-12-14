@@ -63,6 +63,7 @@ struct pd_wings_info {
     bool closeButton; // CLOSE GAME (a host that takes RETRO_ENVIRONMENT_SHUTDOWN)
     bool closeArmed;  // CLOSE GAME pressed once: it asks for a second press
     int repelSteps;   // a Repel's steps left, 0 none, -1 unknown
+    int huntCount;    // SHINY HUNT's count while a hunt goes (and the HUD shows it), -1 none
 };
 
 // The left wing: PARTY, a card a slot (icon, name, level, HP bar and numbers), an empty place's Poke Ball outline.

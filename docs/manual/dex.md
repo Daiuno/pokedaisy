@@ -38,6 +38,16 @@ Only the sections a game has data for appear; `INFO` is always there. The sectio
 
 The arrow buttons at the bottom step to the previous and next entry in the list as you've filtered it (the counter beside them shows where you are). Past the last entry, Next goes round to the first, and Previous from the first goes to the last. The blue button, or BACK, returns to the list.
 
+## From other screens
+
+You don't have to look a Pokémon up in the list. Its picture opens its entry from other screens too, and so does its name in a battle:
+
+- **A battle**: tap the picture or the name on a Pokémon's card in `INFO`, `SUGGESTIONS` or the `BATTLE FOCUS` page. For a foe still in the trainer's team, tap it in the `FOE TEAM` first, then its card's picture or name.
+- **A summary**: the red `DEX` button on a Pokémon's summary, in `PARTY` or `BOXES`.
+- **The `GUIDE`**: tap a Pokémon's picture on a row, such as a wild Pokémon in `HERE`.
+
+BACK, or the blue button, then takes you back to where you were: the same battle page, summary or guide page.
+
 > [!NOTE]
 > Every entry opens, including ones you haven't seen yet. If you want to discover the dex the way the game intends, stick to the `SEEN ONLY` and `CAUGHT` filters.
 
@@ -68,7 +78,7 @@ That also means what you see depends on the game:
 - The **original games** (FireRed, LeafGreen, Ruby, Sapphire, Emerald) have every section.
 - **Hacks** vary. Most get the full entry; some don't have `EVOLVE`, `AREA` or the TM half of `MOVES` yet. A hack with only one dex has no regional / national button.
 - **Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2** have `AREA` too: the places a Pokémon lives in the wild, with the time of day when it's only out at some (in Black and White and their sequels, every season counts). Their hacks have `EVOLVE` and `MOVES` but no `AREA` yet.
-- **Pokémon Red, Blue and Yellow** (and PureRed, PureBlue, Yellow Legacy and Brown) show their five stats with one `SPECIAL`, and no abilities, egg groups or genders, since that generation had none. The English Red, Blue and Yellow, and Red and Yellow with the Gen II Graphics patch, also have `MOVES`: the moves a Pokémon starts with show as level 1.
+- **Pokémon Red, Blue and Yellow** (and PureRed, PureBlue, PureGreen, Yellow Legacy and Brown) show their five stats with one `SPECIAL`, and no abilities, egg groups or genders, since that generation had none. The English Red, Blue and Yellow, and Red and Yellow with the Gen II Graphics patch, also have `MOVES`: the moves a Pokémon starts with show as level 1.
 - **Pokémon Gold, Silver, Crystal**, **Crystal Legacy** and **Crystal Clear** show all 251 in number order, with six stats and the gender split, but no abilities or egg groups on the page, and no `EVOLVE` or `AREA` yet. The English Gold, Silver and Crystal have `MOVES`, with Crystal's move tutor moves at the end of `TM / HM`, unnumbered.
 - **Polished Crystal** shows its 289 in National order, with heights and weights in meters and kilograms. A regional form shows as its species there. The page lists the abilities and the hidden ability (the faithful builds show their own), but no egg groups, and no `EVOLVE`, `AREA` or `MOVES` yet.
 - **Pokémon Prism** shows its own Pokédex: its 253 Pokémon in the game's order, numbered the way the game numbers them, with heights and weights in meters and kilograms as the game shows them by default. Like Crystal, the page has no abilities or egg groups, and no `EVOLVE`, `AREA` or `MOVES` yet.

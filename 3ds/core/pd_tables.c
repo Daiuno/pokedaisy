@@ -28,8 +28,17 @@ static const struct pd_text* hack_text(const struct pd_game* g) {
     return g && g->cfg ? g->cfg->text : NULL;
 }
 
+const char* (*pd_species_name_hook)(int species);
+
 const char* pd_species_name(const struct pd_game* g, int species, char* buf, size_t len) {
     if (species == 0) return "-";
+    if (pd_species_name_hook && !(g && g->cfg)) {
+        const char* own = pd_species_name_hook(species);
+        if (own && *own) {
+            snprintf(buf, len, "%s", own);
+            return buf;
+        }
+    }
     if (species == PD_SPECIES_EGG) return "EGG";
     const struct pd_text* t = hack_text(g);
     if (t && t->species) {
@@ -124,6 +133,10 @@ int pd_move_max_pp(const struct pd_game* g, int move) {
 
 int pd_move_priority(const struct pd_game* g, int move) {
     return move_in_table(g, move) ? pd_save_move_priority[move] : 0;
+}
+
+const char* pd_move_effect_name(const struct pd_game* g, int move) {
+    return move_in_table(g, move) ? pd_save_move_effect_names[pd_save_move_effect[move]] : NULL;
 }
 
 int pd_move_category(const struct pd_game* g, int move) {

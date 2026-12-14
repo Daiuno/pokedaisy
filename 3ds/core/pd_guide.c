@@ -582,6 +582,31 @@ bool pd_wild_here(const struct pd_game* g, const struct pd_snapshot* s, struct p
     return false;
 }
 
+int pd_wild_pin_method(int hereMethod) {
+    static const int PIN[PD_WILD_METHODS] = { 0, 1, 2, 3, 3, 3, -1, -1 };
+    return hereMethod >= 0 && hereMethod < PD_WILD_METHODS ? PIN[hereMethod] : -1;
+}
+
+int pd_wild_pin_slots(int pinMethod) {
+    static const int SLOTS[4] = { 12, 5, 5, 10 };
+    return pinMethod >= 0 && pinMethod < 4 ? SLOTS[pinMethod] : 0;
+}
+
+uint32_t pd_wild_pin_addr(const struct pd_game* g, int group, int num, int pinMethod) {
+    const struct pd_config* c = g->cfg;
+    if (!c || c->gb || !c->wildHeaders || c->wildLayout || c->wildSets > 1 || c->wildSetVars || pinMethod < 0 || pinMethod > 3) return 0;
+    for (int h = 0; h < MAX_HEADERS; h++) {
+        const uint8_t* hd = pd_rom_at(g, c->wildHeaders + (uint32_t) (h * header_stride(c)), 20);
+        if (!hd || hd[0] == 0xFF) return 0;
+        if (hd[0] != group || hd[1] != num) continue;
+        const uint8_t* info = pd_rom_at(g, u32(hd + 4 + 4 * pinMethod), 8);
+        if (!info) return 0;
+        uint32_t mons = u32(info + 4);
+        return pd_rom_at(g, mons, (size_t) pd_wild_pin_slots(pinMethod) * 4) ? mons : 0;
+    }
+    return 0;
+}
+
 const char* pd_wild_method_name(int method) {
     static const char* const NAMES[PD_WILD_METHODS] = {
         "GRASS / CAVE", "SURFING", "ROCK SMASH", "OLD ROD", "GOOD ROD", "SUPER ROD", "HEADBUTT", "HEADBUTT (RARE TREES)",
@@ -596,4 +621,51 @@ bool pd_area_here(const struct pd_game* g, const struct pd_snapshot* s, const st
     if (!g->cfg || !g->cfg->gb || g->cfg->gb->gen != 1) return false;
     const char* here = pd_mapsec_name(g, s->mapsec);
     return *here && !strcmp(here, pd_mapsec_name(g, t->mapsec));
+}
+
+/* LEVEL CAP: the top of one boss's teams (every variant, or the trainer the save picks). */
+static int boss_top(const struct pd_game* g, const struct pd_guide* gd, const struct pd_boss* b, const struct pd_snapshot* s) {
+    const struct pd_variant* variants = pd_boss_variants(gd, b, s);
+    struct pd_team_mon team[PD_TEAM_MAX];
+    int top = 0;
+    if (variants) {
+        for (const struct pd_variant* v = variants; v->label; v++) {
+            int n = pd_trainer_team(g, (int) v->trainer, team);
+            for (int i = 0; i < n; i++) top = team[i].level > top ? team[i].level : top;
+        }
+        return top;
+    }
+    int n = pd_trainer_team(g, pd_boss_trainer(gd, b, s), team);
+    for (int i = 0; i < n; i++) top = team[i].level > top ? team[i].level : top;
+    return top;
+}
+
+static bool league(const char* where) {
+    return where && (!strcmp(where, "POKéMON LEAGUE") || !strcmp(where, "POKéMON LEAGUE REMATCH"));
+}
+
+int pd_level_cap(const struct pd_game* g, const struct pd_snapshot* s, const char** title) {
+    if (title) *title = NULL;
+    const struct pd_guide* gd = pd_guide_for(g);
+    // Only once the save is read (the app's snap.progress): on the title screen the flags are all clear.
+    if (!gd || !gd->bossCount || !s || !s->valid || !s->flagsOk || s->partyCount <= 0) return 0;
+    int order[256];
+    int count = pd_boss_order(gd, s, order, 256);
+    int oi = 0;
+    while (oi < count && pd_boss_done(&gd->bosses[order[oi]], s)) oi++; // the app's dropWhile: the ones already beaten
+    if (oi >= count) return 0;
+    const struct pd_boss* first = &gd->bosses[order[oi]];
+    // The League is one run (no way out between the Elite Four's rooms): its cap is the highest of what's still ahead
+    // there, the champion's in the end (a 1.7.0 report: FireRed's cap after the eighth badge was Lorelei's).
+    int top = 0;
+    for (; oi < count; oi++) {
+        const struct pd_boss* b = &gd->bosses[order[oi]];
+        if (b != first && (!league(first->where) || strcmp(b->where, first->where) || pd_boss_done(b, s))) break;
+        int t = boss_top(g, gd, b, s);
+        if (t > top) {
+            top = t;
+            if (title) *title = b->title;
+        }
+    }
+    return top >= 1 && top < 100 ? top : 0;
 }

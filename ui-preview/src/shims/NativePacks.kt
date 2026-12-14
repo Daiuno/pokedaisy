@@ -5,6 +5,7 @@ package com.pokedaisy.app
 object NativePacks {
     class Pack(val id: String, val fileName: String, val url: String, val sha256: String, val size: Long, val gzipSize: Long)
     const val N3DS = "n3ds"
+    const val N3DS_RF = "n3ds-rf"
     class Failed(val reason: String) : Exception(reason)
     fun pack(context: android.content.Context, id: String): Pack? = null
     fun file(context: android.content.Context, pack: Pack) = java.io.File(pack.fileName)

@@ -149,11 +149,12 @@ private fun FoeLine(foe: MonView, state: String, m: GbaTextMetrics, small: GbaTe
         GbaText(tr("VS"), OptionColors.value, OptionColors.valueShadow, small)
         Spacer(Modifier.width(u * 4))
         Box(
-            Modifier.size(u * 24).clip(PixelRoundedShape(u * 4)).background(OptionColors.listFill),
+            Modifier.dexLink(foe.species, foe.name, PixelRoundedShape(u * 4))
+                .size(u * 24).clip(PixelRoundedShape(u * 4)).background(OptionColors.listFill),
             contentAlignment = Alignment.Center,
         ) { MonIcon(foe, size = u * 22, fit = true) }
         Spacer(Modifier.width(u * 4))
-        GbaText(foe.name, OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f, fill = false))
+        GbaText(foe.name, OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f, fill = false).dexNameLink(foe.species, foe.name))
         GenderMark(foe.genderSymbol, m, Modifier.padding(start = u * 2))
         Spacer(Modifier.width(u * 5))
         Stat(tr("Lv"), "${foe.level}", small)
@@ -310,8 +311,12 @@ private fun matchupPct(move: MoveView, user: MonView, defTypeNames: List<String>
  * already computed for every party member, rather than re-deriving it. A
  * multiplier of exactly 100 (neutral) is never listed in any of the three
  * buckets, hence the 100 fallback. */
-private fun defenseRiskFor(mon: MonView, attackerTypeName: String): Int =
-    (mon.weaknesses + mon.resistances + mon.immunities).find { it.type == attackerTypeName }?.pct ?: 100
+private fun defenseRiskFor(mon: MonView, attackerTypeName: String): Int {
+    mon.weaknesses.firstOrNull { it.type == attackerTypeName }?.let { return it.pct }
+    mon.resistances.firstOrNull { it.type == attackerTypeName }?.let { return it.pct }
+    mon.immunities.firstOrNull { it.type == attackerTypeName }?.let { return it.pct }
+    return 100
+}
 
 // Per active game, not a one-time lazy over vanilla typeNames: hacks renumber
 // types (Too Many Types 2: Fire = 11, 60 custom types) or add them (Unbound's

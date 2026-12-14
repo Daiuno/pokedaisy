@@ -168,7 +168,7 @@ class LibraryActivity : ComponentActivity() {
         settings = { page ->
             if (page == "HELP") startActivity(Intent(this, SettingsActivity::class.java)
                 .putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_HELP))
-            else launchSettings()
+            else launchSettings(cloud = page == "CLOUD")
         }, changed = { change ->
             // A LIBRARY VIEW picked: the launcher gives way to an immersive one, and comes back for LIST / GRID.
             if (change == com.pokedaisy.app.companion.LibraryCoordinator.Change.GRID) syncLauncher()
@@ -237,7 +237,8 @@ class LibraryActivity : ComponentActivity() {
 
     private fun packText(pack: NativePacks.Pack): String {
         val size = com.pokedaisy.app.companion.ui.RomPatchFlow.sizeText(pack.gzipSize)
-        return tr("3DS games need one more part of the app, a {0} download. It's downloaded once for this version of the app and kept.", size)
+        return if (pack.id != NativePacks.N3DS_RF) tr("3DS games need one more part of the app, a {0} download. It's downloaded once for this version of the app and kept.", size)
+        else tr("3DS CORE is on AZAHAR RF, which needs its own part of the app, a {0} download. It's downloaded once for this version of the app and kept.", size)
     }
 
     /** Asks to download [pack] under [title]; [then] runs once it's here. */
@@ -344,6 +345,9 @@ class LibraryActivity : ComponentActivity() {
                     com.pokedaisy.app.n3ds.N3dsTexturePack.Reason.DAMAGED -> tr("This pack's zip is damaged. Download it again and try once more.")
                 }
             } catch (e: Exception) {
+                // What it was goes in the bug report's log: the message below guesses at space.
+                com.pokedaisy.app.Diagnostics.note(android.util.Log.WARN, com.pokedaisy.app.Diagnostics.TAG,
+                    "texture pack not unpacked: ${e.javaClass.simpleName}: ${e.message?.take(200)}")
                 tr("The pack couldn't be unpacked. Check there's free space and try again.")
             } finally {
                 copy?.delete()
@@ -667,6 +671,8 @@ class LibraryActivity : ComponentActivity() {
         super.onResume()
         isResumed = true
         libraryPreferences.reload()
+        // The rail's CLOUD, where the cloud is (the flag, the build's keys).
+        com.pokedaisy.app.companion.ui.LibrarySection.cloudShown = com.pokedaisy.app.cloud.Cloud.available(this)
         // Brought back on the bottom screen (its icon tapped there while open): over to the top one again.
         if (Screens.reopenOnMainDisplay(this)) return
         com.pokedaisy.app.companion.ui.OptionColors.inGame = false
@@ -1527,17 +1533,7 @@ class LibraryActivity : ComponentActivity() {
      * like the save-state screenshots. */
     @Composable
     private fun CoverThumb(rom: File, m: GbaTextMetrics, modifier: Modifier = Modifier) {
-        val key = "${rom.absolutePath}#$revision"
-        val hasCover = factsFor(rom).hasCover
-        // From the cache at once when it's been decoded before; else decoded off the UI thread (the placeholder meanwhile).
-        val bitmap by produceKeyedState(if (hasCover) coverBitmaps.get(key) else null, key, hasCover) {
-            if (value == null && hasCover) {
-                val file = coverFile(rom)
-                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull()
-                }?.also { coverBitmaps.put(key, it) }
-            }
-        }
+        val bitmap = rememberCover(rom)
         com.pokedaisy.app.companion.ui.LibraryCover(bitmap, factsFor(rom).category, m, modifier, randomized = factsFor(rom).randomized)
     }
 
@@ -1560,18 +1556,33 @@ class LibraryActivity : ComponentActivity() {
         menu = { rom, open, dismiss -> RomOptionsMenu(open, dismiss, rom, m, onRename = { renaming = rom }, onDelete = { deleting = rom }) },
     )
 
-    /** A game's cover, decoded off the UI thread once per revision ([CoverThumb]'s, without its box). */
+    /** The [revision] each game's newest decoded cover in [coverBitmaps] is keyed by (UI thread only). */
+    private val lastCoverKey = HashMap<String, String>()
+
+    /**
+     * A game's cover ([CoverThumb]'s, without its box): from [coverBitmaps] at once when it's been decoded before, else
+     * decoded off the UI thread once per [revision]. Meanwhile the game's last decoded cover stays up: every [bump] (a
+     * cover or cloud sync, the games being named, a long folder scan's saves) changes each key, and the cards showed
+     * their placeholder until their covers decoded again, the whole library flashing (PD-AVYWVF, 1.7.1-beta.2: "every
+     * 20 seconds or so ... hack with a red background").
+     */
     @Composable
     private fun rememberCover(rom: File): androidx.compose.ui.graphics.ImageBitmap? {
-        val key = "${rom.absolutePath}#$revision"
+        val path = rom.absolutePath
+        val key = "$path#$revision"
         val hasCover = factsFor(rom).hasCover
-        val bitmap by produceKeyedState(if (hasCover) coverBitmaps.get(key) else null, key, hasCover) {
-            if (value == null && hasCover) {
+        val shown = if (!hasCover) null else coverBitmaps.get(key) ?: lastCoverKey[path]?.let { coverBitmaps.get(it) }
+        val bitmap by produceKeyedState(shown, key, hasCover) {
+            if (hasCover && coverBitmaps.get(key) == null) {
                 val file = coverFile(rom)
-                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull()
-                }?.also { coverBitmaps.put(key, it) }
-            }
+                }?.let {
+                    coverBitmaps.put(key, it)
+                    lastCoverKey[path] = key
+                    value = it
+                }
+            } else if (hasCover) lastCoverKey[path] = key
         }
         return bitmap
     }
@@ -1969,7 +1980,10 @@ class LibraryActivity : ComponentActivity() {
                 return
             }
             // A release build downloads the 3DS core on the first 3DS game (NativePacks).
-            com.pokedaisy.app.n3ds.N3dsNative.missingPack(this)?.let { askPack(it, tr("3DS GAMES")) { launch(rom) }; return }
+            // AZAHAR RF (3DS CORE) is a download of its own, asked for the first time a game starts on it.
+            com.pokedaisy.app.n3ds.N3dsNative.missingPack(this)?.let {
+                askPack(it, tr(if (it.id == NativePacks.N3DS_RF) "3DS CORE" else "3DS GAMES")) { launch(rom) }; return
+            }
             launch(rom)
             return
         }
@@ -2600,7 +2614,7 @@ class LibraryActivity : ComponentActivity() {
         // On the GAMES / TOOLS / SETTINGS rail (a bar on a tall screen): along it, A opens the place, RIGHT (UP: the bar)
         // or B back to what's open.
         if (launcher.navCursor >= 0) {
-            val last = com.pokedaisy.app.companion.ui.LibrarySection.entries.lastIndex
+            val last = com.pokedaisy.app.companion.ui.LibrarySection.shown.lastIndex
             val back = if (vertical) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_UP
             when {
                 code == (if (vertical) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_LEFT) ->
@@ -2608,7 +2622,7 @@ class LibraryActivity : ComponentActivity() {
                 code == (if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT) ->
                     if (down) launcher.navCursor = (launcher.navCursor + 1).coerceAtMost(last)
                 code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ->
-                    if (first) launcherPick(com.pokedaisy.app.companion.ui.LibrarySection.entries[launcher.navCursor])
+                    if (first) launcherPick(com.pokedaisy.app.companion.ui.LibrarySection.shown[launcher.navCursor])
                 code == back || code == KeyEvent.KEYCODE_BUTTON_B -> if (first) launcher.navCursor = -1
                 code == KeyEvent.KEYCODE_BUTTON_Y -> if (first) openSettings()
                 code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_UP ||
@@ -2757,9 +2771,11 @@ class LibraryActivity : ComponentActivity() {
     /** SETTINGS as the library's third tab: the rail / bar stays, no slide between them (SettingsActivity.EXTRA_TAB). */
     private fun openSettings() = library.selectSection(com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS)
 
-    private fun launchSettings() {
+    /** [cloud]: the rail's CLOUD, CLOUD SYNC's pages in the same tab (SettingsActivity.SCREEN_CLOUD). */
+    private fun launchSettings(cloud: Boolean = false) {
         settingsTab.launch(
             Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TAB, true)
+                .apply { if (cloud) putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_CLOUD) }
                 .putExtra(SettingsActivity.EXTRA_TOOLS_NEW, libraryTools().any { it.newBadge != null }),
             androidx.core.app.ActivityOptionsCompat.makeCustomAnimation(this, 0, 0),
         )
@@ -2875,7 +2891,7 @@ class LibraryActivity : ComponentActivity() {
         val tools = remember(revision) { libraryTools() }
         val toolsNew = tools.any { it.newBadge != null }
         val section = if (toolsOpen) com.pokedaisy.app.companion.ui.LibrarySection.TOOLS else com.pokedaisy.app.companion.ui.LibrarySection.GAMES
-        val railCursor = com.pokedaisy.app.companion.ui.LibrarySection.entries.getOrNull(launcher.navCursor)
+        val railCursor = com.pokedaisy.app.companion.ui.LibrarySection.shown.getOrNull(launcher.navCursor)
         SideEffect { launcherTools = tools }
         // The launcher's keys move its own cursors: none of its pieces take Compose focus (one marker at a time).
         androidx.compose.runtime.CompositionLocalProvider(com.pokedaisy.app.companion.ui.LocalKeyDriven provides true) {
@@ -3237,6 +3253,18 @@ class LibraryActivity : ComponentActivity() {
     private fun setGameSaveFolder(rom: File, path: String?) {
         if (!SaveFileEdits.recover(this)) {
             Toast.makeText(this, ClosedSaveEdits.recoveryError(), Toast.LENGTH_LONG).show()
+            return
+        }
+        // A 3DS game's save stays in Azahar's folder: the new folder gets the copy the player can reach (N3dsSaves.copyFor).
+        n3dsTitleId(rom)?.let { id ->
+            prefs.setRomSaveDir(rom, path)
+            val copy = com.pokedaisy.app.n3ds.N3dsSaves.copyFor(this, rom)
+            if (copy != null && !copy.exists() && File(com.pokedaisy.app.n3ds.N3dsSaves.saveFolder(this, id), "main").isFile) {
+                if (com.pokedaisy.app.n3ds.N3dsSaves.exportTo(com.pokedaisy.app.n3ds.N3dsSaves.root(this), id, copy))
+                    Toast.makeText(this, tr("Save copied to {0}", copy.parent ?: ""), Toast.LENGTH_LONG).show()
+                else Toast.makeText(this, tr("Can't write the save to {0}", copy.parent ?: ""), Toast.LENGTH_LONG).show()
+            }
+            revision++
             return
         }
         val before = SavesLocation.saveFor(this, prefs, rom)

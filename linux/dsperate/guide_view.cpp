@@ -278,6 +278,42 @@ std::vector<GuideRow> boss_rows(const DsCompanion& s,const BossTeam (&teams)[N],
   }
   return rows;
 }
+
+// LEVEL CAP's level (LevelCap.next in the app, keep in sync): the strongest Pokémon of the first boss NEXT BOSS has ahead,
+// its variants' teams counted (a rival's team per starter); in the League, which is one run with no way out between
+// the rooms, the strongest of every member still ahead there, the champion's in the end. 0 when nothing is left.
+template<size_t N>
+int boss_cap(const DsCompanion& s,const BossTeam (&teams)[N],const BossMon* mons){
+  auto done=[&](const BossTeam& b){return boss_flag(s,b.done) || boss_flag(s,b.doneAfter);};
+  size_t first=0;
+  while(first<N && done(teams[first]))++first;
+  if(first==N)return 0;
+  const bool league=std::strcmp(teams[first].where,"POKéMON LEAGUE")==0;
+  int top=0;
+  for(size_t i=first;i<N;++i){
+    const BossTeam& b=teams[i];
+    if(league?std::strcmp(b.where,teams[first].where)!=0:std::strcmp(b.title,teams[first].title)!=0)break;
+    if(done(b))continue;
+    const bool rematch=boss_flag(s,b.rematchFlag);
+    const int offset=rematch?b.rematchOffset:b.offset,count=rematch?b.rematchCount:b.count;
+    for(int k=0;k<count;++k)top=std::max(top,mons[offset+k].level);
+  }
+  return top>=1 && top<100?top:0;
+}
+}
+
+int ds_level_cap(const DsCompanion& s){
+  using namespace ds_guide_data;
+  if(!s.valid || s.eventFlags.empty())return 0;
+  switch(s.game){
+    case DsGame::Platinum:return boss_cap(s,ptBossTeams,ptBossMons);
+    case DsGame::Johto:return boss_cap(s,hgBossTeams,hgBossMons);
+    case DsGame::Black:return boss_cap(s,blackBossTeams,blackBossMons);
+    case DsGame::White:return boss_cap(s,whiteBossTeams,whiteBossMons);
+    case DsGame::Black2:return boss_cap(s,black2BossTeams,black2BossMons);
+    case DsGame::White2:return boss_cap(s,white2BossTeams,white2BossMons);
+    default:return 0;
+  }
 }
 
 std::vector<GuideRow> ds_guide_rows(const DsCompanion& s,GuidePage page,bool soulSilver){

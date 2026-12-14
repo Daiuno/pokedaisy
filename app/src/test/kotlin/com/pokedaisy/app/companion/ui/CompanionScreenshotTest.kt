@@ -426,6 +426,20 @@ open class CompanionScreenshotTest {
 
     @Test fun performanceOverlayOpen() = performanceShot(open = true)
 
+    /** SPEED ON SCREEN under FPS / CPU: FF at 4x (gold), then a slowed game (0.5x) and FF uncapped. */
+    @Test fun speedOnScreen() = snapshot {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6E3C)),
+        ) {
+            androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                PerformanceOverlay(PerfReading(fps = 240f, cpu = 31)) { SpeedChip(4f, fastForward = true) }
+                SpeedChip(0.5f, fastForward = false)
+                SpeedChip(Float.POSITIVE_INFINITY, fastForward = true)
+                SpeedChip(1f, fastForward = false)   // nothing at 1x
+            }
+        }
+    }
+
     private fun performanceShot(open: Boolean) = snapshot {
         androidx.compose.foundation.layout.Box(
             androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6E3C)),
@@ -506,6 +520,12 @@ open class CompanionScreenshotTest {
     @Test
     fun partyDetailStats() = snapshot {
         AppTheme { MonDetailScreen(SampleCompanion.snapshot.party, 0, {}, {}, initialShowStats = true) }
+    }
+
+    /** The summary's DEX button (where the game has a Pokédex: [onOpenDex]), after STATS. */
+    @Test
+    fun partyDetailDex() = snapshot {
+        AppTheme { MonDetailScreen(SampleCompanion.snapshot.party, 0, {}, {}, onOpenDex = {}) }
     }
 
     /** A Game Boy game's font, size and width over [content], as CompanionScreen provides them. */
@@ -1712,13 +1732,18 @@ open class CompanionScreenshotTest {
     @Test fun brownSettings() = brown("brown", "SETTINGS")
     @Test fun brownDex() = brown("brown", "DEX")
     @Test fun brownDexEntry() = brown("brown", "DEX", dexEntry = 252)
-    // PureRed / PureBlue v2.7.6: the retail Red save, converted by the game (the purered / pureblue fixtures).
+    // PureRed / PureBlue / PureGreen v2.7.6: the retail Red save, converted by the game (the purered / pureblue / puregreen fixtures).
     private val pureRedRom = "Pokemon PureRed (v2.7.6).gb"
     private val pureBlueRom = "Pokemon PureBlue (v2.7.6).gb"
-    private fun pure(fixture: String, tab: String, blue: Boolean = false, controls: Boolean = false, dexEntry: Int? = null) = yellow(
+    private fun pure(fixture: String, tab: String, blue: Boolean = false, controls: Boolean = false, dexEntry: Int? = null, green: Boolean = false) = yellow(
         fixture, tab, controls = controls, dexEntry = dexEntry,
-        cfg = if (blue) com.pokedaisy.app.companion.data.GEN1_PURE_BLUE else com.pokedaisy.app.companion.data.GEN1_PURE_RED,
-        romFile = if (blue) pureBlueRom else pureRedRom, game = if (blue) GameKind.PURE_BLUE else GameKind.PURE_RED,
+        cfg = when {
+            green -> com.pokedaisy.app.companion.data.GEN1_PURE_GREEN
+            blue -> com.pokedaisy.app.companion.data.GEN1_PURE_BLUE
+            else -> com.pokedaisy.app.companion.data.GEN1_PURE_RED
+        },
+        romFile = if (green) "Pokemon PureGreen (v2.7.6).gb" else if (blue) pureBlueRom else pureRedRom,
+        game = if (green) GameKind.PURE_GREEN else if (blue) GameKind.PURE_BLUE else GameKind.PURE_RED,
     )
     // Yellow Legacy v1.0.10 and Crystal Legacy v1.3.1: retail saves, rewritten by scripts/convert_save_legacy.py.
     private fun yellowLegacy(fixture: String, tab: String, controls: Boolean = false, dexEntry: Int? = null, guidePage: String? = null, onMap: Int? = null) = yellow(
@@ -1765,6 +1790,9 @@ open class CompanionScreenshotTest {
     @Test fun pureBlueParty() = pure("pureblue", "PARTY", blue = true)
     @Test fun pureBlueMap() = pure("pureblue", "MAP", blue = true)
     @Test fun pureBlueDexEntry() = pure("pureblue", "DEX", blue = true, dexEntry = 100)
+    @Test fun pureGreenParty() = pure("puregreen", "PARTY", green = true)
+    @Test fun pureGreenMap() = pure("puregreen", "MAP", green = true)
+    @Test fun pureGreenBattle() = pure("puregreen_battle", "BATTLE", green = true)
     @Test fun yellowParty() = yellow("yellow", "PARTY")
     @Test fun yellowPokemonPictures() = yellow("yellow", "PARTY", pokemonPictures = true)
     @Test fun yellowBattlePictures() = yellow("yellow_battle", "BATTLE", pokemonPictures = true)

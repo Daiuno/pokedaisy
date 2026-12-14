@@ -9,7 +9,9 @@ import com.pokedaisy.app.companion.GameSettingsControl
 import com.pokedaisy.app.badge
 import kotlin.time.Clock
 import com.pokedaisy.app.companion.SkinSystem
+import com.pokedaisy.app.companion.BattleZoom
 import com.pokedaisy.app.companion.DsCore
+import com.pokedaisy.app.companion.N3dsCore
 import com.pokedaisy.app.companion.NewFeatures
 import com.pokedaisy.app.companion.Nuzlocke
 import com.pokedaisy.app.companion.zoomLabel
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -115,6 +118,12 @@ fun CompanionSettingsScreen(
     onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val m = rememberGbaTextMetrics()
+    // L2 / R2 step HOME's group tabs (the top-screen Settings' L / R, which the companion's window gives to the tab bar).
+    val groupStep = remember { GroupStep() }
+    CompanionKeyHandler { key, repeat ->
+        if (repeat || key != MenuKey.L2 && key != MenuKey.R2) return@CompanionKeyHandler false
+        groupStep.step?.invoke(if (key == MenuKey.R2) 1 else -1) ?: false
+    }
     var page by ui::page
     // Settings aren't Compose state: bump this after each change to redraw the values.
     var tick by remember { mutableStateOf(0) }
@@ -204,7 +213,7 @@ fun CompanionSettingsScreen(
             val textOptions = if (page == Page.HOME) settings?.textLooks else null
             val shinyAlertSupported = if (page == Page.HOME) settings?.shinyAlertSupported else null
             val shinyHuntCount = if (page == Page.HOME && settings?.shinyAlert == true) settings.shinyHuntCount else null
-            val quietOptions = if (page == Page.HOME) settings?.let { it.lowHpBeepSupported to it.fieldPoisonSupported } else null
+            val quietOptions = if (page == Page.HOME) settings?.let { listOf(it.lowHpBeepSupported, it.fieldPoisonSupported, it.alwaysCatchSupported, it.easyFishingSupported) } else null
             val nuzlockeSupported = if (page == Page.HOME) settings?.nuzlockeSupported else null
             val refillSupported = if (page == Page.HOME) settings?.repelRefillSupported else null
             // Hotkeys and Quick Menu can change FF with Settings still open (e.g. on the second screen).
@@ -395,6 +404,7 @@ fun CompanionSettingsScreen(
                         skinSystem = settings.touchStage?.let { if (it.ds) SkinSystem.DS else if (it.gameBoy) SkinSystem.GB else SkinSystem.GBA } ?: SkinSystem.GBA,
                         feel = settings::feelVibration,
                         buttons = settings.touchButtons, xyBadge = settings.touchXyBadge,
+                        n3dsRow = settings.touchStage?.n3ds == true,
                     ) + SettingRow(tk("CANCEL"), null) { page = Page.HOME }
                     // BATTLE and QUALITY OF LIFE: HOME's own rows, on a page of their own (SETTINGS_PAGES).
                     Page.BATTLE, Page.QOL -> settingsPageRows(
@@ -512,55 +522,57 @@ fun CompanionSettingsScreen(
                         // The row the page was opened for (SWAP SCREENS after the swap): the cursor onto it, scrolled to.
                         val reveal = if (page == Page.HOME) ui.revealRow?.let { r -> rows.indexOfFirst { !it.header && it.label == r } } ?: -1 else -1
                         if (reveal >= 0 && homeCursor != reveal) SideEffect { homeCursor = reveal }
-                        GroupedRows(rows, m, cursor, onClick = { i -> moveCursor(i); rows[i].onClick() }, scroll = if (page == Page.HOME) homeScroll else rememberScrollState(),
-                            // Cheat names are the player's own, often long: more room before ON / OFF.
-                            labelWeight = when (page) { Page.TWEAKS -> 0.8f; Page.CHEATS -> 0.75f; else -> 0.58f }, reveal = reveal, onRevealed = { ui.revealRow = null },
-                            onFocused = ::moveCursor, groupTabs = page == Page.HOME, lazy = ui.homeList.takeIf { page == Page.HOME }) {
-                            // Actions, not settings: the list's last line, out of the way of the options.
-                            if (page == Page.HOME && settings != null && settings.hasRunningGame) {
-                                // A summary-window line sets them apart from the last group.
-                                Separator(m, Modifier.fillMaxWidth().padding(start = m.u * 4, end = m.u * 4, top = m.u * 8))
-                                // SAVE NOW and SAVES, when the game keeps its own saves (a backend that asks for them): their own line above CLOSE.
-                                if (settings.canSaveNow || settings.canOpenSaves) {
+                        CompositionLocalProvider(LocalGroupStep provides groupStep) {
+                            GroupedRows(rows, m, cursor, onClick = { i -> moveCursor(i); rows[i].onClick() }, scroll = if (page == Page.HOME) homeScroll else rememberScrollState(),
+                                // Cheat names are the player's own, often long: more room before ON / OFF.
+                                labelWeight = when (page) { Page.TWEAKS -> 0.8f; Page.CHEATS -> 0.75f; else -> 0.58f }, reveal = reveal, onRevealed = { ui.revealRow = null },
+                                onFocused = ::moveCursor, groupTabs = page == Page.HOME, lazy = ui.homeList.takeIf { page == Page.HOME }) {
+                                // Actions, not settings: the list's last line, out of the way of the options.
+                                if (page == Page.HOME && settings != null && settings.hasRunningGame) {
+                                    // A summary-window line sets them apart from the last group.
+                                    Separator(m, Modifier.fillMaxWidth().padding(start = m.u * 4, end = m.u * 4, top = m.u * 8))
+                                    // SAVE NOW and SAVES, when the game keeps its own saves (a backend that asks for them): their own line above CLOSE.
+                                    if (settings.canSaveNow || settings.canOpenSaves) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(m.u * 8),
+                                            modifier = Modifier.padding(start = m.u * 10, end = m.u * 10, top = m.u * 10),
+                                        ) {
+                                            if (settings.canSaveNow) OptionButton(tk("SAVE NOW"), m, modifier = Modifier.weight(1f), onClick = settings::saveNow)
+                                            if (settings.canOpenSaves) OptionButton(tk("SAVES"), m, modifier = Modifier.weight(1f), onClick = settings::openSaves)
+                                        }
+                                    }
+                                    // Room around them, so they don't read as one more row of the list.
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(m.u * 8),
-                                        modifier = Modifier.padding(start = m.u * 10, end = m.u * 10, top = m.u * 10),
+                                        modifier = Modifier.padding(start = m.u * 10, end = m.u * 10, top = m.u * 10, bottom = if (settings.canCloseCompanion) m.u * 8 else m.u * 10),
                                     ) {
-                                        if (settings.canSaveNow) OptionButton(tk("SAVE NOW"), m, modifier = Modifier.weight(1f), onClick = settings::saveNow)
-                                        if (settings.canOpenSaves) OptionButton(tk("SAVES"), m, modifier = Modifier.weight(1f), onClick = settings::openSaves)
+                                        OptionButton(tk("CLOSE GAME"), m, modifier = Modifier.weight(1f), onClick = {
+                                            confirm = Confirm(
+                                                tk("CLOSE GAME?"),
+                                                if (settings.autoResume) tr("Returns to the ROM list. Progress is saved automatically.")
+                                                else tr("Returns to the ROM list. RESUME GAMES is off: progress since your last in-game save will be lost."),
+                                                tk("CLOSE"), settings::closeGame,
+                                            )
+                                        })
+                                        OptionButton(tk("RESTART GAME"), m, emphasis = true, modifier = Modifier.weight(1f), onClick = {
+                                            confirm = Confirm(
+                                                tk("RESTART GAME?"),
+                                                if (settings.autoResume) tr("Reboots the game and reloads its save from disk. Unsaved progress is lost.")
+                                                else tr("Reboots the game and reloads its save from disk. Progress since your last in-game save will be lost."),
+                                                tk("RESTART"), settings::restartGame,
+                                            )
+                                        })
                                     }
-                                }
-                                // Room around them, so they don't read as one more row of the list.
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(m.u * 8),
-                                    modifier = Modifier.padding(start = m.u * 10, end = m.u * 10, top = m.u * 10, bottom = if (settings.canCloseCompanion) m.u * 8 else m.u * 10),
-                                ) {
-                                    OptionButton(tk("CLOSE GAME"), m, modifier = Modifier.weight(1f), onClick = {
-                                        confirm = Confirm(
-                                            tk("CLOSE GAME?"),
-                                            if (settings.autoResume) tr("Returns to the ROM list. Progress is saved automatically.")
-                                            else tr("Returns to the ROM list. RESUME GAMES is off: progress since your last in-game save will be lost."),
-                                            tk("CLOSE"), settings::closeGame,
+                                    // Its screen for other apps while the game keeps running; BACK on the game reopens it. Closed while
+                                    // swapped, this companion is the one over the game: OPEN COMPANION puts it back on its own screen.
+                                    if (settings.canCloseCompanion) {
+                                        val closed = settings.companionClosed
+                                        OptionButton(
+                                            tk(if (closed) "OPEN COMPANION" else "CLOSE COMPANION"), m,
+                                            modifier = Modifier.fillMaxWidth().padding(start = m.u * 10, end = m.u * 10, bottom = m.u * 10),
+                                            onClick = if (closed) settings::openCompanion else settings::closeCompanion,
                                         )
-                                    })
-                                    OptionButton(tk("RESTART GAME"), m, emphasis = true, modifier = Modifier.weight(1f), onClick = {
-                                        confirm = Confirm(
-                                            tk("RESTART GAME?"),
-                                            if (settings.autoResume) tr("Reboots the game and reloads its save from disk. Unsaved progress is lost.")
-                                            else tr("Reboots the game and reloads its save from disk. Progress since your last in-game save will be lost."),
-                                            tk("RESTART"), settings::restartGame,
-                                        )
-                                    })
-                                }
-                                // Its screen for other apps while the game keeps running; BACK on the game reopens it. Closed while
-                                // swapped, this companion is the one over the game: OPEN COMPANION puts it back on its own screen.
-                                if (settings.canCloseCompanion) {
-                                    val closed = settings.companionClosed
-                                    OptionButton(
-                                        tk(if (closed) "OPEN COMPANION" else "CLOSE COMPANION"), m,
-                                        modifier = Modifier.fillMaxWidth().padding(start = m.u * 10, end = m.u * 10, bottom = m.u * 10),
-                                        onClick = if (closed) settings::openCompanion else settings::closeCompanion,
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -726,7 +738,7 @@ private fun autoZoomRows(
     changed: () -> Unit,
     select: (Selector) -> Unit,
 ): List<SettingRow> {
-    if (s.gameAspect != GameAspect.WIDE) return emptyList()
+    if (s.gameAspect != GameAspect.WIDE || !s.expandExtras) return emptyList()
     if (!s.autoZoomScreens) return listOf(
         SettingRow(tk("AUTO ZOOM IN"), if (s.expandZoomOnText) tk("ON") else tk("OFF"), setting = SharedSetting.AUTO_ZOOM_IN, labelBadge = s.pictureBadge) {
             s.setExpandZoomOnText(!s.expandZoomOnText); changed()
@@ -1181,6 +1193,19 @@ private fun homeRows(
         ) {
             if (s.fieldPoisonSupported) { s.setFieldPoison(!s.fieldPoison); changed() }
         },
+        // ALWAYS CATCH: every ball thrown at a wild Pokémon catches it (AlwaysCatch.kt). Two values: a tap flips them. Off in a
+        // Nuzlocke run, like UNDO TURN (GameOptions leaves the patch out meanwhile).
+        SettingRow(
+            tk("ALWAYS CATCH"), when {
+                !s.alwaysCatchSupported -> tk("N/A")
+                Nuzlocke.on -> tk("OFF IN A NUZLOCKE RUN")
+                else -> onOff(s.alwaysCatch)
+            }, setting = SharedSetting.ALWAYS_CATCH,
+            enabled = s.alwaysCatchSupported && !Nuzlocke.on, labelBadge = NewFeatures.badge(NewFeatures.ALWAYS_CATCH),
+            subtitle = "Every ball catches a wild POKéMON",
+        ) {
+            if (s.alwaysCatchSupported && !Nuzlocke.on) { s.setAlwaysCatch(!s.alwaysCatch); changed() }
+        },
         // GAME CLOCK: the game's clock moved to a time of day (and Gen 5's season), kept per game (GameClock.kt).
         s.takeIf { it.hasGameClock }?.let {
             val off = s.gameClockOff
@@ -1206,6 +1231,14 @@ private fun homeRows(
                     changed()
                 })
             }
+        },
+        // A rod always bites with one round of dots (EasyFishing.kt).
+        SettingRow(
+            tk("EASY FISHING"), if (s.easyFishingSupported) onOff(s.easyFishing) else tk("N/A"), setting = SharedSetting.EASY_FISHING,
+            enabled = s.easyFishingSupported, labelBadge = NewFeatures.badge(NewFeatures.EASY_FISHING),
+            subtitle = "A rod always bites, one press reels in",
+        ) {
+            if (s.easyFishingSupported) { s.setEasyFishing(!s.easyFishing); changed() }
         },
         // A state as each trainer battle starts; after a loss the card asks to go back to it (BattleRetryAsk).
         SettingRow(
@@ -1273,7 +1306,7 @@ private fun homeRows(
             }
         },
         // EXPAND only: the zoom step from a list, for a device with no right stick (R3 is the ZOOM hotkey).
-        s.zoomSteps.takeIf { s.gameAspect == GameAspect.WIDE && it.size > 1 }?.let { steps ->
+        s.zoomSteps.takeIf { s.gameAspect == GameAspect.WIDE && s.expandExtras && it.size > 1 }?.let { steps ->
             val labels = steps.map(::zoomLabel)
             val now = labels.getOrElse(s.zoomLevel) { labels[0] }
             SettingRow(
@@ -1298,13 +1331,13 @@ private fun homeRows(
         // EXPAND only: the game's menu screens wide too, or (off, the default) plain bars beside them.
         SettingRow(tk("EXPAND MENUS"), onOff(s.expandMenus), subtitle = "Off: plain bars beside the game's menus",
             labelBadge = NewFeatures.badge(NewFeatures.EXPAND_MENUS)) { s.setExpandMenus(!s.expandMenus); changed() }
-            .takeIf { s.gameAspect == GameAspect.WIDE && s.expandMenusOffered },
+            .takeIf { s.gameAspect == GameAspect.WIDE && s.expandExtras && s.expandMenusOffered },
         // EXPAND only: the right stick moves the view.
         SettingRow(
             tk("LOOK AROUND"), onOff(s.lookAround), setting = SharedSetting.LOOK_AROUND, subtitle = "The right stick moves the view",
             labelBadge = s.pictureBadge ?: NewFeatures.badge(NewFeatures.LOOK_AROUND),
         ) { s.setLookAround(!s.lookAround); changed() }
-            .takeIf { s.gameAspect == GameAspect.WIDE },
+            .takeIf { s.gameAspect == GameAspect.WIDE && s.expandExtras },
         // A DS game: which emulator runs it (melonDS, or DSperate for weak devices); taken at the game's next start.
         s.dsCore?.let { core ->
             val now = core.valueLabel()
@@ -1342,6 +1375,19 @@ private fun homeRows(
                 select(Selector(tk("3DS RESOLUTION"), labels, dsResolutionLabel(scale)) { l -> s.setN3dsResolution(labels.indexOf(l) + 1); changed() })
             }
         },
+        // A 3DS game: which build of Azahar runs it (AZAHAR RF, for Adreno GPUs, only where it can run); taken at the
+        // game's next start.
+        s.n3dsCore?.let { core ->
+            val pending = core.runs() != s.n3dsCoreRunning
+            SettingRow(
+                tk("3DS CORE"), core.label, setting = SharedSetting.N3DS_CORE, labelBadge = NewFeatures.badge(NewFeatures.N3DS_CORE_RF),
+                subtitle = if (pending) "Takes effect when the game restarts" else "AZAHAR RF is made for Adreno GPUs",
+            ) {
+                select(Selector(tk("3DS CORE"), N3dsCore.offered().map { it.label }, core.label) { l ->
+                    s.setN3dsCore(N3dsCore.offered().first { it.label == l }); changed()
+                })
+            }
+        },
         // A DS game: its CPU at twice the DS's clock, so the game's own slow frames go (HeartGold walking). melonDS only.
         s.dsCpuBoost?.let { on ->
             val boost = DsCore.boosts(s.dsCoreRunning)
@@ -1351,12 +1397,37 @@ private fun homeRows(
                 subtitle = if (boost) "Fewer slowdowns in DS games" else DsCore.unavailableOn(s.dsCoreRunning),
             ) { if (boost) { s.setDsCpuBoost(!on); changed() } }
         },
-        // A DS game on two screens: its touch screen at its 4:3 with the COMPANION bar, or stretched over the second display.
-        s.dsTouchFill?.let { on ->
+        // A DS game: its 30 fps 3D with an in-between scene every other frame. melonDS only.
+        s.dsSmooth?.let { on ->
+            val can = DsCore.smooths(s.dsCoreRunning)
             SettingRow(
-                tk("DS TOUCH SCREEN"), if (on) tk("STRETCH") else tk("ORIGINAL"), labelBadge = NewFeatures.badge(NewFeatures.DS_TOUCH_FILL),
+                tk("DS 60 FPS"), if (can) onOff(on) else tk("N/A"), setting = SharedSetting.DS_SMOOTH, enabled = can,
+                labelBadge = NewFeatures.badge(NewFeatures.DS_SMOOTH),
+                subtitle = if (!can) DsCore.unavailableOn(s.dsCoreRunning) else "Smoother 3D in DS games",
+            ) { if (can) { s.setDsSmooth(!on); changed() } }
+        },
+        // A DS or 3DS game: a battle's 3D further back, the boxes and menus as they are (DS: Black, White and their sequels).
+        s.battleZoom?.let { percent ->
+            val why = s.battleZoomWhy
+            SettingRow(
+                tk("BATTLE ZOOM"), if (why == null) BattleZoom.label(percent) else tk("N/A"), setting = SharedSetting.BATTLE_ZOOM,
+                enabled = why == null, labelBadge = s.battleZoomBadge ?: NewFeatures.badge(NewFeatures.BATTLE_ZOOM),
+                subtitle = why ?: "Battles seen from further back",
+            ) {
+                if (why != null) return@SettingRow
+                select(Selector(tk("BATTLE ZOOM"), BattleZoom.labels(), BattleZoom.label(percent)) { l -> s.setBattleZoom(BattleZoom.fromLabel(l)); changed() })
+            }
+        },
+        // A DS game on two screens: its touch screen at its 4:3 with the COMPANION bar, or stretched over the second display.
+        s.dsTouchPlace?.let { place ->
+            SettingRow(
+                tk("DS TOUCH SCREEN"), place.label, labelBadge = NewFeatures.badge(NewFeatures.DS_TOUCH_PLACE),
                 subtitle = "The touch screen on your second screen",
-            ) { s.setDsTouchFill(!on); changed() }
+            ) {
+                select(Selector(tk("DS TOUCH SCREEN"), com.pokedaisy.app.companion.DsTouchPlace.entries.map { it.label }, place.label) { l ->
+                    s.setDsTouchPlace(com.pokedaisy.app.companion.DsTouchPlace.entries.first { it.label == l }); changed()
+                })
+            }
         },
         // A DS game on one screen held sideways: where its two screens go (DsLayout), picked from miniatures.
         s.dsLayout?.let { layout ->
@@ -1414,6 +1485,17 @@ private fun homeRows(
             tk("SINGLE SCREEN"), onOff(s.singleScreen), subtitle = "Second screen free; companion over the game",
             labelBadge = NewFeatures.badge(NewFeatures.SINGLE_SCREEN),
         ) { s.setSingleScreen(!s.singleScreen); changed() }.takeIf { s.hasSecondScreen },
+        // One screen: which way the game turns (the device's rotation, or held one way).
+        s.gameRotation?.let { rotation ->
+            SettingRow(
+                tk("ROTATION"), rotation.label, subtitle = "Turn with the device, or stay one way",
+                labelBadge = NewFeatures.badge(NewFeatures.GAME_ROTATION),
+            ) {
+                select(Selector(tk("ROTATION"), com.pokedaisy.app.companion.GameRotation.entries.map { it.label }, rotation.label) { l ->
+                    s.setGameRotation(com.pokedaisy.app.companion.GameRotation.entries.first { it.label == l }); changed()
+                })
+            }
+        },
         // CUSTOMIZE: the look's settings below one step at a time, over the game (paused), the companion itself the preview.
         s.customize?.let { open ->
             SettingRow(
@@ -1494,6 +1576,9 @@ private fun homeRows(
         // The game's frames per second and the app's CPU share, in the game's corner.
         SettingRow(tk("FPS / CPU"), onOff(s.showPerformance), setting = SharedSetting.FPS_CPU, labelBadge = s.performanceBadge,
             subtitle = "Speed and CPU use in the game's corner") { s.setShowPerformance(!s.showPerformance); changed() },
+        // The game's speed in its corner while it isn't 1x (FF on, GAME SPEED, a scene's speed).
+        SettingRow(tk("SPEED ON SCREEN"), onOff(s.showSpeed), labelBadge = NewFeatures.badge(NewFeatures.SPEED_ON_SCREEN),
+            subtitle = "The game's speed in its corner when it isn't 1x") { s.setShowSpeed(!s.showSpeed); changed() }.takeIf { s.hasSpeedChip },
         groupTitle(tk("COMPANION"), requiresGameSupport = true),
         // Crystal: every Pokémon in the companion and the HUD shows its front picture instead of the shared party icons.
         SettingRow(
@@ -1532,6 +1617,13 @@ private fun homeRows(
             tk("BATTLE COACH"), onOff(s.battleCoach), setting = SharedSetting.BATTLE_COACH,
             subtitle = "A plan, who moves first and the foe's hardest hit", labelBadge = NewFeatures.badge(NewFeatures.BATTLE_COACH),
         ) { s.setBattleCoach(!s.battleCoach); changed() },
+        // The moves' verdicts in the game's own move list, on the game's screen (GameMoveHints.kt); only where it knows the list.
+        s.hintsOnGame?.let { on ->
+            SettingRow(
+                tk("HINTS ON GAME"), onOff(on), setting = SharedSetting.HINTS_ON_GAME,
+                subtitle = "Each move's effect in the game's own move list", labelBadge = NewFeatures.badge(NewFeatures.HINTS_ON_GAME),
+            ) { s.setHintsOnGame(!on); changed() }
+        },
         // A ball button on the battle menu: the last ball thrown, in one tap, without the bag (BattleBall.kt).
         SettingRow(
             tk("LAST BALL"), onOff(s.lastBallButton), setting = SharedSetting.LAST_BALL, subtitle = "Throw your last ball in one tap",
@@ -1567,6 +1659,7 @@ private fun homeRows(
         },
         // Item balls and hidden items on the AREA map and the minimap (AreaMapChoice.items, kept by the app; OFF by default).
         mapItemsRow { changed() },
+        guideHintsRow { changed() },
         // HOME's cards and shortcuts (docs/plans/companion-home.md).
         SettingRow(
             tk("HOME TAB"), tr("{0} CARDS", com.pokedaisy.app.companion.HomeTab.cards(s.homeCards).size), opensPage = true, setting = SharedSetting.HOME_TAB,
@@ -1797,6 +1890,8 @@ private fun displayRows(s: CompanionSettings, changed: () -> Unit, navigate: (Pa
                 })
             }
         },
+        // A phone's front camera in the screen: the game kept clear of it, or under it as before.
+        cameraNotchRow(s.avoidNotch) { s.setAvoidNotch(it); changed() }.takeIf { s.hasNotch },
         // A slow device: the companion redrawn less, without animations, so the game's buttons don't wait on it.
         lightCompanionRow({ title, choices, current, onPick -> select(Selector(title, choices, current) { onPick(it); changed() }) }) { s.setLightCompanion(it) },
         // A phone upright: the companion along the screen's bottom, or right under the game (the touch controls below it).

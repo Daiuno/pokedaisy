@@ -42,10 +42,12 @@ KINDS = {"FIRERED", "EMERALD", "UNBOUND", "GAIA", "RADICAL_RED", "ODYSSEY", "HEA
          "HNS_LEGENDS"}
 OFFICIAL = [False]   # --official: one of PokeDaisy's own kits (kits/official/), signed by scripts/sign_kit.py
 BOUNDLESS_CODE = "IMWE"
-BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9")   # BoundlessBlack2.BUILDS
+BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9", "v1.0.10", "v1.1.0")   # BoundlessBlack2.BUILDS (v1.0.10 from 1.7.1-beta.4, v1.1.0 from 1.7.1-beta.5)
 BOUNDLESS_FIELDS = {"arm9Crc": (0, 0xFFFFFFFF), "arm9Size": (0x80000, 0x200000), "chart": (0, 0x400000),
                     "newSpecies": (0, 0x400000), "itemIconGaps": (0, 0x400000), "itemIconGapCount": (0, 540),
                     "newMachines": (0, 0x400000), "itcmInArm9": (0, 0x400000), "ramShift": (0, 0x10000)}
+# KitBoundless.OPTIONAL (from 1.7.1-beta.5): the header's ARM9 offset (one of the two the native check knows) and the added machines' records.
+BOUNDLESS_OPTIONAL = {"arm9Offset": (0x1D0DA000, 0x1D176000), "machineCount": (1, 540), "machineStride": (4, 16)}
 LOGO = bytes([0x24, 0xFF, 0xAE, 0x51, 0x69, 0x9A, 0xA2, 0x21])
 
 
@@ -72,7 +74,7 @@ def arm9_facts(data):
     off, size = struct.unpack_from("<I", data, 0x20)[0], struct.unpack_from("<I", data, 0x2C)[0]
     if off + size > len(data):
         return None
-    return size, zlib.crc32(data[off:off + size]) & 0xFFFFFFFF
+    return size, zlib.crc32(data[off:off + size]) & 0xFFFFFFFF, off
 
 
 def rom_facts(path):
@@ -106,6 +108,8 @@ def print_hash(path):
             print("[boundless]   # its ARM9; the table offsets are the build's own (docs/game-kits/README.md)")
             print(f"arm9Size = 0x{f['arm9'][0]:X}")
             print(f"arm9Crc = 0x{f['arm9'][1]:08X}")
+            if f["arm9"][2] != BOUNDLESS_OPTIONAL["arm9Offset"][0]:
+                print(f"arm9Offset = 0x{f['arm9'][2]:X}   # (from 1.7.1-beta.5)")
         return
     print(f"title {f['title']!r}, code {f['code']}, revision {f['revision']}")
     sha1s = [f["sha1"]] + ([f["game_sha1"]] if f["game_sha1"] != f["sha1"] else [])
@@ -223,8 +227,9 @@ def check_toml(text, p, rom):
     builds = sorted({m.group(1) for n in by for m in [re.fullmatch(r"build\.([a-z0-9_-]{1,32})(\..*)?", n)] if m})
     ds = ent("game").get("engine", (None,))[0] in nds.BASES
     for name in by if not ds else []:
-        ok = name in ("", "kit", "game", "config", "wide", "names", "features") or name.startswith("config.") or any(
-            name == f"build.{b}" or name in (f"build.{b}.wide", f"build.{b}.names", f"build.{b}.features") or name == f"build.{b}.config"
+        ok = name in ("", "kit", "game", "config", "wide", "names", "features", "map") or name.startswith("config.") or any(
+            name == f"build.{b}" or name in (f"build.{b}.wide", f"build.{b}.names", f"build.{b}.features", f"build.{b}.map")
+            or name == f"build.{b}.config"
             or name.startswith(f"build.{b}.config.") for b in builds)
         if not ok:
             p.add(f"[{name}]", "a kit has no such table")
@@ -315,6 +320,10 @@ def check_toml(text, p, rom):
     for t in ["names"] + [f"build.{b}.names" for b in builds]:
         if t in by:
             check_names(ent(t), p, t)
+    for t in ["map"] + [f"build.{b}.map" for b in builds]:
+        if t in by:
+            names = ent(t.replace("map", "names")) or ent("names")
+            check_map(ent(t), p, t, names)
     for t in ["features"] + [f"build.{b}.features" for b in builds]:
         if t in by:
             check_features(ent(t), p, t, rom)
@@ -339,10 +348,19 @@ def check_ds(by, ent, p, rom):
     words = {w[0]: w[2] for w in nds.BASES[base][1]}
     builds = sorted({m.group(1) for n in by for m in [re.fullmatch(r"build\.([a-z0-9_-]{1,32})(\.ds|\.boundless)?", n)] if m})
     boundless = "boundless" in by or any(f"build.{b}.boundless" in by for b in builds)
+    own = "cart" in by
     for name in by:
-        if name not in ("", "kit", "game", "ds", "boundless") and not any(
+        if name not in ("", "kit", "game", "ds", "boundless", "cart") and not any(
                 name in (f"build.{b}", f"build.{b}.ds", f"build.{b}.boundless") for b in builds):
-            p.add(f"[{name}]", "a DS kit has only [kit], [game], [ds] (or [boundless]) and builds")
+            p.add(f"[{name}]", "a DS kit has only [kit], [game], [ds] (or [boundless] or [cart]) and builds")
+    if own:
+        for k, (v, line) in ent("cart").items():
+            if k != "ownTables":
+                p.add(f"cart.{k} (line {line})", "isn't something [cart] has (ownTables)")
+            elif v is not True:
+                p.add(f"cart.{k} (line {line})", "is true (leave [cart] out otherwise)")
+        if boundless or "ds" in by or any(f"build.{b}.ds" in by for b in builds):
+            p.add("[cart]", "a kit with [cart] ownTables has no [ds] or [boundless] (its cart's words are the app's own)")
     if boundless and ("ds" in by or any(f"build.{b}.ds" in by for b in builds)):
         p.add("[ds]", "a Boundless Black 2 kit has [boundless], not [ds] (its cart's words are Black 2's)")
     for k in game:
@@ -362,6 +380,9 @@ def check_ds(by, ent, p, rom):
         elif boundless:
             if base != "black2" or code != BOUNDLESS_CODE or rev != 0:
                 p.add(where, f"[boundless] is for Boundless Black 2 (engine black2, code {BOUNDLESS_CODE}, revision 0)")
+        elif own:
+            if base != "black" or (code, rev) not in (("IRBO", 0), ("IRAO", 0)):
+                p.add(where, "[cart] ownTables is for a hack of Black or White (engine black, code IRBO or IRAO, revision 0)")
         elif (code, rev) in known or code == BOUNDLESS_CODE:
             p.add(where, f"PokeDaisy already reads {code} revision {rev}: a kit can't change that cart")
         crcs = [t["crc32"][0]] if isinstance(t.get("crc32", (None,))[0], str) else t.get("crc32", ([],))[0]
@@ -395,8 +416,14 @@ def check_ds(by, ent, p, rom):
                     p.add(w, f"one of {', '.join(BOUNDLESS_BASES)}")
                 else:
                     have["base"] = v
+            elif k in BOUNDLESS_OPTIONAL:
+                lo, hi = BOUNDLESS_OPTIONAL[k]
+                if not isinstance(v, int) or isinstance(v, bool) or (v not in (lo, hi) if k == "arm9Offset" else not lo <= v <= hi):
+                    p.add(w, f"is {lo:#x} or {hi:#x}" if k == "arm9Offset" else f"is {lo} to {hi}")
+                else:
+                    have[k] = v
             elif k not in BOUNDLESS_FIELDS:
-                p.add(w, f"isn't something [boundless] has ({', '.join(BOUNDLESS_FIELDS)}, base)")
+                p.add(w, f"isn't something [boundless] has ({', '.join(list(BOUNDLESS_FIELDS) + list(BOUNDLESS_OPTIONAL))}, base)")
             elif not isinstance(v, int) or isinstance(v, bool) or not BOUNDLESS_FIELDS[k][0] <= v <= BOUNDLESS_FIELDS[k][1]:
                 p.add(w, f"is {BOUNDLESS_FIELDS[k][0]:#x} to {BOUNDLESS_FIELDS[k][1]:#x}")
             elif k == "ramShift" and v % 4:
@@ -418,8 +445,10 @@ def check_ds(by, ent, p, rom):
                     p.add(f"{where}.arm9Size", f"the cart's ARM9 is 0x{f['arm9'][0]:X} bytes")
                 if "arm9Crc" in have and have["arm9Crc"] != f["arm9"][1]:
                     p.add(f"{where}.arm9Crc", f"the cart's ARM9 has CRC32 0x{f['arm9'][1]:08X}")
+                if have.get("arm9Offset", BOUNDLESS_OPTIONAL["arm9Offset"][0] if have.get("base") != "v1.1.0" else 0x1D176000) != f["arm9"][2]:
+                    p.add(f"{where}.arm9Offset", f"the cart's ARM9 is at 0x{f['arm9'][2]:X}")
 
-    kit_words = check_words(ent("ds"), "ds", {}) if not boundless else {}
+    kit_words = check_words(ent("ds"), "ds", {}) if not boundless and not own else {}
     top_boundless = boundless_fields(ent("boundless"), "boundless", {}) if boundless else {}
     if boundless and ("crc32" in game or "sha1" in game):
         boundless_build(top_boundless, "boundless", game)
@@ -446,9 +475,28 @@ def check_ds(by, ent, p, rom):
             check_words(ent(f"build.{b}.ds"), f"build.{b}.ds", kit_words)
 
 
-NAME_KEYS = {"species": "rom", "speciesCount": "count", "speciesNameLength": "len", "baseStats": "rom", "moves": "rom",
-             "moveCount": "count", "moveNameLength": "len", "battleMoves": "rom", "items": "rom", "itemCount": "count",
-             "itemStride": "stride", "typeChart": "rom", "mixedCase": "bool"}
+# [names]: KitNames.kt's keys. A number key is (kind, low, high); "rom" is an address in the ROM (0 = none).
+NAME_KEYS = {
+    "species": ("rom",), "speciesCount": ("n", 0, 4096), "speciesNameLength": ("n", 4, 32), "speciesPointers": ("bool",),
+    "speciesStride": ("n", 0, 1024), "speciesNameAt": ("n", 0, 1020),
+    "baseStats": ("rom",), "baseStatsStride": ("n", 8, 1024), "typesAt": ("n", 0, 1022), "genderAt": ("n", 0, 1023),
+    "growthAt": ("n", 0, 1023),
+    "moves": ("rom",), "moveCount": ("n", 0, 4096), "moveNameLength": ("n", 4, 32), "movePointers": ("bool",),
+    "moveStride": ("n", 0, 256), "moveNameAt": ("n", 0, 252), "movePacked": ("bool",),
+    "battleMoves": ("rom",), "battleMovesStride": ("n", 4, 256), "powerAt": ("n", 0, 255), "typeAt": ("n", 0, 255),
+    "items": ("rom",), "itemCount": ("n", 0, 4096), "itemStride": ("n", 4, 256), "itemNameAt": ("n", 0, 252),
+    "itemNameLength": ("n", 4, 32), "itemNamePointer": ("bool",),
+    "typeChart": ("rom",),
+    "mapSections": ("rom",), "mapSectionCount": ("n", 0, 4096), "mapSectionFirst": ("n", 0, 1023),
+    "mapSectionStride": ("n", 4, 64), "mapSectionNameAt": ("n", 0, 60), "mapSectionNamePointer": ("bool",),
+    "mapSectionNameLength": ("n", 4, 32),
+    "typeNames": ("types",), "mixedCase": ("bool",),
+}
+NAME_DEFAULTS = {"speciesNameLength": 11, "baseStatsStride": 28, "typesAt": 6, "growthAt": 19, "moveNameLength": 13,
+                 "battleMovesStride": 12, "powerAt": 1, "typeAt": 2, "itemStride": 44, "itemNameLength": 14,
+                 "mapSectionStride": 8, "mapSectionNameAt": 4, "mapSectionNameLength": 24}
+TYPE_NAMES = ("Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel", "Fire", "Water", "Grass",
+              "Electric", "Psychic", "Ice", "Dragon", "Dark", "Fairy")
 
 
 def check_names(t, p, where):
@@ -457,23 +505,95 @@ def check_names(t, p, where):
         w = f"{where}.{k} (line {line})"
         if kind is None:
             p.add(w, "isn't something [names] has")
-        elif kind == "bool":
+        elif kind[0] == "bool":
             if not isinstance(v, bool):
                 p.add(w, "true or false")
+        elif kind[0] == "types":
+            if not isinstance(v, list) or not all(isinstance(e, list) and len(e) == 2 and isinstance(e[0], int)
+                                                  and isinstance(e[1], str) for e in v):
+                p.add(w, "[[id, 'Name'], ...]")
+                continue
+            for i, n in v:
+                if not 0 <= i <= 63:
+                    p.add(w, "ids are 0 to 63")
+                if n not in TYPE_NAMES:
+                    p.add(w, f"{n!r} isn't one of the app's types ({', '.join(TYPE_NAMES)})")
+            if len({i for i, _ in v}) != len(v):
+                p.add(w, "has an id twice")
         elif not isinstance(v, int) or isinstance(v, bool):
             p.add(w, "a number")
-        elif kind == "rom" and v != 0 and not 0x08000000 <= v <= 0x09FFFFFF:
+        elif kind[0] == "rom" and v != 0 and not 0x08000000 <= v <= 0x09FFFFFF:
             p.add(w, "isn't in the ROM")
-        elif kind == "count" and not 0 <= v <= 4096:
-            p.add(w, "0 to 4096")
-        elif kind == "len" and not 4 <= v <= 32:
-            p.add(w, "4 to 32")
-        elif kind == "stride" and not 16 <= v <= 64:
-            p.add(w, "16 to 64")
+        elif kind[0] == "n" and not kind[1] <= v <= kind[2]:
+            p.add(w, f"{kind[1]} to {kind[2]}")
+    val = lambda k: t[k][0] if k in t else NAME_DEFAULTS.get(k, 0)
     for table, count in (("species", "speciesCount"), ("baseStats", "speciesCount"), ("moves", "moveCount"),
-                         ("battleMoves", "moveCount"), ("items", "itemCount")):
-        if t.get(table, (0,))[0] and not t.get(count, (0,))[0]:
+                         ("battleMoves", "moveCount"), ("items", "itemCount"), ("mapSections", "mapSectionCount")):
+        if val(table) and not val(count):
             p.add(f"{where}.{count}", f"is needed with {table}")
+
+    def in_record(k, at, length, stride):
+        if isinstance(at, int) and isinstance(stride, int) and at + length > stride:
+            p.add(f"{where}.{k}", f"is past the record's {stride} bytes")
+    if val("baseStats"):
+        in_record("typesAt", val("typesAt"), 2, val("baseStatsStride"))
+        in_record("growthAt", val("growthAt"), 1, val("baseStatsStride"))
+        if "genderAt" in t:
+            in_record("genderAt", val("genderAt"), 1, val("baseStatsStride"))
+    if val("battleMoves"):
+        in_record("powerAt", val("powerAt"), 1, val("battleMovesStride"))
+        in_record("typeAt", val("typeAt"), 2 if val("movePacked") else 1, val("battleMovesStride"))
+    if val("species") and val("speciesStride"):
+        in_record("speciesNameAt", val("speciesNameAt"), 4 if val("speciesPointers") else val("speciesNameLength"), val("speciesStride"))
+    if val("moves") and val("moveStride"):
+        in_record("moveNameAt", val("moveNameAt"), 4 if val("movePointers") else val("moveNameLength"), val("moveStride"))
+    if val("items"):
+        in_record("itemNameAt", val("itemNameAt"), 4 if val("itemNamePointer") else val("itemNameLength"), val("itemStride"))
+    if val("mapSections"):
+        pointer = t["mapSectionNamePointer"][0] if "mapSectionNamePointer" in t else True
+        in_record("mapSectionNameAt", val("mapSectionNameAt"), 4 if pointer else val("mapSectionNameLength"), val("mapSectionStride"))
+        if val("mapSectionFirst") + val("mapSectionCount") > 1024:
+            p.add(f"{where}.mapSectionCount", "goes past section 1023")
+
+
+# [map]: KitMap.kt's keys (since 1.7.2): an Emerald-style region map screen drawn from the ROM.
+MAP_KEYS = {"tiles": ("rom",), "tilemap": ("rom",), "palette": ("rom",), "grid": ("rom",),
+            "tilesSize": ("n", 0, 0x10000), "tilemapSize": ("n", 0, 0x10000), "paletteColours": ("n", 1, 256),
+            "firstColour": ("n", 0, 255), "gridWidth": ("n", 1, 64), "gridHeight": ("n", 1, 64), "gridX": ("n", 0, 30),
+            "gridY": ("n", 0, 20), "gridNone": ("n", 0, 255)}
+
+
+def check_map(t, p, where, names):
+    if t.get("style", (None,))[0] != "emerald":
+        p.add(f"{where}.style", "is 'emerald' (the one kind of map a kit can draw)")
+    for k, (v, line) in t.items():
+        w = f"{where}.{k} (line {line})"
+        if k == "style":
+            continue
+        if k in ("tilesPacking", "tilemapPacking"):
+            if v not in ("lz77", "smol", "none"):
+                p.add(w, "is 'lz77', 'smol' or 'none'")
+            continue
+        kind = MAP_KEYS.get(k)
+        if kind is None:
+            p.add(w, "isn't something [map] has")
+        elif not isinstance(v, int) or isinstance(v, bool):
+            p.add(w, "a number")
+        elif kind[0] == "rom" and not 0x08000000 <= v <= 0x09FFFFFF:
+            p.add(w, "isn't in the ROM")
+        elif kind[0] == "n" and not kind[1] <= v <= kind[2]:
+            p.add(w, f"{kind[1]} to {kind[2]}")
+    for k in ("tiles", "tilemap", "palette", "grid"):
+        if k not in t:
+            p.add(f"{where}.{k}", "is needed")
+    for packing, size in (("tilesPacking", "tilesSize"), ("tilemapPacking", "tilemapSize")):
+        if t.get(packing, (None,))[0] == "none" and not t.get(size, (0,))[0]:
+            p.add(f"{where}.{size}", f"is needed with {packing} = 'none'")
+    first, colours = t.get("firstColour", (112,))[0], t.get("paletteColours", (48,))[0]
+    if isinstance(first, int) and isinstance(colours, int) and first + colours > 256:
+        p.add(f"{where}.paletteColours", "goes past colour 255")
+    if not names.get("mapSections", (0,))[0]:
+        p.add(f"[{where}]", "needs [names] mapSections (the places its boxes and grid name)")
 
 
 # [features]: KitFeatures.kt's KitFeature, each with how many places it takes.
@@ -538,6 +658,30 @@ def print_place(path, at):
     print(f"{{ at = 0x{at:08X}, crc32 = '{crc:08x}' }}")
 
 
+EVO_LAYOUT = {"table": (0, 0x09FFFFFF), "perMon": (1, 32), "record": (4, 64), "conditionsEnd": (0, 255), "probeLevel": (1, 100)}
+
+
+def evo_schemes():
+    text = open(os.path.join(ROOT, "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/DexDetails.kt"), encoding="utf-8").read()
+    body = text.split("enum class EvoScheme", 1)[1].split("\n}", 1)[0]
+    return set(re.findall(r"^    ([A-Z][A-Z0-9_]+)[,;]?\s*$", body, re.M))
+
+
+def check_evo_layout(v, p, where):
+    for k, x in v.items():
+        if k == "scheme":
+            if x not in evo_schemes():
+                p.add(where, f"has no scheme {x!r} ({', '.join(sorted(evo_schemes()))})")
+        elif k not in EVO_LAYOUT:
+            p.add(where, f"has no {k} (scheme, {', '.join(EVO_LAYOUT)})")
+        elif not isinstance(x, int) or isinstance(x, bool) or not EVO_LAYOUT[k][0] <= x <= EVO_LAYOUT[k][1]:
+            p.add(where, f"{k} is {EVO_LAYOUT[k][0]} to {EVO_LAYOUT[k][1]}")
+        elif k == "table" and x and x < 0x08000000:
+            p.add(where, "table isn't in the ROM")
+    if "scheme" not in v:
+        p.add(where, "needs a scheme")
+
+
 def check_config(by, p, root="config", inherit=False):
     if root not in by:
         p.add(f"[{root}]", "missing")
@@ -561,6 +705,9 @@ def check_config(by, p, root="config", inherit=False):
             f = s["fields"].get(name)
             if f is None:
                 p.add(where, f"isn't a {cls} field (gamedata/schema/{s['name']}.toml)")
+                continue
+            if name == "evoLayout" and isinstance(value, dict) and "ref" not in value and "kotlin" not in value:
+                check_evo_layout(value, p, where)   # spelled out (since 1.7.2): KitNode.evoLayout
                 continue
             try:
                 g.check_value(value, f["type"], f["nullable"], where, name)

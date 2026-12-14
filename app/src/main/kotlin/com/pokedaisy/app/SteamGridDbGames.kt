@@ -36,6 +36,10 @@ object SteamGridDbGames {
         "8114e0f81eb3581f699c74a5891c7b75a130269d" to Game(5274554, "Pokémon Unbound"),
         // And its Spanish one (UNBOUND_V2_1_1_1_ES_SHA1, v1.25 No ZA).
         "e7573638cd25aa455b933090775de42338a0dcd7" to Game(5274554, "Pokémon Unbound"),
+        // And its other v1.25 build, with the Mega Evolutions (UNBOUND_V2_1_1_1_ES_ZA_SHA1).
+        "4f9d1c691828f62c227f9678eed92fe9d2c82905" to Game(5274554, "Pokémon Unbound"),
+        // And English's ZA Megas patch v1.2 (UNBOUND_V2_1_1_1_ZA_SHA1).
+        "5a4354488753896608125d4dbdaa33451b1fbeb7" to Game(5274554, "Pokémon Unbound"),
         // Pokémon Gaia v3.2 — SHA1 per Poller.kt's GAIA_V3_2_SHA1.
         "d5b1e77975fcda831e0e9a7b527906bf3f40ecd0" to Game(5345283, "Pokémon Gaia"),
         // Pokémon Radical Red v4.1 — SHA1 per Poller.kt's RADICAL_RED_V4_1_SHA1.

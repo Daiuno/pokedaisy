@@ -112,6 +112,8 @@ void party_summary(pd_canvas* c,const DsCompanion& s,const std::vector<std::vect
   }, int(moves.size()), learnRow};
   shared.learn = &learn;
   if(ui && ui->boxMoves){shared.extra=pd_tr("DEPOSIT");shared.extraHit=HIT_SUMMARY_PC;}
+  // TRADE EVOS: EVOLVE (START) in DEPOSIT's place while this Pokemon evolves by trading now.
+  if(ui && ui->summaryEvolve){shared.extra=pd_tr("START EVOLVE");shared.extraHit=HIT_SUMMARY_EVOLVE;}
   pd_ui_summary_page(c, &shared, static_cast<pd_summary_page>(page));
   pd_ui_summary_footer(ui, c, &shared, false);
   if(ui && *ui->boxMessage)ui_box_message(ui,c);

@@ -80,4 +80,47 @@ class RegionMapModelTest {
         assertTrue("Mt Moon" in groups.getValue("OTHER PLACES").map(name))
         assertEquals("Littleroot Town", mapSecDataEmerald.getValue(emerald.places().first().second.first()).name)
     }
+
+    @Test fun flyTownsMakeTheTownsGroup() {
+        // Emerald's FLY towns (its table's sections 0-15, in its order) are TOWNS & CITIES; Mirage Island, named like a
+        // town in the middle of Hoenn, goes with the other places.
+        val name = { id: Int -> mapSecDataEmerald.getValue(id).name }
+        val fly = (0..15).toList()
+        val groups = emerald.places(fly).toMap()
+        assertEquals(fly.map(name), groups.getValue("TOWNS & CITIES").map(name))
+        assertTrue("Petalburg City" in groups.getValue("TOWNS & CITIES").map(name))
+        assertTrue("Mirage Island" in groups.getValue("OTHER PLACES").map(name))
+        // A route in the list (a game that flies to one) stays with the routes.
+        val byName = { n: String -> mapSecDataEmerald.entries.first { it.value.name == n }.key }
+        val withRoute = emerald.places(listOf("Littleroot Town", "Route 104", "Oldale Town").map(byName)).toMap()
+        assertTrue("Route 104" in withRoute.getValue("ROUTES").map(name))
+        assertEquals(listOf("Littleroot Town", "Oldale Town"), withRoute.getValue("TOWNS & CITIES").take(2).map(name))
+    }
+
+    @Test fun flyTownsOfOneRegionLeaveTheOthersTownsByName() {
+        // Glazed: one picture, Tunod west and Johto east; its FLY knows Tunod's towns. Johto's towns, east of every one of
+        // them, keep the name rule; a Tunod place named like a town that FLY doesn't land in goes with the others.
+        val glazed = RegionMapModel(regionMapImagesGlazed, mapSecDataGlazed, regionLayoutsGlazed)
+        val name = { id: Int -> mapSecDataGlazed.getValue(id).name }
+        val byName = { n: String -> mapSecDataGlazed.entries.first { it.value.name == n }.key }
+        val tunod = listOf("Glenwood Town", "Reefen Isle", "Stormy City", "Geminite Village", "Northcoast Town", "Southerly City",
+            "Seaspray Town", "Oceanview City", "Darkwood Town", "Tunod League").map(byName)
+        val groups = glazed.places(tunod).toMap()
+        val towns = groups.getValue("TOWNS & CITIES").map(name)
+        assertEquals(tunod.map(name), towns.take(tunod.size))
+        assertTrue("Goldenrod City" in towns && "Blackthorn City" in towns && "Cianwood City" in towns)
+        assertTrue("Chocco Town" in groups.getValue("OTHER PLACES").map(name))
+        // A second picture FLY knows nothing of (Quetzal's Kanto and Johto beside its Hoenn): its towns by name too.
+        val two = RegionMapModel(
+            arrayOf("a", "b"),
+            mapOf(0 to MapSecInfo("Alpha Town", 0, 2, 2, 1, 1), 1 to MapSecInfo("Beta Island", 0, 4, 4, 1, 1),
+                2 to MapSecInfo("Gamma City", 0, 6, 6, 1, 1), 3 to MapSecInfo("Delta Town", 1, 4, 4, 1, 1)),
+            listOf(null, null),
+        )
+        val g = two.places(listOf(0, 2)).toMap()
+        assertEquals(listOf(0, 2, 3), g.getValue("TOWNS & CITIES"))
+        assertEquals(listOf(1), g.getValue("OTHER PLACES"))
+        // No FLY towns known: every name rule as before.
+        assertEquals(listOf(0, 1, 2, 3), two.places().toMap().getValue("TOWNS & CITIES"))
+    }
 }

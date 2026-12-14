@@ -792,6 +792,20 @@ itemBallScript = 0x082A9116
 hiddenFlagBase = 500
 hiddenIdWide = true
 
+[rom.ea993389]
+name = "Pokemon Elite Redux (2.65.5.2b).gba"
+mapGroups = 0x0920BB94
+mapGroupSizes = [60, 5, 5, 6, 7, 8, 9, 7, 7, 14, 9, 17, 11, 24, 14, 15, 16, 2, 3, 2, 3, 1, 1, 1, 128, 14, 61, 93, 2, 1, 13, 1, 1, 3, 1]
+primaryTiles = 512
+primaryMetatiles = 2048
+primaryPalettes = 6
+floorNumOff = -1
+metatileSize = 16
+metatileMask = 0xFFF
+itemBallScript = 0x082AAC1E
+hiddenFlagBase = 500
+hiddenIdWide = true
+
 [rom.d6ebe711]
 name = "Pokemon Elysium (v2.5.0) (Part A).gba"
 mapGroups = 0x083526A8
@@ -1740,6 +1754,19 @@ itemBallScript = 0x0830305A
 hiddenFlagBase = 500
 hiddenIdWide = true
 
+[rom.4dc11401]
+name = "Super Mariomon (v1.4.2).gba"
+mapGroups = 0x0868438C
+mapGroupSizes = [5, 7, 29, 9, 10, 18, 47, 32, 22, 21, 11, 18, 7, 17, 17, 3, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 57]
+primaryTiles = 512
+primaryMetatiles = 512
+primaryPalettes = 6
+floorNumOff = -1
+metatileSize = 16
+metatileMask = 0x3FF
+hiddenFlagBase = 500
+hiddenIdWide = true
+
 [rom.0aa91114]
 name = "Super Mariomon (v1.5.1 Anniversary).gba"
 mapGroups = 0x0869821C
@@ -1800,4 +1827,5 @@ metatileMask = 0x3FF
 #   Pokemon Recharged Yellow (v1.9.0).gba: blocked at its developer's request (BlockedGames.kt)
 #   Pokemon Recharged Yellow (v1.9.4).gba: blocked at its developer's request (BlockedGames.kt)
 #   Pokemon Recharged Yellow (v1.9.7).gba: blocked at its developer's request (BlockedGames.kt)
-#   Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba: the Z-A build: its maps don't draw (its data tables moved), and the app doesn't support it yet
+#   Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba: the Z-A build: its maps don't draw (its data tables moved)
+#   Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba: the ZA Megas patch: its maps don't draw (its data tables moved)

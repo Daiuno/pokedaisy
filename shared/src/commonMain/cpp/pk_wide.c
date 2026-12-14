@@ -941,6 +941,12 @@ static int followWhy, followDbg[8];                                        // wh
 static int followOam = -1, followSlot = -1;                  // this frame's OAM entry / palette slot (-1: not drawn)
 static int followShown[2] = { -1, -1 };                  // the last frame's, kept after followEnd put them back (followinfo)
 static uint16_t followSavedOam[4];
+// Its reflection in still water, as the game gives every object one (followReflection): its OAM entry and palette slot
+// this frame (-1: none) and the entry's own values; the palette's per-channel line from the player's own colours to
+// their reflection's (x256), refitted whenever the player's reflection shows ([followReflectFit]).
+static int followRefOam = -1, followRefSlot = -1, followRefShown = -1;   // Shown: kept for followinfo
+static uint16_t followRefSavedOam[4];
+static int followRefA[3] = { 172, 190, 156 }, followRefB[3] = { 2911, 2959, 3750 };   // Sapphire's Brendan, fitted
 // In front of the player (its feet lower on screen than theirs): put in at the player's first entry, the game's shown
 // entries from there to a hidden one moved down a place for the frame (RIDE ON's way). -1 = the plain free entry.
 static int followRangeFirst = -1, followRangeN;
@@ -999,9 +1005,9 @@ void pk_ride_info(char* out, int n) {
 }
 
 void pk_follower_info(char* out, int n) {
-    snprintf(out, (size_t) n, "on %d have %d state %d why %d oam %d slot %d to %d,%d from %d,%d dir %d box %d,%d-%d,%d at %d,%d p %d base %d",
+    snprintf(out, (size_t) n, "on %d have %d state %d why %d oam %d slot %d to %d,%d from %d,%d dir %d box %d,%d-%d,%d at %d,%d p %d base %d reflection %d",
              followOn, followHave, followState, followWhy, followShown[0], followShown[1], followToX, followToY, followFromX, followFromY, followDir,
-             followDbg[0], followDbg[1], followDbg[2], followDbg[3], followDbg[4], followDbg[5], followDbg[6], followDbg[7]);
+             followDbg[0], followDbg[1], followDbg[2], followDbg[3], followDbg[4], followDbg[5], followDbg[6], followDbg[7], followRefShown);
 }
 
 void pk_follower_set(const uint8_t* frames, const uint8_t* pal) {
@@ -1032,6 +1038,7 @@ void pk_wide_extras_reset(void) {
     followOn = followHave = false;
     followState = 0;
     followOam = followSlot = followRangeFirst = -1;
+    followRefOam = followRefSlot = -1;
     tintR = tintG = tintB = 256;
     tintShown = false;
     menuHideMode = 0;
@@ -1146,6 +1153,7 @@ static void hookDrawScanline(struct GBAVideoRenderer* r, int y) {
                 memcpy(own, oam, sizeof(own));
                 for (int i = 0; i < flyOamN; i++) memcpy(&own[flyOam[i] * 4], flySaved[i], 4);
                 if (followOam >= 0) memcpy(&own[followOam * 4], followSavedOam, 8);
+                if (followRefOam >= 0) memcpy(&own[followRefOam * 4], followRefSavedOam, 8);
                 if (partnerOam >= 0) memcpy(&own[partnerOam * 4], partnerSavedOam[0], 8);
                 if (partnerBlobOam >= 0) memcpy(&own[partnerBlobOam * 4], partnerSavedOam[1], 8);
                 oam = own;
@@ -2557,6 +2565,7 @@ static int menuPeriod(int y, int from, int dir, uint32_t alpha) {
  * there (players' reports, 2026-11-30). The field and battles stay wide either way. */
 static bool menuBars = true;
 void pk_wide_menu_bars(int on) { menuBars = on != 0; }
+int pk_wide_menus_wide(void) { return !menuBars; }
 
 /** [menuBars]' black over [x0, x1) x [y0, y1) (the frame's own pixels skipped, as drawMenuRegion does). */
 static void drawMenuBars(int x0, int y0, int x1, int y1, uint32_t* dst, int stride, uint32_t alpha) {
@@ -2772,6 +2781,10 @@ static struct {
     bool bannerSign;      // the map-name sign is expansion's Black / White banner ([textUp]; Dreamstone Mysteries)
     bool saveStatic;
     int family;
+    // The map's tiles, for the follower's reflection (followReflection): VMap, a cell's metatile bits, the primary
+    // tileset's metatiles, struct Tileset's metatileAttributes offset and an attribute's size.
+    uint32_t vmap, mtMask, attrOff;
+    int primary, attrSize;
 } F;
 /** Co-op presence (pk_partner_self): the player's tile and previous tile last frame, BG2's scroll when its step began,
  * the steps taken. */
@@ -2809,6 +2822,11 @@ int pk_field_configure(uint32_t crc) {
     F.saveStatic = FAMILIES[rom->family][PK_WIDE_SAVE_STATIC - PK_WIDE_ADDRS] != 0;
     F.family = rom->family;
     F.spriteIdOff = (uint32_t) FAMILIES[rom->family][PK_WIDE_SPRITE_ID_OFF - PK_WIDE_ADDRS];
+    F.vmap = (uint32_t) rom->a[PK_WIDE_VMAP];
+    F.mtMask = (uint32_t) rom->a[PK_WIDE_METATILE_MASK];
+    F.primary = rom->a[PK_WIDE_PRIMARY_OVERRIDE] ? rom->a[PK_WIDE_PRIMARY_OVERRIDE] : FAMILIES[rom->family][PK_WIDE_PRIMARY_METATILES - PK_WIDE_ADDRS];
+    F.attrOff = (uint32_t) FAMILIES[rom->family][PK_WIDE_ATTR_OFFSET - PK_WIDE_ADDRS];
+    F.attrSize = FAMILIES[rom->family][PK_WIDE_ATTR_SIZE - PK_WIDE_ADDRS];
     // Dreamstone Mysteries (by CRC: no other game is probed there, where a stray match would latch a wrong bike / surf
     // read): gPlayerAvatar 0x28 before gObjectEvents (TestPlayerAvatarFlags' literal, 0x02001814).
     if (crc == 0xdc343b57u && F.objects) F.avatarAlt = F.objects - 0x28;
@@ -2949,11 +2967,18 @@ static int playerTileSpan(uint32_t s) {
     return n < 1 ? 16 : n > 64 ? 64 : n;
 }
 
+/** An object's reflection in water (field_effect_helpers.c's UpdateObjectReflectionSprite): a copy of the object's
+ * entry on its own tiles, a still one flipped upright (attr1 bit 13), a moving one on an affine matrix (attr0 bit 8), drawn
+ * below it at priority 3. The player's own entries are neither. */
+static inline bool oamReflection(uint16_t a0, uint16_t a1) { return (a0 & 0x100) || (a1 & 0x2000); }
+
 /** The player's sprite on screen: the shown OAM entries whose tiles are the player's ([base] and the [span] after it;
  * subsprites split it), their box, the last of them, its priority; [used] = which palette slots any shown entry has.
- * last -1 = not shown. */
+ * last -1 = not shown. Its reflection on still water shares those tiles: left out (it put the box's feet in the water
+ * and its priority behind the map - the follower drawn a tile low and hidden, Royal Sapphire's Sootopolis), unless
+ * nothing else is the player's (an affine player: then all of them, as before). */
 struct PlayerBox { int x0, y0, x1, y1, prio, last; bool used[16]; };
-static void playerBox(const uint16_t* oam, int base, int span, struct PlayerBox* b) {
+static void playerBoxOf(const uint16_t* oam, int base, int span, bool reflections, struct PlayerBox* b) {
     b->x0 = 999; b->y0 = 999; b->x1 = -999; b->y1 = -999; b->prio = 2; b->last = -1;
     memset(b->used, 0, sizeof(b->used));
     for (int k = 0; k < 128; k++) {
@@ -2963,6 +2988,7 @@ static void playerBox(const uint16_t* oam, int base, int span, struct PlayerBox*
         int t = a2 & 0x3FF, shape = a0 >> 14, size = a1 >> 14;
         if (shape > 2) continue;
         if (t < base || t >= base + span) continue;
+        if (!reflections && oamReflection(a0, a1)) continue;
         int x = a1 & 0x1FF, yy = a0 & 0xFF;
         if (x >= 256) x -= 512;
         if (yy >= 160) yy -= 256;
@@ -2973,6 +2999,10 @@ static void playerBox(const uint16_t* oam, int base, int span, struct PlayerBox*
         b->prio = (a2 >> 10) & 3;
         b->last = k;
     }
+}
+static void playerBox(const uint16_t* oam, int base, int span, struct PlayerBox* b) {
+    playerBoxOf(oam, base, span, false, b);
+    if (b->last < 0) playerBoxOf(oam, base, span, true, b);
 }
 
 /** Line 0: FREE FLIGHT's camera this frame (see flyOn): the averaged camera's offset, and the bird / shadow moved by it. */
@@ -3056,11 +3086,76 @@ static void flyEnd(struct GBAVideoRenderer* r) {
 
 static bool onBike(void);
 
+/** A map tile's metatile behaviour (VMap coordinates, as an object's), as MapGridGetMetatileBehaviorAt reads it; -1 off
+ * VMap or on an empty cell. */
+static int followBehaviorAt(int x, int y) {
+    if (!F.vmap || !F.mapHeader || !F.attrOff) return -1;
+    int w = s32(F.vmap), h = s32(F.vmap + 4);
+    if (w <= 0 || h <= 0 || x < 0 || y < 0 || x >= w || y >= h) return -1;
+    uint32_t mask = F.mtMask ? F.mtMask : 0x3FF;
+    uint32_t cell = r16(r32(F.vmap + 8) + 2 * (uint32_t) (x + w * y));
+    if (cell == mask || (cell & mask) == mask) return -1;
+    int mid = (int) (cell & mask);
+    uint32_t layout = r32(F.mapHeader);
+    uint32_t ts = r32(layout + (mid < F.primary ? 0x10 : 0x14));
+    int i = mid < F.primary ? mid : mid - F.primary;
+    uint32_t attrs = ts ? r32(ts + F.attrOff) : 0;
+    if (!attrs) return -1;
+    return F.attrSize == 4 ? (int) (r32(attrs + 4 * (uint32_t) i) & 0x1FF) : (int) (r16(attrs + 2 * (uint32_t) i) & 0xFF);
+}
+
+/** MetatileBehavior_IsReflective, read in each engine's code (Ruby / Sapphire's and Emerald's: pond water 0x10, Sootopolis'
+ * deep water 0x14, puddle 0x16, 0x1A, ice 0x20, under a bridge 0x2B; FireRed's 0x08059BA4: 0x10, 0x16, 0x1A, 0x1B, 0x23).
+ * Only the engines those lists are theirs (and the hacks on them); others never reflect the follower. */
+static bool followReflective(int b) {
+    switch (F.family) {
+    case PK_WIDE_FAMILY_FR: return b == 0x10 || b == 0x16 || b == 0x1A || b == 0x1B || b == 0x23;
+    case PK_WIDE_FAMILY_EM: case PK_WIDE_FAMILY_RS: case PK_WIDE_FAMILY_RS_JA:
+        return b == 0x10 || b == 0x14 || b == 0x16 || b == 0x1A || b == 0x20 || b == 0x2B;
+    default: return false;
+    }
+}
+
+/** ObjectEventGetNearbyReflectionType for a 32x32 object at (x, y) (and its last tile): the two rows below it, a tile
+ * either side. */
+static bool followOverWater(int x, int y, int lx, int ly) {
+    for (int i = 1; i <= 2; i++)
+        for (int j = -1; j <= 1; j++)
+            if (followReflective(followBehaviorAt(x + j, y + i)) || followReflective(followBehaviorAt(lx + j, ly + i))) return true;
+    return false;
+}
+
+/** The player's own palette and their reflection's on screen: a straight line per channel from one to the other (x256),
+ * least squares over the 15 colours - the game's reflection palettes are drawn by hand, a lighter, bluer copy. */
+static void followReflectFit(const uint16_t* oam, int base, int span, int playerSlot) {
+    int refSlot = -1;
+    for (int k = 0; k < 128 && refSlot < 0; k++) {
+        uint16_t a0 = oam[k * 4], a1 = oam[k * 4 + 1], a2 = oam[k * 4 + 2];
+        int t = a2 & 0x3FF;
+        if (!oamHidden(a0) && oamReflection(a0, a1) && t >= base && t < base + span) refSlot = a2 >> 12;
+    }
+    if (refSlot < 0 || refSlot == playerSlot) return;
+    const uint16_t* pal = hookGba->video.palette + 256;
+    for (int ch = 0; ch < 3; ch++) {
+        int64_t sx = 0, sy = 0, sxx = 0, sxy = 0;
+        for (int i = 1; i < 16; i++) {
+            int x = (pal[playerSlot * 16 + i] >> (5 * ch)) & 31, y = (pal[refSlot * 16 + i] >> (5 * ch)) & 31;
+            sx += x; sy += y; sxx += x * x; sxy += x * y;
+        }
+        int64_t d = 15 * sxx - sx * sx;
+        if (d <= 0) return;
+        int a = (int) ((15 * sxy - sx * sy) * 256 / d), b = (int) ((sy * 256 - a * sx) / 15);
+        if (a < 0 || a > 512) return;   // not a reflection of these colours
+        followRefA[ch] = a; followRefB[ch] = b;
+    }
+}
+
 /** Line 0: where the follower stands this frame, then its sprite into the hardware (saved first). Not while the player
  * rides RIDE ON's vehicle (it kept pace behind a motorcycle): it still follows their steps, so it's back behind them,
  * where it belongs, as soon as they get off. */
 static void followBegin(struct GBAVideoRenderer* r) {
     followOam = followSlot = -1;
+    followRefOam = followRefSlot = followRefShown = -1;
     followShown[0] = followShown[1] = -1;
     if (!followOn || !followHave || !hookGba || !F.objects) { followWhy = 1; return; }
     G = hookGba;
@@ -3110,6 +3205,8 @@ static void followBegin(struct GBAVideoRenderer* r) {
     int x0 = pb.x0, y0 = pb.y0, x1 = pb.x1, y1 = pb.y1, prio = pb.prio, last = pb.last;
     const bool* used = pb.used;
     if (last < 0) { followWhy = 4; return; }
+    // The reflection's palette (below) from the player's and theirs, before any entry moves.
+    if (!oamReflection(oam[last * 4], oam[last * 4 + 1])) followReflectFit(oam, base, span, (oam[last * 4 + 2] >> 12) & 15);
     // Its place: (from + p (to - from)) - the player's own (from the last tile towards this one) in tiles, from the
     // player's feet.
     // The step's own start, not the object's previous tile: the game sets that to the new tile a frame before the camera's
@@ -3130,7 +3227,7 @@ static void followBegin(struct GBAVideoRenderer* r) {
     if (front) {
         for (int k = 0; k <= last && pfirst < 0; k++) {
             int t = oam[k * 4 + 2] & 0x3FF;
-            if (!oamHidden(oam[k * 4]) && t >= base && t < base + span) pfirst = k;
+            if (!oamHidden(oam[k * 4]) && !oamReflection(oam[k * 4], oam[k * 4 + 1]) && t >= base && t < base + span) pfirst = k;
         }
         for (int k = pfirst + 1; pfirst >= 0 && k < 128; k++) if (oamHidden(oam[k * 4])) { hole = k; break; }
         if (hole < 0) front = false;
@@ -3177,6 +3274,33 @@ static void followBegin(struct GBAVideoRenderer* r) {
     followSlot = slot;
     followShown[0] = entry; followShown[1] = slot;
     followWhy = 0;
+    // Its reflection, the game's way for an object by still water (field_effect_helpers.c): the same frame flipped upright,
+    // 30 px lower (the sprite's height - 2), at priority 3 under the map's top layers, in a lighter palette of its own.
+    // Behind everything: a free entry after all the game's; the follower's tile and the one it's leaving, as the game checks.
+    int ry = oy + 30;
+    if (ry < 160 && followOverWater(cx + followToX, cy + followToY, cx + followFromX, cy + followFromY)) {
+        int rentry = -1, rslot = -1;
+        for (int k = 127; k >= 0; k--) if (k != entry && oamHidden(raw[k * 4])) { rentry = k; break; }
+        for (int k = 15; k >= 0; k--) if (k != slot && !used[k]) { rslot = k; break; }
+        if (rentry >= 0 && rslot >= 0) {
+            memcpy(followRefSavedOam, &raw[rentry * 4], 8);
+            uint16_t* rw = &raw[rentry * 4];
+            rw[0] = (uint16_t) (ry & 0xFF);
+            rw[1] = (uint16_t) ((ox & 0x1FF) | (2 << 14) | 0x2000 | (followDir == 3 ? 0x1000 : 0));
+            rw[2] = (uint16_t) (FOLLOW_TILE | 3 << 10 | rslot << 12);
+            for (int i = 0; i < 3; i++) r->writeOAM(r, (uint32_t) rentry * 4 + (uint32_t) i);
+            for (int i = 0; i < 16; i++) {
+                uint16_t c = (uint16_t) (followPal[i * 2] | followPal[i * 2 + 1] << 8), o = 0;
+                for (int ch = 0; ch < 3; ch++) {
+                    int v = (((c >> (5 * ch)) & 31) * followRefA[ch] + followRefB[ch] + 128) >> 8;
+                    o |= (uint16_t) ((v < 0 ? 0 : v > 31 ? 31 : v) << (5 * ch));
+                }
+                r->writePalette(r, (uint32_t) (0x200 + rslot * 32 + i * 2), tintShown ? tint555(o) : o);
+            }
+            followRefOam = followRefShown = rentry;
+            followRefSlot = rslot;
+        }
+    }
 }
 
 /** After the last line: the game's own OAM entry, tiles (but those it wrote meanwhile) and palette back. */
@@ -3203,7 +3327,16 @@ static void followEnd(struct GBAVideoRenderer* r) {
         uint16_t c = hookGba->video.palette[256 + followSlot * 16 + i];
         r->writePalette(r, (uint32_t) (0x200 + followSlot * 32 + i * 2), tintShown ? tint555(c) : c);
     }
+    if (followRefOam >= 0) {
+        memcpy(&hookGba->video.oam.raw[followRefOam * 4], followRefSavedOam, 8);
+        for (int k = 0; k < 3; k++) r->writeOAM(r, (uint32_t) followRefOam * 4 + (uint32_t) k);
+        for (int i = 0; i < 16; i++) {
+            uint16_t c = hookGba->video.palette[256 + followRefSlot * 16 + i];
+            r->writePalette(r, (uint32_t) (0x200 + followRefSlot * 32 + i * 2), tintShown ? tint555(c) : c);
+        }
+    }
     followOam = followSlot = -1;
+    followRefOam = followRefSlot = -1;
 }
 
 static bool onBike(void);
@@ -3778,6 +3911,7 @@ static void rideBegin(struct GBAVideoRenderer* r) {
         uint16_t a0 = oam[e * 4], a2 = oam[e * 4 + 2];
         int t = a2 & 0x3FF;
         if (oamHidden(a0) || t < base || t >= base + span) continue;
+        if (oamReflection(a0, oam[e * 4 + 1]) && pb.last >= 0 && !oamReflection(oam[pb.last * 4], oam[pb.last * 4 + 1])) continue;   // its reflection stays
         rideBobbed[rideBobbedN] = e;
         rideBobSaved[rideBobbedN++] = a0;
         hookGba->video.oam.raw[e * 4] = (uint16_t) ((a0 & 0xFF00) | ((a0 - bob) & 0xFF));

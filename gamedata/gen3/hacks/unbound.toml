@@ -89,3 +89,30 @@ base = 'unbound_with_dex'
 language = 'S'
 gameCode = { ref = 'UNBOUND_ES_TEXT' }
 pokedex = 'POKEDEX_UNBOUND_ES'
+
+# Pokémon Unbound v2.1.1.1 ES - the Spanish v1.25 build with Legends Z-A's Mega Evolutions (sha1 4f9d1c69…). The No ZA
+# build's RAM (English's save boots in it with the same party: `unbound_es_za`), but 43 forms added (species 254-276, empty
+# slots in the others, and 1294-1313) and 38 Mega Stones (item slots 729-766), so its species names, base stats, pictures,
+# icons, learnsets, species-to-National list and gItems moved; each found where the No ZA build's literal pools held the
+# old table (the same word places now load the new one), checked equal entry by entry but for the added ones. Names in
+# UNBOUND_ES_ZA_TEXT (gen_unbound_fr_tables.py), the forms' types in speciesTypesUnboundEsZa, icons and gItems by
+# `unboundEsZa` (UnboundIconSource, FieldItems).
+[config.unbound_es_za]
+base = 'unbound_es'
+gameCode = { ref = 'UNBOUND_ES_ZA_TEXT' }
+itemDescs = { preset = 'vanilla', base = 0x095FBC90 }
+pokedex = 'POKEDEX_UNBOUND_ES_ZA'
+guideTables = 'GUIDE_TABLES_UNBOUND_ZA'
+
+# Pokémon Unbound v2.1.1.1 with Alphapenguin42's unofficial "ZA Megas" patch v1.2 (English, sha1 5a435448…, its BPS over
+# English v2.1.1.1): English's RAM (the English save boots in it with the same party: `unbound_za`) and the Spanish ZA
+# build's moved tables at the same addresses (species names, base stats, pictures, icons, learnsets, species-to-National
+# list, gItems, item icons, the forms' palette indices: each checked equal to the Spanish build's but for the words).
+# English's names (the bundled tables) with what the patch added over them (speciesNamesUnboundZa / itemNamesUnboundZa,
+# gen_unbound_fr_tables.py); its game code only marks the build (`unboundEnZa`, `unboundZa`).
+[config.unbound_za]
+base = 'unbound_with_dex'
+gameCode = { ref = 'UNBOUND_ZA_CODE' }
+itemDescs = { preset = 'vanilla', base = 0x095FBC90 }
+pokedex = 'POKEDEX_UNBOUND_ZA'
+guideTables = 'GUIDE_TABLES_UNBOUND_ZA'

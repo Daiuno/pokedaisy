@@ -25,7 +25,7 @@ import kotlin.math.min
  */
 object TouchGeometry {
     /** What a control looks like (and how it's hit). */
-    enum class Shape { CROSS, ROUND, PILL }
+    enum class Shape { CROSS, ROUND, PILL, STICK }
 
     /** One control placed: its centre and size in px. */
     data class Item(val button: TouchButton, val cx: Float, val cy: Float, val w: Float, val h: Float, val shape: Shape) {
@@ -69,11 +69,20 @@ object TouchGeometry {
     private const val FACE_DX = 36f
     private const val FACE_DY = 12f
 
+    /** 3DS GAMES' BOTH: the circle pad and the D-pad over it, each this much of the D-pad's size. */
+    private const val PAIR_SCALE = 0.72f
+
+    /** A touch counts on the stick this far out (its radii): a thumb pushed past the rim keeps it pushed. */
+    const val STICK_REACH = 1.6f
+    /** The stick's push is full this far out (its radii), and nothing this close to the middle. */
+    const val STICK_FULL = 0.8f
+    const val STICK_DEAD = 0.12f
+
     /** SIDES needs margins this wide (dp) beside a 3:2 game, the controls shrunk to fit at most this much. */
     private const val SIDES_MIN_FIT = 0.78f
 
     fun baseSize(b: TouchButton): Pair<Float, Float> = when (b) {
-        TouchButton.DPAD -> DPAD to DPAD
+        TouchButton.DPAD, TouchButton.STICK -> DPAD to DPAD
         TouchButton.A, TouchButton.B, TouchButton.X, TouchButton.Y -> FACE to FACE
         TouchButton.L, TouchButton.R -> SHOULDER_W to SHOULDER_H
         TouchButton.START, TouchButton.SELECT -> PILL_W to PILL_H
@@ -83,6 +92,7 @@ object TouchGeometry {
 
     fun shape(b: TouchButton): Shape = when (b) {
         TouchButton.DPAD -> Shape.CROSS
+        TouchButton.STICK -> Shape.STICK
         TouchButton.A, TouchButton.B, TouchButton.X, TouchButton.Y, TouchButton.TURBO_A, TouchButton.TURBO_B -> Shape.ROUND
         else -> Shape.PILL
     }
@@ -98,9 +108,11 @@ object TouchGeometry {
         ds: Boolean = false,
         /** Extras switched on that do nothing in this game now ([TouchControlsStyle.shown]). */
         unavailable: Set<TouchButton> = emptySet(),
+        /** A 3DS game: the circle pad in the D-pad's place, or over it ([TouchControlsStyle.n3dsPad]). */
+        n3ds: Boolean = false,
     ): Placed {
         if (w <= 0f || h <= 0f) return Placed(w, h, emptyList(), style.preset, dp)
-        val buttons = style.shown(gameBoy, ds, unavailable)
+        val buttons = style.shown(gameBoy, ds, unavailable, n3ds)
         val (preset, presetItems) = presetItems(style, buttons, w, h, dp, portrait, gameAspect, ds)
         val custom = layout?.forGame(ds).orEmpty()
         if (custom.isEmpty()) return Placed(w, h, presetItems, preset, dp)
@@ -121,9 +133,9 @@ object TouchGeometry {
      * How tall the controls want to be upright on a [w]-wide screen (px): the preset's block with its edges - EXPAND +
      * UNDER GAME's strip along the bottom is this tall ([PortraitLayout.arrange]'s padStrip).
      */
-    fun naturalHeight(style: TouchControlsStyle, w: Float, dp: Float, gameBoy: Boolean = false, ds: Boolean = false): Int {
+    fun naturalHeight(style: TouchControlsStyle, w: Float, dp: Float, gameBoy: Boolean = false, ds: Boolean = false, n3ds: Boolean = false): Int {
         val tall = style.copy(position = com.pokedaisy.app.companion.TouchPosition.TOP)
-        val p = place(tall, w, w * 3, dp, portrait = true, gameBoy = gameBoy, layout = null, ds = ds)
+        val p = place(tall, w, w * 3, dp, portrait = true, gameBoy = gameBoy, layout = null, ds = ds, n3ds = n3ds)
         return ((p.items.maxOfOrNull { it.bottom } ?: 0f) + EDGE * dp).toInt()
     }
 
@@ -142,15 +154,53 @@ object TouchGeometry {
 
     /** [item]'s place as the player leaves it: from the nearest edge (or the middle third: the middle), in dp;
      * [scale] = its size against the preset's. */
-    fun placeOf(item: Item, w: Float, h: Float, dp: Float, scale: Float, hidden: Boolean = false): TouchPlace {
-        fun anchor(c: Float, size: Float): Pair<TouchPlace.Anchor, Float> = when {
-            c < size / 3 -> TouchPlace.Anchor.START to c / dp
-            c > size * 2 / 3 -> TouchPlace.Anchor.END to (size - c) / dp
-            else -> TouchPlace.Anchor.CENTER to (c - size / 2) / dp
+    fun placeOf(item: Item, w: Float, h: Float, dp: Float, scale: Float, hidden: Boolean = false): TouchPlace =
+        placeAt(item, anchorFor(item.cx, w), anchorFor(item.cy, h), w, h, dp, scale, hidden)
+
+    /** Controls this close (dp, the gap between their boxes, chained) are a group for [placesOf]: A, B, X and Y. */
+    const val GROUP_GAP = 24f
+
+    /**
+     * Every control's place as the player leaves them ([placeOf]), but a group of controls sitting together ([GROUP_GAP])
+     * shares one anchor, the one its middle gets, so the group keeps its shape when the area's size changes. Each picking
+     * its own split A, B, X and Y: B past two thirds of the height went with the bottom edge, A in the middle third with the
+     * middle, and when the area got shorter (a DS game upright, the companion's size) B slid away from them (Discord,
+     * 2026-12-05). [scale]: each control's size against the preset's.
+     */
+    fun placesOf(items: List<Item>, w: Float, h: Float, dp: Float, scale: (TouchButton) -> Float): Map<TouchButton, TouchPlace> {
+        val group = IntArray(items.size) { it }
+        fun root(i: Int): Int { var r = i; while (group[r] != r) r = group[r]; return r }
+        val gap = GROUP_GAP * dp
+        for (i in items.indices) for (j in i + 1 until items.size) {
+            val a = items[i]; val b = items[j]
+            val gx = max(a.left, b.left) - min(a.right, b.right)
+            val gy = max(a.top, b.top) - min(a.bottom, b.bottom)
+            if (max(gx, gy) <= gap) group[root(i)] = root(j)
         }
-        val (ax, dx) = anchor(item.cx, w)
-        val (ay, dy) = anchor(item.cy, h)
-        return TouchPlace(ax, dx, ay, dy, scale, hidden)
+        return items.indices.groupBy(::root).values.flatMap { members ->
+            val g = members.map { items[it] }
+            val ax = anchorFor((g.minOf { it.left } + g.maxOf { it.right }) / 2, w)
+            val ay = anchorFor((g.minOf { it.top } + g.maxOf { it.bottom }) / 2, h)
+            g.map { it.button to placeAt(it, ax, ay, w, h, dp, scale(it.button)) }
+        }.toMap()
+    }
+
+    /** The nearest edge of a centre at [c] along [size], or the middle in the middle third. */
+    private fun anchorFor(c: Float, size: Float): TouchPlace.Anchor = when {
+        c < size / 3 -> TouchPlace.Anchor.START
+        c > size * 2 / 3 -> TouchPlace.Anchor.END
+        else -> TouchPlace.Anchor.CENTER
+    }
+
+    private fun placeAt(
+        item: Item, ax: TouchPlace.Anchor, ay: TouchPlace.Anchor, w: Float, h: Float, dp: Float, scale: Float, hidden: Boolean = false,
+    ): TouchPlace {
+        fun d(a: TouchPlace.Anchor, c: Float, size: Float) = when (a) {
+            TouchPlace.Anchor.START -> c / dp
+            TouchPlace.Anchor.END -> (size - c) / dp
+            TouchPlace.Anchor.CENTER -> (c - size / 2) / dp
+        }
+        return TouchPlace(ax, d(ax, item.cx, w), ay, d(ay, item.cy, h), scale, hidden)
     }
 
     // ---- presets --------------------------------------------------------------------------------------------------
@@ -210,27 +260,29 @@ object TouchGeometry {
     /** RAISED: CLASSIC's D-pad and A / B block lifted to about 60% down the area (no higher than the top row allows),
      * L over the D-pad and R over A / B. Where there's no room to lift, CLASSIC as it is. */
     private fun raised(items: List<Item>, h: Float, dp: Float, dsGame: Boolean): List<Item> {
-        val dpad = items.firstOrNull { it.button == TouchButton.DPAD } ?: return items
+        val pads = items.filter { it.button in PADS }
+        val dpad = pads.minByOrNull { it.top } ?: return items
+        val padBottom = pads.maxOf { it.bottom }
         val faceSet = setOf(TouchButton.A, TouchButton.B, TouchButton.X, TouchButton.Y)
         val face = items.filter { it.button in faceSet }
         if (face.isEmpty()) return items
         val gap = GAP * dp
         val l = items.firstOrNull { it.button == TouchButton.L }
         val r = items.firstOrNull { it.button == TouchButton.R }
-        val moving = faceSet + TouchButton.DPAD + TouchButton.L + TouchButton.R
+        val moving = faceSet + PADS + TouchButton.L + TouchButton.R
         // The top row (the extras along the top) stays: everything raised stays under it.
         val topLimit = (items.filter { it.button !in moving && it.cy < h / 2 }.maxOfOrNull { it.bottom } ?: (EDGE * dp)) + gap
         val shoulder = l?.h ?: 0f
         val blockTop = minOf(dpad.top, face.minOf { it.top })
         val minDy = topLimit + (if (l != null) shoulder + gap else 0f) - blockTop
-        val want = h * 0.6f - dpad.cy
+        val want = h * 0.6f - (dpad.top + padBottom) / 2
         val dy = maxOf(want, minDy)
         if (dy >= -1f) return items   // nowhere to lift it to
         val faceTop = face.minOf { it.top } + dy
         val faceCx = (face.minOf { it.left } + face.maxOf { it.right }) / 2
         return items.map { item ->
             when {
-                item.button == TouchButton.DPAD || item.button in faceSet -> item.copy(cy = item.cy + dy)
+                item.button in PADS || item.button in faceSet -> item.copy(cy = item.cy + dy)
                 item === l -> item.copy(cx = dpad.cx, cy = dpad.top + dy - gap - item.h / 2)
                 item === r -> item.copy(cx = faceCx, cy = faceTop - gap - item.h / 2)
                 else -> item
@@ -272,8 +324,11 @@ object TouchGeometry {
             portrait && !compact -> max(SHOULDER_H, PILL_H)
             else -> max(if (TouchButton.L in buttons) SHOULDER_H else 0f, extrasRow)
         }
-        val gaps = (if (topRow > 0f) GAP else 0f) + (if (compact) GAP else 0f)
-        s = min(s, (h / dp - 2 * EDGE - gaps) / (topRow + DPAD + if (compact) PILL_H else 0f))
+        // 3DS GAMES' BOTH: the circle pad over the D-pad in the D-pad's column, each smaller.
+        val both = TouchButton.STICK in buttons && TouchButton.DPAD in buttons
+        val padH = if (both) 2 * PAIR_SCALE * DPAD else DPAD
+        val gaps = (if (topRow > 0f) GAP else 0f) + (if (compact) GAP else 0f) + (if (both) GAP else 0f)
+        s = min(s, (h / dp - 2 * EDGE - gaps) / (topRow + padH + if (compact) PILL_H else 0f))
         val b = Builder(w, h, dp, s, dsGame)
         val e = b.px(EDGE)
         val has = { t: TouchButton -> t in buttons }
@@ -291,8 +346,12 @@ object TouchGeometry {
         // Upright the D-pad sits right under the top row (room for TURBO A / B over A and B when they're on), and the
         // whole block then goes where POSITION puts it ([shiftTo]).
         val turboRoom = if (TouchButton.TURBO_A in buttons || TouchButton.TURBO_B in buttons) b.sc(TURBO * 0.5f) else 0f
-        val dpadY = if (portrait && !compact) min(h - e - dpadR, rowBottom + b.px(GAP) + turboRoom + dpadR) else h - e - dpadR
-        b.at(TouchButton.DPAD, dpadX, dpadY)
+        // The left column: the D-pad, or the circle pad in its place, or both one over the other ([padStack]).
+        val stackH = if (both) b.sc(padH) + b.px(GAP) else 2 * dpadR
+        val stackTop = if (portrait && !compact) min(h - e - stackH, rowBottom + b.px(GAP) + turboRoom) else h - e - stackH
+        // The column's bottom one's middle: A / B and the diamond line up with it, as with the D-pad alone.
+        val dpadY = stackTop + stackH - dpadR
+        padStack(b, buttons, dpadX, stackTop, stackH)
         val faceX = w - e - faceR - b.sc(FACE_DX)
         val faceY = dpadY + dpadR - faceR - b.sc(FACE_DY)
         // X / Y on (a DS game's, or a GBA / Game Boy game's with X AND Y): A / B / X / Y in the DS's diamond.
@@ -310,7 +369,7 @@ object TouchGeometry {
         when {
             compact -> {
                 // Over the D-pad and over A / B.
-                b.at(TouchButton.SELECT, dpadX, dpadY - dpadR - b.px(GAP) - pillH / 2)
+                b.at(TouchButton.SELECT, dpadX, stackTop - b.px(GAP) - pillH / 2)
                 b.at(TouchButton.START, if (diamondFace) w - e - dpadR else faceX, faceTop - b.px(GAP) - pillH / 2)
             }
             portrait -> {
@@ -375,6 +434,29 @@ object TouchGeometry {
         return preset to if (portrait) shiftTo(items, h, b.px(EDGE), style.position) else items
     }
 
+    /** The pads the left thumb has: the D-pad and a 3DS game's circle pad. */
+    private val PADS = setOf(TouchButton.DPAD, TouchButton.STICK)
+
+    /**
+     * The left column's pads in the box [top, top + [height]) centred on [cx]: the D-pad or the circle pad alone, filling
+     * it, or 3DS GAMES' BOTH - the circle pad on top and the D-pad under it, as on the console, each as big as half the
+     * box leaves (at most [PAIR_SCALE] of the D-pad).
+     */
+    private fun padStack(b: Builder, buttons: List<TouchButton>, cx: Float, top: Float, height: Float) {
+        val stick = TouchButton.STICK in buttons
+        val dpad = TouchButton.DPAD in buttons
+        if (stick && dpad) {
+            val gap = b.px(GAP)
+            val r = min(b.sc(DPAD * PAIR_SCALE) / 2, (height - gap) / 4)
+            b.items += Item(TouchButton.STICK, cx, top + r, 2 * r, 2 * r, Shape.STICK)
+            b.items += Item(TouchButton.DPAD, cx, top + height - r, 2 * r, 2 * r, Shape.CROSS)
+        } else if (stick || dpad) {
+            val one = if (stick) TouchButton.STICK else TouchButton.DPAD
+            val (iw, ih) = b.size(one)
+            b.items += Item(one, cx, top + height / 2, iw, ih, b.shape(one))
+        }
+    }
+
     /** A DS game's A / B / X / Y around ([cx], [cy]) as on the DS: X top, A right, B bottom, Y left - the D-pad's size. */
     private fun diamond(b: Builder, cx: Float, cy: Float) {
         val d = b.sc(DS_FACE)
@@ -424,7 +506,12 @@ object TouchGeometry {
         // The D-pad and A / B a little under the middle, where thumbs rest; above SELECT / START.
         val maxCy = h - e - pillH - b.px(GAP) - dpadR
         val cy = min(h * 0.6f, maxCy)
-        b.at(TouchButton.DPAD, lx, cy)
+        // The left pads' column ends where the D-pad alone would; BOTH's circle pad goes up over it, as tall as there's
+        // room for under L and the extras.
+        val both = has(TouchButton.STICK) && has(TouchButton.DPAD)
+        val stackH = if (both) min(b.sc(2 * PAIR_SCALE * DPAD) + b.px(GAP), cy + dpadR - top) else 2 * dpadR
+        val stackTop = cy + dpadR - stackH
+        padStack(b, buttons, lx, stackTop, stackH)
         if (has(TouchButton.X)) diamond(b, rx, cy)
         else {
             b.at(TouchButton.A, rx + b.sc(FACE_DX), cy - b.sc(FACE_DY))
@@ -435,7 +522,7 @@ object TouchGeometry {
         val right = extras.filter { it == TouchButton.FF || it == TouchButton.TURBO_A || it == TouchButton.TURBO_B }
         val left = extras - right.toSet()
         val gap = b.px(GAP)
-        flow(b, left, gap, top, margin - gap, cy - dpadR - gap)
+        flow(b, left, gap, top, margin - gap, stackTop - gap)
         flow(b, right, w - margin + gap, top, w - gap, cy - clusterH / 2 - gap)
         return b.items.filter { it.button in buttons }
     }
@@ -473,6 +560,16 @@ object TouchGeometry {
     }
 
     // ---- touches --------------------------------------------------------------------------------------------------
+
+    /** The circle pad's push for a touch at ([dx], [dy]) from its middle, [r] its radius: -1..1 a side (y down), full
+     * at [STICK_FULL] of the radius and past it, nothing within [STICK_DEAD]. */
+    fun stickPush(dx: Float, dy: Float, r: Float): Pair<Float, Float> {
+        val full = r * STICK_FULL
+        val d = hypot(dx, dy)
+        if (full <= 0f || d <= full * STICK_DEAD) return 0f to 0f
+        val k = min(1f, (d - full * STICK_DEAD) / (full * (1f - STICK_DEAD))) / d
+        return dx * k to dy * k
+    }
 
     /** The D-pad's directions for a touch at ([dx], [dy]) from its centre, [r] its radius; 0 = none. */
     fun dpadBits(dx: Float, dy: Float, r: Float, eightWay: Boolean): Int {
@@ -518,6 +615,7 @@ object TouchGeometry {
 
     fun Item.contains(x: Float, y: Float, slop: Float): Boolean = when (shape) {
         Shape.CROSS -> hypot(x - cx, y - cy) <= w / 2 * 1.4f
+        Shape.STICK -> hypot(x - cx, y - cy) <= w / 2 * STICK_REACH
         Shape.ROUND -> hypot(x - cx, y - cy) <= w / 2 * 1.25f + slop * 0.25f
         Shape.PILL -> x >= left - slop && x <= right + slop && y >= top - slop && y <= bottom + slop
     }

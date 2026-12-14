@@ -158,6 +158,23 @@ In Polished Crystal 3.2.3 (the normal build) the core also has `EXPAND` and `ZOO
 FLY, the keep-away spray, BIKE and WILD ENCOUNTERS, each done through the game's own menus. In a battle, X opens the
 companion's BATTLE tab: a command or move you pick there plays out in the game.
 
+Game Boy Advance games get the same battle buttons in the `BATTLE` tab as in the app: `FIGHT`, `BAG`, `POKéMON`, `RUN`
+and your moves, in either `BATTLE STYLE`, and what you pick plays out in the game. In the games that keep the original
+moves, `BATTLE COACH` (in `SETTINGS`, on the `BATTLE` page) puts its advice, the foe's card and each move's result on
+them too: see [Battle coach](battle.md#battle-coach).
+
+In the Game Boy Advance games `QUALITY OF LIFE` also has [`BOSS RETRY`](controls.md#boss-retry),
+[`LEVEL CAP`](controls.md#level-cap) and `HEAL THE PARTY`, as in the app. After a trainer battle you lost, `BOSS RETRY`
+opens the companion on `TRY THAT BATTLE AGAIN?`, and `RETRY` puts you back at the battle's start. `LEVEL CAP` shows the
+cap in force on its row (`LV 42`) and works in the original games and the hacks built on their code. `HEAL THE PARTY` adds
+a `HEAL` tile to the quick menu, after `PC`: your whole party back to full health, PP and status included, with the
+nurse's jingle, wherever the quick menu's `PC` works. In a wild battle the `BATTLE` page has
+[`LAST BALL`](battle.md#last-ball)'s button too, as in the app: the ball you threw last, thrown in one tap without the bag.
+[`SHINY ODDS`](controls.md#shiny-odds) works there as in the app, in the same games and hacks, with the same list from
+`NORMAL` to `1 IN 128`: for the wild Pokémon you meet, and in the original games for your starter, gifts and Day Care eggs.
+[`ALWAYS CATCH`](controls.md#always-catch) and [`EASY FISHING`](controls.md#easy-fishing) are there too, in the same games
+as in the app, and `ALWAYS CATCH` is left out during a Nuzlocke run there as well.
+
 In the companion's BAG, Left moves to the pocket tabs (the one you're on is outlined, and with an item's description
 open the same press closes it first), Up and Down choose one and `A` opens it; Right or `B` goes back to the list.
 
@@ -231,9 +248,11 @@ companion does, or `SIDE PANEL`, the game on the left and the companion docked o
 connection notices off, and the second the counting achievements' progress notices. The host keeps both in `ra.ini`, so
 they outlast the game; achievements still unlock and count with them off.
 
-`GAME SPEED` runs a DS game at `0.25x`, `0.5x`, `1x`, `1.5x`, `2x`, `3x` or `4x` and saves the pace. Above `1x` the game
+`GAME SPEED` runs a game at `0.25x`, `0.5x`, `1x`, `1.5x`, `2x`, `3x` or `4x` and saves the pace (one pace for every
+game). In the Game Boy and Game Boy Advance games, [`SCENE SPEEDS`](fast-forward.md#battles-text-and-menus-at-their-own-speed-scene-speeds)
+follows it in `FF / SPEED`: `BATTLE SPEED`, `TEXT SPEED`, `MENU SPEED`, `BIKE SPEED` and `SURF SPEED`, as in the app. Above `1x` the game
 runs more than one frame a turn; below it, frames repeat with their sound, so the picture and the audio slow together.
-`SPEED OPTIONS` opens a page with `FF SPEED`, `GAME SPEED` and `FF MODE`; `SMART` runs fast-forward at `1x` while the
+`SPEED OPTIONS` opens a page with `FF SPEED`, `GAME SPEED`, the `SCENE SPEEDS` rows (on the melonDS core) and `FF MODE`; `SMART` runs fast-forward at `1x` while the
 game waits for you, and `NORMAL` keeps it at the chosen rate. `AUDIO EFFECTS` turns the companion's own sounds on or
 off, and `CLICK SOUND` adds a short click to its buttons. `LOW HP BEEP` beeps while a battle runs and a party member is
 in the red. `BOSS RETRY` keeps the state a trainer battle starts from and loads it back if your party is wiped out.
@@ -274,6 +293,21 @@ and back, or use `FULLSCREEN` in the `SCREEN` group of the companion's `SETTINGS
 big as your screen comfortably allows the first time, and after that at the size and place you left it, maximised if it
 was. In Game Mode and on handhelds the program always fills the screen, so the row isn't there.
 
+### SIDE BARS
+
+When the game doesn't fill the screen (`ASPECT` on `ORIGINAL`, a Game Boy game, or a DS game's two screens), the
+companion's `SIDE BARS` row picks what's beside it, as in the app (see [Side bars](screen.md#side-bars)):
+
+- `DEFAULT`: black beside a Game Boy Advance or Game Boy game, and the game's picture blurred behind a DS game's screens.
+- `BLACK`: plain black, for every game.
+- `MY PICTURES`: two pictures of your own. Put PNG files named `bar-left.png` and `bar-right.png` in the `look` folder
+  inside the `pokedaisy` folder of your saves (`DATA/saves/pokedaisy/look`). With only one there, both sides show it.
+  Each is cropped to fill its side, and when the room is above and below the game, `bar-left.png` goes on top. They're
+  read when a game starts and when you pick `MY PICTURES`.
+
+In another frontend, `MY PICTURES` fills only the room inside the core's own picture, such as around a Game Boy game or
+between a DS game's screens; what's past the core's picture is the frontend's.
+
 ### LOOK and FONT TYPE
 
 The companion's `SETTINGS` has a `LOOK` group, as in the app: `DARK MODE`, `THEME` (the same ones as the game list's)
@@ -290,6 +324,17 @@ takes a moment, and the list says so). Its save goes by the name of the game ins
 `My Pack.zip` holding `My Game.gba` saves as `My Game.gba.sav`, and reads a `My Game.sav` you already have. A save under
 the zip's own name (`My Pack.sav`) is used when there's none under the game's. A game that's there both loose and zipped
 is listed once. `.7z` files have to be unpacked first.
+
+A FireRed, LeafGreen, Emerald, Ruby or Sapphire ROM hack (or a new version of one) that PokeDaisy doesn't know yet is
+read here the way the app reads it: once you have a Pokémon, PokeDaisy checks your party and the ROM's own names against
+every game it knows and, when one clearly fits, reads the ROM as that game by itself. Before you have a Pokémon, a ROM
+whose names are clearly one game's is read as it for now, until your party confirms it. When none fits, the companion
+asks [**WHICH GAME IS THIS?**](supported-games.md#which-game-is-this) in place of `NOT SUPPORTED`, the likely ones
+first and tagged `LIKELY`. It asks too when a guess still has no party to check after about ten minutes. The answer is kept for that ROM, and `SETTINGS` > `PLAYS AS` opens the list again. Your
+party, bag and map show at once; `FLY`, the bag's `USE` and the battle buttons come the next time you start the game.
+A game you picked is checked once PokeDaisy can read your party: if it doesn't fit, `WRONG GAME?` asks over the
+companion, with the game it fits instead when one is clear, and you `PICK AGAIN` or `KEEP` it. The French, Italian and
+Spanish builds of Unbound are always yours to pick.
 
 ## The game list
 
@@ -320,7 +365,7 @@ button beside it switches between covers and a list.
 
 `IMPORT SAVE` puts another emulator's save into the game: pick a `.sav`, `.dsv` or `.srm` file. If the game already has a save, it asks first and keeps the old one in `saves/pokedaisy-backups`; the imported file becomes the game's own save, ready the next time you play it.
 
-The game's menu opens `CHEATS`, the app's own file for the game: `saves/pokedaisy/cheats/<ROM CRC32>.cheats`. `ALL CHEATS` is the master switch and each row under it is one code, `ON` or `OFF`: `A` flips it, `X` edits its name and code, `Y` adds a new one, `SELECT` removes the picked one and `B` closes the page. `TAB` switches between the name and the code while adding or editing, `ENTER` saves it.
+The game's menu opens `CHEATS`, the app's own file for the game: `saves/pokedaisy/cheats/<ROM CRC32>.cheats`. `ALL CHEATS` is the master switch and each row under it is one code, `ON` or `OFF`: `A` flips it, `X` edits its name and code, `Y` adds a new one, `SELECT` removes the picked one and `B` closes the page. `TAB` switches between the name and the code while adding or editing, `ENTER` saves it. A DS game takes Action Replay DS codes (lines like `02000000 00000063`), on the melonDS core: turn on the companion's `CHEATS` for them to run. RetroAchievements pause while any code runs.
 
 A limited-time theme is announced once each season: when its dates come round, the library opens a small `... IS HERE` card with `WEAR IT` and `NOT NOW`, and the choice is remembered in the library's own settings. If you say yes, it remembers the year-round theme you had on, and puts it back once the season's window closes.
 `SETTINGS` holds `DARK MODE`, `THEME` and `ASPECT` (shared with the companion in your games) and the program's own
@@ -355,8 +400,8 @@ games), and your favorites and last played games from that list come along too. 
 picture until a cover is found. For the hacks, PokeDaisy can fetch covers from SteamGridDB, as the app does: put your
 own SteamGridDB API key (from its Preferences, API) in a file named `steamgriddb-key.txt` in the data folder
 (`ports/pokedaisy` on PortMaster). Each game is looked up once, and its cover is kept in the `covers` folder there;
-when SteamGridDB can't be reached (no Wi-Fi), it tries again the next time you start PokeDaisy.
-Delete a file in `covers` to have that game looked up again.
+when SteamGridDB can't be reached (no Wi-Fi), it tries again the next time you start PokeDaisy. On Windows this uses
+the `curl` that comes with Windows 10 and 11. Delete a file in `covers` to have that game looked up again.
 
 **Filling the screen.** Games start on `EXPAND`, the picture rebuilt out to the screen's edges. `ASPECT` in `SETTINGS`
 (or the companion's) switches back to `ORIGINAL`.
@@ -489,8 +534,12 @@ again.
 and `HELP` open the server, the feedback page and this manual in your browser. A core that runs inside a launcher which
 owns fast-forward, rewind and sound shows the same groups. The rows the desktop DS core cannot carry out stay `N/A`
 instead of disappearing: `CHALLENGE ICONS`, `COMPANION LOOK`, `TOUCH CONTROLS`, `HIDE BATTLE MENU`, `TAB ANIMATIONS`,
-and the ROM patches `NO HMS NEEDED`, `LEVEL CAP`, `TRADE EVOS`, `SHINY ODDS`, `FIELD POISON`, `CHEATS`, `FLY STYLE`
-and `RUN INDOORS`. `RESUME GAMES`, `TIPS` and the three links say `N/A` too when that launcher does not offer them.
+and the ROM patches `FIELD POISON`, `FLY STYLE` and `RUN INDOORS`.
+[`NO HMS NEEDED`](controls.md#no-hms-needed), [`LEVEL CAP`](controls.md#level-cap),
+[`TRADE EVOS`](party.md#trade-evolutions), [`SHINY ODDS`](controls.md#shiny-odds), [`GAME CLOCK`](controls.md#game-clock)
+(with `SEASON`) and `CHEATS` work on the melonDS core (`DS CORE` set to `MELONDS`) as they do in the app,
+and say `N/A` on DSperate. `RESUME GAMES`, `TIPS` and the three
+links say `N/A` too when that launcher does not offer them.
 
 Click a group tab, or press Left to put the cursor on the tabs, Up and Down to pick one and A to open it: the list
 jumps to that group's first setting. Right goes back to the rows.

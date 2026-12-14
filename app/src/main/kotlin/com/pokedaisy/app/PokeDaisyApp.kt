@@ -43,11 +43,17 @@ class PokeDaisyApp : Application() {
         }
         // Bug reports' log (Diagnostics): this process's log kept on the device from its first line.
         Diagnostics.start(this)
+        // A Game Boy helper's free-field check that said NOT NOW, with the RAM it read (beta reports: NOT NOW on the field).
+        com.pokedaisy.app.companion.data.GbField.refusedLog = { Diagnostics.note(android.util.Log.INFO, Diagnostics.TAG, it) }
         // Debug builds: the main thread's stack logged whenever it stops for 300 ms or more.
         UiStallWatch.start(this)
         BugReports.flushQueued(this)
+        // Full GPU clocks a crash left on (the driver keeps them for the whole device): back to normal.
+        GpuClocks.init(this)
         // The 3DS core may be a download (NativePacks): where to look for it.
         com.pokedaisy.app.n3ds.N3dsNative.attach(this)
+        // 3DS CORE's AZAHAR RF: built in, and a Snapdragon (its Adreno GPU), the only GPU the fork is made for.
+        com.pokedaisy.app.companion.N3dsCore.rfRuns = FeatureFlags.n3dsRf() && com.pokedaisy.app.n3ds.N3dsNative.adrenoGpu()
         // Before anything reads the settings the next release's batches change.
         FeatureFlags.applyBatches(this)
         // The data code reads the emulator through MgbaCore (companion/data/EmulatorCore.kt).

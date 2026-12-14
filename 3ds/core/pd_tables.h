@@ -85,6 +85,9 @@ int pd_gender_ratio(const struct pd_game* g, int species);
 // in capitals with a small é (the app's gameCase()); a hack's own tables already carry theirs. Writes into buf.
 // g = the running game (NULL = retail's tables).
 const char* pd_species_name(const struct pd_game* g, int species, char* buf, size_t len);
+// A backend whose game has no config (the DS companion: National Dex ids, the cart's own names) answers species names for
+// it: pd_species_name asks this first when g has no cfg. NULL (the default) = the shared tables.
+extern const char* (*pd_species_name_hook)(int species);
 const char* pd_move_name(const struct pd_game* g, int move, char* buf, size_t len);
 // g NULL (or a game on retail's numbering) = retail's names; Hidden Power's type is always retail-numbered.
 const char* pd_type_name(const struct pd_game* g, int type);
@@ -94,6 +97,8 @@ int pd_move_power(const struct pd_game* g, int move);
 int pd_move_accuracy(const struct pd_game* g, int move);
 int pd_move_max_pp(const struct pd_game* g, int move);
 int pd_move_priority(const struct pd_game* g, int move);
+// gBattleMoves' effect (EFFECT_* without the prefix), NULL where the game's moves are its own.
+const char* pd_move_effect_name(const struct pd_game* g, int move);
 enum pd_move_category { PD_MOVE_STATUS, PD_MOVE_PHYSICAL, PD_MOVE_SPECIAL, PD_MOVE_CATEGORY_UNKNOWN };
 // Gen 1 to 3 go by the move's type; -1 where the game's type table is its own.
 int pd_move_category(const struct pd_game* g, int move);

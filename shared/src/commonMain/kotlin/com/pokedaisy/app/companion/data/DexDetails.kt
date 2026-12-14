@@ -52,6 +52,10 @@ enum class EvoScheme {
      * own 31 = a level-up holding item [param] (KOFFING + SWEET TEA) and 33 = critical hits (its FARFETCH'D form); its 32
      * isn't on the level-up path (HAPPINY's second OVAL STONE row, beside a 21). Rows are 6 bytes {method, param, target}. */
     EPSILON_EMERALD,
+    /** Pokémon Modern Emerald (its include/constants/pokemon.h): vanilla's 1-15, then 16 / 17 a level as female / male,
+     * 18 / 19 by night / day, 20 / 21 holding [param] by day / night, 22 knowing a move, 23 a move of a type, 24 / 25 a
+     * level as female / male in the morning, 26 holding [param]. */
+    MODERN_EMERALD,
     /** Recharged Yellow: vanilla's, plus 16 = use item [param] (its LINKING CORD) while holding the
      * row's 4th u16 - the trade-with-an-item evolutions (POLIWHIRL + KING'S ROCK, ONIX + METAL COAT). */
     RECHARGED_YELLOW,
@@ -165,7 +169,7 @@ fun hasEvolutions(t: PokedexTables): Boolean = t.gen4 != null || !t.cartDex && w
 }
 
 fun hasLearnsets(t: PokedexTables, g: GuideTables?): Boolean =
-    t.gen4 != null || GbLearnsets.available(t) || !t.cartDex && ((t.expansion?.levelUpOff ?: -1) >= 0 || t.levelUpLearnsets != 0L || (g?.learnsets ?: 0L) != 0L)
+    t.gen4 != null || GbLearnsets.available(t) || !t.cartDex && ((t.expansion?.levelUpOff ?: -1) >= 0 || t.levelUpLearnsets != 0L || t.levelUpVanilla != 0L || (g?.learnsets ?: 0L) != 0L)
 
 fun hasCatchSpots(g: GuideTables?): Boolean = g != null && g.wildHeaders != 0L
 
@@ -210,6 +214,9 @@ object DexDetails {
         val table = evolutions(t) ?: return null
         return familyOf(species, table, parents!!)
     }
+
+    /** Already-loaded links only (no ROM read): GUIDE's EVOLUTIONS starts from them. */
+    fun cachedEvolutions(t: PokedexTables): Map<Int, List<EvoLink>>? = if (evoFor == t) evoTable else null
 
     /** Every species' outgoing links, read once per ROM; null if [t] has no table or it doesn't check out. */
     fun evolutions(t: PokedexTables): Map<Int, List<EvoLink>>? {
@@ -350,6 +357,20 @@ object DexDetails {
                 in 1..30 -> expansion(m, p)
                 31 -> listOf(EvoReq.LevelUp, EvoReq.Hold(p))
                 33 -> listOf(EvoReq.Crits(p))
+                else -> null
+            }
+            EvoScheme.MODERN_EMERALD -> vanilla(m, p) ?: when (m) {
+                16 -> listOf(level(p), EvoReq.Gender(female = true))
+                17 -> listOf(level(p), EvoReq.Gender(female = false))
+                18 -> listOf(level(p), EvoReq.Time(EvoTime.NIGHT))
+                19 -> listOf(level(p), EvoReq.Time(EvoTime.DAY))
+                20 -> listOf(EvoReq.LevelUp, EvoReq.Hold(p), EvoReq.Time(EvoTime.DAY))
+                21 -> listOf(EvoReq.LevelUp, EvoReq.Hold(p), EvoReq.Time(EvoTime.NIGHT))
+                22 -> listOf(EvoReq.LevelUp, EvoReq.KnowsMove(p))
+                23 -> listOf(EvoReq.LevelUp, EvoReq.KnowsMoveType(p))
+                24 -> listOf(level(p), EvoReq.Gender(female = true), EvoReq.Time(EvoTime.MORNING))
+                25 -> listOf(level(p), EvoReq.Gender(female = false), EvoReq.Time(EvoTime.MORNING))
+                26 -> listOf(EvoReq.LevelUp, EvoReq.Hold(p))
                 else -> null
             }
             EvoScheme.RECHARGED_YELLOW -> vanilla(m, p) ?: if (m == 16) listOf(EvoReq.UseItem(p), EvoReq.Hold(extra)) else null
@@ -546,11 +567,12 @@ object DexDetails {
         return when {
             x != null && x.levelUpOff >= 0 -> words(u32le(rd(t.speciesInfo + species.toLong() * x.stride + x.levelUpOff, 4), 0))
             t.levelUpLearnsets != 0L -> words(u32le(rd(t.levelUpLearnsets + species * 4L, 4), 0))
-            g != null && g.learnsets != 0L -> {
+            t.levelUpVanilla != 0L || g != null && g.learnsets != 0L -> {
                 if (species >= t.speciesCount) return null
-                val ptr = u32le(rd(g.learnsets + species.toLong() * g.learnsetStride, 4), 0)
+                val table = if (t.levelUpVanilla != 0L) t.levelUpVanilla else g!!.learnsets
+                val ptr = u32le(rd(table + species.toLong() * (if (t.levelUpVanilla != 0L) 4 else g!!.learnsetStride), 4), 0)
                 if (!Gfx.inRom(ptr)) return emptyList()
-                if (g.learnsetCfru) { // {u16 move, u8 level}, ending at level 0xFF
+                if (t.levelUpVanilla == 0L && g!!.learnsetCfru) { // {u16 move, u8 level}, ending at level 0xFF
                     val raw = rd(ptr, 3 * 100)
                     (0 until 100).asSequence().map { u16le(raw, it * 3) to (raw[it * 3 + 2].toInt() and 0xFF) }
                         .takeWhile { it.second != 0xFF }.map { LevelMove(it.second, it.first) }.toList()

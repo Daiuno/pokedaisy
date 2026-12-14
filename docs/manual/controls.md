@@ -8,7 +8,7 @@ keywords: [flash, dark cave, light up cave, remap, rebind, keybind, reset contro
 
 PokeDaisy works out of the box on handhelds like the AYN Thor: the face buttons, shoulders, START and SELECT are the GBA's, and a few button combinations do emulator things like saving a state. Everything here is about changing that: which button presses what, which shortcuts exist, and what happens when you plug in a controller or play by touch.
 
-The button settings live in the `CONTROLS` group, on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS`. `AUTO-RUN`, `RUN INDOORS`, `RUNNING SHOES`, `WILD ENCOUNTERS`, `SHINY ODDS`, `SHINY ALERT`, `LOW HP BEEP`, `FIELD POISON`, `BOSS RETRY`, `UNDO TURN`, `EXP SHARE`, `LEVEL CAP` and `NO HMS NEEDED` change the game itself, so they're in the companion's `GAMEPLAY` group, near the top.
+The button settings live in the `CONTROLS` group, on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS`. `AUTO-RUN`, `RUN INDOORS`, `RUNNING SHOES`, `WILD ENCOUNTERS`, `SHINY ODDS`, `SHINY ALERT`, `ALWAYS CATCH`, `LOW HP BEEP`, `FIELD POISON`, `BOSS RETRY`, `UNDO TURN`, `EXP SHARE`, `LEVEL CAP` and `NO HMS NEEDED` change the game itself, so they're in the companion's `GAMEPLAY` group, near the top.
 
 ## Game buttons
 
@@ -88,7 +88,7 @@ When SELECT or START is part of a chord, the game gets it when you let go rather
 | `SPEED CYCLE` | Steps the game speed through 1x, 1.5x, 2x, 3x and 4x | L2 | = |
 | `SLOWMO HOLD` | Half speed while held | | minus |
 | `REWIND HOLD` | Plays the last moments backwards (needs `REWIND` on) | | R |
-| `ZOOM` | Steps the zoom (needs `ASPECT` set to `EXPAND`) | R3 (shown as `THUMBR`) | C |
+| `ZOOM` | Steps the zoom (needs `ASPECT` set to `EXPAND`). In a battle that has `BATTLE ZOOM`, steps that instead | R3 (shown as `THUMBR`) | C |
 | `SOFT RESET` | The game's own soft reset: holds A + B + SELECT + START (L + R + SELECT + START in a DS game), back to the title screen. Anything since your last in game save is lost, as on the console | | H |
 | `EXIT GAME` | Leaves the game, back to the library | SELECT + START | Esc |
 | `RESTART GAME` | Starts the game again from its save, like `RESTART GAME` in the companion's `SETTINGS` | | |
@@ -99,8 +99,9 @@ When SELECT or START is part of a chord, the game gets it when you let go rather
 | `MUTE` | Mutes the game, or brings its sound back (`MUTE GAME` in [SOUND](fast-forward.md#game-volume-and-mute-sound)) | | |
 | `TOUCH SCREEN` | In a DS game on one screen: brings its touch screen up over the game, or closes it (see [DS layout](devices.md#ds-layout-two-screens-on-one)) | L2 | T |
 | `DS LAYOUT` | In a DS game on one screen held sideways: steps to the next `DS LAYOUT` (`ONE SCREEN`, `SIDE BY SIDE`, `LARGE + SMALL`, `PICTURE IN PICTURE`, `STACKED`, then round again), its name showing on the game for a moment | R2 | |
+| `EXPAND` | Switches `ASPECT` between `EXPAND` and `ORIGINAL` in a game that has `EXPAND`, its name showing on the game for a moment | | |
 
-`RESTART GAME`, `CLOSE APP`, `COMPANION`, `FREE FLIGHT` and `MUTE` have no buttons until you give them some. `TOUCH SCREEN` and `DS LAYOUT` share L2 and R2 with `SPEED CYCLE` and `FF HOLD`: in a DS game on one screen the triggers are theirs, and everywhere else they're speed's, so changing one never asks you to move the other.
+`RESTART GAME`, `CLOSE APP`, `COMPANION`, `FREE FLIGHT`, `MUTE` and `EXPAND` have no buttons until you give them some. `TOUCH SCREEN` and `DS LAYOUT` share L2 and R2 with `SPEED CYCLE` and `FF HOLD`: in a DS game on one screen the triggers are theirs, and everywhere else they're speed's, so changing one never asks you to move the other.
 
 On a handheld whose sticks can't be pushed in, or that has no sticks at all (like the Retroid Pocket Classic), L3 is a button you can't press, so `QUICK MENU` starts on Y and `COMPANION` on X instead, and `START 2` and `SELECT 2` start with no button. In a DS game, X and Y stay the game's own.
 
@@ -197,6 +198,7 @@ In a DS game the buttons get X and Y too, around A and B the way the DS has them
 - **`COLORS`**: the buttons' colors. `DARK` (the default), `LIGHT`, `INDIGO`, `GLACIER`, `SPICE`, `KIWI` and `FUCHSIA` color every button; `RETRO` is a grey body with berry A and B, `PRIMARY` a dark body with a red A, a yellow B, a blue X and a green Y, and `OLD SCHOOL` an old console's light grey with a red A, a blue B, a green X and a yellow Y.
 - **`OPACITY`**: how solid the buttons are, from 25% to 100%. 50% to start with.
 - **`D-PAD`**: `8-WAY` (the default) lets you press diagonals; `4-WAY` presses one direction at a time, which helps if you keep walking the wrong way in a menu.
+- **`3DS GAMES`**: what your left thumb gets in a 3DS game. `STICK` (the default) puts the circle pad where the D-pad is: drag the knob any way you like, and the farther you push it, the faster you go. It walks in every game and moves the cursor in every menu, and in Sun and Moon it's the only way to walk. `D-PAD` gives you the D-pad instead, which in X and Y and in Omega Ruby and Alpha Sapphire moves you one square at a time. `BOTH` puts the stick above the D-pad, as on the console. In `EDIT LAYOUT` during a 3DS game you can move the stick like any other button.
 - **`FADE WHEN IDLE`**: the buttons fade to a faint outline a few seconds after you stop touching them, and come back with your next touch.
 - **`VIBRATION`**: a buzz each time you press something, `OFF` to start with. Turn it on and **`STRENGTH`** shows under it: `LIGHT`, `MEDIUM` (the default) or `STRONG`. Each tap on `STRENGTH` buzzes once, so you feel what you picked.
 - **`DELETE LAYOUT`**: forgets the layout of yours in use and goes back to the ready-made layout. Only there while one of yours is in use.
@@ -242,11 +244,11 @@ While you edit, the [HUD](hud.md) stays where it is. It makes room only for butt
 
 A phone held upright and held sideways each get their own layout: you edit the one for the way you're holding the phone, so turn it to edit the other. A layout stays put on another phone or with the status bar on: each button keeps its distance from the nearest edge.
 
-A DS game puts A, B, X and Y round each other the way the DS does, so they keep their own places there: move them in a DS game and the GBA and Game Boy games keep theirs, and the other way round. Every other button is shared, so moving START or the D-pad moves it in every game.
+A DS game puts A, B, X and Y round each other the way the DS does, so they keep their own places there: move them in a DS game and the GBA and Game Boy games keep theirs, and the other way round. Every other button is shared, so moving START or the D-pad moves it in every game. Until you move one of them in a DS game, a DS game uses the places you gave all four elsewhere (in `EDIT LAYOUT` from Settings, say), as long as none of the four is hidden; if you only moved some of them, it keeps the DS's own arrangement.
 
 ## Running: AUTO-RUN and RUN INDOORS
 
-`AUTO-RUN` runs for you. Once your game lets you run, walking on the field runs without you holding B, and holding B walks instead. It stays out of the way while you surf or dive, since B is what brings you back up. SoulGold and Odyssey run by themselves, so the row reads `ON` and is greyed out there: use the game's own option instead. Holding A walks too, so in a game whose DexNav creeps up on a Pokémon while you hold A (Seaglass, for one), that still works. It leaves B alone everywhere else: menus, battles, conversations, and while you ride a bike, where B does something of its own. The first time you play a game it starts working after you've walked around for a few seconds. On Heart and Soul, SoulGold, Too Many Types 2, Emerald Rogue, Quetzal and Monomyth it can't always tell yet that you're on a bike. Elite Redux has an auto run of its own on the R button: use that one or this one, not both.
+`AUTO-RUN` runs for you. Once your game lets you run, walking on the field runs without you holding B, and holding B walks instead. It stays out of the way while you surf or dive, since B is what brings you back up. SoulGold, Odyssey, Heart and Soul and Heart and Soul Legends run by themselves, so the row reads `ON` and is greyed out there: use the game's own option instead. Holding A walks too, so in a game whose DexNav creeps up on a Pokémon while you hold A (Seaglass, for one), that still works. It leaves B alone everywhere else: menus, battles, conversations, and while you ride a bike, where B does something of its own. The first time you play a game it starts working after you've walked around for a few seconds. On Heart and Soul, SoulGold, Too Many Types 2, Emerald Rogue, Quetzal and Monomyth it can't always tell yet that you're on a bike. Elite Redux has an auto run of its own on the R button: use that one or this one, not both.
 
 `RUN INDOORS` lets you run inside buildings too, where the games normally make you walk. It works on games built on FireRed or Emerald. On Ruby and Sapphire it shows `N/A`: those games decide where you can run in a way PokeDaisy can't change safely.
 
@@ -311,7 +313,7 @@ While the odds are raised, [achievements](achievements.md) are paused, since som
 
 It works in the original FireRed, LeafGreen, Ruby, Sapphire and Emerald, in every language and revision, and in these hacks: Unbound (French too), Radical Red, Gaia, Odyssey, Amethyst, Sword and Shield Ultimate Plus, GS Chronicles, Emerald Kaizo, Emerald Legacy, Glazed, Ultra Violet, Orange Islands, FireRed Rocket Edition, Ash Gray, Recharged Yellow, Lazarus, Emerald Seaglass, Too Many Types 2, Emerald Imperium, Super Mariomon, SoulGold, Team Rocket Edition, Elite Redux, R.O.W.E., Dreamstone Mysteries and Heart and Soul. Many hacks have better odds of their own (1 in 4096 in Unbound, Glazed, the newer Amethyst and most of the hacks rebuilt from newer source code, about 1 in 1800 in Emerald Imperium, 1 in 256 in SoulGold and Dreamstone Mysteries, about 1 in 257 in Odyssey): there `NORMAL` keeps theirs, and a choice that isn't better changes nothing.
 
-On the DS it works in Platinum (the US release), HeartGold and SoulSilver (the US and European releases), and Black, White, Black 2 and White 2 (the US and European release). There it counts for wild Pokémon in grass, caves, water and from a rod, the Safari Zone, the Bug-Catching Contest and the special ones the story puts in your path. In Platinum, HeartGold and SoulSilver the roaming ones stay as they are: the game makes one again each time you meet it, so a shiny one that ran away would come back plain. Other languages of the DS games and the DS hacks show `N/A` for now.
+On the DS it works in Platinum (the US release), HeartGold and SoulSilver (the US and European releases), and Black, White, Black 2 and White 2 (the US and European release). There it counts for wild Pokémon in grass, caves, water and from a rod, the Safari Zone, the Bug-Catching Contest and the special ones the story puts in your path. In Platinum, HeartGold and SoulSilver the roaming ones stay as they are: the game makes one again each time you meet it, so a shiny one that ran away would come back plain. Other languages of the DS games and the DS hacks show `N/A` for now. The Linux, Steam Deck and Windows versions do the same with the melonDS DS core.
 
 On the Game Boy it works in Gold, Silver and Crystal (the English and German releases). There a Pokémon's shininess comes from its hidden strength values, so a shiny made this way gets new ones: its stats come out a little different, as any shiny's would, and it keeps its gender. It counts for wild Pokémon in grass, caves, water, from a rod or a shaken tree, in the Bug-Catching Contest and the special ones the story puts in your path. The roaming ones and the letter-shaped Pokémon of the ruins stay as they are, and so does a female of a kind that's nearly always male, since the game can't make one of those shiny. Red, Blue and Yellow have no shinies, so they show `N/A`.
 
@@ -319,7 +321,7 @@ On the Game Boy it works in Gold, Silver and Crystal (the English and German rel
 
 Some Pokémon only come out at night, some evolve only by day, and Black and White change with the seasons. If you can't play at the right time, set `GAME CLOCK` in the companion's `GAMEPLAY` > `QUALITY OF LIFE`: `MORNING`, `DAY` or `NIGHT` starts this game at that time of day, and its clock keeps running from there. `REAL` gives it your device's time again. In Black, White, Black 2 and White 2, `SEASON` picks the season the same way.
 
-Each game keeps its own pick, and it's set again each time the game starts. A save you make in the game keeps the time it was made at, the way changing the clock on a real console would. It works for the Game Boy, Game Boy Advance and DS games with a clock. On a DS game it needs the melonDS core (`DS CORE` in Settings); on the other DS cores the row says so.
+Each game keeps its own pick, and it's set again each time the game starts. A save you make in the game keeps the time it was made at, the way changing the clock on a real console would. It works for the Game Boy, Game Boy Advance and DS games with a clock. On a DS game it needs the melonDS core (`DS CORE` in Settings); on the other DS cores the row says so. On the Linux, Steam Deck, Windows and Switch versions it works for the Game Boy Advance games, for Gold, Silver and Crystal and for the DS games on the melonDS core, and the change takes effect at once.
 
 ## LOW HP BEEP and FIELD POISON
 
@@ -332,6 +334,12 @@ They work in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and 
 
 On the Windows and Linux desktop cores these two rows are for the Game Boy Advance games for now: the Game Boy, DS and
 GameCube cores don't offer them yet.
+
+## EASY FISHING
+
+With `EASY FISHING` on, in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, the rod always gets a bite where there's something to fish, and one press of A reels it in: no extra rounds of dots, and no coming up empty by bad luck. Pressing A before the bite still scares it away. It's `OFF` until you turn it on.
+
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code, and shows `N/A` elsewhere. The change applies at once, no restart needed.
 
 ## BOSS RETRY
 
@@ -351,6 +359,8 @@ The luck can come out differently the second time: a miss may hit, a critical hi
 
 It works in single battles of the Game Boy Advance games. It's off during a [Nuzlocke](nuzlocke.md) run, since taking back a turn would break the run's rules, and in a co-op battle.
 
+On the Linux, Steam Deck, Windows and Switch versions it works in the Game Boy Advance games' single battles too, with its row in the companion's `GAMEPLAY` group. The turns are kept in memory while the battle goes on. The purple button sits in the `BATTLE` tab's bottom bar, next to `SUGGESTIONS` (or `INFO`), and shows how many turns you can go back. Loading a state there takes it back with `UNDO LOAD` too, and any other state load, a rewind included, clears the turns kept so far.
+
 ## SHINY ALERT
 
 `SHINY ALERT` is for shiny hunting. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and it counts your wild battles in this game, and the moment a shiny one shows up it says so: fast-forward and turbo stop, the game's level-up tune plays and a line on the game screen names the Pokémon and how many battles it took. The battle waits at its menu, so you can't miss your chance to catch it.
@@ -358,6 +368,18 @@ It works in single battles of the Game Boy Advance games. It's off during a [Nuz
 While it's on, the row shows the count so far. It starts from 0 when you turn it on and again after each shiny, and each game keeps its own. Trainers' battles don't count. It works in the Game Boy Advance games the companion knows the shiny rule of, and in Gold, Silver, Crystal, the DS games, and X, Y, Omega Ruby and Alpha Sapphire too.
 
 It goes well with `SHINY ODDS`. Elsewhere it shows `N/A`.
+
+## ALWAYS CATCH
+
+With `ALWAYS CATCH` on, in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, every ball you throw at a wild Pokémon catches it, whatever its health and whichever ball it is: it shakes three times and it's yours, as with the game's best ball. It's `OFF` (the game's own odds) until you turn it on, and the change applies at once.
+
+The rest of the game stays as it is: a trainer's Pokémon still can't be caught, and you still need a free spot in your party or a box. The Pokémon gets its Pokédex entry and the game asks about a nickname, as with any catch.
+
+While it's on, [achievements](achievements.md) are paused, since some sets reward catching.
+
+It's off during a [Nuzlocke](nuzlocke.md) run, since a sure catch would break the run's rules: the row says so, and your choice comes back once the run ends.
+
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks that kept their catching code, such as Royal Sapphire, Crystal Advance Redux and Modern Emerald. Hacks that catch their own way (Unbound, Amethyst and most hacks rebuilt from newer source code), the Game Boy games and the DS games show `N/A`.
 
 ## EXP SHARE
 
@@ -380,11 +402,11 @@ In hacks built on newer code (SoulGold, Lazarus, Emerald Seaglass, Wishes of Tom
 
 A level cap keeps your team from outgrowing the story, the way many hard-mode hacks do. Turn on `LEVEL CAP` in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and no Pokémon goes past the highest level on the next boss's team: the same boss the guide's [NEXT BOSS](guide.md#next-boss-the-next-gym-leader) page shows. The row says the cap now, like `LV 14`.
 
-A Pokémon at the cap gains nothing from a win until you beat that boss. One that reaches the cap during a win stops there, and the rest of that win's EXP is lost. Beat the boss and the cap moves up to the next one's top level by itself. Once every boss is beaten there's no cap.
+A Pokémon at the cap gains nothing from a win until you beat that boss. One that reaches the cap during a win stops there, and the rest of that win's EXP is lost. Beat the boss and the cap moves up to the next one's top level by itself. The Elite Four and the champion count as one run, since you face them one after another: from the first of them, the cap is the highest level still ahead there. Once every boss is beaten there's no cap.
 
 Only EXP from battles is capped: items that raise a level and the day care still work. Pair it with `EXP SHARE` to keep the whole team at the cap.
 
-It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and release PokeDaisy supports, and in many hacks built on their code. In Heart and Soul, which has a level cap of its own in its challenge settings, `LEVEL CAP` on puts the companion's cap in its place for battles. On the Game Boy it works in Red, Blue, Yellow and Crystal, the games with a NEXT BOSS page. On the DS it works in the American Platinum, HeartGold and SoulSilver, and in the American and European Black, White, Black 2 and White 2, with `DS CORE` set to `MELONDS`. In Platinum, HeartGold and SoulSilver a Pokémon that reaches the cap during a win keeps the rest of that win's EXP, as those games keep it: it stays at the cap and gets those levels once the cap moves up, or when it comes out of the PC or the day care. Where it can't work, or the game has no NEXT BOSS page to follow, the row shows `N/A`. Turning it off puts the game back as it was.
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and release PokeDaisy supports, and in many hacks built on their code. In Heart and Soul, which has a level cap of its own in its challenge settings, `LEVEL CAP` on puts the companion's cap in its place for battles. On the Game Boy it works in Red, Blue, Yellow and Crystal, the games with a NEXT BOSS page. On the DS it works in the American Platinum, HeartGold and SoulSilver, and in the American and European Black, White, Black 2 and White 2, with `DS CORE` set to `MELONDS` (the same on the Linux, Steam Deck and Windows versions). In Platinum, HeartGold and SoulSilver a Pokémon that reaches the cap during a win keeps the rest of that win's EXP, as those games keep it: it stays at the cap and gets those levels once the cap moves up, or when it comes out of the PC or the day care. Where it can't work, or the game has no NEXT BOSS page to follow, the row shows `N/A`. Turning it off puts the game back as it was.
 
 ## NO HMS NEEDED
 
@@ -405,7 +427,7 @@ On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal, in Engl
 
 Where it can't work the row shows `N/A`. Turning it off puts the game back as it was: nothing in your save changes either way.
 
-On the DS it works in HeartGold and SoulSilver in English, French, German, Italian, Spanish, Japanese and Korean, in Platinum in English, French and Spanish, and in the English Black, White, Black 2 and White 2, when the game runs on melonDS (`DS CORE`). It also works in Renegade Platinum, Sacred Gold and Storm Silver, Blaze Black 2 Redux, Volt White 2 Redux and Heartfelt Gold. Walk up to the tree, the rock, the boulder, the water or the waterfall and press A, as above. A move a game lists in its party menu only for a Pokémon that knows it stays that way there; the companion's `FLY` takes anyone. Black, White, Black 2 and White 2 ask for no badge before these moves, so there your bag has to hold the move's HM instead: once you've been given the HM, any Pokémon can do it, as with a badge in the other games.
+On the DS it works in HeartGold and SoulSilver in English, French, German, Italian, Spanish, Japanese and Korean, in Platinum in English, French and Spanish, and in the English Black, White, Black 2 and White 2, when the game runs on melonDS (`DS CORE`). It also works in Renegade Platinum, Sacred Gold and Storm Silver, Blaze Black 2 Redux, Volt White 2 Redux and Heartfelt Gold. Walk up to the tree, the rock, the boulder, the water or the waterfall and press A, as above. A move a game lists in its party menu only for a Pokémon that knows it stays that way there; the companion's `FLY` takes anyone. Black, White, Black 2 and White 2 ask for no badge before these moves, so there your bag has to hold the move's HM instead: once you've been given the HM, any Pokémon can do it, as with a badge in the other games. On the Linux, Steam Deck and Windows versions it works the same with the melonDS core, in the original carts (not yet in the hacks).
 
 ## External controllers
 

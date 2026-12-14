@@ -27,6 +27,8 @@ class WildEncountersTest {
         "Pokemon - Sapphire Version (USA, Europe) (Rev 2).gba" to 0x0202FF7CL,
         // Royal Sapphire: retail Sapphire rev 1 edited in place, so its switch is retail's, at retail's address.
         "Pokemon Royal Sapphire (v1.7).gba" to 0x0202FF7CL,
+        // Light Platinum+: retail Ruby rev 0 edited in place, its switch at retail's address.
+        "Pokemon Light Platinum (Light Platinum+).gba" to 0x0202FF7CL,
         "Pocket Monsters - Emerald (Japan).gba" to 0x020388A0L,
         "Pokemon - Smaragd-Edition (Germany).gba" to 0x02038C00L,
         "Pokemon Glazed (v9.2.0).gba" to 0x02038C00L,
@@ -37,6 +39,8 @@ class WildEncountersTest {
         "Pokemon Ultra Violet (v1.22).gba" to 0x020386DCL,
         "Pokemon Celia's Stupid Romhack (v1.1.4).gba" to 0x020388D8L,
         "Pokemon Unbound (v2.1.1.1).gba" to 0x020386DCL,
+        "Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba" to 0x020386DCL,
+        "Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba" to 0x020386DCL,
         "Pokemon Radical Red (v4.1).gba" to 0x020386DCL,
         "Pokemon Amethyst (v1.4.1).gba" to 0x020386DCL,
         "Pokemon Amethyst (v1.4.3).gba" to 0x020386DCL,
@@ -59,11 +63,13 @@ class WildEncountersTest {
         "Pokemon Heart and Soul (v2.0.6).gba" to 0x0203C794L,
         "Pokemon R.O.W.E. (v2.1.9.1 Experimental).gba" to 0x02039B68L,
         "Super Mariomon (v1.2.1).gba" to 0x02039CC4L,
+        "Super Mariomon (v1.4.2).gba" to 0x02039CC4L,
         "Super Mariomon (v1.3).gba" to 0x02039CC4L,
         "Super Mariomon (v1.5.2 Anniversary).gba" to 0x0203A6ACL,
         // Elite Redux (its own gcc pokeemerald): 2.65.4.1b reads the player's coordinates before the header lookup's call.
         "Pokemon Elite Redux (2.65.3b).gba" to 0x0203D214L,
         "Pokemon Elite Redux (2.65.4.1b).gba" to 0x0203D21CL,
+        "Pokemon Elite Redux (2.65.5.2b).gba" to 0x0203D234L,
         // Wishes of Tomorrow (expansion 1.15.3): +0xAC from an expansion 1.15.3 build's, like the globals around it. Paced
         // headless in its snowy route's grass since EXPAND's field read rolls it: OFF none in 60, NORMAL within two.
         "Pokemon Wishes of Tomorrow (v1.2.6).gba" to 0x0203788CL,

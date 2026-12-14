@@ -34,6 +34,9 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_2_0_SHA1,
         com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1,
         FOLLOWING_PLATINUM_V1_1_3_SHA1,
+        com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1,
+        *com.pokedaisy.app.companion.data.RenegadePlatinum.PLATINUM_REDUX_SHA1S.toTypedArray(),
+        com.pokedaisy.app.companion.data.Black2Edition251.V2_1_SHA1,
         com.pokedaisy.app.companion.data.PmdSky.SHA1,
         com.pokedaisy.app.companion.data.PmdTd.TIME_SHA1,
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1,
@@ -42,8 +45,11 @@ object GameTitleCatalog {
     ) + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S + com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S +
         com.pokedaisy.app.companion.data.SacredGold.SACRED_GOLD_SHA1S + com.pokedaisy.app.companion.data.SacredGold.STORM_SILVER_SHA1S +
         com.pokedaisy.app.companion.data.Black2Redux.BLAZE_BLACK2_SHA1S + com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S +
+        com.pokedaisy.app.companion.data.BlazeBlack.BLAZE_BLACK_SHA1S + com.pokedaisy.app.companion.data.BlazeBlack.VOLT_WHITE_SHA1S +
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_SHA1 + com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_8_SHA1 +
-        com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_9_SHA1 +
+        com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_9_SHA1 + com.pokedaisy.app.companion.data.BoundlessBlack2.DEFINITIVE_SHA1 +
+        com.pokedaisy.app.companion.data.BoundlessBlack2.DEFINITIVE_V1_0_9_3_SHA1 +
+        com.pokedaisy.app.companion.data.BoundlessBlack2.OVERWORLD_SHA1 + com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_10_SHA1 + com.pokedaisy.app.companion.data.BoundlessBlack2.V1_1_0_SHA1 +
         com.pokedaisy.app.companion.data.NDS_PORTS.map { it.sha1 }
 
     private val RETAIL: Map<String, String> = mapOf(
@@ -79,6 +85,14 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1 to "Pokémon Following Renegade Platinum",
         // Following Platinum v1.1.3 (Mikelan98 and AdAstra's), US Platinum rev 1 edited in place: it reads as Platinum.
         FOLLOWING_PLATINUM_V1_1_3_SHA1 to "Pokémon Following Platinum",
+        // Its v1.1.2 Fairy Type build: Gen 6's types, read Renegade Platinum's way (RenegadePlatinum.FAIRY_CHART_OFFSET).
+        com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1 to "Pokémon Following Platinum",
+        // Platinum Redux v4.0 and its HC / TC6 builds (RenegadePlatinum's REDUX_*).
+        com.pokedaisy.app.companion.data.RenegadePlatinum.PLATINUM_REDUX_V4_0_SHA1 to "Pokémon Platinum Redux",
+        com.pokedaisy.app.companion.data.RenegadePlatinum.PLATINUM_REDUX_V4_0_HC_SHA1 to "Pokémon Platinum Redux",
+        com.pokedaisy.app.companion.data.RenegadePlatinum.PLATINUM_REDUX_V4_0_TC6_SHA1 to "Pokémon Platinum Redux",
+        // Black 2 251 Edition v2.1: Black 2 with the first two generations' species in its wild areas (Black2Edition251).
+        com.pokedaisy.app.companion.data.Black2Edition251.V2_1_SHA1 to "Pokémon Black 2 251 Edition",
     ) + com.pokedaisy.app.companion.data.RETAIL_LOOK_TITLES + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S.associateWith { "Pokémon Renegade Platinum" } +
         // Heartfelt Gold v1.0.15 (and its Zoomed In patch): hg-engine over the US HeartGold (HeartfeltGold).
         com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S.associateWith { "Pokémon Heartfelt Gold" } +
@@ -87,11 +101,19 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.SacredGold.STORM_SILVER_SHA1S.associateWith { "Pokémon Storm Silver" } +
         // Blaze Black 2 / Volt White 2 Redux v1.4.1 (and their Classic / EVless patches), Black 2 / White 2 edited in place (Black2Redux).
         com.pokedaisy.app.companion.data.Black2Redux.BLAZE_BLACK2_SHA1S.associateWith { "Pokémon Blaze Black 2 Redux" } +
-        com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S.associateWith { "Pokémon Volt White 2 Redux" } + mapOf(
-        // Boundless Black 2 v1.0 / v1.0.8: Black 2 edited in place under its own game code (BoundlessBlack2).
+        com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S.associateWith { "Pokémon Volt White 2 Redux" } +
+        // Blaze Black / Volt White v3.1 (Clean and Full), Black / White edited in place (BlazeBlack).
+        com.pokedaisy.app.companion.data.BlazeBlack.BLAZE_BLACK_SHA1S.associateWith { "Pokémon Blaze Black" } +
+        com.pokedaisy.app.companion.data.BlazeBlack.VOLT_WHITE_SHA1S.associateWith { "Pokémon Volt White" } + mapOf(
+        // Boundless Black 2 v1.0 .. v1.1.0: Black 2 edited in place under its own game code (BoundlessBlack2).
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_SHA1 to "Pokémon Boundless Black 2",
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_8_SHA1 to "Pokémon Boundless Black 2",
         com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_9_SHA1 to "Pokémon Boundless Black 2",
+        com.pokedaisy.app.companion.data.BoundlessBlack2.DEFINITIVE_SHA1 to "Pokémon Boundless Black 2",
+        com.pokedaisy.app.companion.data.BoundlessBlack2.DEFINITIVE_V1_0_9_3_SHA1 to "Pokémon Boundless Black 2",
+        com.pokedaisy.app.companion.data.BoundlessBlack2.OVERWORLD_SHA1 to "Pokémon Boundless Black 2",
+        com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_10_SHA1 to "Pokémon Boundless Black 2",
+        com.pokedaisy.app.companion.data.BoundlessBlack2.V1_1_0_SHA1 to "Pokémon Boundless Black 2",
         // Black and White (USA, Europe): the No-Intro dumps (no decomp builds them).
         "26ad0b9967aa279c4a266ee69f52b9b2332399a5" to "Pokémon Black",
         "bc696a0dfb448c7b3a8a206f0f8214411a039208" to "Pokémon White",
@@ -185,6 +207,10 @@ object GameTitleCatalog {
         "0ce2a880aa097f1dce4e1db8ee513d0e82d15859" to "Pokémon Unbound",
         "8114e0f81eb3581f699c74a5891c7b75a130269d" to "Pokémon Unbound",
         "e7573638cd25aa455b933090775de42338a0dcd7" to "Pokémon Unbound",
+        // Its other v1.25 build, with Legends Z-A's Mega Evolutions (UNBOUND_V2_1_1_1_ES_ZA_SHA1).
+        "4f9d1c691828f62c227f9678eed92fe9d2c82905" to "Pokémon Unbound",
+        // English v2.1.1.1 with the unofficial ZA Megas patch v1.2 (UNBOUND_V2_1_1_1_ZA_SHA1).
+        "5a4354488753896608125d4dbdaa33451b1fbeb7" to "Pokémon Unbound",
         "7eca3ef1580e21b96027b721ecd3ba1aa36a6ea2" to "Pokémon Clover",
         "d2440fd6bae5a12dfc3cecc129b9bbff22d74b2e" to "Pokémon Elysium (Part A)",
         "71bf40178a1f5c69dc1c22099623434ba1e74318" to "Pokémon Elysium (Part B)",
@@ -211,6 +237,7 @@ object GameTitleCatalog {
         "879133929202eb7adf6bd130e0dcf233c89c85f9" to "Pokémon Epsilon Emerald",
         "1ee631faecf8aad1c7c12fe12cdb96d6e308a21b" to "Pokémon Epsilon Emerald",
         "5b38a681b6924ef3e0bb9f6cfbf22426c4c4e523" to "Pokémon Elite Redux",
+        "2528d43021b28e71a11736cfbf2ae683100ffbc9" to "Pokémon Elite Redux",
         "2f3e17e55c6afe23da97ec0f96a067eeb142ad15" to "Pokémon Elite Redux",
         "40780347d0b4df6bf491eaf12603e5422caee677" to "Pokémon Team Rocket Edition: Dragonsden Version",
         "0d8bdaeeca0856175037a75679c1a2b73ad2b68a" to "Pokémon Team Rocket Edition 2026 (ES)",
@@ -219,6 +246,10 @@ object GameTitleCatalog {
         "eb660caffbc26e1f09f86714d03af4c3eccd9e4d" to "Pokémon Monomyth",
         "742e62ffa5a8d607171fdb8477eb1f417dc36086" to "Pokémon Monomyth",
         "42ea70a45ab67dd4c4ed5629eff7f13404b7650d" to "Pokémon Crestfall",
+        "75f4ba9cc8c1a8afd3dceaaa0b20c2984fec7e18" to "Pokémon Crestfall",
+        TelemetrySampler.JOURNEY_V1_0_3_SHA1 to "Pokémon Journey",
+        TelemetrySampler.JOURNEY_V1_0_4_SHA1 to "Pokémon Journey",
+        TelemetrySampler.HOMESTEAD_V1_0_1_SHA1 to "Pokémon Homestead",
         TelemetrySampler.MERCURY_DE_B28_SHA1 to "Pokémon Mercury",
         "9c0100b78a76b1e71a14571239ff369cd8a6aeea" to "Pokémon Petalburg Dynasty",
         "60182b934d2e8eb3eef226a9bbc25e5df6becd4f" to "Pokémon Wishes of Tomorrow",
@@ -254,11 +285,14 @@ object GameTitleCatalog {
         "43dd208b23eade69aa3384301e934ecafbf6c2b3" to "Super Mariomon",
         "08d1c275c0ba4d559b33427292702d61ad49fb5c" to "Super Mariomon",
         "043512c2497871c018df606fb90ffbd4c81430f4" to "Super Mariomon",
+        "c2ee8cc6b0a80bde0f4fb0d4a2e1fb984bccec77" to "Super Mariomon",
         "831fe0f97301f17b24a9cd4a64ef0520835c4dde" to "Super Mariomon",
         "06e79d12afa578db97c23c1f7ba771fe2f8fe905" to "Super Mariomon",
         "25f8840ecb58e584edf18ffde35f845e94f3f17c" to "Pokémon GS Chronicles",
         // Royal Sapphire v1.7: retail Sapphire rev 1 edited in place, under retail's own AXPE header.
         "c4e74c4adbf161bc1f8584298f0030fe5fa81f1d" to "Pokémon Royal Sapphire",
+        // Light Platinum+: retail Ruby rev 0 edited in place, under retail's own AXVE header.
+        "06efa7979977e0020f38787b62077d1e4e2a7cfc" to "Pokémon Light Platinum",
         // Crystal Clear: v2.5.11 and v2.6.0, each in Standard Colors and Color Filter.
         "a1c4da6b0057c98fe4ebea45d6812a484fc69abd" to "Pokémon Crystal Clear",
         "6fc677bf7a9db103cb9ee11ac08d26782e69ae41" to "Pokémon Crystal Clear",
@@ -292,6 +326,7 @@ object GameTitleCatalog {
         "a2fcbaeaeac0ca6ef13776147aeedba301775028" to "Pokémon Green (Translated)",
         "2d6d1f1a6010f578d67045802611a288ebd8748b" to "Pokémon Brown",
         "d419fe244fa17196f7df46ddab47c840e7573652" to "Pokémon PureBlue",
+        TelemetrySampler.PURE_GREEN_V2_7_6_SHA1 to "Pokémon PureGreen",
         // Pokémon Red (Gen II Graphics V2.0)
         "ad1adc824456f593f5bdb4cbfeb0ec12b24abb6d" to "Pokémon Red (Gen II Graphics)",
         // Pokémon Yellow (Gen II Graphics V1.1)

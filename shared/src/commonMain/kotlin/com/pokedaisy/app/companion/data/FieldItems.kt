@@ -538,6 +538,43 @@ val FIELD_ITEMS_EPSILON_EMERALD_V1_0_5 = FIELD_ITEMS_EPSILON_EMERALD.copy(
 )
 
 /**
+ * Pokémon Modern Emerald v3.6 (resetes12's pokeemerald, tag Release3.6, built with `make modern`): USE / GIVE / TAKE, the
+ * PC and FLY. Its tag built the same way (Debian's arm-none-eabi-gcc 12) has every RAM symbol where the release has it, but
+ * another gcc placed the code apart, so each function is the build's found in the release by its bytes (ROM pointers and
+ * BLs masked; where a pc-relative load's distance moved too, beside its neighbours: AddBagItem, FadeScreen) and each table
+ * by its contents: gSpecials by HealPlayerParty / ShowPokemonStorageSystemPC (special 63, retail's), sMapHealLocations
+ * (retail's 50 rows), gItems (the GF header's). Retail's code for all of it but GetMonData / SetMonData, whose field ids
+ * sit one later (an extra field before MON_DATA_ENCRYPT_SEPARATOR: SPECIES 12, MOVE1 14, IS_EGG 46) and Task_UseRepel,
+ * which also keeps the Repel in VAR_REPEL_LAST_USED (0x404E). EWRAM's last symbol ends at 0x0203FC22: the scratch words
+ * above it are free. Checked headless on the `modern_emerald_modern` save (docs/DEVELOPMENT.md's Modern Emerald section).
+ */
+val FIELD_ITEMS_MODERN_EMERALD = FieldItemFns(
+    varGet = 0x080EDFECL, varSet = 0x080EE080L, checkBagHasItem = 0x0812F9C0L, removeBagItem = 0x0812FEACL,
+    fieldControlsLocked = 0x081D9370L, repelVar = 0x4021, items = 0x088A89A4L,
+    codeCrcs = listOf(0xAEDB0050L, 0xC6FC58DDL, 0xDD553744L, 0x7049AA45L, 0x298D8C93L),
+    lastRepelVar = 0x404E,
+    party = PartyItemFns(
+        getMonData = 0x08192AFCL, setMonData = 0x081930F0L, itemNoEffect = null, itemEffect = 0x081941B4L,
+        addBagItem = 0x0812FCA4L, party = 0x0201D9CCL, partyCount = 0x0201D9C9L, scratch = 0x0203FFF0L,
+        itemCount = 398, unholdablePockets = setOf(5, 3), monFieldShift = 1,
+        codeCrcs = listOf(0xB47D8E2FL, 0x336CA212L, 0xBEC9FDB5L, 0xDB358AD2L),
+        // ItemUseOutOfBattle_Medicine, _PPRecovery, _PPUp, _Repel
+        useFuncs = setOf(0x081370F0L, 0x08137144L, 0x08137160L, 0x081372ECL),
+    ),
+    pc = PcFns(0x081D940CL, 63, 0x082366B8L, 0x081A4B09L, listOf(0x16121208L, 0x3CCD0E69L)),
+    fly = FLY_EMERALD.copy(
+        flagGet = 0x080EE244L, setUpFieldMoveFly = 0x0816CEE8L, getMapsecType = 0x081CB1E0L, fadeScreen = 0x0811B06CL,
+        lockControls = 0x081D9358L, unlockControls = 0x081D9364L, partyMenuSlotId = 0x0201D7C5L, destinations = 0x08919CA8L,
+        codeCrcs = listOf(0xF7861D9EL, 0x649979E0L, 0xA44C10EBL, 0x082D8068L, 0x94F36DE4L, 0x2B080C5AL, 0xBE5189C9L, 0x35218396L, 0x55AA4FD5L),
+        monMoveField = 14, monEggField = 46,
+        healWarp = HEAL_WARP_EMERALD.copy(
+            toHealLocation = 0x081601A8L, toMapWarp = 0x08160130L, returnToField = 0x081082F0L, saveBlock2Ptr = 0x030036F4L,
+        ),
+    ),
+    flight = FLIGHT_MODERN_EMERALD,
+)
+
+/**
  * Lazarus 2.0 (pokeemerald-expansion, no source): mapped like Imperium from expansion 1.10.0's build - FlagGet,
  * GetMapsecType and FadeScreen through their callers' BLs, the field-lock trio by its byte (0x03003B38), RAM from
  * NATIVE_LAZARUS / the battle switch. Its sMapHealLocations is retail's 50 Hoenn rows grown to 122: its own towns are
@@ -1113,7 +1150,9 @@ private fun fieldItemsByKind(kind: GameKind?, gameCode: String, revision: Int): 
     GameKind.EMERALD_SEAGLASS -> FIELD_ITEMS_SEAGLASS.takeIf { gameCode == "BPEE" }
     GameKind.TMT2 -> FIELD_ITEMS_TMT2.takeIf { gameCode == "BPEE" }
     GameKind.ROWE -> FIELD_ITEMS_ROWE.takeIf { gameCode == "BPEE" }
-    GameKind.UNBOUND -> cfru(0x08876200L)?.let { t -> t.copy(fly = t.fly?.let(::flyUnbound), flight = FLIGHT_UNBOUND) }
+    // The builds with the Mega Evolutions (Spanish v1.25's, English's ZA Megas patch) moved gItems (their Mega Stones):
+    // the code that loads it reads 0x095FBC90.
+    GameKind.UNBOUND -> cfru(if (unboundZa) 0x095FBC90L else 0x08876200L)?.let { t -> t.copy(fly = t.fly?.let(::flyUnbound), flight = FLIGHT_UNBOUND) }
     GameKind.RADICAL_RED -> cfru(0x093C0000L)?.copy(flight = FLIGHT_RADICAL_RED)
     GameKind.ODYSSEY -> cfru(0x083DB028L)?.copy(flight = FLIGHT_ODYSSEY)
     GameKind.GAIA -> cfru(0x083DB028L)?.copy(flight = FLIGHT_GAIA)

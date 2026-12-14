@@ -10,7 +10,7 @@ The `PARTY` tab is your team, live. Glance down and you know who's hurt, who's p
 
 ## Your party
 
-Each Pokémon gets a slot with its icon, name, level and HP bar, plus its status if it has one (poisoned, asleep and so on). On most Game Boy Advance games, a Pokémon carrying the virus that boosts its training shows `PKRS` there while it lasts, as the game's own party screen does. A fainted Pokémon's slot changes colour the way the game shows it. The name is its nickname, as your game's own party screen shows it, on the Game Boy and Game Boy Advance games (the DS games show the kind of Pokémon for now). In SoulGold, whose party screen shows shiny Pokémon in their shiny colours, so does the icon here. In the original FireRed, LeafGreen, Ruby, Sapphire and Emerald (every language), and in the hacks [SHINY ODDS](controls.md#shiny-odds) lists, a shiny Pokémon's icon shows in its shiny colours too, here, in its summary and on the HUD, even though the games' own party screens don't: the colours are the shiny ones the game uses in battle, read from your ROM. Its summary marks it too: a gold sparkle after its name and a gold frame around its icon. In the Game Boy Color games (Gold, Silver, Crystal and their hacks) the party icons have no shiny colours, so a shiny Pokémon's slot gets that gold sparkle beside its level instead, and its summary marks it the same way. Red, Blue and Yellow have no shinies of their own, but a Pokémon whose hidden strength values would make it shiny in Gold, Silver and Crystal (and in the games that bring it over) gets the same sparkle there. Its icon and picture keep their usual colours.
+Each Pokémon gets a slot with its icon, name, level and HP bar, plus its status if it has one (poisoned, asleep and so on). On most Game Boy Advance games, a Pokémon carrying the virus that boosts its training shows `PKRS` there while it lasts, as the game's own party screen does. A fainted Pokémon's slot changes colour the way the game shows it, and a shiny one gets a small gold sparkle, since its icon looks like any other. The name is its nickname, as your game's own party screen shows it, on the Game Boy and Game Boy Advance games (the DS games show the kind of Pokémon for now). In SoulGold, whose party screen shows shiny Pokémon in their shiny colours, so does the icon here. In the original FireRed, LeafGreen, Ruby, Sapphire and Emerald (every language), and in the hacks [SHINY ODDS](controls.md#shiny-odds) lists, a shiny Pokémon's icon shows in its shiny colours too, here, in its summary and on the HUD, even though the games' own party screens don't: the colours are the shiny ones the game uses in battle, read from your ROM. Its summary marks it too: a gold sparkle after its name and a gold frame around its icon. In the Game Boy Color games (Gold, Silver, Crystal and their hacks) the party icons have no shiny colours, so a shiny Pokémon's slot gets that gold sparkle beside its level instead, and its summary marks it the same way. Red, Blue and Yellow have no shinies of their own, but a Pokémon whose hidden strength values would make it shiny in Gold, Silver and Crystal (and in the games that bring it over) gets the same sparkle there. Its icon and picture keep their usual colours.
 
 A Pokémon holding an item gets a small tag in its slot's top right corner with the item's icon and name, so you can see who holds what without opening each summary. The game's own little held-item marker sits by its icon too.
 
@@ -56,7 +56,7 @@ Tap a move in the summary and its page opens in the same window. The four moves 
 
 Down the right side is a column with every Pokémon in your party, the one on show framed in red: tap another one to switch to its summary. The page you're on (moves, stats or learn) stays put while you switch, so you can compare the whole team's IVs one after another. The blue button under the column, or BACK, returns to the party.
 
-Tap the highlighted Pokémon again to open its Pokédex entry. That page's blue button, or BACK, returns to this summary; opening the `DEX` tab itself still starts at the list.
+`DEX`, the red button under the summary, opens its Pokédex entry (so does tapping the highlighted Pokémon again). With a full row of buttons it sits under `MORE`. That page's blue button, or BACK, returns to this summary; opening the `DEX` tab itself still starts at the list.
 
 ## DEPOSIT: into a PC box
 
@@ -73,7 +73,7 @@ Some Pokémon only evolve when traded, some of them while holding an item. If yo
 The game decides, by its own rules: a Pokémon holding the item that stops evolution doesn't get the button, and one that needs a held item uses it up, as in a real trade. In Black and White and their sequels, the two Pokémon that only evolve by trading with each other don't get it. It works on the field, with no menu, text or battle open. **Save in the game** to keep it.
 
 > [!NOTE]
-> `TRADE EVOS` works in FireRed, LeafGreen and Emerald, in every language and release, and in the English Platinum, HeartGold and SoulSilver, the US copies and the ones sold in Europe, plus HeartGold and SoulSilver in German, French and Italian and SoulSilver in Spanish (with Renegade Platinum, Sacred Gold and Storm Silver, for whatever those hacks still evolve by trade), the English Black, White, Black 2 and White 2 (with Blaze Black 2 Redux and Volt White 2 Redux), and the English Red, Blue, Yellow, Gold, Silver and Crystal. On the DS the screen fades out, the game's evolution plays on both screens, and the field fades back in after. In other games it shows `N/A`. To trade for real between two of your games, see [Link play](link-play.md).
+> `TRADE EVOS` works in FireRed, LeafGreen and Emerald, in every language and release, and in the English Platinum, HeartGold and SoulSilver, the US copies and the ones sold in Europe, plus HeartGold and SoulSilver in German, French and Italian and SoulSilver in Spanish (with Renegade Platinum, Sacred Gold and Storm Silver, for whatever those hacks still evolve by trade), the English Black, White, Black 2 and White 2 (with Blaze Black 2 Redux and Volt White 2 Redux), and the English Red, Blue, Yellow, Gold, Silver and Crystal. On the DS the screen fades out, the game's evolution plays on both screens, and the field fades back in after. The DS games work the same on the Linux, Steam Deck and Windows versions with the melonDS core, in the original carts: there the summary's button reads `START EVOLVE`, and pressing `START` or clicking it starts the evolution at once. In other games it shows `N/A`. To trade for real between two of your games, see [Link play](link-play.md).
 
 ## Quick hatch
 
@@ -84,7 +84,7 @@ It works on the field, with no menu, text or battle open. **Save in the game** t
 Carrying more than one Egg? The game goes down your party in order on that step: each Egg above the one you picked gets a little closer to hatching (a bit more if a Pokémon in your party has an ability that warms Eggs), and the Eggs below it don't change. If an Egg above it is already ready to hatch, that one would hatch instead, so `HATCH` says so: hatch that one first, then this one.
 
 > [!NOTE]
-> `QUICK HATCH` works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (not the Japanese FireRed, LeafGreen, Ruby and Sapphire), and in Royal Sapphire and Heart and Soul. In other games it shows `N/A`.
+> `QUICK HATCH` works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (not the Japanese FireRed, LeafGreen, Ruby and Sapphire), and in Royal Sapphire and Heart and Soul. In other games it shows `N/A`. On the Linux, Steam Deck, Windows and Switch versions it works in the same five games and in Heart and Soul (not yet in Royal Sapphire), its row in the companion's `GAMEPLAY` group.
 
 ## CENTER: heal, relearn, forget, rename
 
@@ -104,9 +104,9 @@ The games' own rules stay: an egg gets none of these, a Pokémon keeps at least 
 
 Tap `STATS` to swap the moves for the numbers behind them, including the ones the game never shows you:
 
-- Each stat's current value, its **IV** (0 to 31, as a bar that turns gold at a perfect 31) and its **EV**, with totals underneath.
+- Each stat's current value, its **IV** (0 to 31, as a bar coloured like an HP bar: green over half, yellow under, red at a fifth or less, and a full blue bar with a blue star at a perfect 31) and its **EV**, with totals underneath.
 - `NATURE`, with the stat it raises marked in red and the one it lowers in blue. Monomyth names its own natures, which raise and lower nothing, so none is marked there.
-- `ABILITY`: the ability this individual has, in FireRed, LeafGreen, Ruby, Sapphire and Emerald. Games with hidden abilities leave the row out.
+- `ABILITY`: the ability this individual has, in FireRed, LeafGreen, Ruby, Sapphire and Emerald, with what it does in the game's own words under the table. Games with hidden abilities leave the row out.
 - `HIDDEN POWER`: the type that move would have for this Pokémon, and its power in the original games, from FireRed and Emerald to the DS games.
 
 Tap `MOVES` to go back to the moves.

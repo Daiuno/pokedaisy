@@ -35,6 +35,12 @@ bool overlay_single_screen();
 bool overlay_swap_screens();
 bool overlay_touch_stretch();
 int overlay_style();
+int overlay_side_bars(); // SIDE BARS: the companion's row (0 DEFAULT, 1 BLACK, 2 MY PICTURES)
+// SHINY HUNT: a load or restart waits while a shiny is out ([held]); after one, a RESETS try is counted ([loaded]). [close]
+// writes the hunts and lets go of the game's names and icons (unload).
+bool overlay_hunt_load_held();
+void overlay_hunt_loaded();
+void overlay_hunt_close();
 // The companion's ASPECT / ZOOM (its SETTINGS, the app's SCREEN group): the core lays the wide picture out for them.
 // ZOOM is the app's list step, 0 = 1x (EXPAND as it was).
 bool overlay_wide();

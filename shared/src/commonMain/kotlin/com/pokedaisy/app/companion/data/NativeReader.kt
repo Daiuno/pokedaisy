@@ -405,7 +405,7 @@ const val MARIOMON_EGG = 1402
 /** Every Super Mariomon release's config, newest first. Lazy: the configs live in NativeConfigsGen.kt,
  * whose vals read this file's (the bag pocket orders), so a plain val here could see them still null. */
 val NATIVE_MARIOMON_ALL by lazy {
-    listOf(NATIVE_MARIOMON_V1_5_2, NATIVE_MARIOMON_V1_5_1, NATIVE_MARIOMON_V1_3, NATIVE_MARIOMON_V1_2_2, NATIVE_MARIOMON_V1_2_1)
+    listOf(NATIVE_MARIOMON_V1_5_2, NATIVE_MARIOMON_V1_5_1, NATIVE_MARIOMON_V1_4_2, NATIVE_MARIOMON_V1_3, NATIVE_MARIOMON_V1_2_2, NATIVE_MARIOMON_V1_2_1)
 }
 
 private const val MAP_HEADER_REGION_MAPSEC_OFF = 0x14L
@@ -496,7 +496,12 @@ private var bagValid = false
  * next throttled refresh. */
 fun resetNativeBagCache() {
     bagTick = 0; lastBag = emptyList(); bagValid = false
-    synchronized(pcBoxesLock) { lastStorageRaw = null; lastStorage = null }
+    synchronized(pcBoxesLock) {
+        lastStorageRaw = null
+        lastStorage = null
+        pcReadScratch = null
+    }
+    resetPokedexStateCache()
 }
 
 // struct PokemonSummaryScreenData (pokemon_summary_screen.c): monList / callback / markings / the 100-byte currentMon
@@ -671,7 +676,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
 
     val battleInput = if (inBattle) readNativeBattleInputFast(client, cfg) else null
 
-    val pokedex = cfg.pokedex?.let { runCatching { readPokedexState(client, cfg, it) }.getOrNull() }
+    val pokedex = cfg.pokedex?.let { runCatching { readPokedexState(client, cfg, ModernEmerald.dexFor(it)) }.getOrNull() }
     val progress = cfg.guideTables?.let { runCatching { readSaveProgress(client, cfg, it) }.getOrNull() }
     // MISSIONS: the game's own mission log (Unbound's), its words left in the ROM.
     val missions = cfg.missions?.takeIf { MissionLogs.enabled }?.let { t ->
@@ -941,14 +946,14 @@ internal val pcBoxesLock = SynchronizedObject()
 private var lastStorageRaw: ByteArray? = null
 private var lastStorage: PcBoxes? = null
 private var lastStorageArceus = false   // the boxes' stats depend on Hasep's ARCEUS FORMULAS too
+private var pcReadScratch: ByteArray? = null
+private val pcPtrScratch = ByteArray(4)
 
-private fun MemoryReader.readInto(at: Long, raw: ByteArray, off: Int, len: Int) {
-    var o = 0
-    while (o < len) {
-        val n = minOf(4096, len - o)
-        readCoreMemory(at + o, n).copyInto(raw, off + o)
-        o += n
+internal fun bytesEqual(a: ByteArray, b: ByteArray, len: Int): Boolean {
+    for (i in 0 until len) {
+        if (a[i] != b[i]) return false
     }
+    return true
 }
 
 /**
@@ -960,24 +965,42 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
     val layout = cfg.pcStorage
     val cfru = layout.cfru
     val rec = layout.recordSize
-    val at = if (layout.direct) cfg.pokemonStoragePtr else u32le(c.readCoreMemory(cfg.pokemonStoragePtr, 4), 0)
     val expansion = layout.expansionSpecies
     val ramEnd = if (expansion == null) 0x04000000L else 0x02040000L
-    if (at !in 0x02000000L until ramEnd - layout.size) return null
-    if (cfru != null && at != cfru.storage) return null
     // The struct, then (CFRU) its boxes kept elsewhere, one after another.
     val boxBytes = PC_BOX_SLOTS * rec
-    val raw = ByteArray(layout.size + (cfru?.extraBoxes?.size ?: 0) * boxBytes)
-    c.readInto(at, raw, 0, layout.size)
-    if (layout.magic != 0L && u32le(raw, 0) != layout.magic) return null
-    cfru?.extraBoxes?.forEachIndexed { i, a -> c.readInto(a, raw, layout.size + i * boxBytes, boxBytes) }
-    // With Hasep's ARCEUS FORMULAS on, the game's stats aren't the classic ones (hasepArceusStats).
-    val arceus = runningHasep?.let { hasepArceusFormulasOn(it, c::readCoreMemory) } == true
-    val statsFormula = if (arceus) ::hasepArceusStats else ::gen3Stats
-    synchronized(pcBoxesLock) {
-        if (raw.contentEquals(lastStorageRaw) && arceus == lastStorageArceus) lastStorage?.let { return it }
+    val extraBoxes = cfru?.extraBoxes
+    val totalLen = layout.size + (extraBoxes?.size ?: 0) * boxBytes
+    var arceus = false
+    val raw: ByteArray = synchronized(pcBoxesLock) {
+        val at = if (layout.direct) cfg.pokemonStoragePtr else {
+            if (!c.readInto(cfg.pokemonStoragePtr, pcPtrScratch, 0, 4)) return null
+            u32le(pcPtrScratch, 0)
+        }
+        if (at !in 0x02000000L until ramEnd - layout.size) return null
+        if (cfru != null && at != cfru.storage) return null
+        var scratch = pcReadScratch
+        if (scratch == null || scratch.size < totalLen) {
+            scratch = ByteArray(totalLen)
+            pcReadScratch = scratch
+        }
+        if (!c.readInto(at, scratch, 0, layout.size)) return null
+        if (layout.magic != 0L && u32le(scratch, 0) != layout.magic) return null
+        if (extraBoxes != null) {
+            for (i in extraBoxes.indices) {
+                if (!c.readInto(extraBoxes[i], scratch, layout.size + i * boxBytes, boxBytes)) return null
+            }
+        }
+        // With Hasep's ARCEUS FORMULAS on, the game's stats aren't the classic ones (hasepArceusStats).
+        arceus = runningHasep?.let { hasepArceusFormulasOn(it, c::readCoreMemory) } == true
+        val prev = lastStorageRaw
+        if (arceus == lastStorageArceus && prev != null && prev.size == totalLen && bytesEqual(scratch, prev, totalLen)) {
+            lastStorage?.let { return it }
+        }
+        scratch.copyOf(totalLen)
     }
-    val dex = cfg.pokedex
+    val statsFormula = if (arceus) ::hasepArceusStats else ::gen3Stats
+    val dex = cfg.pokedex?.let(ModernEmerald::dexFor)
     val records = HashMap<Int, ByteArray?>()
     fun expansionRecord(species: Int): ByteArray? = expansion
         ?.takeIf { species in 1 until it.count }
@@ -1275,7 +1298,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         GameKind.PISCES -> genderRatiosPisces
         GameKind.AZOTH -> genderRatiosAzoth
         GameKind.MARIOMON -> if (mariomonV13) genderRatiosMariomonV13 else genderRatiosMariomon
-        GameKind.ELITE_REDUX -> genderRatiosEliteRedux
+        GameKind.ELITE_REDUX -> if (eliteRedux265_5) genderRatiosEliteRedux265_5 else genderRatiosEliteRedux
         GameKind.TEAM_ROCKET -> if (teamRocketV3) genderRatiosTeamRocketV3 else genderRatiosTeamRocket
         GameKind.WISHES -> genderRatiosWishes
         GameKind.CERULEUM -> genderRatiosCeruleum
@@ -1285,7 +1308,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         GameKind.RECORDKEEPERS -> genderRatiosRecordKeepers
         GameKind.MONOMYTH -> genderRatiosMonomyth
         GameKind.DREAMSTONE -> genderRatiosDreamstone
-        GameKind.CRESTFALL, GameKind.PETALBURG_DYNASTY, GameKind.EXPANSION -> mappedExpansionText?.genderRatios ?: return this
+        GameKind.CRESTFALL, GameKind.PETALBURG_DYNASTY, GameKind.EXPANSION, GameKind.JOURNEY, GameKind.HOMESTEAD -> mappedExpansionText?.genderRatios ?: return this
         else -> return this
     }
     // BoxPokemon +0x13 flags byte (isBadEgg:1, hasSpecies:1, isEgg:1): an egg

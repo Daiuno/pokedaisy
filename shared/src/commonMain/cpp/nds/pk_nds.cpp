@@ -15,11 +15,13 @@
 #include "pk_nds_field.h"
 #include "pk_nds_call.h"
 #include "pk_nds_wide.h"
+#include "pk_nds_smooth.h"
 #include "pk_nds_music.h"
 #ifdef PK_NDS_GL
 #include "pk_nds_gl.h"
 #endif
 #include "pk_nds_save.h"
+#include "pk_nds_language.h"
 
 #include <NDS.h>
 #include <NDSCart.h>
@@ -107,11 +109,16 @@ struct Ds {
     int levelCap = 0;                        // LEVEL CAP: 1..99, 0 = none (levelCapTick)
     int levelCapIn = 0;                      // the cap the battle's checks hold now (0 = the game's own)
     bool hmFree = false;                     // NO HMS NEEDED (pk_nds_call_hm_free_frame: its hooks in or out)
+    bool smooth = false;                     // DS 60 FPS on (pk_nds_set_smooth)
+    int battleZoom = 100;                    // BATTLE ZOOM, percent (pk_nds_set_battle_zoom)
+    s32 zoomShown = 0x1000;                  // the 3D's view as drawn now (GPU3D::PkZoom), eased toward the wanted one
     bool cpuBoost = false;                   // DS CPU BOOST: the ARM9 at twice the DS's clock (setArm9Shift)
     int menuLitFrames = 0;                   // frames this menu screen has been lit (its closing fade comes after)
     int scaleWant = 1;                       // DS RESOLUTION: 1 = the software renderer, 2-8 the GPU's (pk_nds_gl.h)
     bool scalePending = false;
     bool presented = false;                  // the last frame went out through the GPU path's window
+    int captureRun = 0;                      // GPU path: frames that captured the 3D since the last long gap (pk_nds_gpu_waits)
+    int sinceCapture = 1 << 20;              // ...and frames since the last one
     int winX = 0, winY = 0, winW = PK_NDS_W, winH = PK_NDS_H;   // EXPAND's window (the screen without it)
     u32 topArgb[PK_NDS_W * PK_NDS_H] {};     // GPU mode: the top screen's 1x copy as melonDS draws (EXPAND reads it)
     bool romIsMmap = false;                  // true when ROM buffer is MAP_PRIVATE mmap-backed
@@ -251,6 +258,11 @@ bool pk_nds_is_rom(const char* path)
     return ok && h[0x15C] == 0x56 && h[0x15D] == 0xCF;
 }
 
+// The console's language for the next pk_ndsm_init's firmware (pk_nds_set_language; -1 = the generated firmware's English).
+static std::atomic<int> firmwareLanguage {-1};
+
+void pk_ndsm_set_language(int language) { firmwareLanguage.store(language); }
+
 bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
 {
     pk_ndsm_deinit();
@@ -361,6 +373,7 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
     }
     ds->nds->SetNDSCart(std::move(cart));
     ds->nds->Reset();
+    pk_nds_firmware_language(*ds->nds, firmwareLanguage.load());
     ds->nds->SetupDirectBoot("rom.nds");
     // The 3D on melonDS's render thread, beside the emulation (HeartGold's overworld, headless: a quarter less time a
     // frame). From 2026-10-20 to 2026-11-09 it ran on the emulation thread: with fast-forward's frame skip, a frame
@@ -389,6 +402,7 @@ void pk_ndsm_deinit(void)
         pk_ndsm_flush_save();
         ds->flusher.shutdown();
         pk_nds_wide_set(nullptr, false);
+        pk_nds_smooth_set(nullptr, false);
 #ifdef PK_NDS_GL
         pk_nds_gl_end(ds->nds);
 #endif
@@ -440,6 +454,8 @@ void pk_ndsm_touch(bool down, int x, int y)
 static uint32_t mainRead32(uint32_t addr);
 static void mainWrite32(uint32_t addr, uint32_t v);
 
+static constexpr int CAPTURE_GAP_FRAMES = 120;   // pk_nds_gpu_waits
+
 static void runFrame(bool flushSave, bool releaseMemLock)
 {
     if (!ds) return;
@@ -486,7 +502,33 @@ static void runFrame(bool flushSave, bool releaseMemLock)
         convert(nds->GPU.Framebuffer[fb][0].get(), ds->top);
         convert(nds->GPU.Framebuffer[fb][1].get(), ds->bottom);
     }
+#ifdef PK_NDS_GL
+    // A display capture of the 3D on the next frame (the game arms it in VBlank: two screens of 3D, motion blur) makes
+    // the GPU path read the 3D back at its line 0 and wait for the GPU (GLRenderer::GetLine): pk_nds_gpu_waits.
+    if (gpu) {
+        u32 cc = nds->GPU.GPU2D_A.CaptureCnt;
+        if ((cc & (1u << 31)) && ((cc >> 29) & 0x3) != 1) {
+            ds->sinceCapture = 0;
+            if (ds->captureRun < (1 << 20)) ds->captureRun++;
+        } else {
+            if (ds->sinceCapture < (1 << 20)) ds->sinceCapture++;
+            if (ds->sinceCapture > CAPTURE_GAP_FRAMES) ds->captureRun = 0;
+        }
+    } else {
+        ds->captureRun = 0;
+        ds->sinceCapture = 1 << 20;
+    }
+#endif
     ds->fieldBits = pk_ndsm_field_bits();
+    // BATTLE ZOOM: a battle that's all 3D (Black's) stands back from the next frame, a step a frame (about a quarter of
+    // a second); its boxes, text and the touch screen are 2D and stay as they are.
+    {
+        const bool zoomed = ds->battleZoom > 100 && (ds->fieldBits & PK_NDS_FIELD_BATTLE) && pk_nds_battle_3d(ds->field);
+        const s32 want = zoomed ? (0x1000 * 100 + ds->battleZoom / 2) / ds->battleZoom : 0x1000;
+        constexpr s32 step = 0x1000 * 20 / 1000;
+        ds->zoomShown = std::abs(want - ds->zoomShown) <= step ? want : ds->zoomShown + (want > ds->zoomShown ? step : -step);
+        nds->GPU.GPU3D.PkZoom = ds->zoomShown;
+    }
     expShareTick();
     levelCapTick();
     pk_nds_call_frame(nds, ds->field);
@@ -948,6 +990,19 @@ void pk_ndsm_set_clock_offset(int64_t seconds)
     if (ds) setClock();
 }
 
+void pk_ndsm_set_smooth(bool on)
+{
+    if (!ds || !ds->nds || ds->smooth == on) return;
+    ds->smooth = on;
+    pk_nds_smooth_set(on ? ds->nds : nullptr, on);
+}
+
+void pk_ndsm_set_battle_zoom(int percent)
+{
+    if (!ds) return;
+    ds->battleZoom = std::clamp(percent, 100, 200);
+}
+
 void pk_ndsm_set_cpu_boost(bool on)
 {
     if (!ds || ds->cpuBoost == on) return;
@@ -1061,6 +1116,19 @@ int pk_ndsm_scale(void)
     return ds ? pk_nds_gl_scale() : 1;
 #else
     return 1;
+#endif
+}
+
+// A run of frames that capture the 3D on the GPU path: from CAPTURE_RUN_FRAMES of them (one transition's capture
+// doesn't count) until CAPTURE_GAP_FRAMES go by without one.
+static constexpr int CAPTURE_RUN_FRAMES = 30;
+
+bool pk_nds_gpu_waits(void)
+{
+#ifdef PK_NDS_GL
+    return ds && pk_nds_gl_scale() > 1 && ds->captureRun >= CAPTURE_RUN_FRAMES && ds->sinceCapture <= CAPTURE_GAP_FRAMES;
+#else
+    return false;
 #endif
 }
 

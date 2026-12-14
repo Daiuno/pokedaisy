@@ -143,6 +143,7 @@ class RaSession(
     /** SHINY ODDS is raised on a game it works in (ShinyOdds.kt): paused the same way, since sets reward catching a shiny. */
     @Volatile private var shinyOddsActive = false
     @Volatile private var expShareActive = false
+    @Volatile private var alwaysCatchActive = false
     /** FLIGHT AREA is ANYWHERE and the player took off with it (companion.data.FlightArea): flying past the story could
      * reach a set's places early, so paused the same way until it's VISITED again. */
     @Volatile private var flightActive = false
@@ -371,7 +372,7 @@ class RaSession(
             resumeProgress?.let { native.raDeserializeProgress(it) }
             resumeProgress = null
         }
-        if (achievementsIdle(cheatsActive || flightActive || expShareActive || levelUpActive || otherVersionActive, shinyOddsActive, coopBattle, wildPinActive)) native.raIdle() else native.raDoFrame()
+        if (achievementsIdle(cheatsActive || flightActive || expShareActive || alwaysCatchActive || levelUpActive || otherVersionActive, shinyOddsActive, coopBattle, wildPinActive)) native.raIdle() else native.raDoFrame()
         gameFrames++
         // Debug builds: what rc_client sees, every ~10 s of emulated time.
         if (debug && ++debugFrames >= 600) {
@@ -409,6 +410,17 @@ class RaSession(
         _state.update { it.copy(expSharePaused = active) }
         if (!ready || !coreAttached) return
         if ((_state.value.game?.total ?: 0) > 0) emitPopup(expSharePopup(active))
+    }
+
+    /** ALWAYS CATCH in: achievements idle, like EXP SHARE ([setExpShareActive]). */
+    fun setAlwaysCatchActive(active: Boolean) {
+        if (active == alwaysCatchActive) return
+        alwaysCatchActive = active
+        _state.update { it.copy(alwaysCatchPaused = active) }
+        if (!ready || !coreAttached) return
+        if ((_state.value.game?.total ?: 0) > 0) emitPopup(
+            if (active) AchievementPopup(AchievementPopup.Kind.NOTICE, tr("ALWAYS CATCH") + ": " + tr("ON"), tr("Achievements are paused while ALWAYS CATCH is on."))
+            else AchievementPopup(AchievementPopup.Kind.NOTICE, tr("ALWAYS CATCH") + ": " + tr("OFF"), tr("Achievements are back on.")))
     }
 
     private fun expSharePopup(active: Boolean) =
@@ -687,6 +699,7 @@ class RaSession(
                 // Shown now only when unreadable; a rise shows once the list confirms it (refreshList).
                 progressGate.offer(e.id, e.extra, gameFrames,
                     AchievementPopup(AchievementPopup.Kind.PROGRESS, e.title.orEmpty(), e.extra, e.badgeUrl, achievementId = e.id))
+                    .also { if (it == null) report("progress ${e.id} at ${e.extra}: ${progressGate.describe(e.id)}") }
             }
             RaEvent.LEADERBOARD_STARTED -> AchievementPopup(AchievementPopup.Kind.LEADERBOARD, e.title.orEmpty(), tr("LEADERBOARD ATTEMPT STARTED"))
             RaEvent.LEADERBOARD_FAILED -> AchievementPopup(AchievementPopup.Kind.LEADERBOARD, e.title.orEmpty(), tr("LEADERBOARD ATTEMPT FAILED"))
@@ -766,6 +779,11 @@ internal class ProgressGate<T : Any> {
     private var baseline = true
 
     fun reset() = synchronized(lock) { settled.clear(); lastListed.clear(); shown.clear(); held.clear(); baseline = true }
+
+    /** What the gate knows of [id], for a bug report's line on a progress event it didn't show at once. */
+    fun describe(id: Int): String = synchronized(lock) {
+        "settled ${settled[id]}, last listed ${lastListed[id]}, held ${held[id]?.fraction}, shown ${shown[id]?.sorted()}"
+    }
 
     /** Rises waiting for the list to confirm them: the list should be read again. */
     val waiting: Boolean get() = synchronized(lock) { held.isNotEmpty() }

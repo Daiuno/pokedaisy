@@ -22,6 +22,8 @@ The left column lists the pages. The right column shows the one you picked, spli
 
 Only one entry is open at a time. Opening another one closes the last, so you can't spoil a whole page by accident. Some entries have no hint, and the first tap goes straight to the answer.
 
+Rather skip the hints? Turn `GUIDE HINTS` off in SETTINGS (`COMPANION` group, on either screen): the first tap then shows the answer, with the hint above it, and the next tap closes it.
+
 The guide remembers which page you were on and where you'd scrolled, even when you switch to another tab and come back.
 
 ## HERE: the area you're in
@@ -29,7 +31,7 @@ The guide remembers which page you were on and where you'd scrolled, even when y
 HERE is about the place you're standing in right now, and it changes as you walk. A town counts with its houses and shops, a route with its gates. It can have these sections:
 
 - **TO DO**: hand-written entries about this area (where to find something important here, how to get past a blocker).
-- **Wild Pokémon**, one section per way of finding them: grass and caves, sand (in Quetzal), surfing, diving, smashing rocks, each fishing rod and, in Crystal, Crystal Legacy and Polished Crystal, the trees you can shake Pokémon out of (the common list and the one rarer trees use). `DIVING` is what you meet underwater when you dive from here, so you can see it before you go down. Every row shows the level range and the odds, like `LV 3-5  20%`. A Pokémon you haven't seen yet shows as `???` until you tap it, the same way your Pokédex hides it.
+- **Wild Pokémon**, one section per way of finding them: grass and caves, sand (in Quetzal), surfing, diving, smashing rocks, each fishing rod and, in Crystal, Crystal Legacy and Polished Crystal, the trees you can shake Pokémon out of (the common list and the one rarer trees use). `DIVING` is what you meet underwater when you dive from here, so you can see it before you go down. Every row shows the level range and the odds, like `LV 3-5  20%`. A Pokémon you haven't seen yet shows as `???` until you tap it, the same way your Pokédex hides it. Tap a Pokémon's picture to open its `DEX` entry; BACK brings you back to this page.
 
 In Crystal, Crystal Legacy and Polished Crystal the grass list follows your game's clock (morning, day or night; in Polished Crystal the evening uses the night's), and the line under `GRASS / CAVE` says which time it's for. A few fishing spots also catch something else at night. Some of Polished Crystal's side areas set their Pokémon's levels by how many badges you have, and HERE already shows the levels for yours.
 
@@ -63,6 +65,8 @@ A pin never changes your game file or your save. While you play, it changes whic
 
 It works in the English FireRed (Rev 1), LeafGreen, Emerald, Ruby and Sapphire (Rev 1 and 2), randomized FireRed, LeafGreen and Emerald too, and in Royal Sapphire and Monomyth 1.0 and 1.1.
 
+On the Linux, Steam Deck, Windows and Switch versions `PIN` works the same in the English FireRed (Rev 1), LeafGreen, Emerald, Ruby and Sapphire (Rev 1 and 2), and the randomized FireRed and Emerald, with `WILD PIN` in the companion's `GAMEPLAY` group. There it sits on GUIDE > HERE's rows only (there's no HUD `WILD` list yet). With a controller, A on a row whose name shows pins it, and A again takes the pin off; on a `???` row the first A shows its name.
+
 ## NEXT BOSS: the next gym leader
 
 NEXT BOSS shows the first boss you haven't beaten yet, in the game's order, then the ones after it. Each section says where the fight is, how many Pokémon they use, the highest level among them and the level of your strongest Pokémon, so you can tell at a glance if you're ready.
@@ -74,6 +78,8 @@ Each of their Pokémon is its own entry, with its level showing:
 
 When every boss is beaten, the page says `ALL DONE`.
 
+Under the first boss's team, `WHO TO BRING` picks up to six of your Pokémon for that fight, from your party and your PC, and says what each one is good against: its best move, how hard it hits and roughly how much of their HP a hit takes. Pokémon waiting in your PC carry `FROM YOUR PC`, and one that isn't at full health carries `HEAL FIRST`. `WATCH FOR` then warns about what could go wrong: one of their Pokémon none of yours can answer, a move of theirs that hits most of your team hard, or a team well above your levels. It works these out from both teams' types, levels, stats and moves, so take it as a guide: held items and abilities aren't counted.
+
 Some hacks give a boss more than one team, for example one per difficulty in Unbound. Those get a section for each team, so look at the one you're playing on. In Crystal Legacy three gym leaders you can reach in any order bring a stronger team the more badges you hold, and NEXT BOSS shows the one your save will meet. In Red, Blue and Yellow your rival's team as champion depends on what happened at the start of the game. Once your save has settled it, NEXT BOSS shows that team; before then it shows each team the game could pick. In Polished Crystal the Elite Four and the champion bring stronger teams once you hold all 16 badges, and NEXT BOSS lists that rematch after the Kanto gyms. In Black 2 and White 2 every leader, the Elite Four and the champion show two teams: the normal game's and Challenge Mode's. Once you've entered the Hall of Fame, the Elite Four and the champion switch to their stronger second-round teams. In Black and White the Elite Four do the same after the ending: once the National Pokédex is yours, NEXT BOSS shows the stronger teams they bring to a rematch. In Platinum, HeartGold and SoulSilver, once the game starts the League's rematches (in Platinum after the post-game story at Stark Mountain, in HeartGold and SoulSilver later in Kanto), the Elite Four and the champion are listed again at the end of NEXT BOSS with their stronger teams, until you've beaten each of them once.
 
 
@@ -83,7 +89,7 @@ Some hacks give a boss more than one team, for example one per difficulty in Unb
 
 ## EVOLUTIONS
 
-EVOLUTIONS answers "how does this one evolve?" from the game's own data. Your party is listed first. Under it, `SPECIAL EVOLUTIONS` lists every Pokémon that evolves some way other than levelling up (an item, a trade, friendship and so on). The hint tells you the kind of evolution; the answer tells you what it becomes and exactly how.
+EVOLUTIONS answers "how does this one evolve?" from the game's own data. Your party is listed first. Under it, `SPECIAL EVOLUTIONS` lists every Pokémon that evolves some way other than levelling up (an item, a trade, friendship and so on). The hint tells you the kind of evolution; the answer tells you what it becomes and exactly how. Hacks that bring their own ways to evolve (Unbound's, Radical Red's and the like) and the DS games get the page too, read the same way their Pokédex's `EVOLVE` reads them.
 
 For the whole family and every method, see a Pokémon's EVOLVE section in the [Pokédex](dex.md).
 
@@ -110,7 +116,7 @@ The pages a game gets depend on how much of it has been mapped. The [supported g
 | Epsilon Emerald | The wild Pokémon in HERE. Its gym leaders pick their team from a bigger group when the battle starts, so there's no NEXT BOSS |
 | Team Rocket Edition: Dragonsden Version | The wild Pokémon in HERE. Its story takes you around in its own order, so there's no NEXT BOSS yet |
 | Wishes of Tomorrow | The wild Pokémon in HERE, swapped the way your save swaps them when you play with its randomizer on. Its story takes you around its own region in its own order, so there's no NEXT BOSS yet |
-| Emerald Rogue, R.O.W.E., PureRed, PureBlue, Brown, Gold, Silver, Crystal Clear, Prism | No guide yet |
+| Emerald Rogue, R.O.W.E., PureRed, PureBlue, PureGreen, Brown, Gold, Silver, Crystal Clear, Prism | No guide yet |
 
 The DS games (Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2) have HERE, NEXT BOSS, EVOLUTIONS and their hand-written pages. In Platinum, HeartGold and SoulSilver, HERE's PEOPLE lists the gifts, eggs and in-game trades too; Black and White and their sequels list items only for now. Their hacks have EVOLUTIONS alone.
 

@@ -35,6 +35,7 @@ object NewFeatures {
     const val IOS_SAVE_COLLECTION = "ios_save_collection"
     const val IOS_DS_LAYOUT = "ios_ds_layout"
     const val IOS_DS_CPU_BOOST = "ios_ds_cpu_boost"
+    const val IOS_BATTLE_ZOOM = "ios_battle_zoom"
     const val IOS_DS_SAVE_TOOLS = "ios_ds_save_tools"
     const val IOS_PAL_PARK = "ios_pal_park"
     const val IOS_POKE_TRANSFER = "ios_poke_transfer"
@@ -172,6 +173,8 @@ object NewFeatures {
     const val LAST_BALL = "last_ball"
     /** SETTINGS > BATTLE COACH: the battle numbers on the BATTLE tab, apart from ONE-TAP MOVES (OneTapCoach.kt). */
     const val BATTLE_COACH = "battle_coach"
+    /** SETTINGS > HINTS ON GAME: the moves' verdicts in the game's own move box (GameMoveHints.kt). */
+    const val HINTS_ON_GAME = "hints_on_game"
     /** SETTINGS > ITEM POPUPS: the OBTAINED card (ItemToast.kt). */
     const val ITEM_POPUPS = "item_popups"
     const val POKEMON_PICTURES = "pokemon_pictures"
@@ -180,6 +183,8 @@ object NewFeatures {
     const val UNDO_TURN = "undo_turn"
     const val LOW_HP_BEEP = "low_hp_beep"
     const val FIELD_POISON = "field_poison"
+    const val ALWAYS_CATCH = "always_catch"
+    const val EASY_FISHING = "easy_fishing"
     const val RUNNING_SHOES = "running_shoes"
     const val SETTINGS_LOOK = "settings_look"
     /** SETTINGS > NO HMS NEEDED: the field moves without a Pokémon that knows them (companion.data.HmFree). */
@@ -220,6 +225,14 @@ object NewFeatures {
     const val RA_PROXY = "ra_proxy"
     /** SETTINGS > DS TOUCH SCREEN: a DS game's touch screen stretched over the second display. */
     const val DS_TOUCH_FILL = "ds_touch_fill"
+    /** SETTINGS > DS TOUCH SCREEN's TOP / MIDDLE / BOTTOM (DsTouchPlace, 1.7.2). */
+    const val DS_TOUCH_PLACE = "ds_touch_place"
+    /** SETTINGS > ROTATION on one screen (GameRotation, 1.7.2). */
+    const val GAME_ROTATION = "game_rotation"
+    /** HUD > SHOW > HEAL (1.7.2). */
+    const val HUD_HEAL = "hud_heal"
+    /** COMPANION > GUIDE HINTS (1.7.2). */
+    const val GUIDE_HINTS = "guide_hints"
 
     /** SETTINGS > PLAYER LOOK: play as another game's hero (companion.data.PlayerLook). */
     const val PLAYER_LOOK = "player_look"
@@ -253,11 +266,21 @@ object NewFeatures {
     /** SETTINGS > 3DS RESOLUTION: a 3DS game drawn at 1x to 5x the console's own (Azahar's resolution factor). */
     const val N3DS_RESOLUTION = "n3ds_resolution"
     const val DS_CPU_BOOST = "ds_cpu_boost"
+    /** SETTINGS > DS 60 FPS: the DS games' 30 fps 3D with in-between scenes (nds/pk_nds_smooth.cpp). */
+    const val DS_SMOOTH = "ds_smooth"
+
+    /** SETTINGS > BATTLE ZOOM: a battle's 3D further back, its boxes kept (DS Gen 5 on melonDS, 3DS games). */
+    const val BATTLE_ZOOM = "battle_zoom"
+
+    /** SETTINGS > ASPECT's EXPAND on a 3DS game: the top screen widened to the screen (video_core/pk_wide.h). */
+    const val N3DS_EXPAND = "n3ds_expand"
 
     /** SETTINGS > DS CORE: DSperate, a second DS emulator for weak devices (companion.DsCore). */
     const val DS_CORE = "ds_core"
     /** SETTINGS > DS CORE's BANANADS: BananaOS's DS emulator as a third core (companion.DsCore). */
     const val DS_CORE_BANANADS = "ds_core_bananads"
+    /** 3DS CORE: Azahar RF, a second 3DS core for Adreno GPUs (1.7.2). */
+    const val N3DS_CORE_RF = "n3ds_core_rf"
 
     /** Settings > APP > BETA UPDATES: the in-app updater offers betas and release candidates too (AppUpdater). */
     const val BETA_UPDATES = "beta_updates"
@@ -438,6 +461,8 @@ object NewFeatures {
     const val ZOOM_SETTING = "zoom_setting"
     /** TOUCH CONTROLS > VIBRATION as a switch with its STRENGTH under it (TouchHaptics). */
     const val TOUCH_VIBRATION = "touch_vibration"
+    /** TOUCH CONTROLS > 3DS GAMES: the circle pad on the touch controls (STICK / D-PAD / BOTH). */
+    const val TOUCH_STICK = "touch_stick"
     /** TOUCH CONTROLS' ZOOM / REWIND extras and X AND Y for GBA / Game Boy games. */
     const val TOUCH_MORE_BUTTONS = "touch_more_buttons"
     /** GAME LOOK: the companion and the HUD in each game's own look (CompanionSkins), and HUD > LOOK GAME. */
@@ -445,6 +470,8 @@ object NewFeatures {
 
     /** CLOUD SYNC > COVERS: each game's library cover beside its save on the website (cloud/CloudCovers.kt). */
     const val CLOUD_COVERS = "cloud_covers"
+    /** CLOUD SYNC > LIVE VIEW: the game as it stands goes up while it's played, for the website's LIVE tab (cloud/CloudLive.kt). */
+    const val CLOUD_LIVE_VIEW = "cloud_live_view"
     /** SETTINGS > SEND A BUG REPORT: the app's log, the device and the settings to us, for a code (docs/plans/bug-reports.md). */
     const val BUG_REPORTS = "bug_reports"
     /** Library menu > EXPORT SAVE (and iOS TOOLS > EXPORT SAVE): copy a game's battery save out to Files / storage. */
@@ -452,6 +479,15 @@ object NewFeatures {
 
     /** GAMEPLAY > GAME CLOCK / SEASON: the game's clock moved to a time of day and a season (companion.data.GameClock). */
     const val GAME_CLOCK = "game_clock"
+
+    /** A Pokémon's summary: its DEX button (the entry, as a tap on it in the party column opens it). */
+    const val SUMMARY_DEX = "summary_dex"
+    /** DISPLAY OPTIONS > CAMERA NOTCH: the game kept clear of a phone's front camera. */
+    const val CAMERA_NOTCH = "camera_notch"
+    /** SETTINGS > SPEED ON SCREEN: the game's speed in its corner while it isn't 1x. */
+    const val SPEED_ON_SCREEN = "speed_on_screen"
+    /** HOTKEYS > EXPAND: flips ASPECT between EXPAND and ORIGINAL in a game. */
+    const val EXPAND_HOTKEY = "expand_hotkey"
 
     /** The iPad game loop now supports fast-forward and per-game speed. */
     const val IPAD_PLAYBACK = "ipad_playback"
@@ -491,6 +527,7 @@ object NewFeatures {
         IOS_SAVE_COLLECTION,
         IOS_DS_LAYOUT,
         IOS_DS_CPU_BOOST,
+        IOS_BATTLE_ZOOM,
         IOS_DS_SAVE_TOOLS,
         IOS_PAL_PARK,
         IOS_POKE_TRANSFER,
@@ -526,18 +563,18 @@ object NewFeatures {
         HUD, BATTLE_BUTTONS, GAME_HOTKEYS, COMPANION_WINDOW, HUD_PC, QUICK_MENU, HUD_REPEL, SINGLE_SCREEN, MORE_TAB, TOUCH_CONTROLS,
         COMPANION_TAB, REUSABLE_TMS, SHINY_ODDS, UNLIT_SCREEN, LIGHT_COMPANION, X_COMPANION, PLAYER_LOOK, RIVAL_LOOK, TEXT_LOOK, DAY_NIGHT,
         FOLLOWER, COMPANION_HOTKEY, NUZLOCKE, GBA_BUTTONS, DS_RESOLUTION, N3DS_RESOLUTION, TIPS, ROMS_FOLDERS, SAVE_BACKUPS, BACKUPS_WHILE_PLAYING, AUTO_STATE, OTHER_VERSION, BUILT_IN_CHEATS, DISCORD, BOXES_TAB, BOX_TO_BOX,
-        GAME_VOLUME, ROM_PATCH, TRADE_EVOLUTIONS, LEVEL_UP_ALL, DS_LAYOUT, DS_CPU_BOOST, LINK_PLAY, BATTLE_FOCUS, THEMES, SAVE_TRADE, SAVE_EDITOR_PLUS, RESET_CONTROLS, FOLD_LAYOUT, TABLETOP_CONTROLS, TOUCH_STYLES, TOUCH_SKINS,
+        GAME_VOLUME, ROM_PATCH, TRADE_EVOLUTIONS, LEVEL_UP_ALL, DS_LAYOUT, DS_CPU_BOOST, DS_SMOOTH, BATTLE_ZOOM, N3DS_EXPAND, LINK_PLAY, BATTLE_FOCUS, THEMES, SAVE_TRADE, SAVE_EDITOR_PLUS, RESET_CONTROLS, FOLD_LAYOUT, TABLETOP_CONTROLS, TOUCH_STYLES, TOUCH_SKINS,
         AUDIO_EFFECTS, BATTLE_INFO, BATTLE_VIEW, GAME_NAMES, GAME_PATHS, SUPPORTED_ONLY, GAME_KITS, KIT_DOWNLOADS, LOOK_AROUND, INSTANT_TEXT, BATTLE_STYLE,
         QUICK_FLASH, ZOOM_SETTING, TOUCH_VIBRATION, TOUCH_MORE_BUTTONS, FREE_FLIGHT, SCENIC_FLY, FLIGHT_AREA, FLY_ON, RIDE_ON,
-        DPAD_KEYS, RA_ICONS, DS_TOUCH_FILL, DS_CORE, DS_CORE_BANANADS, RA_POPUPS, HIDE_BATTLE_MENU, HM_FREE, POKEMON_CENTER, EXP_SHARE, LEVEL_CAP, REPEL_REFILL, SHINY_ALERT, LAST_BALL, ITEM_POPUPS, HUD_MOVE_ADVICE, BOSS_RETRY, UNDO_TURN, LOW_HP_BEEP, FIELD_POISON, RUNNING_SHOES, SETTINGS_LOOK,
+        DPAD_KEYS, RA_ICONS, DS_TOUCH_FILL, DS_TOUCH_PLACE, GAME_ROTATION, HUD_HEAL, GUIDE_HINTS, N3DS_CORE_RF, DS_CORE, DS_CORE_BANANADS, RA_POPUPS, HIDE_BATTLE_MENU, HM_FREE, POKEMON_CENTER, EXP_SHARE, LEVEL_CAP, REPEL_REFILL, SHINY_ALERT, LAST_BALL, ITEM_POPUPS, HUD_MOVE_ADVICE, BOSS_RETRY, UNDO_TURN, LOW_HP_BEEP, FIELD_POISON, ALWAYS_CATCH, EASY_FISHING, RUNNING_SHOES, SETTINGS_LOOK,
         QUICK_TOUCH, APP_FONT, PIXEL_SMALL, FONT_SIZE, APP_VIEW, PAL_PARK, SAVE_MISSING, TRADE_BACK, SAVE_COLLECTION, POKE_TRANSFER, SAVE_EDITOR_GEN5, SAVE_EDITOR_DP, QUICK_TURBO, CRYSTAL_CARD, GOLD_SILVER_CARD, GEN1_CARD,
         GAME_LOOK, POKEMON_PICTURES, BETA_UPDATES, FOLLOWER_CRYSTAL, MORE_FONT_SIZES, MY_LOOK,
         THEME_EDITOR, CUSTOMIZE, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
-        CLOUD_SYNC, CLOUD_COVERS, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
-        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HUD_WINGS, RANDOMIZER,
-        N3DS_FOLDER, GAME_CLOCK, PC_BUTTONS, PC_LIBRARY,
+        CLOUD_SYNC, CLOUD_COVERS, CLOUD_LIVE_VIEW, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
+        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HINTS_ON_GAME, HUD_WINGS, RANDOMIZER,
+        N3DS_FOLDER, GAME_CLOCK, SUMMARY_DEX, EXPAND_HOTKEY, SPEED_ON_SCREEN, CAMERA_NOTCH, TOUCH_STICK, PC_BUTTONS, PC_LIBRARY,
     )
 
     private const val DAYS = 7

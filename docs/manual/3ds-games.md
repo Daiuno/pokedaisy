@@ -75,7 +75,8 @@ in the 3DS folder is copied there (your saves, their backups and texture packs),
 `USE DEFAULT` goes back to the app's own folder the same way.
 
 To play with the same saves as Azahar, pick Azahar's own folder (the one with `sdmc` in it): both apps then read and write
-the same `main` files. Play a game in one app at a time. If the folder you pick already has a save for a game, that save
+the same `main` files. If Azahar keeps its files in a `User` folder inside the one you pick, PokeDaisy uses that `User`
+folder. Play a game in one app at a time. If the folder you pick already has a save for a game, that save
 is the one you play from then on, and the one you had before stays in the old folder: nothing is written over. The old
 folder is never emptied for you.
 
@@ -85,6 +86,17 @@ lists them by date, and the save you have now is backed up first.
 
 A 3DS game's library menu has no `SAVE FOLDER`, `CHEATS`, `LINK PLAY` or `SAVE EDITOR`: none of them work for 3DS games yet.
 
+### A copy you can edit
+
+If the 3DS folder stays in the app's own files, you can still reach a save another way. When you've picked a saves folder (Settings > `FOLDERS` > `GAME SAVES`) or the game has its own (`SAVE FOLDER` in its
+library menu), PokeDaisy keeps a copy of the save there too, as `<game name>.sav`, the way it does for every other game.
+The copy is brought up to date when you leave the game or go to the home screen.
+
+To edit the save with another tool, close the game first, change that `.sav` and start the game again: a copy newer
+than the game's own save is brought in before the game starts, and the game's save is kept in `n3ds/backups/` first.
+You can also put a `main` from another emulator there under that name, and it comes in the same way. Editing it while
+the game is still open doesn't work: the game's own save wins when it saves.
+
 Save states work as in every other game: the save and load hotkeys, the quick menu and the companion's `STATES` tab. A
 state never carries your save with it, so loading one can't write over newer progress in the save file. Fast forward
 works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed while you hold
@@ -92,6 +104,17 @@ it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4
 
 `3DS RESOLUTION` (in the settings on either screen) picks how sharp the game is drawn: `ORIGINAL` is the console's own
 picture, and `2x` to `5x` draw it that many times finer. It starts on `3x`, or on `ORIGINAL` on a device with less power. If a game runs slow on your device, lower it.
+
+### Two 3DS cores
+
+`3DS CORE` (in the settings on either screen) picks which emulator plays your 3DS games. `AZAHAR` is the one every
+device uses. `AZAHAR RF` is an experimental version of it made only for phones and handhelds with an Adreno graphics
+chip (the ones with a Snapdragon inside), so the row only shows up on those. Try it if a game runs slow for you on
+`AZAHAR`, and go back if something looks wrong.
+
+The first time a game starts on `AZAHAR RF`, the app asks to download it, the same way it did for your first 3DS game.
+Changing the core while a game runs takes effect when the game restarts. Your saves are the same on both, but a save
+state made on one core doesn't load on the other: the app tells you so when you try.
 
 ## The screens
 
@@ -115,6 +138,22 @@ On the field you can move the game's own camera:
 - The `ZOOM` hotkey pulls the camera back in steps, so you see more of the map. Each game keeps its own.
 - The right stick turns and tilts the camera. It stays where you leave it, and up on the circle pad walks away from
   the camera. A new map starts again from the game's own angle.
+
+### EXPAND: the whole screen
+
+The 3DS top screen is a little narrower than most handhelds and phones. Set `ASPECT` to `EXPAND` (in the SCREEN
+settings) and the game's world is drawn past the top screen's sides to fill yours: more of the map on the left and the
+right, in battles too, with nothing stretched.
+
+- **The game's boxes stay in the middle.** Text, battle boxes and menus on the top screen keep their size and their
+  place in the middle of the screen; only the world around them reaches the edges.
+- **It's on `AZAHAR`, not `AZAHAR RF` yet** (`3DS CORE`): there `EXPAND` reads `NOT YET`.
+- **It's for the top screen on its own:** `ONE SCREEN`, or a device with two displays. With both screens on one display
+  (side by side, stacked) the top screen keeps its shape.
+- On a 16:9 screen it adds a little at each side; a long phone held sideways gains the most. Now and then something at
+  the very edge shows up a moment late, because the game only draws what it expects you to see.
+
+`BATTLE ZOOM` works in 3DS games too: see [Battle zoom](screen.md#battle-zoom-see-more-of-the-battle).
 
 ## The companion
 

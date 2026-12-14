@@ -44,6 +44,9 @@ struct DsBackdrop { bool held=false; DsArrangement a; unsigned field=0; };
 // The canvas is outW x outH (the DS's own 512x384 by default); the arrangement's rectangles are in its pixels. An
 // arrangement laid out on the 512x384 stage fills a window-shaped canvas by scaling its rectangles first (the DS core's
 // fit_arrangement). Sources are unmodified native 256x192 framebuffers.
+// SIDE BARS (the app's): what fills the canvas beside the screens where the game's picture isn't behind them: 0 DEFAULT
+// (the game blurred), 1 BLACK, 2 MY PICTURES (side_bars.h, black where there are none).
+void ds_side_bars(int mode);
 void ds_compose(uint32_t* out,const DsArrangement&,const uint32_t* top,const uint32_t* bottom,const uint32_t* field=nullptr,
                 void (*overlay)(uint32_t*)=nullptr,DsBackdrop* kept=nullptr,unsigned fieldRevision=0,
                 int outW=512,int outH=384);

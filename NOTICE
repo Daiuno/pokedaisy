@@ -125,6 +125,11 @@ The app shows every license below in full under Settings > LICENSES.
   BananaDS pins, with BananaDS's patches and PokeDaisy's
   app/src/main/cpp/bananads/melonds-expand.patch applied to a build copy (the
   same bundled libraries as below).
+- melonadeDS, NeytotheNey's fork of melonDS Android, GNU GPL 3.0 -
+  https://github.com/NeytotheNey/melonadeDS (its core: melonDS-android-lib,
+  branch melonade). DS 60 FPS (shared/src/commonMain/cpp/nds/pk_nds_smooth.cpp)
+  is a port of its GPU3D_HalfCamera.cpp's halfway camera, onto PokeDaisy's own
+  hooks in melonDS.
 - melonDS (third_party/melonds), Copyright (c) melonDS team, GNU GPL 3.0 -
   https://github.com/melonDS-emu/melonDS (source: the submodule's pinned commit,
   with PokeDaisy's changes in third_party/patches/melonds-pokedaisy.patch). Built
@@ -173,7 +178,9 @@ The app shows every license below in full under Settings > LICENSES.
 - Rubik Medium (website/public/fonts/Rubik-Medium.woff2: the website's buttons), Copyright 2015 The Rubik
   Project Authors (https://github.com/googlefonts/rubik), SIL Open Font License 1.1
   (website/public/fonts/LICENSE-Rubik.txt); the weight 500 instance, cut to Latin with fontTools.
-- PokeAPI (https://pokeapi.co), BSD 3-Clause: the National Dex species list
+- PokeAPI (https://pokeapi.co), BSD 3-Clause: the National Dex species list, and the Simplified Chinese
+  names (Pokemon, moves, items, abilities, types, places, Pokedex categories) gathered by kc4401cn
+  (shared/src/commonMain/kotlin/com/pokedaisy/app/companion/i18n/GameNamesZh.kt)
   (third_party/licenses/PokeAPI-BSD-3-Clause.txt).
 - AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines and Apache Commons
   Compress (with Commons IO, Codec and Lang), Apache License 2.0
@@ -212,6 +219,10 @@ The app shows every license below in full under Settings > LICENSES.
   GPL 3.0) - https://github.com/azahar-emu/azahar, with third_party/patches/azahar-pokedaisy.patch; its
   built-in console key blob is forced off (n3ds/src/main/cpp/CMakeLists.txt). Its externals that the build
   links keep their own licenses, each on the LICENSES page.
+- Azahar RF (third_party/azahar-rf, the second 3DS core since 1.7.2, the n3dsrf module, libpk_n3ds_rf.so),
+  rfandango's experimental fork of Azahar for Adreno GPUs, GNU GPL 3.0 - https://github.com/rfandango/azahar-rf,
+  with third_party/patches/azahar-rf-pokedaisy.patch; its key blob is forced off the same way
+  (n3dsrf/src/main/cpp/CMakeLists.txt). Its dynarmic is its own fork (0BSD); its other externals are Azahar's.
 - Builds made with a flag only, in no release so far: Dolphin (third_party/dolphin, Wii
   games, the wii module), Copyright Dolphin Emulator Project, GNU GPL 2.0 or later (used here under the GPL 3.0;
   its Externals under their own licenses, listed in its LICENSES folder) - https://github.com/dolphin-emu/dolphin,
