@@ -5581,8 +5581,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 // WILD's icons: the companion takes the entry where it is (the other screen, docked upright); on one screen
                 // held sideways the side panel / window opens on it, and a window over the game closes the HUD's panel.
                 // Not a DS game: its touch screen can hold the other screen, where the jump wouldn't show.
-                onOpenDex = if (romIsNds) null else { national ->
-                    com.pokedaisy.app.companion.ui.DexJump.open(national)
+                onOpenDex = if (romIsNds) null else { national, species ->
+                    com.pokedaisy.app.companion.ui.DexJump.open(national, species)
                     if (::sidePanel.isInitialized && sidePanel.enabled) {
                         sidePanel.openPanel()
                         sidePanel.windowMode

@@ -1448,6 +1448,10 @@ is found by shape in the first 16 MB), plus gifts / trades from the area data. M
 `GuideTables.learnsets` / `SpeciesInfoDex.levelUpOff` / `PokedexTables.levelUpLearnsets`, then TM / HM
 (`tmhmLearnsets` + `tmhmMoves`, retail only, checked on BULBASAUR) or expansion's `teachableOff` list; CFRU / Gaia /
 Glazed / Odyssey say level-up only. Celia has no evolutions or learnsets located; Rogue no learnsets (its baked profiles).
+**DEX forms**: species ids that share a dex number (regional forms, Megas) share an entry, an icon each under the picture (`FormStrip`;
+`DexUiState.openForm(national, species)`, which every link uses; setting `open` goes back to the number's own species). They come from the
+game's own tables (`PokedexSource.formsOf`, no list per game): a slot with no name, stats or picture isn't a form (its links open the usual
+page), one that differs from an earlier one only in size (a Totem) shares its icon. `entry(t, national)` stays the number's own page.
 **DEX list filters**: under the seen / caught rows (`DexFilter`; PARTY + PC = `dexHoldings`, only where the boxes are read) the
 list has TYPE (a seen type, then `TypeRelation` IS / HITS {0} HARD / RESISTS {0} over the running game's chart), NAME (`DexNameSearch`:
 a letter grid in the left column, contains, keys that would find nothing dimmed; names that aren't Latin - kana, Hangul, `dexNameKeysFitGrid` -

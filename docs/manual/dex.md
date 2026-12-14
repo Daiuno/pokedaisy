@@ -3,7 +3,7 @@ title: Pokédex
 summary: Your Pokédex with seen and caught marks, and full entries with stats, evolutions, where to catch each Pokémon and the moves it learns.
 section: companion
 order: 7
-keywords: [search, find, filter, by type, by name, where is, box, boxes, pc, pokedex, dex, entry, seen, caught, owned, national, regional, evolution, evolve, how to evolve, where to catch, location, encounter, learnset, level up moves, tm, base stats, ability, egg group, catch rate]
+keywords: [search, find, filter, by type, by name, where is, box, boxes, pc, pokedex, dex, entry, seen, caught, owned, national, regional, evolution, evolve, how to evolve, where to catch, location, encounter, form, forms, regional form, variant, alternate form, mega, learnset, level up moves, tm, base stats, ability, egg group, catch rate]
 ---
 
 The `DEX` tab is your Pokédex, read from your save, with entries that go further than the game's own: how each Pokémon evolves, where to catch it and which moves it learns, all from your game's own data. It's the page to check when you're wondering "does this one evolve?" or "where do I find that?".
@@ -27,6 +27,8 @@ In games with a `BOXES` tab, a Pokémon you've caught also says where it is: `PA
 
 Tap a row to open its entry. The left side has the number, name and caught mark, the Pokémon's picture, its footprint (in games that have them), its category, its types, and its height (`HT`) and weight (`WT`) in the game's own units.
 
+In many hacks, some Pokémon have more than one form: a regional form with other types, for example, or a Mega Evolution. They share one number, so they share one entry, with a row of icons under the picture. Tap an icon to see that form: its picture, types, height and weight, and everything on the right side, change to that form's own. The form you're looking at has a frame around it. If there are more forms than fit, swipe the row sideways. Forms that look the same and differ only in size, such as the oversized bosses some hacks have, share one icon. A Pokémon with a single form has no row.
+
 The right side has up to four sections, switched with the chips at the top:
 
 - `INFO`: the dex text, base stats with their `TOTAL`, `ABILITY` (and `HIDDEN` ability in games that have them), `EGG GROUP`, `GENDER` ratio and `CATCH RATE`.
@@ -48,6 +50,8 @@ You don't have to look a Pokémon up in the list. Its picture opens its entry fr
 
 BACK, or the blue button, then takes you back to where you were: the same battle page, summary or guide page.
 
+The entry opens on the form you tapped. Meet a regional form in a battle, tap it, and you see that form's types and stats.
+
 > [!NOTE]
 > Every entry opens, including ones you haven't seen yet. If you want to discover the dex the way the game intends, stick to the `SEEN ONLY` and `CAUGHT` filters.
 
@@ -55,7 +59,7 @@ BACK, or the blue button, then takes you back to where you were: the same battle
 
 `EVOLVE` lists the family grouped by the Pokémon that evolves, each step with what it needs: a level (`LV 16`), an item to use or hold, a trade, high friendship, a time of day, a certain place, and so on. Hacks with new evolution methods show those in plain words too. A step whose condition PokeDaisy can't put into words reads "Special condition". A Pokémon that doesn't evolve says so.
 
-Tap another member of the family to jump to its entry.
+Tap another member of the family to jump to its entry. A regional form shows its own family, and a tap there keeps to that family's forms.
 
 ## AREA
 
@@ -77,6 +81,7 @@ That also means what you see depends on the game:
 
 - The **original games** (FireRed, LeafGreen, Ruby, Sapphire, Emerald) have every section.
 - **Hacks** vary. Most get the full entry; some don't have `EVOLVE`, `AREA` or the TM half of `MOVES` yet. A hack with only one dex has no regional / national button.
+- **Forms** show in the GBA hacks that keep them as Pokémon of their own. The original GBA games, the Game Boy games and the DS games have no form icons.
 - **Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2** have `AREA` too: the places a Pokémon lives in the wild, with the time of day when it's only out at some (in Black and White and their sequels, every season counts). Their hacks have `EVOLVE` and `MOVES` but no `AREA` yet.
 - **Pokémon Red, Blue and Yellow** (and PureRed, PureBlue, PureGreen, Yellow Legacy and Brown) show their five stats with one `SPECIAL`, and no abilities, egg groups or genders, since that generation had none. The English Red, Blue and Yellow, and Red and Yellow with the Gen II Graphics patch, also have `MOVES`: the moves a Pokémon starts with show as level 1.
 - **Pokémon Gold, Silver, Crystal**, **Crystal Legacy** and **Crystal Clear** show all 251 in number order, with six stats and the gender split, but no abilities or egg groups on the page, and no `EVOLVE` or `AREA` yet. The English Gold, Silver and Crystal have `MOVES`, with Crystal's move tutor moves at the end of `TM / HM`, unnumbered.
