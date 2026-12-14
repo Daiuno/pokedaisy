@@ -721,7 +721,7 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
     // The first moments of a battle still hold the last battle's Pokémon (StaleBattlers): none shown until the new ones are in.
     val battleInput = if (inBattle) readGen2BattleInput(r, cfg).first else BATTLE_INPUT_NONE
     val trainerParty = if (battle == 2) enemyParty else null
-    if (!gen2StaleBattlers.fresh(inBattle, frames, battleMons, party, trainerParty, battleInput != BATTLE_INPUT_NONE)) {
+    if (!gen2StaleBattlers.fresh(inBattle, frames, battleMons, party, trainerParty, battleMenuWaits(battleInput))) {
         for (i in battleMons.indices) battleMons[i] = EMPTY_BATTLE_MON
         if (battle == 1) battleFoes = emptyList()
     }

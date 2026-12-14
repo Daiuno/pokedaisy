@@ -58,4 +58,13 @@ class StaleBattlersTest {
         s.fresh(false, 1000, mons(none), party, null, menuUp = false)
         assertTrue(s.fresh(true, 1000, mons(geodude), party, null, menuUp = false))
     }
+
+    @Test fun onlyAWaitingMenuCounts() {
+        // BUSY is what the readers give through a whole battle, the intro's "wants to battle!" included.
+        assertFalse(battleMenuWaits(BATTLE_INPUT_BUSY))
+        assertFalse(battleMenuWaits(BATTLE_INPUT_NONE))
+        assertFalse(battleMenuWaits(BATTLE_INPUT_PARTY_OPEN))
+        assertTrue(battleMenuWaits(BATTLE_INPUT_ACTION_SELECT))
+        assertTrue(battleMenuWaits(BATTLE_INPUT_MOVE_SELECT))
+    }
 }

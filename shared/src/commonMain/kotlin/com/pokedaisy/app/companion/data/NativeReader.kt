@@ -727,7 +727,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
     // The battle menu waiting for the player: the game has loaded both sides by then (and a game whose party read
     // doesn't match its battlers - a hack masking species another way - still gets its battlers there).
     else if (!battlersFresh) battlersFresh = freshBattlers(battleMons, party, battleFoes) ||
-        (battleInput?.second ?: BATTLE_INPUT_NONE) != BATTLE_INPUT_NONE
+        battleMenuWaits(battleInput?.second ?: BATTLE_INPUT_NONE)
     // The first frames of a battle: the game has set inBattle and built gEnemyParty, but gBattleMons still hold the last
     // battle's Pokémon until the intro copies the new ones in. Show no battlers until they match the parties once (after
     // that a Transform may change a battler's species, so it isn't checked again). A trainer's "wants to battle!" waits as

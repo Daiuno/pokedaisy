@@ -1,6 +1,14 @@
 package com.pokedaisy.app.companion.data
 
 /**
+ * The battle menu (or the move / target pick) waits for the player: by then the game has loaded both sides' battlers.
+ * Not BATTLE_INPUT_BUSY, which the readers give for the whole battle in between (the intro's texts included), nor the
+ * party / bag screens, whose own state can outlast them.
+ */
+internal fun battleMenuWaits(state: Int): Boolean =
+    state == BATTLE_INPUT_ACTION_SELECT || state == BATTLE_INPUT_MOVE_SELECT || state == BATTLE_INPUT_TARGET_SELECT
+
+/**
  * The Game Boy games' battle structs (wBattleMon / wEnemyMon) keep the last battle's Pokémon until the new battle loads
  * its own: the game says it's in a battle well before that (a trainer's "wants to battle!" waits for A as long as the
  * player likes), and the BATTLE tab showed the last foe. No battler is shown until they're this battle's:
