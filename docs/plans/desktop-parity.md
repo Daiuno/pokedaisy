@@ -337,7 +337,16 @@ asked for:
       (SoulGold v1.2.1 / v1.2 through each other, Mariomon v1.3 through v1.5.1, not SURE), and each of them with only its
       own config missing (SURE of its own game). Headless: SoulGold v1.2.1 with a byte changed, kept as
       `auto:SOULGOLD_V1_2`, reads its party through the moved copy.
-- [ ] **BEST EFFORT, the rest**: the self-read expansion hacks (`ExpansionAuto.kt`).
+- [x] **BEST EFFORT, the rest**: the self-read expansion hacks (2026-12-15, `3ds/core/pd_expansion_auto.c`:
+      ExpansionAuto.kt and MappedExpansionText.kt in C). The GBA cores use it at load when nothing else reads the game (no
+      config, no kept pick: `xauto_setup` after `pick_setup`) and settle it on each sample (`pd_xauto_settle`: the bag /
+      money key, the battle's record size); its names are read from the ROM into a text of its own, the types Wishes'
+      (expansion's numbering). Two config fields came with it: `moneyUnknown` (no money until the key is known) and
+      `heldItemMask` (expansion's 10 bits). `make -C 3ds test-expansion-auto`: Wishes and Generation 3 Evolved read
+      the same party, bag, money and place as their own configs on their fixtures, Homestead / Crestfall / Journey's
+      tables, retail / Lazarus / Imperium / RecordKeepers left alone. Seen headless on Homestead v1.0.1 with its save
+      (PARTY and BAG). Left: the game list's PARTIALLY SUPPORTED tag (library.c's verdict), 1.17's longer nicknames
+      (EXPANSION_LONG_NAME_PARTY_MON's tail), the 3DS port.
 - [ ] **Game kits** (`.pdkit`, docs/manual/game-kits.md): the kit's config read by the C side, its signature checked
       the same way. Gives new hacks to the desktop without a release.
 - [ ] **DS ROM hacks and Diamond / Pearl** play without the companion on the desktop (linux.md); Android has Renegade

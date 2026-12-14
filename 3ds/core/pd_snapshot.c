@@ -292,7 +292,7 @@ bool pd_decode_party_mon_c(const uint8_t* raw, const struct pd_party_layout* l, 
     int species = u16(growth) & speciesMask & (sum == stored && stored != 0 ? 0xFFFF : l->plainSpeciesMask);
     if (species == 0 || species > 4000) return false;
     m->species = (uint16_t) species;
-    m->heldItem = u16(growth + 2) & (sum == stored && stored != 0 ? 0xFFFF : l->plainItemMask);
+    m->heldItem = u16(growth + 2) & (sum == stored && stored != 0 ? (cfg && cfg->heldItemMask ? (unsigned) cfg->heldItemMask : 0xFFFFu) : l->plainItemMask);
     m->hasHeldItem = true;
     if (l->hasStats) {
         int nature = l->monomythKey ? PD_MONOMYTH_NATURE_BASE + monomyth_nature(personality) : (int) (personality % 25);
@@ -582,7 +582,7 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
     // --- money: SaveBlock1.money XOR SaveBlock2.encryptionKey ---
     uint32_t sb1 = 0, sb2 = 0, money = 0, key = 0;
     bool haveKey = save_block(cfg, read, ctx, cfg->saveBlock2Ptr, &sb2) && save_key(cfg, read, ctx, sb2, &key);
-    if (haveKey && save_block(cfg, read, ctx, cfg->saveBlock1Ptr, &sb1) &&
+    if (haveKey && save_block(cfg, read, ctx, cfg->saveBlock1Ptr, &sb1) && !cfg->moneyUnknown &&
         read_u32(read, ctx, sb1 + cfg->moneyOff, &money)) {
         uint32_t v = money ^ key;
         if (v <= (cfg->maxMoney ? cfg->maxMoney : MAX_MONEY)) s->money = (long) v;

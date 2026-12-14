@@ -84,6 +84,16 @@ $(BUILD)/pd_missions_test: $(CORE_SRC) $(wildcard core/*.h) test/missions_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/missions_test.c -lm
 
+$(BUILD)/pd_expansion_auto_test: $(CORE_SRC) $(wildcard core/*.h) test/expansion_auto_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/expansion_auto_test.c -lm
+
+# make test-expansion-auto [ROM_DIR=<dir>]: expansion games read by themselves (pd_expansion_auto.c) vs the app's
+# ExpansionAutoTest: Wishes / Generation 3 Evolved against their own configs on their fixtures, Homestead / Crestfall /
+# Journey's tables, retail and older shapes left alone (a ROM or fixture that isn't there is skipped).
+test-expansion-auto: $(BUILD)/pd_expansion_auto_test
+	$(BUILD)/pd_expansion_auto_test "$(ROM_DIR)" "$(FIXTURES)"
+
 $(BUILD)/pd_settings_game_test: $(CORE_SRC) $(wildcard core/*.h) test/settings_game_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/settings_game_test.c -lm

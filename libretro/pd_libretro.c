@@ -31,6 +31,8 @@
 #include "pd_qol.h"
 #include "pd_shiny_odds.h"
 #include "pd_best_effort.h"
+#include "pd_engine_sites.h"
+#include "pd_expansion_auto.h"
 #include "pk_call.h"
 #ifndef PD_ARMGBA
 #include "pk_cheats.h"
@@ -1668,7 +1670,38 @@ static bool polished_potion(int item) {
 }
 
 
+/* An expansion hack nobody mapped, read from itself (pd_expansion_auto.h, the app's ExpansionAuto): its config, set up at
+ * load when nothing else reads the game (no config, no kept pick), settled from the running game: the bag and money
+ * once the key they're hidden with is known, the battle's record size in a battle. */
+static struct pd_config *xautoCfg;
+static struct pd_xauto xauto;
+static void xauto_setup(void) {
+  pd_xauto_free(xautoCfg);
+  xautoCfg = NULL;
+  if (!PD_BE_IS_GBA() || game.cfg || !game.rom || !pd_xauto_describe(game.rom, game.romSize, &xauto))
+    return;
+  uint32_t sites[PD_ES_COUNT] = {0};
+  pd_engine_sites_find(game.rom, game.romSize, sites);
+  xautoCfg = pd_xauto_config(&xauto, sites, game.rom);
+  if (!xautoCfg) {
+    fprintf(stderr, "pokedaisy: expansion %d.%d.%d, but a RAM global wasn't found in its code\n", xauto.major, xauto.minor,
+            xauto.patch);
+    return;
+  }
+  game.cfg = xautoCfg;
+  game.kind = PD_GAME_EMERALD;
+  game.unsupported = NULL;
+  game.guessed = true; // the ROM-side parts check themselves (icons)
+  game.guide = PD_GUIDE_NONE;
+  game.hackMaps = false;
+  game.entry = NULL;
+  fprintf(stderr, "pokedaisy: expansion %d.%d.%d read by itself (%d species, %d moves, %d items, %d places)\n", xauto.major,
+          xauto.minor, xauto.patch, xauto.speciesCount, xauto.moveCount, xauto.itemCount, xauto.sectionCount);
+}
+
 static void snapshot(void) {
+  if (xautoCfg && game.cfg == xautoCfg)
+    pd_xauto_settle(xautoCfg, &xauto, pd_lr_read_memory, core); // reads only; the key once, the battle's layout in a battle
   pd_snapshot_read(&snap, &game, pd_lr_read_memory, core);
   if (pickGuess && !snap.partyCount) // a guess no party confirms reads the battle byte at another game's address
     snap.inBattle = false;
@@ -3466,6 +3499,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   } else
     pd_settings_load(&settings, settingsPath);
   pick_setup(); // WHICH GAME IS THIS?'s pick, before the config sets anything up
+  xauto_setup(); // ... and with none, an expansion game read from itself
   side_bars_load(*pdDir ? pdDir : "."); // SIDE BARS' MY PICTURES
   sideBarPictures = settings.sideBars == SIDE_BARS_PICTURES;
   side_bars_send();
@@ -4282,6 +4316,10 @@ RETRO_API void retro_unload_game(void) {
   host.perGameSettings = host.settingsThisGame = false;
   if (game.picked && game.cfg != game.picked->cfg)
     game.cfg = NULL; // a config moved onto the ROM (pd_be_moved) goes with pickText
+  if (game.cfg == xautoCfg)
+    game.cfg = NULL;
+  pd_xauto_free(xautoCfg); // an expansion game's own config, read from it
+  xautoCfg = NULL;
   pd_be_text_free(pickText); // BEST EFFORT's names for the ROM going away
   pickText = NULL;
   pickCount = 0;
