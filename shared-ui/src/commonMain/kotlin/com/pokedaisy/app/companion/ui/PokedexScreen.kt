@@ -718,8 +718,12 @@ private fun FormStrip(t: PokedexTables, n: Int, species: Int, dex: PokedexState,
     }
     val all = found ?: return
     val on = all.shown(species)
-    // SPOILERS on HIDE: only the forms that count as seen, like the family in EVOLVE.
-    val forms = all.species.filter { it == on || !Spoilers.hiding || Spoilers.seenNational(n, it, dex) }
+    // SPOILERS on HIDE: only the forms that count as seen. The Pokédex marks a number, not a form, so past the number's
+    // own species a form counts only once the companion has read it or it was tapped open (seenNational with no number).
+    val base = all.species.firstOrNull()
+    val forms = all.species.filter {
+        it == on || !Spoilers.hiding || Spoilers.seenNational(if (it == base) n else 0, it, dex)
+    }
     if (forms.size < 2) return
     val at = forms.indexOf(on)
     val row = rememberLazyListState(at.coerceAtLeast(0))

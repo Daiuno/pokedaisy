@@ -2044,7 +2044,8 @@ object PokedexSource {
      * so a page seen before draws at once instead of after a load. */
     fun cachedEntry(t: PokedexTables, national: Int, form: Int = 0): DexEntry? = when {
         cachedFor != t -> null
-        form > 0 -> formEntries[form] ?: entries[national]?.takeIf { it.species == form }
+        // A Game Boy / DS dex has no form pages (formsOf): a link's species id is only the number's page there.
+        form > 0 && !t.cartDex -> formEntries[form] ?: entries[national]?.takeIf { it.species == form }
         else -> entries[national]
     }
     fun cachedForms(t: PokedexTables, national: Int): DexForms? = if (cachedFor == t) forms[national] else null
