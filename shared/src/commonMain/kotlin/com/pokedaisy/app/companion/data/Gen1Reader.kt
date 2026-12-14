@@ -486,7 +486,7 @@ fun readGen1BattleInput(r: MemoryReader, cfg: Gen1Config): Pair<Int, Int> {
 /** Three BCD bytes (wPlayerMoney 99 99 99 = ¥999999). */
 fun bcd(b: ByteArray): Long = b.fold(0L) { acc, x -> acc * 100 + ((x.toInt() shr 4) and 0xF) * 10 + (x.toInt() and 0xF) }
 
-private val gen1StaleBattlers = StaleBattlers()
+internal val gen1StaleBattlers = StaleBattlers()
 private val EMPTY_BATTLE_MON = BattleMon(0, 0, 0, 0, 0, 0, 0, IntArray(4), IntArray(4))
 
 /** The player's map and tile alone, as [readGen1Telemetry] reads them (LivePosition, between samples): group 0, wCurMap. */

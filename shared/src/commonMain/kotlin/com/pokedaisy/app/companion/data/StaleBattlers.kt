@@ -28,6 +28,11 @@ internal class StaleBattlers {
     private var startFoeAt = 0L
     private var fresh = false
 
+    /** Forget everything (a game starting, a fixture loaded): nothing from before counts as the last battle. */
+    fun reset() {
+        wasInBattle = false; lastFoe = null; lastFoeAt = 0L; startFoe = null; startFoeAt = 0L; fresh = false
+    }
+
     /**
      * Whether [mons] (by position) are this battle's. [trainerParty] is the trainer's party (null in a wild battle).
      * [frames] is the play time in frames: a foe equal to an earlier battle's counts as stale only if time has passed
@@ -63,4 +68,11 @@ internal class StaleBattlers {
 
     private fun sameMon(a: BattleMon, b: BattleMon) =
         a.species == b.species && a.level == b.level && a.maxHp == b.maxHp && a.moves.contentEquals(b.moves)
+}
+
+/** Both Game Boy readers' [StaleBattlers] back to nothing: from [resetNativeBagCache] (a game starting) and the tests'
+ * fixture loads, so one game's or fixture's last battle never hides another's battlers. */
+fun resetGbStaleBattlers() {
+    gen1StaleBattlers.reset()
+    gen2StaleBattlers.reset()
 }

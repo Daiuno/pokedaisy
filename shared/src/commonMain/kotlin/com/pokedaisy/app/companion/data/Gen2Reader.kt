@@ -604,7 +604,7 @@ fun gen2Landmark(cfg: Gen2Config, group: Int, num: Int, backupGroup: Int, backup
     return if (lm == 0) cfg.landmarks[backupGroup * 256 + backupNum] ?: 0 else lm
 }
 
-private val gen2StaleBattlers = StaleBattlers()
+internal val gen2StaleBattlers = StaleBattlers()
 private val EMPTY_BATTLE_MON = BattleMon(0, 0, 0, 0, 0, 0, 0, IntArray(4), IntArray(4))
 
 /** The PC's item storage (wNumPCItems), in its own order; null where it isn't mapped or isn't well formed (no save loaded).

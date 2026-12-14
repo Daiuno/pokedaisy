@@ -513,6 +513,7 @@ private var battlersFresh = false
 fun resetNativeBagCache() {
     bagTick = 0; lastBag = emptyList(); bagValid = false
     battlersFresh = false
+    resetGbStaleBattlers()
     synchronized(pcBoxesLock) {
         lastStorageRaw = null
         lastStorage = null
@@ -578,8 +579,10 @@ internal fun teraTyped(client: MemoryReader, cfg: NativeConfig, battler: Int, po
 }
 
 /**
- * Whether the battlers read are this battle's: every foe battler is one of gEnemyParty's Pokémon and every player battler
- * one of the party's (species and level). A side with nothing to compare against (no party read) doesn't count against it.
+ * Whether the battlers read are this battle's: every foe battler is one of gEnemyParty's Pokémon and the player's first
+ * battler one of the party's (species and level). Not the player's right one: in a multi battle (Steven, the Frontier's
+ * partners, co-op) it's the partner's, kept in party slots 3-5 past gPlayerPartyCount, which the party read leaves out.
+ * A side with nothing to compare against (no party read) doesn't count against it.
  */
 internal fun freshBattlers(battleMons: List<BattleMon>, party: List<Mon>, foes: List<Mon>): Boolean {
     fun fits(pos: Int, side: List<Mon>): Boolean {
@@ -588,7 +591,7 @@ internal fun freshBattlers(battleMons: List<BattleMon>, party: List<Mon>, foes: 
     }
     if (battleMons.all { it.species == 0 }) return false
     return fits(BATTLE_POS_OPPONENT_LEFT, foes) && fits(BATTLE_POS_OPPONENT_RIGHT, foes) &&
-        fits(BATTLE_POS_PLAYER_LEFT, party) && fits(BATTLE_POS_PLAYER_RIGHT, party)
+        fits(BATTLE_POS_PLAYER_LEFT, party)
 }
 
 fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: MoveLearningWatch? = null): Telemetry {

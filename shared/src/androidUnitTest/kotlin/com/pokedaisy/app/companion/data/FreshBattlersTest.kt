@@ -30,6 +30,12 @@ class FreshBattlersTest {
         assertFalse(freshBattlers(mons, listOf(mon(25, 12)), listOf(mon(16, 5))))
     }
 
+    @Test fun aMultiBattlesPartnerNeedNotBeInTheParty() {
+        // Steven / the Frontier's partners: their Pokémon sit in party slots 3-5, past the count the party read takes.
+        val mons = listOf(battler(25, 12), battler(16, 5), battler(376, 42), battler(19, 4))
+        assertTrue(freshBattlers(mons, listOf(mon(25, 12)), listOf(mon(16, 5), mon(19, 4))))
+    }
+
     @Test fun noBattlersYetIsNot() {
         assertFalse(freshBattlers(listOf(none, none, none, none), listOf(mon(25, 12)), listOf(mon(16, 5))))
     }
