@@ -297,8 +297,18 @@ asked for:
       LIKELY ones first (the app goes by the ranking, which with no party can put a big hack first). ROM test: 21 of the 47
       get a guess with no party, each their own game; FireRed none. Headless: the changed Emerald guessed at the title,
       confirmed by the save's party; left on the title, the picker after ten minutes.
-- [ ] **BEST EFFORT, the rest**: the moved builds (`EngineSites.kt`) and the self-read expansion hacks
-      (`ExpansionAuto.kt`).
+- [x] **The moved builds** (2026-12-14), GBA core: `pd_engine_sites.c` (`EngineSites.find` and `movedTo`) finds the
+      ROM's RAM globals from its own code, by the app's fingerprints (`pd_engine_sites_gen.h`, written from
+      `EngineSitesGen.kt` by `3ds/tools/gen_engine_sites.py`, in `make gen-check`; ~10 ms for 32 MB). Each candidate whose
+      globals the ROM moved is evaluated through a copy moved onto them (`pd_be_fit.moved`, `pd_be_moved`), with the
+      app's rules: SURE only as its own game (`ownGame`: 0.95 of its names in the ROM, 0.85 of the ROM's its own), ranked
+      after the ones read as they are, never beating one read as it is, no guess unless its own game. Whatever uses a
+      candidate (the match, the guess, a pick, a saved pick) takes its moved copy; the globals aren't stored, the ROM's
+      code is read again at each start. ROM test: the app's EngineSitesTest (Homestead to the byte) and MovedBuildTest
+      (SoulGold v1.2.1 / v1.2 through each other, Mariomon v1.3 through v1.5.1, not SURE), and each of them with only its
+      own config missing (SURE of its own game). Headless: SoulGold v1.2.1 with a byte changed, kept as
+      `auto:SOULGOLD_V1_2`, reads its party through the moved copy.
+- [ ] **BEST EFFORT, the rest**: the self-read expansion hacks (`ExpansionAuto.kt`).
 - [ ] **Game kits** (`.pdkit`, docs/manual/game-kits.md): the kit's config read by the C side, its signature checked
       the same way. Gives new hacks to the desktop without a release.
 - [ ] **DS ROM hacks and Diamond / Pearl** play without the companion on the desktop (linux.md); Android has Renegade

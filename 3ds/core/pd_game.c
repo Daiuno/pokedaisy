@@ -958,9 +958,13 @@ const struct pd_candidate* pd_candidate_by_id(const char* id) {
 }
 
 void pd_game_use(struct pd_game* g, const struct pd_candidate* k) {
+    pd_game_use_moved(g, k, NULL);
+}
+
+void pd_game_use_moved(struct pd_game* g, const struct pd_candidate* k, const struct pd_config* moved) {
     static struct pd_game_entry entry;
     if (!g->pickable || !k || !candidate_for(k, g->code)) return;
-    g->cfg = k->cfg;
+    g->cfg = moved ? moved : k->cfg;
     g->kind = candidate_for(k, "BPR") || candidate_for(k, "PUV") ? PD_GAME_FIRERED : PD_GAME_EMERALD;
     g->title = k->title;
     g->guide = k->guide;

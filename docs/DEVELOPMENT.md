@@ -2042,6 +2042,11 @@ Checking it: `EngineSitesTest` (the reader agrees with the generator on mapped g
 config reads; Super Mariomon v1.3 through v1.5.1's is a pick, not unasked) and `BestEffortTest` (nothing known is read
 as another game). Rerun the generator after mapping a new game or build, then those three.
 
+The desktop's GBA core does the same in C (`3ds/core/pd_engine_sites.c`, used by `pd_best_effort.c`): its table
+`pd_engine_sites_gen.h` is written from `EngineSitesGen.kt` by `python3 3ds/tools/gen_engine_sites.py` (`make gen-check`
+fails while it's stale), and `make -C 3ds test-best-effort` runs the two tests above on it. It doesn't keep the moved
+globals with the match: it reads the ROM's code again at every start (about 10 ms).
+
 ## Expansion hacks read by themselves (no config at all)
 
 A pokeemerald-expansion hack nobody mapped has no config to move. `ExpansionAuto.kt` builds one from the game itself, so

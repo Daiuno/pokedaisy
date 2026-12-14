@@ -332,6 +332,9 @@ whose names are clearly one game's is read as it for now, until your party confi
 asks [**WHICH GAME IS THIS?**](supported-games.md#which-game-is-this) in place of `NOT SUPPORTED`, the likely ones
 first and tagged `LIKELY`. It asks too when a guess still has no party to check after about ten minutes. The answer is kept for that ROM, and `SETTINGS` > `PLAYS AS` opens the list again. Your
 party, bag and map show at once; `FLY`, the bag's `USE` and the battle buttons come the next time you start the game.
+A [new version of a game PokeDaisy knows](supported-games.md#a-version-pokedaisy-hasnt-seen-of-a-game-it-knows), one
+that keeps things elsewhere in memory, is read too, through the ROM's own code: your party, bag, map and battles, with
+the parts tied to the old version (battle buttons, `USE`, `FLY`, the trainer card) left off.
 A game you picked is checked once PokeDaisy can read your party: if it doesn't fit, `WRONG GAME?` asks over the
 companion, with the game it fits instead when one is clear, and you `PICK AGAIN` or `KEEP` it. The French, Italian and
 Spanish builds of Unbound are always yours to pick.

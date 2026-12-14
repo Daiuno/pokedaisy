@@ -2877,7 +2877,10 @@ RETRO_API void retro_get_system_info(struct retro_system_info *info) {
  * names say it is (pd_best_effort.c: SURE, checked every few seconds until one is), else as the one the player picks; the
  * answer is kept per ROM by SHA-1 in game-picks.ini beside settings.ini ("auto:" before a match's id). One made while the
  * game runs reads its party, bag and map at once; FLY, the bag's USE and the battle buttons follow from the next start,
- * which sets them up with that config, its code checked first. LIKELY: names that hold and a party that reads.
+ * which sets them up with that config, its code checked first. LIKELY: names that hold and a party that reads. A rebuild of
+ * a known game (its code loads the RAM globals elsewhere: pd_engine_sites.h) is read through that game's config moved
+ * onto them (pd_be_moved), worked out from the ROM again at every start (the app keeps them in its row); none of the old
+ * build's code is called through it.
  * WRONG GAME? (the app's doubt): the player's own pick is judged once a party reads, as the app's Poller does; it holds
  * when it's SURE, or nothing is and its party reads with what it shows; else KEEP or PICK AGAIN. A pick that held is
  * kept as "ok:" before its id, and isn't judged again. GUESS (the app's Verdict.guess): with no party yet, a ROM whose
@@ -2980,10 +2983,11 @@ static void pick_setup(void) {
   }
   const struct pd_candidate *k = pd_candidate_by_id(id);
   if (k) {
-    pd_game_use(&game, k);
+    pd_game_use_moved(&game, k, pd_be_moved(pickText, k));
     pickAtStart = game.picked == k;
     pickJudge = pickAtStart && kind == 0;
-    fprintf(stderr, "pokedaisy: read as %s (%s)\n", k->title, kind == 1 ? "best effort" : "picked");
+    fprintf(stderr, "pokedaisy: read as %s (%s%s)\n", k->title, kind == 1 ? "best effort" : "picked",
+            pd_be_moved(pickText, k) ? ", moved" : "");
   }
 }
 
@@ -3011,9 +3015,10 @@ static void pick_hold(void) {
   pick_host();
 }
 
-/* Read the ROM as [k] in place (FLY, USE and the battle buttons wait for the next start). */
+/* Read the ROM as [k] in place (FLY, USE and the battle buttons wait for the next start); a rebuild of [k]'s game (its code
+ * loads the RAM globals elsewhere) through [k]'s config moved onto them, as the evaluation read it. */
 static void pick_use(const struct pd_candidate *k) {
-  pd_game_use(&game, k);
+  pd_game_use_moved(&game, k, pd_be_moved(pickText, k));
   pd_look_apply(&game, &settings);
   memset(&snap, 0, sizeof snap);
 }
@@ -3122,9 +3127,12 @@ static void pick_tick(void) {
     pick_write(game.sha1, id);
     pick_use(k);
     char line[160];
-    snprintf(line, sizeof line, "Read as %s: FLY, USE and the battle buttons at the next start", k->title);
+    if (v.fits[v.sure].moved) // a version it doesn't know: what's tied to the known one stays off (pd_engine_sites_move)
+      snprintf(line, sizeof line, "Read as %s, a new version: party, bag and map", k->title);
+    else
+      snprintf(line, sizeof line, "Read as %s: FLY, USE and the battle buttons at the next start", k->title);
     notice(line);
-    fprintf(stderr, "pokedaisy: best effort: read as %s\n", k->title);
+    fprintf(stderr, "pokedaisy: best effort: read as %s%s\n", k->title, v.fits[v.sure].moved ? " (moved)" : "");
   } else if (v.guess >= 0 && !game.picked && !game.cfg && !pickDeclined && !pickGuessGone) {
     // No party yet, and the ROM's names are one game's: read as it for now (this run only, never written down).
     const struct pd_candidate *k = v.fits[v.guess].k;
@@ -3135,7 +3143,7 @@ static void pick_tick(void) {
       char line[160];
       snprintf(line, sizeof line, "Read as %s for now: checked once you have a party", k->title);
       notice(line);
-      fprintf(stderr, "pokedaisy: best effort: guess %s\n", k->id);
+      fprintf(stderr, "pokedaisy: best effort: guess %s%s\n", k->id, v.fits[v.guess].moved ? " (moved)" : "");
     }
   }
   // The player's pick, once a party reads: SURE of the same game (or nothing SURE and its party reads with what it
@@ -4057,6 +4065,8 @@ RETRO_API void retro_reset(void) {
 }
 
 RETRO_API void retro_unload_game(void) {
+  if (game.picked && game.cfg != game.picked->cfg)
+    game.cfg = NULL; // a config moved onto the ROM (pd_be_moved) goes with pickText
   pd_be_text_free(pickText); // BEST EFFORT's names for the ROM going away
   pickText = NULL;
   pickCount = 0;

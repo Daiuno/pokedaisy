@@ -572,4 +572,7 @@ const struct pd_candidate* pd_candidate_by_id(const char* id);
 // Read [g] as [k] from now on: its config, look and guide, as a guess (g->guessed). The field items' and the PC's
 // addresses are the known build's, so they stay off (another build's data sits elsewhere).
 void pd_game_use(struct pd_game* g, const struct pd_candidate* k);
+// ... through [moved], [k]'s config rebuilt onto this ROM's own RAM globals (pd_be_moved; NULL = k's own): the look stays
+// [k]'s known build's.
+void pd_game_use_moved(struct pd_game* g, const struct pd_candidate* k, const struct pd_config* moved);
 #endif
