@@ -330,6 +330,23 @@ windows:
     expire_in: 14 days
     paths: [windows-out/*.zip]
 
+# The Mac app (macos/package.sh, docs/plans/macos-port.md): one universal PokeDaisy.app, Apple silicon + Intel.
+macos:
+  stage: build
+  extends: .mac
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == "dev"
+      changes: [macos/**/*, linux/**/*, libretro/**/*, windows/ds-core/**/*, 3ds/core/**/*, 3ds/desktop/pd_png.*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/armgba, third_party/melonds, third_party/zlib, third_party/rcheevos, third_party/patches/**/*, .gitlab-ci.yml]
+  needs: []
+  timeout: 60m
+  script:
+    - git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/melonds third_party/rcheevos
+    - scripts/ci/macos.sh macos-out
+  artifacts:
+    expire_in: 14 days
+    paths: [macos-out/*.zip]
+
 3ds-test:
   stage: check
   extends: .ubuntu24
@@ -529,6 +546,7 @@ stage-files:
     - linux-x86_64
     - linux-aarch64
     - windows
+    - macos
     - 3ds-cia
     - { job: switch, optional: true } # not in a SHIP_SWITCH=false tag's pipeline; stage_files.sh checks the rest
     - source-archive

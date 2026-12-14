@@ -47,6 +47,9 @@
 #include <time.h>
 #include <unistd.h>
 #include "pd_fs.h"
+#ifdef __APPLE__
+#include <mach-o/dyld.h> // _NSGetExecutablePath: macOS has no /proc/self/exe
+#endif
 #ifdef PD_SWITCH
 #include "switch_host.h" // the Switch build's few calls into libnx (docs/plans/switch-port.md)
 #endif
@@ -115,6 +118,9 @@ static bool open_url(const char *url) {
 #elif defined(PD_SWITCH)
 #define PD_CORE_EXT ".so" // the name static_cores.c knows the linked core by
 #define PD_HOST_NAME "PokeDaisy"
+#elif defined(__APPLE__)
+#define PD_CORE_EXT ".dylib" // the Mac's cores: in the app's Contents/Frameworks (core_dir)
+#define PD_HOST_NAME "PokeDaisy"
 #else
 #define PD_CORE_EXT ".so"
 #define PD_HOST_NAME "PokeDaisy Linux"
@@ -122,7 +128,7 @@ static bool open_url(const char *url) {
 
 // The window's size without POCKET_FULLSCREEN / POCKET_WINDOW. Windows / Xbox opens at 16:9 so EXPAND has room to widen
 // and a DS game can use its side-by-side layout (it needs at least 3:2); the 4:3 size is the Linux handhelds' screen.
-#if defined(_WIN32) || defined(PD_SWITCH) // the Switch's own screen in handheld mode; docked, the display's mode
+#if defined(_WIN32) || defined(PD_SWITCH) || defined(__APPLE__) // the Switch's own screen in handheld mode; docked, the display's mode
 #define W 1280
 #define H 720
 #else
@@ -698,6 +704,24 @@ static void window_follow(const SDL_WindowEvent *w);
  * pressing the game's buttons; its Backspace, Enter and Escape edit, finish and clear it. */
 static bool libraryText;
 static bool libraryUp; // the game list is in front (its loop), not a game: / opens its SEARCH
+#ifdef __APPLE__
+/* A Retina Mac's window is in points and its renderer in pixels (SDL_WINDOW_ALLOW_HIGHDPI): the mouse's points are
+ * turned into the renderer's pixels, which frameRect and the game list's rows are in. */
+static void retina_mouse(SDL_Event *e) {
+  int ww = 0, wh = 0, ow = 0, oh = 0;
+  if (!window || !renderer)
+    return;
+  SDL_GetWindowSize(window, &ww, &wh);
+  if (SDL_GetRendererOutputSize(renderer, &ow, &oh) || ww <= 0 || wh <= 0 || (ow == ww && oh == wh))
+    return;
+  if (e->type == SDL_MOUSEMOTION) {
+    e->motion.x = e->motion.x * ow / ww, e->motion.y = e->motion.y * oh / wh;
+    e->motion.xrel = e->motion.xrel * ow / ww, e->motion.yrel = e->motion.yrel * oh / wh;
+  } else if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) {
+    e->button.x = e->button.x * ow / ww, e->button.y = e->button.y * oh / wh;
+  }
+}
+#endif
 static void events(void) {
   pressed = 0;
   lastKey = 0;
@@ -706,6 +730,9 @@ static void events(void) {
   script_rawkeys();
   SDL_Event e;
   while (SDL_PollEvent(&e)) {
+#ifdef __APPLE__
+    retina_mouse(&e);
+#endif
     if (e.type == SDL_QUIT)
       running = 0;
     if (e.type == SDL_JOYDEVICEADDED && !SDL_IsGameController(e.jdevice.which))
@@ -4206,7 +4233,18 @@ static void settings_migrate(void) {
  * map past the screens. The plain pokedaisy_ds core stays the package's default (DSperate in the aarch64 packages). */
 #define DS_CORE_MELON "pokedaisy_ds_melonds_libretro" PD_CORE_EXT
 static const char *core_dir(void) {
-  return getenv("POCKET_CORE_DIR") ? getenv("POCKET_CORE_DIR") : exeDir;
+  if (getenv("POCKET_CORE_DIR"))
+    return getenv("POCKET_CORE_DIR");
+#ifdef __APPLE__
+  // PokeDaisy.app keeps its cores in Contents/Frameworks, beside Contents/MacOS (macos/package.sh); a build folder
+  // keeps them beside the binary.
+  static char frameworks[PATH_MAX + 16];
+  struct stat st;
+  snprintf(frameworks, sizeof frameworks, "%s/../Frameworks", exeDir);
+  if (strstr(exeDir, ".app/Contents/MacOS") && !stat(frameworks, &st) && S_ISDIR(st.st_mode))
+    return frameworks;
+#endif
+  return exeDir;
 }
 static void core_path(char *out, size_t size, const char *name) {
   snprintf(out, size, "%s/%s", core_dir(), name);
@@ -5860,10 +5898,13 @@ static const char *pick_save_file(const char *title) {
 #elif defined(PD_SWITCH)
 #define pick_save_file NULL // no file dialog on the console (and no popen in libnx): the game list says so
 #else
-/* zenity (GNOME / SteamOS), then kdialog (KDE): whichever the desktop has. */
+/* zenity (GNOME / SteamOS), then kdialog (KDE): whichever the desktop has; a Mac's own open dialog through osascript. */
 static const char *pick_save_file(const char *title) {
   static char out[PATH_MAX];
   const char *cmds[] = {
+#ifdef __APPLE__
+      "osascript -e 'POSIX path of (choose file with prompt \"%s\" of type {\"sav\", \"dsv\", \"srm\"})' 2>/dev/null",
+#endif
       "zenity --file-selection --title='%s' --file-filter='Save files | *.sav *.dsv *.srm' 2>/dev/null",
       "kdialog --getopenfilename . 'Save files (*.sav *.dsv *.srm)' --title '%s' 2>/dev/null",
   };
@@ -6534,6 +6575,12 @@ static void exe_dir(const char *argv0) {
   long n = pd_switch_self(argv0, p, sizeof p);
 #elif defined(_WIN32)
   long n = pd_exe_path(p, sizeof p); // GetModuleFileNameA: Windows has no /proc/self/exe
+#elif defined(__APPLE__)
+  char raw[PATH_MAX];
+  uint32_t rawSize = sizeof raw;
+  long n = -1;
+  if (!_NSGetExecutablePath(raw, &rawSize) && realpath(raw, p))
+    n = (long)strlen(p);
 #else
   ssize_t n = readlink("/proc/self/exe", p, sizeof p - 1);
 #endif
@@ -6541,7 +6588,7 @@ static void exe_dir(const char *argv0) {
     p[n] = 0;
   else
     snprintf(p, sizeof p, "%s", argv0);
-#if !defined(_WIN32) && !defined(PD_SWITCH)
+#if !defined(_WIN32) && !defined(PD_SWITCH) && !defined(__APPLE__)
   // ADD TO DESKTOP starts this program: an AppImage's own file (its mount point goes when it closes), else this one.
   library_set_exe(getenv("APPIMAGE") && *getenv("APPIMAGE") ? getenv("APPIMAGE") : p);
 #endif
@@ -6608,6 +6655,19 @@ int main(int argc, char **argv) {
   pd_switch_log(root);
   if (!pd_switch_init(root))
     return 0; // the player left at the album's notice
+#elif defined(__APPLE__)
+  /* Inside PokeDaisy.app DATA (roms, saves, states, host.ini) is the user's Application Support folder: the app's own
+   * folder is read-only once signed, and Finder starts it with / as its working folder. A build run from its build
+   * folder keeps DATA where it is started, as on Linux. */
+  static char macRoot[PATH_MAX];
+  if (!dataGiven && strstr(exeDir, ".app/Contents/MacOS") && getenv("HOME")) {
+    snprintf(macRoot, sizeof macRoot, "%s/Library", getenv("HOME"));
+    pd_mkdir(macRoot);
+    snprintf(macRoot, sizeof macRoot, "%s/Library/Application Support", getenv("HOME"));
+    pd_mkdir(macRoot);
+    snprintf(macRoot, sizeof macRoot, "%s/Library/Application Support/PokeDaisy", getenv("HOME"));
+    root = macRoot;
+  }
 #else
   (void)dataGiven;
 #endif
@@ -6722,7 +6782,11 @@ int main(int argc, char **argv) {
   // framebuffer and gamescope keep the display mode they always had.
   const Uint32 fullFlag = windowedHost ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN;
   window = SDL_CreateWindow(PD_HOST_NAME, winX, winY, fullscreen ? display.w : winW, fullscreen ? display.h : winH,
-                            fullscreen ? (windowedHost ? fullFlag | SDL_WINDOW_RESIZABLE : fullFlag) : SDL_WINDOW_RESIZABLE);
+                            (fullscreen ? (windowedHost ? fullFlag | SDL_WINDOW_RESIZABLE : fullFlag) : SDL_WINDOW_RESIZABLE)
+#ifdef __APPLE__
+                                | SDL_WINDOW_ALLOW_HIGHDPI // a Retina screen's own pixels (retina_mouse)
+#endif
+  );
   if (window && windowedHost && !fullscreen && !size && hostSet.maximized)
     SDL_MaximizeWindow(window);
   // The companion and the game list lay out from 320x240 up: a window dragged smaller stops there.

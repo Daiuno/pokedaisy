@@ -138,7 +138,7 @@ Everything is explained in the [manual](https://pokedaisy.com/docs/).
 | Folding phones             | Should work with FOLD LAYOUT, not yet tried by us                   |
 | A phone cast to a TV       | Should work: the game on the TV, the companion on the phone         |
 
-Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, the Nintendo 3DS and a Nintendo Switch that runs homebrew: see below.
+Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, macOS, the Nintendo 3DS and a Nintendo Switch that runs homebrew: see below.
 
 ## Download and install
 
@@ -147,6 +147,7 @@ Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, 
   <a href="#linux"><img src="https://img.shields.io/badge/Linux-Steam%20Deck%20%C2%B7%20handhelds-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux"></a>
   <a href="#nintendo-3ds"><img src="https://img.shields.io/badge/Nintendo%203DS-preview-D12228?style=for-the-badge&logo=nintendo3ds&logoColor=white" alt="Nintendo 3DS"></a>
   <a href="#windows"><img src="https://img.shields.io/badge/Windows-beta-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows"></a>
+  <a href="#macos"><img src="https://img.shields.io/badge/macOS-beta-555555?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: beta"></a>
   <a href="#ios"><img src="https://img.shields.io/badge/iOS-beta-3d6fe0?style=for-the-badge&logo=apple&logoColor=white" alt="iOS: beta"></a>
   <a href="#nintendo-switch"><img src="https://img.shields.io/badge/Nintendo%20Switch-preview-555555?style=for-the-badge" alt="Nintendo Switch: preview"></a>
 </p>
@@ -185,6 +186,13 @@ An early preview, for a 3DS with custom firmware and the Homebrew Launcher:
 Windows 10 or 11, on a 64-bit PC: `PokeDaisy-<version>-windows-x86_64.zip` on
 [PokeDaisy's website](https://pokedaisy.com/#download-windows). Extract it and start `PokeDaisy.exe`. Guide:
 [Install on Windows](docs/manual/windows-install.md). The UWP host in [`windows/uwp/`](windows/uwp/README.md) builds the same app as a package for an Xbox in Dev Mode (an early preview, built by hand).
+
+### macOS
+
+macOS 11 or newer, on Apple silicon and Intel Macs: `PokeDaisy-<version>-macos.zip` on
+[PokeDaisy's website](https://pokedaisy.com/#download-macos). Unzip it, drag `PokeDaisy` to Applications and open it
+the first time with a right click > Open (it isn't signed with an Apple developer account yet). Guide:
+[Install on a Mac](docs/manual/macos-install.md). Built by [`macos/package.sh`](macos/package.sh).
 
 ### iOS
 

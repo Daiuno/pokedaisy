@@ -364,6 +364,8 @@
   "The app for the HOME Menu (.cia)": "HOME 메뉴용 앱 (.cia)",
   "Windows 10 or 11, on a 64-bit PC.": "64비트 PC의 Windows 10 또는 11.",
   "Windows PCs": "Windows PC",
+  "macOS 11 or newer, on Apple silicon and Intel Macs.": "macOS 11 이상, Apple 실리콘과 Intel Mac.",
+  "Macs (one app for Apple silicon and Intel)": "Mac (Apple 실리콘과 Intel 공용 앱)",
   "Steam Deck and Linux PCs": "Steam Deck과 리눅스 PC",
   "TrimUI handhelds (CrossMix, NextUI)": "TrimUI 휴대용 기기 (CrossMix, NextUI)",
   "PortMaster handhelds (ROCKNIX, Knulli, muOS)": "PortMaster 휴대용 기기 (ROCKNIX, Knulli, muOS)",

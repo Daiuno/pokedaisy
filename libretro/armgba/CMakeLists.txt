@@ -44,6 +44,12 @@ if(WIN32)
   # with it crashes on the first block. Never build it there, whatever generator names the processor.
   set(ARMGBA_JIT OFF CACHE BOOL "Build the recompiler, where there is a backend for the CPU" FORCE)
 endif()
+if(APPLE)
+  # The recompiler asks for one read-write-execute block (cpu/jit.c), which macOS refuses on Apple silicon without
+  # MAP_JIT: no ROM loads. The interpreter takes 1-2 ms of a frame on an M4 (docs/plans/macos-port.md), so the Mac's
+  # cores, Intel's too, are built without it.
+  set(ARMGBA_JIT OFF CACHE BOOL "Build the recompiler, where there is a backend for the CPU" FORCE)
+endif()
 add_subdirectory(${ARMGBA} armgba EXCLUDE_FROM_ALL)
 # CMake's MinGW Makefiles generator leaves CMAKE_SYSTEM_PROCESSOR empty, so armGBA's own CMake finds no CPU and builds
 # its exact CPU without the x86 renderer. The compiler still targets x86_64: put that renderer back in the target

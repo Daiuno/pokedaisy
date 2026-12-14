@@ -250,7 +250,11 @@ bool pd_zip_close(struct pd_zip *z) {
 #include <sys/utsname.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#define PD_PLATFORM "macos"
+#else
 #define PD_PLATFORM "linux"
+#endif
 extern char **environ;
 #endif
 

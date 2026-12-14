@@ -364,6 +364,8 @@
   "The app for the HOME Menu (.cia)": "HOMEメニュー用のアプリ（.cia）",
   "Windows 10 or 11, on a 64-bit PC.": "64ビットPCのWindows 10または11。",
   "Windows PCs": "WindowsのPC",
+  "macOS 11 or newer, on Apple silicon and Intel Macs.": "macOS 11以降、Apple シリコンとIntelのMac。",
+  "Macs (one app for Apple silicon and Intel)": "Mac(Apple シリコンとIntel共通のアプリ)",
   "Steam Deck and Linux PCs": "Steam DeckとLinuxのPC",
   "TrimUI handhelds (CrossMix, NextUI)": "TrimUIの携帯機（CrossMix、NextUI）",
   "PortMaster handhelds (ROCKNIX, Knulli, muOS)": "PortMasterの携帯機（ROCKNIX、Knulli、muOS）",
