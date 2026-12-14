@@ -907,9 +907,10 @@ class N3dsSession(
     @Volatile private var caughtSet: Set<Int>? = null
     /** The same for anything that asks by item id (a held item in a summary): only what's already read, never a read. */
     private val heldItemIcon: (Int) -> String? = { id -> codeRead?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
-    /** The retail games whose trainer numbers [Gen6Trainers] knows (X / Y Legacy edits its trainers; Sun / Moon not yet). */
+    /** The games whose trainer numbers [Gen6Trainers] knows (X / Y Legacy keeps X's numbers with its own teams, read from
+     * its cart; Sun / Moon not yet). */
     private val bossGame = when (titleId) {
-        N3dsCart.POKEMON_X_USA, N3dsCart.POKEMON_Y_USA -> Gen6Trainers.XY
+        N3dsCart.POKEMON_X_USA, N3dsCart.POKEMON_Y_USA, N3dsCart.POKEMON_X_LEGACY, N3dsCart.POKEMON_Y_LEGACY -> Gen6Trainers.XY
         N3dsCart.POKEMON_OR_USA, N3dsCart.POKEMON_AS_USA -> Gen6Trainers.ORAS
         else -> null
     }
