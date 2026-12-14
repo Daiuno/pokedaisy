@@ -287,6 +287,8 @@ object MgbaCore {
     external fun pkNdsLevelCap(level: Int)
     /** ALWAYS CATCH on the DS (pk_nds_field.cpp's pk_nds_always_catch_tick: Black / White / Black 2 / White 2). Emu thread. */
     external fun pkNdsAlwaysCatch(on: Boolean)
+    /** LOW HP BEEP off on the DS (pk_nds_field.cpp's pk_nds_low_hp_quiet_tick: Black / White / Black 2 / White 2). Emu thread. */
+    external fun pkNdsLowHpQuiet(on: Boolean)
 
     /** Code of ours into a DS game ([com.pokedaisy.app.companion.data.DsInstantText]): main RAM or the spare ITCM, the JIT
      * told (every DS core). Emu thread. */

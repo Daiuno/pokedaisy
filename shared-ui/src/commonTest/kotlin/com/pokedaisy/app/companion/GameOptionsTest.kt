@@ -295,6 +295,25 @@ class GameOptionsTest {
         } finally { options.close() }
     }
 
+    @Test fun aGen5CartsLowHpBeepOffIsTheNativeSidesAndLeavesTheRomAlone() {
+        assertFalse(QuietPatches.dsBeepFind("IREO", 0, hack = true))
+        assertFalse(QuietPatches.dsBeepFind("CPUE", 0, hack = false))   // Gen 4: not yet
+        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(QuietPatches.dsBeepFind(code, 0, hack = false))
+        val core = Core()
+        val options = GameOptions(core, { true })
+        try {
+            assertFalse(options.lowHpBeepSupported)
+            options.setDsQuietFound(true)
+            assertTrue(options.lowHpBeepSupported)
+            options.setQuietOptions(beep = true, poison = true); assertFalse(options.dsLowHpQuiet)
+            options.setQuietOptions(beep = false, poison = true); assertTrue(options.dsLowHpQuiet)
+            assertFalse(options.fieldPoisonSupported)   // Gen 5 has no field poison damage
+            // Nothing written into the ROM: the battle's code is patched natively.
+            options.tick(); assertTrue(core.active.isEmpty())
+            options.setQuietOptions(beep = true, poison = true); assertFalse(options.dsLowHpQuiet)
+        } finally { options.close() }
+    }
+
     @Test fun retiredOptionsCannotClearTheCurrentGamesHmPolicy() {
         val old = GameOptions(Core(), { true }); old.close()
         val current = GameOptions(Core(), { true })

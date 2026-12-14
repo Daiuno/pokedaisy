@@ -20,6 +20,15 @@ import okio.Path
  * Dreamstone Mysteries, Platinum Emerald).
  */
 object QuietPatches {
+    /** The DS carts LOW HP BEEP OFF was played on (code to revision): Black, White, Black 2 and White 2 (USA / Europe),
+     * whose battle sound manager's red-gauge check pk_nds_field.cpp's pk_nds_low_hp_quiet_tick patches while it's loaded.
+     * Gen 5 has no field poison damage, so FIELD POISON has nothing to turn off there. */
+    val DS_BEEP_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
+
+    /** Whether a DS game has LOW HP BEEP OFF: one of [DS_BEEP_CARTS] (on every DS core), and not a hack on a retail header ([hack]: its battle code isn't proven the retail cart's). */
+    fun dsBeepFind(code: String, rev: Int, hack: Boolean): Boolean =
+        !hack && (code to rev) in DS_BEEP_CARTS
+
     class Found(val beep: InstantText.Patch?, val poison: InstantText.Patch?)
 
     private const val ROM_BASE = 0x08000000L

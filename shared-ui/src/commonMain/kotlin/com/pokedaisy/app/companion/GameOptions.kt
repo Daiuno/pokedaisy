@@ -42,7 +42,9 @@ class GameOptions internal constructor(
                          /** EASY FISHING's patch ([EasyFishing]). */
                          val fish: InstantText.Patch? = null,
                          /** A DS game's ALWAYS CATCH ([AlwaysCatch.dsFind]: its native side patches the battle's code, each frame). */
-                         val dsCatch: Boolean = false)
+                         val dsCatch: Boolean = false,
+                         /** A DS game's LOW HP BEEP OFF ([QuietPatches.dsBeepFind]: its native side patches the battle's code). */
+                         val dsQuiet: Boolean = false)
     private data class Patches(val sites: List<ReusableTms.Site> = emptyList(), val tms: Boolean = false,
                                val text: InstantText.Patch? = null, val instant: Boolean = false,
                                val hm: HmFree.Patch? = null, val full: ExpShare.Found? = null,
@@ -74,6 +76,7 @@ class GameOptions internal constructor(
     private val capEnabled = atomic(false)
     /** ALWAYS CATCH's setting, kept for a discovery that lands after it ([start]). */
     private val catchWanted = atomic(false)
+    private val beepWanted = atomic(true)
     /** EASY FISHING's setting, the same way. */
     private val fishWanted = atomic(false)
     private val capNow = atomic<LevelCap.Cap?>(null)
@@ -105,7 +108,9 @@ class GameOptions internal constructor(
     val dsExpShareMode: Int get() = if (expShareActive && expMetadata.value?.ds == true) expMode.value.id else 0
     val expSharePartyMask: Int get() = partyMask.value
     val runningShoesSupported get() = allowed() && discovery.gbRun != null
-    val lowHpBeepSupported get() = allowed() && (discovery.quiet?.beep ?: discovery.gbBeep) != null
+    val lowHpBeepSupported get() = allowed() && ((discovery.quiet?.beep ?: discovery.gbBeep) != null || discovery.dsQuiet)
+    /** A DS game's LOW HP BEEP OFF ([Discovery.dsQuiet]): in while the row is OFF. */
+    val dsLowHpQuiet: Boolean get() = !closed.value && allowed() && found.value.dsQuiet && !beepWanted.value
     val fieldPoisonSupported get() = allowed() && (discovery.quiet?.poison ?: discovery.gbPoison) != null
     val alwaysCatchSupported get() = allowed() && (discovery.catchAll != null || discovery.dsCatch)
     /** ALWAYS CATCH is in (RetroAchievements idle meanwhile, like SHINY ODDS). */
@@ -156,6 +161,7 @@ class GameOptions internal constructor(
         desired.update { it.copy(cap = found.takeIf { level in 1..99 }, level = level.takeIf { it in 1..99 } ?: 0) }
     }
     fun setQuietOptions(beep: Boolean, poison: Boolean) {
+        beepWanted.value = beep
         val metadata = found.value
         desired.update {
             it.copy(
@@ -206,6 +212,12 @@ class GameOptions internal constructor(
     fun setDsCatchFound(found: Boolean) {
         if (closed.value) return
         this.found.update { it.copy(dsCatch = found) }
+        revision++
+    }
+    /** LOW HP BEEP OFF found by the host outside [start]'s GBA scan (a DS cart by its header: [QuietPatches.dsBeepFind]). */
+    fun setDsQuietFound(found: Boolean) {
+        if (closed.value) return
+        this.found.update { it.copy(dsQuiet = found) }
         revision++
     }
     fun setLevelCapEnabled(on: Boolean) {

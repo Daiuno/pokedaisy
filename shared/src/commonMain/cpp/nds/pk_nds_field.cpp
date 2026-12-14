@@ -1553,6 +1553,39 @@ bool pk_nds_always_catch_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read3
     return on && (now == CATCH_BNE || now == THUMB_NOP);
 }
 
+// LOW HP BEEP off on the DS (Gen 5, no decomp: Black 2's battle sound manager read by hand, found in the others by its
+// code). Every frame the battle walks its eight battlers and asks the HP gauge's colour (hp, max): one at 2 (red) asks for
+// the low-HP sound, none for the battle's song back (`bl <gauge>; cmp r0, #2; bne; movs r7, #1`). With the compare made
+// `cmp r0, #0xFF`, a colour the gauge never gives, no battler counts as low: the sound never starts and one already going
+// is switched back. Found by the sound handle that starts only with the lead's HP in the red (Black 2, nds_dump's watch);
+// played headless on each cart: 5 / 356 HP into a wild battle, the low-HP handle started without the patch, not with it.
+namespace {
+struct QuietGame { int callSet; uint32_t cmp; };
+const QuietGame QUIET_GAMES[] = {
+    {3, 0x02208AB6},   // Black
+    {4, 0x02208AD6},   // White
+    {5, 0x021F1966},   // Black 2
+    {6, 0x021F19A6},   // White 2
+};
+constexpr uint16_t QUIET_CMP = 0x2802, QUIET_OURS = 0x28FF, QUIET_LDR = 0x6800, QUIET_BNE = 0xD100, QUIET_MOVS = 0x2701,
+                   QUIET_CMP4 = 0x2804;
+}
+
+bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*read32)(uint32_t), void (*write16)(uint32_t, uint16_t))
+{
+    if (!g) return false;
+    const QuietGame* e = nullptr;
+    for (const QuietGame& x : QUIET_GAMES) if (x.callSet == g->callSet) e = &x;
+    if (!e) return false;
+    auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
+    if (r16(e->cmp - 0x14) != QUIET_CMP4 || r16(e->cmp - 0x08) != QUIET_LDR || r16(e->cmp + 2) != QUIET_BNE
+        || r16(e->cmp + 4) != QUIET_MOVS) return false;
+    const uint16_t now = r16(e->cmp);
+    if (quiet && now == QUIET_CMP) write16(e->cmp, QUIET_OURS);
+    else if (!quiet && now == QUIET_OURS) write16(e->cmp, QUIET_CMP);
+    return quiet && (now == QUIET_CMP || now == QUIET_OURS);
+}
+
 void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*read32)(uint32_t),
                          void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t))
 {
@@ -1560,6 +1593,7 @@ void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*re
     h->expPatched = pk_nds_exp_share_tick(g, h->expShare, h->expMask, h->expPatched, read32, write32, write16);
     h->levelCapIn = pk_nds_level_cap_tick(g, h->levelCap, h->levelCapIn, read32, write16);
     pk_nds_always_catch_tick(g, h->alwaysCatch, read32, write16);
+    pk_nds_low_hp_quiet_tick(g, h->lowHpQuiet, read32, write16);
 }
 
 /** The battle's app is past its battle and on to evolution: its state (OverlayManager +0x14) is 13 or 14 - Platinum's

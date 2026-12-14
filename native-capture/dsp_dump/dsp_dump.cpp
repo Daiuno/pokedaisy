@@ -337,6 +337,7 @@ int main(int argc, char** argv)
             while (seq && pk_nds_call_status(seq) == 0 && f < 20) { runFrames(1, heldKeys); f++; }
             printf("scriptgo %s: %s\n", a, seq ? "started" : "refused");
         } else if (!strcmp(cmd, "alwayscatch")) { pk_ndsd_set_always_catch(num(a) != 0); printf("alwayscatch: %s\n", num(a) ? "on" : "off"); }
+        else if (!strcmp(cmd, "lowhpquiet")) { pk_ndsd_set_low_hp_quiet(num(a) != 0); printf("lowhpquiet: %s\n", num(a) ? "on" : "off"); }
         else if (!strcmp(cmd, "levelcap")) { pk_ndsd_set_level_cap((int) num(a)); printf("levelcap: cap %d\n", (int) num(a)); }
         else if (!strcmp(cmd, "expshare")) { pk_ndsd_set_exp_share((int) num(a), num(b)); printf("expshare: mode %d mask %X\n", (int) num(a), num(b)); }
         else if (!strcmp(cmd, "hmfree")) { pk_ndsd_set_hm_free(num(a) != 0); printf("hmfree %d\n", (int) num(a)); }

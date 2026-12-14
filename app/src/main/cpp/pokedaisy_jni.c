@@ -1384,6 +1384,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsAlwaysCatch(JNIEnv* env, jobject thiz, jboo
     if (pk_nds_active()) pk_nds_set_always_catch(on != JNI_FALSE);
 }
 
+// LOW HP BEEP off on the DS (pk_nds_field.cpp's pk_nds_low_hp_quiet_tick). Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsLowHpQuiet(JNIEnv* env, jobject thiz, jboolean on) {
+    if (pk_nds_active()) pk_nds_set_low_hp_quiet(on != JNI_FALSE);
+}
+
 // INSTANT TEXT on the DS: our code into the game (pk_nds_code_write). Emu thread.
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsCodeWrite(JNIEnv* env, jobject thiz, jlong addr, jbyteArray bytes) {

@@ -1722,8 +1722,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so): TRADE
      * EVOS alone, which runs the game's own routines through pk_nds_call's job caller (melonDS's). The code patches
-     * (EXP SHARE, LEVEL CAP, ALWAYS CATCH, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every DS core: each one's glue
-     * tells its recompiler of the write. */
+     * (EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every DS core: each
+     * one's glue tells its recompiler of the write. */
     private fun dsMelonDsOnly(): Set<com.pokedaisy.app.companion.SharedSetting> {
         if (!romIsNds || romBlocked != null || !dsperate) return emptySet()
         return if (dsCart.tradeEvo) setOf(com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS) else emptySet()
@@ -7038,6 +7038,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val hackHeader = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(it.toOkioPath(), romCode) } ?: true
         val catchAll = com.pokedaisy.app.companion.data.AlwaysCatch.dsFind(romCode, romRev, hackHeader)
         options.setDsCatchFound(catchAll)
+        // LOW HP BEEP OFF: the Gen 5 carts' battle sound manager, patched natively (QuietPatches.dsBeepFind).
+        val quiet = com.pokedaisy.app.companion.data.QuietPatches.dsBeepFind(romCode, romRev, hackHeader)
+        options.setDsQuietFound(quiet)
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
         dsQuickHatch = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS
         // WILD PIN: the Gen 5 carts' zone slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).

@@ -730,6 +730,10 @@ void pk_ndsd_set_always_catch(bool on)
 {
     if (d) d->helpers.alwaysCatch = on;
 }
+void pk_ndsd_set_low_hp_quiet(bool on)
+{
+    if (d) d->helpers.lowHpQuiet = on;
+}
 
 int pk_ndsd_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats)
 {
