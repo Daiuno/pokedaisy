@@ -179,7 +179,8 @@ bool pk_nds_always_catch_tick(const PkNdsFieldGame* game, bool on, uint32_t (*re
                               void (*write16)(uint32_t, uint16_t));
 
 /**
- * LOW HP BEEP off on the DS (Black / White / Black 2 / White 2 US / Europe), after every frame: while [quiet] and the
+ * LOW HP BEEP off on the DS (Platinum US rev 1, HeartGold / SoulSilver US; Black / White / Black 2 / White 2 US / Europe),
+ * after every frame: while [quiet] and the
  * battle's code is loaded, its low-HP sound never starts (and one playing goes back to the battle's song). Returns
  * whether the patch is in.
  */

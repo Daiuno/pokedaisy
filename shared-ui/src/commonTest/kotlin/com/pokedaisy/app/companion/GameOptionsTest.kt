@@ -297,8 +297,9 @@ class GameOptionsTest {
 
     @Test fun aGen5CartsLowHpBeepOffIsTheNativeSidesAndLeavesTheRomAlone() {
         assertFalse(QuietPatches.dsBeepFind("IREO", 0, hack = true))
-        assertFalse(QuietPatches.dsBeepFind("CPUE", 0, hack = false))   // Gen 4: not yet
-        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(QuietPatches.dsBeepFind(code, 0, hack = false))
+        assertFalse(QuietPatches.dsBeepFind("CPUE", 0, hack = false))   // Platinum rev 0: not tried
+        assertTrue(QuietPatches.dsBeepFind("CPUE", 1, hack = false))
+        for (code in listOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO")) assertTrue(QuietPatches.dsBeepFind(code, 0, hack = false))
         val core = Core()
         val options = GameOptions(core, { true })
         try {

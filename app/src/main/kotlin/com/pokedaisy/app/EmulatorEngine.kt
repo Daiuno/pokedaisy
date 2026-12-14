@@ -1849,7 +1849,7 @@ class EmulatorEngine(
                     MgbaCore.pkNdsAlwaysCatch(catchAll)
                     dsAlwaysCatchSent = catchAll
                 }
-                // LOW HP BEEP OFF (Gen 5): the battle's red-gauge check, patched natively while its code is loaded.
+                // LOW HP BEEP OFF (Gen 4 / 5): the battle's red-gauge check, patched natively while its code is loaded.
                 val quiet = gameOptions.dsLowHpQuiet
                 if (quiet != dsLowHpQuietSent) {
                     MgbaCore.pkNdsLowHpQuiet(quiet)

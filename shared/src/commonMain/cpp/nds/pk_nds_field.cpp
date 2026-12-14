@@ -1609,7 +1609,7 @@ bool pk_nds_always_catch_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read3
     return on && (now == CATCH_BNE || now == THUMB_NOP);
 }
 
-// LOW HP BEEP off on the DS (Gen 5, no decomp: Black 2's battle sound manager read by hand, found in the others by its
+// LOW HP BEEP off on the DS (Gen 4 below; Gen 5, no decomp: Black 2's battle sound manager read by hand, found in the others by its
 // code). Every frame the battle walks its eight battlers and asks the HP gauge's colour (hp, max): one at 2 (red) asks for
 // the low-HP sound, none for the battle's song back (`bl <gauge>; cmp r0, #2; bne; movs r7, #1`). With the compare made
 // `cmp r0, #0xFF`, a colour the gauge never gives, no battler counts as low: the sound never starts and one already going
@@ -1625,6 +1625,17 @@ const QuietGame QUIET_GAMES[] = {
 };
 constexpr uint16_t QUIET_CMP = 0x2802, QUIET_OURS = 0x28FF, QUIET_LDR = 0x6800, QUIET_BNE = 0xD100, QUIET_MOVS = 0x2701,
                    QUIET_CMP4 = 0x2804;
+
+// Gen 4 (2026-12-13): SysTask_UpdateRedHPSound (pokeplatinum's battle_main.c, pokeheartgold's overlay 12) asks each battler's
+// gauge the same way, red being 1 there (`movs r2, #0x30; bl HealthBar_Color; cmp r0, #1; bne; adds r0, r4, #0; bl
+// FlagIndex`). Read in each cart's battle overlay headless (a wild battle, the lead at 5 HP): Platinum's 16, HeartGold /
+// SoulSilver's 12 (the same address in both).
+struct QuietGen4 { int callSet; uint32_t cmp; };
+const QuietGen4 QUIET_GEN4[] = {
+    {1, 0x0223D02A},   // Platinum (USA, rev 1)
+    {2, 0x022398F2},   // HeartGold / SoulSilver (USA)
+};
+constexpr uint16_t QUIET4_CMP = 0x2801, QUIET4_MOVS = 0x2230, QUIET4_LSRS = 0x0C09, QUIET4_BNE = 0xD103, QUIET4_ADDS = 0x1C20;
 }
 
 bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*read32)(uint32_t), void (*write16)(uint32_t, uint16_t))
@@ -1632,8 +1643,19 @@ bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*re
     if (!g) return false;
     const QuietGame* e = nullptr;
     for (const QuietGame& x : QUIET_GAMES) if (x.callSet == g->callSet) e = &x;
-    if (!e) return false;
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
+    if (!e && g->gen != 5) {
+        for (const QuietGen4& x : QUIET_GEN4) {
+            if (x.callSet != g->callSet) continue;
+            if (r16(x.cmp - 6) != QUIET4_MOVS || r16(x.cmp - 8) != QUIET4_LSRS || r16(x.cmp + 2) != QUIET4_BNE
+                || r16(x.cmp + 4) != QUIET4_ADDS) return false;
+            const uint16_t now = r16(x.cmp);
+            if (quiet && now == QUIET4_CMP) write16(x.cmp, QUIET_OURS);
+            else if (!quiet && now == QUIET_OURS) write16(x.cmp, QUIET4_CMP);
+            return quiet && (now == QUIET4_CMP || now == QUIET_OURS);
+        }
+    }
+    if (!e) return false;
     if (r16(e->cmp - 0x14) != QUIET_CMP4 || r16(e->cmp - 0x08) != QUIET_LDR || r16(e->cmp + 2) != QUIET_BNE
         || r16(e->cmp + 4) != QUIET_MOVS) return false;
     const uint16_t now = r16(e->cmp);

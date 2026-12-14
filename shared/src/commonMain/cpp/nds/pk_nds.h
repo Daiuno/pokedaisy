@@ -97,7 +97,7 @@ void pk_nds_set_exp_share(int mode, uint32_t mask);
 void pk_nds_set_level_cap(int level);
 /** ALWAYS CATCH (Black / White / Black 2 / White 2 US / Europe; every DS core): every ball thrown at a wild Pokémon catches it. Emu thread. */
 void pk_nds_set_always_catch(bool on);
-/** LOW HP BEEP off (Black / White / Black 2 / White 2 US / Europe; every DS core): no low-HP sound in battles while [on]. Emu thread. */
+/** LOW HP BEEP off (Platinum US rev 1, HeartGold / SoulSilver US, Black / White / Black 2 / White 2 US / Europe; every DS core): no low-HP sound in battles while [on]. Emu thread. */
 void pk_nds_set_low_hp_quiet(bool on);
 /** EASY FISHING (Black / White / Black 2 / White 2 US / Europe; every DS core): every cast gets a bite where something lives. Emu thread. */
 void pk_nds_set_easy_fishing(bool on);
