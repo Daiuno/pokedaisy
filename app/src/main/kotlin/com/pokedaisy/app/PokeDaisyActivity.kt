@@ -258,10 +258,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // Android has always honored discovered patch sites, even on games the UI labels built-in.
         options.settingsChanged(companionSettings, runIndoorsSupported = companionSettings.runIndoorsSupported, reusableTmsBuiltIn = false)
         if (host != null) {
-            val dsText = dsInstantTextWorks(host)
-            host.dsInstantText = dsText && companionSettings.instantText
+            host.dsInstantText = dsInstantTextWorks(host) && companionSettings.instantText
             // Origin HeartGold's TMs never run out by themselves: no patch where the row reads ON, greyed.
-            host.dsReusableTms = dsText && companionSettings.reusableTms && !com.pokedaisy.app.companion.data.ReusableTms.builtIn
+            host.dsReusableTms = dsReusableTmsWorks(host) && companionSettings.reusableTms && !com.pokedaisy.app.companion.data.ReusableTms.builtIn
         }
         syncDsHmFree(host)
         syncExpShareAchievements(options.expShareActive)
@@ -1371,8 +1370,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** INSTANT TEXT and REUSABLE TMS on a DS game: the Gen 4 carts (DsInstantText / DsReusableTms: code of ours, written
      * through the core's pk_nds_code_write, on every DS core). */
-    private fun dsInstantTextWorks(host: EmulatorEngine? = if (::engine.isInitialized) engine else null): Boolean =
+    private fun dsReusableTmsWorks(host: EmulatorEngine? = if (::engine.isInitialized) engine else null): Boolean =
         romIsNds && romBlocked == null && host != null && host.ndsGameCode.take(3) in DS_TEXT_CODES
+
+    /** INSTANT TEXT on a DS game: the Gen 4 carts above, and Black / White / Black 2 / White 2 US / Europe off a hack's
+     * header ([dsGen5Text], set by [syncDsExpShare]); every DS core. */
+    private fun dsInstantTextWorks(host: EmulatorEngine? = if (::engine.isInitialized) engine else null): Boolean =
+        dsReusableTmsWorks(host) || romIsNds && romBlocked == null && host != null && dsGen5Text
 
 
     private fun dsKeyItemsWork(): Boolean = romBlocked == null &&
@@ -1716,6 +1720,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** Proved melonDS features for the loaded DS cart (shared with iOS via [DsWildRates.cartFeatures]). */
     @Volatile private var dsCart = com.pokedaisy.app.companion.data.DsCartFeatures()
 
+    /** Black / White / Black 2 / White 2 US / Europe, not a hack's header: their text printer is DsInstantText.findGen5's. */
+    @Volatile private var dsGen5Text = false
     /** QUICK HATCH on this DS game: a retail Gen 5 cart ([com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS]), set
      * with the core's other helpers (syncDsExpShare). */
     @Volatile private var dsQuickHatch = false
@@ -1844,7 +1850,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setReusableTms(on: Boolean) {
             if (!coopRefuses()) stored.setReusableTms(on)
         }
-        override val reusableTmsSupported get() = currentGameOptions()?.reusableTmsSupported == true || dsInstantTextWorks()
+        override val reusableTmsSupported get() = currentGameOptions()?.reusableTmsSupported == true || dsReusableTmsWorks()
         override val instantTextSupported get() = currentGameOptions()?.instantTextSupported == true || dsInstantTextWorks()
         override fun setHmFree(on: Boolean) {
             if (!coopRefuses()) stored.setHmFree(on)
@@ -2750,6 +2756,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val nds = RomIdentity.isNds(r)
         romIsNds = nds
         dsQuickHatch = false   // this game's own, once its core is known (syncDsExpShare)
+        dsGen5Text = false
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
         val ndsCode = if (nds) RomIdentity.ndsGameCode(r).orEmpty() else ""
         // An encrypted DS dump stops on a white screen (no BIOS key to decrypt it): the library asks first, a frontend's
@@ -7041,6 +7048,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // LOW HP BEEP OFF: the Gen 5 carts' battle sound manager, patched natively (QuietPatches.dsBeepFind).
         val quiet = com.pokedaisy.app.companion.data.QuietPatches.dsBeepFind(romCode, romRev, hackHeader)
         options.setDsQuietFound(quiet)
+        // INSTANT TEXT: the Gen 5 carts' text printer, found in the ARM9 by its code (DsInstantText.findGen5).
+        dsGen5Text = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.DsInstantText.GEN5_CARTS
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
         dsQuickHatch = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS
         // WILD PIN: the Gen 5 carts' zone slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).

@@ -987,6 +987,11 @@ change to any of the places listed under "Where it's decided" updates its rows h
     so a state from the other setting is set right. Headless: HeartGold's battle openings whole in a frame; Platinum's intro
     at MID, every page whole with its arrow, in order. Every DS core since note 108.
 
+    Gen 5 (2026-12-13, Android, `DsInstantText.findGen5`): Black / White / Black 2 / White 2 US / Europe, not a hack's header. Their printer counts a
+    wait down (+0x1E) or prints as many letters a step as it says (+0x1B, or +0x1D while a flag is set), leaving the loop at any wait for a button,
+    page break or control code; both loads become `movs r4, #0xFF` in place (Black 0x0201CFCA, White 0x0201CFE6, Black 2 0x0202254E, White 2
+    0x0202257A; found by its code, no decomp). Played headless on Black 2: "Wild ... appeared!" in 2 frames (13 without), "Go! ...!" whole; the
+    other three carts' battle intros reached the menu with it in.
 52. REUSABLE TMS on the Gen 4 DS games (2026-11-18, `DsReusableTms.kt`): LearnMoveToSlot's `if (!MoveIsHM(move)) Bag_TakeItem(...)`,
     its `bne` past the call made a `b` (`pk_nds_code_write`, checked twice a second like INSTANT TEXT's). In the static ARM9 of every
     HeartGold / SoulSilver / Platinum cart, one place each. Headless on HeartGold: the function called on the lead with TM01 and the

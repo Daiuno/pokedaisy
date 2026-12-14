@@ -54,6 +54,28 @@ class DsInstantTextTest {
         assertArrayEquals(f.original, read(f.site, 4))
     }
 
+    private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+
+    /** Black 2's printer step (0x02022540): the wait test, the flag test, the two letters-a-step loads, the flags byte. */
+    private fun gen5Step(at: Long) = put(at, hex("a87f002800d081e00807c00f01d06c7f00e0ec7e281c22300078c006c00f"))
+
+    @Test fun gen5sPrinterIsChangedInPlaceWithNoRoutine() {
+        gen5Step(0x02022540)
+        val f = DsInstantText.find(read)!!
+        assertEquals(0x0202254EL, f.site)
+        assertEquals(0, f.routine.size)
+        DsInstantText.sync(f, true, read, write)
+        assertArrayEquals(hex("ff2400e0ff24"), read(f.site, 6))
+        assertArrayEquals(ByteArray(8), read(DsInstantText.ROUTINE, 8))   // nothing in the ITCM
+        // Found again once patched (a state saved with it on), and put back when off.
+        val again = DsInstantText.find(read)!!
+        assertEquals(f.site, again.site)
+        DsInstantText.sync(again, false, read, write)
+        assertArrayEquals(hex("6c7f00e0ec7e"), read(f.site, 6))
+        gen5Step(0x02030540)
+        assertNull(DsInstantText.find(read))   // two look-alikes: neither
+    }
+
     @Test fun twoLookAlikesOrNoneFindNothing() {
         assertNull(DsInstantText.find(read))
         task(0x02020310, 0x02020358, 0x0201D578)
