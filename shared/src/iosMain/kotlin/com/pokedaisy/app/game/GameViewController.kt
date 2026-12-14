@@ -365,6 +365,7 @@ class GameViewController(
                             val gpuWindow = if (activeWindow != null && activeWindow.w == lw && activeWindow.h == lh) activeWindow else null
                             staged = frameBuffer.publishExternalTexture(
                                 tex, logicalW = lw, logicalH = lh, texelW = tw, texelH = th, window = gpuWindow,
+                                waitEvent = acquired.sharedEvent, waitValue = acquired.signalValue,
                                 onRelease = { PkApiCore.ndsIosurfaceRelease(acquired.token) },
                             )
                             if (staged) {
@@ -1453,6 +1454,7 @@ class GameViewController(
         val attachment = pass.colorAttachments.objectAtIndexedSubscript(0u)
         attachment.texture = target
         val releaseDraw = renderer.retainExternalForDraw()
+        renderer.encodeExternalWait(buffer)
         renderer.prepare(buffer, width, height)
         publishGamePixel(renderer.gamePixelHeight(width, height))
         val encoder = buffer.renderCommandEncoderWithDescriptor(pass)

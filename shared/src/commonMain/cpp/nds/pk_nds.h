@@ -192,9 +192,11 @@ void pk_nds_set_window(struct ANativeWindow* window);
 #endif
 #ifdef __APPLE__
 // iOS (ANGLE Metal): retains and returns the latest GPU-composited IOSurfaceRef, writing window x, y, w, h in DS
-// pixels and texel size ow, oh into out[6] and a generation-qualified lease token into *outToken. Pair every non-null
-// return with pk_nds_iosurface_release(token). Emu thread.
-void* pk_nds_iosurface_acquire(int32_t out[6], int64_t* outToken);
+// pixels and texel size ow, oh into out[6], a generation-qualified lease token into *outToken, and (when GPU
+// shared-event sync is active) a +1 retained id<MTLSharedEvent> into *outSharedEvent (caller releases) and its wait
+// value into *outSignalValue (otherwise NULL / 0). Pair every non-null return with pk_nds_iosurface_release(token).
+// Emu thread.
+void* pk_nds_iosurface_acquire(int32_t out[6], int64_t* outToken, void** outSharedEvent, uint64_t* outSignalValue);
 // Releases a lease token acquired by pk_nds_iosurface_acquire. Safe from any thread; stale generations are ignored.
 void pk_nds_iosurface_release(int64_t token);
 // Disables the GPU path after a persistent Metal/IOSurface wrap failure and falls back to 1x software 3D. Emu thread.
