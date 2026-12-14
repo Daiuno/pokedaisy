@@ -53,9 +53,12 @@ bool pk_nds_gl_frame_info(int64_t timestamp, int32_t out[6]);
 
 #ifdef __APPLE__
 /** iOS (ANGLE Metal): retains and returns the latest composited IOSurfaceRef (owned by pk_nds_gl until resize or
- * pk_nds_gl_end), writing window x, y, w, h in DS pixels and texel size ow, oh into out[6] and a generation-qualified
- * lease token into *outToken. Caller MUST pair every non-null return with pk_nds_gl_iosurface_release(token). Emu thread. */
-void* pk_nds_gl_iosurface_acquire(int32_t out[6], int64_t* outToken);
+ * pk_nds_gl_end), writing window x, y, w, h in DS pixels and texel size ow, oh into out[6], a generation-qualified
+ * lease token into *outToken, and (when EGL_ANGLE_metal_shared_event_sync is active) a +1 retained id<MTLSharedEvent>
+ * into *outSharedEvent (caller releases via CFBridgingRelease/CFRelease) and its monotonic wait value into
+ * *outSignalValue (otherwise null / 0, meaning glFinish already completed). Caller MUST pair every non-null return
+ * with pk_nds_gl_iosurface_release(token). Emu thread. */
+void* pk_nds_gl_iosurface_acquire(int32_t out[6], int64_t* outToken, void** outSharedEvent, uint64_t* outSignalValue);
 /** Releases a lease token retained by pk_nds_gl_iosurface_acquire (safe from any thread; stale generations are ignored). */
 void pk_nds_gl_iosurface_release(int64_t token);
 /** Disables the GPU path after a persistent Metal/IOSurface interop failure, falling back to 1x software 3D. Emu thread. */

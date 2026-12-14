@@ -128,6 +128,7 @@ import com.pokedaisy.app.core.pkapi.pk_nds_wide_scene
 import com.pokedaisy.app.core.pkapi.pk_nds_wide_window
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.COpaquePointer
+import kotlinx.cinterop.COpaquePointerVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.allocArray
@@ -136,11 +137,14 @@ import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.LongVar
+import kotlinx.cinterop.ULongVar
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
+import platform.Foundation.CFBridgingRelease
+import platform.Metal.MTLSharedEventProtocol
 import platform.posix.memcpy
 
 /**
@@ -553,8 +557,17 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     val ndsGpuSupported: Int get() = pk_nds_gpu_supported()
     val ndsPresented: Boolean get() = pk_nds_active() && pk_nds_presented()
 
-    /** Acquired GPU-composited IOSurfaceRef + generation-qualified lease token; must be paired with [ndsIosurfaceRelease]. */
-    data class NdsIosurface(val surface: COpaquePointer, val token: Long)
+    /**
+     * Acquired GPU-composited IOSurfaceRef + generation-qualified lease token; must be paired with [ndsIosurfaceRelease].
+     * When ANGLE supports `EGL_ANGLE_metal_shared_event_sync`, [sharedEvent] and [signalValue] (> 0) carry the GPU fence
+     * that Metal waits on before sampling the wrapped IOSurface; otherwise null / 0 (native `glFinish` completed).
+     */
+    data class NdsIosurface(
+        val surface: COpaquePointer,
+        val token: Long,
+        val sharedEvent: MTLSharedEventProtocol? = null,
+        val signalValue: ULong = 0uL,
+    )
 
     /**
      * Retains and returns the latest GPU-composited IOSurfaceRef for the DS top screen (+ EXPAND window), writing
@@ -564,12 +577,17 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     fun ndsIosurfaceAcquire(info: IntArray? = null): NdsIosurface? = memScoped {
         if (!pk_nds_active()) return@memScoped null
         val token = alloc<LongVar>()
+        val eventPtr = alloc<COpaquePointerVar>()
+        val signalVal = alloc<ULongVar>()
         val surf = if (info != null && info.size >= 6) {
-            info.usePinned { pk_nds_iosurface_acquire(it.addressOf(0), token.ptr) }
+            info.usePinned { pk_nds_iosurface_acquire(it.addressOf(0), token.ptr, eventPtr.ptr, signalVal.ptr) }
         } else {
-            pk_nds_iosurface_acquire(null, token.ptr)
+            pk_nds_iosurface_acquire(null, token.ptr, eventPtr.ptr, signalVal.ptr)
         } ?: return@memScoped null
-        NdsIosurface(surf, token.value)
+        val rawEvent = eventPtr.value
+        val sharedEvent = rawEvent?.let { CFBridgingRelease(it.reinterpret()) as? MTLSharedEventProtocol }
+        val waitValue = if (sharedEvent != null) signalVal.value else 0uL
+        NdsIosurface(surf, token.value, sharedEvent, waitValue)
     }
 
     /** Releases a lease token retained by [ndsIosurfaceAcquire]. Safe from any thread; stale generations are ignored. */

@@ -1170,15 +1170,17 @@ void pk_nds_set_window(ANativeWindow* window)
 #endif
 
 #ifdef __APPLE__
-void* pk_nds_iosurface_acquire(int32_t out[6], int64_t* outToken)
+void* pk_nds_iosurface_acquire(int32_t out[6], int64_t* outToken, void** outSharedEvent, uint64_t* outSignalValue)
 {
 #ifdef PK_NDS_GL
-    return ds && ds->presented ? pk_nds_gl_iosurface_acquire(out, outToken) : nullptr;
+    if (ds && ds->presented) return pk_nds_gl_iosurface_acquire(out, outToken, outSharedEvent, outSignalValue);
 #else
     (void) out;
     (void) outToken;
-    return nullptr;
 #endif
+    if (outSharedEvent) *outSharedEvent = nullptr;
+    if (outSignalValue) *outSignalValue = 0;
+    return nullptr;
 }
 
 void pk_nds_iosurface_release(int64_t token)
