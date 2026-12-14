@@ -47,6 +47,13 @@ const char* lib_dsed_pocket_name(int p);
 int lib_dsed_stacks(int p, int* items, int* counts, int max);
 int lib_dsed_stack_most(int p, int item);
 const char* lib_dsed_set_count(int p, int index, int count);
+// ADD AN ITEM: the items the cart files in pocket [p] that it doesn't hold yet (no key items or HMs), in id order; the
+// most a new stack holds; the add itself (NULL or why not).
+int lib_dsed_addable(int p, uint16_t* items, int max);
+int lib_dsed_add_most(int p, int item);
+const char* lib_dsed_add(int p, int item, int count);
+// The pocket has no free slot left.
+bool lib_dsed_pocket_full(int p);
 const char* lib_dsed_item_name(int item, char* buf, size_t len);
 // BAG's top screen: the stack on [row] of pocket [p].
 void lib_dsed_draw_bag_top(struct pd_canvas* c, int p, int row, const char* hint);

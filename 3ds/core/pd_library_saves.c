@@ -36,7 +36,7 @@ enum pick_of { P_NATURE, P_ITEM, P_MOVE, P_ADD_ITEM, P_BOX_MENU };
 #define PARTY_VIEW (-1) // side->box: the party, then the boxes 0..13
 #define BUTTONS 3       // the row under the box
 #define ROW_H 18
-#define PICK_MAX (PD_SAVE_LAST_MOVE + 8)
+#define PICK_MAX 640 // the moves (Gen 3: 354) or a DS pocket's items (Gen 5's ITEMS: ~300)
 #define LABEL_LEN 28
 
 // A Pokémon's page: its rows (groups have no value and the cursor skips them).
@@ -524,7 +524,10 @@ static void number_done(struct pd_library_saves* s, bool ok) {
         if (s->sides[0].ds) done_or_why(s, lib_dsed_set_count(s->pocket, s->numberArg, (int) v));
         else done_or_why(s, pd_save_set_quantity(sv, (enum pd_save_pocket) s->pocket, s->numberArg, (int) v));
         break;
-    case N_ADD: done_or_why(s, pd_save_add_item(sv, (enum pd_save_pocket) s->pocket, s->numberArg, (int) v)); break;
+    case N_ADD:
+        if (s->sides[0].ds) done_or_why(s, lib_dsed_add(s->pocket, s->numberArg, (int) v));
+        else done_or_why(s, pd_save_add_item(sv, (enum pd_save_pocket) s->pocket, s->numberArg, (int) v));
+        break;
     }
 }
 
@@ -631,7 +634,34 @@ static void pick_nature(struct pd_library_saves* s) {
     open_pick(s, P_NATURE, 0, "NATURE", (int) (pd_box_mon_personality(&m) % 25));
 }
 
+// A DS save's ADD AN ITEM: what the cart files in this pocket (pd_ds_cart_item_pocket), not held yet.
+static void pick_add_item_ds(struct pd_library_saves* s) {
+    if (!strcmp(lib_dsed_pocket_name(s->pocket), "KEY ITEMS")) {
+        message(s, "KEY ITEMS", "Key items come from the story: they aren't", "added here.");
+        return;
+    }
+    if (lib_dsed_pocket_full(s->pocket)) {
+        message(s, "POCKET FULL", "Take something out of this pocket first.", NULL);
+        return;
+    }
+    static uint16_t items[PICK_MAX];
+    int n = lib_dsed_addable(s->pocket, items, PICK_MAX);
+    if (!n) {
+        message(s, "NOTHING TO ADD", "This pocket holds every item the game", "files in it.");
+        return;
+    }
+    char name[LABEL_LEN];
+    s->pickCount = 0;
+    for (int i = 0; i < n; i++) pick_add(s, items[i], lib_dsed_item_name(items[i], name, sizeof name));
+    if (strcmp(lib_dsed_pocket_name(s->pocket), "TMs & HMs")) sort_pick(s, 0); // TMs keep their numbers' order
+    open_pick(s, P_ADD_ITEM, 0, "ADD AN ITEM", -1);
+}
+
 static void pick_add_item(struct pd_library_saves* s) {
+    if (s->sides[0].ds) {
+        pick_add_item_ds(s);
+        return;
+    }
     struct pd_save* sv = &s->sides[0].save;
     enum pd_save_pocket p = (enum pd_save_pocket) s->pocket;
     if (p == PD_BAG_KEY) {
@@ -737,7 +767,12 @@ static void pick_done(struct pd_library* l, bool ok) {
         done_or_why(s, pd_save_set_moves(sv, s->monAt, moves, n));
         break;
     }
-    case P_ADD_ITEM: edit_number(s, N_ADD, id, 1, 1, pd_save_stack_max(sv, (enum pd_save_pocket) s->pocket, id)); break;
+    case P_ADD_ITEM: {
+        int most = s->sides[0].ds ? lib_dsed_add_most(s->pocket, id) : pd_save_stack_max(sv, (enum pd_save_pocket) s->pocket, id);
+        if (most <= 1 && s->sides[0].ds) done_or_why(s, lib_dsed_add(s->pocket, id, 1)); // a Gen 5 TM: one, nothing to ask
+        else edit_number(s, N_ADD, id, 1, 1, most);
+        break;
+    }
     case P_BOX_MENU:
         if (id == 0) type_name(l, true);
         else if (id == 4) confirm(s, C_LEAVE, 1, "UNDO ALL", "Drop every change since the last save?", NULL);
@@ -1374,7 +1409,7 @@ void lib_saves_keys(struct pd_library* l, unsigned down) {
             if (down & PD_LIB_L) step_pocket(s, -1);
             if (down & PD_LIB_R) step_pocket(s, 1);
             if (down & PD_LIB_A) bag_act(s);
-            if (down & PD_LIB_Y && !s->sides[0].ds) pick_add_item(s);
+            if (down & PD_LIB_Y) pick_add_item(s);
             if (down & PD_LIB_B) leave(l);
             return;
         }
@@ -1480,7 +1515,7 @@ void lib_saves_tap(struct pd_library* l, int hit) {
                 int r = hit - HIT_EDIT_ROW;
                 if (r == s->bagRow) bag_act(s);
                 s->bagRow = r;
-            } else if (hit == HIT_BUTTON && !s->sides[0].ds) pick_add_item(s);
+            } else if (hit == HIT_BUTTON) pick_add_item(s);
             else if (hit == HIT_BOX_PREV) step_pocket(s, -1);
             else if (hit == HIT_BOX_NEXT) step_pocket(s, 1);
             else if (hit == HIT_WRITE) ask_write(s);
@@ -1877,9 +1912,9 @@ static void bag_tab_ds(struct pd_library* l, struct pd_canvas* c) {
     row_list(l, c, y, LIB_H - y - BUTTON_H - 2 * LIB_M, rows, ids, n, s->bagRow, &s->bagScroll, PAGE_W - 76, follow);
     lastRow = s->bagRow;
     lastPocket = s->pocket;
-    static const char* const LABELS[1] = { "SAVE" };
-    static const int HITS[1] = { HIT_WRITE };
-    bottom_buttons(l, c, 1, LABELS, HITS);
+    static const char* const LABELS[2] = { "ADD ITEM", "SAVE" };
+    static const int HITS[2] = { HIT_BUTTON, HIT_WRITE };
+    bottom_buttons(l, c, 2, LABELS, HITS);
 }
 
 static void bag_tab(struct pd_library* l, struct pd_canvas* c) {
@@ -2318,7 +2353,7 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
         return;
     }
     if (s->page == PD_PAGE_EDITOR && s->sides[0].ds && s->tab == TAB_BAG) {
-        lib_dsed_draw_bag_top(c, s->pocket, s->bagRow, pd_tr("A: HOW MANY   L R: POCKETS   X: SAVE   SELECT: TABS"));
+        lib_dsed_draw_bag_top(c, s->pocket, s->bagRow, pd_tr("A: HOW MANY   Y: ADD   L R: POCKETS   X: SAVE   SELECT: TABS"));
         return;
     }
     if (s->page == PD_PAGE_EDITOR && s->sides[0].ds) {

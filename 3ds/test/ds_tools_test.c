@@ -408,6 +408,16 @@ static void editor_moves(void) {
     CHECK(pd_ds_bag_set(&s, PD_DSB_MEDICINE, 0, 0) == NULL && u16(medicine) == 23 && u16(medicine + 4) == 0, "out, the next moves up");
     CHECK(u16(items) == 50 && u16(items + 2) == 3, "the other pockets untouched");
 
+    // ADD AN ITEM: a new stack in the first free slot; Gen 4's TMs kept in item order.
+    uint8_t* tms = s.general + 0x644 + (165 + 50) * 4;
+    put16(tms, 330); put16(tms + 2, 2);
+    CHECK(pd_ds_bag_add(&s, PD_DSB_MEDICINE, 17, 3) == NULL && u16(medicine + 4) == 17 && u16(medicine + 6) == 3, "added");
+    CHECK(pd_ds_bag_add(&s, PD_DSB_MEDICINE, 17, 1) != NULL, "in the bag already");
+    CHECK(pd_ds_bag_add(&s, PD_DSB_MEDICINE, 18, 0) != NULL && pd_ds_bag_add(&s, PD_DSB_MEDICINE, 18, 1000) != NULL, "how many");
+    CHECK(pd_ds_bag_add(&s, PD_DSB_KEY, 450, 1) != NULL && pd_ds_bag_add(&s, PD_DSB_TMHM, 421, 1) != NULL, "no key items or HMs");
+    CHECK(pd_ds_bag_add(&s, PD_DSB_TMHM, 328, 5) == NULL && u16(tms) == 328 && u16(tms + 4) == 330 && u16(tms + 6) == 2, "TMs in order");
+    CHECK(pd_ds_bag_add_most(&s, PD_DSB_TMHM, 328) == 99 && pd_ds_bag_slots(&s, PD_DSB_MEDICINE) == 40, "a stack's most, a pocket's room");
+
     // A box's name: the games' charset, 1 to 8 characters, 0xFFFF after it.
     CHECK(pd_ds_rename_box(&s, 2, "DAISY") == NULL, "a box name");
     pd_ds_box_name(&s, 2, name, sizeof name);

@@ -248,6 +248,43 @@ const char* lib_dsed_set_count(int p, int index, int count) {
     return k >= 0 ? pd_ds_bag_set(&ed.save, k, index, count) : "no such pocket";
 }
 
+int lib_dsed_addable(int p, uint16_t* items, int max) {
+    int k = pocket_kind(p), n = 0;
+    if (k < 0 || k == PD_DSB_KEY || !ed.cart) return 0;
+    // Gen 5 files its items in five pockets: items, medicine, TMs / HMs, berries, key items.
+    static const int GEN5_KIND[5] = { PD_DSB_ITEMS, PD_DSB_MEDICINE, PD_DSB_TMHM, PD_DSB_BERRIES, PD_DSB_KEY };
+    static int have[PD_DS_BAG_MAX_SLOTS], counts[PD_DS_BAG_MAX_SLOTS];
+    int held = pd_ds_bag_stacks(&ed.save, k, have, counts, PD_DS_BAG_MAX_SLOTS);
+    for (int item = 1; item < 700 && n < max; item++) {
+        int cp = pd_ds_cart_item_pocket(ed.cart, item);
+        if (cp < 0 || (ed.save.l.gen5 ? (cp > 4 || GEN5_KIND[cp] != k) : cp != k)) continue;
+        if (!pd_ds_bag_add_most(&ed.save, k, item)) continue;
+        const char* name = pd_ds_cart_item(ed.cart, item);
+        if (!name || !*name) continue;
+        bool in = false;
+        for (int i = 0; i < held && !in; i++) in = have[i] == item;
+        if (!in) items[n++] = (uint16_t) item;
+    }
+    return n;
+}
+
+int lib_dsed_add_most(int p, int item) {
+    int k = pocket_kind(p);
+    return k >= 0 ? pd_ds_bag_add_most(&ed.save, k, item) : 0;
+}
+
+const char* lib_dsed_add(int p, int item, int count) {
+    int k = pocket_kind(p);
+    return k >= 0 ? pd_ds_bag_add(&ed.save, k, item, count) : "no such pocket";
+}
+
+bool lib_dsed_pocket_full(int p) {
+    int k = pocket_kind(p);
+    if (k < 0) return true;
+    static int items[PD_DS_BAG_MAX_SLOTS], counts[PD_DS_BAG_MAX_SLOTS];
+    return pd_ds_bag_stacks(&ed.save, k, items, counts, PD_DS_BAG_MAX_SLOTS) >= pd_ds_bag_slots(&ed.save, k);
+}
+
 const char* lib_dsed_item_name(int item, char* buf, size_t len) {
     const char* n = pd_ds_cart_item(ed.cart, item);
     if (n && *n) snprintf(buf, len, "%s", n);

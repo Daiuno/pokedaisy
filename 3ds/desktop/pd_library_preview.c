@@ -413,6 +413,19 @@ static void dsed_shots(void) {
     keys(PD_LIB_A);
     shot("dsed-bag-number");
     keys(PD_LIB_B);
+    keys(PD_LIB_Y); // ADD AN ITEM in MEDICINE
+    shot("dsed-bag-add");
+    keys(PD_LIB_A); // the first
+    keys(PD_LIB_UP);
+    keys(PD_LIB_A);
+    shot("dsed-bag-added");
+    keys(PD_LIB_R);
+    keys(PD_LIB_R); // TMs & HMs
+    keys(PD_LIB_Y);
+    shot("dsed-bag-add-tm");
+    keys(PD_LIB_B);
+    keys(PD_LIB_L);
+    keys(PD_LIB_L);
     for (int i = 0; i < 6; i++) keys(PD_LIB_R); // KEY ITEMS
     keys(PD_LIB_A);
     shot("dsed-bag-key");

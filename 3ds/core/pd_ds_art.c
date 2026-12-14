@@ -194,7 +194,13 @@ int pd_ds_level_from_exp(struct pd_ds_art* a, int species, uint32_t exp) {
 
 #include "pd_ds_cart.h"
 
-struct pd_ds_cart { struct pd_ds_art art; };
+#include "pd_ds_items_gen.h"
+
+struct pd_ds_cart {
+    struct pd_ds_art art;
+    struct pd_narc itemData; // HeartGold's /a/0/1/7, Gen 5's /a/0/2/4: opened on the first pocket asked
+    int itemDataState;       // 0 not tried, 1 open, -1 not there
+};
 
 struct pd_ds_cart* pd_ds_cart_open(pd_nds_read_fn read, void* ctx, const char* code4) {
     enum pd_ds_game game = pd_ds_game_from_code(code4);
@@ -228,4 +234,22 @@ bool pd_ds_cart_base(struct pd_ds_cart* c, int species, uint8_t base[6], int* gr
         return false;
     *growth = g;
     return true;
+}
+
+int pd_ds_cart_item_pocket(struct pd_ds_cart* c, int item) {
+    if (!c || item <= 0) return -1;
+    struct pd_ds_art* a = &c->art;
+    if (a->game == PD_DS_PLATINUM || a->game == PD_DS_DIAMOND || a->game == PD_DS_PEARL) {
+        // Platinum's table; Diamond / Pearl have its items but the GRISEOUS ORB (112) and the three past 464 (NdsArt).
+        if (item >= PD_DS_PLATINUM_ITEMS || (a->game != PD_DS_PLATINUM && (item == 112 || item >= 465))) return -1;
+        return pd_ds_platinum_item_pocket[item];
+    }
+    if (!a->gen5 && item >= PD_DS_HGSS_ITEMS) return -1;
+    if (!c->itemDataState) c->itemDataState = pd_narc_open(&c->itemData, &a->nds, a->gen5 ? "/a/0/2/4" : "/a/0/1/7") ? 1 : -1;
+    if (c->itemDataState < 0) return -1;
+    uint32_t off, len;
+    uint8_t b[2];
+    const uint32_t member = a->gen5 ? (uint32_t) item : pd_ds_hgss_item_record[item];
+    if (!pd_narc_member(&c->itemData, member, &off, &len) || len < 10 || a->nds.read(a->nds.ctx, off + 8, b, 2) != 2) return -1;
+    return ((b[0] | b[1] << 8) >> 7) & 0xF;
 }

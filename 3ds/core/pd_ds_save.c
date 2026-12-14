@@ -1192,6 +1192,51 @@ const char* pd_ds_bag_set(struct pd_ds_save* s, int kind, int index, int count) 
     return NULL;
 }
 
+int pd_ds_bag_slots(const struct pd_ds_save* s, int kind) {
+    struct bag_pocket all[8];
+    const struct bag_pocket* p = bag_find(s, kind, all);
+    return p ? p->slots : 0;
+}
+
+int pd_ds_bag_add_most(const struct pd_ds_save* s, int kind, int item) {
+    if (kind == PD_DSB_KEY || ds_hm(s, item)) return 0;
+    return kind == PD_DSB_TMHM && s->l.gen5 ? 1 : pd_ds_bag_most(s, kind, item);
+}
+
+const char* pd_ds_bag_add(struct pd_ds_save* s, int kind, int item, int count) {
+    struct bag_pocket all[8];
+    const struct bag_pocket* p = bag_find(s, kind, all);
+    if (!p) return "no such pocket";
+    const int most = pd_ds_bag_add_most(s, kind, item);
+    if (item <= 0 || !most) return "That item isn't added here.";
+    if (count < 1 || count > most) return "The game doesn't hold that many.";
+    int free = -1;
+    for (int i = 0; i < p->slots; i++) {
+        const uint8_t* slot = s->general + p->off + i * 4;
+        if (u16(slot) == item && u16(slot + 2)) return "It's in the bag already.";
+        if (free < 0 && (!u16(slot) || !u16(slot + 2))) free = i;
+    }
+    if (free < 0) return "This pocket is full.";
+    uint8_t* first = s->general + p->off;
+    put16(first, free * 4, (unsigned) item);
+    put16(first, free * 4 + 2, (unsigned) count);
+    if (!s->l.gen5 && (kind == PD_DSB_TMHM || kind == PD_DSB_BERRIES)) {
+        // Gen4Save's sort: by item id, empty slots last.
+        for (int i = 0; i < p->slots - 1; i++)
+            for (int j = i + 1; j < p->slots; j++) {
+                uint8_t* a = first + i * 4, *b = first + j * 4;
+                if (!u16(a + 2) || (u16(b + 2) && u16(a) > u16(b))) {
+                    uint8_t t[4];
+                    memcpy(t, a, 4);
+                    memcpy(a, b, 4);
+                    memcpy(b, t, 4);
+                }
+            }
+    }
+    s->dirty = true;
+    return NULL;
+}
+
 static bool in_set(const uint16_t* set, int n, int v) {
     for (int i = 0; i < n; i++) if (set[i] == v) return true;
     return false;

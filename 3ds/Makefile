@@ -319,6 +319,7 @@ tables:
 	python3 tools/gen_icon.py
 	python3 tools/gen_icons.py
 	python3 tools/gen_save_tables.py
+	python3 tools/gen_ds_items.py
 	python3 tools/gen_area_maps.py
 
 # The repo is mounted whole: the build needs third_party/mgba next to 3ds/.
@@ -498,6 +499,7 @@ $(BUILD)/pd_ds_tools_test: $(CORE_SRC) $(wildcard core/*.h) test/ds_tools_test.c
 
 .PHONY: test-ds-tools
 test-ds-tools: $(BUILD)/pd_ds_tools_test
+	python3 tools/gen_ds_items.py --check
 	$(BUILD)/pd_ds_tools_test
 
 $(BUILD)/pd_host_display_test: $(CORE_SRC) $(wildcard core/*.h) test/host_display_test.c

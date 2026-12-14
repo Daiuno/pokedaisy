@@ -130,6 +130,14 @@ int pd_ds_bag_pockets(const struct pd_ds_save* s, int kinds[8]);
 int pd_ds_bag_stacks(const struct pd_ds_save* s, int kind, int* items, int* counts, int max);
 int pd_ds_bag_most(const struct pd_ds_save* s, int kind, int item);
 const char* pd_ds_bag_set(struct pd_ds_save* s, int kind, int index, int count);
+// ADD AN ITEM (Gen4Save / Gen5SaveEditor.addItem): a new stack of [count] in the pocket's first free slot (Gen 4's TMs and
+// berries kept in item order, as the game does). The caller picks an item the cart files in this pocket; key items, HMs
+// and an item the pocket holds already are refused. NULL when added, else why not.
+const char* pd_ds_bag_add(struct pd_ds_save* s, int kind, int item, int count);
+// The most a new stack of [item] may hold there (a Gen 5 TM: one).
+int pd_ds_bag_add_most(const struct pd_ds_save* s, int kind, int item);
+// How many stacks the pocket has room for.
+int pd_ds_bag_slots(const struct pd_ds_save* s, int kind);
 
 // PAL PARK: a Gen 3 box record's 136-byte Gen 4 record for [dst]'s game (PalPark.convert), from a [gbaVersion] cart
 // (pd_ds_palpark_version: Deoxys' form follows it).
