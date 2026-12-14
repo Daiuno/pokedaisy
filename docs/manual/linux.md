@@ -348,8 +348,7 @@ A [new version of a game PokeDaisy knows](supported-games.md#a-version-pokedaisy
 that keeps things elsewhere in memory, is read too, through the ROM's own code: your party, bag, map and battles, with
 the parts tied to the old version (battle buttons, `USE`, `FLY`, the trainer card) left off.
 A [newer hack PokeDaisy has never seen](supported-games.md#newer-hacks-pokedaisy-has-never-seen), built on the modern
-engine, is read by itself as in the app: `PARTY`, `BAG` with your money, the place's name and the battle. The game list
-doesn't tag it `PARTIALLY SUPPORTED` here yet.
+engine, is read by itself as in the app: `PARTY`, `BAG` with your money, the place's name and the battle.
 A game you picked is checked once PokeDaisy can read your party: if it doesn't fit, `WRONG GAME?` asks over the
 companion, with the game it fits instead when one is clear, and you `PICK AGAIN` or `KEEP` it. The French, Italian and
 Spanish builds of Unbound are always yours to pick.

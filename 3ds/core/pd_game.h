@@ -210,6 +210,7 @@ struct pd_config {
     uint32_t moneyOff;         // in SaveBlock1
     bool moneyUnknown;         // the money isn't readable yet (an expansion game read by itself before its key is known)
     int heldItemMask;          // a held item's bits in its u16 (expansion: 10, its other fields above); 0 = all 16
+    bool longNicknames;        // expansion 1.17+: 12-letter nicknames, the last two in the growth substruct's spare bits
     uint32_t maxMoney;         // the most the game lets a player hold (retail 999999)
     // The battle's FOE TEAM: gEnemyParty (6 struct Pokemon), gBattlerPartyIndexes
     // (u16 per battler: which one is out) and gBattleStruct (a pointer) ->

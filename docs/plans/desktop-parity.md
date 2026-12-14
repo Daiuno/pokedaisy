@@ -345,8 +345,8 @@ asked for:
       `heldItemMask` (expansion's 10 bits). `make -C 3ds test-expansion-auto`: Wishes and Generation 3 Evolved read
       the same party, bag, money and place as their own configs on their fixtures, Homestead / Crestfall / Journey's
       tables, retail / Lazarus / Imperium / RecordKeepers left alone. Seen headless on Homestead v1.0.1 with its save
-      (PARTY and BAG). Left: the game list's PARTIALLY SUPPORTED tag (library.c's verdict), 1.17's longer nicknames
-      (EXPANSION_LONG_NAME_PARTY_MON's tail), the 3DS port.
+      (PARTY and BAG); 1.17's 12-letter nicknames (`longNicknames`, the growth substruct's spare bits). Left: the 3DS
+      port (the desktop game list tags no game by support, so no PARTIALLY SUPPORTED there).
 - [ ] **Game kits** (`.pdkit`, docs/manual/game-kits.md): the kit's config read by the C side, its signature checked
       the same way. Gives new hacks to the desktop without a release.
 - [ ] **DS ROM hacks and Diamond / Pearl** play without the companion on the desktop (linux.md); Android has Renegade

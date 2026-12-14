@@ -340,7 +340,16 @@ bool pd_decode_party_mon_c(const uint8_t* raw, const struct pd_party_layout* l, 
     // The flags byte (isBadEgg, hasSpecies, isEgg): an egg shows as SPECIES_EGG, like the party menu.
     m->egg = l->eggInIvWord ? (ivWord >> 30) & 1 : (raw[l->flags] & l->eggMask) != 0;
     if (m->egg) m->species = PD_SPECIES_EGG;
-    decode_name(raw + l->nicknameOff, l->nicknameLen, m->nickname, sizeof(m->nickname));
+    if (cfg && cfg->longNicknames && sum == stored && stored != 0) {
+        // Expansion 1.17's 12-letter nicknames: the last two letters in the growth substruct's spare bits (Gen3Mon.kt's
+        // nicknameTail: experience's top byte, and the byte above the friendship word's low 22 bits).
+        uint8_t name[12];
+        memcpy(name, raw + l->nicknameOff, 10);
+        name[10] = (uint8_t) (u32(growth + 4) >> 21);
+        name[11] = (uint8_t) (u32(growth + 8) >> 22);
+        decode_name(name, sizeof name, m->nickname, sizeof(m->nickname));
+    } else
+        decode_name(raw + l->nicknameOff, l->nicknameLen, m->nickname, sizeof(m->nickname));
     m->gender = gender_of(cfg, m, personality);
     m->shiny = mon_shiny(raw, l);
     return true;

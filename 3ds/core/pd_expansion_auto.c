@@ -319,6 +319,7 @@ struct pd_config* pd_xauto_config(const struct pd_xauto* x, const uint32_t sites
     c->moveMask = 0x7FF;
     c->ppMask = 0x7F;
     c->heldItemMask = 0x3FF;
+    c->longNicknames = x->major > 1 || x->minor >= 17; // EXPANSION_LONG_NAME_PARTY_MON
     c->eggSpecies = x->speciesCount;
     c->speciesCount = x->speciesCount;
     c->monIconTable = x->speciesInfo + SPECIES_ICON;
