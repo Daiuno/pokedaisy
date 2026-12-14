@@ -2416,8 +2416,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // The prompts come and go between samples that change nothing the snapshot holds, so the field read is polled too.
         lookGender.launch {
             while (true) {
-                kotlinx.coroutines.delay(100)
-                if (romIsNds) syncDsBottomForBattle(telemetry.snapshot.value.battleInputState)
+                // Only a DS game on two screens needs it; anything else looks again in a second.
+                if (romIsNds && dsBottom != null) {
+                    kotlinx.coroutines.delay(100)
+                    syncDsBottomForBattle(telemetry.snapshot.value.battleInputState)
+                } else kotlinx.coroutines.delay(1000)
             }
         }
         // HIDE BATTLE MENU follows the game being detected, the companion and the second screen.
@@ -4365,9 +4368,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (!twoScreenGame) return
         val up = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN ||
             (input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN && !battleInput.canSwitch)
-        // A DS prompt the game answers on its touch screen: the move-learning ones, "Use next Pokémon?".
-        val prompt = romIsNds && ::engine.isInitialized &&
-            DsBottomBattle.asksOnTouchScreen(engine.fieldState, input)
+        // A DS prompt the game answers on its touch screen: the move-learning ones, "Use next Pokémon?". The touch bit
+        // debounced as the one-screen layouts take it (DsFieldStateTracker: a frame's flicker doesn't count) and the
+        // battle state as the emu thread reads it now: the snapshot's lags a sample behind, and a bag / party the
+        // companion steers would read as a prompt (and take the display for the hold) until it caught up.
+        val prompt = romIsNds && ::engine.isInitialized && engine.dsTouchWanted.value &&
+            DsBottomBattle.asksOnTouchScreen(engine.fieldState, engine.battleInputState)
         val wanted = dsBottomBattle.wantsTouchScreen(up, prompt, android.os.SystemClock.elapsedRealtime())
         dsBottomBattle.next(wanted, host.showingCompanion)?.let { companion ->
             host.showForNow(companion)
