@@ -669,6 +669,16 @@ fun readGen2PokedexState(r: MemoryReader, cfg: Gen2Config, tables: PokedexTables
     return PokedexState(tables, bits(r.readCoreMemory(cfg.dexSeen, bytes)) + caught, caught, national = true)
 }
 
+/** wMapGroup, wMapNumber, wYCoord, wXCoord. */
+private fun gen2MapBytes(r: MemoryReader, cfg: Gen2Config): ByteArray =
+    if (cfg.coords < 0) r.readCoreMemory(cfg.mapGroup, 4) else r.readCoreMemory(cfg.mapGroup, 2) + r.readCoreMemory(cfg.coords, 2)
+
+/** The player's map and tile alone, as [readGen2Telemetry] reads them (LivePosition, between samples). */
+fun readGen2Position(r: MemoryReader, cfg: Gen2Config): PlayerPosition? = runCatching {
+    val b = gen2MapBytes(r, cfg)
+    PlayerPosition(u8(b, 0), u8(b, 1), u8(b, 3), u8(b, 2))
+}.getOrNull()
+
 fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
     val countRaw = r.readCoreMemory(cfg.partyCount, 1 + PARTY_SIZE)
     // wPartySpecies ends in 0xFF after the count: anything else is WRAM before a save is loaded.
@@ -710,8 +720,7 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
         }
     }
 
-    val map = if (cfg.coords < 0) r.readCoreMemory(cfg.mapGroup, 4)
-        else r.readCoreMemory(cfg.mapGroup, 2) + r.readCoreMemory(cfg.coords, 2)
+    val map = gen2MapBytes(r, cfg)
     val backup = r.readCoreMemory(cfg.backupMapGroup, 2)
     val group = u8(map, 0)
     val num = u8(map, 1)

@@ -836,6 +836,12 @@ object PokeDaisyHost {
                 if (!nds) gameOptions.markExp(PkApiCore::read, PkApiCore::write)
                 val inBattle = currentBattleInput.gameState != com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
                 if (cadence.shouldSample(cadenceClock.elapsedNow().inWholeMilliseconds, inBattle)) p.sample()
+                // The player's tile between samples, for the AREA maps to follow (LivePosition).
+                runCatching {
+                    com.pokedaisy.app.companion.LivePosition.poll(
+                        cadenceClock.elapsedNow().inWholeMilliseconds, com.pokedaisy.app.companion.data.InProcessReader,
+                    )
+                }
             }
         }
         val p = playback!!

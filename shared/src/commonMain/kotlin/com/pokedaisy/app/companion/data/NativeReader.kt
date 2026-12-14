@@ -420,6 +420,20 @@ private const val BAG_POCKET_STRIDE = 8
 private const val BAG_POCKET_SLOTS = 255 // a pocket's u8 capacity (SoulGold's Items pocket holds 150)
 private const val BAG_MAX_ITEMS = 300
 
+/** Where the player stands: their map and tile, as SaveBlock1 keeps it. */
+data class PlayerPosition(val mapGroup: Int, val mapNum: Int, val x: Int, val y: Int)
+
+/**
+ * The player's map and tile alone (SaveBlock1's pointer and 6 bytes): what a sample reads for its location, cheap enough
+ * for the companion's maps to follow the player between samples (LivePosition). Null when SaveBlock1 isn't set up yet.
+ */
+fun readNativePosition(client: MemoryReader, cfg: NativeConfig): PlayerPosition? = runCatching {
+    val sb1 = saveBlock1(client, cfg)
+    if (sb1 !in 0x02000000L until 0x04000000L) return@runCatching null
+    val b = client.readCoreMemory(sb1 + cfg.saveBlock1PosOff, 6)
+    PlayerPosition(b[4].toInt() and 0xFF, b[5].toInt() and 0xFF, u16le(b, 0), u16le(b, 2))
+}.getOrNull()
+
 /** SaveBlock1's address: read through gSaveBlock1Ptr, or fixed (Ruby/Sapphire). */
 internal fun saveBlock1(c: MemoryReader, cfg: NativeConfig): Long =
     if (cfg.staticSaveBlocks) cfg.saveBlock1Ptr else u32le(c.readCoreMemory(cfg.saveBlock1Ptr, 4), 0)
@@ -651,13 +665,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
 
     // --- location ---
     var x = 0; var y = 0; var mapGroup = 0; var mapNum = 0
-    runCatching {
-        val sb1 = saveBlock1(client, cfg)
-        if (sb1 in 0x02000000L until 0x04000000L) {
-            val b = client.readCoreMemory(sb1 + cfg.saveBlock1PosOff, 6)
-            x = u16le(b, 0); y = u16le(b, 2); mapGroup = b[4].toInt() and 0xFF; mapNum = b[5].toInt() and 0xFF
-        }
-    }
+    readNativePosition(client, cfg)?.let { x = it.x; y = it.y; mapGroup = it.mapGroup; mapNum = it.mapNum }
     val regionMapSectionId = runCatching {
         val b = client.readCoreMemory(cfg.mapHeader + MAP_HEADER_REGION_MAPSEC_OFF, 2)
         val id = if (cfg.mapSecWide) u16le(b, 0) else b[0].toInt() and 0xFF
