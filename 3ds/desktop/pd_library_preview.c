@@ -382,6 +382,12 @@ static void dsed_shots(void) {
     keys(PD_LIB_Y); // the lead's page
     shot("dsed-page");
     keys(PD_LIB_RIGHT); // a level up
+    keys(PD_LIB_DOWN); // NATURE
+    keys(PD_LIB_A);
+    shot("dsed-page-nature");
+    keys(PD_LIB_DOWN);
+    keys(PD_LIB_A);
+    shot("dsed-page-natured");
     keys(PD_LIB_DOWN);
     keys(PD_LIB_DOWN); // HP's IV
     keys(PD_LIB_A);

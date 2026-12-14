@@ -641,6 +641,14 @@ static void pick_move(struct pd_library_saves* s, int slot) {
 }
 
 static void pick_nature(struct pd_library_saves* s) {
+    struct lib_ds_page p;
+    if (s->sides[0].ds) {
+        if (!lib_dsed_page(s->monAt, &p)) return;
+        s->pickCount = 0;
+        for (int i = 0; i < 25; i++) pick_add(s, i, pd_nature_names[i]);
+        open_pick(s, P_NATURE, 0, "NATURE", p.nature);
+        return;
+    }
     struct pd_box_mon m;
     if (!pd_save_record_at(&s->sides[0].save, s->monAt, &m)) return;
     s->pickCount = 0;
@@ -768,7 +776,10 @@ static void pick_done(struct pd_library* l, bool ok) {
     struct pd_save* sv = &s->sides[0].save;
     int id = s->pickIds[s->pickSelected];
     switch (s->pickOf) {
-    case P_NATURE: done_or_why(s, pd_save_reroll(sv, s->monAt, id, -1, -1, -1)); break;
+    case P_NATURE:
+        if (s->sides[0].ds) done_or_why(s, lib_dsed_set_nature(s->monAt, id));
+        else done_or_why(s, pd_save_reroll(sv, s->monAt, id, -1, -1, -1));
+        break;
     case P_ITEM: done_or_why(s, pd_save_set_held_item(sv, s->monAt, id)); break;
     case P_MOVE: {
         struct pd_box_mon m;
@@ -800,7 +811,7 @@ static void pick_done(struct pd_library* l, bool ok) {
 
 static bool row_shown(const struct pd_library_saves* s, int r) {
     // A DS save's page: LEVEL, FRIENDSHIP, IVs and EVs for now (the rest is the phone app's).
-    if (s->sides[0].ds) return r == R_LEVEL || r == R_FRIENDSHIP || (r >= G_IVS && r < G_MOVES);
+    if (s->sides[0].ds) return r == R_LEVEL || r == R_NATURE || r == R_FRIENDSHIP || (r >= G_IVS && r < G_MOVES);
     return r != R_RELEASE || !PD_AT_IS_PARTY(s->monAt);
 }
 
@@ -845,6 +856,8 @@ static void page_step_ds(struct pd_library_saves* s, int dir) {
     if (!lib_dsed_page(at, &p)) return;
     if (r == R_LEVEL) {
         if (p.level + dir >= p.levelMin && p.level + dir <= 100) done_or_why(s, lib_dsed_set_level(at, p.level + dir));
+    } else if (r == R_NATURE) {
+        done_or_why(s, lib_dsed_set_nature(at, (p.nature + 25 + dir) % 25));
     } else if (r == R_FRIENDSHIP) {
         if (p.friendship + dir >= 0 && p.friendship + dir <= 255) done_or_why(s, lib_dsed_set_friendship(at, p.friendship + dir));
     } else if (r >= R_IV && r < R_IV + 6) {
@@ -913,6 +926,7 @@ static void page_act_ds(struct pd_library_saves* s) {
     if (!lib_dsed_page(s->monAt, &p)) return;
     for (int i = 0; i < 6; i++) total += p.evs[i];
     if (r == R_LEVEL) edit_number(s, N_LEVEL, 0, p.level, p.levelMin, 100);
+    else if (r == R_NATURE) pick_nature(s);
     else if (r == R_FRIENDSHIP) edit_number(s, N_FRIENDSHIP, 0, p.friendship, 0, 255);
     else if (r >= R_IV && r < R_IV + 6) edit_number(s, N_IV, r - R_IV, p.ivs[r - R_IV], 0, 31);
     else if (r >= R_EV && r < R_EV + 6) {
@@ -1891,6 +1905,10 @@ static void mon_page_ds(struct pd_library* l, struct pd_canvas* c) {
         if (r == R_LEVEL) {
             d->label = "LEVEL";
             snprintf(d->value, sizeof d->value, "%d", p.level);
+            d->steps = true;
+        } else if (r == R_NATURE) {
+            d->label = "NATURE";
+            snprintf(d->value, sizeof d->value, "%s", pd_nature_names[p.nature % 25]);
             d->steps = true;
         } else if (r == R_FRIENDSHIP) {
             d->label = "FRIENDSHIP";

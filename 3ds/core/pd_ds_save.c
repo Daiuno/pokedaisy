@@ -1042,12 +1042,13 @@ static const char* page_mon(struct pd_ds_save* s, int box, int slot, struct pd_d
 }
 
 // The changed [logical] blocks back into the record (Gen4Save.put): a party Pokémon's level and stats again.
-static const char* page_write(struct pd_ds_save* s, int box, int slot, const uint8_t logical[128], const struct pd_ds_species_data* data) {
+static const char* page_write_as(struct pd_ds_save* s, int box, int slot, const uint8_t logical[128], uint32_t pid,
+                                 const struct pd_ds_species_data* data) {
     uint8_t* raw = record_at(s, box, slot);
     if (!raw) return "no such slot";
     if (box < 0 && (!data || data->growth < 0 || data->growth > 5)) return "Its stats can't be worked out here";
     uint8_t record[DS_RECORD];
-    encode_record(u32(raw), u16(raw + 4), logical, record);
+    encode_record(pid, u16(raw + 4), logical, record);
     if (box >= 0) return pd_ds_put_record(s, box, slot, record);
     const int ext = party_size(s) - DS_RECORD;
     uint8_t tail[DS_PARTY_MAX - DS_RECORD];
@@ -1066,11 +1067,68 @@ static const char* page_write(struct pd_ds_save* s, int box, int slot, const uin
     put16(tail, 6, (unsigned) newHp);
     put16(tail, 8, (unsigned) stats[0]);
     for (int i = 1; i < 6; i++) put16(tail, 10 + (i - 1) * 2, (unsigned) stats[i]);
-    crypt(tail, ext, u32(raw));
+    crypt(tail, ext, pid); // the party fields are encrypted with the personality
     memcpy(raw, record, DS_RECORD);
     memcpy(raw + DS_RECORD, tail, ext);
     s->dirty = true;
     return NULL;
+}
+
+static const char* page_write(struct pd_ds_save* s, int box, int slot, const uint8_t logical[128], const struct pd_ds_species_data* data) {
+    const uint8_t* raw = record_at(s, box, slot);
+    return raw ? page_write_as(s, box, slot, logical, u32(raw), data) : "no such slot";
+}
+
+static uint32_t natureRng = 0x2545F491u;
+static uint32_t nature_rng(void) {
+    natureRng ^= natureRng << 13;
+    natureRng ^= natureRng >> 17;
+    natureRng ^= natureRng << 5;
+    return natureRng;
+}
+
+// Gen 4's gender from the personality's low byte (Gen3Personality's rule), 2 = none.
+static int gender4(uint32_t p, int ratio) {
+    if (ratio == 255) return 2;
+    if (ratio == 254) return 1;
+    if (ratio == 0) return 0;
+    return (int) (p & 0xFF) < ratio ? 1 : 0;
+}
+
+const char* pd_ds_set_nature(struct pd_ds_save* s, int box, int slot, int nature, int genderRatio, const struct pd_ds_species_data* data) {
+    struct pd_ds_mon m;
+    const char* why = page_mon(s, box, slot, &m);
+    if (why) return why;
+    if (nature < 0 || nature > 24) return "A nature is one of 25";
+    uint8_t logical[128];
+    memcpy(logical, m.logical, 128);
+    if (s->l.gen5) { // its own byte (it can differ from the personality's)
+        logical[32 + 0x19] = (uint8_t) nature;
+        return page_write(s, box, slot, logical, data);
+    }
+    // Gen 4 has only the personality's: another one with the nature asked for, keeping what it decides (Gen4Save.reroll:
+    // the gender, shininess and the ability's slot; Wurmple's evolution and Unown's letter too).
+    if (genderRatio < 0 || genderRatio > 255) return "Its gender can't be worked out here";
+    const uint32_t p0 = m.pid, ot = m.otId, ids = ((ot >> 16) ^ (ot & 0xFFFF)) & 0xFFFF;
+    const bool shiny = pd_save_is_shiny(p0, ot);
+    const int gender = gender4(p0, genderRatio);
+    natureRng ^= p0 ^ (uint32_t) (box * 31 + slot);
+    if (!natureRng) natureRng = 1;
+    for (long tries = 0; tries < 4000000; tries++) {
+        uint32_t low = nature_rng() & 0xFFFF;
+        uint32_t high = shiny ? (ids ^ low ^ (nature_rng() & 7)) & 0xFFFF : nature_rng() & 0xFFFF;
+        uint32_t p = high << 16 | low;
+        if ((int) (p % 25) != nature || pd_save_is_shiny(p, ot) != shiny || gender4(p, genderRatio) != gender) continue;
+        if ((p & 1) != (p0 & 1)) continue;
+        if (m.species == 265 && ((p >> 16) % 10 < 5) != ((p0 >> 16) % 10 < 5)) continue; // Wurmple
+        if (m.species == 201) {                                                         // Unown
+            uint32_t a = (p & 3) | (p >> 6 & 0xC) | (p >> 12 & 0x30) | (p >> 18 & 0xC0);
+            uint32_t b = (p0 & 3) | (p0 >> 6 & 0xC) | (p0 >> 12 & 0x30) | (p0 >> 18 & 0xC0);
+            if (a % 28 != b % 28) continue;
+        }
+        return page_write_as(s, box, slot, logical, p, data);
+    }
+    return "No Pokémon like that can exist";
 }
 
 const char* pd_ds_set_level(struct pd_ds_save* s, int box, int slot, int level, const struct pd_ds_species_data* data) {

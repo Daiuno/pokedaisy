@@ -478,6 +478,14 @@ static void editor_moves(void) {
     CHECK(pd_ds_set_friendship(&s, -1, 0, 200, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.friendship == 200 && pm.level == 50, "friendship");
     CHECK(pd_ds_set_friendship(&s, -1, 0, 200, NULL) != NULL, "a party one needs its stats");
     CHECK(pd_ds_set_friendship(&s, 6, 0, 70, NULL) == NULL && pd_ds_box_mon(&s, 6, 0, &pm) && pm.friendship == 70 && pm.checksumOk, "a box one doesn't");
+    // NATURE: Gen 4's personality anew, the gender, shininess and ability slot kept, the party fields re-encrypted.
+    struct pd_ds_mon before;
+    pd_ds_party_mon(&s, 0, &before);
+    int otherNature = (before.nature + 7) % 25;
+    CHECK(pd_ds_set_nature(&s, -1, 0, otherNature, 127, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.checksumOk &&
+              pm.nature == otherNature && pm.pid != before.pid && (pm.pid & 1) == (before.pid & 1) &&
+              ((pm.pid & 0xFF) < 127) == ((before.pid & 0xFF) < 127) && pm.level == 50 && pm.ivs[5] == 31 && pm.species == before.species,
+          "a new nature");
 }
 
 int main(void) {

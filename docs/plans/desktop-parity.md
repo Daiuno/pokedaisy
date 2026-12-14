@@ -454,7 +454,10 @@ asked for:
         A Pokémon's page too (Y): LEVEL (from the level the file had: `level_as_read` over `ed.orig`), FRIENDSHIP, IVs
         and EVs (`pd_ds_set_*`: the record encoded again, a party Pokémon's level and stats from the cart's base stats and
         growth, its HP moved by as much as its most, Gen4Save.writePartyMon). An edited HeartGold save booted.
-  - [ ] The rest: the page's nature / ability / moves / item / nickname (Gen4Save's legal values: the cart's learnsets)
+        NATURE too (`pd_ds_set_nature`: Gen 5's own byte; Gen 4 a new personality keeping the gender by the cart's
+        ratio, the shine, the ability's slot, Wurmple's and Unown's, the record's block order and the party fields'
+        encryption following it).
+  - [ ] The rest: the page's ability / moves / item / nickname (Gen4Save's legal values: the cart's learnsets)
         and TRADE between DS saves.
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /

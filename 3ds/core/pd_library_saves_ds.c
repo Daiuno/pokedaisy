@@ -254,6 +254,7 @@ bool lib_dsed_page(int at, struct lib_ds_page* out) {
     out->levelMin = level_as_read(&m, party);
     if (out->levelMin > out->level) out->levelMin = out->level;
     out->friendship = m.friendship;
+    out->nature = m.nature;
     memcpy(out->ivs, m.ivs, sizeof out->ivs);
     memcpy(out->evs, m.evs, sizeof out->evs);
     snprintf(out->nickname, sizeof out->nickname, "%s", m.nickname);
@@ -292,6 +293,15 @@ const char* lib_dsed_set_ivs(int at, const int ivs[6]) {
     int box, slot;
     page_place(at, &box, &slot);
     return pd_ds_set_ivs(&ed.save, box, slot, ivs, page_data(at, &d));
+}
+
+const char* lib_dsed_set_nature(int at, int nature) {
+    struct pd_ds_species_data d;
+    struct pd_ds_mon m;
+    int box, slot;
+    page_place(at, &box, &slot);
+    if (!mon_at(at, &m)) return "There's no POKéMON there";
+    return pd_ds_set_nature(&ed.save, box, slot, nature, ed.cart ? pd_ds_cart_gender_ratio(ed.cart, m.species) : -1, page_data(at, &d));
 }
 
 const char* lib_dsed_set_evs(int at, const int evs[6]) {
