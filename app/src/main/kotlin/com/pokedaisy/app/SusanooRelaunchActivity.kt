@@ -12,8 +12,16 @@ import java.io.File
  * starts the game through [SusanooProcess.launch], and finishes. It shows nothing.
  */
 class SusanooRelaunchActivity : ComponentActivity() {
+    /**
+     * The restore has run in this relaunch (or in the instance this one was re-created from, [STATE_RESTORED]). A second
+     * run would back the already restored saves up again under a new stamp; two of them in the same second made the second
+     * fail (BACKUP_FAILED, its stamp's folder existed), which is what the emulator's rotation showed.
+     */
+    @Volatile private var restored = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restored = savedInstanceState?.getBoolean(STATE_RESTORED) ?: false
         val game = intent?.getStringExtra(SusanooGameActivity.EXTRA_GAME)
         if (game == null) {
             finish()
@@ -23,8 +31,8 @@ class SusanooRelaunchActivity : ComponentActivity() {
         val restore = intent?.getStringExtra(SusanooGameActivity.EXTRA_RESTORE)?.let { File(it) }
         val restorer = restore?.let { SusanooSavesHost.restorer(this, gameFile, it) }
         // The restore is done once, however many launches it takes: a second run would back the (already restored) saves
-        // up again under a new stamp.
-        var restored = false
+        // up again under a new stamp. [restored] survives a re-creation (it is in the instance state), and the manifest's
+        // configChanges keep a rotation from re-creating this activity at all.
         var attempts = 0
         val gameIntent = Intent(this, SusanooGameActivity::class.java).putExtra(SusanooGameActivity.EXTRA_GAME, game)
         // The old game's process can take longer to go than one launch waits (it shuts its CRuby down), and a launch that
@@ -44,7 +52,16 @@ class SusanooRelaunchActivity : ComponentActivity() {
         launch()
     }
 
+    /** Keeps [restored] across a re-creation of this activity: a new instance must not restore the same backup again. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_RESTORED, restored)
+        super.onSaveInstanceState(outState)
+    }
+
     companion object {
+        /** The instance-state key of [restored]. */
+        private const val STATE_RESTORED = "restored"
+
         /** How many launches a restart tries before it gives up (the game stayed closed, as the tab says). */
         const val MAX_ATTEMPTS = 4
 

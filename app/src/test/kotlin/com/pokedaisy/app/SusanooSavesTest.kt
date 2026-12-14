@@ -23,6 +23,44 @@ class SusanooSavesTest {
             writeText(if (title == null) "[Game]\n" else "[Game]\nTitle=$title\n")
         }
 
+    @Test fun theSavesTravelWithTheGame() {
+        val ini = game("games/one", "Pokemon Infinite Fusion")
+        val dir = SusanooSaves.inGameSaves(ini)
+        assertEquals(File(ini.parentFile, "susanoo/saves"), dir)
+        assertTrue(dir!!.isDirectory)
+        // The probe leaves nothing behind.
+        assertEquals(0, dir.listFiles()!!.count { it.name.startsWith(".susanoo-") })
+    }
+
+    @Test fun aGameFolderThatRefusesTheWriteKeepsTheAppFolder() {
+        val ini = game("games/one", "Pokemon Infinite Fusion")
+        val folder = ini.parentFile!!
+        try {
+            assertTrue(folder.setWritable(false))
+            assertNull(SusanooSaves.inGameSaves(ini))
+        } finally {
+            folder.setWritable(true)
+        }
+    }
+
+    @Test fun theAppsSavesAreCarriedWithoutOverwritingTheGamesOwn() {
+        val ini = game("games/one", "Pokemon Infinite Fusion")
+        val dest = SusanooSaves.inGameSaves(ini)!!
+        val appDir = File(tmp.root, "susanoo/saves/${SusanooSaves.key(ini)}").apply { mkdirs() }
+        appDir.write("File A.rxdata", "old A")
+        appDir.write("File B.rxdata", "old B")
+        appDir.write("susanoo-libretro.json", "{}") // an engine file, not a game save
+        dest.write("File B.rxdata", "newer B")
+        assertEquals(1, SusanooSaves.carrySaves(appDir, dest))
+        assertEquals("old A", File(dest, "File A.rxdata").readText())
+        assertEquals("newer B", File(dest, "File B.rxdata").readText())
+        assertFalse(File(dest, "susanoo-libretro.json").exists())
+        // The app's copy is read, never moved: nothing is lost if the game's folder turns read-only later.
+        assertEquals("old A", File(appDir, "File A.rxdata").readText())
+        // A second start carries nothing more.
+        assertEquals(0, SusanooSaves.carrySaves(appDir, dest))
+    }
+
     @Test fun keyIsAnIdentityNotATitle() {
         val ini = game("games/one", "Pokemon Infinite Fusion")
         val key = SusanooSaves.key(ini)
@@ -130,6 +168,22 @@ class SusanooSavesTest {
         assertEquals("two", saves.resolve("Save1.rxdata").readText())
     }
 
+    @Test fun backupAndRestorePreserveWhichSlotIsNewest() {
+        val saves = File(tmp.root, "saves/Test")
+        val backups = File(tmp.root, "backups/Test")
+        saves.write("File A.rxdata", "newer")
+        saves.write("File B.rxdata", "older")
+        assertTrue(saves.resolve("File A.rxdata").setLastModified(1_700_000_100_000L))
+        assertTrue(saves.resolve("File B.rxdata").setLastModified(1_700_000_000_000L))
+        assertTrue(SusanooSaves.backup(saves, backups, "20260101-000001"))
+        val backup = backups.resolve("20260101-000001")
+        assertEquals(1_700_000_100_000L, backup.resolve("File A.rxdata").lastModified())
+        saves.write("File B.rxdata", "changed after backup")
+        assertTrue(SusanooGameSaves.restore(saves, backups, backup, "20260101-000002") is SusanooGameSaves.Restore.Restored)
+        assertEquals(listOf("File A.rxdata", "File B.rxdata"), SusanooGameSaves.saveSlots(saves).map { it.rel })
+        assertEquals(1_700_000_000_000L, saves.resolve("File B.rxdata").lastModified())
+    }
+
     @Test fun backupKeepsTheNewest() {
         val saves = File(tmp.root, "saves/Test")
         val backups = File(tmp.root, "backups/Test")
@@ -138,6 +192,23 @@ class SusanooSavesTest {
             assertTrue(SusanooSaves.backup(saves, backups, "2026010$i-000000", keep = 3))
         }
         assertEquals(listOf("20260102-000000", "20260103-000000", "20260104-000000"), backups.listFiles()!!.map { it.name }.sorted())
+    }
+
+    @Test fun aBackupInTheSameSecondAsAnExistingOneIsKeptApart() {
+        val saves = File(tmp.root, "saves/Test")
+        val backups = File(tmp.root, "backups/Test")
+        saves.write("Save1.rxdata", "one")
+        assertTrue(SusanooSaves.backup(saves, backups, "20260101-000001"))
+        // A restore's own backup and the game's start backup can land in one second: the second must not collide with the
+        // first (that failed the restore with BACKUP_FAILED on the emulator).
+        saves.write("Save1.rxdata", "two")
+        val outcome = SusanooSaves.backupOutcome(saves, backups, "20260101-000001")
+        assertEquals("20260101-000001-2", (outcome as SusanooSaves.BackupOutcome.Kept).stamp)
+        assertEquals(listOf("20260101-000001", "20260101-000001-2"), backups.listFiles()!!.map { it.name }.sorted())
+        assertEquals("one", File(backups, "20260101-000001/Save1.rxdata").readText())
+        assertEquals("two", File(backups, "20260101-000001-2/Save1.rxdata").readText())
+        // nothing temporary is left behind
+        assertTrue(backups.listFiles()!!.none { it.name.startsWith(".") })
     }
 
     @Test fun nothingToBackUpIsDone() {

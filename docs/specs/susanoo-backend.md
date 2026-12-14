@@ -204,8 +204,10 @@ Behaviour the host relies on:
   16 bits, the others one each (B=0 ... R3=15, libretro's numbering). The host sends the RetroPad as it is; the PC GAME
   BUTTONS keyboard mapping (mkxp-z's) is not applied. The core maps the RetroPad to RGSS's buttons itself.
 - **Directories:** `RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY` = `pc/susanoo/system`, `RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY` =
-  `pc/susanoo/saves/<game key>` (see Saves). The core writes its saves there and nowhere else (Susanoo's rule: never into
-  a game folder).
+  `susanoo/saves/` **inside the game's folder** (see Saves), so a game's saves travel with it. The core writes its saves
+  there and nowhere else; only a game folder that refuses the write (a read-only card, no permission) gets
+  `pc/susanoo/saves/<game key>` instead, and the player is told which. Everything else of the engine's stays in the app's
+  storage: a game folder holds the saves and their config, nothing else of the host's.
 - **Environment:** the host answers GET_LOG_INTERFACE, GET_CAN_DUPE, GET_AUDIO_VIDEO_ENABLE, GET_INPUT_BITMASKS,
   GET_LANGUAGE (English), GET_TARGET_REFRESH_RATE, GET_VARIABLE (no options: the core's defaults), SHUTDOWN (ends the game:
   the host returns false from `susanoo_run`), and accepts the option, geometry and message calls. Anything else is refused.
@@ -299,7 +301,8 @@ showed `<game>/susanoo/cache/paths/<hash>.paths` (its path cache). The core offe
 exactly like the preload's setter (`pk_susanoo.c`'s `handDataDir`), before `retro_load_game`:
 
 - **The folder is the app's own `filesDir`** (`context.filesDir.absolutePath`, internal storage). The save folder the core is
-  given is its sibling tree: `pc/susanoo/saves/<key>`, the system folder `pc/susanoo/system`, and the app's copy of the core
+  given is its sibling tree: `susanoo/saves` in the game's folder (or `pc/susanoo/saves/<key>` when that folder can't be
+  written), the system folder `pc/susanoo/system`, and the app's copy of the core
   `filesDir/pc/susanoo/<abi>/`. Nothing named here is a game's folder, and the game's folder stays read-only to the engine.
 - **Optional, with a notice.** A core without the setter still loads the game and plays; the host logs a one-line notice
   ("this core exports no data directory setter: its files may be written under the game's folder") and the activity logs the
@@ -336,7 +339,8 @@ tab and the player's tab bar are untouched), and the same choices are in the run
 above CLOSE GAME) and in the library's PC game menu.
 
 - **The list.** The tab draws, newest first: the game's own save files at the top of its save folder
-  (`pc/susanoo/saves/s-<key>/`: its slots, such as `File A.rxdata`), the game's own backups of them (the name its engine gives
+  (`susanoo/saves/` in the game's folder, or `pc/susanoo/saves/s-<key>/` when that folder can't be written: its slots, such
+  as `File A.rxdata`), the game's own backups of them (the name its engine gives
   them, `Backup000.rxdata`), and the host's backups (`pc/susanoo/backups/s-<key>/<stamp>/`, each one restorable whole). **Only
   the save files' extensions are offered** (RGSS's Marshal dumps: `.rxdata`, `.rvdata`, `.rvdata2`): a game keeps other things
   in the same folder (Infinite Fusion copies `keybindings.mkxp1` into its data directory), and those are not slots. The whole
@@ -345,8 +349,15 @@ above CLOSE GAME) and in the library's PC game menu.
   restore makes the saves equal to the backup, the subfolder included, and removes only what its pre-restore backup kept). The
   list is read on the IO thread, never on the UI or GL thread: once on the way in, again as soon as the game says something
   changed (a save or a load, its `revision`), and every few seconds for a save the game made by itself. A read in flight is
-  never cut short by the next reason to read. SETTINGS' and the library's picker offers **the host's backups only**
-  (`SusanooSavesHost.choices`): a whole folder put back is a continue the game's own Continue can honour, a single file isn't.
+  never cut short by the next reason to read. The running game's SETTINGS picker still offers only the host's backups.
+- **From the Android library.** The PC game's SAVES picker lists live files with their write dates and sizes above the
+  whole-folder backups. Selecting a live file passes only its basename to the launch; it does not restore or swap any
+  files. A backup still requires confirmation and is restored before launch. PLAY and a backup launch try the newest
+  valid game-declared slot by the game's recorded save time (file time if absent); START AT TITLE opens normally. The
+  staged preload consumes the choice once at `Scene_Intro#main`. For the supported MultiSaves title flow (Infinite Fusion),
+  it selects the exact slot in the game's own Continue branch, including its post-load initialization. A missing or
+  unreadable selected slot or a game without the supported title flow opens normally. The game's own startup messages and
+  confirmations still appear. This is separate from the field-only request 12.
 - **SAVE is the game's own routine, and the file decides.** SAVE (and SETTINGS' SAVE NOW) sends the companion channel's request
   1 ([SAVE NOW](#save-now)), which the preload runs inside a frame of the game's loop, on the game's own thread; nothing is
   written by the host and nothing is called from it. The host reads the save folder once before the request and once after it,
@@ -417,10 +428,18 @@ above CLOSE GAME) and in the library's PC game menu.
   plugin writing its own file still saved, and its SAVE mustn't read as a failure.
 - **One restore at a time.** A relaunch can be asked for twice (the game's activity closing starts one, and a second
   request is not the player's): two restores copying the same temporaries into place made each other fail (`COPY_FAILED`
-  on the emulator) and the chosen backup was not restored. `SusanooSavesHost.restorer` now holds one lock per save folder,
-  so the second runs after the first, finds the folder equal to the backup and copies nothing. The move into place is
-  atomic where the file system can do it and a plain replace where it cannot (`ATOMIC_MOVE` raised on the emulator's FUSE
-  volume), so a restore no longer fails on the move alone.
+  on the emulator) and the chosen backup was not restored. `SusanooSavesHost.restorer` holds one lock per save folder, so a
+  concurrent second call runs after the first, finds the folder equal to the backup and copies nothing. The move into
+  place is atomic where the file system can do it and a plain replace where it cannot (`ATOMIC_MOVE` raised on the
+  emulator's FUSE volume), so a restore no longer fails on the move alone.
+- **A restore runs once per relaunch, even if the relaunch is re-created.** The emulator showed a *second* restore 19 ms
+  after the first from the same process: closing a landscape game turned the display back to portrait, Android re-created
+  `SusanooRelaunchActivity` (it had no `configChanges`), and the new instance restored again. That attempt was refused
+  `BACKUP_FAILED` because its backup's stamp folder already existed, and its `.<stamp>.tmp` was left behind. The activity
+  now keeps a rotation from re-creating it (`configChanges`) and carries `restored` in its instance state, so a re-creation
+  still never restores twice. `SusanooSaves.backupOutcome` also gives a stamp that is already taken a `-2`, `-3` suffix
+  (the caller gets the real folder name) instead of failing, and removes its temporary when it does fail: two backups can
+  legitimately want the same second (a restore's own backup and the restarted game's start backup).
 - **A RESTART's relaunch finishes the job.** `SusanooRelaunchActivity` runs in the app's own task (`taskAffinity=""`), because the game's task ends with the game's activity. The launch that follows a restore waits for the old game's process, restores, then starts the game; the old process can take longer to shut its CRuby down than one launch waits, and a launch that still sees it starts nothing, so the relaunch asks again (up to four attempts, six seconds apart) and starts from the application's own context when its own activity is already gone. The restore itself runs once, however many attempts it takes. Verified on emulator-5554: RESTART restored the chosen backup (`restore: 16 file(s) ... kept under backup …`), the game closed, a new process started and the game booted again.
 
 ## FAST FORWARD
@@ -725,7 +744,7 @@ Capabilities (`SusanooCapabilities` in `SusanooGameActivity.kt`; what isn't offe
 | WILD (QUICK MENU) | no, by design | PokeDaisy's WILD ENCOUNTERS is a GBA/DS encounter-rate toggle written into game memory; there is no safe, version-independent Essentials call for it (the mkxp-z PC host doesn't offer it either) |
 | SOFT RESET | no, by design | a GBA/DS engine reset; the core has none (RESTART GAME covers restarting a PC game) |
 | Emulator save states (SAVE / LOAD STATE) | **no**: no tile, no tab (`SusanooCapabilities.SAVE_STATES` false); the core's serializer stays as a capability (`SusanooStates`) | the WASM guest's snapshot, one pair per generation under `pc/susanoo/states/s-<key>/`; nothing in the player's way reaches it |
-| SAVES: the game's save files and backups, SAVE, LOAD (the game's own load) and RESTART | yes: the companion's STATES tab (labelled SAVES); the game's SETTINGS and the library's PC game menu offer the host's backups | the game's own save files (`.rxdata` / `.rvdata` / `.rvdata2`), its own backups and the host's, under `pc/susanoo/saves/s-<key>/` and `pc/susanoo/backups/s-<key>/`; a file the game names is loaded by the game itself (request 12, its `Game.load`), a backup is restored and the game restarted; see "SAVES" |
+| SAVES: the game's save files and backups, SAVE, LOAD (the game's own load) and RESTART | yes: the companion's STATES tab (labelled SAVES); the game's SETTINGS and the library's PC game menu offer the host's backups | the game's own save files (`.rxdata` / `.rvdata` / `.rvdata2`), its own backups and the host's, under `susanoo/saves/` in the game's folder (or `pc/susanoo/saves/s-<key>/` when it can't be written) and the app's `pc/susanoo/backups/s-<key>/`; a file the game names is loaded by the game itself (request 12, its `Game.load`), a backup is restored and the game restarted; see "SAVES" |
 | SAVE (the game saves through its own routine) | yes: the SAVES tab's SAVE and SETTINGS' SAVE NOW, greyed out with the game's own reason; hidden where the core exports no game requests | the core's `susanoo_companion_request` / `_request_result`, the preload's taker (see "SAVE NOW"), and the save file the verdict comes from |
 | Resume on pause | no | never taken on the host's own initiative; the mkxp-z backend's resume stays its own |
 | FF (speed-up) | yes: a QUICK MENU toggle at SETTINGS > FF SPEED | a game with its own speed-up stages (Infinite Fusion's Marin plugin: `SPEEDUP_STAGES`) runs them through `REQUEST_SPEEDUP`, so its world moves 3× while it still draws 40 frames a second; a game without them has the host run several frames a refresh (four per refresh unlimited). The sound is dropped meanwhile |

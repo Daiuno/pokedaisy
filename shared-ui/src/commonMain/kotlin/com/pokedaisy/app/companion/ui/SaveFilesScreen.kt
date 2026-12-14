@@ -210,14 +210,16 @@ private fun statusLine(
 ): String = when {
     saving -> tr("SAVING…")
     loading -> tr("LOADING…")
+    // A reason that holds right now is the answer, not what the last attempt came to: with the pause menu open after a
+    // field save the line said "SAVED TO File A.rxdata" while SAVE was disabled (seen on the emulator).
+    last is SaveFiles.Result.Refused -> last.why?.let { SaveFiles.blockedText(it) } ?: tr("NOT NOW: TRY AGAIN")
+    blocked != null -> SaveFiles.blockedText(blocked)
     last is SaveFiles.Result.Saved -> tr("SAVED TO {0}", last.name)
     last is SaveFiles.Result.Loaded -> tr("LOADED {0}", last.name)
-    last is SaveFiles.Result.Refused -> last.why?.let { SaveFiles.blockedText(it) } ?: tr("NOT NOW: TRY AGAIN")
     last is SaveFiles.Result.Failed -> tr("THE SAVE FAILED")
     last is SaveFiles.Result.LoadFailed -> tr("THE GAME COULDN'T LOAD IT")
     last is SaveFiles.Result.NotLoadable -> tr("THE GAME WON'T LOAD THIS FILE")
     last is SaveFiles.Result.Unavailable -> tr("THIS GAME CAN'T SAVE")
-    blocked != null -> SaveFiles.blockedText(blocked)
     savingTo != null -> tr("SAVES TO {0}", savingTo)
     else -> tr("SAVES TO THE GAME'S OWN FILE")
 }

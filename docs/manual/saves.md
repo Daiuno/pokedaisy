@@ -124,6 +124,14 @@ Putting your device to sleep mid-game is safe too. The game holds still on the e
 > [!WARNING]
 > With `RESUME GAMES` off, closing a game loses anything since your last in-game save. `CLOSE GAME` and `RESTART GAME` in the companion's `SETTINGS` remind you.
 
+## Saves for RPG Maker games on Android
+
+Open a PC game's menu in the library and tap `SAVES` to see its save files and backup copies. Tap a save to try to open that slot. To put a whole backup back, choose it and confirm. PokeDaisy keeps a copy of your current saves before replacing them.
+
+In Pokémon Infinite Fusion, playing from the library opens the newest valid save without going through the title menu. Choose `START AT TITLE` in the game menu to open normally and start a new game. Other RPG Maker games may still open at their title screen, and a game's own startup messages can still appear.
+
+Saves live in `susanoo/saves` inside the game's folder when PokeDaisy can write there. Otherwise they stay in the app's storage. Backup copies stay in the app's storage in either case.
+
 ## Save states
 
 Save states are instant snapshots you can take and load at any moment: before a tough battle, before trying to catch something rare, before a choice you might regret.

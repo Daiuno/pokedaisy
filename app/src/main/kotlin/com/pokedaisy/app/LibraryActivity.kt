@@ -803,7 +803,7 @@ class LibraryActivity : ComponentActivity() {
      * it can't run on gets that screen's own notice (SusanooGameActivity: no core in this build, too old, not 64-bit), so
      * Play has one route only.
      */
-    private fun playPc(marker: File) {
+    private fun playPc(marker: File, loadNewest: Boolean = true, loadFile: String? = null) {
         val ini = PcLibrary.iniOf(marker) ?: run {
             Toast.makeText(this, tr("NO GAME FOUND"), Toast.LENGTH_LONG).show()
             bump()
@@ -813,7 +813,10 @@ class LibraryActivity : ComponentActivity() {
         launcher.menu = null
         libraryPreferences.recordPlay(marker.absolutePath)
         holdLookThen {
-            SusanooProcess.launch(this, Intent(this, SusanooGameActivity::class.java).putExtra(SusanooGameActivity.EXTRA_GAME, ini.path))
+            val intent = Intent(this, SusanooGameActivity::class.java).putExtra(SusanooGameActivity.EXTRA_GAME, ini.path)
+            if (loadFile != null) intent.putExtra(SusanooGameActivity.EXTRA_LOAD_FILE, loadFile)
+            if (loadNewest && loadFile == null) intent.putExtra(SusanooGameActivity.EXTRA_LOAD_NEWEST, true)
+            SusanooProcess.launch(this, intent)
         }
     }
 
@@ -1306,7 +1309,15 @@ class LibraryActivity : ComponentActivity() {
                     val name = PcGames.displayTitle(PcGames.titleOf(ini) ?: ini.parentFile?.name.orEmpty())
                     val confirm = susanooSavesConfirm
                     if (confirm == null) {
-                        SusanooSavesPicker(name, choices, m, onPick = { susanooSavesConfirm = it }, onDismiss = { susanooSavesRom = null; susanooSavesChoices = null })
+                        SusanooSavesPicker(name, choices, m, onPick = { choice ->
+                            val slot = choice.slot
+                            if (slot == null) susanooSavesConfirm = choice
+                            else {
+                                susanooSavesRom = null
+                                susanooSavesChoices = null
+                                playPc(marker, loadFile = slot)
+                            }
+                        }, onDismiss = { susanooSavesRom = null; susanooSavesChoices = null })
                     } else {
                         val kept = remember(confirm) { SusanooSavesHost.keptPath(this@LibraryActivity, ini) }
                         SusanooLoadConfirm(
@@ -1760,6 +1771,7 @@ class LibraryActivity : ComponentActivity() {
         // SAVES: the game's own save files and backups, restorable, where the Susanoo backend can run the game.
         if (SusanooBackend.refusal(this@LibraryActivity) == null) {
             add(RomMenuItem(tr("SAVES"), LibraryIcons.History, opens = true) { openSusanooSaves(rom) })
+            add(RomMenuItem(tr("START AT TITLE"), Icons.Filled.Add) { playPc(rom, loadNewest = false) })
         }
         add(RomMenuItem(tr("HIDE"), LibraryIcons.VisibilityOff) { hideRom(rom) })
         // Only a game ADD A PC GAME put in place (pc/games): a linked folder's is the player's own.
@@ -2131,7 +2143,7 @@ class LibraryActivity : ComponentActivity() {
             return
         }
         kotlin.concurrent.thread(name = "pokedaisy-susanoo-saves") {
-            val choices = SusanooSavesHost.choices(this, ini)
+            val choices = SusanooSavesHost.choices(this, ini, includeLive = true)
             runOnUiThread {
                 if (choices.isEmpty()) Toast.makeText(this, tr("NO SAVES YET"), Toast.LENGTH_LONG).show()
                 else {
@@ -2142,12 +2154,14 @@ class LibraryActivity : ComponentActivity() {
         }
     }
 
-    /** LOAD of a Susanoo PC game's [source] from the library: the save is restored once the game is closed, then it starts. */
+    /** Restore a whole backup before opening the game, then try Continue from the restored files. */
     private fun playWithSave(marker: File, source: File) {
         val ini = PcLibrary.iniOf(marker) ?: return
         SusanooProcess.launch(
             this,
-            Intent(this, SusanooGameActivity::class.java).putExtra(SusanooGameActivity.EXTRA_GAME, ini.path),
+            Intent(this, SusanooGameActivity::class.java)
+                .putExtra(SusanooGameActivity.EXTRA_GAME, ini.path)
+                .putExtra(SusanooGameActivity.EXTRA_LOAD_NEWEST, true),
             prepare = SusanooSavesHost.restorer(this, ini, source),
         ) { }
     }

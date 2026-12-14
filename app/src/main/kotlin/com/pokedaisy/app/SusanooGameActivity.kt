@@ -91,6 +91,10 @@ class SusanooGameActivity : ComponentActivity() {
         const val EXTRA_GAME = "game"
         /** The save file or backup folder a restart restores first (SAVES), or absent for a plain restart. */
         const val EXTRA_RESTORE = "restore"
+        /** The save file to load once the engine is up (the library's SAVES, PLAY's own continue): its name in the save folder. */
+        const val EXTRA_LOAD_FILE = "loadFile"
+        /** Start and load the newest save of the game's own slots (PLAY, and a restored backup): no title menu to walk. */
+        const val EXTRA_LOAD_NEWEST = "loadNewest"
         private const val TAG = "pokedaisy/susanoo"
         /** BACK held this long closes the game (one screen). */
         private const val BACK_HOLD_MS = 600L
@@ -329,13 +333,25 @@ class SusanooGameActivity : ComponentActivity() {
             ?: return showNotice(tr("THE SUSANOO CORE ISN'T IN THIS BUILD"))
         val base = SusanooBackend.root(this)
         val key = SusanooSaves.key(ini)
-        val saves = SusanooSaves.savesOf(base, key)
+        // The saves travel with the game (susanoo/saves in its folder); a game folder that refuses the write keeps them in the
+        // app's own folder, and the player is told which.
+        val home = SusanooSavesHost.home(this, ini)
+        val saves = when (home) {
+            is SusanooSavesHost.Home.InGame -> home.dir
+            is SusanooSavesHost.Home.InApp -> home.dir
+        }
         val system = SusanooSaves.systemOf(base).apply { mkdirs() }
+        if (home is SusanooSavesHost.Home.InApp) {
+            Log.w(TAG, "saves: the game's folder refused susanoo/saves; they stay in ${home.dir.path}")
+            Toast.makeText(this, tr("SAVES STAY IN POKÉDAISY: the game's folder can't be written"), Toast.LENGTH_LONG).show()
+        }
         thread(name = "susanoo-prepare") {
             saves.mkdirs()
             val backedUp = SusanooSaves.backup(saves, SusanooSaves.backupsOf(base, key), SusanooSaves.stampNow())
             // The app's own copy of the companion preload, staged in private storage (a failure is a game without its companion).
-            val preload = SusanooPreload.stage(this)
+            val slot = intent?.getStringExtra(EXTRA_LOAD_FILE)
+            val newest = intent?.getBooleanExtra(EXTRA_LOAD_NEWEST, false) == true
+            val preload = SusanooPreload.stage(this, slot, newest)
             SusanooPreload.writeWideAspect(filesDir, wideAspectOrNull())
             runOnUiThread {
                 preloadFile = preload

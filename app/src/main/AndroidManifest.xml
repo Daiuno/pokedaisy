@@ -202,12 +202,16 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:theme="@style/Theme.PokeDaisy" />
 
-        <!-- RESTART GAME of a Susanoo game: runs in the app's own process, starts the game once the old process is gone, shows nothing. -->
+        <!-- RESTART GAME of a Susanoo game: runs in the app's own process, starts the game once the old process is gone, shows nothing.
+             configChanges: the game closing rotates the display back (it was landscape), and a re-created relaunch ran its
+             restore a second time (emulator log: 19 ms after the first, refused BACKUP_FAILED). A relaunch holds no view
+             worth re-creating, so it is never re-created for one. -->
         <activity
             android:name=".SusanooRelaunchActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- No screenOrientation: PokeDaisyActivity locks landscape itself with a second

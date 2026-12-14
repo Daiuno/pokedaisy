@@ -227,8 +227,24 @@ object SusanooPreload {
         runCatching { context.assets.open(ASSET).use { String(it.readBytes(), Charsets.UTF_8) } }.getOrNull()
 
     /** Assets to the staged copy, atomically; the file's path, or null if the copy can't be staged (see [stageText]). */
-    fun stage(context: android.content.Context): java.io.File? =
-        source(context)?.let { stageText(stagingDir(context), it) }
+    fun stage(context: android.content.Context, loadFile: String? = null, loadNewest: Boolean = false): java.io.File? =
+        source(context)?.let { stageText(stagingDir(context), it + launchDirective(loadFile, loadNewest)) }
+
+    /** Encode a basename as bytes, not as executable Ruby or a path. No directive for an ordinary title launch. */
+    fun launchDirective(loadFile: String?, loadNewest: Boolean): String {
+        val value = when {
+            loadFile != null -> {
+                if (loadFile.isBlank() || loadFile.any { it == '/' || it == '\\' || it == '\u0000' }) return ""
+                val bytes = loadFile.toByteArray(Charsets.UTF_8)
+                if (bytes.size > 255) return ""
+                val hex = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                """["$hex"].pack("H*").force_encoding("UTF-8")"""
+            }
+            loadNewest -> "true"
+            else -> return ""
+        }
+        return "\nPokeDaisyCompanion.startup_load = $value\n"
+    }
 
     /** The file the preload reads EXPAND's aspect from as the game starts (the engine's data root is mounted at /data). */
     const val WIDE_FILE = "pokedaisy-wide.txt"

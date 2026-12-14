@@ -18,14 +18,45 @@ import java.io.File
 object SusanooSavesHost {
     private const val TAG = "pokedaisy/susanoo"
 
-    /** One thing the list offers: a save file now in the folder, or a backup (restored whole). */
-    data class Choice(val label: String, val source: File, val current: Boolean, val stamp: String?)
+    /** A whole-folder backup, or a live file ([slot] is its basename, never a restore source). */
+    data class Choice(val label: String, val source: File, val slot: String? = null)
 
-    /** The save folder and the backups folder of the game whose Game.ini is [ini]. */
+    /** The save folder and the backups folder of the game whose Game.ini is [ini]: the saves travel with the game ([home]), the
+     * backups stay in the app's storage. */
     fun dirs(context: Context, ini: File): Pair<File, File> {
         val base = SusanooBackend.root(context)
         val key = SusanooSaves.key(ini)
-        return SusanooSaves.savesOf(base, key) to SusanooSaves.backupsOf(base, key)
+        return savesDir(context, ini) to SusanooSaves.backupsOf(base, key)
+    }
+
+    /** Where a game's saves live: in the game's own folder, or - when it can't take them - in the app's. */
+    sealed class Home {
+        /** `<game>/susanoo/saves`; [carried] is how many of the app's saves were brought over on this start. */
+        class InGame(val dir: File, val carried: Int) : Home()
+
+        /** `pc/susanoo/saves/s-<key>`: the game's folder refused the write (a read-only card, no permission). */
+        class InApp(val dir: File) : Home()
+    }
+
+    /**
+     * The game's saves home. The game's own folder is tried first, so its saves travel with it; the app's saves for this game are
+     * carried over once, never over a file already there ([SusanooSaves.carrySaves]).
+     */
+    fun home(context: Context, ini: File): Home {
+        val base = SusanooBackend.root(context)
+        val appDir = SusanooSaves.savesOf(base, SusanooSaves.key(ini))
+        val inGame = SusanooSaves.inGameSaves(ini) ?: return Home.InApp(appDir).also {
+            Log.w(TAG, "saves: ${ini.parentFile} can't take susanoo/saves; they stay in ${appDir.path}")
+        }
+        val carried = SusanooSaves.carrySaves(appDir, inGame)
+        if (carried > 0) Log.i(TAG, "saves: carried $carried save file(s) from ${appDir.path} into ${inGame.path}")
+        return Home.InGame(inGame, carried)
+    }
+
+    /** [home]'s folder. */
+    fun savesDir(context: Context, ini: File): File = when (val h = home(context, ini)) {
+        is Home.InGame -> h.dir
+        is Home.InApp -> h.dir
     }
 
     /** The label of a backup with [files] game saves: singular or plural, by the count (the translations carry each form). */
@@ -33,18 +64,20 @@ object SusanooSavesHost {
         if (Plural.of(files) == Plural.ONE) tr("BACKUP {0} · 1 file", stamp)
         else tr("BACKUP {0} · {1} files", stamp, files)
 
-    /**
-     * The backups, newest first: what this list offers. **Only whole-folder backups**: a restore makes the save folder
-     * exactly the backup, and the game's own Continue then reads the newest save in it - a promise a single file can't keep
-     * (Continue picks its own slot). A game's own save files are loaded where that can be honest: the companion's SAVES tab,
-     * through the game's own load for the files it names ([SusanooSaveList.rows]' `load`).
-     */
-    fun choices(context: Context, ini: File): List<Choice> {
-        val (_, backups) = dirs(context, ini)
-        // A backup that held only the engine's files has no game save to restore: it isn't offered.
-        return SusanooGameSaves.backups(backups).filter { it.files.isNotEmpty() }.map { b ->
-            Choice(backupLabel(b.stamp, b.files.size), b.dir, current = false, stamp = b.stamp)
+    /** The library adds live files above the restorable backups; the in-game restart picker stays backup-only. */
+    fun choices(context: Context, ini: File, includeLive: Boolean = false): List<Choice> {
+        val (saves, backups) = dirs(context, ini)
+        val files = if (includeLive) {
+            SusanooGameSaves.saveSlots(saves).filterNot { SusanooSaveList.ownBackup(it.rel) }.map { save ->
+                val date = AndroidGameInfo.dateLabel(save.modified)
+                val size = android.text.format.Formatter.formatShortFileSize(context, save.size)
+                Choice("${save.rel} · $date · $size", save.file, slot = save.rel)
+            }
+        } else emptyList()
+        val copies = SusanooGameSaves.backups(backups).filter { it.files.isNotEmpty() }.map { b ->
+            Choice(backupLabel(b.stamp, b.files.size), b.dir)
         }
+        return files + copies
     }
 
     /** The folder the LOAD confirmation names as where the current saves are kept (see [SusanooGameSaves.keptFolder]), or null. */

@@ -893,6 +893,97 @@ module PokeDaisyCompanion
     end
   end
 
+  # Android's staged preload sets this for one launch. Do not send LOAD_SLOT at the title: it is field-only, and looping
+  # title scenes need not unwind just because a frame callback changes $scene.
+  def self.startup_load=(wanted)
+    @startup_load = wanted
+  end
+
+  def self.hook_startup_load
+    return unless @startup_load && !@startup_load_hooked
+    return unless defined?(::Scene_Intro) && ::Scene_Intro.method_defined?(:main)
+    @startup_load_hooked = true
+    ::Scene_Intro.prepend(Module.new do
+      def main(*args, &block)
+        super unless PokeDaisyCompanion.try_startup_load
+      end
+    end)
+  end
+
+  # MultiSaves (Infinite Fusion) names its slots and exposes the Continue index to pbChoose. Use the actual Continue
+  # branch, not just Game.load: Infinite Fusion initializes difficulty, mode and sprites after loading the map.
+  # The game's boot initialization has run by the time Scene_Intro#main is entered. Other scripts keep their normal title.
+  def self.startup_slot(wanted)
+    return unless defined?(::SaveData) && ::SaveData.respond_to?(:each_slot) && ::SaveData.respond_to?(:get_full_path)
+    newest = nil
+    newest_time = nil
+    ::SaveData.each_slot do |slot|
+      path = ::SaveData.get_full_path(slot)
+      next unless path.is_a?(String) && File.file?(path)
+      next unless wanted == true || File.basename(path) == wanted
+      begin
+        data = ::SaveData.read_from_file(path)
+        next unless data.is_a?(Hash) && !data.empty? && ::SaveData.valid?(data)
+        return [slot, path, data] unless wanted == true
+        # Older host backups did not preserve mtime. Prefer the time the game recorded in the save itself.
+        player = data[:player]
+        saved_at = player.respond_to?(:last_time_saved) ? player.last_time_saved : nil
+        time = saved_at.is_a?(Time) ? saved_at : File.mtime(path)
+        if !newest_time || time > newest_time
+          newest_time = time
+          newest = [slot, path, data]
+        end
+      rescue StandardError
+        next
+      end
+    end
+    newest
+  rescue StandardError
+    nil
+  end
+
+  def self.try_startup_load
+    wanted, @startup_load = @startup_load, nil
+    return false unless wanted
+    return false unless defined?(::PokemonLoadScreen) && defined?(::PokemonLoad_Scene) &&
+                        ::PokemonLoadScreen.method_defined?(:pbStartLoadScreen) &&
+                        ::PokemonLoad_Scene.method_defined?(:pbChoose) &&
+                        ::PokemonLoad_Scene.instance_method(:pbChoose).arity == 2
+    slot, path, data = startup_slot(wanted)
+    unless path
+      System.puts "companion: startup load: selected slot missing or invalid" unless wanted == true
+      return false
+    end
+
+    scene = ::PokemonLoad_Scene.new
+    screen = ::PokemonLoadScreen.new(scene)
+    screen.instance_variable_set(:@selected_file, slot)
+    screen.define_singleton_method(:load_save_file) do |file|
+      if data && file == path
+        result, data = data, nil
+        result
+      else
+        super(file)
+      end
+    end
+    auto_choose = true
+    scene.define_singleton_method(:pbChoose) do |commands, continue_index|
+      if auto_choose
+        auto_choose = false
+        if continue_index.is_a?(Integer) && continue_index >= 0 && commands[continue_index] == slot.to_s
+          System.puts "companion: startup Continue #{File.basename(path)}"
+          next continue_index
+        end
+      end
+      super(commands, continue_index)
+    end
+    ::Graphics.transition(0)
+    screen.pbStartLoadScreen
+    ::Graphics.freeze
+    System.puts "companion: startup load reached map" if defined?(::Scene_Map) && $scene.is_a?(::Scene_Map)
+    true
+  end
+
   # The same files by name (the host's rows are named that way): what the load block publishes and a load request indexes.
   def self.save_slot_names
     @save_slot_names ||= save_slot_paths.map { |path| File.basename(path) }
@@ -1549,6 +1640,7 @@ module PokeDaisyCompanion
     hook_pad_cancel
     hook_speedup
     hook_messages
+    hook_startup_load
     take_channel_pick if channel?
     take_request_tick if channel?
     return if @frame % EVERY != 0

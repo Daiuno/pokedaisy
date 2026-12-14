@@ -187,6 +187,7 @@ object SusanooGameSaves {
                 target.parentFile?.mkdirs()
                 val tmp = File(target.parentFile, ".${target.name}.restore")
                 from.copyTo(tmp, overwrite = true)
+                tmp.setLastModified(from.lastModified())
                 staged += tmp to target
             }
             for ((tmp, target) in staged) {

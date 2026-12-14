@@ -68,6 +68,15 @@ class SusanooPreloadTest {
         assertArrayEquals(f.readBytes(), out!!.readBytes())
     }
 
+    @Test fun startupLoadEncodesOnlyASlotBasename() {
+        assertEquals("", SusanooPreload.launchDirective(null, false))
+        assertEquals("\nPokeDaisyCompanion.startup_load = true\n", SusanooPreload.launchDirective(null, true))
+        assertEquals("", SusanooPreload.launchDirective("../File A.rxdata", true))
+        assertEquals("", SusanooPreload.launchDirective("bad\\name.rxdata", false))
+        val directive = SusanooPreload.launchDirective("A'ż.rxdata", true)
+        assertEquals("\nPokeDaisyCompanion.startup_load = [\"4127c5bc2e727864617461\"].pack(\"H*\").force_encoding(\"UTF-8\")\n", directive)
+    }
+
     @Test fun theGapForEachCase() {
         val hand = SusanooChannel.PRELOAD_HANDED
         // the companion can run: handed, and the core has the channel

@@ -6,9 +6,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The Susanoo backend's save folders (docs/specs/susanoo-backend.md). Each game's in-game saves go to their own folder
- * `pc/susanoo/saves/<key>` (the core's save directory), keyed by the game's identity ([key]): never into the game's folder,
- * never into the mkxp-z backend's `pc/saves/mkxp-z/Saves/<title>`, which this code only reads, and only in the explicit
+ * The Susanoo backend's save folders (docs/specs/susanoo-backend.md). Each game's in-game saves go to their own folder in
+ * the game's folder, `susanoo/saves/`, so they travel with the game; a game whose folder refuses the write (a read-only
+ * card) keeps them in the app's `pc/susanoo/saves/<key>` instead. The key is the game's identity ([key]), and the mkxp-z backend's
+ * `pc/saves/mkxp-z/Saves/<title>` is only read, and only in the explicit
  * migration. Folders from the earlier title-keyed scheme are never read or changed. Everything here takes plain folders, so
  * it runs (and is tested) without Android.
  */
@@ -49,8 +50,63 @@ object SusanooSaves {
         return resolved.takeIf { it.isDirectory }
     }
 
-    /** The core's save directory for [key]. */
+    /** The core's save directory for [key]: the app's own copy, used when the game's folder can't take the saves. */
     fun savesOf(root: File, key: String): File = File(root, "saves/$key")
+
+    /** Inside the game's folder: where the saves go so they travel with the game. */
+    const val IN_GAME = "susanoo"
+    const val IN_GAME_SAVES = "saves"
+
+    /**
+     * The save folder the game carries with it: `<game>/susanoo/saves`. Null when the game's folder refuses it (a card that's
+     * read-only, a folder this app may not write), and the caller keeps [savesOf]'s folder in the app's storage instead.
+     */
+    fun inGameSaves(gameIni: File): File? {
+        val game = gameIni.absoluteFile.parentFile ?: return null
+        val dir = File(File(game, IN_GAME), IN_GAME_SAVES)
+        return dir.takeIf { writable(it) }
+    }
+
+    /**
+     * [dir] made and proven writable with a probe file: a card mounted read-only, or an exFAT folder, answers `canWrite` and
+     * still refuses the write a game would do.
+     */
+    internal fun writable(dir: File): Boolean {
+        if (!dir.isDirectory && !dir.mkdirs()) return false
+        val probe = File(dir, ".susanoo-write-test")
+        return try {
+            probe.writeText("")
+            true
+        } catch (e: Exception) {
+            false
+        } finally {
+            probe.delete()
+        }
+    }
+
+    /**
+     * Carries the app's saves for this game ([appDir]) into the game's own folder ([dest]): the first start after the saves moved
+     * with the game. Only game saves ([SusanooGameSaves.gameFiles]), never over a file already there, and [appDir] is read, not
+     * moved or deleted. Returns how many files were carried.
+     */
+    fun carrySaves(appDir: File, dest: File): Int {
+        if (!appDir.isDirectory) return 0
+        val same = runCatching { appDir.canonicalPath == dest.canonicalPath }.getOrDefault(false)
+        if (same) return 0
+        var carried = 0
+        for (save in SusanooGameSaves.gameFiles(appDir)) {
+            val to = File(dest, save.rel)
+            if (to.exists()) continue
+            try {
+                to.parentFile?.mkdirs()
+                save.file.copyTo(to, overwrite = false)
+                carried++
+            } catch (e: Exception) {
+                // The game's folder is what runs: a save that can't be carried stays in the app's folder.
+            }
+        }
+        return carried
+    }
 
     /** The backups of [key]'s saves, one folder a time (`<stamp>`). */
     fun backupsOf(root: File, key: String): File = File(root, "backups/$key")
@@ -77,25 +133,37 @@ object SusanooSaves {
      */
     fun backupOutcome(saves: File, backups: File, stamp: String, keep: Int = BACKUPS_KEPT): BackupOutcome {
         if (SusanooGameSaves.gameFiles(saves).isEmpty()) return BackupOutcome.NothingToKeep
-        return try {
-            backups.mkdirs()
-            val copies = backups.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name }.orEmpty()
-            copies.lastOrNull()?.let { newest ->
-                if (SusanooGameSaves.sameGameSaves(saves, newest)) return BackupOutcome.Matches(newest.name)
-            }
-            val tmp = File(backups, ".$stamp.tmp")
+        backups.mkdirs()
+        val copies = backups.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name }.orEmpty()
+        copies.lastOrNull()?.let { newest ->
+            if (SusanooGameSaves.sameGameSaves(saves, newest)) return BackupOutcome.Matches(newest.name)
+        }
+        val tmp = File(backups, ".$stamp.tmp")
+        try {
             tmp.deleteRecursively()
             tmp.mkdirs()
             for (save in SusanooGameSaves.gameFiles(saves)) {
                 val to = File(tmp, save.rel)
                 to.parentFile?.mkdirs()
                 save.file.copyTo(to, overwrite = true)
+                to.setLastModified(save.modified)
             }
-            check(tmp.renameTo(File(backups, stamp)))
-            (copies + File(backups, stamp)).sortedBy { it.name }.dropLast(keep).forEach { it.deleteRecursively() }
-            BackupOutcome.Kept(stamp)
+            // Two backups can want the same second's stamp (a restore, then the game's own start backup, or a relaunch's
+            // retry). renameTo onto the taken folder failed and refused the whole restore (BACKUP_FAILED on the emulator),
+            // so a taken name gets a suffix and the caller is told the folder's real name.
+            var dest = File(backups, stamp)
+            var n = 2
+            while (dest.exists()) {
+                dest = File(backups, "$stamp-$n")
+                n++
+            }
+            check(tmp.renameTo(dest))
+            (copies + dest).sortedBy { it.name }.dropLast(keep).forEach { it.deleteRecursively() }
+            return BackupOutcome.Kept(dest.name)
         } catch (e: Exception) {
-            BackupOutcome.Failed
+            // A refused backup leaves nothing behind: an orphaned .<stamp>.tmp was found after a refused restore.
+            tmp.deleteRecursively()
+            return BackupOutcome.Failed
         }
     }
 
