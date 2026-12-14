@@ -339,7 +339,7 @@ fun MonDetailScreen(
                 if (evolve) add(SummaryAction(tr("EVOLVE"), EvolveBlue, EvolveBlueDark, badge = itemUse?.evolveBadge) { evolveResult = null; evolveAsk = true })
                 if (hatch) add(SummaryAction(tr("HATCH"), HatchOrange, HatchOrangeDark) { hatchResult = null; hatchAsk = true })
                 if (reorders != null) add(SummaryAction(tr("SWITCH"), RunBlue, RunBlueDark, badge = partyBadge) { switching = true })
-                if (centers) add(SummaryAction(tr("CENTER"), CenterPink, CenterPinkDark) { centerMenu = true })
+                if (centers) add(SummaryAction(tr("CENTER"), CenterPink, CenterPinkDark, itemUse?.centerBadge) { centerMenu = true })
                 if (onDeposit != null) add(SummaryAction(tr("DEPOSIT"), PcGreen, PcGreenDark, partyBadge, onDeposit))
                 if (onWithdraw != null) add(SummaryAction(tr("WITHDRAW"), PcGreen, PcGreenDark, partyBadge, onWithdraw))
                 if (onMove != null) add(SummaryAction(tr("MOVE"), PcGreen, PcGreenDark,

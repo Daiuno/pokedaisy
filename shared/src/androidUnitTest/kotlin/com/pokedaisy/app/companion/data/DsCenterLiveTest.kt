@@ -1,0 +1,74 @@
+package com.pokedaisy.app.companion.data
+
+import org.junit.Assume
+import org.junit.Test
+import java.io.File
+import okio.Path.Companion.toPath
+
+/**
+ * Opt-in: [DsCenter] on a real game's RAM, for nds_dump. `DS_CENTER_LIVE=<dir>` holds `mainram.bin` (nds_dump's `dump`),
+ * `DS_CENTER_ROM` the cart, `DS_CENTER_GAME` its [GameKind] and `DS_CENTER_MODE` one of
+ * - `damage`: each Pokémon's HP to 1, status poisoned, its first move's PP to 0 (to see the game take a record of ours),
+ * - `heal`: HEAL THE PARTY,
+ * - `forget:SLOT:INDEX`: FORGET A MOVE,
+ * - `check`: print the party as the companion reads it.
+ * The words that changed go to `<dir>/pokes.txt` as nds_dump `poke32` lines.
+ */
+class DsCenterLiveTest {
+    @Test
+    fun live() {
+        val dir = System.getenv("DS_CENTER_LIVE")
+        Assume.assumeTrue("set DS_CENTER_LIVE", dir != null)
+        val game = GameKind.valueOf(System.getenv("DS_CENTER_GAME"))
+        val rom = System.getenv("DS_CENTER_ROM").toPath()
+        val gen5 = game.isGen5
+        val tables5 = if (gen5) NdsArt.readGen5SaveTables(rom)!! else null
+        val tables4 = if (gen5) null else NdsArt.readSaveTables(rom)!!
+        val basePp: (Int) -> Int? = { m -> (tables5?.basePp(m) ?: tables4!!.basePp(m)).takeIf { it > 0 } }
+        val ram = File(dir, "mainram.bin").readBytes()
+        val before = ram.copyOf()
+        val calls = object : GameCalls {
+            override fun call(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int) = 0L
+            override fun read(addr: Long, len: Int) = ram.copyOfRange((addr - 0x02000000L).toInt(), (addr - 0x02000000L).toInt() + len)
+            override fun write(addr: Long, bytes: ByteArray): Boolean { bytes.copyInto(ram, (addr - 0x02000000L).toInt()); return true }
+        }
+        val free = GameField.SCREEN or GameField.KNOWN
+        fun records(): Triple<Long, Int, Int> {
+            val cfg5 = gen5ConfigFor(game)
+            if (cfg5 != null) {
+                val img = gen5Image(calls::read, cfg5)
+                return Triple(img + cfg5.partyOff + 8, u32le(calls.read(img + cfg5.partyOff + 4, 4), 0).toInt(), GEN5_MON_SIZE)
+            }
+            val cfg = gen4ConfigFor(game)!!
+            val body = u32le(calls.read(cfg.saveDataPtr, 4), 0) + cfg.bodyOff
+            return Triple(body + cfg.partyOff + 8, u32le(calls.read(body + cfg.partyOff + 4, 4), 0).toInt(), GEN4_MON_SIZE)
+        }
+        val (base, count, size) = records()
+        val mode = System.getenv("DS_CENTER_MODE") ?: "check"
+        when {
+            mode == "damage" -> for (s in 0 until count) {
+                val o = DsCenter.open(calls.read(base + s * size, size), gen5) ?: error("slot $s doesn't open")
+                if (o.isEgg) continue
+                o.party[0] = if (gen5) 5 else 0x08; o.party[1] = 0; o.party[2] = 0; o.party[3] = 0
+                o.party[6] = 1; o.party[7] = 0
+                o.blocks[o.block('B') + 8] = 0
+                calls.write(base + s * size, o.close())
+            }
+            mode == "heal" -> println("heal: " + DsCenter.heal(game, calls, free, basePp))
+            mode.startsWith("forget:") -> {
+                val (slot, index) = mode.removePrefix("forget:").split(":").map { it.toInt() }
+                val mon = decodeGen4PartyMon(calls.read(base + slot * size, size), 0, if (gen5) 1000 else 600, size)!!
+                println("forget: " + DsCenter.forget(game, calls, free, slot, mon.personality, index, mon.moves[index]))
+            }
+        }
+        for (s in 0 until count) {
+            val m = decodeGen4PartyMon(calls.read(base + s * size, size), 0, if (gen5) 1000 else 600, size)
+            println("slot $s: " + (m?.let { "species ${it.species} hp ${it.hp}/${it.maxHp} status ${it.status} moves ${it.moves.toList()} pp ${it.pp.toList()}" } ?: "doesn't decode"))
+        }
+        File(dir, "pokes.txt").printWriter().use { out ->
+            for (i in ram.indices step 4) {
+                if ((0 until 4).any { ram[i + it] != before[i + it] }) out.println("poke32 0x%08X 0x%08X".format(0x02000000L + i, u32le(ram, i)))
+            }
+        }
+    }
+}

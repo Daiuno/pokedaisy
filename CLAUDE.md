@@ -1367,7 +1367,7 @@ anywhere's; found in gSpecials by masked code (HealPlayerParty = entry 0, the re
 games' rules kept (eggs, the last move, IsMonOTIDNotPlayers for traded ones, the party's last Surf unless NO HMS NEEDED). RELEARN opens in
 two steps like the TM screen (`centerRelearnStart` / `Finish`: fade, then cleanup + gFieldCallback + SetMainCallback2) and, on FireRed,
 LoadStdWindowFrameGfx first: the relearner never loads the message box palette (15), which a loaded save's recap leaves dark (black word
-boxes). Ruby / Sapphire (no TM screen table): the Fallarbor tutor's own script, `special DisplayMoveTutorMenu` (`centerRelearnScript`). Offered only when `relearnableMoves` (DexDetails.levelUp) has some.
+boxes). Ruby / Sapphire (no TM screen table): the Fallarbor tutor's own script, `special DisplayMoveTutorMenu` (`centerRelearnScript`). Offered only when `relearnableMoves` (DexDetails.levelUp) has some. The DS games (retail Platinum, HG / SS, B / W, B2 / W2) get HEAL and FORGET as RAM writes to the party's records (`DsCenter.kt`, every DS core): a record goes back in the form it was found in, since HG / SS keep one slot's blocks decrypted between frames with the flags clear and encrypt it again in place later; no RELEARN / NICKNAME there yet (the game's screens need a script).
 **PLAYER LOOK** (2026-10-22, the companion's MAKEOVER group - first, a plain group title since 2026-11-23, only in a game it works in; per ROM: `Prefs.playerLookFor`, NEW tag; `PlayerLook.kt`,
 `PlayerLookSession.kt`, docs/DEVELOPMENT.md's "PLAYER LOOK"): play retail FireRed / LeafGreen / Ruby / Sapphire / Emerald (and Kaizo, Legacy, Imperium, Ultra
 Violet: `PlayerLook.HACKS`) as another game's hero, picked from tiles of the heroes walking (`PlayerLookPicker`),

@@ -99,6 +99,8 @@ The games' own rules stay: an egg gets none of these, a Pokémon keeps at least 
 
 > [!NOTE]
 > `CENTER` works in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code. In hacks that changed the naming screen (Unbound and other CFRU hacks), `NICKNAME` isn't offered. `RELEARN A MOVE` needs the game's move lists, which PokeDaisy reads for most games.
+>
+> On the DS (Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2) `CENTER` has `HEAL THE PARTY` and `FORGET A MOVE`, and the quick menu has `HEAL`, on every DS core. The heal is quiet there (no jingle). `RELEARN A MOVE` and `NICKNAME` aren't on the DS yet: they open the game's own screens, which PokeDaisy can't call there yet.
 
 ## STATS: IVs, EVs, nature and ability
 

@@ -847,6 +847,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         actionStatus = MgbaCore::pkNdsActionStatus,
         actionResults = MgbaCore::pkNdsActionResults,
         setItemEffect = MgbaCore::pkNdsItemEffect,
+        running = { romIsNds && romBlocked == null && ::engine.isInitialized && engine.running },
+        hmFree = { Prefs(this).hmFree && dsHmKnown() },
     )
 
     private val sharedItemUse = com.pokedaisy.app.companion.FieldItemUse(
@@ -967,6 +969,18 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
         override fun give(itemId: Int, target: com.pokedaisy.app.companion.data.PartyTarget, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) =
             if (dsGive(itemId)) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.GIVE, itemId, target, 0, done) else sharedItemUse.give(itemId, target, done)
+
+        // The POKéMON CENTER on the DS games (DsCenter): HEAL and FORGET as RAM writes, on every DS core.
+        private fun dsCenter() = romIsNds && dsFieldActions.canCenter()
+        override fun center() = if (dsCenter())
+            com.pokedaisy.app.companion.CenterSupport(heal = true, nickname = false, forget = true, relearn = false)
+            else sharedItemUse.center()
+        override val centerBadge get() = if (romIsNds) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_CENTER) else null
+        override fun centerHeal(done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
+            if (dsCenter()) dsFieldActions.centerHeal(done) else sharedItemUse.centerHeal(done)
+        override fun centerForget(slot: Int, personality: Long, moveIndex: Int, move: Int, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
+            if (dsCenter()) dsFieldActions.centerForget(slot, personality, moveIndex, move, done)
+            else sharedItemUse.centerForget(slot, personality, moveIndex, move, done)
 
         override fun canTake() = dsBag() || sharedItemUse.canTake()
 

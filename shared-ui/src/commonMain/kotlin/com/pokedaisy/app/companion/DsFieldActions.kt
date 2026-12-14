@@ -1,6 +1,8 @@
 package com.pokedaisy.app.companion
 
+import com.pokedaisy.app.companion.data.CenterResult
 import com.pokedaisy.app.companion.data.DsBag
+import com.pokedaisy.app.companion.data.DsCenter
 import com.pokedaisy.app.companion.data.DsCartFeatures
 import com.pokedaisy.app.companion.data.DsTradeEvo
 import com.pokedaisy.app.companion.data.DsWildRates
@@ -52,6 +54,10 @@ open class DsFieldActions(
     private val actionResults: (seq: Int) -> IntArray?,
     private val setItemEffect: (heal: Int, healDiv: Int, revive: Int, statusMask: Int, pp: Int, ppAll: Int) -> Unit = { _, _, _, _, _, _ -> },
     private val cancelNative: () -> Unit = {},
+    /** The game is up on any DS core: what the plain RAM writes ([DsCenter]) need ([active] also wants melonDS's job caller). */
+    private val running: () -> Boolean = active,
+    /** NO HMS NEEDED is on: FORGET may take the party's last Surf. */
+    private val hmFree: () -> Boolean = { false },
 ) {
     private val generation = atomic(0)
 
@@ -130,6 +136,31 @@ open class DsFieldActions(
                 pcUsed()
             }
             done(result)
+        }
+    }
+
+    /** The POKéMON CENTER's HEAL and FORGET ([DsCenter]): plain RAM writes, so on every DS core. */
+    fun canCenter(): Boolean = running() && DsCenter.supported(snapshot().game)
+
+    /** HEAL THE PARTY, between frames with the field free. */
+    fun centerHeal(done: (CenterResult) -> Unit) = centerJob(done) { calls -> DsCenter.heal(snapshot().game, calls, fieldState()) }
+
+    /** FORGET A MOVE: [slot] ([personality])'s move [moveIndex], still [move]. */
+    fun centerForget(slot: Int, personality: Long, moveIndex: Int, move: Int, done: (CenterResult) -> Unit) = centerJob(done) { calls ->
+        DsCenter.forget(snapshot().game, calls, fieldState(), slot, personality, moveIndex, move, hmFree())
+    }
+
+    private fun centerJob(done: (CenterResult) -> Unit, work: (GameCalls) -> CenterResult) {
+        val currentSession = session().takeIf { canCenter() } ?: return deliver { done(CenterResult.FAILED) }
+        val inBattle = snapshot().inBattle
+        if (inBattle) return deliver { done(CenterResult.IN_BATTLE) }
+        val visit = generation.value
+        currentSession.requestField(false) { calls, busy ->
+            if (!isCurrent(visit)) return@requestField
+            val out = if (busy) CenterResult.NOT_NOW
+                else runCatching { work(calls) }.getOrElse { Logs.i("DS center failed: $it"); CenterResult.FAILED }
+            Logs.i("DS center: $out")
+            send(visit) { done(out) }
         }
     }
 

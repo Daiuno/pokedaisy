@@ -1,0 +1,181 @@
+package com.pokedaisy.app.companion.data
+
+/**
+ * The POKéMON CENTER on the DS games (Platinum, HeartGold / SoulSilver, Black / White and their sequels, the retail carts):
+ * the QUICK MENU's HEAL, the summary's HEAL THE PARTY and FORGET A MOVE, done in the party's own records in main RAM (the
+ * save's Party in Gen 4's SaveData, Gen 5's save image), the way the game's own Party_HealAll / the Move Deleter leave
+ * them: HP to the party fields' max, status 0, each move's PP to its max (the cart's move record's PP plus a fifth of it per
+ * PP Up); FORGET moves the later moves, their PP and PP Ups up one and clears the last. Plain RAM writes, so every DS core
+ * runs them (no job of `pk_nds_call`'s, which is melonDS's alone), between frames with the field free.
+ *
+ * A record's four blocks are encrypted with the checksum as the seed and its party fields with the personality ([gen4Crypt]).
+ * The game decrypts one in place while it works on it (the flags after the personality) and HeartGold / SoulSilver keep one
+ * slot's blocks in plaintext with the flags clear ([decodeGen4PartyMon]); so a record is written back in the form it was
+ * found in: plaintext blocks stay plaintext (with the new checksum), encrypted ones are encrypted again with it, and the
+ * party fields change by XOR, which holds in either form.
+ */
+private fun u8(b: ByteArray, o: Int) = b[o].toInt() and 0xFF
+private fun u16(b: ByteArray, o: Int) = u16le(b, o)
+private fun u32(b: ByteArray, o: Int) = u32le(b, o)
+
+object DsCenter {
+    /** MOVE_SURF: the same id on the DS. */
+    private const val MOVE_SURF = 57
+
+    /** The running game has it: a retail Gen 4 / Gen 5 cart the reader maps, whose moves' PP the cart gives ([DsMoveStats]). */
+    fun supported(game: GameKind?): Boolean =
+        game != null && !diamondPearl && (gen4ConfigFor(game) != null || gen5ConfigFor(game) != null) && DsMoveStats.known()
+
+    /** Where the party is now: its first record's address, its count, the record size, Gen 5's or not; null before a save is up. */
+    private class Party(val records: Long, val count: Int, val size: Int, val gen5: Boolean)
+
+    private fun party(game: GameKind?, read: (Long, Int) -> ByteArray): Party? {
+        gen5ConfigFor(game)?.let { cfg ->
+            val img = gen5Image(read, cfg)
+            if (img < 0) return null
+            val count = u32(read(img + cfg.partyOff, 8), 4).toInt().takeIf { it in 1..PARTY_SIZE } ?: return null
+            return Party(img + cfg.partyOff + 8, count, GEN5_MON_SIZE, true)
+        }
+        val cfg = gen4ConfigFor(game) ?: return null
+        val ptr = u32(read(cfg.saveDataPtr, 4), 0)
+        if (ptr !in 0x02000000L until 0x023E0000L) return null
+        val base = ptr + cfg.bodyOff + cfg.partyOff
+        val count = u32(read(base, 8), 4).toInt().takeIf { it in 1..PARTY_SIZE } ?: return null
+        return Party(base + 8, count, GEN4_MON_SIZE, false)
+    }
+
+    /** A record opened for editing: its blocks (plaintext, in their shuffled order) and party fields (plaintext). */
+    internal class Open(val record: ByteArray, val blocks: ByteArray, val order: String, val party: ByteArray,
+                        private val blocksPlain: Boolean, private val partyPlain: Boolean) {
+        fun block(c: Char) = order.indexOf(c) * 32
+        val isEgg get() = (u32(blocks, block('B') + 0x10) ushr 30) and 1L != 0L
+        val personality get() = u32(record, 0)
+
+        /** The record with the edited [blocks] / [party] put back in the form it was found in. */
+        fun close(): ByteArray {
+            var sum = 0
+            for (i in 0 until 0x80 step 2) sum += u16(blocks, i)
+            val checksum = sum and 0xFFFF
+            val out = record.copyOf()
+            out[6] = checksum.toByte(); out[7] = (checksum shr 8).toByte()
+            (if (blocksPlain) blocks else gen4Crypt(blocks, 0, 0x80, checksum.toLong())).copyInto(out, 8)
+            val partyLen = record.size - GEN4_BOX_SIZE
+            val oldPlain = if (partyPlain) record.copyOfRange(GEN4_BOX_SIZE, record.size)
+                else gen4Crypt(record, GEN4_BOX_SIZE, partyLen, personality)
+            for (i in 0 until partyLen) {
+                out[GEN4_BOX_SIZE + i] = (record[GEN4_BOX_SIZE + i].toInt() xor oldPlain[i].toInt() xor party[i].toInt()).toByte()
+            }
+            return out
+        }
+    }
+
+    /** [record] opened the way [decodeGen4PartyMon] reads it; null when neither way adds up. */
+    internal fun open(record: ByteArray, gen5: Boolean): Open? {
+        if (record.size < GEN4_BOX_SIZE + 0x14) return null
+        val personality = u32(record, 0)
+        val flags = u16(record, 4)
+        val checksum = u16(record, 6)
+        fun sums(b: ByteArray): Boolean {
+            var sum = 0
+            for (i in 0 until 0x80 step 2) sum += u16(b, i)
+            return sum and 0xFFFF == checksum
+        }
+        val plain = record.copyOfRange(8, 8 + 0x80)
+        val (blocks, blocksPlain) = when {
+            flags and 2 != 0 -> (plain.takeIf(::sums) ?: return null) to true
+            else -> gen4Crypt(record, 8, 0x80, checksum.toLong()).takeIf(::sums)?.let { it to false }
+                ?: (plain.takeIf(::sums) ?: return null) to true
+        }
+        val partyLen = record.size - GEN4_BOX_SIZE
+        fun sane(p: ByteArray) = u8(p, 4) in 1..100 && u16(p, 8) in 1..999 && u16(p, 6) <= u16(p, 8) && dsStatusValid(u32(p, 0), gen5)
+        val plainParty = record.copyOfRange(GEN4_BOX_SIZE, record.size)
+        val (party, partyPlain) = when {
+            flags and 1 != 0 -> (plainParty.takeIf(::sane) ?: return null) to true
+            else -> gen4Crypt(record, GEN4_BOX_SIZE, partyLen, personality).takeIf(::sane)?.let { it to false }
+                ?: (plainParty.takeIf(::sane) ?: return null) to true
+        }
+        val order = GEN4_BLOCK_ORDERS[(((personality ushr 13) and 0x1F) % 24).toInt()]
+        return Open(record, blocks, order, party, blocksPlain, partyPlain)
+    }
+
+    /** A move's max PP: the cart's PP plus a fifth of it per PP Up (Pokemon_GetMaxPP); null where the cart's PP isn't known. */
+    internal fun maxPp(move: Int, ppUps: Int, basePp: (Int) -> Int?): Int? {
+        val base = basePp(move) ?: return null
+        return base + base * ppUps.coerceIn(0, 3) / 5
+    }
+
+    /** [o] healed: HP to max, status cleared, every move's PP to its max. True when anything changed. */
+    internal fun heal(o: Open, basePp: (Int) -> Int?): Boolean {
+        if (o.isEgg) return false
+        val before = o.blocks.copyOf() to o.party.copyOf()
+        val b = o.block('B')
+        for (i in 0 until 4) {
+            val move = u16(o.blocks, b + i * 2)
+            if (move == 0) continue
+            maxPp(move, u8(o.blocks, b + 0x0C + i), basePp)?.let { o.blocks[b + 8 + i] = it.coerceAtMost(255).toByte() }
+        }
+        for (i in 0 until 4) o.party[i] = 0
+        o.party[6] = o.party[8]; o.party[7] = o.party[9]
+        return !(before.first.contentEquals(o.blocks) && before.second.contentEquals(o.party))
+    }
+
+    /** [o]'s move [index] forgotten: the moves after it, their PP and PP Ups, one up; the last cleared. */
+    internal fun forget(o: Open, index: Int) {
+        val b = o.block('B')
+        for (field in intArrayOf(0, 8, 0x0C)) {
+            val width = if (field == 0) 2 else 1
+            for (i in index until 3) {
+                for (k in 0 until width) o.blocks[b + field + i * width + k] = o.blocks[b + field + (i + 1) * width + k]
+            }
+            for (k in 0 until width) o.blocks[b + field + 3 * width + k] = 0
+        }
+    }
+
+    private fun fieldFree(fieldBits: Int) = fieldBits and GameField.SCREEN != 0 &&
+        fieldBits and (GameField.LOCKED or GameField.MENU or GameField.BATTLE) == 0
+
+    private fun basePp(id: Int): Int? = DsMoveStats.stats(id)?.pp
+
+    /** HEAL THE PARTY. Emu thread, between frames. */
+    fun heal(game: GameKind?, calls: GameCalls, fieldBits: Int, basePp: (Int) -> Int? = ::basePp): CenterResult = runCatching {
+        if (!fieldFree(fieldBits)) return CenterResult.NOT_NOW
+        DsMoveStats.load()
+        val p = party(game, calls::read) ?: return CenterResult.FAILED
+        val raw = calls.read(p.records, p.count * p.size)
+        if (raw.size < p.count * p.size) return CenterResult.FAILED
+        // Every record opened first: one that doesn't add up stops the whole heal before anything is written.
+        val opened = (0 until p.count).map { s -> open(raw.copyOfRange(s * p.size, (s + 1) * p.size), p.gen5) ?: return CenterResult.FAILED }
+        for ((s, o) in opened.withIndex()) {
+            if (!heal(o, basePp)) continue
+            if (!calls.write(p.records + s * p.size, o.close())) return CenterResult.FAILED
+        }
+        CenterResult.OK
+    }.getOrElse { CenterResult.FAILED }
+
+    /** FORGET A MOVE: slot [slot] ([personality])'s move [moveIndex], which must still be [move]. Emu thread. */
+    fun forget(game: GameKind?, calls: GameCalls, fieldBits: Int, slot: Int, personality: Long, moveIndex: Int, move: Int,
+               hmFree: Boolean = false): CenterResult = runCatching {
+        if (!fieldFree(fieldBits)) return CenterResult.NOT_NOW
+        val p = party(game, calls::read) ?: return CenterResult.FAILED
+        if (slot !in 0 until p.count || moveIndex !in 0 until 4 || move == 0) return CenterResult.PARTY_CHANGED
+        val raw = calls.read(p.records, p.count * p.size)
+        if (raw.size < p.count * p.size) return CenterResult.FAILED
+        val opened = (0 until p.count).map { s -> open(raw.copyOfRange(s * p.size, (s + 1) * p.size), p.gen5) }
+        val o = opened[slot] ?: return CenterResult.FAILED
+        if (o.personality != personality) return CenterResult.PARTY_CHANGED
+        if (o.isEgg) return CenterResult.EGG
+        val b = o.block('B')
+        val moves = IntArray(4) { u16(o.blocks, b + it * 2) }
+        if (moves[moveIndex] != move) return CenterResult.PARTY_CHANGED
+        if (moves.count { it != 0 } <= 1) return CenterResult.LAST_MOVE
+        if (move == MOVE_SURF && !hmFree) {
+            val others = opened.withIndex().any { (s, m) ->
+                s != slot && m != null && !m.isEgg && (0 until 4).any { u16(m.blocks, m.block('B') + it * 2) == MOVE_SURF }
+            }
+            if (!others) return CenterResult.LAST_SURFER
+        }
+        forget(o, moveIndex)
+        if (!calls.write(p.records + slot * p.size, o.close())) return CenterResult.FAILED
+        CenterResult.OK
+    }.getOrElse { CenterResult.FAILED }
+}
