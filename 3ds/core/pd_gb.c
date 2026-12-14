@@ -795,6 +795,9 @@ static uint32_t art_off(int bank, int addr) {
     return bank ? (uint32_t) (bank * 0x4000 + (addr - 0x4000)) : (uint32_t) addr;
 }
 
+// Which of an icon's two poses pd_gb_icon draws (pd_gb_icon_frames asks for the second).
+static int iconFrame;
+
 static void put2x(uint32_t* out, int x, int y, uint32_t colour) {
     out[y * 16 + x] = 0xFF000000u | colour; // the core's 16x16 icon (pd_gb_icon)
 }
@@ -807,7 +810,7 @@ static bool icon_gen1(const struct pd_game* g, const struct pd_gb_art* a, int de
         uint32_t icon = a->iconSheet + 0x80u * rom[a->monPartyData + (uint32_t) dex];
         for (int y = 0; y < 16; y++)
             for (int x = 0; x < 16; x++) {
-                int v = tile_px(rom + icon + 16 * ((y / 8) * 4 + x / 8), x % 8, y % 8);
+                int v = tile_px(rom + icon + 16 * ((y / 8) * 4 + x / 8 + 2 * iconFrame), x % 8, y % 8);
                 if (v) put2x(out, x, y, a->iconColors[v - 1]);
             }
         return true;
@@ -815,7 +818,7 @@ static bool icon_gen1(const struct pd_game* g, const struct pd_gb_art* a, int de
     // MonPartySpritePointers loads the shapes' tiles into VRAM; a 16 x 16 is a tile column and its mirror image.
     int b = rom[a->monPartyData + (uint32_t) (dex - 1) / 2];
     int type = (dex - 1) % 2 == 0 ? b >> 4 : b & 0xF;
-    int base = type << 2;
+    int base = (type << 2) + (iconFrame ? 0x40 : 0); // the second pose: its tiles loaded 0x40 on
     bool asymmetric = type == 2; // the helix: 4 tiles, no mirroring
     static const uint8_t* vram[0x100];
     memset(vram, 0, sizeof(vram));
@@ -847,7 +850,7 @@ static void draw_gen2(const uint8_t* tiles, const uint32_t* pal, uint32_t* out) 
     for (int t = 0; t < 4; t++)
         for (int y = 0; y < 8; y++)
             for (int x = 0; x < 8; x++) {
-                int v = tile_px(tiles + 16 * t, x, y);
+                int v = tile_px(tiles + 64 * iconFrame + 16 * t, x, y);
                 if (v) put2x(out, (t % 2) * 8 + x, (t / 2) * 8 + y, pal[v]);
             }
 }
@@ -855,7 +858,7 @@ static void draw_gen2(const uint8_t* tiles, const uint32_t* pal, uint32_t* out) 
 static bool icon_gen2(const struct pd_game* g, const struct pd_gb_art* a, int species, uint32_t* out) {
     const uint8_t* rom = g->rom;
     bool polished = g->cfg->gb->polished;
-    uint8_t tiles[128];
+    uint8_t tiles[128] = { 0 };
     uint32_t pal[4] = { 0, 0, 0, 0 };
     if (a->minis) {
         int mini = species > POLISHED_NUM_SPECIES ? POLISHED_NUM_SPECIES + a->cosmeticForms + (species - POLISHED_NUM_SPECIES - 1) : species;
@@ -1022,7 +1025,7 @@ bool pd_gb_icon(const struct pd_game* g, int species, uint32_t* out) {
         if (!types) return false;
         int type = (species - 1) % 2 == 0 ? types[0] >> 4 : types[0] & 0xF;
         bool helix = type == 2; // the one asymmetric icon: 4 tiles, no mirroring
-        int base = type << 2;
+        int base = (type << 2) + (iconFrame ? 0x40 : 0);
         for (int y = 0; y < 16; y++)
             for (int x = 0; x < 16; x++) {
                 const uint8_t* tile = helix ? vram[base + (y / 8) * 2 + x / 8] : vram[base + (y / 8) * 2];
@@ -1043,7 +1046,7 @@ bool pd_gb_icon(const struct pd_game* g, int species, uint32_t* out) {
     const uint8_t* ip = pd_rom_at_off(g, t->pointers + 2u * (uint32_t) icon, 2);
     const uint8_t* pal = pd_rom_at_off(g, t->menuPal, 8);
     if (!ip || !pal) return false;
-    const uint8_t* tiles = pd_rom_at_off(g, (uint32_t) (t->bank * 0x4000 + ((ip[0] | ip[1] << 8) - 0x4000)), 4 * 16);
+    const uint8_t* tiles = pd_rom_at_off(g, (uint32_t) (t->bank * 0x4000 + ((ip[0] | ip[1] << 8) - 0x4000)), 8 * 16);
     if (!tiles) return false;
     uint32_t colors[4];
     for (int i = 0; i < 4; i++) {
@@ -1053,9 +1056,22 @@ bool pd_gb_icon(const struct pd_game* g, int species, uint32_t* out) {
     for (int tile = 0; tile < 4; tile++)
         for (int y = 0; y < 8; y++)
             for (int x = 0; x < 8; x++) {
-                int v = tile_px(tiles + 16 * tile, x, y);
+                int v = tile_px(tiles + 64 * iconFrame + 16 * tile, x, y);
                 if (v) out[((tile / 2) * 8 + y) * 16 + (tile % 2) * 8 + x] = colors[v];
             }
+    return true;
+}
+
+// Both poses, 16 x 32 (FOLLOWER's sheet, the app's Gen1Art / Gen2Art icons): a pose the cart doesn't give is the first again.
+bool pd_gb_icon_frames(const struct pd_game* g, int species, uint32_t* out) {
+    iconFrame = 0;
+    if (!pd_gb_icon(g, species, out)) return false;
+    iconFrame = 1;
+    bool second = pd_gb_icon(g, species, out + 256);
+    iconFrame = 0;
+    bool any = false;
+    for (int i = 0; second && i < 256 && !any; i++) any = (out[256 + i] >> 24) != 0;
+    if (!any) memcpy(out + 256, out, 256 * sizeof(uint32_t));
     return true;
 }
 

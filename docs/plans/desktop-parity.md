@@ -304,8 +304,12 @@ asked for:
         GBA ROMs beside it on a thread at load (`follow_scan`, once per file in `look/scanned.txt`, until all four are
         there), the lead's sprite through `pk_follower_set` / `pk_follower_show` (GameFollower.step's field: not surfing,
         no battle or menu). The row in MAKEOVER, N/A until a source is kept; not in the sources themselves or SoulGold.
-        Seen headless: Emerald beside Seaglass, ABRA following on Route 114. Left: the Game Boy games' follower
-        (`pk_gb_follow.c`), armGBA, the library's other folders (only the game's own is looked in).
+        Seen headless: Emerald beside Seaglass, ABRA following on Route 114. Left: armGBA, the library's other folders
+        (only the game's own is looked in).
+  - [x] FOLLOWER on the Game Boy games (2026-12-15): `pk_gb_follow.c` in the mGBA core (so Linux, Windows, the Mac and
+        the Switch), its colours through `gbf_native` under the core's 16-bit renderer; the lead's icon in both poses from
+        the cart (`pd_gb_icon_frames`), drawn into the frame before EXPAND reads it, the path dropped on a state load.
+        Seen headless on Crystal rev 1 (the lead a step behind on Route 29).
 - [ ] **LEVEL UP ALL** (Monomyth only) last.
 
 ### 3. Games the desktop doesn't recognise

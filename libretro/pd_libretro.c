@@ -34,6 +34,9 @@
 #include "pd_engine_sites.h"
 #include "pd_expansion_auto.h"
 #include "pd_mon_art.h"
+#ifndef PD_ARMGBA
+#include "pk_gb_follow.h"
+#endif
 #include "pk_call.h"
 #ifndef PD_ARMGBA
 #include "pk_cheats.h"
@@ -1702,7 +1705,7 @@ static void xauto_setup(void) {
 
 static bool day_night_game(void);
 static void day_night_reset(void);
-static void follower_setup(void);
+static void follower_setup(uint32_t crc);
 static void follower_stop(void);
 
 static void snapshot(void) {
@@ -3699,7 +3702,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.wildPinSupported = wild_pin_game();
   host.dayNightSupported = day_night_game();
   day_night_reset();
-  follower_setup();
+  follower_setup(crc);
   // EXPAND MENUS: a GBA menu screen's back layer carried out, a Game Boy game's Pokedex, card and bag wider (pk_wide_gb.c).
   host.expandMenusSupported = wideSupported;
   host.sideBarsSupported = true; // the canvas round the game: black, or MY PICTURES (side_bars.c)
@@ -4086,7 +4089,46 @@ static void *follow_scan(void *arg) {
 }
 #endif
 
-static void follower_setup(void) {
+/* The Game Boy games' FOLLOWER (pk_gb_follow.c, the app's gbFollower): Red, Blue, Gold, Silver, Crystal and Green (Translated)
+ * draw the lead's own party icon, both poses, from the cart (pd_gb_icon_frames) into the finished frame, the path followed from
+ * the game's RAM. Nothing to keep: the row is there on every cart it knows. */
+static bool gbFollow;     // this cart is one the follower knows
+static int gbFollowLead;  // the Dex number whose icon it has (0 none)
+#ifndef PD_ARMGBA
+static uint32_t gbFollowPx[160 * 144], gbFollowWas[160 * 144];
+#endif
+
+static void gb_follow_frame(void) {
+#ifndef PD_ARMGBA
+  int lead = 0;
+  if (settings.follower && snap.valid)
+    for (int i = 0; i < snap.partyCount && !lead; i++) {
+      const int species = snap.party[i].species;
+      if (species > 0 && species <= 251 && species != PD_SPECIES_EGG)
+        lead = species;
+      else if (species > 0 && species != PD_SPECIES_EGG)
+        break; // the lead isn't one the icons have (Polished's forms): none
+    }
+  if (lead != gbFollowLead) {
+    static uint32_t icon[512];
+    const bool ok = lead && pd_gb_icon_frames(&game, lead, icon);
+    pk_gb_follow_set(ok ? icon : NULL);
+    pk_gb_follow_show(ok);
+    gbFollowLead = lead;
+  }
+  if (!gbFollowLead || gameW != 160 || gameH != 144)
+    return;
+  for (int y = 0; y < 144; y++)
+    for (int x = 0; x < 160; x++)
+      gbFollowPx[y * 160 + x] = gbFollowWas[y * 160 + x] = to_xbgr(outputBuffer[y * 256 + x]);
+  pk_gb_follow_frame(core, gbFollowPx, 160, 144, 160);
+  for (int i = 0; i < 160 * 144; i++)
+    if (gbFollowPx[i] != gbFollowWas[i])
+      outputBuffer[(i / 160) * 256 + i % 160] = xbgr_to565(gbFollowPx[i]);
+#endif
+}
+
+static void follower_setup(uint32_t crc) {
   host.followerSupported = false;
   host.followerReady = false;
   followOwn = false;
@@ -4094,6 +4136,19 @@ static void follower_setup(void) {
   followShown = false;
   followFrames = 0;
   followScanDone = 0;
+  gbFollowLead = 0;
+#ifndef PD_ARMGBA
+  gbFollow = core && !PD_BE_IS_GBA() && pk_gb_follow_knows(crc);
+  pk_gb_follow_forget();
+  pk_gb_follow_set(NULL);
+  pk_gb_follow_show(0);
+  if (gbFollow) {
+    host.followerSupported = host.followerReady = true;
+    return;
+  }
+#else
+  (void)crc;
+#endif
 #ifdef FOLLOW_THREADS
   if (!core || !PD_BE_IS_GBA() || !game.rom || !*pdDir)
     return;
@@ -4106,6 +4161,14 @@ static void follower_setup(void) {
 }
 
 static void follower_stop(void) {
+#ifndef PD_ARMGBA
+  if (gbFollow) {
+    pk_gb_follow_set(NULL);
+    pk_gb_follow_show(0);
+  }
+#endif
+  gbFollow = false;
+  gbFollowLead = 0;
 #ifdef FOLLOW_THREADS
   if (followThreadOn)
     pthread_join(followThread, NULL);
@@ -4486,6 +4549,10 @@ static bool boss_retry(void) {
 }
 
 RETRO_API bool retro_unserialize(const void *d, size_t n) {
+#ifndef PD_ARMGBA
+  if (gbFollow)
+    pk_gb_follow_lost(); // FOLLOWER: the game jumped, the path starts again with the next step
+#endif
   pd_shiny_roller_forget(&shinyRoller); // SHINY ODDS' gifts watch: the party may be another one now
   // SHINY HUNT: a shiny on screen holds LOAD STATE a moment (its battle, a few seconds after it showed); not a rewind step
   // or UNDO TURN's own load.
@@ -5759,6 +5826,8 @@ RETRO_API void retro_run(void) {
                  gb_field_release_wild(core, gbf, romData, romLen))
         gbWildHeld = false;
     }
+    if (gbFollow)
+      gb_follow_frame(); // FOLLOWER on a Game Boy game: into the frame before EXPAND reads it
     if (repeat && expanded)
       pk_wide_skip(core, wideSource); // Keep the RAM history current for the next drawn frame.
     else

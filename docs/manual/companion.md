@@ -184,7 +184,7 @@ With `FOLLOWER` on, the first Pokémon in your party walks a step behind you on 
 
 Its sprite comes from a game whose Pokémon follow you (Heart and Soul, R.O.W.E., Recharged Yellow or Emerald Seaglass), like the Pokémon you can wear with `PLAYER LOOK`, so the row shows `N/A` until one of those has been played here or is in your library. It's off to start with, and games whose Pokémon already follow you don't have it.
 
-In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the Game Boy Advance games on the Switch, its sprite from one of those games played there or sitting in the same folder as the game you play.
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for Red, Blue, Gold, Silver and Crystal everywhere, and for the Game Boy Advance games on the Switch, their sprite from one of those games played there or sitting in the same folder as the game you play.
 
 In Red, Blue, Green (Translated), Gold, Silver and Crystal it needs nothing else: your first Pokémon follows you as its little party picture, taken from your own cartridge. It hides its feet in tall grass, steps behind other people when they stand in front of it, and goes away during battles and while you surf.
 
