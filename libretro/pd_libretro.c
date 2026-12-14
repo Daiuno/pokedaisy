@@ -33,6 +33,7 @@
 #include "pd_best_effort.h"
 #include "pd_engine_sites.h"
 #include "pd_expansion_auto.h"
+#include "pd_mon_art.h"
 #include "pk_call.h"
 #ifndef PD_ARMGBA
 #include "pk_cheats.h"
@@ -1701,6 +1702,8 @@ static void xauto_setup(void) {
 
 static bool day_night_game(void);
 static void day_night_reset(void);
+static void follower_setup(void);
+static void follower_stop(void);
 
 static void snapshot(void) {
   if (xautoCfg && game.cfg == xautoCfg)
@@ -3696,6 +3699,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.wildPinSupported = wild_pin_game();
   host.dayNightSupported = day_night_game();
   day_night_reset();
+  follower_setup();
   // EXPAND MENUS: a GBA menu screen's back layer carried out, a Game Boy game's Pokedex, card and bag wider (pk_wide_gb.c).
   host.expandMenusSupported = wideSupported;
   host.sideBarsSupported = true; // the canvas round the game: black, or MY PICTURES (side_bars.c)
@@ -3999,6 +4003,162 @@ static void day_night_tick(void) {
   // Sent again now and then while tinted: a state load or a reset leaves the renderer's own colours.
   if (changed || (++dayFrames % 60 == 0 && (daySent[0] != 256 || daySent[1] != 256 || daySent[2] != 256)))
     pk_tint_set(core, daySent[0], daySent[1], daySent[2]);
+#endif
+}
+
+/* FOLLOWER (the app's GameFollower and MonArt): the party's first Pokémon that isn't an Egg walks a tile behind the
+ * player, drawn by pk_wide.c as one more hardware sprite (never in the game's memory or states). Its sprites are the
+ * following Pokémon of Heart and Soul, R.O.W.E., Recharged Yellow or Seaglass, from the player's own ROM: kept under
+ * <pokedaisy>/look/mon the first time one of those runs, or found beside the game in its folder (a thread at load, once
+ * per file: look/scanned.txt). Those games have followers of their own, so none here; armGBA's renderer can't be hooked. */
+#if !defined(PD_ARMGBA) && !defined(_WIN32)
+#include <dirent.h>
+#include <pthread.h>
+#define FOLLOW_THREADS 1
+static pthread_t followThread;
+static bool followThreadOn;
+#endif
+static volatile int followScanDone; // the thread's done: the row and the sprite look again
+static bool followOwn;              // this game is a source (its own followers)
+static int followSent = -1;         // the national number whose sprite pk_wide.c has; 0 none, -1 nothing sent yet
+static bool followShown;
+static int followFrames;
+
+#ifdef FOLLOW_THREADS
+static bool follow_scanned(const char* list, const char* id) {
+  FILE *f = fopen(list, "r");
+  char line[1200];
+  bool seen = false;
+  while (f && !seen && fgets(line, sizeof line, f)) {
+    line[strcspn(line, "\r\n")] = 0;
+    seen = !strcmp(line, id);
+  }
+  if (f)
+    fclose(f);
+  return seen;
+}
+
+// The GBA ROMs beside the game, each read once (by name, size and time), until all four sources are kept.
+static void *follow_scan(void *arg) {
+  (void)arg;
+  if (followOwn && game.rom)
+    pd_mon_art_keep(game.rom, game.romSize, pdDir);
+  char folder[1050], list[1100], path[2200], id[1300];
+  snprintf(folder, sizeof folder, "%s", pdGamePath);
+  char *slash = strrchr(folder, '/');
+  if (slash)
+    *slash = 0;
+  else
+    snprintf(folder, sizeof folder, ".");
+  snprintf(list, sizeof list, "%s/look/scanned.txt", pdDir);
+  DIR *d = slash ? opendir(folder) : NULL;
+  struct dirent *e;
+  while (d && (e = readdir(d)) && pd_mon_art_sources(pdDir) < 4) {
+    const char *dot = strrchr(e->d_name, '.');
+    if (!dot || strcasecmp(dot, ".gba"))
+      continue;
+    snprintf(path, sizeof path, "%s/%s", folder, e->d_name);
+    if (!strcmp(path, pdGamePath))
+      continue;
+    struct stat st;
+    if (stat(path, &st) != 0 || st.st_size < 0x800000 || st.st_size > 0x2000000)
+      continue;
+    snprintf(id, sizeof id, "1|%s|%lld|%lld", e->d_name, (long long)st.st_size, (long long)st.st_mtime);
+    if (follow_scanned(list, id))
+      continue;
+    FILE *f = fopen(path, "rb");
+    uint8_t *bytes = f ? malloc((size_t)st.st_size) : NULL;
+    if (bytes && fread(bytes, 1, (size_t)st.st_size, f) == (size_t)st.st_size)
+      pd_mon_art_keep(bytes, (size_t)st.st_size, pdDir);
+    free(bytes);
+    if (f)
+      fclose(f);
+    FILE *out = fopen(list, "a");
+    if (out) {
+      fprintf(out, "%s\n", id);
+      fclose(out);
+    }
+  }
+  if (d)
+    closedir(d);
+  followScanDone = 1;
+  return NULL;
+}
+#endif
+
+static void follower_setup(void) {
+  host.followerSupported = false;
+  host.followerReady = false;
+  followOwn = false;
+  followSent = -1;
+  followShown = false;
+  followFrames = 0;
+  followScanDone = 0;
+#ifdef FOLLOW_THREADS
+  if (!core || !PD_BE_IS_GBA() || !game.rom || !*pdDir)
+    return;
+  followOwn = pd_mon_art_source(game.rom, game.romSize) != NULL || game.guide == PD_GUIDE_SOULGOLD;
+  host.followerSupported = fieldKnown && !followOwn;
+  host.followerReady = pd_mon_art_sources(pdDir) > 0;
+  followOwn = followOwn && game.guide != PD_GUIDE_SOULGOLD; // SoulGold isn't a source of sprites
+  followThreadOn = pthread_create(&followThread, NULL, follow_scan, NULL) == 0;
+#endif
+}
+
+static void follower_stop(void) {
+#ifdef FOLLOW_THREADS
+  if (followThreadOn)
+    pthread_join(followThread, NULL);
+  followThreadOn = false;
+  if (followSent > 0 || followShown) {
+    pk_follower_show(core, 0);
+    pk_follower_set(NULL, NULL);
+  }
+#endif
+  followSent = -1;
+  followShown = false;
+  host.followerSupported = host.followerReady = false;
+}
+
+static void follower_tick(void) {
+#ifdef FOLLOW_THREADS
+  if (followScanDone == 1) { // the thread kept what it found: the row and the lead's sprite look again
+    followScanDone = 2;
+    host.followerReady = pd_mon_art_sources(pdDir) > 0;
+    followSent = -1;
+  }
+  if (!host.followerSupported)
+    return;
+  int national = 0;
+  if (settings.follower && host.followerReady && snap.valid)
+    for (int i = 0; i < snap.partyCount; i++) {
+      const int species = snap.party[i].species;
+      if (species <= 0 || species == PD_SPECIES_EGG)
+        continue;
+      national = pd_dex_national(&game, species);
+      if (!national && species <= 251)
+        national = species; // the first two generations' ids are their numbers in every Gen 3 game
+      break;
+    }
+  if (national != followSent) {
+    static uint8_t frames[PD_MON_ART_FRAMES], palette[32];
+    if (national > 0 && pd_mon_art_load(pdDir, national, frames, palette))
+      pk_follower_set(frames, palette);
+    else {
+      pk_follower_set(NULL, NULL);
+      national = national > 0 ? -national : 0; // no sprite for it: asked once, not every frame
+    }
+    followSent = national;
+  }
+  // The field the player walks, not surfing, no battle or menu (a text box keeps it, as the app's onField does).
+  const int scene = wideSupported ? pk_wide_scene() : PK_WIDE_SCENE_FIELD;
+  const bool field = followSent > 0 && snap.valid && !snap.inBattle && fieldKnown &&
+                     !(fieldFlags & (PK_FIELD_BATTLE | PK_FIELD_SURF)) &&
+                     (scene == PK_WIDE_SCENE_FIELD || scene == PK_WIDE_SCENE_TEXT || scene == PK_WIDE_SCENE_FADE);
+  if (field != followShown || (field && ++followFrames % 60 == 0)) {
+    pk_follower_show(core, field);
+    followShown = field;
+  }
 #endif
 }
 
@@ -4475,6 +4635,7 @@ RETRO_API void retro_unload_game(void) {
   host.wildPinSupported = false;
   host.dayNightSupported = false;
   day_night_reset();
+  follower_stop();
   spoil_save();
   pd_spoil_reset();
   spoilPath[0] = 0;
@@ -5630,6 +5791,7 @@ RETRO_API void retro_run(void) {
     level_cap_tick();
   wild_pin_tick();
   day_night_tick();
+  follower_tick();
   spoil_tick();
   hunt_tick();
   if (settings.autoRefill && frames % 30 == 0)

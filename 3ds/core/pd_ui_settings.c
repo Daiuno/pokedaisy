@@ -128,7 +128,7 @@ static const struct { int row; const char* keys; } GAME_ROWS[] = {
     { SETTING_SHINY_ODDS, "shinyodds" }, { SETTING_BOSS_RETRY, "bossretry" }, { SETTING_HEAL_PARTY, "healparty" },
     { SETTING_RUNNING_SHOES, "runningshoes" }, { SETTING_HIDE_BATTLE_MENU, "hidebattlemenu" },
     { SETTING_TRADE_EVOS, "tradeevos" }, { SETTING_QUICK_HATCH, "quickhatch" }, { SETTING_UNDO_TURN, "undoturn" },
-    { SETTING_WILD_PIN, "wildpin" }, { SETTING_DAY_NIGHT, "daynight" }, { SETTING_ALWAYS_CATCH, "alwayscatch" }, { SETTING_EASY_FISHING, "easyfishing" },
+    { SETTING_WILD_PIN, "wildpin" }, { SETTING_DAY_NIGHT, "daynight" }, { SETTING_FOLLOWER, "follower" }, { SETTING_ALWAYS_CATCH, "alwayscatch" }, { SETTING_EASY_FISHING, "easyfishing" },
     { SETTING_FLY_STYLE, "flyclassic" }, { SETTING_FLIGHT_AREA, "flightanywhere" }, { SETTING_FLY_ON, "flyon" },
     { SETTING_BATTLE_STYLE, "gen5" }, { SETTING_ONE_TAP, "onetap" }, { SETTING_BATTLE_COACH, "battlecoach" },
     { SETTING_HINTS, "nohints" },
@@ -417,6 +417,11 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
         pendingGroup = "MAKEOVER";
         setting(ui, c, ix, yp, iw, SETTING_FLY_ON, "FLY ON", flight_vehicle_label(st->flightVehicle));
     }
+    if (host && host->followerSupported) {
+        pendingGroup = "MAKEOVER";
+        if (host->followerReady) setting(ui, c, ix, yp, iw, SETTING_FOLLOWER, "FOLLOWER", st->follower ? "ON" : "OFF");
+        else muted_row(c, ix, yp, iw, "FOLLOWER", "N/A");
+    }
     if (host && host->dayNightSupported) {
         pendingGroup = "MAKEOVER";
         setting(ui, c, ix, yp, iw, SETTING_DAY_NIGHT, "DAY AND NIGHT", st->dayNight ? "ON" : "OFF");
@@ -666,10 +671,16 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         if (!strncmp(v, "Pokémon ", strlen("Pokémon "))) v += strlen("Pokémon ");
         setting(ui, c, ix, &y, iw, SETTING_PLAYS_AS, "PLAYS AS", v);
     }
-    if (full && host && host->dayNightSupported) {
-        // MAKEOVER (the app's first group): the overworld by the clock (DayNight.kt).
+    if (full && host && (host->followerSupported || host->dayNightSupported)) {
+        // MAKEOVER (the app's first group): the party's lead following the player (MonArt's sprites, N/A until a hack
+        // with following Pokémon has been played), the overworld by the clock (DayNight.kt).
         group(c, ix, &y, "MAKEOVER");
-        setting(ui, c, ix, &y, iw, SETTING_DAY_NIGHT, "DAY AND NIGHT", st->dayNight ? "ON" : "OFF");
+        if (host->followerSupported) {
+            if (host->followerReady) setting(ui, c, ix, &y, iw, SETTING_FOLLOWER, "FOLLOWER", st->follower ? "ON" : "OFF");
+            else muted_row(c, ix, &y, iw, "FOLLOWER", "N/A");
+        }
+        if (host->dayNightSupported)
+            setting(ui, c, ix, &y, iw, SETTING_DAY_NIGHT, "DAY AND NIGHT", st->dayNight ? "ON" : "OFF");
     }
     if (s->valid && !filtering) {
         const char* place = pd_mapsec_name(g, s->mapsec);

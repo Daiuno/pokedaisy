@@ -84,6 +84,15 @@ $(BUILD)/pd_missions_test: $(CORE_SRC) $(wildcard core/*.h) test/missions_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/missions_test.c -lm
 
+$(BUILD)/pd_mon_art_test: $(CORE_SRC) $(wildcard core/*.h) test/mon_art_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -o $@ $(CORE_SRC) test/mon_art_test.c -lm
+
+# make test-mon-art [ROM_DIR=<dir>]: FOLLOWER's sprites from Heart and Soul, R.O.W.E., Recharged Yellow and Seaglass (the
+# app's MonArt): as many species as the app keeps from each (a ROM that isn't there is skipped).
+test-mon-art: $(BUILD)/pd_mon_art_test
+	$(BUILD)/pd_mon_art_test "$(ROM_DIR)"
+
 $(BUILD)/pd_expansion_auto_test: $(CORE_SRC) $(wildcard core/*.h) test/expansion_auto_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/expansion_auto_test.c -lm

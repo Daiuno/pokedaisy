@@ -298,6 +298,14 @@ asked for:
         a per-game key); not for Unbound / Heart and Soul / Elite Redux. Seen headless on Emerald's Route 114 at night (the
         map blue, the HUD its own). Left: armGBA (Linux / Windows' GBA core: its renderer can't be hooked, so its picture
         would need its own tint), the DS cores (the app has none for them either).
+  - [x] FOLLOWER (2026-12-15), the mGBA core: `3ds/core/pd_mon_art.c` = MonArt.kt's four readers (Heart and Soul,
+        R.O.W.E., Recharged Yellow, Seaglass), kept in the app's layout under `<pokedaisy>/look/mon/<TAG>/`; `make -C 3ds
+        test-mon-art` keeps the app's counts (381 / 379 / 386 / 386). The core keeps the running game's (a source) and the
+        GBA ROMs beside it on a thread at load (`follow_scan`, once per file in `look/scanned.txt`, until all four are
+        there), the lead's sprite through `pk_follower_set` / `pk_follower_show` (GameFollower.step's field: not surfing,
+        no battle or menu). The row in MAKEOVER, N/A until a source is kept; not in the sources themselves or SoulGold.
+        Seen headless: Emerald beside Seaglass, ABRA following on Route 114. Left: the Game Boy games' follower
+        (`pk_gb_follow.c`), armGBA, the library's other folders (only the game's own is looked in).
 - [ ] **LEVEL UP ALL** (Monomyth only) last.
 
 ### 3. Games the desktop doesn't recognise

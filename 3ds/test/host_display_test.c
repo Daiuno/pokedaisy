@@ -326,6 +326,17 @@ static void test_handheld_navigation(void) {
         assert(settings.dayNight && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
         settings.dayNight = false;
         host.dayNightSupported = false;
+        // FOLLOWER (MAKEOVER): N/A until a hack's following Pokémon are kept, then a tap flips it.
+        host.followerSupported = true;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(!has(&ui, HIT_SETTING + SETTING_FOLLOWER));
+        host.followerReady = true;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(has(&ui, HIT_SETTING + SETTING_FOLLOWER));
+        tap(&ui, HIT_SETTING + SETTING_FOLLOWER);
+        assert(settings.follower && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.follower = false;
+        host.followerSupported = host.followerReady = false;
         // SETTINGS FOR (per-game settings): first in GAME; THIS GAME lists only the rows a game can keep its own value
         // of, RESET THIS GAME once it has some.
         host.perGameSettings = true;
