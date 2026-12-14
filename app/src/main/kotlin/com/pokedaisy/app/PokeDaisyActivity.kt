@@ -901,16 +901,20 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         private fun dsBag() = dsFieldActions.canBag() && dsCalls()
         private fun dsUse(itemId: Int) = dsCalls() && dsFieldActions.canUseBag(itemId)
         private fun dsGive(itemId: Int) = dsCalls() && dsFieldActions.canGiveBag(itemId)
+        /** A DS TM / HM ([com.pokedaisy.app.companion.data.DsTm]): RAM writes, every DS core. */
+        private fun dsTm(itemId: Int) = romIsNds && dsFieldActions.canTeach(itemId)
         /** The Game Boy game's bag USE ([gbItemField]) takes [itemId]. */
         private fun gbUse(itemId: Int) = romIsGameBoy && gbItemField()?.bagUse?.usable(itemId) == true
-        override fun canUse(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsUse(itemId) || sharedItemUse.canUse(itemId)
+        override fun canUse(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsTm(itemId) || dsUse(itemId) || sharedItemUse.canUse(itemId)
         override fun canGive(itemId: Int) = dsGive(itemId) || sharedItemUse.canGive(itemId)
-        override fun marked(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsUse(itemId) || dsGive(itemId) || sharedItemUse.marked(itemId)
+        override fun useBadge(itemId: Int) =
+            if (dsTm(itemId)) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_TMS) else sharedItemUse.useBadge(itemId)
+        override fun marked(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsTm(itemId) || dsUse(itemId) || dsGive(itemId) || sharedItemUse.marked(itemId)
         override fun picksMon(itemId: Int) =
-            if (romIsGameBoy) gbItemField()?.bagUse?.picksMon(itemId) == true else dsUse(itemId) || sharedItemUse.picksMon(itemId)
+            if (romIsGameBoy) gbItemField()?.bagUse?.picksMon(itemId) == true else dsTm(itemId) || dsUse(itemId) || sharedItemUse.picksMon(itemId)
         override fun picksMove(itemId: Int) =
             if (romIsGameBoy) gbItemField()?.bagUse?.picksMove(itemId) == true
-            else (dsCalls() && dsFieldActions.picksMove(itemId)) || sharedItemUse.picksMove(itemId)
+            else dsTm(itemId) || (dsCalls() && dsFieldActions.picksMove(itemId)) || sharedItemUse.picksMove(itemId)
 
         private val failed = com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
 
@@ -950,6 +954,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     f.itemTargets(calls, itemId)
                 }
             }
+            if (!give && dsTm(itemId)) return dsFieldActions.teachTargets(itemId, done)
             if (if (give) dsGive(itemId) else dsUse(itemId)) dsFieldActions.bagTargets(itemId, give, done) else sharedItemUse.targets(itemId, give, done)
         }
 
@@ -964,6 +969,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     f.useItem(calls, itemId, target, moveIndex)
                 }
             }
+            if (dsTm(itemId)) return dsFieldActions.teach(itemId, target, moveIndex, done)
             if (dsUse(itemId)) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.USE, itemId, target, moveIndex, done) else sharedItemUse.useOn(itemId, target, moveIndex, done)
         }
 

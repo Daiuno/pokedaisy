@@ -4,6 +4,10 @@ import com.pokedaisy.app.companion.data.CenterResult
 import com.pokedaisy.app.companion.data.DsBag
 import com.pokedaisy.app.companion.data.DsCenter
 import com.pokedaisy.app.companion.data.DsPartyOrder
+import com.pokedaisy.app.companion.data.DsMoveStats
+import com.pokedaisy.app.companion.data.DsTm
+import com.pokedaisy.app.companion.data.MoveLearning
+import com.pokedaisy.app.companion.data.TmFit
 import com.pokedaisy.app.companion.data.MoveOrderResult
 import com.pokedaisy.app.companion.data.PartySwapResult
 import com.pokedaisy.app.companion.data.DsCartFeatures
@@ -151,6 +155,51 @@ open class DsFieldActions(
     /** FORGET A MOVE: [slot] ([personality])'s move [moveIndex], still [move]. */
     fun centerForget(slot: Int, personality: Long, moveIndex: Int, move: Int, done: (CenterResult) -> Unit) = centerJob(done) { calls ->
         DsCenter.forget(snapshot().game, calls, fieldState(), slot, personality, moveIndex, move, hmFree())
+    }
+
+    /** TMs / HMs from the bag ([DsTm]): plain RAM writes, so on every DS core; the cart's machines and move stats read. */
+    fun canTeach(itemId: Int): Boolean = canCenter() && snapshot().pokedex?.tables?.gen4 != null && MoveLearning.isTm(itemId)
+
+    private fun hmMoves(t: com.pokedaisy.app.companion.data.PokedexTables): Set<Int> =
+        t.gen4?.let { it.moves.drop(it.tmCount).filter { m -> m > 0 }.toSet() }.orEmpty()
+
+    private fun isHm(itemId: Int) = MoveLearning.tmLabel(itemId).startsWith("HM")
+
+    /** Who TM / HM [itemId] can go to: the cart's compatibility, and the move each with four would forget. */
+    fun teachTargets(itemId: Int, done: (PartyTargets) -> Unit) {
+        val snap = snapshot()
+        val t = snap.pokedex?.tables ?: return deliver { done(PartyTargets(ItemUseResult.FAILED)) }
+        if (!canTeach(itemId)) return deliver { done(PartyTargets(ItemUseResult.FAILED)) }
+        if (snap.inBattle) return deliver { done(PartyTargets(ItemUseResult.IN_BATTLE)) }
+        if (snap.items.none { it.itemId == itemId && it.quantity > 0 }) return deliver { done(PartyTargets(ItemUseResult.NONE_LEFT)) }
+        val move = MoveLearning.tmMove(t, itemId) ?: return deliver { done(PartyTargets(ItemUseResult.FAILED)) }
+        val party = snap.party
+        val learners = runCatching {
+            MoveLearning.cachedLearners(t, snap.guideTables, party, itemId) ?: MoveLearning.learners(t, snap.guideTables, party, itemId)
+        }.getOrNull() ?: return deliver { done(PartyTargets(ItemUseResult.FAILED)) }
+        val able = learners.filter { it.fit == TmFit.ABLE }.map { it.index }.toSet()
+        deliver { done(DsTm.targets(party, move, { it in able }, hmMoves(t))) }
+    }
+
+    /** TM / HM [itemId] used on [target], forgetting [moveIndex] when it knows four. */
+    fun teach(itemId: Int, target: PartyTarget, moveIndex: Int, done: (ItemUseOutcome) -> Unit) {
+        val t = snapshot().pokedex?.tables
+        val move = t?.let { MoveLearning.tmMove(it, itemId) }
+        val pp = move?.let { DsMoveStats.stats(it)?.pp } ?: 0
+        val currentSession = session().takeIf { canTeach(itemId) && move != null && pp > 0 }
+            ?: return deliver { done(ItemUseOutcome(ItemUseResult.FAILED)) }
+        if (snapshot().inBattle) return deliver { done(ItemUseOutcome(ItemUseResult.IN_BATTLE)) }
+        val hms = hmMoves(t!!)
+        val hm = isHm(itemId)
+        val visit = generation.value
+        currentSession.requestField(false) { calls, busy ->
+            if (!isCurrent(visit)) return@requestField
+            val out = if (busy) ItemUseOutcome(ItemUseResult.NOT_NOW) else runCatching {
+                DsTm.use(snapshot().game, calls, fieldState(), itemId, move!!, pp, hm, hms, target.slot, target.personality, moveIndex)
+            }.getOrElse { Logs.i("DS TM failed: $it"); ItemUseOutcome(ItemUseResult.FAILED) }
+            Logs.i("DS TM: $out")
+            send(visit) { done(out) }
+        }
     }
 
     /** The party's order (PARTY's drag, the summary's SWITCH) and a Pokémon's moves' order, in the records in RAM: every DS core. */

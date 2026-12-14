@@ -11,10 +11,14 @@ import okio.Path.Companion.toPath
  * - `damage`: each Pokémon's HP to 1, status poisoned, its first move's PP to 0 (to see the game take a record of ours),
  * - `heal`: HEAL THE PARTY,
  * - `forget:SLOT:INDEX`: FORGET A MOVE,
+ * - `tm:ITEM:MOVE:SLOT:INDEX`: a TM / HM used from the bag ([DsTm]),
  * - `check`: print the party as the companion reads it.
- * The words that changed go to `<dir>/pokes.txt` as nds_dump `poke32` lines.
+ * Several modes run one after the other, comma separated. The words that changed go to `<dir>/pokes.txt` as nds_dump `poke32` lines.
  */
 class DsCenterLiveTest {
+    /** Every DS HM's move (Gen 4's eight with HeartGold's Whirlpool, Gen 5's Dive): never forgotten for a TM. */
+    private val HM_MOVES = setOf(15, 19, 57, 70, 127, 249, 250, 291, 431, 432)
+
     @Test
     fun live() {
         val dir = System.getenv("DS_CENTER_LIVE")
@@ -44,8 +48,8 @@ class DsCenterLiveTest {
             return Triple(body + cfg.partyOff + 8, u32le(calls.read(body + cfg.partyOff + 4, 4), 0).toInt(), GEN4_MON_SIZE)
         }
         val (base, count, size) = records()
-        val mode = System.getenv("DS_CENTER_MODE") ?: "check"
-        when {
+        // Several modes in one run, comma separated (tm:..,heal), each on the RAM the last left.
+        for (mode in (System.getenv("DS_CENTER_MODE") ?: "check").split(",")) when {
             mode == "damage" -> for (s in 0 until count) {
                 val o = DsCenter.open(calls.read(base + s * size, size), gen5) ?: error("slot $s doesn't open")
                 if (o.isEgg) continue
@@ -65,6 +69,14 @@ class DsCenterLiveTest {
                 fun pers(s: Int) = u32le(calls.read(base + s * size, 4), 0)
                 println("swap: " + DsPartyOrder.swap(game, calls, free, a, b, pers(a), pers(b)))
             }
+            mode.startsWith("tm:") -> {
+                // tm:ITEM:MOVE:SLOT:INDEX (the move the machine teaches, its PP the cart's)
+                val (item, move, slot, index) = mode.removePrefix("tm:").split(":").map { it.toInt() }
+                val mon = decodeGen4PartyMon(calls.read(base + slot * size, size), 0, if (gen5) 1000 else 600, size)!!
+                val hm = item in 420..427
+                println("tm: " + DsTm.use(game, calls, free, item, move, basePp(move) ?: 0, hm, HM_MOVES,
+                    slot, mon.personality, index))
+            }
             mode.startsWith("forget:") -> {
                 val (slot, index) = mode.removePrefix("forget:").split(":").map { it.toInt() }
                 val mon = decodeGen4PartyMon(calls.read(base + slot * size, size), 0, if (gen5) 1000 else 600, size)!!
@@ -73,7 +85,11 @@ class DsCenterLiveTest {
         }
         for (s in 0 until count) {
             val m = decodeGen4PartyMon(calls.read(base + s * size, size), 0, if (gen5) 1000 else 600, size)
-            println("slot $s: " + (m?.let { "species ${it.species} hp ${it.hp}/${it.maxHp} status ${it.status} moves ${it.moves.toList()} pp ${it.pp.toList()}" } ?: "doesn't decode"))
+            println("slot $s: " + (m?.let { "species ${it.species} \"${it.nickname}\" hp ${it.hp}/${it.maxHp} status ${it.status} moves ${it.moves.toList()} pp ${it.pp.toList()}" } ?: "doesn't decode"))
+        }
+        DsTm.tmPocket(game, calls::read)?.let { (at, slots) ->
+            val raw = calls.read(at, slots * 4)
+            println("tm pocket: " + (0 until slots).map { u16le(raw, it * 4) to u16le(raw, it * 4 + 2) }.filter { it.first != 0 })
         }
         File(dir, "pokes.txt").printWriter().use { out ->
             for (i in ram.indices step 4) {
