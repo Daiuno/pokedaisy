@@ -3981,12 +3981,8 @@ static void wild_pin_set(int species, int method) {
 static int dayTint[3] = {256, 256, 256}, daySent[3] = {256, 256, 256}, dayFrames;
 
 static bool day_night_game(void) {
-#ifdef PD_ARMGBA
-  return false;
-#else
   return core && PD_BE_IS_GBA() && game.guide != PD_GUIDE_UNBOUND && game.guide != PD_GUIDE_HEART_AND_SOUL &&
          game.guide != PD_GUIDE_ELITE_REDUX;
-#endif
 }
 
 /* DayNight.at: the tint at [hour] (a night, a warm dawn, plain day, an orange dusk), straight between the keys. */
@@ -4009,7 +4005,6 @@ static void day_night_reset(void) {
 }
 
 static void day_night_tick(void) {
-#ifndef PD_ARMGBA
   if (!host.dayNightSupported)
     return;
   int want[3] = {256, 256, 256};
@@ -4038,7 +4033,6 @@ static void day_night_tick(void) {
   // Sent again now and then while tinted: a state load or a reset leaves the renderer's own colours.
   if (changed || (++dayFrames % 60 == 0 && (daySent[0] != 256 || daySent[1] != 256 || daySent[2] != 256)))
     pk_tint_set(core, daySent[0], daySent[1], daySent[2]);
-#endif
 }
 
 /* FOLLOWER (the app's GameFollower and MonArt): the party's first Pokémon that isn't an Egg walks a tile behind the
@@ -4316,7 +4310,7 @@ static void ride_setup(void) {
   host.lookMonCount = 0;
   dressSupported = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game);
 #ifdef PD_ARMGBA
-  host.rideSupported = false; // its renderer takes none of our palette writes: the vehicle couldn't be drawn in its colours
+  host.rideSupported = false; // its view takes the palette writes now (FOLLOWER's), but the ride hasn't been seen there yet
 #else
   host.rideSupported = dressSupported;
 #endif
@@ -4508,11 +4502,7 @@ static void follower_setup(uint32_t crc) {
   if (!core || !PD_BE_IS_GBA() || !game.rom || !*pdDir)
     return;
   followOwn = pd_mon_art_source(game.rom, game.romSize) != NULL || game.guide == PD_GUIDE_SOULGOLD;
-#ifdef PD_ARMGBA
-  host.followerSupported = false; // the sprite's palette goes through the renderer, which armGBA's doesn't take
-#else
   host.followerSupported = fieldKnown && !followOwn;
-#endif
   host.followerReady = pd_mon_art_sources(pdDir) > 0;
   followOwn = followOwn && game.guide != PD_GUIDE_SOULGOLD; // SoulGold isn't a source of sprites
   followThreadOn = pthread_create(&followThread, NULL, follow_scan, NULL) == 0;

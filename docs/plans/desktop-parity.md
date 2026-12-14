@@ -299,16 +299,19 @@ asked for:
         map type, on the field by the wide scene: FIELD / TEXT / FADE), drawn by `pk_tint_set` (pk_wide.c's
         `tintPalettes`, the renderer's palette copy). The shared row first in MAKEOVER (`SETTING_DAY_NIGHT`, `daynight`, OFF,
         a per-game key); not for Unbound / Heart and Soul / Elite Redux. Seen headless on Emerald's Route 114 at night (the
-        map blue, the HUD its own). Left: armGBA (Linux / Windows' GBA core: its renderer can't be hooked, so its picture
-        would need its own tint), the DS cores (the app has none for them either).
+        map blue, the HUD its own). armGBA too (2026-12-15): its view (`pd_agba_view.c`) now takes pk_wide.c's palette
+        writes into palette RAM for the frame, the game's colours kept and put back after line 159 (one the game wrote
+        meanwhile stays the game's), and shows pk_wide.c a copy of the game's own colours, so EXPAND's margins tint as
+        before; seen headless on Route 114 at night. Left: the DS cores (the app has none for them either).
   - [x] FOLLOWER (2026-12-15), the mGBA core: `3ds/core/pd_mon_art.c` = MonArt.kt's four readers (Heart and Soul,
         R.O.W.E., Recharged Yellow, Seaglass), kept in the app's layout under `<pokedaisy>/look/mon/<TAG>/`; `make -C 3ds
         test-mon-art` keeps the app's counts (381 / 379 / 386 / 386). The core keeps the running game's (a source) and the
         GBA ROMs beside it on a thread at load (`follow_scan`, once per file in `look/scanned.txt`, until all four are
         there), the lead's sprite through `pk_follower_set` / `pk_follower_show` (GameFollower.step's field: not surfing,
         no battle or menu). The row in MAKEOVER, N/A until a source is kept; not in the sources themselves or SoulGold.
-        Seen headless: Emerald beside Seaglass, ABRA following on Route 114. Left: armGBA, the library's other folders
-        (only the game's own is looked in).
+        Seen headless: Emerald beside Seaglass, ABRA following on Route 114. armGBA too (2026-12-15, the view's palette
+        above; Linux and the Steam Deck, Windows has no scan thread): seen behind Red on Route 114 at night. Left: the
+        library's other folders (only the game's own is looked in).
   - [x] PLAYER LOOK and RIVAL LOOK (2026-12-15), the mGBA core: `3ds/core/pd_player_look.c` = PlayerLook.kt + LookArt
         (every hero kept under `<pokedaisy>/look/<hero>/` in the app's layout from the running ROM and the ROMs beside it
         in `follow_scan`; the scan, `wear`, the sheets matched across engines, the tail's literal LZ77 pictures, `settle`
@@ -340,9 +343,9 @@ asked for:
         carts the app dresses). The core patches the sheets in as blocks (`pk_cheats_block`) for the save's hero and shows
         the ride on the field (`ride_tick`, GameRide.step). The row in MAKEOVER (`rideon`, a per-game key). `make -C 3ds
         test-ride`: RideOnTest's checks on English FireRed, LeafGreen, Emerald, Ruby and Sapphire. Seen headless on
-        Emerald's Route 114 (the Mach bike as the motorcycle and the scooter). Left: armGBA, whose renderer takes none of
-        pk_wide.c's palette writes (`noPalette` in pd_agba_view.c), so the vehicle and FOLLOWER's sprite would draw in
-        another sprite's colours: they need a palette of the view's own first.
+        Emerald's Route 114 (the Mach bike as the motorcycle and the scooter). Left: armGBA. Its view takes the palette
+        writes now (FOLLOWER runs there), but the ride wasn't seen there: `pd_lr_host` couldn't steer the quick menu to
+        BIKE. Turn `host.rideSupported` on for it once it's been ridden.
   - [x] FOLLOWER on the Game Boy games (2026-12-15): `pk_gb_follow.c` in the mGBA core (so Linux, Windows, the Mac and
         the Switch), its colours through `gbf_native` under the core's 16-bit renderer; the lead's icon in both poses from
         the cart (`pd_gb_icon_frames`), drawn into the frame before EXPAND reads it, the path dropped on a state load.
