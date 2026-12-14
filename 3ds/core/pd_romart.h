@@ -101,6 +101,8 @@ const uint8_t* pd_romart_blob(const struct pd_game* g, enum pd_blob b);
 
 // One pass over g's ROM for [sigs]: out[i] = the decoded blob (malloc'd, sigs[i]->size bytes) or NULL.
 void pd_romart_find(const struct pd_game* g, const struct pd_blob_sig* const* sigs, int n, uint8_t** out);
+// The same, and where each starts in the ROM ([at], -1 = not found).
+void pd_romart_find_at(const struct pd_game* g, const struct pd_blob_sig* const* sigs, int n, uint8_t** out, long* at);
 
 
 // GBA BIOS LZ77 (type 0x10); returns the decoded size or 0.

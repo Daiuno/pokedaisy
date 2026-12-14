@@ -195,6 +195,8 @@ In Red, Blue, Green (Translated), Gold, Silver and Crystal it needs nothing else
 
 It works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (both of Emerald's bikes), and in the hacks where `PLAYER LOOK` works. It keeps its own colours whoever rides it, and it goes along with `PLAYER LOOK`: another game's hero rides it too. Your game and your save don't change, and your pick is the same in every game.
 
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the same games on the Switch, where your own hero rides it (`PLAYER LOOK` isn't there yet). The Game Boy Advance core the computer versions play with can't draw the vehicle yet, so the row isn't there.
+
 ### FLY ON
 
 `FLY ON` picks what carries you when you [fly over the map](map.md#flying-over-the-map) with `TAKE OFF`, or fly to a town the scenic way: your Pokémon's bird (`BIRD`, the game's own), an `AIR BALLOON`, a `HELICOPTER`, a `ZEPPELIN` or a small `PLANE`. You ride in it, your head and shoulders showing over the basket, through the cockpit glass or the gondola's window, and it comes in empty to pick you up and flies off empty after you land. You face the way you fly, left or right; in the balloon you also turn your back going up and face the front going down. The burner flickers, the rotors spin and the propellers turn; the helicopter, the zeppelin and the plane lean a little as they turn, and the balloon floats upright.

@@ -126,6 +126,7 @@ struct pd_settings {
     bool flyClassic;      // FLY STYLE: CLASSIC (the game's own FLY); off = SCENIC, flown over the field where the game can
     bool flightAnywhere;  // FLIGHT AREA: ANYWHERE; off = VISITED, the app's WHERE YOU'VE BEEN (only the maps this save has seen)
     int flightVehicle;    // FLY ON: linux/flight.h's enum flight_vehicle (0 the game's bird)
+    int rideVehicle;      // RIDE ON: what the player rides for the bike (RideVehicle: 0 BIKE, 1 MOTORCYCLE, 2 SCOOTER)
     int gameSpeed;   // GAME SPEED: an index into PD_GAME_SPEEDS
     int gameVolume;  // GAME VOLUME: 20 ... 100
     bool gameMuted;  // MUTE GAME
@@ -376,6 +377,7 @@ struct pd_host_info {
     bool quickHatchSupported; // QUICK HATCH: the host can make a party Egg hatch on the next step
     bool wildPinSupported;    // WILD PIN: the host can put a pin into the game it runs
     bool dayNightSupported;   // DAY AND NIGHT: the host tints this game's overworld (a GBA game without its own clock)
+    bool rideSupported;       // RIDE ON: the host can put a vehicle in this game's bike sheets (pd_ride_supported)
     bool followerSupported;   // FOLLOWER: the host can draw a following Pokémon in this game
     bool followerReady;       // ... and has the sprites for one (kept from a hack with following Pokémon)
     bool undoTurnSupported;   // UNDO TURN: the host keeps battle turns' states and can load one back
@@ -421,6 +423,7 @@ enum pd_overlay {
     PD_OVERLAY_CONFIRM_BOX, // WITHDRAW / DEPOSIT asked
     PD_OVERLAY_PICK_VOLUME,
     PD_OVERLAY_PICK_FLY_ON, // FLY ON: what FREE FLIGHT flies on
+    PD_OVERLAY_PICK_RIDE_ON, // RIDE ON: BIKE, MOTORCYCLE, SCOOTER
     PD_OVERLAY_CONFIRM_RESTART,
     PD_OVERLAY_FLY,     // MAP's FLY: the towns
     PD_OVERLAY_CONFIRM_RESET, // RESET SETTINGS asked

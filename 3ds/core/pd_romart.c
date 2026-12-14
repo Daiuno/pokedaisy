@@ -130,6 +130,10 @@ void pd_romart_find(const struct pd_game* g, const struct pd_blob_sig* const* si
     find_blobs(g->rom, g->romSize, sigs, n, out, NULL);
 }
 
+void pd_romart_find_at(const struct pd_game* g, const struct pd_blob_sig* const* sigs, int n, uint8_t** out, long* at) {
+    find_blobs(g->rom, g->romSize, sigs, n, out, at);
+}
+
 // Where a game's blobs sit, kept per ROM (by its SHA-1) once found: the pass over a 32 MB ROM cost a 3DS a second or more on
 // every start. A text file: "romart 1 <blob count> <signatures' key>", then a line a wanted blob, "<blob> <offset>" (-1: not in this ROM).
 // Each one read back is decoded and its CRC checked again; anything off and it's the scan as before.

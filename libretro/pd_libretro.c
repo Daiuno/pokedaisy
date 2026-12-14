@@ -35,6 +35,7 @@
 #include "pd_expansion_auto.h"
 #include "pd_area_map.h"
 #include "pd_mon_art.h"
+#include "pd_ride.h"
 #ifndef PD_ARMGBA
 #include "pk_gb_follow.h"
 #endif
@@ -1707,6 +1708,9 @@ static void xauto_setup(void) {
 static bool day_night_game(void);
 static void day_night_reset(void);
 static void follower_setup(uint32_t crc);
+static void ride_setup(void);
+static void ride_stop(void);
+static void ride_tick(void);
 static void follower_stop(void);
 
 static void snapshot(void) {
@@ -3722,6 +3726,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.dayNightSupported = day_night_game();
   day_night_reset();
   follower_setup(crc);
+  ride_setup();
   // EXPAND MENUS: a GBA menu screen's back layer carried out, a Game Boy game's Pokedex, card and bag wider (pk_wide_gb.c).
   host.expandMenusSupported = wideSupported;
   host.sideBarsSupported = true; // the canvas round the game: black, or MY PICTURES (side_bars.c)
@@ -4149,6 +4154,90 @@ static void gb_follow_frame(void) {
   for (int i = 0; i < 160 * 144; i++)
     if (gbFollowPx[i] != gbFollowWas[i])
       outputBuffer[(i / 160) * 256 + i % 160] = xbgr_to565(gbFollowPx[i]);
+#endif
+}
+
+/* RIDE ON (the app's RideOn / GameRide): the bike swapped for one of our vehicles. The rider goes into the hero's own
+ * bike sheets as ROM blocks (pk_cheats_block: the file's bytes kept, the Poller's and RetroAchievements' hashes see the
+ * file), the vehicle is pk_wide.c's ride sprite behind them while they're on the bike. The carts the app dresses only
+ * (pd_ride_supported); armGBA's renderer can't be hooked. */
+#define RIDE_MAX_BLOCKS 4
+static struct { uint32_t addr; int len; } rideBlocks[RIDE_MAX_BLOCKS];
+static int rideBlockCount, rideSentVehicle = -1, rideSentGender = -2, rideFrames;
+static bool rideShown;
+
+static void ride_unblock(void) {
+#ifndef PD_ARMGBA
+  for (int i = 0; i < rideBlockCount; i++)
+    if (core)
+      pk_cheats_unblock_range(core, rideBlocks[i].addr, (uint32_t)rideBlocks[i].len);
+#endif
+  rideBlockCount = 0;
+}
+
+static void ride_setup(void) {
+  rideSentVehicle = -1;
+  rideSentGender = -2;
+  rideShown = false;
+  rideFrames = 0;
+#ifndef PD_ARMGBA
+  host.rideSupported = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game);
+#else
+  host.rideSupported = false;
+#endif
+}
+
+static void ride_stop(void) {
+  ride_unblock();
+#ifndef PD_ARMGBA
+  if (rideSentVehicle > 0 || rideShown) {
+    pk_ride_show(core, 0);
+    pk_ride_set(NULL, NULL, 32);
+  }
+#endif
+  rideSentVehicle = -1;
+  rideSentGender = -2;
+  rideShown = false;
+  host.rideSupported = false;
+}
+
+static void ride_tick(void) {
+#ifndef PD_ARMGBA
+  if (!host.rideSupported)
+    return;
+  // The hero by the save's gender (the bike sheets are theirs); nothing until it's read.
+  const int gender = snap.valid && (snap.gender == 0 || snap.gender == 1) ? snap.gender : -1;
+  const int want = gender >= 0 && settings.rideVehicle > 0 && settings.rideVehicle <= PD_RIDE_VEHICLES ? settings.rideVehicle : 0;
+  if (want != rideSentVehicle || (want && gender != rideSentGender)) {
+    ride_unblock();
+    static uint8_t frames[PD_RIDE_SPRITE_BYTES], pal[32];
+    int width = 32;
+    bool sprite = false;
+    if (want) {
+      struct pd_ride_block b[RIDE_MAX_BLOCKS];
+      const int n = pd_ride_blocks(&game, gender == 1, want, b, RIDE_MAX_BLOCKS);
+      for (int i = 0; i < n; i++) {
+        const uint32_t addr = 0x08000000u + b[i].off;
+        if (pk_cheats_block(core, addr, b[i].data, b[i].len, b[i].crc))
+          rideBlocks[rideBlockCount].addr = addr, rideBlocks[rideBlockCount++].len = b[i].len;
+        free(b[i].data);
+      }
+      sprite = rideBlockCount > 0 && pd_ride_sprite(want, frames, pal, &width);
+    }
+    pk_ride_set(sprite ? frames : NULL, sprite ? pal : NULL, width);
+    rideSentVehicle = sprite ? want : 0;
+    rideSentGender = gender;
+    if (!sprite && want)
+      rideSentVehicle = want; // the sheets didn't take: asked once, not every frame
+  }
+  // GameRide.step: on the field the player walks (no battle, menu or region map); pk_wide.c checks the bike itself.
+  const int scene = wideSupported ? pk_wide_scene() : PK_WIDE_SCENE_FIELD;
+  const bool field = rideBlockCount > 0 && snap.valid && !snap.inBattle && fieldKnown && !(fieldFlags & PK_FIELD_BATTLE) &&
+                     (scene == PK_WIDE_SCENE_FIELD || scene == PK_WIDE_SCENE_TEXT || scene == PK_WIDE_SCENE_FADE);
+  if (field != rideShown || (field && ++rideFrames % 60 == 0)) {
+    pk_ride_show(core, field);
+    rideShown = field;
+  }
 #endif
 }
 
@@ -4728,6 +4817,7 @@ RETRO_API void retro_unload_game(void) {
   host.dayNightSupported = false;
   day_night_reset();
   follower_stop();
+  ride_stop();
   spoil_save();
   pd_spoil_reset();
   spoilPath[0] = 0;
@@ -5886,6 +5976,7 @@ RETRO_API void retro_run(void) {
   wild_pin_tick();
   day_night_tick();
   follower_tick();
+  ride_tick();
   spoil_tick();
   hunt_tick();
   if (settings.autoRefill && frames % 30 == 0)

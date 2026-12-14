@@ -19,7 +19,7 @@ CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 CORE_SRC := $(wildcard core/*.c)
 DEVKITARM_IMAGE := devkitpro/devkitarm:latest
 
-.PHONY: test-old3ds test-best-effort test-area-gb
+.PHONY: test-old3ds test-best-effort test-area-gb test-ride
 # Portable scheduling, pixel conversion, worker fallback and log-buffer tests.
 # The separate rom_memory_test executable optionally accepts a user's own ROM.
 test-old3ds:
@@ -124,6 +124,16 @@ test-area-map: $(BUILD)/pd_area_map_test
 $(BUILD)/pd_area_gb_test: $(CORE_SRC) $(wildcard core/*.h) test/area_gb_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/area_gb_test.c -lm
+
+$(BUILD)/pd_ride_test: $(CORE_SRC) $(wildcard core/*.h) test/ride_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/ride_test.c -lm
+
+# make test-ride [ROM_DIR=<dir>]: RIDE ON (pd_ride.c) on English FireRed, LeafGreen, Emerald, Ruby and Sapphire, the app's
+# RideOnTest's checks; gen_ride.py --check first.
+test-ride: $(BUILD)/pd_ride_test
+	python3 tools/gen_ride.py --check
+	$(BUILD)/pd_ride_test "$(ROM_DIR)"
 
 # make test-area-gb [GB_ROM_DIR=<dir>]: the Game Boy games' AREA maps (pd_area_gb.c) vs the app's Gen1AreaMapTest /
 # Gen2AreaMapTest on English Red, Blue, Yellow, Crystal rev 1 and Gold (a cart that isn't there is skipped).

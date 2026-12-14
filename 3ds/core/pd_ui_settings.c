@@ -33,6 +33,9 @@ static int ff_music_of(const struct pd_settings* st, bool steady) {
     return st->ffMusicOff ? 2 : steady && st->ffMusicSteady ? 0 : 1;
 }
 static const char* flight_vehicle_label(int v) { return FLY_ON_NAMES[v >= 0 && v < 4 ? v : 0]; }
+// RIDE ON (the app's RideVehicle): the game's bike, or one of our vehicles in its place.
+static const char* const RIDE_ON_NAMES[3] = { "BIKE", "MOTORCYCLE", "SCOOTER" };
+static const char* ride_vehicle_label(int v) { return RIDE_ON_NAMES[v >= 0 && v < 3 ? v : 0]; }
 
 const char* pd_aspect_name(int aspect) {
     return aspect >= 0 && aspect < PD_ASPECTS ? ASPECT_NAMES[aspect] : "";
@@ -128,7 +131,7 @@ static const struct { int row; const char* keys; } GAME_ROWS[] = {
     { SETTING_SHINY_ODDS, "shinyodds" }, { SETTING_BOSS_RETRY, "bossretry" }, { SETTING_HEAL_PARTY, "healparty" },
     { SETTING_RUNNING_SHOES, "runningshoes" }, { SETTING_HIDE_BATTLE_MENU, "hidebattlemenu" },
     { SETTING_TRADE_EVOS, "tradeevos" }, { SETTING_QUICK_HATCH, "quickhatch" }, { SETTING_UNDO_TURN, "undoturn" },
-    { SETTING_WILD_PIN, "wildpin" }, { SETTING_DAY_NIGHT, "daynight" }, { SETTING_FOLLOWER, "follower" }, { SETTING_ALWAYS_CATCH, "alwayscatch" }, { SETTING_EASY_FISHING, "easyfishing" },
+    { SETTING_WILD_PIN, "wildpin" }, { SETTING_DAY_NIGHT, "daynight" }, { SETTING_FOLLOWER, "follower" }, { SETTING_RIDE_ON, "rideon" }, { SETTING_ALWAYS_CATCH, "alwayscatch" }, { SETTING_EASY_FISHING, "easyfishing" },
     { SETTING_FLY_STYLE, "flyclassic" }, { SETTING_FLIGHT_AREA, "flightanywhere" }, { SETTING_FLY_ON, "flyon" },
     { SETTING_BATTLE_STYLE, "gen5" }, { SETTING_ONE_TAP, "onetap" }, { SETTING_BATTLE_COACH, "battlecoach" },
     { SETTING_HINTS, "nohints" },
@@ -417,6 +420,10 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
         pendingGroup = "MAKEOVER";
         setting(ui, c, ix, yp, iw, SETTING_FLY_ON, "FLY ON", flight_vehicle_label(st->flightVehicle));
     }
+    if (host && host->rideSupported) {
+        pendingGroup = "MAKEOVER";
+        setting(ui, c, ix, yp, iw, SETTING_RIDE_ON, "RIDE ON", ride_vehicle_label(st->rideVehicle));
+    }
     if (host && host->followerSupported) {
         pendingGroup = "MAKEOVER";
         if (host->followerReady) setting(ui, c, ix, yp, iw, SETTING_FOLLOWER, "FOLLOWER", st->follower ? "ON" : "OFF");
@@ -671,7 +678,7 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         if (!strncmp(v, "Pokémon ", strlen("Pokémon "))) v += strlen("Pokémon ");
         setting(ui, c, ix, &y, iw, SETTING_PLAYS_AS, "PLAYS AS", v);
     }
-    if (full && host && (host->followerSupported || host->dayNightSupported)) {
+    if (full && host && (host->followerSupported || host->dayNightSupported || host->rideSupported)) {
         // MAKEOVER (the app's first group): the party's lead following the player (MonArt's sprites, N/A until a hack
         // with following Pokémon has been played), the overworld by the clock (DayNight.kt).
         group(c, ix, &y, "MAKEOVER");
@@ -679,6 +686,9 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             if (host->followerReady) setting(ui, c, ix, &y, iw, SETTING_FOLLOWER, "FOLLOWER", st->follower ? "ON" : "OFF");
             else muted_row(c, ix, &y, iw, "FOLLOWER", "N/A");
         }
+        // RIDE ON (RideOn.kt): one of our vehicles in the bike's place.
+        if (host->rideSupported)
+            setting(ui, c, ix, &y, iw, SETTING_RIDE_ON, "RIDE ON", ride_vehicle_label(st->rideVehicle));
         if (host->dayNightSupported)
             setting(ui, c, ix, &y, iw, SETTING_DAY_NIGHT, "DAY AND NIGHT", st->dayNight ? "ON" : "OFF");
     }
@@ -1309,6 +1319,9 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
         pick_list(ui, c, "SHINY ODDS", names, PD_SHINY_ODDS_CHOICES, ui->settings->shinyOdds);
         break;
     }
+    case PD_OVERLAY_PICK_RIDE_ON:
+        pick_list(ui, c, "RIDE ON", RIDE_ON_NAMES, 3, ui->settings->rideVehicle >= 0 && ui->settings->rideVehicle < 3 ? ui->settings->rideVehicle : 0);
+        break;
     case PD_OVERLAY_PICK_FLY_ON:
         pick_list(ui, c, "FLY ON", FLY_ON_NAMES, 4, ui->settings->flightVehicle);
         break;

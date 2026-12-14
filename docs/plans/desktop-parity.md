@@ -309,6 +309,14 @@ asked for:
         no battle or menu). The row in MAKEOVER, N/A until a source is kept; not in the sources themselves or SoulGold.
         Seen headless: Emerald beside Seaglass, ABRA following on Route 114. Left: armGBA, the library's other folders
         (only the game's own is looked in).
+  - [x] RIDE ON (2026-12-15), the mGBA core: `3ds/core/pd_ride.c` = RideOn.kt (the rider into the hero's bike sheets,
+        found by PlayerLook's fingerprints, `pd_romart_find_at`; the vehicle's sprite for `pk_ride_set`), the data from the
+        app's generated Kotlin by `3ds/tools/gen_ride.py` (`pd_ride_gen.c`: the two vehicles, the sheets' fingerprints, the
+        carts the app dresses). The core patches the sheets in as blocks (`pk_cheats_block`) for the save's hero and shows
+        the ride on the field (`ride_tick`, GameRide.step). The row in MAKEOVER (`rideon`, a per-game key). `make -C 3ds
+        test-ride`: RideOnTest's checks on English FireRed, LeafGreen, Emerald, Ruby and Sapphire. Seen headless on
+        Emerald's Route 114 (the Mach bike as the motorcycle and the scooter). Left: armGBA, PLAYER LOOK's worn hero
+        under it (no PLAYER LOOK yet).
   - [x] FOLLOWER on the Game Boy games (2026-12-15): `pk_gb_follow.c` in the mGBA core (so Linux, Windows, the Mac and
         the Switch), its colours through `gbf_native` under the core's 16-bit renderer; the lead's icon in both poses from
         the cart (`pd_gb_icon_frames`), drawn into the frame before EXPAND reads it, the path dropped on a state load.

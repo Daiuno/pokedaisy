@@ -231,6 +231,7 @@ enum setting_row {
     SETTING_WILD_PIN,
     SETTING_DAY_NIGHT,
     SETTING_FOLLOWER,
+    SETTING_RIDE_ON,
     SETTING_NUZLOCKE,
     SETTING_LANGUAGE,   // LANGUAGE: a pick-list, AUTO first
     SETTING_RESUME,     // RESUME GAMES: ON / OFF (the host's own resume state)

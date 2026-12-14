@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1173] = {
+const struct pd_tr_entry pd_tr_table[1176] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -548,6 +548,7 @@ const struct pd_tr_entry pd_tr_table[1173] = {
     { "MODIFIER", { "MODIFIER", "MODIFICATEUR", "UMSCHALTTASTE", "MODIFICATORE", "MODIFICADOR", "MODIFICADOR", "MODIFICADOR", NULL, NULL, NULL } },
     { "MONEY", { "MONEY", "ARGENT", "GELD", "SOLDI", "DINERO", "DINHEIRO", "DINHEIRO", "おこづかい", "돈", "金钱" } },
     { "MORNING", { "MORNING", "MATIN", "MORGEN", "MATTINA", "MAÑANA", "MANHÃ", "MANHÃ", "あさ", "아침", "早晨" } },
+    { "MOTORCYCLE", { "MOTORCYCLE", "MOTO", "MOTORRAD", "MOTO", "MOTO", "MOTO", "MOTA", "バイク", "오토바이", "摩托车" } },
     { "MOVE %d", { "MOVE %d", "CAPACITÉ %d", "ATTACKE %d", "MOSSA %d", "MOVIMIENTO %d", "GOLPE %d", "GOLPE %d", NULL, NULL, NULL } },
     { "MOVE 1", { "MOVE 1", "CAPACITÉ 1", "ATTACKE 1", "MOSSA 1", "MOVIMIENTO 1", "GOLPE 1", "GOLPE 1", NULL, NULL, NULL } },
     { "MOVE 2", { "MOVE 2", "CAPACITÉ 2", "ATTACKE 2", "MOSSA 2", "MOVIMIENTO 2", "GOLPE 2", "GOLPE 2", NULL, NULL, NULL } },
@@ -804,6 +805,7 @@ const struct pd_tr_entry pd_tr_table[1173] = {
     { "REWARD WAITING", { "REWARD WAITING", "RÉCOMPENSE À PRENDRE", "BELOHNUNG WARTET", "RICOMPENSA DA RITIRARE", "RECOMPENSA PENDIENTE", "RECOMPENSA À ESPERA", "RECOMPENSA À ESPERA", "ほうしゅう あり", "보상 대기", "待领奖励" } },
     { "REWIND", { "REWIND", "RETOUR ARRIÈRE", "ZURÜCKSPULEN", "RIAVVOLGI", "REBOBINAR", "REBOBINAR", "REBOBINAR", "まきもどし", "되감기", "倒带" } },
     { "REWIND is off: turn it on in the menu", { "REWIND is off: turn it on in the menu", "RETOUR ARRIÈRE est désactivé : activez-le dans le menu", "ZURÜCKSPULEN ist aus: schalte es im Menü an", "RIAVVOLGI è spento: attivalo nel menu", "REBOBINAR está desactivado: actívalo en el menú", "REBOBINAR está desligado: ligue no menu", "REBOBINAR está desligado: liga-o no menu", NULL, NULL, NULL } },
+    { "RIDE ON", { "RIDE ON", "MONTURE AU SOL", "FAHRZEUG", "VEICOLO", "VEHÍCULO", "VEÍCULO", "VEÍCULO", "じてんしゃの かわり", "탈것", "骑乘" } },
     { "RIGHT", { "RIGHT", "DROITE", "RECHTS", "DESTRA", "DERECHA", "DIREITA", "DIREITA", "みぎ", "오른쪽", "右侧" } },
     { "RING", { "RING", "ANNEAU", NULL, "ANELLO", "ANILLO", "ANEL", "ANEL", "リング", "링", "圆环" } },
     { "ROCK", { "ROCK", "ROCHER", "FELS", "ROCCIA", "ROCA", "ROCHA", "ROCHA", NULL, NULL, NULL } },
@@ -837,6 +839,7 @@ const struct pd_tr_entry pd_tr_table[1173] = {
     { "SCANLINES", { "SCANLINES", NULL, NULL, "SCANLINE", NULL, NULL, NULL, "スキャンライン", "스캔라인", "扫描线" } },
     { "SCENIC", { "SCENIC", "PANORAMIQUE", "PANORAMA", "PANORAMICO", "PANORÁMICO", "PANORÂMICO", "PANORÂMICO", "けしきつき", "풍경", "风景" } },
     { "SCENIC flies over the map, CLASSIC is the game's.", { "SCENIC flies over the map, CLASSIC is the game's.", "PANORAMIQUE survole la carte, CLASSIQUE est celui du jeu.", "PANORAMA fliegt über die Karte, KLASSISCH ist der des Spiels.", "PANORAMICO sorvola la mappa, CLASSICO è quello del gioco.", "PANORÁMICO sobrevuela el mapa, CLÁSICO es el del juego.", "PANORÂMICO voa sobre o mapa, CLÁSSICO é o do jogo.", "PANORÂMICO voa sobre o mapa, CLÁSSICO é o do jogo.", NULL, NULL, NULL } },
+    { "SCOOTER", { "SCOOTER", NULL, "ROLLER", NULL, "ESCÚTER", NULL, NULL, "スクーター", "스쿠터", "踏板车" } },
     { "SCREEN", { "SCREEN", "ÉCRAN", "BILDSCHIRM", "SCHERMO", "PANTALLA", "TELA", "ECRÃ", "がめん", "화면", "屏幕" } },
     { "SCREENS", { "SCREENS", "ÉCRANS", "BILDSCHIRME", "SCHERMI", "PANTALLAS", "TELAS", "ECRÃS", "がめんの くみあわせ", "화면 배치", "屏幕组合" } },
     { "SEARCH", { "SEARCH", "CHERCHER", "SUCHEN", "CERCA", "BUSCAR", "BUSCAR", "PESQUISAR", "さがす", "검색", "搜索" } },
@@ -1177,4 +1180,4 @@ const struct pd_tr_entry pd_tr_table[1173] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1173;
+const int pd_tr_table_count = 1176;
