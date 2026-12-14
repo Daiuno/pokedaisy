@@ -40,6 +40,8 @@ class GameRenderer private constructor(
 
     private var texture: MTLTextureProtocol? = null
     private var externalLease: ExternalLease? = null
+    private var externalWaitEvent: MTLSharedEventProtocol? = null
+    private var externalWaitValue: ULong = 0uL
     private val ordinaryTextures = arrayOfNulls<MTLTextureProtocol>(TEXTURE_RING_SIZE)
     private val expandedTextures = arrayOfNulls<MTLTextureProtocol>(TEXTURE_RING_SIZE)
     private var ordinaryRingIndex = 0
@@ -73,6 +75,9 @@ class GameRenderer private constructor(
     val texelHeight: Int get() = texelH
     val frameWidth: Int get() = logicalW
     val frameHeight: Int get() = logicalH
+    /** External GPU sync fence attached to the bound external texture (null / 0uL when unused or CPU-backed). */
+    val externalSyncEvent: MTLSharedEventProtocol? get() = externalWaitEvent
+    val externalSyncValue: ULong get() = externalWaitValue
     /** True when the bound texture carries finer texels than the logical game grid (e.g. 2x-8x GPU DS frames). */
     val isHiRes: Boolean get() = logicalW > 0 && logicalH > 0 && (texelW != logicalW || texelH != logicalH)
 
@@ -178,6 +183,7 @@ class GameRenderer private constructor(
         val region = cValue<MTLRegion> { size.width = texelW.toULong(); size.height = texelH.toULong(); size.depth = 1u }
         tex.replaceRegion(region, 0u, px, (texelW * 4).toULong())
         externalLease?.release(); externalLease = null
+        externalWaitEvent = null; externalWaitValue = 0uL
         texture = tex; window = expanded
         boundReaders = readers; boundRingIndex = idx
         this.logicalW = logicalW; this.logicalH = logicalH
@@ -199,18 +205,34 @@ class GameRenderer private constructor(
         texelW: Int = externalTexture.width.toInt(),
         texelH: Int = externalTexture.height.toInt(),
         expanded: WideCamera.Window? = null,
+        waitEvent: MTLSharedEventProtocol? = null,
+        waitValue: ULong = 0uL,
         onRelease: (() -> Unit)? = null,
     ): Boolean {
         if (logicalW <= 0 || logicalH <= 0 || texelW <= 0 || texelH <= 0) return false
         if (texelW > externalTexture.width.toInt() || texelH > externalTexture.height.toInt()) return false
         externalLease?.release()
         externalLease = onRelease?.let { ExternalLease(it) }
+        externalWaitEvent = if (waitEvent != null && waitValue != 0uL) waitEvent else null
+        externalWaitValue = if (waitEvent != null && waitValue != 0uL) waitValue else 0uL
         texture = externalTexture; window = expanded
         boundReaders = null
         this.logicalW = logicalW; this.logicalH = logicalH
         this.texelW = texelW; this.texelH = texelH
         prepared = null
         dirty = true
+        return true
+    }
+
+    /**
+     * Encodes a GPU wait on the bound external texture's [MTLSharedEventProtocol] (when present) before any encoder
+     * is created on [buffer]. Returns true if a wait was encoded.
+     */
+    fun encodeExternalWait(buffer: MTLCommandBufferProtocol): Boolean {
+        val event = externalWaitEvent ?: return false
+        val value = externalWaitValue
+        if (value == 0uL) return false
+        buffer.encodeWaitForEvent(event, value = value)
         return true
     }
 
@@ -246,6 +268,8 @@ class GameRenderer private constructor(
     fun clearFrame() {
         externalLease?.release()
         externalLease = null
+        externalWaitEvent = null
+        externalWaitValue = 0uL
         texture = null
         boundReaders = null
         window = null

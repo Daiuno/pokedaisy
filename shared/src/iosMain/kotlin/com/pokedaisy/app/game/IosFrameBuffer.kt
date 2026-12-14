@@ -9,6 +9,7 @@ import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import platform.Metal.MTLSharedEventProtocol
 import platform.Metal.MTLTextureProtocol
 import platform.posix.memcpy
 
@@ -32,6 +33,8 @@ class IosFrameBuffer {
         var texelH = 0
         var window: WideCamera.Window? = null
         var externalTexture: MTLTextureProtocol? = null
+        var externalWaitEvent: MTLSharedEventProtocol? = null
+        var externalWaitValue: ULong = 0uL
         var externalRelease: (() -> Unit)? = null
 
         fun ensureCapacity(bytes: Int) {
@@ -51,6 +54,8 @@ class IosFrameBuffer {
             texelH = 0
             window = null
             externalTexture = null
+            externalWaitEvent = null
+            externalWaitValue = 0uL
             return takeRelease()
         }
     }
@@ -146,6 +151,8 @@ class IosFrameBuffer {
         dst.texelH = texelH
         dst.window = window
         dst.externalTexture = null
+        dst.externalWaitEvent = null
+        dst.externalWaitValue = 0uL
         val staleWriteRelease = dst.takeRelease()
         val staleReadyRelease = synchronized(lock) {
             val prev = readySlot
@@ -170,6 +177,8 @@ class IosFrameBuffer {
         texelW: Int = texture.width.toInt(),
         texelH: Int = texture.height.toInt(),
         window: WideCamera.Window? = null,
+        waitEvent: MTLSharedEventProtocol? = null,
+        waitValue: ULong = 0uL,
         onRelease: (() -> Unit)? = null,
     ): Boolean {
         if (logicalW <= 0 || logicalH <= 0 || texelW <= 0 || texelH <= 0) return false
@@ -182,6 +191,8 @@ class IosFrameBuffer {
         dst.texelH = texelH
         dst.window = window
         dst.externalTexture = texture
+        dst.externalWaitEvent = if (waitEvent != null && waitValue != 0uL) waitEvent else null
+        dst.externalWaitValue = if (waitEvent != null && waitValue != 0uL) waitValue else 0uL
         dst.externalRelease = onRelease
         val staleReadyRelease = synchronized(lock) {
             val prev = readySlot
@@ -260,7 +271,8 @@ class IosFrameBuffer {
         if (external != null) {
             val release = slot.takeRelease()
             val ok = renderer.setExternalTexture(
-                external, slot.logicalW, slot.logicalH, slot.texelW, slot.texelH, slot.window, release,
+                external, slot.logicalW, slot.logicalH, slot.texelW, slot.texelH, slot.window,
+                waitEvent = slot.externalWaitEvent, waitValue = slot.externalWaitValue, onRelease = release,
             )
             if (!ok) release?.invoke()
             ok
