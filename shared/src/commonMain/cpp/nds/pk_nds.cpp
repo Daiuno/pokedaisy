@@ -570,9 +570,9 @@ static void runFrame(bool flushSave, bool releaseMemLock)
         // buffer, screenshots and the DS transition hold all read [top].
         ds->presented = pk_nds_gl_frame(nds, win ? ds->winX : 0, win ? ds->winY : 0, win ? ds->winW : PK_NDS_W,
             win ? ds->winH : PK_NDS_H, ds->top, ds->bottom);
-        // The copy as melonDS's own frames are (0xAARRGGBB), for EXPAND's checks on the next frame. Every frame, so
-        // it's current the frame EXPAND turns on. convert() swaps red and blue both ways.
-        convert(ds->top, ds->topArgb);
+        // The copy as melonDS's own frames are (0xAARRGGBB), for EXPAND's checks on the next frame. convert() swaps
+        // red and blue both ways. Only needed while EXPAND is on (pk_ndsm_wide_enable converts immediately on enable).
+        if (ds->wide) convert(ds->top, ds->topArgb);
     }
 #endif
     if (enqueueSave) ds->flusher.enqueue(std::move(savePath), std::move(saveBytes));
@@ -1079,6 +1079,9 @@ void pk_ndsm_wide_enable(bool on)
 {
     if (!ds || ds->wide == on) return;
     ds->wide = on;
+#ifdef PK_NDS_GL
+    if (on && pk_nds_gl_scale() > 1) convert(ds->top, ds->topArgb);
+#endif
     pk_nds_wide_set(ds->nds, on);
 }
 
