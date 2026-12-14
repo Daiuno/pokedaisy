@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1193] = {
+const struct pd_tr_entry pd_tr_table[1194] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -44,6 +44,7 @@ const struct pd_tr_entry pd_tr_table[1193] = {
     { "%s knocks it out, and it can't beat you first.", { "%s knocks it out, and it can't beat you first.", "%s le met K.O., et il ne vous battra pas avant.", "%s besiegt es, und es schlägt dich nicht vorher.", "%s lo manda KO, e non ti batte prima.", "%s lo debilita, y no te gana antes.", "%s derrota, e ele não vence você antes.", "%s derrota, e ele não o vence antes.", "%sで たおせる さきに やられない", "%s: 쓰러뜨리고, 먼저 지지 않아요.", "%s 能击倒它，而且它无法抢先打倒你。" } },
     { "%s wins: %d hits, it needs %d on you.", { "%s wins: %d hits, it needs %d on you.", "%s gagne : %d coups, il lui en faut %d.", "%s gewinnt: %d Treffer, es braucht %d.", "%s vince: %d colpi, a lui ne servono %d.", "%s gana: %d golpes, él necesita %d.", "%s vence: %d golpes, ele precisa de %d.", "%s vence: %d golpes, ele precisa de %d.", "%sで かてる %dかい あいては %dかい", "%s: 이겨요. %d번, 상대는 %d번.", "%s 占优：你需 %d 击，它需 %d 击。" } },
     { "%s's %s Lv%d (%s) evolves into it as it arrives: TRADE SAVES.", { "%s's %s Lv%d (%s) evolves into it as it arrives: TRADE SAVES.", "%s : %s N.%d (%s) évolue en lui à l'arrivée : ÉCHANGER SAUVEGARDES.", "%s: %s Lv%d (%s) entwickelt sich bei Ankunft dazu: SPIELSTÄNDE TAUSCHEN.", "%s: %s Lv%d (%s) si evolve in lui all'arrivo: SCAMBIA SALVATAGGI.", "%s: %s Nv%d (%s) evoluciona a él al llegar: CAMBIAR PARTIDAS.", "%s: %s Nv%d (%s) evolui para ele ao chegar: TROCAR SAVES.", "%s: %s Nv%d (%s) evolui para ele ao chegar: TROCAR JOGOS.", NULL, NULL, NULL } },
+    { "%s, %d SEEN, %d CAUGHT", { "%s, %d SEEN, %d CAUGHT", "%s, %d VUS, %d PRIS", "%s, %d GESEHEN, %d GEFANGEN", "%s, %d VISTI, %d PRESI", "%s, %d VISTOS, %d CAPTURADOS", "%s, %d VISTOS, %d CAPTURADOS", "%s, %d VISTOS, %d CAPTURADOS", "%s、 みた %d、 つかまえた %d", "%s, 본 %d, 잡은 %d", "%s，见过 %d，捕获 %d" } },
     { "(cannot open this folder)", { "(cannot open this folder)", "(impossible d'ouvrir ce dossier)", "(Ordner lässt sich nicht öffnen)", "(impossibile aprire la cartella)", "(no se puede abrir la carpeta)", "(não foi possível abrir a pasta)", "(não foi possível abrir a pasta)", NULL, NULL, NULL } },
     { "(hidden)", { "(hidden)", "(caché)", "(versteckt)", "(nascosto)", "(oculto)", "(escondido)", "(escondido)", "(かくれている)", "(숨겨진)", "（隐藏）" } },
     { ". HOLDS %s", { ". HOLDS %s", ". TIENT %s", ". TRÄGT %s", ". TIENE %s", ". LLEVA %s", ". SEGURA %s", ". SEGURA %s", NULL, NULL, NULL } },
@@ -1197,4 +1198,4 @@ const struct pd_tr_entry pd_tr_table[1193] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1193;
+const int pd_tr_table_count = 1194;

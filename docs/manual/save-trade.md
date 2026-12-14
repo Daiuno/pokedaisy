@@ -82,9 +82,9 @@ On Linux, Windows, the Steam Deck and the Switch, the same editor also opens DS 
 
 - `POKéMON`: **L** and **R** go through your party and the boxes, and **A** picks a Pokémon up and puts it down, as the game's PC does. One put on another trades places with it; one from a box joins the party with its stats worked out from your game; Mail and your last Pokémon that can fight stay. `RELEASE` lets the Pokémon under the cursor go (it asks first). `BOX` renames the box or sorts it by Pokédex number, level or name, and its `UNDO ALL` drops every change since you last saved. The top screen shows its level, nature, item, moves, IVs and EVs.
 - `BAG`: **L** and **R** go through the pockets, and **A** changes how many of an item you have (0 takes it out). Key items and HMs stay, and so do the TMs of Black, White, Black 2 and White 2 (one of each in those games).
-- `TRAINER`: your money (**A** changes it).
+- `TRAINER`: your money (**A** changes it), how many your Pokédex has caught, and `REGISTER`, which marks every Pokémon in your party and boxes as caught. The top screen also counts the ones seen.
 
-A Pokémon's own page, adding an item and the Pokédex of a DS save are in the phone app's editor for now.
+A Pokémon's own page, adding an item, and marking the whole Pokédex seen or caught are in the phone app's editor for now.
 
 `TRADE SAVES` works as above: **L** and **R** reach the party and the boxes on each side, **X** switches sides, **Y** trades (a Pokémon that evolves by trading asks first: `EVOLVE`, or `DON'T` to trade it as it is; one picked alone that the other game would evolve makes a [trade and back](#trade-and-back)), `UNDO ALL` drops the trades you made, and **SELECT** (or `SAVE`) writes both saves together. If you leave or close PokeDaisy with trades or changes not saved, it asks first.
 

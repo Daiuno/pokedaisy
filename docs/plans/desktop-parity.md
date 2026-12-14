@@ -440,8 +440,10 @@ asked for:
         with its party. BAG the same day: a stack's count by Gen4Save / Gen5SaveEditor's rules (`pd_ds_bag_*`: 999, a
         Gen 4 TM 99, key items, HMs and Gen 5's TMs stay; 0 takes a stack out and the rest move up). BOX's RENAME / SORT
         too (`pd_ds_rename_box` through Gen4Text's charmap read backwards, `pd_ds_sort_box` by pd_save_sort_box's rules).
+        TRAINER's POKéDEX the same night: the caught count and REGISTER (`pd_ds_register_owned`: the party and the
+        boxes through `pd_ds_register_caught`, Gen4Save.registerOwned), the seen count on the top screen.
   - [ ] The rest: a Pokémon's page (Gen4Save's legal values: the cart's learnsets, items), adding an item (the cart's
-        pocket of each item), the Pokédex and TRADE between DS saves.
+        pocket of each item), ALL SEEN / ALL CAUGHT and TRADE between DS saves.
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /
       PixelCJK by `3ds/tools/gen_font_cjk.py` into one table a language (`pd_font_cjk_gen.c`: only the letters the menus'

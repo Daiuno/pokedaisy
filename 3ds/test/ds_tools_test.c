@@ -428,6 +428,16 @@ static void editor_moves(void) {
           "sorted by number");
     pd_ds_sort_box(&s, 6, 2);
     CHECK(pd_ds_box_mon(&s, 6, 0, &sm) && sm.pid == 0x2222 && pd_ds_box_mon(&s, 6, 2, &sm) && sm.pid == 0x3333, "sorted by name");
+
+    // REGISTER: every Pokémon in the party and the PC caught in the Pokédex.
+    int seen, caught, total;
+    memset(s.general + s.l.dex + 0x04, 0, 0x80);
+    pd_ds_dex_counts(&s, &seen, &caught, &total);
+    CHECK(seen == 0 && caught == 0 && total == 493, "an empty Pokédex");
+    CHECK(pd_ds_register_owned(&s) == pd_ds_party_count(&s) + 3, "the party and the box's three registered");
+    pd_ds_dex_counts(&s, &seen, &caught, &total);
+    CHECK(caught >= 3 && seen == caught, "counted");
+    CHECK((s.general[s.l.dex + 0x04] & 1) && (s.general[s.l.dex + 0x04 + 149 / 8] >> (149 % 8) & 1), "BULBASAUR's and MEWTWO's bits");
 }
 
 int main(void) {

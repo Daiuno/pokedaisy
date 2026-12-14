@@ -56,6 +56,9 @@ const char* lib_dsed_set_money(long money);
 // BOX's menu: a box's new name, a box sorted (0 Pokédex number, 1 level, 2 name).
 const char* lib_dsed_rename_box(int box, const char* utf8);
 void lib_dsed_sort_box(int box, int by);
+// TRAINER's POKéDEX: seen / caught / how many the Pokédex has; REGISTER (how many registered).
+void lib_dsed_dex(int* seen, int* caught, int* total);
+int lib_dsed_register_owned(void);
 
 bool lib_dsed_changed(void);
 // Back to the save as it was read (or last written).

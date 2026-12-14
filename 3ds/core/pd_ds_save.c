@@ -23,6 +23,7 @@ static int party_size(const struct pd_ds_save* s) { return s->l.gen5 ? 220 : 236
 
 static uint16_t u16(const uint8_t* b) { return (uint16_t) (b[0] | b[1] << 8); }
 static uint8_t* pc_data(const struct pd_ds_save* s);
+static int box_off(const struct pd_ds_save* s, int box, int slot);
 static uint32_t u32(const uint8_t* b) { return (uint32_t) b[0] | (uint32_t) b[1] << 8 | (uint32_t) b[2] << 16 | (uint32_t) b[3] << 24; }
 static void put16(uint8_t* b, int o, unsigned v) { b[o] = (uint8_t) v; b[o + 1] = (uint8_t) (v >> 8); }
 static void put32(uint8_t* b, int o, uint32_t v) { b[o] = (uint8_t) v; b[o + 1] = (uint8_t) (v >> 8); b[o + 2] = (uint8_t) (v >> 16); b[o + 3] = (uint8_t) (v >> 24); }
@@ -584,6 +585,43 @@ static void register_gen4(struct pd_ds_save* s, const struct pd_ds_mon* m) {
     if (d.international >= 0 && m->language != pd_ds_trainer_language(s)) g[dex + d.international] = 1;
     dex_set(g, caught, n, true);
     dex_set(g, seenOff, n, true);
+}
+
+void pd_ds_dex_counts(const struct pd_ds_save* s, int* seen, int* caught, int* total) {
+    const uint8_t* g = s->general;
+    const int dex = s->l.dex, n = s->l.gen5 ? 649 : 493;
+    *seen = *caught = 0;
+    *total = n;
+    for (int i = 0; i < n; i++) {
+        bool c, sn;
+        if (s->l.gen5) {
+            c = dex_bit(g, dex + 0x08, i);
+            sn = false;
+            for (int r = 0; r < 4; r++) sn |= dex_bit(g, dex + 0x5C + r * 0x54, i);
+        } else {
+            c = dex_bit(g, dex + 0x04, i);
+            sn = dex_bit(g, dex + 0x44, i);
+        }
+        *seen += sn || c;
+        *caught += c;
+    }
+}
+
+int pd_ds_register_owned(struct pd_ds_save* s) {
+    int n = 0;
+    struct pd_ds_mon m;
+    for (int i = 0; i < pd_ds_party_count(s); i++)
+        if (pd_ds_party_mon(s, i, &m) && !m.egg && !m.badEgg) {
+            pd_ds_register_caught(s, s->general + s->l.partyMons + i * party_size(s));
+            n++;
+        }
+    for (int b = 0; b < s->l.boxes; b++)
+        for (int k = 0; k < 30; k++)
+            if (pd_ds_box_mon(s, b, k, &m) && !m.egg && !m.badEgg) {
+                pd_ds_register_caught(s, pc_data(s) + box_off(s, b, k));
+                n++;
+            }
+    return n;
 }
 
 // The species' first bit in Gen 5's form areas and how many forms it has.

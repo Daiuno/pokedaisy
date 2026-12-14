@@ -423,6 +423,11 @@ static void dsed_shots(void) {
     keys(PD_LIB_UP); // the first digit up: +100,000 where there's room
     shot("dsed-money");
     keys(PD_LIB_A);
+    keys(PD_LIB_DOWN); // REGISTER
+    keys(PD_LIB_A);
+    shot("dsed-register");
+    keys(PD_LIB_A); // yes
+    shot("dsed-registered");
     keys(PD_LIB_X);
     shot("dsed-save");
     keys(PD_LIB_A);

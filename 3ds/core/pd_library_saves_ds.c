@@ -293,6 +293,13 @@ void lib_dsed_sort_box(int box, int by) {
     if (ed.open) pd_ds_sort_box(&ed.save, box, by);
 }
 
+void lib_dsed_dex(int* seen, int* caught, int* total) {
+    *seen = *caught = *total = 0;
+    if (ed.open) pd_ds_dex_counts(&ed.save, seen, caught, total);
+}
+
+int lib_dsed_register_owned(void) { return ed.open ? pd_ds_register_owned(&ed.save) : 0; }
+
 bool lib_dsed_changed(void) { return ed.open && ed.save.dirty; }
 
 void lib_dsed_revert(void) {
@@ -417,7 +424,9 @@ static void trainer_window(struct pd_canvas* c) {
     lines[2].label = "PC";
     snprintf(lines[2].value, sizeof lines[2].value, "%d/%d", pc, ed.save.l.boxes * 30);
     lines[3].label = "POKéDEX";
-    snprintf(lines[3].value, sizeof lines[3].value, "%s", pd_ds_national_dex(&ed.save) ? "NATIONAL" : "REGIONAL");
+    int seen, caught, total;
+    pd_ds_dex_counts(&ed.save, &seen, &caught, &total);
+    snprintf(lines[3].value, sizeof lines[3].value, pd_tr("%s, %d SEEN, %d CAUGHT"), pd_tr(pd_ds_national_dex(&ed.save) ? "NATIONAL" : "REGIONAL"), seen, caught);
     for (int i = 0; i < 4; i++) {
         int ry = ty + 30 + i * 22;
         pd_text(c, lx, ry, pd_tr(lines[i].label), PD_LABEL, PD_LABEL_SHADOW);

@@ -923,7 +923,11 @@ static void step_pocket(struct pd_library_saves* s, int step) {
 static int trainer_rows(const struct pd_library_saves* s, int* ids) {
     int n = 0;
     ids[n++] = T_MONEY;
-    if (s->sides[0].ds) return n; // a DS save: its money (the rest is the app's for now)
+    if (s->sides[0].ds) { // a DS save: its money and REGISTER (the rest is the app's for now)
+        ids[n++] = TG_DEX;
+        ids[n++] = T_REGISTER;
+        return n;
+    }
     ids[n++] = T_COINS;
     ids[n++] = TG_DEX;
     ids[n++] = T_REGISTER;
@@ -966,6 +970,7 @@ static void trainer_act(struct pd_library* l) {
     int r = s->trainerRow;
     if (s->sides[0].ds) {
         if (r == T_MONEY) edit_number(s, N_MONEY, 0, lib_dsed_money(), 0, 999999);
+        else if (r == T_REGISTER) confirm(s, C_REGISTER, 0, "POKéDEX", "Mark every Pokémon in the party and the PC", "as caught?");
         return;
     }
     struct pd_save_dex d;
@@ -1266,6 +1271,8 @@ static void answer(struct pd_library* l, bool yes) {
         done_or_why(s, lib_dsed_release(s->confirmArg));
     } else if (d == C_RELEASE) {
         if (done_or_why(s, pd_save_release(sv, s->confirmArg))) s->monPage = false;
+    } else if (d == C_REGISTER && s->sides[0].ds) {
+        lib_dsed_register_owned();
     } else if (d == C_REGISTER) {
         pd_save_register_owned(sv);
     } else if (d == C_SEEN || d == C_CAUGHT) {
@@ -1989,7 +1996,11 @@ static void trainer_tab(struct pd_library* l, struct pd_canvas* c) {
         } else if (id == TG_DEX) {
             r->label = "POKéDEX";
             r->group = true;
-            snprintf(r->value, sizeof r->value, "%s", d.national ? "NATIONAL" : d.region);
+            if (s->sides[0].ds) {
+                int seen, caught, total;
+                lib_dsed_dex(&seen, &caught, &total);
+                snprintf(r->value, sizeof r->value, "%d/%d", caught, total);
+            } else snprintf(r->value, sizeof r->value, "%s", d.national ? "NATIONAL" : d.region);
         } else if (id == T_REGISTER) {
             r->label = "REGISTER";
             snprintf(r->value, sizeof r->value, "PARTY + PC");

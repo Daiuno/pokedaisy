@@ -73,6 +73,10 @@ const char* pd_ds_put_record(struct pd_ds_save* s, int box, int slot, const uint
 // The Pokédex marks a received Pokémon makes, the games' own way (Gen4Save / Gen5SaveEditor.registerCaught): seen and
 // caught, its gender, its form, its language (Pal Park into HG / SS / Platinum / D / P, Poké Transfer into Gen 5).
 void pd_ds_register_caught(struct pd_ds_save* s, const uint8_t record[136]);
+// The Pokédex's seen and caught counts (National numbers 1 .. [total]: 493 in Gen 4, 649 in Gen 5).
+void pd_ds_dex_counts(const struct pd_ds_save* s, int* seen, int* caught, int* total);
+// Every Pokémon in the party and the PC registered as received (the editor's REGISTER, Gen4Save.registerOwned). How many.
+int pd_ds_register_owned(struct pd_ds_save* s);
 const char* pd_ds_take_out(struct pd_ds_save* s, int box, int slot);
 
 // The running game's save, not a save file: [general] points at the save image's first block in RAM
