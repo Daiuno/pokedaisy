@@ -3298,6 +3298,9 @@ static void followBegin(struct GBAVideoRenderer* r) {
     // matrices carry the flip themselves.
     int ry = oy + 30;
     int rtype = ry < 160 ? followOverWater(cx + followToX, cy + followToY, cx + followFromX, cy + followFromY) : 0;
+    // ... only while that matrix is a flip (its pd, OAM entry m*4+3's attr3, below zero): a scene without those sprites,
+    // or one that took the matrix for something else, gets the plain flipped copy rather than an upright or warped one.
+    if (rtype == 2 && (int16_t) raw[((followDir == 3 ? 1 : 0) * 4 + 3) * 4 + 3] >= 0) rtype = 1;
     if (rtype) {
         int rentry = -1, rslot = -1;
         for (int k = 127; k >= 0; k--) if (k != entry && oamHidden(raw[k * 4])) { rentry = k; break; }
