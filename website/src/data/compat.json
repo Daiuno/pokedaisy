@@ -494,7 +494,7 @@
       {"game": "Homestead", "version": "1.0.1", "cells": ["yes", "yes", "part", "part", "no", "no"]},
       {"game": "Dreamstone Mysteries", "version": "the one release", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
       {"game": "Monomyth", "version": "1.0, 1.1, 1.2", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
-      {"game": "Emerald Rogue", "version": "2.2.1-EX", "cells": ["yes", "yes", "yes", "yes", "yes", "no"]},
+      {"game": "Emerald Rogue", "version": "2.2.1-EX, 2.2.1-Vanilla", "cells": ["yes", "yes", "yes", "yes", "yes", "no"]},
       {"game": "SoulGold", "version": "1.1.4, 1.2 (3), 1.2.1 (2)", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
       {"game": "SoulGold", "version": "v1.2 German Alpha 1", "cells": ["yes", "yes", "part", "part", "no", "no"]},
       {"game": "R.O.W.E.", "version": "2.1.9.1 Experimental", "cells": ["yes", "yes", "part", "yes", "part", "no"]}

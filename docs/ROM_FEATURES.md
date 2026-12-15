@@ -104,6 +104,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Emerald Kaizo | 2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ⁴ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Emerald Legacy | 1.1.4 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ ³³ | ✅ ³³ | ✅ | — |
 | Emerald Rogue | 2.2.1-EX | ✅ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | ✅ | — |
+| Emerald Rogue | 2.2.1-Vanilla | ✅ ¹¹⁷ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | ✅ | — |
 | Emerald Seaglass | 3.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ | — | — | ✅ | — |
 | FireRed Rocket Edition | the one release | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ✅ ¹⁵ | — | ✅ ¹⁹ | ✅ | — ³³ | ✅ | — |
 | Gaia | 3.2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
@@ -2085,3 +2086,10 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     steps added (capped at 255); the Poller reads those steps into the snapshot (`gbRepelSteps`), so the HUD's steps and the quick
     menu's "still working" show there too. Checked headless (`GbCenterLiveTest`, opt-in `POKEDAISY_GB_LIVE=1`) on English Red, Blue,
     Yellow, Gold, Silver and Crystal (rev 1) with collected saves; the other languages share the code and are not run.
+117. Emerald Rogue v2.2.1-Vanilla (2026-12-15, `NATIVE_EMERALD_ROGUE_VANILLA`, `rogueVanilla`): the build of Rogue on plain
+    pokeemerald, not the expansion, so Gen 3's 386 species, retail's moves and types with Rogue's 21 moves (taken from its
+    Revised move table: the Mainline one keeps them as placeholders) and its own items from 377. Every RAM global moved from
+    the EX build's; found in dumps of a new game played headless (`emerald_rogue_vanilla`, `_battle`, `_money`). Its own
+    WIDE row (`gen_wide_tables.py`, EX's family; its object graphics table holds 600 entries): `verify_wide.py` exact on the
+    walk (413 of 413 frames) and a scripted wild battle (1129 of 1129). Everything else as the EX build: no battle input
+    (by design), no FLY (its party menu refuses it), none of the code helpers found but EXP SHARE's bits.

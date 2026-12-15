@@ -150,6 +150,8 @@ val AREA_MAP_TABLES: Map<Long, AreaMapTables> by lazy {
         0x5e197edfL to AreaMapTables(0x08486578L, 0x0L, listOf(57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1), 512, 512, 6, -1, 16, 0x3FF),
         // Pokemon Emerald Rogue (v2.2.1-EX).gba
         0xd14f12a3L to AreaMapTables(0x0928BF04L, 0x0L, listOf(9, 11, 14, 11, 5, 9, 39, 37, 28), 512, 512, 6, -1, 16, 0x3FF, hiddenFlagBase = 500, hiddenIdWide = true),
+        // Pokemon Emerald Rogue (v2.2.1-Vanilla).gba
+        0xa0e71923L to AreaMapTables(0x08B59614L, 0x0L, listOf(9, 11, 14, 11, 5, 9, 39, 37, 28), 512, 512, 6, -1, 16, 0x3FF, hiddenFlagBase = 500, hiddenIdWide = true),
         // Pokemon Emerald Seaglass (v3.0).gba
         0x14465a33L to AreaMapTables(0x08B45148L, 0x0L, listOf(66, 5, 5, 6, 7, 8, 10, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1), 512, 512, 6, -1, 16, 0x3FF, hiddenFlagBase = 500, hiddenIdWide = true),
         // Pokemon FireRed & LeafGreen+ (v1.5.1).gba
