@@ -331,6 +331,9 @@ class Gen2ItemCalls(
         return quantity(g, cfg, itemId) == before - 1
     }
 
+    /** The POKéMON CENTER's HEAL and FORGET on [cfg]'s party (GbCenter.kt). */
+    fun center(cfg: Gen2Config) = GbCenter.gen2(cfg.partyCount, cfg.partyMons, ::maxPp)
+
     /** USE of a Repel on the spot. */
     fun useRepel(g: GameCalls, cfg: Gen2Config, itemId: Int): ItemUseOutcome {
         val steps = REPELS[itemId] ?: return ItemUseOutcome(ItemUseResult.FAILED)

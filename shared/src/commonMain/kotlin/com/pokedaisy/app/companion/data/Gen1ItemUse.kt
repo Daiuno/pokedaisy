@@ -309,6 +309,8 @@ class Gen1ItemCalls(
         return ItemUseOutcome(ItemUseResult.USED, steps)
     }
 
+    override val center: GbCenter by lazy { GbCenter.gen1(partyCount, ::maxPp) }
+
     /** USE of [itemId] on [target] ([moveIndex] for a one-move PP item or PP UP). */
     fun useOn(g: GameCalls, itemId: Int, target: PartyTarget, moveIndex: Int): ItemUseOutcome {
         if (!picksMon(itemId)) return ItemUseOutcome(ItemUseResult.FAILED)

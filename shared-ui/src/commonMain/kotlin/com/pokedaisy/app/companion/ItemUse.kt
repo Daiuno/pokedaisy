@@ -145,6 +145,8 @@ interface ItemUse {
     /** The POKéMON CENTER's services this game has (PokemonCenter.kt); null = none. */
     fun center(): CenterSupport? = null
     val centerBadge: String? get() = null
+    /** The summary's CENTER button's own tag (a game that just got it). */
+    val centerButtonBadge: String? get() = null
     val relearnBadge: String? get() = null
     val partyBadge: String? get() = null
     val evolveBadge: String? get() = null

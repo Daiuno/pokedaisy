@@ -101,6 +101,18 @@ sealed class GbField {
         return if (!pcFree(g)) ItemUseOutcome(ItemUseResult.NOT_NOW) else use.use(g, itemId, target, moveIndex)
     }
 
+    /** The POKéMON CENTER's HEAL ([GbBagUse.center]) where the bag's PC could open: NOT_NOW otherwise. */
+    fun centerHeal(g: GameCalls): CenterResult {
+        val center = bagUse?.center ?: return CenterResult.FAILED
+        return if (!pcFree(g)) CenterResult.NOT_NOW else center.heal(g)
+    }
+
+    /** The POKéMON CENTER's FORGET ([GbCenter.forget]) where the bag's PC could open: NOT_NOW otherwise. */
+    fun centerForget(g: GameCalls, slot: Int, key: Long, moveIndex: Int, move: Int, hmFree: Boolean): CenterResult {
+        val center = bagUse?.center ?: return CenterResult.FAILED
+        return if (!pcFree(g)) CenterResult.NOT_NOW else center.forget(g, slot, key, moveIndex, move, hmFree)
+    }
+
     /** A PC move on [pcBox] where the bag's PC could open: NOT_NOW otherwise. */
     fun pcMove(g: GameCalls, move: (GbBoxMoves) -> BoxSwapResult): BoxSwapResult {
         val box = pcBox ?: return BoxSwapResult.FAILED
@@ -1043,6 +1055,9 @@ interface GbBagUse {
     fun picksMove(itemId: Int): Boolean
     fun targets(g: GameCalls, itemId: Int): PartyTargets
     fun use(g: GameCalls, itemId: Int, target: PartyTarget?, moveIndex: Int): ItemUseOutcome
+
+    /** The POKéMON CENTER's HEAL and FORGET on the party's records (GbCenter.kt). */
+    val center: GbCenter? get() = null
 }
 
 /** Crystal's [Gen2ItemCalls] as [GbBagUse], with the cart's config (its [GbField.CrystalEngine.useItem] runs the uses). */
@@ -1055,4 +1070,5 @@ class Gen2BagUse(private val calls: Gen2ItemCalls, private val cfg: Gen2Config) 
     override fun targets(g: GameCalls, itemId: Int) = calls.targets(g, cfg, itemId)
     override fun use(g: GameCalls, itemId: Int, target: PartyTarget?, moveIndex: Int) =
         if (target == null) calls.useRepel(g, cfg, itemId) else calls.useOn(g, cfg, itemId, target, moveIndex)
+    override val center: GbCenter by lazy { calls.center(cfg) }
 }

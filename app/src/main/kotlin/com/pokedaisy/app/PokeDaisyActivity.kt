@@ -311,6 +311,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }, "pokedaisy-n3ds-refill").start()
     }
 
+
     private fun updateRepelRefill(snap: com.pokedaisy.app.companion.data.SnapshotView) {
         if (!snap.connected || !::engine.isInitialized) return
         val current = engine
@@ -1103,6 +1104,28 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             done: (com.pokedaisy.app.companion.data.BoxSwapResult) -> Unit,
         ) = if (romIsGameBoy) onGbBoxes(done) { b, g -> b.withdraw(g, slot, boxPersonality) }
         else partyActions.withdrawFromBox(box, slot, boxPersonality, done)
+
+        /** The Game Boy games' POKéMON CENTER (com.pokedaisy.app.companion.data.GbCenter) on their bag USE's checked cart
+         * ([gbItemField]): HEAL THE PARTY and FORGET A MOVE as writes to the party's records; no RELEARN or NICKNAME. */
+        private fun gbCenter() = if (romIsGameBoy) gbItemField()?.bagUse?.center else null
+
+        override fun center() = if (!romIsGameBoy) quickHatchUse.center()
+            else gbCenter()?.let { com.pokedaisy.app.companion.CenterSupport(heal = true, nickname = false, forget = true, relearn = false) }
+
+        override val centerButtonBadge get() =
+            if (gbCenter() != null) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GB_CENTER) else null
+
+        override fun centerHeal(done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) {
+            if (!romIsGameBoy) return quickHatchUse.centerHeal(done)
+            gbItemJob(com.pokedaisy.app.companion.data.CenterResult.NOT_NOW, done) { f, calls -> f.centerHeal(calls) }
+        }
+
+        override fun centerForget(slot: Int, personality: Long, moveIndex: Int, move: Int, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) {
+            if (!romIsGameBoy) return quickHatchUse.centerForget(slot, personality, moveIndex, move, done)
+            gbItemJob(com.pokedaisy.app.companion.data.CenterResult.NOT_NOW, done) { f, calls ->
+                f.centerForget(calls, slot, personality, moveIndex, move, com.pokedaisy.app.companion.data.HmFree.active)
+            }
+        }
 
         /** The DS games' TRADE EVOLUTIONS ([com.pokedaisy.app.companion.data.DsTradeEvo]): delegated to shared [dsFieldActions]. */
         private fun dsTradeEvo() = dsTradeEvoKnown() && dsCalls()
@@ -1913,6 +1936,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             else Prefs(this@PokeDaisyActivity).repelRefill = on
         }
         override val repelRefillSupported get() = repelRefillSupported()
+        override fun quickActionBadge(action: com.pokedaisy.app.companion.QuickAction): String? =
+            if (action == com.pokedaisy.app.companion.QuickAction.HEAL && romIsGameBoy && gbItemField()?.bagUse?.center != null)
+                com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GB_CENTER) else null
         override val shinyAlert get() = Prefs(this@PokeDaisyActivity).shinyAlert
         override fun setShinyAlert(on: Boolean) {
             if (::engine.isInitialized) engine.playback.shinyAlert.set(on)
