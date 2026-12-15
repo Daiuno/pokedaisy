@@ -3816,6 +3816,13 @@ config and no other).
   row (no scene: the European Yellows, Red / Blue) goes by Gen1's RAM checks alone - the walk counter, wFontLoaded bit 0
   (a text box), wJoyIgnore, the scripted-movement and warp flags. Its START menu sets none of them, but the loop isn't
   running then, so the PC's call gives up and a flight is withdrawn.
+- **Not on the title**: the title's main menu and its CONTINUE window passed every one of those checks (the save is
+  loaded there, nothing is locked), so `free` also wants the map the overworld is running. Gen 1: wCurMapTileset's bit 7
+  clear and wCurMapHeight / wCurMapWidth not 0 (Init clears WRAM; LoadSAV brings the tileset with BIT_NO_PREVIOUS_MAP set,
+  which LoadMapHeader clears as the map is entered). Crystal / Gold / Silver: wMapStatus, the byte before
+  wMapEventStatus, at MAPSTATUS_HANDLE (2): 0 (or WRAM's fill) on the title and the menus, START / ENTER while a map loads.
+  `GbFreeFieldLiveTest` (opt-in POKEDAISY_GB_LIVE) walks English Red, Yellow, Gold and Crystal from the title to the field;
+  Crystal Legacy's (D43D, its block 0xB past Crystal's) was read the same way on a retail save run through `convert_save_legacy.py`.
 - Headless: mgba_dump's `gbpoke` (WRAM bank writes), `gbpeek` and `gbcallat AT FN A B HL` (the app's `pk_gb_call_at`).
   What was run is in docs/ROM_FEATURES.md's note 13.
 - **Yellow Legacy / Crystal Legacy** (`GB_FIELD_YELLOW_LEGACY`, `GbField.CrystalLegacy`, from their own .sym files): Yellow's and Crystal's ways in at

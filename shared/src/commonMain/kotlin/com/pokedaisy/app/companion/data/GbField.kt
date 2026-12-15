@@ -77,6 +77,9 @@ sealed class GbField {
     /** Where the bag's PC could open: a PC move or a box change only then. */
     protected open fun pcFree(g: GameCalls): Boolean = false
 
+    /** Writes the map state the free-field check wants, as the overworld leaves it (tests' RAM). */
+    internal abstract fun standOnMap(g: GameCalls)
+
     /** USE on the ITEMS tab (Gen1ItemUse.kt, Gen2ItemUse.kt), where it's mapped: null otherwise. */
     open val bagUse: GbBagUse? get() = null
 
@@ -283,13 +286,20 @@ sealed class GbField {
         override val pcItems: GbPcItems? by lazy { itemCalls?.let { Gen1PcItems(it, it.numBagItems + 0x21D) } }
         override fun pcFree(g: GameCalls) = free(g)
 
+        override fun standOnMap(g: GameCalls) { put(g, tileset, u8(g, tileset) and 0x7F, 1, 1) }
+
         // wFontLoaded (right before wWalkCounter in every cart) bit 0: a text box is up. The games without an EXPAND
         // scene (the European Yellows, Red / Blue) have only these to go by.
+        // The title's main menu and its CONTINUE window pass all of those: the map is the field's only once its header
+        // is loaded. Init clears WRAM (the title screen: no map, height and width 0), LoadSAV brings the save's
+        // wCurMapTileset with bit 7 (BIT_NO_PREVIOUS_MAP) set, and LoadMapHeader clears it as the overworld takes the map.
         private fun free(g: GameCalls): Boolean {
             val walk = u8(g, walkCounter); val font = u8(g, walkCounter - 1); val joy = u8(g, joyIgnore)
             val f5 = u8(g, flags5); val battle = u8(g, inBattle); val f6 = u8(g, flags6)
-            return walk == 0 && font and 1 == 0 && joy == 0 && f5 and 0xA0 == 0 && battle == 0 && f6 and 0x1C == 0 ||
-                refused("gb field busy: walk $walk font ${font.toString(16)} joy ${joy.toString(16)} flags5 ${f5.toString(16)} battle $battle flags6 ${f6.toString(16)}")
+            val map = g.read(tileset, 3).map { it.toInt() and 0xFF }   // wCurMapTileset, wCurMapHeight, wCurMapWidth
+            val onMap = map[0] and 0x80 == 0 && map[1] != 0 && map[2] != 0
+            return onMap && walk == 0 && font and 1 == 0 && joy == 0 && f5 and 0xA0 == 0 && battle == 0 && f6 and 0x1C == 0 ||
+                refused("gb field busy: map ${map.joinToString(" ") { it.toString(16) }} walk $walk font ${font.toString(16)} joy ${joy.toString(16)} flags5 ${f5.toString(16)} battle $battle flags6 ${f6.toString(16)}")
         }
 
         override fun openPc(g: GameCalls): ItemUseResult {
@@ -442,12 +452,19 @@ sealed class GbField {
         private val EGG = 0xFD
         private val KANTO_FLYPOINT = 12
         private val SPAWN_INDIGO = 13
+        private val MAPSTATUS_HANDLE = 2
 
+        override fun standOnMap(g: GameCalls) { put(g, MAP_EVENT_STATUS - 1, MAPSTATUS_HANDLE) }
+
+        // wMapStatus (right before wMapEventStatus in pokecrystal's and pokegold's WRAM) is MAPSTATUS_HANDLE (2) only while
+        // the overworld loop runs the map: the title, the main menu and the CONTINUE window leave it 0 (or WRAM's
+        // fill), a map being entered has START / ENTER. The others pass on those screens too.
         private fun free(g: GameCalls): Boolean {
             val script = u8(g, SCRIPT_RUNNING); val event = u8(g, MAP_EVENT_STATUS); val battle = u8(g, BATTLE_MODE)
             val queue = u8(g, QUEUE); val status2 = STATUS_FLAGS2?.let { u8(g, it) } ?: 0; val link = LINK_MODE?.let { u8(g, it) } ?: 0
-            return script == 0 && event == 0 && battle == 0 && queue == 0 && status2 and 0x04 == 0 && link == 0 ||
-                refused("gb field busy: script $script event $event battle $battle queue $queue status2 ${status2.toString(16)} link $link")
+            val map = u8(g, MAP_EVENT_STATUS - 1)
+            return map == MAPSTATUS_HANDLE && script == 0 && event == 0 && battle == 0 && queue == 0 && status2 and 0x04 == 0 && link == 0 ||
+                refused("gb field busy: map $map script $script event $event battle $battle queue $queue status2 ${status2.toString(16)} link $link")
         }
 
         private fun queue(g: GameCalls, bank: Int, addr: Int) {
