@@ -350,6 +350,10 @@ class Gen2ItemCalls(
      * That queue is the START / SELECT menus', so its script comes back here (bank, address) for the map's own queue
      * ([GbField.CrystalEngine]); null = not here.
      */
+    /** ReanchorMap from the overworld loop: the BG map put back at the screen (SCX / SCY 0, the anchor at the map's corner),
+     * as the START menu leaves it. false = the loop didn't come by. */
+    fun reanchor(g: GameCalls): Boolean = (0 until SETTLE_TRIES).any { g.gbCallAt(at, reanchorMap, 0, 0, 0) }
+
     fun onTheSpot(g: GameCalls, itemId: Int): Pair<Int, Int>? {
         val fn = if (itemId == BICYCLE) bikeFunction else oldRodEffect + 4 * (RODS.indexOf(itemId).takeIf { it >= 0 } ?: return null)
         if (!(0 until SETTLE_TRIES).any { g.gbCallAt(at, reanchorMap, 0, 0, 0) }) return null
