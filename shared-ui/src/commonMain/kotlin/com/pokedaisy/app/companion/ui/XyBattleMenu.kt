@@ -135,7 +135,7 @@ fun XyBattleCorner(
             // BAG, RUN, POKéMON left to right, RUN a little lower (the game's arc).
             for ((i, x, y) in listOf(Triple(1, 0f, 60f), Triple(3, 43f, 62f), Triple(2, 86f, 60f))) {
                 Place(x, y, 38f, 38f) {
-                    XyRound(i, state.actionCursor == i, state.actionEnabled(i) && !idle, p, pulse) {
+                    if (i == 3 && state.second) XyBackButton(!idle, p) { state.back() } else XyRound(i, state.actionCursor == i, state.actionEnabled(i) && !idle, p, pulse) {
                         state.actionCursor = i; state.pickAction(i)
                     }
                 }
@@ -267,9 +267,9 @@ private fun XyMoveCard(move: MoveView?, on: Boolean, enabled: Boolean, p: Float,
             }
         }
         // The multiplier on the foe (BATTLE HINTS): a pill on the card's top-right rim, clear of the name.
-        move.vs.firstOrNull()?.let { v ->
-            Box(
-                Modifier.align(Alignment.TopEnd).offset(x = dp(3f), y = -dp(5.5f))
+        androidx.compose.foundation.layout.Row(Modifier.align(Alignment.TopEnd).offset(x = dp(3f), y = -dp(5.5f))) {
+            for (v in foeMarks(move.vs)) Box(
+                Modifier
                     .drawBehind {
                         val r = CornerRadius(size.height / 2)
                         drawRoundRect(XY_EDGE, cornerRadius = r)
@@ -283,6 +283,11 @@ private fun XyMoveCard(move: MoveView?, on: Boolean, enabled: Boolean, p: Float,
         }
     }
 }
+
+/** A move card's marks for the foes out: one each in the order they stand on the screen, left to right (the second of two
+ * stands on the left, in the Gen 6 games and in Sun / Moon), or a single one where it's the same for both. */
+internal fun foeMarks(vs: List<com.pokedaisy.app.companion.data.MoveVsFoe>): List<com.pokedaisy.app.companion.data.MoveVsFoe> =
+    if (vs.size > 1 && vs.all { it.pct == vs[0].pct }) vs.take(1) else vs.reversed()
 
 /** The way back: the touch screen's round blue button in its silver rim, the white return arrow. */
 @Composable

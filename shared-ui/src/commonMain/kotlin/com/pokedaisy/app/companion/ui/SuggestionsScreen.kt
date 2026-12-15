@@ -27,6 +27,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.companion.data.MonView
+import com.pokedaisy.app.companion.data.activeGame
+import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.data.MoveView
 import com.pokedaisy.app.companion.data.MoveVsFoe
 import com.pokedaisy.app.companion.data.TYPE_NONE
@@ -240,9 +242,13 @@ private fun suggestionDamage(s: Suggestion, foe: MonView, active: List<MonView>,
 /** English ids; [BattlerCard] translates them. */
 private val RankLabels = listOf(tk("1ST"), tk("2ND"), tk("3RD"))
 
-/** Prefer the game's stable identity; older readers without it retain the existing appearance fallback. */
+/** Prefer the game's stable identity; older readers without it retain the existing appearance fallback. A 3DS party edited
+ * outside the game can share one identity between several Pokemon, and a 3DS battler only carries one when its species
+ * is its party record's, so there the species has to agree too. */
 internal fun isOut(mon: MonView, active: List<MonView>) = active.any {
-    if (mon.personality != 0L && it.personality != 0L) it.personality == mon.personality
+    if (mon.personality != 0L && it.personality != 0L) {
+        it.personality == mon.personality && (!activeGame.isN3ds || it.species == mon.species)
+    }
     else it.species == mon.species && it.level == mon.level && it.maxHp == mon.maxHp
 }
 

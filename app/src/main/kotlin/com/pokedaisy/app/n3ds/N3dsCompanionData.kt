@@ -120,18 +120,18 @@ object N3dsCompanionData {
     }
 
     /** A battler ([Gen6Reader.battleMon]) as the battle strip and BATTLE take it: its types and its moves with their
-     * PP, types and power from the cart ([Gen6Moves], [Gen6Personal]); each damaging move's multiplier on [foe] when
-     * one is given (the strip's verdicts: BATTLE HINTS decides whether they show). */
+     * PP, types and power from the cart ([Gen6Moves], [Gen6Personal]); each damaging move's multiplier on each of [foes]
+     * (the strip's verdicts: BATTLE HINTS decides whether they show). */
     fun battleMon(
         mon: Gen6Reader.BattleMon, text: Gen6Text?, moves: List<Gen6Moves.Move>?, personal: List<IntArray>?,
-        foe: Gen6Reader.BattleMon? = null, layout: N3dsLayout = N3dsLayout.XY,
+        foes: List<Gen6Reader.BattleMon> = emptyList(), layout: N3dsLayout = N3dsLayout.XY,
         /** The player's party, for the player's own battler: its record there fills what the battle's isn't read for. */
         party: List<MonView> = emptyList(),
-        /** The foe's personal record when it's a form with its own ([Gen6Personal.index]); null = its species'. */
-        foeRecord: Int? = null,
+        /** Each foe's personal record when it's a form with its own ([Gen6Personal.index]); null = its species'. */
+        foeRecords: List<Int?> = emptyList(),
     ): MonView {
         val own = party.getOrNull(partyIndexOf(mon, party))
-        if (own != null) return battleMon(mon, text, moves, personal, foe, layout, foeRecord = foeRecord).copy(
+        if (own != null) return battleMon(mon, text, moves, personal, foes, layout, foeRecords = foeRecords).copy(
             // Its HP is the battle's (the party's follows it); a fainted one says so.
             status = if (mon.hp == 0) "FNT" else own.status.takeIf { it != "FNT" }.orEmpty(),
             types = own.types.ifEmpty { personal?.getOrNull(mon.species)?.distinct()?.mapNotNull { Gen6Moves.TYPES.getOrNull(it) }.orEmpty() },
@@ -141,8 +141,9 @@ object N3dsCompanionData {
             weaknesses = own.weaknesses, resistances = own.resistances, immunities = own.immunities,
         )
         val types = personal?.getOrNull(mon.species)
-        val foeTypes = foe?.let { personal?.getOrNull(foeRecord ?: it.species) }
-        val foeName = foe?.let { text?.species?.getOrNull(it.species) ?: "#${it.species}" }.orEmpty()
+        val targets = foes.mapIndexedNotNull { i, f ->
+            personal?.getOrNull(foeRecords.getOrNull(i) ?: f.species)?.let { (text?.species?.getOrNull(f.species) ?: "#${f.species}") to it }
+        }
         return MonView(
             species = mon.species,
             name = text?.species?.getOrNull(mon.species) ?: "#${mon.species}",
@@ -156,10 +157,11 @@ object N3dsCompanionData {
             statStages = mon.stages,
             moves = mon.moves.map { m ->
                 val data = moves?.getOrNull(m.id)
-                // A status move (category 2, no power) has no multiplier, as on the other games' cards.
-                val vs = if (data == null || foeTypes == null || data.category == 2 || data.power == 0) emptyList() else {
-                    val pct = Gen6Types.multiplierPct(data.type, foeTypes[0], foeTypes[1])
-                    listOf(com.pokedaisy.app.companion.data.MoveVsFoe(foeName, com.pokedaisy.app.companion.data.formatMultiplier(pct), pct))
+                // A status move (category 0, no power) has no multiplier, as on the other games' cards. (2 is special: it
+                // was left out here until 2026-12-15, so no special move had its mark: X on the RP6, Ember.)
+                val vs = if (data == null || data.category == 0 || data.power == 0) emptyList() else targets.map { (name, types) ->
+                    val pct = Gen6Types.multiplierPct(data.type, types[0], types[1])
+                    com.pokedaisy.app.companion.data.MoveVsFoe(name, com.pokedaisy.app.companion.data.formatMultiplier(pct), pct)
                 }
                 com.pokedaisy.app.companion.data.MoveView(
                     name = text?.moves?.getOrNull(m.id) ?: "#${m.id}",

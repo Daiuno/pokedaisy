@@ -4755,6 +4755,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val host = dsBottom ?: return
         if (!twoScreenGame) return
         val up = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN ||
+            // A 3DS double battle's "which target": its touch screen's alone.
+            (romIs3ds && input == com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT) ||
             (input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN && !battleInput.canSwitch)
         // A DS prompt the game answers on its touch screen: the move-learning ones, "Use next Pokémon?". The touch bit
         // debounced as the one-screen layouts take it (DsFieldStateTracker: a frame's flicker doesn't count) and the
@@ -5431,13 +5433,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** The 3DS top screen's box in the HUD's coordinates: the battle strip's picture. */
     private val n3dsTopRect = androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
 
+    /** [input] is a 3DS battle's screen of the touch screen alone: the bag, the party, a double battle's "which target". */
+    private fun n3dsBattleScreen(input: Int?) = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN ||
+        input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN || input == com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT
+
     /** A 3DS battle's bag or party is open: those are on the touch screen alone, so its window stays until the game
      * closes them (its return arrow, B) - closed by itself (a tap beside it: a second tap on POKéMON before it was up),
      * the game sat on its party with neither the window nor the battle's buttons to get back (the user's report). */
     private val n3dsBattleScreenUp: Boolean
-        get() = n3dsBattle.value && n3ds?.battle?.input.let {
-            it == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN || it == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
-        }
+        get() = n3dsBattle.value && n3dsBattleScreen(n3ds?.battle?.input)
 
     /** The battle's menu changed ([com.pokedaisy.app.n3ds.N3dsSession.battle]): its bag and party are the game's own
      * screens, so the touch screen floats in for them (and goes once they close); the strip stands for the rest. */
@@ -5445,7 +5449,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (n3ds != null) syncDsBottomForBattle(battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE)
         n3dsApplySpeed()   // SMART: the battle's wait at GAME SPEED; SCENE SPEEDS' BATTLE / MENU
         val input = battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
-        val screen = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN || input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
+        val screen = n3dsBattleScreen(input)
         // The bug report's side of it (see N3dsSession.logBattleInput): what the touch screen did with the bag / party.
         if (n3ds != null && screen) Diagnostics.note(android.util.Log.INFO, Diagnostics.TAG,
             "3ds battle: screen $input, buttons ${n3dsBattle.value}, floats $n3dsFloats, floating ${n3dsFloating.value}, scene ${n3ds?.scene}")

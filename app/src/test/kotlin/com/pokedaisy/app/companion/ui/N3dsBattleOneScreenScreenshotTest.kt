@@ -75,7 +75,7 @@ open class N3dsBattleOneScreenScreenshotTest {
         MoveView("Soak", "WATER", 20, 0, maxPp = 20),
     )
 
-    private fun shot(frame: String, mode: Int, moves: List<MoveView>, gen7: Boolean = frame != "oras") {
+    private fun shot(frame: String, mode: Int, moves: List<MoveView>, gen7: Boolean = !frame.startsWith("oras"), second: Boolean = false) {
         val dir = System.getenv("POKEDAISY_N3DS_FRAMES")?.let(::File)
         val file = dir?.let { File(it, "$frame.png") }
         assumeTrue(file != null && file.isFile)
@@ -95,8 +95,9 @@ open class N3dsBattleOneScreenScreenshotTest {
                             .size(with(d) { rect.width.toDp() }, with(d) { rect.height.toDp() }),
                         contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Low,
                     )
-                    if (gen7) SmBattleCorner(DsBattleMenuState(), rect, mode, false, moves, 0.5f, power = mode == 2)
-                    else XyBattleCorner(DsBattleMenuState(), rect, mode, false, moves, null, 0.5f, power = mode == 2)
+                    val state = DsBattleMenuState().also { it.second = second; if (second) it.actionEnabled = { i -> i != 3 && i != SM_BALL } }
+                    if (gen7) SmBattleCorner(state, rect, mode, false, moves, 0.5f, power = mode == 2)
+                    else XyBattleCorner(state, rect, mode, false, moves, null, 0.5f, power = mode == 2)
                 }
             }
         }
@@ -110,6 +111,15 @@ open class N3dsBattleOneScreenScreenshotTest {
     @Test fun ultraSunMoves() = shot("usum", 2, usum)
     @Test fun alphaSapphireCommand() = shot("oras", 1, oras)
     @Test fun alphaSapphireMoves() = shot("oras", 2, oras)
+    // A double battle's second one: the way back where RUN is.
+    @Test fun sunSecondCommand() = shot("sun-double", 1, sun, second = true)
+    // Two foes: a mark each, left to right as they stand; one where it's the same for both.
+    private fun two(moves: List<MoveView>) = moves.mapIndexed { i, m ->
+        if (m.vs.isEmpty()) m else m.copy(vs = if (i % 2 == 0) vs("2x", 200) + vs("½x", 50) else m.vs + m.vs)
+    }
+    @Test fun sunDoubleMoves() = shot("sun-double", 2, two(sun))
+    @Test fun alphaSapphireDoubleMoves() = shot("oras-double", 2, two(moon))
+    @Test fun alphaSapphireSecondCommand() = shot("oras-double", 1, oras, second = true)
 }
 
 /** The same battles on a 4:3 screen (the Retroid Pocket Duo Lite's 1280 x 960), the picture letterboxed at 5:3. */

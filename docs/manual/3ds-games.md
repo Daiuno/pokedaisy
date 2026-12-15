@@ -200,7 +200,7 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
 
 On the field the [HUD](hud.md) shows your party (tap a Pokémon for its summary), a small piece of the game's own map
 (tap it for the whole map), your Poké Balls, `WILD` with the wild Pokémon of the place you're in, and `TOUCH` and
-`COMPANION`. In Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon it also shows the steps left on a keep-away spray over your party while one is working, and [`AUTO REFILL`](bag.md#auto-refill) puts another on from your bag before it runs out. It
+`COMPANION`. It also shows the steps left on a keep-away spray over your party while one is working, and [`AUTO REFILL`](bag.md#auto-refill) puts another on from your bag before it runs out. It
 steps out of the way while the game is talking or playing a scene.
 
 **Battles on one screen**: the battle's buttons sit in the top screen's corner, in the game's own look: round buttons in
@@ -211,15 +211,18 @@ FIGHT, as the game's does, and the Y button presses it too: it opens the game's 
 and tap `Use` to throw it. Once you pick FIGHT,
 your moves come up as the game's cards in a column that runs off the right edge of the screen. They press the game's own touch screen for you: FIGHT and a move, BAG, POKEMON and RUN. On a
 controller the D-pad moves between them as they're laid out, and A picks. With `BATTLE HINTS` on, each move shows how
-well it works on the foe. The bag and the party float in as the game's own screens. In X and Y, so do the game's
+well it works on the foe. The bag and the party float in as the game's own screens. In a double battle the buttons are for
+the Pokémon the game is asking about, the screen where you pick who to hit floats in too, and while the second one is being
+asked the arrow in RUN's place (or B) goes back to the first. When a move works differently on the two foes, its card has a
+mark for each, in the order they stand. In X and Y, so do the game's
 questions on the touch screen: what to do after one of yours faints and the party you pick the next one from, whether to switch
 after a trainer's Pokémon faints, and picking a move to forget for a new one. With two screens, the battle's
 touch screen is right there on your bottom screen.
 
 With `SPOILERS` on `HIDE`, their `DEX`, `GUIDE`, `LEARN` and the `HUD`'s `WILD` list keep what you haven't met as "???", like the other games.
 
-When the companion is open in a battle, its `BATTLE` tab shows `INFO` and `SUGGESTIONS` for the two Pokémon that are out: your moves with how well each works, and what the foe is weak to. The foe's card also has its ability, held item and nature (its IVs too with `FOE IVS` on), and a trainer's battle shows the `FOE TEAM`, the HP of the one that's out kept up to date. In X, Y, Omega Ruby and Alpha Sapphire its `POKEMON` button lists your party
-as the other games' does: tap one and the app sends it out through the game's own party screen. In Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon both Pokémon's stats also show as they stand in the battle, with a pill on any stat that's been raised or lowered. `SHINY ALERT`, the [`HUNT`](shiny-hunt.md) tab's encounter count, [`NUZLOCKE`](nuzlocke.md) and [`BOSS RETRY`](controls.md#boss-retry) work in every 3DS game. Double battles aren't read yet.
+When the companion is open in a battle, its `BATTLE` tab shows `INFO` and `SUGGESTIONS` for the two Pokémon that are out: your moves with how well each works, and what the foe is weak to. The foe's card also has its ability, held item and nature (its IVs too with `FOE IVS` on), and a trainer's battle shows the `FOE TEAM`, the HP of the one that's out kept up to date. Its `POKEMON` button lists your party
+as the other games' does: tap one and the app sends it out through the game's own party screen. Both Pokémon's stats also show as they stand in the battle, with a pill on any stat that's been raised or lowered. `SHINY ALERT`, the [`HUNT`](shiny-hunt.md) tab's encounter count, [`NUZLOCKE`](nuzlocke.md) and [`BOSS RETRY`](controls.md#boss-retry) work in every 3DS game. In a double battle `INFO` shows both Pokémon on each side, and you pick on the game's own touch screen or with the buttons over the game.
 
 Their `GUIDE` is one page: `HERE`'s wild Pokémon, then `EVOLUTIONS` with how each of your party evolves next, and in X, Y, X Legacy, Y Legacy, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line with the next gym leader (the Elite Four and the Champion once you have every badge, marked `BEATEN` once you are in the Hall of Fame). Tap the name for the team, read from your cart. Their `DEX` shows each Pokémon's icon in the picture's place: these games draw their Pokémon in 3D, with no picture to show. Sun, Moon, Ultra Sun and Ultra Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
 

@@ -5,32 +5,25 @@ package com.pokedaisy.app.n3ds
  * first, and a switch trades the two places (the one sent out takes the first, the one called back its place), as the DS
  * games' battles do. Followed from the battler that's out, read by the session ten times a second; a battle first seen
  * with another one out (a state loaded mid-battle) starts from the list with that one moved first. Omega Ruby headless,
- * 2026-12-15: a switch to the second Pokémon put it first on the party screen and the first one second.
+ * 2026-12-15: a switch to the second Pokémon put it first on the party screen and the first one second (X the same). In a
+ * double battle the first two places are the two out.
  */
 class N3dsPartyOrder {
     /** The battle's Pokémon objects in the party screen's order; empty out of a battle. */
     @Volatile var order: List<Int> = emptyList()
         private set
-    /** The object that's out as last read. */
-    @Volatile var out: Int = 0
+    /** The objects that are out as last read. */
+    @Volatile var out: List<Int> = emptyList()
         private set
 
-    fun reset() { order = emptyList(); out = 0 }
+    fun reset() { order = emptyList(); out = emptyList() }
 
-    /** [list] is the battle's party ([Gen6Reader.playerList]), [now] the one out. */
-    fun update(list: List<Int>, now: Int) {
-        if (now !in list) return
-        val known = order
-        if (known.size != list.size || known.toSet() != list.toSet()) {
-            order = list.toMutableList().also { val at = it.indexOf(now); if (at > 0) java.util.Collections.swap(it, 0, at) }
-            out = now
-            return
-        }
-        if (now == out) return
-        val next = known.toMutableList()
-        val was = next.indexOf(out)
-        val sent = next.indexOf(now)
-        if (was >= 0 && sent >= 0) java.util.Collections.swap(next, was, sent)
+    /** [list] is the battle's party ([Gen6Reader.playerList]), [now] the ones out, in their places. */
+    fun update(list: List<Int>, now: List<Int>) {
+        if (now.isEmpty() || now.any { it !in list }) return
+        val next = (if (order.size == list.size && order.toSet() == list.toSet()) order else list).toMutableList()
+        // The places past the ones out never trade with each other: putting each one out in its place is every switch.
+        now.forEachIndexed { i, obj -> java.util.Collections.swap(next, i, next.indexOf(obj)) }
         order = next
         out = now
     }

@@ -44,6 +44,10 @@ object Gen6Reader {
         val battleUi: Int = 0,
         val panelPlayer: Int = 0xDC,
         val panelFoe: Int = 0xE4,
+        /** The word that leads to the controller ([chained], with [battleUiPath]), wherever the heap put it: [battleUi] is
+         * only where most battles have it (the rival's sat 0x1DDF0 past it, a double battle's 0x73500). 0 = not known. */
+        val battleUiRoot: Int = 0,
+        val battleUiPath: IntArray? = null,
         /** Where [battleUi] holds the battle bag's own screen while it's up (a heap pointer, zero once it closes), 0 = not
          * mapped: the bag's 1 at +0x10 is left set after the bag closes ([battleInput]). */
         val bagUiAt: Int = 0,
@@ -59,6 +63,11 @@ object Gen6Reader {
         /** [battleMenu] / [battleSubmenu] as roots with these paths ([chained]), where the bytes move with the heap. */
         val battleMenuPath: IntArray? = null,
         val battleSubmenuPath: IntArray? = null,
+        /** Sun / Moon, from [battleMenu]: the word pointing at the battler the game is asking (X / ORAS: [panelPlayer]'s). */
+        val battleAskingPath: IntArray? = null,
+        /** Sun / Moon, from [battleMenu]: the battle scene's four places, 12 bytes each from its battler's record (0 = nobody
+         * stands there): the player's first and second, the foe's second and first ([battlerRecords]' `places`). */
+        val battlePlacesPath: IntArray? = null,
         val battlerPlayer: Int = 0,
         val battlerFoe: Int = 0,
         /** Sun / Moon: the player's live world position (floats x, y, z), for the Town Map's pin ([SmTownMap]). */
@@ -176,9 +185,21 @@ object Gen6Reader {
     )
 
 
+    /** X / Y's save blocks from the bag's base (the Legacy hacks keep them, 0x10 later with their bag). The keep-away
+     * spray's steps: headless, 2026-12-15 (X, a Max Repel used in a Pokemon Center): a byte 0 -> 250 with the spray's item
+     * id in the word before it, 248 after two steps; one byte, as Omega Ruby's (set to 0x0103 it wore off at 0x0100). */
+    val XY_SAVE = SaveBlocks(playTime = 0x1170, misc = 0x3540, zukan = 0x1377C, eventWork = 0x13274, box = 0x1F064, boxLayout = 0x3684, hallOfFame = 0x170A0, repel = 0x160D6)
+
+    /**
+     * X / Y and Omega Ruby / Alpha Sapphire: where the battle's controller is ([Config.battleUiRoot]): the heap's object
+     * the word here points at, the battle's touch screen at its +0x264, the controller at that one's +0x7C. Headless,
+     * 2026-12-15: the same in X's trainer's, rival's and double battle, X Legacy's wild one and Omega Ruby's double
+     * battle, whose controllers sat as far as 0x73500 apart.
+     */
+    private const val BATTLE_ROOT = 0x08000158
+    private val BATTLE_PATH = intArrayOf(0x264, 0x7C)
+
     /** Pokemon X (USA). */
-    /** X / Y's save blocks from the bag's base (the Legacy hacks keep them, 0x10 later with their bag). */
-    val XY_SAVE = SaveBlocks(playTime = 0x1170, misc = 0x3540, zukan = 0x1377C, eventWork = 0x13274, box = 0x1F064, boxLayout = 0x3684, hallOfFame = 0x170A0)
 
     val POKEMON_X_USA = Config(
         party = 0x08CE1CE8,
@@ -198,6 +219,12 @@ object Gen6Reader {
         fieldMenuRoot = 0x08C54044,
         fieldHold = 0x08D03400,
         battleUi = 0x08515980,
+        battleUiRoot = BATTLE_ROOT,
+        battleUiPath = BATTLE_PATH,
+        // A battler's stats and stages, at Omega Ruby's places (headless, 2026-12-15: a wild battle on Route 2 dumped before
+        // and after both sides' Growl: the Attack byte at +0x104 6 -> 5 on each).
+        recordStatsAt = 0xF6,
+        recordStagesAt = 0x104,
         // Pokemon Y headless, 2026-12-02 (n3ds_dump, New 3DS mode): +0x170 to +0x17C heap pointers with the bag up, zero
         // at the command menu and from the moment a Poke Ball is thrown (the bag's 1 at +0x10 stays through the catch).
         bagUiAt = 0x170,
@@ -233,6 +260,10 @@ object Gen6Reader {
         fieldMenuRoot = POKEMON_X_USA.fieldMenuRoot,
         fieldHold = POKEMON_X_USA.fieldHold + 0x10,
         battleUi = 0x08515B00,
+        battleUiRoot = POKEMON_X_USA.battleUiRoot,
+        battleUiPath = POKEMON_X_USA.battleUiPath,
+        recordStatsAt = POKEMON_X_USA.recordStatsAt,
+        recordStagesAt = POKEMON_X_USA.recordStagesAt,
         bagUiAt = POKEMON_X_USA.bagUiAt,
         screensAt = POKEMON_X_USA.screensAt,
         camera = POKEMON_X_USA.camera,
@@ -270,6 +301,8 @@ object Gen6Reader {
         fieldMenuOffset = 0x4C,
         fieldHold = 0x08D1E3FC,
         battleUi = 0x0852FCF0,
+        battleUiRoot = BATTLE_ROOT,
+        battleUiPath = BATTLE_PATH,
         // A battler's stats and stages (headless, 2026-12-15: an Omega Ruby wild battle on Route 110 dumped before and
         // after the player's Nasty Plot and the foe's Howl: the Sp. Atk byte at +0x106 6 -> 8, the Attack one at +0x104
         // 6 -> 7; Azelf Lv100's 245 / 159 / 382 / 212 / 248 and Electrike Lv10's 17 / 13 / 17 / 13 / 21 at +0xF6, after
@@ -357,6 +390,8 @@ object Gen6Reader {
         battleMenuPath = intArrayOf(0x1D0, 0xC08),
         battleSubmenu = 0x30000380,
         battleSubmenuPath = intArrayOf(0x1B8, 0x170),
+        battleAskingPath = intArrayOf(0x1D0, 0x10),
+        battlePlacesPath = intArrayOf(0x1B8, 0x140, 0x1C4, 0x310),
         battlerPlayer = 0x30000404,
         battlerFoe = 0x30000420,
         battleMovesAt = 0x1FC,
@@ -440,6 +475,9 @@ object Gen6Reader {
         battleMenuPath = intArrayOf(0x1D0, 0xC08),
         battleSubmenu = 0x30000380,
         battleSubmenuPath = intArrayOf(0x1B8, 0x170),
+        battleAskingPath = intArrayOf(0x1D0, 0x10),
+        // (Sun / Moon's, 8 further into the last object: Ultra Sun's Tapu Koko battle, headless, 2026-12-15.)
+        battlePlacesPath = intArrayOf(0x1B8, 0x140, 0x1C4, 0x318),
         battlerPlayer = 0x30000404,
         battlerFoe = 0x30000420,
         battleMovesAt = 0x1FC,
@@ -553,7 +591,7 @@ object Gen6Reader {
     /**
      * The battle's state from its touch-screen controller: +0 / +4 the command and move panels, +0xC the one up, +0x10
      * the bag (1) or the party (2) while those are open (the panels zero then; left as it was once they close), +0x17
-     * 1 at the command menu, 2 at the move list, 0 otherwise. As the companion's BATTLE_INPUT_* values. The touch
+     * 1 at the command menu, 2 at the move list, 3 at a double battle's "which target" panel, 0 otherwise. As the companion's BATTLE_INPUT_* values. The touch
      * screen's other screens ([screensAt], [XY_SCREENS]) read as the party: like it, they're the game's own, so the
      * touch screen floats in for them.
      */
@@ -567,6 +605,7 @@ object Gen6Reader {
         return when (ui[0x17].toInt()) {
             1 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
             2 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
+            3 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT
             else -> if (screenUp()) com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
             // The pick is the byte at +0x10 alone: +0x11 turns 2 after the battle's first move, which read POKEMON as 514
             // and BAG as 513, and the touch screen stopped coming in after the first turn (bug reports, 1.7.1-beta.4:
@@ -581,9 +620,10 @@ object Gen6Reader {
 
     /**
      * [ui] (from [at]) is the battle's controller at a menu, as nothing else in the heap reads: the command and move
-     * panels two heap pointers apart, +8 zero, +0xC the one up (or none), +0x10 what was last opened from the menu (0 to
+     * panels two heap pointers apart, +8 zero (a double battle: the target panel), +0xC the one up (or none), +0x10 what was last opened from the menu (0 to
      * 2: the bag's 1 or the party's 2 stays once the menu is back; a game resumed there read as no battle menu until FIGHT
-     * was opened, RP6, 2026-12-15), +0x12 to +0x16 zero (+0x11 is 2 after a battle's first move) and +0x17 1 or 2. Until a
+     * was opened, RP6, 2026-12-15), +0x12 to +0x16 zero (+0x11 is 2 after a battle's first move; +0x14 is 1 in a double
+     * battle once the second one's menu was left for the first's: X resumed there, RP6, 2026-12-15) and +0x17 1, 2 or (the target panel up) 3. Until a
      * battle has shown this at [Config.battleUi], the address isn't trusted ([findBattleUi]).
      */
     fun battleUiAtMenu(ui: ByteArray?, at: Int = 0): Boolean {
@@ -591,11 +631,14 @@ object Gen6Reader {
         val b = ByteBuffer.wrap(ui).order(ByteOrder.LITTLE_ENDIAN)
         val command = b.getInt(at)
         val moves = b.getInt(at + 4)
+        val target = b.getInt(at + 8)
         val up = b.getInt(at + 0xC)
         val menu = ui[at + 0x17].toInt()
-        return inHeap(command) && inHeap(moves) && command != moves && b.getInt(at + 8) == 0 &&
-            (up == 0 || up == command || up == moves) && ui[at + 0x10].toInt() in 0..2 && b.getShort(at + 0x12).toInt() == 0 &&
-            ui[at + 0x14].toInt() == 0 && ui[at + 0x15].toInt() == 0 && ui[at + 0x16].toInt() == 0 && (menu == 1 || menu == 2)
+        return inHeap(command) && inHeap(moves) && command != moves &&
+            (target == 0 || (inHeap(target) && target != command && target != moves)) &&
+            (up == 0 || up == command || up == moves || up == target) && ui[at + 0x10].toInt() in 0..2 && b.getShort(at + 0x12).toInt() == 0 &&
+            ui[at + 0x14].toInt() in 0..(if (target != 0) 1 else 0) && ui[at + 0x15].toInt() == 0 && ui[at + 0x16].toInt() == 0 &&
+            (menu == 1 || menu == 2 || (menu == 3 && target != 0 && up == target))
     }
 
     /**
@@ -605,7 +648,7 @@ object Gen6Reader {
      */
     fun battleUiAtScreen(ui: ByteArray?, c: Config): Boolean {
         if (ui == null || ui.size < battleUiBytes(c)) return false
-        val empty = (0 until 0x10).all { ui[it].toInt() == 0 } && (0x12..0x17).all { ui[it].toInt() == 0 } && ui[0x11].toInt() in 0..2
+        val empty = (0 until 0x10).all { ui[it].toInt() == 0 } && (0x12..0x17).all { ui[it].toInt() in 0..(if (it == 0x14) 1 else 0) } && ui[0x11].toInt() in 0..2
         return empty && battleInput(ui, c.bagUiAt, c.screensAt).let {
             it == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN || it == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
         }
@@ -624,15 +667,17 @@ object Gen6Reader {
         val out = ArrayList<Int>()
         var i = (4 - (from and 3)) and 3
         while (i + BATTLE_UI_BYTES <= window.size) {
-            if (window[i + 0x17].toInt().let { it == 1 || it == 2 } && battleUiAtMenu(window, i)) out += from + i
+            if (window[i + 0x17].toInt() in 1..3 && battleUiAtMenu(window, i)) out += from + i
             i += 4
         }
         return out
     }
 
     /** Sun / Moon's battle state from [Config.battleMenu]'s and [Config.battleSubmenu]'s bytes. The ball button's panel
-     * (which ball, Use) is the bag's: 5 (Ultra Sun headless, 2026-12-14). */
+     * (which ball, Use) is the bag's: 5 (Ultra Sun headless, 2026-12-14). Menu 6: a double battle's "which target" screen
+     * (Sun headless, 2026-12-15). */
     fun battleInputSm(menu: Int, submenu: Int): Int = when (menu) {
+        6 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT
         5 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
         2 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
         1 -> when (submenu) {
@@ -666,7 +711,41 @@ object Gen6Reader {
         /** The stages on [stats] in that order, then accuracy, evasion (-6..+6); null = not read. */
         val stages: List<Int>? = null,
     )
-    data class Battle(val input: Int, val player: BattleMon?, val foe: BattleMon?)
+    /** A battle as read: the menu up, the battlers out on each side (two in a double battle; one that fainted stays until
+     * another takes its place), and which of [players] the game is asking. */
+    data class Battle(val input: Int, val players: List<BattleMon>, val foes: List<BattleMon>, val asking: Int = 0) {
+        val player: BattleMon? get() = players.getOrNull(asking) ?: players.firstOrNull()
+        val foe: BattleMon? get() = foes.firstOrNull()
+    }
+
+    /** What [Config.battlePlacesPath] leads to, in bytes. */
+    const val BATTLE_PLACES_BYTES = 48
+
+    /** The words [battlerRecords] wants: where they are (X / ORAS from the command panel's start, Sun / Moon an address) and
+     * how many. */
+    fun battlerWords(c: Config): Pair<Int, Int> = if (c.battleUi != 0) c.panelPlayer to 7 else c.battlerPlayer to 14
+
+    /** The battlers' records, each side's in order, and the one the game is asking (0 = it isn't here: Sun / Moon's is at
+     * [Config.battleAskingPath]). */
+    class Battlers(val own: List<Int>, val foes: List<Int>, val asking: Int)
+
+    /**
+     * The battlers out from [words] ([battlerWords]). X / ORAS: the one asked, then the player's first, the foe's first, the
+     * player's second, the foe's second and so on; a side with fewer repeats its first (a single battle's panel: the same
+     * two, three times) and a place past the last holds other things, which the caller's read of the record turns down.
+     * Sun / Moon: each side's whole battle party (six and a count, the player's then the foe's) with the ones out first, a
+     * switch trading two places; the ones out are [places]' ([Config.battlePlacesPath]), the first of a side where nobody
+     * of it stands there. Headless, 2026-12-15: X's, Omega Ruby's and Sun's trainers in a double battle, Moon's six
+     * against a wild one. (Sun's bytes at +0x3B8 of the battle count a side's places, empty ones too: a wild one that
+     * called another gave the player a second one out, RP6, 2026-12-15.)
+     */
+    fun battlerRecords(c: Config, words: IntArray, places: ByteArray? = null): Battlers {
+        fun side(at: List<Int>) = at.mapNotNull { words.getOrNull(it)?.takeIf(::inHeap) }.distinct()
+        if (c.battleUi != 0) return Battlers(side(listOf(1, 3, 5)), side(listOf(2, 4, 6)), words.getOrNull(0)?.takeIf(::inHeap) ?: 0)
+        fun out(first: Int, vararg at: Int) =
+            at.map { word(places, 12 * it) }.filter(::inHeap).distinct().ifEmpty { side(listOf(first)) }
+        return Battlers(out(0, 0, 1), out(7, 3, 2), 0)
+    }
 
     /** A battler's record: +0xC species, +0xE max HP, +0x10 HP, +0x18 level, from +0x116 four 14-byte moves (id, PP,
      * max PP, then the move as it was). Null for an empty or broken one. */
@@ -730,7 +809,11 @@ object Gen6Reader {
 
     /** The other side of a battle: the foe that's out as its own Pokémon record, its whole party in order, and where the
      * one that's out sits in it. */
-    class FoeSide(val active: Mon, val team: List<Mon>, val activeIndex: Int)
+    class FoeSide(
+        val active: Mon, val team: List<Mon>, val activeIndex: Int,
+        /** The battle's object of each of [team] ([BattleMon.source]): a double battle's second foe is found by it. */
+        val objects: List<Int>,
+    )
 
     /**
      * [foe]'s side from the battle's own objects: null until they hold up (the record's Pokémon must be [foe]'s
@@ -742,13 +825,13 @@ object Gen6Reader {
         val party = if (inHeap(foe.battle)) word(memory.read(table, 8), 4) else 0
         val list = if (inHeap(party)) memory.read(party, PARTY_COUNT_AT + 4) else null
         val count = word(list, PARTY_COUNT_AT)
-        if (list == null || count !in 1..6) return FoeSide(active, listOf(active), 0)
+        if (list == null || count !in 1..6) return FoeSide(active, listOf(active), 0, listOf(foe.source))
         val members = (0 until count).map { word(list, it * 4) }
         val at = members.indexOf(foe.source)
         // A party that doesn't list the one that's out isn't the foe's: the one Pokémon alone.
-        if (at < 0) return FoeSide(active, listOf(active), 0)
-        val team = members.map { if (it == foe.source) active else paramMon(c, it, memory) ?: return FoeSide(active, listOf(active), 0) }
-        return FoeSide(active, team, at)
+        if (at < 0) return FoeSide(active, listOf(active), 0, listOf(foe.source))
+        val team = members.map { if (it == foe.source) active else paramMon(c, it, memory) ?: return FoeSide(active, listOf(active), 0, listOf(foe.source)) }
+        return FoeSide(active, team, at, members)
     }
 
     /**

@@ -140,4 +140,31 @@ class DsBattleMenuStateTest {
         state.key(MenuKey.B)
         assertEquals(listOf("back"), picked)
     }
+
+    /** A double battle's second one: RUN's place is the way back, B's, and the cursor steps over it. */
+    @Test
+    fun theSecondOfTwoHasTheWayBackForRun() {
+        state.second = true
+        state.mode = 1
+        state.actionEnabled = { it != 3 && it != SM_BALL }
+        state.xy = true
+        state.key(MenuKey.DOWN)
+        assertEquals(1, state.actionCursor)   // BAG
+        state.key(MenuKey.RIGHT)
+        assertEquals(2, state.actionCursor)   // over the arrow to POKéMON
+        state.key(MenuKey.LEFT)
+        assertEquals(1, state.actionCursor)
+        state.key(MenuKey.B)
+        assertEquals(listOf("back"), picked)
+        state.sm = true
+        state.actionCursor = 0
+        state.key(MenuKey.DOWN)
+        assertEquals(2, state.actionCursor)
+        state.key(MenuKey.B)
+        assertEquals(listOf("back", "back"), picked)
+        // The first one's B does nothing.
+        state.second = false
+        state.key(MenuKey.B)
+        assertEquals(2, picked.size)
+    }
 }

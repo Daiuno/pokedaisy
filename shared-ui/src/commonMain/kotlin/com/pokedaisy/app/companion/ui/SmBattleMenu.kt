@@ -204,7 +204,10 @@ fun SmBattleCorner(
         if (mode == 1) {
             for (place in SM_PLACES) {
                 val i = place.action
-                Place(place.rect.left, place.rect.top, place.rect.width, place.rect.height) {
+                if (i == 3 && state.second) {
+                    // A double battle's second: the way back to the first, in RUN's place (whole: RUN's plate is cut by the edge).
+                    Place(place.rect.center.x - SM_BACK / 2f, SM_ACT_H - SM_BACK - SM_MARGIN, SM_BACK, SM_BACK) { SmBackButton(!idle, p) { state.back() } }
+                } else Place(place.rect.left, place.rect.top, place.rect.width, place.rect.height) {
                     SmPlate(i, place, state.actionCursor == i, state.actionEnabled(i) && !idle, p, pulse) {
                         state.actionCursor = i; state.pickAction(i)
                     }
@@ -484,9 +487,9 @@ private fun SmMoveCard(move: MoveView?, on: Boolean, enabled: Boolean, p: Float,
             }
         }
         // The multiplier on the foe (BATTLE HINTS) in a dark tab hanging under the card's right end.
-        move?.vs?.firstOrNull()?.let { v ->
-            Box(
-                Modifier.align(Alignment.BottomEnd).offset(x = dp(-5f - bleed), y = dp(3.6f))
+        if (move != null) androidx.compose.foundation.layout.Row(Modifier.align(Alignment.BottomEnd).offset(x = dp(-5f - bleed), y = dp(3.6f))) {
+            for (v in foeMarks(move.vs)) Box(
+                Modifier
                     .drawBehind {
                         val r = CornerRadius(size.height * 0.5f)
                         drawRoundRect(SM_EDGE, cornerRadius = r)
