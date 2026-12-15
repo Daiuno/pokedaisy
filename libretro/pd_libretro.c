@@ -4074,34 +4074,31 @@ static bool follow_scanned(const char* list, const char* id) {
   return seen;
 }
 
-// The GBA ROMs beside the game, each read once (by name, size and time), until all four sources are kept.
-static void *follow_scan(void *arg) {
-  (void)arg;
-  if (followOwn && game.rom)
-    pd_mon_art_keep(game.rom, game.romSize, pdDir);
-  if (game.rom && pd_text_look_host(&game)) // TEXT LOOK's own look of this game, for the other one
-    pd_text_look_keep(game.rom, game.romSize, pdDir);
-  if (game.rom && (pd_look_engine(game.code) != PD_LOOK_NONE || strstr(game.title ? game.title : "", "Heart and Soul")))
-    pd_look_keep_rom(game.rom, game.romSize, pdDir); // PLAYER LOOK: this game's heroes, for the others
-  char folder[1050], list[1100], path[2200], id[1300];
-  snprintf(folder, sizeof folder, "%s", pdGamePath);
-  char *slash = strrchr(folder, '/');
-#ifdef _WIN32
-  char *back = strrchr(folder, '\\');
-  if (back && (!slash || back > slash))
-    slash = back;
-#endif
-  const char sep = slash ? *slash : '/';
-  if (slash)
-    *slash = 0;
-  else
-    snprintf(folder, sizeof folder, ".");
-  snprintf(list, sizeof list, "%s/look/scanned.txt", pdDir);
-  DIR *d = slash ? opendir(folder) : NULL;
+static char followRomsDir[1050]; // the host's ROMs folder (PD_ENV_GET_ROMS_DIR), "" = beside the game only
+
+// Every source is kept: nothing left to read.
+static bool follow_all_kept(void) {
+  return pd_mon_art_sources(pdDir) >= 4 && pd_text_look_kept(pdDir, PD_TEXT_FIRERED) && pd_text_look_kept(pdDir, PD_TEXT_EMERALD) &&
+         pd_look_kept(pdDir) == 0xFFu;
+}
+
+// The GBA ROMs in [folder] (and its folders, [depth] more levels), each read once (by name, size and time).
+static void follow_scan_dir(const char *folder, char sep, const char *list, int depth) {
+  char path[2200], id[1300];
+  DIR *d = opendir(folder);
   struct dirent *e;
-  while (d && (e = readdir(d)) &&
-         (pd_mon_art_sources(pdDir) < 4 || !pd_text_look_kept(pdDir, PD_TEXT_FIRERED) || !pd_text_look_kept(pdDir, PD_TEXT_EMERALD) ||
-          pd_look_kept(pdDir) != 0xFFu)) {
+  while (d && (e = readdir(d)) && !follow_all_kept()) {
+    if (e->d_name[0] == '.')
+      continue;
+    snprintf(path, sizeof path, "%s%c%s", folder, sep, e->d_name);
+    struct stat st;
+    if (stat(path, &st) != 0)
+      continue;
+    if (S_ISDIR(st.st_mode)) {
+      if (depth > 0)
+        follow_scan_dir(path, sep, list, depth - 1);
+      continue;
+    }
     const char *dot = strrchr(e->d_name, '.');
 #ifdef _WIN32
     if (!dot || _stricmp(dot, ".gba"))
@@ -4109,11 +4106,7 @@ static void *follow_scan(void *arg) {
     if (!dot || strcasecmp(dot, ".gba"))
 #endif
       continue;
-    snprintf(path, sizeof path, "%s%c%s", folder, sep, e->d_name);
-    if (!strcmp(path, pdGamePath))
-      continue;
-    struct stat st;
-    if (stat(path, &st) != 0 || st.st_size < 0x800000 || st.st_size > 0x2000000)
+    if (!strcmp(path, pdGamePath) || st.st_size < 0x800000 || st.st_size > 0x2000000)
       continue;
     // 3: FOLLOWER's sprites, TEXT LOOK's boxes and PLAYER LOOK's heroes (files read for less are read once more).
     snprintf(id, sizeof id, "3|%s|%lld|%lld", e->d_name, (long long)st.st_size, (long long)st.st_mtime);
@@ -4137,6 +4130,33 @@ static void *follow_scan(void *arg) {
   }
   if (d)
     closedir(d);
+}
+
+// The GBA ROMs beside the game, then in the host's ROMs folder (four levels down), until all four sources are kept.
+static void *follow_scan(void *arg) {
+  (void)arg;
+  if (followOwn && game.rom)
+    pd_mon_art_keep(game.rom, game.romSize, pdDir);
+  if (game.rom && pd_text_look_host(&game)) // TEXT LOOK's own look of this game, for the other one
+    pd_text_look_keep(game.rom, game.romSize, pdDir);
+  if (game.rom && (pd_look_engine(game.code) != PD_LOOK_NONE || strstr(game.title ? game.title : "", "Heart and Soul")))
+    pd_look_keep_rom(game.rom, game.romSize, pdDir); // PLAYER LOOK: this game's heroes, for the others
+  char folder[1050], list[1100];
+  snprintf(folder, sizeof folder, "%s", pdGamePath);
+  char *slash = strrchr(folder, '/');
+#ifdef _WIN32
+  char *back = strrchr(folder, '\\');
+  if (back && (!slash || back > slash))
+    slash = back;
+#endif
+  const char sep = slash ? *slash : '/';
+  if (slash)
+    *slash = 0;
+  snprintf(list, sizeof list, "%s/look/scanned.txt", pdDir);
+  if (slash)
+    follow_scan_dir(folder, sep, list, 0);
+  if (followRomsDir[0] && (!slash || strcmp(followRomsDir, folder)))
+    follow_scan_dir(followRomsDir, sep, list, 4);
   followScanDone = 1;
   return NULL;
 }
@@ -4548,6 +4568,10 @@ static void follower_setup(uint32_t crc) {
   host.followerSupported = fieldKnown && !followOwn;
   host.followerReady = pd_mon_art_sources(pdDir) > 0;
   followOwn = followOwn && game.guide != PD_GUIDE_SOULGOLD; // SoulGold isn't a source of sprites
+  const char *roms = NULL;
+  followRomsDir[0] = 0;
+  if (realEnv && realEnv(PD_ENV_GET_ROMS_DIR, (void *)&roms) && roms && *roms)
+    snprintf(followRomsDir, sizeof followRomsDir, "%s", roms);
   followThreadOn = follow_thread_start();
 #endif
 }

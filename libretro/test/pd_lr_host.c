@@ -43,7 +43,13 @@ static int frame;
  * STEADY's call (pd_env.h's PD_ENV_SET_AUDIO_REALTIME) and prints when the core says its sound is at real speed. */
 static FILE *audioOut;
 static bool realtimeNow;
+#define PD_ENV_GET_ROMS_DIR 0x2001D
 static bool playback_env(unsigned cmd, void *data, bool *answer) {
+  if (cmd == PD_ENV_GET_ROMS_DIR && getenv("PD_LR_ROMS_DIR")) { // the host's ROMs folder: the looks' sources found there too
+    if (data) *(const char **)data = getenv("PD_LR_ROMS_DIR");
+    *answer = true;
+    return true;
+  }
   if (!getenv("PD_LR_PLAYBACK") && !(cmd == PD_ENV_SET_AUDIO_REALTIME && getenv("PD_LR_REALTIME"))) return false;
   if (cmd == PD_ENV_SET_PLAYBACK) { *answer = true; return true; }
   if (cmd == PD_ENV_GET_PLAYBACK) {

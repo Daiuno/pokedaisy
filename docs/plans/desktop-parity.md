@@ -310,8 +310,10 @@ asked for:
         there), the lead's sprite through `pk_follower_set` / `pk_follower_show` (GameFollower.step's field: not surfing,
         no battle or menu). The row in MAKEOVER, N/A until a source is kept; not in the sources themselves or SoulGold.
         Seen headless: Emerald beside Seaglass, ABRA following on Route 114. armGBA too (2026-12-15, the view's palette
-        above; Linux, the Steam Deck and Windows): seen behind Red on Route 114 at night. Left: the
-        library's other folders (only the game's own is looked in).
+        above; Linux, the Steam Deck and Windows): seen behind Red on Route 114 at night. The whole
+        ROMs folder too (2026-12-15): the host answers `PD_ENV_GET_ROMS_DIR` and `follow_scan_dir` goes four folders
+        down after the game's own (FOLLOWER's, PLAYER LOOK's and TEXT LOOK's sources); seen headless with Seaglass two
+        folders away from Emerald (`pd_lr_host`'s `PD_LR_ROMS_DIR`).
   - [x] PLAYER LOOK and RIVAL LOOK (2026-12-15), the mGBA core: `3ds/core/pd_player_look.c` = PlayerLook.kt + LookArt
         (every hero kept under `<pokedaisy>/look/<hero>/` in the app's layout from the running ROM and the ROMs beside it
         in `follow_scan`; the scan, `wear`, the sheets matched across engines, the tail's literal LZ77 pictures, `settle`

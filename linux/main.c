@@ -2933,6 +2933,10 @@ static bool environment(unsigned cmd, void *data) {
     if (data)
       audioRealtime = *(const bool *)data;
     return true;
+  case PD_ENV_GET_ROMS_DIR:
+    if (data)
+      *(const char **)data = romsDir;
+    return romsDir[0] != 0;
   case PD_ENV_SET_SIDE_BARS:
     if (data) {
       const struct pd_side_bars *b = data;

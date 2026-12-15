@@ -199,6 +199,10 @@ enum pd_sound { PD_SOUND_CLICK = 0, PD_SOUND_BEEP = 1 };
  * libretro/pd_ffmusic.h), so the host plays every sample instead of keeping one in N. [data] is a bool, sent as it
  * changes; a NULL [data] is the probe: true = the host does this, and the core offers STEADY. */
 #define PD_ENV_SET_AUDIO_REALTIME 0x2001C
+
+/* The host's ROMs folder (a const char ** the host points at it): FOLLOWER's, PLAYER LOOK's and TEXT LOOK's sources are
+ * looked for there too, not only beside the game (the app's library). Unanswered: beside the game only. */
+#define PD_ENV_GET_ROMS_DIR 0x2001D
 enum { PD_SIDE_BARS_DEFAULT, PD_SIDE_BARS_BLACK, PD_SIDE_BARS_PICTURES };
 struct pd_side_bars {
   int mode;        /* PD_SIDE_BARS_* */

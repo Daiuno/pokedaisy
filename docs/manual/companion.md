@@ -165,7 +165,7 @@ Your save stays exactly as it was. The change only lives in the game's memory wh
 
 You can also walk around as one of your own Pokémon. With a game whose Pokémon follow you (Heart and Soul, R.O.W.E., Recharged Yellow or Emerald Seaglass) played here or in your library, the tiles also show the Pokémon in your party, walking as they follow you in that game. With more than one of those games, each Pokémon comes from one of them only, and its tile says which. Pick one and it takes your place on the map (walking, running, on a bike and surfing), on the trainer card and with its back to you in battle. Only the first 386 can be picked, and a few of the very biggest aren't among them. You keep your current look while the costume is getting ready. If it can't be put on or the Pokémon leaves your party, your own hero returns.
 
-In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the same games on the Switch, Linux, the Steam Deck and Windows: a pick-list of the heroes you can wear, each with the game it comes from, taken from a copy of that game you've played there or one in the same folder as the game you play. The MAP and the HUD's map show the hero you wear. Your party's Pokémon are in the list too once a game whose Pokémon follow you has been played there or sits in that folder.
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the same games on the Switch, Linux, the Steam Deck and Windows: a pick-list of the heroes you can wear, each with the game it comes from, taken from a copy of that game you've played there or one in your ROMs folder. The MAP and the HUD's map show the hero you wear. Your party's Pokémon are in the list too once a game whose Pokémon follow you has been played there or sits in your ROMs folder.
 
 ### RIVAL LOOK
 
@@ -177,7 +177,7 @@ In Ruby, Sapphire and Emerald your rival is the game's other hero. With `RIVAL L
 
 Like the heroes, the box and the letters come from your own copy of the other game, so the row shows once you've played it here or it's in your library. Tap it to switch between your game's own look (`OFF`) and the other game's. Your save isn't touched.
 
-In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the Game Boy Advance games on the Switch, Linux, the Steam Deck and Windows, the other game's look taken from a copy of it you've played there or one in the same folder as the game you play.
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the Game Boy Advance games on the Switch, Linux, the Steam Deck and Windows, the other game's look taken from a copy of it you've played there or one in your ROMs folder.
 
 > [!NOTE]
 > The letters only change between games in the same language (an English FireRed's in an English Emerald, say), since each language has letters of its own. The boxes work in every language. Emerald Imperium keeps its own box but takes the letters.
@@ -188,7 +188,7 @@ With `FOLLOWER` on, the first Pokémon in your party walks a step behind you on 
 
 Its sprite comes from a game whose Pokémon follow you (Heart and Soul, R.O.W.E., Recharged Yellow or Emerald Seaglass), like the Pokémon you can wear with `PLAYER LOOK`, so the row shows `N/A` until one of those has been played here or is in your library. It's off to start with, and games whose Pokémon already follow you don't have it.
 
-In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for Red, Blue, Gold, Silver and Crystal everywhere, and for the Game Boy Advance games on the Switch, Linux, the Steam Deck and Windows, their sprite from one of those games played there or sitting in the same folder as the game you play.
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for Red, Blue, Gold, Silver and Crystal everywhere, and for the Game Boy Advance games on the Switch, Linux, the Steam Deck and Windows, their sprite from one of those games played there or sitting in your ROMs folder.
 
 In Red, Blue, Green (Translated), Gold, Silver and Crystal it needs nothing else: your first Pokémon follows you as its little party picture, taken from your own cartridge. It hides its feet in tall grass, steps behind other people when they stand in front of it, and goes away during battles and while you surf.
 
