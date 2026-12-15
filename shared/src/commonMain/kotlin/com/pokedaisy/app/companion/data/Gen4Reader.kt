@@ -761,6 +761,29 @@ fun gen4WithPersonality(record: ByteArray, newPersonality: Long): ByteArray? {
     return out
 }
 
+/**
+ * [record] (a whole Gen 4 / 5 record, encrypted) with its friendship (block A +0x0C, an Egg's cycles left) set to [value]:
+ * the blocks' checksum worked out again and the blocks encrypted with it, the party fields as they were. Null where
+ * [gen4RecordFacts] would be.
+ */
+fun gen4WithFriendship(record: ByteArray, value: Int): ByteArray? {
+    val (blocks, order) = gen4Blocks(record) ?: return null
+    blocks[order.indexOf('A') * 32 + 0x0C] = value.toByte()
+    var sum = 0
+    for (i in 0 until 0x80 step 2) sum += u16(blocks, i)
+    val out = record.copyOf()
+    out[6] = sum.toByte()
+    out[7] = (sum shr 8).toByte()
+    gen4Crypt(blocks, 0, 0x80, (sum and 0xFFFF).toLong()).copyInto(out, 8)
+    return out
+}
+
+/** [record]'s friendship (an Egg's cycles left), or null where [gen4RecordFacts] would be. */
+fun gen4Friendship(record: ByteArray): Int? {
+    val (blocks, order) = gen4Blocks(record) ?: return null
+    return u8(blocks, order.indexOf('A') * 32 + 0x0C)
+}
+
 /** A nickname's characters in the record (POKEMON_NAME_LENGTH + 1). */
 private const val NICKNAME_CHARS = 11
 

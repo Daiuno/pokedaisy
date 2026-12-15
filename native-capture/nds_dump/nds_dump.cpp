@@ -127,6 +127,13 @@ static uint32_t expShareMask = 0;
 static bool expSharePatched = false;
 static int levelCap = 0;         // levelcap N: LEVEL CAP as the app runs it (pk_nds_level_cap_tick), every frame
 static int levelCapIn = 0;       // the cap the battle's checks hold now (0 = the game's own)
+static int alwaysCatch = 0;      // alwayscatch 1: ALWAYS CATCH as the app runs it (pk_nds_always_catch_tick), every frame
+static bool alwaysCatchIn = false;   // the patch is in now
+static int lowHpQuiet = 0;       // lowhpquiet 1: LOW HP BEEP off as the app runs it (pk_nds_low_hp_quiet_tick), every frame
+static bool lowHpQuietIn = false;   // the patch is in now
+static int easyFishing = 0;      // easyfishing 1: EASY FISHING as the app runs it (pk_nds_easy_fishing_tick), every frame
+static bool easyFishingIn = false;   // the patch is in now
+static int wildPinState = 0;      // wildpin: the pin's state as last printed (pk_nds_field_wild_pin_state)
 
 static void onSave(PkNdsHost*, const uint8_t* data, uint32_t len, uint32_t, uint32_t)
 {
@@ -320,6 +327,18 @@ static void runFrames(int n, u32 keys)
                 const int capIn = pk_nds_level_cap_tick(g, levelCap, levelCapIn, read32, write16);
                 if (capIn != levelCapIn) printf("levelcap: %d in (frame %llu)\n", capIn, (unsigned long long) frameCount);
                 levelCapIn = capIn;
+                const bool catchIn = pk_nds_always_catch_tick(g, alwaysCatch != 0, read32, write16);
+                if (catchIn != alwaysCatchIn) printf("alwayscatch: %s (frame %llu)\n", catchIn ? "in" : "out", (unsigned long long) frameCount);
+                alwaysCatchIn = catchIn;
+                const bool quietIn = pk_nds_low_hp_quiet_tick(g, lowHpQuiet != 0, read32, write16);
+                if (quietIn != lowHpQuietIn) printf("lowhpquiet: %s (frame %llu)\n", quietIn ? "in" : "out", (unsigned long long) frameCount);
+                lowHpQuietIn = quietIn;
+                const bool fishIn = pk_nds_easy_fishing_tick(g, easyFishing != 0, read32, write16);
+                if (fishIn != easyFishingIn) printf("easyfishing: %s (frame %llu)\n", fishIn ? "in" : "out", (unsigned long long) frameCount);
+                easyFishingIn = fishIn;
+                const int pinNow = pk_nds_field_wild_pin_state();
+                if (pinNow != wildPinState) printf("wildpin: state %d (frame %llu)\n", pinNow, (unsigned long long) frameCount);
+                wildPinState = pinNow;
                 pk_nds_call_frame(nds, g);
                 pk_nds_call_hm_free_frame(nds, g, hmFree != 0);
                 battle = (bits & PK_NDS_FIELD_BATTLE) != 0;
@@ -863,6 +882,29 @@ int main(int argc, char** argv)
             // levelcap N: LEVEL CAP from now on (1..99, 0 = none), as the app runs it; a line each time the cap goes in or out
             levelCap = (int) num(a);
             printf("levelcap: cap %d\n", levelCap);
+        } else if (!strcmp(cmd, "alwayscatch")) {
+            // alwayscatch 1 / 0: ALWAYS CATCH from now on, as the app runs it; a line each time the patch goes in or out
+            alwaysCatch = (int) num(a);
+            printf("alwayscatch: %s\n", alwaysCatch ? "on" : "off");
+        } else if (!strcmp(cmd, "lowhpquiet")) {
+            // lowhpquiet 1 / 0: LOW HP BEEP off from now on, as the app runs it; a line each time the patch goes in or out
+            lowHpQuiet = (int) num(a);
+            printf("lowhpquiet: %s\n", lowHpQuiet ? "on" : "off");
+        } else if (!strcmp(cmd, "easyfishing")) {
+            // easyfishing 1 / 0: EASY FISHING from now on, as the app runs it; a line each time the patch goes in or out
+            easyFishing = (int) num(a);
+            printf("easyfishing: %s\n", easyFishing ? "on" : "off");
+        } else if (!strcmp(cmd, "wildpin")) {
+            // wildpin FILE: WILD PIN (Gen 5) as the app hands it over - [zone first species min max] then the cart's slot
+            // words (species | min << 16 | max << 24), whitespace apart; wildpin off takes it out. A line per state change.
+            std::vector<int64_t> t;
+            if (strcmp(a, "off")) if (FILE* f = fopen(a, "r")) { long long v; while (fscanf(f, "%lli", &v) == 1) t.push_back(v); fclose(f); }
+            std::vector<uint32_t> orig;
+            for (size_t i = 5; i < t.size(); i++) orig.push_back((uint32_t) t[i]);
+            if (t.size() < 6) pk_nds_field_set_wild_pin(-1, 0, 0, nullptr, 0, 0, 0);
+            else pk_nds_field_set_wild_pin((int) t[0], (int) t[1], (int) orig.size(), orig.data(), (int) t[2], (int) t[3], (int) t[4]);
+            printf("wildpin: %s\n", t.size() < 6 ? "off" : "set");
+            fflush(stdout);
         } else if (!strcmp(cmd, "wildoff")) {
             // wildoff 1 / 0: WILD ENCOUNTERS OFF / back on; battles counts the battles started since
             wildOff = (int) num(a);

@@ -182,9 +182,7 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
     override val dsCore get() = if (dsperate) com.pokedaisy.app.companion.DsCore.DSPERATE else null
     override val dsMelonDs get() = !dsperate
     // The QoL rows a DS game has on melonDS only: their grey line says so on DSPERATE (`*-settings-qol-dsperate`).
-    override val dsMelonDsOnly get() = if (dsperate) setOf(com.pokedaisy.app.companion.SharedSetting.EXP_SHARE,
-        com.pokedaisy.app.companion.SharedSetting.NO_HMS_NEEDED, com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS,
-        com.pokedaisy.app.companion.SharedSetting.INSTANT_TEXT, com.pokedaisy.app.companion.SharedSetting.REUSABLE_TMS) else emptySet()
+    override val dsMelonDsOnly get() = if (dsperate) setOf(com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS) else emptySet()
     override val battleFocus get() = battleFocusOn
     // RAOfflineProxy's row: the stand-in's state (src/shims/RaOfflineProxy.kt), flipped by a tap.
     override val raProxy get() = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value

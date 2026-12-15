@@ -35,6 +35,16 @@ object AlwaysCatch {
     private val cache = HashMap<String, InstantText.Patch?>()
     private val lock = SynchronizedObject()
 
+    /** The DS carts ALWAYS CATCH was played on (code to revision): Black, White, Black 2 and White 2 (USA / Europe), whose
+     * battle overlay's catch routine pk_nds_field.cpp's pk_nds_always_catch_tick patches while it's loaded. */
+    val DS_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
+
+    /**
+     * Whether a DS game has ALWAYS CATCH: one of [DS_CARTS] (on every DS core), and not a hack that keeps a retail header ([hack]: its battle code isn't proven the retail cart's).
+     */
+    fun dsFind(code: String, rev: Int, hack: Boolean): Boolean =
+        !hack && (code to rev) in DS_CARTS
+
     /** The patch, or null. Reads the file (a window at a time): off the UI thread; cached per file. */
     fun find(rom: Path): InstantText.Patch? {
         val key = fileKey(rom)

@@ -14,6 +14,7 @@ void pk_nds_gl_set_window(ANativeWindow*) {}
 // BananaDS's own hooks: that third DS core isn't built for the desktop.
 void pk_ndsb_set_window(ANativeWindow*) {}
 void pk_ndsb_set_wild_rates(const int32_t*, int) {}
+void pk_ndsb_set_hm_owned(uint32_t) {}
 bool pk_nds_gl_frame(melonDS::NDS*, int, int, int, int, uint32_t*, uint32_t*) { return false; }
 bool pk_nds_gl_window(int, int, int, int, int, int, uint32_t*) { return false; }
 void pk_nds_gl_capture(bool) {}

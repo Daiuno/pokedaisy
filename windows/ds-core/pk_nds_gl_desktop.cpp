@@ -731,6 +731,7 @@ extern "C" {
 // BananaDS's own hooks (pk_nds_cores.h declares them with C linkage): that third DS core isn't built for the desktop.
 void pk_ndsb_set_window(struct ANativeWindow*) {}
 void pk_ndsb_set_wild_rates(const int32_t*, int) {}
+void pk_ndsb_set_hm_owned(uint32_t) {}
 }
 
 #ifdef __APPLE__

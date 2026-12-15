@@ -294,5 +294,43 @@ class WildPinTest {
         assertNull(WildPin.pin(152, 0, 11, 0, slotSets))
     }
 
+    @Test
+    fun aGen5PinIsTheZonesSlotsInRamAsTheNativeSideTakesThem() {
+        // Black 2's zone 437 (its Route 20 by Floccesy): grass slots alternate PATRAT 504 and PURRLOIN 509 at Lv 2-4, as
+        // the cart's encounter table has them (checked against RAM headless: slot 0 = 0x020201F8).
+        val world = must(gen5World("IREO"))
+        val (way, first) = must(WildPin.gen5Way(WildPin.Method.LAND))
+        val words = must(world.pinSlots(437, null, way))
+        assertEquals(12, words.size)
+        assertEquals(0x020201F8, words[0])
+        assertEquals(0x020201FD, words[1])
+        val pin = must(WildPin.dsPin(509, 437, WildPin.Method.LAND, WildPin.DsSlots(437, first, words)))
+        assertEquals(2 to 4, pin.minLevel to pin.maxLevel)
+        assertTrue(pin.onMap(0, 437))
+        assertFalse(pin.onMap(0, 438))
+        assertEquals(WildPin.Method.LAND, pin.method)
+        assertTrue(pin.blocks.isEmpty())
+        val native = pin.toNative()
+        assertArrayEquals(intArrayOf(437, 0, 509, 2, 4), native.copyOfRange(0, 5))
+        assertArrayEquals(words, native.copyOfRange(5, native.size))
+        // Not there: no pin; no way for rock smash; a grass pin's words must be the grass's 12.
+        assertNull(WildPin.dsPin(1, 437, WildPin.Method.LAND, WildPin.DsSlots(437, first, words)))
+        assertNull(WildPin.gen5Way(WildPin.Method.ROCK_SMASH))
+        assertNull(WildPin.dsPin(509, 437, WildPin.Method.WATER, WildPin.DsSlots(437, 36, words)))
+        // Surfing and fishing sit at slots 36 and 46 of the table.
+        assertEquals(3 to 36, WildPin.gen5Way(WildPin.Method.WATER))
+        assertEquals(5 to 46, WildPin.gen5Way(WildPin.Method.FISHING))
+    }
+
+    @Test
+    fun theDsCartsAreTheRetailGen5OnesOnEveryCore() {
+        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) {
+            assertTrue(code, WildPin.dsOffered(code, 0, hack = false))
+            assertFalse(code, WildPin.dsOffered(code, 0, hack = true))
+        }
+        assertFalse(WildPin.dsOffered("IMWE", 0, hack = false))
+        assertFalse(WildPin.dsOffered("CPUE", 1, hack = false))
+    }
+
     private fun <T> must(v: T?): T = requireNotNull(v)
 }

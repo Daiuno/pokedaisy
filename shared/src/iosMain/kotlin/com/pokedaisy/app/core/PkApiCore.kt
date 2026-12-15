@@ -459,7 +459,7 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
         if (pk_nds_active()) pk_nds_set_exp_share(mode, mask.toUInt())
     }
 
-    /** DS NO HMS NEEDED hooks (melonDS). Emu thread. */
+    /** DS NO HMS NEEDED hooks (every DS core). Emu thread. */
     fun ndsHmFree(on: Boolean) {
         if (pk_nds_active()) pk_nds_set_hm_free(on)
     }
