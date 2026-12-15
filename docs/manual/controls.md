@@ -339,7 +339,9 @@ GameCube cores don't offer them yet.
 
 With `EASY FISHING` on, in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, the rod always gets a bite where there's something to fish, and one press of A reels it in: no extra rounds of dots, and no coming up empty by bad luck. Pressing A before the bite still scares it away. It's `OFF` until you turn it on.
 
-It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code, and shows `N/A` elsewhere. The change applies at once, no restart needed.
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code and on the Game Boy in Red, Blue, Yellow, Gold, Silver and Crystal, and shows `N/A` elsewhere. The change applies at once, no restart needed.
+
+On the Game Boy the rod has no rounds of dots to wait through: with `EASY FISHING` on, the cast simply never comes up empty where the water has fish. In Red, Blue and Yellow that's the two better rods (the first rod always bites anyway).
 
 ## BOSS RETRY
 
@@ -379,7 +381,7 @@ While it's on, [achievements](achievements.md) are paused, since some sets rewar
 
 It's off during a [Nuzlocke](nuzlocke.md) run, since a sure catch would break the run's rules: the row says so, and your choice comes back once the run ends.
 
-It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks that kept their catching code, such as Royal Sapphire, Crystal Advance Redux and Modern Emerald. Hacks that catch their own way (Unbound, Amethyst and most hacks rebuilt from newer source code), the Game Boy games and the DS games show `N/A`.
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks that kept their catching code, such as Royal Sapphire, Crystal Advance Redux and Modern Emerald. On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal. There too the game still says no where it always did: a trainer's Pokémon, the ghost you can't see yet, and a full box. Hacks that catch their own way (Unbound, Amethyst and most hacks rebuilt from newer source code) and the DS games show `N/A`.
 
 ## EXP SHARE
 

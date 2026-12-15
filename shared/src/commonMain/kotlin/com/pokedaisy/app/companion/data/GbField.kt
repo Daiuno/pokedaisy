@@ -380,6 +380,26 @@ sealed class GbField {
             if (u8(g, waterRate) != 0) put(g, waterRate, 0)
         }
 
+        /** WILD PIN ([GbWildPin.gen1]): wCurMap and wIsInBattle. */
+        val curMapAt: Long get() = curMap
+        val inBattleAt: Long get() = inBattle
+
+        /** Map [map]'s grass (or [water]) slots as LoadWildData copies them: their WRAM address (wGrassMons / wWaterMons)
+         * and the ROM's 20 bytes; null where the map has none. */
+        fun wildSlots(rom: (Long, Int) -> ByteArray?, map: Int, water: Boolean): Pair<Long, ByteArray>? {
+            val p = rom(wildBank * 0x4000L + (wildDataPointers - 0x4000) + 2 * map, 2) ?: return null
+            val ptr = (p[0].toInt() and 0xFF) or ((p[1].toInt() and 0xFF) shl 8)
+            if (ptr !in 0x4000..0x7FFF) return null
+            val data = rom(wildBank * 0x4000L + (ptr - 0x4000), 42) ?: return null
+            val grass = data[0].toInt() and 0xFF
+            val w = if (grass != 0) 21 else 1
+            return if (!water) {
+                if (grass == 0) null else (grassRate + 1) to data.copyOfRange(1, 21)
+            } else {
+                if (data[w].toInt() and 0xFF == 0 || w + 21 > data.size) null else (waterRate + 1) to data.copyOfRange(w + 1, w + 21)
+            }
+        }
+
         /** LoadWildData's rates for the current map, unless the game has some there already. */
         override fun releaseWild(g: GameCalls): Boolean {
             if (u8(g, inBattle) != 0 || !free(g)) return false
