@@ -2,6 +2,7 @@ package com.pokedaisy.app.companion.ui
 
 import com.pokedaisy.app.AutoZoomMode
 import com.pokedaisy.app.companion.data.isGameBoyGame
+import com.pokedaisy.app.companion.data.isGen2
 import com.pokedaisy.app.companion.SharedSetting
 import com.pokedaisy.app.companion.PerGameSettings
 import com.pokedaisy.app.companion.GameSettingsControl
@@ -1110,7 +1111,9 @@ private fun homeRows(
         // An Egg's summary gets HATCH: it hatches on the next step, the game's own hatch (QuickHatch.kt).
         SettingRow(
             tk("QUICK HATCH"), if (s.quickHatchSupported) onOff(s.quickHatch) else tk("N/A"), setting = SharedSetting.QUICK_HATCH,
-            enabled = s.quickHatchSupported, labelBadge = NewFeatures.badge(NewFeatures.QUICK_HATCH),
+            enabled = s.quickHatchSupported, labelBadge = NewFeatures.badge(
+                if (com.pokedaisy.app.companion.data.activeGame.isGen2) NewFeatures.QUICK_HATCH_GEN2 else NewFeatures.QUICK_HATCH,
+            ),
             subtitle = "Hatch an Egg on your next step",
         ) {
             if (s.quickHatchSupported) { s.setQuickHatch(!s.quickHatch); changed() }
