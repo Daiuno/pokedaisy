@@ -484,8 +484,10 @@ static void crash_handler(int sig, siginfo_t *info, void *ctx) {
     }
     close(fd);
   }
-  // Then the signal does what it did before: the handler was set SA_RESETHAND, so a fault returns into its own default
-  // action; an abort is raised again.
+  // Then the signal does what it did before: a fault returns into its default action, an abort is raised again. Set it
+  // here and not only by SA_RESETHAND: a core's own handler (the 3DS core's recompiler, for its fast memory) may be the
+  // one installed and pass an unhandled fault on to this one, and it would then fault again forever.
+  signal(sig, SIG_DFL);
   if (sig == SIGABRT) {
     signal(SIGABRT, SIG_DFL);
     raise(SIGABRT);
