@@ -218,7 +218,7 @@ In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the 
 
 PokeDaisy does a lot, and some of it is easy to miss. Once you've played for about half an hour, a small card with the PokeDaisy flower now and then shows you a feature you haven't tried yet, like the zoom and look around with `EXPAND`, the `QUICK MENU`, `AUTO-RUN` or the PC from anywhere. With two screens it shows on the companion, so the game stays clear; on one screen it sits at the top of the game.
 
-The cards show in 3DS games too, for what works there: the zoom (in a 3DS game it pulls the game's camera back), `EXPAND`, the `QUICK MENU` and the field HUD.
+The cards show in 3DS games too, for what works there: the zoom (in a 3DS game it pulls the game's camera back, and the card also shows that the right stick turns and tilts the camera), `EXPAND`, the `QUICK MENU` and the field HUD.
 
 Most cards come up when the feature would help right then: `AUTO-RUN` after you've held B to run for a while, `WILD ENCOUNTERS` after a few wild battles in a row, `REUSABLE TMS` right after a TM gets used up.
 

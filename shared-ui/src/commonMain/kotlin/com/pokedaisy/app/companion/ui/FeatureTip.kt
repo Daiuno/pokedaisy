@@ -43,7 +43,10 @@ data class FeatureTip(val title: String, val body: String, val tryLabel: String)
 
 /** What each [TipId]'s card says. */
 fun featureTipText(id: TipId): FeatureTip = when (id) {
-    TipId.ZOOM -> FeatureTip(
+    // A 3DS game: ZOOM pulls its own camera back, and the right stick turns it (no EXPAND to speak of).
+    TipId.ZOOM -> if (com.pokedaisy.app.companion.data.activeGame.isN3ds) FeatureTip(
+        tr("PULL THE CAMERA BACK"), tr("ZOOM pulls the game's camera back so you see more around you, and the right stick turns and tilts it."), tk("SHOW ME"),
+    ) else FeatureTip(
         tr("ZOOM OUT, LOOK AROUND"), tr("With EXPAND you can see further than the game ever showed you."), tk("SHOW ME"),
     )
     TipId.EXPAND -> FeatureTip(

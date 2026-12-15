@@ -159,7 +159,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 28 | Cloud sync of the save | M | `Cloud.kt` turns 3DS away |
 | 29 | Cheats | L | Azahar has a cheat engine; no JNI for it yet |
 | 30 | Rewind | n/a for now | 13 MB states |
-| 31 | ~~Tips for 3DS features~~ done 2026-12-15: the tip scheduler runs in a 3DS game (its field = the session's FIELD scene, camera free, nothing held; a floating touch screen blocks), ZOOM's TRY IT pulls the camera, the DS triggers card says 3DS. Left: a free camera card (the right stick) | S | |
+| 31 | ~~Tips for 3DS features~~ done 2026-12-15: the tip scheduler runs in a 3DS game (its field = the session's FIELD scene, camera free, nothing held; a floating touch screen blocks), ZOOM's TRY IT pulls the camera, the DS triggers card says 3DS. The ZOOM card says what ZOOM and the right stick do to a 3DS game's camera (2026-12-15) | S | |
 
 ### 1d. Features that change the game (each proven headless, then on a device)
 
