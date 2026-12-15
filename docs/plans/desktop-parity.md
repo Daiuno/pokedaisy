@@ -284,10 +284,11 @@ asked for:
       forms' icons by palette index, the forms kept out of the Pokédex's list; party and bag seen on their fixtures), Team Rocket Edition 2026 v3.0.9 / v3.1 (gamedata records for
       its Pokédex and guide tables; party and battle seen on v3.1's fixtures, its region maps not drawn yet), Pisces, Platinum Emerald and Heart and Soul Legends M9.17f (PARTY, BAG, the
       battle, as the other HnS Legends builds; seen on Pisces' and Platinum Emerald's fixtures), Super Dark
-      Worship and Azoth (FireRed rev 0's engine with their own tables; party and battle seen on their fixtures). Journey, Homestead and
+      Worship and Azoth (FireRed rev 0's engine with their own tables; party and battle seen on their fixtures), Clover and
+      Elysium Parts A / B (the app's name overlays over FireRed's, their Pokédex records; seen on their fixtures). Journey, Homestead and
       Crestfall need no config: the expansion reader (`pd_expansion_auto.c`) reads them. Other hacks the app reads that the desktop's `pd_rom_ids_test` still lists as
-      unknown: Elysium, FireRed &
-      LeafGreen+, Crystal Advance Redux, Clover, Modern Emerald and the Game Boy hacks (Brown, Shin Red / Blue, the Gen II
+      unknown: FireRed &
+      LeafGreen+, Crystal Advance Redux (no item descriptions found in it, as in the app), Modern Emerald, Epsilon Emerald and the Game Boy hacks (Brown, Shin Red / Blue, the Gen II
       Graphics builds, PureGreen, Crystal Legacy 1.2). The filter is a pick-list as
       the app's (2026-12-15, `PD_OVERLAY_PICK_MISSION_FILTER`).
       ThumbEval is the big part; the tables are gamedata already.

@@ -551,6 +551,23 @@ name = 'ORANGE_ISLANDS'
 parts = ['ram', 'foes', 'dex', 'guide', 'battle', 'icons', 'engine', 'boxes', 'dexsec']
 values = { partyMenu = 0x0203B0A0 }
 
+# Clover and Elysium (Parts A and B): FireRed rev 0 edited in place, Ultra Violet's base in the app
+# (Clover under an Emerald header); their names over FireRed's (ActiveTables' fireRedHackFor). No GUIDE pages yet.
+[config.clover]
+name = 'CLOVER'
+parts = ['ram', 'foes', 'dex', 'battle', 'icons', 'engine', 'boxes']
+values = { partyMenu = 0x0203B0A0 }
+
+[config.elysium_a]
+name = 'ELYSIUM_A'
+parts = ['ram', 'foes', 'dex', 'battle', 'icons', 'engine', 'boxes']
+values = { partyMenu = 0x0203B0A0 }
+
+[config.elysium_b]
+name = 'ELYSIUM_B'
+parts = ['ram', 'foes', 'dex', 'battle', 'icons', 'engine', 'boxes']
+values = { partyMenu = 0x0203B0A0 }
+
 [config.ultra_violet]
 name = 'ULTRA_VIOLET'
 parts = ['ram', 'foes', 'dex', 'guide', 'battle', 'icons', 'engine', 'boxes', 'dexsec']
@@ -1705,6 +1722,39 @@ typeNames = 'typeNames + fireRedHackOdyssey.typeNames'
 typeChart = 'typeEffectiveness + fireRedHackOdyssey.typeChart'
 speciesTypes = 'speciesTypeData + fireRedHackOdyssey.types'
 genderRatios = 'genderRatiosOdyssey'
+mapsecsRom = true
+
+[text.clover]
+species = 'speciesNames + fireRedHackClover.species'
+items = 'itemNames + fireRedHackClover.items'
+moves = 'moveData + fireRedHackClover.moves'
+typeNames = 'typeNames + fireRedHackClover.typeNames'
+typeChart = 'typeEffectiveness + fireRedHackClover.typeChart'
+speciesTypes = 'speciesTypeData + fireRedHackClover.types'
+genderRatios = 'fireRedHackClover.genderRatios'
+mapsecs = 'mapSecData + fireRedHackClover.mapSecs'
+mapsecsRom = true
+
+[text.elysium_a]
+species = 'speciesNames + fireRedHackElysiumA.species'
+items = 'itemNames + fireRedHackElysiumA.items'
+moves = 'moveData + fireRedHackElysiumA.moves'
+typeNames = 'typeNames + fireRedHackElysiumA.typeNames'
+typeChart = 'typeEffectiveness + fireRedHackElysiumA.typeChart'
+speciesTypes = 'speciesTypeData + fireRedHackElysiumA.types'
+genderRatios = 'fireRedHackElysiumA.genderRatios'
+mapsecs = 'mapSecData + fireRedHackElysiumA.mapSecs'
+mapsecsRom = true
+
+[text.elysium_b]
+species = 'speciesNames + fireRedHackElysiumB.species'
+items = 'itemNames + fireRedHackElysiumB.items'
+moves = 'moveData + fireRedHackElysiumB.moves'
+typeNames = 'typeNames + fireRedHackElysiumB.typeNames'
+typeChart = 'typeEffectiveness + fireRedHackElysiumB.typeChart'
+speciesTypes = 'speciesTypeData + fireRedHackElysiumB.types'
+genderRatios = 'fireRedHackElysiumB.genderRatios'
+mapsecs = 'mapSecData + fireRedHackElysiumB.mapSecs'
 mapsecsRom = true
 
 [text.ultra_violet]

@@ -4139,3 +4139,58 @@ kotlin = false
 trainers = 0x0850F568
 learnsets = 0x08975950
 wildHeaders = 0x0909E11C
+
+# Elysium v2.5.0 (Parts A and B) and Clover v1.3.3: Ultra Violet's Pokédex tables, Part B's species tables repointed,
+# Clover's ability names moved and its category words its own.
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
+[record.POKEDEX_ELYSIUM_A]
+schema = 'gen3_pokedex'
+base = 'POKEDEX_ULTRA_VIOLET'
+kotlin = false
+
+[record.POKEDEX_ELYSIUM_B]
+schema = 'gen3_pokedex'
+base = 'POKEDEX_ULTRA_VIOLET'
+kotlin = false
+entries = 0x08A3ADDC
+frontPics = 0x089EE2A0
+palettes = 0x089F05A0
+speciesInfo = 0x089EA560
+speciesToNational = 0x08A2F200
+footprints = 0x08A3A51C
+evolutions = 0x08A31070
+tmhmLearnsets = 0x08A2FAC8
+
+[record.POKEDEX_CLOVER]
+schema = 'gen3_pokedex'
+base = 'POKEDEX_ULTRA_VIOLET'
+kotlin = false
+abilityNames = 0x0893A1C0
+categorySuffix = 'Pokémon'
+probeCategory = 'Anal Plant'
+
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
+[record.GUIDE_TABLES_ELYSIUM_A]
+schema = 'gen3_guide'
+base = 'GUIDE_TABLES_ULTRA_VIOLET'
+kotlin = false
+wildHeaders = 0x08AAB86C
+guide = 'GuideId.ELYSIUM'
+mapGroups = 0x083526A8
+probeName = 'HUNTER'
+
+[record.GUIDE_TABLES_ELYSIUM_B]
+schema = 'gen3_guide'
+base = 'GUIDE_TABLES_ELYSIUM_A'
+kotlin = false
+learnsets = 0x089DBF60
+wildHeaders = 0x08A89E1C
+
+[record.GUIDE_TABLES_CLOVER]
+schema = 'gen3_guide'
+base = 'GUIDE_TABLES_ULTRA_VIOLET'
+kotlin = false
+wildHeaders = 0x082CD614
+guide = 'GuideId.CLOVER'
+mapGroups = 0x083526A8
+probeName = 'Terry'
