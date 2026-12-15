@@ -74,7 +74,14 @@ string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
 # Bug reports' build number: the app's versionCode.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_BUILD_LINE REGEX "versionCode = [0-9]+")
 string(REGEX MATCH "[0-9]+" POCKET_BUILD "${POCKET_BUILD_LINE}")
-add_executable(pokedaisy-linux main.c library.c licenses.c test_runs.c bug_report.c cover_png.c side_bars.c rom_zip.c shared_save.c status_bar.c web.c ra.c settings_file.c)
+add_executable(pokedaisy-linux main.c library.c licenses.c test_runs.c bug_report.c cover_png.c side_bars.c rom_zip.c texture_pack.c shared_save.c status_bar.c web.c ra.c settings_file.c
+  discord.c)
+# DISCORD STATUS (discord.h): the application id in Discord's developer portal; without one the setting isn't shown.
+set(POCKET_DISCORD_APP_ID "" CACHE STRING "PokeDaisy's Discord application id (discord.h's default when empty)")
+target_compile_definitions(pokedaisy-linux PRIVATE POCKET_DISCORD)
+if(POCKET_DISCORD_APP_ID)
+  target_compile_definitions(pokedaisy-linux PRIVATE "PD_DISCORD_APP_ID=\"${POCKET_DISCORD_APP_ID}\"")
+endif()
 if(POCKET_VERSION)
   target_compile_definitions(pokedaisy-linux PRIVATE POCKET_VERSION=${POCKET_VERSION})
 endif()
@@ -198,6 +205,10 @@ if(BUILD_TESTING)
   target_compile_options(linux-rom-zip-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
   target_compile_definitions(linux-rom-zip-test PRIVATE _GNU_SOURCE)
   target_link_libraries(linux-rom-zip-test PRIVATE pd_inflate)
+  add_executable(linux-texture-pack-test test_texture_pack.c texture_pack.c)
+  target_compile_options(linux-texture-pack-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+  target_compile_definitions(linux-texture-pack-test PRIVATE _GNU_SOURCE)
+  target_link_libraries(linux-texture-pack-test PRIVATE pd_inflate)
   # CLOUD SYNC's rule, case for case with the app's SyncPlannerTest; and its client from a command line, for the end-to-end
   # test against the Firebase emulators (the private cloud repo's test/e2e/pc-client.test.js, PD_CLOUD_CLI=<its path>).
   add_executable(linux-cloud-test test_cloud.c cloud_plan.c)
@@ -230,6 +241,7 @@ if(BUILD_TESTING)
     set_tests_properties(bug-report-host PROPERTIES SKIP_RETURN_CODE 77)
   endif()
   # A cross build runs the tool through its emulator: from Python it's not started the way CTest starts a test's binary.
+  add_test(NAME texture-pack COMMAND linux-texture-pack-test)
   add_test(NAME rom-zip COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_rom_zip.py $<TARGET_FILE:linux-rom-zip-test>
     ${CMAKE_CROSSCOMPILING_EMULATOR})
   add_test(NAME package-smoke COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_package.py $<TARGET_FILE:pokedaisy-linux> ${ds_package_args})
@@ -263,6 +275,12 @@ if(BUILD_TESTING)
     add_test(NAME linux-host-test COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_host.py
       $<TARGET_FILE:pokedaisy-linux> ${POCKET_TEST_CORES} ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(linux-host-test PROPERTIES FIXTURES_REQUIRED diagnostics TIMEOUT 120)
+    # DISCORD STATUS against a stand-in socket: a game the library doesn't know by hash never sends its file name.
+    if(UNIX)
+      add_test(NAME discord-status COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_discord.py
+        $<TARGET_FILE:pokedaisy-linux> ${POCKET_TEST_CORES} ${CMAKE_CURRENT_BINARY_DIR}/diagnostic.gb --unnamed)
+      set_tests_properties(discord-status PROPERTIES FIXTURES_REQUIRED diagnostics TIMEOUT 180)
+    endif()
   endif()
   if(CMAKE_CROSSCOMPILING)
     set(headless offscreen)

@@ -24,7 +24,7 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->tabBar = PD_TAB_BAR_DEFAULT;
     s->hud = true;
     s->statusBar = true;
-    s->hudHidden = 0;
+    s->hudHidden = 1 << PD_HUD_HEAL; // the app's SHOW: every part but HEAL
     s->hudLayout = PD_HUD_CORNERS;
     s->hudLook = PD_HUD_GLASS;
     s->hudSize = PD_HUD_NORMAL;
@@ -182,7 +182,10 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
             if (int_in(value, 0, 1, &on)) s->quickGrid = on;
         } else if (!strcmp(key, "hudhide")) {
             int bits;
-            if (int_in(value, 0, (1 << PD_HUD_PARTS) - 1, &bits)) s->hudHidden = bits;
+            if (int_in(value, 0, (1 << PD_HUD_PARTS) - 1, &bits)) s->hudHidden = (bits & ~(1 << PD_HUD_HEAL)) | (s->hudHidden & (1 << PD_HUD_HEAL)); // HEAL's is its own key
+        } else if (!strcmp(key, "hudheal")) {
+            int on;
+            if (int_in(value, 0, 1, &on)) s->hudHidden = on ? s->hudHidden & ~(1 << PD_HUD_HEAL) : s->hudHidden | 1 << PD_HUD_HEAL;
         } else if (!strcmp(key, "hudlayout")) int_in(value, 0, PD_HUD_LAYOUTS - 1, &s->hudLayout);
         else if (!strcmp(key, "hudlook")) int_in(value, 0, PD_HUD_LOOKS - 1, &s->hudLook);
         else if (!strcmp(key, "hudsize")) int_in(value, 0, PD_HUD_SIZES - 1, &s->hudSize);
@@ -244,6 +247,7 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
                     : !strcmp(key, "bossretry") ? &s->bossRetry : !strcmp(key, "healparty") ? &s->healParty
                     : !strcmp(key, "runningshoes") ? &s->runningShoes : !strcmp(key, "hidebattlemenu") ? &s->hideBattleMenu
                     : !strcmp(key, "alwayscatch") ? &s->alwaysCatch : !strcmp(key, "easyfishing") ? &s->easyFishing
+                    : !strcmp(key, "noguidehints") ? &s->noGuideHints : !strcmp(key, "wilduncaught") ? &s->wildUncaught
                     : !strcmp(key, "lastball") ? &s->lastBall : !strcmp(key, "turboa") ? &s->turboA
                     : !strcmp(key, "turbob") ? &s->turboB : !strcmp(key, "battlecoach") ? &s->battleCoach
                     // FLIGHT AREA: "flightanywhere" as the Linux / libretro hosts write it, "flyanywhere" as 3DS builds did
@@ -288,7 +292,9 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
     fprintf(f, "screen=%d\nff=%d\nguide=%d\naspect=%d\nzoom=%d\nautozoom=%d\naztext=%d\nazmenu=%d\nazbattle=%d\nazother=%d\nwildoff=%d\ntabs=%d\nhud=%d\nstatusbar=%d\nhudhide=%d\nquickgrid=%d\nlcd=%d\n",
             s->screenMode, s->ffSpeed, s->guideNotice, s->aspect, s->zoom, s->autoZoom ? 1 : 0,
             s->autoZoomText, s->autoZoomMenu, s->autoZoomBattle, s->autoZoomOther, s->wildOff ? 1 : 0, s->tabBar,
-            s->hud ? 1 : 0, s->statusBar ? 1 : 0, s->hudHidden, s->quickGrid ? 1 : 0, s->lcdFilter ? 1 : 0);
+            s->hud ? 1 : 0, s->statusBar ? 1 : 0, s->hudHidden & ~(1 << PD_HUD_HEAL), s->quickGrid ? 1 : 0, s->lcdFilter ? 1 : 0);
+    fprintf(f, "hudheal=%d\nnoguidehints=%d\nwilduncaught=%d\n", s->hudHidden >> PD_HUD_HEAL & 1 ? 0 : 1, s->noGuideHints ? 1 : 0,
+            s->wildUncaught ? 1 : 0);
     fprintf(f, "hudlayout=%d\nhudlook=%d\nhudsize=%d\n", s->hudLayout, s->hudLook, s->hudSize);
     fprintf(f, "scaling=%d\nffaudio=%d\nrewind=%d\nrunindoors=%d\n", s->scaling, s->ffAudio ? 1 : 0,
             s->rewind ? 1 : 0, s->runIndoors ? 1 : 0);

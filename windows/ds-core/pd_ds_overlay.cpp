@@ -28,6 +28,7 @@
 #include "pk_nds_call_memory.h"
 #include "pk_nds_cores.h"
 #include "battle_strip.h"
+#include "battle_moves.h"
 #include "shiny_odds.h"
 #include "pk_nds_field.h"
 #include "sha1/sha1.hpp"
@@ -438,6 +439,7 @@ void refresh()
     }
     ds_map_update(map, snapshot);
     if (fieldGame) ds_read_battle_companion(fieldGame, read_word, ram, ramSize, snapshot, shell.battle);
+    ds_battle_party(snapshot, shell.battle);
     shell.update_battle();
     const bool inBattle = shell.battle.valid && shell.battle.inBattle;
     // BOSS RETRY: keep the state a trainer battle starts from, and load it back if the party is wiped out.
@@ -462,12 +464,6 @@ void refresh()
             return;
         }
         bossState.clear(); bossArmed = bossLost = false;
-    }
-    // LAST BALL: a battle that starts with one ball left gets a warning.
-    if (inBattle && !bossWasBattle && shell.settings.lastBall) {
-        int balls = 0;
-        for (const auto& item : snapshot.bag) if (item.pocket == 6) balls += item.count;
-        if (balls == 1) say("Last ball: make it count");
     }
     bossWasBattle = inBattle;
     // SHINY ALERT: one count per wild battle, from the foe's own record (the party the wild battle keeps it in).
@@ -1557,6 +1553,9 @@ unsigned stripHeld = 0;                     // the keys the strip has taken, kep
 int stripHold = 0, stripGrace = 0;          // frames the strip stays through a fade; presses ignored after a load
 bool stripActive = false, stripInject = false, stripWasInBattle = false;
 DsBattleTap stripTap;
+bool tapsWere = false; // a pick is being pressed this frame, at pickTap
+DsBattleTap pickTap;
+DsNdsBattle battleControl; // the BATTLE tab's picks (battle_taps.h), over the strip's
 constexpr unsigned kStripKeys = (1u << RETRO_DEVICE_ID_JOYPAD_A) | (1u << RETRO_DEVICE_ID_JOYPAD_B) |
                                 (1u << RETRO_DEVICE_ID_JOYPAD_UP) | (1u << RETRO_DEVICE_ID_JOYPAD_DOWN) |
                                 (1u << RETRO_DEVICE_ID_JOYPAD_LEFT) | (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT);
@@ -1622,7 +1621,10 @@ bool overlay_status(struct pd_status_bar* msg)
     msg->active = !companionShown && !quickShown;
     return true;
 }
-bool overlay_ff_audio() { return shell.settings.ffAudio; }
+static bool steadyHost;
+void overlay_ff_steady_host(bool host) { steadyHost = shell.hasFfSteady = host; }
+bool overlay_ff_audio() { return steadyHost ? !shell.settings.ffMusicOff : shell.settings.ffAudio; }
+bool overlay_ff_steady() { return steadyHost && shell.settings.ffMusicSteady && !shell.settings.ffMusicOff; }
 unsigned overlay_companion_button() { return shell.companion_id(); }
 int overlay_screen_button() { return shell.screen_id(); }
 bool overlay_auto_run(unsigned padMask)
@@ -1716,6 +1718,9 @@ void overlay_load(const char* romPath, const char* saveDir)
             ds_hunt_hooks(companionGame, &icons);
             dexArt = ds_dex_art(rom, companionGame);
             hudItemIcons = ds_hud_item_icons(rom, companionGame);
+            ds_item_icon_hook(&hudItemIcons);
+            ds_battle_set_base_pp(ds_move_base_pp(rom, companionGame));
+            ds_use_moves(companionGame, ds_move_records(rom, companionGame), ds_ability_names(rom, companionGame));
         }
     }
     // The desktop's picture can EXPAND and ZOOM (the wide renderer): the companion's SETTINGS gain the app's ASPECT,
@@ -1734,8 +1739,8 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.hasStatusBar = true; // PD_ENV_SET_STATUS_BAR: the Windows host draws the strip itself
     shell.hasPerf = true;      // FPS / CPU is drawn into this core's frame
     shell.hasFfAudio = true;   // the audio batch is silenced while the host fast-forwards
+    shell.hasFfSteady = steadyHost;
     shell.hasPenSpeed = false; // the mouse is the stylus: there is no D-pad pen cursor to set a speed for
-    shell.hasOneTap = false;   // the battle tab is read-only: no battle touch controls for ONE-TAP MOVES to feed
     // The desktop's own rows: the host draws SHADERS at the window's pixels, EXPAND's picture pans (LOOK AROUND), the
     // companion sits in a window or a side panel, and the DS's 3D can run on a GPU renderer (DS RESOLUTION).
     shell.hasShaders = true;
@@ -1777,6 +1782,14 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.soundFn = shell_sound;
     shell.hasSound = shell_sound(-1);
     shell.set_game(companionGame, soulSilver);
+    // The BATTLE tab's FIGHT / BAG / POKéMON / RUN, LAST BALL and ONE-TAP MOVES, on a game whose battle is read.
+    battleControl.reset(fieldGame, read_word);
+    tapsWere = false;
+    shell.battleControl = fieldGame && !fieldGame->battleManagerPtr && companionGame != DsGame::Unsupported ? &battleControl : nullptr;
+    shell.lastBall = 0;
+    shell.lastBallLoaded = false;
+    shell.ballsWere.clear();
+    shell.hasOneTap = shell.battleControl != nullptr;
     shell.dexArt = std::move(dexArt);
     pk_ndsm_set_wild_off(shell.settings.wildOff);
     cheats_apply(); // the file was read before shell.init, which keeps hasCheats
@@ -2431,6 +2444,17 @@ unsigned overlay_strip_frame(int fieldBits, unsigned pressed, unsigned held, boo
                              const uint32_t* bottomXrgb)
 {
     stripHeld &= held;
+    // A pick from the companion's BATTLE tab: its window goes, and the game's own buttons are pressed under it. The
+    // player's keys stay out until it's played.
+    tapsWere = battleControl.busy();
+    if (tapsWere) {
+        if (companionShown) companionShown = false;
+        stripHeld |= held & kStripKeys;
+        pickTap = battleControl.tick();
+        stripInject = false;
+        return kAll;
+    }
+    battleControl.tick();
     if (!strip_wanted(peek)) {
         strip = {};
         stripTap = {};
@@ -2514,6 +2538,12 @@ bool overlay_strip_active()
 
 bool overlay_strip_tap(bool& down, int& x, int& y)
 {
+    if (tapsWere) {
+        down = pickTap.down;
+        x = pickTap.x;
+        y = pickTap.y;
+        return true;
+    }
     if (!stripInject) return false;
     down = stripTap.down;
     x = stripTap.x;
@@ -2523,6 +2553,8 @@ bool overlay_strip_tap(bool& down, int& x, int& y)
 
 int overlay_strip_draw(std::vector<uint32_t>& stage, const uint32_t* topXrgb)
 {
+    // The bag or the party is up: the strip, held while the screen fades to it, gives way (the host shows one of the two).
+    if (!stripActive && overlay_touch_screen()) stripHold = 0;
     if (stripHold <= 0 || scene.dark || !battleStyle || !topXrgb) return -1;
     stage.resize(512 * 384);
     for (int y = 0; y < 384; ++y)

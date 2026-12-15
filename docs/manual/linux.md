@@ -370,7 +370,7 @@ list. Run it again from `SETTINGS` > `RUN SETUP`.
 | --- | --- |
 | D-pad | Moves through the games. Up from the top row reaches the views and the header's buttons, left reaches the rail. |
 | A | Plays the game. |
-| B | The game's menu: `PLAY`, `FAVORITE` or `UNFAVORITE`, `CHEATS`, `IMPORT SAVE`, `RESTORE BACKUP`, `SAVE FOLDER`, `RENAME`, `REPLACE COVER`, `INFO` (the file, its folder and size, the console, its SHA-1 and where its save is) and `HIDE`, which takes it off the list until `SETTINGS` > `HIDDEN GAMES` puts every hidden game back. On a Linux desktop it also has `ADD TO DESKTOP`, which puts the game in your desktop's app menu, with its cover as the icon: picking it there starts PokeDaisy straight into the game. Steam's "Add a Non-Steam Game" lists it too, so on a Steam Deck you can add it to Steam from desktop mode. |
+| B | The game's menu: `PLAY`, `FAVORITE` or `UNFAVORITE`, `CHEATS`, `IMPORT SAVE`, `RESTORE BACKUP`, `SAVE FOLDER`, `TEXTURE PACK` (3DS games only: see [Texture packs](3ds-games.md#texture-packs)), `RENAME`, `REPLACE COVER`, `INFO` (the file, its folder and size, the console, its SHA-1 and where its save is) and `HIDE`, which takes it off the list until `SETTINGS` > `HIDDEN GAMES` puts every hidden game back. On a Linux desktop it also has `ADD TO DESKTOP`, which puts the game in your desktop's app menu, with its cover as the icon: picking it there starts PokeDaisy straight into the game. Steam's "Add a Non-Steam Game" lists it too, so on a Steam Deck you can add it to Steam from desktop mode. |
 | Y | `SETTINGS`. |
 | X | Switches between covers and a list. |
 | L, R | The previous or next view. |
@@ -609,7 +609,9 @@ DS rows sit in `SCREENS` and `COMPANION`, and the other groups keep the app's ro
 and money, `FF / SPEED` and `SOUND` set the host's fast-forward and volume (the same values as the menu's rows), and
 rows the desktop core can't carry out say `N/A` instead of disappearing. On the Windows melonDS core, `STATUS BAR`
 switches the strip over the game, `FPS / CPU` puts the frame rate and this app's CPU share in the game's top-right
-corner, and `FF AUDIO` keeps the game's sound under fast-forward (`OFF` sends silence while fast-forward runs).
+corner, and `FF MUSIC` says what you hear in fast-forward: `STEADY` (the default) keeps the song playing at its own
+speed, as on a GBA game, `SPED-UP` is the game's own sound run fast, and `OFF` is silence. Where the DS core is DSperate
+the row is `FF AUDIO`, the game's own sound `ON` or `OFF`.
 
 In a DS game the DS has every face and shoulder button, so L2 opens the companion and R2 switches the screens, and the
 game starts on one screen. Where the DS core is melonDS (Windows, x86_64 Linux, or a handheld set to `MELONDS`):
@@ -634,8 +636,11 @@ this save) and `SHINY ALERT` (counts wild battles, says so and stops fast-forwar
 `BATTLE` tab's `BATTLE INFO`, `BATTLE HINTS`, `BATTLE VIEW`, `ONE-TAP MOVES`
 and `BATTLE STYLE`. Where the DS core is melonDS, `DS CPU BOOST` and `EXP SHARE` join them; DSperate keeps
 `AUTO BATTLES`. `BATTLE STRIP` and `BATTLE BUTTONS` work on both cores in the games the strip has a look for. On
-Windows the mouse is the stylus, so `STYLUS SPEED` says `N/A`, and the battle tab has no touch controls there, so
-`ONE-TAP MOVES` says `N/A` too. `MINIMAL HUD`, `AUTO-RUN` and `SCREEN BUTTON` all work there. `DS CORE` says which core
+Windows the mouse is the stylus, so `STYLUS SPEED` says `N/A`.
+The `BATTLE` tab picks for you as it does over a GBA game: your move, `BAG`, `RUN`, and which Pokémon to send out, each
+through the game's own menus. `INFO` shows how much of the foe's HP each move takes and marks the best one (`BATTLE COACH`
+adds the turn's plan), in double battles too. With `LAST BALL` on, a wild battle has the ball button that throws the ball
+you threw last (see [Last ball](battle.md#last-ball)), and a Pokémon's `LEARN` page says which move to swap for a new one. `MINIMAL HUD`, `AUTO-RUN` and `SCREEN BUTTON` all work there. `DS CORE` says which core
 is running, `DSPERATE` or `MELONDS`.
 
 ## The menu

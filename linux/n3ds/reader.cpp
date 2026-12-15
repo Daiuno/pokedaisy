@@ -703,10 +703,9 @@ void N3dsReader::battle_snapshot(const DsCompanion& live, pd_snapshot& out) cons
             for (size_t i = 0; i < 6; i++) d.ivs[i] = own->ivs[i];
             for (size_t i = 0; i < 5; i++) d.stats[i] = own->stats[i + 1];
         }
-        for (auto& v : d.stages) v = 6;
         if (b.hasStats) {
             for (size_t i = 0; i < 5; i++) d.stats[i] = b.stats[i];
-            for (size_t i = 0; i < 7; i++) d.stages[i + 1] = static_cast<signed char>(b.stages[i] + 6);
+            for (size_t i = 0; i < 7; i++) d.stages[i + 1] = static_cast<signed char>(b.stages[i]);
         }
         d.hasFacts = own != nullptr;
     };

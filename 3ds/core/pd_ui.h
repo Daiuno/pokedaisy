@@ -164,6 +164,8 @@ struct pd_settings {
     bool runningShoes;   // RUNNING SHOES on a Game Boy cart
     bool hideBattleMenu; // HIDE BATTLE MENU: pick from the companion, not the game's own menu
     bool lastBall;       // LAST BALL: warn before the last ball is thrown
+    bool noGuideHints;   // GUIDE HINTS off: a GUIDE entry opens straight to its answer
+    bool wildUncaught;   // NOT CAUGHT on GUIDE > HERE's wild POKéMON: the ones not caught yet alone
     bool turboA;         // TURBO A: holding A mashes it
     bool turboB;         // TURBO B: holding B mashes it
     bool tradeEvos;      // TRADE EVOS: the summary's EVOLVE for a Pokémon that evolves by trading
@@ -215,8 +217,9 @@ extern const char* const PD_GAME_SPEEDS[PD_GAME_SPEED_COUNT];
 
 // The HUD's parts (the app's FieldHudPart, in its order) and SETTINGS > HUD's LAYOUT / LOOK / SIZE
 // (FieldHudSettings.kt). The buttons (PC, BAG, WILD) are reached with the HUD hotkey on a host without touch.
-// SHINY HUNT last: its row only where the host keeps hunts (pd_ui.huntAvailable). hudHidden keeps a bit each, by index.
-enum pd_hud_part { PD_HUD_PARTY, PD_HUD_MAP, PD_HUD_BALLS, PD_HUD_REPEL, PD_HUD_PC, PD_HUD_BAG, PD_HUD_WILD, PD_HUD_HUNT, PD_HUD_PARTS };
+// hudHidden keeps a bit each, by index, so a new part goes last. SHINY HUNT's row only where the host keeps hunts
+// (pd_ui.huntAvailable), HEAL's only where the game has it (pd_ui.healAvailable): off until it's turned on.
+enum pd_hud_part { PD_HUD_PARTY, PD_HUD_MAP, PD_HUD_BALLS, PD_HUD_REPEL, PD_HUD_PC, PD_HUD_BAG, PD_HUD_WILD, PD_HUD_HUNT, PD_HUD_HEAL, PD_HUD_PARTS };
 // WINGS (pd_wings.h) is stored last, as the app's enum keeps it, but offered after RAILS by a host that draws it
 // (pd_ui.hudWingsOffered: the desktop GBA / Game Boy core); elsewhere it reads as CORNERS.
 enum pd_hud_layout { PD_HUD_CORNERS, PD_HUD_CORNERS_2, PD_HUD_RAILS, PD_HUD_DOCK, PD_HUD_WINGS, PD_HUD_LAYOUTS };
@@ -565,6 +568,7 @@ struct pd_option_source { const char* title; const struct pd_option_row* rows; i
 struct pd_guide_row {
     const char *title, *detail, *hint, *answer;
     bool owned, heading;
+    bool wild; // a wild POKéMON of HERE: NOT CAUGHT leaves it out once it's [owned]
 };
 struct pd_guide_source {
     const char* const* pages;
@@ -758,6 +762,7 @@ struct pd_ui {
     // SHINY HUNT (pd_ui_hunt.c): the tab's page (0 the counter or START A HUNT, 1 OPTIONS, 2 a pick, 3 a confirm), which
     // pick or confirm, its list's scroll, the hunt an EARLIER HUNTS row picked.
     bool huntAvailable;
+    bool healAvailable; // the host's healPartySupported: HUD > HEAL's row
     int lookMons[6], lookMonCount; // PLAYER LOOK's Pokémon (pd_host_info's)
     char lookMonNames[6][16];
     unsigned playerLooks;  // PLAYER LOOK: the host's offer, for the pick-list (pd_host_info.playerLooks)

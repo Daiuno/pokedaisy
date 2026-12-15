@@ -40,6 +40,8 @@ const char *quick_label(enum quick_action a);
 /* Pixel art shared with the HUD's buttons, a character a pixel ('.' clear), NULL-terminated. */
 extern const char *const quick_icon_pc[], *const quick_icon_grass[], *const quick_icon_companion[];
 extern const char *const quick_icon_repel[];
+extern const char *const quick_icon_heal[]; // 12 x 12, its colours quick_heal_color's
+uint32_t quick_heal_color(char ch);
 /* After drawing: every pixel opaque but the clear ones and the glass's own alpha. */
 void quick_finish(struct pd_canvas *c);
 #endif

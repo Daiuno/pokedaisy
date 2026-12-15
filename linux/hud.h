@@ -27,6 +27,7 @@ struct hud_state {
   // SHINY HUNT's count while a hunt goes (FieldHud's HuntCount): [hunting] set by the host, the species hunted (0 = any
   // shiny: the sparkles), the chance of a shiny by now in % (-1: not shown).
   bool hunting;
+  bool heal, healArmed; // HEAL can run here; it was pressed once and waits for the press that says yes
   int huntCount, huntTarget, huntChance;
   // MAP OPENS ON's AREA map where it shows (pd_ui_area_minimap): the minimap draws the floor around the player instead of
   // the region map. NULL = the region map.
@@ -47,6 +48,7 @@ enum hud_target {
   HUD_WILD,
   HUD_MAP_BUTTON, // the compact HUD's MAP (no minimap there)
   HUD_COMPANION,
+  HUD_HEAL, // HEAL: the POKéMON CENTER's heal (hud_state.heal)
   HUD_HUNT, // SHINY HUNT's count: + on a BY HAND hunt, else the HUNT tab
   HUD_TARGETS
 };

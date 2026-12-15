@@ -2,9 +2,11 @@
 // for the GBA games on Gen 3's rules.
 #include "pd_battle_numbers.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "pd_tables.h"
+#include "pd_tr.h"
 
 // --- the Pokémon ---
 
@@ -35,6 +37,7 @@ void pd_bn_from_battler(const struct pd_game* g, struct pd_bn_mon* out, const st
         // statStages: HP, Atk, Def, Speed, Sp. Atk, Sp. Def ..., read as -6..+6 (0 = unchanged).
         out->stages[i] = b->hasFacts ? b->stages[i + 1] : 0;
     }
+    out->heldItem = b->heldItem;
     for (int i = 0; i < 4; i++) {
         out->moves[i] = b->moves[i];
         out->pp[i] = b->pp[i];
@@ -52,6 +55,7 @@ bool pd_bn_from_party(const struct pd_game* g, struct pd_bn_mon* out, const stru
     pd_species_type_pair(g, m->species, &out->type1, &out->type2);
     out->status = status_of(m->status);
     out->hasStats = true;
+    out->heldItem = m->heldItem;
     for (int i = 0; i < 5; i++) out->stats[i] = m->stats.values[i + 1];
     for (int i = 0; i < 4; i++) {
         out->moves[i] = m->moves[i];
@@ -64,11 +68,12 @@ bool pd_bn_from_party(const struct pd_game* g, struct pd_bn_mon* out, const stru
 
 #define DROP_ATK 1
 #define DROP_DEF 2
+#define DROP_SPEED 4
 #define DROP_SPATK 8
+#define DROP_SPDEF 16
 
-struct pd_bn_effect pd_bn_effect_of(const struct pd_game* g, int move) {
+static struct pd_bn_effect effect_named(const char* e) {
     struct pd_bn_effect fx = { .hitsMin = 1, .hitsMax = 1 };
-    const char* e = pd_move_effect_name(g, move);
     if (!e) return fx;
     fx.any = true;
 #define IS(name) (!strcmp(e, name))
@@ -114,6 +119,84 @@ struct pd_bn_effect pd_bn_effect_of(const struct pd_game* g, int move) {
     return fx;
 }
 
+
+const struct pd_bn_rules* pd_bn_rules;
+static int generation(void) { return pd_bn_rules ? pd_bn_rules->generation : 3; }
+
+// The original games' effect numbers, which the DS games kept (MoveEffects.kt's GEN3_EFFECT_NUMBERS).
+static const char* gen3_effect(int number) {
+    static const struct { short id; const char* name; } NAMES[] = {
+        { 7, "EXPLOSION" }, { 87, "LEVEL_DAMAGE" }, { 130, "SONICBOOM" }, { 41, "DRAGON_RAGE" }, { 40, "SUPER_FANG" },
+        { 88, "PSYWAVE" }, { 189, "ENDEAVOR" }, { 38, "OHKO" }, { 29, "MULTI_HIT" }, { 44, "DOUBLE_HIT" },
+        { 77, "TWINEEDLE" }, { 104, "TRIPLE_KICK" }, { 151, "SOLAR_BEAM" }, { 39, "RAZOR_WIND" }, { 145, "SKULL_BASH" },
+        { 155, "SEMI_INVULNERABLE" }, { 75, "SKY_ATTACK" }, { 80, "RECHARGE" }, { 154, "BEAT_UP" }, { 161, "SPIT_UP" },
+        { 122, "PRESENT" }, { 121, "RETURN" }, { 123, "FRUSTRATION" }, { 196, "LOW_KICK" }, { 89, "COUNTER" },
+        { 144, "MIRROR_COAT" }, { 26, "BIDE" }, { 48, "RECOIL" }, { 198, "DOUBLE_EDGE" }, { 3, "ABSORB" },
+        { 8, "DREAM_EATER" }, { 92, "SNORE" }, { 170, "FOCUS_PUNCH" }, { 158, "FAKE_OUT" }, { 101, "FALSE_SWIPE" },
+        { 148, "FUTURE_SIGHT" }, { 204, "OVERHEAT" }, { 182, "SUPERPOWER" }, { 169, "FACADE" }, { 190, "ERUPTION" },
+        { 99, "FLAIL" }, { 126, "MAGNITUDE" }, { 171, "SMELLINGSALT" }, { 117, "ROLLOUT" }, { 119, "FURY_CUTTER" },
+        { 185, "REVENGE" }, { 43, "HIGH_CRITICAL" }, { 200, "BLAZE_KICK" }, { 209, "POISON_TAIL" },
+    };
+    for (size_t i = 0; i < sizeof NAMES / sizeof *NAMES; i++)
+        if (NAMES[i].id == number) return NAMES[i].name;
+    return NULL;
+}
+
+#define LAST_GEN4_EFFECT 276 // Gen 5's own numbers come after it
+
+// A DS move's effect from its record in the cart (dsMoveEffect).
+static struct pd_bn_effect ds_effect(int number, int hits, int drain) {
+    struct pd_bn_effect fx = { .hitsMin = 1, .hitsMax = 1 };
+    if (number > LAST_GEN4_EFFECT && generation() < 5) return fx;
+    const char* name = gen3_effect(number);
+    if (name) fx = effect_named(name);
+    else {
+        fx.any = true;
+        switch (number) {
+        case 217: fx.power = PD_BN_POW_WAKE_UP_SLAP; break;
+        case 218: fx.selfDrops = DROP_SPEED, fx.selfDropBy = 1; break; // Hammer Arm
+        case 219: fx.power = PD_BN_POW_GYRO_BALL; break;
+        case 221: fx.power = PD_BN_POW_BRINE; break;
+        // Power from what the battle doesn't read (the berry, the damage taken, the item, PP, raised stats, weight).
+        case 222: case 227: case 233: case 235: case 245: case 291: fx.unknownDamage = true; break;
+        case 229: fx.selfDrops = DROP_DEF | DROP_SPDEF, fx.selfDropBy = 1; break; // Close Combat
+        case 230: fx.power = PD_BN_POW_PAYBACK; break;
+        case 237: fx.power = PD_BN_POW_WRING_OUT; break;
+        case 253: case 262: fx.recoilDiv = 3; break; // Flare Blitz, Volt Tackle
+        case 269: fx.recoilDiv = 2; break;           // Head Smash
+        // A turn away (or charging) first.
+        case 255: case 256: case 263: case 272: case 311: case 331: case 332: fx.charge = 1; break;
+        case 282: fx.hitsDefense = true; break;
+        case 283: fx.power = PD_BN_POW_VENOSHOCK; break;
+        case 288: fx.alwaysCrit = fx.highCrit = true; break;
+        case 293: fx.power = PD_BN_POW_ELECTRO_BALL; break;
+        case 297: fx.targetAttack = true; break;
+        case 302: fx.power = PD_BN_POW_ECHOED_VOICE; break;
+        case 305: fx.power = PD_BN_POW_STORED_POWER; break;
+        case 310: fx.power = PD_BN_POW_HEX; break;
+        case 317: fx.power = PD_BN_POW_ACROBATICS; break;
+        case 320: fx.fixed = PD_BN_FIX_USER_HP, fx.selfFaint = true; break; // Final Gambit
+        case 334: fx.selfDrops = DROP_SPEED | DROP_DEF | DROP_SPDEF, fx.selfDropBy = 1; break; // V-create
+        default: fx.any = false; break;
+        }
+    }
+    // Gen 5's records say it themselves: the hit count (most in the high half), recoil below 0 and draining above.
+    const int lo = hits & 15, hi = hits >> 4 & 15;
+    if (hi > 1 && lo >= 1 && lo <= hi && !fx.tripleKick) fx.any = true, fx.hitsMin = lo, fx.hitsMax = hi;
+    if (drain < 0) fx.any = true, fx.recoilDiv = 100 / -drain < 1 ? 1 : 100 / -drain;
+    if (drain > 0 && fx.fixed == PD_BN_FIX_NONE) fx.any = true, fx.drains = true;
+    return fx;
+}
+
+struct pd_bn_effect pd_bn_effect_of(const struct pd_game* g, int move) {
+    int number, hits, drain;
+    if (pd_bn_rules && pd_bn_rules->effect) {
+        if (pd_bn_rules->effect(move, &number, &hits, &drain)) return ds_effect(number, hits, drain);
+        return effect_named(NULL);
+    }
+    return effect_named(pd_move_effect_name(g, move));
+}
+
 int pd_bn_turns(int uses, const struct pd_bn_effect* fx) {
     if (uses <= 0) return 0;
     if (uses == PD_BN_NEVER) return PD_BN_NEVER;
@@ -130,8 +213,17 @@ static long staged(int stat, int stage) {
 
 static int flail_power(const struct pd_bn_mon* user) {
     if (user->maxHp <= 0) return 20;
+    if (generation() == 4) { // 64ths there, 48ths before and after
+        int p = 64 * user->hp / user->maxHp;
+        return p <= 1 ? 200 : p <= 5 ? 150 : p <= 12 ? 100 : p <= 21 ? 80 : p <= 42 ? 40 : 20;
+    }
     int p = 48 * user->hp / user->maxHp;
     return p <= 1 ? 200 : p <= 4 ? 150 : p <= 9 ? 100 : p <= 16 ? 80 : p <= 32 ? 40 : 20;
+}
+
+// Its Speed at its stage for the moves whose power comes from it; 0 = not read.
+static long stage_speed(const struct pd_bn_mon* m) {
+    return m->hasStats && m->stats[2] > 0 ? staged(m->stats[2], m->stages[2]) : 0;
 }
 
 static int ruled_power(enum pd_bn_power rule, int base, int use, const struct pd_bn_mon* user, const struct pd_bn_mon* target,
@@ -154,7 +246,35 @@ static int ruled_power(enum pd_bn_power rule, int base, int use, const struct pd
         int p = base << (use - 1 > 4 ? 4 : use - 1);
         return p > 160 ? 160 : p;
     }
-    default: return base;
+    case PD_BN_POW_WAKE_UP_SLAP: return target->status == PD_BN_SLP ? base * 2 : base;
+    case PD_BN_POW_BRINE: return target->maxHp > 0 && target->hp * 2 <= target->maxHp ? base * 2 : base;
+    case PD_BN_POW_WRING_OUT: {
+        int p = target->maxHp <= 0 ? 1 : 120 * target->hp / target->maxHp + (generation() <= 4 ? 1 : 0);
+        return p < 1 ? 1 : p;
+    }
+    case PD_BN_POW_GYRO_BALL: {
+        long u = stage_speed(user), t = stage_speed(target);
+        if (!u || !t) return 0;
+        long p = 25 * t / u + 1;
+        return p > 150 ? 150 : (int) p;
+    }
+    case PD_BN_POW_ELECTRO_BALL: {
+        long u = stage_speed(user), t = stage_speed(target);
+        if (!u || !t) return 0;
+        long k = u / t;
+        return k >= 4 ? 150 : k == 3 ? 120 : k == 2 ? 80 : k == 1 ? 60 : 40;
+    }
+    case PD_BN_POW_HEX: return target->status != PD_BN_OK ? base * 2 : base;
+    case PD_BN_POW_VENOSHOCK: return target->status == PD_BN_PSN || target->status == PD_BN_TOX ? base * 2 : base;
+    // No held item reads the same as one that wasn't read: twice the power only as the high end of the range.
+    case PD_BN_POW_ACROBATICS: return !low && !user->heldItem ? base * 2 : base;
+    case PD_BN_POW_STORED_POWER: {
+        int up = 0;
+        for (int i = 0; i < 5; i++) up += user->stages[i] > 0 ? user->stages[i] : 0;
+        return base + 20 * up;
+    }
+    case PD_BN_POW_ECHOED_VOICE: return base * use > 200 ? 200 : base * use;
+    default: return base; // PAYBACK's double is the turn order's to tell
     }
 }
 
@@ -176,6 +296,7 @@ static struct use fixed_damage(const struct pd_game* g, const struct pd_bn_mon* 
     case PD_BN_FIX_LEVEL: u.min = u.max = level; break;
     case PD_BN_FIX_PSYWAVE: u.min = level / 2 < 1 ? 1 : level / 2, u.max = level * 3 / 2; break;
     case PD_BN_FIX_ENDEAVOR: u.min = u.max = hp - att->hp < 0 ? 0 : hp - att->hp; break;
+    case PD_BN_FIX_USER_HP: u.min = u.max = att->hp < 0 ? 0 : att->hp; break;
     case PD_BN_FIX_HALF_HP: u.min = u.max = hp <= 0 ? 0 : hp / 2 < 1 ? 1 : hp / 2; break;
     default: break;
     }
@@ -183,8 +304,9 @@ static struct use fixed_damage(const struct pd_game* g, const struct pd_bn_mon* 
 }
 
 // One hit at [power] with the [roll] (85 lowest, 100 highest), in Gen 3's order and rounding: never 0 for a hit that lands.
-static long hit(int level, int power, long atk, long dfn, bool stab, int pct, int roll) {
+static long hit(int level, int power, long atk, long dfn, bool stab, int pct, int roll, bool crit) {
     long base = ((2L * level / 5 + 2) * power * atk / dfn) / 50 + 2;
+    if (crit) base *= 2; // always a critical hit: 2x up to Gen 5
     long d = (stab ? base * 3 / 2 : base) * pct / 100 * roll / 100;
     return d < 1 ? 1 : d;
 }
@@ -193,20 +315,22 @@ static struct use formula_damage(const struct pd_game* g, const struct pd_bn_mon
                                  const struct pd_bn_effect* fx, int use) {
     struct use none = { 0, 0, false };
     int power = pd_move_power(g, move);
-    bool ruled = fx->power == PD_BN_POW_FLAIL || fx->power == PD_BN_POW_MAGNITUDE;
+    bool ruled = fx->power == PD_BN_POW_FLAIL || fx->power == PD_BN_POW_MAGNITUDE || fx->power == PD_BN_POW_GYRO_BALL ||
+                 fx->power == PD_BN_POW_WRING_OUT || fx->power == PD_BN_POW_ELECTRO_BALL;
     if (power <= 1 && !ruled) return none;
     int kind = pd_move_category(g, move);
     if (kind != PD_MOVE_PHYSICAL && kind != PD_MOVE_SPECIAL) return none;
     if (!att->hasStats || !def->hasStats) return none;
     // Future Sight's damage lands typeless (no matchup, no same-type bonus) up to Gen 4.
-    bool typeless = fx->delayed;
+    bool typeless = fx->delayed && generation() <= 4;
     int pct = typeless ? 100 : chart_pct(g, move, def);
-    int ai = kind == PD_MOVE_PHYSICAL ? 0 : 3, di = kind == PD_MOVE_PHYSICAL ? 1 : 4;
-    long atk = staged(att->stats[ai], att->stages[ai]);
+    int ai = kind == PD_MOVE_PHYSICAL ? 0 : 3, di = kind == PD_MOVE_PHYSICAL || fx->hitsDefense ? 1 : 4;
+    const struct pd_bn_mon* swinger = fx->targetAttack ? def : att; // Foul Play swings the target's own Attack
+    long atk = staged(swinger->stats[ai], swinger->stages[ai]);
     long dfn = staged(def->stats[di], def->stages[di]);
     if (dfn < 1) dfn = 1;
     // Up to Gen 4 a move that faints its user halves the target's Defense first.
-    if (fx->selfFaint) dfn = dfn / 2 < 1 ? 1 : dfn / 2;
+    if (fx->selfFaint && generation() <= 4) dfn = dfn / 2 < 1 ? 1 : dfn / 2;
     struct use zero = { 0, 0, true };
     if (pct == 0) return zero;
     int type = pd_move_type(g, move);
@@ -217,12 +341,12 @@ static struct use formula_damage(const struct pd_game* g, const struct pd_bn_mon
     struct use u = { 0, 0, true };
     if (fx->tripleKick) {
         for (int i = 1; i <= fx->hitsMax; i++) {
-            u.min += hit(att->level, highPower * i, atk, dfn, stab, pct, 85);
-            u.max += hit(att->level, highPower * i, atk, dfn, stab, pct, 100);
+            u.min += hit(att->level, highPower * i, atk, dfn, stab, pct, 85, fx->alwaysCrit);
+            u.max += hit(att->level, highPower * i, atk, dfn, stab, pct, 100, fx->alwaysCrit);
         }
     } else {
-        u.min = hit(att->level, lowPower, atk, dfn, stab, pct, 85) * fx->hitsMin;
-        u.max = hit(att->level, highPower, atk, dfn, stab, pct, 100) * fx->hitsMax;
+        u.min = hit(att->level, lowPower, atk, dfn, stab, pct, 85, fx->alwaysCrit) * fx->hitsMin;
+        u.max = hit(att->level, highPower, atk, dfn, stab, pct, 100, fx->alwaysCrit) * fx->hitsMax;
     }
     return u;
 }
@@ -308,6 +432,29 @@ bool pd_bn_damage(const struct pd_game* g, const struct pd_bn_mon* att, const st
         else out->hitsMin = n;
     }
     return true;
+}
+
+void pd_bn_words(char* out, size_t n, const struct pd_bn_range* d, bool withHits) {
+    char label[24], hits[24] = "";
+    if (d->knocksOut) snprintf(label, sizeof label, "%s", pd_tr("KO"));
+    else if (d->mayKnockOut) snprintf(label, sizeof label, "%s", pd_tr("KO?"));
+    else if (d->minPct == d->maxPct) snprintf(label, sizeof label, "%d%%", d->minPct);
+    else snprintf(label, sizeof label, "%d-%d%%", d->minPct, d->maxPct);
+    const struct pd_bn_effect* e = &d->fx;
+    int turns = pd_bn_turns(d->hitsMin, e);
+    if (!withHits) hits[0] = 0;
+    else if (e->selfFaint) snprintf(hits, sizeof hits, "%s", pd_tr("SELF-KO"));
+    else if (e->ohko) snprintf(hits, sizeof hits, "%s", pd_tr("OHKO"));
+    else if (d->cantKo) snprintf(hits, sizeof hits, "%s", pd_tr("CAN'T KO"));
+    else if (e->condition == PD_BN_COND_FIRST_TURN) snprintf(hits, sizeof hits, "%s", pd_tr("1ST TURN"));
+    else if (e->condition == PD_BN_COND_NOT_HIT_FIRST) snprintf(hits, sizeof hits, "%s", pd_tr("IF NOT HIT"));
+    else if (e->delayed) snprintf(hits, sizeof hits, "%s", pd_tr("LANDS LATER"));
+    else if (e->any && d->maxPct > 0 && turns > d->hitsMin && d->hitsMin <= 4)
+        snprintf(hits, sizeof hits, pd_tr(d->hitsMin == d->hitsMax ? "%d TURNS" : "%d TURNS?"), turns);
+    else if (d->hitsMin > 1 && d->hitsMin <= 4)
+        snprintf(hits, sizeof hits, pd_tr(d->hitsMin == d->hitsMax ? "%dHKO" : "%dHKO?"), d->hitsMin);
+    if (hits[0]) snprintf(out, n, "%s %s", label, hits);
+    else snprintf(out, n, "%s", label);
 }
 
 bool pd_bn_racing(const struct pd_bn_range* r) {

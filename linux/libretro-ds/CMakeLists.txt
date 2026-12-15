@@ -61,7 +61,7 @@ add_custom_command(OUTPUT ${GUIDE_DATA}
   VERBATIM)
 add_custom_target(ds-app-data DEPENDS ${DS_DATA} ${GUIDE_DATA})
 file(GLOB PD_CORE CONFIGURE_DEPENDS ${ROOT}/3ds/core/*.c)
-add_library(pd_ds_presentation STATIC companion_ui.cpp layout.cpp battle_strip.cpp battle_style.cpp shiny_odds.cpp ${PD_CORE}
+add_library(pd_ds_presentation STATIC companion_ui.cpp layout.cpp battle_strip.cpp battle_taps.cpp battle_style.cpp shiny_odds.cpp ${PD_CORE}
   ${ROOT}/linux/hud.c
   ${ROOT}/linux/quick_menu.c
   ${ROOT}/linux/side_bars.c
@@ -73,6 +73,7 @@ add_library(pd_ds_presentation STATIC companion_ui.cpp layout.cpp battle_strip.c
   ${ROOT}/linux/dsperate/dex_view.cpp
   ${ROOT}/linux/dsperate/guide_view.cpp
   ${ROOT}/linux/dsperate/map_art.cpp
+  ${ROOT}/linux/dsperate/battle_moves.cpp
   ${ROOT}/linux/dsperate/map_view.cpp
   ${APP}/pk_nds_field.cpp)
 add_dependencies(pd_ds_presentation ds-app-data)

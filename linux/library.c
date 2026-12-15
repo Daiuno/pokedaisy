@@ -51,6 +51,7 @@
 #include "bug_report.h"
 #include "settings_file.h"
 #include "rom_zip.h"
+#include "texture_pack.h"
 #ifdef PD_RETROACHIEVEMENTS
 #include "ra.h"
 #endif
@@ -154,6 +155,10 @@ static bool cheatsOpen, cheatFormOpen;
  * newest 10 in <saves>/pokedaisy-backups before each start), newest first, one put back over the save. */
 static bool renameOpen, restoreOpen;
 static int renameGame = -1, restoreGame = -1, restoreCount;
+static bool packOpen; // TEXTURE PACK (a 3DS game's menu)
+static int packGame = -1, packTextures;
+static uint64_t packBytes, packTitle;
+static const char *packError; // why the last pack wasn't added
 static char renameText[96];
 #define RESTORE_MAX 16
 static char restoreFiles[RESTORE_MAX][256];
@@ -164,6 +169,7 @@ enum {
   LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_SEARCH, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE, LIB_HIT_SORT_PICK, LIB_HIT_IMPORT,
   LIB_HIT_PATCH, LIB_HIT_LINK, LIB_HIT_COLLECTION, LIB_HIT_DS_ROW,
   LIB_HIT_RA_ROW, LIB_HIT_SEASONAL, LIB_HIT_CHEAT, LIB_HIT_BUG, LIB_HIT_LICENSES, LIB_HIT_RESTORE, LIB_HIT_SF, LIB_HIT_SETUP,
+  LIB_HIT_PACK,
 };
 struct lib_hit {
   int x, y, w, h, action, arg;
@@ -1934,7 +1940,8 @@ static const char *const RETAIL[] = {
     "Red", "Blue", "Green", "Yellow", "Gold", "Silver", "Crystal", "Ruby", "Sapphire", "Emerald", "FireRed", "LeafGreen",
     "Diamond", "Pearl", "Platinum", "HeartGold", "SoulSilver", "Black", "White", "Rote", "Blaue", "Grune", "Gelbe",
     "Goldene", "Silberne", "Kristall", "Rubin", "Saphir", "Smaragd", "Feuerrote", "Blattgrune", "Diamant", "Perl",
-    "Platin", "Schwarze", "Weisse", "Weiße", "Kin", "Gin", "Aka", "Midori", "Ao", "Pikachu"};
+    "Platin", "Schwarze", "Weisse", "Weiße", "Kin", "Gin", "Aka", "Midori", "Ao", "Pikachu",
+    "X", "Y", "Omega Ruby", "Alpha Sapphire", "Sun", "Moon", "Ultra Sun", "Ultra Moon"};
 
 /* A retail cart's name: "<Pokemon> - <word>" with nothing after but Version / Edition (and its other half) or a 2. */
 static bool retail_name(const char *title) {
@@ -3198,7 +3205,7 @@ void library_close(void) {
   collectionOpen = 0;
   ds_close_saves();
   dsStage = DS_OFF;
-  menuOpen = closeAsk = importAsk = seasonalAsk = cheatsOpen = cheatFormOpen = renameOpen = restoreOpen = false;
+  menuOpen = closeAsk = importAsk = seasonalAsk = cheatsOpen = cheatFormOpen = renameOpen = restoreOpen = packOpen = false;
   sfStage = SF_OFF;
   page = P_GAMES;
   focus = F_GAMES;
@@ -4107,8 +4114,17 @@ static bool desktop_entries(void) {
 #endif
 }
 
-/* The game menu's rows: PLAY, FAVORITE, CHEATS, IMPORT SAVE, INFO, HIDE, [ADD TO DESKTOP], CANCEL. */
-static int menu_rows(void) { return desktop_entries() ? 12 : 11; }
+/* The game menu's rows: TEXTURE PACK only for a 3DS game, ADD TO DESKTOP only where a desktop runs. */
+enum menu_row { M_PLAY, M_FAVORITE, M_CHEATS, M_IMPORT, M_RESTORE, M_SAVE_FOLDER, M_TEXTURES, M_RENAME, M_COVER, M_INFO, M_HIDE, M_DESKTOP, M_CANCEL, M_COUNT };
+static enum menu_row menuRows[M_COUNT];
+static int menu_rows(void) {
+  int n = 0;
+  for (int i = 0; i < M_COUNT; i++)
+    if ((i != M_DESKTOP || desktop_entries()) &&
+        (i != M_TEXTURES || (selected >= 0 && selected < shownCount && games[shown[selected]].console == C_3DS && host && host->pickPack)))
+      menuRows[n++] = (enum menu_row)i;
+  return n;
+}
 
 /* A desktop entry's Exec argument, quoted: ", `, $ and \ escaped (the spec's rules). */
 static void exec_quote(FILE *f, const char *s) {
@@ -4265,6 +4281,72 @@ static void cover_replace(int gi) {
   say("Cover replaced");
 }
 
+/* TEXTURE PACK (the app's TexturePackWindow): the pack a 3DS game has, ADD / REPLACE and REMOVE. Azahar keeps its files
+ * in <saves>/Azahar, and the host turns custom textures on for a game whose folder there has some (texture_pack.h). */
+static void pack_root(char *out, size_t size) { snprintf(out, size, "%s/Azahar", savesDir); }
+static void pack_read(void) {
+  char root[PATH_MAX + 8];
+  pack_root(root, sizeof root);
+  packTextures = texture_pack_installed(root, packTitle, &packBytes);
+}
+static void pack_open(int gi) {
+  packTitle = n3ds_title_id(games[gi].path);
+  if (!packTitle) {
+    say("Can't read this game");
+    return;
+  }
+  packGame = gi;
+  packError = NULL;
+  pack_read();
+  packOpen = true;
+  menuCursor = 0;
+}
+static void pack_progress(int percent) {
+  char n[8], text[80];
+  snprintf(n, sizeof n, "%d", percent);
+  PD_TRF1(text, "Unpacking… {0}%", n);
+  if (host && host->busy)
+    host->busy(text);
+}
+// The window's rows: ADD A PACK / CANCEL, or REPLACE / REMOVE / CANCEL.
+static int pack_rows(const char *rows[3]) {
+  int n = 0;
+  rows[n++] = packTextures ? "REPLACE" : "ADD A PACK";
+  if (packTextures)
+    rows[n++] = "REMOVE";
+  rows[n++] = "CANCEL";
+  return n;
+}
+static void pack_choose(int i) {
+  const char *rows[3];
+  const int n = pack_rows(rows);
+  if (i < 0 || i >= n - 1) {
+    packOpen = false;
+    return;
+  }
+  char root[PATH_MAX + 8];
+  pack_root(root, sizeof root);
+  packError = NULL;
+  if (i == 0) {
+    const char *zip = host->pickPack("TEXTURE PACK");
+    if (!zip || !*zip)
+      return;
+    char file[PATH_MAX];
+    snprintf(file, sizeof file, "%s", zip);
+    pack_progress(0);
+    switch (texture_pack_install(file, root, packTitle, pack_progress)) {
+    case TEXTURE_PACK_OK: break;
+    case TEXTURE_PACK_NONE: packError = "This zip has no textures in it. A pack's pictures are named like tex1_256x128_…_mip0.png."; break;
+    case TEXTURE_PACK_TOO_BIG: packError = "This pack is too big to add."; break;
+    case TEXTURE_PACK_DAMAGED: packError = "This pack's zip is damaged. Download it again and try once more."; break;
+    case TEXTURE_PACK_FAILED: packError = "The pack couldn't be unpacked. Check there's free space and try again."; break;
+    }
+  } else
+    texture_pack_remove(root, packTitle);
+  pack_read();
+  menuCursor = 0;
+}
+
 // RENAME done: the name typed, or the game's own again when the field is left empty.
 static void rename_done(bool keep) {
   renameOpen = false;
@@ -4302,57 +4384,59 @@ static void menu_choose(void) {
     return;
   }
   struct game *g = &games[shown[selected]];
-  const bool desktop = desktop_entries();
-  switch (menuCursor) {
-  case 0:
+  switch (menuCursor >= 0 && menuCursor < menu_rows() ? menuRows[menuCursor] : M_CANCEL) {
+  case M_PLAY:
     play();
     break;
-  case 1:
+  case M_FAVORITE:
     g->fav = !g->fav;
     g->favSet = true;
     state_save();
     relist();
     break;
-  case 2:
+  case M_CHEATS:
     menuOpen = false;
     cheats_open(shown[selected]);
     return;
-  case 3:
+  case M_IMPORT:
     import_pick();
     break;
-  case 4:
+  case M_RESTORE:
     menuOpen = false;
     restore_open(shown[selected]);
     return;
-  case 5: // SAVE FOLDER: the host's folder browser, its pick kept in <saves>/pokedaisy/save-folders.txt
+  case M_TEXTURES:
+    menuOpen = false;
+    pack_open(shown[selected]);
+    return;
+  case M_SAVE_FOLDER: // SAVE FOLDER: the host's folder browser, its pick kept in <saves>/pokedaisy/save-folders.txt
     menuOpen = false;
     if (host && host->pickSaveFolder)
       host->pickSaveFolder(g->path);
     else
       say("Picking a folder isn't available here");
     return;
-  case 6:
+  case M_RENAME:
     menuOpen = false;
     renameGame = shown[selected];
     snprintf(renameText, sizeof renameText, "%s", g->title);
     renameOpen = true;
     return;
-  case 7:
+  case M_COVER:
     menuOpen = false;
     cover_replace(shown[selected]);
     return;
-  case 8:
+  case M_INFO:
     info_open(g);
     break;
-  case 9:
+  case M_HIDE:
     g->hidden = true; // the app's HIDE: SETTINGS > HIDDEN GAMES brings it back
     state_save();
     relist();
     say("Hidden: SETTINGS > HIDDEN GAMES shows it again");
     break;
-  case 10:
-    if (desktop)
-      desktop_entry(g);
+  case M_DESKTOP:
+    desktop_entry(g);
     break;
   default:
     break; // CANCEL
@@ -4635,6 +4719,19 @@ void library_keys(unsigned down) {
       restoreOpen = false;
     return;
   }
+  if (packOpen) {
+    const char *rows[3];
+    const int n = pack_rows(rows);
+    if (down & LIB_UP)
+      menuCursor = (menuCursor + n - 1) % n;
+    if (down & LIB_DOWN)
+      menuCursor = (menuCursor + 1) % n;
+    if (down & LIB_A)
+      pack_choose(menuCursor);
+    else if (down & (LIB_B | LIB_START))
+      packOpen = false;
+    return;
+  }
   if (sortOpen) {
     if (down & LIB_UP)
       menuCursor = (menuCursor + S_COUNT - 1) % S_COUNT;
@@ -4815,6 +4912,12 @@ const char *library_picked(void) {
 
 bool library_quit(void) { return quit; }
 
+const char *library_status_name(const char *path) {
+  for (int i = 0; i < gameCount; i++)
+    if (!strcmp(games[i].path, path))
+      return games[i].named || !games[i].hack ? games[i].title : NULL;
+  return NULL;
+}
 void library_played(const char *path) {
   time_t now = time(NULL);
   struct tm tm;
@@ -5651,7 +5754,7 @@ static void draw_licenses(struct pd_canvas *c) {
   }
 }
 
-bool library_dimmed(void) { return licensesOpen || menuOpen || closeAsk || bugAsk || sfStage || setupOpen || sortOpen || infoOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen || renameOpen || restoreOpen; }
+bool library_dimmed(void) { return licensesOpen || menuOpen || closeAsk || bugAsk || sfStage || setupOpen || sortOpen || infoOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen || renameOpen || restoreOpen || packOpen; }
 
 void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   pd_fill(c, 0, 0, c->w, c->h, clear);
@@ -5665,7 +5768,7 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
     return;
   // The button legend, floating bottom right (the launcher's ButtonLegend).
   if (!licensesOpen && !menuOpen && !closeAsk && !bugAsk && !sfStage && !setupOpen && !sortOpen && !infoOpen && !importAsk && !seasonalAsk && !cheatsOpen &&
-      !cheatFormOpen && !renameOpen && !restoreOpen) {
+      !cheatFormOpen && !renameOpen && !restoreOpen && !packOpen) {
     static const char *const GAMES_LEGEND[][2] = {{"A", "OPEN"}, {"B", "OPTIONS"}, {"Y", "SETTINGS"}};
     static const char *const PAGE_LEGEND[][2] = {{"A", "CHOOSE"}, {"B", "BACK"}};
     bool gamesPage = page == P_GAMES;
@@ -5734,10 +5837,11 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   if (menuOpen && selected < shownCount) {
     const struct game *g = &games[shown[selected]];
     const int rowsN = menu_rows();
-    const char *rows[12] = {"PLAY",   g->fav ? "UNFAVORITE" : "FAVORITE", "CHEATS", "IMPORT SAVE", "RESTORE BACKUP",
-                            "SAVE FOLDER", "RENAME", "REPLACE COVER", "INFO", "HIDE", "ADD TO DESKTOP", "CANCEL"};
-    if (rowsN == 11)
-      rows[10] = "CANCEL";
+    const char *const names[M_COUNT] = {"PLAY",   g->fav ? "UNFAVORITE" : "FAVORITE", "CHEATS", "IMPORT SAVE", "RESTORE BACKUP",
+                                        "SAVE FOLDER", "TEXTURE PACK", "RENAME", "REPLACE COVER", "INFO", "HIDE", "ADD TO DESKTOP", "CANCEL"};
+    const char *rows[M_COUNT];
+    for (int i = 0; i < rowsN; i++)
+      rows[i] = names[menuRows[i]];
     int w = 240, h = 2 * 6 + 24 + rowsN * 24 + 4;
     menuHalf = 0;
     if (h > c->h - 8 && c->w >= 2 * 150 + 8) { // too tall for the screen: two columns, down the first then the second
@@ -5779,6 +5883,36 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
     int f = window(c, x, y, w, h, pd_tr("RESTORE BACKUP"), rows, n, menuCursor);
     for (int i = 0; i < n; i++)
       hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_RESTORE, i);
+  }
+  if (packOpen) {
+    const char *rows[3];
+    const int n = pack_rows(rows);
+    const char *text = pd_tr(packError      ? packError
+                             : packTextures ? "The game uses these pictures from its next start."
+                                            : "A texture pack swaps a 3DS game's pictures for new ones. Pick a pack's .zip (the kind made for Citra or Azahar) and it's used from the game's next start.");
+    char have[2][64];
+    snprintf(have[0], sizeof have[0], "%d", packTextures);
+    snprintf(have[1], sizeof have[1], "%.1f MB", packBytes / (1024.0 * 1024.0));
+    const int w = c->w - 8 < 340 ? c->w - 8 : 340, info = packTextures ? 2 * 18 : 0;
+    const int lines = pd_text_wrap(NULL, 0, 0, w - 2 * 8 - 20, 16, 6, text, 0, 0);
+    const int h = 2 * 6 + 24 + info + lines * 16 + 8 + n * 24 + 4, x = (c->w - w) / 2, y = (c->h - h) / 2;
+    const int f = window(c, x, y, w, h, pd_tr("TEXTURE PACK"), NULL, 0, -1);
+    int ty = y + f + 4 + 24;
+    static const char *const LABELS[2] = {"TEXTURES", "SIZE"};
+    for (int i = 0; info && i < 2; i++, ty += 18) {
+      pd_text(c, x + f + 10, ty, pd_tr(LABELS[i]), PD_LABEL, PD_LABEL_SHADOW);
+      pd_text_fit(c, x + w / 2, ty, w / 2 - f - 10, have[i], PD_VALUE, PD_VALUE_SHADOW);
+    }
+    pd_text_wrap(c, x + f + 10, ty, w - 2 * f - 20, 16, 6, text, packError ? PD_VALUE : PD_LABEL, packError ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
+    ty += lines * 16 + 8;
+    for (int i = 0; i < n; i++, ty += 24) {
+      if (i == menuCursor) {
+        pd_fill(c, x + f + 2, ty, w - 2 * f - 4, 22, PD_ROW_SELECTED);
+        pd_triangle(c, x + f + 6, ty + 6, 8, PD_RIGHT, PD_VALUE);
+      }
+      pd_text_fit(c, x + f + 18, pd_text_y(ty, 22), w - 2 * f - 26, pd_tr(rows[i]), PD_LABEL, PD_LABEL_SHADOW);
+      hit_add(x + f + 2, ty, w - 2 * f - 4, 22, LIB_HIT_PACK, i);
+    }
   }
   if (renameOpen) {
     int w = c->w * 3 / 4 < 360 ? c->w * 3 / 4 : 360, h = 112, x = (c->w - w) / 2, y = (c->h - h) / 2;
@@ -6039,7 +6173,7 @@ void library_search_key(int key) {
 }
 
 bool library_search_shortcut(int sym) {
-  if (sym != '/' || searchOpen || cheatFormOpen || renameOpen || restoreOpen || page != P_GAMES || patchStage != PS_NONE || linkStage || collectionOpen ||
+  if (sym != '/' || searchOpen || cheatFormOpen || renameOpen || restoreOpen || packOpen || page != P_GAMES || patchStage != PS_NONE || linkStage || collectionOpen ||
       dsStage || toolOpen || menuOpen || closeAsk || importAsk || bugAsk || sfStage || setupOpen || sortOpen || infoOpen || seasonalAsk || cheatsOpen)
     return false;
   searchOpen = true;
@@ -6049,7 +6183,7 @@ bool library_search_shortcut(int sym) {
 
 void library_menu_at(int x, int y) {
   if (menuOpen || closeAsk || sortOpen || infoOpen || bugAsk || sfStage || setupOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen ||
-      renameOpen || restoreOpen || page != P_GAMES)
+      renameOpen || restoreOpen || packOpen || page != P_GAMES)
     return;
   int under = hit_under(x, y);
   const struct lib_hit *h = under >= 0 ? &libHits[under] : NULL;
@@ -6133,6 +6267,15 @@ void library_pointer(int x, int y, bool click, int wheel) {
       restore_choose(h && h->action == LIB_HIT_RESTORE && h->arg < restoreCount ? h->arg : -1); // CANCEL or beside: closed
     else if (wheel)
       menuCursor = (menuCursor + (wheel > 0 ? restoreCount : 1)) % (restoreCount + 1);
+    return;
+  }
+  if (packOpen) {
+    const char *rows[3];
+    const int n = pack_rows(rows);
+    if (click)
+      pack_choose(h && h->action == LIB_HIT_PACK ? h->arg : -1);
+    else if (wheel)
+      menuCursor = (menuCursor + (wheel > 0 ? n - 1 : 1)) % n;
     return;
   }
   if (cheatsOpen) {

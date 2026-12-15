@@ -933,6 +933,7 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             front_rows(ui, c, ix, &y, iw, host, "SCREEN");
             group(c, ix, &y, "COMPANION");
             if (host->spoilersSupported) setting(ui, c, ix, &y, iw, SETTING_SPOILERS, "SPOILERS", pd_spoil_hiding() ? "HIDE" : "SHOW");
+            setting(ui, c, ix, &y, iw, SETTING_GUIDE_HINTS, "GUIDE HINTS", st->noGuideHints ? "OFF" : "ON");
             if (host->areaMapSupported) {
                 setting(ui, c, ix, &y, iw, SETTING_MAP_OPENS_ON, "MAP OPENS ON",
                         MAP_OPENS_NAMES[st->mapOpensOn >= 0 && st->mapOpensOn < 3 ? st->mapOpensOn : 0]);
@@ -1172,8 +1173,8 @@ static void hud_page(struct pd_ui* ui, struct pd_canvas* c) {
         muted[1] = true;
     }
     for (int i = 0; i < parts; i++) {
-        labels[4 + i] = pd_hud_part_name(i);
-        on[4 + i] = !((s->hudHidden >> i) & 1);
+        labels[4 + i] = pd_hud_part_name(ui_hud_part(ui, i));
+        on[4 + i] = !((s->hudHidden >> ui_hud_part(ui, i)) & 1);
         muted[4 + i] = !s->hud;
     }
     toggle_page(ui, c, "HUD", labels, on, muted, 4 + parts, "Shown over the overworld, off in menus and battles.", values);

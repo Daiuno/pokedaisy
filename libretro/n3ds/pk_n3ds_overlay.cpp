@@ -219,13 +219,21 @@ bool one_screen() { return (shell.settings.singleScreen || shell.layout == DS_ON
 
 // ---- the battle's buttons: the game's own touch-screen buttons pressed (N3dsBattleTaps, a step a frame) ----
 struct Spot { int x, y; };
-struct TapLayout { std::vector<Spot> actions, moves; Spot cancel; };
-const TapLayout XY_TAPS {{{160, 100}, {42, 212}, {282, 212}, {160, 220}}, {{76, 67}, {241, 67}, {76, 129}, {241, 129}}, {294, 217}};
-const TapLayout SM_TAPS {{{280, 115}, {35, 170}, {35, 80}, {160, 222}}, {{240, 50}, {240, 100}, {240, 150}, {240, 200}}, {15, 222}};
+struct TapLayout {
+    std::vector<Spot> actions, moves; // FIGHT, BAG, POKéMON, RUN, then the ball button where the game has one
+    Spot cancel;
+    std::vector<Spot> party {};       // the party screen's six places; none: no switch from the companion
+    Spot plate {};                    // and its SWITCH once one is picked
+};
+const TapLayout XY_TAPS {{{160, 100}, {42, 212}, {282, 212}, {160, 220}}, {{76, 67}, {241, 67}, {76, 129}, {241, 129}}, {294, 217},
+                         {{70, 30}, {245, 30}, {70, 90}, {245, 90}, {70, 150}, {245, 150}}, {160, 90}};
+const TapLayout SM_TAPS {{{280, 115}, {35, 170}, {35, 80}, {160, 222}, {13, 13}}, {{240, 50}, {240, 100}, {240, 150}, {240, 200}}, {15, 222}};
 const TapLayout* taps = &XY_TAPS;
 
 struct Tapper {
-    struct Step { enum { Tap, WaitFor } kind; Spot at; pd_battle_state state; }; // Tap: until the battle leaves [state]
+    // Tap: until the battle leaves [state]. WaitFor: until it shows [state]. Once: one press, after the screen it's on has
+    // slid in (a party screen, a place's panel).
+    struct Step { enum { Tap, WaitFor, Once } kind; Spot at; pd_battle_state state; };
     std::vector<Step> steps;
     size_t step = 0;
     int tries = 0;
@@ -245,7 +253,7 @@ struct Tapper {
     void next() { step++; tries = 0; since = 0; down = false; }
     void tick(int64_t t, pd_battle_state state)
     {
-        constexpr int64_t TAP = 110, RETRY = 700, WAIT = 3000, SETTLE = 250;
+        constexpr int64_t TAP = 110, GAP = 60, RETRY = 700, WAIT = 3000, SETTLE = 250, PARTY = 600;
         if (!busy()) return;
         if (!since) since = t;
         const Step& s = steps[step];
@@ -257,6 +265,11 @@ struct Tapper {
             return;
         }
         at = s.at;
+        if (s.kind == Step::Once) {
+            down = t - since >= PARTY && t - since < PARTY + TAP;
+            if (t - since >= PARTY + TAP + GAP) next();
+            return;
+        }
         down = t - since < TAP;
         if (down) return;
         if (state != s.state) { next(); return; }
@@ -269,7 +282,8 @@ struct Tapper {
 
 int battleAction = 0, battleMove = 0;
 pd_battle_state battleWas = PD_BATTLE_NONE;
-struct BattleButton { int x, y, w, h, id; }; // id 0-3 the actions, 10-13 the moves, 14 the way back; sheet pixels
+constexpr int BALL = 4; // the ball button: Sun / Moon's own (Y), in a wild battle; it opens the game's ball panel
+struct BattleButton { int x, y, w, h, id; }; // id 0-3 the actions, BALL, 10-13 the moves, 14 the way back; sheet pixels
 std::vector<BattleButton> battleButtons;
 
 pd_battle_state battle_state() { return reader ? reader->battleInput : PD_BATTLE_NONE; }
@@ -279,12 +293,14 @@ bool battle_buttons_up()
            !floatingByHand && !floatingAuto && !tapper.busy() &&
            (battle_state() == PD_BATTLE_ACTION || battle_state() == PD_BATTLE_MOVE);
 }
+bool ball_button() { return taps->actions.size() > BALL && reader->wild() == 1; }
 void battle_press(int id)
 {
     using S = Tapper::Step;
     const pd_battle_state state = battle_state();
-    if (id < 4 && state == PD_BATTLE_ACTION) {
+    if (id <= BALL && state == PD_BATTLE_ACTION) {
         if (id == 3 && reader->wild() == 0) return; // no running from a trainer
+        if (id == BALL && !ball_button()) return;
         tapper.start({{S::Tap, taps->actions[size_t(id)], PD_BATTLE_ACTION}});
     } else if (id >= 10 && id < 14 && state == PD_BATTLE_MOVE) {
         tapper.start({{S::Tap, taps->moves[size_t(id - 10)], PD_BATTLE_MOVE}});
@@ -292,6 +308,56 @@ void battle_press(int id)
         tapper.start({{S::Tap, taps->cancel, PD_BATTLE_MOVE}});
     }
 }
+
+// The companion's BATTLE tab: its picks are the same buttons, pressed with the companion out of the way (N3dsBattleTaps).
+struct N3dsBattle final : DsBattleControl {
+    using S = Tapper::Step;
+    static void play(std::vector<S> steps)
+    {
+        companionShown = false;
+        tapper.start(std::move(steps));
+    }
+    static bool menu() { return battle_state() == PD_BATTLE_ACTION || battle_state() == PD_BATTLE_MOVE; }
+    pd_battle_state state() const override { return battle_state(); }
+    bool busy() const override { return tapper.busy(); }
+    bool can_switch() const override { return !taps->party.empty() && reader && reader->can_switch(); }
+    void action(int index) override
+    {
+        if (busy() || index < 0 || index > 3 || battle_state() != PD_BATTLE_ACTION) return;
+        if (index == 3 && reader->wild() == 0) return;
+        play({{S::Tap, taps->actions[size_t(index)], PD_BATTLE_ACTION}});
+    }
+    void move(int index) override
+    {
+        if (busy() || index < 0 || index > 3 || !menu()) return;
+        std::vector<S> steps;
+        if (battle_state() == PD_BATTLE_ACTION)
+            steps = {{S::Tap, taps->actions[0], PD_BATTLE_ACTION}, {S::WaitFor, {}, PD_BATTLE_MOVE}};
+        steps.push_back({S::Tap, taps->moves[size_t(index)], PD_BATTLE_MOVE});
+        play(std::move(steps));
+    }
+    void switch_to(uint32_t personality, int) override
+    {
+        if (busy() || !can_switch()) return;
+        const int place = reader->switch_slot(personality);
+        if (place < 1 || place >= int(taps->party.size())) return; // 0: the one out
+        std::vector<S> steps;
+        if (battle_state() == PD_BATTLE_MOVE)
+            steps = {{S::Tap, taps->cancel, PD_BATTLE_MOVE}, {S::WaitFor, {}, PD_BATTLE_ACTION}};
+        steps.push_back({S::Tap, taps->actions[2], PD_BATTLE_ACTION});
+        steps.push_back({S::WaitFor, {}, PD_BATTLE_PARTY_OPEN});
+        steps.push_back({S::Once, taps->party[size_t(place)], PD_BATTLE_PARTY_OPEN});
+        steps.push_back({S::Once, taps->plate, PD_BATTLE_PARTY_OPEN});
+        play(std::move(steps));
+    }
+    void back() override
+    {
+        if (!busy() && battle_state() == PD_BATTLE_MOVE) play({{S::Tap, taps->cancel, PD_BATTLE_MOVE}});
+    }
+    // The game's ball panel has no place per ball the companion knows: its button opens the panel from the strip instead.
+    bool ball_ready(const std::vector<int>&, int) const override { return false; }
+    void throw_ball(const std::vector<int>&, int) override {}
+} battleControl;
 
 // ---- reading ----
 std::vector<uint8_t> bossState;
@@ -633,6 +699,13 @@ void draw_battle_buttons(pd_canvas* c)
             text_centred(c, bx + 4, by + (h - 16) / 2, w - 8, pd_tr(names[i]), 0xF8F8F8, 0x303030);
             battleButtons.push_back({bx, by, w, h, i});
         }
+        if (ball_button()) { // left of FIGHT, the ball's own icon on it and its Y
+            const int bx = x - h - 10, by = y;
+            key_face(c, bx, by, h + 6, h, 0x4060A8, battleAction == BALL);
+            ui_ball(c, bx + 5, by + (h - 8) / 2, true);
+            pd_text(c, bx + 18, by + (h - 16) / 2, "Y", 0xF8F8F8, 0x303030);
+            battleButtons.push_back({bx, by, h + 6, h, BALL});
+        }
         return;
     }
     const int w = 116, h = 34, gap = 4, x = c->w - 2 * w - gap - 6, y = c->h - 2 * h - gap - 6;
@@ -969,9 +1042,15 @@ unsigned take_keys(unsigned keys)
             if (hit(RETRO_DEVICE_ID_JOYPAD_A)) battle_press(10 + battleMove);
             else if (hit(RETRO_DEVICE_ID_JOYPAD_B)) battle_press(14);
         } else {
-            if (dx) battleAction = (battleAction & ~1) | (dx > 0);
-            if (dy) battleAction = (battleAction & 1) | (dy > 0 ? 2 : 0);
+            if (battleAction == BALL) { if (dx > 0) battleAction = 0; else if (dy > 0) battleAction = 2; }
+            else if (dx < 0 && battleAction == 0 && ball_button()) battleAction = BALL;
+            else {
+                if (dx) battleAction = (battleAction & ~1) | (dx > 0);
+                if (dy) battleAction = (battleAction & 1) | (dy > 0 ? 2 : 0);
+            }
             if (hit(RETRO_DEVICE_ID_JOYPAD_A)) battle_press(battleAction);
+            else if (hit(RETRO_DEVICE_ID_JOYPAD_Y) && ball_button()) battle_press(BALL);
+            if (ball_button()) taken |= bit(RETRO_DEVICE_ID_JOYPAD_Y);
         }
         taken |= kDpad | bit(RETRO_DEVICE_ID_JOYPAD_A) | bit(RETRO_DEVICE_ID_JOYPAD_B);
     } else if (tapper.busy()) {
@@ -1024,7 +1103,8 @@ void n3ds_overlay_load(const char* cartPath, const char* saveDir, N3dsOverlayHos
     shell.hasBattleStrip = known;
     shell.hasAutoRefill = known && reader->has_refill();
     shell.hasStatusBar = shell.hasPerf = shell.hasFfAudio = true;
-    shell.hasPenSpeed = shell.hasOneTap = false;
+    shell.hasPenSpeed = false;
+    shell.hasOneTap = true; // the BATTLE tab picks through the touch screen (N3dsBattle)
     shell.hasLookAround = known && reader->has_camera();
     shell.hasCompanionView = false;
     shell.hasDsResolution = host.vulkan;
@@ -1044,6 +1124,7 @@ void n3ds_overlay_load(const char* cartPath, const char* saveDir, N3dsOverlayHos
     shell.soundFn = shell_sound;
     shell.hasSound = shell_sound(-1);
     shell.set_game(known ? DsGame::N3ds : DsGame::Unsupported);
+    shell.battleControl = known ? &battleControl : nullptr; // after init, which starts the shell over
     if (known) shell.dexArt = external->dex_art();
     if (std::getenv("PD_N3DS_OVERLAY"))
         std::fprintf(stderr, "3DS companion: %s, icons %zu, map %dx%d, screens %d hud %d window %d\n",

@@ -1,11 +1,13 @@
 // The battle's numbers (the app's DamageRange.kt, MoveEffects.kt, BattleRace.kt and BattleNumbers.kt; keep in sync): how
 // much of the foe's HP a move takes, who moves first, the BEST move, how a turn would end, how good a switch-in is and the
-// BATTLE COACH's plan. Gen 3's rules (the GBA games whose moves are the original games', pd_move_effect_name): critical
-// hits, abilities, held items, weather, screens and burns left out, as in the app.
+// BATTLE COACH's plan. Gen 3's rules (the GBA games whose moves are the original games', pd_move_effect_name), or Gen 4's
+// and 5's for a DS game (pd_bn_rules: its moves' effects from the cart): critical hits, abilities, held items, weather,
+// screens and burns left out, as in the app.
 #ifndef PD_BATTLE_NUMBERS_H
 #define PD_BATTLE_NUMBERS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "pd_game.h"
 #include "pd_snapshot.h"
@@ -22,17 +24,31 @@ struct pd_bn_mon {
     bool hasStats;
     int stats[5], stages[5];
     int moves[4], pp[4];
+    int heldItem;
 };
+
+// A backend whose games run later rules (battleGeneration 4 / 5): each move's effect from its own record (dsMoveEffect:
+// the number, then Gen 5's hit count and recoil / drain share). NULL (the default) = Gen 3's.
+struct pd_bn_rules {
+    int generation;
+    bool (*effect)(int move, int* number, int* hits, int* drain);
+};
+extern const struct pd_bn_rules* pd_bn_rules;
 
 // A battler as the battle has it (its stages where hasFacts).
 void pd_bn_from_battler(const struct pd_game* g, struct pd_bn_mon* out, const struct pd_battle_mon* b);
 // A party Pokémon as it would come in (asBattler): its party stats at no stage; false where they weren't read.
 bool pd_bn_from_party(const struct pd_game* g, struct pd_bn_mon* out, const struct pd_mon* m);
 
-enum pd_bn_fixed { PD_BN_FIX_NONE, PD_BN_FIX_AMOUNT, PD_BN_FIX_LEVEL, PD_BN_FIX_HALF_HP, PD_BN_FIX_PSYWAVE, PD_BN_FIX_ENDEAVOR };
+enum pd_bn_fixed { PD_BN_FIX_NONE, PD_BN_FIX_AMOUNT, PD_BN_FIX_LEVEL, PD_BN_FIX_HALF_HP, PD_BN_FIX_PSYWAVE, PD_BN_FIX_ENDEAVOR,
+                  PD_BN_FIX_USER_HP };
 enum pd_bn_power {
     PD_BN_POW_NONE, PD_BN_POW_FACADE, PD_BN_POW_ERUPTION, PD_BN_POW_FLAIL, PD_BN_POW_MAGNITUDE, PD_BN_POW_SMELLINGSALT,
     PD_BN_POW_ROLLOUT, PD_BN_POW_FURY_CUTTER, PD_BN_POW_REVENGE,
+    // The DS games' own.
+    PD_BN_POW_WAKE_UP_SLAP, PD_BN_POW_BRINE, PD_BN_POW_WRING_OUT, PD_BN_POW_GYRO_BALL, PD_BN_POW_ELECTRO_BALL,
+    PD_BN_POW_PAYBACK, PD_BN_POW_HEX, PD_BN_POW_VENOSHOCK, PD_BN_POW_ACROBATICS, PD_BN_POW_STORED_POWER,
+    PD_BN_POW_ECHOED_VOICE,
 };
 enum pd_bn_cond { PD_BN_COND_NONE, PD_BN_COND_TARGET_ASLEEP, PD_BN_COND_USER_ASLEEP, PD_BN_COND_NOT_HIT_FIRST, PD_BN_COND_FIRST_TURN };
 
@@ -40,6 +56,7 @@ enum pd_bn_cond { PD_BN_COND_NONE, PD_BN_COND_TARGET_ASLEEP, PD_BN_COND_USER_ASL
 struct pd_bn_effect {
     bool any;
     bool selfFaint, ohko, tripleKick, unknownDamage, drains, leavesOne, delayed, highCrit;
+    bool alwaysCrit, targetAttack, hitsDefense; // Storm Throw; Foul Play; Psyshock
     enum pd_bn_fixed fixed;
     int amount, hitsMin, hitsMax, charge, recharge, recoilDiv;
     int selfDrops, selfDropBy; // a bit per stat (Attack 1 ... Sp. Def 16)
@@ -60,6 +77,8 @@ struct pd_bn_range {
 };
 bool pd_bn_damage(const struct pd_game* g, const struct pd_bn_mon* att, const struct pd_bn_mon* def, int move, struct pd_bn_range* out);
 int pd_bn_turns(int uses, const struct pd_bn_effect* fx);
+// "40-47% 2HKO" / "KO" ... (DamageRange.label, then hitsLabel where [hits]), translated.
+void pd_bn_words(char* out, size_t n, const struct pd_bn_range* d, bool hits);
 bool pd_bn_racing(const struct pd_bn_range* r);
 
 enum pd_bn_order { PD_BN_ORDER_UNKNOWN, PD_BN_YOU_FIRST, PD_BN_FOE_FIRST, PD_BN_TIE };

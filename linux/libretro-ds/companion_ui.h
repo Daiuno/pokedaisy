@@ -3,6 +3,7 @@
 #include "companion.h"
 #include "map_view.h"
 #include "dex_view.h"
+#include "battle_taps.h"
 #include <string>
 extern "C" {
 #include "pd_boxes.h"
@@ -54,7 +55,7 @@ struct DsCompanionUi {
     DsResolution, DsTouchScreen, DsCore, LookAround, CompanionView, SwapScreens, SingleScreen,
     HideBattleMenu, BattleButtons,
     FontType, Fps, CompanionLook,
-    LastBall, FoeIvs, BattleFocus, ChallengeIcons, AchievementPopups, ProgressPopups, ItemPopups, Tweaks,
+    LastBall, FoeIvs, GuideHints, BattleFocus, ChallengeIcons, AchievementPopups, ProgressPopups, ItemPopups, Tweaks,
     TabAnimations, JumpBattle,
     GameButtons, Hotkeys, TouchControls,
     Tips, Help, TmVersion,
@@ -99,6 +100,8 @@ struct DsCompanionUi {
   // Hosts that can draw the game's status bar, FPS / CPU and silent fast-forward. A host without one keeps the row, as
   // N/A, so the app's groups stay whole.
   bool hasStatusBar=false,hasPerf=false,hasFfAudio=false;
+  // FF MUSIC in FF AUDIO's place: STEADY / SPED-UP / OFF, as the app and the GBA games (the melonDS core, pk_nds_music.h).
+  bool hasFfSteady=false;
   // STYLUS SPEED needs a D-pad pen cursor (the SDL DS host's SELECT + D-pad), and ONE-TAP MOVES needs the battle tab's
   // touch controls. The Windows core's mouse is the stylus and its battle tab is read-only, so both rows stay N/A there.
   bool hasPenSpeed=true,hasOneTap=true;
@@ -162,6 +165,12 @@ struct DsCompanionUi {
   pd_nuz_tracker nuz{};
   bool nuzOn=false;
   pd_snapshot battle{};
+  // The BATTLE tab's buttons and LAST BALL on this game (battle_taps.h); nullptr: INFO and SUGGESTIONS alone.
+  DsBattleControl* battleControl=nullptr;
+  // LAST BALL: the ball the last throw used, kept beside the settings per cart; the bag's balls as last read, to see one go.
+  int lastBall=0;
+  std::vector<std::pair<int,int>> ballsWere;
+  bool lastBallLoaded=false;
   unsigned displayRevision=0;
   int layout=0, autoBattles=1, companionButton=0, screenButton=1, penSpeed=1, expShare=0;
   int shinyOdds=0; // SHINY ODDS: an index into NORMAL, 1 IN 4096, 1024, 512, 128
@@ -270,6 +279,14 @@ private:
   void activate_setting();
   pd_game presentation{};
   pd_battle_source battleSource{};
+  pd_binput binput{};
+  pd_binput_driver binputDriver{};
+  pd_party_source battleParty{};
+  std::vector<int> balls()const;
+  void ball_update();
+  void inputDriver_setup();
+  void battle_action(pd_action action);
+  std::string ball_file()const;
   const DsCompanion* snapshot=nullptr;
   const DsMapArt* art=nullptr;
   const std::vector<std::vector<uint32_t>>* icons=nullptr;
@@ -298,4 +315,6 @@ private:
 };
 // SHINY HUNT's names and icons for the shared tab and HUD (pd_species_name_hook, pd_mon_icon_hook): the running DS game's,
 // its cart's icons; DsGame::Unsupported clears them.
+// The cart's item icons (ds_hud_item_icons) for the shared pages' item pictures (LAST BALL's button).
+void ds_item_icon_hook(const std::vector<std::vector<uint32_t>>* icons);
 void ds_hunt_hooks(DsGame, const std::vector<std::vector<uint32_t>>* icons);

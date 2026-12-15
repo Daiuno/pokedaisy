@@ -130,7 +130,7 @@ int ui_more_tabs(const struct pd_ui* ui, const struct pd_game* g, enum pd_tab ou
 
 const char* pd_hud_part_name(int part) {
     static const char* const NAMES[PD_HUD_PARTS] = { "PARTY", "MINIMAP", "POKé BALLS", "REPEL STEPS", "PC", "BAG",
-                                                     "WILD POKéMON", "SHINY HUNT" };
+                                                     "WILD POKéMON", "SHINY HUNT", "HEAL" };
     return part >= 0 && part < PD_HUD_PARTS ? NAMES[part] : "";
 }
 
@@ -183,7 +183,7 @@ void ui_toggle_act(struct pd_ui* ui, int i) {
         }
         else if (i == 2) s->hudLook = (s->hudLook + 1) % PD_HUD_LOOKS;
         else if (i == 3) s->hudSize = (s->hudSize + 1) % PD_HUD_SIZES;
-        else if (i - 4 < ui_hud_parts(ui)) s->hudHidden ^= 1 << (i - 4);
+        else if (i - 4 < ui_hud_parts(ui)) s->hudHidden ^= 1 << ui_hud_part(ui, i - 4);
         ui->action = PD_ACTION_SETTINGS_CHANGED;
         return;
     }
@@ -480,6 +480,7 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     ui->foeIvsSetting = host && (host->showFoeIvs || (host->hasCoreRows && host->fullSettings));
     ui->nuzlockeAvailable = host && host->nuzlockeSupported;
     ui->huntAvailable = host && host->huntSupported;
+    ui->healAvailable = host && host->healPartySupported;
     ui->playerLooks = host ? host->playerLooks : 0;
     ui->lookMonCount = host ? host->lookMonCount : 0;
     for (int i = 0; i < ui->lookMonCount && i < 6; i++) {
@@ -865,7 +866,7 @@ static void act(struct pd_ui* ui, int id) {
                id == HIT_SETTING + SETTING_EXP_SHARE || id == HIT_SETTING + SETTING_LEVEL_CAP ||
                id == HIT_SETTING + SETTING_BOSS_RETRY ||
                id == HIT_SETTING + SETTING_HEAL_PARTY || id == HIT_SETTING + SETTING_RUNNING_SHOES ||
-               id == HIT_SETTING + SETTING_HIDE_BATTLE_MENU || id == HIT_SETTING + SETTING_LAST_BALL ||
+               id == HIT_SETTING + SETTING_HIDE_BATTLE_MENU || id == HIT_SETTING + SETTING_LAST_BALL || id == HIT_SETTING + SETTING_GUIDE_HINTS ||
                id == HIT_SETTING + SETTING_TURBO_A || id == HIT_SETTING + SETTING_TURBO_B ||
                id == HIT_SETTING + SETTING_BATTLE_COACH || id == HIT_SETTING + SETTING_ALWAYS_CATCH ||
                id == HIT_SETTING + SETTING_EASY_FISHING) {
@@ -889,6 +890,7 @@ static void act(struct pd_ui* ui, int id) {
             : id == HIT_SETTING + SETTING_LEVEL_CAP ? &st->levelCap
             : id == HIT_SETTING + SETTING_BOSS_RETRY ? &st->bossRetry : id == HIT_SETTING + SETTING_HEAL_PARTY ? &st->healParty
             : id == HIT_SETTING + SETTING_RUNNING_SHOES ? &st->runningShoes : id == HIT_SETTING + SETTING_HIDE_BATTLE_MENU ? &st->hideBattleMenu
+            : id == HIT_SETTING + SETTING_GUIDE_HINTS ? &st->noGuideHints
             : id == HIT_SETTING + SETTING_LAST_BALL ? &st->lastBall : id == HIT_SETTING + SETTING_TURBO_A ? &st->turboA
             : id == HIT_SETTING + SETTING_TURBO_B ? &st->turboB
             : id == HIT_SETTING + SETTING_ALWAYS_CATCH ? &st->alwaysCatch : id == HIT_SETTING + SETTING_EASY_FISHING ? &st->easyFishing

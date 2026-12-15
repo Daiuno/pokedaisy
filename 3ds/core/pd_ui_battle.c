@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "pd_battle_numbers.h"
 #include "pd_dex.h"
 #include "pd_tr.h"
 #include "pd_icon.h"
@@ -261,8 +262,11 @@ static void side_card(struct pd_canvas* c, const struct battle_data* d, int x, i
 
 // BattleMoveRow: a stripe in the type's colour, the name with its verdict; under them, where the row has room, the type, PWR
 // and PP. Out of PP it's faded.
+// [damage] (NULL: none) is its range on the foe, in PWR's place; [best] the BEST pick; [foe2] a double's other foe: each
+// foe's multiplier in its own colour, left then right.
 static void move_row(struct pd_canvas* c, const struct battle_data* d, int x, int y, int w, int h, int move, int pp,
-                     const struct mon_view* foe, bool hints) {
+                     const struct mon_view* foe, bool hints, const struct pd_bn_range* damage, bool best,
+                     const struct mon_view* foe2) {
     char buf[40];
     if (!move) {
         pd_text(c, x + 8, y + (h - LINE) / 2, "-", PD_MUTED, PD_MUTED_SHADOW);
@@ -275,16 +279,35 @@ static void move_row(struct pd_canvas* c, const struct battle_data* d, int x, in
     int ty = two ? y + (h - 30) / 2 : y + (h - LINE) / 2;
     const char* name = move_name(d, move, buf, sizeof(buf));
     // The verdict in words where the name leaves room for them, else just its multiplier.
-    int room = iw - pd_text_width(name) - 3;
-    int vw = hints ? move_verdict(c, d, 0, 0, room, move, pp, foe, false) : 0;
+    const bool pair = hints && foe2 && pp && move_power(d, move) > 0;
+    const int bestW = best ? ui_game_tag(NULL, 0, 0, pd_tr("BEST"), 0, 0, 0) + 3 : 0;
+    int room = iw - pd_text_width(name) - 3 - bestW;
+    int vw = pair ? move_verdict(c, d, 0, 0, 0, move, pp, foe, false) + 2 + move_verdict(c, d, 0, 0, 0, move, pp, foe2, false)
+                  : hints ? move_verdict(c, d, 0, 0, room, move, pp, foe, false) : 0;
     uint32_t ink = pp == 0 ? PD_MUTED : PD_LABEL, inkShadow = pp == 0 ? PD_MUTED_SHADOW : PD_LABEL_SHADOW;
-    pd_text_fit(c, tx, ty, iw - vw - (vw ? 3 : 0), name, ink, inkShadow);
-    if (vw) move_verdict(c, d, tx + iw - vw, ty + 3, room, move, pp, foe, true);
+    const int nameW = pd_text_fit(c, tx, ty, iw - vw - (vw ? 3 : 0) - bestW, name, ink, inkShadow);
+    if (best) ui_game_tag(c, tx + nameW + 3, ty + 3, pd_tr("BEST"), SUGGEST_GOLD, 0xFFFFFF, 0);
+    if (pair) {
+        const int first = move_verdict(c, d, tx + iw - vw, ty + 3, 0, move, pp, foe, true);
+        move_verdict(c, d, tx + iw - vw + first + 2, ty + 3, 0, move, pp, foe2, true);
+    } else if (vw) move_verdict(c, d, tx + iw - vw, ty + 3, room, move, pp, foe, true);
     if (!two) return;
     int ly = ty + 17;
     int bx = tx + ui_type_badge(c, tx, ly, type) + 4;
     int power = move_power(d, move);
     char line[24];
+    if (damage) {
+        // The share of the foe's HP says more than the power (DamageLabel), with the hits it takes where they fit.
+        char words[56];
+        snprintf(line, sizeof(line), "PP %d", pp);
+        const int left = tx + iw - pd_text_width(line) - 4 - bx;
+        pd_bn_words(words, sizeof words, damage, true);
+        if (pd_text_width(words) > left) pd_bn_words(words, sizeof words, damage, false);
+        const bool ko = damage->knocksOut || damage->mayKnockOut || (damage->hitsMin > 0 && damage->hitsMin <= 2);
+        pd_text_fit(c, bx, ly - 2, left, words, ko ? PD_VALUE : PD_LABEL, ko ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
+        pd_text_right(c, tx + iw, ly - 2, line, PD_MUTED, PD_MUTED_SHADOW);
+        return;
+    }
     if (power > 0) snprintf(line, sizeof(line), pd_tr("PWR %d  PP %d"), power, pp);
     else snprintf(line, sizeof(line), pd_tr("PWR -  PP %d"), pp);
     if (pd_text_width(line) > tx + iw - bx) snprintf(line, sizeof(line), "PP %d", pp);
@@ -528,7 +551,7 @@ static void suggestions(struct pd_canvas* c, const struct battle_data* d, const 
         // Its best move against the foe.
         if (yc) pd_fill(c, ix + half + RULE / 2, y - 1, 1, rowH + 2, yc->line);
         else separator(c, ix + half + RULE / 2, y + 2, rowH - 4, true);
-        move_row(c, d, ix + half + RULE, y + 1, iw - half - RULE, rowH - 2, p->move, p->pp, foe, true);
+        move_row(c, d, ix + half + RULE, y + 1, iw - half - RULE, rowH - 2, p->move, p->pp, foe, true, NULL, false, NULL);
         y += rowH;
     }
 }
@@ -716,9 +739,62 @@ static void foe_details(struct pd_canvas* c, const struct battle_data* d, const 
 
 // BattleInfoScreen, split 50 / 50 YOU / FOE (the order a player asks in): the battlers' cards on top, your moves with their
 // verdicts bottom left, the foe's WEAK TO / RESISTS bottom right.
+// Your moves' numbers against the one foe shown (rememberMoveNumbers): each one's range, and the BEST pick. Nothing where
+// the stats weren't read (a party foe's where the game's decoder has none).
+struct move_numbers {
+    bool has[PD_NUM_MOVES];
+    struct pd_bn_range range[PD_NUM_MOVES];
+    int best;
+};
+static void work_numbers(struct move_numbers* n, const struct pd_game* g, const struct pd_battle_mon* you,
+                         const struct pd_battle_mon* foe, const struct pd_mon* party) {
+    memset(n, 0, sizeof *n);
+    n->best = -1;
+    struct pd_bn_mon a, b;
+    pd_bn_from_battler(g, &a, you);
+    if (party ? !pd_bn_from_party(g, &b, party) : (pd_bn_from_battler(g, &b, foe), !foe->species)) return;
+    if (!a.hasStats || !b.hasStats) return;
+    for (int i = 0; i < PD_NUM_MOVES; i++)
+        n->has[i] = a.moves[i] > 0 && a.pp[i] > 0 && pd_bn_damage(g, &a, &b, a.moves[i], &n->range[i]);
+    n->best = pd_bn_best_move(g, &a, &b);
+}
+
+// A double's side: both Pokemon in a card's height, a line each - name and level over a thin HP bar.
+static void pair_card(struct pd_canvas* c, const struct battle_data* d, int x, int y, int w, const struct mon_view* a,
+                      const struct mon_view* b, const char* side) {
+    const struct mon_view* m[2] = { a, b };
+    const bool foeSide = strcmp(side, "YOU") != 0;
+    for (int i = 0; i < 2; i++) {
+        char buf[40], lv[12];
+        const int ry = y + i * 22;
+        int nx = x;
+        if (!i) {
+            const char* word = pd_tr(side);
+            if (pd_style) {
+                const struct pd_cells* k = foeSide ? &pd_style->foeCells : &pd_style->cells;
+                const int sw = pd_text_width(word) + 6;
+                pd_fill(c, x - 1, ry - 1, sw, 14, k->head);
+                pd_text(c, x + 2, ry - 2, word, k->headText, k->headShadow);
+                nx += sw + 4;
+            } else nx += pd_text(c, x, ry - 2, word, PD_VALUE, PD_VALUE_SHADOW) + 5;
+        }
+        snprintf(lv, sizeof lv, "Lv%d", m[i]->level);
+        const int lw = pd_text_width(lv);
+        const char* status = pd_status_label(m[i]->status);
+        const int statusW = *status ? pd_text_width(status) + 6 + 3 : 0;
+        const bool out = m[i]->hp <= 0;
+        int end = nx + pd_text_fit(c, nx, ry - 2, x + w - lw - 4 - statusW - nx, species_name(d, m[i]->species, buf, sizeof buf),
+                                   out ? PD_MUTED : PD_LABEL, out ? PD_MUTED_SHADOW : PD_LABEL_SHADOW);
+        if (*status) ui_status_badge(c, end + 3, ry + 1, m[i]->status);
+        pd_text(c, x + w - lw, ry - 2, lv, PD_LABEL, PD_LABEL_SHADOW);
+        hp_line(c, x, ry + 13, w, m[i]->hp, m[i]->maxHp);
+    }
+}
+
 static void info(struct pd_canvas* c, const struct battle_data* d, const struct pd_snapshot* s,
                  const struct mon_view* foe, const char* foeState, const struct mon_view* you, int ix, int iy,
-                 int iw, int ih, bool hints) {
+                 int iw, int ih, bool hints, const struct move_numbers* numbers, const struct mon_view* foe2,
+                 const struct mon_view* you2) {
     const int gap = 3;
     int half = (iw - 2 - 2 * gap) / 2, rx = ix + half + gap + 2 + gap;
     int y = iy + 2;
@@ -727,9 +803,11 @@ static void info(struct pd_canvas* c, const struct battle_data* d, const struct 
         pd_cell(c, ix - 3, iy - 1, half + 6, CARD_H + 3, yc->line, yc->a);
         pd_cell(c, rx - 3, iy - 1, half + 6, CARD_H + 3, fc->line, fc->a);
     }
-    side_card(c, d, ix, y, half, you, "YOU", "", false);
+    if (you2) pair_card(c, d, ix, y, half, you, you2, "YOU");
+    else side_card(c, d, ix, y, half, you, "YOU", "", false);
     if (!yc) separator(c, ix + half + gap, iy, CARD_H + 2, true);
-    if (foe) side_card(c, d, rx, y, half, foe, s->isTrainer ? "FOE" : "WILD", foeState, caught_species(d, s, foe->species));
+    if (foe && foe2) pair_card(c, d, rx, y, half, foe, foe2, s->isTrainer ? "FOE" : "WILD");
+    else if (foe) side_card(c, d, rx, y, half, foe, s->isTrainer ? "FOE" : "WILD", foeState, caught_species(d, s, foe->species));
     else pd_text(c, rx, y - 2, pd_tr("NO FOE"), PD_MUTED, PD_MUTED_SHADOW);
     y = iy + CARD_H + 4;
     if (!yc) separator(c, ix, y, iw, false);
@@ -740,14 +818,30 @@ static void info(struct pd_canvas* c, const struct battle_data* d, const struct 
     for (int i = 0; i < PD_NUM_MOVES; i++) {
         // The style's moves: a cell each, sharing their edges, rows by turn.
         if (yc) pd_cell(c, ix - 3, y + i * rowH - 2, half + 6, rowH + 1, yc->line, (i & 1) ? yc->b : yc->a);
-        move_row(c, d, ix, y + i * rowH, half, rowH, you->moves[i], you->pp[i], foe, hints);
+        move_row(c, d, ix, y + i * rowH, half, rowH, you->moves[i], you->pp[i], foe, hints,
+                 numbers && numbers->has[i] ? &numbers->range[i] : NULL, numbers && numbers->best == i, foe2);
     }
-    if (hints && foe) matchups(c, d, foe, rx, y + 2, half, bottom);
+    // A double's foes take half the column each.
+    const int split = foe2 ? (bottom - y) / 2 : bottom - y;
+    if (hints && foe) matchups(c, d, foe, rx, y + 2, half, y + split - (foe2 ? 4 : 0));
+    if (hints && foe2) matchups(c, d, foe2, rx, y + split + 2, half, bottom);
 }
 
 void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s) {
     const struct battle_data data = {g, ui->battleSource};
-    const struct pd_battle_mon* youB = &s->battlers[PD_POS_PLAYER_LEFT];
+    const struct pd_battle_mon *youB = &s->battlers[PD_POS_PLAYER_LEFT], *youB2 = NULL, *foeB = &s->battlers[PD_POS_OPPONENT_LEFT],
+                               *foeB2 = NULL;
+    // A double battle: the Pokemon the game is asking about (or the one still standing) leads, the other beside it.
+    if (s->isDouble) {
+        const struct pd_battle_mon *yr = &s->battlers[2], *fr = &s->battlers[3];
+        const bool yl = youB->species && youB->hp > 0, right = yr->species && yr->hp > 0;
+        if (yl && right) {
+            youB2 = s->asksRight ? youB : yr;
+            if (s->asksRight) youB = yr;
+        } else if (right) youB = yr;
+        if (foeB->species && foeB->hp > 0 && fr->species && fr->hp > 0) foeB2 = fr;
+        else if (fr->species && fr->hp > 0) foeB = fr;
+    }
     if (!s->inBattle || !youB->species) {
         ui_notice(c, "NO BATTLE", "A battle opens this tab by itself,", "and its end takes you back.");
         return;
@@ -774,10 +868,14 @@ void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     if (party) {
         foeView = from_party(&data, party);
         foe = &foeView;
-    } else if (s->battlers[PD_POS_OPPONENT_LEFT].species) {
-        foeView = from_battler(&s->battlers[PD_POS_OPPONENT_LEFT]);
+    } else if (foeB->species) {
+        foeView = from_battler(foeB);
         foe = &foeView;
     }
+    struct mon_view you2View, foe2View;
+    if (youB2) you2View = from_battler(youB2);
+    if (foeB2) foe2View = from_battler(foeB2);
+    const bool pairShown = foeB2 && !party; // a tapped foe has the page to itself
 
     int x = MARGIN, w = c->w - 2 * MARGIN;
     int barY = c->h - MARGIN - BAR_H;
@@ -786,9 +884,16 @@ void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     int ix = x + f + 4, iy = CONTENT_Y + f + 2, iw = w - 2 * (f + 4), ih = h - 2 * (f + 2);
     bool hints = !ui->settings || !ui->settings->hideHints;
     if (ui->battlePane) suggestions(c, &data, s, foe, foeState, ix, iy, iw, ih);
-    else if (ui->foeDetails) foe_details(c, &data, s, foe, foeState, party ? NULL : &s->battlers[PD_POS_OPPONENT_LEFT], &you, ix, iy, iw, ih,
+    else if (ui->foeDetails) foe_details(c, &data, s, foe, foeState, party ? NULL : foeB, &you, ix, iy, iw, ih,
                                         !ui->foeIvsSetting || (ui->settings && ui->settings->showFoeIvs), hints);
-    else info(c, &data, s, foe, foeState, &you, ix, iy, iw, ih, hints);
+    else {
+        // Against one foe, with BATTLE HINTS on: each move's damage as a share of its HP, and the BEST one.
+        struct move_numbers numbers;
+        const bool worked = hints && foe && !pairShown;
+        if (worked) work_numbers(&numbers, g, youB, foeB, party);
+        info(c, &data, s, foe, foeState, &you, ix, iy, iw, ih, hints, worked ? &numbers : NULL, pairShown ? &foe2View : NULL,
+             youB2 ? &you2View : NULL);
+    }
     if (!ui->battlePane) {
         // FOE DETAILS' button, floating at the window's bottom right: the expand / shrink corners.
         const struct pd_mono* glyph = ui->foeDetails ? &PD_ICON_SHRINK : &PD_ICON_EXPAND;

@@ -359,7 +359,7 @@ std::vector<GuideRow> ds_guide_rows(const DsCompanion& s,GuidePage page,bool sou
     char levels[32];
     if(mon.low==mon.high)std::snprintf(levels,sizeof levels,"Lv%d  %d%%",mon.low,mon.chance);
     else std::snprintf(levels,sizeof levels,"Lv%d-%d  %d%%",mon.low,mon.high,mon.chance);
-    rows.push_back({seen?name:"???",levels,{},seen?"":name,caught});
+    rows.push_back({seen?name:"???",levels,{},seen?"":name,caught,false,true});
   }
   const size_t itemsBegin=rows.size();
   switch(s.game){
@@ -409,7 +409,7 @@ void ds_guide_view(pd_ui* ui,pd_canvas* c,const DsCompanion& s,const std::vector
     }
     const char* detail=group || (page==GuidePage::Here && (entry.detail=="TO DO" || entry.detail=="ITEMS"))?
       "":entry.detail.c_str();
-    view.push_back({entry.title.c_str(),detail,entry.hint.c_str(),entry.answer.c_str(),entry.done,entry.heading});
+    view.push_back({entry.title.c_str(),detail,entry.hint.c_str(),entry.answer.c_str(),entry.done,entry.heading,entry.wild});
   }
   // The DS companion has its own settings file. HeartGold and SoulSilver use different notice bits.
   const int noticeIndex=s.game==DsGame::Johto?1+int(soulSilver):

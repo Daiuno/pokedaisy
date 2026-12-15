@@ -27,6 +27,7 @@ int ds_guide_page_count(DsGame);
 struct GuideRow {
   std::string title, detail, hint, answer;
   bool done=false,heading=false;
+  bool wild=false; // a wild POKéMON of HERE (NOT CAUGHT)
 };
 DsGuideHere ds_guide_here(DsGame,int map,int hour,int month,bool soulSilver=false);
 DsGuideHere ds_guide_here(const DsCompanion&,bool soulSilver=false);

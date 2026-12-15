@@ -95,7 +95,13 @@ configure_file(pokedaisy_version.h.in ${CMAKE_CURRENT_BINARY_DIR}/pokedaisy_vers
 # The resource script embeds the manifest (per-monitor DPI awareness): rebuild it when the manifest changes.
 set_source_files_properties(pokedaisy.rc PROPERTIES OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/pokedaisy.manifest;${CMAKE_CURRENT_BINARY_DIR}/pokedaisy_version.h")
-add_executable(PokeDaisy ../linux/main.c ../linux/library.c ../linux/licenses.c ../linux/test_runs.c ../linux/status_bar.c ../linux/web.c ../linux/bug_report.c ../linux/cover_png.c ../linux/side_bars.c ../linux/rom_zip.c ../linux/shared_save.c ../linux/settings_file.c ../linux/ra.c ../3ds/desktop/pd_png.c ${PD_CORE} pokedaisy.rc)
+add_executable(PokeDaisy ../linux/main.c ../linux/library.c ../linux/licenses.c ../linux/test_runs.c ../linux/status_bar.c ../linux/web.c ../linux/bug_report.c ../linux/cover_png.c ../linux/side_bars.c ../linux/rom_zip.c ../linux/texture_pack.c ../linux/shared_save.c ../linux/settings_file.c ../linux/ra.c ../linux/discord.c ../3ds/desktop/pd_png.c ${PD_CORE} pokedaisy.rc)
+# DISCORD STATUS (linux/discord.h), as linux/CMakeLists.txt.
+set(POCKET_DISCORD_APP_ID "" CACHE STRING "PokeDaisy's Discord application id (discord.h's default when empty)")
+target_compile_definitions(PokeDaisy PRIVATE POCKET_DISCORD)
+if(POCKET_DISCORD_APP_ID)
+  target_compile_definitions(PokeDaisy PRIVATE "PD_DISCORD_APP_ID=\"${POCKET_DISCORD_APP_ID}\"")
+endif()
 target_include_directories(PokeDaisy PRIVATE
   ${CMAKE_CURRENT_BINARY_DIR} # pokedaisy_version.h, for pokedaisy.rc
   ../3ds/core

@@ -422,7 +422,16 @@ static bool decode_item(const struct pd_game* g, int item, uint32_t* out) {
     return true;
 }
 
+const uint32_t* (*pd_item_icon_hook)(int item);
+
 bool pd_draw_item_icon(struct pd_canvas* c, const struct pd_game* g, int item, int x, int y, bool faded) {
+    if (pd_item_icon_hook && !(g && g->cfg)) {
+        const uint32_t* art = item > 0 ? pd_item_icon_hook(item) : NULL;
+        for (int py = 0; art && py < PD_ITEM_ICON; py++)
+            for (int px = 0; px < PD_ITEM_ICON; px++)
+                if (art[py * PD_ITEM_ICON + px] >> 24) pd_fill(c, x + px, y + py, 1, 1, art[py * PD_ITEM_ICON + px] & 0xFFFFFF);
+        return art != NULL;
+    }
     if (!pd_rom_id(g)) return false;
     unsigned rom = pd_rom_id(g);
     struct item_icon* e = NULL;
