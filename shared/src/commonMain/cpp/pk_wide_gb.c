@@ -2250,6 +2250,11 @@ static bool gbPrevStartDesc;
 static int gbEraseBl, gbEraseRows;   // the START box closed while this frame was drawn: its place, to cover with the field
 static bool gbEraseDesc;
 static int8_t gbMoveCol[18];         // per tile row: the column from which it moves right, the box there; 0 none
+// SAVE's YES / NO, opened from the left over the box (its player / badges / time): per tile row, the last column of the YES / NO
+// over it, 0 none. What it hides of the box comes from the box as it last showed whole (gbBoxKept, its frame's pixels).
+static int8_t gbCoverCol[18];
+static uint32_t gbBoxKept[GBH * GBW];
+static int gbBoxKeptBl, gbBoxKeptRows;   // the box kept: its left column and tile rows, 0 none
 
 /** Gen 1's menus on the field stack their boxes (ITEM over START, USE / TOSS over ITEM, SAVE's over START, a YES / NO over a
  * dialogue): each tile row whose last column is a box's right side moves from that box's left side on, so every box
@@ -2277,6 +2282,7 @@ static int gbBorderLeftOf(int j, int from) {
 
 static bool gbFindRightBoxesGen1(void) {
     memset(gbMoveCol, 0, sizeof(gbMoveCol));
+    memset(gbCoverCol, 0, sizeof(gbCoverCol));
     gbStartRows = 0;
     gbStartDesc = gbStartFramed = false;
     if (!(gbLcdc & 0x80) || (gbSrcX & 7) || (gbSrcY & 7)) return false;
@@ -2317,6 +2323,7 @@ static bool gbFindRightBoxesGen1(void) {
 static bool gbFindStartBox(void) {
     gbStartRows = 0;
     memset(gbMoveCol, 0, sizeof(gbMoveCol));
+    memset(gbCoverCol, 0, sizeof(gbCoverCol));
     if (!(gbLcdc & 0x80) || (gbSrcX & 7) || (gbSrcY & 7) || gbScreen[0][19] != 0x7B) return false;
     int bl = -1;
     for (int i = 18; i > 0; i--) if (gbScreen[0][i] == 0x79) { bl = i; break; }
@@ -2328,6 +2335,27 @@ static bool gbFindStartBox(void) {
         if (r == 0x7B) break;                                           // another box starts here (SAVE's text box)
         if (r == 0x7C && l == 0x7C) { rows++; continue; }
         if (r == 0x7E && l == 0x7D) { rows++; break; }
+        // SAVE's YES / NO, opened from the left over the box's lower left part (the user's report, 2026-12-15: the box
+        // jumped back to its 4:3 place for every question and out again after it). Still the box, moved as without it,
+        // when it was there last frame and showed whole since: its right side carries on to the '┘' it had, and each row
+        // from here down is a box from the left edge over it, ending ('┐' '│' '┘') at or past the box's left side.
+        if (gbBoxKeptRows > j && gbBoxKeptBl == bl && gbPrevStartBl == bl && gbPrevStartRows == gbBoxKeptRows) {
+            bool over = true;
+            for (int k = j; over && k < gbBoxKeptRows; k++) {
+                int t = gbScreen[k][0];
+                over = gbScreen[k][19] == (k == gbBoxKeptRows - 1 ? 0x7E : 0x7C) && (t == 0x79 || t == 0x7C || t == 0x7D);
+                int c = bl;
+                while (c < 19 && gbScreen[k][c] != 0x7B && gbScreen[k][c] != 0x7C && gbScreen[k][c] != 0x7E) c++;
+                if (c >= 18) over = false;
+                for (int i = c + 1; over && i < 19; i++) {   // the rest the box's own: no border but its bottom line
+                    int u = gbScreen[k][i];
+                    if (u >= 0x79 && u <= 0x7E && !(u == 0x7A && k == gbBoxKeptRows - 1)) over = false;
+                }
+                gbCoverCol[k] = (int8_t) c;
+            }
+            if (over) { rows = gbBoxKeptRows; break; }
+            memset(gbCoverCol, 0, sizeof(gbCoverCol));
+        }
         return false;                                                   // not a box after all
     }
     bool desc = gbGen == 2 && bl == GB_DESC_COLS;
@@ -2360,9 +2388,19 @@ static void gbEraseClosedStart(uint32_t* out, struct PkWideView v) {
 }
 
 static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
-    bool anyRow = false;
-    for (int j = 0; j < 18; j++) if (gbMoveCol[j]) anyRow = true;
+    bool anyRow = false, covered = false;
+    for (int j = 0; j < 18; j++) {
+        if (gbMoveCol[j]) anyRow = true;
+        if (gbCoverCol[j]) covered = true;
+    }
     if (!anyRow) return;
+    if (gbGen == 2 && !covered) {   // the box whole: kept for a YES / NO over it later
+        gbBoxKeptBl = gbStartBl;
+        gbBoxKeptRows = gbStartRows;
+        for (int Y = 0; Y < gbStartRows * GB_TILE && Y < GBH; Y++)
+            memcpy(gbBoxKept + Y * GBW + gbStartBl * GB_TILE, frame + Y * GBW + gbStartBl * GB_TILE,
+                   (size_t) (GBW - gbStartBl * GB_TILE) * sizeof(uint32_t));
+    }
     // Also while the field fades in again (back from the party screen, say): the box at the edge from the first frame,
     // the field under its old place fading in like the margins. Waiting for the fade moved the box a moment later.
     if (gbRawView.x != v.x || gbRawView.y != v.y || gbRawView.w != v.w || gbRawView.h != v.h) return;
@@ -2413,6 +2451,16 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
         if (moved)
             for (int X = GBW - 1; X >= gbMoveCol[Y / GB_TILE] * GB_TILE; X--)
                 if (X + shift - v.x >= 0 && X + shift - v.x < v.w) row[X + shift - v.x] = f[X];
+        int cover = gbCoverCol[Y / GB_TILE];
+        if (moved && cover) {
+            // Under SAVE's YES / NO: the box's hidden part as it last showed, moved with the rest; the YES / NO back
+            // where it is, over whatever of the box still reaches under it.
+            int a = gbMoveCol[Y / GB_TILE] * GB_TILE, end = (cover + 1) * GB_TILE;
+            const uint32_t* kept = gbBoxKept + Y * GBW;
+            for (int X = a; X < end; X++)
+                if (X + shift - v.x >= 0 && X + shift - v.x < v.w) row[X + shift - v.x] = kept[X];
+            for (int X = 0; X < end; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = f[X];
+        }
         if (!framedRow && desc && Y >= GB_DESC_ROW * GB_TILE) {
             int w = GB_DESC_COLS * GB_TILE;
             uint32_t paper = frame[GB_DESC_ROW * GB_TILE * GBW];
@@ -3989,7 +4037,10 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         if (valid) {
             gbHudFoe = false;
             for (int j = 0; j < 5; j++) gbHudMine[j] = -1;
-            if (gbStartRows) memset(gbBoxRow, 0, (size_t) gbStartRows * GB_TILE);
+            // The START box's rows aren't a box at the edges - but where SAVE's YES / NO covers it, its left side is: that
+            // runs on like the rows under it, or the YES / NO lost its top line out there.
+            for (int Y = 0; Y < gbStartRows * GB_TILE && Y < GBH; Y++)
+                gbBoxRow[Y] = gbCoverCol[Y / GB_TILE] ? (uint8_t) (gbBoxRow[Y] & ~0x0A) : 0;
             if (gbGen == 1)
                 for (int Y = 0; Y < GBH; Y++) if (gbMoveCol[Y / GB_TILE]) gbBoxRow[Y] &= (uint8_t) ~0x0A;
         }
