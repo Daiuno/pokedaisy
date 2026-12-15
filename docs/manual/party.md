@@ -153,7 +153,7 @@ A few rules behind the verdicts:
 - It weighs damage against every type, not one opponent, so it's advice for your team in general rather than for the next fight.
 
 > [!NOTE]
-> `LEARN` gives its advice in FireRed, LeafGreen, Ruby, Sapphire and Emerald (the original games), and on the DS in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 (every language). Hacks change too many moves for the advice to be right there yet.
+> `LEARN` gives its advice in FireRed, LeafGreen, Ruby, Sapphire and Emerald (the original games), and on the DS in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 (every language). On the DS hacks that change moves (Renegade Platinum, Sacred Gold, Storm Silver, Heartfelt Gold, Blaze Black, Volt White, the Redux hacks, Boundless Black 2) it reads each move's accuracy, PP and priority from the hack itself, so the advice follows the hack's moves. The original GBA games' hacks change too many moves for the advice to be right there yet, and Origin HeartGold keeps its moves its own way, so it gets none.
 >
 > On the DS, `LEARN` lists the next moves a Pokémon learns by level and the TMs and HMs in your bag it can learn, read from your cart. That's Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 in every language, with the verdicts, and Renegade Platinum, Origin HeartGold, Sacred Gold, Storm Silver, Blaze Black 2 Redux and Volt White 2 Redux, without them. Heartfelt Gold lists the moves by level only, since its TMs can't be read yet.
 >
