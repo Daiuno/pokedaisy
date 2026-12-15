@@ -33,6 +33,21 @@ class N3dsSpeedTest {
         assertEquals(300, at(smart = false, input = BATTLE_INPUT_ACTION_SELECT, scene = Scene.BATTLE))
     }
 
+    @Test fun sceneSpeedsWithFfOff() {
+        fun scene(input: Int = BATTLE_INPUT_NONE, scene: Scene) =
+            N3dsSpeed.wanted(false, false, false, true, input, scene, 100, 300, battle = 200, menu = 150)
+        assertEquals(200, scene(BATTLE_INPUT_BUSY, Scene.BATTLE))
+        assertEquals(200, scene(BATTLE_INPUT_ACTION_SELECT, Scene.BATTLE))
+        // A battle's party and bag screens are MENU's.
+        assertEquals(150, scene(BATTLE_INPUT_PARTY_OPEN, Scene.BATTLE))
+        assertEquals(150, scene(scene = Scene.MENU))
+        assertEquals(150, scene(scene = Scene.SCREEN))
+        assertEquals(100, scene(scene = Scene.FIELD))
+        // SAME (0): GAME SPEED's; FF on: FF's.
+        assertEquals(100, N3dsSpeed.wanted(false, false, false, true, BATTLE_INPUT_BUSY, Scene.BATTLE, 100, 300))
+        assertEquals(300, N3dsSpeed.wanted(true, false, false, true, BATTLE_INPUT_BUSY, Scene.BATTLE, 100, 300, battle = 200))
+    }
+
     @Test fun slowMotionWins() {
         assertEquals(N3dsSpeed.SLOW_PERCENT, at(slow = true))
         assertEquals(N3dsSpeed.SLOW_PERCENT, at(ffOn = false, slow = true))

@@ -1774,6 +1774,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
             stored.setBattleSpeed(v)
             if (::engine.isInitialized) engine.battleSpeed = battleSpeed
+            if (romIs3ds) n3dsApplySpeed()
         }
         override fun setTextSpeed(v: Float) {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
@@ -1784,6 +1785,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
             stored.setMenuSpeed(v)
             if (::engine.isInitialized) engine.menuSpeed = menuSpeed
+            if (romIs3ds) n3dsApplySpeed()
         }
         override fun setBikeSpeed(v: Float) {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
@@ -5028,7 +5030,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * menu, beside the top one for a screen of the game's own, away again on the field (if it came in by itself). */
     private fun onN3dsScene(scene: com.pokedaisy.app.n3ds.Gen6Reader.Scene) {
         if (n3ds == null) return
-        n3dsApplySpeed()   // SMART: the game's menus at GAME SPEED
+        n3dsApplySpeed()   // SMART: the game's menus at GAME SPEED; SCENE SPEEDS' MENU
         n3dsOnField.value = scene == com.pokedaisy.app.n3ds.Gen6Reader.Scene.FIELD
         when (scene) {
             com.pokedaisy.app.n3ds.Gen6Reader.Scene.MENU -> if (!n3dsFloating.value && n3dsFloats) {
@@ -5091,7 +5093,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * screens, so the touch screen floats in for them (and goes once they close); the strip stands for the rest. */
     private fun onN3dsBattle(battle: com.pokedaisy.app.n3ds.Gen6Reader.Battle?) {
         if (n3ds != null) syncDsBottomForBattle(battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE)
-        n3dsApplySpeed()   // SMART: the battle's wait for the player at GAME SPEED
+        n3dsApplySpeed()   // SMART: the battle's wait at GAME SPEED; SCENE SPEEDS' BATTLE / MENU
         val input = battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
         val screen = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN || input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
         // The bug report's side of it (see N3dsSession.logBattleInput): what the touch screen did with the bag / party.
@@ -5276,7 +5278,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         n3dsFfOn, n3dsFfHeld, n3dsSlowHeld, Prefs(this).ffMode == FfMode.SMART,
         session.battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, session.scene,
         n3dsBasePercent(), n3dsFfPercent(),
+        n3dsScenePercent(Prefs(this).battleSpeed), n3dsScenePercent(Prefs(this).menuSpeed),
     ).also { n3dsSpeedSet = it }
+
+    /** A SCENE SPEEDS step (1x ... 4x; 0 = SAME, GAME SPEED's) as Azahar's frame limit. */
+    private fun n3dsScenePercent(v: Float): Int = if (v <= 0f) 0 else (v * 100).toInt().coerceIn(25, 400)
 
     /** A 3DS game's pace set again after anything it hangs on changed (FF, a hold, GAME SPEED, FF MODE, a scene or the
      * battle's wait under SMART). UI thread. */
@@ -5298,7 +5304,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private val N3DS_ABSENT_ROWS = setOf(
         // FF MODE stays (SMART: N3dsSpeed); SPEED OPTIONS opens it alone.
         com.pokedaisy.app.companion.SharedSetting.REWIND, com.pokedaisy.app.companion.SharedSetting.CHEATS, com.pokedaisy.app.companion.SharedSetting.FF_MUSIC,
-        com.pokedaisy.app.companion.SharedSetting.SCENE_SPEEDS, com.pokedaisy.app.companion.SharedSetting.SHADERS, com.pokedaisy.app.companion.SharedSetting.FILTER, com.pokedaisy.app.companion.SharedSetting.GRID,
+        com.pokedaisy.app.companion.SharedSetting.SHADERS, com.pokedaisy.app.companion.SharedSetting.FILTER, com.pokedaisy.app.companion.SharedSetting.GRID,
         com.pokedaisy.app.companion.SharedSetting.GBA_COLORS, com.pokedaisy.app.companion.SharedSetting.UNLIT_SCREEN, com.pokedaisy.app.companion.SharedSetting.SMOOTHING, com.pokedaisy.app.companion.SharedSetting.OVERLAY,
     )
 
