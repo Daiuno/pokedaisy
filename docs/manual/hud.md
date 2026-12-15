@@ -80,7 +80,11 @@ From the top screen's Settings the row says to open it in a game: the HUD needs 
 
 ## On Linux and in other launchers
 
-When PokeDaisy runs as a libretro core (the [Linux program](linux.md), plorpOS, the NXRedux collection, RetroArch), the
+PokeDaisy's own program for [Linux](linux.md), Windows and the Mac draws the HUD for your screen: the same pictures, counts and
+button names as in the app, sharp at any window size. On a small screen, like a 640x480 handheld's, the parts are a little
+smaller and the `COMPANION` button is just its arrow, so your whole party still fits.
+
+When PokeDaisy runs as a libretro core in another program (plorpOS, the NXRedux collection, RetroArch), the
 HUD is drawn in the game's own pixels, and the screen shows those several times larger. So at `SMALL` and `NORMAL` it's
 drawn at about half the app's size (half of `LARGE`'s): smaller pictures of your party and Poké Balls, small numbers,
 and buttons with their pictures but no names. `LARGE` draws it at full size, with the names on the buttons. Every

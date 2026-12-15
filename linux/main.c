@@ -609,6 +609,27 @@ static bool hud_pointer(struct pd_hud_pointer *p) {
   return true;
 }
 
+/* Where a box of the core's canvas is in the window for its HUD: the game's picture, less what the status bar's strip or the
+ * window's edge takes of it (hudRoom, present_game's). */
+static SDL_Rect hudRoom;
+static int canvas_w(void);
+static int canvas_h(void);
+static SDL_Rect hud_box(int x, int y, int w, int h) {
+  SDL_Rect r = {0};
+  const int cw = canvas_w(), ch = canvas_h();
+  if (cw <= 0 || ch <= 0 || hudRoom.w <= 0 || hudRoom.h <= 0)
+    return r;
+  int x0 = frameRect.x + (int)((long)x * frameRect.w / cw), x1 = frameRect.x + (int)((long)(x + w) * frameRect.w / cw);
+  int y0 = frameRect.y + (int)((long)y * frameRect.h / ch), y1 = frameRect.y + (int)((long)(y + h) * frameRect.h / ch);
+  x0 = x0 < hudRoom.x ? hudRoom.x : x0;
+  y0 = y0 < hudRoom.y ? hudRoom.y : y0;
+  x1 = x1 > hudRoom.x + hudRoom.w ? hudRoom.x + hudRoom.w : x1;
+  y1 = y1 > hudRoom.y + hudRoom.h ? hudRoom.y + hudRoom.h : y1;
+  if (x1 > x0 && y1 > y0)
+    r = (SDL_Rect){x0, y0, x1 - x0, y1 - y0};
+  return r;
+}
+
 static void pointer_at(int x, int y) {
   if (frameRect.w <= 0 || frameRect.h <= 0)
     return;
@@ -3139,6 +3160,15 @@ static bool environment(unsigned cmd, void *data) {
     shaderMsg = *s;
     return true;
   }
+  case PD_ENV_GET_HUD_ROOM: {
+    struct pd_hud_room *r = data;
+    if (!r)
+      return false;
+    const SDL_Rect b = hud_box(r->x, r->y, r->w, r->h);
+    r->out_w = b.w;
+    r->out_h = b.h;
+    return b.w > 0 && b.h > 0;
+  }
   case PD_ENV_GET_HUD_POINTER:
     return data && hud_pointer(data);
   case PD_ENV_WEB_COMPANION: {
@@ -3799,6 +3829,19 @@ static void present_game(const struct pd_menu *menu) {
     SDL_FRect dst = {(float)frameRect.x, (float)frameRect.y, (float)frameRect.w, (float)frameRect.h};
     SDL_RenderCopyF(renderer, frameTexture, &src, &dst);
   }
+  hudRoom = frameRect;
+  if (hudRoom.y < statusH) {
+    hudRoom.h -= statusH - hudRoom.y;
+    hudRoom.y = statusH;
+  }
+  if (hudRoom.x < 0) {
+    hudRoom.w += hudRoom.x;
+    hudRoom.x = 0;
+  }
+  if (hudRoom.x + hudRoom.w > ow)
+    hudRoom.w = ow - hudRoom.x;
+  if (hudRoom.y + hudRoom.h > oh)
+    hudRoom.h = oh - hudRoom.y;
   // The core's field HUD, from its own 256 x 192 picture: the frame's canvas is scaled to the window, and at a ZOOM step a
   // HUD blended into the canvas would be resampled with the picture. Drawn here it keeps the window's pixels at every step.
   if (hudActive && hudMsg.pixels && hudMsg.src_w > 0 && hudMsg.src_h > 0 && canvas_w() > 0 && canvas_h() > 0) {
@@ -3833,7 +3876,17 @@ static void present_game(const struct pd_menu *menu) {
       const float fit = bh * hudMsg.src_w / hudMsg.src_h, aw = fit < bw - 0.5f ? fit : bw;
       // SMALL / NORMAL: each quarter of the picture at its own corner of the box, a quarter of the box's size, as the core's
       // in-canvas blend places it. Drawn from the picture's own pixels in one go, a quarter is as sharp here as at 2x.
-      if (hudMsg.pct >= 100 && aw >= bw) {
+      // A HUD drawn for another window (a resize since: stretched until the core's next one) or an older core's, whose
+      // message has no px, is placed the old way.
+      const SDL_Rect box = hudMsg.px > 0 ? hud_box(hudMsg.x, hudMsg.y, hudMsg.w, hudMsg.h) : (SDL_Rect){0};
+      if (hudMsg.px > 0 && hudMsg.src_w == box.w / hudMsg.px && hudMsg.src_h == box.h / hudMsg.px) {
+        // Drawn for this window: whole window pixels, the few left over (less than one HUD pixel) shared by both sides.
+        SDL_Rect dst = {0, 0, hudMsg.src_w * hudMsg.px, hudMsg.src_h * hudMsg.px};
+        dst.x = box.x + (box.w - dst.w) / 2;
+        dst.y = box.y + (box.h - dst.h) / 2;
+        SDL_RenderCopy(renderer, hudTexture, NULL, &dst);
+        hudPlace = dst;
+      } else if (hudMsg.pct >= 100 && aw >= bw) {
         SDL_FRect dst = {bx, by, bw, bh};
         SDL_RenderCopyF(renderer, hudTexture, NULL, &dst);
       } else {

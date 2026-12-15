@@ -593,7 +593,8 @@ DsRect hud_room()
     const bool inset = b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w + 1 && b.y + b.h <= a.y + a.h + 1;
     return inset ? all : a;
 }
-void draw_hud(pd_canvas* c)
+// What the HUD shows of the save: the party, and the balls in the bag.
+pd_snapshot hud_party()
 {
     pd_snapshot party {};
     party.valid = true;
@@ -613,6 +614,25 @@ void draw_hud(pd_canvas* c)
         const bool ball = (item.id >= 1 && item.id <= 16) || (item.id >= 492 && item.id <= 500) || item.id == 576 || item.id == 851;
         if (ball && balls.count < PD_POCKET_SLOTS) balls.items[balls.count++] = {uint16_t(item.id), uint16_t(item.count)};
     }
+    return party;
+}
+// The HUD's pixel (sheetK) and its parts for the room it has: the app's full ones, or the compact ones where they don't fit.
+hud_fit hud_pick()
+{
+    const DsRect room = hud_room();
+    const bool inset = placed.touch.w > 0 && !placed.floats && room.w == canvas_w();
+    struct Ask { pd_snapshot party; hud_state state; int right; bool inset; } ask {hud_party(), {}, inset ? std::max(room.w / 2, placed.touch.x) : room.w, inset};
+    return hud_fit_window(room.w, room.h, shell.settings.hudSize, [](void* ctx, const hud_fit* f) {
+        const Ask& a = *static_cast<const Ask*>(ctx);
+        if (a.inset && !f->compact) return true; // beside the inset the buttons are the compact ones
+        hud_state s = a.state;
+        s.compact = f->compact;
+        return hud_ds_crowded(&a.party, &s, &shell.settings, a.right / f->px);
+    }, &ask);
+}
+void draw_hud(pd_canvas* c, bool compact)
+{
+    const pd_snapshot party = hud_party();
     const int steps = snapshot.repelSteps;
     if (!steps) repelFull = 0;
     else if (steps > repelFull) repelFull = hud_repel_full(steps);
@@ -626,7 +646,7 @@ void draw_hud(pd_canvas* c)
         if (size_t(id) >= snapshot.dexCaught.size() || !snapshot.dexCaught[size_t(id)]) ++hudWild;
     }
     hud_state state {steps, repelFull, false, hudWild, hudFocus};
-    state.mini = true;
+    state.compact = compact;
     state.repelItem = 79;
     const pd_hunt* h = !(shell.settings.hudHidden >> PD_HUD_HUNT & 1) && shell.hunt_going() ? pd_hunt_active() : nullptr;
     state.hunting = h != nullptr;
@@ -656,7 +676,7 @@ void draw_hud(pd_canvas* c)
                 79, shell.hudMinimal, right, &hudHits, &ds_party_palette(DsGame::N3ds));
     const DsMapPosition at = ds_map_position(snapshot);
     if (!shell.hudMinimal && !(shell.settings.hudHidden & (1 << PD_HUD_MAP)) && !map.background.empty() && at.x >= 0 && at.y >= 0)
-        hud_ds_minimap(c, &shell.settings, external->place(snapshot.map),
+        hud_ds_minimap_parts(c, &shell.settings, &state, external->place(snapshot.map),
                        [](pd_canvas* canvas, int x, int y, int w, int hh) { ds_draw_minimap(canvas, snapshot, map, x, y, w, hh); },
                        &hudHits);
     hud_focus_draw(c, &hudHits, hudFocus);
@@ -843,10 +863,16 @@ void draw_sheet()
     if (w <= 0 || h <= 0) return;
     static quick_item items[8];
     const int count = quickShown ? quick_items(items) : 0;
-    // SIZE: the HUD's pixel against the window's height, as the DS core's quarters (pd_hud_pct's 50 / 70 of 192 rows).
+    // SIZE: the pixel of what isn't the HUD (the battle's buttons, a notice) against the window's height; the HUD's own is
+    // hud_pick's.
     const int size = shell.settings.hudSize;
     int k = quickShown ? std::max(1, (h + 180) / 360)
                        : std::max(1, int(h / (size == PD_HUD_LARGE ? 190.0 : size == PD_HUD_NORMAL ? 250.0 : 340.0) + 0.5));
+    hud_fit fit {};
+    if (hud && !quickShown) {
+        fit = hud_pick();
+        k = fit.px;
+    }
     for (;; --k) {
         sheetK = std::max(1, k);
         sheetW = w / sheetK;
@@ -863,12 +889,11 @@ void draw_sheet()
             if (hud) {
                 const DsRect room = hud_room();
                 const int rx = room.x / sheetK, ry = room.y / sheetK, rw = std::min(sheetW - rx, room.w / sheetK), rh = std::min(sheetH - ry, room.h / sheetK);
-                if (k > 1 && (rw < 260 || rh < 150) && (rw < sheetW || rh < sheetH)) continue;
                 static std::vector<uint32_t> part;
                 part.assign(size_t(rw) * rh, QUICK_CLEAR);
                 pd_canvas own;
                 pd_canvas_init(&own, rw, rh, part.data());
-                draw_hud(&own);
+                draw_hud(&own, fit.compact);
                 for (int y = 0; y < rh; ++y) std::copy_n(&part[size_t(y) * rw], rw, &sheet[size_t(y + ry) * sheetW + rx]);
                 for (int i = 0; i < hudHits.n; ++i) { hudHits.at[i].x += rx; hudHits.at[i].y += ry; }
             }

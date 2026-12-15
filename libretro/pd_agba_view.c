@@ -116,6 +116,11 @@ static void line(struct GBA *g, int y, bool thread) {
   unhooked += renderer.drawScanline == realDraw;
 #endif
   uint8_t changed = g->renderer.memoryChanged;
+  // A state load puts other colours in palette RAM without the renderer hearing of it, and a game that writes the same
+  // ones every frame never says so after: the shadow kept the colours from before the load (a game resumed as it started:
+  // the boot's white, all round the game's picture). So each frame starts from what palette RAM holds.
+  if (y == 0 && memcmp(palShadow, g->palette, sizeof palShadow))
+    changed |= RENDER_PALETTE;
   if (changed & RENDER_PALETTE) {
     shadowSync();
     renderer.writePalette(&renderer, PALETTE_NOTE, 0);

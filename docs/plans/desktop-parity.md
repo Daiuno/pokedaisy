@@ -562,6 +562,11 @@ asked for:
       place. DSperate's HUD and quick menu take clicks too, the balls open their own pocket. A right click (not a drag, the
       melonDS core's look around) opens the host menu. FF MUSIC is in the game list's SETTINGS; the recorder no longer
       writes mGBA's log into the app's, and FF's switch to the clip and back no longer steps the sound (`sound_out`).
+- [x] The HUD at the window's own pixels (2026-12-15): `PD_ENV_GET_HUD_ROOM` tells a core how many window pixels its box has,
+      `hud_fit_window` (`linux/hud.c`) picks the whole number of pixels and the app's full parts or the compact ones nearest the
+      app's share of the height, and `pd_hud.px` has the host draw it unscaled. All four cores (armGBA, mGBA, melonDS, DSperate:
+      `linux/dsperate/hud_window.h`) and the 3DS one's sheet. A frontend without the call keeps the mini HUD. EXPAND's margins
+      took the boot's white after a state load: `pd_agba_view.c` compares palette RAM at each frame's first line.
 - [ ] **RANDOMIZE**: the TOOLS card isn't here yet. `RomRandomizer.kt`, `GbRandomizer.kt`, `DsRandomizer.kt` and the wizard are
       about 4,800 lines to port to C: a piece of work of its own.
 

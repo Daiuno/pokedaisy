@@ -67,6 +67,13 @@ void hud_focus_draw(struct pd_canvas *, const struct hud_hits *, int focus);
  * (nullable): where each target landed. */
 bool hud_draw(struct pd_canvas *c, const struct pd_game *g, const struct pd_snapshot *s, const struct hud_state *h,
               const struct pd_settings *st, struct hud_hits *out);
+/* The HUD for a window's own pixels (a host that draws it, PD_ENV_GET_HUD_ROOM): each HUD pixel [px] of the window's, drawn
+ * on a canvas of w x h with the [compact] parts or the full ones. [crowded] (nullable): a pick whose party doesn't fit
+ * beside the buttons, for hud_draw's that's hud_crowded. */
+struct hud_fit { int px; bool compact; int w, h; };
+typedef bool (*hud_crowded_fn)(void *ctx, const struct hud_fit *);
+struct hud_fit hud_fit_window(int w, int h, int size, hud_crowded_fn crowded, void *ctx);
+bool hud_crowded(const struct pd_game *g, const struct pd_snapshot *s, const struct hud_state *h, const struct pd_settings *st, int w);
 /* DS uses the same HUD widgets with cartridge art and the companion's controller shortcuts. */
 typedef void (*hud_mon_draw_fn)(struct pd_canvas *, void *, const struct pd_mon *, int x, int y, bool faded);
 typedef bool (*hud_item_draw_fn)(struct pd_canvas *, int item, int x, int y);
@@ -78,6 +85,10 @@ void hud_ds_draw(struct pd_canvas *, const struct pd_snapshot *, const struct hu
 
 typedef void (*hud_ds_map_fn)(struct pd_canvas *, int x, int y, int w, int h);
 void hud_ds_minimap(struct pd_canvas *, const struct pd_settings *, const char *name, hud_ds_map_fn draw, struct hud_hits *);
+void hud_ds_minimap_parts(struct pd_canvas *, const struct pd_settings *, const struct hud_state *, const char *name,
+                          hud_ds_map_fn draw, struct hud_hits *); // the parts [hud_state.mini] / [compact] say, not SIZE
+/* hud_crowded for a DS game. */
+bool hud_ds_crowded(const struct pd_snapshot *, const struct hud_state *, const struct pd_settings *, int w);
 
 /* A number that changes whenever what the HUD shows does (so the host redraws it only then). */
 uint32_t hud_key(const struct pd_game *g, const struct pd_snapshot *s, const struct hud_state *h, const struct pd_settings *st);

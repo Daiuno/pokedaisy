@@ -14,6 +14,7 @@
 #include "pd_icons_gen.h"
 #include "quick_menu.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // FieldHud.kt's looks (ARGB where see-through). WINDOW uses the current OPTION title window.
@@ -305,6 +306,37 @@ static bool small_text(struct pd_canvas *c, int x, int y, const char *text, uint
   return true;
 }
 
+static int small_width(const char *text) {
+  int w = 0;
+  for (const unsigned char *p = (const unsigned char *)text; *p; p++) {
+    const struct small_glyph *g = small_glyph(*p == 0xC3 && p[1] == 0xA9 ? 0xE9 : *p);
+    w += g ? g->w + 1 : 0;
+    p += *p == 0xC3 && p[1] == 0xA9;
+  }
+  return w ? w - 1 : 0;
+}
+
+// A place's name in the small font with its shadow, cut with ".." to [room]; false: a letter it has no drawing for.
+static bool small_name(struct pd_canvas *c, int x, int y, int room, const char *name, uint32_t color, uint32_t shadow) {
+  if (!small_text(c, 0, 0, name, 0, true))
+    return false;
+  char t[64];
+  size_t n = strlen(name);
+  snprintf(t, sizeof t, "%s", name);
+  if (n > sizeof t - 3)
+    n = sizeof t - 3;
+  while (small_width(t) > room && n > 1) {
+    n -= (unsigned char)name[n - 1] == 0xA9 && n > 1 ? 2 : 1; // the whole letter
+    size_t end = n;
+    while (end > 1 && name[end - 1] == ' ')
+      end--;
+    snprintf(t, sizeof t, "%.*s..", (int)end, name);
+  }
+  small_text(c, x + 1, y + 1, t, shadow, false);
+  small_text(c, x, y, t, color, false);
+  return true;
+}
+
 static bool shows(const struct hud *u, int part) { return !(u->st->hudHidden >> part & 1); }
 
 // ---- Mini (hud_state.mini): the libretro cores' HUD -------------------------------------------------
@@ -546,6 +578,10 @@ static void mon_icon(struct hud *u, const struct pd_mon *m, int x, int y) {
     else
       pd_draw_mon_icon_shiny(&shrunk, u->g, m->species, m->shiny, 0, 0, 1, fainted);
     icon_half_draw(u->c, x + (TILE - MINI_ICON) / 2, y - 3);
+  } else if (u->monDraw && u->h->compact) {
+    struct pd_canvas shrunk = icon_begin();
+    u->monDraw(&shrunk, u->monCtx, m, 0, 0, fainted);
+    icon_draw(u->c, x + (TILE - SMALL_ICON) / 2, y - 5);
   } else if (u->monDraw) {
     u->monDraw(u->c, u->monCtx, m, ix, y - 5, fainted);
   } else if (small) {
@@ -723,10 +759,8 @@ static void minimap(struct hud *u, int x, int y, int mw, int mh, int lines) {
         pd_text(u->c, mx + inset + (room - tw) / 2, my + mh + 3 - 5, name, u->L->text, u->L->shadow);
       else
         pd_text_fit(u->c, mx + inset, my + mh + 3 - 5, room, name, u->L->text, u->L->shadow);
-    } else if (small && lines == 1 && small_text(u->c, 0, 0, name, 0, true)) {
+    } else if (small && lines == 1 && small_name(u->c, mx, my + mh + 3, mw - 1, name, u->L->text, u->L->shadow)) {
       // The capitals (the small font's rows 0-7) centred between the map and the panel's edge: 3 rows each side.
-      small_text(u->c, mx + 1, my + mh + 4, name, u->L->shadow, false);
-      small_text(u->c, mx, my + mh + 3, name, u->L->text, false);
     } else if (small && lines > 1 && pd_font_size_small()) {
       // RAILS' two lines in TEXT SIZE SMALL: as the one line above, centred, NAME_H apart (LINE's 12 pushed the second
       // line into the panel's edge, flush left under a gap: New Bark Town's TOWN on the 3DS, GitLab #4).
@@ -1013,6 +1047,8 @@ static void heal_icon(struct pd_canvas *c, int x, int y) {
 static int button_w(int id) {
   if (mini)
     return MINI_BUTTON;
+  if (small && id == HUD_COMPANION)
+    return 24; // its arrow alone: the long name is what keeps the party off a 640x480 screen
   int w = pd_text_width(button_label(id)) + 6;
   return w > 34 ? w : 34;
 }
@@ -1073,8 +1109,8 @@ static void button(struct hud *u, int id, int x, int y, int w, bool framed) {
   else if (id == HUD_MAP_BUTTON)
     art(u->c, MAP_ICON, ax, ay, "KGBYRW", (const uint32_t[]){0x202838, 0x58B048, 0x4890E0, 0xF0D060, 0xE83028, 0xFFFFFF}, 0);
   else // the companion's open arrow, 8 x 13
-    art(u->c, quick_icon_companion, ax + 4, ay + 1, "", NULL, u->L->text);
-  const char *label = button_label(id);
+    art(u->c, quick_icon_companion, ax + 4, ay + (small ? (BUTTON_H - 13) / 2 - 3 : 1), "", NULL, u->L->text);
+  const char *label = small && id == HUD_COMPANION ? "" : button_label(id);
   const bool armed = id == HUD_HEAL && u->h->healArmed; // waiting for the press that says yes
   text(u, x + (w - pd_text_width(label)) / 2, ay + 16 + 1 - 2, label, armed ? 0xE83028 : u->L->text);
   if (id == HUD_WILD && u->h->wild > 0) {
@@ -1272,14 +1308,9 @@ static void dock(struct hud *u) {
   }
 }
 
-bool hud_draw(struct pd_canvas *c, const struct pd_game *g, const struct pd_snapshot *s, const struct hud_state *h,
-              const struct pd_settings *st, struct hud_hits *out) {
-  for (int i = 0; i < c->w * c->h; i++)
-    c->px[i] = QUICK_CLEAR;
-  if (out)
-    out->n = 0;
-  if (!s || !s->valid)
-    return false;
+// What the HUD shows for this game, and its sizes ([hud_state.mini] / [compact]).
+static struct hud hud_setup(struct pd_canvas *c, const struct pd_game *g, const struct pd_snapshot *s, const struct hud_state *h,
+                            const struct pd_settings *st, struct hud_hits *out) {
   mini = h->mini;
   small = h->compact || mini; // the mini HUD's party and minimap are the compact ones, its party icons halved
   sizes = mini ? &MINI_SIZES : small ? &COMPACT_SIZES : &NORMAL_SIZES;
@@ -1316,6 +1347,18 @@ bool hud_draw(struct pd_canvas *c, const struct pd_game *g, const struct pd_snap
       u.button[u.buttons++] = HUD_WILD;
     u.button[u.buttons++] = HUD_COMPANION;
   }
+  return u;
+}
+
+bool hud_draw(struct pd_canvas *c, const struct pd_game *g, const struct pd_snapshot *s, const struct hud_state *h,
+              const struct pd_settings *st, struct hud_hits *out) {
+  for (int i = 0; i < c->w * c->h; i++)
+    c->px[i] = QUICK_CLEAR;
+  if (out)
+    out->n = 0;
+  if (!s || !s->valid)
+    return false;
+  struct hud u = hud_setup(c, g, s, h, st, out);
   switch (st->hudLayout) {
   case PD_HUD_CORNERS_2: corners(&u, true); break;
   case PD_HUD_RAILS: rails(&u); break;
@@ -1324,6 +1367,38 @@ bool hud_draw(struct pd_canvas *c, const struct pd_game *g, const struct pd_snap
   }
   hud_focus_draw(c, out, h->focus);
   return true;
+}
+
+/* How a HUD drawn for a window of w x h of its own pixels looks best: the whole number of pixels, and the parts (the app's
+ * full ones, 30 px party tiles, or the compact ones, 22: hud_state.compact), that bring a tile closest to the app's share of
+ * the height for SIZE. The full parts where it's close, and only a pick that leaves the party room beside the buttons. */
+struct hud_fit hud_fit_window(int w, int h, int size, hud_crowded_fn crowded, void *ctx) {
+  const int want = size == PD_HUD_SMALL ? 600 : size == PD_HUD_LARGE ? 1180 : 900; // of a ten-thousandth of the height
+  struct hud_fit best = {1, true, w, h};
+  int bestOff = 1 << 30;
+  for (int px = 1; w / px >= 160 && h / px >= 144; px++)
+    for (int full = 0; full < 2; full++) {
+      const struct hud_fit fit = {px, !full, w / px, h / px};
+      const long tile = (long)(full ? NORMAL_SIZES.tile : COMPACT_SIZES.tile) * px * 10000 / h;
+      const int off = abs((int)tile - want) - (full ? 90 : 0);
+      if (off < bestOff && !(crowded && crowded(ctx, &fit)))
+        best = fit, bestOff = off;
+    }
+  return best;
+}
+
+bool hud_crowded(const struct pd_game *g, const struct pd_snapshot *s, const struct hud_state *h, const struct pd_settings *st,
+                 int w) {
+  if (!s || !s->valid)
+    return false;
+  uint32_t none;
+  struct pd_canvas c;
+  pd_canvas_init(&c, 1, 1, &none);
+  struct hud_state wide = *h;
+  wide.left = 0;
+  wide.right = w;
+  const struct hud u = hud_setup(&c, g, s, &wide, st, NULL);
+  return tight(&u);
 }
 
 /* The party row alone, for the Linux host's DSperate backend (dsperate/frontend.cpp): the default look, its art from
@@ -1341,17 +1416,12 @@ void hud_party_draw(struct pd_canvas *c, const struct pd_snapshot *s, void *ctx,
     party_row(&u, EDGE, c->h - EDGE - party_height(&u));
 }
 
-void hud_ds_draw(struct pd_canvas *c, const struct pd_snapshot *s, const struct hud_state *h,
-                 const struct pd_settings *st, void *ctx, hud_mon_draw_fn monDraw,
-                 hud_item_draw_fn itemDraw, int repelItem, bool minimal, int right, struct hud_hits *out,
-                 const struct pd_party_source_palette *partyPalette) {
-  if (out) out->n = 0;
-  for (int i = 0; i < c->w * c->h; i++)
-    c->px[i] = QUICK_CLEAR;
-  if (!s->valid)
-    return;
+static struct hud hud_ds_setup(struct pd_canvas *c, const struct pd_snapshot *s, const struct hud_state *h,
+                               const struct pd_settings *st, void *ctx, hud_mon_draw_fn monDraw,
+                               hud_item_draw_fn itemDraw, int repelItem, bool minimal, int right, struct hud_hits *out,
+                               const struct pd_party_source_palette *partyPalette) {
   mini = h->mini;
-  small = mini || right < c->w;
+  small = mini || h->compact || right < c->w;
   sizes = mini ? &MINI_SIZES : small ? &COMPACT_SIZES : &NORMAL_SIZES;
   struct hud u = {.c = c, .s = s, .h = h, .st = st, .monDraw = monDraw, .monCtx = ctx, .itemDraw = itemDraw, .x1 = right,
                   .repelItem = repelItem, .out = out, .partyPalette = partyPalette,
@@ -1369,6 +1439,30 @@ void hud_ds_draw(struct pd_canvas *c, const struct pd_snapshot *s, const struct 
       u.button[u.buttons++] = HUD_WILD;
     u.button[u.buttons++] = HUD_COMPANION;
   }
+  return u;
+}
+
+bool hud_ds_crowded(const struct pd_snapshot *s, const struct hud_state *h, const struct pd_settings *st, int w) {
+  if (!s || !s->valid)
+    return false;
+  uint32_t none;
+  struct pd_canvas c;
+  pd_canvas_init(&c, 1, 1, &none);
+  c.w = w; // nothing is drawn: only how wide it is counts
+  const struct hud u = hud_ds_setup(&c, s, h, st, NULL, NULL, NULL, 0, false, w, NULL, NULL);
+  return tight(&u);
+}
+
+void hud_ds_draw(struct pd_canvas *c, const struct pd_snapshot *s, const struct hud_state *h,
+                 const struct pd_settings *st, void *ctx, hud_mon_draw_fn monDraw,
+                 hud_item_draw_fn itemDraw, int repelItem, bool minimal, int right, struct hud_hits *out,
+                 const struct pd_party_source_palette *partyPalette) {
+  if (out) out->n = 0;
+  for (int i = 0; i < c->w * c->h; i++)
+    c->px[i] = QUICK_CLEAR;
+  if (!s->valid)
+    return;
+  struct hud u = hud_ds_setup(c, s, h, st, ctx, monDraw, itemDraw, repelItem, minimal, right, out, partyPalette);
   const int available = right - 2 * EDGE;
   while (u.buttons > 1 && buttons_w(&u, false) > available) {
     if (u.buttons == 2 && u.button[1] == HUD_BAG)
@@ -1392,16 +1486,23 @@ void hud_ds_draw(struct pd_canvas *c, const struct pd_snapshot *s, const struct 
 }
 
 void hud_ds_minimap(struct pd_canvas *c, const struct pd_settings *st, const char *name, hud_ds_map_fn draw, struct hud_hits *out) {
+  const struct hud_state h = {.mini = st->hudSize != PD_HUD_LARGE};
+  hud_ds_minimap_parts(c, st, &h, name, draw, out);
+}
+
+void hud_ds_minimap_parts(struct pd_canvas *c, const struct pd_settings *st, const struct hud_state *h, const char *name,
+                          hud_ds_map_fn draw, struct hud_hits *out) {
   small = false;
-  mini = st->hudSize != PD_HUD_LARGE;
-  sizes = mini ? &MINI_SIZES : &NORMAL_SIZES;
-  const int w = sizes->mapW, h = sizes->mapH;
+  mini = h->mini;
+  sizes = mini ? &MINI_SIZES : h->compact ? &COMPACT_SIZES : &NORMAL_SIZES;
+  const int w = sizes->mapW, mh = sizes->mapH;
   struct hud u = {.c=c, .x1=c->w, .out=out, .L=hud_ink(st->hudLook)};
   const int x=c->w-EDGE-minimap_w(w), y=EDGE;
-  panel(&u,x,y,minimap_w(w),minimap_h(h,1));
-  hit(&u,x,y,minimap_w(w),minimap_h(h,1),HUD_MAP);
-  draw(c,x+PAD,y+PAD,w,h);
-  pd_text_fit(c,x+PAD,y+PAD+h+1,w,name,u.L->text,u.L->shadow);
+  panel(&u,x,y,minimap_w(w),minimap_h(mh,1));
+  hit(&u,x,y,minimap_w(w),minimap_h(mh,1),HUD_MAP);
+  draw(c,x+PAD,y+PAD,w,mh);
+  if (!h->compact || !small_name(c, x + PAD, y + PAD + mh + 3, w + PAD, name, u.L->text, u.L->shadow))
+    pd_text_fit(c,x+PAD,y+PAD+mh+1,w,name,u.L->text,u.L->shadow);
 }
 
 int hud_compact_map_width(void) { return COMPACT_SIZES.mapW + 2 * COMPACT_SIZES.pad; }

@@ -39,6 +39,8 @@ struct pd_hud {
   int x, y, w, h;         /* the HUD's box in the core's canvas (the 1x top screen's place at every ZOOM step) */
   int pct;                /* 100: the picture over the whole box. 50: each quarter at its own corner, a quarter of the box */
   int active;
+  int px;                 /* > 0: drawn for the window (PD_ENV_GET_HUD_ROOM), each HUD pixel this many of the window's, in
+                           * the middle of the box; pct is then unused. 0: the picture stretched over the box */
 };
 
 /* The companion as a window over the running game (the app's COMPANION VIEW > WINDOW on one screen): the core keeps the
@@ -235,6 +237,14 @@ struct pd_screens {
 #define PD_ENV_GET_HUD_POINTER 0x20020
 struct pd_hud_pointer {
   int x, y;
+};
+/* How many of the window's own pixels a box of the core's canvas gets for the HUD (what the status bar covers and what runs
+ * past the window left out), so a core can draw its HUD for the window, not for the game's few pixels: [data] is a
+ * pd_hud_room, w x h on the canvas in, out_w x out_h back. False: nothing drawn yet, or a host that can't say. */
+#define PD_ENV_GET_HUD_ROOM 0x20021
+struct pd_hud_room {
+  int x, y, w, h;
+  int out_w, out_h;
 };
 enum { PD_SIDE_BARS_DEFAULT, PD_SIDE_BARS_BLACK, PD_SIDE_BARS_PICTURES };
 struct pd_side_bars {

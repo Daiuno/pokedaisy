@@ -47,6 +47,7 @@ extern "C" {
 #include "pd_tr.h"
 #include "quick_menu.h"
 }
+#include "hud_window.h"
 
 #include <algorithm>
 #include <cmath>
@@ -180,6 +181,10 @@ int hud_quarter_base()
 std::vector<uint32_t> hudNative;           // the HUD at the window's pixels, for a host that draws it (overlay_hud_native)
 bool hudNativeOn = false;                  // this frame's HUD is over the picture
 bool hudHost = false;                      // the host draws it (PD_ENV_SET_HUD): draw_hud keeps it out of the frame
+int hudNativePx = 0;                       // > 0: drawn for the window, hudCanvasW x hudCanvasH (ds_hud_window)
+int hudCanvasW = PK_NDS_W, hudCanvasH = PK_NDS_H;
+double hudClearBottom = 0.19;              // the share of the height its bottom right corner takes (overlay_hud_clear)
+bool (*hudEnv)(unsigned, void*) = nullptr; // the core's environment, for the HUD's room in the window
 int hudNativePct = 0;                      // SIZE's percentage: 100 the box, less its four corners, each a quarter scaled by it
 bool viewShown = false;                    // the top screen is the one in the picture
 bool pointerDown = false;                  // last frame's mouse / touch press, for a click on the HUD or the menu
@@ -1369,7 +1374,7 @@ void hud_open_target(int target)
 // pixels at the box's corners rather than a resampled copy here.
 void hud_native_copy(void)
 {
-    hudNative.assign((size_t) PK_NDS_W * PK_NDS_H, 0);
+    hudNative.assign(hudPixels.size(), 0);
     for (size_t i = 0; i < hudNative.size(); ++i) {
         const uint32_t p = hudPixels[i];
         if (p == QUICK_CLEAR) continue;
@@ -1434,13 +1439,21 @@ void draw_hud(std::vector<uint32_t>& frame, int w, int h)
         }
     }
 
-    hudPixels.assign((size_t) PK_NDS_W * PK_NDS_H, QUICK_CLEAR);
-    pd_canvas c;
-    pd_canvas_init(&c, PK_NDS_W, PK_NDS_H, hudPixels.data());
     hud_state state {steps, repelFull, pk_nds_call_supported(fieldGame), hudWild, hudFocus};
-    state.mini = shell.settings.hudSize != PD_HUD_LARGE;
     state.repelItem = 79;
     hunt_hud(state);
+    // For a host that draws it, at the window's own pixels with the full-detail parts; else the 256x192 picture's.
+    DsHudWindow window;
+    if (hudHost && hudEnv && !shell.hudMinimal)
+        window = ds_hud_window(hudEnv, hudBoxX, hudBoxY, hudBoxW, hudBoxH, party, state, shell.settings, hudBoxW);
+    hudNativePx = window.px;
+    hudCanvasW = window.w;
+    hudCanvasH = window.h;
+    state.mini = !window.px && shell.settings.hudSize != PD_HUD_LARGE;
+    state.compact = window.compact;
+    hudPixels.assign((size_t) hudCanvasW * hudCanvasH, QUICK_CLEAR);
+    pd_canvas c;
+    pd_canvas_init(&c, hudCanvasW, hudCanvasH, hudPixels.data());
     struct HudIcons { const pd_snapshot* party; bool small; };
     HudIcons hudIcons {&party, false};
     hud_ds_draw(&c, &party, &state, &shell.settings, &hudIcons,
@@ -1476,15 +1489,21 @@ void draw_hud(std::vector<uint32_t>& frame, int w, int h)
                         }
                     return true;
                 },
-                79, shell.hudMinimal, PK_NDS_W, &hudHits, &ds_party_palette(companionGame));
+                79, shell.hudMinimal, hudCanvasW, &hudHits, &ds_party_palette(companionGame));
     const DsMapPosition player = ds_map_position(snapshot);
     if (!shell.hudMinimal && !(shell.settings.hudHidden & (1 << PD_HUD_MAP)) && !map.background.empty() && player.x >= 0 &&
         player.y >= 0)
-        hud_ds_minimap(&c, &shell.settings, ds_place(snapshot.map, companionGame),
+        hud_ds_minimap_parts(&c, &shell.settings, &state, ds_place(snapshot.map, companionGame),
                        [](pd_canvas* canvas, int x, int y, int mw, int mh) { ds_draw_minimap(canvas, snapshot, map, x, y, mw, mh); },
                        &hudHits);
     hud_focus_draw(&c, &hudHits, hudFocus);
     if (hudHits.n <= 0) hudFocus = -1;
+    if (window.px) { // the top of what sits in the bottom right corner: the buttons, the balls and the steps left
+        int top = hudCanvasH;
+        for (int i = 0; i < hudHits.n; ++i)
+            if (hudHits.at[i].x >= hudCanvasW / 2 && hudHits.at[i].y >= hudCanvasH / 2) top = std::min(top, hudHits.at[i].y);
+        if (top < hudCanvasH) hudClearBottom = std::min(0.42, double(hudCanvasH - top + 4) / hudCanvasH);
+    } else hudClearBottom = 0.19;
     // Over the picture: a HUD pixel's alpha is how much of it the game shows through, as the quick menu's. The 256x192
     // picture goes over the four corners of its box (the 1x top screen, scaled with the window), each quarter to its own
     // corner, so a ZOOM step never pulls the HUD toward the middle; SIZE sets the scale, a pixel the average of the
@@ -1493,7 +1512,7 @@ void draw_hud(std::vector<uint32_t>& frame, int w, int h)
     const int bw = hud_quarter_base() * pct / 100, bh = hudBoxH * pct / 100;
     // A host that draws the HUD takes it at its own resolution instead (overlay_hud_native); the blend below is the same
     // picture for every other frontend.
-    hudNativeOn = bw >= 2 && bh >= 2;
+    hudNativeOn = window.px || (bw >= 2 && bh >= 2);
     if (hudNativeOn) {
         hud_native_copy();
         hudNativePct = pct;
@@ -1594,20 +1613,27 @@ void overlay_hud_box(int x, int y, int w, int h)
     hudBoxW = w < 1 ? 1 : w;
     hudBoxH = h < 1 ? 1 : h;
 }
-void overlay_hud_host(bool host) { hudHost = host; }
+void overlay_hud_host(bool host, bool (*environment)(unsigned, void*))
+{
+    hudHost = host;
+    hudEnv = environment;
+}
+double overlay_hud_clear(void) { return hudClearBottom; }
+bool overlay_hud_windowed(void) { return hudNativePx > 0; }
 bool overlay_hud_native(struct pd_hud* msg)
 {
     if (!msg) return false;
     std::memset(msg, 0, sizeof *msg);
     if (!hudNativeOn || hudNative.empty()) return false;
     msg->pixels = hudNative.data();
-    msg->src_w = PK_NDS_W;
-    msg->src_h = PK_NDS_H;
+    msg->src_w = hudCanvasW;
+    msg->src_h = hudCanvasH;
     msg->x = hudBoxX;
     msg->y = hudBoxY;
     msg->w = hudBoxW;
     msg->h = hudBoxH;
     msg->pct = hudNativePct;
+    msg->px = hudNativePx;
     msg->active = 1;
     return true;
 }
@@ -2000,7 +2026,11 @@ bool overlay_pointer(int x, int y, bool down, int hudX, int hudY)
         int hx = -1, hy = -1;
         bool over = bw >= 2 && bh >= 2 && hudX >= hudBoxX && hudY >= hudBoxY && hudX < hudBoxX + hudBoxW &&
                     hudY < hudBoxY + hudBoxH;
-        if (over) {
+        if (hudNativePx) { // the host's answer is on the HUD's own picture (PD_ENV_GET_HUD_POINTER)
+            over = hudX > 0 && hudY > 0 && hudX < 0xFFFE && hudY < 0xFFFE; // clamped to the ends outside it
+            hx = (int) ((long) hudX * hudCanvasW / 0xFFFE);
+            hy = (int) ((long) hudY * hudCanvasH / 0xFFFE);
+        } else if (over) {
             const int lx = hudX - hudBoxX, ly = hudY - hudBoxY;
             if (lx < hudBoxW / 2) {
                 over = lx < qw;
