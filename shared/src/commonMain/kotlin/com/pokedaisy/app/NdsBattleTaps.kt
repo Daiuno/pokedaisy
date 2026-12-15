@@ -234,17 +234,18 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
         /** HeartGold / SoulSilver's and Platinum's: [GEN4] and the bag's and party screen's return arrow, bottom right
          * (headless on HeartGold and Origin HeartGold; Heartfelt Gold runs HeartGold's battle screens; on Platinum,
          * 2026-12-15, the arrow closed both, and a party panel 60 frames after POKéMON then SHIFT switched). */
-        val HEARTGOLD = Layout(GEN4.actions, GEN4.moves, GEN4.cancel, GEN4.partySlots, GEN4.shift, screenBack = 236 to 172)
-        /** Platinum's: [HEARTGOLD]'s and its battle bag (battle_bag.c's rects: pockets in two columns of two, LAST USED ITEM and
-         * USE along the bottom left of the return arrow, a page's panels two columns of three). HeartGold's bag isn't tried. */
-        val PLATINUM = Layout(HEARTGOLD.actions, HEARTGOLD.moves, HEARTGOLD.cancel, HEARTGOLD.partySlots, HEARTGOLD.shift,
-            screenBack = HEARTGOLD.screenBack,
-            bag = BagTaps(
-                ballPocket = 192 to 43, lastUsed = 104 to 172,
-                slots = listOf(64 to 31, 192 to 31, 64 to 79, 192 to 79, 64 to 127, 192 to 127),
-                use = 104 to 172,
-            ),
+        /** The battle bag of Platinum and HeartGold / SoulSilver (Platinum's battle_bag.c rects: pockets in two columns of two,
+         * LAST USED ITEM and USE along the bottom left of the return arrow, a page's panels two columns of three; HeartGold's
+         * bag the same places, headless 2026-12-15). */
+        private val GEN4_BAG = BagTaps(
+            ballPocket = 192 to 43, lastUsed = 104 to 172,
+            slots = listOf(64 to 31, 192 to 31, 64 to 79, 192 to 79, 64 to 127, 192 to 127),
+            use = 104 to 172,
         )
+        val HEARTGOLD = Layout(GEN4.actions, GEN4.moves, GEN4.cancel, GEN4.partySlots, GEN4.shift, screenBack = 236 to 172, bag = GEN4_BAG)
+        /** Platinum's: [HEARTGOLD]'s (its own value, so the two can part). */
+        val PLATINUM = Layout(HEARTGOLD.actions, HEARTGOLD.moves, HEARTGOLD.cancel, HEARTGOLD.partySlots, HEARTGOLD.shift,
+            screenBack = HEARTGOLD.screenBack, bag = GEN4_BAG)
         /** Black / White's and their sequels' (headless in White and Black 2: FIGHT the big plate up top, BAG / RUN /
          * POKéMON along the bottom, the cards 2 x 2 from y 35, the return arrow bottom right). The party screen's panels and
          * the SHIFT a panel opens are HeartGold's places (headless on Black 2, 2026-11-30: a panel then SHIFT switched). It's

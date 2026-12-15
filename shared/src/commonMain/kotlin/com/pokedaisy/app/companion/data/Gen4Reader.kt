@@ -173,6 +173,8 @@ data class Gen4Battle(
     val offBattleInput: Int = 0,
     /** FieldSystem.bagCursor (the bag's remembered places, its battle part read by [gen4BallCursor]); 0 = not mapped. */
     val offBagCursor: Int = 0,
+    /** The Poke Balls pocket opens on the cursor's page (checked headless); false = only a pocket of one page is tapped into. */
+    val bagPageKnown: Boolean = false,
     /** BattleInput's text objects' first pointer: set while a panel is drawn, NULL while the turn plays (headless dumps). */
     val offPanelShown: Int = 0x4D0,
     /** BattleContext.command (CONTROLLER_COMMAND_*: 5 = the player chooses) and battler 0's selection step (u8 at 0). */
@@ -351,7 +353,7 @@ val GEN4_PLATINUM_US = Gen4Config(
     battle = Gen4Battle(
         fieldSystemPtr = 0x021C07DC, battleTemplate = 0x020EA358, offBattleInput = 0x19C, catchFamily = CatchFamily.PLATINUM,
         // FieldSystem.bagCursor (field_system.h; headless, 2026-12-15: page / slot / last used item read back after throws).
-        offBagCursor = 0x98,
+        offBagCursor = 0x98, bagPageKnown = true,
     ),
     townMap = Gen4TownMap(
         fieldSystemPtr = 0x021C07DC,
@@ -448,6 +450,8 @@ internal fun gen4HeartGoldFamily(
     battle = Gen4Battle(
         fieldSystemPtr = fieldSystemPtr, battleTemplate = battleTemplate, offBattleInput = 0x19C,
         catchFamily = CatchFamily.HEARTGOLD, offFishing = 0x2474,
+        // FieldSystem.bagCursor (field_system.h; headless on HeartGold, 2026-12-15: the battle part as Platinum's after a throw).
+        offBagCursor = 0x94,
     ),
     pokegear = Gen4Pokegear(
         fieldSystemPtr = fieldSystemPtr,   // sFieldSysPtr
@@ -911,7 +915,7 @@ fun gen4SwitchSlot(r: MemoryReader, b: Gen4Battle, personality: Long): Int? {
 
 /** The battle bag's memory of its Poke Balls pocket ([gen4BallCursor]): the page it opens on and the last item a battle used
  * from the bag, with that item's pocket (2 = Poke Balls). */
-data class Gen4BallCursor(val page: Int, val lastUsedItem: Int, val lastUsedPocket: Int)
+data class Gen4BallCursor(val page: Int, val lastUsedItem: Int, val lastUsedPocket: Int, val pageKnown: Boolean = true)
 
 /**
  * The bag's BagCursor (bag.h): the field's part (scroll[8], index[8], pocket, padding: 0x14 bytes), then the battle bag's
@@ -928,7 +932,8 @@ fun gen4BallCursor(r: MemoryReader, b: Gen4Battle): Gen4BallCursor? {
     if (raw.size < 0x0E) return null
     val pocket = u16(raw, 0x0C)
     if (pocket > BATTLE_POCKET_LAST) return null
-    return Gen4BallCursor(page = raw[BATTLE_POCKET_BALLS].toInt() and 0xFF, lastUsedItem = u16(raw, 0x0A), lastUsedPocket = pocket)
+    return Gen4BallCursor(page = raw[BATTLE_POCKET_BALLS].toInt() and 0xFF, lastUsedItem = u16(raw, 0x0A), lastUsedPocket = pocket,
+        pageKnown = b.bagPageKnown)
 }
 
 private const val BAG_CURSOR_BATTLE = 0x14
@@ -1427,7 +1432,7 @@ sealed class DsBallThrow {
 /**
  * The taps that throw [item] ([balls]: the bag's balls in its order, the battle pocket's own) given the bag's [cursor]: the
  * game's LAST USED ITEM when that's this ball, else its panel when it's on the page the pocket opens on (the remembered one,
- * kept to the pocket's pages). Null on any other page: the first page arrow tapped on a pocket that opens past its first page
+ * kept to the pocket's pages; where that isn't checked, [Gen4BallCursor.pageKnown], only a pocket of one page). Null on any other page: the first page arrow tapped on a pocket that opens past its first page
  * is lost (headless on Platinum, 2026-12-15), so turning pages can't be counted on.
  */
 fun dsBallThrow(balls: List<ItemView>, item: Int, cursor: Gen4BallCursor): DsBallThrow? {
@@ -1435,6 +1440,7 @@ fun dsBallThrow(balls: List<ItemView>, item: Int, cursor: Gen4BallCursor): DsBal
     if (index < 0) return null
     if (cursor.lastUsedItem == item && cursor.lastUsedPocket == BATTLE_POCKET_BALLS) return DsBallThrow.LastUsed
     val pages = (balls.size + DS_BAG_PAGE - 1) / DS_BAG_PAGE
+    if (pages > 1 && !cursor.pageKnown) return null
     val opens = cursor.page.coerceAtMost(pages - 1)
     return if (index / DS_BAG_PAGE == opens) DsBallThrow.Slot(index % DS_BAG_PAGE) else null
 }

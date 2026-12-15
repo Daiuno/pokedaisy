@@ -153,9 +153,17 @@ class NdsBattleTapsTest {
         taps.onState(BATTLE_INPUT_BAG_OPEN)
         run(300)
         assertEquals(listOf(40 to 170, 104 to 172, 104 to 172), presses())
-        // HeartGold's bag isn't tried: no throw there.
+        // HeartGold's bag has the same places; Black / White's isn't mapped.
         frames.clear()
-        taps.layout = NdsBattleTaps.HEARTGOLD
+        taps.layout = NdsBattleTaps.layoutFor("IPKE")
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.LastUsed)
+        run(10)
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        run(300)
+        assertEquals(listOf(40 to 170, 104 to 172, 104 to 172), presses())
+        frames.clear()
+        taps.layout = NdsBattleTaps.layoutFor("IRBO")
         taps.onState(BATTLE_INPUT_ACTION_SELECT)
         taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.LastUsed)
         run(100)

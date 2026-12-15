@@ -26,7 +26,7 @@ class DsBallThrowTest {
         assertNull(gen4BallCursor(r, b))
         cursorAfterTimerBall()
         assertEquals(Gen4BallCursor(page = 1, lastUsedItem = 10, lastUsedPocket = 2), gen4BallCursor(r, b))
-        // HeartGold's cursor isn't mapped.
+        // HeartGold's cursor sits at +0x94 (headless), its pocket's page not checked.
         assertNull(gen4BallCursor(r, GEN4_HEARTGOLD_US.battle!!))
     }
 
@@ -42,5 +42,10 @@ class DsBallThrowTest {
         // A page past the pocket's end (balls used up since): the pocket opens on its last.
         assertEquals(DsBallThrow.Slot(2), dsBallThrow(balls.take(3), 4, Gen4BallCursor(1, 0, 0)))
         assertNull(dsBallThrow(balls, 1, after))
+        // HeartGold: LAST USED, or a pocket of one page; never a page it can't be sure of.
+        val hg = Gen4BallCursor(page = 0, lastUsedItem = 10, lastUsedPocket = 2, pageKnown = false)
+        assertEquals(DsBallThrow.LastUsed, dsBallThrow(balls, 10, hg))
+        assertNull(dsBallThrow(balls, 2, hg))
+        assertEquals(DsBallThrow.Slot(1), dsBallThrow(balls.take(6), 3, hg))
     }
 }
