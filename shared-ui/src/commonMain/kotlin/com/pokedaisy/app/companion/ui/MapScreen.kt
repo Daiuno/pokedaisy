@@ -526,6 +526,8 @@ internal enum class MapLabelStyle(val width: Int, val height: Int) {
             GameKind.TEAM_ROCKET,
             // Monomyth's ATHANTO MAP too.
             GameKind.MONOMYTH,
+            // Emerald Ex's Hoenn (Emerald's region_map.c, its own tilemap).
+            GameKind.EMERALD_EX,
         )
 
         fun of(game: GameKind?) = when (game) {

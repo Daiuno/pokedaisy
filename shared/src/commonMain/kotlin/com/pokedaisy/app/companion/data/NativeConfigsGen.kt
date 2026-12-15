@@ -3442,6 +3442,82 @@ val NATIVE_ELITE_REDUX_V2_65_5_2B = NATIVE_ELITE_REDUX_V2_65_4_1B.copy(
     guideTables = GUIDE_TABLES_ELITE_REDUX_V2_65_5_2B,
 )
 
+// ---- gamedata/gen3/hacks/emerald_ex.toml ----
+
+// Pokémon Emerald Ex v1.0.5 - BPEE, 32 MB, pokeemerald-expansion 1.8.2 (its header's RHHEXP
+// block), gcc, no source. Its RAM is a plain build of the expansion's 1.8.2 tag's to the byte
+// (every global below is that build's, then read in headless dumps of a new game played to
+// Littleroot with six Pokémon given by its own givemon: `emerald_ex`, `emerald_ex_battle`); only
+// its ROM tables and code moved.
+// - gPlayerParty 0x0201A0F4, gPlayerPartyCount 0x0201A0F1; vanilla's 100-byte struct with 1.8's
+// packing: species / moves 11 bits, PP 7, held item 10, experience 21 (masked).
+// - gSaveBlock1Ptr / 2Ptr 0x030051B8 / 0x030051BC, the key at SB2+0xAC, money SB1+0x490.
+// gMain 0x030014B4.
+// - gMapHeader 0x0200B044 (a byte mapsec: Hoenn's ids moved up one from 0x0F by its FOOTHILL
+// TOWN, plus its islands 0xD5-0xDD), gObjectEvents 0x02005644.
+// - gBagPockets 0x0200B0B0: Emerald's five pockets in Emerald's order.
+// - Battle: gBattleTypeFlags 0x020002C0, gBattlersCount 0x02000338, gBattlerPartyIndexes
+// 0x0200033C, gBattlerPositions 0x02000344, gBattleMons 0x02000354 (EXPANSION_BATTLE_MON),
+// gBattleStruct 0x02000818 (monToSwitchIntoId +0x3C), gEnemyParty 0x0201A34C.
+// gBattlerControllerFuncs 0x03002244: action / move / bag / party 0x0805A4DD / 0x0805AF19 /
+// 0x0805CDC1 / 0x0805CCF1 (each seen there headless), HandleInputChooseTarget 0x0805A819 by
+// code (the 1.8.2 build's, 0x2CC on like the move handler). gPartyMenu 0x0201A060, Emerald's list.
+// - Icons: gSpeciesInfo 0xA0-byte entries (iconSprite +0x74, iconPalIndex +0x86), its own
+// gMonIconPaletteTable; items' icons in their own gItemIconTable (pic, palette), LZ77.
+// The egg is species 1524. Tables: gen_expansion_tables.py emerald_ex.
+//
+val NATIVE_EMERALD_EX = NATIVE_EMERALD.copy(
+    movesInfoBase = 0x08659FD8L,
+    movesInfoStride = 0x2C,
+    // gItemsInfo: 0x3C-byte entries, inline names (+0x14 from the entry), the description 8 bytes before.
+    itemDescs = ItemDescTable(0x08629B84L, 0x3C, -8, count = 828),
+    playerParty = 0x0201A0F4L,
+    playerPartyCount = 0x0201A0F1L,
+    gMain = 0x030014B4L,
+    saveBlock1Ptr = 0x030051B8L,
+    saveBlock2Ptr = 0x030051BCL,
+    encryptionKeyOff = 0xACL,
+    moneyOff = 0x490L,
+    objectEvents = 0x02005644L,
+    mapHeader = 0x0200B044L,
+    bagPockets = 0x0200B0B0L,
+    bagPocketCount = 5,
+    bagPocketOrder = EMERALD_BAG_POCKET_ORDER,
+    speciesMask = 0x07FF,
+    moveMask = 0x07FF,
+    ppMask = 0x7F,
+    heldItemMask = 0x3FF,
+    battleTypeFlags = 0x020002C0L,
+    battlersCount = 0x02000338L,
+    battlerPartyIndexes = 0x0200033CL,
+    battlerPositions = 0x02000344L,
+    battleMons = 0x02000354L,
+    battleMonLayout = EXPANSION_BATTLE_MON,
+    battleStructPtr = 0x02000818L,
+    // gActionSelectionCursor / gMoveSelectionCursor, +0x10 / +0x14 past the gBattleStruct pointer. Checked
+    // headless: a written 2 + A opened the party menu, a written 1 + A the bag, a written move 2 + A used that move.
+    actionCursor = 0x02000828L,
+    moveCursor = 0x0200082CL,
+    monToSwitchIntoOff = 0x3C,
+    enemyParty = 0x0201A34CL,
+    battlerControllerFuncs = 0x03002244L,
+    handleInputChooseAction = 0x0805A4DDL,
+    handleInputChooseMove = 0x0805AF19L,
+    completeWhenChoseItem = 0x0805CDC1L,
+    waitForMonSelection = 0x0805CCF1L,
+    handleInputChooseTarget = 0x0805A819L,
+    eggSpecies = 1524,
+    monIconTable = 0x08B2A4FCL, // gSpeciesInfo[0].iconSprite
+    monIconStride = 0xA0,
+    monIconPaletteIndices = 0x08B2A50EL, // gSpeciesInfo[0].iconPalIndex
+    monPalIdxStride = 0xA0,
+    monPalIdxMask = 0x07,
+    monIconPaletteTable = 0x08B66FA4L,
+    itemIconTable = 0x08635E20L, // gItemIconTable
+    pokedex = POKEDEX_EMERALD_EX,
+    guideTables = GUIDE_TABLES_EMERALD_EX,
+)
+
 // ---- gamedata/gen3/hacks/emerald_kaizo.toml ----
 
 // Pokémon Glazed 9.2.0 - BPEE, 32 MB, an in-place binary edit of retail
@@ -7280,6 +7356,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "elite_redux_v2_65_4_1b" -> NATIVE_ELITE_REDUX_V2_65_4_1B
     "elite_redux_v2_65_3b" -> NATIVE_ELITE_REDUX_V2_65_3B
     "elite_redux_v2_65_5_2b" -> NATIVE_ELITE_REDUX_V2_65_5_2B
+    "emerald_ex" -> NATIVE_EMERALD_EX
     "emerald_kaizo" -> NATIVE_EMERALD_KAIZO
     "emerald_legacy" -> NATIVE_EMERALD_LEGACY
     "emerald_rogue" -> NATIVE_EMERALD_ROGUE
@@ -7436,6 +7513,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "elite_redux_v2_65_4_1b",
     "elite_redux_v2_65_3b",
     "elite_redux_v2_65_5_2b",
+    "emerald_ex",
     "emerald_kaizo",
     "emerald_legacy",
     "emerald_rogue",

@@ -123,7 +123,7 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
     if (activeGame != GameKind.FIRERED && activeGame != GameKind.EMERALD && !activeGame.isGen1 &&
         activeGame != GameKind.ORANGE_ISLANDS && activeGame != GameKind.RECHARGED_YELLOW &&
         activeGame != GameKind.MARIOMON && activeGame != GameKind.TEAM_ROCKET && activeGame != GameKind.WISHES && activeGame != GameKind.CERULEUM && activeGame != GameKind.GEN3_EVOLVED && activeGame != GameKind.PLATINUM_EMERALD && activeGame != GameKind.HNS_LEGENDS && activeGame != GameKind.RECORDKEEPERS &&
-        activeGame != GameKind.DREAMSTONE && activeGame != GameKind.MONOMYTH && activeGame != GameKind.MERCURY &&
+        activeGame != GameKind.DREAMSTONE && activeGame != GameKind.EMERALD_EX && activeGame != GameKind.MONOMYTH && activeGame != GameKind.MERCURY &&
         !activeGame.usesMappedExpansion &&
         // Crystal's growth rates for its 251 are Gen 3's, byte for byte, and its curves the same formulas (CrystalDecodeTest);
         // Crystal Clear, Gold and Silver kept Crystal's base data (gen_gen2_tables.py checks it).
@@ -177,6 +177,7 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
         else if (activeGame == GameKind.BROWN) gen1GrowthRatesBrown.getOrNull(species)
         // Dreamstone Mysteries too (expansion's curves are vanilla's; its rates from gSpeciesInfo, gen_expansion_tables.py).
         else if (activeGame == GameKind.DREAMSTONE) growthRatesDreamstone.getOrNull(species)?.takeIf { it <= 5 }
+        else if (activeGame == GameKind.EMERALD_EX) growthRatesEmeraldEx.getOrNull(species)?.takeIf { it <= 5 }
         // Crestfall and Petalburg Dynasty keep the six Gen 3 curves. Only use rates from populated species records.
         else if (activeGame.usesMappedExpansion) mappedExpansionText?.takeIf { species in it.species }
             ?.growthRates?.getOrNull(species)?.toInt()

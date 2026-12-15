@@ -82,6 +82,7 @@ private fun genderRatios(): IntArray? = when (activeGame) {
     GameKind.WISHES -> genderRatiosWishes
     GameKind.MONOMYTH -> internalTable("MonomythGenKt", "getGenderRatiosMonomyth")
     GameKind.DREAMSTONE -> genderRatiosDreamstone
+    GameKind.EMERALD_EX -> genderRatiosEmeraldEx
     else -> null
 }
 

@@ -987,6 +987,7 @@ class TelemetrySampler {
                 CERULEUM_V1_1_1_ALT_SHA1 -> { kind = GameKind.CERULEUM; nativeCfg = NATIVE_CERULEUM_ALT; ramVerified = true }
                 RECORDKEEPERS_V1_2_1_SHA1 -> { kind = GameKind.RECORDKEEPERS; nativeCfg = NATIVE_RECORDKEEPERS }
                 DREAMSTONE_MYSTERIES_UNVERSIONED_SHA1 -> { kind = GameKind.DREAMSTONE; nativeCfg = NATIVE_DREAMSTONE }
+                EMERALD_EX_V1_0_5_SHA1 -> { kind = GameKind.EMERALD_EX; nativeCfg = NATIVE_EMERALD_EX }
                 MONOMYTH_V1_1_SHA1 -> { kind = GameKind.MONOMYTH; nativeCfg = NATIVE_MONOMYTH_V1_1 }
                 MONOMYTH_V1_2_SHA1 -> { kind = GameKind.MONOMYTH; nativeCfg = NATIVE_MONOMYTH_V1_2 }
                 // Modern Emerald: a gcc build of pokeemerald on Emerald's ids, run as Emerald with its own RAM and tables
@@ -1658,6 +1659,8 @@ class TelemetrySampler {
         // Pokémon Dreamstone Mysteries (BPEE, 32 MB; dsmyst; the game shows no version: its title, START menu and save screen
         // have none) - host-side masked hash (GPIO bytes zero, so a plain `shasum`).
         const val DREAMSTONE_MYSTERIES_UNVERSIONED_SHA1 = "20e91aecb3243eea7cd610659846f37062f5d709"
+        // Pokémon Emerald Ex v1.0.5: pokeemerald-expansion 1.8.2, BPEE, 32 MB (gamedata/gen3/hacks/emerald_ex.toml).
+        const val EMERALD_EX_V1_0_5_SHA1 = "aa5e1310d0f0cb192549f61b5b5b43afbd99971f"
         // Pokémon Ghost Grey v1.0.1, v1.0.2 and v1.0.4 (BPRE rev 0, 32 MB; JoeyZeed) - host-side masked hashes (GPIO
         // bytes zero, so a plain `shasum`).
         const val GHOST_GREY_V1_0_1_SHA1 = "20dfaea1d5317cf95fe0b493208edce7d50b865f"
@@ -2024,7 +2027,7 @@ class TelemetrySampler {
             CRESTFALL_V2_0_0_SHA1, CRESTFALL_V2_1_0_SHA1, PETALBURG_DYNASTY_V1_11_1_SHA1, MERCURY_DE_B28_SHA1,
             HEART_AND_SOUL_DE_SHA1, HNS_LEGENDS_M8_1B_SHA1, HNS_LEGENDS_M9_17F_SHA1,
             WISHES_OF_TOMORROW_V1_2_6_SHA1, HNS_LEGENDS_M9_16_UNVERSIONED_SHA1, CERULEUM_V1_1_1_SHA1, CERULEUM_V1_1_1_ALT_SHA1, RECORDKEEPERS_V1_2_1_SHA1,
-            DREAMSTONE_MYSTERIES_UNVERSIONED_SHA1, MONOMYTH_V1_0_SHA1, MONOMYTH_V1_1_SHA1, MONOMYTH_V1_2_SHA1,
+            DREAMSTONE_MYSTERIES_UNVERSIONED_SHA1, EMERALD_EX_V1_0_5_SHA1, MONOMYTH_V1_0_SHA1, MONOMYTH_V1_1_SHA1, MONOMYTH_V1_2_SHA1,
             ULTRA_VIOLET_V1_22_SHA1, SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_SHA1, SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_CASUAL_SHA1,
             SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_PERFORMANCE_SHA1, SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_CASUAL_PERFORMANCE_SHA1,
             RECHARGED_YELLOW_V1_8_0_SHA1, RECHARGED_YELLOW_V1_9_0_SHA1, RECHARGED_YELLOW_V1_9_4_SHA1,

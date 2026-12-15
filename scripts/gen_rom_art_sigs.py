@@ -226,6 +226,16 @@ def imperium_symbols(rom):
             "FontNormalWidths": (0x66C350, 512)}
 
 
+# Pokemon Emerald Ex v1.0.5 (sha1 aa5e1310...), pokeemerald-expansion 1.8.2: Emerald's region map with its own routes and
+# towns drawn in - the 8bpp tiles and the palette are Emerald's own bytes (EM_REGION_GFX / _PAL), only the 64x64 tilemap
+# (LZ77) is its own, from LoadRegionMapGfx's literal pool (matched against the 1.8.2 tag's build: ROM 0x1CC764's pool).
+EMERALD_EX_ROM = os.path.expanduser("~/Downloads/Game ROMs & Emulation/gba/Pokemon Emerald Ex (1.0.5).gba")
+
+
+def emerald_ex_symbols(rom):
+    return {"RegionMap": (0xB7CD80, 0)}
+
+
 # Pokemon Dreamstone Mysteries (sha1 20e91aec...), pokeemerald-expansion 1.11.2: its own Cormoria TOWN MAP, a FireRed-like
 # screen - 4bpp tiles (LZ77; an 8bpp copy of the same pixels sits beside them), a 32x20 u16 tilemap (LZ77) and a 16-colour
 # palette at BG palette 0 - from its map code's literal pool (ROM 0x1DC23C / 0x1DC45C); headless, the TOWN MAP's VRAM and
@@ -612,6 +622,9 @@ GAMES = {
         ("IMP_FONT_NORMAL", "FontNormal", False),
         ("IMP_FONT_NORMAL_WIDTHS", "FontNormalWidths", False),
     ]),
+    "EMX": (EMERALD_EX_ROM, None, [
+        ("EMX_REGION_MAP", "RegionMap", True),
+    ]),
     "DSM": (DREAMSTONE_ROM, None, [
         ("DSM_REGION_GFX", "RegionGfx", True),
         ("DSM_REGION_MAP", "RegionMap", True),
@@ -797,7 +810,7 @@ def fireRed_symbols(p):
 
 # The binary hacks' made-up symbols (no ELF).
 ROM_SYMBOLS = {"RY": recharged_yellow_symbols, "UB": unbound_symbols, "UBFR": unbound_fr_symbols, "RR": cfru_symbols, "OD": cfru_symbols, "AM": cfru_symbols, "SS": cfru_symbols, "LGO": cfru_symbols, "LZ": lazarus_symbols, "SGL": seaglass_symbols, "SG": soulgold_symbols,
-               "GZ": glazed_symbols, "LPT": light_platinum_symbols, "IMP": imperium_symbols, "DSM": dreamstone_symbols, "WSH": wishes_symbols, "MMY": monomyth_symbols, "TR3": team_rocket_v3_symbols, "QTZ": quetzal_symbols, "HNS": hns_symbols, "RW": rowe_symbols, "MM": mariomon_symbols, "RE": recharged_emerald_symbols,
+               "GZ": glazed_symbols, "LPT": light_platinum_symbols, "IMP": imperium_symbols, "DSM": dreamstone_symbols, "EMX": emerald_ex_symbols, "WSH": wishes_symbols, "MMY": monomyth_symbols, "TR3": team_rocket_v3_symbols, "QTZ": quetzal_symbols, "HNS": hns_symbols, "RW": rowe_symbols, "MM": mariomon_symbols, "RE": recharged_emerald_symbols,
                **{"EM" + lang: emerald_eu_symbols(lang) for lang in EMERALD_EU_ROMS},
                **{"FR" + lang: fireRed_symbols(p) for lang, p in fireRed_ports().items()},
                **{"FRC" + lang: eu_card_symbols(FIRERED_EU_CARD, lang) for lang in FIRERED_EU_CARD},
