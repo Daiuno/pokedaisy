@@ -281,9 +281,10 @@ asked for:
       `test-missions` on both saves. Amethyst 1.4.3 too (its config, PC table, names and own area data; NEXT BOSS read
       from its ROM by `pd_guide_test`), Elite Redux 2.65.5.2b (gen_gamedata.py now reads the app's `base + mapOf(` tables;
       its party seen in `pd_preview` on its fixture), Unbound's two ZA Megas builds (their moved icon tables, the added
-      forms' icons by palette index, the forms kept out of the Pokédex's list; party and bag seen on their fixtures).
+      forms' icons by palette index, the forms kept out of the Pokédex's list; party and bag seen on their fixtures), Team Rocket Edition 2026 v3.0.9 / v3.1 (gamedata records for
+      its Pokédex and guide tables; party and battle seen on v3.1's fixtures, its region maps not drawn yet).
       Other hacks the app reads that the desktop's `pd_rom_ids_test` still lists as
-      unknown: Team Rocket 2026 v3.1, Journey, Crestfall,
+      unknown: Journey, Crestfall,
       Homestead, Pisces, Platinum Emerald, Super Dark Worship, Azoth, Elysium, Heart and Soul Legends M9.17f, FireRed &
       LeafGreen+, Crystal Advance Redux, Clover, Modern Emerald and the Game Boy hacks (Brown, Shin Red / Blue, the Gen II
       Graphics builds, PureGreen, Crystal Legacy 1.2). The filter is a pick-list as

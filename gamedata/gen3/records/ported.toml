@@ -4060,3 +4060,82 @@ flagGet = 0x08069344
 setUpFieldMoveFlash = 0x0810CBB4
 fieldCallbacks = [0x0810CBFC]
 codeCrcs = [0xAC4D17B2, 0x19F9C4F9, 0xA460DEAE]
+
+# Team Rocket Edition 2026 (Spanish v3.0.9 / v3.1, expansion 1.14.4): its gSpeciesInfo page, National to 1062.
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
+[record.POKEDEX_TEAM_ROCKET_V3_FLAGS]
+schema = 'gen3_dexflags'
+kotlin = false
+block = 'DexFlagBlock.SAVE_BLOCK_1'
+seen = 0x3740
+caught = 0x37C5
+bytes = 133
+
+[record.POKEDEX_TEAM_ROCKET_V3]
+schema = 'gen3_pokedex'
+kotlin = false
+entries = 0
+frontPics = 0
+palettes = 0
+speciesInfo = 0x08970CE8
+speciesToNational = 0
+abilityNames = 0x08E60C48
+footprints = 0
+abilityNameLength = 17
+abilityNameStride = 0x1C
+categoryPrefix = 'Pokémon'
+categorySuffix = ''
+metric = true
+probeCategory = 'Semilla'
+speciesCount = 1698
+nationalCount = 1062
+evoLayout = { kotlin = 'EvoLayout(EvoScheme.EXPANSION_PARAMS, record = 12, conditionsEnd = 39)' }
+flags = 'POKEDEX_TEAM_ROCKET_V3_FLAGS'
+nationalMagicOff = -1
+
+[record.POKEDEX_TEAM_ROCKET_V3.expansion]
+stride = 0xA8
+paletteOff = 0x60
+levelUpOff = 0x90
+teachableOff = 0x94
+evolutionsOff = 0x9C
+
+[record.POKEDEX_TEAM_ROCKET_V3_1]
+schema = 'gen3_pokedex'
+base = 'POKEDEX_TEAM_ROCKET_V3'
+kotlin = false
+speciesInfo = 0x089758C0
+abilityNames = 0x08E65B68
+
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
+[record.GUIDE_TABLES_TEAM_ROCKET_V3]
+schema = 'gen3_guide'
+kotlin = false
+trainers = 0x0850E288
+learnsets = 0x08970D78  # gSpeciesInfo[0].levelUpLearnset
+learnsetStride = 0xA8
+learnsetPairs = true
+wildHeaders = 0x090990D4
+sb1FlagsOff = 0x1DB0
+sb1VarsOff = 0x217E
+flagBytes = 0x3CE
+probeTrainer = 415
+probeName = 'BROCK'
+guide = 'GuideId.TEAM_ROCKET'
+trainerStride = 0x30
+trainerNameOff = 0x17
+trainerNameLen = 11
+trainerSizeOff = 0x24
+trainerPartyOff = 8
+trainerMon = 'GUIDE_TABLES_WISHES_TRAINER_MON'
+wildSets = 4
+wildSet = 0
+mapSecWide = true
+
+[record.GUIDE_TABLES_TEAM_ROCKET_V3_1]
+schema = 'gen3_guide'
+base = 'GUIDE_TABLES_TEAM_ROCKET_V3'
+kotlin = false
+trainers = 0x0850F568
+learnsets = 0x08975950
+wildHeaders = 0x0909E11C
