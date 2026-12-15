@@ -994,6 +994,13 @@ class RamFixture(dir: File) : MemoryReader {
  */
 fun liveGuide(): ((SnapshotView) -> SnapshotView)? {
     val path = System.getProperty("rom").orEmpty()
+    // Gold / Silver: a new save's flags (no badges, daytime) on ROUTE 29 (map 24.3, landmark 2): HERE and NEXT BOSS from their world, no ROM.
+    if (activeGame == GameKind.GOLD || activeGame == GameKind.SILVER) {
+        val d = com.pokedaisy.app.companion.data.SaveBank(0x10000, 0, 16) to byteArrayOf(0, 0)
+        val tod = com.pokedaisy.app.companion.data.SaveBank(0x10000, 0, 1) to byteArrayOf(1, 0)
+        val progress = com.pokedaisy.app.companion.data.SaveProgress(ByteArray(256), ByteArray(0), flagBanks = listOf(d), varBanks = listOf(tod))
+        return { s -> s.copy(progress = progress, mapGroup = 24, mapNum = 3, location = lookupLocation(2), regionMapSectionId = 2) }
+    }
     val (cfg, fixture) = when (activeGame) {
         GameKind.EMERALD -> if (com.pokedaisy.app.companion.data.emeraldLegacy) com.pokedaisy.app.companion.data.NATIVE_EMERALD_LEGACY to "emerald_legacy"
             else NATIVE_EMERALD_RETAIL to "emerald_vanilla"
@@ -1076,7 +1083,7 @@ fun dexFormShots(game: GameKind, w: Int, h: Int, d: Float): List<Shot> {
  * read from -Prom with the save fixture's dex flags; empty without a ROM.
  */
 fun dexShots(game: GameKind, live: ((SnapshotView) -> SnapshotView)?, w: Int, h: Int, d: Float): List<Shot> {
-    if (live == null) return emptyList()
+    if (live == null || game == GameKind.GOLD || game == GameKind.SILVER) return emptyList()   // Gold / Silver's live is the guide's alone
     val (cfg, fixture) = when {
         game == GameKind.EMERALD && com.pokedaisy.app.companion.data.emeraldLegacy -> com.pokedaisy.app.companion.data.NATIVE_EMERALD_LEGACY to "emerald_legacy"
         game == GameKind.EMERALD -> NATIVE_EMERALD_RETAIL to "emerald_vanilla"
@@ -2223,6 +2230,9 @@ fun main(args: Array<String>) {
     val only = args.getOrElse(1) { "" }.split(",").filter { it.isNotBlank() }
     val game = GameKind.valueOf(System.getProperty("game") ?: "FIRERED")
     activeGame = game
+    // Gold / Silver: the English carts' reader, as the Poller sets it (their GUIDE goes by it).
+    if (game == GameKind.GOLD) com.pokedaisy.app.companion.data.activeGen2 = com.pokedaisy.app.companion.data.GEN2_GOLD
+    if (game == GameKind.SILVER) com.pokedaisy.app.companion.data.activeGen2 = com.pokedaisy.app.companion.data.GEN2_SILVER
     // -PgameLook=GAME / THEME: a game up with LOOK > IN GAME on GAME COLORS / MY THEME (the 3DS games' skins and party).
     System.getProperty("gameLook").orEmpty().takeIf { it.isNotBlank() }?.let {
         com.pokedaisy.app.companion.ui.OptionColors.inGame = true

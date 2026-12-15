@@ -147,7 +147,8 @@ private val BOSSES_CRYSTAL = listOf(
     crBoss("RED", "MT. SILVER", 0, "RED") { p -> p.flag(CR_EVENT_BEAT_ELITE_FOUR) && p.flag(CR_EVENT_RED_IN_MT_SILVER) },
 )
 
-private val CRYSTAL_TIPS = page(
+/** Crystal's TIPS, Gold and Silver's too (the same clock and headbutt trees). */
+internal val CRYSTAL_TIPS = page(
     "TIPS",
     section(
         "WILD POKéMON",
