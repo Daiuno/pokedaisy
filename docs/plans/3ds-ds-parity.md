@@ -98,6 +98,8 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
 21. 3DS FF MODE SMART: FF on, a battle's commands and moves at 1x and its turns fast; the X menu, party and bag at 1x, the
     field fast; NORMAL fast everywhere; the FF hold and slow motion still work over it.
 22. DS POKéMON switch on Platinum, Black and White (single battles): BEST's pick goes in; BACK out of Platinum's bag and party.
+23. Tips in a 3DS game: after half an hour on the field a card shows (ZOOM with EXPAND on, the QUICK MENU, the HUD); the
+    triggers card in the first 3DS game on one screen, worded for 3DS; none while the touch screen floats in or in a battle.
 
 
 Next, in order: the device checks above; the 3DS battle's records still open (doubles everywhere, X's stat stages, a
@@ -155,7 +157,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 28 | Cloud sync of the save | M | `Cloud.kt` turns 3DS away |
 | 29 | Cheats | L | Azahar has a cheat engine; no JNI for it yet |
 | 30 | Rewind | n/a for now | 13 MB states |
-| 31 | Tips for 3DS features (ZOOM, free camera, TOUCH) | S | |
+| 31 | ~~Tips for 3DS features~~ done 2026-12-15: the tip scheduler runs in a 3DS game (its field = the session's FIELD scene, camera free, nothing held; a floating touch screen blocks), ZOOM's TRY IT pulls the camera, the DS triggers card says 3DS. Left: a free camera card (the right stick) | S | |
 
 ### 1d. Features that change the game (each proven headless, then on a device)
 

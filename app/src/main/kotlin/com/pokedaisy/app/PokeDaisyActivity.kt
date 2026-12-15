@@ -6941,19 +6941,23 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun tipFrame(): GameTipFrame {
         // Screen off or activity in the background: time and events stop counting.
         val e = hudEngine.value?.takeIf { it.running && !it.sleeping && tipsResumed }
+        // A 3DS game runs on its own core: its field is the session's scene (the camera free, nothing holding the player).
+        val n3 = n3ds?.takeIf { romIs3ds && it.started && tipsResumed }
         val onCompanion = presentation != null || mainCompanion != null
         tipsOnCompanion.value = onCompanion
         val windowOpen = ::sidePanel.isInitialized && sidePanel.windowOpen
         val dismissForOverlay = quickMenu.open || windowOpen
         return GameTipFrame(
             snapshot = telemetry.snapshot.value,
-            settledOnField = e != null && playing && e.onField.value && !hudUpright.value,
-            blocked = dismissForOverlay || hudPanelOpen.value || expandOfferUp.value || e?.holdFrame == true,
+            settledOnField = if (n3 != null) n3dsOnField.value && n3.zoomable && !n3.fieldHeld && !hudUpright.value
+                else e != null && playing && e.onField.value && !hudUpright.value,
+            blocked = dismissForOverlay || hudPanelOpen.value || expandOfferUp.value || e?.holdFrame == true ||
+                n3 != null && n3dsFloating.value,
             dismissForOverlay = dismissForOverlay,
             cardOnCompanion = onCompanion,
-            moments = e?.playback?.tipMoments,
+            moments = (e ?: if (n3 != null && ::engine.isInitialized) engine else null)?.playback?.tipMoments,
             mapOpen = e?.regionMapOpen == true,
-            dsTriggers = e != null && dsStageOn,
+            dsTriggers = (e != null || n3 != null) && dsStageOn,
         )
     }
 
@@ -6967,8 +6971,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             quickAction = ::runQuickAction,
             notice = { showHud(it) },
             frame = ::tipFrame,
-            running = { ::engine.isInitialized && engine.running },
-            expanded = { view.wide },
+            running = { ::engine.isInitialized && engine.running || romIs3ds && n3ds?.started == true },
+            // A 3DS game's EXPAND is its session's; its ZOOM pulls the game's own camera back.
+            expanded = { if (romIs3ds) n3ds?.expand == true else view.wide },
             // ExpandIntro offered it already. This is the later reminder.
             expandOfferSeen = { Prefs(this).expandGameOfferSeen },
             shortcut = ::tipKey,
@@ -6976,8 +6981,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             hudAvailable = { hudOn.value && !hudUpright.value },
             showLookAroundKey = true,
             dsTriggers = { dsStageOn },
-            dsTouchFloats = { dsFloats.value },
-            cycleZoom = { zoomStep() },
+            dsTouchFloats = { if (romIs3ds) n3dsFloats else dsFloats.value },
+            cycleZoom = { if (romIs3ds) n3dsZoomNext() else zoomStep() },
             openSummary = {
                 hudOpenPanel.value = com.pokedaisy.app.companion.ui.FieldHudPanel.SUMMARY to 0
                 hudOpenTick.intValue++

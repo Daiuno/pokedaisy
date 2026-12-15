@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.companion.FeatureTips
 import com.pokedaisy.app.companion.TipId
+import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.TipScheduler
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
@@ -73,7 +74,12 @@ fun featureTipText(id: TipId): FeatureTip = when (id) {
     TipId.FLY -> FeatureTip(
         tr("FLY WITHOUT THE MENUS"), tr("Pick a town you've been to and fly there: FLY on the MAP, or in the QUICK MENU."), tk("FLY NOW"),
     )
-    TipId.DS_TRIGGERS -> FeatureTip(
+    // A 3DS game on one screen gets the same triggers (its touch screen floats in the same way).
+    TipId.DS_TRIGGERS -> if (com.pokedaisy.app.companion.data.activeGame.isN3ds) FeatureTip(
+        tr("TRIGGERS IN 3DS GAMES"),
+        tr("A 3DS game on one screen keeps its touch screen out of the way. Your triggers bring it in and change how the two screens sit."),
+        tk("SHOW ME"),
+    ) else FeatureTip(
         tr("TRIGGERS IN DS GAMES"),
         tr("A DS game on one screen keeps its touch screen out of the way. Your triggers bring it in and change how the two screens sit."),
         tk("SHOW ME"),
