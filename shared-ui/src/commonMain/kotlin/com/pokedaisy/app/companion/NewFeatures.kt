@@ -332,6 +332,11 @@ object NewFeatures {
     const val QUICK_TURBO = "quick_turbo"
     /** The QUICK MENU's SOFT RESET tile (the SOFT RESET hotkey's, asked first): a touch or Steam Deck player's way. */
     const val QUICK_SOFT_RESET = "quick_soft_reset"
+    /** The Game Boy games' POKéMON CENTER (HEAL THE PARTY, FORGET A MOVE: companion.data.GbCenter) on the summary and the
+     * QUICK MENU's HEAL. */
+    const val GB_CENTER = "gb_center"
+    /** The Game Boy games' QUICK MENU REPEL / BIKE / ROD and AUTO REFILL, through their bag USE. */
+    const val GB_QUICK_ITEMS = "gb_quick_items"
     /** SHINY HUNT's OPTIONS > STEP: + and - count 2 to 6 at a time. */
     const val HUNT_STEP = "hunt_step"
 
@@ -500,6 +505,8 @@ object NewFeatures {
     const val BATTLE_NUMBERS = "battle_numbers"
 
     val ALL = listOf(
+        GB_CENTER,
+        GB_QUICK_ITEMS,
         IOS_BATTLE_BUTTONS,
         IOS_FIELD_HUD,
         IOS_SETUP_BUTTONS,

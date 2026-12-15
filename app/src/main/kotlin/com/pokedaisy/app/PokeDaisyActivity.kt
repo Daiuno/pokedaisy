@@ -280,7 +280,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** Whether this game can take a REPEL from the companion: what AUTO REFILL needs (the quick menu's REPEL rule). */
     private fun repelRefillSupported(): Boolean =
-        n3ds?.repelKnown ?: (dsRepelKnown() || fieldItemSupport()?.let { s -> s.fns.repelItems.any { s.canUse(it) } } == true)
+        n3ds?.repelKnown ?: (dsRepelKnown() || gbRepelUse() != null || fieldItemSupport()?.let { s -> s.fns.repelItems.any { s.canUse(it) } } == true)
 
     /** AUTO REFILL on a 3DS game ([N3dsSession.refillRepel]): the steps the snapshot reads, the kind working kept as the
      * other games' ([com.pokedaisy.app.companion.GameAutoRefill]) does. The UI thread. */
@@ -311,14 +311,24 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }, "pokedaisy-n3ds-refill").start()
     }
 
+    /** A Game Boy game whose bag USE takes its Repels and whose steps are read ([gbItemField]). */
+    private fun gbRepelUse() = if (romIsGameBoy) gbItemField()?.takeIf { f ->
+        f.bagUse?.let { it.repelStepsAddr != null && it.repels.keys.any(it::usable) } == true
+    } else null
+
     private fun updateRepelRefill(snap: com.pokedaisy.app.companion.data.SnapshotView) {
         if (!snap.connected || !::engine.isInitialized) return
         val current = engine
         val steps = snap.repelSteps ?: itemUse.repelVar?.let { snap.progress?.variable(it) }?.let(itemUse::repelSteps) ?: 0
         current.playback.autoRefill.observe(snap, steps, prepare = { (item, added) ->
             val ds = if (dsRepelKnown()) snap.game else null
-            val support = if (ds == null) fieldItemSupport()?.takeIf { it.canUse(item) } else null
+            val gb = if (ds == null) gbRepelUse() else null
+            val support = if (ds == null && gb == null) fieldItemSupport()?.takeIf { it.canUse(item) } else null
             when {
+                gb != null -> { calls, busy ->
+                    if (busy) com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW)
+                    else gb.refillRepel(calls, item)
+                }
                 ds != null -> { calls, _ ->
                     com.pokedaisy.app.companion.data.DsWildRates.useRepel(ds, calls, item, added, current.fieldState, topUp = true)
                 }
@@ -1104,6 +1114,28 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         ) = if (romIsGameBoy) onGbBoxes(done) { b, g -> b.withdraw(g, slot, boxPersonality) }
         else partyActions.withdrawFromBox(box, slot, boxPersonality, done)
 
+        /** The Game Boy games' POKéMON CENTER (com.pokedaisy.app.companion.data.GbCenter) on their bag USE's checked cart
+         * ([gbItemField]): HEAL THE PARTY and FORGET A MOVE as writes to the party's records; no RELEARN or NICKNAME. */
+        private fun gbCenter() = if (romIsGameBoy) gbItemField()?.bagUse?.center else null
+
+        override fun center() = if (!romIsGameBoy) quickHatchUse.center()
+            else gbCenter()?.let { com.pokedaisy.app.companion.CenterSupport(heal = true, nickname = false, forget = true, relearn = false) }
+
+        override val centerButtonBadge get() =
+            if (gbCenter() != null) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GB_CENTER) else null
+
+        override fun centerHeal(done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) {
+            if (!romIsGameBoy) return quickHatchUse.centerHeal(done)
+            gbItemJob(com.pokedaisy.app.companion.data.CenterResult.NOT_NOW, done) { f, calls -> f.centerHeal(calls) }
+        }
+
+        override fun centerForget(slot: Int, personality: Long, moveIndex: Int, move: Int, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) {
+            if (!romIsGameBoy) return quickHatchUse.centerForget(slot, personality, moveIndex, move, done)
+            gbItemJob(com.pokedaisy.app.companion.data.CenterResult.NOT_NOW, done) { f, calls ->
+                f.centerForget(calls, slot, personality, moveIndex, move, com.pokedaisy.app.companion.data.HmFree.active)
+            }
+        }
+
         /** The DS games' TRADE EVOLUTIONS ([com.pokedaisy.app.companion.data.DsTradeEvo]): delegated to shared [dsFieldActions]. */
         private fun dsTradeEvo() = dsTradeEvoKnown() && dsCalls()
 
@@ -1240,7 +1272,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     com.pokedaisy.app.companion.QuickAction.REPEL -> dsRepelKnown() ||
                         fieldItemSupport()?.let { s -> s.fns.repelItems.any { s.canUse(it) } } == true
                     com.pokedaisy.app.companion.QuickAction.BIKE, com.pokedaisy.app.companion.QuickAction.ROD ->
-                        romIsNds && dsKeyItemsWork()
+                        romIsNds && dsKeyItemsWork() || gbKeyItemsWork(action)
                     com.pokedaisy.app.companion.QuickAction.TURBO -> true
                     // A DS / 3DS game whose touch screen floats in on this layout (the TOUCH SCREEN hotkey's rule).
                     com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN -> dsFloats.value || n3dsFloats
@@ -1265,13 +1297,28 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     private fun runQuickAction(action: com.pokedaisy.app.companion.QuickAction) = quickActions.run(action)
 
+    /** The Game Boy game's BICYCLE / rods through its bag USE ([gbItemField]): the QUICK MENU's BIKE / ROD there. */
+    private fun gbKeyItemsWork(action: com.pokedaisy.app.companion.QuickAction): Boolean {
+        if (!romIsGameBoy) return false
+        val use = gbItemField()?.bagUse ?: return false
+        val ids = if (action == com.pokedaisy.app.companion.QuickAction.BIKE)
+            com.pokedaisy.app.companion.data.KeyItems.BIKES else com.pokedaisy.app.companion.data.KeyItems.RODS
+        return ids.any(use::usable)
+    }
+
     private fun runPlatformQuickAction(action: com.pokedaisy.app.companion.QuickAction) {
         if (!::engine.isInitialized) return
         when (action) {
             com.pokedaisy.app.companion.QuickAction.BIKE, com.pokedaisy.app.companion.QuickAction.ROD -> {
                 val items = if (action == com.pokedaisy.app.companion.QuickAction.BIKE)
                     com.pokedaisy.app.companion.data.KeyItems.BIKES else com.pokedaisy.app.companion.data.KeyItems.RODS
-                com.pokedaisy.app.companion.data.KeyItems.firstIn(telemetry.snapshot.value.items, items)?.let(::useKeyItem)
+                val id = com.pokedaisy.app.companion.data.KeyItems.firstIn(telemetry.snapshot.value.items, items) ?: return
+                // A Game Boy game: the bag's USE, the game's own bike / fishing (its text, the bite) as from the bag.
+                if (romIsGameBoy) itemUse.use(id) { out ->
+                    if (out.result != com.pokedaisy.app.companion.data.ItemUseResult.USED &&
+                        out.result != com.pokedaisy.app.companion.data.ItemUseResult.IN_GAME) showHud(com.pokedaisy.app.companion.ui.itemUseMessage(out))
+                }
+                else useKeyItem(id)
             }
             com.pokedaisy.app.companion.QuickAction.FLIGHT -> toggleFlight()
             com.pokedaisy.app.companion.QuickAction.TURBO -> {
@@ -1913,6 +1960,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             else Prefs(this@PokeDaisyActivity).repelRefill = on
         }
         override val repelRefillSupported get() = repelRefillSupported()
+        override val repelRefillBadge get() =
+            if (gbRepelUse() != null) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GB_QUICK_ITEMS) else null
+        override fun quickActionBadge(action: com.pokedaisy.app.companion.QuickAction): String? = when {
+            !romIsGameBoy || gbItemField() == null -> null
+            action == com.pokedaisy.app.companion.QuickAction.HEAL ->
+                com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GB_CENTER)
+            action == com.pokedaisy.app.companion.QuickAction.REPEL || action == com.pokedaisy.app.companion.QuickAction.BIKE ||
+                action == com.pokedaisy.app.companion.QuickAction.ROD ->
+                com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GB_QUICK_ITEMS)
+            else -> null
+        }
         override val shinyAlert get() = Prefs(this@PokeDaisyActivity).shinyAlert
         override fun setShinyAlert(on: Boolean) {
             if (::engine.isInitialized) engine.playback.shinyAlert.set(on)

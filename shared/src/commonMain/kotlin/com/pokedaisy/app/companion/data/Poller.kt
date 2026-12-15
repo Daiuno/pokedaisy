@@ -658,10 +658,10 @@ class TelemetrySampler {
                 GameKind.UNBOUND -> readNativeTelemetry(reader, nativeCfg ?: unboundCfg, moveWatch)
                 GameKind.YELLOW, GameKind.RED, GameKind.BLUE, GameKind.PURE_RED, GameKind.PURE_BLUE, GameKind.PURE_GREEN, GameKind.YELLOW_LEGACY,
                 GameKind.BROWN, GameKind.GREEN_JP ->
-                    readGen1Telemetry(reader, gen1Cfg ?: GEN1_YELLOW)
+                    readGen1Telemetry(reader, gen1Cfg ?: GEN1_YELLOW).withGbRepel(reader, kind)
                 GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.POLISHED_CRYSTAL,
                 GameKind.CRYSTAL_LEGACY ->
-                    readGen2Telemetry(reader, gen2Cfg ?: GEN2_CRYSTAL)
+                    readGen2Telemetry(reader, gen2Cfg ?: GEN2_CRYSTAL).withGbRepel(reader, kind)
                 GameKind.PLATINUM, GameKind.HEARTGOLD, GameKind.SOULSILVER -> readGen4Telemetry(reader, gen4Cfg ?: GEN4_PLATINUM_US)
                 GameKind.BLACK, GameKind.WHITE, GameKind.BLACK2, GameKind.WHITE2 -> readGen5Telemetry(reader, gen5Cfg ?: GEN5_BLACK)
                 GameKind.PMD_SKY -> readPmdSkyTelemetry(reader)
@@ -687,6 +687,10 @@ class TelemetrySampler {
             return SnapshotView(connected = false, error = e.message ?: e.toString())
         }
     }
+
+    /** A Game Boy cart's Repel steps where its bag USE is mapped ([gbRepelSteps]): the HUD's REPEL and AUTO REFILL. */
+    private fun Telemetry.withGbRepel(reader: MemoryReader, game: GameKind?): Telemetry =
+        runCatching { gbRepelSteps(reader, game) }.getOrNull()?.let { copy(repelSteps = it) } ?: this
 
     private var itemTextChosen = false
     private var moveSplitChosen = false
