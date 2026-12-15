@@ -205,9 +205,19 @@ class N3dsGamesCompanionScreenshotTest {
                 com.pokedaisy.app.companion.data.MoveView(name = "Growl", type = "NORMAL", pp = 40, power = 0, id = 45),
             ),
         )
-        paparazzi.snapshot {
-            activeGame = GameKind.POKEMON_X
-            XyBackdropped { MonDetailScreen(listOf(mon), 0, {}, {}, initialLearnPick = 0) }
+        // The move advice's verdicts: the cart's moves and Gen 6's types, as the session sets them.
+        com.pokedaisy.app.companion.data.ownMoveFacts = com.pokedaisy.app.n3ds.N3dsCompanionData.moveFacts(com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout)!!, text)
+        com.pokedaisy.app.companion.data.OwnTypeChart.names = com.pokedaisy.app.n3ds.Gen6Types.names
+        com.pokedaisy.app.companion.data.OwnTypeChart.chart = com.pokedaisy.app.n3ds.Gen6Types.pairs
+        try {
+            paparazzi.snapshot {
+                activeGame = GameKind.POKEMON_X
+                XyBackdropped { MonDetailScreen(listOf(mon), 0, {}, {}, initialLearnPick = 0) }
+            }
+        } finally {
+            com.pokedaisy.app.companion.data.ownMoveFacts = null
+            com.pokedaisy.app.companion.data.OwnTypeChart.names = emptyMap()
+            com.pokedaisy.app.companion.data.OwnTypeChart.chart = emptyMap()
         }
     }
 

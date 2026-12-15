@@ -152,6 +152,8 @@ object N3dsCompanionData {
             status = if (mon.hp == 0) "FNT" else "",
             types = types?.distinct()?.mapNotNull { Gen6Moves.TYPES.getOrNull(it) }.orEmpty(),
             iconAsset = layout.iconIndex(mon.species, 0, false)?.let(layout::iconAsset),
+            battleStats = mon.stats,
+            statStages = mon.stages,
             moves = mon.moves.map { m ->
                 val data = moves?.getOrNull(m.id)
                 // A status move (category 2, no power) has no multiplier, as on the other games' cards.
@@ -170,6 +172,14 @@ object N3dsCompanionData {
                 )
             },
         )
+    }
+
+    /** [team] with its member at [active] given [foe]'s HP as the battle has it now (FNT at 0); as it is otherwise. */
+    fun withActiveHp(team: List<MonView>, active: Int, foe: Gen6Reader.BattleMon?): List<MonView> {
+        val m = team.getOrNull(active) ?: return team
+        if (foe == null || foe.species != m.species || foe.maxHp != m.maxHp) return team
+        val status = if (foe.hp == 0) "FNT" else m.status.takeIf { it != "FNT" }.orEmpty()
+        return team.toMutableList().also { it[active] = m.copy(hp = foe.hp, status = status) }
     }
 
     /** Which of [party] a battler's record is: the same species and level (and max HP, where two match); -1 = none. */
@@ -237,6 +247,12 @@ object N3dsCompanionData {
             }
         },
         stats = { id -> moves.getOrNull(id)?.takeIf { id > 0 }?.let { com.pokedaisy.app.companion.data.MoveStats("", it.accuracy, it.pp, 0, it.priority) } },
+        info = { id ->
+            moves.getOrNull(id)?.takeIf { id > 0 }?.let { mv ->
+                val name = text?.moves?.getOrNull(id)?.takeIf { it.isNotEmpty() } ?: return@let null
+                com.pokedaisy.app.companion.data.MoveInfo(name, mv.type, mv.power)
+            }
+        },
     )
 
     /** GUIDE > NEXT BOSS: the trainers [ahead] ([Gen6Trainers.Game.ahead]) with their teams in the game's words. */
@@ -315,6 +331,9 @@ object N3dsCompanionData {
             abilities = listOfNotNull(ability(record.abilities[0]), ability(record.abilities[1]).takeIf { record.abilities[1] != record.abilities[0] }),
             hiddenAbility = ability(record.abilities[2]).takeIf { record.abilities[2] != record.abilities[0] },
             evolutions = steps,
+            eggGroups = record.eggGroups.filter { it > 0 }.distinct().mapNotNull { com.pokedaisy.app.companion.data.eggGroupName(it) },
+            genderRatio = if (record.eggGroups.isEmpty()) -1 else record.genderRatio,
+            catchRate = if (record.eggGroups.isEmpty()) -1 else record.catchRate,
             height = record.heightCm.takeIf { it > 0 }?.let { cm ->
                 if (metric) "${cm / 100}.${cm % 100 / 10} m" else com.pokedaisy.app.companion.data.formatDexHeight((cm + 5) / 10)
             },

@@ -171,7 +171,28 @@ data class Gen5Battle(
     val offPanel: Int = 0x58,
     val offWaiting: Int = 0x60,
     val offSubscreen: Int = 0x98,
+    /** The GameSystem's pointer to the bag's cursor ([gen5BallCursor]); 0 = not mapped. */
+    val offBagCursor: Int = 0,
 )
+
+/**
+ * The battle bag's memory on Black / White ([Gen4BallCursor], as [gen4BallCursor] reads it on the Gen 4 games): the cursor the
+ * GameSystem points at ([Gen5Battle.offBagCursor]) keeps the Poke Balls pocket's page at +0x1C, its slot at +0x24, then the last
+ * item a battle used from the bag (u16 +0x28) and its pocket (u16 +0x2A). Found by throwing balls from both pages of Black's
+ * pocket headless (2026-12-15); the pocket opens on that page, and LAST USED ITEM throws that item.
+ */
+fun gen5BallCursor(r: MemoryReader, b: Gen5Battle): Gen4BallCursor? {
+    if (b.offBagCursor == 0) return null
+    val gs = u32(r.readCoreMemory(b.gameSystemPtr, 4), 0)
+    if (!inMain(gs)) return null
+    val cursor = u32(r.readCoreMemory(gs + b.offBagCursor, 4), 0)
+    if (!inMain(cursor)) return null
+    val raw = r.readCoreMemory(cursor + 0x1C, 0x10)
+    if (raw.size < 0x10) return null
+    val pocket = u16(raw, 0x0E)
+    if (pocket > 3) return null
+    return Gen4BallCursor(page = raw[0].toInt() and 0xFF, lastUsedItem = u16(raw, 0x0C), lastUsedPocket = pocket)
+}
 
 /**
  * The battle's input state for BATTLE BUTTONS ([BATTLE_INPUT_*]), Black / White and their sequels (headless on the player's saves, frame by
@@ -601,7 +622,7 @@ val GEN5_BLACK = Gen5Config(
     repelStepsOff = 0x21B31,
     zonePlaces = mapPlacesBlack,
     zonePlaceIds = mapPlaceIdsBlack,
-    battle = Gen5Battle(gameSystemPtr = 0x02146248, offView = 0x54),
+    battle = Gen5Battle(gameSystemPtr = 0x02146248, offView = 0x54, offBagCursor = 0x238),
     townMapPlaces = townMapPlacesBlack,
     townMapZones = townMapZonesBlack,
     libertyPass = 574,
@@ -614,7 +635,7 @@ val GEN5_WHITE = GEN5_BLACK.copy(
     saveControlPtr = 0x020A72B8,
     pokedexTables = POKEDEX_WHITE,
     gameSystemPtr = 0x02146268,
-    battle = Gen5Battle(gameSystemPtr = 0x02146268, offView = 0x54),
+    battle = Gen5Battle(gameSystemPtr = 0x02146268, offView = 0x54, offBagCursor = 0x238),
     townMapPlaces = townMapPlacesWhite,
     townMapZones = townMapZonesWhite,
 )

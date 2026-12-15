@@ -88,6 +88,8 @@ In a wild battle, a small white button with a ball on it sits at the corner of y
 
 It only shows when the game would let you throw: a wild battle with one Pokémon facing you, and room for a catch (a free spot in your party, or in a box). Turn it off with `LAST BALL` in SETTINGS (the `BATTLE` page, in the `COMPANION` group). It's there with the `GEN 4` look of `BATTLE STYLE`, in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks on their code where the bag tab's `USE` works.
 
+In Platinum, HeartGold, SoulSilver, Black and White the button taps through the game's own bag for you: the Poké Balls pocket (or the bag's last used item) and the ball's `USE`, so you see the bag open and close. There it shows when the ball is the last item you used from the bag in a battle, or sits on the page the pocket opens on (in HeartGold and SoulSilver: when all your balls fit on one page); otherwise there's no button until you've thrown one of that ball from the bag yourself.
+
 ### BATTLE STYLE
 
 The battle screen comes in two looks, and both work the same way. `GEN 4` is the one shown above: big coloured buttons. `GEN 5` is laid out and coloured like the fifth generation's own touch screen, and fills the whole companion screen above the tab bar. It's a big ball, red on top and pale below, with a dark band across it that swells into the `FIGHT!` button in the middle. `BAG`, `RUN` and `POKéMON` are round dark plates rising from the bottom edge, `BAG` and `POKéMON` joined to the sides and `RUN` a little lower in between. Your party's balls sit under `FIGHT!`, and in a trainer battle the trainer's sit above it. `INFO` and `SUGGESTIONS` are the two small plates in the top corners.
@@ -207,7 +209,7 @@ The same pane appears when the game asks you to choose, for example after one of
 
 This works in the Game Boy games too (Red, Blue, Yellow, Yellow Legacy, PureRed, PureBlue, PureGreen, Brown, Gold, Silver, Crystal, Crystal Legacy, Crystal Clear, Prism and Polished Crystal). There the game asks what to do with the Pokémon you picked, and PokeDaisy answers its switch option for you.
 
-On the DS it works in HeartGold and SoulSilver, in every language PokeDaisy supports, in a single battle. PokeDaisy taps the game's own touch screen for you: `POKéMON`, then your pick's panel, then its `SHIFT`. You'll see the touch screen do it, so it takes about a second. After one of your Pokémon faints, the game's own party screen is yours to tap, as usual.
+On the DS it works in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, in every language PokeDaisy supports, in a single battle. PokeDaisy taps the game's own touch screen for you: `POKéMON`, then your pick's panel, then its `SHIFT`. You'll see the touch screen do it, so it takes about a second. After one of your Pokémon faints, the game's own party screen is yours to tap, as usual.
 
 ![The switch pane: the party in the game's slots, one Pokémon tagged BEST, EMBERPUP tagged OUT and GALEFINCH fainted, with Choose a POKéMON. and CANCEL below](shots/companion-battle-switch.png "Choosing who to send in")
 

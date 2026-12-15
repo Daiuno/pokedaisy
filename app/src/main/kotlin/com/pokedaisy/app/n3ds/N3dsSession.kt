@@ -121,7 +121,8 @@ class N3dsSession(
         running = true
         thread = Thread({
             // The game before this one may still be shutting down ([stop]): Azahar is one per process.
-            runCatching { stopping?.join(STOP_WAIT_MS) }
+            // (Its RESUME GAMES' state comes first: a few seconds more at most.)
+            runCatching { stopping?.join(STOP_WAIT_MS * 3) }
             // 3DS CORE: this game's core gets the natives (docs/plans/azahar-rf-core.md). The surfaces went to the core
             // bound before (surfaceChanged on the UI thread): that one lets them go, this one takes them.
             if (N3dsNative.bound != core) {
@@ -173,18 +174,45 @@ class N3dsSession(
         if (coreReady) N3dsNative.setPaused(p)
     }
 
-    /** Stops the game for good (the activity leaves it); blocks until Azahar has shut down, a few seconds at most. */
-    fun stop(after: () -> Unit = {}) {
+    /**
+     * RESUME GAMES' state ([N3dsResume]) into [file] now, on the calling thread (never the UI's): Azahar's state and,
+     * beside it, the digest of the save in [saveFolder] and this game's core. Under the camera's lock like [saveState],
+     * so two never meet in Azahar's one request slot. False when Azahar took none (still booting, its async work running,
+     * a lost GPU): what was there before stays, with its own digest.
+     */
+    private fun writeResume(file: File, saveFolder: File): Boolean {
+        if (!coreReady) return false
+        file.parentFile?.mkdirs()
+        val ok = synchronized(cameraLock) {
+            cameraRestore()
+            N3dsNative.saveState(file.absolutePath)
+        }
+        if (!ok) return false
+        return runCatching { N3dsResume.note(file, saveFolder, core.name); true }
+            .getOrElse { Log.w(TAG, "resume digest failed", it); N3dsResume.drop(file); false }
+    }
+
+    /** [writeResume] off the UI thread: the game goes to the background (it may not come back if Android needs the memory). */
+    fun saveResume(file: File, saveFolder: File) {
+        if (!coreReady) return
+        Thread({ writeResume(file, saveFolder) }, "pokedaisy-n3ds-resume").start()
+    }
+
+    /** Stops the game for good (the activity leaves it); blocks until Azahar has shut down, a few seconds at most.
+     * [resume]: RESUME GAMES' state and the save folder it's taken over, written first ([writeResume]). */
+    fun stop(resume: Pair<File, File>? = null, after: () -> Unit = {}) {
         retired = true
         wanted = false
         running = false
         com.pokedaisy.app.GameVolume.removeListener(volumeListener)
         OwnItemNames.lookup = null
         com.pokedaisy.app.companion.data.itemIconLookup = null
+        com.pokedaisy.app.companion.data.ownSpeciesNames = null
+        com.pokedaisy.app.companion.data.monIconLookup = null
         com.pokedaisy.app.companion.data.ownMoveFacts = null
         com.pokedaisy.app.companion.data.OwnTypeChart.names = emptyMap()
         com.pokedaisy.app.companion.data.OwnTypeChart.chart = emptyMap()
-        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.machineItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.bagItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList(); com.pokedaisy.app.companion.ui.XyGuideNow.bosses = emptyList() }
+        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.machineItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.bagItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList(); com.pokedaisy.app.companion.ui.XyGuideNow.bosses = emptyList(); com.pokedaisy.app.companion.ui.XyBattleNow.foeRead = false }
         val game = thread ?: run { after(); return }
         thread = null
         // Off the UI thread (2026-11-29: a switch to another 3DS game froze the UI up to 5 s while Azahar shut down,
@@ -192,9 +220,11 @@ class N3dsSession(
         // the views it draws into) runs on the UI thread once it's down.
         stopping = Thread({
             // Left while the core was still loading: its natives come with the bind, so wait for it (or the game
-            // thread giving up) before asking it to stop.
+            // thread giving up) before asking it to stop. RESUME GAMES' state only from a game still running (one
+            // that ended, a lost GPU's, left nothing to trust).
             val until = android.os.SystemClock.uptimeMillis() + STOP_WAIT_MS
             while (!coreReady && game.isAlive && android.os.SystemClock.uptimeMillis() < until) runCatching { Thread.sleep(10) }
+            if (coreReady && resume != null && game.isAlive) runCatching { writeResume(resume.first, resume.second) }
             if (coreReady) N3dsNative.stop()
             runCatching { game.join(STOP_WAIT_MS) }
             ui.post(after)
@@ -689,6 +719,49 @@ class N3dsSession(
         { battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE }, ::touchScreen, N3dsBattleTaps.forTitle(titleId),
         log = { com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, it) })
 
+    /** AUTO REFILL can run: the game's keep-away count is mapped ([Gen6Reader.SaveBlocks.repel]). */
+    val repelKnown: Boolean get() = (Gen6Reader.configFor(titleId)?.save?.repel ?: -1) >= 0
+
+    /**
+     * AUTO REFILL: another [item] ([steps] steps) on top of the spray working, one taken from the bag ([N3dsRepelRefill]).
+     * Only on the free field (the game's FIELD scene, nothing holding the player); the bag is written before the count, so a
+     * write that fails never gives a spray for nothing. Off the UI thread; false = nothing written.
+     */
+    fun refillRepel(item: Int, steps: Int): Boolean {
+        val c = Gen6Reader.configFor(titleId) ?: return false
+        val blocks = c.save?.takeIf { it.repel >= 0 } ?: return false
+        if (!coreReady || scene != Gen6Reader.Scene.FIELD || fieldHeld || battle != null) return false
+        val pocket = c.pockets.firstOrNull { it.companionPocket == com.pokedaisy.app.companion.data.POCKET_ITEMS } ?: return false
+        val pocketAt = c.bag + pocket.offset
+        val counter = N3dsNative.readMemory(intArrayOf(c.bag + blocks.repel, 2)) ?: return false
+        val entries = N3dsNative.readMemory(intArrayOf(pocketAt, pocket.capacity * 4)) ?: return false
+        val plan = N3dsRepelRefill.plan(counter + entries, pocket.capacity, c.bagGen7, item, steps * blocks.repelPerStep) ?: return false
+        if (!N3dsNative.writeMemory(pocketAt + plan.pocketFrom, plan.pocketBytes)) return false
+        val ok = N3dsNative.writeMemory(c.bag + blocks.repel, plan.count)
+        com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, "3ds auto refill: item $item, +$steps steps, ${if (ok) "written" else "count not written"}")
+        return ok
+    }
+
+    /** The battle's party screen's order ([N3dsPartyOrder]), followed by [readBattle]. */
+    private val partyOrder = N3dsPartyOrder()
+
+    /** The companion's POKéMON pick works: X / ORAS (their party screen mapped), a battle whose party is read, from the
+     * command or move menu. Not while the game shows a screen of its own on the touch screen: X / ORAS read their faint
+     * questions and the forget-a-move screen as the party ([Gen6Reader.Config.screensAt]), and the BATTLE tab's picker
+     * would stand in for them; the game's own screen floats in there instead. */
+    val canSwitch: Boolean get() = battleTaps.canSwitch && partyOrder.order.size > 1 &&
+        battle?.input.let { it == com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT || it == com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT }
+
+    /** The companion's POKéMON pick: [personality] (a party Pokémon's encryption constant, as the companion keys it)
+     * sent out through the game's own party screen. */
+    fun switchTo(personality: Long) {
+        val config = Gen6Reader.configFor(titleId) ?: return
+        battleTaps.switchTo {
+            partyOrder.order.indexOfFirst { obj -> Gen6Reader.paramMon(config, obj, gameMemory)?.encryptionConstant == personality }
+                .takeIf { it >= 0 }
+        }
+    }
+
     /** The scene thread's battle read: its controller, then (with a command panel) the two battlers' records; Sun /
      * Moon's from their menu bytes and their battler pointers ([Gen6Reader.Config.battleMenu]). */
     private fun readBattle(config: Gen6Reader.Config, battleModules: String?) {
@@ -729,7 +802,7 @@ class N3dsSession(
             }
             else -> null
         }
-        // The foe's side from the battle's own objects (X / Y, Omega Ruby / Alpha Sapphire): read when the foe that's out
+        // The foe's side from the battle's own objects: read when the foe that's out
         // changes, and again until it holds up (a battle still being built reads as nothing).
         val foe = now?.foe
         val key = foe?.let { Triple(it.source, it.species, it.level) }
@@ -741,6 +814,11 @@ class N3dsSession(
         } else if (key != foeKey && foe.source != 0) {
             Gen6Reader.foeSide(config, foe, gameMemory)?.let { foeSide = it; foeKey = key; sideChanged = true }
         }
+        // The party screen's order: the battle's list read again whenever the one out changes.
+        val player = now?.player
+        if (player == null || config.battleUi == 0) { if (partyOrder.order.isNotEmpty()) partyOrder.reset() }
+        else if (player.source != 0 && player.source != partyOrder.out)
+            Gen6Reader.playerList(config, player, gameMemory)?.let { partyOrder.update(it, player.source) }
         if (now == battle && !sideChanged) return
         // The cart's move and species tables, read here on the scene thread, never by the UI's first battle snapshot.
         if (now != null) { moveData; personalData }
@@ -790,7 +868,7 @@ class N3dsSession(
             if (ptrs == null || ptrs.size < 8) return@filter false
             val b = java.nio.ByteBuffer.wrap(ptrs).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             listOf(b.getInt(0), b.getInt(4)).all { rec ->
-                Gen6Reader.inHeap(rec) && Gen6Reader.battleMon(N3dsNative.readMemory(intArrayOf(rec, size)), config.battleMovesAt) != null
+                Gen6Reader.inHeap(rec) && Gen6Reader.battleMon(N3dsNative.readMemory(intArrayOf(rec, size)), config) != null
             }
         }
         if (found.size != 1) return null
@@ -798,8 +876,8 @@ class N3dsSession(
         return found[0]
     }
 
-    /** The foe's own record is read in this game's battles (X / Y, Omega Ruby / Alpha Sapphire): what SHINY ALERT needs. */
-    val readsFoe: Boolean = (Gen6Reader.configFor(titleId)?.battleUi ?: 0) != 0
+    /** The foe's own record is read in this game's battles: what SHINY ALERT, NUZLOCKE and BOSS RETRY need. */
+    val readsFoe: Boolean = Gen6Reader.configFor(titleId)?.foeRecords == true
     @Volatile private var foeSide: Gen6Reader.FoeSide? = null
     private var foeKey: Triple<Int, Int, Int>? = null
     /** The player's trainer ID, public and secret (the last trainer read): a wild foe carries it. */
@@ -821,8 +899,8 @@ class N3dsSession(
         if (recs != null && recs.size >= ranges.size / 2 * size) {
             var at = 0
             fun next() = recs.copyOfRange(at, at + size).also { at += size }
-            if (p != null) player = Gen6Reader.battleMon(next(), config.battleMovesAt)
-            if (f != null) foe = Gen6Reader.battleMon(next(), config.battleMovesAt)
+            if (p != null) player = Gen6Reader.battleMon(next(), config)
+            if (f != null) foe = Gen6Reader.battleMon(next(), config)
         }
         return player to foe
     }
@@ -859,6 +937,7 @@ class N3dsSession(
     private val itemIcon: (Int) -> String? = { id -> codeTables?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
     private var bagIds: Set<Int> = emptySet()
     private var machinesSent = false
+    private var battleToldUi = false
     private var machineNamesFor: Gen6Text? = null
     private var machineNamesRead: Map<Int, String> = emptyMap()
     /** The machines' move names in the text's language, worked out again when the language changes. */
@@ -870,11 +949,16 @@ class N3dsSession(
         }
         return machineNamesRead
     }
+    /** A species' icon (its first form's) for the shared screens that draw one by number. */
+    private val monIcon: (Int) -> String? = { id -> layout.iconIndex(id, 0, false)?.let(layout::iconAsset) }
+    /** The Pokédex's caught marks by number ([SnapshotView.ownCaught]), made again when a mark changes. */
+    @Volatile private var caughtSet: Set<Int>? = null
     /** The same for anything that asks by item id (a held item in a summary): only what's already read, never a read. */
     private val heldItemIcon: (Int) -> String? = { id -> codeRead?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
-    /** The retail games whose trainer numbers [Gen6Trainers] knows (X / Y Legacy edits its trainers; Sun / Moon not yet). */
+    /** The games whose trainer numbers [Gen6Trainers] knows (X / Y Legacy keeps X's numbers with its own teams, read from
+     * its cart; Sun / Moon not yet). */
     private val bossGame = when (titleId) {
-        N3dsCart.POKEMON_X_USA, N3dsCart.POKEMON_Y_USA -> Gen6Trainers.XY
+        N3dsCart.POKEMON_X_USA, N3dsCart.POKEMON_Y_USA, N3dsCart.POKEMON_X_LEGACY, N3dsCart.POKEMON_Y_LEGACY -> Gen6Trainers.XY
         N3dsCart.POKEMON_OR_USA, N3dsCart.POKEMON_AS_USA -> Gen6Trainers.ORAS
         else -> null
     }
@@ -887,7 +971,9 @@ class N3dsSession(
             battleInputState = com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, isTrainerBattle = null, enemyParty = emptyList(), enemyActive = -1, enemyBattlers = emptyList())
         val t = text
         val side = foeSide
+        // The team is read when the foe that's out changes; the one out follows its battle record's HP as the battle goes on.
         val team = side?.let { N3dsCompanionData.mons(it.team, t, moveData, personalData, layout, personalInfo) }.orEmpty()
+            .let { read -> N3dsCompanionData.withActiveHp(read, side?.activeIndex ?: -1, b.foe) }
         val foeRecord = side?.let { Gen6Personal.index(personalInfo, it.active.species, it.active.form) }
         val wild = side?.let { s -> playerId?.let { (tid, sid) -> Gen6Reader.isWild(s.active, tid, sid) } }
         return view.copy(
@@ -1002,6 +1088,10 @@ class N3dsSession(
                         val names = t.items
                         OwnItemNames.lookup = { id -> names.getOrNull(id) }
                         com.pokedaisy.app.companion.data.itemIconLookup = heldItemIcon
+                        // The shared screens that name or draw a species by number (HUNT, NUZLOCKE): the cart's.
+                        val species = t.species
+                        com.pokedaisy.app.companion.data.ownSpeciesNames = { id -> species.getOrNull(id)?.takeIf { it.isNotEmpty() } }
+                        com.pokedaisy.app.companion.data.monIconLookup = monIcon
                         moveData?.let { com.pokedaisy.app.companion.data.ownMoveFacts = N3dsCompanionData.moveFacts(it, text) }
                         // The shared screens' type lists (the move page): Gen 6's chart, not the older games'.
                         com.pokedaisy.app.companion.data.OwnTypeChart.chart = Gen6Types.pairs
@@ -1080,6 +1170,7 @@ class N3dsSession(
                         val marks = java.util.Arrays.hashCode(trainer.seen) * 31 + java.util.Arrays.hashCode(trainer.caught)
                         if (marks != dexMarks || dexLanguage != textLanguage) {
                             dexMarks = marks
+                            caughtSet = trainer.caught.indices.filter { trainer.caught[it] }.toSet()
                             dexLanguage = textLanguage
                             val rows = N3dsCompanionData.dexRows(trainer, text, personalData, layout, personalInfo)
                             val names = text
@@ -1101,6 +1192,7 @@ class N3dsSession(
                         game = N3dsCart.kindOf(titleId),
                         pcBoxes = boxesView,
                         money = trainer?.money,
+                        ownCaught = trainer?.let { caughtSet },
                         playerGender = trainer?.let { if (it.female) 1 else 0 } ?: -1,
                         trainer = trainer?.let {
                             com.pokedaisy.app.companion.data.TrainerGlance(it.name, it.trainerId, it.hours, it.minutes, it.badges.takeIf { b -> b >= 0 }, it.dexCaught, it.dexSeen)
@@ -1109,10 +1201,20 @@ class N3dsSession(
                         party = N3dsCompanionData.party(sample, text, moveData, personalData, layout, personalInfo),
                         items = N3dsCompanionData.bag(sample, text, itemIcon, machineNames()),
                         location = N3dsCompanionData.location(sample, text, zones),
+                        // The zone's place (its line in the place names) as the area: NUZLOCKE's one encounter an area,
+                        // a town's buildings counted with it.
+                        regionMapSectionId = zones?.getOrNull(sample.zone) ?: -1,
+                        // The HUD's REPEL ([Gen6Reader.SaveBlocks.repel]).
+                        repelSteps = config?.save?.takeIf { it.repel >= 0 }?.let { blocks ->
+                            N3dsNative.readMemory(intArrayOf(config.bag + blocks.repel, 2))?.takeIf { it.size >= 2 }
+                                ?.let { Gen6Reader.repelSteps((it[0].toInt() and 0xFF) or ((it[1].toInt() and 0xFF) shl 8), blocks) }
+                        },
                     )
                     // LEARN's TMs IN THE BAG.
                     val ids = sample.bag.map { it.id }.toSet()
                     if (ids != bagIds) { bagIds = ids; ui.post { com.pokedaisy.app.companion.ui.XyDexNow.bagItems = ids } }
+                    // After the last game's clear (stop posts it), so posted from here, once.
+                    if (!battleToldUi) { battleToldUi = true; val foe = readsFoe; ui.post { com.pokedaisy.app.companion.ui.XyBattleNow.foeRead = foe } }
                     if (!machinesSent) codeRead?.let { c ->
                         machinesSent = true
                         val all = c.machines.indices.map(Gen6Code::machineItem).toSet()

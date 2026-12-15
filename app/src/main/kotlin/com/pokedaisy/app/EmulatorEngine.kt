@@ -416,6 +416,12 @@ class EmulatorEngine(
     /** A DS game's POKéMON: the party screen's panel at [place] and its SHIFT ([NdsBattleTaps.switchTo]). */
     fun battleDsSwitchTo(place: Int) = ndsTaps.switchTo(place)
 
+    /** LAST BALL on a DS game: its battle bag's buttons ([NdsBattleTaps.throwBall]). */
+    fun battleDsThrowBall(how: com.pokedaisy.app.companion.data.DsBallThrow) = ndsTaps.throwBall(how)
+
+    /** The running DS game's battle bag is mapped ([NdsBattleTaps.Layout.bag]). */
+    val dsBagTapsMapped: Boolean get() = ndsTaps.layout.bag != null
+
     /** The running DS game's party screen is mapped ([NdsBattleTaps.Layout.partySlots]). */
     val dsSwitchMapped: Boolean get() = ndsTaps.layout.partySlots != null
 

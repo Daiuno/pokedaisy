@@ -110,6 +110,8 @@ fun MonDetailScreen(
     initialShowStats: Boolean = false,
     /** The move advice's game data; null = no LEARN page. */
     learn: LearnContext? = null,
+    /** BATTLE HINTS: a 3DS game's LEARN page draws its verdicts ([learn] carries the other games'). */
+    hintsOn: Boolean = true,
     /** Open on the LEARN page with this option (a move id) picked (screenshot tests). */
     initialLearnPick: Int? = null,
     /** Open on this move's page (screenshot tests, which can't tap). */
@@ -258,9 +260,12 @@ fun MonDetailScreen(
                     if (moveOpen != null) MoveDetailPage(mon, moveOpen, { openMove = it }, m, small)
                     else Row(Modifier.fillMaxSize()) {
                         if (showLearn && xyLearn) {
-                            MovesSection(mon, m, small, Modifier.weight(0.5f).fillMaxHeight().padding(end = gap), forget = 0)
+                            val options = rememberXyLearnOptions(mon)
+                            val forget = options?.firstOrNull { it.move == learnPick }?.advice?.forget?.takeIf { hintsOn } ?: 0
+                            MovesSection(mon, m, small, Modifier.weight(0.5f).fillMaxHeight().padding(end = gap), forget = forget)
                             Separator(m, Modifier.fillMaxHeight(), vertical = true)
-                            XyLearnSection(mon.species, mon.level, mon.moves.map { it.name }, m, small, Modifier.weight(0.5f).fillMaxHeight().padding(start = gap))
+                            CanLearnSection(options, learnPick, { learnPick = it }, hintsOn, m, small,
+                                Modifier.weight(0.5f).fillMaxHeight().padding(start = gap), species = mon.species, level = mon.level)
                         } else if (showLearn && canLearn) {
                             val options = rememberLearnOptions(learn!!, mon)
                             val pick = options?.firstOrNull { it.move == learnPick }

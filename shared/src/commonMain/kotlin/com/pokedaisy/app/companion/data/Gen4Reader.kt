@@ -171,6 +171,10 @@ data class Gen4Battle(
     val battleMonSize: Int = 0xC0,
     /** BattleSystem.battleInput (the touch screen's panels), 0 = its states aren't read ([readGen4BattleInput]). */
     val offBattleInput: Int = 0,
+    /** FieldSystem.bagCursor (the bag's remembered places, its battle part read by [gen4BallCursor]); 0 = not mapped. */
+    val offBagCursor: Int = 0,
+    /** The Poke Balls pocket opens on the cursor's page (checked headless); false = only a pocket of one page is tapped into. */
+    val bagPageKnown: Boolean = false,
     /** BattleInput's text objects' first pointer: set while a panel is drawn, NULL while the turn plays (headless dumps). */
     val offPanelShown: Int = 0x4D0,
     /** BattleContext.command (CONTROLLER_COMMAND_*: 5 = the player chooses) and battler 0's selection step (u8 at 0). */
@@ -348,6 +352,8 @@ val GEN4_PLATINUM_US = Gen4Config(
     // commands and the moves, NULL while the turn plays; battler 0's steps 1 / 4 / 8 / 10 at the commands, moves, bag, party).
     battle = Gen4Battle(
         fieldSystemPtr = 0x021C07DC, battleTemplate = 0x020EA358, offBattleInput = 0x19C, catchFamily = CatchFamily.PLATINUM,
+        // FieldSystem.bagCursor (field_system.h; headless, 2026-12-15: page / slot / last used item read back after throws).
+        offBagCursor = 0x98, bagPageKnown = true,
     ),
     townMap = Gen4TownMap(
         fieldSystemPtr = 0x021C07DC,
@@ -444,6 +450,8 @@ internal fun gen4HeartGoldFamily(
     battle = Gen4Battle(
         fieldSystemPtr = fieldSystemPtr, battleTemplate = battleTemplate, offBattleInput = 0x19C,
         catchFamily = CatchFamily.HEARTGOLD, offFishing = 0x2474,
+        // FieldSystem.bagCursor (field_system.h; headless on HeartGold, 2026-12-15: the battle part as Platinum's after a throw).
+        offBagCursor = 0x94,
     ),
     pokegear = Gen4Pokegear(
         fieldSystemPtr = fieldSystemPtr,   // sFieldSysPtr
@@ -899,9 +907,39 @@ fun gen4SwitchSlot(r: MemoryReader, b: Gen4Battle, personality: Long): Int? {
     val raw = r.readCoreMemory(party + 8, PARTY_SIZE * GEN4_MON_SIZE)
     val index = (0 until count).firstOrNull { u32(raw, it * GEN4_MON_SIZE) == personality } ?: return null
     val order = r.readCoreMemory(ctx + b.offPartyOrder, PARTY_SIZE)
+    // The battle's order is the party shuffled: anything else (a hack whose BattleContext moved) would tap a wrong panel.
+    if ((0 until count).map { order[it].toInt() }.sorted() != (0 until count).toList()) return null
     val place = (0 until PARTY_SIZE).firstOrNull { order[it].toInt() == index } ?: return null
     return place.takeIf { it > 0 }
 }
+
+/** The battle bag's memory of its Poke Balls pocket ([gen4BallCursor]): the page it opens on and the last item a battle used
+ * from the bag, with that item's pocket (2 = Poke Balls). */
+data class Gen4BallCursor(val page: Int, val lastUsedItem: Int, val lastUsedPocket: Int, val pageKnown: Boolean = true)
+
+/**
+ * The bag's BagCursor (bag.h): the field's part (scroll[8], index[8], pocket, padding: 0x14 bytes), then the battle bag's
+ * scroll[5] (its pages, the Poke Balls pocket's third), index[5], lastUsedItemID, lastUsedCategory. The battle bag reads it as it
+ * opens and writes it back as it closes. Null where it isn't mapped ([Gen4Battle.offBagCursor]) or doesn't read right.
+ */
+fun gen4BallCursor(r: MemoryReader, b: Gen4Battle): Gen4BallCursor? {
+    if (b.offBagCursor == 0) return null
+    val fs = u32(r.readCoreMemory(b.fieldSystemPtr, 4), 0)
+    if (!inMain(fs)) return null
+    val cursor = u32(r.readCoreMemory(fs + b.offBagCursor, 4), 0)
+    if (!inMain(cursor)) return null
+    val raw = r.readCoreMemory(cursor + BAG_CURSOR_BATTLE, 0x0E)
+    if (raw.size < 0x0E) return null
+    val pocket = u16(raw, 0x0C)
+    if (pocket > BATTLE_POCKET_LAST) return null
+    return Gen4BallCursor(page = raw[BATTLE_POCKET_BALLS].toInt() and 0xFF, lastUsedItem = u16(raw, 0x0A), lastUsedPocket = pocket,
+        pageKnown = b.bagPageKnown)
+}
+
+private const val BAG_CURSOR_BATTLE = 0x14
+/** The battle bag's pockets: HP / PP, status, Poke Balls, battle items. */
+const val BATTLE_POCKET_BALLS = 2
+private const val BATTLE_POCKET_LAST = 3
 
 /** CONTROLLER_COMMAND_SELECTION_SCREEN_INPUT. */
 private const val GEN4_COMMAND_SELECTING = 5L
@@ -1382,3 +1420,29 @@ private fun emptyTelemetry() = Telemetry(
     x = 0, y = 0, facingDirection = 0, partyCount = 0, party = emptyList(), battleMons = List(4) { EMPTY_BATTLE_MON },
     itemCount = 0, items = emptyList(),
 )
+
+/** How LAST BALL throws a ball from a DS battle bag ([dsBallThrow]). */
+sealed class DsBallThrow {
+    /** The bag's LAST USED ITEM button: straight to the ball's USE screen. */
+    data object LastUsed : DsBallThrow()
+    /** The Poke Balls pocket, then the ball's panel [slot] (0-5: left to right, then down) on the page it opens on. */
+    data class Slot(val slot: Int) : DsBallThrow()
+}
+
+/**
+ * The taps that throw [item] ([balls]: the bag's balls in its order, the battle pocket's own) given the bag's [cursor]: the
+ * game's LAST USED ITEM when that's this ball, else its panel when it's on the page the pocket opens on (the remembered one,
+ * kept to the pocket's pages; where that isn't checked, [Gen4BallCursor.pageKnown], only a pocket of one page). Null on any other page: the first page arrow tapped on a pocket that opens past its first page
+ * is lost (headless on Platinum, 2026-12-15), so turning pages can't be counted on.
+ */
+fun dsBallThrow(balls: List<ItemView>, item: Int, cursor: Gen4BallCursor): DsBallThrow? {
+    val index = balls.indexOfFirst { it.itemId == item }
+    if (index < 0) return null
+    if (cursor.lastUsedItem == item && cursor.lastUsedPocket == BATTLE_POCKET_BALLS) return DsBallThrow.LastUsed
+    val pages = (balls.size + DS_BAG_PAGE - 1) / DS_BAG_PAGE
+    if (pages > 1 && !cursor.pageKnown) return null
+    val opens = cursor.page.coerceAtMost(pages - 1)
+    return if (index / DS_BAG_PAGE == opens) DsBallThrow.Slot(index % DS_BAG_PAGE) else null
+}
+
+private const val DS_BAG_PAGE = 6

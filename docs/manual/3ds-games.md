@@ -101,9 +101,17 @@ You can also put a `main` from another emulator there under that name, and it co
 the game is still open doesn't work: the game's own save wins when it saves.
 
 Save states work as in every other game: the save and load hotkeys, the quick menu and the companion's `STATES` tab. A
-state never carries your save with it, so loading one can't write over newer progress in the save file. Fast forward
-works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed while you hold
-it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4x, and is kept for each game; the `SPEED CYCLE` hotkey steps through 1x to 4x. `REWIND`, `CHEATS`, `SHADERS`, `OVERLAY` and `SPEED OPTIONS` don't work on 3DS games, so the companion's `SETTINGS` leaves those rows out while one runs.
+state never carries your save with it, so loading one can't write over newer progress in the save file. `UNDO SAVE` puts
+back what was in the slot before your last save there, and `UNDO LOAD` takes you back to the moment before your last load.
+
+With `RESUME GAMES` on (Settings, `LIBRARY` group), a 3DS game opens right where you left it, as the other games do: the
+app makes a resume point when you leave the game or switch away from the app. It only goes back to that point when your
+save is still the one it was made with. If you saved inside the game since, loaded a save or restored a backup, the old
+resume point is set aside and the game starts from your save. A resume point made on the other `3DS CORE` waits until you
+play on that core again. `RESTART GAME` starts from your save and drops the resume point.
+
+Fast forward works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed
+while you hold it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4x, and is kept for each game; the `SPEED CYCLE` hotkey steps through 1x to 4x. With `FF MODE` on `SMART` (in `SPEED OPTIONS`), fast forward goes back to the game's own pace while a battle waits for you to pick, and while the game's menus are open (the field menu, your party, the bag), as in the other games. In `SPEED OPTIONS`, `SCENE SPEEDS`' `BATTLE SPEED` and `MENU SPEED` work too (a battle's bag and party screens follow `MENU SPEED`); `TEXT SPEED`, `BIKE SPEED` and `SURF SPEED` show `N/A`. `REWIND`, `CHEATS`, `SHADERS`, `OVERLAY` and `FF MUSIC` don't work on 3DS games, so the companion's `SETTINGS` leaves those rows out while one runs.
 
 `3DS RESOLUTION` (in the settings on either screen) picks how sharp the game is drawn: `ORIGINAL` is the console's own
 picture, and `2x` to `5x` draw it that many times finer. It starts on `3x`, or on `ORIGINAL` on a device with less power. If a game runs slow on your device, lower it.
@@ -168,14 +176,16 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
 
 - `PARTY`: your team with each Pokémon's summary, its types, moves and what it's weak to, with names, icons and text
   read from your cart. The summary's `STATS` page shows its nature, stats, IVs and EVs, and `LEARN` lists the next
-  moves it learns by level and the TMs and HMs in your bag that it can use. Tap a move for its page:
+  moves it learns by level and the TMs and HMs in your bag that it can use, each with its type, power, accuracy and PP and,
+  with `BATTLE HINTS` on, whether to learn it (`LEARN`, `FORGET` a move, or `SKIP`), as in the other games. Moves that only
+  change stats or status get no verdict there once the four places are taken. Tap a move for its page:
   physical, special or status, its power, accuracy and PP, and what it does in the game's own words.
 - `DEX`: laid out like the other games' `DEX`. The left column has your seen and owned counts, then `ALL`, `CAUGHT`,
   `SEEN ONLY`, `NOT SEEN` and `PARTY + PC` (what's in your party and PC right now), each with how many it lists. Under them,
   `TYPE` keeps one type, `NAME` a first letter, and `SORT` orders the ones you have seen by a base stat, highest first. The
   list beside it has every Pokémon by its National number with its icon, a ball on the ones you caught. As in the games,
   one you never saw is only a number. Tap one you have seen for its page: its icon large, its category, types, height and
-  weight on the left, and on the right `INFO` (the Pokédex text, base stats and abilities), `EVOLVE`, `AREA` (where it lives
+  weight on the left, and on the right `INFO` (the Pokédex text, base stats, abilities, egg groups, gender ratio and catch rate), `EVOLVE`, `AREA` (where it lives
   in the wild) and `MOVES` (by level, then the TMs and HMs it can use), all read from your cart. The arrows step through the
   list as you filtered it.
 - `MAP`: the game's own map with a pin where you are. Tap a town or a route to see its name, or pick
@@ -188,7 +198,8 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
   but moving Pokémon between the party and the PC is done in the game.
 
 On the field the [HUD](hud.md) shows your party (tap a Pokémon for its summary), a small piece of the game's own map
-(tap it for the whole map), `WILD` with the wild Pokémon of the place you're in, and `TOUCH` and `COMPANION`. It
+(tap it for the whole map), your Poké Balls, `WILD` with the wild Pokémon of the place you're in, and `TOUCH` and
+`COMPANION`. In Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon it also shows the steps left on a keep-away spray while one is working, and [`AUTO REFILL`](bag.md#auto-refill) puts another on from your bag before it runs out. It
 steps out of the way while the game is talking or playing a scene.
 
 **Battles on one screen**: the battle's buttons sit in the top screen's corner, in the game's own look: round buttons in
@@ -206,9 +217,10 @@ touch screen is right there on your bottom screen.
 
 With `SPOILERS` on `HIDE`, their `DEX`, `GUIDE`, `LEARN` and the `HUD`'s `WILD` list keep what you haven't met as "???", like the other games.
 
-When the companion is open in a battle, its `BATTLE` tab shows `INFO` and `SUGGESTIONS` for the two Pokémon that are out: your moves with how well each works, and what the foe is weak to. In X, Y, Omega Ruby and Alpha Sapphire the foe's card also has its ability, held item and nature (its IVs too with `FOE IVS` on), a trainer's battle shows the `FOE TEAM`, and `SHINY ALERT` works. Sun, Moon, Ultra Sun and Ultra Moon don't have those yet, and double battles aren't read in any of them.
+When the companion is open in a battle, its `BATTLE` tab shows `INFO` and `SUGGESTIONS` for the two Pokémon that are out: your moves with how well each works, and what the foe is weak to. The foe's card also has its ability, held item and nature (its IVs too with `FOE IVS` on), and a trainer's battle shows the `FOE TEAM`, the HP of the one that's out kept up to date. In X, Y, Omega Ruby and Alpha Sapphire its `POKEMON` button lists your party
+as the other games' does: tap one and the app sends it out through the game's own party screen. In Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon both Pokémon's stats also show as they stand in the battle, with a pill on any stat that's been raised or lowered. `SHINY ALERT`, the [`HUNT`](shiny-hunt.md) tab's encounter count, [`NUZLOCKE`](nuzlocke.md) and [`BOSS RETRY`](controls.md#boss-retry) work in every 3DS game. Double battles aren't read yet.
 
-Their `GUIDE` is one page: `HERE`'s wild Pokémon, then `EVOLUTIONS` with how each of your party evolves next, and in X, Y, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line with the next gym leader (the Elite Four and the Champion once you have every badge, marked `BEATEN` once you are in the Hall of Fame). Tap the name for the team, read from your cart. Their `DEX` shows each Pokémon's icon in the picture's place: these games draw their Pokémon in 3D, with no picture to show. Sun, Moon, Ultra Sun and Ultra Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
+Their `GUIDE` is one page: `HERE`'s wild Pokémon, then `EVOLUTIONS` with how each of your party evolves next, and in X, Y, X Legacy, Y Legacy, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line with the next gym leader (the Elite Four and the Champion once you have every badge, marked `BEATEN` once you are in the Hall of Fame). Tap the name for the team, read from your cart. Their `DEX` shows each Pokémon's icon in the picture's place: these games draw their Pokémon in 3D, with no picture to show. Sun, Moon, Ultra Sun and Ultra Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
 
 ## X Legacy and Y Legacy
 

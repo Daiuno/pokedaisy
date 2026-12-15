@@ -36,6 +36,31 @@ class RenegadePlatinumTest {
         romGameCode = ""
     }
 
+    /** The move advice on the hack: its own move records (accuracy, PP, priority) read from the cart ([NdsArt.readHackMoves]). */
+    @Test
+    fun `move advice - the hack's own move stats`() {
+        assumeTrue(rom.isFile)
+        activeGame = GameKind.PLATINUM
+        renegadePlatinum = true
+        RenegadePlatinum.data = NdsArt.readRenegade(rom.toOkioPath())!!
+        try {
+            assertFalse(DsMoveStats.known())
+            val (stats, effects) = NdsArt.readHackMoves(rom.toOkioPath())!!
+            DsMoveStats.hackStats = stats
+            DsMoveStats.hackEffects = effects
+            assertTrue(DsMoveStats.known() && DsMoveStats.load() && MoveLearning.advises)
+            assertEquals(35, moveStats(33)?.pp)                                // Tackle
+            assertEquals(1, moveStats(98)?.priority)                           // Quick Attack
+            assertEquals(10, moveStats(58)?.pp)                                // Ice Beam
+            // A free slot learns a hit; before, every move here read UNSURE.
+            val mon = AdviceMon(emptyList(), attack = 20, spAttack = 20, level = 20, moves = listOf(33))
+            assertEquals(Verdict.LEARN, MoveAdvisor.advise(mon, 58).verdict)
+        } finally {
+            DsMoveStats.hackStats = null
+            DsMoveStats.hackEffects = null
+        }
+    }
+
     @Test
     fun `party - Platinum's struct, the hack's own learnsets`() {
         val t = read()

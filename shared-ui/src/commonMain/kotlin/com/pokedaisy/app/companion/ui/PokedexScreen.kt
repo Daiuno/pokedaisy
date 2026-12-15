@@ -789,7 +789,7 @@ private fun DexInfoSection(e: DexEntry?, small: GbaTextMetrics, m: GbaTextMetric
 
 /** The shared caps tables (egg groups) in the game's casing: FireRed / Emerald
  * print them in capitals, Unbound in Title Case ("Water 1"). */
-private fun dexCase(s: String): String = when (activeGame) {
+internal fun dexCase(s: String): String = when (activeGame) {
     GameKind.FIRERED, GameKind.EMERALD -> s
     else -> s.lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
         .split('-').joinToString("-") { w -> w.replaceFirstChar { it.uppercase() } }
@@ -853,7 +853,7 @@ internal fun InfoLine(label: String, value: String, small: GbaTextMetrics, maxLi
     }
 }
 
-private fun genderLabel(ratio: Int): String = when (ratio) {
+internal fun genderLabel(ratio: Int): String = when (ratio) {
     255 -> tr("UNKNOWN")
     254 -> tr("♀ ONLY")
     0 -> tr("♂ ONLY")

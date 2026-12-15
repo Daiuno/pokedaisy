@@ -275,12 +275,41 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun answerBattleRetry(retry: Boolean) {
         if (!::engine.isInitialized) return
         val current = engine
-        if (current.playback.battleRetry.answer(retry) && !coopRefuses()) current.requestRetryLoad()
+        if (current.playback.battleRetry.answer(retry) && !coopRefuses()) n3ds?.let(::n3dsLoadRetry) ?: current.requestRetryLoad()
     }
 
     /** Whether this game can take a REPEL from the companion: what AUTO REFILL needs (the quick menu's REPEL rule). */
     private fun repelRefillSupported(): Boolean =
-        dsRepelKnown() || fieldItemSupport()?.let { s -> s.fns.repelItems.any { s.canUse(it) } } == true
+        n3ds?.repelKnown ?: (dsRepelKnown() || fieldItemSupport()?.let { s -> s.fns.repelItems.any { s.canUse(it) } } == true)
+
+    /** AUTO REFILL on a 3DS game ([N3dsSession.refillRepel]): the steps the snapshot reads, the kind working kept as the
+     * other games' ([com.pokedaisy.app.companion.GameAutoRefill]) does. The UI thread. */
+    private var n3dsRepelPrevious = 0
+    private var n3dsRepelKind: Int? = null
+    @Volatile private var n3dsRefilling = false
+
+    private fun n3dsAutoRefill(snap: com.pokedaisy.app.companion.data.SnapshotView, session: com.pokedaisy.app.n3ds.N3dsSession) {
+        val steps = snap.repelSteps ?: return
+        val kinds = com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS
+        if (steps == 0) n3dsRepelKind = null
+        else if (n3dsRepelPrevious == 0) n3dsRepelKind = com.pokedaisy.app.companion.data.RepelRefill.kindOf(kinds, steps)
+        n3dsRepelPrevious = steps
+        if (n3dsRefilling || snap.inBattle || steps !in 1..com.pokedaisy.app.companion.data.RepelRefill.REFILL_AT) return
+        if (!Prefs(this).repelRefill) return
+        val next = com.pokedaisy.app.companion.data.RepelRefill.pick(kinds, { id -> snap.items.any { it.itemId == id && it.quantity > 0 } }, n3dsRepelKind)
+            ?: return
+        n3dsRefilling = true
+        Thread({
+            val ok = runCatching { session.refillRepel(next.first, next.second) }.getOrDefault(false)
+            runOnUiThread {
+                n3dsRefilling = false
+                if (ok && n3ds === session) {
+                    n3dsRepelKind = next.first
+                    showHud(com.pokedaisy.app.companion.i18n.tr("Another {0} went on", com.pokedaisy.app.companion.data.itemName(next.first)))
+                }
+            }
+        }, "pokedaisy-n3ds-refill").start()
+    }
 
     private fun updateRepelRefill(snap: com.pokedaisy.app.companion.data.SnapshotView) {
         if (!snap.connected || !::engine.isInitialized) return
@@ -515,8 +544,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 com.pokedaisy.app.achievements.RetroAchievements.progressFile(state).delete()
             }
         } else if (::engine.isInitialized) engine.requestDeleteState(index) }
-        override fun requestUndoSave() { if (n3ds == null && ::engine.isInitialized && !coopRefuses()) engine.requestUndoSave() }
-        override fun requestUndoLoad() { if (n3ds == null && ::engine.isInitialized && !coopRefuses()) engine.requestUndoLoad() }
+        override fun requestUndoSave() { if (n3ds != null) return n3dsUndoSave(); if (::engine.isInitialized && !coopRefuses()) engine.requestUndoSave() }
+        override fun requestUndoLoad() { if (n3ds != null) return n3dsUndoLoad(); if (::engine.isInitialized && !coopRefuses()) engine.requestUndoLoad() }
     }
 
     /** Backs the bottom-screen touch battle control (see PLAN.md Phase 5). A pick that hands the turn to the game
@@ -542,11 +571,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             n3ds?.let { it.battleTaps.back(); return }
             if (::engine.isInitialized) engine.battleBack()
         }
-        override val canSwitch get() = ::engine.isInitialized && (engine.battleSwitchAddrs != null || dsSwitchWorks())
+        override val canSwitch get() = n3ds?.canSwitch ?: (::engine.isInitialized && (engine.battleSwitchAddrs != null || dsSwitchWorks()))
         override val lastBall get() = if (::engine.isInitialized) engine.playback.lastBall?.current else null
         override fun throwBall() { if (::engine.isInitialized) engine.playback.lastBall?.throwBall() }
         override fun switchTo(personality: Long) {
             closeCompanionWindow()
+            n3ds?.let { it.switchTo(personality); return }
             if (!::engine.isInitialized) return
             if (romIsNds) {
                 val r = com.pokedaisy.app.companion.data.InProcessReader
@@ -1302,20 +1332,47 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     ) { runOnUiThread { showHud(com.pokedaisy.app.companion.ui.itemUseMessage(
         com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW))) } }
 
-    /** The DS battle the POKéMON switch reads: HeartGold / SoulSilver and their ports (their party screen played headless;
-     * Platinum's, likely the same, not seen yet; not Origin HeartGold, whose battles are its own engine). */
+    /** The DS battle the POKéMON switch reads: HeartGold / SoulSilver, Platinum and their ports (their party screens played
+     * headless: Platinum's on 2026-12-15, a wild battle with three, a SHIFT each way; not Origin HeartGold, whose battles are
+     * its own engine). */
     private fun dsSwitchBattle(): com.pokedaisy.app.companion.data.Gen4Battle? {
         val game = telemetry.snapshot.value.game
-        if (!game.isHgss) return null
+        if (!game.isHgss && game != com.pokedaisy.app.companion.data.GameKind.PLATINUM) return null
+        // Renegade Platinum, the Redux builds and Following Platinum's Fairy build run battle overlays of their own: not tried.
+        if (game == com.pokedaisy.app.companion.data.GameKind.PLATINUM && com.pokedaisy.app.companion.data.renegadePlatinum) return null
         return com.pokedaisy.app.companion.data.gen4ConfigFor(game)?.battle
             ?.takeIf { it.offBattleInput != 0 && !com.pokedaisy.app.companion.data.originHeartGold }
     }
 
-    /** Black 2 / White 2's (and the hacks on them: the Redux builds, Boundless Black 2): their party screen played headless
-     * on Black 2 and Boundless (NdsBattleTaps.GEN5). Black / White's battle structs are read with other offsets: not tried. */
+    /**
+     * LAST BALL on a DS game: the battle bag's own buttons tapped ([NdsBattleTaps.throwBall]) where its layout has them and the
+     * bag's cursor is read (Platinum, not Renegade's or the other hacks' battles: [dsSwitchBattle]), the battle waiting at its
+     * commands, and only for a ball the taps can reach ([com.pokedaisy.app.companion.data.dsBallThrow]).
+     */
+    private val dsBallThrower = object : com.pokedaisy.app.companion.GameLastBall.Thrower {
+        private fun plan(item: com.pokedaisy.app.companion.data.ItemView): com.pokedaisy.app.companion.data.DsBallThrow? {
+            if (!::engine.isInitialized || engine.dsBagTapsMapped.not()) return null
+            val r = com.pokedaisy.app.companion.data.InProcessReader
+            val cursor = runCatching {
+                dsSwitchBattle()?.let { com.pokedaisy.app.companion.data.gen4BallCursor(r, it) }
+                    ?: dsSwitchBattle5()?.let { com.pokedaisy.app.companion.data.gen5BallCursor(r, it) }
+            }.getOrNull() ?: return null
+            val balls = com.pokedaisy.app.companion.data.BattleBall.balls(telemetry.snapshot.value.items)
+            return com.pokedaisy.app.companion.data.dsBallThrow(balls, item.itemId, cursor)
+        }
+        override fun ready(item: com.pokedaisy.app.companion.data.ItemView) = plan(item) != null
+        override fun throwIt(item: com.pokedaisy.app.companion.data.ItemView) {
+            val how = plan(item) ?: return
+            engine.battleDsThrowBall(how)
+        }
+    }
+
+    /** Black 2 / White 2's (and the hacks on them: the Redux builds, Boundless Black 2) and Black / White's: their party
+     * screens played headless on Black 2, Boundless and Black (2026-12-15: a wild battle with six, a SHIFT; NdsBattleTaps.GEN5).
+     * Not Blaze Black / Volt White, whose battle isn't tried. */
     private fun dsSwitchBattle5(): com.pokedaisy.app.companion.data.Gen5Battle? {
         val game = telemetry.snapshot.value.game
-        if (!game.isBw2) return null
+        if (!game.isGen5 || (!game.isBw2 && com.pokedaisy.app.companion.data.blazeBlack)) return null
         return com.pokedaisy.app.companion.data.gen5ConfigFor(game)?.battle?.takeIf { it.offView != 0 }
     }
 
@@ -1732,7 +1789,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             stored.setFfMaxSpeed(v)
             if (::engine.isInitialized) engine.ffMaxSpeed = ffMaxSpeed
             // A 3DS game's fast-forward takes the new speed at once while it's on.
-            if (romIs3ds && n3dsFfOn) n3ds?.setSpeed(n3dsFfPercent())
+            if (romIs3ds) n3dsApplySpeed()
         }
         override val gameSpeed get() = if (::engine.isInitialized) engine.gameSpeed else 1f
         override val gameSpeeds get() = if (::engine.isInitialized) engine.gameSpeeds else super<com.pokedaisy.app.companion.CompanionSettings>.gameSpeeds
@@ -1741,12 +1798,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             engine.setGameSpeed(v)
             Prefs(this@PokeDaisyActivity).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
             // A 3DS game runs on its own core: GAME SPEED is its pace while FF is off.
-            if (romIs3ds && !n3dsFfOn) n3ds?.setSpeed(n3dsBasePercent())
+            if (romIs3ds) n3dsApplySpeed()
         }
         override fun setBattleSpeed(v: Float) {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
             stored.setBattleSpeed(v)
             if (::engine.isInitialized) engine.battleSpeed = battleSpeed
+            if (romIs3ds) n3dsApplySpeed()
         }
         override fun setTextSpeed(v: Float) {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
@@ -1757,6 +1815,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
             stored.setMenuSpeed(v)
             if (::engine.isInitialized) engine.menuSpeed = menuSpeed
+            if (romIs3ds) n3dsApplySpeed()
         }
         override fun setBikeSpeed(v: Float) {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
@@ -1862,7 +1921,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val shinyHuntCount get() = if (::engine.isInitialized) engine.playback.shinyAlert.count else 0
         override val shinyAlertSupported get() = if (romIs3ds) n3ds?.readsFoe == true
             else ::engine.isInitialized && engine.playback.shinyAlertSupported(telemetry.snapshot.value.game)
-        override val battleRetryAsking get() = hudEngine.value?.playback?.battleRetry?.asking == true
+        override val battleRetryAsking get() = (if (romIs3ds && ::engine.isInitialized) engine else hudEngine.value)?.playback?.battleRetry?.asking == true
         override val battleRetry get() = Prefs(this@PokeDaisyActivity).battleRetry
         override fun setBattleRetry(on: Boolean) {
             if (::engine.isInitialized) engine.playback.battleRetry.set(on)
@@ -1941,7 +2000,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).dsLayout = layout
             runOnUiThread { syncGameScreen() }
         }
-        override val nuzlockeSupported get() = ::engine.isInitialized && engine.playback.nuzlockeSupported
+        // A 3DS game: where its foe's own record is read (the encounters need wild or trainer).
+        override val nuzlockeSupported get() = ::engine.isInitialized && engine.playback.nuzlockeSupported && (!romIs3ds || n3ds?.readsFoe == true)
         override val nuzlocke get() = com.pokedaisy.app.companion.Nuzlocke.on
         override fun setNuzlocke(on: Boolean) = com.pokedaisy.app.companion.Nuzlocke.setOn(on)
         override val wildPinSupported get() = telemetry.snapshot.value.let { !it.unsupported && com.pokedaisy.app.companion.data.WildPin.offered(it.guideTables) }
@@ -1995,7 +2055,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF, true)) return
             if (romIs3ds) {
                 n3dsFfOn = on
-                n3ds?.setSpeed(if (on) n3dsFfPercent() else n3dsBasePercent())
+                n3dsApplySpeed()
                 if (::touchControls.isInitialized) touchControls.ffOn = on
             } else if (::engine.isInitialized) engine.setFastForwardToggled(on)
         }
@@ -2025,6 +2085,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setFfMode(mode: FfMode) {
             stored.setFfMode(mode)
             if (::engine.isInitialized) engine.ffMode = mode
+            if (romIs3ds) n3dsApplySpeed()
         }
         override val touchStyle get() = Prefs(this@PokeDaisyActivity).touchControlsStyle
         override fun setTouchStyle(style: com.pokedaisy.app.companion.TouchControlsStyle) {
@@ -2638,10 +2699,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     private fun loadRom(romFile: File) {
         if (::engine.isInitialized) engine.playback.close()
-        endN3ds()
+        endN3ds(resume = true)
         if (com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS.contains(romFile.extension.lowercase()) && FeatureFlags.n3ds()) {
             lookSession.clear()
-            load3ds(romFile)
+            load3ds(romFile, launch = true)
             return
         }
         if (!recoverSaveTrade()) { finish(); return }
@@ -2849,8 +2910,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             }
             if (BuildConfig.DEBUG) audioTapDir = getExternalFilesDir("debug")
             this.gba = gba
-            if (gba) playback.bindLastBall(
+            if (gba || nds) playback.bindLastBall(
                 { fieldItemSupport()?.fns?.removeBagItem ?: 0L }, ::closeCompanionWindow)
+            // A DS game's LAST BALL taps its own battle bag (Platinum: dsBallThrower).
+            playback.lastBall?.thrower = if (nds) dsBallThrower else null
             playback.bindFollower(followerCore, this@PokeDaisyActivity.filesDir.toOkioPath())
             this.nds = nds
             ndsGameCode = ndsCode
@@ -3896,7 +3959,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         gameTips.detach()
         Hotkeys.dsActive = { false }
         Hotkeys.dsOwnKeys = { emptySet() }
-        endN3ds()
+        endN3ds(resume = true)
         com.pokedaisy.app.companion.WildPins.host = null
         com.pokedaisy.app.companion.WildPins.setPinned(null)
         fieldLevelUpAll.close()
@@ -3986,7 +4049,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         SecondScreenHolder.close()
         ffMusicPlayer.release()
         // A 3DS game holds between two frames (its own thread, its surfaces may go meanwhile); it stops in onDestroy.
-        n3ds?.let { it.setPaused(true); exportN3dsSave(it.titleId, n3dsSaveCopy); view.onPause(); return }
+        n3ds?.let {
+            it.setPaused(true)
+            exportN3dsSave(it.titleId, n3dsSaveCopy)
+            // RESUME GAMES: the game may not come back from the background (Android takes the memory); leaving it for
+            // good writes its own (endN3ds).
+            if (!isFinishing) n3dsResumeTarget(it)?.let { (state, save) -> it.saveResume(state, save) }
+            view.onPause()
+            return
+        }
         if (::engine.isInitialized && romKey.isNotEmpty()) {
             Prefs(this).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
         }
@@ -4731,7 +4802,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * working, idle); Azahar draws into [com.pokedaisy.app.n3ds.N3dsSession]'s two surfaces: the top screen laid exactly
      * over the game's box ([GameViewportView.gameCover]), the touch screen in DS LAYOUT's touch box ([dsTouchView]).
      */
-    private fun load3ds(romFile: File) {
+    /** [launch]: the game opening (not RESTART GAME, not the restart for a turned phone): RESUME GAMES may pick it up. */
+    private fun load3ds(romFile: File, launch: Boolean = false) {
         val header = com.pokedaisy.app.n3ds.N3dsCart.header(romFile)
         // Started from a frontend before the 3DS core was downloaded: the library offers the download.
         if (com.pokedaisy.app.n3ds.N3dsNative.missingPack(this) != null) {
@@ -4778,8 +4850,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         engine = EmulatorEngine(input, states!!, androidFfMusicCache(AppStorage.root(this), key), com.pokedaisy.app.companion.GameBattleInput(telemetry, null, 0, input = input), Prefs(this), telemetry)
         val session = com.pokedaisy.app.n3ds.N3dsSession(
             this, romFile, header.titleId, input,
-            // SPOILERS counts what the companion read as seen (the shared sampler does it for the other games).
-            onSnapshot = { telemetry.publish(it); n3dsSpoilers?.let { g -> com.pokedaisy.app.companion.Spoilers.onSample(g, it) }; n3dsShinyAlert(it) },
+            // SPOILERS, SHINY ALERT, SHINY HUNT, NUZLOCKE and BOSS RETRY (the shared sampler feeds them for the other games).
+            onSnapshot = { telemetry.publish(it); n3dsObserve(it) },
             onEnded = { status ->
                 if (status != 0 && n3ds != null) {
                     startCover.hide()
@@ -4805,12 +4877,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         session.battleZoom = Prefs(this).battleZoom
         engine.restoreSpeedIndex(Prefs(this).speedIndexFor(key))
         // FF left on by the 3DS game before this one stays on (its button still shows it), at FF SPEED.
-        session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
+        n3dsFfHeld = false
+        n3dsSlowHeld = false
+        session.setSpeed(n3dsSpeedFor(session))
         n3ds = session
-        // No shared runtime starts for a 3DS game, so its SPOILERS choice (kept under the title id) is loaded here.
-        n3dsSpoilers = if (com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree) com.pokedaisy.app.companion.Spoilers.start(Prefs(this), key) else null
-        // SHINY ALERT's count for this game (the alert itself is fed in [n3dsShinyAlert]).
-        engine.playback.shinyAlert.start(key)
+        // No shared runtime starts for a 3DS game: SPOILERS, SHINY ALERT's count, SHINY HUNT and NUZLOCKE (kept under the
+        // title id) are loaded here, and fed in [n3dsObserve].
+        engine.playback.startExternal(key)
         // The idle engine's GL view stays laid out (the stage measures it) but draws nothing: its surface goes.
         view.visibility = View.INVISIBLE
         stage.viewport.addView(session.topView, stage.viewport.indexOfChild(view) + 1, FrameLayout.LayoutParams(-1, -1))
@@ -4834,30 +4907,66 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         n3dsZoomStep = Prefs(this).zoomLevelFor(key).coerceIn(0, N3DS_CAMERA_PULLS.size - 1)
         session.cameraZoom = N3DS_CAMERA_PULLS[n3dsZoomStep]
         syncGameScreen()
+        if (launch) resumeN3ds(session)
     }
 
     /**
-     * SHINY ALERT on a 3DS game (no shared runtime samples it): each snapshot goes to the idle engine's alert, which
-     * counts wild battles and reports a shiny foe once a battle. Only where the foe's own record is read, and never on a
-     * battle snapshot that doesn't yet say wild or trainer (a trainer's battle must not be counted before it's known).
+     * A 3DS game's snapshot (on the UI thread; no shared runtime samples it) to what the shared sampler feeds the other
+     * games: SPOILERS, SHINY ALERT (wild battles counted, a shiny foe reported once a battle), SHINY HUNT, NUZLOCKE and
+     * BOSS RETRY. Shinies, encounters and trainer battles only where the foe's own record is read; and where it is, never a
+     * battle snapshot that doesn't yet say wild or trainer (a trainer's battle must not count as an encounter before it's known).
      */
-    private fun n3dsShinyAlert(snapshot: com.pokedaisy.app.companion.data.SnapshotView) {
+    private fun n3dsObserve(snapshot: com.pokedaisy.app.companion.data.SnapshotView) {
         val session = n3ds ?: return
-        if (!session.readsFoe || !::engine.isInitialized) return
-        if (snapshot.inBattle && snapshot.isTrainerBattle == null) return
-        val alert = engine.playback.shinyAlert.observe(snapshot, supported = true) ?: return
-        if (n3dsFfOn) {
+        if (!::engine.isInitialized) return
+        val reads = session.readsFoe
+        if (reads && snapshot.inBattle && snapshot.isTrainerBattle == null) return
+        val playback = engine.playback
+        playback.observeExternal(snapshot, reads, N3DS_SHINY_ODDS,
+            onShinyFound = { alert -> n3dsShinyNotice(alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS) },
+            onHuntShiny = { found ->
+                if (found.shiny) n3dsShinyNotice(found.message(), com.pokedaisy.app.companion.ShinyHunts.NOTICE_MILLIS)
+                else showHud(found.message(), com.pokedaisy.app.companion.ShinyHunts.NOTICE_MILLIS)
+            },
+            onNuzlockeNotices = { showHud(it.joinToString("\n"), com.pokedaisy.app.companion.Nuzlocke.NOTICE_MILLIS) })
+        if (reads) playback.battleRetry.observe(snapshot, !CoopGuards.battleActive()) { n3dsCaptureRetry(session) }
+        // AUTO REFILL: another keep-away spray on before the one working runs out.
+        n3dsAutoRefill(snapshot, session)
+    }
+
+    /** A shiny on a 3DS game: FF off, the buttons let go, the fanfare and [message]. */
+    private fun n3dsShinyNotice(message: String, millis: Long) {
+        if (n3dsFfOn || n3dsFfHeld) {
             n3dsFfOn = false
-            session.setSpeed(n3dsBasePercent())
+            n3dsFfHeld = false
+            n3dsApplySpeed()
             if (::touchControls.isInitialized) touchControls.ffOn = false
         }
         input.releaseAll()
         unlockSound?.play()
-        showHud(alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS)
+        showHud(message, millis)
     }
 
-    /** [com.pokedaisy.app.companion.Spoilers]' handle for the running 3DS game (null = none, or SPOILERS off the build). */
-    private var n3dsSpoilers: Int? = null
+    /**
+     * BOSS RETRY's state at a 3DS trainer battle's start: Azahar's own state into the retry file, off the UI thread. The
+     * last battle's file goes first, so a save that fails leaves none and RETRY says it can't go back rather than load an
+     * older battle. True = the save was started.
+     */
+    private fun n3dsCaptureRetry(session: com.pokedaisy.app.n3ds.N3dsSession): Boolean {
+        val file = states?.retryFile ?: return false
+        file.delete()
+        session.saveState(file) { ok -> if (!ok) file.delete() }
+        return true
+    }
+
+    /** BOSS RETRY's RETRY on a 3DS game: back to the trainer battle's start ([n3dsCaptureRetry]). */
+    private fun n3dsLoadRetry(session: com.pokedaisy.app.n3ds.N3dsSession) {
+        val file = states?.retryFile ?: return
+        session.loadState(file) { ok ->
+            if (ok) engine.playback.externalStateLoaded()
+            else showHud(tr("Can't go back to that battle"))
+        }
+    }
 
     /** [load3ds]'s [com.pokedaisy.app.n3ds.N3dsSaves.copyFor]: where the 3DS game's save is copied at a pause and the close. */
     private var n3dsSaveCopy: File? = null
@@ -4870,12 +4979,41 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** The 3DS game stopped and its views gone (another game, the activity leaving). */
-    private fun endN3ds() {
+    /** RESUME GAMES' state for [session]'s game and the save folder it's taken over; null with the setting off. */
+    private fun n3dsResumeTarget(session: com.pokedaisy.app.n3ds.N3dsSession): Pair<File, File>? {
+        if (!Prefs(this).autoResume) return null
+        val st = states ?: return null
+        return st.resumeFile to com.pokedaisy.app.n3ds.N3dsSaves.saveFolder(this, session.titleId)
+    }
+
+    /**
+     * A 3DS game opening ([load3ds] from a launch): RESUME GAMES' state loaded once the game is up, where it's the save's
+     * ([com.pokedaisy.app.n3ds.N3dsResume.check]). One the save moved on from is set aside; another core's waits for it.
+     */
+    private fun resumeN3ds(session: com.pokedaisy.app.n3ds.N3dsSession) {
+        val (state, save) = n3dsResumeTarget(session) ?: return
+        val verdict = runCatching { com.pokedaisy.app.n3ds.N3dsResume.check(state, save, session.core.name) }
+            .getOrDefault(com.pokedaisy.app.n3ds.N3dsResume.Verdict.NONE)
+        Log.i("pokedaisy/n3ds", "resume: $verdict")
+        when (verdict) {
+            com.pokedaisy.app.n3ds.N3dsResume.Verdict.LOAD -> Unit
+            com.pokedaisy.app.n3ds.N3dsResume.Verdict.SAVE_CHANGED -> { com.pokedaisy.app.n3ds.N3dsResume.setAside(state); return }
+            else -> return
+        }
+        var restored = false
+        // The cover stays over the boot until the state is in: the title screen never flashes up first.
+        startCover.show(libraryTitle) { if (restored) gameFrames() else 0L }
+        session.loadStateWhenUp(state) { loaded ->
+            restored = true
+            if (!loaded && n3ds === session) showHud(com.pokedaisy.app.companion.i18n.tr("Couldn't pick up where you were: the game started from its save."))
+        }
+    }
+
+    /** [resume]: leaving the game for good (the activity going, another game): RESUME GAMES' state written first. */
+    private fun endN3ds(resume: Boolean = false) {
         val session = n3ds ?: return
         n3ds = null
         romIs3ds = false
-        n3dsSpoilers?.let(com.pokedaisy.app.companion.Spoilers::close)
-        n3dsSpoilers = null
         n3dsTouchOnSecond = false
         n3dsFloating.value = false
         n3dsAutoFloat = false
@@ -4887,7 +5025,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // The views go once Azahar has let go of their surfaces (stop waits for it off the UI thread).
         val copy = n3dsSaveCopy
         n3dsSaveCopy = null
-        session.stop {
+        session.stop(if (resume) n3dsResumeTarget(session) else null) {
             // Azahar is down, its save written: the copy with the player's saves catches up.
             exportN3dsSave(session.titleId, copy)
             (session.topView.parent as? android.view.ViewGroup)?.removeView(session.topView)
@@ -4924,6 +5062,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * menu, beside the top one for a screen of the game's own, away again on the field (if it came in by itself). */
     private fun onN3dsScene(scene: com.pokedaisy.app.n3ds.Gen6Reader.Scene) {
         if (n3ds == null) return
+        n3dsApplySpeed()   // SMART: the game's menus at GAME SPEED; SCENE SPEEDS' MENU
         n3dsOnField.value = scene == com.pokedaisy.app.n3ds.Gen6Reader.Scene.FIELD
         when (scene) {
             com.pokedaisy.app.n3ds.Gen6Reader.Scene.MENU -> if (!n3dsFloating.value && n3dsFloats) {
@@ -4986,6 +5125,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * screens, so the touch screen floats in for them (and goes once they close); the strip stands for the rest. */
     private fun onN3dsBattle(battle: com.pokedaisy.app.n3ds.Gen6Reader.Battle?) {
         if (n3ds != null) syncDsBottomForBattle(battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE)
+        n3dsApplySpeed()   // SMART: the battle's wait at GAME SPEED; SCENE SPEEDS' BATTLE / MENU
         val input = battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
         val screen = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN || input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
         // The bug report's side of it (see N3dsSession.logBattleInput): what the touch screen did with the bag / party.
@@ -5100,11 +5240,50 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val session = n3ds ?: return
         val st = states ?: return
         engine.cycleSlot(slot - engine.currentSlot)
-        session.saveState(st.stateFile(slot)) { ok ->
+        // Written beside the slot first: a failed write leaves the slot and its UNDO SAVE copy as they were.
+        val state = st.stateFile(slot)
+        val tmp = File(state.path + ".tmp")
+        session.saveState(tmp) { written ->
+            val ok = written && tmp.isFile && tmp.length() > 0 && runCatching {
+                // UNDO SAVE: the slot's state before this one (with its picture and core), as the other games keep it.
+                if (state.isFile) n3dsCopyState(state, st.bakFile(slot))
+                if (!tmp.renameTo(state)) error("rename")
+            }.isSuccess
+            tmp.delete()
             if (ok) session.writeThumb(st.thumbFile(slot))
             // Which 3DS core made it: states don't cross cores (Azahar refuses another build's), and a failed load says so.
-            if (ok) runCatching { n3dsCoreMark(st.stateFile(slot)).writeText(session.core.name) }
+            if (ok) runCatching { n3dsCoreMark(state).writeText(session.core.name) }
             showHud(if (ok) tr("Saved slot {0}", slot) else tr("Slot {0}: save failed", slot))
+        }
+    }
+
+    /** A 3DS state with its picture and its core's mark from [from] to [to] (the slot's UNDO SAVE copy and back). */
+    private fun n3dsCopyState(from: File, to: File) {
+        from.copyTo(to, overwrite = true)
+        for (suffix in listOf(".png", ".core")) {
+            val src = File(from.path + suffix)
+            val dst = File(to.path + suffix)
+            if (src.isFile) src.copyTo(dst, overwrite = true) else dst.delete()
+        }
+    }
+
+    /** UNDO SAVE on a 3DS game: the current slot's state before its last save puts back ([n3dsSaveSlot] kept it). */
+    private fun n3dsUndoSave() {
+        val st = states ?: return
+        val slot = engine.currentSlot
+        val bak = st.bakFile(slot)
+        val ok = bak.isFile && runCatching { n3dsCopyState(bak, st.stateFile(slot)) }.isSuccess
+        showHud(if (ok) tr("Undid save (slot {0})", slot) else tr("Nothing to undo"))
+    }
+
+    /** UNDO LOAD on a 3DS game: back to the moment before the last LOAD STATE ([n3dsLoadSlot] kept it). */
+    private fun n3dsUndoLoad() {
+        val session = n3ds ?: return
+        val st = states ?: return
+        if (!st.undoLoadFile.isFile) return showHud(tr("Nothing to undo"))
+        session.loadState(st.undoLoadFile) { ok ->
+            if (ok) engine.playback.externalStateLoaded()
+            showHud(if (ok) tr("Undid load") else tr("Nothing to undo"))
         }
     }
 
@@ -5115,7 +5294,21 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val session = n3ds ?: return
         val st = states ?: return
         engine.cycleSlot(slot - engine.currentSlot)
+        // SHINY HUNT: not while a shiny is on screen (a slip would lose it).
+        if (engine.playback.loadHeldForShiny()) { showHud(tr("A shiny is out: LOAD STATE waits a moment")); return }
+        if (!st.stateFile(slot).isFile) return showHud(tr("Slot {0}: nothing to load", slot))
+        // UNDO LOAD: the moment before this load, kept first (a failed keep still loads; the last undo copy stays).
+        session.saveState(File(st.undoLoadFile.path + ".tmp")) { kept ->
+            val tmp = File(st.undoLoadFile.path + ".tmp")
+            if (kept && tmp.isFile && tmp.length() > 0) tmp.renameTo(st.undoLoadFile) else tmp.delete()
+            n3dsLoadNow(session, st, slot)
+        }
+    }
+
+    private fun n3dsLoadNow(session: com.pokedaisy.app.n3ds.N3dsSession, st: SaveStates, slot: Int) {
         session.loadState(st.stateFile(slot)) { ok ->
+            // A RESETS hunt's next try, BOSS RETRY's battle over.
+            if (ok) engine.playback.externalStateLoaded()
             val madeOn = if (ok) null else runCatching { n3dsCoreMark(st.stateFile(slot)).readText().trim() }.getOrNull()
             showHud(when {
                 ok -> tr("Loaded slot {0}", slot)
@@ -5132,38 +5325,69 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Hotkeys.Action.SAVE_STATE -> if (e.pressed) n3dsSaveSlot(engine.currentSlot)
             Hotkeys.Action.LOAD_STATE -> if (e.pressed) n3dsLoadSlot(engine.currentSlot)
             // Let go: back to the toggle's speed.
-            Hotkeys.Action.FF_HOLD -> session.setSpeed(if (e.pressed || n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
+            Hotkeys.Action.FF_HOLD -> { n3dsFfHeld = e.pressed; n3dsApplySpeed() }
             Hotkeys.Action.FF_TOGGLE -> if (e.pressed) {
                 n3dsFfOn = !n3dsFfOn
-                session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
+                n3dsApplySpeed()
                 if (::touchControls.isInitialized) touchControls.ffOn = n3dsFfOn
             }
             Hotkeys.Action.ZOOM -> if (e.pressed && !battleZoomStep()) n3dsZoomNext()
             // Half speed while held; let go: back to the toggle's speed.
-            Hotkeys.Action.SLOWMO_HOLD -> session.setSpeed(if (e.pressed) 50 else if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
+            Hotkeys.Action.SLOWMO_HOLD -> { n3dsSlowHeld = e.pressed; n3dsApplySpeed() }
             // The GBA games' steps (1x, 1.5x ... 4x and round), kept per game like GAME SPEED; FF, when on, still wins.
             Hotkeys.Action.SPEED_CYCLE -> if (e.pressed) {
                 engine.cycleSpeed()
                 Prefs(this).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
-                if (!n3dsFfOn) session.setSpeed(n3dsBasePercent())
+                n3dsApplySpeed()
                 val speed = engine.gameSpeed
                 showHud(if (speed == 1f) com.pokedaisy.app.companion.i18n.tr("Normal speed") else com.pokedaisy.app.companion.i18n.tr("Speed {0}×", if (speed % 1f == 0f) speed.toInt() else speed))
             }
-            Hotkeys.Action.REWIND_HOLD, Hotkeys.Action.SOFT_RESET, Hotkeys.Action.UNDO_SAVE, Hotkeys.Action.UNDO_LOAD -> Unit
+            Hotkeys.Action.UNDO_SAVE -> if (e.pressed) n3dsUndoSave()
+            Hotkeys.Action.UNDO_LOAD -> if (e.pressed) n3dsUndoLoad()
+            Hotkeys.Action.REWIND_HOLD, Hotkeys.Action.SOFT_RESET -> Unit
             else -> return false
         }
         return true
     }
     private var n3dsFfOn = false
+    /** The FF and slow-motion holds' keys are down (a 3DS game: [n3dsApplySpeed]). */
+    private var n3dsFfHeld = false
+    private var n3dsSlowHeld = false
+    /** The percent last given to Azahar ([n3dsApplySpeed]); -1 = none since the game started. */
+    private var n3dsSpeedSet = -1
+
+    /** The pace [session] should run at now ([com.pokedaisy.app.n3ds.N3dsSpeed]: FF, its holds, GAME SPEED, SMART). */
+    private fun n3dsSpeedFor(session: com.pokedaisy.app.n3ds.N3dsSession): Int = com.pokedaisy.app.n3ds.N3dsSpeed.wanted(
+        n3dsFfOn, n3dsFfHeld, n3dsSlowHeld, Prefs(this).ffMode == FfMode.SMART,
+        session.battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, session.scene,
+        n3dsBasePercent(), n3dsFfPercent(),
+        n3dsScenePercent(Prefs(this).battleSpeed), n3dsScenePercent(Prefs(this).menuSpeed),
+    ).also { n3dsSpeedSet = it }
+
+    /** A SCENE SPEEDS step (1x ... 4x; 0 = SAME, GAME SPEED's) as Azahar's frame limit. */
+    private fun n3dsScenePercent(v: Float): Int = if (v <= 0f) 0 else (v * 100).toInt().coerceIn(25, 400)
+
+    /** A 3DS game's pace set again after anything it hangs on changed (FF, a hold, GAME SPEED, FF MODE, a scene or the
+     * battle's wait under SMART). UI thread. */
+    private fun n3dsApplySpeed() {
+        val session = n3ds ?: return
+        val before = n3dsSpeedSet
+        val now = n3dsSpeedFor(session)
+        if (now != before) session.setSpeed(now)
+    }
 
     /** A 3DS game's fast-forward as Azahar's frame limit: FF SPEED's own (1.5x ... 4x; uncapped = [N3DS_FF_UNCAPPED]). */
     /** GAME SPEED on a 3DS game (0.25x to 4x, kept per game on the idle engine's step): its pace with FF off. */
     private fun n3dsBasePercent(): Int = if (::engine.isInitialized) (engine.gameSpeed * 100).toInt().coerceIn(25, 400) else 100
 
     private val GB_ABSENT_ROWS = setOf(com.pokedaisy.app.companion.SharedSetting.CHEATS)
+    /** Gen 6 and 7's shiny odds without a Shiny Charm: 1 in 4096 (SHINY HUNT's GAME'S odds). */
+    private val N3DS_SHINY_ODDS = 4096
+
     private val N3DS_ABSENT_ROWS = setOf(
-        com.pokedaisy.app.companion.SharedSetting.REWIND, com.pokedaisy.app.companion.SharedSetting.CHEATS, com.pokedaisy.app.companion.SharedSetting.SPEED_OPTIONS, com.pokedaisy.app.companion.SharedSetting.FF_MODE, com.pokedaisy.app.companion.SharedSetting.FF_MUSIC,
-        com.pokedaisy.app.companion.SharedSetting.SCENE_SPEEDS, com.pokedaisy.app.companion.SharedSetting.SHADERS, com.pokedaisy.app.companion.SharedSetting.FILTER, com.pokedaisy.app.companion.SharedSetting.GRID,
+        // FF MODE stays (SMART: N3dsSpeed); SPEED OPTIONS opens it alone.
+        com.pokedaisy.app.companion.SharedSetting.REWIND, com.pokedaisy.app.companion.SharedSetting.CHEATS, com.pokedaisy.app.companion.SharedSetting.FF_MUSIC,
+        com.pokedaisy.app.companion.SharedSetting.SHADERS, com.pokedaisy.app.companion.SharedSetting.FILTER, com.pokedaisy.app.companion.SharedSetting.GRID,
         com.pokedaisy.app.companion.SharedSetting.GBA_COLORS, com.pokedaisy.app.companion.SharedSetting.UNLIT_SCREEN, com.pokedaisy.app.companion.SharedSetting.SMOOTHING, com.pokedaisy.app.companion.SharedSetting.OVERLAY,
     )
 
@@ -6831,19 +7055,23 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun tipFrame(): GameTipFrame {
         // Screen off or activity in the background: time and events stop counting.
         val e = hudEngine.value?.takeIf { it.running && !it.sleeping && tipsResumed }
+        // A 3DS game runs on its own core: its field is the session's scene (the camera free, nothing holding the player).
+        val n3 = n3ds?.takeIf { romIs3ds && it.started && tipsResumed }
         val onCompanion = presentation != null || mainCompanion != null
         tipsOnCompanion.value = onCompanion
         val windowOpen = ::sidePanel.isInitialized && sidePanel.windowOpen
         val dismissForOverlay = quickMenu.open || windowOpen
         return GameTipFrame(
             snapshot = telemetry.snapshot.value,
-            settledOnField = e != null && playing && e.onField.value && !hudUpright.value,
-            blocked = dismissForOverlay || hudPanelOpen.value || expandOfferUp.value || e?.holdFrame == true,
+            settledOnField = if (n3 != null) n3dsOnField.value && n3.zoomable && !n3.fieldHeld && !hudUpright.value
+                else e != null && playing && e.onField.value && !hudUpright.value,
+            blocked = dismissForOverlay || hudPanelOpen.value || expandOfferUp.value || e?.holdFrame == true ||
+                n3 != null && n3dsFloating.value,
             dismissForOverlay = dismissForOverlay,
             cardOnCompanion = onCompanion,
-            moments = e?.playback?.tipMoments,
+            moments = (e ?: if (n3 != null && ::engine.isInitialized) engine else null)?.playback?.tipMoments,
             mapOpen = e?.regionMapOpen == true,
-            dsTriggers = e != null && dsStageOn,
+            dsTriggers = (e != null || n3 != null) && dsStageOn,
         )
     }
 
@@ -6857,8 +7085,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             quickAction = ::runQuickAction,
             notice = { showHud(it) },
             frame = ::tipFrame,
-            running = { ::engine.isInitialized && engine.running },
-            expanded = { view.wide },
+            running = { ::engine.isInitialized && engine.running || romIs3ds && n3ds?.started == true },
+            // A 3DS game's EXPAND is its session's; its ZOOM pulls the game's own camera back.
+            expanded = { if (romIs3ds) n3ds?.expand == true else view.wide },
             // ExpandIntro offered it already. This is the later reminder.
             expandOfferSeen = { Prefs(this).expandGameOfferSeen },
             shortcut = ::tipKey,
@@ -6866,8 +7095,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             hudAvailable = { hudOn.value && !hudUpright.value },
             showLookAroundKey = true,
             dsTriggers = { dsStageOn },
-            dsTouchFloats = { dsFloats.value },
-            cycleZoom = { zoomStep() },
+            dsTouchFloats = { if (romIs3ds) n3dsFloats else dsFloats.value },
+            cycleZoom = { if (romIs3ds) n3dsZoomNext() else zoomStep() },
             openSummary = {
                 hudOpenPanel.value = com.pokedaisy.app.companion.ui.FieldHudPanel.SUMMARY to 0
                 hudOpenTick.intValue++
@@ -7014,7 +7243,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             return
         }
         val r = rom ?: return
-        if (romIs3ds) { endN3ds(); load3ds(r); startGame(); return }
+        if (romIs3ds) {
+            // From the save, as RESTART GAME means: RESUME GAMES' state goes.
+            states?.resumeFile?.let { com.pokedaisy.app.n3ds.N3dsResume.drop(it) }
+            endN3ds(); load3ds(r); startGame(); return
+        }
         if (!::engine.isInitialized || !recoverSaveTrade()) return
         // Unbind the GL view from the current framebuffer FIRST and wait for
         // it to take — engine.stop() frees the native buffer the GL thread
