@@ -929,7 +929,8 @@ class Gen6Test {
         assertTrue(seen > 0)
     }
 
-    /** The HUD's steps left: Omega Ruby's count is the steps, Ultra Sun's twice them (500 for a Max Repel), both headless. */
+    /** The HUD's steps left: Omega Ruby's count is the steps, Sun's and Ultra Sun's twice them (500 for a Max Repel), all
+     * headless. */
     @Test fun repelStepsByGame() {
         val oras = Gen6Reader.POKEMON_ORAS_USA.save!!
         val usum = Gen6Reader.POKEMON_USUM.save!!
@@ -940,6 +941,9 @@ class Gen6Test {
         assertEquals(243, Gen6Reader.repelSteps(485, usum))
         assertEquals(1, Gen6Reader.repelSteps(1, usum))
         assertEquals(0, Gen6Reader.repelSteps(0, usum))
+        val sm = Gen6Reader.POKEMON_SM_USA.save!!
+        assertEquals(0x1F64, sm.repel)
+        assertEquals(247, Gen6Reader.repelSteps(494, sm))
         assertEquals(-1, Gen6Reader.POKEMON_X_USA.save?.repel ?: -1)
     }
 }

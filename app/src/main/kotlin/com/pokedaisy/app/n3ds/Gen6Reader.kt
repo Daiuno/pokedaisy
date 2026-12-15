@@ -309,6 +309,9 @@ object Gen6Reader {
             zukan = 0x238C, ownedAt = 0x88, seenAt = 0xF0, seenBytes = 0x8C, species = 807,
             eventWork = 0x1584, box = 0x3F04,
             boxLayout = 0x3918, boxCount = 32, layoutSize = 0x5E6, wallpapersAt = 0x5C0, currentBoxAt = 0x5E3,
+            // Headless, 2026-12-15 (a Sun save outside Heahea's Pokemon Center, a Max Repel used): a u16 0 -> 500, then 494
+            // after a few steps, Ultra Sun's count 0xC0 earlier.
+            repel = 0x1F64, repelPerStep = 2,
         ),
         pockets = listOf(
             Pocket(0x000, 430, com.pokedaisy.app.companion.data.POCKET_ITEMS),

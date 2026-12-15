@@ -104,12 +104,12 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
     after a throw the next one goes by LAST USED ITEM.
 25. 3DS games: STATES' UNDO SAVE puts the slot's last state back, UNDO LOAD returns to before the last load; SCENE SPEEDS'
     BATTLE / MENU with FF off; the LEARN page's verdicts; the ZOOM tip's wording; the BATTLE tab's POKEMON pick in X / ORAS
-    after two or three switches (a party of four or more: the screen's order); the HUD's steps left in Omega Ruby and Ultra Sun
-    after a keep-away spray (Ultra Sun: 250 for a Max Repel). DS hacks: LEARN's verdicts on Renegade.
+    after two or three switches (a party of four or more: the screen's order); the HUD's steps left in Omega Ruby, Sun and Ultra Sun
+    after a keep-away spray (Sun / Ultra Sun: 250 for a Max Repel). DS hacks: LEARN's verdicts on Renegade.
 
 
 Next, in order: the device checks above; the 3DS battle's records still open (doubles everywhere, X's stat stages, a
-trainer battle: items 6 and 7); the HUD's REPEL steps on X / Y and Sun / Moon (12); then the write features (32 on).
+trainer battle: items 6 and 7); the HUD's REPEL steps on X / Y (12); then the write features (32 on).
 
 ## Part 1: 3DS games
 
@@ -133,7 +133,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 10 | ~~PC boxes~~ read 2026-12-04 (31 boxes, Sun / Moon 32), BOXES tab on; drawn in the GBA PC's pixel look, the 3DS smooth look still to do | BOXES tab, DEX PARTY + PC, MISSING | M | Box block in RAM, PK6 box records |
 | 11 | Event flags / progress: the block's address is mapped (X / Y, OR / AS; Sun / Moon's unchecked), nothing reads it yet | GUIDE done marks, NEXT BOSS | M | EventWork block |
 | 11b | A trainer's beaten bit (X / Y): in the save file from 0x14D7F, a bit a trainer number (2026-12-04: all thirteen bosses' bits set in four post-League saves, none in six early ones). Not usable as NEXT BOSS's done mark: other post-League saves have League and gym bits clear again (the game resets some), so badges stay the signal. The League's done mark is the Hall of Fame's first entry instead (`SaveBlocks.hallOfFame`: bag + 0x170A0 in X / Y, + 0x17BC8 in Omega Ruby / Alpha Sapphire, the save file's block at 0x19400 / 0x19E00, found in the dumps of two real saves) | - | - | |
-| 12 | ~~Repel steps~~ done for Omega Ruby / Alpha Sapphire 2026-12-15 (a u16 at the bag's base + 0x16BFE, `SaveBlocks.repel`: 0, then 250 on a Max Repel and one less a step, headless); Ultra Sun / Ultra Moon too (bag + 0x2024, a count twice the steps: 500 for a Max Repel, headless on the player's Ultra Sun save). X / Y and Sun / Moon still to find. ~~Ball count~~ done 2026-12-15 (`N3DS_BALL_ITEMS`: the HUD finds them in the Items pocket by id) | HUD REPEL / balls | M | Misc block |
+| 12 | ~~Repel steps~~ done for Omega Ruby / Alpha Sapphire 2026-12-15 (a u16 at the bag's base + 0x16BFE, `SaveBlocks.repel`: 0, then 250 on a Max Repel and one less a step, headless); Ultra Sun / Ultra Moon too (bag + 0x2024, a count twice the steps: 500 for a Max Repel, headless on the player's Ultra Sun save) and Sun / Moon (bag + 0x1F64, the same units, headless on a Sun save). X / Y still to find (no X save here). ~~Ball count~~ done 2026-12-15 (`N3DS_BALL_ITEMS`: the HUD finds them in the Items pocket by id) | HUD REPEL / balls | M | Misc block |
 | 13 | Player tile position (XY / ORAS) | exact map pin | M | Sun / Moon has it through the camera target |
 
 ### 1b. Companion tabs
