@@ -69,6 +69,7 @@
 #include "pd_ui.h"
 #include "pd_ui_internal.h"
 #include "pd_wings.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -3082,6 +3083,41 @@ static void steady_tick(bool ff, double runs) {
   // Waiting for a clip that's coming: silence through FF, as the app (never the song sped up halfway).
   audioQuiet = ff && (settings.ffMusicOff || (songKey && songState == 0 && !play));
 }
+/* What the frontend hears comes from the game, the clip or silence, and armGBA's sound sits on a constant level of its own:
+ * each change of source starts from the last sample heard and eases off over about 10 ms, so FF's start and end don't
+ * click. */
+enum sound_source { SOUND_GAME, SOUND_CLIP, SOUND_SILENCE };
+static size_t sound_out(enum sound_source source, const int16_t *d, size_t frames) {
+  static enum sound_source was;
+  static int last[2];
+  static float ease[2];
+  if (!frames)
+    return 0;
+  if (source != was) {
+    was = source;
+    for (int c = 0; c < 2; c++)
+      ease[c] = (float)(last[c] - d[c]);
+  }
+  last[0] = d[2 * frames - 2];
+  last[1] = d[2 * frames - 1];
+  if (fabsf(ease[0]) < 1 && fabsf(ease[1]) < 1)
+    return realAudio(d, frames);
+  int16_t out[2 * 512];
+  for (size_t done = 0; done < frames;) {
+    const size_t n = frames - done > 512 ? 512 : frames - done;
+    for (size_t i = 0; i < n; i++)
+      for (int c = 0; c < 2; c++) {
+        const int v = d[2 * (done + i) + c] + (int)ease[c];
+        out[2 * i + c] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+        ease[c] *= 0.99f;
+      }
+    last[0] = out[2 * n - 2];
+    last[1] = out[2 * n - 1];
+    realAudio(out, n);
+    done += n;
+  }
+  return frames;
+}
 /* The clip's next [n] stereo frames from where the song is, into the frontend. */
 static void steady_play(size_t frames) {
   steadyCarry += (double)frames / steadyRuns;
@@ -3096,7 +3132,7 @@ static void steady_play(size_t frames) {
       out[2 * i] = songClip.pcm[2 * at];
       out[2 * i + 1] = songClip.pcm[2 * at + 1];
     }
-    realAudio(out, k);
+    sound_out(SOUND_CLIP, out, k);
     n -= k;
   }
 }
@@ -3111,11 +3147,11 @@ static size_t quiet_audio(const int16_t *d, size_t frames) {
   if (songKey)
     songPos += frames; // the song goes on at the game's own pace
   if (!audioQuiet)
-    return realAudio(d, frames);
+    return sound_out(SOUND_GAME, d, frames);
   static const int16_t zeros[2 * 1024];
   for (size_t done = 0; done < frames;) {
     size_t n = frames - done > 1024 ? 1024 : frames - done;
-    realAudio(zeros, n);
+    sound_out(SOUND_SILENCE, zeros, n);
     done += n;
   }
   return frames;
@@ -5178,6 +5214,10 @@ static void hud_press(int id) {
     ui.mapPage = -1;
   } else if (id == HUD_BALLS || id == HUD_REPEL || id == HUD_BAG) {
     ui.tab = PD_TAB_BAG;
+    ui.bagPocket = id == HUD_BALLS ? pd_ui_bag_tab_of(&game, &snap, PD_POCKET_BALLS) : 0; // the balls: their own pocket
+    ui.bagSelected = -1;
+    ui.bagDetails = false;
+    ui.bagScroll = 0;
   } else if (id == HUD_WILD) {
     ui.tab = PD_TAB_GUIDE;
     ui.guidePage = 0;
@@ -5246,6 +5286,7 @@ static void wings_press(int id) {
  * where it is, where it went down, and last frame's state. */
 static bool touchDown, touchWas;
 static int touchX, touchY, touchX0, touchY0;
+static int hudPtrX, hudPtrY, hudPtrX0, hudPtrY0; // the same on the HUD's own place (PD_ENV_GET_HUD_POINTER)
 /* The GBA Quick Menu's logical size: the same on-screen size in every view, the companion's (on the Brick a menu pixel is
  * three of the panel's, as in the Game Boy core's menu and ZOOM OUT). The frontend fits the canvas to the panel, so the
  * menu is the canvas shrunk by (companion's panel scale) / (this canvas's panel scale): ZOOM OUT's 341x256 is drawn 1:1,
@@ -5281,9 +5322,21 @@ static void touch_poll(void) {
   touchY = (int)((y + 0x7fff) * (long)CH / 0xfffe);
   touchX = touchX < 0 ? 0 : touchX >= CW ? CW - 1 : touchX;
   touchY = touchY < 0 ? 0 : touchY >= CH ? CH - 1 : touchY;
+  struct pd_hud_pointer at;
+  if (hudNativeOn && realEnv && realEnv(PD_ENV_GET_HUD_POINTER, &at)) {
+    hudPtrX = (int)((at.x + 0x7fff) * (long)CW / 0xfffe);
+    hudPtrY = (int)((at.y + 0x7fff) * (long)CH / 0xfffe);
+    hudPtrX = hudPtrX < 0 ? 0 : hudPtrX >= CW ? CW - 1 : hudPtrX;
+    hudPtrY = hudPtrY < 0 ? 0 : hudPtrY >= CH ? CH - 1 : hudPtrY;
+  } else {
+    hudPtrX = touchX;
+    hudPtrY = touchY;
+  }
   if (!touchWas) {
     touchX0 = touchX;
     touchY0 = touchY;
+    hudPtrX0 = hudPtrX;
+    hudPtrY0 = hudPtrY;
   }
 }
 static bool touch_tapped(void) { return touchWas && !touchDown; }
@@ -5559,8 +5612,8 @@ RETRO_API void retro_run(void) {
     } else
       pressedKeys |= 1u << B;
   } else if (touch_tapped() && !quickOpen && !companion && hudShown && !compDimHeld) { // not the click that closed the window
-    int id = hud_hit_at(touchX0, touchY0);
-    if (id >= 0 && id == hud_hit_at(touchX, touchY)) {
+    int id = hud_hit_at(hudPtrX0, hudPtrY0);
+    if (id >= 0 && id == hud_hit_at(hudPtrX, hudPtrY)) {
       hudFocus = false;
       hudState.focus = -1;
       hud_press(id);

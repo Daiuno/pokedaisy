@@ -265,7 +265,8 @@ game waits for you, and `NORMAL` keeps it at the chosen rate.
 In the Game Boy Advance games, and in Red, Blue, Yellow, Gold, Silver, Crystal and the hacks built on their sound (Crystal Clear, Polished Crystal and others), `FF MUSIC` set to `STEADY` (where it starts) keeps the music at its own tempo while you
 fast-forward, as in the app: once you have fast-forwarded in a game, each song you hear is recorded once in the
 background, and from then on it plays at normal speed while the game races. Until a song's recording is ready,
-fast-forward is quiet. `SPED-UP` plays the game's own sound faster and higher, and `OFF` fast-forwards in silence. The
+fast-forward is quiet. The row is in the game list's `SETTINGS` too, for every game at once; a game whose music can't be
+kept steady plays `SPED-UP`. `SPED-UP` plays the game's own sound faster and higher, and `OFF` fast-forwards in silence. The
 recordings sit in the `pokedaisy/ffmusic` folder beside your saves (a few MB a song); delete it to get the space back.
 The Nintendo Switch version has `SPED-UP` and `OFF` only. `AUDIO EFFECTS` turns the companion's own sounds on or
 off, and `CLICK SOUND` adds a short click to its buttons. `LOW HP BEEP` beeps while a battle runs and a party member is
@@ -402,7 +403,7 @@ The game's menu opens `CHEATS`, the app's own file for the game: `saves/pokedais
 
 A limited-time theme is announced once each season: when its dates come round, the library opens a small `... IS HERE` card with `WEAR IT` and `NOT NOW`, and the choice is remembered in the library's own settings. If you say yes, it remembers the year-round theme you had on, and puts it back once the season's window closes.
 `SETTINGS` holds `DARK MODE`, `THEME` and `ASPECT` (shared with the companion in your games) and the program's own
-`FULLSCREEN`, `LCD FILTER`, `FF SPEED`, `REWIND`, `SHARED SAVES`, `A/B BUTTONS`, `KEYBOARD`, `ROMS FOLDER`, `SAVES FOLDER` and
+`FULLSCREEN`, `LCD FILTER`, `FF SPEED`, `REWIND`, `FF MUSIC`, `SHARED SAVES`, `A/B BUTTONS`, `KEYBOARD`, `ROMS FOLDER`, `SAVES FOLDER` and
 `WEB COMPANION`. Where the window has room, the groups are tabs beside the list: click one, or press L and R, to go to
 it. `FULLSCREEN` fills the screen; pressing `F11` does the same at any time, in the game list or in a
 game, and pressing it again goes back to the window at the size it had. On a computer, `INTERFACE SIZE` makes the text
@@ -576,6 +577,9 @@ On a keyboard: arrows move, Z is A, X is B, Enter is START, Backspace is SELECT,
 R2, 3 is L3, Tab is X and F is Y. Hold Space to fast forward and R to rewind, F2 saves a state, F4 loads it, and Escape opens the menu. Every one
 of those keys can be changed in the menu's `KEYBOARD` page, or in the game list's `SETTINGS` > `KEYBOARD` before you start a game. For a handheld with only buttons, `CONTROLLER` gives each action a controller button instead; it sits under `KEYBOARD` in both places. A mouse or a touch screen reaches the companion and the HUD:
 clicking a tab, the gear, a row or a button presses it, as `ENTER` on it would, and the wheel scrolls the list under the pointer in `BAG`, `DEX`, `GUIDE`, `SETTINGS` and the companion's other lists. You can also click a list's scroll bar and drag it, in the main window with the companion open and on the web companion.
+
+On the game itself, a right click opens the menu, as Escape does, and another one closes it. Click a part of the HUD to
+open it: a party Pokémon's summary, the map, the balls in your bag, the `BAG`, the game's `PC` or the wild Pokémon here.
 
 The companion and the quick menu work as in the cores everywhere: X opens the [companion](companion.md), L3 opens the
 quick menu over the game (PC, FLY, the keep-away spray, BIKE, WILD ENCOUNTERS, COMPANION), and both buttons can be

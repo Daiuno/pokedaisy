@@ -590,6 +590,25 @@ static float libraryWheelRest;         // what's left of it under a pixel
 static bool menuMouseDown, menuMouseUp; // the host menu's left click edges this frame
 static int menuWheel;                   // wheel notches this frame (+ up), the host menu's
 
+/* The game's right click: a press let go where it went down (a drag is the DS core's LOOK AROUND) opens the menu, as the
+ * game list's opens a game's. */
+#define RIGHT_CLICK_SLOP 8
+static bool gameMenuClick;
+static bool rightDown;
+static int rightX, rightY;
+
+/* Where the host last drew the core's HUD (present_game): PD_ENV_GET_HUD_POINTER. */
+static SDL_Rect hudPlace;
+static bool hud_pointer(struct pd_hud_pointer *p) {
+  if (hudPlace.w <= 0 || hudPlace.h <= 0)
+    return false;
+  const int x = (int)((long)(mouseWindowX - hudPlace.x) * 0xFFFE / hudPlace.w) - 0x7FFF;
+  const int y = (int)((long)(mouseWindowY - hudPlace.y) * 0xFFFE / hudPlace.h) - 0x7FFF;
+  p->x = x < -0x7FFF ? -0x7FFF : x > 0x7FFF ? 0x7FFF : x;
+  p->y = y < -0x7FFF ? -0x7FFF : y > 0x7FFF ? 0x7FFF : y;
+  return true;
+}
+
 static void pointer_at(int x, int y) {
   if (frameRect.w <= 0 || frameRect.h <= 0)
     return;
@@ -739,6 +758,7 @@ static void retina_mouse(SDL_Event *e) {
 #endif
 static void events(void) {
   pressed = 0;
+  gameMenuClick = false;
   lastKey = 0;
   menuMouseDown = menuMouseUp = false;
   menuWheel = 0;
@@ -868,8 +888,17 @@ static void events(void) {
         else
           menuMouseUp = true;
       }
-      if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_RIGHT)
-        libraryMenuClick = true;
+      if (e.button.button == SDL_BUTTON_RIGHT) {
+        if (e.type == SDL_MOUSEBUTTONDOWN) {
+          libraryMenuClick = true;
+          rightDown = true;
+          rightX = e.button.x, rightY = e.button.y;
+        } else {
+          gameMenuClick = rightDown && abs(e.button.x - rightX) <= RIGHT_CLICK_SLOP &&
+                          abs(e.button.y - rightY) <= RIGHT_CLICK_SLOP;
+          rightDown = false;
+        }
+      }
     }
 #ifndef _WIN32
     // The cursor shows while a real mouse is used (not a touch screen's mouse events) and goes at the next key / button.
@@ -937,6 +966,7 @@ static void events(void) {
       pointerHeld = false; // its button-up may go to the window that took the focus
       pointerPulse = 0;
       pointerDown = false;
+      rightDown = false;
       libraryClick = false;
       libraryWheel = 0;
     }
@@ -953,7 +983,7 @@ static void events(void) {
 #endif
 }
 /* POCKET_MOUSE="TICK:X:Y[:c],...": where the cursor is (window pixels) from that tick on, ':c' clicking then, ':r' a
- * right click (the game list's menu) that holds the right button until the next move (LOOK AROUND's drag), ':u' / ':d'
+ * right click (the game list's menu, the game's) that holds the right button until the next move (LOOK AROUND's drag), ':u' / ':d'
  * a wheel notch, for tests; the same tick numbering as POCKET_KEYS. */
 static struct {
   unsigned at;
@@ -986,6 +1016,10 @@ static void script_mouse(void) {
       mouseWindowX = mscript[i].x, mouseWindowY = mscript[i].y;
       pointer_at(mscript[i].x, mscript[i].y);
       // 'r' holds the right button from this tick on (LOOK AROUND's drag); any other scripted move lets it go.
+      if (mouseRightHeld && !mscript[i].right) // let go: a click where it went down, else the drag's end
+        gameMenuClick = abs(mscript[i].x - rightX) <= RIGHT_CLICK_SLOP && abs(mscript[i].y - rightY) <= RIGHT_CLICK_SLOP;
+      if (mscript[i].right && !mouseRightHeld)
+        rightX = mscript[i].x, rightY = mscript[i].y;
       mouseRightHeld = mscript[i].right;
       if (mscript[i].right)
         libraryMenuClick = true;
@@ -3105,6 +3139,8 @@ static bool environment(unsigned cmd, void *data) {
     shaderMsg = *s;
     return true;
   }
+  case PD_ENV_GET_HUD_POINTER:
+    return data && hud_pointer(data);
   case PD_ENV_WEB_COMPANION: {
     struct pd_web_companion *w = data;
     if (!w)
@@ -3718,6 +3754,7 @@ static void present_game(const struct pd_menu *menu) {
   frameRect = screens_on() ? (SDL_Rect){0, statusH, ow, oh - statusH}
               : statusH    ? frame_place_below(ow, oh, statusH)
                            : frame_place(ow, oh);
+  hudPlace = (SDL_Rect){0};
   draw_side_bars(ow, oh);
   // SHADERS (the DS core's page): the game's picture through FILTER / GRID / GBA COLORS / UNLIT SCREEN, drawn at the
   // window's own pixels so a grid line is a screen pixel. The HUD and the touch panel go over it unfiltered, as the
@@ -3773,6 +3810,7 @@ static void present_game(const struct pd_menu *menu) {
       hudRect.y = statusH;
       hudRect.h = oh - statusH;
     }
+    hudPlace = hudRect;
     if (!hudTexture || hudTexW != hudMsg.src_w || hudTexH != hudMsg.src_h) {
       if (hudTexture)
         SDL_DestroyTexture(hudTexture);
@@ -5475,7 +5513,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     }
     const unsigned menuChord = (1u << START) | (1u << SELECT);
     const bool menuChordDown = (held & menuChord) == menuChord;
-    bool menuKey = down(MENU) || (comboMenu && menuChordDown && (pressed & menuChord));
+    bool menuKey = down(MENU) || gameMenuClick || (comboMenu && menuChordDown && (pressed & menuChord));
     snprintf(rows[M_RESUME], 40, "RESUME");
     snprintf(rows[M_SAVE], 40, "SAVE STATE");
     snprintf(rows[M_LOAD], 40, "LOAD STATE");

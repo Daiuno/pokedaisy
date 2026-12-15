@@ -10,6 +10,7 @@
 #include <random>
 
 #include "libretro.h"
+#include "bag_view.h"
 #include "companion.h"
 #include "companion_ui.h"
 #include "data_gen.h"
@@ -1357,6 +1358,7 @@ void hud_open_target(int target)
     } else if (target == HUD_BALLS || target == HUD_REPEL || target == HUD_BAG) {
         shell.frame.tab = PD_TAB_BAG;
         shell.pocket = shell.scroll = 0;
+        if (target == HUD_BALLS && !ds_unova(companionGame)) shell.pocket = DS_BAG_BALLS_TAB; // the balls' own pocket (Unova: in Items)
     } else if (target == HUD_HUNT) {
         shell.frame.tab = PD_TAB_HUNT;
     }
@@ -1920,7 +1922,7 @@ void overlay_view(int topX, int topY, bool topShown)
     viewShown = topShown;
 }
 
-bool overlay_pointer(int x, int y, bool down)
+bool overlay_pointer(int x, int y, bool down, int hudX, int hudY)
 {
     // PD_DS_POINTER: the presses as the overlay reads them, for a frontend whose mouse can't be felt on the window.
     static const bool log = std::getenv("PD_DS_POINTER") != nullptr;
@@ -1996,10 +1998,10 @@ bool overlay_pointer(int x, int y, bool down)
         const int pct = pd_hud_pct(shell.settings.hudSize);
         const int bw = hud_quarter_base() * pct / 100, bh = hudBoxH * pct / 100, qw = bw / 2, qh = bh / 2;
         int hx = -1, hy = -1;
-        bool over = bw >= 2 && bh >= 2 && x >= hudBoxX && y >= hudBoxY && x < hudBoxX + hudBoxW &&
-                    y < hudBoxY + hudBoxH;
+        bool over = bw >= 2 && bh >= 2 && hudX >= hudBoxX && hudY >= hudBoxY && hudX < hudBoxX + hudBoxW &&
+                    hudY < hudBoxY + hudBoxH;
         if (over) {
-            const int lx = x - hudBoxX, ly = y - hudBoxY;
+            const int lx = hudX - hudBoxX, ly = hudY - hudBoxY;
             if (lx < hudBoxW / 2) {
                 over = lx < qw;
                 hx = lx * (PK_NDS_W / 2) / qw;
