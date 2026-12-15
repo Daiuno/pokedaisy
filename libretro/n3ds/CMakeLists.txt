@@ -30,6 +30,31 @@ endforeach()
 # Mac (Azahar's own CMake forbids it there).
 set(ENABLE_SOFTWARE_RENDERER ON CACHE BOOL "" FORCE)
 
+# Cross-building for Windows on Linux, Azahar calls its archiver by MXE's name, x86_64-w64-mingw32.<libtype>-gcc-ar (its
+# CMakeLists.txt from a LIBTYPE it never sets; its src/ then uses it for thin archives). Another MinGW (Fedora's, the
+# windows CI job's) has x86_64-w64-mingw32-gcc-ar instead: scripts/ci/windows.sh puts a link by MXE's name on PATH.
+if(MINGW AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+    if(NOT LIBTYPE)
+        set(LIBTYPE STATIC CACHE STRING "")
+    endif()
+    string(TOLOWER "${LIBTYPE}" PD_LIBTYPE_LOWER)
+    find_program(PD_MXE_GCC_AR x86_64-w64-mingw32.${PD_LIBTYPE_LOWER}-gcc-ar)
+    if(NOT PD_MXE_GCC_AR)
+        message(FATAL_ERROR "Azahar wants x86_64-w64-mingw32.${PD_LIBTYPE_LOWER}-gcc-ar on PATH: link it to your "
+            "MinGW's gcc-ar (scripts/ci/windows.sh does)")
+    endif()
+    # MinGW's GCC with LTO left Crypto++'s vtable thunks in discarded sections ("defined in discarded section") and the
+    # DLL wouldn't link.
+    set(ENABLE_LTO OFF CACHE BOOL "" FORCE)
+endif()
+
+# GCC before 13 defines __FLT16_MANT_DIG__ in C++ without the _Float16 type it describes (it came to C++ in GCC 13), and
+# Azahar's video_core/pica_types.h tests that macro: there the core takes its plain path instead. This keeps the Linux
+# build on Ubuntu 22.04's GCC 12 and its libstdc++ (SteamOS's baseline).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 13)
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-U__FLT16_MANT_DIG__>)
+endif()
+
 add_subdirectory("${AZAHAR_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/azahar" EXCLUDE_FROM_ALL)
 
 if(ENABLE_BUILTIN_KEYBLOB)

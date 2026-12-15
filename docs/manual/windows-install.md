@@ -3,7 +3,7 @@ title: Install on Windows
 summary: Download PokeDaisy for Windows, start it, add your games, choose where they and your saves live, and bring your saves from another emulator.
 section: start
 order: 86
-keywords: [windows, pc, windows 10, windows 11, exe, dll, zip, extract, smartscreen, windows protected your pc, run anyway, sdl2, desktop, rom folder, save folder, external drive, usb drive, gamecube, dolphin, iso, ciso, rvz, widescreen, 16:9, 4:3, aspect ratio]
+keywords: [windows, pc, windows 10, windows 11, exe, dll, zip, extract, smartscreen, windows protected your pc, run anyway, sdl2, desktop, rom folder, save folder, external drive, usb drive, gamecube, dolphin, iso, ciso, rvz, widescreen, 16:9, 4:3, aspect ratio, 3ds, nintendo 3ds, azahar, vulkan]
 ---
 
 PokeDaisy also runs on a Windows PC: the same program as the [Linux version](linux.md), with the same companion, HUD,
@@ -19,7 +19,7 @@ download to your first game.
 
 - **A 64-bit Windows PC.** Windows 10 or 11.
 - **Your own games.** PokeDaisy comes with no games. Use ROMs you dumped yourself from cartridges you own: `.gba`,
-  `.gb`, `.gbc` or `.nds` files, loose or zipped. GameCube discs (`.iso`, `.gcm`, `.ciso`, `.rvz`) play too, as an extra that
+  `.gb`, `.gbc` or `.nds` files, loose or zipped, and decrypted `.3ds` files: see [3DS games](#3ds-games). GameCube discs (`.iso`, `.gcm`, `.ciso`, `.rvz`) play too, as an extra that
   has no companion yet: see [GameCube games](#gamecube-games).
 
 ## Download and start it
@@ -72,6 +72,19 @@ Windows melonDS core. [`NO HMS NEEDED`](controls.md#no-hms-needed), [`LEVEL CAP`
 [`TRADE EVOS`](party.md#trade-evolutions), [`SHINY ODDS`](controls.md#shiny-odds) and
 [`GAME CLOCK`](controls.md#game-clock) work there as in the app, in the original Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 (`LEVEL CAP` in the
 English ones); with `NO HMS NEEDED` on, the companion's `FLY` takes any Pokémon too. `CHEATS` runs the game's Action Replay DS codes from the game list's `CHEATS` page.
+
+## 3DS games
+
+PokeDaisy plays the 3DS games: X and Y, Omega Ruby and Alpha Sapphire, Sun and Moon, Ultra Sun and Ultra Moon, and hacks
+built on them. Their core, `pokedaisy_3ds_libretro.dll`, is in the zip next to the others. Put a decrypted `.3ds` file
+in the ROM folder; it shows under `3DS` in the game list. PokeDaisy comes with no console keys, so an encrypted dump
+won't start. The games are drawn with Vulkan, which the graphics drivers of most PCs from the last ten years have.
+
+The companion doesn't read 3DS games yet, and `EXPAND` and the `HUD` stay off. Both screens show, one large and one small
+beside it: the top screen starts large and `L3` swaps them (`3` on a keyboard). The mouse or a touch screen is the
+stylus on the touch screen. A 3DS game saves the way the console does, in the `saves` folder under `Azahar\sdmc`, and
+its saves are copied to `pokedaisy-backups\3DS` before it opens. To bring a save from another emulator, start the game
+once and save, close it, then put your `main` file over the new one in the game's `data\00000001` folder there.
 
 ## GameCube games
 
