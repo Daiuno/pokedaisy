@@ -404,6 +404,8 @@ class EmulatorEngine(
 
     /** True while a queued battle-menu button sequence hasn't fully drained —
      * the touch battle UI should disable further taps while this is true. */
+    /** The battle input state read on the emu thread (every few frames), fresher than the companion's snapshot. */
+    val battleInputState: Int get() = battleInput.gameState
     val battleInputBusy: Boolean get() = if (nds) ndsTaps.busy else battleInput.isBusy
     /** The game's cursor in the open battle menu ([BattleInputController.menuCursor]). */
     val battleMenuCursor: Int get() = if (nds) -1 else battleInput.menuCursor
@@ -433,6 +435,12 @@ class EmulatorEngine(
 
     /** A DS game's POKéMON: the party screen's panel at [place] and its SHIFT ([NdsBattleTaps.switchTo]). */
     fun battleDsSwitchTo(place: Int) = ndsTaps.switchTo(place)
+
+    /** LAST BALL on a DS game: its battle bag's buttons ([NdsBattleTaps.throwBall]). */
+    fun battleDsThrowBall(how: com.pokedaisy.app.companion.data.DsBallThrow) = ndsTaps.throwBall(how)
+
+    /** The running DS game's battle bag is mapped ([NdsBattleTaps.Layout.bag]). */
+    val dsBagTapsMapped: Boolean get() = ndsTaps.layout.bag != null
 
     /** The running DS game's party screen is mapped ([NdsBattleTaps.Layout.partySlots]). */
     val dsSwitchMapped: Boolean get() = ndsTaps.layout.partySlots != null
@@ -1295,6 +1303,7 @@ class EmulatorEngine(
             videoBuf = null
             runCatching { finishSave() }
             MgbaCore.pkDeinit()
+            com.pokedaisy.app.companion.LivePosition.clear()
             runCatching { RetroAchievements.onCoreStopped() }
             // A pin and its pause end with the core: the next game (a GB / DS one never services the pin) starts unpaused.
             playerLook.pin?.let(::endPin)
@@ -1499,6 +1508,9 @@ class EmulatorEngine(
             val camera = wideCamera
             if (probeOnly) {
                 MgbaCore.pkWideSetView(0, 0, 0, 0)   // nothing drawn: the native side only works out the scene
+                // Every frame read: a "don't draw" left over from EXPAND's fast-forward (turned off since) would skip the
+                // probe for good and freeze its scene.
+                MgbaCore.pkWideSetDraw(true)
                 wideScene = MgbaCore.pkWideScene()
             } else if (wideApplied != WideScreen.OFF && camera != null) {
                 // Never worth the game: a camera that throws leaves the plain frame on screen for this run.
@@ -1689,6 +1701,8 @@ class EmulatorEngine(
                 fpsSampleWork += took
                 if (took > fpsMaxSample) fpsMaxSample = took
             }
+            // The player's tile between samples, for the AREA maps to follow (LivePosition: a few bytes every 50 ms).
+            runCatching { com.pokedaisy.app.companion.LivePosition.poll(nowMs, com.pokedaisy.app.companion.data.InProcessReader) }
             if (cadence.shouldPollBattle(nowMs, battleInput.holdFrame)) {
                 runCatching { battle.poll() }
                 // UNDO TURN: a turn's state as its action menu opens (between frames, never in a co-op battle).

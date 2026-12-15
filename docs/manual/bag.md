@@ -87,7 +87,7 @@ Turn on `AUTO REFILL` in the companion's `SETTINGS`, `GAMEPLAY` > `QUALITY OF LI
 It happens while you're walking around: not in a battle, a menu or a conversation. One that's still working when you turn it on is topped up the same way once it gets low.
 
 > [!NOTE]
-> `AUTO REFILL` works in the games where the companion can use these items from the bag (see the note under [Using an item from the companion](#using-an-item-from-the-companion)), SoulGold included, and in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2. In other games it shows `N/A`. On the Windows and Linux desktop cores it is the Game Boy Advance games for now: the Game Boy, DS and GameCube cores don't offer it yet.
+> `AUTO REFILL` works in the games where the companion can use these items from the bag (see the note under [Using an item from the companion](#using-an-item-from-the-companion)), SoulGold included, in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, and in Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon. In other games it shows `N/A`. On the Windows and Linux desktop cores it is the Game Boy Advance games for now: the Game Boy, DS and GameCube cores don't offer it yet.
 
 ## Using an item from the companion
 

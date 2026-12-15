@@ -98,6 +98,10 @@ The app shows every license below in full under Settings > LICENSES.
   runtime's libwinpthread-1.dll, MIT / BSD-style license; GCC's
   libgcc_s_seh-1.dll, GNU GPL 3.0 with the GCC Runtime Library Exception 3.1;
   and zlib1.dll (zlib, above). The zip's licenses/ folder has every text.
+- The macOS app (PokeDaisy-<version>-macos.zip, never the APK) carries, beside
+  the program and its cores: SDL2 (libSDL2-2.0.0.dylib, built from source for
+  Apple silicon and Intel), Copyright (C) 1997-2025 Sam Lantinga, zlib license -
+  https://libsdl.org. The app's Contents/Resources/licenses folder has every text.
 - The Nintendo Switch homebrew program (pokedaisy.nro, never the APK) links in,
   beside the program, mGBA and the app's melonDS engine (above): devkitPro's
   libnx, Copyright 2017-2018 libnx Authors, ISC license -
@@ -164,17 +168,20 @@ The app shows every license below in full under Settings > LICENSES.
 - PixelMplus10 (app/src/main/assets/fonts/PixelMplusJP.ttf; website/public/fonts/PixelMplusJP-site.ttf:
   the website's Japanese), by itouhiro, M+ FONT LICENSE (app/src/main/assets/fonts/LICENSE-PixelMplus.txt);
   cut to Japanese and rescaled by scripts/gen_jp_font.py, cut again to the site's characters by
-  website/scripts/gen_site_jp_font.py.
+  website/scripts/gen_site_jp_font.py. Its kana the menus use are drawn into bitmaps for the 3DS, desktop and
+  Switch builds by 3ds/tools/gen_font_cjk.py (3ds/core/pd_font_cjk_gen.c).
 - Galmuri9 (app/src/main/assets/fonts/GalmuriKO.ttf and GalmuriCYR.ttf: the app's Korean and Cyrillic;
   website/public/fonts/GalmuriKO-site.ttf: the website's Korean), Copyright (c) 2019-2025 Lee Minseo
   (https://github.com/quiple/galmuri), SIL Open Font License 1.1 (app/src/main/assets/fonts/LICENSE-Galmuri.txt);
   cut to Hangul and rescaled by scripts/gen_ko_font.py, cut to the Cyrillic block and rescaled by
   scripts/gen_cyrillic_font.py (renamed PokeDaisy Galmuri KO / CYR), Hangul cut again to the site's characters by
-  website/scripts/gen_site_ko_font.py.
+  website/scripts/gen_site_ko_font.py. Its Hangul the menus use are drawn into bitmaps for the 3DS, desktop
+  and Switch builds by 3ds/tools/gen_font_cjk.py (3ds/core/pd_font_cjk_gen.c).
 - Fusion Pixel Font 12px zh_hans (app/src/main/assets/fonts/PixelCJK.ttf: the app's Simplified Chinese), Copyright
   (c) 2022 TakWolf (https://github.com/TakWolf/fusion-pixel-font), SIL Open Font License 1.1
   (app/src/main/assets/fonts/LICENSE-PixelCJK.txt); cut to GB2312's characters and put on Pixel Operator's pixel
-  grid, renamed PokeDaisy Pixel CJK.
+  grid, renamed PokeDaisy Pixel CJK. Its characters the menus use are drawn into bitmaps for the 3DS, desktop and
+  Switch builds by 3ds/tools/gen_font_cjk.py (3ds/core/pd_font_cjk_gen.c).
 - Rubik Medium (website/public/fonts/Rubik-Medium.woff2: the website's buttons), Copyright 2015 The Rubik
   Project Authors (https://github.com/googlefonts/rubik), SIL Open Font License 1.1
   (website/public/fonts/LICENSE-Rubik.txt); the weight 500 instance, cut to Latin with fontTools.
@@ -218,7 +225,12 @@ The app shows every license below in full under Settings > LICENSES.
   Copyright Citra Emulator Project and Azahar Emulator Project, GNU GPL 2.0 or later (used here under the
   GPL 3.0) - https://github.com/azahar-emu/azahar, with third_party/patches/azahar-pokedaisy.patch; its
   built-in console key blob is forced off (n3ds/src/main/cpp/CMakeLists.txt). Its externals that the build
-  links keep their own licenses, each on the LICENSES page.
+  links keep their own licenses, each on the LICENSES page. The desktop hosts' 3DS core
+  (pokedaisy_3ds_libretro, libretro/n3ds) is Azahar's own libretro core over the same patch, the key blob
+  forced off the same way; the macOS app carries every external's license text in its licenses folder.
+- MoltenVK (the macOS app's libMoltenVK.dylib, Vulkan for the 3DS core), Copyright The Brenwill Workshop Ltd.
+  and the Khronos Group, Apache License 2.0 - https://github.com/KhronosGroup/MoltenVK.
+- linux/libretro_vulkan.h, libretro's Vulkan interface header, Copyright The RetroArch team, MIT license.
 - Azahar RF (third_party/azahar-rf, the second 3DS core since 1.7.2, the n3dsrf module, libpk_n3ds_rf.so),
   rfandango's experimental fork of Azahar for Adreno GPUs, GNU GPL 3.0 - https://github.com/rfandango/azahar-rf,
   with third_party/patches/azahar-rf-pokedaisy.patch; its key blob is forced off the same way

@@ -84,7 +84,7 @@ Mentre vai in avanti veloce, senti comunque il gioco, accelerato: la musica dive
 
 Per uscire da un gioco usa `CLOSE GAME` in fondo alle `SETTINGS` del compagno. Funzionano anche il pulsante **HOME** e la chiusura della console.
 
-I menu sono in inglese, francese, tedesco, italiano, spagnolo e portoghese. `LANGUAGE` nelle `SETTINGS` della raccolta (e in fondo a quelle del compagno) ne sceglie una; `AUTO` segue la lingua del gioco, altrimenti quella del tuo 3DS.
+I menu sono in inglese, francese, tedesco, italiano, spagnolo, portoghese, giapponese, coreano e cinese. `LANGUAGE` nelle `SETTINGS` della raccolta (e in fondo a quelle del compagno) ne sceglie una; `AUTO` segue la lingua del gioco, altrimenti quella del tuo 3DS.
 
 ![La pagina SETTINGS della libreria su 3DS: VIEW, SORT, THEME, DARK MODE, SCREEN, ASPECT e l'audio](shots/3ds-settings.png "Le SETTINGS della libreria: aspetto e schermo per tutti i giochi")
 

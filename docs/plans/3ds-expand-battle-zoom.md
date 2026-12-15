@@ -36,6 +36,16 @@ that surface shows the top screen alone (two surfaces: ONE SCREEN, the Thor's tw
 and its middle cut out, so the backdrops behind the game's menu screens keep their proportions. The zoom is eased a step
 each VBlank (`PkWide::Tick`, ~0.25 s). `N3dsSession` asks for the zoom while its scene reads `BATTLE`.
 
+### Azahar RF (1.7.2)
+
+RF widens the top screen by itself (`Settings::values.wide_top_screen`, Vulkan only: `RendererVulkan::UpdateWideFactor`
+draws for the top screen's shape on the surface, `PicaCore::DecideWideScales` finds the game's projection axis among the
+uniforms, keeps flat draws in their shape, leaves full-screen fades, blurs and the bottom screen alone; at most twice 5:3).
+So on RF `applyWide` turns `wide_top_screen` on with `screen_top_stretch` (the widening capped at 2) and our RF patch adds
+only the zoom: `video_core/pk_zoom.h` (target, eased in `UpdateWideFactor` once a composed frame), multiplied into
+`DecideWideScales`' x and y for draws onto a viewport of the top screen's shape, so the shader's `ApplyWide` scales the
+draws with perspective and leaves the flat ones to the widening.
+
 ### DS: melonDS's clip-space vertices (`GPU3D::PkZoom`)
 
 `SubmitVertex` and `BoxTest` multiply clip x and y by `PkZoom` (4.12) after the clip matrix: the polygons and the box

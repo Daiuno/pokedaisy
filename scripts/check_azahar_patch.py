@@ -19,7 +19,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# (tree, patch, build): Azahar, then Azahar RF.
+# (tree, patch, build): Azahar, then Azahar RF. Azahar has a second build too: the desktop 3DS core (libretro/n3ds), checked
+# for its key lines alone (EXTRA_BUILDS).
 TREES = (
     ("azahar", "azahar-pokedaisy.patch", ROOT / "n3ds" / "src" / "main" / "cpp" / "CMakeLists.txt"),
     ("azahar-rf", "azahar-rf-pokedaisy.patch", ROOT / "n3dsrf" / "src" / "main" / "cpp" / "CMakeLists.txt"),
@@ -84,9 +85,16 @@ def patch_only() -> int:
     return 1
 
 
+EXTRA_BUILDS = (ROOT / "libretro" / "n3ds" / "CMakeLists.txt",)
+
+
 def check_all() -> int:
     global AZAHAR, PATCH, BUILD, FIX
     failed = 0
+    for build in EXTRA_BUILDS:
+        BUILD = build
+        print(f"[{build.relative_to(ROOT)}]")
+        failed |= keyblob_off()
     for tree, patch, build in TREES:
         AZAHAR = ROOT / "third_party" / tree
         PATCH = ROOT / "third_party" / "patches" / patch

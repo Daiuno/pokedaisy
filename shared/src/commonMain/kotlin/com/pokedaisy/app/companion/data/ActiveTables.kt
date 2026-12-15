@@ -34,8 +34,9 @@ enum class GameKind { FIRERED, EMERALD, UNBOUND, GAIA, RADICAL_RED, ODYSSEY, HEA
     WISHES, PURE_RED, PURE_BLUE, PURE_GREEN, DREAMSTONE, MONOMYTH, YELLOW_LEGACY, CRYSTAL_LEGACY, BROWN, GREEN_JP, RHYTHM, OOPS_ALL_EEVEES, SUPER_DARK_WORSHIP, CERULEUM, RECORDKEEPERS, GEN3_EVOLVED, HNS_LEGENDS, PISCES, AZOTH, PLATINUM_EMERALD,
     /** A 3DS game (docs/3DS_GAMES_PLAN.md): its companion reads Azahar's memory, PARTY and BAG so far. Y is X's code
      * with its own version's Pokemon ([isXy]: everything else the same). Omega Ruby / Alpha Sapphire run X's engine
-     * at their own addresses ([isOras]); Sun / Moon are Gen 7's ([isSm]). */
-    POKEMON_X, POKEMON_Y, POKEMON_OMEGA_RUBY, POKEMON_ALPHA_SAPPHIRE, POKEMON_SUN, POKEMON_MOON,
+     * at their own addresses ([isOras]); Sun / Moon are Gen 7's ([isSm]), Ultra Sun / Ultra Moon their engine at its
+     * own addresses ([isUsum], counted in [isSm]). */
+    POKEMON_X, POKEMON_Y, POKEMON_OMEGA_RUBY, POKEMON_ALPHA_SAPPHIRE, POKEMON_SUN, POKEMON_MOON, POKEMON_ULTRA_SUN, POKEMON_ULTRA_MOON,
     /** A PC fan game made with Pokémon Essentials (PcGameActivity, FeatureFlags.pcGames): its companion is built from the
      * game's own data, sent by our Ruby preload (linux/pc_games/pokedaisy_companion.rb), never from tables of ours. */
     ESSENTIALS,
@@ -64,11 +65,24 @@ val GameKind?.isXy: Boolean get() = this == GameKind.POKEMON_X || this == GameKi
 /** Omega Ruby or Alpha Sapphire: X's engine at their own addresses, their own look. */
 val GameKind?.isOras: Boolean get() = this == GameKind.POKEMON_OMEGA_RUBY || this == GameKind.POKEMON_ALPHA_SAPPHIRE
 
-/** Sun or Moon (Gen 7). */
-val GameKind?.isSm: Boolean get() = this == GameKind.POKEMON_SUN || this == GameKind.POKEMON_MOON
+/** Sun or Moon (Gen 7), Ultra Sun and Ultra Moon included: one engine, the Ultra games at their own addresses ([isUsum]). */
+val GameKind?.isSm: Boolean get() = this == GameKind.POKEMON_SUN || this == GameKind.POKEMON_MOON || isUsum
+
+/** Ultra Sun or Ultra Moon: Sun / Moon's engine, their own addresses, cart layout and look. */
+val GameKind?.isUsum: Boolean get() = this == GameKind.POKEMON_ULTRA_SUN || this == GameKind.POKEMON_ULTRA_MOON
 
 /** A 3DS game (any of them): the companion's 3DS tabs, the smooth look, the battle corner. */
 val GameKind?.isN3ds: Boolean get() = isXy || isOras || isSm
+
+/**
+ * The Poke Balls' item ids in X / Y and later (one numbering from Gen 4 on): Master to Cherish, the Johto balls (Fast to
+ * Park), Dream and Beast. Those games keep them in the bag's Items pocket, not a pocket of their own, so the HUD's ball
+ * count finds them by id ([isN3dsBall]).
+ */
+val N3DS_BALL_ITEMS: Set<Int> = (1..16).toSet() + (492..500) + 576 + 851
+
+/** [itemId] is a Poke Ball in the running 3DS game. */
+fun isN3dsBall(itemId: Int): Boolean = activeGame.isN3ds && itemId in N3DS_BALL_ITEMS
 
 /** A PC fan game ([GameKind.ESSENTIALS]): names, types, moves and icons all come with its own data. */
 val GameKind?.isPcGame: Boolean get() = this == GameKind.ESSENTIALS
@@ -1163,6 +1177,8 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.POKEMON_ALPHA_SAPPHIRE -> "Pokémon Alpha Sapphire"
     GameKind.POKEMON_SUN -> "Pokémon Sun"
     GameKind.POKEMON_MOON -> "Pokémon Moon"
+    GameKind.POKEMON_ULTRA_SUN -> "Pokémon Ultra Sun"
+    GameKind.POKEMON_ULTRA_MOON -> "Pokémon Ultra Moon"
     GameKind.ESSENTIALS -> "PC fan game"
     GameKind.PMD_RED -> "Mystery Dungeon: Red Rescue Team"
     GameKind.PMD_SKY -> "Mystery Dungeon: Explorers of Sky"

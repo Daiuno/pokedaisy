@@ -55,7 +55,7 @@ The `SPEED CYCLE` hotkey (L2 on a controller, or the = key) steps through `1×`,
 
 ## Battles, text and menus at their own speed: SCENE SPEEDS
 
-`SCENE SPEEDS` (companion `SETTINGS` only, on the `SPEED OPTIONS` page; on the Linux, Steam Deck, Windows and Switch versions right under `GAME SPEED` in `FF / SPEED` for the Game Boy and Game Boy Advance games, and on the DS games' `SPEED OPTIONS` page with the melonDS core) gives parts of the game a speed of their own. You can keep walking around at normal speed and still have battles go by at 2x, for example:
+`SCENE SPEEDS` (companion `SETTINGS` only, on the `SPEED OPTIONS` page; on the Linux, Steam Deck, Windows and Switch versions right under `GAME SPEED` in `FF / SPEED` for the Game Boy and Game Boy Advance games, on the DS games' `SPEED OPTIONS` page with the melonDS core, and in the 3DS games `BATTLE SPEED` and `MENU SPEED` alone) gives parts of the game a speed of their own. You can keep walking around at normal speed and still have battles go by at 2x, for example:
 
 - **`BATTLE SPEED`** covers the whole battle, from the first message to the last. Its bag and party screens follow `MENU SPEED` instead.
 - **`TEXT SPEED`** applies whenever a text box is open on the field: someone talking, a sign, a message after you pick something up. The words come out that much faster, close to instant text. The START menu counts too.
@@ -89,7 +89,7 @@ Sped-up game music turns into chipmunk noise. `FF MUSIC` picks what you hear whi
 - **`SPED-UP`** plays the game's own sound at the game's speed.
 - **`OFF`** is silence while fast-forwarding.
 
-`STEADY` is in the Android, iPhone and iPad apps. On Linux, Windows and the 3DS, `FF MUSIC` offers `SPED-UP` (the default there) and `OFF` only.
+`STEADY` is in the Android, iPhone and iPad apps, and in the [Linux and Windows version](linux.md) for the Game Boy, Game Boy Color and GBA games. On the 3DS and the Nintendo Switch, `FF MUSIC` offers `SPED-UP` (the default there) and `OFF` only.
 
 On iPhone and iPad, `SPED-UP` is the default. Choose `STEADY` to keep supported Game Boy, Game Boy Color, GBA and DS songs at their original tempo. Once ready, the music keeps playing through `SMART` menus. `OFF` restores game sound whenever `SMART` returns to normal speed.
 

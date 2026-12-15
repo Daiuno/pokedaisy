@@ -300,6 +300,24 @@ git zip`: the workflow's build step, then `windows/package.sh build/win out`.
 The install guide is the manual's `windows-install.md`. A real Windows PC is the only full check: Wine runs the host
 but not the DS core's JIT. Never ship a DS core built with its JIT off (a Wine-only test build).
 
+## macOS
+
+The tag's `macos` job (`.gitlab-ci.yml`, on the `pokedaisy-mac` runner) runs `scripts/ci/macos.sh macos-out`:
+`macos/package.sh` builds SDL2 2.32 from source, then the host and its three cores for arm64 and x86_64 apart (armGBA's
+recompiler off: Apple silicon refuses its memory), joins them with `lipo`, packs `PokeDaisy.app` (the cores and SDL2 in
+`Contents/Frameworks`), signs it ad hoc and zips it with `ditto`. On a tag it then plays the real games through the packed
+app (`macos/test_games.py`: FireRed, Emerald, Crystal, Yellow, Platinum, Black from the Mac's ROM folder and saves).
+Locally, the same: `scripts/ci/macos.sh macos-out` (`MACOS_ARCHS=arm64` for a quick one; `SDL2_SRC=<an SDL 2.32 checkout>`
+to skip the clone).
+
+| File | For |
+| --- | --- |
+| `PokeDaisy-<version>-macos.zip` | macOS 11+, Apple silicon and Intel: `PokeDaisy.app` (the program, its three cores' `.dylib`s, SDL2, `LICENSE`, `NOTICE`, `licenses/`, `SOURCE.txt` in its Resources) |
+
+Signed ad hoc, so players open it once with right click > Open (docs/manual/macos-install.md). With a Developer ID,
+`~/.config/pokedaisy/macos/notary.env` (`MACOS_SIGN_IDENTITY`, `MACOS_NOTARY_PROFILE`) makes package.sh sign with the
+hardened runtime and `macos/PokeDaisy.entitlements` (JIT for melonDS) and notarize it. docs/plans/macos-port.md.
+
 ## One APK for arm64 and 32-bit ARM
 
 The release APK carries the native code for both arm64 (the Thor, the Retroid Pocket, phones) and 32-bit ARM

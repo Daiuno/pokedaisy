@@ -349,6 +349,8 @@ data class SnapshotView(
     val trainerCard: TrainerCardInfo? = null,
     /** The trainer in short, for a game with no card to draw (a 3DS game): HOME's TRAINER card. */
     val trainer: TrainerGlance? = null,
+    /** The Pokédex's caught marks by National Dex number for a game without a [pokedex] read (a 3DS game); null = none. */
+    val ownCaught: Set<Int>? = null,
     /** The game's move-learning summary is up: that party member is choosing a move to forget. */
     val moveLearning: MoveLearningPrompt? = null,
     /** A Mystery Dungeon game's own state ([Telemetry.pmd]): team name, floor, bellies; null elsewhere. */
@@ -432,9 +434,14 @@ fun lookupLocation(regionMapSectionId: Int): LocationView {
  * its game runs, and takes it away after); null = by item id under [activeItemSpriteDir]. */
 @kotlin.concurrent.Volatile var itemIconLookup: ((Int) -> String?)? = null
 
+/** A species' icon for a game whose icons aren't numbered by species under [activeMonSpriteDir] (a 3DS cart: the session
+ * sets it while its game runs, and takes it away after); null = by species id. */
+@kotlin.concurrent.Volatile var monIconLookup: ((Int) -> String?)? = null
+
 fun spriteAsset(kind: String, id: Int): String? {
     if (id == 0) return null
     if (kind == "items") itemIconLookup?.let { return it(id) }
+    if (kind == "pokemon") monIconLookup?.let { return it(id) }
     val dir = if (kind == "items") activeItemSpriteDir else activeMonSpriteDir
     return if (dir == null) null else "$dir/$id.png"
 }
@@ -443,7 +450,8 @@ fun spriteAsset(kind: String, id: Int): String? {
 fun shinyIconAsset(species: Int): String? =
     // The Game Boy and DS party icons don't change for a shiny one (and nothing makes shiny ones for them).
     // (Battle Revolution, which runs as a DS game, has its faces' shiny colours: PbrArt's shiny/.)
-    if (activeGame.isGameBoyGame || activeGame.isDsGame && !battleRevolution) spriteAsset("pokemon", species)
+    // Nor do a 3DS game's ([monIconLookup]: the cart's menu icons, one for both).
+    if (activeGame.isGameBoyGame || activeGame.isDsGame && !battleRevolution || monIconLookup != null) spriteAsset("pokemon", species)
     else spriteAsset("pokemon", species)?.let { it.substringBeforeLast('/') + "/shiny/" + it.substringAfterLast('/') }
 
 /** A Pokémon's icon: its shiny one when [shiny]; Battle Revolution's female face for a [female] one (PbrArt writes one

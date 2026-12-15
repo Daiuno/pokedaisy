@@ -420,6 +420,20 @@ private const val BAG_POCKET_STRIDE = 8
 private const val BAG_POCKET_SLOTS = 255 // a pocket's u8 capacity (SoulGold's Items pocket holds 150)
 private const val BAG_MAX_ITEMS = 300
 
+/** Where the player stands: their map and tile, as SaveBlock1 keeps it. */
+data class PlayerPosition(val mapGroup: Int, val mapNum: Int, val x: Int, val y: Int)
+
+/**
+ * The player's map and tile alone (SaveBlock1's pointer and 6 bytes): what a sample reads for its location, cheap enough
+ * for the companion's maps to follow the player between samples (LivePosition). Null when SaveBlock1 isn't set up yet.
+ */
+fun readNativePosition(client: MemoryReader, cfg: NativeConfig): PlayerPosition? = runCatching {
+    val sb1 = saveBlock1(client, cfg)
+    if (sb1 !in 0x02000000L until 0x04000000L) return@runCatching null
+    val b = client.readCoreMemory(sb1 + cfg.saveBlock1PosOff, 6)
+    PlayerPosition(b[4].toInt() and 0xFF, b[5].toInt() and 0xFF, u16le(b, 0), u16le(b, 2))
+}.getOrNull()
+
 /** SaveBlock1's address: read through gSaveBlock1Ptr, or fixed (Ruby/Sapphire). */
 internal fun saveBlock1(c: MemoryReader, cfg: NativeConfig): Long =
     if (cfg.staticSaveBlocks) cfg.saveBlock1Ptr else u32le(c.readCoreMemory(cfg.saveBlock1Ptr, 4), 0)
@@ -490,12 +504,16 @@ private const val MAX_MAP_SIDE = 1024
 private var bagTick = 0
 private var lastBag: List<Item> = emptyList()
 private var bagValid = false
+/** This battle's battlers have matched the parties once ([freshBattlers]); false again out of battle. */
+private var battlersFresh = false
 
 /** Forget the cached bag: it's process-wide, so a newly launched game (or the
  * next game's test) would otherwise show the previous game's bag until the
  * next throttled refresh. */
 fun resetNativeBagCache() {
     bagTick = 0; lastBag = emptyList(); bagValid = false
+    battlersFresh = false
+    resetGbStaleBattlers()
     synchronized(pcBoxesLock) {
         lastStorageRaw = null
         lastStorage = null
@@ -558,6 +576,22 @@ internal fun teraTyped(client: MemoryReader, cfg: NativeConfig, battler: Int, po
         val tera = (client.readCoreMemory(party + slot.toLong() * cfg.monStride + cfg.teraTypeOff, 1)[0].toInt() and 0xFF) - 1
         if (tera == TERA_STELLAR || tera == TERA_UNSET || tera !in activeTypeNames) mon else mon.copy(type1 = tera, type2 = tera, type3 = TYPE_NONE)
     }.getOrDefault(mon)
+}
+
+/**
+ * Whether the battlers read are this battle's: every foe battler is one of gEnemyParty's Pokémon and the player's first
+ * battler one of the party's (species and level). Not the player's right one: in a multi battle (Steven, the Frontier's
+ * partners, co-op) it's the partner's, kept in party slots 3-5 past gPlayerPartyCount, which the party read leaves out.
+ * A side with nothing to compare against (no party read) doesn't count against it.
+ */
+internal fun freshBattlers(battleMons: List<BattleMon>, party: List<Mon>, foes: List<Mon>): Boolean {
+    fun fits(pos: Int, side: List<Mon>): Boolean {
+        val b = battleMons[pos]
+        return b.species == 0 || side.isEmpty() || side.any { it.species == b.species && it.level == b.level }
+    }
+    if (battleMons.all { it.species == 0 }) return false
+    return fits(BATTLE_POS_OPPONENT_LEFT, foes) && fits(BATTLE_POS_OPPONENT_RIGHT, foes) &&
+        fits(BATTLE_POS_PLAYER_LEFT, party)
 }
 
 fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: MoveLearningWatch? = null): Telemetry {
@@ -651,13 +685,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
 
     // --- location ---
     var x = 0; var y = 0; var mapGroup = 0; var mapNum = 0
-    runCatching {
-        val sb1 = saveBlock1(client, cfg)
-        if (sb1 in 0x02000000L until 0x04000000L) {
-            val b = client.readCoreMemory(sb1 + cfg.saveBlock1PosOff, 6)
-            x = u16le(b, 0); y = u16le(b, 2); mapGroup = b[4].toInt() and 0xFF; mapNum = b[5].toInt() and 0xFF
-        }
-    }
+    readNativePosition(client, cfg)?.let { x = it.x; y = it.y; mapGroup = it.mapGroup; mapNum = it.mapNum }
     val regionMapSectionId = runCatching {
         val b = client.readCoreMemory(cfg.mapHeader + MAP_HEADER_REGION_MAPSEC_OFF, 2)
         val id = if (cfg.mapSecWide) u16le(b, 0) else b[0].toInt() and 0xFF
@@ -706,6 +734,16 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
             if (mon.shiny) battleMons[pos] = b.copy(shiny = true)
         }
     }
+    if (!inBattle) battlersFresh = false
+    // The battle menu waiting for the player: the game has loaded both sides by then (and a game whose party read
+    // doesn't match its battlers - a hack masking species another way - still gets its battlers there).
+    else if (!battlersFresh) battlersFresh = freshBattlers(battleMons, party, battleFoes) ||
+        battleMenuWaits(battleInput?.second ?: BATTLE_INPUT_NONE)
+    // The first frames of a battle: the game has set inBattle and built gEnemyParty, but gBattleMons still hold the last
+    // battle's Pokémon until the intro copies the new ones in. Show no battlers until they match the parties once (after
+    // that a Transform may change a battler's species, so it isn't checked again). A trainer's "wants to battle!" waits as
+    // long as the player likes, so there's no time limit.
+    if (inBattle && !battlersFresh) { for (i in battleMons.indices) battleMons[i] = emptyBattleMon(); catchRead = null }
     val enemyParty = if (isTrainer) battleFoes else emptyList()
     // The foe (left) that's out, and the one it's about to send in.
     var enemyActive = -1

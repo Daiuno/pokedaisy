@@ -138,7 +138,7 @@ Everything is explained in the [manual](https://pokedaisy.com/docs/).
 | Folding phones             | Should work with FOLD LAYOUT, not yet tried by us                   |
 | A phone cast to a TV       | Should work: the game on the TV, the companion on the phone         |
 
-Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, the Nintendo 3DS and a Nintendo Switch that runs homebrew: see below.
+Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, macOS, the Nintendo 3DS and a Nintendo Switch that runs homebrew: see below.
 
 ## Download and install
 
@@ -147,6 +147,7 @@ Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, 
   <a href="#linux"><img src="https://img.shields.io/badge/Linux-Steam%20Deck%20%C2%B7%20handhelds-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux"></a>
   <a href="#nintendo-3ds"><img src="https://img.shields.io/badge/Nintendo%203DS-preview-D12228?style=for-the-badge&logo=nintendo3ds&logoColor=white" alt="Nintendo 3DS"></a>
   <a href="#windows"><img src="https://img.shields.io/badge/Windows-beta-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows"></a>
+  <a href="#macos"><img src="https://img.shields.io/badge/macOS-beta-555555?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: beta"></a>
   <a href="#ios"><img src="https://img.shields.io/badge/iOS-beta-3d6fe0?style=for-the-badge&logo=apple&logoColor=white" alt="iOS: beta"></a>
   <a href="#nintendo-switch"><img src="https://img.shields.io/badge/Nintendo%20Switch-preview-555555?style=for-the-badge" alt="Nintendo Switch: preview"></a>
 </p>
@@ -186,6 +187,13 @@ Windows 10 or 11, on a 64-bit PC: `PokeDaisy-<version>-windows-x86_64.zip` on
 [PokeDaisy's website](https://pokedaisy.com/#download-windows). Extract it and start `PokeDaisy.exe`. Guide:
 [Install on Windows](docs/manual/windows-install.md). The UWP host in [`windows/uwp/`](windows/uwp/README.md) builds the same app as a package for an Xbox in Dev Mode (an early preview, built by hand).
 
+### macOS
+
+macOS 12 or newer, on Apple silicon and Intel Macs: `PokeDaisy-<version>-macos.zip` on
+[PokeDaisy's website](https://pokedaisy.com/#download-macos). Unzip it, drag `PokeDaisy` to Applications and open it
+the first time with a right click > Open (it isn't signed with an Apple developer account yet). Guide:
+[Install on a Mac](docs/manual/macos-install.md). Built by [`macos/package.sh`](macos/package.sh).
+
 ### iOS
 
 iPhone and iPad on iOS 16 or newer: `PokeDaisy.ipa` on
@@ -203,7 +211,7 @@ don't explain how to set up a console for homebrew. Guide: [Nintendo Switch (hom
 ## Supported games
 
 Any Game Boy, Game Boy Color, GBA or DS game plays, in the Android app the 3DS's Pokémon X, Y, Omega Ruby, Alpha
-Sapphire, Sun and Moon (US carts, decrypted dumps) too, and on Windows and x86_64 Linux the GameCube discs with Dolphin's
+Sapphire, Sun, Moon (US carts), Ultra Sun and Ultra Moon (US and European carts; decrypted dumps) too, and on Windows and x86_64 Linux the GameCube discs with Dolphin's
 libretro core added (the companion does not read them). The companion knows Red to Crystal, FireRed, LeafGreen, Emerald,
 Ruby and Sapphire in every language, Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, and dozens of
 ROM hacks, **in the exact version listed** (another version shows a "not supported" notice). Drop your ROM into the
@@ -273,10 +281,11 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Blaze Black 2 Redux (DS)       | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Volt White 2 Redux (DS)        | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Black 2 251 Edition (DS)       | 2.1                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
-| Boundless Black 2 (DS)         | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive, Overworld Encounters |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Boundless Black 2 (DS)         | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive (1.0.9, 1.1.0), Overworld Encounters |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | X / Y (3DS, Android only) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
 | Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
+| Ultra Sun / Ultra Moon (3DS, Android only) | USA, Europe |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
 | X Legacy / Y Legacy (3DS, Android only) | 1.0 |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
 | Unbound                        | 2.1.1.1                    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Unbound                        | 2.1.1.1 French             |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |

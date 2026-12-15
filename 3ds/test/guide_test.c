@@ -49,7 +49,7 @@ struct next { const char* fixture; const struct pd_config* cfg; enum pd_guide_id
 static const struct next NEXT[] = {
     N("glazed", GLAZED, GLAZED, "LEADER SPARKY"),
     N("mariomon_v1_5_2", MARIOMON_V1_5_2, MARIOMON, "STAR 1 PEACH"), N("mariomon_v1_5_1", MARIOMON_V1_5_1, MARIOMON, "STAR 1 PEACH"),
-    N("mariomon_v1_3", MARIOMON_V1_3, MARIOMON, "STAR 1 PEACH"), N("mariomon_v1_2_2", MARIOMON_V1_2_2, MARIOMON, "STAR 1 PEACH"),
+    N("mariomon_v1_4_2", MARIOMON_V1_4_2, MARIOMON, "STAR 1 PEACH"), N("mariomon_v1_3", MARIOMON_V1_3, MARIOMON, "STAR 1 PEACH"), N("mariomon_v1_2_2", MARIOMON_V1_2_2, MARIOMON, "STAR 1 PEACH"),
     N("mariomon_v1_2_1", MARIOMON_V1_2_1, MARIOMON, "STAR 1 PEACH"),
     N("quetzal_084", QUETZAL_V0_8_4, QUETZAL_V084, "LEADERS TATE AND LIZA"),
     N("quetzal_es_084", QUETZAL_V0_8_4_ES, QUETZAL_V084, "LEADERS TATE AND LIZA"),

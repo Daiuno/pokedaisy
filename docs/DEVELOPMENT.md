@@ -2042,6 +2042,11 @@ Checking it: `EngineSitesTest` (the reader agrees with the generator on mapped g
 config reads; Super Mariomon v1.3 through v1.5.1's is a pick, not unasked) and `BestEffortTest` (nothing known is read
 as another game). Rerun the generator after mapping a new game or build, then those three.
 
+The desktop's GBA core does the same in C (`3ds/core/pd_engine_sites.c`, used by `pd_best_effort.c`): its table
+`pd_engine_sites_gen.h` is written from `EngineSitesGen.kt` by `python3 3ds/tools/gen_engine_sites.py` (`make gen-check`
+fails while it's stale), and `make -C 3ds test-best-effort` runs the two tests above on it. It doesn't keep the moved
+globals with the match: it reads the ROM's code again at every start (about 10 ms).
+
 ## Expansion hacks read by themselves (no config at all)
 
 A pokeemerald-expansion hack nobody mapped has no config to move. `ExpansionAuto.kt` builds one from the game itself, so
@@ -3259,6 +3264,27 @@ Gen II Graphics patches on Red's / Yellow's.
   stats pages, the Pokégear's clock and phone pages; party, PACK, SAVE, OPTION and the AREA page came out byte for byte as
   before, and so did a battle with a ball thrown (300 frames). Not tried: Gold / Silver, a picture that touches its
   panel's side, the Pokégear's map and radio pages, an upright or zoomed view.
+- **Gen 1's menu screens are wider too** (2026-12-14; EXPAND MENUS on): Red / Blue / Yellow had the
+  trainer card cut apart (its top box run on by the text-box rule, its badge box not) and a narrow Pokédex. Through
+  `gbDeviceLayout`, with the screen's paper (the frame's commonest colour) past the moved sides and above and below,
+  never the border's outer pixel carried on: the trainer card (the frame's first and last rows patterned from both sides;
+  a line inside the border runs on in its colour from the cut, else it started a few pixels in), Yellow's framed Pokédex
+  entry (Gen 2's rule: both outer columns one saturated colour) and a text box over the whole screen (`gbDevBoxSide`:
+  OPTION, Red / Blue's three stacked boxes; the sides' 6 outer columns the middle row's on 112+ rows; the cut right after
+  the border, the corner rows a whole tile, each row past it in the colour of a line across the box (48+ px) or with its pattern
+  (the entry's dotted rule), else the paper - no glyph cut, OPTION's BATTLESTYLE:SHIFT ends 6 px from the border; Yellow's
+  entry takes this path too, its brown border the same on every row, and an 8 px run there was a picture's whisker,
+  carried on as lines from the border to the picture). Gen 1's OPTION is no longer held as the field (`gbFromStart` with
+  `GB_START_OPTION` is Gen 2's now): its bars, drawn as the field, came out black. The Pokédex list (`gbDex1Layout`): a
+  rule 96..136 in (broken only at its boxes, whose insides are paper), the menu right of it; the list moves out to a
+  dialogue box's distance from the view's left, the rule and menu to the same from the right, and between them each row
+  carries on its period (a name's dashes) or the paper; rows that reach the frame's side in a colour (the double line
+  under OWN) go on to the view's side. Back from an entry the game draws the list a third a frame (English Yellow from the top, German Yellow the
+  middle third first): the rule only has to run through the rows drawn so far (the others all paper), or those two
+  frames were narrow and the width jumped. Checked headless on English Yellow and German Red: the Pokédex list, Yellow's
+  entry, the card, OPTION, and the list and card opening and closing frame by frame; party, both stats pages, the item
+  list, SAVE came out byte for byte as before, and so did 13 battle recordings (Yellow, German Red, Gold). Not tried:
+  Blue on its own, a Pokédex entry in Red / Blue, the town map, the PC's screens, an upright or zoomed view.
 - **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
   (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
   battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)
@@ -4941,6 +4967,17 @@ at another offset, kit or not (beta 4 shipped a day before v1.1.0 came out). Pla
 lookout, PC anywhere, FLY to Accumula Town, EXPAND's `widecheck` with v1.0.10's counts on the same walk, the walking OMASTAR's
 battle (a FIGHT tap then a card tap ran the turn), and WILD ENCOUNTERS OFF keeping Route 1's grass empty for 40 steps (on, a
 wild BOLTUND came). Not tried: the rival's battle, an in-game save, Johto's FLY.
+**Boundless Black 2 Definitive Edition over v1.1.0** (SHA-1 `17716e48bd094a1ca926afa00059e5a9844efc93`, 2026-12-14;
+`BoundlessBlack2.DEFINITIVE_V1_1_0`): Background_Border_33's add-on again, now patched over a clean v1.1.0 (a player's cart, CRC32
+`7374B69C`). v1.1.0's header but its own ARM9 size, 0x96790 at 0x1D176000 (CRC32 `7685FF09` over all of it; the native check
+takes that size at that offset only). Unpacked 0xCB118 bytes: v1.1.0's 0xC62BC with eight more autoload blocks after it, loaded
+at 0x02231380 .. 0x02236EC8 (past the added code and its buffers). Compared with v1.1.0's unpacked ARM9: the chart, the species
+words, the item icon list and the 100 machines byte for byte at v1.1.0's offsets; the ITCM's two parts where v1.1.0 has them,
+33 bytes of hooks there (4 inside the 8 KB keep window, at ITCM 0x01FFC1FC: the window is read from this cart, so a job's damage
+is put back with its own bytes), 31 in retail's part and 63 in the added code; the buffers at v1.1.0's shift (0xD34: the only shift
+with words at all four, 29). Overlays 12, 36, 140, 165 (0xB40 longer), 167, 168, 186, 207 and 287 changed, nearly all 3 or 4 byte
+calls; none within 16 bytes of any Black 2 address `pk_nds_field.cpp`, `pk_nds_call.cpp`, `pk_nds_wide.cpp` or the Gen 5 reader
+names. Read from the cart in `BoundlessBlack2Test`; not played headless yet (no fixtures of its own).
 
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and

@@ -130,6 +130,29 @@ object PokeDaisyHost {
     @Volatile private var flash: com.pokedaisy.app.companion.FieldFlashAction? = null
     @Volatile private var dsFieldActions: IosDsFieldActions? = null
     private var fly by mutableStateOf<com.pokedaisy.app.companion.FlyAction?>(null)
+    internal val hingeState = kotlinx.coroutines.flow.MutableStateFlow<IosHingeState?>(null)
+
+    /** Called by `HingeContainerViewController` (iOS 27.1+) when the iPhone Duo hinge or division region updates. */
+    fun updateHinge(
+        present: Boolean,
+        closed: Boolean,
+        halfOpened: Boolean,
+        hasDivision: Boolean,
+        horizontal: Boolean,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+    ) {
+        if (present && !iosPreferences.foldSeen) iosPreferences.foldSeen = true
+        val next = IosHingeState(present, closed, halfOpened, hasDivision, horizontal, left, top, right, bottom)
+        if (hingeState.value != next) hingeState.value = next
+    }
+
+    /** Clears live hinge state when leaving a hinge-observing view controller (keeps persisted `foldSeen`). */
+    fun clearHinge() {
+        if (hingeState.value != null) hingeState.value = null
+    }
 
     private inline fun onMain(crossinline block: () -> Unit) {
         if (NSThread.isMainThread) block() else dispatch_async(dispatch_get_main_queue()) { block() }
@@ -237,7 +260,7 @@ object PokeDaisyHost {
                 registeredItems = { currentRuntime.registeredItems }, flash = { flash },
                 extra = object : com.pokedaisy.app.companion.ui.QuickActions {
                     override fun offered(action: com.pokedaisy.app.companion.QuickAction) =
-                        action == com.pokedaisy.app.companion.QuickAction.COMPANION && !panels.portrait ||
+                        action == com.pokedaisy.app.companion.QuickAction.COMPANION && !panels.portrait && panels.state.side.book == null ||
                             action == com.pokedaisy.app.companion.QuickAction.FLIGHT && fly?.canFreeFlight() == true ||
                             action == com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN && panels.dsFloats ||
                             action == com.pokedaisy.app.companion.QuickAction.TURBO ||
@@ -283,7 +306,7 @@ object PokeDaisyHost {
                                 val snapshot by telemetry.snapshot.collectAsState()
                                 val battleRead = com.pokedaisy.app.companion.ui.rememberBattleButtonsRead(snapshot)
                                 val buttonsWanted = com.pokedaisy.app.companion.battleButtonsWanted(
-                                    currentSettings?.battleButtons == true, true, panels.portrait, snapshot) &&
+                                    currentSettings?.battleButtons == true, true, panels.portrait || panels.state.side.controlsBelowGame || panels.state.side.windowOverride, snapshot) &&
                                     panels.dsFloats && !panels.dsPip
                                 val dsStripShown = buttonsWanted && battleRead && !panels.state.side.windowOpen && !panels.quickMenu.open
                                 val dsStripActive = !panels.dsWindowUp && !panels.state.side.windowOpen && !panels.quickMenu.open
@@ -317,7 +340,7 @@ object PokeDaisyHost {
                             var battlePicking by remember { mutableStateOf(false) }
                             val panelClosed = panels.state.side.closed || panels.state.side.enabled && panels.state.side.isWindow
                             val hudShown = currentSettings != null && com.pokedaisy.app.companion.ui.fieldHudShown(
-                                currentSettings.fieldHud, panels.portrait, currentRuntime?.settledOnField == true, snapshot) &&
+                                currentSettings.fieldHud, panels.portrait || panels.state.side.controlsBelowGame || panels.state.side.windowOverride, currentRuntime?.settledOnField == true, snapshot) &&
                                 !panels.state.side.windowOpen && !panels.dsWindowUp
                             SideEffect {
                                 panels.state.tabInHud = hudShown && panelClosed || battlePicking
@@ -813,6 +836,12 @@ object PokeDaisyHost {
                 if (!nds) gameOptions.markExp(PkApiCore::read, PkApiCore::write)
                 val inBattle = currentBattleInput.gameState != com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
                 if (cadence.shouldSample(cadenceClock.elapsedNow().inWholeMilliseconds, inBattle)) p.sample()
+                // The player's tile between samples, for the AREA maps to follow (LivePosition).
+                runCatching {
+                    com.pokedaisy.app.companion.LivePosition.poll(
+                        cadenceClock.elapsedNow().inWholeMilliseconds, com.pokedaisy.app.companion.data.InProcessReader,
+                    )
+                }
             }
         }
         val p = playback!!
@@ -1292,6 +1321,7 @@ object PokeDaisyHost {
         evolution = null
         playback?.close()
         playback = null
+        com.pokedaisy.app.companion.LivePosition.clear()
         battle = null
         companionBattleInput = null
         screen?.close()

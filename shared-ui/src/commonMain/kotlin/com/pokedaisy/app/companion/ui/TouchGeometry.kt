@@ -110,10 +110,12 @@ object TouchGeometry {
         unavailable: Set<TouchButton> = emptySet(),
         /** A 3DS game: the circle pad in the D-pad's place, or over it ([TouchControlsStyle.n3dsPad]). */
         n3ds: Boolean = false,
+        /** Explicit left/right margin (px) for Tabletop BOTTOM SIDES so controls stay in the side columns clear of the center panel. */
+        sideMarginPx: Float = 0f,
     ): Placed {
         if (w <= 0f || h <= 0f) return Placed(w, h, emptyList(), style.preset, dp)
         val buttons = style.shown(gameBoy, ds, unavailable, n3ds)
-        val (preset, presetItems) = presetItems(style, buttons, w, h, dp, portrait, gameAspect, ds)
+        val (preset, presetItems) = presetItems(style, buttons, w, h, dp, portrait, gameAspect, ds, sideMarginPx)
         val custom = layout?.forGame(ds).orEmpty()
         if (custom.isEmpty()) return Placed(w, h, presetItems, preset, dp)
         // A moved control keeps the preset's size times its own (SIZE and the area's fit still apply).
@@ -220,17 +222,17 @@ object TouchGeometry {
 
     private fun presetItems(
         style: TouchControlsStyle, buttons: List<TouchButton>, w: Float, h: Float, dp: Float,
-        portrait: Boolean, gameAspect: Float, dsGame: Boolean,
+        portrait: Boolean, gameAspect: Float, dsGame: Boolean, sideMarginPx: Float = 0f,
     ): Pair<TouchPreset, List<Item>> = when (style.preset) {
         TouchPreset.MIRRORED -> {
-            val (_, items) = basePresetItems(style.copy(preset = TouchPreset.SIDES), buttons, w, h, dp, portrait, gameAspect, dsGame)
+            val (_, items) = basePresetItems(style.copy(preset = TouchPreset.SIDES), buttons, w, h, dp, portrait, gameAspect, dsGame, sideMarginPx)
             TouchPreset.MIRRORED to mirrored(items, w, portrait, dsGame)
         }
         TouchPreset.RAISED -> {
-            val (_, items) = basePresetItems(style.copy(preset = TouchPreset.CLASSIC), buttons, w, h, dp, portrait, gameAspect, dsGame)
+            val (_, items) = basePresetItems(style.copy(preset = TouchPreset.CLASSIC), buttons, w, h, dp, portrait, gameAspect, dsGame, sideMarginPx)
             TouchPreset.RAISED to if (portrait) items else raised(items, h, dp, dsGame)
         }
-        else -> basePresetItems(style, buttons, w, h, dp, portrait, gameAspect, dsGame)
+        else -> basePresetItems(style, buttons, w, h, dp, portrait, gameAspect, dsGame, sideMarginPx)
     }
 
     /** MIRRORED: [items] flipped left to right, but A / B (and X / Y, and upright the TURBOs over them) moved as one
@@ -292,10 +294,16 @@ object TouchGeometry {
 
     private fun basePresetItems(
         style: TouchControlsStyle, buttons: List<TouchButton>, w: Float, h: Float, dp: Float,
-        portrait: Boolean, gameAspect: Float, dsGame: Boolean,
+        portrait: Boolean, gameAspect: Float, dsGame: Boolean, sideMarginPx: Float = 0f,
     ): Pair<TouchPreset, List<Item>> {
         val size = style.size.scale
         val fit = fit(w, h, dp, portrait)
+        // Tabletop BOTTOM SIDES: place all buttons into the explicit left/right columns clear of the centered companion / DS screen.
+        if (sideMarginPx > 0f && !portrait) {
+            val margin = sideMarginPx / dp
+            val sidesFit = min(1f, (margin - 2 * GAP) / (DPAD * size))
+            if (sidesFit >= SIDES_MIN_FIT) return TouchPreset.SIDES to sides(buttons, w, h, dp, size * sidesFit, margin * dp)
+        }
         // A DS game held sideways: its two screens fill the width, so no margins to put SIDES' columns in - the D-pad and
         // A / B / X / Y in the bottom corners instead, SELECT / START just inside them (the user's call).
         if (style.preset == TouchPreset.SIDES && !portrait && !dsGame) {

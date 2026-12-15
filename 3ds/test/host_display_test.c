@@ -258,6 +258,117 @@ static void test_handheld_navigation(void) {
     host.gameClockSupported = false;
     pd_ui_draw(&ui, &canvas, &game, &snap, &host);
     assert(!has(&ui, HIT_SETTING + SETTING_GAME_CLOCK)); // greyed N/A: no tap
+    // FF MUSIC: ON / OFF's two values flip in place; with the host's STEADY, the app's three-way pick-list.
+    {
+        const bool offWas = settings.ffMusicOff, steadyWas = settings.ffMusicSteady;
+        settings.ffMusicOff = false;
+        settings.ffMusicSteady = true;
+        const int scrollWas = ui.settingsScroll;
+        tap(&ui, HIT_SETTINGS_GROUP + 1); // FF / SPEED
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_FF_MUSIC && n < 20; n++) {
+            if (!pd_ui_settings_control(&ui, 1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_FF_MUSIC);
+        tap(&ui, HIT_SETTING + SETTING_FF_MUSIC);
+        assert(ui.overlay == PD_OVERLAY_NONE && settings.ffMusicOff);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        host.ffSteadySupported = true;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_SETTING + SETTING_FF_MUSIC);
+        assert(ui.overlay == PD_OVERLAY_PICK_FF_MUSIC);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        if (getenv("PD_SHOT_DIR")) shot(&canvas, "ff-music-pick.ppm");
+        tap(&ui, HIT_OPTION + 0); // STEADY
+        assert(ui.overlay == PD_OVERLAY_NONE && !settings.ffMusicOff && settings.ffMusicSteady);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_SETTING + SETTING_FF_MUSIC);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_OPTION + 1); // SPED-UP
+        assert(!settings.ffMusicOff && !settings.ffMusicSteady);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        // MAP OPENS ON / MAP ITEMS: in COMPANION where the host draws AREA maps.
+        host.areaMapSupported = true;
+        tap(&ui, HIT_SETTINGS_GROUP + 6); // COMPANION
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        for (int n = 0; ui.settingsNavId != HIT_SETTING + SETTING_MAP_OPENS_ON && n < 20; n++) {
+            if (!pd_ui_settings_control(&ui, 1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_MAP_OPENS_ON);
+        tap(&ui, HIT_SETTING + SETTING_MAP_OPENS_ON);
+        assert(ui.overlay == PD_OVERLAY_PICK_MAP_OPENS);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_OPTION + 2); // REGION MAP
+        assert(ui.overlay == PD_OVERLAY_NONE && settings.mapOpensOn == 2);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(!settings.mapItems);
+        pd_ui_settings_control(&ui, 1, false);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(ui.settingsNavId == HIT_SETTING + SETTING_MAP_ITEMS);
+        tap(&ui, HIT_SETTING + SETTING_MAP_ITEMS);
+        assert(settings.mapItems && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.mapOpensOn = 0;
+        settings.mapItems = false;
+        host.areaMapSupported = false;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(!has(&ui, HIT_SETTING + SETTING_MAP_OPENS_ON));
+        // DAY AND NIGHT (MAKEOVER): only where the host tints the game; a tap flips it.
+        assert(!has(&ui, HIT_SETTING + SETTING_DAY_NIGHT));
+        host.dayNightSupported = true;
+        tap(&ui, HIT_SETTINGS_GROUP + 0);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(has(&ui, HIT_SETTING + SETTING_DAY_NIGHT));
+        tap(&ui, HIT_SETTING + SETTING_DAY_NIGHT);
+        assert(settings.dayNight && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.dayNight = false;
+        host.dayNightSupported = false;
+        // FOLLOWER (MAKEOVER): N/A until a hack's following Pokémon are kept, then a tap flips it.
+        host.followerSupported = true;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(!has(&ui, HIT_SETTING + SETTING_FOLLOWER));
+        host.followerReady = true;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(has(&ui, HIT_SETTING + SETTING_FOLLOWER));
+        tap(&ui, HIT_SETTING + SETTING_FOLLOWER);
+        assert(settings.follower && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        settings.follower = false;
+        host.followerSupported = host.followerReady = false;
+        // SETTINGS FOR (per-game settings): first in GAME; THIS GAME lists only the rows a game can keep its own value
+        // of, RESET THIS GAME once it has some.
+        host.perGameSettings = true;
+        tap(&ui, HIT_SETTINGS_GROUP + 0);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(has(&ui, HIT_SETTING + SETTING_SETTINGS_FOR) && !has(&ui, HIT_SETTING + SETTING_RESET_GAME));
+        tap(&ui, HIT_SETTING + SETTING_SETTINGS_FOR);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_SCOPE);
+        host.settingsThisGame = true;
+        host.gameKeys = " ff reusabletms ";
+        ui.settingsScroll = 0;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(has(&ui, HIT_SETTING + SETTING_RESET_GAME) && has(&ui, HIT_SETTING + SETTING_FF));
+        for (int n = 0; n < 40; n++) { // walk the whole list: never a row a game can't keep its own value of
+            assert(!has(&ui, HIT_SETTING + SETTING_THEME) && !has(&ui, HIT_SETTING + SETTING_VOLUME) &&
+                   !has(&ui, HIT_SETTING + SETTING_LANGUAGE) && !has(&ui, HIT_SETTING + SETTING_TAB_BAR));
+            if (!pd_ui_settings_control(&ui, 1, false)) break;
+            pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        }
+        tap(&ui, HIT_SETTINGS_GROUP + 0);
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        tap(&ui, HIT_SETTING + SETTING_RESET_GAME);
+        assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_RESET_GAME);
+        shot(&canvas, "settings_this_game");
+        host.perGameSettings = host.settingsThisGame = false;
+        host.gameKeys = NULL;
+        host.ffSteadySupported = false;
+        settings.ffMusicOff = offWas;
+        settings.ffMusicSteady = steadyWas;
+        ui.settingsScroll = scrollWas;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    }
     // EXPAND MENUS: under AUTO ZOOM IN's screens while EXPAND is on, ON / OFF in place.
     {
         const int aspectWas = settings.aspect;

@@ -604,6 +604,7 @@ fun gen2Landmark(cfg: Gen2Config, group: Int, num: Int, backupGroup: Int, backup
     return if (lm == 0) cfg.landmarks[backupGroup * 256 + backupNum] ?: 0 else lm
 }
 
+internal val gen2StaleBattlers = StaleBattlers()
 private val EMPTY_BATTLE_MON = BattleMon(0, 0, 0, 0, 0, 0, 0, IntArray(4), IntArray(4))
 
 /** The PC's item storage (wNumPCItems), in its own order; null where it isn't mapped or isn't well formed (no save loaded).
@@ -669,6 +670,16 @@ fun readGen2PokedexState(r: MemoryReader, cfg: Gen2Config, tables: PokedexTables
     return PokedexState(tables, bits(r.readCoreMemory(cfg.dexSeen, bytes)) + caught, caught, national = true)
 }
 
+/** wMapGroup, wMapNumber, wYCoord, wXCoord. */
+private fun gen2MapBytes(r: MemoryReader, cfg: Gen2Config): ByteArray =
+    if (cfg.coords < 0) r.readCoreMemory(cfg.mapGroup, 4) else r.readCoreMemory(cfg.mapGroup, 2) + r.readCoreMemory(cfg.coords, 2)
+
+/** The player's map and tile alone, as [readGen2Telemetry] reads them (LivePosition, between samples). */
+fun readGen2Position(r: MemoryReader, cfg: Gen2Config): PlayerPosition? = runCatching {
+    val b = gen2MapBytes(r, cfg)
+    PlayerPosition(u8(b, 0), u8(b, 1), u8(b, 3), u8(b, 2))
+}.getOrNull()
+
 fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
     val countRaw = r.readCoreMemory(cfg.partyCount, 1 + PARTY_SIZE)
     // wPartySpecies ends in 0xFF after the count: anything else is WRAM before a save is loaded.
@@ -710,13 +721,19 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
         }
     }
 
-    val map = if (cfg.coords < 0) r.readCoreMemory(cfg.mapGroup, 4)
-        else r.readCoreMemory(cfg.mapGroup, 2) + r.readCoreMemory(cfg.coords, 2)
+    val map = gen2MapBytes(r, cfg)
     val backup = r.readCoreMemory(cfg.backupMapGroup, 2)
     val group = u8(map, 0)
     val num = u8(map, 1)
     val t = r.readCoreMemory(cfg.gameTime, 5)
     val frames = (((be16(t, 0) * 60L + u8(t, 2)) * 60L + u8(t, 3)) * 60L + u8(t, 4))
+    // The first moments of a battle still hold the last battle's Pokémon (StaleBattlers): none shown until the new ones are in.
+    val battleInput = if (inBattle) readGen2BattleInput(r, cfg).first else BATTLE_INPUT_NONE
+    val trainerParty = if (battle == 2) enemyParty else null
+    if (!gen2StaleBattlers.fresh(inBattle, frames, battleMons, party, trainerParty, battleMenuWaits(battleInput))) {
+        for (i in battleMons.indices) battleMons[i] = EMPTY_BATTLE_MON
+        if (battle == 1) battleFoes = emptyList()
+    }
     val m = r.readCoreMemory(cfg.money, 3)
     return Telemetry(
         frameCounter = frames,
@@ -733,7 +750,7 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
         partyCount = party.size,
         party = party,
         battleMons = battleMons,
-        battleInputState = if (inBattle) readGen2BattleInput(r, cfg).first else BATTLE_INPUT_NONE,
+        battleInputState = battleInput,
         itemCount = items.size,
         items = items,
         enemyParty = enemyParty,

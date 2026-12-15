@@ -37,7 +37,7 @@ Towns and routes have an AREA map too, in the GBA games above and in Red, Blue, 
 
 `MAP OPENS ON` (SETTINGS > COMPANION, on both screens) picks the map you start on. `AUTO` is what this section describes. `AREA MAP` starts on the place's own map wherever there is one: towns, routes and small rooms too. `REGION MAP` always starts on the region map. Either way, `AREA MAP` and `REGION MAP` still switch, until you leave the place.
 
-The HUD's minimap follows the same pick: in a big cave or building it shows the floor around you, zoomed out to about three screens of it, with the floor's name next to the place's. Tap it for the whole floor.
+The HUD's minimap follows the same pick: in a big cave or building it shows the floor around you, zoomed out to about three screens of it, with the floor's name next to the place's. Tap it for the whole floor. On an AREA map, on the `MAP` tab, the HUD's minimap and HOME's map card, your head walks along with you rather than jumping once a second (in the GBA and Game Boy games; `LIGHT COMPANION` keeps the once a second updates).
 
 Every other building has an AREA map too: Pokémon Centers, shops, houses, department stores and the small gyms. A room that fits on one screen, like those or a ship's cabin or an elevator, still starts on the region map, and `AREA MAP` there opens the room's own map.
 
@@ -46,6 +46,10 @@ Every other building has an AREA map too: Pokémon Centers, shops, houses, depar
 Turn on `MAP ITEMS` (SETTINGS > COMPANION, on both screens; it's off at first, since it shows where things are) to see the items lying on the ground and the hidden ones on the AREA map, and as dots on the HUD's minimap. A marker turns grey once you've picked the item up. Tap a marker to see the item's name in the bar at the top, with "(hidden)" after a hidden one and "picked up" after one you have.
 
 With `MAP ITEMS` on and `MAP OPENS ON` at `AUTO`, a small room with an item still in it starts on its AREA map, and stays on it until you leave that floor. This works in the GBA games and hacks the AREA map knows; a hack the companion hasn't learned the items of shows only the ones lying on the ground, or none. The other Game Boy games (the hacks), the DS games and a few hacks keep the region map everywhere for now.
+
+### The AREA map on a computer and the Switch
+
+The Linux, Windows, Mac and Nintendo Switch versions have the AREA map in the GBA games and in Red, Blue, Yellow, Gold, Silver and Crystal, with `MAP OPENS ON` and `MAP ITEMS` in `SETTINGS` > `COMPANION`. `ZOOM` shows the map at the game's own size around you and `ZOOM OUT` the whole floor again; the floor buttons, `ME`, `REGION MAP` and `AREA MAP` work as above, a click on a marker names its item, and the HUD's minimap shows the floor around you with the items' dots. Pick a place on the region map and `AREA MAP` opens that place's own map; `REGION MAP` or `BACK` returns (in the GBA games).
 
 ## Tap a spot to name it
 

@@ -396,7 +396,9 @@ private fun CompanionScreenBody(
             // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
             // Its BOXES once the PC is read from the game's memory.
             if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null || id == "BOXES" && snapshot.pcBoxes != null ||
-                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready || id == "CARD" && snapshot.trainer != null
+                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready || id == "CARD" && snapshot.trainer != null ||
+                // SHINY HUNT counts its time and resets everywhere, its encounters where the foe is read; NUZLOCKE needs that.
+                id == "HUNT" && com.pokedaisy.app.companion.ShinyHunts.supports(game) || id == "NUZLOCKE" && XyBattleNow.foeRead
             // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
             if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
             // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).
@@ -578,7 +580,7 @@ private fun CompanionScreenBody(
                 openTab("DEX")
                 dexReturn = back
                 dexUi.lastOpened = national
-                dexUi.open = national
+                dexUi.openForm(national, species)
             }
         }
         // The pictures that open their entry ([LocalDexLink]: battle cards, GUIDE's rows), for the tab on show. Its way back
@@ -601,10 +603,10 @@ private fun CompanionScreenBody(
         val dexJump = DexJump.request
         LaunchedEffect(dexJump, dex != null) {
             if (dexJump == null || dex == null) return@LaunchedEffect
-            val national = DexJump.take(dexJump) ?: return@LaunchedEffect
+            val jump = DexJump.take(dexJump) ?: return@LaunchedEffect
             openTab("DEX")
-            dexUi.lastOpened = national
-            dexUi.open = national
+            dexUi.lastOpened = jump.national
+            dexUi.openForm(jump.national, jump.species)
         }
         // The window over the game (one screen): L / R step along the bar (round, like the game's own pages), from the gear
         // when a tab opened from MORE is up. Under everything a tab registers, so a page of its own can take them.
@@ -888,6 +890,7 @@ private fun CompanionScreenBody(
                                     }
                                 } } else null,
                                 learn = learnContext,
+                                hintsOn = hintsOn,
                                 itemUse = itemUse,
                                 dexTables = dex?.tables,
                                 // The PC's DEPOSIT, where its moves work and the boxes are read: pick a box.

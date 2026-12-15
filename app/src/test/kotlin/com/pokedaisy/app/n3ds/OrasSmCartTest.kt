@@ -233,6 +233,8 @@ class SmReaderTest {
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, Gen6Reader.battleInputSm(5, 0))
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, Gen6Reader.battleInputSm(2, 1))
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN, Gen6Reader.battleInputSm(1, 3))
+        // The ball button's panel (Ultra Sun) is the bag's.
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN, Gen6Reader.battleInputSm(1, 5))
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN, Gen6Reader.battleInputSm(1, 2))
         // A turn playing (3) and the field (0).
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, Gen6Reader.battleInputSm(3, 1))
@@ -321,6 +323,31 @@ class SmReaderTest {
         val league = N3dsCompanionData.bosses(Gen6Trainers.XY.league, teams, text, null, null, N3dsLayout.XY, Gen6Trainers.XY, beaten = true)
         org.junit.Assert.assertTrue(league.size == 5 && league.all { it.beaten })
         org.junit.Assert.assertTrue(!N3dsCompanionData.bosses(listOf(6), teams, text, null, null, N3dsLayout.XY, Gen6Trainers.XY, beaten = true).single().beaten)
+    }
+
+    /**
+     * X / Y Legacy keeps X's trainer numbers (each boss's name is at its number in the cart's own name file) with teams of
+     * its own: the first gym has three Pokémon there, and every gym's strongest is still stronger than the last's.
+     */
+    @Test fun xyLegacyBossTeamsComeFromItsCart() {
+        val dir = File(File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds")
+        val x = File(dir, "Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        var seen = 0
+        for (name in listOf("Pokemon X Legacy (v1.0).3ds", "Pokemon Y Legacy (v1.0).3ds")) {
+            val cart = File(dir, name)
+            if (!cart.isFile || !x.isFile) continue
+            val g = Gen6Trainers.XY
+            val names = Gen6Text.load(cart, 2, N3dsLayout.XY)!!.lines(g.namesFile)
+            val retail = Gen6Text.load(x, 2, N3dsLayout.XY)!!.lines(g.namesFile)
+            for (id in g.gyms + g.league) org.junit.Assert.assertEquals(retail[id], names[id])
+            val teams = Gen6Trainers.bosses(cart, g)!!
+            org.junit.Assert.assertEquals(listOf(11, 10, 12), teams.getValue(g.gyms[0]).map { it.level })
+            val tops = g.gyms.map { teams.getValue(it).maxOf { m -> m.level } }
+            org.junit.Assert.assertEquals(tops.sorted(), tops)
+            org.junit.Assert.assertEquals(6, teams.getValue(g.league.last()).size)
+            seen++
+        }
+        org.junit.Assume.assumeTrue(seen > 0)
     }
 
     /** Omega Ruby's bosses: 24-byte trainer records, the seventh gym's pair, the Champion's six. */

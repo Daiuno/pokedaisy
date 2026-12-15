@@ -215,7 +215,7 @@ static void lazarus(const char* roms, const char* fixtures) {
 
 static void mariomon(const char* roms) {
     static const char* const FILES[] = { "Super Mariomon (v1.5.2 Anniversary).gba", "Super Mariomon (v1.5.1 Anniversary).gba",
-                                         "Super Mariomon (v1.3).gba", "Super Mariomon (v1.2.2).gba", "Super Mariomon (v1.2.1).gba" };
+                                         "Super Mariomon (v1.4.2).gba", "Super Mariomon (v1.3).gba", "Super Mariomon (v1.2.2).gba", "Super Mariomon (v1.2.1).gba" };
     for (size_t k = 0; k < sizeof FILES / sizeof *FILES; k++) {
         struct pd_game g;
         if (!game(&g, roms, FILES[k])) continue;
@@ -254,12 +254,42 @@ static void odyssey(const char* roms, const char* fixtures) {
     printf("PASS Odyssey: four quests as the game showed them\n");
 }
 
+// Rhythm's Quest Menu (three lists) on its save, as QuestMenuMissionsTest's rhythmQuestMenu: Main lists Crimescene, Daily
+// Pokemart Lottery and A Mysterious Man, Raid ten Team up!, all under way. Both builds.
+static void rhythm(const char* roms, const char* fixtures) {
+    static const char* const FILES[2][2] = { { "Pokemon Rhythm (v1.6.0).gba", "rhythm_v1_6_0" }, { "Pokemon Rhythm (v1.4.0).gba", "rhythm" } };
+    for (int k = 0; k < 2; k++) {
+        struct pd_game g;
+        if (!game(&g, roms, FILES[k][0])) continue;
+        const struct pd_mission_record* recs;
+        int n = pd_mission_records(&g, &recs);
+        CHECK(n == 82, "%s: %d quests", FILES[k][0], n);
+        if (!fixture(fixtures, FILES[k][1])) continue;
+        static struct pd_mission_log log;
+        pd_missions_read(&log, &g, rd, NULL);
+        char s[128], lists[3][400] = { "", "", "" };
+        bool active = log.count > 0;
+        for (int i = 0; i < log.count; i++) {
+            int c = log.missions[i].category;
+            if (c < 0 || c > 2) continue;
+            name_of(&g, log.missions[i].index, s, sizeof s);
+            snprintf(lists[c] + strlen(lists[c]), sizeof lists[c] - strlen(lists[c]), "%s%s", lists[c][0] ? "," : "", s);
+            active = active && log.missions[i].state == PD_MISSION_ACTIVE;
+        }
+        CHECK(!strcmp(lists[0], "Crimescene") && !strcmp(lists[1], "Pokemart Lottery,A Mysterious Man") &&
+                  !strcmp(lists[2], "Team up!,Team up!,Team up!,Team up!,Team up!,Team up!,Team up!,Team up!,Team up!,Team up!") && active,
+              "%s: [%s] [%s] [%s]", FILES[k][0], lists[0], lists[1], lists[2]);
+        if (!bad) printf("PASS %s: 82 quests, the save's three lists\n", FILES[k][0]);
+    }
+}
+
 int main(int argc, char** argv) {
     if (argc < 3) { fprintf(stderr, "missions_test <fixtures> <roms>\n"); return 2; }
     unbound(argv[2], argv[1]);
     lazarus(argv[2], argv[1]);
     mariomon(argv[2]);
     odyssey(argv[2], argv[1]);
+    rhythm(argv[2], argv[1]);
     if (bad) printf("%d failures\n", bad);
     return bad ? 1 : 0;
 }

@@ -29,8 +29,9 @@ def png_pixels(path):
         rows.append(bytes(line));prev=line
     return w,h,bpp,rows
 
-# POCKET_NO_SEASONAL: a seasonal theme's window (December's, say) would take the game list's scripted keys.
-env=dict(os.environ,POCKET_CORE_DIR=str(cores),SDL_AUDIODRIVER='dummy',POCKET_NO_SEASONAL='1')
+# POCKET_NO_SEASONAL / POCKET_NO_SETUP: a seasonal theme's window (December's, say) or a new install's first-time setup
+# would take the game list's scripted keys.
+env=dict(os.environ,POCKET_CORE_DIR=str(cores),SDL_AUDIODRIVER='dummy',POCKET_NO_SEASONAL='1',POCKET_NO_SETUP='1')
 env.setdefault('SDL_VIDEODRIVER','dummy');env.setdefault('SDL_RENDER_DRIVER','software')
 def run(data,*args):
     r=subprocess.run([str(binary),'--data',str(data),*args],env=env,capture_output=True,text=True,timeout=60)

@@ -1937,8 +1937,10 @@ internal fun decodeFrontSprite(t: PokedexTables, species: Int, shinyPalettes: Lo
         val packed = read(tilesPtr, 0x1800)
         val tiles = if (Smol.isSmol(packed)) Smol.decompress(packed) else Gfx.lz77(packed)
         val pal = read(palPtr, 64)
-        // Expansion keeps some palettes uncompressed: 16 raw colours.
-        val colors = if ((pal[0].toInt() and 0xFF) == 0x10) Gfx.lz77(pal) else pal.copyOf(32)
+        // Expansion keeps some palettes uncompressed: 16 raw colours, the first of which can start with LZ77's 0x10 too, so
+        // its size (whole palettes) is checked with it.
+        val size = Gfx.u32(pal, 0).toInt() ushr 8
+        val colors = if (pal[0].toInt() == 0x10 && size in 32..512 && size % 32 == 0) Gfx.lz77(pal) else pal.copyOf(32)
         Gfx.decode4bpp(tiles, 0, colors, 0, 8, 8)
     }.getOrNull()
 }
@@ -1972,6 +1974,9 @@ object PokedexSource {
     var reader: MemoryReader = InProcessReader
 
     private val entries = LockedMap<Int, DexEntry>()
+    /** Forms' own pages, by species id ([entries] has each dex number's own species). */
+    private val formEntries = LockedMap<Int, DexEntry>()
+    private val forms = LockedMap<Int, DexForms>()
     private val sprites = LockedMap<Int, RomArt.Image>()
     private val shinySprites = LockedMap<Int, RomArt.Image>()   // Gen 2's, in the shiny pair
     private val footprints = LockedMap<Int, RomArt.Image>()
@@ -1986,7 +1991,7 @@ object PokedexSource {
         if (cachedFor == t) return
         synchronized(lock) {
             if (cachedFor == t) return
-            entries.clear(); sprites.clear(); shinySprites.clear(); huntSprites.clear(); shinyPalettesFor = null; footprints.clear(); baseStats.clear(); growthRates.clear(); nationalToSpecies = null; speciesToNational = null; regional = null
+            entries.clear(); formEntries.clear(); forms.clear(); sprites.clear(); shinySprites.clear(); huntSprites.clear(); shinyPalettesFor = null; footprints.clear(); baseStats.clear(); growthRates.clear(); nationalToSpecies = null; speciesToNational = null; regional = null
             cachedFor = t
         }
     }
@@ -2037,7 +2042,13 @@ object PokedexSource {
 
     /** Already-loaded data only (no ROM read) - composables start from these,
      * so a page seen before draws at once instead of after a load. */
-    fun cachedEntry(t: PokedexTables, national: Int): DexEntry? = if (cachedFor == t) entries[national] else null
+    fun cachedEntry(t: PokedexTables, national: Int, form: Int = 0): DexEntry? = when {
+        cachedFor != t -> null
+        // A Game Boy / DS dex has no form pages (formsOf): a link's species id is only the number's page there.
+        form > 0 && !t.cartDex -> formEntries[form] ?: entries[national]?.takeIf { it.species == form }
+        else -> entries[national]
+    }
+    fun cachedForms(t: PokedexTables, national: Int): DexForms? = if (cachedFor == t) forms[national] else null
     fun cachedFrontSprite(t: PokedexTables, species: Int): RomArt.Image? = if (cachedFor == t) sprites[species] else null
     fun cachedShinyFrontSprite(t: PokedexTables, species: Int): RomArt.Image? = if (cachedFor == t) shinySprites[species] else null
 
@@ -2180,6 +2191,67 @@ object PokedexSource {
             .getOrNull()?.also { entries[national] = it }
     }
 
+    /** [national]'s page for one of its forms ([formsOf]), by species id: that form's picture, types, stats and abilities.
+     * 0, the number's own species, one that isn't its form or a number the game has no entry for = [national]'s usual page. */
+    fun entry(t: PokedexTables, national: Int, form: Int): DexEntry? {
+        if (form <= 0 || t.cartDex || form >= t.speciesCount) return entry(t, national)
+        val own = speciesFor(t, national)
+        if (own <= 0 || form == own || nationalOf(t, form) != national || !hasPage(t, form)) return entry(t, national)
+        formEntries[form]?.let { return it }
+        return runCatching { readEntry(t, national, form) }
+            .onFailure { Logs.w("dex entry $national, form $form failed", it) }
+            .getOrNull()?.also { formEntries[form] = it }
+    }
+
+    /**
+     * The species ids that share dex number [national]: the number's own first, then its forms (regional ones, Mega
+     * Evolutions...) in the game's order. One that looks like an earlier one ([looksLike]) is left out
+     * ([DexForms.shown] says which stands for it), as are slots with no name, stats or picture. The Game Boy and DS games, and
+     * one whose table only goes from dex number to species, have no forms here.
+     */
+    fun formsOf(t: PokedexTables, national: Int): DexForms {
+        sync(t)
+        forms[national]?.let { return it }
+        val own = speciesFor(t, national)
+        if (own <= 0 || t.cartDex) return DexForms(listOfNotNull(own.takeIf { it > 0 }))
+        val nat = runCatching { speciesNationals(t) }.getOrNull() ?: return DexForms(listOf(own))
+        val shown = ArrayList<Triple<Int, DexEntry, Pair<Long, Long>?>>()
+        val alike = HashMap<Int, Int>()
+        for (s in listOf(own) + (1 until t.speciesCount).filter { it != own && nat[it] == national }) {
+            if (s != own && !hasPage(t, s)) continue
+            val page = entry(t, national, s) ?: continue
+            val picture = pictureOf(t, s)
+            val first = shown.firstOrNull { (_, other, pic) -> pic == picture && looksLike(page, other) }?.first
+            if (first != null) alike[s] = first else shown += Triple(s, page, picture)
+        }
+        return DexForms(shown.map { it.first }.ifEmpty { listOf(own) }, alike).also { forms[national] = it }
+    }
+
+    /** Whether form [species] has a page of its own to show: some games keep slots (Gaia's female forms) with no stats, or
+     * ones with no name, whose links go to the number's usual page. */
+    private fun hasPage(t: PokedexTables, species: Int): Boolean =
+        activeSpeciesNames[species].orEmpty().any { it != '?' && it != ' ' } &&
+            baseStats(t, species)?.any { it != 0 } == true && frontSprite(t, species) != null
+
+    /** Whether two forms with one picture read as the same: their pages are equal, or all that sets them apart is another size
+     * (and the abilities that come with it), as a Totem Pokémon is its form grown larger. Other abilities alone make a form. */
+    private fun looksLike(a: DexEntry, b: DexEntry): Boolean {
+        val sized = a.heightDm != b.heightDm || a.weightHg != b.weightHg
+        fun key(e: DexEntry) = if (!sized) e.copy(species = 0) else e.copy(
+            species = 0, heightDm = 0, weightHg = 0, abilities = emptyList(), hiddenAbility = null, abilityIds = emptyList(), hiddenAbilityId = 0,
+        )
+        return key(a) == key(b)
+    }
+
+    /** Where [species]' front picture and colours are in the ROM: two species with the same pair look the same. */
+    private fun pictureOf(t: PokedexTables, species: Int): Pair<Long, Long>? = runCatching {
+        val x = t.expansion
+        if (x != null) {
+            val at = t.speciesInfo + species.toLong() * x.stride
+            Gfx.u32(rd(at + x.frontPicOff, 4), 0) to Gfx.u32(rd(at + x.paletteOff, 4), 0)
+        } else Gfx.u32(rd(t.frontPics + species * 8L, 4), 0) to Gfx.u32(rd(t.palettes + species * 8L, 4), 0)
+    }.getOrNull()
+
     /** The 64x64 front sprite, as the dex page shows it. */
     fun frontSprite(t: PokedexTables, species: Int): RomArt.Image? {
         sync(t)
@@ -2290,8 +2362,7 @@ object PokedexSource {
         return Gen3Text.decode(rd(at, t.abilityNameLength))
     }
 
-    private fun readEntry(t: PokedexTables, national: Int): DexEntry? {
-        val species = speciesFor(t, national)
+    private fun readEntry(t: PokedexTables, national: Int, species: Int = speciesFor(t, national)): DexEntry? {
         if (species == 0) return null
         t.expansion?.let { return readExpansionEntry(t, it, national, species) }
         val e = rd(t.entries + (if (t.entriesBySpecies) species else national).toLong() * t.entryStride, t.entryStride)
@@ -2370,8 +2441,14 @@ object PokedexSource {
     }
 }
 
+/** A dex number's species ids, its own first, then its forms ([PokedexSource.formsOf]). */
+class DexForms(val species: List<Int>, private val alike: Map<Int, Int> = emptyMap()) {
+    /** The one of [species] that stands for [form]: itself, or the earlier one it looks like. */
+    fun shown(form: Int): Int = alike[form] ?: form
+}
+
 /** EGG_GROUP_[id]'s name ([EGG_GROUP_NAMES]): the same ids in Gen 3 and 4. */
-internal fun eggGroupName(id: Int): String? = EGG_GROUP_NAMES.getOrNull(id)
+fun eggGroupName(id: Int): String? = EGG_GROUP_NAMES.getOrNull(id)
 
 // include/constants/pokemon.h EGG_GROUP_*, as the games' own summary screens name them.
 private val EGG_GROUP_NAMES = listOf(

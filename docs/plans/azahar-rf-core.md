@@ -62,6 +62,14 @@ and matched by `check_azahar_patch.py`. RF's API differs from Azahar's in two pl
 (`ReadTitle` takes a second argument, `dynamic_library.h` moved up a folder). `N3dsBindTest` keeps the registered table
 equal to N3dsNative's externals.
 
+EXPAND and BATTLE ZOOM (2026-12-13): RF's own widescreen plus our zoom, docs/plans/3ds-expand-battle-zoom.md's
+"Azahar RF". The companion's reads go by the game's memory, so every 3DS game the app knows (X / Y, Omega Ruby / Alpha
+Sapphire, Sun / Moon, Ultra Sun / Ultra Moon) reads the same on either core. Checked headless the same day with
+`n3ds_dump` built on RF (`-DN3DS_DUMP_RF=ON`, its README): Ultra Sun / Ultra Moon, Sun / Moon, Omega Ruby / Alpha Sapphire
+on the players' saves reached the field with the same name, zone and party (every record's checksum right) as on Azahar,
+and an Ultra Sun battle gave the same battle menu bytes and battlers; X / Y and the Legacy hacks (no save of theirs on hand) booted to their language screen.
+RF's Vulkan widening isn't in that build (software renderer): EXPAND and ZOOM there are compiled, not yet seen running.
+
 ## Not yet
 
 - Azahar's own library rebuilt with the new version script and bind function (the same source; built in a checkout with

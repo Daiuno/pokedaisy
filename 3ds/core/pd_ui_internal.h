@@ -78,6 +78,9 @@ enum {
     HIT_MAP_PLACES = 903,
     HIT_MAP_FLY = 904,
     HIT_MAP_TAKE_OFF = 905,
+    HIT_MAP_AREA = 906,     // the region map's AREA MAP
+    HIT_MAP_ZOOM = 907,     // the AREA map's ZOOM / FIT
+    HIT_MAP_FLOOR = 910,    // + an AREA map floor (PD_AREA_MAX_FLOORS)
     HIT_FLY_TOWN = 1300,   // + town
     HIT_PLACE = 1000,      // + PLACES row
     HIT_DEX_LIST = 1400,
@@ -226,6 +229,12 @@ enum setting_row {
     SETTING_QUICK_HATCH,
     SETTING_UNDO_TURN,
     SETTING_WILD_PIN,
+    SETTING_DAY_NIGHT,
+    SETTING_FOLLOWER,
+    SETTING_RIDE_ON,
+    SETTING_TEXT_LOOK,
+    SETTING_PLAYER_LOOK,
+    SETTING_RIVAL_LOOK,
     SETTING_NUZLOCKE,
     SETTING_LANGUAGE,   // LANGUAGE: a pick-list, AUTO first
     SETTING_RESUME,     // RESUME GAMES: ON / OFF (the host's own resume state)
@@ -242,6 +251,10 @@ enum setting_row {
     SETTING_ALWAYS_CATCH, // hosts with alwaysCatchSupported: ON / OFF (OFF IN A NUZLOCKE RUN while one runs)
     SETTING_EASY_FISHING, // hosts with easyFishingSupported: ON / OFF
     SETTING_PLAYS_AS,     // hosts with gameOptions: the game an unknown build is read as (WHICH GAME IS THIS?)
+    SETTING_MAP_OPENS_ON, // hosts with areaMapSupported: AUTO / AREA MAP / REGION MAP (a pick-list)
+    SETTING_MAP_ITEMS,    // hosts with areaMapSupported: ON / OFF
+    SETTING_SETTINGS_FOR, // hosts with perGameSettings: ALL GAMES / THIS GAME, flips in place
+    SETTING_RESET_GAME,   // ... RESET THIS GAME, once the game has its own values
     // ZOOM must stay out of SETTING_SCENE's block: its rows are SETTING_SCENE + i, so a setting sat inside it read
     // as a scene row (ZOOM's tap opened a scene's pick-list instead and the step never changed).
     SETTING_FRONT,      // + i: the frontend's own rows (pd_host_info.front*), 8 of them at most

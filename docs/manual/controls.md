@@ -198,7 +198,7 @@ In a DS game the buttons get X and Y too, around A and B the way the DS has them
 - **`COLORS`**: the buttons' colors. `DARK` (the default), `LIGHT`, `INDIGO`, `GLACIER`, `SPICE`, `KIWI` and `FUCHSIA` color every button; `RETRO` is a grey body with berry A and B, `PRIMARY` a dark body with a red A, a yellow B, a blue X and a green Y, and `OLD SCHOOL` an old console's light grey with a red A, a blue B, a green X and a yellow Y.
 - **`OPACITY`**: how solid the buttons are, from 25% to 100%. 50% to start with.
 - **`D-PAD`**: `8-WAY` (the default) lets you press diagonals; `4-WAY` presses one direction at a time, which helps if you keep walking the wrong way in a menu.
-- **`3DS GAMES`**: what your left thumb gets in a 3DS game. `STICK` (the default) puts the circle pad where the D-pad is: drag the knob any way you like, and the farther you push it, the faster you go. It walks in every game and moves the cursor in every menu, and in Sun and Moon it's the only way to walk. `D-PAD` gives you the D-pad instead, which in X and Y and in Omega Ruby and Alpha Sapphire moves you one square at a time. `BOTH` puts the stick above the D-pad, as on the console. In `EDIT LAYOUT` during a 3DS game you can move the stick like any other button.
+- **`3DS GAMES`**: what your left thumb gets in a 3DS game. `STICK` (the default) puts the circle pad where the D-pad is: drag the knob any way you like, and the farther you push it, the faster you go. It walks in every game and moves the cursor in every menu, and in Sun, Moon, Ultra Sun and Ultra Moon it's the only way to walk. `D-PAD` gives you the D-pad instead, which in X and Y and in Omega Ruby and Alpha Sapphire moves you one square at a time. `BOTH` puts the stick above the D-pad, as on the console. In `EDIT LAYOUT` during a 3DS game you can move the stick like any other button.
 - **`FADE WHEN IDLE`**: the buttons fade to a faint outline a few seconds after you stop touching them, and come back with your next touch.
 - **`VIBRATION`**: a buzz each time you press something, `OFF` to start with. Turn it on and **`STRENGTH`** shows under it: `LIGHT`, `MEDIUM` (the default) or `STRONG`. Each tap on `STRENGTH` buzzes once, so you feel what you picked.
 - **`DELETE LAYOUT`**: forgets the layout of yours in use and goes back to the ready-made layout. Only there while one of yours is in use.
@@ -345,7 +345,7 @@ It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and r
 
 `BOSS RETRY` lets you take another go at a trainer battle you lost, without walking back from the Pokémon Center. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, and each time a trainer battle starts PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. If you lose, a card asks whether to try that battle again: `RETRY` puts you back at its start, as if it never happened (your money and your Pokémon as they were then). `NO THANKS`, or letting the card's bar run out, leaves the game as it is.
 
-The battle starts over the same way, so try something different. Going back is a state load like any other: [`UNDO LOAD`](controls.md#hotkeys) takes you back to after the loss. It works in the GBA games and in Black, White, Black 2 and White 2, wherever the companion can tell a trainer's battle from a wild one.
+The battle starts over the same way, so try something different. Going back is a state load like any other: [`UNDO LOAD`](controls.md#hotkeys) takes you back to after the loss. It works in the GBA games, in Black, White, Black 2 and White 2, and in the 3DS games, wherever the companion can tell a trainer's battle from a wild one.
 
 ## UNDO TURN
 
@@ -365,7 +365,7 @@ On the Linux, Steam Deck, Windows and Switch versions it works in the Game Boy A
 
 `SHINY ALERT` is for shiny hunting. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and it counts your wild battles in this game, and the moment a shiny one shows up it says so: fast-forward and turbo stop, the game's level-up tune plays and a line on the game screen names the Pokémon and how many battles it took. The battle waits at its menu, so you can't miss your chance to catch it.
 
-While it's on, the row shows the count so far. It starts from 0 when you turn it on and again after each shiny, and each game keeps its own. Trainers' battles don't count. It works in the Game Boy Advance games the companion knows the shiny rule of, and in Gold, Silver, Crystal, the DS games, and X, Y, Omega Ruby and Alpha Sapphire too.
+While it's on, the row shows the count so far. It starts from 0 when you turn it on and again after each shiny, and each game keeps its own. Trainers' battles don't count. It works in the Game Boy Advance games the companion knows the shiny rule of, and in Gold, Silver, Crystal, the DS games and the 3DS games too.
 
 It goes well with `SHINY ODDS`. Elsewhere it shows `N/A`.
 

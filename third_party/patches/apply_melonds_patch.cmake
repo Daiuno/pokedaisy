@@ -12,6 +12,39 @@ set(PK_MELONDS_PATCHES
     "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy-mmap.patch"
     "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy-metal.patch")
 
+# A checkout that carries an older version of a patch (one changed since it was applied) is neither patched nor
+# patchable: put back every file the patches touch (a file one adds is removed) and apply them all again, in order.
+function(pk_melonds_reapply_all)
+    set(PK_FILES "")
+    foreach(PK_P IN LISTS PK_MELONDS_PATCHES)
+        execute_process(COMMAND git apply --numstat "${PK_P}"
+            WORKING_DIRECTORY "${MELONDS_DIR}" OUTPUT_VARIABLE PK_STAT ERROR_QUIET)
+        string(REGEX MATCHALL "[^\n]+" PK_LINES "${PK_STAT}")
+        foreach(PK_L IN LISTS PK_LINES)
+            string(REGEX REPLACE "^[0-9-]+\t[0-9-]+\t" "" PK_F "${PK_L}")
+            list(APPEND PK_FILES "${PK_F}")
+        endforeach()
+    endforeach()
+    list(REMOVE_DUPLICATES PK_FILES)
+    foreach(PK_F IN LISTS PK_FILES)
+        execute_process(COMMAND git ls-files --error-unmatch -- "${PK_F}"
+            WORKING_DIRECTORY "${MELONDS_DIR}" RESULT_VARIABLE PK_TRACKED OUTPUT_QUIET ERROR_QUIET)
+        if(PK_TRACKED EQUAL 0)
+            execute_process(COMMAND git checkout -- "${PK_F}" WORKING_DIRECTORY "${MELONDS_DIR}" OUTPUT_QUIET ERROR_QUIET)
+        else()
+            file(REMOVE "${MELONDS_DIR}/${PK_F}")
+        endif()
+    endforeach()
+    foreach(PK_P IN LISTS PK_MELONDS_PATCHES)
+        execute_process(COMMAND git apply "${PK_P}"
+            WORKING_DIRECTORY "${MELONDS_DIR}" RESULT_VARIABLE PK_R ERROR_VARIABLE PK_E)
+        if(NOT PK_R EQUAL 0)
+            message(FATAL_ERROR "melonDS patch didn't apply after putting its files back (${PK_P}): ${PK_E}")
+        endif()
+    endforeach()
+    message(STATUS "melonDS: an older patch was in place; its files put back and every patch applied again")
+endfunction()
+
 foreach(PK_MELONDS_PATCH IN LISTS PK_MELONDS_PATCHES)
     get_filename_component(PK_PATCH_NAME "${PK_MELONDS_PATCH}" NAME)
     execute_process(COMMAND git apply --reverse --check "${PK_MELONDS_PATCH}"
@@ -28,7 +61,8 @@ foreach(PK_MELONDS_PATCH IN LISTS PK_MELONDS_PATCHES)
                 WORKING_DIRECTORY "${MELONDS_DIR}" RESULT_VARIABLE PK_MELONDS_APPLY ERROR_VARIABLE PK_MELONDS_ERR)
         endif()
         if(NOT PK_MELONDS_APPLY EQUAL 0)
-            message(FATAL_ERROR "melonDS patch didn't apply (${PK_PATCH_NAME}): ${PK_MELONDS_ERR}")
+            pk_melonds_reapply_all()
+            break()
         endif()
         message(STATUS "melonDS: applied ${PK_PATCH_NAME}")
     endif()

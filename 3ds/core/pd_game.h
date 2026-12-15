@@ -74,6 +74,7 @@ enum pd_guide_id {
     PD_GUIDE_GB_POLISHED,
     PD_GUIDE_GB_YELLOW_LEGACY,
     PD_GUIDE_GB_CRYSTAL_LEGACY,
+    PD_GUIDE_AMETHYST_V143,
 };
 
 // struct Pokemon's party fields (the app's PartyMonLayout): the party-only fields after the
@@ -144,7 +145,7 @@ struct pd_pc_storage {
     int plainIvs;
 };
 extern const struct pd_pc_storage pd_pc_vanilla, pd_pc_static, pd_pc_plain, pd_pc_soulgold, pd_pc_soulgold_v121, pd_pc_unbound, pd_pc_radical_red,
-    pd_pc_amethyst, pd_pc_amethyst_v141, pd_pc_sword_shield, pd_pc_gs_chronicles;
+    pd_pc_amethyst, pd_pc_amethyst_v141, pd_pc_amethyst_v143, pd_pc_sword_shield, pd_pc_gs_chronicles;
 
 // struct BattlePokemon's field offsets (the app's BattleMonLayout); a config without one is retail's.
 struct pd_battle_layout {
@@ -208,6 +209,9 @@ struct pd_config {
     // Ruby / Sapphire: saveBlock1Ptr / saveBlock2Ptr are the blocks themselves, gBattleStruct a fixed block.
     bool staticSaveBlocks, battleStructStatic;
     uint32_t moneyOff;         // in SaveBlock1
+    bool moneyUnknown;         // the money isn't readable yet (an expansion game read by itself before its key is known)
+    int heldItemMask;          // a held item's bits in its u16 (expansion: 10, its other fields above); 0 = all 16
+    bool longNicknames;        // expansion 1.17+: 12-letter nicknames, the last two in the growth substruct's spare bits
     uint32_t maxMoney;         // the most the game lets a player hold (retail 999999)
     // The battle's FOE TEAM: gEnemyParty (6 struct Pokemon), gBattlerPartyIndexes
     // (u16 per battler: which one is out) and gBattleStruct (a pointer) ->
@@ -275,6 +279,8 @@ struct pd_config {
     bool mapSecWide;
     bool monIconPacked;       // Monomyth's own tile coder
     bool monIconRecord;       // Unbound's: an entry points at the tiles with their palette behind them (UnboundIconSource)
+    bool monIconZaForms;      // Unbound's ZA Megas builds: the added forms' records hold the tiles alone, coloured by
+                              // monIconPaletteIndices into monIconPaletteTable (species 254-276 and 1294-1313)
     // Emerald Rogue's own items: {tiles, palette} per entry from extraItemFirst on, extraItemCount of them.
     uint32_t extraItemIconTable;
     int extraItemFirst, extraItemCount, extraItemStride;
@@ -284,6 +290,7 @@ struct pd_config {
     uint32_t dexEntryStride;
     uint32_t speciesInfo;      // gBaseStats, 28 bytes per species
     uint32_t speciesToNational; // u16 per species from species 1
+    int notDexFirst, notDexLast; // species ids that carry their base form's number but aren't its entry (the app's notDexEntries)
     uint32_t abilityNames;     // 13 bytes each
     uint32_t frontPics;        // {LZ77 pointer, size, tag} per species
     uint32_t palettes;         // {LZ77 pointer, tag} per species
@@ -572,4 +579,7 @@ const struct pd_candidate* pd_candidate_by_id(const char* id);
 // Read [g] as [k] from now on: its config, look and guide, as a guess (g->guessed). The field items' and the PC's
 // addresses are the known build's, so they stay off (another build's data sits elsewhere).
 void pd_game_use(struct pd_game* g, const struct pd_candidate* k);
+// ... through [moved], [k]'s config rebuilt onto this ROM's own RAM globals (pd_be_moved; NULL = k's own): the look stays
+// [k]'s known build's.
+void pd_game_use_moved(struct pd_game* g, const struct pd_candidate* k, const struct pd_config* moved);
 #endif

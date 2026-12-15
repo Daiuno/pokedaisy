@@ -871,11 +871,20 @@ struct Compose {
     };
     Layer layers[3];
     int count = 0;
+    // The field's weather when it's sprites (rain, Platinum's and HG / SS's): the screen's sprites over the 3D, pictured
+    // as one sheet and tiled into the margins as the screen repeats (the GBA's EXPAND repeats its weather sprites 256 px
+    // the same way). Gen 4's people are 3D, so the field's sprites over it are weather; only taken when they spread
+    // across the screen (setupWeather), never in a battle (pk_nds_wide_in_battle).
+    bool weather = false;
+    u16 weatherSheet[256 * 192] = {};
     u8 bright[64] = {};   // a channel through the master brightness, widened to 8 bits (shade's, per channel)
     u32 finish(u32 c) const { return 0xFF000000u | bright[c & 0x3F] | bright[(c >> 8) & 0x3F] << 8 | bright[(c >> 16) & 0x3F] << 16; }
 };
 
 Compose compose;
+bool weatherField = false;   // pk_nds_wide_frame: this frame is the field's (no battle), so its sprites may be weather
+bool wideInBattle = false;   // pk_nds_wide_in_battle: the field read's battle bit this frame
+
 
 bool isOverlay(const Compose& k, int bg)
 {
@@ -906,6 +915,63 @@ bool sheetLayer(NDS* nds, const Shown2D& u, int bg)
     return true;
 }
 
+u32 objPixel(NDS* nds, u16 a0, u16 a1, u16 a2, int w, int h, int px, int py);
+constexpr u32 OBJ_UNREAD_FWD = 0x10000;   // objPixel's OBJ_UNREAD
+
+// The OBJ sizes by shape (square, wide, tall) and size: GPU2D's table.
+const u8 OBJ_SIZE[3][4][2] = {{{8, 8}, {16, 16}, {32, 32}, {64, 64}},
+                              {{16, 8}, {32, 8}, {32, 16}, {64, 32}},
+                              {{8, 16}, {8, 32}, {16, 32}, {32, 64}}};
+
+// The field's weather sprites into k.weatherSheet (see Compose::weather): the normal sprites drawn over the 3D, at
+// least WEATHER_MIN of them, in three of the screen's four columns.
+constexpr int WEATHER_MIN = 6;
+void setupWeather(Compose& k, NDS* nds, const Shown2D& u)
+{
+    if (!(u.DispCnt & 0x1000)) return;   // sprites off
+    const int base = u.BGCnt[0] & 3;
+    int n = 0, columns = 0;
+    for (int i = 0; i < 128; i++) {
+        const u8* o = &u.OAM[i * 8];
+        u16 a0 = (u16) (o[0] | o[1] << 8), a1 = (u16) (o[2] | o[3] << 8), a2 = (u16) (o[4] | o[5] << 8);
+        if ((a0 & 0x300) == 0x200 || (a0 & 0x100)) continue;   // hidden, affine
+        int mode = (a0 >> 10) & 3, shape = a0 >> 14;
+        if (mode >= 2 || shape == 3 || (int) ((a2 >> 10) & 3) > base) continue;   // a window / bitmap sprite, or under the 3D
+        int w = OBJ_SIZE[shape][a1 >> 14][0], h = OBJ_SIZE[shape][a1 >> 14][1];
+        int x = a1 & 0x1FF, y = a0 & 0xFF;
+        if (x >= 256) x -= 512;
+        if (y >= 192) y -= 256;
+        if (x + w <= 0 || x >= W3D || y + h <= 0 || y >= H3D) continue;
+        n++;
+        columns |= 1 << std::clamp((x + w / 2) * 4 / W3D, 0, 3);
+    }
+    int spread = (columns & 1) + ((columns >> 1) & 1) + ((columns >> 2) & 1) + ((columns >> 3) & 1);
+    if (n < WEATHER_MIN || spread < 3) return;
+    std::memset(k.weatherSheet, 0, sizeof k.weatherSheet);
+    for (int i = 0; i < 128; i++) {   // the lower OAM slot wins, as the 2D engine draws them
+        const u8* o = &u.OAM[i * 8];
+        u16 a0 = (u16) (o[0] | o[1] << 8), a1 = (u16) (o[2] | o[3] << 8), a2 = (u16) (o[4] | o[5] << 8);
+        if ((a0 & 0x300) == 0x200 || (a0 & 0x100)) continue;
+        int mode = (a0 >> 10) & 3, shape = a0 >> 14;
+        if (mode >= 2 || shape == 3 || (int) ((a2 >> 10) & 3) > base) continue;
+        int w = OBJ_SIZE[shape][a1 >> 14][0], h = OBJ_SIZE[shape][a1 >> 14][1];
+        int x0 = a1 & 0x1FF, y0 = a0 & 0xFF;
+        if (x0 >= 256) x0 -= 512;
+        if (y0 >= 192) y0 -= 256;
+        for (int py = 0; py < h; py++) {
+            int y = y0 + py;
+            if (y < 0 || y >= H3D) continue;
+            for (int px = 0; px < w; px++) {
+                int x = x0 + px;
+                if (x < 0 || x >= W3D || k.weatherSheet[y * W3D + x]) continue;
+                u32 c = objPixel(nds, a0, a1, a2, w, h, px, py);
+                if (c && c != OBJ_UNREAD_FWD) k.weatherSheet[y * W3D + x] = (u16) c;
+            }
+        }
+    }
+    k.weather = true;
+}
+
 // [k] for the frame on screen now; [threeD]: the 3D is what the margins show (no layers over it otherwise).
 void setupCompose(Compose& k, NDS* nds, bool threeD)
 {
@@ -932,7 +998,9 @@ void setupCompose(Compose& k, NDS* nds, bool threeD)
     // A layer over the 3D that isn't blended onto it is carried on only when it's a sheet (sheetLayer): drawn over the
     // margins as it tiles, not its edge pixels streaked across them (a Discord report on 1.7.0 beta 3: Route 217's
     // snow stopped at the screen's sides, white lines across them).
+    k.weather = false;
     if (!threeD) return;
+    if (weatherField) setupWeather(k, nds, u);
     bool alpha = ((k.blendCnt >> 6) & 3) == 1 && (k.blendCnt & 0x100);
     int mode = (int) (u.DispCnt & 7), basePrio = u.BGCnt[0] & 3;
     int order[3], n = 0;
@@ -1014,6 +1082,13 @@ void decodeRow(NDS* nds, const Compose::Layer& l, int by, u16* out)
 inline u16 overlayPixel(Compose& k, int x, int y, bool* blend = nullptr)
 {
     bool inX = x >= 0 && x < W3D, inY = y >= 0 && y < H3D;
+    if (k.weather && !(inX && inY)) {
+        u16 c = k.weatherSheet[(((y % H3D) + H3D) % H3D) * W3D + ((x % W3D) + W3D) % W3D];
+        if (c) {
+            if (blend) *blend = false;
+            return c;
+        }
+    }
     for (int i = 0; i < k.count; i++) {
         Compose::Layer& l = k.layers[i];
         u16 c = 0;
@@ -1135,7 +1210,7 @@ inline u32 composed(Compose& k, int x, int y, u32 c)
     bool has3D = c != NONE && (c >> 24);
     u32 under = has3D ? c & 0x3F3F3F : k.backdrop, out = under;
     bool blend = true;
-    u16 o = k.count ? overlayPixel(k, x, y, &blend) : 0;
+    u16 o = k.count || k.weather ? overlayPixel(k, x, y, &blend) : 0;
     if (o) {
         bool target2 = blend && (k.blendCnt & (has3D ? 0x100 : 0x2000)) != 0;
         out = target2 ? blend4(widen(o), under, k.eva, k.evb) : widen(o);
@@ -1568,7 +1643,9 @@ bool pk_nds_wide_frame(NDS* nds, const uint32_t* top, bool draw, bool margins, b
     // screen's edge pixel.
     bool blackL[H3D] = {}, blackR[H3D] = {};
     // A layer blended over the 3D is drawn on into the margins instead (setupCompose).
+    weatherField = !battle && !wideInBattle;
     setupCompose(compose, nds, threeDOnTop);
+    weatherField = false;
     if (aOnTop && (threeDOnTop || battleBg)) {
         int mode = (int) (unitA.DispCnt & 7);
         int base = battleBg ? 3 : 0;
@@ -1891,7 +1968,7 @@ bool pk_nds_wide_frame(NDS* nds, const uint32_t* top, bool draw, bool margins, b
                 }
                 if (threeDOnTop && planning) {
                     bool blend = true;
-                    u16 o = compose.count ? overlayPixel(compose, x, y, &blend) : 0;
+                    u16 o = compose.count || compose.weather ? overlayPixel(compose, x, y, &blend) : 0;
                     // (A sheet drawn over the 3D as it is: its colour through the master brightness, as composed() puts it.)
                     row[x] = !o ? PK_NDS_PLAN_3D << 24
                         : blend ? PK_NDS_PLAN_3D_OVER << 24 | widen(o)
@@ -1997,6 +2074,8 @@ static void edgeReport(NDS* nds)
     for (int x = 0; x < W3D; x++) { test(0, -1, x, 0, topRow); test(0, 1, x, H3D - 1, bottomRow); }
     fprintf(stderr, "edges off: left %d right %d top %d bottom %d\n", left, right, topRow, bottomRow);
 }
+
+void pk_nds_wide_in_battle(bool inBattle) { wideInBattle = inBattle; }
 
 void pk_nds_wide_check(NDS* nds, const uint32_t* top, int* compared, int* differ, int* far)
 {

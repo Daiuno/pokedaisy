@@ -44,6 +44,14 @@ export const PLATFORMS = [
     ],
   },
   {
+    // Our own desktop drawing: no Apple logo or Mac artwork.
+    id: 'macos', name: 'MAC', icon: 'desktop', guide: '/docs/macos-install/',
+    text: msg('macOS 12 or newer, on Apple silicon and Intel Macs.'),
+    files: [
+      { match: (n) => /^PokeDaisy-.+-macos\.zip$/.test(n), icon: 'desktop', label: msg('Macs (one app for Apple silicon and Intel)') },
+    ],
+  },
+  {
     id: 'ios', name: 'iOS', icon: 'iphone', guide: '/docs/ios-install/',
     text: msg('iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.'),
     files: [

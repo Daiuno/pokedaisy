@@ -272,10 +272,8 @@ void ui_missions_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
 }
 
 bool ui_missions_act(struct pd_ui* ui, int id) {
-    if (id == HIT_MISSION_FILTER) {
-        ui->missionFilter = (ui->missionFilter + 1) & 3;
-        ui->missionScroll = 0;
-        ui->missionOpen = -1;
+    if (id == HIT_MISSION_FILTER) { // a pick-list, as the app's (MissionsScreen)
+        ui->overlay = PD_OVERLAY_PICK_MISSION_FILTER;
         return true;
     }
     if (id >= HIT_MISSION_ROW && id < HIT_MISSION_ROW + rowCount) {

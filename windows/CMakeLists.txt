@@ -95,7 +95,7 @@ configure_file(pokedaisy_version.h.in ${CMAKE_CURRENT_BINARY_DIR}/pokedaisy_vers
 # The resource script embeds the manifest (per-monitor DPI awareness): rebuild it when the manifest changes.
 set_source_files_properties(pokedaisy.rc PROPERTIES OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/pokedaisy.manifest;${CMAKE_CURRENT_BINARY_DIR}/pokedaisy_version.h")
-add_executable(PokeDaisy ../linux/main.c ../linux/library.c ../linux/licenses.c ../linux/test_runs.c ../linux/status_bar.c ../linux/web.c ../linux/bug_report.c ../linux/cover_png.c ../linux/side_bars.c ../linux/rom_zip.c ../linux/shared_save.c ../linux/ra.c ../3ds/desktop/pd_png.c ${PD_CORE} pokedaisy.rc)
+add_executable(PokeDaisy ../linux/main.c ../linux/library.c ../linux/licenses.c ../linux/test_runs.c ../linux/status_bar.c ../linux/web.c ../linux/bug_report.c ../linux/cover_png.c ../linux/side_bars.c ../linux/rom_zip.c ../linux/shared_save.c ../linux/settings_file.c ../linux/ra.c ../3ds/desktop/pd_png.c ${PD_CORE} pokedaisy.rc)
 target_include_directories(PokeDaisy PRIVATE
   ${CMAKE_CURRENT_BINARY_DIR} # pokedaisy_version.h, for pokedaisy.rc
   ../3ds/core
@@ -110,6 +110,16 @@ if(POCKET_BUILD)
   target_compile_definitions(PokeDaisy PRIVATE POCKET_BUILD=${POCKET_BUILD})
 endif()
 target_compile_options(PokeDaisy PRIVATE -Wall -Wextra)
+# A Vulkan context for the 3DS core (linux/hw_vk.c, as on Linux and the Mac): vulkan-1.dll is loaded when a 3DS game
+# starts, so only Vulkan's headers are needed here (Azahar's copy, else the toolchain's).
+find_path(PD_VULKAN_INCLUDE vulkan/vulkan.h HINTS ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/azahar/externals/vulkan-headers/include)
+option(POCKET_VULKAN "A Vulkan context for the 3DS core (linux/hw_vk.c)" ON)
+if(POCKET_VULKAN AND PD_VULKAN_INCLUDE)
+  target_sources(PokeDaisy PRIVATE ../linux/hw_vk.c)
+  target_include_directories(PokeDaisy PRIVATE ${PD_VULKAN_INCLUDE})
+  target_compile_definitions(PokeDaisy PRIVATE POCKET_VULKAN=1)
+  message(STATUS "Vulkan for the 3DS core: ${PD_VULKAN_INCLUDE}")
+endif()
 if(MINGW)
   # The host's library uses the same POSIX odds and ends as the cores (mkdir's mode, localtime_r, ...).
   target_include_directories(PokeDaisy PRIVATE ../windows/include)

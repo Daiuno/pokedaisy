@@ -209,6 +209,7 @@ ios-launch: # the app ios-app built, opened on a fresh simulator: fails if it ex
   - third_party/armgba
   - third_party/zlib
   - third_party/dsperate-lr
+  - third_party/azahar
   - shared/src/commonMain/cpp/nds/**/*
   - windows/ds-core/**/*
   - third_party/melonds
@@ -226,15 +227,19 @@ linux-x86_64:
   extends: .ubuntu22 # glibc 2.35: SteamOS
   rules: *linux_rules
   needs: []
-  timeout: 40m
+  timeout: 150m # the 3DS core (Azahar) is most of it
   variables:
     # Rosetta's x86_64 never returns from linux/test_bug_report.py's deliberate crash: that one test is skipped here.
     PD_SKIP_ROSETTA_CRASH: "x86_64 under Rosetta on the Mac runner"
+    # The 3DS core wants CMake 3.25 and GCC 12; 22.04's libstdc++ is GCC 12's, so SteamOS still runs it.
+    PD_N3DS_CMAKE_ARGS: "-DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12"
   script:
     - *apt_base
-    - apt-get install -y -qq --no-install-recommends libsdl2-dev libpng-dev zlib1g-dev binutils >/dev/null
+    - apt-get install -y -qq --no-install-recommends libsdl2-dev libpng-dev zlib1g-dev binutils gcc-12 g++-12 ninja-build python3-pip >/dev/null
+    - pip3 install -q "cmake>=3.25,<4" && hash -r
     - git submodule update --init third_party/mgba third_party/armgba third_party/zlib
     - git submodule update --init --recursive third_party/dsperate-lr
+    - git submodule update --init --recursive third_party/azahar # the 3DS core (libretro/n3ds)
     - scripts/ci/linux_x86_64.sh "$CI_PROJECT_DIR/linux-artifacts"
   artifacts:
     expire_in: 14 days
@@ -318,17 +323,36 @@ windows:
   rules:
     - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
     - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [windows/**/*, linux/**/*, libretro/**/*, 3ds/core/**/*, 3ds/desktop/pd_png.*, app/src/main/cpp/**/*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/armgba, third_party/melonds, third_party/zlib, third_party/dsperate-lr, third_party/patches/**/*, .gitlab-ci.yml]
+      changes: [windows/**/*, linux/**/*, libretro/**/*, third_party/azahar, 3ds/core/**/*, 3ds/desktop/pd_png.*, app/src/main/cpp/**/*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/armgba, third_party/melonds, third_party/zlib, third_party/dsperate-lr, third_party/patches/**/*, .gitlab-ci.yml]
   needs: []
-  timeout: 90m
+  timeout: 150m # the 3DS core (Azahar) is most of it
   script:
     - dnf install -y -q mingw64-gcc mingw64-gcc-c++ mingw64-SDL2 mingw64-zlib mingw64-zlib-static mingw64-winpthreads-static cmake make ninja-build python3 git zip && dnf clean all
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/melonds third_party/dsperate-lr
+    - git submodule update --init --recursive third_party/azahar # the 3DS core (libretro/n3ds)
     - scripts/ci/windows.sh build/win windows-out
   artifacts:
     expire_in: 14 days
     paths: [windows-out/*.zip]
+
+# The Mac app (macos/package.sh, docs/plans/macos-port.md): one universal PokeDaisy.app, Apple silicon + Intel.
+macos:
+  stage: build
+  extends: .mac
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == "dev"
+      changes: [macos/**/*, linux/**/*, libretro/**/*, third_party/azahar, windows/ds-core/**/*, 3ds/core/**/*, 3ds/desktop/pd_png.*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/armgba, third_party/melonds, third_party/zlib, third_party/rcheevos, third_party/patches/**/*, .gitlab-ci.yml]
+  needs: []
+  timeout: 150m # Azahar (the 3DS core) twice, one per CPU
+  script:
+    - git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/melonds third_party/rcheevos
+    - git submodule update --init --recursive third_party/azahar # the 3DS core (libretro/n3ds)
+    - scripts/ci/macos.sh macos-out
+  artifacts:
+    expire_in: 14 days
+    paths: [macos-out/*.zip]
 
 3ds-test:
   stage: check
@@ -529,6 +553,7 @@ stage-files:
     - linux-x86_64
     - linux-aarch64
     - windows
+    - macos
     - 3ds-cia
     - { job: switch, optional: true } # not in a SHIP_SWITCH=false tag's pipeline; stage_files.sh checks the rest
     - source-archive

@@ -10,7 +10,7 @@ cp dist/PokeDaisy-*.apk "$dir/"
 cp dist/libpk_n3ds-arm64-*.so.gz "$dir/"
 # The second 3DS core (Azahar RF, 3DS CORE), downloaded the same way the first time a game starts on it.
 cp dist/libpk_n3ds_rf-arm64-*.so.gz "$dir/"
-cp linux-artifacts/*.zip windows-out/*.zip "$dir/"
+cp linux-artifacts/*.zip windows-out/*.zip macos-out/*.zip "$dir/"
 cp 3ds-out/pokedaisy.cia 3ds-out/pokedaisy.3dsx 3ds-out/pokedaisy-cia-qr.png "$dir/"
 # The Switch homebrew program (the switch job; docs/manual/switch.md), unless the tag was pushed without it
 # (`make release SWITCH=0`). Otherwise a missing .nro fails here: a broken build never drops it quietly.
@@ -23,5 +23,5 @@ cp source-out/*-source.tar.gz "$dir/"
 if [ -d ios-out ]; then cp ios-out/PokeDaisy.ipa ios-out/*source.json "$dir/"; fi # source.json for a release only
 ls -l "$dir"
 n=$(ls "$dir"/*.zip | wc -l)
-[ "$n" -eq 7 ] || { echo "expected 7 zips (six Linux, one Windows), found $n"; exit 1; }
+[ "$n" -eq 8 ] || { echo "expected 8 zips (six Linux, one Windows, one Mac), found $n"; exit 1; }
 (cd website && npm ci --silent && node scripts/release-files.mjs "$tag")

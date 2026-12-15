@@ -1451,6 +1451,10 @@ is found by shape in the first 16 MB), plus gifts / trades from the area data. M
 `GuideTables.learnsets` / `SpeciesInfoDex.levelUpOff` / `PokedexTables.levelUpLearnsets`, then TM / HM
 (`tmhmLearnsets` + `tmhmMoves`, retail only, checked on BULBASAUR) or expansion's `teachableOff` list; CFRU / Gaia /
 Glazed / Odyssey say level-up only. Celia has no evolutions or learnsets located; Rogue no learnsets (its baked profiles).
+**DEX forms**: species ids that share a dex number (regional forms, Megas) share an entry, an icon each under the picture (`FormStrip`;
+`DexUiState.openForm(national, species)`, which every link uses; setting `open` goes back to the number's own species). They come from the
+game's own tables (`PokedexSource.formsOf`, no list per game): a slot with no name, stats or picture isn't a form (its links open the usual
+page), one that differs from an earlier one only in size (a Totem) shares its icon. `entry(t, national)` stays the number's own page.
 **DEX list filters**: under the seen / caught rows (`DexFilter`; PARTY + PC = `dexHoldings`, only where the boxes are read) the
 list has TYPE (a seen type, then `TypeRelation` IS / HITS {0} HARD / RESISTS {0} over the running game's chart), NAME (`DexNameSearch`:
 a letter grid in the left column, contains, keys that would find nothing dimmed; names that aren't Latin - kana, Hangul, `dexNameKeysFitGrid` -
@@ -2944,7 +2948,8 @@ drop to 0). Rerun the generator after touching retail's rows in pk_wide_games.h;
 headless. `RetailEngineTest` rebuilds every in-place hack's hand-made row and refuses the rebuilds. docs/DEVELOPMENT.md's "Retail engine".
 **Engine sites and self-read expansion hacks (2026-12-02)** (docs/DEVELOPMENT.md's "Engine sites" and "Expansion hacks read by
 themselves"): `EngineSites.kt` finds a ROM's RAM globals from its own code (fingerprints of where the mapped games load each one:
-`EngineSitesGen.kt` from `scripts/gen_engine_sites.py`, `--loo` to measure; **rerun it after mapping a game or build**). BEST EFFORT
+`EngineSitesGen.kt` from `scripts/gen_engine_sites.py`, `--loo` to measure; **rerun it after mapping a game or build**, then
+`3ds/tools/gen_engine_sites.py` for the desktop core's copy). BEST EFFORT
 tries each candidate moved onto them (`NativeConfig.movedTo`, `Match.moved`, best-effort.tsv's 7th column): used unasked only for the
 same game (`MOVED_IN_ROM_MIN` / `MOVED_COVERS_MIN`), and a config that reads the ROM as it is always wins. An expansion hack with no
 kept match is read with no config at all (`ExpansionAuto.kt`, `GameKind.EXPANSION`: tables from the RHHEXP block and the Game Freak

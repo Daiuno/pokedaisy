@@ -2,6 +2,7 @@ package com.pokedaisy.app.n3ds
 
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
 
 /**
  * The battle strip's picks on a 3DS game: the game's own touch-screen buttons pressed (DS games' NdsBattleTaps, in time
@@ -17,14 +18,24 @@ class N3dsBattleTaps(
     private val log: (String) -> Unit = {},
 ) {
     /** Where Pokemon X's battle panels have their buttons (touch-screen pixels, read off its screens on the RP6). */
-    class Layout(val actions: List<Pair<Int, Int>>, val moves: List<Pair<Int, Int>>, val cancel: Pair<Int, Int>)
+    class Layout(
+        val actions: List<Pair<Int, Int>>, val moves: List<Pair<Int, Int>>, val cancel: Pair<Int, Int>,
+        /** The party screen's six places (two columns, left then right, down) and its SWITCH plate once one is picked;
+         * null where they aren't mapped (no POKéMON pick from the companion). */
+        val party: List<Pair<Int, Int>>? = null,
+        val switchPlate: Pair<Int, Int>? = null,
+    )
 
     @Volatile private var worker: Thread? = null
+
+    /** The game's party screen is mapped ([Layout.party]): the companion's POKéMON pick can press it. */
+    val canSwitch: Boolean get() = layout.party != null && layout.switchPlate != null
 
     /** A pick is still being pressed: the strip waits. */
     val busy: Boolean get() = worker?.isAlive == true
 
-    /** 0 FIGHT (the move list opens), 1 BAG, 2 POKéMON, 3 RUN. */
+    /** 0 FIGHT (the move list opens), 1 BAG, 2 POKéMON, 3 RUN, 4 the ball button where the game has one (Sun / Moon:
+     * it opens the game's own ball panel, which floats in as the bag does; its Use throws). */
     fun selectAction(index: Int) {
         val at = layout.actions.getOrNull(index) ?: return
         run("action $index") { tapUntilLeft(at, BATTLE_INPUT_ACTION_SELECT) }
@@ -39,6 +50,28 @@ class N3dsBattleTaps(
                 if (!waitFor(BATTLE_INPUT_MOVE_SELECT)) return@run
             }
             tapUntilLeft(move, BATTLE_INPUT_MOVE_SELECT)
+        }
+    }
+
+    /** Switches to the Pokémon on the party screen's place [slot] (from [slotOf], 1-5; 0 is the one out): POKéMON, its
+     * place, then SWITCH. [slotOf] runs on the pick's own thread (it reads the battle), null = no such Pokémon. */
+    fun switchTo(slotOf: () -> Int?) {
+        val party = layout.party ?: return
+        val plate = layout.switchPlate ?: return
+        run("switch") {
+            val slot = slotOf()
+            if (slot == null || slot !in 1 until party.size) return@run log("3ds battle tap: switch refused, party place $slot")
+            if (state() == BATTLE_INPUT_MOVE_SELECT) {
+                tapUntilLeft(layout.cancel, BATTLE_INPUT_MOVE_SELECT)
+                if (!waitFor(BATTLE_INPUT_ACTION_SELECT)) return@run
+            }
+            tapUntilLeft(layout.actions[2], BATTLE_INPUT_ACTION_SELECT)
+            if (!waitFor(BATTLE_INPUT_PARTY_OPEN)) return@run
+            Thread.sleep(PARTY_SETTLE_MS)
+            tap(party[slot])
+            // The picked one's panel (SWITCH, RESTORE, SUMMARY, CHECK MOVES) slides in.
+            Thread.sleep(PARTY_SETTLE_MS)
+            tap(plate)
         }
     }
 
@@ -97,21 +130,27 @@ class N3dsBattleTaps(
             actions = listOf(160 to 100, 42 to 212, 282 to 212, 160 to 220),
             moves = listOf(76 to 67, 241 to 67, 76 to 129, 241 to 129),
             cancel = 294 to 217,
+            // Omega Ruby headless, 2026-12-15: the party screen's two columns of three, a place's SWITCH plate in the
+            // middle (a tap on the second Pokémon, then the plate, sent it out). X's screen is the same game's.
+            party = listOf(70 to 30, 245 to 30, 70 to 90, 245 to 90, 70 to 150, 245 to 150),
+            switchPlate = 160 to 90,
         )
         /** Omega Ruby / Alpha Sapphire: X's places (Alpha Sapphire's command menu and move list, headless, 2026-11-17:
          * every button covers X's point). */
         val ORAS = XY
         /** Sun / Moon: FIGHT the big plate on the right, POKéMON / BAG down the left, RUN at the bottom; the moves a
          * column of four on the right, the return arrow at the bottom left (Sun's touch screen, headless, 2026-11-17:
-         * FIGHT and the first move tapped there used it). */
+         * FIGHT and the first move tapped there used it). Ultra Sun / Ultra Moon's are the same (Ultra Sun headless,
+         * 2026-12-13: FIGHT, the way back, BAG and POKéMON each opened at these points). The ball button at the top left
+         * (Ultra Sun headless, 2026-12-14: a tap there opened the ball panel, the battle reading it as the bag). */
         val SM = Layout(
-            actions = listOf(280 to 115, 35 to 170, 35 to 80, 160 to 222),
+            actions = listOf(280 to 115, 35 to 170, 35 to 80, 160 to 222, 13 to 13),
             moves = listOf(240 to 50, 240 to 100, 240 to 150, 240 to 200),
             cancel = 15 to 222,
         )
 
         fun forTitle(titleId: Long): Layout = when (titleId) {
-            N3dsCart.POKEMON_SUN_USA, N3dsCart.POKEMON_MOON_USA -> SM
+            N3dsCart.POKEMON_SUN_USA, N3dsCart.POKEMON_MOON_USA, N3dsCart.POKEMON_ULTRA_SUN, N3dsCart.POKEMON_ULTRA_MOON -> SM
             N3dsCart.POKEMON_OR_USA, N3dsCart.POKEMON_AS_USA -> ORAS
             else -> XY
         }
@@ -126,5 +165,7 @@ class N3dsBattleTaps(
         private const val RETRIES = 2
         /** The move list's cards take a touch once it has slid in. */
         private const val SETTLE_MS = 250L
+        /** The party screen, and a place's panel, slide in before a touch takes. */
+        private const val PARTY_SETTLE_MS = 600L
     }
 }

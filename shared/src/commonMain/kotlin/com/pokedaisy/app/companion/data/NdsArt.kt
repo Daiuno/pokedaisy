@@ -181,6 +181,7 @@ object NdsArt {
         Black2Edition251.data = null
         BoundlessBlack2.data = null
         DsMoveStats.hackEffects = null
+        DsMoveStats.hackStats = null
         DsBoxes.reset()
         DsRandomizer.shuffle = null
         background("pokedaisy-nds-art") {
@@ -201,7 +202,11 @@ object NdsArt {
                 .onFailure { Logs.w("NdsArt: Blaze Black / Volt White's tables failed", it) }
             runCatching { BoundlessBlack2.data = if (BoundlessBlack2.matches(rom)) readBoundless(rom) else null }
                 .onFailure { Logs.w("NdsArt: Boundless Black 2's tables failed", it) }
-            runCatching { DsMoveStats.hackEffects = readHackMoveEffects(rom) }
+            runCatching {
+                val (stats, effects) = readHackMoves(rom) ?: (null to null)
+                DsMoveStats.hackEffects = effects
+                DsMoveStats.hackStats = stats
+            }
                 .onFailure { Logs.w("NdsArt: a hack's move effects failed", it) }
             // A cart the library's RANDOMIZE made: its shuffled wild sets and teams for the GUIDE.
             runCatching { DsRandomizer.shuffle = DsRandomizer.readShuffle(rom) }.onFailure { Logs.w("NdsArt: shuffle failed", it) }
@@ -452,6 +457,12 @@ object NdsArt {
      */
     private fun moveStats(f: FileHandle, header: ByteArray, dir: Path, path: String, gen5: Boolean, out: String) {
         val records = Narc(file(f, header, path) ?: return)
+        write(dir, out, moveStatBytes(records, gen5))
+        write(dir, DsMoveStats.effectsPath(out), moveEffects(records, gen5))
+    }
+
+    /** [moveStats]' bytes: accuracy, PP and priority, 4 bytes a move id. */
+    private fun moveStatBytes(records: Narc, gen5: Boolean): ByteArray {
         val bytes = ByteArray(records.size * 4)
         for (id in 1 until records.size) {
             val m = records.member(id) ?: continue
@@ -460,8 +471,7 @@ object NdsArt {
             bytes[id * 4 + 1] = m[if (gen5) 5 else 6]
             bytes[id * 4 + 2] = m[if (gen5) 6 else 10]
         }
-        write(dir, out, bytes)
-        write(dir, DsMoveStats.effectsPath(out), moveEffects(records, gen5))
+        return bytes
     }
 
     /**
@@ -481,11 +491,12 @@ object NdsArt {
     }
 
     /**
-     * A hack's move effects from its own cart ([DsMoveStats.hackEffects]), for the battle's numbers: the hacks that kept the
-     * retail engine's move records (Renegade Platinum; Sacred Gold / Storm Silver and Heartfelt Gold on HeartGold's; the Redux
-     * hacks and Boundless Black 2 on Black 2's). Origin HeartGold's records are its own shape: none.
+     * A hack's move stats and effects from its own cart ([DsMoveStats.hackStats] for the move advice, [DsMoveStats.hackEffects]
+     * for the battle's numbers): the hacks that kept the retail engine's move records (Renegade Platinum; Sacred Gold / Storm
+     * Silver and Heartfelt Gold on HeartGold's; the Redux hacks, Boundless Black 2 and Blaze Black / Volt White on Black's and
+     * Black 2's). Origin HeartGold's records are its own shape: none.
      */
-    fun readHackMoveEffects(rom: Path): ByteArray? = withRomFile(rom) { f ->
+    fun readHackMoves(rom: Path): Pair<ByteArray, ByteArray>? = withRomFile(rom) { f ->
         val header = f.read(0, 0x200)
         val (path, gen5) = when {
             RenegadePlatinum.data != null -> "/poketool/waza/pl_waza_tbl.narc" to false
@@ -493,7 +504,8 @@ object NdsArt {
             Black2Redux.data != null || BoundlessBlack2.data != null || BlazeBlack.data != null -> "/a/0/2/1" to true
             else -> return null
         }
-        moveEffects(Narc(file(f, header, path) ?: return null), gen5)
+        val records = Narc(file(f, header, path) ?: return null)
+        moveStatBytes(records, gen5) to moveEffects(records, gen5)
     }
 
     /**

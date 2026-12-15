@@ -32,6 +32,7 @@ import com.pokedaisy.app.companion.data.HuntMethod
 import com.pokedaisy.app.companion.data.HuntOdds
 import com.pokedaisy.app.companion.data.HuntStatus
 import com.pokedaisy.app.companion.data.SnapshotView
+import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.data.speciesName
 import com.pokedaisy.app.companion.data.spriteAsset
 import com.pokedaisy.app.companion.i18n.groupedNumber
@@ -63,8 +64,11 @@ internal fun HuntScreen(
     // What a target can be: any shiny, the foes out now, this map's wild Pokémon (SPOILERS on HIDE: the ones seen), the
     // party's (a starter or a gift reset for: it can't be met wild, a beta 1 report) and the one picked before.
     val hiding = com.pokedaisy.app.companion.Spoilers.hiding
-    val targets = remember(snapshot.battleOpponent, wildHere, hiding, snapshot.party, hunt?.target) {
+    // A 3DS game's place: its session's list (the shared tables have none for it).
+    val n3dsWild = if (snapshot.game.isN3ds) XyGuideNow.wild else emptyList()
+    val targets = remember(snapshot.battleOpponent, wildHere, n3dsWild, hiding, snapshot.party, hunt?.target) {
         (listOf(0) + snapshot.battleOpponent.map { it.species } + wildHere.orEmpty().filter { !hiding || it.seen }.map { it.species } +
+            n3dsWild.map { it.species }.filter { it > 0 && (!hiding || com.pokedaisy.app.companion.Spoilers.seen(it, null)) } +
             snapshot.party.filter { !it.isEgg && it.species > 0 }.map { it.species } + listOfNotNull(hunt?.target?.takeIf { it != 0 })).distinct()
     }
     val gameOdds = ShinyHunts.gameOdds

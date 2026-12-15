@@ -586,9 +586,9 @@ fun FieldHud(
     itemUse: ItemUse? = null,
     fly: FlyAction? = null,
     onOpenCompanion: (() -> Unit)? = null,
-    /** WILD: a seen Pokémon's icon tapped opens its DEX entry on the companion (its dex number); true = the companion now
-     * covers the game (one screen), so the panel closes. Null = the icons don't open anything. */
-    onOpenDex: ((Int) -> Boolean)? = null,
+    /** WILD: a seen Pokémon's icon tapped opens its DEX entry on the companion (its dex number and species id); true = the
+     * companion now covers the game (one screen), so the panel closes. Null = the icons don't open anything. */
+    onOpenDex: ((Int, Int) -> Boolean)? = null,
     /** A DS game whose touch screen floats in (DS LAYOUT): TOUCH opens it by hand ([DsTouchWindow]); null = no button. */
     onTouchScreen: (() -> Unit)? = null,
     /** A DS game's touch screen is in the screen's bottom right corner (DS LAYOUT's LARGE + SMALL, PICTURE IN PICTURE): the
@@ -903,7 +903,7 @@ internal class HudParts(
     val open: (FieldHudPanel, Int) -> Unit,
 ) {
     val party = if (style.shows(FieldHudPart.PARTY)) snapshot.party.take(6) else emptyList()
-    val balls = if (style.shows(FieldHudPart.BALLS)) snapshot.items.filter { (it.pocket == POCKET_POKE_BALLS || com.pokedaisy.app.companion.data.Gen1Art.isBall(it.itemId)) && it.quantity > 0 } else emptyList()
+    val balls = if (style.shows(FieldHudPart.BALLS)) snapshot.items.filter { (it.pocket == POCKET_POKE_BALLS || com.pokedaisy.app.companion.data.Gen1Art.isBall(it.itemId) || com.pokedaisy.app.companion.data.isN3dsBall(it.itemId)) && it.quantity > 0 } else emptyList()
     val bag = style.shows(FieldHudPart.BAG) && snapshot.items.isNotEmpty()
     val wildButton = style.shows(FieldHudPart.WILD) && wild != null
     val map = style.shows(FieldHudPart.MAP)
@@ -2230,7 +2230,7 @@ object WildUncaughtOnly {
  */
 @Composable
 private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaTextMetrics, dock: Boolean, top: Boolean, inset: PaddingValues, kept: Boolean, onKeep: () -> Unit,
-    onOpenDex: ((Int) -> Boolean)?, onClose: () -> Unit) {
+    onOpenDex: ((Int, Int) -> Boolean)?, onClose: () -> Unit) {
     val u = m.u
     val small = rememberGbaTextMetrics(0.75f)
     val icon = hudIconSize(m)
@@ -2272,7 +2272,7 @@ private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaText
                         val national = if (onOpenDex != null && w.name == null && (w.seen || (shown && !com.pokedaisy.app.companion.Spoilers.hiding))) {
                             snapshot.pokedex?.let { PokedexSource.nationalOf(it.tables, w.species) } ?: 0
                         } else 0
-                        val toDex = if (national > 0) Modifier.soundClickable { if (onOpenDex!!(national)) onClose() } else Modifier
+                        val toDex = if (national > 0) Modifier.soundClickable { if (onOpenDex!!(national, w.species)) onClose() } else Modifier
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().then(tap)) {
                             // An unseen Pokémon stays hidden until tapped, like GUIDE > HERE's.
                             Box(Modifier.size(icon).then(toDex), contentAlignment = Alignment.Center) {

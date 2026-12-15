@@ -1031,6 +1031,45 @@ fun guideTown(game: GameKind) = when (game) {
 }
 
 /**
+ * The DEX page of a Pokémon with several forms, for Dreamstone Mysteries from -Prom: a few forms (RATICATE's, opened on the
+ * second as a link from one would, and tapped back to the first) and more than the strip holds (UNOWN); empty without a ROM.
+ */
+fun dexFormShots(game: GameKind, w: Int, h: Int, d: Float): List<Shot> {
+    val path = System.getProperty("rom").orEmpty()
+    if (game != GameKind.DREAMSTONE || path.isBlank()) return emptyList()
+    val cfg = com.pokedaisy.app.companion.data.NATIVE_DREAMSTONE
+    PokedexSource.reader = RomFile(File(path).readBytes())
+    // The strip's icons, from the ROM too.
+    com.pokedaisy.app.companion.data.DecompIconSource.reader = PokedexSource.reader
+    com.pokedaisy.app.companion.data.DecompIconSource.tables = cfg.iconTables
+    val dex = com.pokedaisy.app.companion.data.readPokedexState(RamFixture(ramFixtures.resolve("dreamstone")), cfg, cfg.pokedex!!) ?: return emptyList()
+    fun shot(name: String, national: Int, form: Int, section: com.pokedaisy.app.companion.ui.DexSection, tap: (SkikoComposeUiTest.() -> Unit)? = null) =
+        Shot("dreamstone-dex-forms-$name", w, h, d, {
+            val content: @Composable () -> Unit = {
+                com.pokedaisy.app.companion.ui.theme.AppTheme {
+                    val ui = androidx.compose.runtime.remember {
+                        com.pokedaisy.app.companion.ui.DexUiState(androidx.compose.foundation.lazy.LazyListState())
+                            .apply { openForm(national, form); this.section = section }
+                    }
+                    com.pokedaisy.app.companion.ui.CompanionScreenSize { com.pokedaisy.app.companion.ui.PokedexEntryScreen(dex, ui, ui.open ?: national, guide = cfg.guideTables) }
+                }
+            }
+            content
+        }) { tap?.invoke(this) }
+    val raticate = PokedexSource.formsOf(dex.tables, 20).species
+    return listOf(
+        shot("link", 20, raticate[1], com.pokedaisy.app.companion.ui.DexSection.INFO),
+        shot("evolve", 20, raticate[1], com.pokedaisy.app.companion.ui.DexSection.EVOLVE),
+        shot("tap", 20, raticate[1], com.pokedaisy.app.companion.ui.DexSection.INFO) {
+            waitForIdle()
+            onNodeWithContentDescription("${speciesName(raticate[0])}: form 1").performSemanticsAction(SemanticsActions.OnClick)
+        },
+        shot("many", 201, PokedexSource.formsOf(dex.tables, 201).species.last(), com.pokedaisy.app.companion.ui.DexSection.INFO),
+        shot("one", 152, 0, com.pokedaisy.app.companion.ui.DexSection.INFO),
+    )
+}
+
+/**
  * The DEX page's sections (INFO / EVOLVE / AREA / MOVES) for retail FireRed / Emerald,
  * read from -Prom with the save fixture's dex flags; empty without a ROM.
  */
@@ -3344,6 +3383,7 @@ fun main(args: Array<String>) {
             onNodeWithText("STATES").performSemanticsAction(SemanticsActions.OnClick)
         },
         *dexShots(game, live, bw, bh, bd).toTypedArray(),
+        *dexFormShots(game, bw, bh, bd).toTypedArray(),
         Shot("$g-guide", bw, bh, bd, companion("GUIDE") { live?.invoke(snapshot()) ?: snapshot() }),
         // HERE in a town (guideTown), with the save's flags.
         Shot("$g-guide-town", bw, bh, bd, companion("GUIDE") {
@@ -5079,7 +5119,7 @@ fun main(args: Array<String>) {
             onNodeWithText("REPLACE ALL").performClick()
             onNodeWithText("REPLACE").performClick()
         },
-    ) + coopBattleShots(bw, bh, bd, tw, th, td)
+    ) + coopBattleShots(bw, bh, bd, tw, th, td) + appMessageShots(tw, th, td)
     val shots = if (docsMode) docsShots(all, bw, bh, bd, tw, th, td) else all
     var failed = 0
     for (shot in shots) {
