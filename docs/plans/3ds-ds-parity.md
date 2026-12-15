@@ -102,6 +102,8 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
     triggers card in the first 3DS game on one screen, worded for 3DS; none while the touch screen floats in or in a battle.
 24. DS LAST BALL on Platinum, HeartGold and Black: the ball button in a wild battle opens the bag, picks the ball and throws it;
     after a throw the next one goes by LAST USED ITEM.
+25. 3DS games: STATES' UNDO SAVE puts the slot's last state back, UNDO LOAD returns to before the last load; SCENE SPEEDS'
+    BATTLE / MENU with FF off; the LEARN page's verdicts; the ZOOM tip's wording. DS hacks: LEARN's verdicts on Renegade.
 
 
 Next, in order: the device checks above; the 3DS battle's records still open (doubles everywhere, X's stat stages, a
@@ -150,7 +152,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
-| 23 | ~~Resume state on launch~~ done 2026-12-15 (`N3dsResume`: written as the game goes to the background or is left, loaded as it opens only over the save it was taken with, by the save folder's digest; another core's waits). Left: undo save / load | M | |
+| 23 | ~~Resume state on launch~~ done 2026-12-15 (`N3dsResume`: written as the game goes to the background or is left, loaded as it opens only over the save it was taken with, by the save folder's digest; another core's waits). UNDO SAVE / UNDO LOAD too (2026-12-15: a save is written beside the slot and keeps the old one as its `.bak`, a load first keeps the moment before as `undo_load`) | M | |
 | 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). GAME SPEED too (the row was there and did nothing). SPEED CYCLE too. SMART FF too (2026-12-15, `N3dsSpeed`: the battle's wait and the game's menus / screens at GAME SPEED; FF MODE back in SPEED OPTIONS). SCENE SPEEDS' BATTLE / MENU too (2026-12-15, `N3dsSpeed`: FF off; TEXT / BIKE / SURF N/A, nothing reads them) | M | `setSpeed(percent)` exists; the battle wait is read |
 | 25 | ~~RESTORE BACKUP in the library~~ done (lists `N3dsSaves.backups`) | S | |
 | 26 | ~~Stray library items on a `.3ds`~~ done (no SAVE EDITOR, LINK PLAY, CHEATS or SAVE FOLDER there) | S | |

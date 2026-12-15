@@ -101,7 +101,8 @@ You can also put a `main` from another emulator there under that name, and it co
 the game is still open doesn't work: the game's own save wins when it saves.
 
 Save states work as in every other game: the save and load hotkeys, the quick menu and the companion's `STATES` tab. A
-state never carries your save with it, so loading one can't write over newer progress in the save file.
+state never carries your save with it, so loading one can't write over newer progress in the save file. `UNDO SAVE` puts
+back what was in the slot before your last save there, and `UNDO LOAD` takes you back to the moment before your last load.
 
 With `RESUME GAMES` on (Settings, `LIBRARY` group), a 3DS game opens right where you left it, as the other games do: the
 app makes a resume point when you leave the game or switch away from the app. It only goes back to that point when your

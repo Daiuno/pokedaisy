@@ -515,8 +515,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 com.pokedaisy.app.achievements.RetroAchievements.progressFile(state).delete()
             }
         } else if (::engine.isInitialized) engine.requestDeleteState(index) }
-        override fun requestUndoSave() { if (n3ds == null && ::engine.isInitialized && !coopRefuses()) engine.requestUndoSave() }
-        override fun requestUndoLoad() { if (n3ds == null && ::engine.isInitialized && !coopRefuses()) engine.requestUndoLoad() }
+        override fun requestUndoSave() { if (n3ds != null) return n3dsUndoSave(); if (::engine.isInitialized && !coopRefuses()) engine.requestUndoSave() }
+        override fun requestUndoLoad() { if (n3ds != null) return n3dsUndoLoad(); if (::engine.isInitialized && !coopRefuses()) engine.requestUndoLoad() }
     }
 
     /** Backs the bottom-screen touch battle control (see PLAN.md Phase 5). A pick that hands the turn to the game
@@ -5208,11 +5208,50 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val session = n3ds ?: return
         val st = states ?: return
         engine.cycleSlot(slot - engine.currentSlot)
-        session.saveState(st.stateFile(slot)) { ok ->
+        // Written beside the slot first: a failed write leaves the slot and its UNDO SAVE copy as they were.
+        val state = st.stateFile(slot)
+        val tmp = File(state.path + ".tmp")
+        session.saveState(tmp) { written ->
+            val ok = written && tmp.isFile && tmp.length() > 0 && runCatching {
+                // UNDO SAVE: the slot's state before this one (with its picture and core), as the other games keep it.
+                if (state.isFile) n3dsCopyState(state, st.bakFile(slot))
+                if (!tmp.renameTo(state)) error("rename")
+            }.isSuccess
+            tmp.delete()
             if (ok) session.writeThumb(st.thumbFile(slot))
             // Which 3DS core made it: states don't cross cores (Azahar refuses another build's), and a failed load says so.
-            if (ok) runCatching { n3dsCoreMark(st.stateFile(slot)).writeText(session.core.name) }
+            if (ok) runCatching { n3dsCoreMark(state).writeText(session.core.name) }
             showHud(if (ok) tr("Saved slot {0}", slot) else tr("Slot {0}: save failed", slot))
+        }
+    }
+
+    /** A 3DS state with its picture and its core's mark from [from] to [to] (the slot's UNDO SAVE copy and back). */
+    private fun n3dsCopyState(from: File, to: File) {
+        from.copyTo(to, overwrite = true)
+        for (suffix in listOf(".png", ".core")) {
+            val src = File(from.path + suffix)
+            val dst = File(to.path + suffix)
+            if (src.isFile) src.copyTo(dst, overwrite = true) else dst.delete()
+        }
+    }
+
+    /** UNDO SAVE on a 3DS game: the current slot's state before its last save puts back ([n3dsSaveSlot] kept it). */
+    private fun n3dsUndoSave() {
+        val st = states ?: return
+        val slot = engine.currentSlot
+        val bak = st.bakFile(slot)
+        val ok = bak.isFile && runCatching { n3dsCopyState(bak, st.stateFile(slot)) }.isSuccess
+        showHud(if (ok) tr("Undid save (slot {0})", slot) else tr("Nothing to undo"))
+    }
+
+    /** UNDO LOAD on a 3DS game: back to the moment before the last LOAD STATE ([n3dsLoadSlot] kept it). */
+    private fun n3dsUndoLoad() {
+        val session = n3ds ?: return
+        val st = states ?: return
+        if (!st.undoLoadFile.isFile) return showHud(tr("Nothing to undo"))
+        session.loadState(st.undoLoadFile) { ok ->
+            if (ok) engine.playback.externalStateLoaded()
+            showHud(if (ok) tr("Undid load") else tr("Nothing to undo"))
         }
     }
 
@@ -5225,6 +5264,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         engine.cycleSlot(slot - engine.currentSlot)
         // SHINY HUNT: not while a shiny is on screen (a slip would lose it).
         if (engine.playback.loadHeldForShiny()) { showHud(tr("A shiny is out: LOAD STATE waits a moment")); return }
+        if (!st.stateFile(slot).isFile) return showHud(tr("Slot {0}: nothing to load", slot))
+        // UNDO LOAD: the moment before this load, kept first (a failed keep still loads; the last undo copy stays).
+        session.saveState(File(st.undoLoadFile.path + ".tmp")) { kept ->
+            val tmp = File(st.undoLoadFile.path + ".tmp")
+            if (kept && tmp.isFile && tmp.length() > 0) tmp.renameTo(st.undoLoadFile) else tmp.delete()
+            n3dsLoadNow(session, st, slot)
+        }
+    }
+
+    private fun n3dsLoadNow(session: com.pokedaisy.app.n3ds.N3dsSession, st: SaveStates, slot: Int) {
         session.loadState(st.stateFile(slot)) { ok ->
             // A RESETS hunt's next try, BOSS RETRY's battle over.
             if (ok) engine.playback.externalStateLoaded()
@@ -5261,7 +5310,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 val speed = engine.gameSpeed
                 showHud(if (speed == 1f) com.pokedaisy.app.companion.i18n.tr("Normal speed") else com.pokedaisy.app.companion.i18n.tr("Speed {0}×", if (speed % 1f == 0f) speed.toInt() else speed))
             }
-            Hotkeys.Action.REWIND_HOLD, Hotkeys.Action.SOFT_RESET, Hotkeys.Action.UNDO_SAVE, Hotkeys.Action.UNDO_LOAD -> Unit
+            Hotkeys.Action.UNDO_SAVE -> if (e.pressed) n3dsUndoSave()
+            Hotkeys.Action.UNDO_LOAD -> if (e.pressed) n3dsUndoLoad()
+            Hotkeys.Action.REWIND_HOLD, Hotkeys.Action.SOFT_RESET -> Unit
             else -> return false
         }
         return true
