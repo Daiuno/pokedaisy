@@ -204,6 +204,8 @@ enum class GuideId {
     PLATINUM, HEARTGOLD, SOULSILVER,
     // The Game Boy games: Yellow (all five languages), Red, Blue, retail Crystal, the Legacy hacks, Green (translated).
     YELLOW, RED, BLUE, CRYSTAL, YELLOW_LEGACY, CRYSTAL_LEGACY, GREEN,
+    // Gold and Silver (USA / Europe): one guide text, their own wild Pokémon.
+    GOLD, SILVER,
     // Gen 5 (Gen5World, from the cart).
     BLACK, WHITE, BLACK2, WHITE2,
 }
@@ -223,6 +225,9 @@ fun guideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when
     GameKind.CRYSTAL -> GuideId.CRYSTAL
     GameKind.YELLOW_LEGACY -> GuideId.YELLOW_LEGACY
     GameKind.CRYSTAL_LEGACY -> GuideId.CRYSTAL_LEGACY
+    // The English carts (their RAM is pret/pokegold's; the European ones keep their flags elsewhere): no guide on the others.
+    GameKind.GOLD -> if (activeGen2 === GEN2_GOLD) GuideId.GOLD else null
+    GameKind.SILVER -> if (activeGen2 === GEN2_SILVER) GuideId.SILVER else null
     // A DS game: its guide carries its own tables too (Gen4World).
     // Renegade Platinum runs as PLATINUM, but its wild Pokémon and trainers are its own: no guide.
     // Diamond / Pearl run as PLATINUM too, in a world of their own: no guide yet.
@@ -314,6 +319,8 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
     GuideId.CRYSTAL -> GUIDE_CRYSTAL
     GuideId.YELLOW_LEGACY -> GUIDE_YELLOW_LEGACY
     GuideId.CRYSTAL_LEGACY -> GUIDE_CRYSTAL_LEGACY
+    GuideId.GOLD -> GUIDE_GOLD
+    GuideId.SILVER -> GUIDE_SILVER
     null -> null
 }
 
