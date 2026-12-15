@@ -58,3 +58,6 @@
 [submodule "third_party/zstd"]
 	path = third_party/zstd
 	url = https://github.com/facebook/zstd.git
+[submodule "third_party/libvita2d"]
+	path = third_party/libvita2d
+	url = https://github.com/xerpi/libvita2d
