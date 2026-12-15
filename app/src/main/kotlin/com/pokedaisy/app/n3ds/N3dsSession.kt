@@ -1182,9 +1182,9 @@ class N3dsSession(
                         // a town's buildings counted with it.
                         regionMapSectionId = zones?.getOrNull(sample.zone) ?: -1,
                         // The HUD's REPEL ([Gen6Reader.SaveBlocks.repel]).
-                        repelSteps = config?.save?.repel?.takeIf { it >= 0 }?.let { off ->
-                            N3dsNative.readMemory(intArrayOf(config.bag + off, 2))?.takeIf { it.size >= 2 }
-                                ?.let { (it[0].toInt() and 0xFF) or ((it[1].toInt() and 0xFF) shl 8) }
+                        repelSteps = config?.save?.takeIf { it.repel >= 0 }?.let { blocks ->
+                            N3dsNative.readMemory(intArrayOf(config.bag + blocks.repel, 2))?.takeIf { it.size >= 2 }
+                                ?.let { Gen6Reader.repelSteps((it[0].toInt() and 0xFF) or ((it[1].toInt() and 0xFF) shl 8), blocks) }
                         },
                     )
                     // LEARN's TMs IN THE BAG.

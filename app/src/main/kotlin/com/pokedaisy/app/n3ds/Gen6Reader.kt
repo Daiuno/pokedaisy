@@ -402,6 +402,9 @@ object Gen6Reader {
             zukan = 0x23D4, ownedAt = 0x88, seenAt = 0xF0, seenBytes = 0x8C, species = 807,
             eventWork = 0x15D0, box = 0x417C,
             boxLayout = 0x3B90, boxCount = 32, layoutSize = 0x5E6, wallpapersAt = 0x5C0, currentBoxAt = 0x5E3,
+            // Headless, 2026-12-15 (the player's Ultra Sun save, a Max Repel used in the bedroom): a u16 0 -> 500, then 495
+            // and 485 as the player walked; the last spray's item id at bag +0x200A (a Super Repel's before, the Max Repel's).
+            repel = 0x2024, repelPerStep = 2,
         ),
         pockets = listOf(
             Pocket(0x000, 427, com.pokedaisy.app.companion.data.POCKET_ITEMS),
@@ -836,7 +839,12 @@ object Gen6Reader {
         /** The keep-away spray's steps left, a u16 (0 = none working); -1 = not mapped. Omega Ruby headless, 2026-12-15: 0
          * before a Max Repel, 250 once used, then one less a step (247, 244, 237 as the player walked). */
         val repel: Int = -1,
+        /** How much [repel]'s count drops a step: Ultra Sun counts from 500 for a Max Repel, twice its 250 steps. */
+        val repelPerStep: Int = 1,
     )
+
+    /** The steps left on a keep-away spray from [SaveBlocks.repel]'s [count] (rounded up: one count left is a step). */
+    fun repelSteps(count: Int, blocks: SaveBlocks): Int = (count + blocks.repelPerStep - 1) / blocks.repelPerStep
 
     /** The trainer as [SaveBlocks] and MyStatus give them; [name] from MyStatus +[Config.nameAt]. */
     class Trainer(
