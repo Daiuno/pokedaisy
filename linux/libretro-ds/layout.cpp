@@ -70,6 +70,34 @@ DsArrangement ds_arrange(int mode,const DsScenePolicy& s,bool followed,bool manu
   return a;
 }
 
+DsArrangement ds_arrange_window(int mode,int w,int h,double clearBottom){
+  DsArrangement a;
+  constexpr double aspect=4.0/3;
+  auto box=[](double x,double y,double bw,double bh){
+    const int left=int(std::lround(x)),top=int(std::lround(y));
+    return DsRect{left,top,int(std::lround(x+bw))-left,int(std::lround(y+bh))-top};
+  };
+  if(w<=0||h<=0)return a;
+  if(mode==DS_SIDE){
+    const double sh=std::min(double(h),w/(aspect*2)),sw=sh*aspect,x=(w-sw*2)/2,y=(h-sh)/2;
+    a.top=box(x,y,sw,sh);a.touch=box(x+sw,y,sw,sh);
+  }else if(mode==DS_STACKED){
+    const double sh=std::min(h/2.0,w/aspect),sw=sh*aspect,x=(w-sw)/2,y=(h-sh*2)/2;
+    a.top=box(x,y,sw,sh);a.touch=box(x,y+sh,sw,sh);
+  }else if(mode==DS_LARGE_SMALL){
+    // The small screen a quarter of the large one's width at least, half at most, level with its bottom edge.
+    const double lw=std::min(h*aspect,w/1.25),lh=lw/aspect,sw=std::min(w-lw,lw*0.5),sh=sw/aspect;
+    const double x=(w-lw-sw)/2,y=(h-lh)/2;
+    a.top=box(x,y,lw,lh);a.touch=box(x+lw,y+lh-sh,sw,sh);
+  }else if(mode==DS_PIP){
+    const double tw=std::min(double(w),h*aspect),th=tw/aspect;
+    const double sw=std::min(w*0.24,h*0.24*1.6*aspect),sh=sw/aspect,margin=h*0.03;
+    a.top=box((w-tw)/2,(h-th)/2,tw,th);
+    a.touch=box(w-margin-sw,h*(1-clearBottom)-margin-sh,sw,sh);
+  }
+  return a;
+}
+
 DsArrangement ds_arrange_one_screen(DsArrangement normal,const DsScenePolicy& scene,int bits,
                                     bool topBlank,bool fieldCached,bool fieldMenuFlow){
   const bool field=bits&PK_NDS_FIELD_SCREEN;

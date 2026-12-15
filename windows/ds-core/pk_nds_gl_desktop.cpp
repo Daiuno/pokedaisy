@@ -1,11 +1,12 @@
-// See pk_nds_gl.h. The Windows build of the app's GPU renderer: melonDS's OpenGL renderer at 2x to 8x (DS RESOLUTION)
-// through a hidden WGL context of our own, and our compositor putting the 2D lines over the 3D, EXPAND's margins by
-// their plan. Where pk_nds_gl.cpp uses EGL and a SurfaceTexture, this uses an offscreen framebuffer: frames are read
+// See pk_nds_gl.h. The desktop build of the app's GPU renderer: melonDS's OpenGL renderer at 2x to 8x (DS RESOLUTION)
+// through a context of our own (a hidden window's WGL one on Windows, an offscreen CGL one on the Mac), and our
+// compositor putting the 2D lines over the 3D, EXPAND's margins by their plan. Where pk_nds_gl.cpp uses EGL and a SurfaceTexture, this uses an offscreen framebuffer: frames are read
 // back and the core shows them through its own canvas (the frontend's window is the host's, not GL's).
 //
 // The compositor's colour maths are melonDS's own (its GL compositor and the soft renderer's blends for EXPAND's
 // margins, pk_nds_wide.cpp's composed()), in one shader, as the Android path's.
 #include "pk_nds_gl.h"
+#include "pk_nds_gl_desktop.h"
 #include "pk_nds_wide.h"
 
 #include <NDS.h>
@@ -13,7 +14,12 @@
 #include <GPU3D_OpenGL.h>
 #include <GPU3D_Soft.h>
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <OpenGL/OpenGL.h> // CGL alone: the GL calls are glad's
+#include <dlfcn.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -23,6 +29,7 @@
 
 using namespace melonDS;
 
+#ifdef _WIN32
 // wglCreateContextAttribsARB (the WGL_ARB_create_context extension): mingw's headers may not carry it.
 #ifndef WGL_CONTEXT_MAJOR_VERSION_ARB
 #define WGL_CONTEXT_MAJOR_VERSION_ARB 0x2091
@@ -31,6 +38,7 @@ using namespace melonDS;
 #define WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB 0x00000002
 #endif
 typedef HGLRC(WINAPI* PfnWglCreateContextAttribs)(HDC, HGLRC, const int*);
+#endif
 
 namespace {
 
@@ -205,10 +213,6 @@ struct Gl {
     int scale = 1;
     int maxTexture = 4096;
 
-    HWND hwnd = nullptr;
-    HDC dc = nullptr;
-    HGLRC rc = nullptr;
-
     GLRenderer* renderer = nullptr;   // owned by the NDS's GPU3D
     int shownColor = 0;
     GLRenderer::View shownView {};
@@ -228,20 +232,73 @@ struct Gl {
 
 Gl gl;
 
+// The context, one per process: open makes it and leaves it current, use makes it current (remembering what was),
+// release puts that back, close drops it.
+namespace ctx {
+
+void fail(const char* what) { fprintf(stderr, "DS RESOLUTION: %s\n", what); }
+
+#ifdef _WIN32
+
+HWND hwnd = nullptr;
+HDC dc = nullptr;
+HGLRC rc = nullptr;
+HDC beforeDc = nullptr;
+HGLRC before = nullptr;
+bool ours = false;
+
 LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) { return DefWindowProcA(hwnd, msg, wp, lp); }
 
-bool make_current()
+bool is_open() { return rc != nullptr; }
+
+void remember()
 {
-    if (!gl.dc || !gl.rc) return false;
-    return wglMakeCurrent(gl.dc, gl.rc) != 0;
+    if (ours) return;
+    beforeDc = wglGetCurrentDC();
+    before = wglGetCurrentContext();
+    ours = true;
 }
 
-// A hidden window and a WGL context (3.3, compatibility: melonDS's shaders are GLSL 1.40), once per process.
-bool ensure_gl()
+bool use()
 {
-    if (gl.rc) return make_current();
-    if (gl.supported == 0) return false;
-    gl.supported = 0;
+    if (!dc || !rc) return false;
+    if (ours && wglGetCurrentContext() == rc) return true;
+    remember();
+    return wglMakeCurrent(dc, rc) != 0;
+}
+
+void release()
+{
+    if (!ours) return;
+    ours = false;
+    wglMakeCurrent(before ? beforeDc : nullptr, before);
+}
+
+void close()
+{
+    release();
+    if (rc) wglDeleteContext(rc);
+    rc = nullptr;
+    if (dc && hwnd) ReleaseDC(hwnd, dc);
+    dc = nullptr;
+    if (hwnd) DestroyWindow(hwnd);
+    hwnd = nullptr;
+}
+
+// wglGetProcAddress knows only what came after OpenGL 1.1 (and answers 1, 2, 3 or -1 for some it doesn't); the rest are
+// opengl32.dll's own.
+void* proc(const char* name)
+{
+    void* p = (void*) wglGetProcAddress(name);
+    const intptr_t v = (intptr_t) p;
+    if (v > 3 || v < -1) return p;
+    static HMODULE dll = LoadLibraryA("opengl32.dll");
+    return dll ? (void*) GetProcAddress(dll, name) : nullptr;
+}
+
+// A hidden window and a WGL context (3.3, compatibility: melonDS's shaders are GLSL 1.40).
+bool open()
+{
     HINSTANCE inst = GetModuleHandleA(nullptr);
     static bool classReady = false;
     if (!classReady) {
@@ -250,18 +307,18 @@ bool ensure_gl()
         wc.hInstance = inst;
         wc.lpszClassName = "PokeDaisyDSCoreGL";
         if (!RegisterClassA(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            fprintf(stderr, "DS RESOLUTION: no window class (%lu)\n", GetLastError());
+            fail("no window class");
             return false;
         }
         classReady = true;
     }
-    gl.hwnd = CreateWindowExA(0, "PokeDaisyDSCoreGL", "PokeDaisy DS GL", WS_OVERLAPPEDWINDOW, 0, 0, 32, 32, nullptr,
-                              nullptr, inst, nullptr);
-    if (!gl.hwnd) {
-        fprintf(stderr, "DS RESOLUTION: no GL window (%lu)\n", GetLastError());
+    hwnd = CreateWindowExA(0, "PokeDaisyDSCoreGL", "PokeDaisy DS GL", WS_OVERLAPPEDWINDOW, 0, 0, 32, 32, nullptr,
+                           nullptr, inst, nullptr);
+    if (!hwnd) {
+        fail("no GL window");
         return false;
     }
-    gl.dc = GetDC(gl.hwnd);
+    dc = GetDC(hwnd);
     PIXELFORMATDESCRIPTOR pfd {};
     pfd.nSize = sizeof pfd;
     pfd.nVersion = 1;
@@ -270,36 +327,118 @@ bool ensure_gl()
     pfd.cColorBits = 32;
     pfd.cDepthBits = 24;
     pfd.cStencilBits = 8;
-    const int format = ChoosePixelFormat(gl.dc, &pfd);
-    if (!format || !SetPixelFormat(gl.dc, format, &pfd)) {
-        fprintf(stderr, "DS RESOLUTION: no pixel format\n");
+    const int format = ChoosePixelFormat(dc, &pfd);
+    if (!format || !SetPixelFormat(dc, format, &pfd)) {
+        fail("no pixel format");
         return false;
     }
-    HGLRC legacy = wglCreateContext(gl.dc);
+    HGLRC legacy = wglCreateContext(dc);
     if (!legacy) {
-        fprintf(stderr, "DS RESOLUTION: no GL context\n");
+        fail("no GL context");
         return false;
     }
-    wglMakeCurrent(gl.dc, legacy);
+    remember();
+    wglMakeCurrent(dc, legacy);
     auto create = (PfnWglCreateContextAttribs) wglGetProcAddress("wglCreateContextAttribsARB");
     HGLRC modern = nullptr;
     if (create) {
         const int attribs[] = {WGL_CONTEXT_MAJOR_VERSION_ARB, 3, WGL_CONTEXT_MINOR_VERSION_ARB, 3,
                                WGL_CONTEXT_PROFILE_MASK_ARB, WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB, 0};
-        modern = create(gl.dc, nullptr, attribs);
+        modern = create(dc, nullptr, attribs);
     }
     if (modern) {
-        wglMakeCurrent(gl.dc, modern);
+        wglMakeCurrent(dc, modern);
         wglDeleteContext(legacy);
-        gl.rc = modern;
+        rc = modern;
     } else {
-        gl.rc = legacy;
+        rc = legacy;
     }
-    if (!gladLoadGLLoader((GLADloadproc) wglGetProcAddress)) {
-        fprintf(stderr, "DS RESOLUTION: glad didn't load\n");
-        wglMakeCurrent(nullptr, nullptr);
-        wglDeleteContext(gl.rc);
-        gl.rc = nullptr;
+    return true;
+}
+
+#else
+
+CGLContextObj rc = nullptr;
+CGLContextObj before = nullptr;
+bool ours = false;
+void* library = nullptr;
+
+bool is_open() { return rc != nullptr; }
+
+bool use()
+{
+    if (!rc) return false;
+    if (CGLGetCurrentContext() == rc) return true;
+    if (!ours) before = CGLGetCurrentContext();
+    ours = true;
+    return CGLSetCurrentContext(rc) == kCGLNoError;
+}
+
+void release()
+{
+    if (!ours) return;
+    ours = false;
+    CGLSetCurrentContext(before);
+    before = nullptr;
+}
+
+void close()
+{
+    release();
+    if (rc) CGLReleaseContext(rc);
+    rc = nullptr;
+}
+
+void* proc(const char* name)
+{
+    if (!library) library = dlopen("/System/Library/Frameworks/OpenGL.framework/OpenGL", RTLD_LAZY | RTLD_LOCAL);
+    return library ? dlsym(library, name) : nullptr;
+}
+
+// An offscreen CGL context with no window: the 4.1 core profile every Mac since 10.9 has (Apple silicon too), the GPU's
+// first. Everything here is drawn into framebuffers of our own, so it needs no drawable.
+bool open()
+{
+    const CGLPixelFormatAttribute gpu[] = {kCGLPFAOpenGLProfile, (CGLPixelFormatAttribute) kCGLOGLPVersion_GL4_Core,
+                                           kCGLPFAAccelerated, kCGLPFAAllowOfflineRenderers, (CGLPixelFormatAttribute) 0};
+    const CGLPixelFormatAttribute any[] = {kCGLPFAOpenGLProfile, (CGLPixelFormatAttribute) kCGLOGLPVersion_GL4_Core,
+                                           (CGLPixelFormatAttribute) 0};
+    CGLPixelFormatObj format = nullptr;
+    GLint n = 0;
+    if ((CGLChoosePixelFormat(gpu, &format, &n) != kCGLNoError || !format) &&
+        (CGLChoosePixelFormat(any, &format, &n) != kCGLNoError || !format)) {
+        fail("no OpenGL 4.1 pixel format");
+        return false;
+    }
+    const CGLError err = CGLCreateContext(format, nullptr, &rc);
+    CGLReleasePixelFormat(format);
+    if (err != kCGLNoError || !rc) {
+        rc = nullptr;
+        fail("no OpenGL context");
+        return false;
+    }
+    return use();
+}
+
+#endif
+
+} // namespace ctx
+
+bool make_current() { return ctx::use(); }
+
+// The context and glad's functions, once per game (pk_nds_gl_end closes it).
+bool ensure_gl()
+{
+    if (ctx::is_open()) return make_current();
+    if (gl.supported == 0) return false;
+    gl.supported = 0;
+    if (!ctx::open()) {
+        ctx::close();
+        return false;
+    }
+    if (!gladLoadGLLoader((GLADloadproc) ctx::proc)) {
+        ctx::fail("glad didn't load");
+        ctx::close();
         return false;
     }
     const char* version = (const char*) glGetString(GL_VERSION);
@@ -308,9 +447,7 @@ bool ensure_gl()
     glGetIntegerv(GL_MINOR_VERSION, &minor);
     if (major < 3 || (major == 3 && minor < 3)) {
         fprintf(stderr, "DS RESOLUTION: OpenGL %d.%d is older than 3.3\n", major, minor);
-        wglMakeCurrent(nullptr, nullptr);
-        wglDeleteContext(gl.rc);
-        gl.rc = nullptr;
+        ctx::close();
         return false;
     }
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &gl.maxTexture);
@@ -564,20 +701,16 @@ int pk_nds_gl_supported()
 
 void pk_nds_gl_end(NDS* nds)
 {
-    if (!gl.rc) return;
+    if (!ctx::is_open()) return;
     make_current();
     if (nds && gl.renderer) pk_nds_gl_set_scale(nds, 1);
     drop_compositor();
-    wglMakeCurrent(nullptr, nullptr);
-    if (gl.rc) wglDeleteContext(gl.rc);
-    gl.rc = nullptr;
-    if (gl.dc && gl.hwnd) ReleaseDC(gl.hwnd, gl.dc);
-    gl.dc = nullptr;
-    if (gl.hwnd) DestroyWindow(gl.hwnd);
-    gl.hwnd = nullptr;
+    ctx::close();
     gl.scale = 1;
     gl.supported = -1;
 }
+
+void pk_nds_gl_release() { ctx::release(); }
 
 void pk_nds_gl_begin_frame()
 {
@@ -595,10 +728,26 @@ const uint32_t* pk_nds_gl_captured(int* w, int* h)
 }
 bool pk_nds_gl_frame_info(int64_t, int32_t*) { return false; }
 extern "C" {
-// BananaDS's own hooks (pk_nds_cores.h declares them with C linkage): that third DS core isn't built for Windows.
+// BananaDS's own hooks (pk_nds_cores.h declares them with C linkage): that third DS core isn't built for the desktop.
 void pk_ndsb_set_window(struct ANativeWindow*) {}
 void pk_ndsb_set_wild_rates(const int32_t*, int) {}
 }
+
+#ifdef __APPLE__
+// The iPhone app's way out of the GPU (an IOSurface, its Metal fence): the Mac core reads its frames back instead.
+void* pk_nds_gl_iosurface_acquire(int32_t*, int64_t*, void** outSharedEvent, uint64_t* outSignalValue)
+{
+    if (outSharedEvent) *outSharedEvent = nullptr;
+    if (outSignalValue) *outSignalValue = 0;
+    return nullptr;
+}
+void pk_nds_gl_iosurface_release(int64_t) {}
+void pk_nds_gl_disable(NDS* nds)
+{
+    gl.supported = 0;
+    pk_nds_gl_set_scale(nds, 1);
+}
+#endif
 
 bool pk_nds_gl_frame(NDS* nds, int x, int y, int w, int h, uint32_t* top, uint32_t* bottom)
 {

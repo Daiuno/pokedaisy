@@ -80,9 +80,8 @@ built on them. Their core, `pokedaisy_3ds_libretro.dll`, is in the zip next to t
 in the ROM folder; it shows under `3DS` in the game list. PokeDaisy comes with no console keys, so an encrypted dump
 won't start. The games are drawn with Vulkan, which the graphics drivers of most PCs from the last ten years have.
 
-The companion doesn't read 3DS games yet, and `EXPAND` and the `HUD` stay off. Both screens show, one large and one small
-beside it: the top screen starts large and `L3` swaps them (`3` on a keyboard). The mouse or a touch screen is the
-stylus on the touch screen. A 3DS game saves the way the console does, in the `saves` folder under `Azahar\sdmc`, and
+The companion, the `HUD`, `EXPAND` and `DS LAYOUT` work as in the Android app on one screen, and the mouse or a touch
+screen is the stylus. [On a computer](3ds-games.md#on-a-computer) has the buttons and what's different. A 3DS game saves the way the console does, in the `saves` folder under `Azahar\sdmc`, and
 its saves are copied to `pokedaisy-backups\3DS` before it opens. To bring a save from another emulator, start the game
 once and save, close it, then put your `main` file over the new one in the game's `data\00000001` folder there.
 

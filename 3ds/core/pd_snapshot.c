@@ -834,6 +834,8 @@ static const char* item_entry(const char* const* t, int n, int item) {
 }
 
 const char* pd_item_name(const struct pd_game* g, int item) {
+    const char* own = !g->cfg && pd_own_types && pd_own_types->itemName ? pd_own_types->itemName(item) : NULL;
+    if (own && *own) return own;
     if (g->cfg && g->cfg->text && g->cfg->text->items) return item_entry(g->cfg->text->items, g->cfg->text->itemsCount, item);
     if (g->kind == PD_GAME_EMERALD) return item_entry(pd_item_names_emerald, pd_item_names_emerald_count, item);
     return item_entry(pd_item_names_firered, pd_item_names_firered_count, item);

@@ -46,6 +46,12 @@ struct DsBattleStrip {
   int moveCommitFrames=0;
   bool cancelingMove=false;
   DsBattleTap tap{};
+  // Whose move [moveFocus] is: the moves open on the one last picked while the same Pokemon stays out, as the game's own
+  // cursor does (the app's DsBattleMenuState.openMoves). A new battle starts on the first (battle_over).
+  bool moveKept=false;
+  int moveSpecies=0,movePartySlot=-1;
+  uint32_t movePersonality=0;
+  void battle_over(){moveKept=false;}
   void select(const DsBattleView&,int dx,int dy,bool accept,bool back);
   DsBattleTap tick();
 };

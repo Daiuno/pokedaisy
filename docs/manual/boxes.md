@@ -75,7 +75,7 @@ The tab shows your boxes in:
 - **Red and Blue** in English, German, French, Italian and Spanish, **Yellow** in English and German, and **Green (Translated)**.
 - **Gold, Silver and Crystal** in English and German.
 - **DS games**: Platinum (USA, revision 1), HeartGold and SoulSilver, Black, White, Black 2 and White 2. In the Android app they are read from the game's save memory while you play: they show their boxes but can't move Pokémon yet. The Linux and Windows builds read the US and German versions the DS companion knows.
-- **X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon** (Android only), the same way: look, but move Pokémon in the game.
+- **X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon** (Android and computers), the same way: look, but move Pokémon in the game.
 
 Unbound, Radical Red, Amethyst, Sword and Shield Ultimate Plus and GS Chronicles have 25 boxes and SoulGold 15, and the tab shows them all. Platinum and HeartGold and SoulSilver have 18 boxes; Black, White, Black 2 and White 2 have 24. Gold, Silver and Crystal have 14 boxes of 20 Pokémon each, read from the game's save memory: they're there as soon as the game is running, and the box you're on follows every deposit and withdrawal at once. Red, Blue and Yellow have 12 boxes of 20, with no names of their own (`BOX1` to `BOX12`), and Green (Translated) 8 boxes of 30 (`BOX1` to `BOX8`); until you change boxes for the first time, the others are empty.
 

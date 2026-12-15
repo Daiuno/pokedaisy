@@ -33,6 +33,11 @@ struct DsArrangement {
 };
 struct DsPen {bool valid=false;int x=0,y=0;};
 DsArrangement ds_arrange(int mode,const DsScenePolicy&,bool followed,bool manual=false);
+// DS LAYOUT's two-screen layouts on a window's own canvas, sized as the app sizes them (DsLayouts.arrange, shared-ui's
+// DsLayoutSettings.kt: keep in step): SIDE BY SIDE and STACKED edge to edge, LARGE + SMALL's game at the full height with
+// the touch screen in what is left beside it, PICTURE IN PICTURE's game at its own shape and the inset in the window's
+// corner, [clearBottom] of the height above its bottom edge (a HUD whose buttons sit there). Another mode: empty.
+DsArrangement ds_arrange_window(int mode,int w,int h,double clearBottom=0);
 DsArrangement ds_arrange_one_screen(DsArrangement normal,const DsScenePolicy&,int bits,
                                     bool topBlank,bool fieldCached,bool fieldMenuFlow);
 DsPen ds_pen(const DsArrangement&,int x,int y);

@@ -55,10 +55,8 @@ and hacks built on them. Put the `.3ds` file in the ROM folder like any other ga
 list. The game has to be a decrypted dump: PokeDaisy comes with no console keys and can't play an encrypted one.
 PokeDaisy draws 3DS games on your Mac's graphics chip.
 
-The companion doesn't read 3DS games on the Mac yet: `PARTY`, `BAG` and the other tabs come later, and `EXPAND` and the
-`HUD` stay off. The game shows both of its screens, one large and the other small beside it: the top screen starts
-large, and `L3` (`3` on a keyboard) swaps them, so the touch screen can be the big one when a game wants it. The mouse is the stylus on the
-touch screen. `START+SELECT` opens the menu, with `SAVE STATE` and `LOAD STATE`.
+The companion, the `HUD`, `EXPAND` and `DS LAYOUT` work as in the Android app on one screen, and the mouse is the stylus.
+[On a computer](3ds-games.md#on-a-computer) has the buttons and what's different.
 
 A 3DS game keeps its save the way the console does, on a memory card of its own: in the save folder, under `Azahar`,
 then `sdmc`. To bring a save from another emulator or from your 3DS, copy the game's save file (`main`) into its

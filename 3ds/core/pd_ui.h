@@ -522,6 +522,10 @@ struct pd_summary_view {
     // Set by the host to let the move list open its detail page; moveDetail is 1-based (0 = list).
     struct pd_ui* ui;
     int moveDetail, moveRow;
+    // The LEARN page's advice (the app's verdicts) in the matchups' place: the moves still to come, each with what to do
+    // about it, then the bag's machines worth it (machine "TM24", level 0). adviceCount 0 = none, the matchups stay.
+    struct pd_summary_advice { int level; char machine[8]; const char* move; char verdict[64]; uint32_t color; } advice[4];
+    int adviceCount;
 };
 struct pd_bag_palette;
 

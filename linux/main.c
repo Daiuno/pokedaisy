@@ -63,9 +63,9 @@
 /* Pixel art stays pixel art: every texture scales nearest. SDL_SetTextureScaleMode came in SDL 2.0.12 and older firmware
    SDL lacks it (ArkOS's: a game start died on the missing symbol), so it's looked up at run time. Without it the texture keeps
    what SDL_HINT_RENDER_SCALE_QUALITY said when it was made, which is nearest ("0") everywhere but the library's covers. */
-static void texture_nearest(SDL_Texture *t) {
+static void texture_scale(SDL_Texture *t, int smooth) {
 #if defined(_WIN32) || defined(POCKET_STATIC_CORES)
-  SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest); // the SDL2 shipped beside the Windows build
+  SDL_SetTextureScaleMode(t, smooth ? SDL_ScaleModeLinear : SDL_ScaleModeNearest); // the SDL2 shipped beside the Windows build
 #else
   static int (*setScaleMode)(SDL_Texture *, int);
   static bool looked;
@@ -74,9 +74,10 @@ static void texture_nearest(SDL_Texture *t) {
     *(void **)&setScaleMode = dlsym(RTLD_DEFAULT, "SDL_SetTextureScaleMode");
   }
   if (setScaleMode && t)
-    setScaleMode(t, 0); // SDL_ScaleModeNearest
+    setScaleMode(t, smooth); // SDL_ScaleModeNearest 0, SDL_ScaleModeLinear 1
 #endif
 }
+static void texture_nearest(SDL_Texture *t) { texture_scale(t, 0); }
 /* A link the companion opens (PD_ENV_OPEN_URL) in the desktop's browser. SDL_OpenURL came in SDL 2.0.14, past the
    oldest firmware SDL (2.0.10, linux/test_sdl_symbols.py), so it's looked up at run time too: without it, no link. */
 static bool open_url(const char *url) {
@@ -2260,7 +2261,7 @@ static char windowValue[32];   // the window the picture is drawn in, whatever P
 static bool wideOffRom;        // this ROM stays 4:3 (Heart and Soul Legends: EXPAND's strips show its sea)
 static bool optionsChanged;
 static bool coreIsDolphin; // the GameCube / Wii core, loaded for an .iso / .ciso / .rvz
-static bool coreIsN3ds;    // the 3DS core (Azahar's): no companion yet, its saves in its folder, L3 its own (swap screens)
+static bool coreIsN3ds;    // the 3DS core (Azahar's, with our companion): its saves in its folder
 static char coreSaid[160]; // the 3DS core's last message (SET_MESSAGE): why a game didn't load, shown in its place
 static bool n3dsVulkan;    // ... drawing with Vulkan (hw_vk.c): this build has it and the machine has a Vulkan library
 static bool coreIsDs;      // a DS core: GAME SPEED is its companion's setting, not the other cores'
@@ -2374,11 +2375,7 @@ static const char *option_value(const char *key, const char *value) {
     // (docs/plans/macos-port.md's phase 2); Auto would ask for one and fail to start.
     if (!strcmp(key, "citra_graphics_api"))
       return n3dsVulkan ? "Vulkan" : "Software";
-    // One big screen and the other small beside it: a desktop window is wide. L3 (the core's own) swaps them.
-    if (!strcmp(key, "citra_layout_option"))
-      return "large_screen";
-    if (!strcmp(key, "citra_large_screen_proportion"))
-      return "3.00"; // Azahar's 4x left the touch screen too small to click
+    // The layout, the resolution and the touch screen are our wrapper's own (libretro/n3ds/pk_n3ds_core.cpp).
   }
   if (coreIsDolphin && key) {
     if (!strcmp(key, "dolphin_main_cpu_thread"))
@@ -2433,6 +2430,9 @@ static enum retro_pixel_format pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
 static struct retro_system_av_info av;
 static SDL_Texture *frameTexture;
 static int textureW, textureH, frameW, frameH;
+static int stateAsked;              // PD_ENV_HOST_STATE: 1 = save, 2 = load, done after the core's frame
+static char stateThere[PATH_MAX * 2];   // this game's state file
+static struct pd_screens screensMsg; // PD_ENV_SET_SCREENS: the 3DS core's two screens in the window
 static enum retro_pixel_format textureFormat; // what frameTexture was made for: a core of another format needs a new one
 static bool textureHw;                        // frameTexture holds a hardware core's read-back frame
 static double srcRate = 32768, rateTrim = 1;   // the core's audio rate (SET_SYSTEM_AV_INFO can change it), the pacing's trim
@@ -2777,8 +2777,7 @@ static bool environment(unsigned cmd, void *data) {
       v->value = gc_efb_scale();
     if (coreIsDolphin && !strcmp(v->key, "dolphin_cheats_enabled"))
       v->value = gcGameIsXD && gcActiveAspect ? "enabled" : "disabled";
-    if (coreIsN3ds && (!strcmp(v->key, "citra_graphics_api") || !strcmp(v->key, "citra_layout_option") ||
-                       !strcmp(v->key, "citra_large_screen_proportion")))
+    if (coreIsN3ds && !strcmp(v->key, "citra_graphics_api"))
       v->value = option_value(v->key, NULL);
     for (int i = 0; i < optionN && !v->value; i++)
       if (!strcmp(options[i].key, v->key))
@@ -3071,6 +3070,20 @@ static bool environment(unsigned cmd, void *data) {
       hudMsg = *h;
     return true;
   }
+  case PD_ENV_SET_SCREENS: {
+    struct pd_screens *s = data;
+    if (s && s->count == PD_ENV_PROBE)
+      s->count = 0;
+    else if (s)
+      screensMsg = *s;
+    return true;
+  }
+  case PD_ENV_HOST_STATE:
+    if (data && *(const int *)data == 0)
+      return stateThere[0] && exists(stateThere);
+    if (data)
+      stateAsked = *(const int *)data;
+    return true;
   case PD_ENV_SET_SHADERS: {
     const struct pd_shaders *s = data;
     if (!s)
@@ -3250,6 +3263,10 @@ static double frame_pic_width(void) {
     return frameH * coreAspect;
   return frameW;
 }
+/* PD_ENV_SET_SCREENS: the canvas the core laid its two screens out in, instead of its frame's own size. */
+static bool screens_on(void) { return screensMsg.count > 0 && screensMsg.w > 0 && screensMsg.h > 0; }
+static int canvas_w(void) { return screens_on() ? screensMsg.w : frameW; }
+static int canvas_h(void) { return screens_on() ? screensMsg.h : frameH; }
 static SDL_Rect frame_place(int ow, int oh) {
   SDL_Rect r = {0, 0, ow, oh};
   if (frameW <= 0 || frameH <= 0)
@@ -3564,7 +3581,20 @@ static void draw_side_bars(int ow, int oh) {
   if (sideBarsMode != PD_SIDE_BARS_PICTURES || !side_bars_have() || frameRect.w <= 0 || frameRect.h <= 0)
     return;
   int rooms[2][4];
-  side_bars_rooms(ow, oh, frameRect.x, frameRect.y, frameRect.w, frameRect.h, rooms);
+  SDL_Rect pic = frameRect;
+  if (screens_on()) { // what the screens laid side by side cover, not the ones floating over them
+    int left = screensMsg.w, right = 0;
+    for (int i = 0; i < screensMsg.count && i < PD_SCREENS_MAX; i++)
+      if (!screensMsg.at[i].frame) {
+        left = screensMsg.at[i].x < left ? screensMsg.at[i].x : left;
+        right = screensMsg.at[i].x + screensMsg.at[i].w > right ? screensMsg.at[i].x + screensMsg.at[i].w : right;
+      }
+    if (right > left) {
+      pic.x += left;
+      pic.w = right - left;
+    }
+  }
+  side_bars_rooms(ow, oh, pic.x, pic.y, pic.w, pic.h, rooms);
   for (int i = 0; i < 2; i++) {
     const int w = rooms[i][2], h = rooms[i][3];
     if (!w)
@@ -3589,6 +3619,76 @@ static void draw_side_bars(int ow, int oh) {
   }
 }
 
+/* The core's two screens where it wants them (PD_ENV_SET_SCREENS): the room they leave is the game itself, blurred and a
+ * shade darker (SIDE BARS DEFAULT: never black bars), a floating one over the dimmed game. */
+static SDL_Texture *blurTexture;
+static void draw_screens(void) {
+  if (!frameTexture || frameW <= 0 || frameH <= 0)
+    return;
+  const float kx = (float)frameRect.w / (float)screensMsg.w, ky = (float)frameRect.h / (float)screensMsg.h;
+  enum { BLUR_W = 20, BLUR_H = 12 };
+  if (screensMsg.backdrop && frameCopy && frameCopyW == frameW && frameCopyH == frameH) {
+    // Averages of the first part's own blocks, drawn large and smooth.
+    uint32_t px[BLUR_W * BLUR_H];
+    const int x0 = (int)(screensMsg.at[0].sx * frameW), y0 = (int)(screensMsg.at[0].sy * frameH);
+    const int w = (int)(screensMsg.at[0].sw * frameW), h = (int)(screensMsg.at[0].sh * frameH);
+    for (int by = 0; by < BLUR_H; by++)
+      for (int bx = 0; bx < BLUR_W; bx++) {
+        unsigned r = 0, g = 0, b = 0;
+        for (int i = 0; i < 16; i++) { // a 4 x 4 of samples is enough for a block this small
+          int x = x0 + (int)((bx + (i % 4 + 0.5f) / 4) * w / BLUR_W), y = y0 + (int)((by + (i / 4 + 0.5f) / 4) * h / BLUR_H);
+          x = x < 0 ? 0 : x >= frameW ? frameW - 1 : x;
+          y = y < 0 ? 0 : y >= frameH ? frameH - 1 : y;
+          const uint32_t p = frameCopy[(size_t)y * frameW + x];
+          r += p >> 16 & 0xFF, g += p >> 8 & 0xFF, b += p & 0xFF;
+        }
+        px[by * BLUR_W + bx] = 0xFF000000u | (r * 9 / 256) << 16 | (g * 9 / 256) << 8 | (b * 9 / 256); // 56%
+      }
+    if (!blurTexture) {
+      blurTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, BLUR_W, BLUR_H);
+      if (blurTexture) {
+        SDL_SetTextureBlendMode(blurTexture, SDL_BLENDMODE_NONE);
+        texture_scale(blurTexture, 1);
+      }
+    }
+    if (blurTexture && SDL_UpdateTexture(blurTexture, NULL, px, BLUR_W * 4) == 0)
+      SDL_RenderCopy(renderer, blurTexture, NULL, &frameRect);
+  }
+  // A 3D picture at any scale: smooth, not the pixel games' nearest.
+  texture_scale(frameTexture, 1);
+  for (int i = 0; i < screensMsg.count && i < PD_SCREENS_MAX; i++) {
+    if (screensMsg.at[i].dim > 0) {
+      SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+      SDL_SetRenderDrawColor(renderer, 0, 0, 0, (Uint8)(screensMsg.at[i].dim > 255 ? 255 : screensMsg.at[i].dim));
+      SDL_RenderFillRect(renderer, &frameRect);
+      SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+    }
+    SDL_FRect dst = {frameRect.x + screensMsg.at[i].x * kx, frameRect.y + screensMsg.at[i].y * ky,
+                     screensMsg.at[i].w * kx, screensMsg.at[i].h * ky};
+    if (dst.w < 1 || dst.h < 1)
+      continue;
+    if (screensMsg.at[i].frame) {
+      const float ring = dst.w * 4.0f / 320.0f < 2 ? 2 : dst.w * 4.0f / 320.0f;
+      SDL_FRect outer = {dst.x - ring, dst.y - ring, dst.w + 2 * ring, dst.h + 2 * ring};
+      SDL_SetRenderDrawColor(renderer, 0x30, 0x38, 0x40, 255);
+      SDL_RenderFillRectF(renderer, &outer);
+      SDL_FRect inner = {dst.x - ring * 0.6f, dst.y - ring * 0.6f, dst.w + 1.2f * ring, dst.h + 1.2f * ring};
+      SDL_SetRenderDrawColor(renderer, 0xF8, 0xF8, 0xF8, 255);
+      SDL_RenderFillRectF(renderer, &inner);
+    }
+    const SDL_Rect src = {(int)(screensMsg.at[i].sx * frameW + 0.5f), (int)(screensMsg.at[i].sy * frameH + 0.5f),
+                          (int)(screensMsg.at[i].sw * frameW + 0.5f), (int)(screensMsg.at[i].sh * frameH + 0.5f)};
+    SDL_RenderCopyF(renderer, frameTexture, &src, &dst);
+  }
+  if (screensMsg.dim > 0) {
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, (Uint8)(screensMsg.dim > 255 ? 255 : screensMsg.dim));
+    SDL_RenderFillRect(renderer, &frameRect);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+  }
+  SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+}
+
 static void present_game(const struct pd_menu *menu) {
   int ow = W, oh = H;
   SDL_GetRendererOutputSize(renderer, &ow, &oh);
@@ -3600,7 +3700,9 @@ static void present_game(const struct pd_menu *menu) {
   }
   // The bar owns the top strip while it is on: the game starts below it, so the game's own map-name banner or menu is
   // never under the bar. The core's canvas is untouched; when the frame still fits the remaining screen it keeps its size.
-  frameRect = statusH ? frame_place_below(ow, oh, statusH) : frame_place(ow, oh);
+  frameRect = screens_on() ? (SDL_Rect){0, statusH, ow, oh - statusH}
+              : statusH    ? frame_place_below(ow, oh, statusH)
+                           : frame_place(ow, oh);
   draw_side_bars(ow, oh);
   // SHADERS (the DS core's page): the game's picture through FILTER / GRID / GBA COLORS / UNLIT SCREEN, drawn at the
   // window's own pixels so a grid line is a screen pixel. The HUD and the touch panel go over it unfiltered, as the
@@ -3638,14 +3740,16 @@ static void present_game(const struct pd_menu *menu) {
       }
     }
   }
-  if (!filteredFrame && frameTexture && frameW > 0) {
+  if (screens_on())
+    draw_screens();
+  else if (!filteredFrame && frameTexture && frameW > 0) {
     SDL_Rect src = {0, 0, frameW, frameH};
     SDL_FRect dst = {(float)frameRect.x, (float)frameRect.y, (float)frameRect.w, (float)frameRect.h};
     SDL_RenderCopyF(renderer, frameTexture, &src, &dst);
   }
   // The core's field HUD, from its own 256 x 192 picture: the frame's canvas is scaled to the window, and at a ZOOM step a
   // HUD blended into the canvas would be resampled with the picture. Drawn here it keeps the window's pixels at every step.
-  if (hudActive && hudMsg.pixels && hudMsg.src_w > 0 && hudMsg.src_h > 0 && frameW > 0 && frameH > 0) {
+  if (hudActive && hudMsg.pixels && hudMsg.src_w > 0 && hudMsg.src_h > 0 && canvas_w() > 0 && canvas_h() > 0) {
     // With the status bar on, the game frame fills the width and can run past the bottom edge by a few pixels. The HUD is
     // not the game: its bottom row stays on the window's bottom edge (and its top just under the bar), so no part of it is
     // pushed out of the picture.
@@ -3668,7 +3772,7 @@ static void present_game(const struct pd_menu *menu) {
     }
     if (hudTexture) {
       SDL_UpdateTexture(hudTexture, NULL, hudMsg.pixels, hudMsg.src_w * 4);
-      const float sx = (float)hudRect.w / (float)frameW, sy = (float)hudRect.h / (float)frameH;
+      const float sx = (float)hudRect.w / (float)canvas_w(), sy = (float)hudRect.h / (float)canvas_h();
       const float bx = (float)hudRect.x + hudMsg.x * sx, by = (float)hudRect.y + hudMsg.y * sy;
       const float bw = hudMsg.w * sx, bh = hudMsg.h * sy;
       // A box wider than the picture's shape (the DS core's EXPAND: the whole window) puts the quarters in its corners at
@@ -4342,6 +4446,90 @@ static bool state_file(const char *ss, bool save) {
   }
   return ok;
 }
+/* UNDO SAVE / UNDO LOAD, for the game that's open: the state SAVE STATE wrote over (<state>.undo), and where the game
+ * was before the last LOAD STATE (<state>.before), each with its achievements' progress (.ra). A PC game's state is too
+ * big to write twice. */
+static bool undoSave, undoLoad;
+static time_t undoSaved; // the state as SAVE STATE left it: saved over since (the STATES tab), it isn't ours to undo
+static time_t state_time(const char *ss) {
+  struct stat st;
+  return stat(ss, &st) == 0 ? st.st_mtime : 0;
+}
+static void state_path(char *out, size_t cap, const char *ss, const char *suffix) {
+  if (snprintf(out, cap, "%s%s", ss, suffix) >= (int)cap)
+    out[0] = 0; // cut short, it would be another file's name
+}
+// A state and its achievements' progress to another name, over what was there.
+static bool state_move(const char *from, const char *to) {
+  char a[PATH_MAX * 2 + 24], b[PATH_MAX * 2 + 24];
+  if (pd_rename(from, to) != 0)
+    return false;
+  state_path(a, sizeof a, from, ".ra");
+  state_path(b, sizeof b, to, ".ra");
+  if (*a && *b) {
+    if (exists(a))
+      pd_rename(a, b);
+    else
+      unlink(b); // the other state's progress isn't this one's
+  }
+  return true;
+}
+static void state_undo_clear(const char *ss) {
+  static const char *const left[] = {".undo", ".undo.ra", ".before", ".before.ra"};
+  char file[PATH_MAX * 2 + 16];
+  for (size_t i = 0; i < sizeof left / sizeof *left; i++) {
+    state_path(file, sizeof file, ss, left[i]);
+    if (*file)
+      unlink(file);
+  }
+  undoSave = undoLoad = false;
+}
+static bool state_undoable(void) {
+#ifdef POCKET_PC_GAMES
+  return !pcGame;
+#else
+  return true;
+#endif
+}
+static const char *state_save(const char *ss) {
+  char fresh[PATH_MAX * 2 + 16], undo[PATH_MAX * 2 + 16];
+  state_path(fresh, sizeof fresh, ss, ".new");
+  state_path(undo, sizeof undo, ss, ".undo");
+  if (!state_undoable() || !exists(ss) || !*fresh || !*undo)
+    return state_file(ss, true) ? "State saved" : "State save failed";
+  // Written beside the old one first: a save that fails leaves the state and its UNDO SAVE as they were.
+  if (!state_file(fresh, true))
+    return "State save failed";
+  undoSave = state_move(ss, undo);
+  const bool ok = state_move(fresh, ss);
+  undoSaved = state_time(ss);
+  return ok ? "State saved" : "State save failed";
+}
+static const char *state_load(const char *ss) {
+  if (!exists(ss))
+    return "No state saved yet";
+  char before[PATH_MAX * 2 + 16];
+  state_path(before, sizeof before, ss, ".before");
+  undoLoad = state_undoable() && *before && state_file(before, true);
+  if (state_file(ss, false))
+    return "State loaded";
+  if (undoLoad)
+    state_file(before, false); // half a state loaded is no place to play on from
+  undoLoad = false;
+  return "State load failed";
+}
+static const char *state_undo_save(const char *ss) {
+  char undo[PATH_MAX * 2 + 16];
+  state_path(undo, sizeof undo, ss, ".undo");
+  undoSave = false;
+  return *undo && exists(undo) && state_time(ss) == undoSaved && state_move(undo, ss) ? "The state from before is back" : "Nothing to undo";
+}
+static const char *state_undo_load(const char *ss) {
+  char before[PATH_MAX * 2 + 16];
+  state_path(before, sizeof before, ss, ".before");
+  undoLoad = false;
+  return *before && exists(before) && state_file(before, false) ? "Back to before the load" : "Nothing to undo";
+}
 /* The .sav: the core's save memory, then its cartridge clock (RETRO_MEMORY_RTC: a Game Boy MBC3's, Crystal's) right
  * after it - mGBA's own layout, which the old host wrote too. NULL out: the size. */
 static size_t save_image(unsigned char *out) {
@@ -4670,15 +4858,17 @@ static bool cheats_loaded_now(bool gcCode) {
 // The host menu's rows, top to bottom (fast-forward is the FAST FORWARD hotkey's, held).
 enum { M_RESUME, M_SAVE, M_LOAD, M_HOTKEYS, M_KEYBOARD, M_CONTROLLER, M_DOLPHIN, M_DSCORE, M_REWIND, M_FFSPEED,
        M_VOLUME, M_MUTE, M_LCD, M_FULLSCREEN, M_SWAP, M_RETROACHIEVEMENTS, M_WEB, M_QUIT,
+       M_UNDO_SAVE, M_UNDO_LOAD, // there once there is something to undo
        M_SETTINGS, // a core with the host's rows in its SETTINGS: the short menu's way there
        M_COUNT };
 /* The menu's rows by place: every row, or, for a core that shows the host's rows in its own SETTINGS
  * (PD_ENV_FRONT_ROWS), RESUME / SAVE / LOAD / SETTINGS / QUIT and the pages its SETTINGS has no row for (CONTROLLER,
  * RETROACHIEVEMENTS). DOLPHIN CORE only shows for a GameCube game, DS CORE for a DS game with both DS cores beside it. */
-static const int MENU_FULL[] = {M_RESUME, M_SAVE, M_LOAD, M_HOTKEYS, M_KEYBOARD, M_CONTROLLER, M_DOLPHIN, M_DSCORE,
-                                M_REWIND, M_FFSPEED, M_VOLUME, M_MUTE, M_LCD, M_FULLSCREEN, M_SWAP, M_RETROACHIEVEMENTS,
+static const int MENU_FULL[] = {M_RESUME, M_SAVE, M_LOAD, M_UNDO_SAVE, M_UNDO_LOAD, M_HOTKEYS, M_KEYBOARD, M_CONTROLLER,
+                                M_DOLPHIN, M_DSCORE, M_REWIND, M_FFSPEED, M_VOLUME, M_MUTE, M_LCD, M_FULLSCREEN, M_SWAP, M_RETROACHIEVEMENTS,
                                 M_WEB, M_QUIT};
-static const int MENU_SHORT[] = {M_RESUME, M_SAVE, M_LOAD, M_SETTINGS, M_CONTROLLER, M_DSCORE, M_RETROACHIEVEMENTS,
+static const int MENU_SHORT[] = {M_RESUME, M_SAVE, M_LOAD, M_UNDO_SAVE, M_UNDO_LOAD, M_SETTINGS, M_CONTROLLER, M_DSCORE,
+                                 M_RETROACHIEVEMENTS,
                                  M_QUIT};
 // TIPS: one short tip a few seconds into a game, then the next one next time (host.ini's tip_next). Only the host's
 // notices, never the game's: the core has its own tips on Android.
@@ -4752,6 +4942,12 @@ static int cloud_ask(struct pd_menu *q) {
   }
 }
 #endif
+static bool shot_tick(int frame) {
+  for (const char *t = getenv("POCKET_SHOTS"); t && *t; t = strchr(t, ',') ? strchr(t, ',') + 1 : NULL)
+    if (atoi(t) == frame)
+      return true;
+  return false;
+}
 static void run_game(const char *path, int maxFrames, const char *shot, bool fromList) {
   audioRealtime = false; // a new core says it again
   wideOffRom = path && strstr(path, "hns-legends") != NULL;
@@ -4943,7 +5139,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   if (dsGame && hostSet.switchBoost)
     pd_switch_boost(true);
 #endif
-  int *hotkeys = dsGame ? hostSet.dsHotkey : hostSet.hotkey;
+  int *hotkeys = dsGame || coreIsN3ds ? hostSet.dsHotkey : hostSet.hotkey; // both: L2 the companion, R2 the touch screen
   // Each core's states are its own format: armGBA, the handheld's melonDS and DSperate each get their own file.
   {
     // The state's file name, then joined by path_child (lengths checked by hand): a states folder the player picks is
@@ -4961,6 +5157,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   // RESUME GAMES: a state of its own, saved when the game closes and loaded the next time it opens.
   char resumeState[PATH_MAX * 2 + 8];
   snprintf(resumeState, sizeof resumeState, "%s.resume", ss);
+  snprintf(stateThere, sizeof stateThere, "%s", ss);
+  stateAsked = 0;
+  state_undo_clear(ss);
   quickStatePath = ss;
   if (strstr(coreName, "_gba_")) {
     // A GBA state from before armGBA is mGBA's: it can't load here, so say so instead of "No state saved yet".
@@ -5154,6 +5353,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   srcRate = av.timing.sample_rate > 0 ? av.timing.sample_rate : 32768;
   double hz = av.timing.fps > 0 ? av.timing.fps : 59.7275;
   frameW = frameH = 0;
+  memset(&screensMsg, 0, sizeof screensMsg);
   frame_texture();
   // The battery save: the file's bytes into the core's, and written back whenever they change.
   struct save_baseline sramCopy = {0};
@@ -5246,6 +5446,8 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     snprintf(rows[M_RESUME], 40, "RESUME");
     snprintf(rows[M_SAVE], 40, "SAVE STATE");
     snprintf(rows[M_LOAD], 40, "LOAD STATE");
+    snprintf(rows[M_UNDO_SAVE], 40, "UNDO SAVE");
+    snprintf(rows[M_UNDO_LOAD], 40, "UNDO LOAD");
     // A label and its value, each in the player's language (pd_menu translates whole rows only).
     if (hostSet.ffSpeed)
       snprintf(rows[M_FFSPEED], 40, "%s  %dx", pd_tr("FF SPEED"), hostSet.ffSpeed);
@@ -5274,6 +5476,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     const int menuBaseN = frontRowsCore ? (int)(sizeof MENU_SHORT / sizeof *MENU_SHORT) : (int)(sizeof MENU_FULL / sizeof *MENU_FULL);
     for (int i = 0; i < menuBaseN; i++)
       if ((menuBase[i] != M_DOLPHIN || coreIsDolphin) && (menuBase[i] != M_DSCORE || dsChoice)
+          && (menuBase[i] != M_UNDO_SAVE || undoSave) && (menuBase[i] != M_UNDO_LOAD || undoLoad)
 #ifdef PD_SWITCH // offline, and always the whole screen (docs/plans/switch-port.md)
           && menuBase[i] != M_WEB && menuBase[i] != M_FULLSCREEN
 #endif
@@ -5353,12 +5556,12 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
           notice(ffQuick ? "Fast forward on" : "Fast forward off");
           quickOpen = false;
         } else if (quickSel == 1) {
-          notice(state_file(ss, true) ? "State saved" : "State save failed");
+          notice(state_save(ss));
           quickOpen = false;
         } else if (!exists(ss)) {
           notice("No state saved yet");
         } else {
-          notice(state_file(ss, false) ? "State loaded" : "State load failed");
+          notice(state_load(ss));
           quickOpen = false;
         }
       }
@@ -5399,10 +5602,13 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     } else
       pulseLeft = 0;
     hotkeyMask |= latched | menuConsumed;
+    if (stateAsked)
+      hkFired |= 1u << (stateAsked == 1 ? HK_SAVE : HK_LOAD);
+    stateAsked = 0;
     if (hkFired & (1u << HK_SAVE))
-      notice(state_file(ss, true) ? "State saved" : "State save failed");
+      notice(state_save(ss));
     if (hkFired & (1u << HK_LOAD))
-      notice(!exists(ss) ? "No state saved yet" : state_file(ss, false) ? "State loaded" : "State load failed");
+      notice(state_load(ss));
     if ((hkFired & (1u << HK_REWIND)) && !hostSet.rewind)
       notice("REWIND is off: turn it on in the menu");
     // The host menu's mouse: a click picks the row under it, the wheel moves the cursor. A press and release may come
@@ -5484,7 +5690,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         confirmMenu.selected = menuClicked;
       if (down(A) || menuClicked >= 0) {
         if (confirmMenu.selected == 1 && confirming == M_LOAD) {
-          notice(state_file(ss, false) ? "State loaded" : "State load failed");
+          notice(state_load(ss));
           menuOpen = false;
         } else if (confirmMenu.selected == 1 && confirming == M_QUIT) {
           leave = true;
@@ -5728,7 +5934,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
           menuOpen = false;
           break;
         case M_SAVE:
-          notice(state_file(ss, true) ? "State saved" : "State save failed");
+          notice(state_save(ss));
           menuOpen = false;
           break;
         case M_LOAD:
@@ -5742,6 +5948,14 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
           confirmRows[1] = "LOAD STATE";
           pd_menu_init(&confirmMenu, "LOAD THE STATE?", confirmRows, 2);
           confirmMenu.overlay = true;
+          break;
+        case M_UNDO_SAVE:
+          notice(state_undo_save(ss));
+          menuOpen = false;
+          break;
+        case M_UNDO_LOAD:
+          notice(state_undo_load(ss));
+          menuOpen = false;
           break;
         case M_FFSPEED:
           hostSet.ffSpeed = hostSet.ffSpeed == 0 ? 2 : hostSet.ffSpeed >= 10 ? 0 : hostSet.ffSpeed + 1;
@@ -6090,6 +6304,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #endif
     present_game(NULL);
     char testShot[PATH_MAX + 128];
+    if (shot && shot_tick(frames)) { // POCKET_SHOTS="600,900": <shot>.600.png and so on, for tests
+      char at[PATH_MAX + 32];
+      snprintf(at, sizeof at, "%s.%d.png", shot, frames);
+      capture(at);
+    }
     if (pd_test_run_shot(frames, testShot, sizeof testShot) && !capture(testShot))
       fprintf(stderr, "test run: no picture at frame %d\n", frames);
     if (maxFrames && frames >= maxFrames) {
@@ -6113,6 +6332,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   }
   pacing_end();
   sram_write(sav, &sramCopy, true);
+  state_undo_clear(ss);
   const bool resumeSaved = hostSet.resume && !maxFrames && frames > 0 && state_file(resumeState, true);
   free(sramCopy.data);
 #ifdef POCKET_CLOUD

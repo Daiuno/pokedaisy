@@ -1312,6 +1312,20 @@ void pd_ui_summary_page(struct pd_canvas* c, const struct pd_summary_view* v, en
         summary_stats_right(c, v, rx, rw, rtop + 3, bottom);
         return;
     }
+    if (page == PD_SUMMARY_LEARN && v->adviceCount > 0) {
+        pd_text_fit(c, bx, y, bw, pd_tr("MOVE ADVICE"), PD_MUTED, PD_MUTED_SHADOW);
+        y += 15;
+        for (int i = 0; i < v->adviceCount && y + 28 <= bottom; i++, y += 31) {
+            const struct pd_summary_advice* a = &v->advice[i];
+            if (a->level) snprintf(line, sizeof line, "Lv%d", a->level);
+            else snprintf(line, sizeof line, "%s", a->machine);
+            const int nameX = bx + pd_text(c, bx, y, line, PD_VALUE, PD_VALUE_SHADOW) + 5;
+            pd_text_fit(c, nameX, y, bx + bw - nameX, a->move, PD_LABEL, PD_LABEL_SHADOW);
+            ui_game_tag(c, bx, y + 16, a->verdict, a->color, 0xF8F8F8, 0);
+        }
+        summary_learn(c, v, rx, rw, bottom);
+        return;
+    }
     // Each heading with its tags on the same line, wrapping under it (the header band leaves no room for a line of its own).
     static const char* const headings[] = {"WEAK TO","RESISTS","IMMUNE TO"};
     for (int group = 0; group < 3; group++) {
