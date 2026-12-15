@@ -309,6 +309,22 @@ class Gen1ItemCalls(
         return ItemUseOutcome(ItemUseResult.USED, steps)
     }
 
+    override val repels get() = REPELS
+    override val repelStepsAddr: Long get() = repelSteps
+    override val center: GbCenter by lazy { GbCenter.gen1(partyCount, ::maxPp) }
+
+    /** AUTO REFILL: one more Repel out of the bag by the game's RemoveItemFromInventory, its steps added to what's left. */
+    override fun topUpRepel(g: GameCalls, itemId: Int): ItemUseOutcome {
+        val steps = REPELS[itemId] ?: return ItemUseOutcome(ItemUseResult.FAILED)
+        if (u8(g.read(repelSteps, 1), 0) !in 1..RepelRefill.REFILL_AT) return ItemUseOutcome(ItemUseResult.NOT_NOW)
+        if (bagSlot(g, itemId) < 0) return ItemUseOutcome(ItemUseResult.NONE_LEFT)
+        if (!remove(g, itemId)) return ItemUseOutcome(ItemUseResult.FAILED)
+        // The removal ran the loop a few frames: the count read again.
+        val left = u8(g.read(repelSteps, 1), 0)
+        g.write(repelSteps, byteArrayOf(minOf(0xFF, left + steps).toByte()))
+        return ItemUseOutcome(ItemUseResult.USED, steps)
+    }
+
     /** USE of [itemId] on [target] ([moveIndex] for a one-move PP item or PP UP). */
     fun useOn(g: GameCalls, itemId: Int, target: PartyTarget, moveIndex: Int): ItemUseOutcome {
         if (!picksMon(itemId)) return ItemUseOutcome(ItemUseResult.FAILED)
@@ -417,6 +433,8 @@ class Gen1ItemCalls(
         }
         /** The items the game's own UseItem runs from the start menu's way in ([Gen1GameUse]): ESCAPE ROPE, OLD / GOOD / SUPER ROD. */
         val IN_GAME = setOf(0x1D, 0x4C, 0x4D, 0x4E)
+        /** SUPER ROD, GOOD ROD, OLD ROD: the best first (the QUICK MENU's ROD), used the [IN_GAME] way. */
+        val RODS = listOf(0x4E, 0x4D, 0x4C)
         const val RARE_CANDY = 0x28
         /** HP UP, PROTEIN, IRON, CARBOS, CALCIUM: their stat experience in that order. */
         val VITAMINS = 0x23..0x27

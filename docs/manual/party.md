@@ -99,6 +99,8 @@ The games' own rules stay: an egg gets none of these, a Pokémon keeps at least 
 
 > [!NOTE]
 > `CENTER` works in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code. In hacks that changed the naming screen (Unbound and other CFRU hacks), `NICKNAME` isn't offered. `RELEARN A MOVE` needs the game's move lists, which PokeDaisy reads for most games.
+>
+> On the Game Boy, Red, Blue and Yellow and Gold, Silver and Crystal have `CENTER` too, with `HEAL THE PARTY` and `FORGET A MOVE` (the same releases whose bag has `USE`: Red and Blue in English, German, French, Italian and Spanish, Yellow in English and German, Gold, Silver and Crystal in English, German, French, Italian and Spanish). There `RELEARN A MOVE` and `NICKNAME` aren't offered. Red, Blue and Yellow have no move deleter, so there a move from an HM stays, as when the game makes room for a new move, unless `NO HMS NEEDED` is on.
 
 ## STATS: IVs, EVs, nature and ability
 

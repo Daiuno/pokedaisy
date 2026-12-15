@@ -3861,6 +3861,14 @@ config and no other).
     the evolved Pokémon (Yellow, Red, Crystal, Gold). The player's Yellow save booted in Red hangs on the field (Yellow's map
     data), so it's no stand-in for a Red save. Crystal's save prompt and its "OK to overwrite?" each need
     a fresh one-frame press headless (a held A was taken by the prompt before).
+- **POKéMON CENTER, the QUICK MENU's items and AUTO REFILL** (`GbCenter.kt`; docs/ROM_FEATURES.md's note 113): on every cart
+  whose bag USE is mapped (`GbBagUse.center`, `repels`, `repelStepsAddr`, `topUpRepel`), gated on `pcFree` like the PC.
+  HEAL / FORGET are plain writes to the party's records (no checksum, no copy elsewhere on the field), each read back; the
+  max PP comes from the cart's Moves table through the bag USE's own `maxPp`. The QUICK MENU's REPEL / BIKE / ROD are the bag
+  USE's (Android: `PokeDaisyActivity.gbKeyItemsWork`, `runPlatformQuickAction`), AUTO REFILL's top-up spends one spray through
+  the game's own remove / toss call and adds its steps. `gbRepelSteps` puts the steps into the snapshot (the Poller), which
+  the HUD, the quick menu and AUTO REFILL read. iOS has no Game Boy bag USE, so only the HUD's steps there. RELEARN / NICKNAME are left
+  out: no field-callable routine (Gen 2's Name Rater, the naming screen run inside scripts). `GbCenterTest`, `GbCenterLiveTest`.
 
 ## Overlays
 

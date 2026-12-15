@@ -339,7 +339,7 @@ fun MonDetailScreen(
                 if (evolve) add(SummaryAction(tr("EVOLVE"), EvolveBlue, EvolveBlueDark, badge = itemUse?.evolveBadge) { evolveResult = null; evolveAsk = true })
                 if (hatch) add(SummaryAction(tr("HATCH"), HatchOrange, HatchOrangeDark) { hatchResult = null; hatchAsk = true })
                 if (reorders != null) add(SummaryAction(tr("SWITCH"), RunBlue, RunBlueDark, badge = partyBadge) { switching = true })
-                if (centers) add(SummaryAction(tr("CENTER"), CenterPink, CenterPinkDark) { centerMenu = true })
+                if (centers) add(SummaryAction(tr("CENTER"), CenterPink, CenterPinkDark, badge = itemUse?.centerButtonBadge) { centerMenu = true })
                 if (onDeposit != null) add(SummaryAction(tr("DEPOSIT"), PcGreen, PcGreenDark, partyBadge, onDeposit))
                 if (onWithdraw != null) add(SummaryAction(tr("WITHDRAW"), PcGreen, PcGreenDark, partyBadge, onWithdraw))
                 if (onMove != null) add(SummaryAction(tr("MOVE"), PcGreen, PcGreenDark,
@@ -778,6 +778,7 @@ fun centerMessage(r: com.pokedaisy.app.companion.data.CenterResult, mon: String)
     com.pokedaisy.app.companion.data.CenterResult.TRADED -> tr("Only the trainer who caught {0} can rename it.", mon)
     com.pokedaisy.app.companion.data.CenterResult.LAST_MOVE -> tr("{0} knows only one move.", mon)
     com.pokedaisy.app.companion.data.CenterResult.LAST_SURFER -> tr("{0} is the only one in your party that knows SURF.", mon)
+    com.pokedaisy.app.companion.data.CenterResult.HM_MOVE -> tr("{0} can't forget an HM move.", mon)
     com.pokedaisy.app.companion.data.CenterResult.PARTY_CHANGED -> tr("The party has changed. Try again.")
     else -> tr("It can't be used here.")
 }
