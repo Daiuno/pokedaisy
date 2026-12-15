@@ -95,6 +95,9 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
     game, close it with the app killed in the background, open it: it starts from the save (the resume point set aside).
     RESTART GAME starts from the save. A state while the game's async work runs is skipped (the native side), so a resume
     may sometimes be missing: how often? The HUD's Poke Balls in a 3DS game; Omega Ruby's STATS pills after a stat move.
+21. 3DS FF MODE SMART: FF on, a battle's commands and moves at 1x and its turns fast; the X menu, party and bag at 1x, the
+    field fast; NORMAL fast everywhere; the FF hold and slow motion still work over it.
+22. DS POKéMON switch on Platinum, Black and White (single battles): BEST's pick goes in; BACK out of Platinum's bag and party.
 
 
 Next, in order: the device checks above; the 3DS battle's records still open (doubles everywhere, X's stat stages, a
@@ -144,7 +147,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
 | 23 | ~~Resume state on launch~~ done 2026-12-15 (`N3dsResume`: written as the game goes to the background or is left, loaded as it opens only over the save it was taken with, by the save folder's digest; another core's waits). Left: undo save / load | M | |
-| 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). GAME SPEED too (the row was there and did nothing). SPEED CYCLE too. Left: SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
+| 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). GAME SPEED too (the row was there and did nothing). SPEED CYCLE too. SMART FF too (2026-12-15, `N3dsSpeed`: the battle's wait and the game's menus / screens at GAME SPEED; FF MODE back in SPEED OPTIONS). Left: SCENE SPEEDS | M | `setSpeed(percent)` exists; the battle wait is read |
 | 25 | ~~RESTORE BACKUP in the library~~ done (lists `N3dsSaves.backups`) | S | |
 | 26 | ~~Stray library items on a `.3ds`~~ done (no SAVE EDITOR, LINK PLAY, CHEATS or SAVE FOLDER there) | S | |
 | 26b | ~~Stray companion SETTINGS rows~~ done 2026-12-04: REWIND, CHEATS, SPEED OPTIONS (FF MODE, FF MUSIC, SCENE SPEEDS), SHADERS and OVERLAY are left out on a 3DS game (`CompanionSettings.notInThisGame`). GAME VOLUME / MUTE GAME reach Azahar since 2026-12-04 (`N3dsNative.setVolume`, a new JNI call: **written without a native build**, this worktree has the 3DS core off, so build it and listen). Still to look at: ASPECT, and each QUALITY OF LIFE row's N/A | S | |
@@ -160,7 +163,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 |---|-----|------|-------|
 | 32 | Bag USE: keep-away sprays, medicine; GIVE / TAKE | L | Plain RAM edits of party + bag (PK6 re-encrypted, checksum) on a free field, the DS `DsBag` way |
 | 33 | AUTO REFILL | L | After 12 and 32 |
-| 34 | WILD ENCOUNTERS off | L | Zero the zone's rates in RAM, the DS way |
+| 34 | WILD ENCOUNTERS off | L | Zero the zone's rates in RAM, the DS way. Tried 2026-12-15 on Omega Ruby's Route 110 (zone 33): its encounter section (the cart's 0x0E header and 61 slots) is in RAM three times, the decompressed zone bundle at 0x08D04834 and 0x08D0928C and a table of many zones' sections from 0x16B3F9F0; zeroing those three headers left battles as often as before, so the game takes its rate elsewhere (likely as the zone loads). Next: where the encounter check reads it |
 | 35 | LEVEL CAP | L | Battle code patch per cart |
 | 36 | POKéMON switch from the companion | L | Taps on the party screen, closed loop on the battle UI read |
 | 37 | TRADE EVOS, QUICK HATCH, PC anywhere, FLY | L | Need game calls; nothing calls a 3DS game yet. Last |
@@ -203,7 +206,7 @@ against GBA:
 | D14 | ~~POKéMON switch on Platinum and Black / White~~ done 2026-12-15 (HeartGold's panels and arrow on Platinum, Black 2's on Black: each played headless, the reads over the dumps in `PlatinumSwitchDumpTest` / `BlackSwitchDumpTest`) | L | |
 | D15 | LAST BALL | L | Bag tap sequence through `NdsBattleTaps` |
 | D16 | INSTANT TEXT on Gen 5 | L | |
-| D17 | BIKE / ROD on Gen 5 and the hacks | L | Registered-item shortcut |
+| D17 | BIKE / ROD on Gen 5 and the hacks | L | Registered-item shortcut. Black (2026-12-15, headless): Y's list is in the save image at +0x21500 (16 bytes, 0x19 = empty), a byte an item: 0 with the Bicycle registered by the bag's check box, 4 with the Super Rod (not the item id, nor its key items slot or its item data's bytes: the table that maps them isn't found). Y did nothing headless, even with the game's own registration, so try Y on a device first |
 | D18 | POKéMON CENTER (heal, relearn, forget, nickname), QUICK HATCH | L | `pk_nds_call` jobs per cart |
 | D19 | TMs from the bag, FLASH, Rare Candy / stones | L | |
 | D20 | FREE FLIGHT / scenic FLY | L | `docs/plans/ds-free-flight.md` |

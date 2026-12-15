@@ -110,7 +110,7 @@ resume point is set aside and the game starts from your save. A resume point mad
 play on that core again. `RESTART GAME` starts from your save and drops the resume point.
 
 Fast forward works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed
-while you hold it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4x, and is kept for each game; the `SPEED CYCLE` hotkey steps through 1x to 4x. `REWIND`, `CHEATS`, `SHADERS`, `OVERLAY` and `SPEED OPTIONS` don't work on 3DS games, so the companion's `SETTINGS` leaves those rows out while one runs.
+while you hold it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4x, and is kept for each game; the `SPEED CYCLE` hotkey steps through 1x to 4x. With `FF MODE` on `SMART` (in `SPEED OPTIONS`), fast forward goes back to the game's own pace while a battle waits for you to pick, and while the game's menus are open (the field menu, your party, the bag), as in the other games. `REWIND`, `CHEATS`, `SHADERS`, `OVERLAY`, `FF MUSIC` and `SCENE SPEEDS` don't work on 3DS games, so the companion's `SETTINGS` leaves those rows out while one runs.
 
 `3DS RESOLUTION` (in the settings on either screen) picks how sharp the game is drawn: `ORIGINAL` is the console's own
 picture, and `2x` to `5x` draw it that many times finer. It starts on `3x`, or on `ORIGINAL` on a device with less power. If a game runs slow on your device, lower it.

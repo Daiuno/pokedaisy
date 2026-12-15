@@ -1736,7 +1736,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             stored.setFfMaxSpeed(v)
             if (::engine.isInitialized) engine.ffMaxSpeed = ffMaxSpeed
             // A 3DS game's fast-forward takes the new speed at once while it's on.
-            if (romIs3ds && n3dsFfOn) n3ds?.setSpeed(n3dsFfPercent())
+            if (romIs3ds) n3dsApplySpeed()
         }
         override val gameSpeed get() = if (::engine.isInitialized) engine.gameSpeed else 1f
         override val gameSpeeds get() = if (::engine.isInitialized) engine.gameSpeeds else super<com.pokedaisy.app.companion.CompanionSettings>.gameSpeeds
@@ -1745,7 +1745,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             engine.setGameSpeed(v)
             Prefs(this@PokeDaisyActivity).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
             // A 3DS game runs on its own core: GAME SPEED is its pace while FF is off.
-            if (romIs3ds && !n3dsFfOn) n3ds?.setSpeed(n3dsBasePercent())
+            if (romIs3ds) n3dsApplySpeed()
         }
         override fun setBattleSpeed(v: Float) {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
@@ -2000,7 +2000,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF, true)) return
             if (romIs3ds) {
                 n3dsFfOn = on
-                n3ds?.setSpeed(if (on) n3dsFfPercent() else n3dsBasePercent())
+                n3dsApplySpeed()
                 if (::touchControls.isInitialized) touchControls.ffOn = on
             } else if (::engine.isInitialized) engine.setFastForwardToggled(on)
         }
@@ -2030,6 +2030,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setFfMode(mode: FfMode) {
             stored.setFfMode(mode)
             if (::engine.isInitialized) engine.ffMode = mode
+            if (romIs3ds) n3dsApplySpeed()
         }
         override val touchStyle get() = Prefs(this@PokeDaisyActivity).touchControlsStyle
         override fun setTouchStyle(style: com.pokedaisy.app.companion.TouchControlsStyle) {
@@ -4819,7 +4820,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         session.battleZoom = Prefs(this).battleZoom
         engine.restoreSpeedIndex(Prefs(this).speedIndexFor(key))
         // FF left on by the 3DS game before this one stays on (its button still shows it), at FF SPEED.
-        session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
+        n3dsFfHeld = false
+        n3dsSlowHeld = false
+        session.setSpeed(n3dsSpeedFor(session))
         n3ds = session
         // No shared runtime starts for a 3DS game: SPOILERS, SHINY ALERT's count, SHINY HUNT and NUZLOCKE (kept under the
         // title id) are loaded here, and fed in [n3dsObserve].
@@ -4874,9 +4877,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** A shiny on a 3DS game: FF off, the buttons let go, the fanfare and [message]. */
     private fun n3dsShinyNotice(message: String, millis: Long) {
-        if (n3dsFfOn) {
+        if (n3dsFfOn || n3dsFfHeld) {
             n3dsFfOn = false
-            n3ds?.setSpeed(n3dsBasePercent())
+            n3dsFfHeld = false
+            n3dsApplySpeed()
             if (::touchControls.isInitialized) touchControls.ffOn = false
         }
         input.releaseAll()
@@ -4999,6 +5003,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * menu, beside the top one for a screen of the game's own, away again on the field (if it came in by itself). */
     private fun onN3dsScene(scene: com.pokedaisy.app.n3ds.Gen6Reader.Scene) {
         if (n3ds == null) return
+        n3dsApplySpeed()   // SMART: the game's menus at GAME SPEED
         n3dsOnField.value = scene == com.pokedaisy.app.n3ds.Gen6Reader.Scene.FIELD
         when (scene) {
             com.pokedaisy.app.n3ds.Gen6Reader.Scene.MENU -> if (!n3dsFloating.value && n3dsFloats) {
@@ -5061,6 +5066,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * screens, so the touch screen floats in for them (and goes once they close); the strip stands for the rest. */
     private fun onN3dsBattle(battle: com.pokedaisy.app.n3ds.Gen6Reader.Battle?) {
         if (n3ds != null) syncDsBottomForBattle(battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE)
+        n3dsApplySpeed()   // SMART: the battle's wait for the player at GAME SPEED
         val input = battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
         val screen = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN || input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
         // The bug report's side of it (see N3dsSession.logBattleInput): what the touch screen did with the bag / party.
@@ -5211,20 +5217,20 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Hotkeys.Action.SAVE_STATE -> if (e.pressed) n3dsSaveSlot(engine.currentSlot)
             Hotkeys.Action.LOAD_STATE -> if (e.pressed) n3dsLoadSlot(engine.currentSlot)
             // Let go: back to the toggle's speed.
-            Hotkeys.Action.FF_HOLD -> session.setSpeed(if (e.pressed || n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
+            Hotkeys.Action.FF_HOLD -> { n3dsFfHeld = e.pressed; n3dsApplySpeed() }
             Hotkeys.Action.FF_TOGGLE -> if (e.pressed) {
                 n3dsFfOn = !n3dsFfOn
-                session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
+                n3dsApplySpeed()
                 if (::touchControls.isInitialized) touchControls.ffOn = n3dsFfOn
             }
             Hotkeys.Action.ZOOM -> if (e.pressed && !battleZoomStep()) n3dsZoomNext()
             // Half speed while held; let go: back to the toggle's speed.
-            Hotkeys.Action.SLOWMO_HOLD -> session.setSpeed(if (e.pressed) 50 else if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
+            Hotkeys.Action.SLOWMO_HOLD -> { n3dsSlowHeld = e.pressed; n3dsApplySpeed() }
             // The GBA games' steps (1x, 1.5x ... 4x and round), kept per game like GAME SPEED; FF, when on, still wins.
             Hotkeys.Action.SPEED_CYCLE -> if (e.pressed) {
                 engine.cycleSpeed()
                 Prefs(this).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
-                if (!n3dsFfOn) session.setSpeed(n3dsBasePercent())
+                n3dsApplySpeed()
                 val speed = engine.gameSpeed
                 showHud(if (speed == 1f) com.pokedaisy.app.companion.i18n.tr("Normal speed") else com.pokedaisy.app.companion.i18n.tr("Speed {0}×", if (speed % 1f == 0f) speed.toInt() else speed))
             }
@@ -5234,6 +5240,27 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return true
     }
     private var n3dsFfOn = false
+    /** The FF and slow-motion holds' keys are down (a 3DS game: [n3dsApplySpeed]). */
+    private var n3dsFfHeld = false
+    private var n3dsSlowHeld = false
+    /** The percent last given to Azahar ([n3dsApplySpeed]); -1 = none since the game started. */
+    private var n3dsSpeedSet = -1
+
+    /** The pace [session] should run at now ([com.pokedaisy.app.n3ds.N3dsSpeed]: FF, its holds, GAME SPEED, SMART). */
+    private fun n3dsSpeedFor(session: com.pokedaisy.app.n3ds.N3dsSession): Int = com.pokedaisy.app.n3ds.N3dsSpeed.wanted(
+        n3dsFfOn, n3dsFfHeld, n3dsSlowHeld, Prefs(this).ffMode == FfMode.SMART,
+        session.battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, session.scene,
+        n3dsBasePercent(), n3dsFfPercent(),
+    ).also { n3dsSpeedSet = it }
+
+    /** A 3DS game's pace set again after anything it hangs on changed (FF, a hold, GAME SPEED, FF MODE, a scene or the
+     * battle's wait under SMART). UI thread. */
+    private fun n3dsApplySpeed() {
+        val session = n3ds ?: return
+        val before = n3dsSpeedSet
+        val now = n3dsSpeedFor(session)
+        if (now != before) session.setSpeed(now)
+    }
 
     /** A 3DS game's fast-forward as Azahar's frame limit: FF SPEED's own (1.5x ... 4x; uncapped = [N3DS_FF_UNCAPPED]). */
     /** GAME SPEED on a 3DS game (0.25x to 4x, kept per game on the idle engine's step): its pace with FF off. */
@@ -5244,7 +5271,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private val N3DS_SHINY_ODDS = 4096
 
     private val N3DS_ABSENT_ROWS = setOf(
-        com.pokedaisy.app.companion.SharedSetting.REWIND, com.pokedaisy.app.companion.SharedSetting.CHEATS, com.pokedaisy.app.companion.SharedSetting.SPEED_OPTIONS, com.pokedaisy.app.companion.SharedSetting.FF_MODE, com.pokedaisy.app.companion.SharedSetting.FF_MUSIC,
+        // FF MODE stays (SMART: N3dsSpeed); SPEED OPTIONS opens it alone.
+        com.pokedaisy.app.companion.SharedSetting.REWIND, com.pokedaisy.app.companion.SharedSetting.CHEATS, com.pokedaisy.app.companion.SharedSetting.FF_MUSIC,
         com.pokedaisy.app.companion.SharedSetting.SCENE_SPEEDS, com.pokedaisy.app.companion.SharedSetting.SHADERS, com.pokedaisy.app.companion.SharedSetting.FILTER, com.pokedaisy.app.companion.SharedSetting.GRID,
         com.pokedaisy.app.companion.SharedSetting.GBA_COLORS, com.pokedaisy.app.companion.SharedSetting.UNLIT_SCREEN, com.pokedaisy.app.companion.SharedSetting.SMOOTHING, com.pokedaisy.app.companion.SharedSetting.OVERLAY,
     )
