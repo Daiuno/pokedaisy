@@ -264,7 +264,7 @@ object Gen6Reader {
         // Headless, 2026-12-04: an Omega Ruby save's blocks looked up in a dump of the game on the field with it (PlayTime
         // 0x08C6B9F8, Misc 0x08C6DDC8, EventWork 0x08C7DAEC, Zukan 0x08C7DFF4, the boxes 0x08C9A144; 9,999,999 money,
         // eight badges and 140:49 read back from memory).
-        save = SaveBlocks(playTime = 0x1178, misc = 0x3548, zukan = 0x13774, eventWork = 0x1326C, box = 0x2F8C4, boxLayout = 0x367C, hallOfFame = 0x17BC8),
+        save = SaveBlocks(playTime = 0x1178, misc = 0x3548, zukan = 0x13774, eventWork = 0x1326C, box = 0x2F8C4, boxLayout = 0x367C, hallOfFame = 0x17BC8, repel = 0x16BFE),
         staticModule = 0x01307000,
         fieldMenuRoot = 0x08C57660,
         fieldMenuOffset = 0x4C,
@@ -833,6 +833,9 @@ object Gen6Reader {
         /** The Hall of Fame's first entry (its first Pokémon's species): empty until the player first becomes Champion.
          * -1 = not mapped. Found 2026-12-04 in dumps of an X and an Omega Ruby save (the file's block at 0x19400 / 0x19E00). */
         val hallOfFame: Int = -1,
+        /** The keep-away spray's steps left, a u16 (0 = none working); -1 = not mapped. Omega Ruby headless, 2026-12-15: 0
+         * before a Max Repel, 250 once used, then one less a step (247, 244, 237 as the player walked). */
+        val repel: Int = -1,
     )
 
     /** The trainer as [SaveBlocks] and MyStatus give them; [name] from MyStatus +[Config.nameAt]. */

@@ -1181,6 +1181,11 @@ class N3dsSession(
                         // The zone's place (its line in the place names) as the area: NUZLOCKE's one encounter an area,
                         // a town's buildings counted with it.
                         regionMapSectionId = zones?.getOrNull(sample.zone) ?: -1,
+                        // The HUD's REPEL ([Gen6Reader.SaveBlocks.repel]).
+                        repelSteps = config?.save?.repel?.takeIf { it >= 0 }?.let { off ->
+                            N3dsNative.readMemory(intArrayOf(config.bag + off, 2))?.takeIf { it.size >= 2 }
+                                ?.let { (it[0].toInt() and 0xFF) or ((it[1].toInt() and 0xFF) shl 8) }
+                        },
                     )
                     // LEARN's TMs IN THE BAG.
                     val ids = sample.bag.map { it.id }.toSet()
