@@ -894,9 +894,11 @@ const val ORIGIN_PARTY_FN = 0x0220270DL
  * POKéMON on a DS battle's touch screen: where its party screen shows the Pokémon with [personality] (0 top left, 1 top
  * right, then down), or null - no battle, a double (its screen has two sides), a personality not in the battle's party, or
  * the one already out (place 0). The battle's own party (BattleSystem.parties[0], the save's order) gives its index,
- * BattleContext.partyOrder[0] where that index sits now.
+ * BattleContext.partyOrder[0] where that index sits now. [slot]: its place in the companion's
+ * party (the save's order, which the battle's party keeps), which tells Pokémon with one personality apart (0, on ones made
+ * outside the game); -1 = the first with it.
  */
-fun gen4SwitchSlot(r: MemoryReader, b: Gen4Battle, personality: Long): Int? {
+fun gen4SwitchSlot(r: MemoryReader, b: Gen4Battle, personality: Long, slot: Int = -1): Int? {
     val bs = gen4BattleSystem(r, b) ?: return null
     val head = r.readCoreMemory(bs + b.offBattleType, b.offParties + 16 - b.offBattleType)
     if (u32(head, 0) and GEN4_BATTLE_DOUBLES != 0L) return null
@@ -905,13 +907,17 @@ fun gen4SwitchSlot(r: MemoryReader, b: Gen4Battle, personality: Long): Int? {
     if (!inMain(ctx) || !inMain(party)) return null
     val count = u32(r.readCoreMemory(party + 4, 4), 0).toInt().coerceIn(0, PARTY_SIZE)
     val raw = r.readCoreMemory(party + 8, PARTY_SIZE * GEN4_MON_SIZE)
-    val index = (0 until count).firstOrNull { u32(raw, it * GEN4_MON_SIZE) == personality } ?: return null
+    val index = partyIndex(raw, count, GEN4_MON_SIZE, personality, slot) ?: return null
     val order = r.readCoreMemory(ctx + b.offPartyOrder, PARTY_SIZE)
     // The battle's order is the party shuffled: anything else (a hack whose BattleContext moved) would tap a wrong panel.
     if ((0 until count).map { order[it].toInt() }.sorted() != (0 until count).toList()) return null
     val place = (0 until PARTY_SIZE).firstOrNull { order[it].toInt() == index } ?: return null
     return place.takeIf { it > 0 }
 }
+
+/** The Pokémon with [personality] among [raw]'s [count] records of [size] bytes: the one at [slot] if it has it, else the first. */
+internal fun partyIndex(raw: ByteArray, count: Int, size: Int, personality: Long, slot: Int): Int? =
+    (0 until count).filter { u32(raw, it * size) == personality }.let { same -> slot.takeIf { it in same } ?: same.firstOrNull() }
 
 /** The battle bag's memory of its Poke Balls pocket ([gen4BallCursor]): the page it opens on and the last item a battle used
  * from the bag, with that item's pocket (2 = Poke Balls). */

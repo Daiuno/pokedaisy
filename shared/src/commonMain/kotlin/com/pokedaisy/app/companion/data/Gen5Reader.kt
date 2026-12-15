@@ -426,9 +426,11 @@ private const val GEN5_POKE_ID = 0x19
  * right, then down), or null - no battle, not a single battle, a personality not in the player's party, or the one out
  * (place 0). The battle's own party (the main module's member list) is that screen's order (headless on Black 2: after a
  * switch the screen showed it, the save's order unchanged); each member's [GEN5_POKE_ID] says which of the save's party
- * (BATTLE_SETUP_PARAM's) it is.
+ * (BATTLE_SETUP_PARAM's) it is. [slot]: its place in the companion's
+ * party (the save's order, which the battle's party keeps), which tells Pokémon with one personality apart (0, on ones made
+ * outside the game); -1 = the first with it.
  */
-fun gen5SwitchSlot(r: MemoryReader, b: Gen5Battle, personality: Long): Int? {
+fun gen5SwitchSlot(r: MemoryReader, b: Gen5Battle, personality: Long, slot: Int = -1): Int? {
     fun p(a: Long) = u32(r.readCoreMemory(a, 4), 0)
     val gs = p(b.gameSystemPtr)
     val ps = if (inMain(gs)) p(gs + b.offProcSys) else 0
@@ -443,7 +445,7 @@ fun gen5SwitchSlot(r: MemoryReader, b: Gen5Battle, personality: Long): Int? {
     if (!inMain(party)) return null
     val count = u32(r.readCoreMemory(party + 4, 4), 0).toInt().coerceIn(0, PARTY_SIZE)
     val raw = r.readCoreMemory(party + 8, PARTY_SIZE * GEN5_MON_SIZE)
-    val index = (0 until count).firstOrNull { u32(raw, it * GEN5_MON_SIZE) == personality } ?: return null
+    val index = partyIndex(raw, count, GEN5_MON_SIZE, personality, slot) ?: return null
     val members = r.readCoreMemory(main + b.offParties, PARTY_SIZE * 4)
     val place = (0 until PARTY_SIZE).firstOrNull { i ->
         val m = u32(members, i * 4)

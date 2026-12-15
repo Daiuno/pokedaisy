@@ -84,6 +84,23 @@ val N3DS_BALL_ITEMS: Set<Int> = (1..16).toSet() + (492..500) + 576 + 851
 /** [itemId] is a Poke Ball in the running 3DS game. */
 fun isN3dsBall(itemId: Int): Boolean = activeGame.isN3ds && itemId in N3DS_BALL_ITEMS
 
+/** [itemId] is a Poke Ball in the running Gen 5 game (Black / White and their sequels): the same numbering, up to the Dream
+ * Ball, and they too keep them in the bag's Items pocket ([Gen5Reader]). */
+fun isGen5Ball(itemId: Int): Boolean = activeGame.isGen5 && itemId != BEAST_BALL && itemId in N3DS_BALL_ITEMS
+
+/** Gen 7's Beast Ball: another item's id in Gen 5. */
+private const val BEAST_BALL = 851
+
+/**
+ * [itemId] is the running game's Master Ball: item 1, but in the hacks on newer pokeemerald-expansion, whose balls start
+ * with the Poke Ball and have the Master Ball fourth. Told by the game's own item names.
+ */
+fun isMasterBall(itemId: Int): Boolean = when (itemId) {
+    1 -> activeItemNames[1]?.startsWith("pok", ignoreCase = true) != true
+    4 -> activeItemNames[4]?.equals("master ball", ignoreCase = true) == true
+    else -> false
+}
+
 /** A PC fan game ([GameKind.ESSENTIALS]): names, types, moves and icons all come with its own data. */
 val GameKind?.isPcGame: Boolean get() = this == GameKind.ESSENTIALS
 

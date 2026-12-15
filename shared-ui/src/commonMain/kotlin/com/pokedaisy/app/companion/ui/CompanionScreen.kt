@@ -236,6 +236,7 @@ private fun CompanionScreenBody(
                 override fun back() { if (!tapsHeld) b.back() }
                 override fun throwBall() { if (!tapsHeld) b.throwBall() }
                 override fun switchTo(personality: Long) { if (!tapsHeld) b.switchTo(personality) }
+                override fun switchTo(personality: Long, slot: Int) { if (!tapsHeld) b.switchTo(personality, slot) }
             }
         }
     }

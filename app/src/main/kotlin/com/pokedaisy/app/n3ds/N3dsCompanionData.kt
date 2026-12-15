@@ -182,6 +182,20 @@ object N3dsCompanionData {
         return team.toMutableList().also { it[active] = m.copy(hp = foe.hp, status = status) }
     }
 
+    /**
+     * The player's [party] with what the battle has of its Pokémon ([own], by their place in it): HP, level, PP and FNT. The
+     * game writes the party only when the battle ends, so the PARTY tab and the battle's lists kept the HP it began with.
+     * A Pokémon the battle set to a lower level (a facility's 50) or that doesn't match stays as it is, as on Black / White.
+     */
+    fun withBattle(party: List<MonView>, own: Map<Int, Gen6Reader.BattleMon>): List<MonView> = if (own.isEmpty()) party else party.mapIndexed { i, m ->
+        val b = own[i]?.takeIf { !m.isEgg && it.species == m.species && it.maxHp > 0 && it.level >= m.level } ?: return@mapIndexed m
+        m.copy(
+            level = b.level, hp = b.hp, maxHp = b.maxHp,
+            status = if (b.hp == 0) "FNT" else m.status.takeIf { it != "FNT" }.orEmpty(),
+            moves = m.moves.map { mv -> b.moves.firstOrNull { it.id == mv.id }?.let { mv.copy(pp = it.pp) } ?: mv },
+        )
+    }
+
     /** Which of [party] a battler's record is: the same species and level (and max HP, where two match); -1 = none. */
     fun partyIndexOf(mon: Gen6Reader.BattleMon, party: List<MonView>): Int {
         val same = party.withIndex().filter { (_, p) -> !p.isEgg && p.species == mon.species && p.level == mon.level }

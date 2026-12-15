@@ -311,7 +311,7 @@ object Gen6Reader {
             boxLayout = 0x3918, boxCount = 32, layoutSize = 0x5E6, wallpapersAt = 0x5C0, currentBoxAt = 0x5E3,
             // Headless, 2026-12-15 (a Sun save outside Heahea's Pokemon Center, a Max Repel used): a u16 0 -> 500, then 494
             // after a few steps, Ultra Sun's count 0xC0 earlier.
-            repel = 0x1F64, repelPerStep = 2,
+            repel = 0x1F64, repelPerStep = 2, repelMax = 0xFFFF,
         ),
         pockets = listOf(
             Pocket(0x000, 430, com.pokedaisy.app.companion.data.POCKET_ITEMS),
@@ -407,7 +407,7 @@ object Gen6Reader {
             boxLayout = 0x3B90, boxCount = 32, layoutSize = 0x5E6, wallpapersAt = 0x5C0, currentBoxAt = 0x5E3,
             // Headless, 2026-12-15 (the player's Ultra Sun save, a Max Repel used in the bedroom): a u16 0 -> 500, then 495
             // and 485 as the player walked; the last spray's item id at bag +0x200A (a Super Repel's before, the Max Repel's).
-            repel = 0x2024, repelPerStep = 2,
+            repel = 0x2024, repelPerStep = 2, repelMax = 0xFFFF,
         ),
         pockets = listOf(
             Pocket(0x000, 427, com.pokedaisy.app.companion.data.POCKET_ITEMS),
@@ -581,8 +581,9 @@ object Gen6Reader {
 
     /**
      * [ui] (from [at]) is the battle's controller at a menu, as nothing else in the heap reads: the command and move
-     * panels two heap pointers apart, +8 zero, +0xC the one up (or none), +0x10 and +0x12 to +0x16 zero (+0x11 is 2
-     * after a battle's first move) and +0x17 1 or 2. Until a
+     * panels two heap pointers apart, +8 zero, +0xC the one up (or none), +0x10 what was last opened from the menu (0 to
+     * 2: the bag's 1 or the party's 2 stays once the menu is back; a game resumed there read as no battle menu until FIGHT
+     * was opened, RP6, 2026-12-15), +0x12 to +0x16 zero (+0x11 is 2 after a battle's first move) and +0x17 1 or 2. Until a
      * battle has shown this at [Config.battleUi], the address isn't trusted ([findBattleUi]).
      */
     fun battleUiAtMenu(ui: ByteArray?, at: Int = 0): Boolean {
@@ -593,8 +594,21 @@ object Gen6Reader {
         val up = b.getInt(at + 0xC)
         val menu = ui[at + 0x17].toInt()
         return inHeap(command) && inHeap(moves) && command != moves && b.getInt(at + 8) == 0 &&
-            (up == 0 || up == command || up == moves) && ui[at + 0x10].toInt() == 0 && b.getShort(at + 0x12).toInt() == 0 &&
+            (up == 0 || up == command || up == moves) && ui[at + 0x10].toInt() in 0..2 && b.getShort(at + 0x12).toInt() == 0 &&
             ui[at + 0x14].toInt() == 0 && ui[at + 0x15].toInt() == 0 && ui[at + 0x16].toInt() == 0 && (menu == 1 || menu == 2)
+    }
+
+    /**
+     * [ui] reads as the controller while the bag or the party (or another screen of the game's own) is up: the panels
+     * gone, +0x12 to +0x17 zero and [battleInput] naming a screen. Far weaker than [battleUiAtMenu] (zeros and a small
+     * number), so it only counts right after a state was loaded into a battle, where no menu has been seen yet.
+     */
+    fun battleUiAtScreen(ui: ByteArray?, c: Config): Boolean {
+        if (ui == null || ui.size < battleUiBytes(c)) return false
+        val empty = (0 until 0x10).all { ui[it].toInt() == 0 } && (0x12..0x17).all { ui[it].toInt() == 0 } && ui[0x11].toInt() in 0..2
+        return empty && battleInput(ui, c.bagUiAt, c.screensAt).let {
+            it == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN || it == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
+        }
     }
 
     /** How far each way from [Config.battleUi] [findBattleUi] looks. */
@@ -839,15 +853,19 @@ object Gen6Reader {
         /** The Hall of Fame's first entry (its first Pokémon's species): empty until the player first becomes Champion.
          * -1 = not mapped. Found 2026-12-04 in dumps of an X and an Omega Ruby save (the file's block at 0x19400 / 0x19E00). */
         val hallOfFame: Int = -1,
-        /** The keep-away spray's steps left, a u16 (0 = none working); -1 = not mapped. Omega Ruby headless, 2026-12-15: 0
+        /** The keep-away spray's steps left (0 = none working), as wide as [repelMax]; -1 = not mapped. Omega Ruby headless, 2026-12-15: 0
          * before a Max Repel, 250 once used, then one less a step (247, 244, 237 as the player walked). */
         val repel: Int = -1,
         /** How much [repel]'s count drops a step: Ultra Sun counts from 500 for a Max Repel, twice its 250 steps. */
         val repelPerStep: Int = 1,
+        /** The most [repel]'s count holds: one byte on Omega Ruby / Alpha Sapphire. 270 written there as two ran into the
+         * byte after it, and the game said the spray wore off at 256 (RP6, 2026-12-15). */
+        val repelMax: Int = 0xFF,
     )
 
-    /** The steps left on a keep-away spray from [SaveBlocks.repel]'s [count] (rounded up: one count left is a step). */
-    fun repelSteps(count: Int, blocks: SaveBlocks): Int = (count + blocks.repelPerStep - 1) / blocks.repelPerStep
+    /** The steps left on a keep-away spray from the two bytes at [SaveBlocks.repel], [count] (rounded up: one count left is
+     * a step). */
+    fun repelSteps(count: Int, blocks: SaveBlocks): Int = ((count and blocks.repelMax) + blocks.repelPerStep - 1) / blocks.repelPerStep
 
     /** The trainer as [SaveBlocks] and MyStatus give them; [name] from MyStatus +[Config.nameAt]. */
     class Trainer(
@@ -961,6 +979,9 @@ object Gen6Reader {
                     count = b.getShort(o + 2).toInt() and 0xFFFF
                 }
                 if (id == 0) break
+                // Sun / Moon and Ultra Sun / Ultra Moon keep an item's entry once its last one is used, at 0: the game's
+                // bag doesn't list it.
+                if (count == 0) continue
                 out += Item(id, count, p.companionPocket)
             }
             out

@@ -1027,7 +1027,7 @@ private fun Gen5PartyPicker(
         val t = g.snap(gap + (i / 2) * (slotH + gap))
         PartySlot(g, Rect(l, t, l + slotW, t + slotH), party.getOrNull(i), i == cursor, best, active, enabled,
             hold = Modifier.holdRow(canPreview && party.getOrNull(i)?.let { canSendIn(it, active) } == true, i, held)) { mon ->
-            battleInput?.switchTo(mon.personality)
+            battleInput?.switchTo(mon.personality, i)
         }
     }
     // The card over the half of the six places away from the held one, clear of "Choose a POKéMON." below.

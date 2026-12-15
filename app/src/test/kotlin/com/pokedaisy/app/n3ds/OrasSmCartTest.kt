@@ -283,13 +283,15 @@ class SmReaderTest {
         val b = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
         val bagAt = r[1] + r[3]
         b.putInt(bagAt, 17 or (999 shl 10))                // a Potion x999 in the items pocket
+        b.putInt(bagAt + 4, 79 or (1 shl 30))              // one used up: its entry stays, at 0, and isn't listed
+        b.putInt(bagAt + 8, 4 or (12 shl 10))              // what comes after it is
         b.putInt(bagAt + 0x6B8, 1 or (1 shl 10) or (5 shl 20)) // a key item, with its free-space bits
         bytes[r[1] + 0x35] = 2
         b.putShort(bagAt + r[5], 263)
         val s = Gen6Reader.read(c, bytes)!!
         assertEquals(2, s.language)
         assertEquals(263, s.zone)
-        assertEquals(listOf(17 to 999, 1 to 1), s.bag.map { it.id to it.count })
+        assertEquals(listOf(17 to 999, 4 to 12, 1 to 1), s.bag.map { it.id to it.count })
     }
 
     /** GUIDE > NEXT BOSS on X: the first gym's team and the Champion's, by the cart's own trainer names. */

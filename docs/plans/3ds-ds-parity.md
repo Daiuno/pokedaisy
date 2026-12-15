@@ -108,6 +108,14 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
     after a keep-away spray (Sun / Ultra Sun: 250 for a Max Repel); AUTO REFILL there (another spray on at 20 steps left,
     one fewer in the bag). DS hacks: LEARN's verdicts on Renegade.
 
+21 to 25 were played on the RP6 on 2026-12-15, eleven bugs fixed after it and looked at again there the same day, all good:
+LEARN, Ultra Sun's bag, the party's HP, PP and FNT during X's battle, FF SMART and the battle buttons after a resume (at the
+command menu, with the bag or the party open), the HUD's steps left, Omega Ruby's girl, LAST BALL and POKéMON on Black. That
+pass found one more: Omega Ruby's steps left are one byte, so a refill to 270 made the game say the spray wore off at 256
+(`SaveBlocks.repelMax`, 255 now), fixed and played there too: two refills of the biggest spray at 4x, no message.
+Not tried there: Platinum, Renegade, LAST USED ITEM, four or more
+in a 3DS party, the timed tips.
+
 
 Next, in order: the device checks above; the 3DS battle's records still open (doubles everywhere, X's stat stages, a
 trainer battle: items 6 and 7); the HUD's REPEL steps on X / Y (12); then the write features (32 on).
@@ -134,7 +142,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 10 | ~~PC boxes~~ read 2026-12-04 (31 boxes, Sun / Moon 32), BOXES tab on; drawn in the GBA PC's pixel look, the 3DS smooth look still to do | BOXES tab, DEX PARTY + PC, MISSING | M | Box block in RAM, PK6 box records |
 | 11 | Event flags / progress: the block's address is mapped (X / Y, OR / AS; Sun / Moon's unchecked), nothing reads it yet | GUIDE done marks, NEXT BOSS | M | EventWork block |
 | 11b | A trainer's beaten bit (X / Y): in the save file from 0x14D7F, a bit a trainer number (2026-12-04: all thirteen bosses' bits set in four post-League saves, none in six early ones). Not usable as NEXT BOSS's done mark: other post-League saves have League and gym bits clear again (the game resets some), so badges stay the signal. The League's done mark is the Hall of Fame's first entry instead (`SaveBlocks.hallOfFame`: bag + 0x170A0 in X / Y, + 0x17BC8 in Omega Ruby / Alpha Sapphire, the save file's block at 0x19400 / 0x19E00, found in the dumps of two real saves) | - | - | |
-| 12 | ~~Repel steps~~ done for Omega Ruby / Alpha Sapphire 2026-12-15 (a u16 at the bag's base + 0x16BFE, `SaveBlocks.repel`: 0, then 250 on a Max Repel and one less a step, headless); Ultra Sun / Ultra Moon too (bag + 0x2024, a count twice the steps: 500 for a Max Repel, headless on the player's Ultra Sun save) and Sun / Moon (bag + 0x1F64, the same units, headless on a Sun save). X / Y still to find (no X save here). ~~Ball count~~ done 2026-12-15 (`N3DS_BALL_ITEMS`: the HUD finds them in the Items pocket by id) | HUD REPEL / balls | M | Misc block |
+| 12 | ~~Repel steps~~ done for Omega Ruby / Alpha Sapphire 2026-12-15 (one byte at the bag's base + 0x16BFE, `SaveBlocks.repel`: 0, then 250 on a Max Repel and one less a step, headless); Ultra Sun / Ultra Moon too (bag + 0x2024, a count twice the steps: 500 for a Max Repel, headless on the player's Ultra Sun save) and Sun / Moon (bag + 0x1F64, the same units, headless on a Sun save). X / Y still to find (no X save here). ~~Ball count~~ done 2026-12-15 (`N3DS_BALL_ITEMS`: the HUD finds them in the Items pocket by id) | HUD REPEL / balls | M | Misc block |
 | 13 | Player tile position (XY / ORAS) | exact map pin | M | Sun / Moon has it through the camera target |
 
 ### 1b. Companion tabs
@@ -171,7 +179,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
 | 32 | Bag USE: keep-away sprays, medicine; GIVE / TAKE | L | Plain RAM edits of party + bag (PK6 re-encrypted, checksum) on a free field, the DS `DsBag` way |
-| 33 | ~~AUTO REFILL~~ done 2026-12-15 where item 12's count is mapped (ORAS, Sun / Moon, Ultra Sun / Ultra Moon): `N3dsRepelRefill`, the bag's Items entry down (or out, the rest moved up) then the count up by the spray's steps, on the free field; the writes checked headless on Sun (the bag showed one fewer, the count went on down from the new value) | L | X / Y waits on item 12 |
+| 33 | ~~AUTO REFILL~~ done 2026-12-15 where item 12's count is mapped (ORAS, Sun / Moon, Ultra Sun / Ultra Moon): `N3dsRepelRefill`, the bag's Items entry down (or out, the rest moved up) then the count up by the spray's steps (stopping at 255 on ORAS, whose count is one byte, as on the DS games), on the free field; the writes checked headless on Sun (the bag showed one fewer, the count went on down from the new value) | L | X / Y waits on item 12 |
 | 34 | WILD ENCOUNTERS off | L | Zero the zone's rates in RAM, the DS way. Tried 2026-12-15 on Omega Ruby's Route 110 (zone 33): its encounter section (the cart's 0x0E header and 61 slots) is in RAM three times, the decompressed zone bundle at 0x08D04834 and 0x08D0928C and a table of many zones' sections from 0x16B3F9F0; zeroing those three headers left battles as often as before, so the game takes its rate elsewhere (likely as the zone loads). Next: where the encounter check reads it |
 | 35 | LEVEL CAP | L | Battle code patch per cart |
 | 36 | POKéMON switch from the companion | done (X / Y / ORAS) | 2026-12-15: POKéMON, the party screen's place, SWITCH (`N3dsBattleTaps.switchTo`); the screen's order followed from the one out (`N3dsPartyOrder`: the battle's own list keeps the party's order, a switch trades two places on the screen), checked headless on Omega Ruby both ways. Left: Sun / Moon's party screen, the faint replacement screen, doubles |
