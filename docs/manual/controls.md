@@ -345,7 +345,7 @@ It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and r
 
 `BOSS RETRY` lets you take another go at a trainer battle you lost, without walking back from the Pokémon Center. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, and each time a trainer battle starts PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. If you lose, a card asks whether to try that battle again: `RETRY` puts you back at its start, as if it never happened (your money and your Pokémon as they were then). `NO THANKS`, or letting the card's bar run out, leaves the game as it is.
 
-The battle starts over the same way, so try something different. Going back is a state load like any other: [`UNDO LOAD`](controls.md#hotkeys) takes you back to after the loss. It works in the GBA games, in Black, White, Black 2 and White 2, and in the 3DS games, wherever the companion can tell a trainer's battle from a wild one.
+The battle starts over the same way, so try something different. Going back is a state load like any other: [`UNDO LOAD`](controls.md#hotkeys) takes you back to after the loss. It works in the GBA games, in Red, Blue, Yellow, Gold, Silver and Crystal, in Black, White, Black 2 and White 2, and in the 3DS games, wherever the companion can tell a trainer's battle from a wild one.
 
 ## UNDO TURN
 
