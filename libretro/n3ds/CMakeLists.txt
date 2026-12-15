@@ -61,6 +61,64 @@ if(ENABLE_BUILTIN_KEYBLOB)
     message(FATAL_ERROR "ENABLE_BUILTIN_KEYBLOB is on: PokeDaisy never ships console keys")
 endif()
 
+# The app's companion over it: pk_n3ds_core.cpp is the core's entry points, Azahar's own renamed azahar_retro_* below it.
+# The companion itself is the DS cores' presentation (windows/ds-core/CMakeLists.txt, the same sources) on linux/n3ds's
+# cart and memory readers.
+get_filename_component(PD_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+set(PD_KOTLIN ${PD_ROOT}/shared/src/commonMain/kotlin/com/pokedaisy/app)
+file(GLOB PD_DATA_INPUTS CONFIGURE_DEPENDS ${PD_KOTLIN}/companion/data/*.kt)
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/data_gen.h
+    COMMAND ${CMAKE_COMMAND} -E env PYTHONUTF8=1 ${Python3_EXECUTABLE} ${PD_ROOT}/linux/dsperate/gen_data.py
+        --output ${CMAKE_CURRENT_BINARY_DIR}/data_gen.h
+    DEPENDS ${PD_ROOT}/linux/dsperate/gen_data.py ${PD_DATA_INPUTS} VERBATIM)
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/guide_gen.h
+    COMMAND ${CMAKE_COMMAND} -E env PYTHONUTF8=1 ${Python3_EXECUTABLE} ${PD_ROOT}/linux/dsperate/gen_guide.py
+        ${PD_KOTLIN}/companion/data ${CMAKE_CURRENT_BINARY_DIR}/guide_gen.h
+    DEPENDS ${PD_ROOT}/linux/dsperate/gen_guide.py ${PD_DATA_INPUTS} VERBATIM)
+add_custom_target(pk-n3ds-data DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/data_gen.h ${CMAKE_CURRENT_BINARY_DIR}/guide_gen.h)
+file(GLOB PD_APP_CORE CONFIGURE_DEPENDS ${PD_ROOT}/3ds/core/*.c)
+set(PD_DS ${PD_ROOT}/linux/libretro-ds)
+set(PD_VIEWS ${PD_ROOT}/linux/dsperate)
+add_library(pk_n3ds_companion STATIC pk_n3ds_overlay.cpp
+    ${PD_ROOT}/linux/n3ds/cart.cpp ${PD_ROOT}/linux/n3ds/reader.cpp ${PD_ROOT}/linux/n3ds/external.cpp ${PD_ROOT}/linux/n3ds/advice.cpp
+    ${PD_DS}/companion_ui.cpp ${PD_DS}/layout.cpp ${PD_DS}/battle_strip.cpp ${PD_DS}/battle_style.cpp ${PD_DS}/shiny_odds.cpp
+    ${PD_APP_CORE} ${PD_ROOT}/linux/hud.c ${PD_ROOT}/linux/quick_menu.c ${PD_ROOT}/linux/side_bars.c
+    ${PD_ROOT}/linux/cover_png.c ${PD_ROOT}/third_party/zlib/contrib/puff/puff.c
+    ${PD_VIEWS}/companion.cpp ${PD_VIEWS}/party_view.cpp ${PD_VIEWS}/bag_view.cpp ${PD_VIEWS}/dex_view.cpp
+    ${PD_VIEWS}/guide_view.cpp ${PD_VIEWS}/map_view.cpp ${PD_VIEWS}/map_art.cpp
+    ${PD_ROOT}/shared/src/commonMain/cpp/nds/pk_nds_field.cpp)
+add_dependencies(pk_n3ds_companion pk-n3ds-data)
+set_source_files_properties(${PD_ROOT}/third_party/zlib/contrib/puff/puff.c PROPERTIES COMPILE_OPTIONS -w)
+target_include_directories(pk_n3ds_companion PRIVATE ${CMAKE_CURRENT_BINARY_DIR} ${PD_ROOT}/3ds/core ${PD_ROOT}/linux
+    ${PD_DS} ${PD_VIEWS} ${PD_ROOT}/linux/n3ds ${PD_ROOT}/third_party/zlib/contrib/puff
+    ${PD_ROOT}/shared/src/commonMain/cpp/nds
+    ${PD_ROOT}/third_party/armgba/libretro/deps/libretro-common/include)
+if(WIN32)
+    target_include_directories(pk_n3ds_companion PRIVATE ${PD_ROOT}/windows/include)
+    target_compile_options(pk_n3ds_companion PRIVATE -include ${PD_ROOT}/windows/include/pd_win_compat_cxx.h)
+else()
+    target_include_directories(pk_n3ds_companion PRIVATE ${PD_ROOT}/linux/include)
+endif()
+set_target_properties(pk_n3ds_companion PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_STANDARD 20 C_STANDARD 11
+    CXX_VISIBILITY_PRESET hidden C_VISIBILITY_PRESET hidden)
+
+set(PD_RENAMES "")
+foreach(name init deinit api_version run reset load_game load_game_special unload_game get_region serialize_size serialize
+        unserialize get_memory_data get_memory_size cheat_reset cheat_set get_system_info get_system_av_info set_environment
+        set_video_refresh set_audio_sample set_audio_sample_batch set_input_poll set_input_state set_controller_port_device)
+    list(APPEND PD_RENAMES "retro_${name}=azahar_retro_${name}")
+endforeach()
+set(PD_AZAHAR_CORE "${AZAHAR_DIR}/src/citra_libretro")
+set_property(SOURCE "${PD_AZAHAR_CORE}/citra_libretro.cpp" TARGET_DIRECTORY citra_libretro
+    APPEND PROPERTY COMPILE_DEFINITIONS ${PD_RENAMES})
+set_property(SOURCE "${PD_AZAHAR_CORE}/environment.cpp" TARGET_DIRECTORY citra_libretro_common
+    APPEND PROPERTY COMPILE_DEFINITIONS ${PD_RENAMES})
+target_sources(citra_libretro PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/pk_n3ds_core.cpp")
+target_link_libraries(citra_libretro PRIVATE pk_n3ds_companion video_core)
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/pk_n3ds_core.cpp" TARGET_DIRECTORY citra_libretro
+    PROPERTY INCLUDE_DIRECTORIES "${PD_ROOT}/3ds/core")
+
 # Our name for it: the hosts load pokedaisy_3ds_libretro.<so|dll|dylib> from beside themselves.
 set_target_properties(citra_libretro PROPERTIES OUTPUT_NAME "pokedaisy_3ds_libretro"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")

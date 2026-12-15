@@ -362,6 +362,10 @@ int pd_trainer_team(const struct pd_game* g, int trainer, struct pd_team_mon* ou
 
 void pd_species_types(const struct pd_game* g, int species, int* t1, int* t2) {
     *t1 = *t2 = 255;
+    if (!g->cfg && pd_own_types && pd_own_types->speciesTypes) {
+        pd_own_types->speciesTypes(species, t1, t2);
+        return;
+    }
     if (g->cfg && g->cfg->gb) {
         pd_species_type_pair(g, species, t1, t2);
         return;

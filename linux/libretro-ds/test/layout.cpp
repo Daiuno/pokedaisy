@@ -56,6 +56,31 @@ int main(){
   assert(large.top.w>large.touch.w&&large.top.x+large.top.w==large.touch.x);
   assert(pip.touch.x>256&&pip.touch.y>192);
   assert(!ds_pen(side,10,100).valid && !ds_pen(side,300,40).valid);
+  // On a window's own canvas: the app's sizes (DsLayouts.arrange). 16:9 gives LARGE + SMALL's touch screen a third of the
+  // game's width and the whole height to the game; 4:3 a quarter, as the stage's table.
+  {
+    const auto whole=[](const DsRect& r,int w,int h){return r.x>=0&&r.y>=0&&r.x+r.w<=w&&r.y+r.h<=h;};
+    const auto sized=[](const DsRect& r,int w,int h){return r.w==w&&r.h==h;};
+    auto w=ds_arrange_window(DS_LARGE_SMALL,1920,1080);
+    assert(sized(w.top,1440,1080)&&sized(w.touch,480,360)&&w.touch.x==1440&&w.touch.y==720);
+    w=ds_arrange_window(DS_LARGE_SMALL,512,384);
+    assert(sized(w.top,410,308)&&w.touch.x==w.top.w&&w.touch.y+w.touch.h==w.top.y+w.top.h);
+    w=ds_arrange_window(DS_LARGE_SMALL,2560,1080); // at most half the large one, the pair centred
+    assert(sized(w.top,1440,1080)&&w.touch.w==720&&w.top.x==200);
+    w=ds_arrange_window(DS_SIDE,1920,1080);assert(sized(w.top,960,720)&&w.touch.x==960&&w.top.y==180&&w.touch.y==180);
+    w=ds_arrange_window(DS_STACKED,1920,1080);assert(sized(w.top,720,540)&&w.top.x==600&&w.touch.y==540);
+    w=ds_arrange_window(DS_PIP,1920,1080);
+    assert(sized(w.top,1440,1080)&&w.top.x==240&&w.touch.w==461&&1920-w.touch.x-w.touch.w==32&&1080-w.touch.y-w.touch.h==32);
+    const auto raised=ds_arrange_window(DS_PIP,1920,1080,0.19);
+    assert(raised.touch.w==w.touch.w&&w.touch.y-raised.touch.y==205);
+    assert(ds_arrange_window(DS_ONE,1920,1080).top.w==0&&ds_arrange_window(DS_SIDE,0,0).top.w==0);
+    const int screens[][2]={{1280,800},{1240,1080},{640,480},{720,720},{480,800},{3440,1440}};
+    for(const auto& s2:screens)for(int mode:{DS_SIDE,DS_STACKED,DS_LARGE_SMALL,DS_PIP}){
+      w=ds_arrange_window(mode,s2[0],s2[1]);
+      assert(w.top.w>0&&w.touch.w>0&&whole(w.top,s2[0],s2[1])&&whole(w.touch,s2[0],s2[1]));
+      assert(std::abs(w.top.w*3-w.top.h*4)<=6&&std::abs(w.touch.w*3-w.touch.h*4)<=6);
+    }
+  }
   auto p=ds_pen(side,256,96);assert(p.valid&&p.x==0&&p.y==0);
   p=ds_pen(side,511,287);assert(p.x==255&&p.y==191);
   assert(!ds_pen(side,512,287).valid);

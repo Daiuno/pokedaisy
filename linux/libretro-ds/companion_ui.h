@@ -38,6 +38,10 @@ struct DsAppPrefs {
 using DsAppPrefsFn = bool (*)(DsAppPrefs&, bool write);
 // DISCORD / SEND A BUG REPORT / HELP: the host opens the link in the player's browser. True when it did.
 using DsOpenUrlFn = bool (*)(const std::string& url);
+// The console's language a DS game starts in (its firmware's: 0 Japanese, 1 English, 2 French, 3 German, 4 Italian,
+// 5 Spanish), from the program's as the app does: LANGUAGE in [saveDir]'s DS settings, AUTO being the cart's own language
+// or the system's (pd_tr_set_system first). Read before the game boots, so before a DsCompanionUi has its settings.
+int ds_console_language(const std::string& saveDir,const std::string& romPath);
 struct DsCompanionUi {
   enum Row { Layout, Battles, Hud, CompanionButton, ScreenButton, PenSpeed, QuickStyle, Reset, BattleStrip, HudMinimal, HudBalls, HudRepel, HudMap, DarkMode, AutoRun, TabBar, MoreTabs, HudButton, HudSize, Aspect, Zoom, AutoZoom, InstantText, ReusableTms, Theme, Nuzlocke, BattleInfo, Language, Wild, AutoRefill, ExpShare, CpuBoost, BattleHints, BattleView, OneTap, BattleStyle,
     // The rest of the app's SETTINGS, in its groups. Rows the DS host can't carry out stay in the list as N/A, as the
@@ -62,6 +66,8 @@ struct DsCompanionUi {
     SceneBattle, SceneText, SceneMenu, SceneBike, SceneSurf,
     // GAME's SETTINGS FOR and RESET THIS GAME (the app's per-game settings): drawn first in GAME where there's a game.
     SettingsFor, ResetGame,
+    // SCREENS' DS 60 FPS (the 3D's in-between scenes) and BATTLE ZOOM (a Gen 5 battle's 3D further back): per game.
+    DsSmooth, BattleZoom,
     Rows };
   pd_settings settings{};
   // A host whose picture can EXPAND (the desktop core, the aarch64 DS core's): its SETTINGS gain ASPECT, and it lays the
@@ -106,6 +112,13 @@ struct DsCompanionUi {
   // NO HMS NEEDED (the engine's hooks of the party move checks, a proved retail cart on melonDS) and LEVEL CAP (the
   // battle's EXP checks held at the next boss's top level, the carts the engine patches): the melonDS core's own.
   bool hasHmFree=false,hasLevelCap=false,hasTradeEvo=false,hasCheats=false,hasShinyOdds=false,hasGameClock=false,hasSceneSpeeds=false;
+  // DS 60 FPS and BATTLE ZOOM: the melonDS engine's own (the scene drawn again from a camera between two, or moved
+  // back). BATTLE ZOOM does something only in the games whose battles are all 3D.
+  bool hasSmooth=false,hasBattleZoom=false;
+  bool battle_zoom_works()const{return hasBattleZoom && (ds_unova(game) || game==DsGame::N3ds);}
+  int battle_zoom_percent()const{return battleZoom==2?150:battleZoom==1?125:100;}
+  // The ZOOM button in a battle BATTLE ZOOM works in: its next step. False when this game's battles don't zoom.
+  bool battle_zoom_next();
   // TRADE EVOS: what each party slot would become by trading now (the host's CHECK, 0 = nothing), and the slot whose
   // EVOLVE was pressed for the host to start (-1 = none).
   int evolveTo[6]={};
@@ -157,6 +170,8 @@ struct DsCompanionUi {
   int game_clock()const{return clockFor[int(game)&7];}
   int game_season()const{return ds_unova(game)?seasonFor[int(game)&7]:0;}
   bool cpuBoost=false;
+  bool dsSmooth=false; // DS 60 FPS
+  int battleZoom=0;    // BATTLE ZOOM: OFF, 1.25x, 1.5x
   bool battleStrip=true,hudMinimal=false,darkMode=false,autoRun=false;
   // SHADERS: FILTER (ScreenFilter: NONE / LCD / LCD PAPER / SCANLINES / CRT), GRID (SOFT / MEDIUM / STRONG), GBA COLORS,
   // UNLIT SCREEN and ON COMPANION. LOOK AROUND (the wide picture's window pans with the right stick), COMPANION VIEW
@@ -193,6 +208,7 @@ struct DsCompanionUi {
   // Per-game settings (SETTINGS FOR): the cart's id (its SHA-1, set by the core before init), its own file
   // (<pokedaisy-ds>/games/<id>.ini), SETTINGS FOR's THIS GAME, and the keys it holds (" key key ").
   std::string gameId,gamePath,gameKeys;
+  std::string folder="pokedaisy-ds"; // the settings' folder in the save folder (a 3DS game's: pokedaisy-3ds)
   bool thisGame=false;
   bool load_settings(bool& sawZoom);
   void finish_init();

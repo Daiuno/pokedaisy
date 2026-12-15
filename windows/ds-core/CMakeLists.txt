@@ -26,7 +26,7 @@ get_filename_component(MELONDS_DIR "${ROOT}/third_party/melonds" ABSOLUTE)
 set(APP ${ROOT}/shared/src/commonMain/cpp/nds)
 
 # melonDS's core library alone: no Qt frontend, no GDB stub. Its OpenGL renderer is in (DS RESOLUTION): the context is
-# our own WGL one (pk_nds_gl_win.cpp), not a frontend's.
+# our own WGL or CGL one (pk_nds_gl_desktop.cpp), not a frontend's.
 set(BUILD_QT_SDL OFF CACHE BOOL "" FORCE)
 set(ENABLE_OGLRENDERER ON CACHE BOOL "" FORCE)
 set(ENABLE_GDBSTUB OFF CACHE BOOL "" FORCE)
@@ -140,12 +140,12 @@ target_include_directories(pd_ds_presentation PUBLIC
 set_target_properties(pd_ds_presentation PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 set(PD_DS_GL_SOURCES ${MELONDS_DIR}/src/frontend/glad/glad.c)
-if(WIN32)
-    list(APPEND PD_DS_GL_SOURCES pk_nds_gl_win.cpp)
+if(WIN32 OR APPLE)
+    list(APPEND PD_DS_GL_SOURCES pk_nds_gl_desktop.cpp)
 elseif(NINTENDO_SWITCH)
     set(PD_DS_GL_SOURCES pk_nds_gl_stub.cpp)
 else()
-    # The Windows WGL context has no meaning here; the Linux host uses the software renderer.
+    # No WGL or CGL here: the Linux core uses the software renderer.
     list(APPEND PD_DS_GL_SOURCES pk_nds_gl_stub.cpp)
 endif()
 
@@ -180,6 +180,14 @@ target_include_directories(pokedaisy_ds_libretro PRIVATE
 target_link_libraries(pokedaisy_ds_libretro PRIVATE core pd_ds_presentation ZLIB::ZLIB)
 if(WIN32)
     target_link_libraries(pokedaisy_ds_libretro PRIVATE opengl32)
+elseif(APPLE)
+    # CGL's context (pk_nds_gl_desktop.cpp); OpenGL's own calls are loaded by glad.
+    target_link_libraries(pokedaisy_ds_libretro PRIVATE "-framework OpenGL")
+    target_compile_definitions(pokedaisy_ds_libretro PRIVATE GL_SILENCE_DEPRECATION)
+endif()
+if(WIN32 OR APPLE)
+    # The engine's own side of DS RESOLUTION (pk_nds.cpp): left out, the row reads N/A whatever the GPU can do.
+    target_compile_definitions(pokedaisy_ds_libretro PRIVATE PK_NDS_GL)
 endif()
 set_target_properties(pokedaisy_ds_libretro PROPERTIES PREFIX "" OUTPUT_NAME "pokedaisy_ds_libretro")
 if(UNIX AND NOT APPLE)

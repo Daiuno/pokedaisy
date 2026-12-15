@@ -349,6 +349,7 @@ static void matchups(struct pd_canvas* c, const struct battle_data* d, const str
             pd_cell(c, x - 3, y - 4, w + 6, cellH, fc->line, (g & 1) ? fc->b : fc->a);
             pd_clip(c, x - 3, y - 4, w + 6, bottom - y + 4);
         }
+        const int top = y;
         int cx = x + pd_text(c, x, y - 2, pd_tr(HEADS[g]), PD_LABEL, PD_LABEL_SHADOW) + 5;
         for (int i = 0; i < k; i++) {
             int cw = ui_matchup_tag(NULL, 0, 0, d->game, list[i], pcts[i]);
@@ -360,7 +361,7 @@ static void matchups(struct pd_canvas* c, const struct battle_data* d, const str
             ui_matchup_tag(c, cx, y, d->game, list[i], pcts[i]);
             cx += cw + 3;
         }
-        y += lines * 13 + 1;
+        y = top + lines * 13 + (fc ? 3 : 1); // the cells share a line
     }
     pd_unclip(c);
 }

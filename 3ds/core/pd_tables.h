@@ -72,6 +72,21 @@ extern const int pd_nature_names_count;
 extern const unsigned char pd_hidden_power_types[16];
 
 #define PD_TYPE_NONE 255
+// A backend whose games have types of their own (a 3DS game's eighteen, Fairy among them, under Gen 6's numbers): asked
+// before the shared tables for a game with no text of its own. NULL (the default) = the shared ones.
+struct pd_own_types {
+    const char* const* names;
+    int count;
+    int (*pct)(int atk, int def); // how hard atk hits def, in percent
+    // A move's own numbers (its category a pd_move_category), or false where it has none.
+    bool (*move)(int id, int* accuracy, int* pp, int* priority, int* category);
+    // Its moves' names, types and power, its species' types and its items' names (NULL / false: none of that number).
+    const char* (*moveName)(int id);
+    bool (*moveKind)(int id, int* type, int* power);
+    bool (*speciesTypes)(int id, int* type1, int* type2);
+    const char* (*itemName)(int id);
+};
+extern const struct pd_own_types* pd_own_types;
 // An egg, whatever its game numbers it (retail 412, Emerald Legacy 415: pd_config.eggSpecies): past every game's
 // species, so a hack's species 412 (Legacy's Deoxys forms) isn't one.
 #define PD_SPECIES_EGG 0x7FFF

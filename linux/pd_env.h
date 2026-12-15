@@ -203,6 +203,31 @@ enum pd_sound { PD_SOUND_CLICK = 0, PD_SOUND_BEEP = 1 };
 /* The host's ROMs folder (a const char ** the host points at it): FOLLOWER's, PLAYER LOOK's and TEXT LOOK's sources are
  * looked for there too, not only beside the game (the app's library). Unanswered: beside the game only. */
 #define PD_ENV_GET_ROMS_DIR 0x2001D
+
+/* A two-screen console whose frame holds both screens side by side (the 3DS core): where each goes in the window. [w] x [h]
+ * is the core's canvas, the window's pixels under the status bar (pokedaisy_panel's size less pd_status_bar_height); the
+ * HUD's box and the pointer are in it too. The host draws [at] in order, each a part of the frame (0..1 of its width and
+ * height) over its rectangle of the canvas. [data] is a struct pd_screens, sent before the frame it goes with and whenever
+ * the places change; count = 0 withdraws it (the frame alone, centred). The probe: count = PD_ENV_PROBE, which a host that
+ * does this answers with count = 0 and true. */
+#define PD_ENV_SET_SCREENS 0x2001E
+#define PD_SCREENS_MAX 4
+struct pd_screens {
+  int w, h;
+  int count;
+  struct {
+    float sx, sy, sw, sh;
+    int x, y, w, h;
+    int dim;   /* 0..255: black over everything drawn so far, first (a window over the game) */
+    int frame; /* 1: the touch window's frame round it */
+  } at[PD_SCREENS_MAX];
+  int backdrop; /* 1: SIDE BARS DEFAULT, the first part blurred where nothing covers the canvas */
+  int dim;      /* 0..255: black over all of it, under the HUD (the companion's window is up) */
+};
+
+/* The host's own save state from the core's quick menu. [data] is an int: 0 = true while there's one to load, 1 = save it,
+ * 2 = load it (after this frame, with the host's notice). A NULL [data] is the probe. */
+#define PD_ENV_HOST_STATE 0x2001F
 enum { PD_SIDE_BARS_DEFAULT, PD_SIDE_BARS_BLACK, PD_SIDE_BARS_PICTURES };
 struct pd_side_bars {
   int mode;        /* PD_SIDE_BARS_* */

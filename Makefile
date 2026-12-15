@@ -85,6 +85,7 @@ gen-check: ## The generators' --check, all but gen_gamedata.py (fast; test-quick
 	python3 3ds/tools/gen_engine_sites.py --check
 	python3 libretro/gen_flight.py --check
 	python3 linux/dsperate/gen_data.py --check
+	python3 linux/n3ds/gen_icon_tables.py --check
 	python3 scripts/check_melonds_patch.py
 	python3 scripts/check_azahar_patch.py
 	python3 scripts/check_dolphin_patch.py

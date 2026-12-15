@@ -1,4 +1,7 @@
 // Settings changes go through real controller navigation and shared rendering.
+extern "C" {
+#include "pd_tr.h"
+}
 #include "companion_ui.h"
 #include "map_art.h"
 #include "data_gen.h"
@@ -755,6 +758,56 @@ int main(int argc,char** argv){
     press(again,RETRO_DEVICE_ID_JOYPAD_A);
     assert(again.layout==1 && !again.settings.instantText && again.gameKeys.empty() && again.thisGame);
     std::filesystem::remove_all(gamePath);
+  }
+  // DS 60 FPS and BATTLE ZOOM: the melonDS host's, kept per game like DS RESOLUTION; N/A on a host without them, and
+  // BATTLE ZOOM on a game whose battles aren't Gen 5's 3D.
+  {
+    const std::string dir=temp_dir("pdds-smooth");
+    DsCompanionUi plain;plain.init(dir);
+    assert(plain.row_value(DsCompanionUi::DsSmooth)=="N/A" && plain.row_value(DsCompanionUi::BattleZoom)=="N/A");
+    plain.frame.tab=PD_TAB_SETTINGS;plain.setting=DsCompanionUi::DsSmooth;press(plain,RETRO_DEVICE_ID_JOYPAD_A);
+    assert(!plain.dsSmooth && plain.error.find("melonDS")!=std::string::npos); // it says why
+    DsCompanionUi host;host.gameId="aaaa";host.hasSmooth=host.hasBattleZoom=true;host.init(dir);
+    assert(host.hasSmooth && host.hasBattleZoom); // kept across init
+    host.frame.tab=PD_TAB_SETTINGS;
+    assert(host.row_value(DsCompanionUi::DsSmooth)=="OFF");
+    host.setting=DsCompanionUi::DsSmooth;press(host,RETRO_DEVICE_ID_JOYPAD_A);
+    assert(host.dsSmooth && host.row_value(DsCompanionUi::DsSmooth)=="ON");
+    host.set_game(DsGame::Platinum,false);
+    assert(host.row_value(DsCompanionUi::BattleZoom)=="N/A" && !host.battle_zoom_next() && host.battleZoom==0);
+    host.setting=DsCompanionUi::BattleZoom;press(host,RETRO_DEVICE_ID_JOYPAD_A);
+    assert(!host.error.empty() && host.battleZoom==0);
+    host.error.clear();
+    host.set_game(DsGame::Black,false);
+    assert(host.row_value(DsCompanionUi::BattleZoom)=="OFF" && host.battle_zoom_percent()==100);
+    assert(host.battle_zoom_next() && host.battleZoom==1 && host.battle_zoom_percent()==125);
+    assert(host.battle_zoom_next() && host.row_value(DsCompanionUi::BattleZoom)=="1.5x");
+    host.setting=DsCompanionUi::BattleZoom;host.draw(&c,s,true,{},{});
+    ppm((std::string(argv[2])+"/settings-battle-zoom.ppm").c_str(),px);
+    DsCompanionUi again;again.gameId="aaaa";again.hasSmooth=again.hasBattleZoom=true;again.init(dir);again.set_game(DsGame::Black,false);
+    assert(again.dsSmooth && again.battleZoom==2);
+    // THIS GAME's own value leaves ALL GAMES' alone.
+    again.thisGame=true;again.battleZoom=1;assert(again.save());
+    assert(again.gameKeys.find(" ds_battlezoom ")!=std::string::npos);
+    DsCompanionUi other;other.gameId="bbbb";other.hasSmooth=other.hasBattleZoom=true;other.init(dir);
+    assert(other.battleZoom==2 && other.dsSmooth);
+    other.frame.tab=PD_TAB_SETTINGS;other.setting=DsCompanionUi::Reset; // the reset asks first: YES is the second choice
+    press(other,RETRO_DEVICE_ID_JOYPAD_A);press(other,RETRO_DEVICE_ID_JOYPAD_DOWN);press(other,RETRO_DEVICE_ID_JOYPAD_A);
+    assert(other.battleZoom==0 && !other.dsSmooth);
+    // The language the DS itself starts in: the player's pick, else the cart's letter, else English.
+    const auto rom=[&](char letter){
+      const std::string file=dir+"/cart.nds";std::ofstream out(file,std::ios::binary);
+      out<<"POKEMON TEST"<<"ABC"<<letter<<std::string(64,'\0');return file;
+    };
+    const std::string ini=dir+"/pokedaisy-ds/settings.ini";
+    const auto pick=[&](int language){std::filesystem::create_directories(dir+"/pokedaisy-ds");std::ofstream out(ini);out<<"lang="<<pd_lang_code(language)<<"\n";};
+    pick(PD_LANG_AUTO);
+    assert(ds_console_language(dir,rom('F'))==2 && ds_console_language(dir,rom('D'))==3 && ds_console_language(dir,rom('I'))==4);
+    assert(ds_console_language(dir,rom('S'))==5 && ds_console_language(dir,rom('J'))==0 && ds_console_language(dir,rom('E'))==1);
+    pick(PD_LANG_DE);assert(ds_console_language(dir,rom('E'))==3);
+    pick(PD_LANG_BR);assert(ds_console_language(dir,rom('E'))==1);
+    pick(PD_LANG_EN);assert(ds_console_language("",dir+"/missing.nds")==1);
+    std::filesystem::remove_all(dir);
   }
   if(!std::getenv("PD_KEEP_SHOTS"))std::filesystem::remove_all(path);
   puts("PASS shared frame, choice/cancel, preferences, remapping conflicts, atomic reload, reset, failure feedback and SHINY HUNT");

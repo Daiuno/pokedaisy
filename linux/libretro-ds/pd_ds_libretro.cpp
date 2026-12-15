@@ -507,6 +507,7 @@ void update_battle(unsigned pressed,int field) {
   if(!wants_strip() || (buttons&(1u<<RETRO_DEVICE_ID_JOYPAD_SELECT))) {
     battleStrip={};battleTap={};injectBattleTap=false;return;
   }
+  if(!(field&PK_NDS_FIELD_BATTLE))battleStrip.battle_over();
   const auto view=battle_view(field);
   if(view.panel!=DsBattlePanel::Native)battleHeld|=buttons&battleKeys;
   if(restoreGrace>0){--restoreGrace;pressed=0;}
@@ -1834,6 +1835,13 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
     if(ms>0 && ms<=17)pd_ds::frameBudget=ms;
   }
   if(!ds_load_game(info))return false;
+  // The console's language is the program's, as on melonDS: DSperate's libretro boots a generated firmware in English, so
+  // it is written there and the console started over (nothing has run yet). A player's own firmware.bin keeps its own.
+  if(nds && nds->firmware_synthetic){
+    ds::bios::UserSettings user;
+    user.language=static_cast<ds::u8>(ds_console_language(dir(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY),info->path?info->path:""));
+    if(user.language!=1 && nds->write_user_settings(ds::NDS::UserField::Language,user))ds_reset();
+  }
   // DSperate's clock stays at 0:00 on 1/1/2000 until a frontend starts it: the device's time (day / night, berries,
   // the games' clocks). It survives a reset, which seeds it again.
   if(nds)nds->io.start_rtc_clock();

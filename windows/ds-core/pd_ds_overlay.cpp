@@ -42,6 +42,7 @@
 extern "C" {
 #include "hud.h"
 #include "pd_icon.h"
+#include "pd_tr.h"
 #include "quick_menu.h"
 }
 
@@ -1672,6 +1673,7 @@ void overlay_load(const char* romPath, const char* saveDir)
     overlay_reset();
     ram = pk_ndsm_main_ram();
     ramSize = pk_ndsm_main_ram_size();
+    shell.gameId.clear();
 
     std::vector<uint8_t> rom;
     if (FILE* f = romPath ? fopen(romPath, "rb") : nullptr) {
@@ -1696,6 +1698,7 @@ void overlay_load(const char* romPath, const char* saveDir)
         // ds_open_cart, as the Linux DS core: a language port in pd_ds_data::ports reads as its US game with the port's
         // own globals (German White had no companion on Windows: GitLab #5).
         const char* id = ds_open_cart(hex);
+        shell.gameId = hex; // SETTINGS FOR: this cart's own settings file, by the file's SHA-1
         supported = std::strcmp(id, pd_ds_data::sha1) == 0;
         soulSilver = std::strcmp(id, pd_ds_data::soulSilverSha1) == 0;
         companionGame = ds_companion_game(id);
@@ -1721,6 +1724,7 @@ void overlay_load(const char* romPath, const char* saveDir)
     // it (ds_battle_style); the DSperate core's battle list row (Battles) stays out.
     shell.hasExpand = true;
     shell.hasCpuBoost = true;
+    shell.hasSmooth = shell.hasBattleZoom = true; // DS 60 FPS and BATTLE ZOOM: the engine's (pk_nds_smooth.cpp)
     shell.hasAutoRefill = fieldGame != nullptr;
     shell.hasExpShare = fieldGame != nullptr;
     shell.hasBattleStrip = battleStyle != nullptr;
@@ -2062,6 +2066,8 @@ void overlay_tick(int fieldBits)
     // DS CPU BOOST is the engine's own setting: it applies to every DS game, companion or not. WILD ENCOUNTERS needs
     // the field read, so it stays with the game's field.
     pk_ndsm_set_cpu_boost(shell.cpuBoost);
+    pk_ndsm_set_smooth(shell.dsSmooth);
+    pk_ndsm_set_battle_zoom(shell.battle_zoom_works() ? shell.battle_zoom_percent() : 100);
     if (fieldGame && companionGame != DsGame::Unsupported)
         pk_ndsm_set_wild_off(shell.settings.wildOff);
     // NUZLOCKE follows the run while the companion is closed too: a save / battle read every half second, only while the
@@ -2307,7 +2313,11 @@ unsigned overlay_keys(unsigned pressed, unsigned heldKeys)
     // R3 (the web page's ZOOM button, and a controller's stick click): the next EXPAND step. A core without ZOOM
     // steps ignores it.
     if (hit(pressed, RETRO_DEVICE_ID_JOYPAD_R3)) {
-        shell.zoom_next();
+        // In a battle BATTLE ZOOM works in, its next step; the field's ZOOM keeps its own.
+        if ((frameFieldBits & PK_NDS_FIELD_BATTLE) && shell.battle_zoom_next())
+            say((std::string(pd_tr("BATTLE ZOOM")) + ": " + pd_tr(shell.row_value(DsCompanionUi::BattleZoom).c_str())).c_str());
+        else
+            shell.zoom_next();
         return 1u << RETRO_DEVICE_ID_JOYPAD_R3;
     }
     if (hit(pressed, RETRO_DEVICE_ID_JOYPAD_L3)) {
@@ -2430,6 +2440,7 @@ unsigned overlay_strip_frame(int fieldBits, unsigned pressed, unsigned held, boo
         return 0;
     }
     const bool inBattle = (fieldBits & PK_NDS_FIELD_BATTLE) != 0;
+    if (!inBattle) strip.battle_over();
     const DsBattleView view = ds_read_battle(fieldGame, read_word, fieldBits);
     if (view.panel != DsBattlePanel::Native) stripHeld |= held & kStripKeys;
     if (stripGrace > 0) {

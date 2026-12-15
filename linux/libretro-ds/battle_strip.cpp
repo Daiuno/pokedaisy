@@ -318,7 +318,9 @@ const char* ds_battle_species(const DsBattleView& view){
 
 void DsBattleStrip::select(const DsBattleView& view,int dx,int dy,bool accept,bool back) {
   if(view.panel!=panel && view.panel==DsBattlePanel::Moves){
-    moveFocus=0;
+    if(!moveKept||moveSpecies!=view.species||movePersonality!=view.personality||movePartySlot!=view.partySlot||
+       !view.moves[moveFocus])moveFocus=0;
+    moveKept=true;moveSpecies=view.species;movePersonality=view.personality;movePartySlot=view.partySlot;
     moveReadyFrames=0;
     while(moveFocus<3 && !view.enabled(moveFocus))++moveFocus;
   }

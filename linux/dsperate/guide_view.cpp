@@ -1,5 +1,6 @@
 // GPL-3.0. Guide HERE uses the same encounter sets as Android.
 #include "guide_view.h"
+#include "external.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -116,6 +117,7 @@ bool ds_fly_unlocked(const DsCompanion& s,const DsFlySpot& spot){
 }
 
 std::vector<DsGuideSpot> ds_guide_spots(DsGame game,int species,bool soulSilver){
+  if(const auto* x3=ds_external_for(game))return x3->spots(species);
   using namespace ds_guide_data;
   switch(game){
     case DsGame::Platinum:return spots(ptLocations,ptEncounters,game,species);
@@ -128,8 +130,10 @@ std::vector<DsGuideSpot> ds_guide_spots(DsGame game,int species,bool soulSilver)
   }
 }
 
-const char* ds_guide_method(int method){return methods[method];}
+// A 3DS game's methods are numbered from 64 up (linux/n3ds).
+const char* ds_guide_method(int method){return method>=64&&ds_external?ds_external->method(method):methods[method];}
 DsGuideHere ds_guide_here(DsGame game,int map,int hour,int month,bool soulSilver){
+  if(const auto* x3=ds_external_for(game))return x3->here(map);
   using namespace ds_guide_data;
   if(map<0 || map>65535 || hour<0 || hour>23 || month<1 || month>12)return {};
   const int time=hour>=4 && hour<10?0:hour>=10 && hour<20?1:2;
@@ -303,6 +307,7 @@ int boss_cap(const DsCompanion& s,const BossTeam (&teams)[N],const BossMon* mons
 }
 
 int ds_level_cap(const DsCompanion& s){
+  if(const auto* x3=ds_external_for(s.game))return s.valid?x3->level_cap(s):0;
   using namespace ds_guide_data;
   if(!s.valid || s.eventFlags.empty())return 0;
   switch(s.game){
@@ -319,6 +324,7 @@ int ds_level_cap(const DsCompanion& s){
 std::vector<GuideRow> ds_guide_rows(const DsCompanion& s,GuidePage page,bool soulSilver){
   using namespace ds_guide_data;
   if(page==GuidePage::NextBoss){
+    if(const auto* x3=ds_external_for(s.game))return x3->bosses(s);
     if(s.eventFlags.empty())return {};
     switch(s.game){
       case DsGame::Platinum:return boss_rows(s,ptBossTeams,ptBossMons);
@@ -370,6 +376,7 @@ std::vector<GuideRow> ds_guide_rows(const DsCompanion& s,GuidePage page,bool sou
 }
 
 int ds_guide_page_count(DsGame game){
+  if(const auto* x3=ds_external_for(game))return x3->has_bosses()?2:1; // HERE and NEXT BOSS: no hand-written pages
   return game==DsGame::Platinum || game==DsGame::Johto?int(GuidePage::Count):int(GuidePage::Stuck);
 }
 
@@ -388,7 +395,7 @@ void ds_guide_view(pd_ui* ui,pd_canvas* c,const DsCompanion& s,const std::vector
       nullptr,nullptr,false,true});
   }else if(entries.empty()){
     const bool bosses=page==GuidePage::NextBoss;
-    const bool beaten=bosses && !s.eventFlags.empty();
+    const bool beaten=bosses && (!s.eventFlags.empty() || (s.valid && ds_external_for(s.game)));
     const char* note=beaten?"Every gym leader and the League are beaten.":
       bosses?"Waiting for save progress.":"Nothing listed yet.";
     view.push_back({beaten?"ALL BEATEN":labels[int(page)],note,nullptr,nullptr,false,true});

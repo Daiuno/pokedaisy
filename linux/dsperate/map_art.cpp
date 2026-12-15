@@ -1,6 +1,7 @@
 // GPL-3.0. Container/tile decoding adapted from upstream NdsArt.kt.
 #include "map_art.h"
 #include "data_gen.h"
+#include "external.h"
 #include <algorithm>
 #include <stdexcept>
 #include <string>
@@ -386,6 +387,7 @@ std::vector<DsDexEvolution> ds_dex_evolutions(const DsDexArt& art,int species){
 }
 
 std::vector<DsDexMove> ds_level_moves(const DsDexArt& art,DsGame game,int species){
+  if(const auto* x=ds_external_for(game))return x->level_moves(species);
   std::vector<DsDexMove> moves;
   const bool unova=ds_unova(game);
   if(species<=0 || species>(unova?649:493))return moves;
@@ -403,6 +405,7 @@ std::vector<DsDexMove> ds_level_moves(const DsDexArt& art,DsGame game,int specie
 }
 
 DsDexPage ds_dex_page(const DsDexArt& art,DsGame game,int species){
+  if(const auto* x=ds_external_for(game))return x->dex_page(species);
   DsDexPage page;
   const bool unova=ds_unova(game);
   if(species<=0 || species>(unova?649:493))return page;
