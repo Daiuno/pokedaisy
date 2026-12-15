@@ -239,15 +239,16 @@ back, the last picture of the field stays behind, dimmed, instead of the screen 
 page and black fades. A page that uses one screen (the Pokedex's first page, the party, the options) floats over that
 field in the same framed window, and a page that uses both (the bag, a summary) shows them side by side over it. On
 `ONE SCREEN` and `PICTURE IN PICTURE`, R2 floats the touch screen over the dimmed game until you
-press it again; with `DS TOUCH SCREEN` on `STRETCH` it fills the picture instead.
+press it again (with `EXPAND`, `PICTURE IN PICTURE` fills the window with the game and keeps the touch screen in the corner); with `DS TOUCH SCREEN` on `STRETCH` it fills the picture instead.
 
 The DS companion's `SETTINGS` carries the rows that used to be `N/A` on the desktop builds. `SHADERS` draws the
 game's picture through `FILTER` (`LCD`, `LCD PAPER`, `SCANLINES` and `CRT`), `GRID` and `GBA COLORS` at the window's
 own pixels, so a grid line is one screen pixel and the `CRT` mask is real screen pixels; tap `FILTER` or `GRID` to step
 through its looks, and `ON COMPANION` says whether the companion's own picture is filtered too. `SMOOTHING` stays off
 the desktop: its shaders are the phone's. `DS RESOLUTION` puts the DS's 3D on the graphics card at `2x` to `8x` the
-DS's resolution, so the game is drawn sharper at the size it is shown; `ORIGINAL` puts it back. The row says `N/A`
-where the graphics card cannot run it. `LOOK AROUND`, with `EXPAND`, moves the view: the right stick pans the wide
+DS's resolution, so the game is drawn sharper at the size it is shown; `ORIGINAL` puts it back. It works on Windows
+and Mac; on Linux, or where the graphics card cannot run it, the row says `N/A`. `DS 60 FPS` and `BATTLE ZOOM` are under
+`SCREENS`, for DS games on melonDS: in a Black, White or sequel battle, R3 steps `BATTLE ZOOM`. `LOOK AROUND`, with `EXPAND`, moves the view: the right stick pans the wide
 picture within the map drawn past the screen's edge, and a drag with the right mouse button does the same with a
 keyboard and mouse. `COMPANION VIEW` picks `WINDOW`, the companion filling the window as the GB / GBA
 companion does, or `SIDE PANEL`, the game on the left and the companion docked on the right. `ACHIEVEMENT POPUPS` and
@@ -479,9 +480,8 @@ decrypted `.3ds` file in the `roms` folder; it shows under `3DS` in the list. Po
 encrypted dump won't start. The games are drawn with Vulkan: your graphics driver needs it (Mesa's drivers and the
 Steam Deck have it). Without Vulkan the core draws on the processor instead, which is too slow to play.
 
-The companion doesn't read 3DS games yet, and `EXPAND` and the `HUD` stay off. Both screens show, one large and one small
-beside it: the top screen starts large and `L3` swaps them (`3` on a keyboard). The mouse or a touch screen is the
-stylus on the touch screen. A 3DS game saves the way the console does, in the `saves` folder under `Azahar/sdmc`, and
+The companion, the `HUD`, `EXPAND` and `DS LAYOUT` work as in the Android app on one screen, and the mouse or a touch
+screen is the stylus. [On a computer](3ds-games.md#on-a-computer) has the buttons and what's different. A 3DS game saves the way the console does, in the `saves` folder under `Azahar/sdmc`, and
 its saves are copied to `pokedaisy-backups/3DS` before it opens. To bring a save from another emulator, start the game
 once and save, close it, then put your `main` file over the new one in the game's `data/00000001` folder there.
 
@@ -648,6 +648,7 @@ the menu's pages too.
 | --- | --- |
 | `RESUME` | Back to the game. |
 | `SAVE STATE`, `LOAD STATE` | `SLOT 0` of the companion's ten save-state slots. `LOAD STATE` asks first. Game Boy Advance states made before this version don't load. |
+| `UNDO SAVE`, `UNDO LOAD` | There once you've saved over a state or loaded one from this menu or a hotkey: the state from before your last save, or the moment before your last load. They go when you close the game. |
 | `SETTINGS` | Opens the companion's `SETTINGS`, at the program's own rows (below). |
 | `HOTKEYS` | Buttons for fast-forward, rewind and states (below). |
 | `KEYBOARD` | Which key does what (below). |

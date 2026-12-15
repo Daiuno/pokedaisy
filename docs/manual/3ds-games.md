@@ -1,15 +1,16 @@
 ---
 title: 3DS games
-summary: "Which Nintendo 3DS games play in the Android app, what you need, where their saves go, and what the companion shows for them."
+summary: "Which Nintendo 3DS games play in the Android app and on computers, what you need, where their saves go, and what the companion shows for them."
 section: player
 order: 14
-keywords: [3ds, nintendo 3ds, n3ds, citra, azahar, pokemon x, pokemon y, omega ruby, alpha sapphire, sun, moon, ultra sun, ultra moon, usum, x legacy, y legacy, texture pack, .3ds, .cci, .cxi, .zcci, compressed, decrypted]
+keywords: [3ds, nintendo 3ds, n3ds, citra, azahar, pokemon x, pokemon y, omega ruby, alpha sapphire, sun, moon, ultra sun, ultra moon, usum, x legacy, y legacy, texture pack, .3ds, .cci, .cxi, .zcci, compressed, decrypted, 3ds on pc, 3ds on windows, 3ds on linux, 3ds on mac, steam deck 3ds]
 ---
 
 PokeDaisy plays a few Nintendo 3DS games, with the companion beside them like any other game.
 
-3DS games are in the **Android app only**. The Linux, Windows, iPhone / iPad and 3DS homebrew versions of PokeDaisy
-don't play them.
+They play in the **Android app** and **on a computer**: Windows, Mac and x86_64 Linux, the Steam Deck too. This page
+is written for the Android app; [On a computer](#on-a-computer) says what's different there. The iPhone / iPad, Linux
+handheld, Switch and 3DS homebrew versions of PokeDaisy don't play them.
 
 ## Which games
 
@@ -221,6 +222,38 @@ When the companion is open in a battle, its `BATTLE` tab shows `INFO` and `SUGGE
 as the other games' does: tap one and the app sends it out through the game's own party screen. In Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon both Pokémon's stats also show as they stand in the battle, with a pill on any stat that's been raised or lowered. `SHINY ALERT`, the [`HUNT`](shiny-hunt.md) tab's encounter count, [`NUZLOCKE`](nuzlocke.md) and [`BOSS RETRY`](controls.md#boss-retry) work in every 3DS game. Double battles aren't read yet.
 
 Their `GUIDE` is one page: `HERE`'s wild Pokémon, then `EVOLUTIONS` with how each of your party evolves next, and in X, Y, X Legacy, Y Legacy, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line with the next gym leader (the Elite Four and the Champion once you have every badge, marked `BEATEN` once you are in the Hall of Fame). Tap the name for the team, read from your cart. Their `DEX` shows each Pokémon's icon in the picture's place: these games draw their Pokémon in 3D, with no picture to show. Sun, Moon, Ultra Sun and Ultra Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
+
+## On a computer
+
+The [Windows](windows-install.md#3ds-games), [Mac](macos-install.md#3ds-games) and x86_64 [Linux](linux.md#3ds-games)
+programs play the same games, from the same decrypted files. Put the `.3ds` in the ROM folder, unzipped.
+
+**The screens.** It works as on an Android device with one screen. `DS LAYOUT` picks how the two screens share the
+window, and `ONE SCREEN` is the default: the top screen fills the window, the touch screen floats in over it when the
+game opens the X menu, and a screen of the game's own (the party, the bag) shows both side by side. `SIDE BY SIDE`,
+`LARGE + SMALL`, `PICTURE IN PICTURE` and `STACKED` keep both on show. The mouse, or a finger on a touch screen, is the
+stylus. `EXPAND` fills a wide window with more of the game's world, and `3DS RESOLUTION` (under `DISPLAY OPTIONS`)
+draws it finer. It starts on `2x`.
+
+| Controller | Keyboard | What it does |
+| --- | --- | --- |
+| L2 | 1 | Opens the companion. Hold it for the quick menu. |
+| R2 | 2 | Floats the touch screen in, and away again. |
+| L3 | 3 | Opens the quick menu. |
+| R3 | | Steps `ZOOM` on the field and `BATTLE ZOOM` in a battle. |
+| Right stick | | Turns the game's camera on the field. |
+
+**The companion and the HUD** are the Android app's, in each game's colours: `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`,
+`BAG` and `BOXES`, the `BATTLE` tab, `HUNT`, `NUZLOCKE` and `BOSS RETRY`, `SHINY ALERT` and `AUTO REFILL`. On a Pokémon's
+`LEARN` page, `MOVE ADVICE` lists its next moves and the TMs and HMs in your bag that would do it good, each with what to
+do about it. In a battle the `FIGHT`, `BAG`, `POKéMON` and `RUN` buttons sit in the corner of the game, and the bag and
+the party float in as the game's own screens.
+
+**Save states.** `UNDO SAVE` and `UNDO LOAD` are in the menu (Escape, or START and SELECT together) once you have
+saved over a state or loaded one, until you close the game. `RESUME GAMES` works as in the app. `REWIND` is off for 3DS games.
+
+**Not there yet on a computer:** texture packs, `AZAHAR RF`, the ball button in wild battles, and sending out a Pokémon
+from the `BATTLE` tab. X Legacy and Y Legacy play, but build them in the Android app first.
 
 ## X Legacy and Y Legacy
 

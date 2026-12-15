@@ -53,7 +53,7 @@ without the core has none), and `linux/hw_vk.c` gives the core Vulkan (MoltenVK 
 Software drawing ran X at ~5 fps; Vulkan takes ~4 ms a frame on X's 3D field (M4 Pro). `macos/test_games.py` plays X,
 Omega Ruby, Alpha Sapphire and Moon into their games from the player's saves (copies, put in without their format file:
 the host writes it, as the app's `N3dsSaves` does, and backs the saves up first) and boots Y, Sun and Ultra Moon to their
-first screen. Left: step 4 (the companion), and the Linux / Windows builds of the core (step 5 below).
+first screen. Step 4 is done too, on every desktop: see "The 3DS companion" below.
 
 5. Linux and Windows: the same core and `hw_vk.c` with the system's Vulkan loader (`libvulkan.so.1`, `vulkan-1.dll`).
    The Windows job builds the DLL in its Fedora image (Azahar's MXE archiver name linked to Fedora's, LTO off for MinGW;
@@ -62,8 +62,31 @@ first screen. Left: step 4 (the companion), and the Linux / Windows builds of th
    glibc and libstdc++ (it needs glibc 2.34 at most), only `retro_*` exported (`libretro/n3ds/link.T`), stripped 47 MB to
    31. X played from the player's save on that build under emulation, on Ubuntu 22.04's own Mesa (llvmpipe), and on
    arm64 Debian 12's GCC 12 build under Debian 13's Mesa; Debian 12's older lavapipe (Mesa 22.3) crashed in its own
-   worker thread. DS on Linux: the melonDS core played Platinum and Black from copies of the player's saves. The aarch64
+   worker thread. DS on Linux: the melonDS core ran Platinum and Black from copies of the player's saves (only Black's picture was looked at). The aarch64
    handheld packages leave it out (their GCC 8.3 can't build it, and their chips can't run 3DS games).
+
+## The 3DS companion (step 4, 2026-12-15)
+
+The port went through the DS core's presentation rather than `3ds/core`'s Gen 3 reads. Three layers:
+
+- `linux/n3ds/`: `cart.cpp` (the RomFS: names, records, learnsets, evolutions, machines, wild sets, bosses, maps, icons;
+  `Gen6*` / `N3dsCompanionData` in Kotlin: keep in sync), `reader.cpp` (the RAM: party, bag, boxes, dex, battle, scene;
+  `Gen6Reader`), `advice.cpp` (`MoveAdvisor` without effects), `external.cpp` (both behind `linux/dsperate/external.h`'s
+  `DsExternal`, which the DS companion's pages ask for a `DsGame::N3ds` snapshot; null in a DS core).
+- `libretro/n3ds/pk_n3ds_overlay.cpp`: the HUD, quick menu, battle buttons, DS LAYOUT's rules, SETTINGS, EXPAND / ZOOM /
+  BATTLE ZOOM through our Azahar patch's calls. Settings are in `<saves>/pokedaisy-3ds/settings.ini`.
+- `libretro/n3ds/pk_n3ds_core.cpp`: the core's `retro_*` over Azahar's renamed `azahar_retro_*`. Azahar draws its two screens
+  side by side in one picture and the host places them (`PD_ENV_SET_SCREENS`, `linux/pd_env.h`); `PD_ENV_HOST_STATE` is the
+  quick menu's SAVE / LOAD STATE.
+
+Checked headless on the Mac with screenshots: X, Omega Ruby, Alpha Sapphire, Moon and Ultra Moon from saves (field, HUD,
+every tab), a wild battle in Ultra Sun (the buttons, the bag and party floating in, BATTLE ZOOM, the BATTLE tab, RUN), Y and
+Sun as new games, all six layouts in Omega Ruby, 640 x 480 and 1280 x 800. On x86_64 Linux (a container, Mesa's
+software Vulkan): Omega Ruby's field, HUD, PARTY, summary and MAP. On Windows the cores and the host are only built (MinGW). Not seen: a trainer's battle, a double one,
+evolving or catching, a real window with a real controller.
+
+Left: the ball button, the BATTLE tab's POKEMON pick (Android's second-screen battle controls), texture packs, STEADY music,
+feature tips, EXPAND on Azahar's OpenGL (the desktop draws with Vulkan).
 
 ## Not in scope
 

@@ -86,8 +86,13 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
       margins as the GBA's does (`setupWeather`: the sprites over the 3D, six or more across three of the screen's four
       columns, tiled as the screen repeats; never in a battle, `pk_nds_wide_in_battle`). The blizzard's BG sheet was
       already carried. Checked headless on HeartGold's Route 33 (rain), the margins with and without it.
-- [ ] **DS RESOLUTION on Windows**: the row is `N/A` where the GPU renderer can't start. Find why on Windows (the GL
-      context the host gives the core) and say why in the row's grey line when it can't.
+- [ ] **DS RESOLUTION on Windows**: the row was always `N/A` there: the Windows build never defined `PK_NDS_GL`. Defined since
+      2026-12-15 (`windows/ds-core/pk_nds_gl_desktop.cpp`, shared with the Mac, where 2x to 4x were seen headless). Left: try
+      it on a Windows PC, and say why in the row's grey line when the renderer can't start.
+- [x] **The DS and 3DS games' parity batch of December 2026** (docs/plans/3ds-ds-parity.md; 2026-12-15), on one screen: the DS
+      cores' DS 60 FPS, BATTLE ZOOM, layouts sized as Android's and the start language; the whole 3DS companion
+      (docs/plans/macos-port.md's "The 3DS companion"). Left on DS: damage ranges and double battles in the strip, LEARN's
+      verdicts, the POKéMON switch and LAST BALL's throw (Android's second-screen battle controls), STEADY music.
 - [ ] **The companion on a second screen** (GitLab #14; linux-ui-parity.md's phase 6 moved here). Android puts the
       companion on the second display (`syncPresentation`). The host: a second SDL window on the second display when
       there is one (Thor / Retroid Duo on Armada, a second monitor), the companion drawn into it at its own size, the game
@@ -541,7 +546,7 @@ Instead:
 
 ## Not in this plan
 
-3DS games, Wii and PC fan games (the desktop has GameCube through Dolphin's core; Wii and PC games are off on Android
+Wii and PC fan games (the desktop has GameCube through Dolphin's core; Wii and PC games are off on Android
 too), co-op and cloud's default (off on Android), Android hardware rows (FOLD LAYOUT, TABLETOP CONTROLS, DS CPU BOOST's
 DSi clock is melonDS's and could come later), RAOfflineProxy (an Android app), the 3DS homebrew and iOS (their own docs:
 3ds/README.md, iosApp/README.md), macOS (GitLab #16: a build of the same host, a plan of its own).

@@ -210,7 +210,7 @@ don't explain how to set up a console for homebrew. Guide: [Nintendo Switch (hom
 
 ## Supported games
 
-Any Game Boy, Game Boy Color, GBA or DS game plays, in the Android app the 3DS's Pokémon X, Y, Omega Ruby, Alpha
+Any Game Boy, Game Boy Color, GBA or DS game plays, in the Android app and on Windows, Mac and x86_64 Linux the 3DS's Pokémon X, Y, Omega Ruby, Alpha
 Sapphire, Sun, Moon (US carts), Ultra Sun and Ultra Moon (US and European carts; decrypted dumps) too, and on Windows and x86_64 Linux the GameCube discs with Dolphin's
 libretro core added (the companion does not read them). The companion knows Red to Crystal, FireRed, LeafGreen, Emerald,
 Ruby and Sapphire in every language, Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, and dozens of
@@ -282,11 +282,11 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Volt White 2 Redux (DS)        | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Black 2 251 Edition (DS)       | 2.1                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Boundless Black 2 (DS)         | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive (1.0.9, 1.1.0), Overworld Encounters |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
-| X / Y (3DS, Android only) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
-| Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
-| Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
-| Ultra Sun / Ultra Moon (3DS, Android only) | USA, Europe |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
-| X Legacy / Y Legacy (3DS, Android only) | 1.0 |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
+| X / Y (3DS, Android + computers) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
+| Omega Ruby / Alpha Sapphire (3DS, Android + computers) | USA rev 2 |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
+| Sun / Moon (3DS, Android + computers) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
+| Ultra Sun / Ultra Moon (3DS, Android + computers) | USA, Europe |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
+| X Legacy / Y Legacy (3DS, Android + computers) | 1.0 |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
 | Unbound                        | 2.1.1.1                    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Unbound                        | 2.1.1.1 French             |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Unbound                        | 2.1.1.1 Italian (patch v7) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
