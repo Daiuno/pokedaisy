@@ -13,6 +13,7 @@
 #include <mgba/core/blip_buf.h>
 #include <mgba/core/config.h>
 #include <mgba/core/core.h>
+#include <mgba/core/log.h>
 #include <mgba-util/vfs.h>
 #include <mgba/internal/arm/arm.h>
 #include <mgba/internal/arm/isa-inlines.h>
@@ -424,7 +425,7 @@ static void watch_frame(struct pd_ffm* f, struct loopwatch* w) {
 }
 
 /* M4aLoopSplice.clip: the loop from a second in, its length tuned to the sample. In stereo frames. */
-static bool splice(const int16_t* pcm, int total, int loopStart, int loopEnd, int rate, int* from, int* len) {
+static bool loop_splice(const int16_t* pcm, int total, int loopStart, int loopEnd, int rate, int* from, int* len) {
     int p0 = loopEnd - loopStart, w = rate / 10, r = rate / 60 * 3;
     if (p0 <= r + w) return false;
     int s = loopStart + rate;
@@ -756,7 +757,7 @@ static int record_gb(struct pd_ffm* f, uint32_t key) {
         if (spoiled) continue;
         int from, n;
         if (end >= 0 && end <= frames &&
-            splice(f->buf, (int) pos, f->frameStart[start], f->frameStart[end], f->rate, &from, &n)) {
+            loop_splice(f->buf, (int) pos, f->frameStart[start], f->frameStart[end], f->rate, &from, &n)) {
             result = write_clip(f, key, f->buf, from, f->buf + (size_t) from * 2, n) ? REC_CACHED : REC_FAILED;
             if (result == REC_CACHED)
                 fprintf(stderr, "FF music: recorded song %02x:%02x as song_%07x, a %.1f s loop\n", (unsigned) (key >> 8 & 0xFF),
@@ -811,7 +812,7 @@ static int record(struct pd_ffm* f, int id) {
         if (spoiled) continue;
         if (w.end >= 0) {
             int from, len;
-            if (splice(f->buf, (int) pos, f->frameStart[w.start], f->frameStart[w.end], f->rate, &from, &len)) {
+            if (loop_splice(f->buf, (int) pos, f->frameStart[w.start], f->frameStart[w.end], f->rate, &from, &len)) {
                 if (!write_clip(f, key, f->buf, from, f->buf + (size_t) from * 2, len)) return REC_FAILED;
                 fprintf(stderr, "FF music: recorded song %d as song_%07x, a %.1f s loop\n", id & 0xFFFF, (unsigned) key,
                         (double) len / f->rate);
@@ -913,7 +914,15 @@ struct pd_ffm* pd_ffm_open_gb(const void* rom, size_t size, int rate, const char
     return gb ? open_session(rom, size, rate, dir, gb) : NULL;
 }
 
+/* The recorder beside the armGBA core runs with no frontend's logger (this library's retro_init never ran), and mGBA then
+ * prints every BIOS call and DMA of every song to the app's log: nobody reads a recording's. */
+static void quiet_log(struct mLogger* log, int category, enum mLogLevel level, const char* format, va_list args) {
+    (void) log, (void) category, (void) level, (void) format, (void) args;
+}
+static struct mLogger quietLogger = {.log = quiet_log};
+
 static struct pd_ffm* open_session(const void* rom, size_t size, int rate, const char* dir, const struct pd_ffm_gb* gb) {
+    if (!mLogGetContext()) mLogSetDefaultLogger(&quietLogger);
     if (!rom || size < 0x200 || size > (64u << 20) || rate < 8000 || !dir || !*dir) return NULL;
     struct pd_ffm* f = calloc(1, sizeof *f);
     if (!f) return NULL;

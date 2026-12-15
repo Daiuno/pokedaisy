@@ -870,6 +870,8 @@ void pd_ui_format_money(long, char*, size_t);
 void pd_ui_options_view(struct pd_ui*,struct pd_canvas*,const struct pd_game*,const struct pd_snapshot*);
 void pd_ui_guide_view(struct pd_ui*, struct pd_canvas*, const struct pd_guide_source*);
 void pd_ui_guide_reset(struct pd_ui*);
+/* Where [pocket] (PD_POCKET_*) is among the shared bag's tabs (pd_ui.bagPocket), 0 (ALL) when it holds nothing. */
+int pd_ui_bag_tab_of(const struct pd_game*, const struct pd_snapshot*, int pocket);
 void pd_ui_guide_control(struct pd_ui*, int dx, int dy, bool confirm);
 void pd_ui_guide_boss_note(char*, size_t, const char* place, int count, int ace, int best);
 void pd_ui_dex_view(struct pd_ui*,struct pd_canvas*,const struct pd_game*,const struct pd_snapshot*,int selected);

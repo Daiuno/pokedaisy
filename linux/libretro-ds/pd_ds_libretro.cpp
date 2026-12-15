@@ -278,6 +278,7 @@ int uiW=341,uiH=256;
 // The companion as a window over the game, for a frontend that shows one (PD_ENV_SET_COMPANION: the SDL host): the
 // frontend's screen (pokedaisy_panel), and whether it does.
 bool companionHost=false;
+bool companionWindowed=false; // the last companion drawn was a window of the host's
 void choose_companion_canvas(){
   uiW=341;uiH=256;
   // The screen the picture is drawn on: the frontend's window (a resizable desktop window; the panel preset under it),
@@ -847,6 +848,12 @@ void choose_layout() {
 // companion canvas, so a held press reports the moving position and a scroll bar can be dragged.
 void companion_pointer() {
   static bool wasDown=false;
+  if(companionWindowed){wasDown=false;return;} // its window's own mouse (draw_companion), in the window's pixels
+  if(compDimHeld && companion){ // the press that opened it (the HUD's, the quick menu's), until it's let go
+    if(!input || !input(0,RETRO_DEVICE_POINTER,0,RETRO_DEVICE_ID_POINTER_PRESSED))compDimHeld=false;
+    wasDown=false;
+    return;
+  }
   if(!companion){
     if(wasDown){shell.touch(0,0,false);wasDown=false;}
     return;
@@ -868,7 +875,8 @@ void draw_companion() {
   // As a window (a screen that holds the companion at 2x or more): the game's last picture stays, dimmed, at its own size,
   // and the companion goes to the host in a picture of its own, in the middle of the window (the app's COMPANION VIEW).
   int cw=0,ch=0;
-  if(companionHost && pd_companion_size(panelW,panelH,uiMaxW,uiMaxH,&cw,&ch)){
+  companionWindowed=companionHost && pd_companion_size(panelW,panelH,uiMaxW,uiMaxH,&cw,&ch);
+  if(companionWindowed){
     static uint32_t dimmed[512*384];
     for(int i=0;i<512*384;++i){
       const uint32_t p=stage[i];
@@ -1652,8 +1660,45 @@ void hud_open_target(int id) {
   }else if(id==HUD_BALLS || id==HUD_REPEL || id==HUD_BAG){
     shell.frame.tab=PD_TAB_BAG;
     shell.pocket=shell.scroll=0;
+    if(id==HUD_BALLS && !ds_unova(companionGame))shell.pocket=DS_BAG_BALLS_TAB; // the balls: their own pocket (Unova keeps them in Items)
   }else return;
   companion=true;
+}
+
+// The mouse (or a finger) over the picture: a press on one of the HUD's parts opens it, one on the quick menu picks the
+// tile or row under it (as A: the edge handed back) and anywhere else closes it (as B). The press stays out of the game's
+// touch screen until it's let go.
+unsigned hud_pointer() {
+  static bool was=false;
+  const bool down=input && input(0,RETRO_DEVICE_POINTER,0,RETRO_DEVICE_ID_POINTER_PRESSED)!=0;
+  const bool press=down && !was;
+  was=down;
+  if(!press || companion || compDimHeld || flyCallJob || flyJob.active())return 0;
+  const int nx=input(0,RETRO_DEVICE_POINTER,0,RETRO_DEVICE_ID_POINTER_X);
+  const int ny=input(0,RETRO_DEVICE_POINTER,0,RETRO_DEVICE_ID_POINTER_Y);
+  const int px=(nx+0x7FFF)*int(presentedW)/0xFFFE - presentedX, py=(ny+0x7FFF)*int(presentedH)/0xFFFE - presentedY;
+  if(quickOpen){
+    const int x=px*341/512, y=py*256/384; // drawn at 341x256 over the 512x384 picture
+    const int at=px<0||py<0?-1:repelPicker||flyPicker?quick_list_hit(x,y):quick_hit(x,y);
+    compDimHeld=true;
+    if(at<0)return 1u<<RETRO_DEVICE_ID_JOYPAD_B;
+    if(repelPicker)repelSelected=std::clamp(at,0,std::max(0,repelCount-1));
+    else if(flyPicker)flySelected=std::clamp(at,0,std::max(0,int(flyDestinations.size())-1));
+    else quickSelected=at;
+    return 1u<<RETRO_DEVICE_ID_JOYPAD_A;
+  }
+  const auto& top=arrangement.top;
+  if(!hudHits.n || top.w<=0 || top.h<=0 || !top.contains(px,py) || arrangement.touch.contains(px,py))return 0;
+  const int x=(px-top.x)*256/top.w, y=(py-top.y)*192/top.h;
+  for(int i=0;i<hudHits.n;++i){
+    const auto& at=hudHits.at[i];
+    if(x<at.x || y<at.y || x>=at.x+at.w || y>=at.y+at.h)continue;
+    compDimHeld=true;
+    hudCursor=-1;
+    hud_open_target(at.id);
+    break;
+  }
+  return 0;
 }
 
 void controls() {
@@ -1663,6 +1708,11 @@ void controls() {
     (old_buttons&(1u<<RETRO_DEVICE_ID_JOYPAD_SELECT)) && !select_used;
   if(!(buttons&(1u<<RETRO_DEVICE_ID_JOYPAD_SELECT)))select_used=false;
   unsigned edge=buttons&~old_buttons;old_buttons=buttons;
+  {
+    const bool open=companion;
+    edge|=hud_pointer();
+    if(companion && !open){companionHold=0;return;} // the HUD's press opened it: none of this frame's keys are its
+  }
   for(unsigned id=RETRO_DEVICE_ID_JOYPAD_UP;id<=RETRO_DEVICE_ID_JOYPAD_RIGHT;++id){
     held_frames[id]=(buttons&(1u<<id))?held_frames[id]+1:0;
     if((companion || quickOpen || hudCursor>=0) && held_frames[id]>15 && (held_frames[id]-15)%5==0)edge|=1u<<id;

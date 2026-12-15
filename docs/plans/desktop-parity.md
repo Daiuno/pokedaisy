@@ -557,6 +557,11 @@ asked for:
       Discord itself: not tried.
 - [x] The status bar is back over GBA / Game Boy games (its call was lost in a merge), and a picture without EXPAND is no longer
       cut at the bottom under it. Retail 3DS games lost their HACK tag.
+- [x] The mouse on the HUD (2026-12-15): under the status bar the host draws the HUD in the room left while the picture runs
+      past the window's bottom, so clicks landed off it; `PD_ENV_GET_HUD_POINTER` gives the cores the press on the HUD's own
+      place. DSperate's HUD and quick menu take clicks too, the balls open their own pocket. A right click (not a drag, the
+      melonDS core's look around) opens the host menu. FF MUSIC is in the game list's SETTINGS; the recorder no longer
+      writes mGBA's log into the app's, and FF's switch to the clip and back no longer steps the sound (`sound_out`).
 - [ ] **RANDOMIZE**: the TOOLS card isn't here yet. `RomRandomizer.kt`, `GbRandomizer.kt`, `DsRandomizer.kt` and the wizard are
       about 4,800 lines to port to C: a piece of work of its own.
 

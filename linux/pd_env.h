@@ -228,6 +228,14 @@ struct pd_screens {
 /* The host's own save state from the core's quick menu. [data] is an int: 0 = true while there's one to load, 1 = save it,
  * 2 = load it (after this frame, with the host's notice). A NULL [data] is the probe. */
 #define PD_ENV_HOST_STATE 0x2001F
+
+/* The mouse / finger over the HUD the host draws (PD_ENV_SET_HUD): where it is on the canvas as that HUD is placed, in
+ * RETRO_DEVICE_POINTER's units (-0x7FFF .. 0x7FFF). Not always where RETRO_DEVICE_POINTER says: under the status bar the
+ * HUD keeps to the window while the game's picture runs past its bottom edge. False: the two are the same place. */
+#define PD_ENV_GET_HUD_POINTER 0x20020
+struct pd_hud_pointer {
+  int x, y;
+};
 enum { PD_SIDE_BARS_DEFAULT, PD_SIDE_BARS_BLACK, PD_SIDE_BARS_PICTURES };
 struct pd_side_bars {
   int mode;        /* PD_SIDE_BARS_* */

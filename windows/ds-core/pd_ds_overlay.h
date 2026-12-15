@@ -106,8 +106,9 @@ bool overlay_web_panel(std::vector<uint32_t>& pixels, int& w, int& h);
 void overlay_web_touch(int x, int y, bool down);
 // A pointer press on the picture (the overlay's own size while it shows, canvas pixels): true when the companion, the
 // HUD or the quick menu takes it, so the game's touch screen doesn't. A click on a HUD part runs it; on a quick menu
-// tile, runs the tile; on the companion, its tab, row, button or gear.
-bool overlay_pointer(int x, int y, bool down);
+// tile, runs the tile; on the companion, its tab, row, button or gear. [hudX], [hudY]: the same press on the HUD as the
+// host places it (PD_ENV_GET_HUD_POINTER).
+bool overlay_pointer(int x, int y, bool down, int hudX, int hudY);
 // The wheel, in notches (>0 down): the companion's open list moves as UP / DOWN would. True when the overlay took it.
 bool overlay_wheel(int notches);
 // When the overlay shows, [frame] (the game's composed picture, [w] x [h]) becomes the overlay's at twice the size, and

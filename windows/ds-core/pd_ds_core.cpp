@@ -1093,8 +1093,15 @@ void update_touch(bool overlayOnly)
             on_panel = arrangement.touch.contains(px, py);
     }
     // The overlay first, where its own picture is what the frontend shows: a click on the HUD or the quick menu.
-    if (!on_panel && overlay_pointer(page ? modelX : (int) ((long) (nx + 0x7FFF) * presentedW / 0xFFFE),
-                        page ? modelY : (int) ((long) (ny + 0x7FFF) * presentedH / 0xFFFE), down)) {
+    const int ox = page ? modelX : (int) ((long) (nx + 0x7FFF) * presentedW / 0xFFFE);
+    const int oy = page ? modelY : (int) ((long) (ny + 0x7FFF) * presentedH / 0xFFFE);
+    int hx = ox, hy = oy;
+    struct pd_hud_pointer at;
+    if (!page && hudHost && env_cb && env_cb(PD_ENV_GET_HUD_POINTER, &at)) {
+        hx = (int) ((long) (at.x + 0x7FFF) * presentedW / 0xFFFE);
+        hy = (int) ((long) (at.y + 0x7FFF) * presentedH / 0xFFFE);
+    }
+    if (!on_panel && overlay_pointer(ox, oy, down, hx, hy)) {
         pk_ndsm_touch(false, 0, 0);
         return;
     }

@@ -123,7 +123,7 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software POCKET_WI
   linux/build/pokedaisy-linux --data <a scratch folder> --frames 2300 --shot shot.png <rom>
 ```
 
-`POCKET_MOUSE="TICK:X:Y:c"` clicks in window pixels (`:r` a right click). Never point `--data` at your real saves.
+`POCKET_MOUSE="TICK:X:Y:c"` clicks in window pixels (`:r` a right press, let go at the next entry: in place it's a click). Never point `--data` at your real saves.
 
 ## PortMaster (ROCKNIX, Knulli, muOS ...)
 

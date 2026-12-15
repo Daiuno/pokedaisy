@@ -4114,8 +4114,12 @@ static void step_view(int dir) {
 enum { SET_DARK, SET_THEME, SET_ASPECT, SET_OWN };
 static int host_rows(void) { return host ? host->settings : 0; }
 // The list's own rows after the host's, the ones this build has.
-enum { OWN_COLORS, OWN_HIDDEN, OWN_SS, OWN_FILE, OWN_SETUP, OWN_CRASH, OWN_BUG, OWN_VERSION, OWN_LICENSES, OWN_COUNT };
+enum { OWN_FF_MUSIC, OWN_COLORS, OWN_HIDDEN, OWN_SS, OWN_FILE, OWN_SETUP, OWN_CRASH, OWN_BUG, OWN_VERSION, OWN_LICENSES, OWN_COUNT };
 static bool own_shown(int own) {
+#ifdef PD_SWITCH // no STEADY there: FF MUSIC is the companion's SPED-UP / OFF
+  if (own == OWN_FF_MUSIC)
+    return false;
+#endif
   return own == OWN_SS ? ss_built() : own == OWN_CRASH || own == OWN_BUG ? pd_bug_available() : true;
 }
 static int settings_rows(void) {
@@ -4143,7 +4147,7 @@ static const char *setting_group_of(int row) {
   if (row - SET_OWN < host_rows())
     return host->group(row - SET_OWN);
   const int own = own_row(row);
-  return own == OWN_COLORS ? "CONTROLS" : own == OWN_HIDDEN || own == OWN_SS ? "LIBRARY" : "APP";
+  return own == OWN_FF_MUSIC ? "FF / SPEED" : own == OWN_COLORS ? "CONTROLS" : own == OWN_HIDDEN || own == OWN_SS ? "LIBRARY" : "APP";
 }
 /* The rows as the list shows them: each group's together, whoever adds them (the library, the host), in this order. */
 static int setting_at(int i) {
@@ -4208,6 +4212,10 @@ static void setting_label_of(int row, char *label, int llen, char *value, int vl
   } else if (row - SET_OWN < host_rows()) {
     snprintf(label, (size_t)llen, "%s", host->label(row - SET_OWN));
     host->value(row - SET_OWN, value, vlen);
+  } else if (own == OWN_FF_MUSIC) {
+    // The companion's own setting (settings.ini): a game without STEADY plays SPED-UP.
+    snprintf(label, (size_t)llen, "FF MUSIC");
+    snprintf(value, (size_t)vlen, "%s", settings.ffMusicOff ? "OFF" : settings.ffMusicSteady ? "STEADY" : "SPED-UP");
   } else if (own == OWN_COLORS) {
     snprintf(label, (size_t)llen, "BUTTON COLORS");
     snprintf(value, (size_t)vlen, "%s", faceColors ? "GREEN A" : "RED A");
@@ -4270,7 +4278,13 @@ static void setting_step_of(int row, int dir) {
     look_save();
   } else if (row - SET_OWN < host_rows())
     host->step(row - SET_OWN, dir);
-  else if (own == OWN_COLORS) {
+  else if (own == OWN_FF_MUSIC) {
+    const int v = ((settings.ffMusicOff ? 2 : settings.ffMusicSteady ? 0 : 1) + dir + 3) % 3;
+    settings.ffMusicOff = v == 2;
+    if (v != 2)
+      settings.ffMusicSteady = v == 0;
+    look_save();
+  } else if (own == OWN_COLORS) {
     faceColors = !faceColors;
     state_save();
   } else if (own == OWN_HIDDEN && hidden_count()) {
