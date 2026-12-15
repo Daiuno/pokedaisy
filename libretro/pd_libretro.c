@@ -1589,6 +1589,8 @@ static bool hudFocus, hudShown;
 /* The frontend draws the field HUD itself (PD_ENV_SET_HUD): a ZOOM step's canvas is scaled to the window, and a HUD
  * blended into it would be resampled with the picture, soft at 1x and sharp only at 2x. */
 static bool hudHost, hudNativeOn;
+static int hudNativePx; // the window's pixels a HUD pixel gets (PD_ENV_GET_HUD_ROOM): 0 = the old picture over the box
+static int hudBox[4];   // the box the host puts it in, on the canvas
 // The companion as a window over the running game, for a frontend that shows one (PD_ENV_SET_COMPANION: the Linux /
 // Windows host): its own picture, sized for the window (pd_companion_size), the game's canvas under it, dimmed.
 static bool companionHost;
@@ -1601,6 +1603,7 @@ static struct pd_front_rows frontRows;
 static int frontPress = -1;
 static int hudNativePct; // SIZE the picture goes over the box for: 100 the whole box, 50 its four corners
 static uint32_t *hudPixels;
+static const uint32_t *hudSent; // the picture last drawn: hudPixels, or draw_hud_window's
 static uint32_t hudDrawnKey;
 static int hudW, hudH;
 static int hudFieldFrames;
@@ -2308,6 +2311,57 @@ static int wings_hit_at(int x, int y) {
   return -1;
 }
 
+static bool hud_pick_crowded(void *ctx, const struct hud_fit *f) {
+  struct hud_state h = *(const struct hud_state *)ctx;
+  h.compact = f->compact;
+  h.mini = false;
+  return hud_crowded(&game, &snap, &h, &settings, f->w);
+}
+
+/* The HUD drawn for the window, for a host that can say how many of its pixels there are: the app's full-size parts at the
+ * finest whole size that suits the screen, where the canvas (the game's own pixels) only has room for the mini HUD. */
+static bool draw_hud_window(int x, int y, int w, int h) {
+  struct pd_hud_room room = {x, y, w, h, 0, 0};
+  if (!hudHost || !realEnv || !realEnv(PD_ENV_GET_HUD_ROOM, &room) || room.out_w < 160 || room.out_h < 144)
+    return false;
+  static size_t cap;
+  static uint32_t *px;
+  const struct hud_fit fit = hud_fit_window(room.out_w, room.out_h, settings.hudSize, hud_pick_crowded, &hudState);
+  const size_t need = (size_t)fit.w * fit.h;
+  if (need > cap) {
+    uint32_t *more = realloc(px, need * sizeof *px);
+    if (!more)
+      return false;
+    px = more;
+    cap = need;
+    hudDrawnKey = 0;
+  }
+  hudState.mini = false;
+  hudState.compact = fit.compact;
+  const uint32_t key = hud_key(&game, &snap, &hudState, &settings) ^ (uint32_t)(fit.w * 65599 + fit.h) ^ 0x80000000u;
+  if (key != hudDrawnKey || fit.w != hudW || fit.h != hudH || hudSent != px) {
+    struct pd_canvas hc;
+    pd_canvas_init(&hc, fit.w, fit.h, px);
+    hudShown = hud_draw(&hc, &game, &snap, &hudState, &settings, &hudHits);
+    quick_finish(&hc);
+    hudDrawnKey = key;
+    hudW = fit.w;
+    hudH = fit.h;
+    hudSent = px;
+  }
+  hudState.compact = false;
+  hudBox[0] = x, hudBox[1] = y, hudBox[2] = w, hudBox[3] = h;
+  // PD_ENV_GET_HUD_POINTER is on the picture as the host places it: the whole canvas is the HUD's (hud_hit_at).
+  hudOx = hudOy = 0;
+  hudTW = CW;
+  hudTH = CH;
+  hudPct = hudNativePct = 100;
+  hudScale = 1;
+  hudNativePx = fit.px;
+  hudNativeOn = hudShown;
+  return true;
+}
+
 /* The HUD over the game's own picture, a canvas pixel a game pixel: SIZE picks the mini HUD (SMALL, NORMAL) or the full
  * one (LARGE). */
 static void draw_hud(void) {
@@ -2323,6 +2377,8 @@ static void draw_hud(void) {
     ay = (CH - ah) / 2;
     base = panelW && want_zoom() > 0 && !companion;
   }
+  if (draw_hud_window(ax, ay, aw, ah))
+    return;
   // SMALL / NORMAL: the mini HUD (a core's canvas is the game's own pixels, shown 3x to 6x); LARGE: the full one.
   hudState.mini = settings.hudSize != PD_HUD_LARGE;
   int scale = canvasScale;
@@ -2339,7 +2395,7 @@ static void draw_hud(void) {
   if (!hudPixels)
     return;
   uint32_t key = hud_key(&game, &snap, &hudState, &settings) ^ (uint32_t)(w * 65599 + hh);
-  if (key != hudDrawnKey || w != hudW || hh != hudH) {
+  if (key != hudDrawnKey || w != hudW || hh != hudH || hudSent != hudPixels) {
     struct pd_canvas hc;
     pd_canvas_init(&hc, w, hh, hudPixels);
     hudShown = hud_draw(&hc, &game, &snap, &hudState, &settings, &hudHits);
@@ -2347,6 +2403,7 @@ static void draw_hud(void) {
     hudDrawnKey = key;
     hudW = w;
     hudH = hh;
+    hudSent = hudPixels;
   }
 
   // A host that draws the HUD itself (PD_ENV_SET_HUD: the Linux / Windows host) gets it at the window's corners when the
@@ -2358,6 +2415,8 @@ static void draw_hud(void) {
     hudOx = hudOy = 0;
     hudTW = CW;
     hudTH = CH;
+    hudBox[0] = hudBox[1] = 0, hudBox[2] = CW, hudBox[3] = CH;
+    hudNativePx = 0;
     hudPct = settings.hudSize == PD_HUD_SMALL ? 50 : 100;
     hudScale = 1;
     // A frontend that draws it takes the picture at its own size instead: the same quarters, each drawn once to the
@@ -6773,12 +6832,15 @@ RETRO_API void retro_run(void) {
     struct pd_hud hud;
     memset(&hud, 0, sizeof hud);
     if (hudNativeOn) {
-      hud.pixels = hudPixels;
+      hud.pixels = hudSent;
       hud.src_w = hudW;
       hud.src_h = hudH;
-      hud.w = CW;
-      hud.h = CH;
+      hud.x = hudBox[0];
+      hud.y = hudBox[1];
+      hud.w = hudBox[2];
+      hud.h = hudBox[3];
       hud.pct = hudNativePct;
+      hud.px = hudNativePx;
       hud.active = 1;
     }
     realEnv(PD_ENV_SET_HUD, &hud);

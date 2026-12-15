@@ -279,7 +279,7 @@ DsRect pipInset;
 // This host draws the HUD over the whole picture and cannot move its buttons as the Linux core's HUD does, so PICTURE IN
 // PICTURE's touch screen sits above the HUD's bottom-right row rather than over it: that share of the height. A battle has
 // no HUD, and the corner is the app's place for it (higher up it would cover a Pokemon's HP).
-double pip_clear() { return overlay_battle() ? 0.0 : 0.19; }
+double pip_clear() { return overlay_battle() ? 0.0 : overlay_hud_clear(); }
 
 // Whether the touch screen floats in this frame: the game wants it, R2 floated it, or a held menu's page is on it. With
 // PICTURE IN PICTURE a battle's panel is already in the inset.
@@ -1097,7 +1097,13 @@ void update_touch(bool overlayOnly)
     const int oy = page ? modelY : (int) ((long) (ny + 0x7FFF) * presentedH / 0xFFFE);
     int hx = ox, hy = oy;
     struct pd_hud_pointer at;
-    if (!page && hudHost && env_cb && env_cb(PD_ENV_GET_HUD_POINTER, &at)) {
+    if (overlay_hud_windowed()) {
+        hx = hy = -1;
+        if (!page && env_cb && env_cb(PD_ENV_GET_HUD_POINTER, &at)) {
+            hx = at.x + 0x7FFF;
+            hy = at.y + 0x7FFF;
+        }
+    } else if (!page && hudHost && env_cb && env_cb(PD_ENV_GET_HUD_POINTER, &at)) {
         hx = (int) ((long) (at.x + 0x7FFF) * presentedW / 0xFFFE);
         hy = (int) ((long) (at.y + 0x7FFF) * presentedH / 0xFFFE);
     }
@@ -1577,7 +1583,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game)
     probe.active = PD_ENV_PROBE;
     hudHost = env_cb && env_cb(PD_ENV_SET_HUD, &probe) && probe.active == 1;
     overlay_ff_steady_host(steadyMusic.connect(env_cb));
-    overlay_hud_host(hudHost);
+    overlay_hud_host(hudHost, env_cb);
     pd_companion ask {};
     ask.active = PD_ENV_PROBE;
     companionHost = env_cb && env_cb(PD_ENV_SET_COMPANION, &ask) && ask.active == 1;

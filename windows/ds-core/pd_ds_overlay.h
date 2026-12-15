@@ -81,7 +81,12 @@ void overlay_view(int topX, int topY, bool topShown);
 void overlay_hud_box(int x, int y, int w, int h);
 // A host that draws the HUD itself (PD_ENV_SET_HUD): draw_hud keeps it out of the frame then, and overlay_hud_native hands
 // it the picture at its own resolution, so a ZOOM step's canvas scaling never resamples it.
-void overlay_hud_host(bool host);
+// [environment]: the core's, asked for the HUD's room in the window (PD_ENV_GET_HUD_ROOM): a host that knows it gets the HUD
+// drawn at the window's own pixels with the app's full-size parts (overlay_hud_windowed), not the 256x192 picture.
+void overlay_hud_host(bool host, bool (*environment)(unsigned, void*));
+bool overlay_hud_windowed(void);
+// How much of the height the HUD's bottom right corner takes: PICTURE IN PICTURE's touch screen sits above it.
+double overlay_hud_clear(void);
 // The companion as a window over the running game (PD_ENV_SET_COMPANION): [host] the frontend shows one; [panelW] x
 // [panelH] its window. Set before overlay_compose each frame; the window is used where pd_companion_size gives one.
 void overlay_companion_window(bool host, int panelW, int panelH);
@@ -107,7 +112,7 @@ void overlay_web_touch(int x, int y, bool down);
 // A pointer press on the picture (the overlay's own size while it shows, canvas pixels): true when the companion, the
 // HUD or the quick menu takes it, so the game's touch screen doesn't. A click on a HUD part runs it; on a quick menu
 // tile, runs the tile; on the companion, its tab, row, button or gear. [hudX], [hudY]: the same press on the HUD as the
-// host places it (PD_ENV_GET_HUD_POINTER).
+// host places it (PD_ENV_GET_HUD_POINTER): canvas pixels, or 0..0xFFFE over the HUD itself when it's overlay_hud_windowed.
 bool overlay_pointer(int x, int y, bool down, int hudX, int hudY);
 // The wheel, in notches (>0 down): the companion's open list moves as UP / DOWN would. True when the overlay took it.
 bool overlay_wheel(int notches);

@@ -36,6 +36,7 @@
 #include "browser.h"
 #include "data_gen.h"
 #include "pk_nds_field.h"
+#include "hud_window.h"
 #include <ctime>
 #include "pk_nds_call_memory.h"
 #include "core/crypto/sha1.h"
@@ -172,11 +173,22 @@ struct HudLayerKey {
   pd_settings settings;
   int right,cursor;
   bool minimal,small,pc;
+  int px,w,h;             // drawn for the window (DsHudWindow): its pick
 };
 uint32_t hud_pixels[256*192];
 HudLayerKey hudLayerKey;
 hud_hits hudLayerHits{};
 bool hudLayerValid=false;
+// For a host that draws the HUD itself (PD_ENV_SET_HUD) and says its room in the window (PD_ENV_GET_HUD_ROOM), the HUD is
+// drawn at the window's own pixels with the app's full-size parts, not blended into the 512x384 picture.
+bool hudHost=false,hudWindowOn=false;
+std::vector<uint32_t> hudWindowPixels,hudWindowOut; // its canvas, then as the host takes it (ARGB, 0 clear)
+pd_hud hudMsg{};
+void hud_send(){
+  if(!hudHost || !environment)return;
+  hudMsg.active=hudWindowOn?1:0;
+  environment(PD_ENV_SET_HUD,&hudMsg);
+}
 void clear_hud_focus(){hudHits.n=0;hudCursor=-1;hudConsumed=0;hudLayerValid=false;}
 bool supported=false, companion=false, quickOpen=false, swallowMenuInput=false;
 bool compDimHeld=false; // the press on the dimmed game that closed the companion window: kept from the game until let go
@@ -868,6 +880,7 @@ void companion_pointer() {
   wasDown=down;
 }
 void draw_companion() {
+  hudWindowOn=false;
   presentedField=false;
   // The host sends the panel again when its window changes size (a desktop window, gamescope): looked at twice a second.
   static unsigned panelCheck=0;
@@ -1272,6 +1285,7 @@ int ds_shortcuts(quick_item (&items)[shortcutCapacity]){
   return count;
 }
 void draw_quick() {
+  hudWindowOn=false;
   presentedField=false;
   pd_canvas c;pd_canvas_init(&c,341,256,quick_pixels);
   pd_game presentation{};
@@ -1373,6 +1387,23 @@ void present(const void* data,unsigned,unsigned,size_t) {
   // Called by DSperate's run right after the frame: everything since runStart but the frontend's callback.
   if(ownSkip && runStart>0)frameWork=perf_now()-runStart-frontendTime;
 }
+// What the HUD shows of the save: the party, and the balls in the bag.
+pd_snapshot hud_party(){
+  pd_snapshot party{};party.valid=snapshot.valid;party.partyCount=std::min(6,int(snapshot.party.size()));
+  for(int i=0;i<party.partyCount;++i){
+    const auto& m=snapshot.party[i];auto& d=party.party[i];
+    d.species=m.egg?PD_SPECIES_EGG:1;d.level=m.level;d.hp=m.hp;d.maxHp=m.maxHp;d.status=m.status;
+  }
+  party.bagOk=snapshot.valid;
+  auto& balls=party.bag[PD_POCKET_BALLS];
+  for(const auto& item:snapshot.bag){
+    // Unova stores Poké Balls in Items, alongside held items and field tools.
+    const bool unovaBall=(item.id>=1&&item.id<=16)||(item.id>=492&&item.id<=500)||item.id==576;
+    const bool ball=ds_unova(companionGame)?unovaBall:item.pocket==6;
+    if(ball&&balls.count<PD_POCKET_SLOTS)balls.items[balls.count++]={uint16_t(item.id),uint16_t(item.count)};
+  }
+  return party;
+}
 void present_frame(const void* data) {
   if(bossRestore){
     bossRestore=false;
@@ -1411,6 +1442,7 @@ void present_frame(const void* data) {
   }
   repeatedLast=false;
   hudHits.n=0;
+  hudWindowOn=false;
   const unsigned w=cw,h=ch;
   uint32_t* out=stage;
   if(wide){
@@ -1455,31 +1487,30 @@ void present_frame(const void* data) {
     if(tick%12==0 || !snapshot.valid)refresh();
     stageMarked=true;
     const bool pc=pk_nds_call_supported(game)&&nds->cpu(ds::Cpu::ARM9).itcm_size>=0x02000000;
-    const bool mini=shell.settings.hudSize!=PD_HUD_LARGE;
     const bool pip=arrangement.touch.w>0 && arrangement.touch.x>top.x && arrangement.touch.x<top.x+top.w;
-    const int hudRight=pip?(arrangement.touch.x-top.x)*256/top.w:256;
+    // The window's own pixels, where the host draws it.
+    const int topRight=pip?arrangement.touch.x-top.x:top.w;
+    DsHudWindow window;
+    if(hudHost && !shell.hudMinimal){
+      const pd_snapshot party=hud_party();
+      hud_state ask{};ask.pc=pc;
+      window=ds_hud_window([](unsigned cmd,void* data){return environment(cmd,data);},top.x+ox,top.y+oy,top.w,top.h,party,ask,shell.settings,topRight);
+    }
+    const bool mini=!window.px && shell.settings.hudSize!=PD_HUD_LARGE;
+    const int hudRight=topRight*window.w/top.w;
     // Inputs outside the key (icon art loaded late, the snapshot) catch up at refresh(), every 12 frames.
     HudLayerKey key;
     // Whole objects, padding too (memcmp below): the settings are one object, never copied member by member.
     std::memset(&key,0,sizeof key);
     std::memcpy(&key.settings,&shell.settings,sizeof key.settings);
-    key.right=hudRight;key.cursor=hudCursor;key.minimal=shell.hudMinimal;key.small=pip&&!mini;key.pc=pc;
+    key.right=hudRight;key.cursor=hudCursor;key.minimal=shell.hudMinimal;key.small=pip&&!mini&&!window.px;key.pc=pc;
+    key.px=window.px;key.w=window.w;key.h=window.h;
     if(hudLayerValid && !std::memcmp(&key,&hudLayerKey,sizeof key))hudHits=hudLayerHits;
     else{
-    pd_canvas c;pd_canvas_init(&c,256,192,hud_pixels);
-    pd_snapshot party{};party.valid=snapshot.valid;party.partyCount=std::min(6,int(snapshot.party.size()));
-    for(int i=0;i<party.partyCount;++i){
-      const auto& m=snapshot.party[i];auto& d=party.party[i];
-      d.species=m.egg?PD_SPECIES_EGG:1;d.level=m.level;d.hp=m.hp;d.maxHp=m.maxHp;d.status=m.status;
-    }
-    party.bagOk=snapshot.valid;
-    auto& balls=party.bag[PD_POCKET_BALLS];
-    for(const auto& item:snapshot.bag){
-      // Unova stores Poké Balls in Items, alongside held items and field tools.
-      const bool unovaBall=(item.id>=1&&item.id<=16)||(item.id>=492&&item.id<=500)||item.id==576;
-      const bool ball=ds_unova(companionGame)?unovaBall:item.pocket==6;
-      if(ball&&balls.count<PD_POCKET_SLOTS)balls.items[balls.count++]={uint16_t(item.id),uint16_t(item.count)};
-    }
+    uint32_t* layer=hud_pixels;
+    if(window.px){hudWindowPixels.resize(size_t(window.w)*window.h);layer=hudWindowPixels.data();}
+    pd_canvas c;pd_canvas_init(&c,window.w,window.h,layer);
+    const pd_snapshot party=hud_party();
     const int steps=snapshot.repelSteps;
     if(!steps)repelFull=0;
     else if(steps>repelFull)repelFull=hud_repel_full(steps);
@@ -1496,6 +1527,7 @@ void present_frame(const void* data) {
     }
     hud_state state{steps,repelFull,pc,wild,-1};
     state.mini=mini;
+    state.compact=window.compact;
     hunt_hud(state);
     struct HudIcons {const pd_snapshot& party;bool small;};
     HudIcons hudIcons{party,key.small};
@@ -1529,11 +1561,25 @@ void present_frame(const void* data) {
     },79,shell.hudMinimal,hudRight,&hudHits,&ds_party_palette(companionGame));
     const auto player=ds_map_position(snapshot);
     if(!shell.hudMinimal&&!(shell.settings.hudHidden&(1<<PD_HUD_MAP))&&!map.background.empty()&&player.x>=0&&player.y>=0)
-      hud_ds_minimap(&c,&shell.settings,ds_place(snapshot.map,companionGame),[](pd_canvas* c,int x,int y,int w,int h){
+      hud_ds_minimap_parts(&c,&shell.settings,&state,ds_place(snapshot.map,companionGame),[](pd_canvas* c,int x,int y,int w,int h){
         ds_draw_minimap(c,snapshot,map,x,y,w,h);
       },&hudHits);
     hud_focus_draw(&c,&hudHits,hudCursor);
     hudLayerKey=key;hudLayerHits=hudHits;hudLayerValid=true;
+    if(window.px){
+      hudWindowOut.resize(hudWindowPixels.size());
+      for(size_t i=0;i<hudWindowPixels.size();++i){
+        const uint32_t p=hudWindowPixels[i];
+        hudWindowOut[i]=p==QUICK_CLEAR?0:p>>24?p:p|0xff000000u;
+      }
+    }
+    }
+    hudWindowOn=window.px>0;
+    if(hudWindowOn){
+      hudMsg={};
+      hudMsg.pixels=hudWindowOut.data();hudMsg.src_w=window.w;hudMsg.src_h=window.h;
+      hudMsg.x=top.x+ox;hudMsg.y=top.y+oy;hudMsg.w=top.w;hudMsg.h=top.h;
+      hudMsg.pct=100;hudMsg.px=window.px;
     }
     // Scale with the top screen and keep the picture-in-picture touch screen clear.
     const bool doubled=top.w==512 && top.h==384;
@@ -1548,7 +1594,8 @@ void present_frame(const void* data) {
       return uint32_t((r<<16)|(g<<8)|b);
     };
     const int tx=top.x+ox, ty=top.y+oy; // the picture's place on EXPAND's canvas
-    if(doubled && arrangement.touch.w==0){
+    if(hudWindowOn);
+    else if(doubled && arrangement.touch.w==0){
       // The usual One Screen field: each HUD pixel is a 2x2 block. Walk the HUD's own 256x192 and skip clear pixels.
       for(int y=0;y<192;++y){
         const auto* row=hud_pixels+y*256;
@@ -1689,7 +1736,13 @@ unsigned hud_pointer() {
   }
   const auto& top=arrangement.top;
   if(!hudHits.n || top.w<=0 || top.h<=0 || !top.contains(px,py) || arrangement.touch.contains(px,py))return 0;
-  const int x=(px-top.x)*256/top.w, y=(py-top.y)*192/top.h;
+  int x=(px-top.x)*256/top.w, y=(py-top.y)*192/top.h;
+  if(hudWindowOn){ // the host placed it: its answer is over the HUD's own picture
+    pd_hud_pointer at{};
+    if(!environment(PD_ENV_GET_HUD_POINTER,&at))return 0;
+    x=int(long(at.x+0x7FFF)*hudMsg.src_w/0xFFFE);
+    y=int(long(at.y+0x7FFF)*hudMsg.src_h/0xFFFE);
+  }
   for(int i=0;i<hudHits.n;++i){
     const auto& at=hudHits.at[i];
     if(x<at.x || y<at.y || x>=at.x+at.w || y>=at.y+at.h)continue;
@@ -1938,6 +1991,7 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
   }
   // Only a host that says it draws it (PD_ENV_PROBE): a frontend answering every private command true showed nothing.
   {pd_companion ask{};ask.active=PD_ENV_PROBE;pd_ds::companionHost=pd_ds::environment && pd_ds::environment(PD_ENV_SET_COMPANION,&ask) && ask.active==1;}
+  {pd_hud ask{};ask.active=PD_ENV_PROBE;pd_ds::hudHost=pd_ds::environment && pd_ds::environment(PD_ENV_SET_HUD,&ask) && ask.active==1;}
   pd_ds::choose_companion_canvas();
   // The companion's SCREEN rows, as the desktop core's: EXPAND lays the picture on a canvas shaped like the frontend's
   // screen, the game filling it (and the room DSperate can't draw the map into, its own soft edge glow). ZOOM and AUTO
@@ -2005,6 +2059,7 @@ RETRO_API bool retro_unserialize(const void* data,size_t n){
   return ok;
 }
 RETRO_API void retro_unload_game(){pd_ds::shell.achievements=nullptr;pd_ds::achievements.available=0;
+  pd_ds::hudWindowOn=false;pd_ds::hud_send();
   pd_ds::reset_patches();ds_unload_game();pd_ds::clear();}
 RETRO_API void retro_run(){
   if(!nds)return;
@@ -2090,5 +2145,6 @@ RETRO_API void retro_run(){
   }
   // Once a frame, whichever way it was drawn (the quick menu, the companion, a frame DSperate skipped).
   if(pd_ds::noticeFrames)--pd_ds::noticeFrames;
+  pd_ds::hud_send();
 }
 }
