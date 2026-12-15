@@ -1890,6 +1890,14 @@ mapGroupsXor = 0x00B749DE
 # Unbound v2.1.1.1 FR: English's tables, its trainers renamed in place (MIRSKLE is Sylvain).
 #
 # From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
+# Unbound's ZA Megas builds: the learnsets moved with the added forms.
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
+[record.GUIDE_TABLES_UNBOUND_ZA]
+schema = 'gen3_guide'
+base = 'GUIDE_TABLES_UNBOUND'
+kotlin = false
+learnsets = 0x09FF10A4
+
 [record.GUIDE_TABLES_UNBOUND_FR]
 schema = 'gen3_guide'
 base = 'GUIDE_TABLES_UNBOUND'
@@ -3618,6 +3626,31 @@ categoryPrefix = 'Pokémon'
 categorySuffix = ''
 metric = true
 probeCategory = 'Semilla'
+
+# Unbound's ZA Megas builds (Spanish v1.25's and English's patch): the base stats, pictures, palettes and
+# species-to-National list moved for the 43 added forms.
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
+[record.POKEDEX_UNBOUND_ES_ZA]
+schema = 'gen3_pokedex'
+base = 'POKEDEX_UNBOUND_ES'
+kotlin = false
+speciesInfo = 0x0963BC90
+frontPics = 0x09FE6C64
+palettes = 0x09FEBE84
+speciesToNational = 0x09FF7C70
+speciesCount = 1314
+notDexEntries = [254, 276]
+
+[record.POKEDEX_UNBOUND_ZA]
+schema = 'gen3_pokedex'
+base = 'POKEDEX_UNBOUND'
+kotlin = false
+speciesInfo = 0x0963BC90
+frontPics = 0x09FE6C64
+palettes = 0x09FEBE84
+speciesToNational = 0x09FF7C70
+speciesCount = 1314
+notDexEntries = [254, 276]
 
 # Unbound v2.1.1.1 IT: English's tables, the dex text translated in place, metric with a decimal comma (the game's
 # own page: "Alt." / "Peso ... kg"). BULBASAUR's category stayed English's "Seed".

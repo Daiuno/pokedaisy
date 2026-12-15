@@ -645,6 +645,18 @@ name = 'UNBOUND_ES'
 parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes', 'missions']
 values = { partyMenu = 0x0203B0A0, partyMenuGrid = true, monIconTable = 0x09A217FC, monIconRecord = true, itemIconTable = 0x0825A554 }
 
+# Unbound's ZA Megas builds (Spanish v1.25's and English's patch): the icon tables moved with the added forms
+# (UnboundIconSource's ZA tables), whose icons take a palette index into FireRed's shared icon palettes.
+[config.unbound_es_za]
+name = 'UNBOUND_ES_ZA'
+parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes', 'missions']
+values = { notDexFirst = 254, notDexLast = 276, partyMenu = 0x0203B0A0, partyMenuGrid = true, monIconTable = 0x09FF252C, monIconRecord = true, monIconZaForms = true, monIconPaletteIndices = 0x09FF86B4, monIconPaletteTable = 0x083D4038, itemIconTable = 0x096040BC }
+
+[config.unbound_za]
+name = 'UNBOUND_ZA'
+parts = ['ram', 'foes', 'dex', 'card', 'guide', 'battle', 'icons', 'engine', 'boxes', 'missions']
+values = { notDexFirst = 254, notDexLast = 276, partyMenu = 0x0203B0A0, partyMenuGrid = true, monIconTable = 0x09FF252C, monIconRecord = true, monIconZaForms = true, monIconPaletteIndices = 0x09FF86B4, monIconPaletteTable = 0x083D4038, itemIconTable = 0x096040BC }
+
 # pokeemerald-expansion family (and Recharged Yellow): PARTY / BAG / BATTLE from RAM, party and bag icons from the ROM.
 [config.imperium]
 name = 'IMPERIUM'
@@ -1182,6 +1194,30 @@ typeChart = 'typeEffectivenessUnbound'
 speciesTypes = 'speciesTypeDataUnbound'
 species = 'speciesNamesUnbound'
 items = 'itemNamesUnbound'
+moves = 'moveDataUnbound'
+genderRatios = 'genderRatiosUnbound'
+mapsecs = 'mapSecDataUnbound'
+mapsecsRom = true
+
+# The ZA Megas builds: English's names with the patch's added forms and Mega Stones (the desktop shows Unbound's
+# names in English, as for the Spanish build above).
+[text.unbound_es_za]
+typeNames = 'typeNamesUnbound'
+typeChart = 'typeEffectivenessUnbound'
+speciesTypes = 'speciesTypeDataUnbound + speciesTypesUnboundEsZa'
+species = 'speciesNamesUnbound + speciesNamesUnboundZa'
+items = 'itemNamesUnbound + itemNamesUnboundZa'
+moves = 'moveDataUnbound'
+genderRatios = 'genderRatiosUnbound'
+mapsecs = 'mapSecDataUnbound'
+mapsecsRom = true
+
+[text.unbound_za]
+typeNames = 'typeNamesUnbound'
+typeChart = 'typeEffectivenessUnbound'
+speciesTypes = 'speciesTypeDataUnbound + speciesTypesUnboundZa'
+species = 'speciesNamesUnbound + speciesNamesUnboundZa'
+items = 'itemNamesUnbound + itemNamesUnboundZa'
 moves = 'moveDataUnbound'
 genderRatios = 'genderRatiosUnbound'
 mapsecs = 'mapSecDataUnbound'

@@ -279,6 +279,8 @@ struct pd_config {
     bool mapSecWide;
     bool monIconPacked;       // Monomyth's own tile coder
     bool monIconRecord;       // Unbound's: an entry points at the tiles with their palette behind them (UnboundIconSource)
+    bool monIconZaForms;      // Unbound's ZA Megas builds: the added forms' records hold the tiles alone, coloured by
+                              // monIconPaletteIndices into monIconPaletteTable (species 254-276 and 1294-1313)
     // Emerald Rogue's own items: {tiles, palette} per entry from extraItemFirst on, extraItemCount of them.
     uint32_t extraItemIconTable;
     int extraItemFirst, extraItemCount, extraItemStride;
@@ -288,6 +290,7 @@ struct pd_config {
     uint32_t dexEntryStride;
     uint32_t speciesInfo;      // gBaseStats, 28 bytes per species
     uint32_t speciesToNational; // u16 per species from species 1
+    int notDexFirst, notDexLast; // species ids that carry their base form's number but aren't its entry (the app's notDexEntries)
     uint32_t abilityNames;     // 13 bytes each
     uint32_t frontPics;        // {LZ77 pointer, size, tag} per species
     uint32_t palettes;         // {LZ77 pointer, tag} per species
