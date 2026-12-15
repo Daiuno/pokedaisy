@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1225] = {
+const struct pd_tr_entry pd_tr_table[1226] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -681,6 +681,7 @@ const struct pd_tr_entry pd_tr_table[1225] = {
     { "None", { "None", "Aucun", "Keine", "Nessuno", "Ninguno", "Nenhum", "Nenhum", "なし", "없음", "无" } },
     { "None here.", { "None here.", "Rien ici.", "Hier ist nichts.", "Niente qui.", "Nada por aquí.", "Nada aqui.", "Nada aqui.", "ここには ありません。", "여기는 없어요.", "这里没有。" } },
     { "None left in the bag.", { "None left in the bag.", "Il n'y en a plus dans le sac.", "Keins mehr im Beutel.", "Non ce ne sono più nella borsa.", "No quedan en la mochila.", "Não sobrou nenhum na mochila.", "Não resta nenhum na mochila.", "バッグに もう ない。", "가방에 남은 게 없어요.", "背包里已经没有了。" } },
+    { "None of your other DS saves has one, or one that evolves into it by trading.", { "None of your other DS saves has one, or one that evolves into it by trading.", "Aucune autre sauvegarde DS n'en a, ni de Pokémon qui évolue en lui par échange.", "Keiner deiner anderen DS-Spielstände hat eines oder eines, das sich durch Tausch dazu entwickelt.", "Nessun altro salvataggio DS ne ha uno, né uno che si evolve in lui con lo scambio.", "Ninguna otra partida de DS tiene uno ni uno que evolucione a él al cambiarlo.", "Nenhum outro save de DS tem um, nem um que evolua para ele por troca.", "Nenhum outro jogo de DS tem um, nem um que evolua para ele por troca.", NULL, NULL, NULL } },
     { "None of your other GBA saves has one, or one that evolves into it by trading.", { "None of your other GBA saves has one, or one that evolves into it by trading.", "Aucune autre sauvegarde GBA n'en a, ni de Pokémon qui évolue en lui par échange.", "Keiner deiner anderen GBA-Spielstände hat eines oder eines, das sich durch Tausch dazu entwickelt.", "Nessun altro salvataggio GBA ne ha uno, né uno che si evolve in lui con lo scambio.", "Ninguna otra partida de GBA tiene uno ni uno que evolucione a él al cambiarlo.", "Nenhum outro save de GBA tem um, nem um que evolua para ele por troca.", "Nenhum outro jogo de GBA tem um, nem um que evolua para ele por troca.", NULL, NULL, NULL } },
     { "None yet", { "None yet", "Aucun pour l'instant", "Noch keine", "Ancora nessuno", "Ninguno aún", "Nenhuma ainda", "Ainda nenhuma", "まだ なし", "아직 없음", "暂无" } },
     { "Not a game PokeDaisy plays:", { "Not a game PokeDaisy plays:", "PokeDaisy ne lance pas ce jeu :", "Kein Spiel, das PokeDaisy startet:", "PokeDaisy non avvia questo gioco:", "PokeDaisy no ejecuta este juego:", "PokeDaisy não roda este jogo:", "O PokeDaisy não corre este jogo:", NULL, NULL, NULL } },
@@ -1229,4 +1230,4 @@ const struct pd_tr_entry pd_tr_table[1225] = {
     { "{0} OF {1} DONE", { "{0} OF {1} DONE", "{0} SUR {1} FINIES", "{0} VON {1} ERLEDIGT", "{0} SU {1} FATTE", "{0} DE {1} HECHAS", "{0} DE {1} FEITAS", "{0} DE {1} FEITAS", "{1}こちゅう {0}こ クリア", "{1}개 중 {0}개 완료", "已完成 {0}/{1}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1225;
+const int pd_tr_table_count = 1226;

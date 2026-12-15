@@ -889,3 +889,85 @@ const char* lib_dsed_trade_back(int home, int at, int* into) {
         for (int i = end; i > hs; i--) pd_ds_party_swap(&h->save, i, i - 1);
     return NULL;
 }
+
+// --- MISSING (the app's MissingDex on a DS save) ---
+
+int lib_dsed_missing_list(struct pd_missing* out, int max) {
+    if (!ed.open) return 0;
+    const int last = ed.save.l.gen5 ? 649 : 493;
+    static int byNumber[651];
+    memset(byNumber, 0, sizeof byNumber);
+    int top = -1;
+    bool regional = !pd_ds_national_dex(&ed.save) && regional_list();
+    for (int sp = 1; sp <= last; sp++) {
+        int number = regional ? pd_ds_cart_regional(ed.cart, sp) : sp;
+        if (number < 0 || number > 650) continue;
+        byNumber[number] = sp;
+        if (number > top) top = number;
+    }
+    int n = 0;
+    for (int number = 0; number <= top && n < max; number++) {
+        int sp = byNumber[number];
+        bool seen, caught;
+        if (!sp) continue;
+        pd_ds_dex_has(&ed.save, sp, &seen, &caught);
+        if (caught) continue;
+        memset(&out[n], 0, sizeof out[n]);
+        out[n].number = (uint16_t) number;
+        out[n].national = out[n].species = (uint16_t) sp;
+        out[n].source = -1;
+        n++;
+    }
+    return n;
+}
+
+// Why [m] can't go to [to] at all (the trade's checks that don't depend on where it lands), NULL when it can.
+static const char* trip_blocker(struct ds_side* to, const struct pd_ds_mon* m) {
+    if (m->species == 172 && m->form == 1 && !to->save.l.gen5) return "This Pichu can't be traded";
+    return game_blocker(to, m);
+}
+
+static bool mon_of(struct ds_side* d, int i, int* at, struct pd_ds_mon* m) {
+    int party = pd_ds_party_count(&d->save);
+    if (i < 6) {
+        if (i >= party) return false;
+        *at = PD_AT_PARTY(i);
+    } else {
+        *at = i - 6;
+        if (*at / PD_SAVE_BOX_SLOTS >= d->save.l.boxes) return false;
+    }
+    return side_mon(d, *at, m) && !m->badEgg && m->checksumOk;
+}
+
+bool lib_dsed_missing_add(struct pd_library* l, int game, struct pd_missing* list, int n, int source) {
+    const int was = edSide;
+    lib_dsed_use(1);
+    if (lib_dsed_load(l, game) || !lib_dsed_can_link()) {
+        lib_dsed_close();
+        lib_dsed_use(was);
+        return false;
+    }
+    lib_dsed_cart(l, game);
+    struct ds_side *t = &eds[0], *o = &eds[1];
+    struct pd_ds_arrival ar;
+    struct pd_ds_mon m;
+    const int all = 6 + 24 * PD_SAVE_BOX_SLOTS;
+    for (int i = 0, at; i < all; i++) {
+        if (!mon_of(o, i, &at, &m) || m.egg) continue;
+        const char* why = trip_blocker(t, &m);
+        int level = level_of(&m, PD_AT_IS_PARTY(at)); // side 1's cart: its species' growth
+        pd_missing_offer(list, n, m.species, source, at, m.species, level, PD_MISSING_TRADE, why);
+        int into = arrival(t, &m, 0, true, &ar);
+        if (into) pd_missing_offer(list, n, into, source, at, m.species, level, PD_MISSING_EVOLVES, why);
+    }
+    lib_dsed_use(0);
+    for (int i = 0, at; i < all; i++) {
+        if (!mon_of(t, i, &at, &m) || m.egg) continue;
+        int into = arrival(o, &m, 0, true, &ar);
+        if (into) pd_missing_offer(list, n, into, source, at, m.species, level_of(&m, PD_AT_IS_PARTY(at)), PD_MISSING_TRADE_BACK, trip_blocker(o, &m));
+    }
+    lib_dsed_use(1);
+    lib_dsed_close();
+    lib_dsed_use(was);
+    return true;
+}

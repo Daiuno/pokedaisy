@@ -33,6 +33,11 @@ const char* lib_dsed_trade(int atA, int atB, bool evolve);
 // TRADE AND BACK between DS saves: whether side [home]'s Pokémon at [at] can make the trip (and what it becomes), and the trip.
 const char* lib_dsed_trade_back_check(int home, int at, int* into);
 const char* lib_dsed_trade_back(int home, int at, int* into);
+// MISSING on a DS save (side 0): its Pokédex's gaps (the regional one until the National, in its order), then each other
+// DS save of [game] read into side 1 for the Pokémon that would fill them (closed again after). False: it couldn't be read.
+struct pd_missing;
+int lib_dsed_missing_list(struct pd_missing* out, int max);
+bool lib_dsed_missing_add(struct pd_library* l, int game, struct pd_missing* list, int n, int source);
 // A species' name by the side in use's cart.
 const char* lib_dsed_species_text(int species);
 // TRADE SAVES' top screen: side [side]'s pick at [at] in a window.

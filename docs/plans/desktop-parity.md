@@ -429,7 +429,7 @@ asked for:
       row opens the host's folder browser (`FOLDER_GAME_SAVES`): USE THIS FOLDER copies the save over when the folder
       has none (never moves it), DEFAULT undoes it; a game whose folder is gone doesn't open. Backups stay in the saves
       folder's `pokedaisy-backups`. `linux-io-test`'s test_save_folder.
-- [ ] **The save editor for DS saves** (Gen 4 / 5): `3ds/core/pd_ds_save.c` already reads and writes them for PAL PARK and
+- [x] **The save editor for DS saves** (Gen 4 / 5, 2026-12-15): `3ds/core/pd_ds_save.c` already reads and writes them for PAL PARK and
       POKé TRANSFER; the editor's pages and TRADE between DS saves are the rest (`Gen4Save.kt`, `Gen5SaveEditor`).
   - [x] POKéMON and TRAINER (2026-12-15): SAVE EDITOR lists the DS games where the host hands their saves over
         (`pd_library_host.dsSaves`: Linux, Windows, the Switch; not the 3DS, whose DS saves are TWiLight Menu++'s).
@@ -472,7 +472,8 @@ asked for:
         stops it), its items and Diamond / Pearl's forms checked (`lib_dsed_trade_check`). The DS editor holds a save per
         side (`lib_dsed_use`). A traded HeartGold save booted with what it received in its party. TRADE AND BACK too
         (`lib_dsed_trade_back`: every check first, out to the other PC's first free place and straight back, a party one
-        stepping back to its place). Not done: MISSING for DS saves.
+        stepping back to its place). MISSING too (`lib_dsed_missing_list` / `_add`: the other DS saves of
+        its generation read one at a time into the second side, `pd_missing_offer` the GBA rules for the best way).
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /
       PixelCJK by `3ds/tools/gen_font_cjk.py` into one table a language (`pd_font_cjk_gen.c`: only the letters the menus'

@@ -409,6 +409,19 @@ static void dsed_trade_shots(void) {
     shot("dsed-trade-back-ask");
     keys(PD_LIB_A);
     shot("dsed-trade-back-done");
+    keys(PD_LIB_B); // leave without saving
+    keys(PD_LIB_A);
+    // MISSING on the first save, the second read for what fills it.
+    for (int i = 0; i < 8; i++) pd_library_tick(&lib);
+    tap_at(20, 3 + 45 + 20); // SAVE EDITOR
+    keys(PD_LIB_A);
+    keys(PD_LIB_SELECT);
+    keys(PD_LIB_SELECT); // TRAINER
+    for (int i = 0; i < 4; i++) keys(PD_LIB_DOWN); // MISSING
+    keys(PD_LIB_A);
+    shot("dsed-missing");
+    for (int i = 0; i < 61; i++) keys(PD_LIB_DOWN); // No.065: the first save's own KADABRA, there and back
+    shot("dsed-missing-row");
 }
 
 static void dsed_shots(void) {

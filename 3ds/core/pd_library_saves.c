@@ -46,7 +46,7 @@ enum row {
 };
 // TRAINER's rows.
 enum trainer_row { T_MONEY, T_COINS, TG_DEX, T_REGISTER, T_SEEN, T_CAUGHT, T_MISSING, TG_EVENTS, T_EVENT };
-#define MISSING_MAX 400
+#define MISSING_MAX 650 // a Gen 5 National Pokédex: 649
 
 struct side {
     int game;
@@ -1169,6 +1169,7 @@ static int trainer_rows(const struct pd_library_saves* s, int* ids) {
         ids[n++] = T_REGISTER;
         ids[n++] = T_SEEN;
         ids[n++] = T_CAUGHT;
+        ids[n++] = T_MISSING;
         return n;
     }
     ids[n++] = T_COINS;
@@ -1191,8 +1192,20 @@ static int trainer_rows(const struct pd_library_saves* s, int* ids) {
 static void open_missing(struct pd_library* l) {
     struct pd_library_saves* s = S(l);
     const struct pd_library_host* h = l->host;
-    s->missingCount = pd_missing_list(&s->sides[0].save, missing, MISSING_MAX);
     s->missingSources = 0;
+    if (s->sides[0].ds) { // the other DS saves of its generation, read one at a time
+        lib_dsed_use(0);
+        s->missingCount = lib_dsed_missing_list(missing, MISSING_MAX);
+        for (int game = 0; game < l->count && s->missingSources < PD_LIBRARY_MAX; game++)
+            if (game != s->sides[0].game && lib_dsed_editable(l, &l->games[game]) &&
+                lib_dsed_missing_add(l, game, missing, s->missingCount, s->missingSources))
+                s->missingGames[s->missingSources++] = game;
+        lib_dsed_use(0);
+        s->missingOpen = true;
+        s->missingRow = s->missingScroll = 0;
+        return;
+    }
+    s->missingCount = pd_missing_list(&s->sides[0].save, missing, MISSING_MAX);
     for (int game = 0; game < l->count && s->missingSources < PD_LIBRARY_MAX; game++) {
         const struct pd_library_game* g = &l->games[game];
         if (game == s->sides[0].game || !editable(g) || !h || !h->read_save) continue;
@@ -1214,6 +1227,7 @@ static void trainer_act(struct pd_library* l) {
     if (s->sides[0].ds) {
         if (r == T_MONEY) edit_number(s, N_MONEY, 0, lib_dsed_money(), 0, 999999);
         else if (r == T_REGISTER) confirm(s, C_REGISTER, 0, "POKéDEX", "Mark every Pokémon in the party and the PC", "as caught?");
+        else if (r == T_MISSING) open_missing(l);
         else if (r == T_SEEN || r == T_CAUGHT) {
             int seen, caught, total;
             bool national = lib_dsed_dex_listed(&seen, &caught, &total);
@@ -2390,6 +2404,14 @@ static void bag_tab(struct pd_library* l, struct pd_canvas* c) {
 }
 
 // MISSING's touch screen: the gaps in the Pokédex's order, each with the game that can fill it (grey: none, or not yet).
+// A MISSING entry's species: a DS save's by its cart (side 0's).
+static const char* missing_species(struct pd_library_saves* s, int species, char* buf, size_t len) {
+    if (!s->sides[0].ds) return species_text(s, species, buf, len);
+    lib_dsed_use(0);
+    snprintf(buf, len, "%s", lib_dsed_species_text(species));
+    return buf;
+}
+
 static const char* missing_game(struct pd_library* l, const struct pd_missing* e) {
     struct pd_library_saves* s = S(l);
     if (e->source < 0 || e->source >= s->missingSources) return NULL;
@@ -2409,7 +2431,7 @@ static void missing_tab(struct pd_library* l, struct pd_canvas* c) {
         memset(r, 0, sizeof *r);
         ids[i] = i;
         static char labels[MISSING_MAX][32];
-        snprintf(labels[i], sizeof labels[i], "No.%03d %s", e->number, species_text(s, e->species, name, sizeof name));
+        snprintf(labels[i], sizeof labels[i], "No.%03d %s", e->number, missing_species(s, e->species, name, sizeof name));
         r->label = labels[i];
         const char* game = missing_game(l, e);
         if (!game) snprintf(r->value, sizeof r->value, "NONE");
@@ -2720,17 +2742,19 @@ static void missing_top(struct pd_library* l, struct pd_canvas* c) {
     pd_text(c, lx, ty, text, PD_MUTED, PD_MUTED_SHADOW);
     if (!s->missingCount) return;
     const struct pd_missing* e = &missing[s->missingRow];
-    snprintf(text, sizeof text, "No.%03d %s", e->number, species_text(s, e->species, name, sizeof name));
+    snprintf(text, sizeof text, "No.%03d %s", e->number, missing_species(s, e->species, name, sizeof name));
     pd_text_fit(c, lx, ty + 24, cw, text, PD_VALUE, PD_VALUE_SHADOW);
     const char* game = missing_game(l, e);
     if (!game) {
-        pd_text_wrap(c, lx, ty + 52, cw, 16, 3, pd_tr("None of your other GBA saves has one, or one that evolves into it by trading."), PD_LABEL, PD_LABEL_SHADOW);
+        pd_text_wrap(c, lx, ty + 52, cw, 16, 3, pd_tr(s->sides[0].ds ? "None of your other DS saves has one, or one that evolves into it by trading."
+                                                                       : "None of your other GBA saves has one, or one that evolves into it by trading."),
+                     PD_LABEL, PD_LABEL_SHADOW);
         return;
     }
     char where[24];
     if (PD_AT_IS_PARTY(e->at)) snprintf(where, sizeof where, "PARTY");
     else snprintf(where, sizeof where, pd_tr("BOX %d"), e->at / PD_SAVE_BOX_SLOTS + 1);
-    species_text(s, e->owned, owned, sizeof owned);
+    missing_species(s, e->owned, owned, sizeof owned);
     if (e->way == PD_MISSING_TRADE_BACK)
         snprintf(text, sizeof text, pd_tr("Your %s Lv%d (%s) evolves into it on a trip to %s and back: TRADE SAVES, pick it alone, then Y."), owned, e->level, where, game);
     else if (e->way == PD_MISSING_EVOLVES)
@@ -2784,6 +2808,11 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
     }
     if (s->page == PD_PAGE_EDITOR && s->sides[0].ds && s->tab == TAB_BAG) {
         lib_dsed_draw_bag_top(c, s->pocket, s->bagRow, pd_tr("A: HOW MANY   Y: ADD   L R: POCKETS   X: SAVE   SELECT: TABS"));
+        return;
+    }
+    if (s->page == PD_PAGE_EDITOR && s->sides[0].ds && s->tab == TAB_TRAINER && s->missingOpen) {
+        missing_top(l, c);
+        lib_hint_bar(c, pd_tr("UP DOWN: STEP   L R: PAGE   B: BACK"));
         return;
     }
     if (s->page == PD_PAGE_EDITOR && s->sides[0].ds) {
