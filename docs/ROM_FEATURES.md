@@ -15,16 +15,16 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Red / Blue (GB) | USA/Europe | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁵ ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | n/a | — | — | ✅ ³⁶ | ✅ ¹¹⁰ |
 | Red / Blue (GB) | DE (Rote Edition / Blaue Edition) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁵ ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | n/a | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
 | Red / Blue (GB) | FR / IT / ES (Version Rouge / Version Bleue, Versione Rossa / Versione Blu, Edición Roja / Edición Azul) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁵ ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | n/a | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
-| Red Gen II Graphics (GB) | 2.0 ⁵⁶ | ✅ ⁵⁶ | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ⁵⁶ | — | n/a | n/a | ✅ ⁵⁶ | ✅ ⁵⁶ | — | n/a | n/a | — | — | — ³⁶ | — |
+| Red Gen II Graphics (GB) | 2.0 ⁵⁶ | ✅ ⁵⁶ | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ⁵⁶ | — | n/a | n/a | ✅ ⁵⁶ | ✅ ⁵⁶ | — | n/a | n/a | — | — | — ³⁶ | ◐ ¹¹⁰ |
 | Shin Pokémon Red (GB) | 1.25.0 ⁸⁰ | ✅ ⁹⁵ | ◐ ⁸⁰ | ◐ ⁸⁰ | ◐ ⁸⁰ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | ✅ | — |
 | Shin Pokémon Blue (GB) | 1.25.0 ⁸⁰ | ✅ ⁹⁵ | ◐ ⁸⁰ | ◐ ⁸⁰ | ◐ ⁸⁰ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | ✅ | — |
-| Yellow Gen II Graphics (GB) | 1.1 ⁵⁶ | ✅ ⁵⁶ | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | — ³⁶ | — |
+| Yellow Gen II Graphics (GB) | 1.1 ⁵⁶ | ✅ ⁵⁶ | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | — ³⁶ | ◐ ¹¹⁰ |
 | Brown (GB) | 6.0.1, 6.1.2 | ✅ ⁹⁵ | ✅ ³⁸ | ✅ ³⁸ | ✅ ³⁸ | — | ✅ ³⁸ | — | n/a | n/a | ✅ ³⁸ | ✅ ³⁸ | ✅ ⁴⁸ | n/a | n/a | — | — | — ³⁶ | — |
 | Green (Translated) (GB) | JP v1.0, LandaR | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | — | ✅ ⁷⁰ | — | n/a | n/a | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ◐ ⁷⁰ | n/a | — | — | ✅ ³⁶ | — |
 | PureRed / PureBlue / PureGreen (GB) | 2.7.6 | n/a | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ¹³ | — | n/a | n/a | ✅ ¹³ | ✅ ¹³ | — | n/a | n/a | — | — | — ³⁶ | — |
 | Gold / Silver (GBC) | USA/Europe | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ✅ ¹¹⁰ |
-| Gold / Silver (GBC) | DE (Goldene Edition, Silberne Edition) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
-| Gold / Silver (GBC) | FR / IT / ES (Version Or / Version Argent, Versione Oro / Versione Argento, Edición Oro / Edición Plata) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
+| Gold / Silver (GBC) | DE (Goldene Edition, Silberne Edition) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | — ¹¹⁰ |
+| Gold / Silver (GBC) | FR / IT / ES (Version Or / Version Argent, Versione Oro / Versione Argento, Edición Oro / Edición Plata) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | — ¹¹⁰ |
 | Crystal (GBC) | USA, USA/Europe rev 1, AU | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶² ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ✅ ¹¹⁰ |
 | Crystal (GBC) | DE (Kristall) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶² ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
 | Crystal (GBC) | FR / IT / ES (Version Cristal, Versione Cristallo, Edición Cristal) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶² ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
@@ -2023,10 +2023,16 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     game does), Black / White and their sequels keep it; an HM is never used up. Checked headless (nds_dump) on the player's
     HeartGold (TM19 over a full moveset's fourth move, the TM gone) and Black (TM82 over the third, the TM kept), each saved in game and
     read back after a reboot, and on Platinum, SoulSilver, White, Black 2 and White 2 the write left running and read back,
-    the game's party screen drawing the records. Only on melonDS so far: DSperate and BananaDS take the same RAM writes, untried.
+    the game's party screen drawing the records. Only on melonDS so far: DSperate and BananaDS take the same RAM writes, untried. With REUSABLE
+    TMS on (Platinum, HeartGold / SoulSilver) the TM stays in the bag. The friendship and mood the game adds for a TM aren't added. Black /
+    White's move gets at most the PP the one it replaces had left. The party and move order, the POKéMON CENTER and these TMs are
+    offered where `DsCartFeatures.bag` says the cart's code is one the bag was proved on (a Gen 4 hack whose code is retail's
+    too; no Gen 5 hack).
 110. WILD PIN on the Game Boy (`GbWildPin.kt`, 2026-12-14): GRASS / CAVE and SURFING only. Gen 1 keeps the map's slots in WRAM
     (LoadWildData's copy in wGrassMons / wWaterMons, 10 {level, species} after each rate), so the pin is written there each free
-    frame on the map while those bytes still are the map's own (read from the cart's wild data), and put back when it ends.
+    frame on the map out of battle (the map's own read from the cart's wild data), and put back when it ends. A state, a REWIND
+    entry or an in-game save made while pinned holds the pin's slots: `GbWildPin.heal` puts the cart's back within 8 frames of
+    the game running without that pin.
     Gen 2 reads the map's record in ROM at each encounter (ChooseWildEncounter), so its slots (all three times of day) go in as a
     game-option patch, each write checked against the file's bytes; the records are found by the tables' shape (Johto's and
     Kanto's grass runs, each region's water right after), not by address. Each slot keeps the level of one of the species' own
@@ -2035,7 +2041,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     with time-of-day tables), headbutt or rock smash; a swarm on the map keeps its swarm. Played headless: Red's Route 1 slots in
     WRAM with the rate at 255 met PIDGEY / RATTATA without, PIDGEY 8 of 8 (Lv 2-5) with; Crystal's and Gold's ChooseWildEncounter
     called on Route 29 (wMapGroup / wMapNumber poked) gave the usual mix without, the pinned HOPPIP (Crystal) / SENTRET (Gold)
-    16 of 16 with. The other languages (◐) take the same code through their own [GbField] / Gen 2 configs, not tried. Android
+    16 of 16 with. The other languages (◐) take the same code through their own [GbField] / Gen 2 configs, not tried; Gold and Silver
+    outside English have no GUIDE, so no row to pin from. The Gen II Graphics
+    carts keep retail's wild data byte for byte (`GbWildPinTest`), so the pin works there too, not played. Android
     only so far (the iOS host has no Game Boy pin, so no PIN shows there), not the Linux / 3DS hosts.
 111. QUICK HATCH on Gold / Silver / Crystal (2026-12-15, `GbField.CrystalEngine.hatchSoon`, `STEP_COUNT` on each config): the
     Egg's remaining cycles are its party struct's happiness byte (+0x1B), which DoEggStep takes one from for every Egg in party order

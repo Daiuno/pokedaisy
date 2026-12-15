@@ -360,6 +360,7 @@ private fun methodLabel(m: WildMethod): String = when (m) {
     WildMethod.SUPER_ROD -> tr("SUPER ROD")
     WildMethod.SAND -> tr("SAND")
     WildMethod.HEADBUTT -> tr("HEADBUTT")
+    WildMethod.HEADBUTT_RARE -> tr("HEADBUTT (RARE TREES)")
 }
 
 // ---- MOVES -------------------------------------------------------------------

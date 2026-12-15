@@ -65,6 +65,8 @@ open class DsFieldActions(
     private val running: () -> Boolean = active,
     /** NO HMS NEEDED is on: FORGET may take the party's last Surf. */
     private val hmFree: () -> Boolean = { false },
+    /** REUSABLE TMS is on and works here: a TM taught from the bag stays in it. */
+    private val reusableTms: () -> Boolean = { false },
 ) {
     private val generation = atomic(0)
 
@@ -146,8 +148,9 @@ open class DsFieldActions(
         }
     }
 
-    /** The POKéMON CENTER's HEAL and FORGET ([DsCenter]): plain RAM writes, so on every DS core. */
-    fun canCenter(): Boolean = running() && DsCenter.supported(snapshot().game)
+    /** The POKéMON CENTER ([DsCenter]): plain RAM writes, so on every DS core. Only on the carts the bag's jobs were proved on
+     * and the hacks whose code is theirs ([DsCartFeatures.bag]): another engine may keep its records another way. */
+    fun canCenter(): Boolean = running() && cartFeatures().bag && DsCenter.supported(snapshot().game)
 
     /** HEAL THE PARTY, between frames with the field free. */
     fun centerHeal(done: (CenterResult) -> Unit) = centerJob(done) { calls -> DsCenter.heal(snapshot().game, calls, fieldState()) }
@@ -191,11 +194,13 @@ open class DsFieldActions(
         if (snapshot().inBattle) return deliver { done(ItemUseOutcome(ItemUseResult.IN_BATTLE)) }
         val hms = hmMoves(t!!)
         val hm = isHm(itemId)
+        val forget = moveNow(target.slot, moveIndex)
+        val reusable = reusableTms()
         val visit = generation.value
         currentSession.requestField(false) { calls, busy ->
             if (!isCurrent(visit)) return@requestField
             val out = if (busy) ItemUseOutcome(ItemUseResult.NOT_NOW) else runCatching {
-                DsTm.use(snapshot().game, calls, fieldState(), itemId, move!!, pp, hm, hms, target.slot, target.personality, moveIndex)
+                DsTm.use(snapshot().game, calls, fieldState(), itemId, move!!, pp, hm, hms, target.slot, target.personality, moveIndex, forget, reusable)
             }.getOrElse { Logs.i("DS TM failed: $it"); ItemUseOutcome(ItemUseResult.FAILED) }
             Logs.i("DS TM: $out")
             send(visit) { done(out) }
@@ -211,8 +216,14 @@ open class DsFieldActions(
         val pp = DsMoveStats.stats(move)?.pp ?: 0
         if (t == null || pp <= 0) return deliver { done(CenterResult.FAILED) }
         val hms = hmMoves(t)
-        centerJob(done) { calls -> DsCenter.relearn(snapshot().game, calls, fieldState(), slot, personality, move, forgetIndex, pp, hms) }
+        val forget = moveNow(slot, forgetIndex)
+        centerJob(done) { calls ->
+            DsCenter.relearn(snapshot().game, calls, fieldState(), slot, personality, move, forgetIndex, pp, hms, forget)
+        }
     }
+
+    /** The move the player sees in [slot]'s place [index] as they pick it to forget (0 = none): the write checks it's still there. */
+    private fun moveNow(slot: Int, index: Int): Int = snapshot().party.getOrNull(slot)?.moves?.getOrNull(index)?.id ?: 0
 
     /** NICKNAME ([DsCenter.nickname]): [slot] ([personality]) named [name], typed on the companion; [speciesName] its own name. */
     fun centerNickname(slot: Int, personality: Long, name: String, speciesName: String, done: (CenterResult) -> Unit) =

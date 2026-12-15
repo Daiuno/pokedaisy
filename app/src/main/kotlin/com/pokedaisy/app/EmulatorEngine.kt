@@ -1759,7 +1759,10 @@ class EmulatorEngine(
          * ROM patch; achievements idle until that battle ends. */
         private fun gbPinFrame() {
             val holding = gbPinRunner.hold
-            val ended = gbPinRunner.frame(gameCalls)
+            val game = com.pokedaisy.app.companion.data.activeGame
+            val gen1 = if (com.pokedaisy.app.companion.data.GbWildPin.offered(game))
+                com.pokedaisy.app.companion.data.GbField.forGame(game) as? com.pokedaisy.app.companion.data.GbField.Gen1 else null
+            val ended = gbPinRunner.frame(gameCalls, gen1)
             val pin = gbPin
             val refused = pin?.gb?.rom != null && !gameOptions.dirty && !gameOptions.wildPinApplied
             if (pin != null && (ended != null && ended === pin.gb || refused)) {

@@ -76,6 +76,7 @@ class GbWildPinTest {
             override fun call(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int) = 0L
             override fun read(addr: Long, len: Int) = ByteArray(len) { mem[addr + it] ?: 0.toByte() }
             override fun write(addr: Long, bytes: ByteArray): Boolean { put(addr, bytes); return true }
+            override fun rom(off: Long, len: Int) = read(off, len)
         }
         put(0xD35E, byteArrayOf(0x0C)); put(ram.at, ram.original)
         val run = GbWildPin.Runner()
@@ -92,5 +93,31 @@ class GbWildPinTest {
         val again = GbWildPin.Runner(); again.select(plan); again.frame(g)
         put(0xD057, byteArrayOf(2)); assertNull(again.frame(g)); assertArrayEquals(ram.pinned, g.read(ram.at, 20))
         put(0xD057, byteArrayOf(0)); again.select(null); again.frame(g); assertArrayEquals(ram.original, g.read(ram.at, 20))
+
+        // A state (a resume, REWIND) made while pinned brings the pin's slots back: out again with no pin on, or under a new one.
+        put(ram.at, ram.pinned)
+        val later = GbWildPin.Runner(); later.frame(g, field); assertArrayEquals(ram.original, g.read(ram.at, 20))
+        val other = GbWildPin.gen1(field, read, 0x0C, WildPin.Method.LAND, 19)!!   // RATTATA
+        put(ram.at, ram.pinned); later.select(other); later.frame(g, field); assertArrayEquals(other.ram!!.pinned, g.read(ram.at, 20))
+        later.select(null); later.frame(g, field); assertArrayEquals(ram.original, g.read(ram.at, 20))
+        // Another map's slots are left alone, whatever they are.
+        put(0xD35E, byteArrayOf(0)); put(ram.at, ram.pinned); repeat(16) { later.frame(g, field) }
+        assertArrayEquals(ram.pinned, g.read(ram.at, 20))
+    }
+
+    /** Red and Yellow with the Gen II Graphics patch run on retail's configs: their wild data sits where retail's does. */
+    @Test
+    fun `Gen 1 - the Gen II Graphics carts' slots are retail's`() {
+        val yellow = "Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb"
+        for ((patched, retail, field) in listOf(
+            Triple("Pokemon Red Gen II Graphics (v2.0).gb", red[0], GB_FIELD_RED_BLUE), Triple("Pokemon Yellow Gen II Graphics (v1.1).gb", yellow, GB_FIELD_YELLOW))) {
+            val a = rom(patched) ?: continue; val b = rom(retail) ?: continue
+            for (map in 0 until 0xF8) for (water in listOf(false, true)) {
+                val x = field.wildSlots({ o, n -> a.copyOfRange(o.toInt(), o.toInt() + n) }, map, water)
+                val y = field.wildSlots({ o, n -> b.copyOfRange(o.toInt(), o.toInt() + n) }, map, water)
+                assertEquals("$patched $map $water", y?.first, x?.first)
+                assertArrayEquals("$patched $map $water", y?.second, x?.second)
+            }
+        }
     }
 }

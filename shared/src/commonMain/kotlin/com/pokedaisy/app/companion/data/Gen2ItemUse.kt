@@ -111,6 +111,10 @@ class Gen2ItemCalls(
 
     fun picksMon(itemId: Int) = usable(itemId) && itemId !in REPELS && !onTheSpot(itemId) && !inGame(itemId) && !fieldEffect(itemId)
 
+    /** ReanchorMap from the overworld loop: the BG map put back at the screen (SCX / SCY 0, the anchor at the map's corner),
+     * as the START menu leaves it. false = the loop didn't come by. */
+    fun reanchor(g: GameCalls): Boolean = (0 until SETTLE_TRIES).any { g.gbCallAt(at, reanchorMap, 0, 0, 0) }
+
     /** The BICYCLE and the rods: the game's own field effect, which queues a script of its own. */
     fun onTheSpot(itemId: Int) = itemId == BICYCLE || itemId in RODS
     /** A one-move PP item's move, or a TM's move to forget (only offered for a Pokémon with four: [PartyTarget.moves]). */
@@ -320,14 +324,15 @@ class Gen2ItemCalls(
     }
 
     /** One [itemId] out of the bag by the game's TossItem: false = it didn't go (not on the field, or the bag didn't change).
-     * [settle] is the next call set up from the loop (a do-nothing one unless the caller has its own). */
-    private fun toss(g: GameCalls, cfg: Gen2Config, itemId: Int, before: Int,
-                     settle: () -> Boolean = { g.gbCallAt(at, SETTLE, 0, 0, 0) }): Boolean {
+     * [settle] is the caller's own next call from the loop, which must be set up too (null = a do-nothing one). */
+    private fun toss(g: GameCalls, cfg: Gen2Config, itemId: Int, before: Int, settle: (() -> Boolean)? = null): Boolean {
         if (!g.gbCallAt(at, tossItem, 0, 0, (cfg.numItems and 0xFFFF).toInt())) return false
         g.write(curItem, byteArrayOf(itemId.toByte()))
         g.write(quantityChange, byteArrayOf(1))
-        // The loop coming by again means TossItem has returned.
-        if (!(0 until SETTLE_TRIES).any { settle() }) return false
+        // The loop coming by again means TossItem has returned. If it didn't (a battle or a script came first) TossItem still
+        // ran: the bag says so, so an item that's gone is always used.
+        val came = (0 until SETTLE_TRIES).any { settle?.invoke() ?: g.gbCallAt(at, SETTLE, 0, 0, 0) }
+        if (!came && settle != null) return false
         return quantity(g, cfg, itemId) == before - 1
     }
 
@@ -363,14 +368,18 @@ class Gen2ItemCalls(
      * checked when it's given (ITEMS or BALLS: key items can't be held, as the game's GiveItem says). */
     fun givable(itemId: Int) = itemId !in MAIL && itemId !in TM_ITEMS && itemId in 1..0xFE
 
-    /** How many [itemId] the ITEMS and BALLS pockets hold together (where a held item goes back). */
+    /** How many [itemId] the pockets a held item can go back to hold together: ITEMS and BALLS, and the TM and key
+     * item pockets (a Pokémon traded up from Gen 1 holds its catch rate as an item, which is a TM for a few species). */
     private fun heldPocketsQuantity(g: GameCalls, cfg: Gen2Config, itemId: Int): Int {
         fun sum(addr: Long, max: Int): Int {
             val raw = g.read(addr, 2 + 2 * max)
             val n = u8(raw, 0).coerceAtMost(max)
             return (0 until n).filter { u8(raw, 1 + 2 * it) == itemId }.sumOf { u8(raw, 2 + 2 * it) }
         }
-        return sum(cfg.numItems, cfg.itemsMax) + sum(cfg.numBalls, cfg.ballsMax)
+        val tm = TM_ITEMS.indexOf(itemId)
+        val keys = g.read(cfg.numKeyItems, 1 + cfg.keyItemsMax)
+        val key = (0 until u8(keys, 0).coerceAtMost(cfg.keyItemsMax)).count { u8(keys, 1 + it) == itemId }
+        return sum(cfg.numItems, cfg.itemsMax) + sum(cfg.numBalls, cfg.ballsMax) + key + if (tm >= 0) tmCount(g, cfg, tm) else 0
     }
 
     /** One [itemId] into ([receive]) or out of the bag by the game's ReceiveItem / TossItem, hl = wNumItems so the game picks
@@ -381,7 +390,9 @@ class Gen2ItemCalls(
         if (!g.gbCallAt(at, if (receive) receiveItem else tossItem, 0, 0, (cfg.numItems and 0xFFFF).toInt())) return false
         g.write(curItem, byteArrayOf(itemId.toByte()))
         g.write(quantityChange, byteArrayOf(1))
-        if (!(0 until SETTLE_TRIES).any { g.gbCallAt(at, SETTLE, 0, 0, 0) }) return false
+        // The loop coming by again means it has returned. If it didn't (a battle or a script came first), the call still ran: the
+        // bag says so, and the caller finishes or undoes by it.
+        (0 until SETTLE_TRIES).any { g.gbCallAt(at, SETTLE, 0, 0, 0) }
         return heldPocketsQuantity(g, cfg, itemId) == before + if (receive) 1 else -1
     }
 
@@ -482,13 +493,9 @@ class Gen2ItemCalls(
      * That queue is the START / SELECT menus', so its script comes back here (bank, address) for the map's own queue
      * ([GbField.CrystalEngine]); null = not here.
      */
-    /** ReanchorMap from the overworld loop: the BG map put back at the screen (SCX / SCY 0, the anchor at the map's corner),
-     * as the START menu leaves it. false = the loop didn't come by. */
-    fun reanchor(g: GameCalls): Boolean = (0 until SETTLE_TRIES).any { g.gbCallAt(at, reanchorMap, 0, 0, 0) }
-
     fun onTheSpot(g: GameCalls, itemId: Int): Pair<Int, Int>? {
         val fn = if (itemId == BICYCLE) bikeFunction else oldRodEffect + 4 * (RODS.indexOf(itemId).takeIf { it >= 0 } ?: return null)
-        if (!(0 until SETTLE_TRIES).any { g.gbCallAt(at, reanchorMap, 0, 0, 0) }) return null
+        if (!reanchor(g)) return null
         if (!(0 until REANCHOR_TRIES).any { g.gbCallAt(at, FARCALL, FIELD_BANK, 0, fn) }) return null
         g.write(fieldMoveSucceeded, byteArrayOf(0xFF.toByte()))
         g.write(usingItemWithSelect, byteArrayOf(if (itemId == BICYCLE) 1 else 0))

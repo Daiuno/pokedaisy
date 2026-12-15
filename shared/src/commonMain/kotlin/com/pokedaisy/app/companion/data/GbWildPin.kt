@@ -8,9 +8,10 @@ package com.pokedaisy.app.companion.data
  *
  * - Gen 1 (Red / Blue / Yellow, every language [GbField] knows): LoadWildData copies the map's slots from ROM into
  *   wGrassMons / wWaterMons (10 {level, species} each, right after wGrassRate / wWaterRate) as the map loads, and
- *   TryDoWildEncounter rolls on that copy. While a pin is on, those 20 bytes are written over each free frame where they
- *   still hold the map's own ([Ram.original]: a reload, a state load) and put back when it ends, only where they still
- *   hold the pin's. Species are the carts' internal ids ([gen1InternalToDexYellow], the same in every retail cart).
+ *   TryDoWildEncounter rolls on that copy. While a pin is on, those 20 bytes are written over each free frame they hold
+ *   anything else (a reload, a state load) and put back when it ends, only where they still hold the pin's. A state (the
+ *   resume one, a REWIND entry) or the save made while pinned carries the pin's slots: [Runner.frame] puts the map's own
+ *   back ([heal]), so a pin never comes back by itself, with achievements on. Species are the carts' internal ids ([gen1InternalToDexYellow], the same in every retail cart).
  * - Gen 2 (Gold / Silver / Crystal): ChooseWildEncounter reads the map's record in ROM each time (grass: map group,
  *   number, three rates, then morning / day / night's 7 {level, species}; water: group, number, rate, 3 slots), so the
  *   record's slots go into the running ROM as a game-option patch (every time of day's), each write checked against the
@@ -75,6 +76,22 @@ object GbWildPin {
         val pinned = slots(original.size / 2, species, mine.map { original[2 * it].toInt() and 0xFF })
         return Plan(Ram(at, original, pinned, field.curMapAt, map), null, field.inBattleAt)
     }
+
+    /**
+     * Gen 1: the current map's slots put back from the cart where the WRAM copy holds an earlier pin's (one species in every
+     * slot, which the cart's own list doesn't have): a state or a save made while one was on. [keep] is the pin that's on now.
+     */
+    fun heal(field: GbField.Gen1, g: GameCalls, keep: Ram? = null) {
+        val map = g.read(field.curMapAt, 1).firstOrNull()?.toInt()?.and(0xFF) ?: return
+        for (water in listOf(false, true)) {
+            val (at, original) = field.wildSlots({ off, len -> g.rom(off, len) }, map, water) ?: continue
+            if (keep != null && keep.map == map && keep.at == at) continue
+            val now = g.read(at, original.size)
+            if (now.size == original.size && !now.contentEquals(original) && oneSpecies(now) && !oneSpecies(original)) g.write(at, original)
+        }
+    }
+
+    private fun oneSpecies(pairs: ByteArray): Boolean = pairs[1].toInt() != 0 && (1 until pairs.size step 2).all { pairs[it] == pairs[1] }
 
     private const val GRASS_SLOTS = 7
     private const val TIMES = 3
@@ -153,6 +170,7 @@ object GbWildPin {
         private var done: Plan? = null
         private var was = false
         private var holdAt = 0L
+        private var frames = 0
         /** The pinned battle is on: achievements stay idle till it ends. */
         var hold = false
             private set
@@ -162,8 +180,10 @@ object GbWildPin {
         /** A new core (a restart, a state load): no RAM of ours is left in it. */
         fun reset() { cur = null; done = null; was = false; hold = false }
 
-        /** One frame: the plan whose wild battle just started, else null. */
-        fun frame(g: GameCalls): Plan? {
+        /** One frame: the plan whose wild battle just started, else null. [gen1]: the running game's field (Gen 1 only), for
+         * [heal] every few frames out of battle. */
+        fun frame(g: GameCalls, gen1: GbField.Gen1? = null): Plan? {
+            if (gen1 != null && frames++ % HEAL_EVERY == 0 && u8(g, gen1.inBattleAt) == 0) heal(gen1, g, want.takeUnless { it === done }?.ram)
             val w = want.takeUnless { it === done }
             cur?.let { c -> if (c !== w) { restore(g, c); cur = null } }
             if (w != null && cur == null) { cur = w; was = u8(g, w.battle) != 0 }
@@ -188,13 +208,15 @@ object GbWildPin {
             val r = p.ram ?: return
             if (u8(g, r.curMap) != r.map) return
             val now = g.read(r.at, r.original.size)
-            if (now.contentEquals(r.original)) g.write(r.at, r.pinned)
+            if (!now.contentEquals(r.pinned)) g.write(r.at, r.pinned)
         }
 
         private fun restore(g: GameCalls, p: Plan) {
             val r = p.ram ?: return
             if (g.read(r.at, r.pinned.size).contentEquals(r.pinned)) g.write(r.at, r.original)
         }
+
+        private companion object { const val HEAL_EVERY = 8 }
 
         private fun u8(g: GameCalls, addr: Long) = g.read(addr, 1).firstOrNull()?.toInt()?.and(0xFF) ?: 0
     }

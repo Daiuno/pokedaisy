@@ -957,6 +957,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         setItemEffect = MgbaCore::pkNdsItemEffect,
         running = { romIsNds && romBlocked == null && ::engine.isInitialized && engine.running },
         hmFree = { Prefs(this).hmFree && dsHmKnown() },
+        reusableTms = { com.pokedaisy.app.companion.data.ReusableTms.builtIn || dsReusableTmsWorks() && companionSettings.reusableTms },
     )
 
     private val sharedItemUse = com.pokedaisy.app.companion.FieldItemUse(
@@ -1017,6 +1018,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun canGive(itemId: Int) = gbGive(itemId) || dsGive(itemId) || sharedItemUse.canGive(itemId)
         override fun useBadge(itemId: Int) =
             if (dsTm(itemId)) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_TMS) else sharedItemUse.useBadge(itemId)
+        override fun giveBadge(itemId: Int) =
+            if (gbGive(itemId)) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GIVE_GEN2) else sharedItemUse.giveBadge(itemId)
         override fun marked(itemId: Int) = gbUse(itemId) || gbGive(itemId) || dsRepel(itemId) || dsTm(itemId) || dsUse(itemId) || dsGive(itemId) || sharedItemUse.marked(itemId)
         override fun picksMon(itemId: Int) =
             if (romIsGameBoy) gbItemField()?.bagUse?.picksMon(itemId) == true else dsTm(itemId) || dsUse(itemId) || sharedItemUse.picksMon(itemId)
@@ -1026,13 +1029,22 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
         private val failed = com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
 
-        // QUICK HATCH on a Gen 5 DS game (hatchGen5Soon): the Egg's record in RAM with no cycles left, on the emu thread
-        // with the field free by its own read; the game hatches it on the next step.
-        override fun canHatch() =
-            if (romIsNds) dsQuickHatch && Prefs(this@PokeDaisyActivity).quickHatch else quickHatchUse.canHatch()
+        // QUICK HATCH: a Gen 5 DS game's, Gold / Silver / Crystal's, or the GBA games'.
+        override fun canHatch() = when {
+            romIsNds -> dsQuickHatch && Prefs(this@PokeDaisyActivity).quickHatch
+            romIsGameBoy -> Prefs(this@PokeDaisyActivity).quickHatch && gbHatchField() != null
+            else -> quickHatchUse.canHatch()
+        }
 
-        override fun hatch(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.HatchResult) -> Unit) {
-            if (!romIsNds) return quickHatchUse.hatch(slot, personality, done)
+        override fun hatch(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.HatchResult) -> Unit) = when {
+            romIsNds -> dsHatch(slot, personality, done)
+            romIsGameBoy -> gbHatch(slot, personality, done)
+            else -> quickHatchUse.hatch(slot, personality, done)
+        }
+
+        /** A Gen 5 DS game (hatchGen5Soon): the Egg's record in RAM with no cycles left, on the emu thread with the field free
+         * by its own read; the game hatches it on the next step. */
+        private fun dsHatch(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.HatchResult) -> Unit) {
             val fail = com.pokedaisy.app.companion.data.HatchResult.FAILED
             if (!canHatch() || !::engine.isInitialized || !engine.running) return done(fail)
             val game = telemetry.snapshot.value.game
@@ -1122,10 +1134,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
         override fun canTake() = if (romIsGameBoy) gbGiveField() != null else dsBag() || sharedItemUse.canTake()
 
-        // QUICK HATCH on Gold / Silver / Crystal: two bytes on the free field, the hatch the game's own on the next step.
-        override fun canHatch() = if (romIsGameBoy) Prefs(this@PokeDaisyActivity).quickHatch && gbHatchField() != null else quickHatchUse.canHatch()
-        override fun hatch(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.HatchResult) -> Unit) {
-            if (!romIsGameBoy) return quickHatchUse.hatch(slot, personality, done)
+        /** Gold / Silver / Crystal: two bytes on the free field, the hatch the game's own on the next step. */
+        private fun gbHatch(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.HatchResult) -> Unit) {
             val field = gbHatchField()
             if (field == null || !Prefs(this@PokeDaisyActivity).quickHatch) return done(com.pokedaisy.app.companion.data.HatchResult.FAILED)
             if (!::engine.isInitialized || !engine.running) return done(com.pokedaisy.app.companion.data.HatchResult.FAILED)
@@ -2295,7 +2305,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val nuzlocke get() = com.pokedaisy.app.companion.Nuzlocke.on
         override fun setNuzlocke(on: Boolean) = com.pokedaisy.app.companion.Nuzlocke.setOn(on)
         override val wildPinSupported get() = telemetry.snapshot.value.let {
-            !it.unsupported && (com.pokedaisy.app.companion.WildPins.dsOffered || com.pokedaisy.app.companion.data.WildPin.offered(it.guideTables))
+            !it.unsupported && (com.pokedaisy.app.companion.WildPins.dsOffered || com.pokedaisy.app.companion.data.WildPin.offered(it.guideTables) ||
+                // A Game Boy game's PIN sits on its guide's rows.
+                com.pokedaisy.app.companion.data.GbWildPin.offered(it.game) && com.pokedaisy.app.companion.data.guideId(it.game, it.guideTables) != null)
         }
         override val shinyOdds get() = if (::engine.isInitialized) engine.shiny.odds else com.pokedaisy.app.companion.data.ShinyOdds.NORMAL
         override fun setShinyOdds(odds: Int) {

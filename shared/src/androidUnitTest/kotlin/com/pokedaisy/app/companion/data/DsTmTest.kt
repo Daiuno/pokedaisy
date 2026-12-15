@@ -68,6 +68,10 @@ class DsTmTest {
         o = DsCenter.open(raw, false)!!
         assertEquals(false, DsTm.teach(o, 85, 1, 15, setOf(57)))
         assertEquals(false, DsTm.teach(o, 45, 0, 15, setOf(57)))
+        // The moves changed while the player picked: the one to forget isn't there any more.
+        assertEquals(false, DsTm.teach(o, 85, 2, 15, setOf(57), forget = 98))
+        assertEquals(true, DsTm.teach(o, 85, 0, 15, setOf(57), forget = 33, keepPp = true))
+        assertArrayEquals(intArrayOf(3, 15, 40, 30), decodeGen4PartyMon(o.close(), 0)!!.pp)   // a kept TM gives no PP back
     }
 
     @Test
@@ -82,6 +86,7 @@ class DsTmTest {
         assertEquals(listOf(328, 2, 420, 1, 0, 0, 0, 0), (0 until 8).map { u16(gone, it * 2) })
         assertNull(DsTm.takeOne(pocket, 4, 341))
         assertEquals(true, DsTm.usedUp(gen5 = false, hm = false))
+        assertEquals(false, DsTm.usedUp(gen5 = false, hm = false, reusable = true))
         assertEquals(false, DsTm.usedUp(gen5 = true, hm = false))
         assertEquals(false, DsTm.usedUp(gen5 = false, hm = true))
     }

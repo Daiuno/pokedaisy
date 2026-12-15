@@ -27,7 +27,7 @@ import java.io.File
  */
 class GbGiveTakeLiveTest {
     private val roms = File(RETAIL_ROM_DIR).parentFile
-    private val saves = File(System.getenv("GB_GIVE_SAVES") ?: File(System.getProperty("user.home"), "Documents/pokemon-saves-collected/gb").path)
+    private val saves = File(System.getenv("GB_GIVE_SAVES") ?: File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA").path)
 
     private class Calls(val g: GbLiveGame, val romBytes: ByteArray) : GameCalls {
         override fun call(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int) = -1L
@@ -56,9 +56,9 @@ class GbGiveTakeLiveTest {
     private val gen2Boot = listOf("wait 600", "hold START 3", "wait 200", "hold A 3", "wait 120", "hold A 3", "wait 120", "hold A 3", "wait 300")
     private val crystalBoot = gen2Boot.dropLast(1) + listOf("wait 120", "hold A 3", "wait 300")
 
-    @Test fun gold() = run(GbField.Gold, GEN2_GOLD, "gbc/Pokemon - Gold Version (USA, Europe) (SGB Enhanced).gbc", "Gold [pp5922].sav", gen2Boot)
-    @Test fun silver() = run(GbField.Silver, GEN2_SILVER, "gbc/Pokemon - Silver Version (USA, Europe) (SGB Enhanced).gbc", "Silver [pp5923].sav", gen2Boot)
-    @Test fun crystal() = run(GbField.Crystal, GEN2_CRYSTAL, "gbc/Pokemon - Crystal Version (USA, Europe) (Rev A).gbc", "Crystal [pp5924].sav", crystalBoot)
+    @Test fun gold() = run(GbField.Gold, GEN2_GOLD, "gbc/Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).sav", gen2Boot)
+    @Test fun silver() = run(GbField.Silver, GEN2_SILVER, "gbc/Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).sav", gen2Boot)
+    @Test fun crystal() = run(GbField.Crystal, GEN2_CRYSTAL, "gbc/Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc", "Pokemon - Crystal Version (USA, Europe) (Rev 1).sav", crystalBoot)
 
     private fun run(field: GbField, cfg: Gen2Config, romName: String, saveName: String, boot: List<String>) {
         assumeTrue("POKEDAISY_GB_LIVE not set", System.getenv("POKEDAISY_GB_LIVE") != null)

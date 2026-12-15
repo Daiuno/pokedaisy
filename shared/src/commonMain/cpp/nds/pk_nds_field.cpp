@@ -1095,6 +1095,17 @@ struct WildPinReq { int zone = -1, first = 0, count = 0; uint32_t orig[PIN_MAX] 
 WildPinReq pinReq;
 int pinState = PIN_NONE, pinApplied = 0;
 uint32_t pinTable = 0, pinSaved[PIN_MAX] = {}, pinWord = 0;
+// A pin that was in when another was asked for: its slots go back on the next field frame, before the new one goes in.
+// (Forgetting it left the old species in the zone's table, and the new pin, finding neither the cart's slots nor its
+// own there, was refused.)
+struct PinOld { int pending = 0, first = 0, count = 0; uint32_t table = 0, word = 0, saved[PIN_MAX] = {}; };
+PinOld pinOld;
+// The last pins put in, with the game's own slots: a state or a REWIND entry made while one was in brings its slots back,
+// and with no pin on they'd stay (achievements running) until the zone loads again. [pinHeal] puts the game's own back.
+struct PinPast { int zone = -1, first = 0, count = 0; uint32_t word = 0, saved[PIN_MAX] = {}; };
+constexpr int PIN_PAST = 8;
+PinPast pinPast[PIN_PAST];
+int pinPastNext = 0;
 
 uint32_t pinSlotWord(uint32_t species, uint32_t min, uint32_t max) { return (species & 0xFFFF) | (min & 0xFF) << 16 | (max & 0xFF) << 24; }
 // The slot's species and levels, its form left out (the app's tables have none).
@@ -1118,10 +1129,34 @@ void pinRestore(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t
     pinApplied = 0;
 }
 
+void pinRestoreOld(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t))
+{
+    if (pinOld.pending && inMainRam(pinOld.table)) {
+        const uint32_t slots = pinOld.table + 8 + 4 * pinOld.first;
+        for (int i = 0; i < pinOld.count; i++)
+            if (read32(slots + 4 * i) == pinOld.word) write32(slots + 4 * i, pinOld.saved[i]);
+    }
+    pinOld.pending = 0;
+}
+
+void pinHeal(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), uint32_t table, uint32_t zone)
+{
+    for (const PinPast& p : pinPast) {
+        if (p.zone < 0 || (uint32_t) p.zone != zone) continue;
+        const uint32_t slots = table + 8 + 4 * p.first;
+        bool ours = true;
+        for (int i = 0; i < p.count && ours; i++) ours = read32(slots + 4 * i) == p.word;
+        for (int i = 0; i < p.count && ours; i++) write32(slots + 4 * i, p.saved[i]);
+    }
+}
+
 // The free field: in on the pinned zone, out (or forgotten) elsewhere.
 void pinField(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), uint32_t table, uint32_t zone)
 {
-    if (pinReq.zone < 0) { pinRestore(read32, write32); return; }
+    pinRestoreOld(read32, write32);
+    if (pinReq.zone < 0) pinRestore(read32, write32);
+    if (!pinApplied) pinHeal(read32, write32, table, zone);
+    if (pinReq.zone < 0) return;
     if (zone != (uint32_t) pinReq.zone) { pinApplied = 0; return; }   // another zone's table: nothing of ours in it
     const uint32_t slots = table + 8 + 4 * pinReq.first;
     if (pinApplied && table == pinTable && pinIsPinned(read32, slots)) { pinState = PIN_IN; return; }
@@ -1143,6 +1178,16 @@ void pinField(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t),
     for (int i = 0; i < pinReq.count; i++) write32(slots + 4 * i, pinWord);
     pinTable = table;
     pinApplied = 1;
+    int at = pinPastNext;
+    for (int i = 0; i < PIN_PAST; i++)
+        if (pinPast[i].zone == pinReq.zone && pinPast[i].first == pinReq.first && pinPast[i].word == pinWord) at = i;
+    if (at == pinPastNext) pinPastNext = (pinPastNext + 1) % PIN_PAST;
+    PinPast& past = pinPast[at];
+    past.zone = pinReq.zone;
+    past.first = pinReq.first;
+    past.count = pinReq.count;
+    past.word = pinWord;
+    for (int i = 0; i < pinReq.count; i++) past.saved[i] = pinSaved[i];
     pinState = PIN_IN;
 }
 
@@ -1166,7 +1211,16 @@ void pk_nds_field_set_wild_pin(int zone, int first, int count, const uint32_t* o
         if (pinState != PIN_ENDED) pinState = PIN_NONE;
         return;
     }
-    if (pinApplied && (zone != pinReq.zone || first != pinReq.first || species != pinReq.species)) pinApplied = 0;
+    if (pinApplied && (zone != pinReq.zone || first != pinReq.first || count != pinReq.count || species != pinReq.species
+                       || min != pinReq.min || max != pinReq.max)) {
+        pinOld.pending = 1;
+        pinOld.table = pinTable;
+        pinOld.first = pinReq.first;
+        pinOld.count = pinReq.count;
+        pinOld.word = pinWord;
+        for (int i = 0; i < pinReq.count; i++) pinOld.saved[i] = pinSaved[i];
+        pinApplied = 0;
+    }
     pinReq.zone = zone;
     pinReq.first = first;
     pinReq.count = count;
@@ -1186,6 +1240,7 @@ void pk_nds_field_reset_wild(void)
 {
     holding = holding5 = checked = 0;
     pinApplied = 0;   // a new RAM image: the pin goes in again (or is found there) on the field
+    pinOld.pending = 0;
     checkedData = checkedMap = 0;
     heldData = heldMap = heldTable = heldZone5 = 0;
     gen5SwitchAsked = gen5ForgetAsked = 0;

@@ -152,6 +152,13 @@ object DsCenter {
     private fun fieldFree(fieldBits: Int) = fieldBits and GameField.SCREEN != 0 &&
         fieldBits and (GameField.LOCKED or GameField.MENU or GameField.BATTLE) == 0
 
+    /** [record] written at [at] and read back; what was there ([before]) put back when it didn't take. */
+    internal fun put(calls: GameCalls, at: Long, record: ByteArray, before: ByteArray): Boolean {
+        if (calls.write(at, record) && calls.read(at, record.size).contentEquals(record)) return true
+        calls.write(at, before)
+        return false
+    }
+
     private fun basePp(id: Int): Int? = DsMoveStats.stats(id)?.pp
 
     /** HEAL THE PARTY. Emu thread, between frames. */
@@ -165,18 +172,18 @@ object DsCenter {
         val opened = (0 until p.count).map { s -> open(raw.copyOfRange(s * p.size, (s + 1) * p.size), p.gen5) ?: return CenterResult.FAILED }
         for ((s, o) in opened.withIndex()) {
             if (!heal(o, basePp)) continue
-            if (!calls.write(p.records + s * p.size, o.close())) return CenterResult.FAILED
+            if (!put(calls, p.records + s * p.size, o.close(), raw.copyOfRange(s * p.size, (s + 1) * p.size))) return CenterResult.FAILED
         }
         CenterResult.OK
     }.getOrElse { CenterResult.FAILED }
 
     /**
      * RELEARN A MOVE: [move] (one of [relearnableMoves]' list, its cart PP [basePp]) back into slot [slot] ([personality]), in its
-     * first empty move slot or over [forgetIndex] (never an HM's [hmMoves]), the way the game's Move Reminder leaves it: the
+     * first empty move slot or over [forgetIndex] (still [forget]; never an HM's [hmMoves]), the way the game's Move Reminder leaves it: the
      * cart's PP, no PP Ups. Its screen is an overlay of the game's own the field can't open, so this is a RAM write. Emu thread.
      */
     fun relearn(game: GameKind?, calls: GameCalls, fieldBits: Int, slot: Int, personality: Long, move: Int, forgetIndex: Int,
-                basePp: Int, hmMoves: Set<Int>): CenterResult = runCatching {
+                basePp: Int, hmMoves: Set<Int>, forget: Int = 0): CenterResult = runCatching {
         if (fieldBits and GameField.BATTLE != 0) return CenterResult.IN_BATTLE
         if (!fieldFree(fieldBits)) return CenterResult.NOT_NOW
         if (move <= 0 || basePp <= 0) return CenterResult.FAILED
@@ -187,12 +194,9 @@ object DsCenter {
         val o = open(raw, p.gen5) ?: return CenterResult.FAILED
         if (o.personality != personality) return CenterResult.PARTY_CHANGED
         if (o.isEgg) return CenterResult.EGG
-        if (!DsTm.teach(o, move, forgetIndex, basePp, hmMoves)) return CenterResult.PARTY_CHANGED
+        if (!DsTm.teach(o, move, forgetIndex, basePp, hmMoves, forget)) return CenterResult.PARTY_CHANGED
         val record = o.close()
-        if (!calls.write(at, record) || !calls.read(at, p.size).contentEquals(record)) {
-            calls.write(at, raw)
-            return CenterResult.FAILED
-        }
+        if (!put(calls, at, record, raw)) return CenterResult.FAILED
         CenterResult.OK
     }.getOrElse { CenterResult.FAILED }
 
@@ -264,10 +268,7 @@ object DsCenter {
         val iv = (u32(o.blocks, b) and 0x7FFFFFFFL) or (if (name != speciesName) 1L shl 31 else 0L)
         for (k in 0 until 4) o.blocks[b + k] = (iv shr (8 * k)).toByte()
         val record = o.close()
-        if (!calls.write(at, record) || !calls.read(at, p.size).contentEquals(record)) {
-            calls.write(at, raw)
-            return CenterResult.FAILED
-        }
+        if (!put(calls, at, record, raw)) return CenterResult.FAILED
         CenterResult.OK
     }.getOrElse { CenterResult.FAILED }
 
@@ -294,7 +295,7 @@ object DsCenter {
             if (!others) return CenterResult.LAST_SURFER
         }
         forget(o, moveIndex)
-        if (!calls.write(p.records + slot * p.size, o.close())) return CenterResult.FAILED
+        if (!put(calls, p.records + slot * p.size, o.close(), raw.copyOfRange(slot * p.size, (slot + 1) * p.size))) return CenterResult.FAILED
         CenterResult.OK
     }.getOrElse { CenterResult.FAILED }
 }

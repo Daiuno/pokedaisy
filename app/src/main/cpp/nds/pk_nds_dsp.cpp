@@ -587,6 +587,7 @@ bool pk_ndsd_load_state(const char* path)
     if (!d->nds->cart->sram().empty()) writeSaveFile();
     d->nds->cart->clear_sram_dirty();
     d->saveQuiet = 0;
+    pk_nds_field_reset_wild();   // a new RAM image (WILD ENCOUNTERS, WILD PIN), as melonDS's load
     return true;
 }
 

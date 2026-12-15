@@ -423,11 +423,6 @@ object GbGamePatches {
         }
     }
 
-    /**
-     * RUNNING SHOES ([Found.run]): the hook and its trampoline, or null. The trampoline sits at the end of the hook's bank,
-     * in a run of the cart's padding (one byte, 00 or FF, to the bank's end) longer than itself: its write expects that
-     * padding, so a cart that uses the space is refused there.
-     */
     // ALWAYS CATCH. Gen 1's ItemUseBall.loop (pokered / pokeyellow): `call Random; ld b, a; ld hl, wCurItem; ld a, [hl];
     // cp MASTER_BALL; jp z, .captured; cp POKE_BALL; jr z`. The ghost (Pokemon Tower's, the Marowak) and the old man's
     // tutorial are decided before the loop, trainers' Pokemon and a full box before that.
@@ -474,6 +469,11 @@ object GbGamePatches {
         return InstantText.Patch(listOf(nop(good + 5, 2), sup))
     }
 
+    /**
+     * RUNNING SHOES ([Found.run]): the hook and its trampoline, or null. The trampoline sits at the end of the hook's bank,
+     * in a run of the cart's padding (one byte, 00 or FF, to the bank's end) longer than itself: its write expects that
+     * padding, so a cart that uses the space is refused there.
+     */
     private fun runPatch(rom: ByteArray, one: (IntArray) -> Int?): InstantText.Patch? {
         fun u8(i: Int) = rom[i].toInt() and 0xFF
         fun place(bank: Int, size: Int): Int? {

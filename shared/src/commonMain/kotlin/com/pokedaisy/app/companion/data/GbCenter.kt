@@ -33,6 +33,8 @@ class GbCenter(
     private val keepHms: Boolean,
     /** A move's max PP for its PP byte (base PP from the cart + the PP Ups'). */
     private val maxPp: (GameCalls, Int, Int) -> Int,
+    /** After HEAL: the slots that had fainted. */
+    private val revived: (GameCalls, List<Int>) -> Unit = { _, _ -> },
 ) {
     private fun u8(b: ByteArray, o: Int) = b[o].toInt() and 0xFF
     private fun be16(b: ByteArray, o: Int) = (u8(b, o) shl 8) or u8(b, o + 1)
@@ -73,8 +75,10 @@ class GbCenter(
         val out = (0 until p.count).map { healed(g, p, it) ?: return CenterResult.FAILED }
         for (slot in 0 until p.count) g.write(partyMons + slot * monSize, out[slot])
         val after = g.read(partyMons, p.count * monSize)
-        return if ((0 until p.count).all { s -> after.copyOfRange(s * monSize, (s + 1) * monSize).contentEquals(out[s]) })
-            CenterResult.OK else CenterResult.FAILED
+        if (!(0 until p.count).all { s -> after.copyOfRange(s * monSize, (s + 1) * monSize).contentEquals(out[s]) }) return CenterResult.FAILED
+        val up = (0 until p.count).filter { !egg(p, it) && be16(p.mons, it * monSize + hp) == 0 }
+        if (up.isNotEmpty()) revived(g, up)
+        return CenterResult.OK
     }
 
     /** FORGET A MOVE: move [moveIndex] (0-3) of slot [slot] ([slotKey]), which must still be [move]. Emu thread, free field. */
@@ -114,8 +118,9 @@ class GbCenter(
         val GEN1_HM_MOVES = setOf(0x0F, 0x13, 0x39, 0x46, 0x94)
 
         /** Red / Blue / Yellow's party_struct (44 bytes): HP +1, status +4, moves +8, PP +0x1D, max HP +0x22. */
-        fun gen1(partyCount: Long, maxPp: (GameCalls, Int, Int) -> Int) = GbCenter(partyCount, partyCount + 8, 44,
-            hp = 0x01, maxHp = 0x22, status = 0x04, moves = 0x08, pp = 0x1D, key = ::gen1MonKey, eggs = false, keepHms = true, maxPp = maxPp)
+        fun gen1(partyCount: Long, revived: (GameCalls, List<Int>) -> Unit = { _, _ -> }, maxPp: (GameCalls, Int, Int) -> Int) = GbCenter(partyCount, partyCount + 8, 44,
+            hp = 0x01, maxHp = 0x22, status = 0x04, moves = 0x08, pp = 0x1D, key = ::gen1MonKey, eggs = false, keepHms = true, maxPp = maxPp,
+            revived = revived)
 
         /** Gold / Silver / Crystal's party_struct (48 bytes): moves +2, PP +0x17, status +0x20, HP +0x22, max HP +0x24. */
         fun gen2(partyCount: Long, partyMons: Long, maxPp: (GameCalls, Int, Int) -> Int) = GbCenter(partyCount, partyMons, 48,

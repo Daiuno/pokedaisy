@@ -5,7 +5,9 @@ package com.pokedaisy.app.companion.data
  * drag / the summary's SWITCH and the summary's move drag, done in the party's records in main RAM like [DsCenter]'s heal, so every
  * DS core runs them. A move moves with its PP and PP Ups (the game's own summary swaps them together); two Pokémon trade whole
  * records, each written in the form its new slot had (HeartGold / SoulSilver keep one slot's blocks decrypted between frames, and
- * the game encrypts that slot again in place later: an encrypted record moved there would come out scrambled).
+ * the game encrypts that slot again in place later: an encrypted record moved there would come out scrambled). The Pokémon
+ * walking behind the player there (the first that can fight) is picked as the field is built (FollowMon_ChangeMon), so a new
+ * lead comes out after the next game menu or door.
  */
 object DsPartyOrder {
     private fun fieldFree(fieldBits: Int) = fieldBits and GameField.SCREEN != 0 &&
@@ -20,12 +22,13 @@ object DsPartyOrder {
             val p = DsCenter.partyAt(game, calls::read) ?: return MoveOrderResult.FAILED
             if (slot !in 0 until p.count) return MoveOrderResult.CHANGED
             val at = p.records + slot.toLong() * p.size
-            val o = DsCenter.open(calls.read(at, p.size), p.gen5) ?: return MoveOrderResult.FAILED
+            val raw = calls.read(at, p.size)
+            val o = DsCenter.open(raw, p.gen5) ?: return MoveOrderResult.FAILED
             if (o.personality != personality) return MoveOrderResult.CHANGED
             if (o.isEgg) return MoveOrderResult.FAILED
             if (from == to) return MoveOrderResult.REORDERED
             if (!moveMove(o, from, to)) return MoveOrderResult.FAILED
-            if (!calls.write(at, o.close())) return MoveOrderResult.FAILED
+            if (!DsCenter.put(calls, at, o.close(), raw)) return MoveOrderResult.FAILED
             MoveOrderResult.REORDERED
         }.getOrElse { MoveOrderResult.FAILED }
 

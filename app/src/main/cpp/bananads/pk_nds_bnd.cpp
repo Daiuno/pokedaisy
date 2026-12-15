@@ -835,6 +835,7 @@ bool pk_ndsb_load_state(const char* path)
         pk_ndsb_flush_save();
     }
     setClock();
+    pk_nds_field_reset_wild();   // a new RAM image (WILD ENCOUNTERS, WILD PIN), as melonDS's load
     return true;
 }
 

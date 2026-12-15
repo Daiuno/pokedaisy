@@ -1300,6 +1300,7 @@ fun ItemsScreen(
                 actionFocus = actionFocus,
                 message = message,
                 useBadge = itemUse?.useBadge(item.itemId),
+                giveBadge = itemUse?.giveBadge(item.itemId),
                 // An item used or given away to the last leaves the bag: nothing left to tap.
                 onUse = itemUse?.takeIf { !pcView && it.canUse(item.itemId) && items.any { i -> i.itemId == item.itemId } }?.let { use ->
                     {
@@ -1870,6 +1871,7 @@ private fun ItemDescriptionBar(
     /** What the last USE / GIVE did, in place of the description. */
     message: String? = null,
     useBadge: String? = null,
+    giveBadge: String? = null,
     /** USE / GIVE buttons; null = none for this item here. */
     onUse: (() -> Unit)? = null,
     onGive: (() -> Unit)? = null,
@@ -1940,7 +1942,7 @@ private fun ItemDescriptionBar(
                     Spacer(Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(u * 6)) {
                         if (onUse != null) OptionButton("USE", m, onClick = onUse, modifier = Modifier.action(true), labelBadge = useBadge)
-                        if (onGive != null) OptionButton("GIVE", m, onClick = onGive, modifier = Modifier.action(onUse == null))
+                        if (onGive != null) OptionButton("GIVE", m, onClick = onGive, modifier = Modifier.action(onUse == null), labelBadge = giveBadge)
                         if (pcMove != null) OptionButton(pcMove.first, m, onClick = pcMove.second, modifier = Modifier.action(onUse == null && onGive == null))
                     }
                 }

@@ -100,7 +100,7 @@ class GoldSilverGuideTest {
         assertEquals(9, LevelCap.next(snap)?.level)
         val dir = File(File(RETAIL_ROM_DIR).parentFile, "gbc")
         var n = 0
-        for (name in listOf("Pokemon - Gold Version (USA, Europe) (SGB Enhanced).gbc", "Pokemon - Silver Version (USA, Europe) (SGB Enhanced).gbc")) {
+        for (name in listOf("Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc")) {
             val f = File(dir, name).takeIf { it.isFile } ?: continue
             assertNotNull(name, GbGamePatches.find(f.readBytes())?.cap)
             n++

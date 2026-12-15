@@ -19,11 +19,11 @@ import java.io.File
  * [GbField.flyTargets], whose first answer is that check (a free field answers anything but NOT_NOW).
  *
  * Opt-in (Docker, the ROMs and saves): POKEDAISY_GB_LIVE=1 make test-quick T='*GbFreeFieldLiveTest'. The saves are the
- * collected ones in ~/Documents/pokemon-saves-collected/gb (GB_CENTER_SAVES moves them).
+ * collected ones in ~/Documents/RetroArch/saves/mGBA (GB_CENTER_SAVES moves them).
  */
 class GbFreeFieldLiveTest {
     private val roms = File(RETAIL_ROM_DIR).parentFile
-    private val saves = File(System.getenv("GB_CENTER_SAVES") ?: File(System.getProperty("user.home"), "Documents/pokemon-saves-collected/gb").path)
+    private val saves = File(System.getenv("GB_CENTER_SAVES") ?: File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA").path)
 
     private class Calls(val g: GbLiveGame, val romBytes: ByteArray) : GameCalls {
         override fun call(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int) = -1L
@@ -40,18 +40,18 @@ class GbFreeFieldLiveTest {
     private val a = listOf("hold A 3", "wait 120")
 
     // Each list's steps end on the title / main menu / CONTINUE window, the last on the field.
-    @Test fun red() = run(GB_FIELD_RED_BLUE, "gb/Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb", "Red [pp5919].sav",
+    @Test fun red() = run(GB_FIELD_RED_BLUE, "gbc/Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb", "Pokemon - Red Version (USA, Europe) (SGB Enhanced).sav",
         listOf(listOf("wait 1600"), listOf("hold START 3", "wait 200"), a, listOf("hold A 3", "wait 300")))
 
-    @Test fun yellow() = run(GB_FIELD_YELLOW, "gb/Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (GBC,SGB Enhanced).gb",
-        "Yellow [pp5921].sav", listOf(
+    @Test fun yellow() = run(GB_FIELD_YELLOW, "gbc/Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb",
+        "Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).sav", listOf(
             listOf("wait 400", "press START", "wait 200", "press START", "wait 120", "press A", "wait 90", "press A", "wait 90", "press A", "wait 90"),
             listOf("press A", "wait 90"), listOf("press A", "wait 300")))
 
-    @Test fun gold() = run(GbField.Gold, "gbc/Pokemon - Gold Version (USA, Europe) (SGB Enhanced).gbc", "Gold [pp5922].sav",
+    @Test fun gold() = run(GbField.Gold, "gbc/Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).sav",
         listOf(listOf("wait 600", "hold START 3", "wait 200"), a, a, listOf("hold A 3", "wait 300")))
 
-    @Test fun crystal() = run(GbField.Crystal, "gbc/Pokemon - Crystal Version (USA, Europe) (Rev A).gbc", "Crystal [pp5924].sav",
+    @Test fun crystal() = run(GbField.Crystal, "gbc/Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc", "Pokemon - Crystal Version (USA, Europe) (Rev 1).sav",
         listOf(listOf("wait 600", "hold START 3", "wait 200"), a, a, a, listOf("hold A 3", "wait 300")))
 
     private fun run(field: GbField, romName: String, saveName: String, steps: List<List<String>>) {

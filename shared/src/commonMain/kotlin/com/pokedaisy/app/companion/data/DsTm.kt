@@ -6,7 +6,8 @@ package com.pokedaisy.app.companion.data
  * through the bag app and the party app, overlays the field can't call (docs/ROM_FEATURES.md's note 61), so it is done
  * here as [DsCenter]'s HEAL is: into the first empty move slot, or over the one the player picked when it knows four (never
  * an HM's move: the game won't forget one either), its PP the cart's PP with no PP Ups (the game's ResetMoveSlot).
- * Platinum and HeartGold / SoulSilver use a TM up (one out of the TM pocket, an empty slot moved to the end as the game's
+ * A Gen 5 machine, which never runs out, gives no PP back: the new move has at most what the old one had left. Platinum and
+ * HeartGold / SoulSilver use a TM up, but with REUSABLE TMS on (one out of the TM pocket, an empty slot moved to the end as the game's
  * bag does); Black / White and their sequels keep TMs; nobody uses an HM up.
  *
  * Which Pokémon can learn it is the cart's (the machines' compatibility bits, [MoveLearning.learners]); the write checks
@@ -16,8 +17,8 @@ object DsTm {
     private fun fieldFree(fieldBits: Int) = fieldBits and GameField.SCREEN != 0 &&
         fieldBits and (GameField.LOCKED or GameField.MENU or GameField.BATTLE) == 0
 
-    /** Gen 4 uses a TM up; Gen 5 keeps them; an HM is never used up. */
-    fun usedUp(gen5: Boolean, hm: Boolean): Boolean = !gen5 && !hm
+    /** Gen 4 uses a TM up (not with REUSABLE TMS on: [reusable]); Gen 5 keeps them; an HM is never used up. */
+    fun usedUp(gen5: Boolean, hm: Boolean, reusable: Boolean = false): Boolean = !gen5 && !hm && !reusable
 
     /**
      * The party pick for a machine teaching [move]: [able] says who the cart lets learn it (by slot). A Pokémon with four
@@ -36,16 +37,24 @@ object DsTm {
             }, forget)
         })
 
-    /** [move] taught to [o] over [moveIndex] (or into its first empty slot): its PP the cart's, no PP Ups. False = can't. */
-    internal fun teach(o: DsCenter.Open, move: Int, moveIndex: Int, basePp: Int, hmMoves: Set<Int>): Boolean {
+    /**
+     * [move] taught to [o] over [moveIndex] (or into its first empty slot): its PP the cart's, no PP Ups. [forget]: the move the
+     * player picked to lose, which must still be there (0 = not checked). [keepPp]: no more PP than the move it replaces had left
+     * (a TM that never runs out would otherwise refill a Pokémon's PP for nothing). False = can't.
+     */
+    internal fun teach(o: DsCenter.Open, move: Int, moveIndex: Int, basePp: Int, hmMoves: Set<Int>, forget: Int = 0,
+                       keepPp: Boolean = false): Boolean {
         val b = o.block('B')
         val moves = IntArray(4) { u16le(o.blocks, b + it * 2) }
         if (move in moves) return false
         val into = moves.indexOfFirst { it == 0 }.takeIf { it >= 0 } ?: moveIndex.takeIf { it in 0 until 4 } ?: return false
         if (moves[into] in hmMoves) return false
+        if (moves[into] != 0 && forget != 0 && moves[into] != forget) return false
+        val left = o.blocks[b + 8 + into].toInt() and 0xFF
+        val pp = if (keepPp && moves[into] != 0) minOf(basePp, left) else basePp
         o.blocks[b + into * 2] = move.toByte()
         o.blocks[b + into * 2 + 1] = (move shr 8).toByte()
-        o.blocks[b + 8 + into] = basePp.coerceIn(1, 255).toByte()
+        o.blocks[b + 8 + into] = pp.coerceIn(0, 255).toByte()
         o.blocks[b + 0x0C + into] = 0
         return true
     }
@@ -82,10 +91,11 @@ object DsTm {
 
     /**
      * TM / HM [itemId] (teaching [move], whose cart PP is [basePp]) used on [slot] ([personality]), forgetting [moveIndex]
-     * when it knows four. Emu thread, between frames with the field free.
+     * when it knows four (still [forget]: the moves can change while the player picks). [reusable]: REUSABLE TMS is on. Emu
+     * thread, between frames with the field free.
      */
     fun use(game: GameKind?, calls: GameCalls, fieldBits: Int, itemId: Int, move: Int, basePp: Int, hm: Boolean, hmMoves: Set<Int>,
-            slot: Int, personality: Long, moveIndex: Int): ItemUseOutcome = runCatching {
+            slot: Int, personality: Long, moveIndex: Int, forget: Int = 0, reusable: Boolean = false): ItemUseOutcome = runCatching {
         if (fieldBits and GameField.BATTLE != 0) return ItemUseOutcome(ItemUseResult.IN_BATTLE)
         if (!fieldFree(fieldBits)) return ItemUseOutcome(ItemUseResult.NOT_NOW)
         if (move <= 0 || basePp <= 0) return ItemUseOutcome(ItemUseResult.FAILED)
@@ -99,13 +109,14 @@ object DsTm {
         val o = DsCenter.open(raw, p.gen5) ?: return ItemUseOutcome(ItemUseResult.FAILED)
         if (o.personality != personality) return ItemUseOutcome(ItemUseResult.PARTY_CHANGED)
         if (o.isEgg) return ItemUseOutcome(ItemUseResult.NO_EFFECT)
-        if (!teach(o, move, moveIndex, basePp, hmMoves)) return ItemUseOutcome(ItemUseResult.NO_EFFECT)
+        if (!teach(o, move, moveIndex, basePp, hmMoves, forget, keepPp = p.gen5)) return ItemUseOutcome(ItemUseResult.NO_EFFECT)
         val record = o.close()
         if (!calls.write(at, record) || !calls.read(at, p.size).contentEquals(record)) {
             calls.write(at, raw)
             return ItemUseOutcome(ItemUseResult.FAILED)
         }
-        if (usedUp(p.gen5, hm) && !calls.write(pocketAt, left)) {
+        if (usedUp(p.gen5, hm, reusable) && !(calls.write(pocketAt, left) && calls.read(pocketAt, left.size).contentEquals(left))) {
+            calls.write(pocketAt, pocket)
             calls.write(at, raw)
             return ItemUseOutcome(ItemUseResult.FAILED)
         }

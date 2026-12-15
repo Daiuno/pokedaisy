@@ -38,7 +38,7 @@ class GbBossRetryLiveTest {
     private val roms = File(RETAIL_ROM_DIR).parentFile
     /** GB_RETRY_SHOTS=<dir>: a PPM of the screen every 20 samples. */
     private val shots = System.getenv("GB_RETRY_SHOTS")?.let { File(it).also { d -> d.mkdirs() } }
-    private val saves = File(System.getenv("GB_CENTER_SAVES") ?: File(System.getProperty("user.home"), "Documents/pokemon-saves-collected/gb").path)
+    private val saves = File(System.getenv("GB_CENTER_SAVES") ?: File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA").path)
 
     private class Store : PreferenceStore {
         val m = HashMap<String, Any?>()
@@ -113,15 +113,15 @@ class GbBossRetryLiveTest {
     private val goldOps = intArrayOf(0x5D, 0x5E, 0x5F, 0x90, 0x63)
     private val crystalOps = intArrayOf(0x5E, 0x5F, 0x60, 0x91, 0x64)
 
-    @Test fun red() = run("gb/Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb", "Red [pp5919].sav", gen1(GameKind.RED, GEN1_RED, 0xD059, 0xD355))
-    @Test fun blue() = run("gb/Pokemon - Blue Version (USA, Europe) (SGB Enhanced).gb", "Blue [pp5932].sav", gen1(GameKind.BLUE, GEN1_BLUE, 0xD059, 0xD355))
-    @Test fun yellow() = run("gb/Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (GBC,SGB Enhanced).gb", "Yellow [pp5921].sav",
+    @Test fun red() = run("gbc/Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb", "Pokemon - Red Version (USA, Europe) (SGB Enhanced).sav", gen1(GameKind.RED, GEN1_RED, 0xD059, 0xD355))
+    @Test fun blue() = run("gbc/Pokemon - Blue Version (USA, Europe) (SGB Enhanced).gb", "Pokemon - Blue Version (USA, Europe) (SGB Enhanced).sav", gen1(GameKind.BLUE, GEN1_BLUE, 0xD059, 0xD355))
+    @Test fun yellow() = run("gbc/Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb", "Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).sav",
         gen1(GameKind.YELLOW, GEN1_YELLOW, 0xD058, 0xD354, yellowBoot))
-    @Test fun gold() = run("gbc/Pokemon - Gold Version (USA, Europe) (SGB Enhanced).gbc", "Gold [pp5922].sav",
+    @Test fun gold() = run("gbc/Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).sav",
         gen2(GameKind.GOLD, GEN2_GOLD, 0xC1D9, 0x1D183, goldOps, 0x1D199))
-    @Test fun silver() = run("gbc/Pokemon - Silver Version (USA, Europe) (SGB Enhanced).gbc", "Silver [pp5923].sav",
+    @Test fun silver() = run("gbc/Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).sav",
         gen2(GameKind.SILVER, GEN2_SILVER, 0xC1D9, 0x1D183, goldOps, 0x1D199))
-    @Test fun crystal() = run("gbc/Pokemon - Crystal Version (USA, Europe) (Rev A).gbc", "Crystal [pp5924].sav",
+    @Test fun crystal() = run("gbc/Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc", "Pokemon - Crystal Version (USA, Europe) (Rev 1).sav",
         gen2(GameKind.CRYSTAL, GEN2_CRYSTAL, 0xCFD8, 0x1D45C, crystalOps, 0xCFCC, crystalBoot))
 
     private fun run(romName: String, saveName: String, s: Shape) {

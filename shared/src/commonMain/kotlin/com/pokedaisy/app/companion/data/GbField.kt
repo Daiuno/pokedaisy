@@ -511,6 +511,7 @@ sealed class GbField {
         private val HAPPINESS = 0x1B
         /** The wStepCount DoEggStep runs on. */
         private val EGG_STEP = 0x80
+        private val COUNT_STEP_BANK = 0x25
         private val KANTO_FLYPOINT = 12
         private val SPAWN_INDIGO = 13
         private val MAPSTATUS_HANDLE = 2
@@ -687,8 +688,8 @@ sealed class GbField {
             val lo = (steps and 0xFF).toByte(); val hi = (steps shr 8 and 0xFF).toByte()
             val inc = byteArrayOf(0x21, lo, hi, 0x34)
             val check = byteArrayOf(0xFA.toByte(), lo, hi, 0xFE.toByte(), EGG_STEP.toByte(), 0x20)
-            for (bank in 0 until 0x80) {
-                val b = rom(bank * 0x4000L, 0x4000) ?: break
+            // CountStep's bank in every retail cart (engine/overworld/events.asm): one bank read, not the whole cart on the UI thread.
+            rom(COUNT_STEP_BANK * 0x4000L, 0x4000)?.let { b ->
                 for (i in 0 until b.size - 32) {
                     if (!inc.indices.all { b[i + it] == inc[it] }) continue
                     if ((i + 4 until i + 20).any { j -> check.indices.all { b[j + it] == check[it] } }) return true

@@ -152,7 +152,7 @@ data class LevelMove(val level: Int, val move: Int)
 data class TeachMove(val label: String, val move: Int)
 
 /** How a wild Pokémon is met. */
-enum class WildMethod { GRASS, SURF, ROCK_SMASH, OLD_ROD, GOOD_ROD, SUPER_ROD, SAND, HEADBUTT }
+enum class WildMethod { GRASS, SURF, ROCK_SMASH, OLD_ROD, GOOD_ROD, SUPER_ROD, SAND, HEADBUTT, HEADBUTT_RARE }
 
 /**
  * Where a species can be caught: a region map section, a method, its levels and
@@ -697,8 +697,8 @@ object DexDetails {
                 listOf(
                     WildMethod.GRASS to e.grass, WildMethod.SURF to e.water, WildMethod.ROCK_SMASH to e.rockSmash,
                     WildMethod.OLD_ROD to e.oldRod, WildMethod.GOOD_ROD to e.goodRod, WildMethod.SUPER_ROD to e.superRod,
-                    // The Game Boy games' trees: the common and the rarer ones as one line.
-                    WildMethod.HEADBUTT to e.headbutt + e.headbuttRare,
+                    // The Game Boy games' trees: the common ones' odds and the rarer ones' apart, as HERE shows them.
+                    WildMethod.HEADBUTT to e.headbutt, WildMethod.HEADBUTT_RARE to e.headbuttRare,
                 ).forEach { (method, slots) ->
                     if (slots.isEmpty()) return@forEach
                     val where = place to method

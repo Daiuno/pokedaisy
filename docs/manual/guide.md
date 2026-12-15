@@ -59,13 +59,13 @@ Hunting for the rare one on a route? Pin it, and the next Pokémon you meet that
 
 While a pin is on, the HUD's `WILD` button shows the pinned Pokémon with a small red pin on it, and the HUD's wild list has the same `PIN` buttons. See [HUD](hud.md).
 
-A pin never changes your game file or your save. While you play, it changes which Pokémon the game picks from this map's list, and it puts the list back when it's done.
+A pin never changes your game file or your progress. While you play, it changes which Pokémon the game picks from this map's list, and it puts the list back when it's done.
 
 `PIN` is greyed out during a battle, and while the [Nuzlocke](nuzlocke.md) tracker is on (a picked first encounter isn't a fair one), and turning the tracker on takes a pin off; a line under the first list with `PIN` buttons says why. Achievements pause while a pin is on and until the battle with the pinned Pokémon is over, the same way they do for cheats. To hide every `PIN`, turn `WILD PIN` off in the companion's SETTINGS, under GAMEPLAY.
 
 It works in the English FireRed (Rev 1), LeafGreen, Emerald, Ruby and Sapphire (Rev 1 and 2), randomized FireRed, LeafGreen and Emerald too, and in Royal Sapphire and Monomyth 1.0 and 1.1.
 
-On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal, on the `GRASS / CAVE` and `SURFING` rows (the rods, headbutt and rock smash have no `PIN` there). The pinned Pokémon comes at one of the levels it has that way on this map, as in the game's own list. In Gold, Silver and Crystal it holds whatever the time of day, but if a swarm is on that map, the swarm wins. This is in the Android app only for now.
+On the Game Boy it works in Red, Blue, Yellow and Crystal, and in the English Gold and Silver, on the `GRASS / CAVE` and `SURFING` rows (the rods, headbutt and rock smash have no `PIN` there). The pinned Pokémon comes at one of the levels it has that way on this map, as in the game's own list. In Gold, Silver and Crystal it holds whatever the time of day, but if a swarm is on that map, the swarm wins. This is in the Android app only for now.
 
 On the DS it works in the English Black, White, Black 2 and White 2, on `GRASS / CAVE`, `SURFING` and `SUPER ROD`. Dark grass, rustling grass and rippling spots keep their own Pokémon, so meet the pinned one in plain grass, plain water or with a plain cast. It works with every `DS CORE`.
 
@@ -93,7 +93,7 @@ Some hacks give a boss more than one team, for example one per difficulty in Unb
 
 ## EVOLUTIONS
 
-EVOLUTIONS answers "how does this one evolve?" from the game's own data. Your party is listed first. Under it, `SPECIAL EVOLUTIONS` lists every Pokémon that evolves some way other than levelling up (an item, a trade, friendship and so on). The hint tells you the kind of evolution; the answer tells you what it becomes and exactly how. Hacks that bring their own ways to evolve (Unbound's, Radical Red's and the like), the DS games and the English Red, Blue, Yellow and Crystal get the page too, read the same way their Pokédex's `EVOLVE` reads them.
+EVOLUTIONS answers "how does this one evolve?" from the game's own data. Your party is listed first. Under it, `SPECIAL EVOLUTIONS` lists every Pokémon that evolves some way other than levelling up (an item, a trade, friendship and so on). The hint tells you the kind of evolution; the answer tells you what it becomes and exactly how. Hacks that bring their own ways to evolve (Unbound's, Radical Red's and the like), the DS games and the English Red, Blue, Yellow, Gold, Silver and Crystal get the page too, read the same way their Pokédex's `EVOLVE` reads them.
 
 For the whole family and every method, see a Pokémon's EVOLVE section in the [Pokédex](dex.md).
 

@@ -204,8 +204,9 @@ class Gen1ItemCalls(
         if (!g.gbCallAt(at, removeItem, 0, 0, (numBagItems and 0xFFFF).toInt())) return false
         g.write(whichPokemon, byteArrayOf(slot.toByte()))
         g.write(itemQuantity, byteArrayOf(1))
-        // The loop coming by again means RemoveItemFromInventory has returned.
-        if (!settle(g)) return false
+        // The loop coming by again means RemoveItemFromInventory has returned. If it didn't (a battle or a script came first) it
+        // still ran: the bag says so, so an item that's gone is always used.
+        settle(g)
         return quantity(g, itemId) == before - 1
     }
 
@@ -311,7 +312,12 @@ class Gen1ItemCalls(
 
     override val repels get() = REPELS
     override val repelStepsAddr: Long get() = repelSteps
-    override val center: GbCenter by lazy { GbCenter.gen1(partyCount, ::maxPp) }
+    // Yellow's starter comes back behind the player when it's revived, as after USE's REVIVE.
+    override val center: GbCenter by lazy {
+        GbCenter.gen1(partyCount, revived = { g, slots ->
+            pikachu?.let { p -> if (slots.any { p.isStarter(g, partyMons + it * MON_SIZE, partyOt + it * NAME_LENGTH) }) p.respawn(g) }
+        }, maxPp = ::maxPp)
+    }
 
     /** AUTO REFILL: one more Repel out of the bag by the game's RemoveItemFromInventory, its steps added to what's left. */
     override fun topUpRepel(g: GameCalls, itemId: Int): ItemUseOutcome {

@@ -45,10 +45,24 @@ class GbDexAreaTest {
         // PIDGEY: ROUTE 29's grass in the morning and by day (bits 0 and 1).
         assertTrue(Triple("ROUTE 29", WildMethod.GRASS, 3) in spots(16))
         // PINECO is only in the trees; MAGIKARP takes every rod.
-        assertTrue(spots(204).isNotEmpty() && spots(204).all { it.second == WildMethod.HEADBUTT })
+        assertTrue(spots(204).isNotEmpty() && spots(204).all { it.second == WildMethod.HEADBUTT || it.second == WildMethod.HEADBUTT_RARE })
         assertTrue(spots(129).map { it.second }.toSet().containsAll(listOf(WildMethod.OLD_ROD, WildMethod.GOOD_ROD, WildMethod.SUPER_ROD)))
         // Every map with wild Pokemon is under a landmark the MAP tab names.
         val all = (1..251).flatMap { DexDetails.worldCatchSpots(CrystalWorld, GameKind.CRYSTAL, it) }
         assertTrue(all.isNotEmpty() && all.all { mapSecDataCrystal[it.mapsec] != null })
+    }
+
+    @Test
+    fun goldAndSilver() {
+        for ((world, game, config) in listOf(Triple(GoldWorld, GameKind.GOLD, GEN2_GOLD), Triple(SilverWorld, GameKind.SILVER, GEN2_SILVER))) {
+            activeGen2 = config
+            DexDetails.romChanged()
+            assertTrue(game.name, DexDetails.hasWorldSpots(world))
+            fun spots(species: Int) = DexDetails.worldCatchSpots(world, game, species)
+            // HOOTHOOT: grass at night; PINECO only in trees; every map under a landmark the MAP tab names.
+            assertTrue(game.name, spots(163).any { it.method == WildMethod.GRASS && it.times == 8 })
+            assertTrue(game.name, spots(204).isNotEmpty() && spots(204).all { it.method == WildMethod.HEADBUTT || it.method == WildMethod.HEADBUTT_RARE })
+            assertTrue(game.name, (1..251).flatMap { spots(it) }.all { mapSecDataCrystal[it.mapsec] != null })
+        }
     }
 }

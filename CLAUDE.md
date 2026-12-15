@@ -1370,7 +1370,10 @@ anywhere's; found in gSpecials by masked code (HealPlayerParty = entry 0, the re
 games' rules kept (eggs, the last move, IsMonOTIDNotPlayers for traded ones, the party's last Surf unless NO HMS NEEDED). RELEARN opens in
 two steps like the TM screen (`centerRelearnStart` / `Finish`: fade, then cleanup + gFieldCallback + SetMainCallback2) and, on FireRed,
 LoadStdWindowFrameGfx first: the relearner never loads the message box palette (15), which a loaded save's recap leaves dark (black word
-boxes). Ruby / Sapphire (no TM screen table): the Fallarbor tutor's own script, `special DisplayMoveTutorMenu` (`centerRelearnScript`). Offered only when `relearnableMoves` (DexDetails.levelUp) has some. The DS games (retail Platinum, HG / SS, B / W, B2 / W2) get HEAL and FORGET as RAM writes to the party's records (`DsCenter.kt`, every DS core): a record goes back in the form it was found in, since HG / SS keep one slot's blocks decrypted between frames with the flags clear and encrypt it again in place later; no RELEARN / NICKNAME there yet (the game's screens need a script).
+boxes). Ruby / Sapphire (no TM screen table): the Fallarbor tutor's own script, `special DisplayMoveTutorMenu` (`centerRelearnScript`). Offered only when `relearnableMoves` (DexDetails.levelUp) has some. The DS games
+(Platinum, HG / SS, B / W, B2 / W2: the carts `DsCartFeatures.bag` proves, and the hacks whose code is theirs) get all four, and party / move order and
+TMs from the bag (`DsPartyOrder.kt`, `DsTm.kt`), as RAM writes to the party's records (`DsCenter.kt`, every DS core): a record goes back in the form it was found in, since HG / SS keep one slot's blocks decrypted between frames with the flags clear and encrypt it again in place later. RELEARN's move and NICKNAME's letters are picked on the companion (the game's screens
+are overlays the field can't open). HG / SS's walking Pokémon follows a new lead only after the next game menu or door.
 **PLAYER LOOK** (2026-10-22, the companion's MAKEOVER group - first, a plain group title since 2026-11-23, only in a game it works in; per ROM: `Prefs.playerLookFor`, NEW tag; `PlayerLook.kt`,
 `PlayerLookSession.kt`, docs/DEVELOPMENT.md's "PLAYER LOOK"): play retail FireRed / LeafGreen / Ruby / Sapphire / Emerald (and Kaizo, Legacy, Imperium, Ultra
 Violet: `PlayerLook.HACKS`) as another game's hero, picked from tiles of the heroes walking (`PlayerLookPicker`),
@@ -3018,8 +3021,8 @@ default 22.1 can't build it: use `~/.nvm/versions/node/v22.23.5/bin`).
 - **Future tense until it ships.** A fix that isn't released yet must never read as if it's out: "will show under GBC
   starting with v1.3.1", never "now shows under GBC" or "is fixed".
 - **Name the next version** ("v1.3.1": `versionName` in `app/build.gradle.kts` once it's bumped; ask if it isn't).
-- **No follow-up promises.** Never "I'll post here when it's out": the user doesn't go back to closed issues. Point to
-  the site instead: "New releases are posted on https://pokedaisy.com" (releases left GitHub on 2026-11-26).
+- **No follow-up promises.** Never "I'll post here when it's out": the user doesn't go back to closed issues. No
+  closing line about where releases are posted either (the user's call, 2026-12-15): name the version and stop.
 - **Their words, their game names.** Call a game what the reporter called it (no added "Pokemon"); thank anyone who
   added useful details in the thread by @name.
 - **No "é", ever.** Pokemon, PokeDaisy, Pokedex, Poke Ball: anything with "Poke" in it is written without the accent in

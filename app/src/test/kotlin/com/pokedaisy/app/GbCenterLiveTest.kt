@@ -25,12 +25,12 @@ import java.io.File
  * [GbLiveGame]), each result read back from the game's RAM after the game has run on.
  *
  * Opt-in (Docker, the ROMs and saves): POKEDAISY_GB_LIVE=1 make test-quick T='*GbCenterLiveTest'. The saves are the
- * collected ones in ~/Documents/pokemon-saves-collected/gb (GB_CENTER_SAVES moves them). GB_CENTER_SHOTS=<dir> keeps a PPM
+ * collected ones in ~/Documents/RetroArch/saves/mGBA (GB_CENTER_SAVES moves them). GB_CENTER_SHOTS=<dir> keeps a PPM
  * of the screen after each step.
  */
 class GbCenterLiveTest {
     private val roms = File(RETAIL_ROM_DIR).parentFile
-    private val saves = File(System.getenv("GB_CENTER_SAVES") ?: File(System.getProperty("user.home"), "Documents/pokemon-saves-collected/gb").path)
+    private val saves = File(System.getenv("GB_CENTER_SAVES") ?: File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA").path)
 
     private class Calls(val g: GbLiveGame, val romBytes: ByteArray) : GameCalls {
         override fun call(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int) = -1L
@@ -76,13 +76,13 @@ class GbCenterLiveTest {
     private fun gen2(f: GbField, cfg: com.pokedaisy.app.companion.data.Gen2Config, boot: List<String> = gen2Boot) =
         Shape(cfg.partyMons, 48, 0x22, 0x24, 0x20, 0x02, 0x17, ::gen2MonKey, cfg.numItems, 0x14, boot)
 
-    @Test fun red() = run(GB_FIELD_RED_BLUE, "gb/Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb", "Red [pp5919].sav") { gen1(it) }
-    @Test fun blue() = run(GB_FIELD_RED_BLUE, "gb/Pokemon - Blue Version (USA, Europe) (SGB Enhanced).gb", "Blue [pp5932].sav") { gen1(it) }
-    @Test fun yellow() = run(GB_FIELD_YELLOW, "gb/Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (GBC,SGB Enhanced).gb",
-        "Yellow [pp5921].sav") { gen1(it, yellowBoot) }
-    @Test fun gold() = run(GbField.Gold, "gbc/Pokemon - Gold Version (USA, Europe) (SGB Enhanced).gbc", "Gold [pp5922].sav") { gen2(it, GEN2_GOLD) }
-    @Test fun silver() = run(GbField.Silver, "gbc/Pokemon - Silver Version (USA, Europe) (SGB Enhanced).gbc", "Silver [pp5923].sav") { gen2(it, GEN2_SILVER) }
-    @Test fun crystal() = run(GbField.Crystal, "gbc/Pokemon - Crystal Version (USA, Europe) (Rev A).gbc", "Crystal [pp5924].sav") { gen2(it, GEN2_CRYSTAL, crystalBoot) }
+    @Test fun red() = run(GB_FIELD_RED_BLUE, "gbc/Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb", "Pokemon - Red Version (USA, Europe) (SGB Enhanced).sav") { gen1(it) }
+    @Test fun blue() = run(GB_FIELD_RED_BLUE, "gbc/Pokemon - Blue Version (USA, Europe) (SGB Enhanced).gb", "Pokemon - Blue Version (USA, Europe) (SGB Enhanced).sav") { gen1(it) }
+    @Test fun yellow() = run(GB_FIELD_YELLOW, "gbc/Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb",
+        "Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).sav") { gen1(it, yellowBoot) }
+    @Test fun gold() = run(GbField.Gold, "gbc/Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).sav") { gen2(it, GEN2_GOLD) }
+    @Test fun silver() = run(GbField.Silver, "gbc/Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).sav") { gen2(it, GEN2_SILVER) }
+    @Test fun crystal() = run(GbField.Crystal, "gbc/Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc", "Pokemon - Crystal Version (USA, Europe) (Rev 1).sav") { gen2(it, GEN2_CRYSTAL, crystalBoot) }
 
     private fun run(field: GbField, romName: String, saveName: String, shapeOf: (GbField) -> Shape) {
         assumeTrue("POKEDAISY_GB_LIVE not set", System.getenv("POKEDAISY_GB_LIVE") != null)
