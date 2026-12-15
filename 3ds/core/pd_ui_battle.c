@@ -828,6 +828,7 @@ static void info(struct pd_canvas* c, const struct battle_data* d, const struct 
 }
 
 void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s) {
+    ui_game = g;
     const struct battle_data data = {g, ui->battleSource};
     const struct pd_battle_mon *youB = &s->battlers[PD_POS_PLAYER_LEFT], *youB2 = NULL, *foeB = &s->battlers[PD_POS_OPPONENT_LEFT],
                                *foeB2 = NULL;

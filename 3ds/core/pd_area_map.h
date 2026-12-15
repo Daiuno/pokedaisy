@@ -48,7 +48,7 @@ void pd_area_gb_palettes(const uint8_t* bg64);
 struct pd_area_floor {
     int group, num, width, height; // its size in metatiles
     int floorNum;                  // the header's floor number, 0 = none
-    char label[8];                 // its chip: 1F, B1F, RF, 1F-2, or 1, 2, 3 where no floor is numbered
+    char label[28];                // its chip: 1F, B1F, RF, 1F-2, or 1, 2, 3 where no floor is numbered (room for any int)
     int originX, originY;          // where the map itself starts in its picture, in steps (a Game Boy town or route is
                                    // drawn with a band of the maps it joins round it; 0 elsewhere)
 };

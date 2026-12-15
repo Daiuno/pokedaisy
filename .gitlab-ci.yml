@@ -35,7 +35,7 @@ workflow:
 stages: [check, build, release, publish]
 
 variables:
-  GIT_SUBMODULE_STRATEGY: none # each job fetches the submodules it needs (azahar, the largest, never)
+  GIT_SUBMODULE_STRATEGY: none # each job checks out the ones it needs, clean: scripts/ci/submodules.sh
   GIT_DEPTH: "50"
   NDK_VERSION: "28.2.13676358"
 
@@ -71,7 +71,7 @@ default:
 
 .mac_submodules: &mac_submodules
   # Every submodule, Azahar too (n3ds is on since 1.7.0).
-  - git submodule update --init --recursive
+  - scripts/ci/submodules.sh --recursive
 
 .docker:
   tags: [pokedaisy-docker]
@@ -127,7 +127,7 @@ core-api:
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends zlib1g-dev >/dev/null # pk_nds.cmake links zlib off Android / iOS
-    - git submodule update --init third_party/mgba third_party/rcheevos
+    - scripts/ci/submodules.sh third_party/mgba third_party/rcheevos third_party/melonds # melonDS: the DS field test
     - cmake -S shared/src/commonTest/cpp -B /tmp/pk_api -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
     - cmake --build /tmp/pk_api -j4
     - ctest --test-dir /tmp/pk_api --output-on-failure
@@ -138,6 +138,7 @@ generated:
   rules: *fast
   timeout: 15m
   script:
+    - scripts/ci/submodules.sh third_party/melonds # gen-check: our patches still apply to it
     - python3 scripts/check_translations.py
     - python3 scripts/gen_gamedata.py --check && python3 scripts/gen_nds_ports.py --check && python3 scripts/kits_catalog.py --check && python3 scripts/gen_area_maps.py --check
     - make gen-check
@@ -158,7 +159,7 @@ ios-shared:
   allow_failure: true # advisory, as on GitHub (the iPad plan)
   timeout: 60m
   script:
-    - git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds
+    - scripts/ci/submodules.sh third_party/mgba third_party/rcheevos third_party/melonds
     - ./gradlew :shared:compileKotlinIosArm64 :shared:compileKotlinIosSimulatorArm64 --stacktrace
     - ./gradlew :shared:iosSimulatorArm64Test :shared-ui:iosSimulatorArm64Test --stacktrace
 
@@ -169,7 +170,7 @@ ios-app:
   allow_failure: true
   timeout: 60m
   script:
-    - git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds
+    - scripts/ci/submodules.sh third_party/mgba third_party/rcheevos third_party/melonds
     - ./gradlew :shared-ui:compileKotlinIosArm64 --stacktrace
     - XCODEGEN="$(scripts/ci/xcodegen.sh)" && (cd iosApp && "$XCODEGEN")
     - >-
@@ -237,9 +238,7 @@ linux-x86_64:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends libsdl2-dev libpng-dev zlib1g-dev binutils gcc-12 g++-12 ninja-build python3-pip >/dev/null
     - pip3 install -q "cmake>=3.25,<4" && hash -r
-    - git submodule update --init third_party/mgba third_party/armgba third_party/zlib
-    - git submodule update --init --recursive third_party/dsperate-lr
-    - git submodule update --init --recursive third_party/azahar # the 3DS core (libretro/n3ds)
+    - scripts/ci/submodules.sh third_party/mgba third_party/armgba third_party/zlib third_party/rcheevos --recursive third_party/dsperate-lr third_party/azahar # the 3DS core (libretro/n3ds)
     - scripts/ci/linux_x86_64.sh "$CI_PROJECT_DIR/linux-artifacts"
   artifacts:
     expire_in: 14 days
@@ -256,12 +255,11 @@ linux-aarch64:
     PD_SKIP_QEMU_DS_BOOT: "QEMU under Rosetta on the Mac runner"
   cache:
     key: trimui-sdk-v1
-    paths: [.cache/trimui-sdk/]
+    paths: [.cache/trimui-sdk/toolchain.tar.xz, .cache/trimui-sdk/sdk.tgz] # checked against their SHA-256 and unpacked each time
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends qemu-user-static gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-dev-arm64-cross >/dev/null
-    - git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/rcheevos
-    - git submodule update --init --recursive third_party/dsperate-lr third_party/melonds
+    - scripts/ci/submodules.sh third_party/mgba third_party/armgba third_party/zlib third_party/rcheevos --recursive third_party/dsperate-lr third_party/melonds
     - scripts/ci/linux_aarch64.sh "$CI_PROJECT_DIR/.cache/trimui-sdk" "$CI_PROJECT_DIR/linux-artifacts"
   artifacts:
     expire_in: 14 days
@@ -280,7 +278,7 @@ linux-ds-experiment:
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends libsdl2-dev >/dev/null
-    - git submodule update --init third_party/mgba third_party/dsperate third_party/armgba third_party/zlib
+    - scripts/ci/submodules.sh third_party/mgba third_party/dsperate third_party/armgba third_party/zlib third_party/rcheevos
     - cmake -S linux -B linux/build-ds -DCMAKE_BUILD_TYPE=Release -DBUILD_LTO=OFF -DPOCKET_DSPERATE=ON
     - cmake --build linux/build-ds -j4
     - ctest --test-dir linux/build-ds --output-on-failure
@@ -297,7 +295,7 @@ libretro:
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-dev-arm64-cross libsdl2-dev libpng-dev zlib1g-dev >/dev/null
-    - git submodule update --init --depth 1 third_party/mgba third_party/armgba third_party/zlib
+    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/armgba third_party/zlib
     - scripts/ci/libretro.sh
 
 libretro-previews: # libretro.yml's previews job: Ubuntu 24.04 (its Python has tomllib, 22.04's 3.10 doesn't)
@@ -312,7 +310,7 @@ libretro-previews: # libretro.yml's previews job: Ubuntu 24.04 (its Python has t
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends libsdl2-dev libpng-dev zlib1g-dev >/dev/null
-    - git submodule update --init --depth 1 third_party/mgba third_party/armgba third_party/gpsp
+    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/armgba third_party/gpsp
     - python3 libretro/gen_flight.py --check
     - make -C 3ds preview
 
@@ -329,8 +327,7 @@ windows:
   script:
     - dnf install -y -q mingw64-gcc mingw64-gcc-c++ mingw64-SDL2 mingw64-zlib mingw64-zlib-static mingw64-winpthreads-static cmake make ninja-build python3 git zip && dnf clean all
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
-    - git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/melonds third_party/dsperate-lr
-    - git submodule update --init --recursive third_party/azahar # the 3DS core (libretro/n3ds)
+    - scripts/ci/submodules.sh third_party/mgba third_party/armgba third_party/zlib third_party/melonds third_party/dsperate-lr third_party/rcheevos --recursive third_party/azahar # the 3DS core (libretro/n3ds)
     - scripts/ci/windows.sh build/win windows-out
   artifacts:
     expire_in: 14 days
@@ -347,8 +344,7 @@ macos:
   needs: []
   timeout: 150m # Azahar (the 3DS core) twice, one per CPU
   script:
-    - git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/melonds third_party/rcheevos
-    - git submodule update --init --recursive third_party/azahar # the 3DS core (libretro/n3ds)
+    - scripts/ci/submodules.sh third_party/mgba third_party/armgba third_party/zlib third_party/melonds third_party/rcheevos --recursive third_party/azahar # the 3DS core (libretro/n3ds)
     - scripts/ci/macos.sh macos-out
   artifacts:
     expire_in: 14 days
@@ -365,7 +361,7 @@ macos:
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends libsdl2-dev libpng-dev zlib1g-dev >/dev/null
-    - git submodule update --init --depth 1 third_party/mgba third_party/armgba third_party/gpsp
+    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/armgba third_party/gpsp
     - make -C 3ds test-old3ds
 
 3ds:
@@ -377,7 +373,7 @@ macos:
   timeout: 60m
   script:
     - git config --global --add safe.directory '*'
-    - git submodule update --init --depth 1 third_party/mgba third_party/armgba third_party/gpsp
+    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/armgba third_party/gpsp
     - scripts/ci/threeds.sh 3ds-out
   artifacts:
     expire_in: 14 days
@@ -422,7 +418,7 @@ switch:
   timeout: 30m
   script:
     - git config --global --add safe.directory '*'
-    - git submodule update --init --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr
+    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr
     - JOBS=4 scripts/ci/switch.sh
   artifacts:
     expire_in: 14 days
@@ -437,7 +433,7 @@ linux-static-core:
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends libsdl2-dev zlib1g-dev >/dev/null
-    - git submodule update --init --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr third_party/rcheevos
+    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr third_party/rcheevos
     - cmake -S linux -B build/linux-static -DCMAKE_BUILD_TYPE=Release -DPOCKET_STATIC_CORES=ON -DPOCKET_STATIC_DS=ON -DPOCKET_STATIC_DS_FALLBACK=ON
     - cmake --build build/linux-static -j4
     - ctest --test-dir build/linux-static -R "diagnostic|static-host" --output-on-failure
@@ -524,7 +520,7 @@ ios-release:
   allow_failure: true
   timeout: 90m
   script:
-    - git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds
+    - scripts/ci/submodules.sh third_party/mgba third_party/rcheevos third_party/melonds
     - XCODEGEN="$(scripts/ci/xcodegen.sh)" && (cd iosApp && "$XCODEGEN")
     - scripts/ci/ios_release.sh "${CI_COMMIT_TAG#v}" "$CI_PIPELINE_IID" ios-out
   artifacts:

@@ -483,7 +483,7 @@ static int accuracy_of(const struct pd_game* g, int move) {
 
 int pd_bn_best_move(const struct pd_game* g, const struct pd_bn_mon* att, const struct pd_bn_mon* def) {
     int best = -1, count = 0;
-    struct pd_bn_range bestR;
+    struct pd_bn_range bestR = { 0 }; // read only once best is set; GCC 11 can't tell
     int bestAcc = 0;
     for (int i = 0; i < 4; i++) {
         if (att->moves[i] <= 0 || att->pp[i] <= 0) continue;

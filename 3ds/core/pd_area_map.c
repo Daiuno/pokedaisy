@@ -212,7 +212,7 @@ bool pd_area_find(const struct pd_game* g, const struct pd_area_tables* t, int g
         struct pd_area_floor* f = &out->floors[out->count++];
         *f = (struct pd_area_floor) { m->group, m->num, m->width, m->height, m->floorNum, "", 0, 0 };
         if (m->floorNum) {
-            char base[6];
+            char base[16];
             floor_label(m->floorNum, base, sizeof base);
             int same = 0;
             for (int k = 0; k < i; k++) same += list[k]->floorNum == m->floorNum;

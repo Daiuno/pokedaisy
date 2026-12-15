@@ -279,8 +279,9 @@ static bool pick_gpu(void) {
   gpu = list[best];
   VkPhysicalDeviceProperties props;
   p_vkGetPhysicalDeviceProperties(gpu, &props);
-  fprintf(stderr, "Vulkan: %s (API %u.%u)\n", props.deviceName, VK_API_VERSION_MAJOR(props.apiVersion),
-          VK_API_VERSION_MINOR(props.apiVersion));
+  // VK_VERSION_*, not VK_API_VERSION_*: the TrimUI SDK's Vulkan header is 1.1.86, before those.
+  fprintf(stderr, "Vulkan: %s (API %u.%u)\n", props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
+          VK_VERSION_MINOR(props.apiVersion));
   return true;
 }
 
