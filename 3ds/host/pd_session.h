@@ -14,6 +14,7 @@
 #include "pd_rom_options.h"
 #include "../core/pd_nuzlocke.h"
 #include "../../linux/hud.h"
+#include "pd_top_wings.h"
 #include "../../linux/quick_menu.h"
 #include "../core/pd_binput.h"
 #include "../core/pd_boxes.h"
@@ -137,6 +138,7 @@ struct pd_session {
     int hudFieldFrames;
     int stripeIn; // the focus strip's slide, in frames
     struct hud_state hud;
+    struct pd_top_wings wings; // HUD > LAYOUT's WINGS
 
     // The QUICK MENU.
     bool quickOpen;
@@ -254,6 +256,8 @@ bool pd_session_holds_frame(const struct pd_session* s);
 const uint32_t* pd_session_overlay(struct pd_session* s);
 // The size the game is drawn at now (enum pd_screen_mode): SCREEN's, but never PIXEL 1x in EXPAND, and 1.5x in a battle.
 int pd_session_screen(const struct pd_session* s);
+// WINGS shows: the game pixel for pixel, EXPAND and VIEW waiting.
+bool pd_session_wings(const struct pd_session* s);
 // FPS / CPU's picture, *w x PD_PERF_H pixels in a PD_PERF_W-wide buffer (alpha in the top byte, 0 = see-through).
 #define PD_PERF_W 128
 #define PD_PERF_H 16

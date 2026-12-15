@@ -88,6 +88,12 @@ Les menus existent en anglais, français, allemand, italien, espagnol, portugais
 
 ![La page SETTINGS de la bibliothèque sur 3DS : VIEW, SORT, THEME, DARK MODE, SCREEN, ASPECT et le son](shots/3ds-settings.png "Les SETTINGS de la bibliothèque : l'apparence et l'écran pour tous les jeux")
 
+## À côté du jeu
+
+La plupart des tailles de `VIEW` laissent un peu de place à côté du jeu. `SETTINGS` > `SIDE BARS` choisit ce qui la remplit : `DEFAULT` (blanc à côté d'un jeu Game Boy, noir à côté d'un jeu GBA), `BLACK`, `WHITE`, `GRAY`, `THEME` (la couleur de votre thème), `FLOWERS` (la page de la bibliothèque) ou `GAME, BLURRED` (l'image du jeu, floutée et assombrie).
+
+Pour profiter de cette place, mettez `HUD` > `LAYOUT` sur `WINGS` : votre équipe, une carte et les Pokémon sauvages du coin, ou les infos du combat, s'affichent autour du jeu. Voir [Wings](hud.md#wings).
+
 ## Les jeux qui marchent
 
 Tout jeu Game Boy, Game Boy Color ou Game Boy Advance se lance. Le compagnon lit les jeux que PokeDaisy connaît sur Android : FireRed, LeafGreen, Ruby, Sapphire et Emerald, Red, Blue, Yellow, Gold, Silver et Crystal, et beaucoup de hacks ROM ([Jeux compatibles](supported-games.md) en donne la liste). Les jeux DS ne tournent pas dans PokeDaisy, mais quelques-uns apparaissent dans la bibliothèque et se lancent par une autre application : voir la section sur les jeux DS plus bas.

@@ -53,6 +53,9 @@ add_subdirectory("${MGBA_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/mgba" EXCLUDE_FROM_A
 set_source_files_properties("${MGBA_DIR}/src/gba/audio.c" DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/mgba"
     PROPERTIES COMPILE_DEFINITIONS "blip_add_delta=pd_blip_delta")
 
+# The Game Boy core's speed-ups (pd_sm83.c, pd_gb_sound.c): without them an Old 3DS ran Crystal at about two thirds speed.
+include("${CMAKE_CURRENT_SOURCE_DIR}/../emu/pd_gb_core.cmake")
+
 # mGBA's 3DS frontend draws 16-bit colour; the app's EXPAND reads the renderer's 32-bit pixels (each carries its layer
 # in the top byte), so this build keeps them, like the Android and Linux ones.
 get_target_property(MGBA_DEFS mgba COMPILE_DEFINITIONS)
@@ -88,7 +91,7 @@ file(GLOB CORE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../core/*.c")
 file(GLOB HOST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../host/*.c")
 add_executable(pokedaisy.elf main.c gpu.c devlink.c host.c twl.c dsbench_dev.c ${CORE_SOURCES} ${HOST_SOURCES} ${PD_ARMGBA_GLUE} ${PD_GPSP_GLUE}
     ../../shared/src/commonMain/cpp/pk_host.c ../../shared/src/commonMain/cpp/pk_call.c ../../shared/src/commonMain/cpp/pk_wide.c
-    ../../shared/src/commonMain/cpp/pk_gb_audio.c ../../shared/src/commonMain/cpp/pk_cheats.c ../../shared/src/commonMain/cpp/pk_gb_field.c
+    ${PD_GB_GLUE} ../../shared/src/commonMain/cpp/pk_cheats.c ../../shared/src/commonMain/cpp/pk_gb_field.c
     ../../shared/src/commonMain/cpp/pk_wide_gb.c ../../linux/fly.c ../../linux/flash.c ../../linux/flight.c ../../shared/src/commonMain/cpp/pk_flight.c ../../linux/tm_teach.c ../../linux/field_items.c ../../linux/gb_field.c ../../linux/wild.c ../../linux/hud.c
     ../../linux/quick_menu.c)
 target_include_directories(pokedaisy.elf PRIVATE

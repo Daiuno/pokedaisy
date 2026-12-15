@@ -380,6 +380,15 @@ sim-test: sim
 # The Game Boy games' script on English Yellow (its ROM in GB_ROM_DIR, its save copied first).
 GB_ROM_DIR ?= $(HOME)/Downloads/Game ROMs & Emulation/gbc
 YELLOW_NAME := Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced)
+# The Game Boy core's speed-ups (emu/pd_sm83.c, pd_gb_sound.inc) against mGBA's own, frame by frame, on every Game Boy ROM
+# of GB_ROM_DIR with its save (read, never written): plain, with states on the way, and with frames skipped.
+GB_FRAMES ?= 6000
+.PHONY: test-gb-core
+test-gb-core:
+	cmake -S test/gb_core -B $(BUILD)/gb-core -DCMAKE_BUILD_TYPE=Release
+	cmake --build $(BUILD)/gb-core --target pd_gb_core_test -j8
+	@for r in "$(GB_ROM_DIR)"/*.gb*; do n="$$(basename "$$r")"; s="$(SAVE_DIR)/$${n%.*}.sav"; \
+		for seed in 1 2 3; do $(BUILD)/gb-core/pd_gb_core_test "$$r" "$$s" $(GB_FRAMES) $$seed || exit 1; done; done
 # Every Game Boy cart's dex pages, pictures and wild lists against the app's own reading: EXPORT is a gameExport's folder.
 .PHONY: gb-check
 gb-check:

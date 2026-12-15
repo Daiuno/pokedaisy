@@ -645,3 +645,9 @@
 "Couldn't copy the address" to Tr(ja = "アドレスを コピー できませんでした", fr = "Impossible de copier l'adresse", de = "Die Adresse ließ sich nicht kopieren", it = "Impossibile copiare l'indirizzo", es = "No se ha podido copiar la dirección", br = "Não foi possível copiar o endereço", pt = "Não foi possível copiar o endereço", ko = "주소를 복사하지 못했어요", zh = "没能复制地址"),
 "The address is copied" to Tr(ja = "アドレスを コピーしました", fr = "L'adresse est copiée", de = "Die Adresse ist kopiert", it = "L'indirizzo è copiato", es = "La dirección está copiada", br = "O endereço foi copiado", pt = "O endereço foi copiado", ko = "주소를 복사했어요", zh = "地址已复制"),
 "ScreenScraper doesn't answer" to Tr(ja = "ScreenScraperから へんじが ありません", fr = "ScreenScraper ne répond pas", de = "ScreenScraper antwortet nicht", it = "ScreenScraper non risponde", es = "ScreenScraper no responde", br = "O ScreenScraper não responde", pt = "O ScreenScraper não responde", ko = "ScreenScraper가 응답하지 않아요", zh = "ScreenScraper 没有响应"),
+
+// --- SIDE BARS' list on the 3DS ---
+"WHITE" to Tr(fr = "BLANC", de = "WEISS", it = "BIANCO", es = "BLANCO", br = "BRANCO", pt = "BRANCO", ja = "しろ", ko = "흰색", zh = "白色"),
+"GRAY" to Tr(fr = "GRIS", de = "GRAU", it = "GRIGIO", es = "GRIS", br = "CINZA", pt = "CINZENTO", ja = "はいいろ", ko = "회색"),
+"FLOWERS" to Tr(fr = "FLEURS", de = "BLUMEN", it = "FIORI", es = "FLORES", br = "FLORES", pt = "FLORES", ja = "おはな", ko = "꽃", zh = "小花"),
+"GAME, BLURRED" to Tr(fr = "JEU FLOUTÉ", de = "SPIEL, UNSCHARF", it = "GIOCO SFOCATO", es = "JUEGO BORROSO", br = "JOGO DESFOCADO", pt = "JOGO DESFOCADO", ja = "ゲームを ぼかす", ko = "게임 화면", zh = "游戏画面"),

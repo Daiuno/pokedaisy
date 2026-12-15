@@ -42,6 +42,7 @@
 #include "../../../shared/src/commonMain/cpp/pk_cheats.h"
 #include "../../../shared/src/commonMain/cpp/pk_host.h"
 #include "../../../shared/src/commonMain/cpp/pk_wide.h"
+#include "../../core/pd_library.h"
 #include "../../core/pd_games.h"
 #include "../../core/pd_romart.h"
 #include "../../core/pd_settings.h"
@@ -162,6 +163,12 @@ static void shot(const char* name) {
     redraw();
     static uint32_t out[400 * 480];
     memset(out, 0, sizeof(out));
+    const bool gameBoy = pd_session_game_boy(&session), wings = pd_session_wings(&session);
+    if (settings.sideBars == PD_BARS_PATTERN) {
+        struct pd_canvas top;
+        pd_canvas_init(&top, 400, 240, out);
+        pd_page_backdrop(&top);
+    } else for (int i = 0; i < 400 * 240; i++) out[i] = pd_bars_color(&settings, gameBoy);
     // SHARP 1.5x (or EXPAND's window) in nearest steps: where the game sits, not how sharp it looks.
     bool wide = session.wideReady;
     const uint32_t* src = wide ? pd_session_wide(&session) : video;
@@ -177,11 +184,11 @@ static void shot(const char* name) {
     unsigned coreW = GBA_W, coreH = GBA_H;
     session.core->desiredVideoDimensions(session.core, &coreW, &coreH);
     int sw = wide ? session.wideW : (int) coreW, sh = wide ? session.wideH : (int) coreH, stride = wide ? session.wideW : STRIDE;
-    int outW = sw * 240 / sh, x0 = (400 - outW) / 2;
-    for (int y = 0; y < 240; y++) {
+    int outH = wings ? sh : 240, outW = sw * outH / sh, x0 = (400 - outW) / 2, y0 = (240 - outH) / 2;
+    for (int y = 0; y < outH; y++) {
         for (int x = 0; x < outW; x++) {
-            uint32_t p = src[(y * sh / 240) * stride + x * sw / outW];
-            out[y * 400 + x0 + x] = 0xFF000000 | (p & 0xFF) << 16 | (p & 0xFF00) | (p >> 16 & 0xFF);
+            uint32_t p = src[(y * sh / outH) * stride + x * sw / outW];
+            out[(y0 + y) * 400 + x0 + x] = 0xFF000000 | (p & 0xFF) << 16 | (p & 0xFF00) | (p >> 16 & 0xFF);
         }
     }
     const uint32_t* overlay = pd_session_overlay(&session);
@@ -311,6 +318,11 @@ static void command(char* line) {
         printf("cache hits %d\n", pk_wide_cache_hits());
     } else if (!strcmp(cmd, "aspect")) {
         settings.aspect = atoi(args);
+    } else if (!strcmp(cmd, "wings")) { // HUD > LAYOUT's WINGS
+        settings.hud = true;
+        settings.hudLayout = atoi(args) ? PD_HUD_WINGS : PD_HUD_CORNERS;
+    } else if (!strcmp(cmd, "bars")) { // SIDE BARS (enum pd_bars_style)
+        settings.sideBars = atoi(args);
     } else if (!strcmp(cmd, "dark")) {
         settings.darkMode = atoi(args) != 0;
         pd_look_apply(&session.game, &settings);

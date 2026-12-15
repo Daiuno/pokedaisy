@@ -477,3 +477,24 @@ void ui_art_at(struct pd_canvas* c, const struct pd_art* art, int x, int y, int 
         }
     }
 }
+
+uint32_t pd_bars_color(const struct pd_settings* s, bool gameBoy) {
+    switch (s->sideBars) {
+    case PD_BARS_DEFAULT: return gameBoy ? 0xFFFFFF : 0x000000;
+    case PD_BARS_WHITE: return 0xFFFFFF;
+    case PD_BARS_GRAY: return 0x585C68;
+    case PD_BARS_THEME: {
+        const uint32_t wash = pd_theme_current(s)->wash;
+        uint32_t out = 0x3D6FE0; // the classic look has no wash: the app's blue
+        if (wash != 0xFFFFFF) {
+            out = 0;
+            for (int sh = 0; sh <= 16; sh += 8) {
+                const int c = 255 - (255 - (int) (wash >> sh & 0xFF)) * 3;
+                out |= (uint32_t) (c < 0 ? 0 : c) << sh;
+            }
+        }
+        return s->darkMode ? pd_mix(out, 0x000000, 128) : out;
+    }
+    default: return 0x000000;
+    }
+}

@@ -98,6 +98,12 @@ catches here, your badges and your money, or in a battle your best move and a hi
 the left for its summary, the left side for `PARTY`, and the right side for `MAP` (`BATTLE` in a battle). `EXPAND`
 waits while `WINGS` shows. The wings take clicks and taps; a controller's cursor doesn't reach them yet.
 
+On a 3DS, `WINGS` is in `SETTINGS` > `HUD` > `LAYOUT` too. The game shows on the top screen at its own size, pixel for
+pixel, with your party on the left and the area on the right: the minimap, your catches, the wild Pokémon here (the ones
+you haven't caught are faded) and your balls. In a battle the right side shows the foe, what it's weak to, and how each
+of your moves does against it. Beside a GBA game there's less room, so your party shows levels and HP without names.
+`VIEW` waits while `WINGS` is on.
+
 `HEAL` works there in the GBA games that have `HEAL THE PARTY`, once that's on and `HEAL` is on in `HUD`'s list. It asks by waiting for a
 second press: press `HEAL`, then press it again within three seconds. `WILD` opens the companion's `GUIDE` on `HERE`
 there, and `NOT CAUGHT` is a row over its wild Pokémon.

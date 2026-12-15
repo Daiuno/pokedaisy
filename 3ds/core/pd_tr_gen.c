@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1385] = {
+const struct pd_tr_entry pd_tr_table[1389] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -357,6 +357,7 @@ const struct pd_tr_entry pd_tr_table[1385] = {
     { "FLASH", { "FLASH", NULL, "BLITZ", NULL, "DESTELLO", NULL, NULL, "フラッシュ", "플래시", "闪光" } },
     { "FLASH needs a new BADGE first.", { "FLASH needs a new BADGE first.", "FLASH demande d'abord un nouveau BADGE.", "BLITZ braucht erst einen neuen ORDEN.", "FLASH richiede prima una nuova MEDAGLIA.", "DESTELLO necesita antes una nueva MEDALLA.", "FLASH precisa antes de uma nova INSÍGNIA.", "FLASH precisa antes de uma nova INSÍGNIA.", "フラッシュには あたらしい バッジが ひつよう。", "플래시를 쓰려면 먼저 새 배지가 필요해요.", "闪光需要先获得新的徽章。" } },
     { "FLIGHT AREA", { "FLIGHT AREA", "ZONE DE VOL", "FLUGGEBIET", "AREA DI VOLO", "ZONA DE VUELO", "ÁREA DE VOO", "ÁREA DE VOO", "とべる はんい", "비행 범위", "飞行范围" } },
+    { "FLOWERS", { "FLOWERS", "FLEURS", "BLUMEN", "FIORI", "FLORES", "FLORES", "FLORES", "おはな", "꽃", "小花" } },
     { "FLY", { "FLY", "VOL", "FLIEGEN", "VOLO", "VUELO", "VOAR", "VOAR", "そらをとぶ", "공중날기", "飞翔" } },
     { "FLY ON", { "FLY ON", "MONTURE", "FLUGGERÄT", "MEZZO DI VOLO", "VEHÍCULO", "VEÍCULO", "VEÍCULO", "のりもの", "탈것", "飞行坐骑" } },
     { "FLY STYLE", { "FLY STYLE", "STYLE DE VOL", "FLUGSTIL", "STILE VOLO", "ESTILO DE VUELO", "ESTILO DE VOO", "ESTILO DE VOO", "そらをとぶの みため", "공중날기 스타일", "飞翔方式" } },
@@ -396,6 +397,7 @@ const struct pd_tr_entry pd_tr_table[1385] = {
     { "GAME SPEED", { "GAME SPEED", "VITESSE JEU", "SPIELTEMPO", "VELOCITÀ GIOCO", "VEL. JUEGO", "VEL. DO JOGO", "VEL. DO JOGO", "ゲームそくど", "게임 속도", "游戏速度" } },
     { "GAME VOLUME", { "GAME VOLUME", "VOLUME DU JEU", "SPIELLAUTSTÄRKE", "VOLUME GIOCO", "VOLUMEN DEL JUEGO", "VOLUME DO JOGO", "VOLUME DO JOGO", "ゲームの おんりょう", "게임 음량", "游戏音量" } },
     { "GAME'S (%s)", { "GAME'S (%s)", "DU JEU (%s)", "DES SPIELS (%s)", "DEL GIOCO (%s)", "DEL JUEGO (%s)", "DO JOGO (%s)", "DO JOGO (%s)", "ゲームの まま (%s)", "게임 그대로 (%s)", "游戏默认（%s）" } },
+    { "GAME, BLURRED", { "GAME, BLURRED", "JEU FLOUTÉ", "SPIEL, UNSCHARF", "GIOCO SFOCATO", "JUEGO BORROSO", "JOGO DESFOCADO", "JOGO DESFOCADO", "ゲームを ぼかす", "게임 화면", "游戏画面" } },
     { "GAMEPLAY", { "GAMEPLAY", NULL, NULL, NULL, "JUGABILIDAD", "JOGABILIDADE", "JOGABILIDADE", "プレイ", "게임플레이", "玩法" } },
     { "GAMES", { "GAMES", "JEUX", "SPIELE", "GIOCHI", "JUEGOS", "JOGOS", "JOGOS", "ゲーム", "게임", "游戏" } },
     { "GBA", { "GBA", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
@@ -419,6 +421,7 @@ const struct pd_tr_entry pd_tr_table[1385] = {
     { "GRASS", { "GRASS", "HERBE", "GRAS", "ERBA", "HIERBA", "GRAMA", "ERVA", NULL, NULL, NULL } },
     { "GRASS / CAVE", { "GRASS / CAVE", "HERBES / GROTTE", "GRAS / HÖHLE", "ERBA / GROTTA", "HIERBA / CUEVA", "GRAMA / CAVERNA", "ERVA / GRUTA", "くさむら / どうくつ", "풀숲 / 동굴", "草丛 / 洞穴" } },
     { "GRAVEYARD", { "GRAVEYARD", "CIMETIÈRE", "FRIEDHOF", "CIMITERO", "CEMENTERIO", "CEMITÉRIO", "CEMITÉRIO", "おはか", "묘지", "墓地" } },
+    { "GRAY", { "GRAY", "GRIS", "GRAU", "GRIGIO", "GRIS", "CINZA", "CINZENTO", "はいいろ", "회색", NULL } },
     { "GREEN A", { "GREEN A", "A VERT", "GRÜNES A", "A VERDE", "A VERDE", "A VERDE", "A VERDE", NULL, NULL, NULL } },
     { "GRID", { "GRID", "GRILLE", "RASTER", "GRIGLIA", "REJILLA", "GRADE", "GRELHA", "こうし", "격자", "网格" } },
     { "GUIDE", { "GUIDE", NULL, NULL, "GUIDA", "GUÍA", "GUIA", "GUIA", "ガイド", "가이드", "攻略" } },
@@ -1297,6 +1300,7 @@ const struct pd_tr_entry pd_tr_table[1385] = {
     { "WHERE IS", { "WHERE IS", "OÙ TROUVER", "FUNDORTE", "DOV'È", "DÓNDE ESTÁ", "ONDE ESTÁ", "ONDE ESTÁ", "どこに ある", "어디에?", "在哪里" } },
     { "WHICH GAME IS THIS?", { "WHICH GAME IS THIS?", "QUEL JEU EST-CE ?", "WELCHES SPIEL IST DAS?", "CHE GIOCO È?", "¿QUÉ JUEGO ES?", "QUAL É ESTE JOGO?", "QUAL É ESTE JOGO?", "これは どの ゲーム?", "어떤 게임인가요?", "这是哪个游戏？" } },
     { "WHICH SAVE?", { "WHICH SAVE?", "QUELLE SAUVEGARDE ?", "WELCHER SPIELSTAND?", "QUALE SALVATAGGIO?", "¿QUÉ PARTIDA?", "QUAL SAVE?", "QUAL GRAVAÇÃO?", "どの セーブ?", "어느 세이브?", NULL } },
+    { "WHITE", { "WHITE", "BLANC", "WEISS", "BIANCO", "BLANCO", "BRANCO", "BRANCO", "しろ", "흰색", "白色" } },
     { "WHITE GLASS", { "WHITE GLASS", "VERRE BLANC", "WEISSGLAS", "VETRO BIANCO", "CRISTAL BLANCO", "VIDRO BRANCO", "VIDRO BRANCO", "しろい ガラス", "흰 유리", "白玻璃" } },
     { "WILD", { "WILD", "SAUVAGES", "WILDE", "SELVATICI", "SALVAJES", "SELVAGENS", "SELVAGENS", "やせい", "야생", "野生" } },
     { "WILD ENCOUNTERS", { "WILD ENCOUNTERS", "POKéMON SAUVAGES", "WILDE POKéMON", "POKéMON SELVATICI", "POKéMON SALVAJES", "POKéMON SELVAGENS", "POKéMON SELVAGENS", "やせいの ポケモン", "야생 포켓몬 출현", "野生遭遇" } },
@@ -1389,4 +1393,4 @@ const struct pd_tr_entry pd_tr_table[1385] = {
     { "{0} in the party", { "{0} in the party", "{0} dans l'équipe", "{0} im Team", "{0} in squadra", "{0} en el equipo", "{0} na equipe", "{0} na equipe", "てもちに {0}", "파티에 {0}", "队伍中有 {0}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1385;
+const int pd_tr_table_count = 1389;

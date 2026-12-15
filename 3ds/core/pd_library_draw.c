@@ -216,6 +216,10 @@ static void make_page(uint32_t* px, int w, int h, bool night) {
     }
 }
 
+void pd_page_backdrop(struct pd_canvas* c) {
+    lib_page_backdrop(c);
+}
+
 void lib_page_backdrop(struct pd_canvas* c) {
     if (lib_embedded) return; // the host's page is behind it
     bool top = c->w == 400;
