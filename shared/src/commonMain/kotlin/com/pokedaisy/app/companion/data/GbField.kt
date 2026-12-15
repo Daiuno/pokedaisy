@@ -77,6 +77,15 @@ sealed class GbField {
     /** Where the bag's PC could open: a PC move or a box change only then. */
     protected open fun pcFree(g: GameCalls): Boolean = false
 
+    /** QUICK HATCH here ([hatchSoon]): Gen 2's egg step counter is mapped. */
+    open val quickHatch: Boolean get() = false
+
+    /** [hatchSoon]'s step counter is the one this cart's own step code counts (searched in the cart, once per game). */
+    open fun hatchMatches(rom: (Long, Int) -> ByteArray?): Boolean = false
+
+    /** Makes party slot [slot] (its key [key]), an Egg, hatch on the player's next step, the game's own way. */
+    open fun hatchSoon(g: GameCalls, slot: Int, key: Long): HatchResult = HatchResult.FAILED
+
     /** USE on the ITEMS tab (Gen1ItemUse.kt, Gen2ItemUse.kt), where it's mapped: null otherwise. */
     open val bagUse: GbBagUse? get() = null
 
@@ -428,12 +437,18 @@ sealed class GbField {
         private val LINK_MODE: Long? = null,
         /** TRADE EVOLUTIONS' addresses; null = none in this game. */
         override val tradeEvo: GbTradeEvo.Gen2? = null,
+        /** wStepCount, which CountStep raises a step at a time ([hatchSoon]); null = QUICK HATCH isn't mapped here. */
+        private val STEP_COUNT: Long? = null,
     ) : GbField() {
         private val BATTLE_MODE = cfg.battleMode
         private val PARTY_COUNT = cfg.partyCount          // then wPartySpecies
         private val FLY_SCRIPT_BANK = 0x03
         private val PARTY_MON_SIZE = 0x30
         private val EGG = 0xFD
+        /** party_struct's MON_HAPPINESS: an Egg's cycles left. */
+        private val HAPPINESS = 0x1B
+        /** The wStepCount DoEggStep runs on. */
+        private val EGG_STEP = 0x80
         private val KANTO_FLYPOINT = 12
         private val SPAWN_INDIGO = 13
 
@@ -570,6 +585,52 @@ sealed class GbField {
         override fun holdWild(g: GameCalls) {
             if (u8(g, COOLDOWN) < 3) put(g, COOLDOWN, 5)
         }
+
+        override val quickHatch get() = STEP_COUNT != null
+
+        /** CountStep's `ld hl, wStepCount; inc [hl]` and, a farcall later, `ld a, [wStepCount]; cp $80; jr nz` somewhere in the
+         * cart: every language's build of this engine that keeps wStepCount where [STEP_COUNT] says. */
+        override fun hatchMatches(rom: (Long, Int) -> ByteArray?): Boolean {
+            val steps = STEP_COUNT ?: return false
+            val lo = (steps and 0xFF).toByte(); val hi = (steps shr 8 and 0xFF).toByte()
+            val inc = byteArrayOf(0x21, lo, hi, 0x34)
+            val check = byteArrayOf(0xFA.toByte(), lo, hi, 0xFE.toByte(), EGG_STEP.toByte(), 0x20)
+            for (bank in 0 until 0x80) {
+                val b = rom(bank * 0x4000L, 0x4000) ?: break
+                for (i in 0 until b.size - 32) {
+                    if (!inc.indices.all { b[i + it] == inc[it] }) continue
+                    if ((i + 4 until i + 20).any { j -> check.indices.all { b[j + it] == check[it] } }) return true
+                }
+            }
+            return false
+        }
+
+        /**
+         * QUICK HATCH. CountStep (engine/overworld/events.asm) runs on each step the player takes and, the step wStepCount
+         * reaches 0x80, calls DoEggStep (engine/pokemon/breeding.asm): it walks the party in order and takes one off each
+         * Egg's cycles (its happiness byte), stopping at the first that reaches 0; then OverworldHatchEgg / HatchEggs hatch
+         * every Egg at 0, with the game's own scene and nickname question. So the Egg's cycles go to 1 and wStepCount to
+         * 0x7F: the next counted step hatches it. The Eggs ahead of it lose their cycle early, those after it keep theirs.
+         * An Egg ahead at 1 would reach 0 first and stop the walk (this one would wait 256 steps), and one at 0 would wrap
+         * to 255: HATCH refuses then ([HatchResult.EGG_AHEAD]).
+         */
+        override fun hatchSoon(g: GameCalls, slot: Int, key: Long): HatchResult {
+            val steps = STEP_COUNT ?: return HatchResult.FAILED
+            if (!free(g)) return HatchResult.NOT_NOW
+            val count = u8(g, PARTY_COUNT).coerceAtMost(6)
+            if (slot !in 0 until count) return HatchResult.MOVED
+            val mons = PARTY_COUNT + 8
+            val record = mons + slot * PARTY_MON_SIZE
+            if (gen2MonKey(g.read(record, PARTY_MON_SIZE), 0) != key) return HatchResult.MOVED
+            val species = g.read(PARTY_COUNT + 1, 6)
+            if ((species[slot].toInt() and 0xFF) != EGG) return HatchResult.NOT_EGG
+            for (i in 0 until slot) {
+                if ((species[i].toInt() and 0xFF) == EGG && u8(g, mons + i * PARTY_MON_SIZE + HAPPINESS) <= 1) return HatchResult.EGG_AHEAD
+            }
+            put(g, record + HAPPINESS, 1)
+            put(g, steps, EGG_STEP - 1)
+            return if (u8(g, record + HAPPINESS) == 1 && u8(g, steps) == EGG_STEP - 1) HatchResult.HATCHING else HatchResult.FAILED
+        }
     }
 
     /** Pokémon Crystal (rev 0, rev 1, Australia: one set of addresses): pret/pokecrystal's symbols. */
@@ -577,7 +638,7 @@ sealed class GbField {
         cfg = GEN2_CRYSTAL,
         QUEUE = wramx(1, 0xD45C), PC_SCRIPT = 0x41A9, FLY_SCRIPT = 0x4AA3, SCRIPT_RUNNING = wramx(1, 0xD438),
         MAP_EVENT_STATUS = wramx(1, 0xD433), VISITED_SPAWNS = wramx(1, 0xDCA5), JOHTO_BADGES = wramx(1, 0xD857),
-        ENVIRONMENT = wramx(1, 0xD19A), PARTY_MON1_MOVES = wramx(1, 0xDCE1), COOLDOWN = wramx(1, 0xD452),
+        ENVIRONMENT = wramx(1, 0xD19A), PARTY_MON1_MOVES = wramx(1, 0xDCE1), COOLDOWN = wramx(1, 0xD452), STEP_COUNT = wramx(1, 0xDC73),
         FLYPOINTS = 0x24 * 0x4000L + (0x5C5E - 0x4000),
         signatures = listOf(
             0x25 * 0x4000L + (0x7C30 - 0x4000) to "fa5cd4a7c8215ed42a666ffa5dd4cd1f", // RunMemScript
@@ -597,7 +658,7 @@ sealed class GbField {
         cfg = GEN2_CRYSTAL_DE,
         QUEUE = wramx(1, 0xD45C), PC_SCRIPT = 0x41A9, FLY_SCRIPT = 0x4AA3, SCRIPT_RUNNING = wramx(1, 0xD438),
         MAP_EVENT_STATUS = wramx(1, 0xD433), VISITED_SPAWNS = wramx(1, 0xDCA5), JOHTO_BADGES = wramx(1, 0xD857),
-        ENVIRONMENT = wramx(1, 0xD19A), PARTY_MON1_MOVES = wramx(1, 0xDCE1), COOLDOWN = wramx(1, 0xD452),
+        ENVIRONMENT = wramx(1, 0xD19A), PARTY_MON1_MOVES = wramx(1, 0xDCE1), COOLDOWN = wramx(1, 0xD452), STEP_COUNT = wramx(1, 0xDC73),
         FLYPOINTS = 0x24 * 0x4000L + (0x5C7C - 0x4000),
         signatures = listOf(
             0x25 * 0x4000L + (0x7C31 - 0x4000) to "fa5cd4a7c8215ed42a666ffa5dd4cd09", // RunMemScript
@@ -625,7 +686,7 @@ sealed class GbField {
         cfg = cfg,
         QUEUE = wramx(1, 0xD183), PC_SCRIPT = 0x4145, FLY_SCRIPT = flyScript, SCRIPT_RUNNING = wramx(1, 0xD15F),
         MAP_EVENT_STATUS = wramx(1, 0xD15A), VISITED_SPAWNS = wramx(1, 0xD9EE), JOHTO_BADGES = wramx(1, 0xD57C),
-        ENVIRONMENT = wramx(1, 0xD083), PARTY_MON1_MOVES = wramx(1, 0xDA2C), COOLDOWN = wramx(1, 0xD179),
+        ENVIRONMENT = wramx(1, 0xD083), PARTY_MON1_MOVES = wramx(1, 0xDA2C), COOLDOWN = wramx(1, 0xD179), STEP_COUNT = wramx(1, 0xD9BD),
         FLYPOINTS = 0x24 * 0x4000L + (flypoints - 0x4000),
         signatures = listOf(
             0x25 * 0x4000L + (runMemScript - 0x4000) to "fa83d1a7c82185d12a666ffa84d1cd$runMemScriptCall", // RunMemScript
@@ -656,7 +717,7 @@ sealed class GbField {
         cfg = GEN2_CRYSTAL_FR,
         QUEUE = wramx(1, 0xD45C), PC_SCRIPT = 0x41A9, FLY_SCRIPT = 0x4A72, SCRIPT_RUNNING = wramx(1, 0xD438),
         MAP_EVENT_STATUS = wramx(1, 0xD433), VISITED_SPAWNS = wramx(1, 0xDCA5), JOHTO_BADGES = wramx(1, 0xD857),
-        ENVIRONMENT = wramx(1, 0xD19A), PARTY_MON1_MOVES = wramx(1, 0xDCE1), COOLDOWN = wramx(1, 0xD452),
+        ENVIRONMENT = wramx(1, 0xD19A), PARTY_MON1_MOVES = wramx(1, 0xDCE1), COOLDOWN = wramx(1, 0xD452), STEP_COUNT = wramx(1, 0xDC73),
         FLYPOINTS = 0x24 * 0x4000L + (0x5C75 - 0x4000),
         signatures = listOf(
             0x25 * 0x4000L + (0x7C31 - 0x4000) to "fa5cd4a7c8215ed42a666ffa5dd4cd00", // RunMemScript
@@ -673,7 +734,7 @@ sealed class GbField {
         cfg = GEN2_CRYSTAL_IT,
         QUEUE = wramx(1, 0xD45C), PC_SCRIPT = 0x41A9, FLY_SCRIPT = 0x4AA4, SCRIPT_RUNNING = wramx(1, 0xD438),
         MAP_EVENT_STATUS = wramx(1, 0xD433), VISITED_SPAWNS = wramx(1, 0xDCA5), JOHTO_BADGES = wramx(1, 0xD857),
-        ENVIRONMENT = wramx(1, 0xD19A), PARTY_MON1_MOVES = wramx(1, 0xDCE1), COOLDOWN = wramx(1, 0xD452),
+        ENVIRONMENT = wramx(1, 0xD19A), PARTY_MON1_MOVES = wramx(1, 0xDCE1), COOLDOWN = wramx(1, 0xD452), STEP_COUNT = wramx(1, 0xDC73),
         FLYPOINTS = 0x24 * 0x4000L + (0x5C70 - 0x4000),
         signatures = listOf(
             0x25 * 0x4000L + (0x7C2F - 0x4000) to "fa5cd4a7c8215ed42a666ffa5dd4cd01", // RunMemScript
@@ -690,7 +751,7 @@ sealed class GbField {
         cfg = GEN2_CRYSTAL_ES,
         QUEUE = wramx(1, 0xD45C), PC_SCRIPT = 0x41A9, FLY_SCRIPT = 0x4A71, SCRIPT_RUNNING = wramx(1, 0xD438),
         MAP_EVENT_STATUS = wramx(1, 0xD433), VISITED_SPAWNS = wramx(1, 0xDCA5), JOHTO_BADGES = wramx(1, 0xD857),
-        ENVIRONMENT = wramx(1, 0xD19A), PARTY_MON1_MOVES = wramx(1, 0xDCE1), COOLDOWN = wramx(1, 0xD452),
+        ENVIRONMENT = wramx(1, 0xD19A), PARTY_MON1_MOVES = wramx(1, 0xDCE1), COOLDOWN = wramx(1, 0xD452), STEP_COUNT = wramx(1, 0xDC73),
         FLYPOINTS = 0x24 * 0x4000L + (0x5C86 - 0x4000),
         signatures = listOf(
             0x25 * 0x4000L + (0x7C29 - 0x4000) to "fa5cd4a7c8215ed42a666ffa5dd4cdfd", // RunMemScript

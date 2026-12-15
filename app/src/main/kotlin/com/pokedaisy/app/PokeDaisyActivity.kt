@@ -774,6 +774,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     @Volatile private var gbPcItemsCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
+    @Volatile private var gbHatchCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
+
+    /** QUICK HATCH on a Game Boy Color game ([com.pokedaisy.app.companion.data.GbField.hatchSoon]), its step code found in the
+     * cart once per game. */
+    private fun gbHatchField(): com.pokedaisy.app.companion.data.GbField? {
+        val field = gbField()?.takeIf { it.quickHatch } ?: return null
+        gbHatchCache?.let { (f, ok) -> if (f === field) return field.takeIf { ok } }
+        if (!::engine.isInitialized || !engine.running) return null
+        val ok = runCatching { field.hatchMatches { off, len -> MgbaCore.pkRomRead(off, len) } }.getOrElse { return null }
+        Log.i("pokedaisy", "Game Boy QUICK HATCH (${field.javaClass.simpleName}): ${if (ok) "code found" else "code not found"}")
+        gbHatchCache = field to ok
+        return field.takeIf { ok }
+    }
 
     /** The Game Boy game's PC items (GbPcItems.kt), their code checked in the cart once per game. */
     private fun gbPcItemsField(): com.pokedaisy.app.companion.data.GbField? {
@@ -969,6 +982,27 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (dsGive(itemId)) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.GIVE, itemId, target, 0, done) else sharedItemUse.give(itemId, target, done)
 
         override fun canTake() = dsBag() || sharedItemUse.canTake()
+
+        // QUICK HATCH on Gold / Silver / Crystal: two bytes on the free field, the hatch the game's own on the next step.
+        override fun canHatch() = if (romIsGameBoy) Prefs(this@PokeDaisyActivity).quickHatch && gbHatchField() != null else quickHatchUse.canHatch()
+        override fun hatch(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.HatchResult) -> Unit) {
+            if (!romIsGameBoy) return quickHatchUse.hatch(slot, personality, done)
+            val field = gbHatchField()
+            if (field == null || !Prefs(this@PokeDaisyActivity).quickHatch) return done(com.pokedaisy.app.companion.data.HatchResult.FAILED)
+            if (!::engine.isInitialized || !engine.running) return done(com.pokedaisy.app.companion.data.HatchResult.FAILED)
+            if (telemetry.snapshot.value.inBattle) return done(com.pokedaisy.app.companion.data.HatchResult.NOT_NOW)
+            engine.requestFieldItemJob(false) { calls, busy ->
+                val out = if (busy) com.pokedaisy.app.companion.data.HatchResult.NOT_NOW
+                else runCatching { field.hatchSoon(calls, slot, personality) }
+                    .getOrElse { Log.e("pokedaisy", "Game Boy QUICK HATCH failed", it); com.pokedaisy.app.companion.data.HatchResult.FAILED }
+                Log.i("pokedaisy", "Game Boy QUICK HATCH: $out")
+                runOnUiThread {
+                    // The player walks next: the window over the game goes.
+                    if (out == com.pokedaisy.app.companion.data.HatchResult.HATCHING) closeCompanionWindow()
+                    done(out)
+                }
+            }
+        }
 
         override fun heldItems(done: (com.pokedaisy.app.companion.data.PartyTargets) -> Unit) =
             if (dsBag()) dsFieldActions.heldItems(done) else sharedItemUse.heldItems(done)
@@ -1836,7 +1870,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val wildEncountersSupported get() = (fieldGame != WideScreen.OFF && currentGameOptions()?.wildFlagFound == true) ||
             currentGameOptions()?.wildGateFound == true || gbField() != null || romIsNds && ::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_KNOWN != 0
         override val tradeEvolutionsSupported get() = tradeEvoFns() != null || dsTradeEvoKnown() || gbTradeField() != null
-        override val quickHatchSupported get() = quickHatchUse.supported()
+        override val quickHatchSupported get() = quickHatchUse.supported() || gbHatchField() != null
         override val flightArea get() = Prefs(this@PokeDaisyActivity).flightArea
         override fun setFlightArea(mode: com.pokedaisy.app.companion.FlightAreaMode) {
             Prefs(this@PokeDaisyActivity).flightAreaId = mode.id
@@ -2822,6 +2856,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         gbSwapCache = null
         gbItemCache = null
         gbPcItemsCache = null
+        gbHatchCache = null
         gbBoxesBackedUp = false
         gbFollowerLead = null
         Prefs(this).let { p ->
