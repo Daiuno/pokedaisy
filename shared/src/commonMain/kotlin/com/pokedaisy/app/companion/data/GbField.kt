@@ -428,6 +428,12 @@ sealed class GbField {
         private val LINK_MODE: Long? = null,
         /** TRADE EVOLUTIONS' addresses; null = none in this game. */
         override val tradeEvo: GbTradeEvo.Gen2? = null,
+        /**
+         * wCurPartyMon: the party menu leaves the flyer there, and the Fly script's animation draws that Pokémon's icon
+         * (FlyFunction_InitGFX). Queued from the field it held whatever was last picked: a garbled sprite all flight.
+         * Null = not mapped (the flight keeps the game's last pick).
+         */
+        private val CUR_PARTY_MON: Long? = wramx(1, 0xD109),
     ) : GbField() {
         private val BATTLE_MODE = cfg.battleMode
         private val PARTY_COUNT = cfg.partyCount          // then wPartySpecies
@@ -549,6 +555,11 @@ sealed class GbField {
             if (now.result != FlyResult.OK) return now.result
             val spawn = shownPoints(g).firstOrNull { it.first == mapsec && visited(g, it.second) }?.second ?: return FlyResult.FAILED
             put(g, DEFAULT_SPAWN, spawn)
+            CUR_PARTY_MON?.let { put(g, it, now.flyerSlot) }
+            // The Fly script's reloadmappart redraws the screen at the BG map's anchor: after a few steps on the field that
+            // is still where the last menu left it, so the picture jumped by the steps walked with a blank strip at its
+            // edge. The party menu's way in reanchors first; so do we (ReanchorMap, as SELECT's item use does).
+            itemCalls?.reanchor(g)
             queue(g, FLY_SCRIPT_BANK, FLY_SCRIPT)
             return FlyResult.OK
         }
@@ -636,6 +647,7 @@ sealed class GbField {
         ),
         DEFAULT_SPAWN = 0xCEEC, PC_SCRIPT_BANK = 0x40, KANTO_LANDMARK = 46, boxCalls = boxCalls, itemCalls = itemCalls,
         STATUS_FLAGS2 = wramx(1, 0xD572), LINK_MODE = wramx(1, 0xD042), tradeEvo = tradeEvo,
+        CUR_PARTY_MON = wramx(1, 0xD005),
     )
 
     object Gold : GoldSilver(GEN2_GOLD, 0x4AC2, boxCalls = GEN2_BOX_CALLS_GOLD, itemCalls = GEN2_ITEM_CALLS_GOLD,
@@ -730,6 +742,7 @@ sealed class GbField {
             0x25 * 0x4000L + (0x68D9 - 0x4000) to "215dd47ea7c835c837c9",           // CheckWildEncounterCooldown
             0x24 * 0x4000L + (0x5D18 - 0x4000) to "010e030f",                         // Flypoints: NEW BARK, CHERRYGROVE
         ),
+        CUR_PARTY_MON = null,
     )
 }
 
