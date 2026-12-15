@@ -278,19 +278,7 @@ asked for:
       QuestMenuMissionsTest's saves and answers. Mariomon 1.4.2 too (2026-12-15: its own config at last; the desktop had
       read that file with 1.5.1's as "unverified", whose RAM isn't its). Rhythm 1.4.0 / 1.6.0 too, the same day: configs of
       their own (FireRed rev 0's RAM, CFRU's types, their names; no DEX or GUIDE tables, as in the app), checked by
-      `test-missions` on both saves. Amethyst 1.4.3 too (its config, PC table, names and own area data; NEXT BOSS read
-      from its ROM by `pd_guide_test`), Elite Redux 2.65.5.2b (gen_gamedata.py now reads the app's `base + mapOf(` tables;
-      its party seen in `pd_preview` on its fixture), Unbound's two ZA Megas builds (their moved icon tables, the added
-      forms' icons by palette index, the forms kept out of the Pokédex's list; party and bag seen on their fixtures), Team Rocket Edition 2026 v3.0.9 / v3.1 (gamedata records for
-      its Pokédex and guide tables; party and battle seen on v3.1's fixtures, its region maps not drawn yet), Pisces, Platinum Emerald and Heart and Soul Legends M9.17f (PARTY, BAG, the
-      battle, as the other HnS Legends builds; seen on Pisces' and Platinum Emerald's fixtures), Super Dark
-      Worship and Azoth (FireRed rev 0's engine with their own tables; party and battle seen on their fixtures), Clover and
-      Elysium Parts A / B (the app's name overlays over FireRed's, their Pokédex records; seen on their fixtures). Journey, Homestead and
-      Crestfall need no config: the expansion reader (`pd_expansion_auto.c`) reads them. Other hacks the app reads that the desktop's `pd_rom_ids_test` still lists as
-      unknown: FireRed &
-      LeafGreen+, Crystal Advance Redux (no item descriptions found in it, as in the app), Modern Emerald, Epsilon Emerald and the Game Boy hacks (Brown, Shin Red / Blue, the Gen II
-      Graphics builds, PureGreen, Crystal Legacy 1.2). The filter is a pick-list as
-      the app's (2026-12-15, `PD_OVERLAY_PICK_MISSION_FILTER`).
+      `test-missions` on both saves. The filter is a pick-list as the app's (2026-12-15, `PD_OVERLAY_PICK_MISSION_FILTER`).
       ThumbEval is the big part; the tables are gamedata already.
 - [x] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): `libretro/pd_ffmusic.c` in the mGBA
       core (a private mGBA session of the ROM on a thread: M4aSongs' signatures, `pk_call` m4aSongNumStart after parking,
@@ -372,6 +360,17 @@ asked for:
 
 ### 3. Games the desktop doesn't recognise
 
+- [x] **Hack builds the app reads** (2026-12-15), each a config of its own from gamedata (the app's records ported where
+      they were still Kotlin) and the app's names: Amethyst 1.4.3 (its PC table and own area data; NEXT BOSS read from its
+      ROM by `pd_guide_test`), Elite Redux 2.65.5.2b (gen_gamedata.py reads the app's `base + mapOf(` tables), Unbound's
+      two ZA Megas builds (their moved icon tables, the added forms' icons by palette index, the forms kept out of the
+      Pokédex's list), Team Rocket Edition 2026 v3.0.9 / v3.1 (its region maps not drawn yet), Pisces, Platinum Emerald,
+      Heart and Soul Legends M9.17f, Super Dark Worship, Azoth, Clover and Elysium Parts A / B. Each seen in `pd_preview` on
+      its fixtures (party, bag or battle) and booted in the mGBA core. Journey, Homestead and Crestfall need no config: the
+      expansion reader (`pd_expansion_auto.c`) reads them. Still unknown to `pd_rom_ids_test`: FireRed & LeafGreen+, Crystal
+      Advance Redux (no item descriptions found in it, as in the app), Modern Emerald (its types follow each save's
+      settings), Epsilon Emerald (its packed bag and icon palettes need reading code) and the Game Boy hacks (Brown, Shin
+      Red / Blue, the Gen II Graphics builds, PureGreen, Crystal Legacy 1.2).
 - [x] **WHICH GAME IS THIS? / PLAYS AS, the picker** (2026-12-13), GBA core: an unknown build of a Gen 3 game (a big
       BPRE / BPEE / AXVE hack, a retail-sized one with an unknown hash, a port past 16 MB, Ultra Violet's PUV code) offers
       `BestEffort.candidates`' configs by the same ids (`pd_game.c`'s CANDIDATES, Ghost Grey left out: keep the two in
