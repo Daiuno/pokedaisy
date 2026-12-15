@@ -30,7 +30,7 @@
 #include "GPU3D.h"
 #include "NDS.h"
 
-using namespace melonDS;
+using namespace melonDS; // Polygon is written melonDS::Polygon: windows.h has a Polygon() of its own
 
 namespace {
 
@@ -273,7 +273,7 @@ struct Smooth
     // the renderer's last picture may be the in-between one: the next one must be drawn
     bool RedrawNext = false;
     u32 MidNumPolygons = 0, RealNumPolygons = 0;
-    std::array<Polygon*, RenderListSize> RealList {};
+    std::array<melonDS::Polygon*, RenderListSize> RealList {};
 
     int Counts[PK_SMOOTH_COUNT] {};
 };
@@ -935,14 +935,14 @@ bool ShowReplayedScene()
     u32 io = 0, it = shadow.NumOpaquePolygons;
     for (u32 i = 0; i < shadow.NumPolygons; i++)
     {
-        Polygon* poly = &shadow.CurPolygonRAM[i];
+        melonDS::Polygon* poly = &shadow.CurPolygonRAM[i];
         if (poly->Translucent)
             list[it++] = poly;
         else
             list[io++] = poly;
     }
     std::stable_sort(list.begin(), list.begin() + ((main.FlushAttributes & 0x1) ? shadow.NumOpaquePolygons : shadow.NumPolygons),
-        [](const Polygon* a, const Polygon* b) { return a->SortKey < b->SortKey; });
+        [](const melonDS::Polygon* a, const melonDS::Polygon* b) { return a->SortKey < b->SortKey; });
     main.RenderNumPolygons = shadow.NumPolygons;
     S->MidNumPolygons = shadow.NumPolygons;
     S->MidActive = true;
@@ -1034,7 +1034,7 @@ void OnBeforeRender(GPU3D& main, void*)
     S->Counts[PK_SMOOTH_CAPTURE]++;
 }
 
-void OnState(GPU3D&, bool saving, Polygon* const** list, u32* numPolygons, void*)
+void OnState(GPU3D&, bool saving, melonDS::Polygon* const** list, u32* numPolygons, void*)
 {
     if (saving)
     {

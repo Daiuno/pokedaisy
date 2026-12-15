@@ -5,6 +5,9 @@
  * what a frontend owns: input, sound, pacing, the battery save and its backups, save states, fast-forward,
  * rewind, the LCD mask and the game list. */
 #include "libretro.h"
+#ifdef POCKET_VULKAN
+#include "hw_vk.h"
+#endif
 #include "../3ds/desktop/pd_png.h"
 #include "display_filter.h"
 #include "pd_canvas.h"
@@ -47,6 +50,9 @@
 #include <time.h>
 #include <unistd.h>
 #include "pd_fs.h"
+#ifdef __APPLE__
+#include <mach-o/dyld.h> // _NSGetExecutablePath: macOS has no /proc/self/exe
+#endif
 #ifdef PD_SWITCH
 #include "switch_host.h" // the Switch build's few calls into libnx (docs/plans/switch-port.md)
 #endif
@@ -115,6 +121,9 @@ static bool open_url(const char *url) {
 #elif defined(PD_SWITCH)
 #define PD_CORE_EXT ".so" // the name static_cores.c knows the linked core by
 #define PD_HOST_NAME "PokeDaisy"
+#elif defined(__APPLE__)
+#define PD_CORE_EXT ".dylib" // the Mac's cores: in the app's Contents/Frameworks (core_dir)
+#define PD_HOST_NAME "PokeDaisy"
 #else
 #define PD_CORE_EXT ".so"
 #define PD_HOST_NAME "PokeDaisy Linux"
@@ -122,7 +131,7 @@ static bool open_url(const char *url) {
 
 // The window's size without POCKET_FULLSCREEN / POCKET_WINDOW. Windows / Xbox opens at 16:9 so EXPAND has room to widen
 // and a DS game can use its side-by-side layout (it needs at least 3:2); the 4:3 size is the Linux handhelds' screen.
-#if defined(_WIN32) || defined(PD_SWITCH) // the Switch's own screen in handheld mode; docked, the display's mode
+#if defined(_WIN32) || defined(PD_SWITCH) || defined(__APPLE__) // the Switch's own screen in handheld mode; docked, the display's mode
 #define W 1280
 #define H 720
 #else
@@ -231,23 +240,24 @@ static unsigned repeatAt[NKEYS];
  * host.ini (kb_*). A floor of a keyboard can't follow a game pad's layout, so each action has its own key. SDL
  * keycodes; SDLK_UNKNOWN = the row is off. */
 enum {
-  KB_A, KB_B, KB_X, KB_Y, KB_L, KB_R, KB_L2, KB_R2, KB_START, KB_SELECT,
+  KB_A, KB_B, KB_X, KB_Y, KB_L, KB_R, KB_L2, KB_R2, KB_L3, KB_START, KB_SELECT,
   KB_UP, KB_DOWN, KB_LEFT, KB_RIGHT, KB_MENU, KB_FF, KB_REWIND, KB_SAVE, KB_LOAD, KB_FULLSCREEN, KB_COUNT
 };
-static const char *const kbIds[KB_COUNT] = {"a",      "b",     "x",      "y",    "l1", "r1",     "l2",     "r2",
+// L3: a 3DS game's swap of its two screens (the 3DS core's own button); the GBA / DS cores' quick menu too.
+static const char *const kbIds[KB_COUNT] = {"a",      "b",     "x",      "y",    "l1", "r1",     "l2",     "r2", "l3",
                                             "start",  "select", "up",    "down", "left", "right", "menu", "ff",
                                             "rewind", "savestate", "loadstate", "fullscreen"};
-static const char *const kbLabels[KB_COUNT] = {"A",   "B",   "X",     "Y",    "L1",   "R1",     "L2",    "R2",
+static const char *const kbLabels[KB_COUNT] = {"A",   "B",   "X",     "Y",    "L1",   "R1",     "L2",    "R2", "L3",
                                                "START", "SELECT", "UP", "DOWN", "LEFT", "RIGHT", "MENU",
                                                "FAST FORWARD", "REWIND", "SAVE STATE", "LOAD STATE", "FULLSCREEN"};
-static const int kbTargets[KB_COUNT] = {A,    B,    X,   Y,    L,      R,      L2,     R2,      START,   SELECT,
+static const int kbTargets[KB_COUNT] = {A,    B,    X,   Y,    L,      R,      L2,     R2,      L3,  START,   SELECT,
                                         UP,   DOWN, LEFT, RIGHT, MENU,  FFKEY,  RWKEY,  SAVEKEY, LOADKEY, -1};
 static int kbKeys[KB_COUNT] = {SDLK_z,   SDLK_x,       SDLK_TAB,  SDLK_f,     SDLK_q,     SDLK_e,   SDLK_1,
-                               SDLK_2,   SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
+                               SDLK_2,   SDLK_3,       SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
                                SDLK_ESCAPE, SDLK_SPACE, SDLK_r,   SDLK_F2,    SDLK_F4,  SDLK_F11};
 static int kbCapture = -1; // the KEYBOARD page's row waiting for a key, -1 none
 static const int kbDefaults[KB_COUNT] = {SDLK_z,   SDLK_x,       SDLK_TAB,  SDLK_f,     SDLK_q,     SDLK_e,   SDLK_1,
-                                         SDLK_2,   SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
+                                         SDLK_2,   SDLK_3,       SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
                                          SDLK_ESCAPE, SDLK_SPACE, SDLK_r,   SDLK_F2,    SDLK_F4,  SDLK_F11};
 /* A and B always have a key (without them a keyboard player can't press anything on a page): never OFF, and a key one of
  * them has goes to another row only by swapping - A or B takes that row's old key. Returns NULL, or why it was refused. */
@@ -698,6 +708,24 @@ static void window_follow(const SDL_WindowEvent *w);
  * pressing the game's buttons; its Backspace, Enter and Escape edit, finish and clear it. */
 static bool libraryText;
 static bool libraryUp; // the game list is in front (its loop), not a game: / opens its SEARCH
+#ifdef __APPLE__
+/* A Retina Mac's window is in points and its renderer in pixels (SDL_WINDOW_ALLOW_HIGHDPI): the mouse's points are
+ * turned into the renderer's pixels, which frameRect and the game list's rows are in. */
+static void retina_mouse(SDL_Event *e) {
+  int ww = 0, wh = 0, ow = 0, oh = 0;
+  if (!window || !renderer)
+    return;
+  SDL_GetWindowSize(window, &ww, &wh);
+  if (SDL_GetRendererOutputSize(renderer, &ow, &oh) || ww <= 0 || wh <= 0 || (ow == ww && oh == wh))
+    return;
+  if (e->type == SDL_MOUSEMOTION) {
+    e->motion.x = e->motion.x * ow / ww, e->motion.y = e->motion.y * oh / wh;
+    e->motion.xrel = e->motion.xrel * ow / ww, e->motion.yrel = e->motion.yrel * oh / wh;
+  } else if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) {
+    e->button.x = e->button.x * ow / ww, e->button.y = e->button.y * oh / wh;
+  }
+}
+#endif
 static void events(void) {
   pressed = 0;
   lastKey = 0;
@@ -706,6 +734,9 @@ static void events(void) {
   script_rawkeys();
   SDL_Event e;
   while (SDL_PollEvent(&e)) {
+#ifdef __APPLE__
+    retina_mouse(&e);
+#endif
     if (e.type == SDL_QUIT)
       running = 0;
     if (e.type == SDL_JOYDEVICEADDED && !SDL_IsGameController(e.jdevice.which))
@@ -1880,6 +1911,130 @@ static bool gc_cards_backup(const char *saves, const char *backups) {
   return gc_cards_backup_in(gc, into, 0);
 }
 
+/* A 3DS game's saves (Azahar's core keeps them under the saves folder's Azahar/sdmc, the console's SD card): each
+ * title's data folder and the extra data, into DIR/3DS the same way (the newest 10 distinct a file). The installed
+ * updates and DLC beside them (a title's content folder) aren't saves and stay out. A save that can't be backed up
+ * keeps the game closed, as a battery save does. */
+static bool n3ds_saves_backup_in(const char *from, const char *into, int depth) {
+  DIR *d = opendir(from);
+  if (!d)
+    return true;
+  bool ok = true;
+  for (struct dirent *e; ok && (e = readdir(d));) {
+    if (e->d_name[0] == '.' || !strcmp(e->d_name, "content"))
+      continue;
+    char src[PATH_MAX * 2], dest[PATH_MAX * 2];
+    if (snprintf(src, sizeof src, "%s/%s", from, e->d_name) >= (int)sizeof src ||
+        snprintf(dest, sizeof dest, "%s/%s", into, e->d_name) >= (int)sizeof dest) {
+      ok = false;
+      break;
+    }
+    DIR *sub = opendir(src);
+    if (sub) {
+      closedir(sub);
+      ok = depth < 10 && (exists(dest) || pd_mkdir(dest) == 0) ? n3ds_saves_backup_in(src, dest, depth + 1) : depth >= 10;
+    } else {
+      ok = save_backup_as(src, NULL, into, true);
+    }
+  }
+  closedir(d);
+  return ok;
+}
+static bool n3ds_saves_backup(const char *saves, const char *backups) {
+  char sd[PATH_MAX * 2], into[PATH_MAX * 2];
+  if (snprintf(sd, sizeof sd, "%s/Azahar/sdmc/Nintendo 3DS", saves) >= (int)sizeof sd ||
+      snprintf(into, sizeof into, "%s/3DS", backups) >= (int)sizeof into)
+    return false;
+  DIR *d = opendir(sd);
+  if (!d)
+    return true; // no 3DS game has saved yet
+  closedir(d);
+  if (!exists(backups) && pd_mkdir(backups) != 0)
+    return false;
+  if (!exists(into) && pd_mkdir(into) != 0)
+    return false;
+  return n3ds_saves_backup_in(sd, into, 0);
+}
+/* The game's title id (its NCCH's program id, 0x118): from a CXI's start, or the cart's first partition. 0: not read. */
+static uint64_t n3ds_title_id(const char *path) {
+  FILE *f = fopen(path, "rb");
+  if (!f)
+    return 0;
+  unsigned char h[0x200];
+  long ncch = -1;
+  if (fread(h, 1, sizeof h, f) == sizeof h) {
+    if (!memcmp(h + 0x100, "NCCH", 4))
+      ncch = 0;
+    else if (!memcmp(h + 0x100, "NCSD", 4))
+      ncch = (long)((unsigned)h[0x120] | (unsigned)h[0x121] << 8 | (unsigned)h[0x122] << 16 | (unsigned)h[0x123] << 24) * 0x200;
+  }
+  unsigned char id[8];
+  bool ok = ncch >= 0 && !fseek(f, ncch + 0x118, SEEK_SET) && fread(id, 1, 8, f) == 8;
+  fclose(f);
+  uint64_t v = 0;
+  for (int i = 7; ok && i >= 0; i--)
+    v = v << 8 | id[i];
+  return ok ? v : 0;
+}
+/* A save put in by hand needs its format file beside its folder (data/00000001.metadata): without one the game is told
+ * its save isn't formatted and formats it again at boot, deleting it (docs/3DS_GAMES_PLAN.md; the app's N3dsSaves).
+ * The Pokemon games' own format (each one's new save, headless) is written for them; any other game with a save and no
+ * format file isn't started. Azahar keeps a cart's save under sdmc/Nintendo 3DS/<id0>/<id1>/title/<high>/<low>/data. */
+static bool n3ds_save_format(const char *saves, uint64_t title) {
+  static const uint32_t KNOWN[] = {0x00055D00, 0x00055E00, 0x0011C400, 0x0011C500, 0x00164800,
+                                   0x00175E00, 0x001B5000, 0x001B5100, 0x0E4C3100, 0x0E4C3200};
+  char sd[PATH_MAX * 2];
+  if (!title || snprintf(sd, sizeof sd, "%s/Azahar/sdmc/Nintendo 3DS", saves) >= (int)sizeof sd)
+    return true;
+  bool ok = true;
+  DIR *d0 = opendir(sd);
+  for (struct dirent *a; ok && d0 && (a = readdir(d0));) {
+    if (a->d_name[0] == '.')
+      continue;
+    char p1[PATH_MAX * 2];
+    snprintf(p1, sizeof p1, "%s/%s", sd, a->d_name);
+    DIR *d1 = opendir(p1);
+    for (struct dirent *b; ok && d1 && (b = readdir(d1));) {
+      if (b->d_name[0] == '.')
+        continue;
+      char data[PATH_MAX * 3], save[PATH_MAX * 3 + 16], meta[PATH_MAX * 3 + 24];
+      snprintf(data, sizeof data, "%s/%s/title/%08x/%08x/data", p1, b->d_name, (unsigned)(title >> 32), (unsigned)title);
+      snprintf(save, sizeof save, "%s/00000001", data);
+      snprintf(meta, sizeof meta, "%s/00000001.metadata", data);
+      if (exists(meta))
+        continue;
+      DIR *sv = opendir(save);
+      bool files = false;
+      for (struct dirent *e; sv && !files && (e = readdir(sv));)
+        files = e->d_name[0] != '.';
+      if (sv)
+        closedir(sv);
+      if (!files)
+        continue; // a new game: it formats its own save
+      bool known = false;
+      for (size_t i = 0; i < sizeof KNOWN / sizeof *KNOWN; i++)
+        known = known || (uint32_t)title == KNOWN[i];
+      if (!known) {
+        fprintf(stderr, "3DS: %s has no format file and this game's isn't known: not started\n", save);
+        ok = false;
+        break;
+      }
+      // ArchiveFormatInfo: total size, directories, files (u32 each), duplicate data (u8), padded to 16 bytes.
+      const unsigned char format[16] = {0x00, 0x00, 0x04, 0x00, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+      FILE *f = fopen(meta, "wb");
+      ok = f && fwrite(format, 1, sizeof format, f) == sizeof format;
+      if (f)
+        ok = fclose(f) == 0 && ok;
+      fprintf(stderr, "3DS: wrote the save's format file (%s)\n", ok ? "done" : "failed");
+    }
+    if (d1)
+      closedir(d1);
+  }
+  if (d0)
+    closedir(d0);
+  return ok;
+}
+
 /* ---- the core ---- */
 static struct {
   void *dl;
@@ -2102,6 +2257,9 @@ static char windowValue[32];   // the window the picture is drawn in, whatever P
 static bool wideOffRom;        // this ROM stays 4:3 (Heart and Soul Legends: EXPAND's strips show its sea)
 static bool optionsChanged;
 static bool coreIsDolphin; // the GameCube / Wii core, loaded for an .iso / .ciso / .rvz
+static bool coreIsN3ds;    // the 3DS core (Azahar's): no companion yet, its saves in its folder, L3 its own (swap screens)
+static char coreSaid[160]; // the 3DS core's last message (SET_MESSAGE): why a game didn't load, shown in its place
+static bool n3dsVulkan;    // ... drawing with Vulkan (hw_vk.c): this build has it and the machine has a Vulkan library
 static bool coreIsDs;      // a DS core: GAME SPEED is its companion's setting, not the other cores'
 static bool gcGameIsXD;    // the USA XD disc, which has its own 16:9 code; the hack stretches its map transitions
 static bool gcActiveAspect; // the aspect the core was loaded with: XD's own code cannot be undone mid-game
@@ -2207,6 +2365,17 @@ static const char *option_value(const char *key, const char *value) {
       return "enabled";
     if (!strcmp(key, "armgba_player1_saves"))
       return "armgba";
+  }
+  if (coreIsN3ds && key) {
+    // Software drawing until this host can hand the core a Vulkan or OpenGL context of the kind it asks for
+    // (docs/plans/macos-port.md's phase 2); Auto would ask for one and fail to start.
+    if (!strcmp(key, "citra_graphics_api"))
+      return n3dsVulkan ? "Vulkan" : "Software";
+    // One big screen and the other small beside it: a desktop window is wide. L3 (the core's own) swaps them.
+    if (!strcmp(key, "citra_layout_option"))
+      return "large_screen";
+    if (!strcmp(key, "citra_large_screen_proportion"))
+      return "3.00"; // Azahar's 4x left the touch screen too small to click
   }
   if (coreIsDolphin && key) {
     if (!strcmp(key, "dolphin_main_cpu_thread"))
@@ -2404,8 +2573,13 @@ static retro_proc_address_t PD_GLAPI hw_proc_address(const char *name) {
   memcpy(&f, &p, sizeof p < sizeof f ? sizeof p : sizeof f);
   return f;
 }
+static const char *core_dir(void);
 static bool hw_render_request(void *data) {
   struct retro_hw_render_callback *cb = data;
+#ifdef POCKET_VULKAN
+  if (coreIsN3ds && n3dsVulkan && cb && cb->context_type == RETRO_HW_CONTEXT_VULKAN)
+    return hwvk_set_render(cb, core_dir());
+#endif
   if (!coreIsDolphin || !cb)
     return false;
   if (cb->context_type != RETRO_HW_CONTEXT_OPENGL_CORE && cb->context_type != RETRO_HW_CONTEXT_OPENGL)
@@ -2561,6 +2735,9 @@ static bool environment(unsigned cmd, void *data) {
       v->value = gc_efb_scale();
     if (coreIsDolphin && !strcmp(v->key, "dolphin_cheats_enabled"))
       v->value = gcGameIsXD && gcActiveAspect ? "enabled" : "disabled";
+    if (coreIsN3ds && (!strcmp(v->key, "citra_graphics_api") || !strcmp(v->key, "citra_layout_option") ||
+                       !strcmp(v->key, "citra_large_screen_proportion")))
+      v->value = option_value(v->key, NULL);
     for (int i = 0; i < optionN && !v->value; i++)
       if (!strcmp(options[i].key, v->key))
         v->value = options[i].value;
@@ -2628,6 +2805,25 @@ static bool environment(unsigned cmd, void *data) {
   case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:
     return false;
 #endif
+#ifdef POCKET_VULKAN
+  case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE:
+    if (!coreIsN3ds || !n3dsVulkan)
+      return false;
+    hwvk_set_negotiation(data);
+    return true;
+  case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE:
+    if (!hwvk_on())
+      return false;
+    *(const void **)data = hwvk_interface();
+    return true;
+#endif
+  case RETRO_ENVIRONMENT_SET_MESSAGE:
+    // The 3DS core says why a game won't start (an encrypted dump, a format it doesn't read): shown as the notice.
+    if (!coreIsN3ds || !data || !((const struct retro_message *)data)->msg)
+      return false;
+    snprintf(coreSaid, sizeof coreSaid, "%s", ((const struct retro_message *)data)->msg);
+    notice(coreSaid);
+    return true;
   case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
     *(const char **)data = savesDir;
     return true;
@@ -2931,6 +3127,12 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
   if (hudHave) // a frame the core only repeats keeps the HUD where it was
     hudActive = hudPending;
   hudPending = hudHave = false;
+#ifdef POCKET_VULKAN
+  if (data == RETRO_HW_FRAME_BUFFER_VALID && hwvk_on()) { // the 3DS core's image, read back as a software frame
+    data = hwvk_frame(w, h);
+    pitch = (size_t)w * 4;
+  }
+#endif
   if (data == RETRO_HW_FRAME_BUFFER_VALID) {
 #ifdef POCKET_PC_GAMES
     if (hwgl_active()) { // read back now (our context is current); uploaded after the run
@@ -4206,11 +4408,23 @@ static void settings_migrate(void) {
  * map past the screens. The plain pokedaisy_ds core stays the package's default (DSperate in the aarch64 packages). */
 #define DS_CORE_MELON "pokedaisy_ds_melonds_libretro" PD_CORE_EXT
 static const char *core_dir(void) {
-  return getenv("POCKET_CORE_DIR") ? getenv("POCKET_CORE_DIR") : exeDir;
+  if (getenv("POCKET_CORE_DIR"))
+    return getenv("POCKET_CORE_DIR");
+#ifdef __APPLE__
+  // PokeDaisy.app keeps its cores in Contents/Frameworks, beside Contents/MacOS (macos/package.sh); a build folder
+  // keeps them beside the binary.
+  static char frameworks[PATH_MAX + 16];
+  struct stat st;
+  snprintf(frameworks, sizeof frameworks, "%s/../Frameworks", exeDir);
+  if (strstr(exeDir, ".app/Contents/MacOS") && !stat(frameworks, &st) && S_ISDIR(st.st_mode))
+    return frameworks;
+#endif
+  return exeDir;
 }
 static void core_path(char *out, size_t size, const char *name) {
   snprintf(out, size, "%s/%s", core_dir(), name);
 }
+#define N3DS_CORE "pokedaisy_3ds_libretro" PD_CORE_EXT
 static bool core_beside(const char *name) {
   char path[PATH_MAX * 2];
   core_path(path, sizeof path, name);
@@ -4246,6 +4460,9 @@ static const char *core_for(const char *path) {
   if (!strcasecmp(base, "Game.ini") || !strcasecmp(base, "mkxp.json") || (ext && !strcasecmp(ext, ".mkxpz")))
     return "mkxp-z_libretro" PD_CORE_EXT;
 #endif
+  // 3DS games (Azahar's core, where it was packaged beside the host): a decrypted cart dump or a CXI.
+  if (ext && (!strcasecmp(ext, ".3ds") || !strcasecmp(ext, ".cci") || !strcasecmp(ext, ".cxi")) && core_beside(N3DS_CORE))
+    return N3DS_CORE;
   // GameCube discs (Dolphin): a plain dump, or one of Dolphin's compressed forms.
   if (ext && (!strcasecmp(ext, ".iso") || !strcasecmp(ext, ".gcm") || !strcasecmp(ext, ".ciso") || !strcasecmp(ext, ".rvz") ||
               !strcasecmp(ext, ".gcz") || !strcasecmp(ext, ".wbfs") || !strcasecmp(ext, ".wia") || !strcasecmp(ext, ".tgc")))
@@ -4257,6 +4474,32 @@ static const char *core_for(const char *path) {
  * a Game Boy title of Red / Blue / Green / Yellow / Gold / Silver / Crystal and their hacks (not Pinball, the card
  * games or Puzzle Challenge), a DS game code of Diamond / Pearl / Platinum / HeartGold / SoulSilver / Black / White /
  * their sequels. */
+static bool n3ds_pokemon(const char *path) {
+  // The game's NCCH header: at the start of a CXI, else at the cart's first partition (NCSD: its offset at 0x120, in
+  // 512-byte units). Its product code (CTR-P-EKJA) names X / Y, Omega Ruby / Alpha Sapphire, Sun / Moon and the Ultras;
+  // the hacks keep their base game's.
+  FILE *f = fopen(path, "rb");
+  if (!f)
+    return false;
+  unsigned char h[0x200];
+  long ncch = -1;
+  if (fread(h, 1, sizeof h, f) == sizeof h) {
+    if (!memcmp(h + 0x100, "NCCH", 4))
+      ncch = 0;
+    else if (!memcmp(h + 0x100, "NCSD", 4))
+      ncch = (long)((unsigned)h[0x120] | (unsigned)h[0x121] << 8 | (unsigned)h[0x122] << 16 | (unsigned)h[0x123] << 24) * 0x200;
+  }
+  char code[11] = {0};
+  bool ok = ncch >= 0 && !fseek(f, ncch + 0x150, SEEK_SET) && fread(code, 1, 10, f) == 10;
+  fclose(f);
+  if (!ok || memcmp(code, "CTR-P-", 6))
+    return false;
+  static const char *const codes[] = {"EKJ", "EK2", "ECR", "ECL", "BND", "BNE", "A2A", "A2B"};
+  for (size_t i = 0; i < sizeof codes / sizeof *codes; i++)
+    if (!memcmp(code + 6, codes[i], 3))
+      return true;
+  return false;
+}
 static bool pokemon_rom(const char *path, const char *name) {
   unsigned char h[0x150];
   size_t n = rom_head(path, h, sizeof h);
@@ -4280,6 +4523,8 @@ static bool pokemon_rom(const char *path, const char *name) {
         return true;
     return false;
   }
+  if (!strcasecmp(ext, ".3ds") || !strcasecmp(ext, ".cci") || !strcasecmp(ext, ".cxi"))
+    return n3ds_pokemon(path);
   if (!strcasecmp(ext, ".iso") || !strcasecmp(ext, ".gcm")) {
     // A GameCube disc: the DVD magic, then XD's / Colosseum's game code at the header's start. The compressed forms
     // (.ciso, .rvz, .gcz, ...) hold no readable header here: they are listed when their name says Pokemon.
@@ -4539,6 +4784,15 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     }
   }
   coreIsDolphin = !strcmp(coreName, "dolphin_libretro" PD_CORE_EXT);
+  coreIsN3ds = !strcmp(coreName, N3DS_CORE);
+  coreSaid[0] = 0;
+  n3dsVulkan = false;
+#ifdef POCKET_VULKAN
+  // POCKET_N3DS_SOFTWARE=1: the software renderer (slow), to compare with.
+  n3dsVulkan = coreIsN3ds && !getenv("POCKET_N3DS_SOFTWARE") && hwvk_load(core_dir());
+#endif
+  if (coreIsN3ds)
+    fprintf(stderr, "3DS: %s\n", n3dsVulkan ? "Vulkan" : "software drawing");
   gc_detect_game(path);
   gcActiveAspect = hostSet.gcAspect;
   struct retro_system_info system = {0};
@@ -4657,6 +4911,20 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     return;
   }
 #endif
+  if (coreIsN3ds && !n3ds_saves_backup(savesDir, backups)) {
+    free(rom);
+    dlclose(core.dl);
+    appError = 1;
+    notice("Save backup failed; game not opened");
+    return;
+  }
+  if (coreIsN3ds && !n3ds_save_format(savesDir, n3ds_title_id(path))) {
+    free(rom);
+    dlclose(core.dl);
+    appError = 1;
+    notice("This save has no format file; game not opened");
+    return;
+  }
   if (coreIsDolphin && !gc_cards_backup(savesDir, backups)) {
     free(rom);
     dlclose(core.dl);
@@ -4668,7 +4936,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   // A newer save from another device comes down first (backed up before), or the player picks between two.
   cloudOverList = fromList;
   static const struct cloud_host_ui cloudUi = {cloud_step, cloud_ask};
-  if (!saveFile && !coreIsDolphin && !pairFile && !cloud_host_before(romPath, path, sav, &cloudUi)) {
+  if (!saveFile && !coreIsDolphin && !coreIsN3ds && !pairFile && !cloud_host_before(romPath, path, sav, &cloudUi)) {
     free(rom);
     dlclose(core.dl);
     held = pressed = 0;
@@ -4721,15 +4989,19 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   sideBarsMode = PD_SIDE_BARS_DEFAULT; // the new game's core says its own (a core that never does: black)
   if (!core.load_game(&info)) {
     hw_close(); // a hardware core may have made its context before the disc failed
+#ifdef POCKET_VULKAN
+    hwvk_stop();
+#endif
     core.deinit();
 #ifdef POCKET_PC_GAMES
     hwgl_stop();
 #endif
     dlclose(core.dl);
     coreIsDolphin = false;
+    coreIsN3ds = false;
     free(rom);
     appError = 1;
-    notice("ROM load failed");
+    notice(coreSaid[0] ? coreSaid : "ROM load failed");
     return;
   }
   if (coreIsDolphin && core.set_controller_port_device) {
@@ -4739,6 +5011,20 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     fflush(stderr);
   }
 
+#ifdef POCKET_VULKAN
+  // Azahar's Vulkan core loads the game only once its context exists (its context_reset), so a failure shows here.
+  if (n3dsVulkan && !hwvk_start()) {
+    core.unload_game();
+    hwvk_stop();
+    core.deinit();
+    dlclose(core.dl);
+    free(rom);
+    coreIsN3ds = n3dsVulkan = false;
+    appError = 1;
+    notice("Vulkan setup failed");
+    return;
+  }
+#endif
 #if PD_HW_RENDER
   if (hwOn && hwRender.context_reset) {
     hwRender.context_reset();
@@ -4828,11 +5114,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   int rewindMB = getenv("POCKET_REWIND_MB") ? atoi(getenv("POCKET_REWIND_MB")) : 32;
   rewindBudget = (size_t)(rewindMB > 0 ? rewindMB : 32) << 20; // a bad value (negative, 0) is the default
   rewindTick = 0;
-  // A PC game's state is 512 MB: a step back every other frame can't be kept.
+  // A PC game's state is 512 MB and a 3DS game's tens of MB: a step back every few frames can't be kept.
 #ifdef POCKET_PC_GAMES
-  const bool noRewind = pcGame;
+  const bool noRewind = pcGame || coreIsN3ds;
 #else
-  const bool noRewind = false;
+  const bool noRewind = coreIsN3ds;
 #endif
   bool menuOpen = false, leave = false;
   struct pd_menu menu = {0}, hkMenu = {0};
@@ -5781,6 +6067,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   web_clear_frame(); // no companion of this game's stays on the page after it closes
   core.unload_game();
   hw_close();
+#ifdef POCKET_VULKAN
+  hwvk_stop(); // after the core has let go of its renderer, before its library goes
+#endif
   compActive = compPending = compHave = false;
   core.deinit();
   dlclose(core.dl);
@@ -5790,6 +6079,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   if (resumeSaved)
     resume_stamp_write(resumeState, sav, pairFile ? path : NULL);
   coreIsDolphin = false;
+  coreIsN3ds = false;
   coreIsDs = false;
   free(rom);
   if (audio)
@@ -5860,10 +6150,13 @@ static const char *pick_save_file(const char *title) {
 #elif defined(PD_SWITCH)
 #define pick_save_file NULL // no file dialog on the console (and no popen in libnx): the game list says so
 #else
-/* zenity (GNOME / SteamOS), then kdialog (KDE): whichever the desktop has. */
+/* zenity (GNOME / SteamOS), then kdialog (KDE): whichever the desktop has; a Mac's own open dialog through osascript. */
 static const char *pick_save_file(const char *title) {
   static char out[PATH_MAX];
   const char *cmds[] = {
+#ifdef __APPLE__
+      "osascript -e 'POSIX path of (choose file with prompt \"%s\" of type {\"sav\", \"dsv\", \"srm\"})' 2>/dev/null",
+#endif
       "zenity --file-selection --title='%s' --file-filter='Save files | *.sav *.dsv *.srm' 2>/dev/null",
       "kdialog --getopenfilename . 'Save files (*.sav *.dsv *.srm)' --title '%s' 2>/dev/null",
   };
@@ -6534,6 +6827,12 @@ static void exe_dir(const char *argv0) {
   long n = pd_switch_self(argv0, p, sizeof p);
 #elif defined(_WIN32)
   long n = pd_exe_path(p, sizeof p); // GetModuleFileNameA: Windows has no /proc/self/exe
+#elif defined(__APPLE__)
+  char raw[PATH_MAX];
+  uint32_t rawSize = sizeof raw;
+  long n = -1;
+  if (!_NSGetExecutablePath(raw, &rawSize) && realpath(raw, p))
+    n = (long)strlen(p);
 #else
   ssize_t n = readlink("/proc/self/exe", p, sizeof p - 1);
 #endif
@@ -6541,7 +6840,7 @@ static void exe_dir(const char *argv0) {
     p[n] = 0;
   else
     snprintf(p, sizeof p, "%s", argv0);
-#if !defined(_WIN32) && !defined(PD_SWITCH)
+#if !defined(_WIN32) && !defined(PD_SWITCH) && !defined(__APPLE__)
   // ADD TO DESKTOP starts this program: an AppImage's own file (its mount point goes when it closes), else this one.
   library_set_exe(getenv("APPIMAGE") && *getenv("APPIMAGE") ? getenv("APPIMAGE") : p);
 #endif
@@ -6608,6 +6907,19 @@ int main(int argc, char **argv) {
   pd_switch_log(root);
   if (!pd_switch_init(root))
     return 0; // the player left at the album's notice
+#elif defined(__APPLE__)
+  /* Inside PokeDaisy.app DATA (roms, saves, states, host.ini) is the user's Application Support folder: the app's own
+   * folder is read-only once signed, and Finder starts it with / as its working folder. A build run from its build
+   * folder keeps DATA where it is started, as on Linux. */
+  static char macRoot[PATH_MAX];
+  if (!dataGiven && strstr(exeDir, ".app/Contents/MacOS") && getenv("HOME")) {
+    snprintf(macRoot, sizeof macRoot, "%s/Library", getenv("HOME"));
+    pd_mkdir(macRoot);
+    snprintf(macRoot, sizeof macRoot, "%s/Library/Application Support", getenv("HOME"));
+    pd_mkdir(macRoot);
+    snprintf(macRoot, sizeof macRoot, "%s/Library/Application Support/PokeDaisy", getenv("HOME"));
+    root = macRoot;
+  }
 #else
   (void)dataGiven;
 #endif
@@ -6722,7 +7034,11 @@ int main(int argc, char **argv) {
   // framebuffer and gamescope keep the display mode they always had.
   const Uint32 fullFlag = windowedHost ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN;
   window = SDL_CreateWindow(PD_HOST_NAME, winX, winY, fullscreen ? display.w : winW, fullscreen ? display.h : winH,
-                            fullscreen ? (windowedHost ? fullFlag | SDL_WINDOW_RESIZABLE : fullFlag) : SDL_WINDOW_RESIZABLE);
+                            (fullscreen ? (windowedHost ? fullFlag | SDL_WINDOW_RESIZABLE : fullFlag) : SDL_WINDOW_RESIZABLE)
+#ifdef __APPLE__
+                                | SDL_WINDOW_ALLOW_HIGHDPI // a Retina screen's own pixels (retina_mouse)
+#endif
+  );
   if (window && windowedHost && !fullscreen && !size && hostSet.maximized)
     SDL_MaximizeWindow(window);
   // The companion and the game list lay out from 320x240 up: a window dragged smaller stops there.

@@ -483,7 +483,7 @@ void ui_hunt_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     }
 }
 
-static void open(struct pd_ui* ui, int view, int pick) {
+static void hunt_open(struct pd_ui* ui, int view, int pick) {
     ui->huntView = view;
     ui->huntPick = pick;
     ui->huntScroll = 0;
@@ -494,7 +494,7 @@ bool ui_hunt_back(struct pd_ui* ui) {
     if (ui->huntView == VIEW_MAIN) return false;
     // A pick opened from OPTIONS goes back there; the rest to the counter.
     const bool fromOptions = ui->huntView == VIEW_PICK && ui->huntPick != PICK_START && pd_hunt_active();
-    open(ui, fromOptions ? VIEW_OPTIONS : VIEW_MAIN, 0);
+    hunt_open(ui, fromOptions ? VIEW_OPTIONS : VIEW_MAIN, 0);
     return true;
 }
 
@@ -504,15 +504,15 @@ bool ui_hunt_act(struct pd_ui* ui, int id) {
     const struct pd_game* g = ui->drawnGame;
     const struct pd_snapshot* s = ui->drawn;
     switch (id) {
-    case HIT_HUNT_START: open(ui, VIEW_PICK, PICK_START); return true;
+    case HIT_HUNT_START: hunt_open(ui, VIEW_PICK, PICK_START); return true;
     case HIT_HUNT_PLUS: pd_hunt_add(h ? h->step : 1); return true;
     case HIT_HUNT_MINUS: pd_hunt_add(-(h ? h->step : 1)); return true;
-    case HIT_HUNT_FOUND: open(ui, VIEW_CONFIRM, CONFIRM_FOUND); return true;
-    case HIT_HUNT_OPTIONS: open(ui, VIEW_OPTIONS, 0); return true;
-    case HIT_HUNT_TARGET: if (h) open(ui, VIEW_PICK, PICK_TARGET); return true;
+    case HIT_HUNT_FOUND: hunt_open(ui, VIEW_CONFIRM, CONFIRM_FOUND); return true;
+    case HIT_HUNT_OPTIONS: hunt_open(ui, VIEW_OPTIONS, 0); return true;
+    case HIT_HUNT_TARGET: if (h) hunt_open(ui, VIEW_PICK, PICK_TARGET); return true;
     case HIT_HUNT_LOAD: ui->action = PD_ACTION_LOAD_STATE; return true;
     case HIT_HUNT_RESTART: ui->overlay = PD_OVERLAY_CONFIRM_RESTART; return true;
-    case HIT_HUNT_NO: open(ui, VIEW_MAIN, 0); return true;
+    case HIT_HUNT_NO: hunt_open(ui, VIEW_MAIN, 0); return true;
     case HIT_HUNT_YES:
         if (ui->huntPick == CONFIRM_FOUND && h) {
             char name[48];
@@ -520,7 +520,7 @@ bool ui_hunt_act(struct pd_ui* ui, int id) {
         } else if (ui->huntPick == CONFIRM_DELETE) {
             pd_hunt_delete(ui->huntPicked);
         }
-        open(ui, VIEW_MAIN, 0);
+        hunt_open(ui, VIEW_MAIN, 0);
         return true;
     }
     if (id < HIT_HUNT_ROW || id >= HIT_HUNT_ROW + rowCount) return id == HIT_HUNT_LIST;
@@ -535,7 +535,7 @@ bool ui_hunt_act(struct pd_ui* ui, int id) {
             char name[48];
             const int target = nf ? foes[0].species : 0;
             pd_hunt_new(r->value2, target, target && g ? pd_species_name(g, target, name, sizeof name) : "", 0, now_ms());
-            open(ui, VIEW_MAIN, 0);
+            hunt_open(ui, VIEW_MAIN, 0);
             return true;
         }
         case PICK_METHOD:
@@ -560,24 +560,24 @@ bool ui_hunt_act(struct pd_ui* ui, int id) {
         case PICK_EARLIER:
             if (r->value2 == 0) {
                 pd_hunt_resume(pd_hunt_find(ui->huntPicked));
-                open(ui, VIEW_MAIN, 0);
-            } else open(ui, VIEW_CONFIRM, CONFIRM_DELETE);
+                hunt_open(ui, VIEW_MAIN, 0);
+            } else hunt_open(ui, VIEW_CONFIRM, CONFIRM_DELETE);
             return true;
         }
-        open(ui, VIEW_OPTIONS, 0);
+        hunt_open(ui, VIEW_OPTIONS, 0);
         return true;
     }
     switch (r->action) {
-    case OPT_TARGET: open(ui, VIEW_PICK, PICK_TARGET); break;
-    case OPT_METHOD: open(ui, VIEW_PICK, PICK_METHOD); break;
-    case OPT_ODDS: open(ui, VIEW_PICK, PICK_ODDS); break;
-    case OPT_COUNT: open(ui, VIEW_PICK, PICK_COUNT); break;
-    case OPT_STEP: open(ui, VIEW_PICK, PICK_STEP); break;
-    case OPT_HOLD: pd_hunt_hold(h); open(ui, VIEW_MAIN, 0); break;
-    case OPT_NEW: open(ui, VIEW_PICK, PICK_START); break;
+    case OPT_TARGET: hunt_open(ui, VIEW_PICK, PICK_TARGET); break;
+    case OPT_METHOD: hunt_open(ui, VIEW_PICK, PICK_METHOD); break;
+    case OPT_ODDS: hunt_open(ui, VIEW_PICK, PICK_ODDS); break;
+    case OPT_COUNT: hunt_open(ui, VIEW_PICK, PICK_COUNT); break;
+    case OPT_STEP: hunt_open(ui, VIEW_PICK, PICK_STEP); break;
+    case OPT_HOLD: pd_hunt_hold(h); hunt_open(ui, VIEW_MAIN, 0); break;
+    case OPT_NEW: hunt_open(ui, VIEW_PICK, PICK_START); break;
     case OPT_EARLIER:
         ui->huntPicked = r->hunt;
-        open(ui, VIEW_PICK, PICK_EARLIER);
+        hunt_open(ui, VIEW_PICK, PICK_EARLIER);
         break;
     }
     return true;

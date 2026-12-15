@@ -110,6 +110,16 @@ if(POCKET_BUILD)
   target_compile_definitions(PokeDaisy PRIVATE POCKET_BUILD=${POCKET_BUILD})
 endif()
 target_compile_options(PokeDaisy PRIVATE -Wall -Wextra)
+# A Vulkan context for the 3DS core (linux/hw_vk.c, as on Linux and the Mac): vulkan-1.dll is loaded when a 3DS game
+# starts, so only Vulkan's headers are needed here (Azahar's copy, else the toolchain's).
+find_path(PD_VULKAN_INCLUDE vulkan/vulkan.h HINTS ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/azahar/externals/vulkan-headers/include)
+option(POCKET_VULKAN "A Vulkan context for the 3DS core (linux/hw_vk.c)" ON)
+if(POCKET_VULKAN AND PD_VULKAN_INCLUDE)
+  target_sources(PokeDaisy PRIVATE ../linux/hw_vk.c)
+  target_include_directories(PokeDaisy PRIVATE ${PD_VULKAN_INCLUDE})
+  target_compile_definitions(PokeDaisy PRIVATE POCKET_VULKAN=1)
+  message(STATUS "Vulkan for the 3DS core: ${PD_VULKAN_INCLUDE}")
+endif()
 if(MINGW)
   # The host's library uses the same POSIX odds and ends as the cores (mkdir's mode, localtime_r, ...).
   target_include_directories(PokeDaisy PRIVATE ../windows/include)
