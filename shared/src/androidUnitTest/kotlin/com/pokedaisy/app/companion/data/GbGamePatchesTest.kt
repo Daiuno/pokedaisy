@@ -241,4 +241,22 @@ class GbGamePatchesTest {
         }
         assumeTrue(seen > 0)
     }
+
+    @Test
+    fun `EASY FISHING - the rods' bite rolls made bites`() {
+        var seen = 0
+        // (cart offset, the bytes there, what goes in): Gen 1's Good Rod `jr c` and Super Rod toss, Gen 2's `jr nc, .no_bite`.
+        val redRods = listOf(Triple(0xE264, "3812", "0000"), Triple(0xE908, "d8", "00"))
+        val gen2 = listOf(Triple(0x92996, "301f", "0000"))
+        for ((names, want) in listOf(red to redRods, blue to redRods,
+                yellow to listOf(Triple(0xE111, "3812", "0000"), Triple(0xE14E, "cd6d3e", "3e0100")),
+                gold to gen2, silver to gen2, crystal to listOf(Triple(0x9241E, "301f", "0000")))) {
+            val r = anyRom(*names) ?: continue
+            seen++
+            val w = GbGamePatches.find(r)!!.fish!!.writes
+            fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+            assertEquals(names[0], want.map { Triple(tag + it.first, it.second, it.third) }, w.map { Triple(it.addr, hex(it.expect), hex(it.value)) })
+        }
+        assumeTrue(seen > 0)
+    }
 }
