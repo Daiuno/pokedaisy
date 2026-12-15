@@ -163,7 +163,7 @@ enum class WildMethod { GRASS, SURF, ROCK_SMASH, OLD_ROD, GOOD_ROD, SUPER_ROD, S
 data class CatchSpot(val mapsec: Int, val method: WildMethod, val minLevel: Int, val maxLevel: Int, val percent: Int, val times: Int)
 
 /** What the game's tables give the DEX page, per section (without reading the ROM). */
-fun hasEvolutions(t: PokedexTables): Boolean = t.gen4 != null || !t.cartDex && when (val l = t.evoLayout) {
+fun hasEvolutions(t: PokedexTables): Boolean = t.gen4 != null || GbLearnsets.available(t) || !t.cartDex && when (val l = t.evoLayout) {
     null -> t.evolutions != 0L
     else -> l.table != 0L || (t.expansion?.evolutionsOff ?: -1) >= 0
 }
@@ -223,14 +223,15 @@ object DexDetails {
         if (evoFor == t) return evoTable
         synchronized(lock) {
             if (evoFor == t) return evoTable
-            val table = runCatching { t.gen4?.let { Gen4Dex.evolutions(it) } ?: readEvolutions(t) }
+            val table = runCatching { t.gen4?.let { Gen4Dex.evolutions(it) } ?: if (t.gameBoy) GbLearnsets.evolutions(t) else readEvolutions(t) }
                 .onFailure { Logs.w("evolutions failed", it) }
                 .getOrNull()
                 ?.takeIf { it.size >= 10 && it.values.flatten().all { l -> l.to in 1 until t.speciesCount } }
             parents = table?.values?.flatten()?.groupBy { it.to }
             evoTable = table
             // A DS cart's pages may still be on their way (the first run reads them in the background): asked again.
-            if (table != null || t.gen4 == null) evoFor = t
+            // A Game Boy cart's bytes ([Gen1Dex.rom]) may not be in yet either.
+            if (table != null || t.gen4 == null && !(t.gameBoy && Gen1Dex.rom == null)) evoFor = t
             return table
         }
     }
