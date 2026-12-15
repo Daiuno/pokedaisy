@@ -722,7 +722,8 @@ class N3dsSession(
     /** The battle strip's picks: the game's touch-screen buttons pressed ([N3dsBattleTaps]). */
     val battleTaps = N3dsBattleTaps(
         { battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE }, ::touchScreen, N3dsBattleTaps.forTitle(titleId),
-        log = { com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, it) })
+        log = { com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, it) },
+        second = { battle?.let { b -> b.asking == 1 && b.players.size > 1 && b.input == com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT } == true })
 
     /** AUTO REFILL can run: the game's keep-away count is mapped ([Gen6Reader.SaveBlocks.repel]). */
     val repelKnown: Boolean get() = (Gen6Reader.configFor(titleId)?.save?.repel ?: -1) >= 0
@@ -767,7 +768,7 @@ class N3dsSession(
     /** The battle's party screen's order ([N3dsPartyOrder]), followed by [readBattle]. */
     private val partyOrder = N3dsPartyOrder()
 
-    /** The companion's POKéMON pick works: X / ORAS (their party screen mapped), a battle whose party is read, from the
+    /** The companion's POKéMON pick works: a battle whose party is read, from the
      * command or move menu. Not while the game shows a screen of its own on the touch screen: X / ORAS read their faint
      * questions and the forget-a-move screen as the party ([Gen6Reader.Config.screensAt]), and the BATTLE tab's picker
      * would stand in for them; the game's own screen floats in there instead. */
@@ -783,7 +784,8 @@ class N3dsSession(
         battleTaps.switchTo {
             val order = partyOrder.order
             val own = ownObjects.getOrNull(slot)?.takeIf { it in order && isIt(it) }
-            (if (own != null) order.indexOf(own) else order.indexOfFirst(::isIt)).takeIf { it >= 0 }
+            // (One that's out is refused: a double battle's second sits past the place the taps refuse themselves.)
+            (if (own != null) order.indexOf(own) else order.indexOfFirst(::isIt)).takeIf { it >= 0 && order[it] !in partyOrder.out }
         }
     }
 
@@ -793,7 +795,8 @@ class N3dsSession(
     private val ownRecordAt = HashMap<Int, Int>()
     private val ownRead = HashMap<Int, Gen6Reader.BattleMon>()
     private var ownPass = 0
-    private var playerRecordAt = 0
+    /** Where the records of the player's battlers that are out sit, by their Pokémon object ([battlers]). */
+    private var recordAt: Map<Int, Int> = emptyMap()
     private var ownLoads = 0
     /** [ownRead] by the place in the party, what [withBattle] puts on it. Kept past the battle's end until a sample has read
      * the party the game wrote back. */
@@ -801,26 +804,32 @@ class N3dsSession(
 
     /** Follows the player's Pokémon in the battle: the one out every read, the ones that were out once a second (a potion
      * or a status cure from the bench). True when something changed. */
-    private fun readOwn(config: Gen6Reader.Config, player: Gen6Reader.BattleMon?): Boolean {
+    private fun readOwn(config: Gen6Reader.Config, players: List<Gen6Reader.BattleMon>): Boolean {
         // A state loaded: what was read belongs to the battle before it.
         val loaded = stateLoads
         if (loaded != ownLoads) { ownLoads = loaded; ownObjects = emptyList(); ownRecordAt.clear(); ownRead.clear(); ownPass = 0 }
-        if (player == null || player.source == 0) {
+        val lead = players.firstOrNull()
+        if (lead == null || lead.source == 0) {
             if (battle == null && ownObjects.isNotEmpty()) { ownObjects = emptyList(); ownRecordAt.clear(); ownRead.clear(); ownPass = 0 }
             return false
         }
         val slow = ownPass++ % OWN_EVERY == 0
-        if (player.source !in ownObjects) {
-            if (!slow && player.source in ownRecordAt) return false
+        if (lead.source !in ownObjects) {
+            if (!slow && lead.source in ownRecordAt) return false
             // Another battle's objects: nothing kept from the last one.
             ownRecordAt.clear()
             ownRead.clear()
-            ownObjects = Gen6Reader.playerList(config, player, gameMemory).orEmpty()
-            if (ownObjects.isEmpty()) { ownRecordAt[player.source] = 0; return false }
+            ownObjects = Gen6Reader.playerList(config, lead, gameMemory).orEmpty()
+            if (ownObjects.isEmpty()) { ownRecordAt[lead.source] = 0; return false }
         }
-        if (playerRecordAt != 0) ownRecordAt[player.source] = playerRecordAt
-        ownRead[player.source] = player
-        val others = if (slow) ownRecordAt.filter { it.key != player.source && it.value != 0 }.toList() else emptyList()
+        for (p in players) {
+            // (A partner's Pokémon out beside the player's isn't the player's.)
+            if (p.source !in ownObjects) continue
+            recordAt[p.source]?.let { ownRecordAt[p.source] = it }
+            ownRead[p.source] = p
+        }
+        val out = players.map { it.source }
+        val others = if (slow) ownRecordAt.filter { it.key !in out && it.value != 0 }.toList() else emptyList()
         if (others.isNotEmpty()) {
             val size = Gen6Reader.battleMonBytes(config)
             val bytes = N3dsNative.readMemory(others.flatMap { listOf(it.second, size) }.toIntArray())
@@ -843,6 +852,9 @@ class N3dsSession(
             if (android.os.SystemClock.uptimeMillis() - stateLoadedAt > STATE_SETTLE_MS) stateLoadedAt = 0
         }
         if (battleUiAt == 0) battleUiAt = config.battleUi
+        // Where this battle's controller is, until it has shown a menu there; [findBattleUi] looks for it otherwise.
+        if (battleModules != null && !battleUiSure && config.battleUiRoot != 0)
+            Gen6Reader.chained(config.battleUiRoot, config.battleUiPath, ::readInt)?.let { battleUiAt = it }
         val now = when {
             battleModules == null -> null
             config.battleUi != 0 -> {
@@ -860,11 +872,10 @@ class N3dsSession(
                 // Until the controller has shown a menu, what's at the address may be anything: no input read from it.
                 if (!battleUiSure) ui = null
                 val panel = Gen6Reader.commandPanel(ui)
-                val (player, foe) = if (panel != 0) battlers(config, panel + config.panelPlayer, panel + config.panelFoe)
-                    else battle?.player to battle?.foe
+                val out = if (panel != 0) battlers(config, panel, 0) else Out(battle?.players.orEmpty(), battle?.foes.orEmpty(), battle?.asking ?: 0)
                 val input = Gen6Reader.battleInput(ui, config.bagUiAt, config.screensAt)
                 if (input != battle?.input) logBattleInput(input, ui, config)
-                Gen6Reader.Battle(input, player, foe)
+                Gen6Reader.Battle(input, out.players, out.foes, out.asking)
             }
             config.battleMenu != 0 -> {
                 val menuAt = Gen6Reader.chained(config.battleMenu, config.battleMenuPath, ::readInt)
@@ -875,15 +886,16 @@ class N3dsSession(
                     else com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
                 if (input != battle?.input) com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG,
                     "3ds battle: state $input (menu bytes ${bytes?.joinToString(" ") { "%02x".format(it) }})")
-                val (player, foe) = battlers(config, config.battlerPlayer, config.battlerFoe)
-                Gen6Reader.Battle(input, player, foe)
+                val asked = config.battleAskingPath?.let { Gen6Reader.chained(config.battleMenu, it, ::readInt) }?.let(::readInt) ?: 0
+                val out = battlers(config, 0, asked)
+                Gen6Reader.Battle(input, out.players, out.foes, out.asking)
             }
             else -> null
         }
-        // The foe's side from the battle's own objects: read when the foe that's out
+        // The foe's side from the battle's own objects: read when a foe that's out
         // changes, and again until it holds up (a battle still being built reads as nothing).
         val foe = now?.foe
-        val key = foe?.let { Triple(it.source, it.species, it.level) }
+        val key = now?.foes?.map { Triple(it.source, it.species, it.level) }
         var sideChanged = false
         if (foe == null) {
             if (foeSide != null) sideChanged = true
@@ -893,11 +905,12 @@ class N3dsSession(
             Gen6Reader.foeSide(config, foe, gameMemory)?.let { foeSide = it; foeKey = key; sideChanged = true }
         }
         // The party screen's order: the battle's list read again whenever the one out changes.
-        val player = now?.player
-        if (player == null || config.battleUi == 0) { if (partyOrder.order.isNotEmpty()) partyOrder.reset() }
-        else if (player.source != 0 && player.source != partyOrder.out)
-            Gen6Reader.playerList(config, player, gameMemory)?.let { partyOrder.update(it, player.source) }
-        val ownChanged = readOwn(config, player)
+        val players = now?.players.orEmpty()
+        val outNow = players.map { it.source }
+        if (players.isEmpty()) { if (partyOrder.order.isNotEmpty()) partyOrder.reset() }
+        else if (0 !in outNow && outNow != partyOrder.out)
+            Gen6Reader.playerList(config, players[0], gameMemory)?.let { partyOrder.update(it, outNow) }
+        val ownChanged = readOwn(config, players)
         if (now == battle && !sideChanged && !ownChanged) return
         // The cart's move and species tables, read here on the scene thread, never by the UI's first battle snapshot.
         if (now != null) { moveData; personalData }
@@ -963,30 +976,42 @@ class N3dsSession(
     /** The foe's own record is read in this game's battles: what SHINY ALERT, NUZLOCKE and BOSS RETRY need. */
     val readsFoe: Boolean = Gen6Reader.configFor(titleId)?.foeRecords == true
     @Volatile private var foeSide: Gen6Reader.FoeSide? = null
-    private var foeKey: Triple<Int, Int, Int>? = null
+    private var foeKey: List<Triple<Int, Int, Int>>? = null
     /** The player's trainer ID, public and secret (the last trainer read): a wild foe carries it. */
     @Volatile private var playerId: Pair<Int, Int>? = null
     private val gameMemory = Gen6Reader.Memory { address, n -> N3dsNative.readMemory(intArrayOf(address, n))?.takeIf { it.size >= n } }
 
-    /** The battlers' records through the words at [playerAt] / [foeAt] (the last ones read where a word isn't one). */
-    private fun battlers(config: Gen6Reader.Config, playerAt: Int, foeAt: Int): Pair<Gen6Reader.BattleMon?, Gen6Reader.BattleMon?> {
-        var player: Gen6Reader.BattleMon? = battle?.player
-        var foe: Gen6Reader.BattleMon? = battle?.foe
-        val ptrs = N3dsNative.readMemory(intArrayOf(playerAt, 4, foeAt, 4))
-        if (ptrs == null || ptrs.size < 8) return player to foe
-        val b = java.nio.ByteBuffer.wrap(ptrs).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        val p = b.getInt(0).takeIf(Gen6Reader::inHeap)
-        val f = b.getInt(4).takeIf(Gen6Reader::inHeap)
+    /** The battlers out on each side and which of the player's the game is asking ([Gen6Reader.Battle]). */
+    private class Out(val players: List<Gen6Reader.BattleMon>, val foes: List<Gen6Reader.BattleMon>, val asking: Int)
+
+    /** The battlers' records through the words [Gen6Reader.battlerWords] names ([base]: the command panel, 0 for Sun /
+     * Moon), [asked] the record of the one the game is asking where those words don't say; the last ones read where they
+     * don't hold up. */
+    private fun battlers(config: Gen6Reader.Config, base: Int, asked: Int): Out {
+        val last = Out(battle?.players.orEmpty(), battle?.foes.orEmpty(), battle?.asking ?: 0)
+        val (at, count) = Gen6Reader.battlerWords(config)
+        val bytes = N3dsNative.readMemory(intArrayOf(base + at, 4 * count)) ?: return last
+        if (bytes.size < 4 * count) return last
+        val b = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val places = config.battlePlacesPath?.let { Gen6Reader.chained(config.battleMenu, it, ::readInt) }?.let { N3dsNative.readMemory(intArrayOf(it, 8)) }
+        val records = Gen6Reader.battlerRecords(config, IntArray(count) { b.getInt(4 * it) }, places)
+        val all = records.own + records.foes
+        if (all.isEmpty()) return last
         val size = Gen6Reader.battleMonBytes(config)
-        val ranges = listOfNotNull(p, f).flatMap { listOf(it, size) }.toIntArray()
-        val recs = if (ranges.isEmpty()) null else N3dsNative.readMemory(ranges)
-        if (recs != null && recs.size >= ranges.size / 2 * size) {
-            var at = 0
-            fun next() = recs.copyOfRange(at, at + size).also { at += size }
-            if (p != null) player = Gen6Reader.battleMon(next(), config).also { playerRecordAt = if (it != null) p else 0 }
-            if (f != null) foe = Gen6Reader.battleMon(next(), config)
+        val recs = N3dsNative.readMemory(all.flatMap { listOf(it, size) }.toIntArray()) ?: return last
+        if (recs.size < all.size * size) return last
+        val mons = all.mapIndexed { i, _ -> Gen6Reader.battleMon(recs.copyOfRange(i * size, (i + 1) * size), config) }
+        // The first of the player's is always one; another place counts only while its record belongs to the same battle.
+        val lead = mons.firstOrNull() ?: return last
+        fun side(from: Int, places: List<Int>) = places.mapIndexedNotNull { i, rec ->
+            mons[from + i]?.takeIf { it.battle == lead.battle }?.let { rec to it }
         }
-        return player to foe
+        val own = side(0, records.own)
+        val foes = side(records.own.size, records.foes)
+        if (records.own.isEmpty() || own.isEmpty()) return last
+        recordAt = own.associate { (rec, m) -> m.source to rec }
+        val asking = (records.asking.takeIf { it != 0 } ?: asked).let { rec -> own.indexOfFirst { it.first == rec } }
+        return Out(own.map { it.second }, foes.map { it.second }, asking.coerceAtLeast(0))
     }
 
     /** The last snapshot with [battle]'s fields: the strip follows the battle at once, not at the next sample. */
@@ -1055,32 +1080,45 @@ class N3dsSession(
     private fun withBattle(view: SnapshotView): SnapshotView {
         val party = N3dsCompanionData.withBattle(view.party, ownNow)
         val b = battle ?: return view.copy(party = party, inBattle = false, battlePlayer = emptyList(), battleOpponent = emptyList(),
-            battleInputState = com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, isTrainerBattle = null, enemyParty = emptyList(), enemyActive = -1, enemyBattlers = emptyList())
+            battleInputState = com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, isTrainerBattle = null, enemyParty = emptyList(), enemyActive = -1, enemyBattlers = emptyList(),
+            isDoubleBattle = false, battleActiveBattler = com.pokedaisy.app.companion.data.BATTLE_POS_PLAYER_LEFT)
         val t = text
         val side = foeSide
-        // The team is read when the foe that's out changes; the one out follows its battle record's HP as the battle goes on.
+        fun placeOf(foe: Gen6Reader.BattleMon) = side?.objects?.indexOf(foe.source) ?: -1
+        // The team is read when a foe that's out changes; the ones out follow their battle records' HP as the battle goes on.
         val team = side?.let { N3dsCompanionData.mons(it.team, t, moveData, personalData, layout, personalInfo) }.orEmpty()
-            .let { read -> N3dsCompanionData.withActiveHp(read, side?.activeIndex ?: -1, b.foe) }
-        val foeRecord = side?.let { Gen6Personal.index(personalInfo, it.active.species, it.active.form) }
+            .let { read -> b.foes.fold(read) { l, f -> N3dsCompanionData.withActiveHp(l, placeOf(f), f) } }
+        // A fainted one of two is out of it until another takes its place.
+        fun standing(l: List<Gen6Reader.BattleMon>) = l.filter { it.hp > 0 }.ifEmpty { l.take(1) }
+        // (The companion has two places a side: a triple battle's are the first and the one asked, else the second.)
+        val players = standing(b.players).let { l -> if (l.size > 2) listOf(l[0], b.player?.takeIf { it in l && it != l[0] } ?: l[1]) else l }
+        val foes = standing(b.foes)
+        val foePlaces = foes.map(::placeOf)
+        val foeRecords = foePlaces.map { i -> side?.team?.getOrNull(i)?.let { Gen6Personal.index(personalInfo, it.species, it.form) } }
         val wild = side?.let { s -> playerId?.let { (tid, sid) -> Gen6Reader.isWild(s.active, tid, sid) } }
-        // The one out, by its place in the battle's party (two of a species and level told apart), else by its looks.
-        val outAt = b.player?.let { p -> ownObjects.indexOf(p.source).takeIf { it in party.indices && ownNow[it] != null } }
+        // Each one out, by its place in the battle's party (two of a species and level told apart), else by its looks.
+        val outAt = players.map { p -> ownObjects.indexOf(p.source).takeIf { it in party.indices && ownNow[it] != null } }
         return view.copy(
             party = party,
             inBattle = true,
+            isDoubleBattle = players.size > 1,
+            battleActiveBattler = if (players.size > 1 && players.indexOf(b.player) == 1) com.pokedaisy.app.companion.data.BATTLE_POS_PLAYER_RIGHT
+                else com.pokedaisy.app.companion.data.BATTLE_POS_PLAYER_LEFT,
             // The player's battler is one of the party: its record there gives what the battle's own record isn't read
             // for (status, form, nickname, ability, item).
-            battlePlayer = listOfNotNull(b.player?.let { N3dsCompanionData.battleMon(it, t, moveData, personalData, b.foe, layout, outAt?.let { i -> listOf(party[i]) } ?: party, foeRecord) }),
-            playerBattlers = listOfNotNull(b.player?.let { outAt ?: N3dsCompanionData.partyIndexOf(it, party) }),
+            battlePlayer = players.mapIndexed { n, p ->
+                N3dsCompanionData.battleMon(p, t, moveData, personalData, foes, layout, outAt[n]?.let { i -> listOf(party[i]) } ?: party, foeRecords)
+            },
+            playerBattlers = players.mapIndexed { n, p -> outAt[n] ?: N3dsCompanionData.partyIndexOf(p, party) },
             // The foe's own record gives its battler what the battle's record isn't read for: form, gender, shininess,
             // nature, IVs, ability and item.
-            battleOpponent = listOfNotNull(b.foe?.let { N3dsCompanionData.battleMon(it, t, moveData, personalData, layout = layout, party = listOfNotNull(team.getOrNull(side?.activeIndex ?: -1))) }),
+            battleOpponent = foes.mapIndexed { n, f -> N3dsCompanionData.battleMon(f, t, moveData, personalData, layout = layout, party = listOfNotNull(team.getOrNull(foePlaces[n]))) },
             battleInputState = b.input,
             // A trainer's whole party for the FOE TEAM strip; a wild battle has none.
             isTrainerBattle = wild?.let { !it },
             enemyParty = if (wild == false) team else emptyList(),
-            enemyActive = if (wild == false) side?.activeIndex ?: -1 else -1,
-            enemyBattlers = if (wild == false && side != null) listOf(side.activeIndex) else emptyList(),
+            enemyActive = if (wild == false) foePlaces.firstOrNull() ?: -1 else -1,
+            enemyBattlers = if (wild == false) foePlaces else emptyList(),
         )
     }
 

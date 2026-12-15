@@ -204,7 +204,10 @@ fun SmBattleCorner(
         if (mode == 1) {
             for (place in SM_PLACES) {
                 val i = place.action
-                Place(place.rect.left, place.rect.top, place.rect.width, place.rect.height) {
+                if (i == 3 && state.second) {
+                    // A double battle's second: the way back to the first, in RUN's place (whole: RUN's plate is cut by the edge).
+                    Place(place.rect.center.x - SM_BACK / 2f, SM_ACT_H - SM_BACK - SM_MARGIN, SM_BACK, SM_BACK) { SmBackButton(!idle, p) { state.back() } }
+                } else Place(place.rect.left, place.rect.top, place.rect.width, place.rect.height) {
                     SmPlate(i, place, state.actionCursor == i, state.actionEnabled(i) && !idle, p, pulse) {
                         state.actionCursor = i; state.pickAction(i)
                     }

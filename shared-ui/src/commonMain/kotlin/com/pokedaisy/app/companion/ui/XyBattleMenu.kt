@@ -135,7 +135,7 @@ fun XyBattleCorner(
             // BAG, RUN, POKéMON left to right, RUN a little lower (the game's arc).
             for ((i, x, y) in listOf(Triple(1, 0f, 60f), Triple(3, 43f, 62f), Triple(2, 86f, 60f))) {
                 Place(x, y, 38f, 38f) {
-                    XyRound(i, state.actionCursor == i, state.actionEnabled(i) && !idle, p, pulse) {
+                    if (i == 3 && state.second) XyBackButton(!idle, p) { state.back() } else XyRound(i, state.actionCursor == i, state.actionEnabled(i) && !idle, p, pulse) {
                         state.actionCursor = i; state.pickAction(i)
                     }
                 }

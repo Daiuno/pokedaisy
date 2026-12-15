@@ -16,6 +16,8 @@ class N3dsBattleTaps(
     private val layout: Layout = XY,
     /** A line for the bug report's log: each pick, a pick refused, a tap the battle never answered. */
     private val log: (String) -> Unit = {},
+    /** A double battle's menu is up for the second of the two: [back] is the way back to the first then. */
+    private val second: () -> Boolean = { false },
 ) {
     /** Where Pokemon X's battle panels have their buttons (touch-screen pixels, read off its screens on the RP6). */
     class Layout(
@@ -24,6 +26,8 @@ class N3dsBattleTaps(
          * null where they aren't mapped (no POKéMON pick from the companion). */
         val party: List<Pair<Int, Int>>? = null,
         val switchPlate: Pair<Int, Int>? = null,
+        /** The command menu's way back in a double battle, the second of the two being asked (X / Y: in RUN's place). */
+        val secondBack: Pair<Int, Int> = cancel,
     )
 
     @Volatile private var worker: Thread? = null
@@ -70,14 +74,17 @@ class N3dsBattleTaps(
             Thread.sleep(PARTY_SETTLE_MS)
             tap(party[slot])
             // The picked one's panel (SWITCH, RESTORE, SUMMARY, CHECK MOVES) slides in.
+            // Tapped again if the party is still up: the panel fades in, and a slow device's can come after the first tap.
             Thread.sleep(PARTY_SETTLE_MS)
-            tap(plate)
+            tapUntilLeft(plate, BATTLE_INPUT_PARTY_OPEN, SWITCH_MS)
         }
     }
 
-    /** The move list's way back. */
+    /** The move list's way back; in a double battle the second one's command menu back to the first (tapped once: it's the
+     * same menu after, whose RUN is there). */
     fun back() {
         if (state() == BATTLE_INPUT_MOVE_SELECT) run("back") { tapUntilLeft(layout.cancel, BATTLE_INPUT_MOVE_SELECT) }
+        else if (second()) run("back to the first") { tap(layout.secondBack) }
     }
 
     private fun run(what: String, steps: () -> Unit) {
@@ -101,10 +108,10 @@ class N3dsBattleTaps(
      * drops a tap (Sun / Moon headless, 2026-11-17: FIGHT, RUN and the moves' return arrow tapped as their menu appeared
      * did nothing, the same taps a moment later worked), and the corner's buttons show as soon as the menu does.
      */
-    private fun tapUntilLeft(at: Pair<Int, Int>, from: Int) {
+    private fun tapUntilLeft(at: Pair<Int, Int>, from: Int, wait: Long = RETRY_MS) {
         repeat(RETRIES + 1) { i ->
             tap(at)
-            val until = System.currentTimeMillis() + RETRY_MS
+            val until = System.currentTimeMillis() + wait
             while (System.currentTimeMillis() < until) {
                 if (state() != from) return
                 Thread.sleep(POLL_MS)
@@ -133,7 +140,9 @@ class N3dsBattleTaps(
             // Omega Ruby headless, 2026-12-15: the party screen's two columns of three, a place's SWITCH plate in the
             // middle (a tap on the second Pokémon, then the plate, sent it out). X's screen is the same game's.
             party = listOf(70 to 30, 245 to 30, 70 to 90, 245 to 90, 70 to 150, 245 to 150),
+            // (X headless, 2026-12-15: the same taps sent the second one out there too.)
             switchPlate = 160 to 90,
+            secondBack = 160 to 220,
         )
         /** Omega Ruby / Alpha Sapphire: X's places (Alpha Sapphire's command menu and move list, headless, 2026-11-17:
          * every button covers X's point). */
@@ -147,6 +156,10 @@ class N3dsBattleTaps(
             actions = listOf(280 to 115, 35 to 170, 35 to 80, 160 to 222, 13 to 13),
             moves = listOf(240 to 50, 240 to 100, 240 to 150, 240 to 200),
             cancel = 15 to 222,
+            // The party, two columns as X's; a tap opens its panel, SWITCH the wide one over RESTORE and SUMMARY (Moon
+            // headless, 2026-12-15: the third of six sent out; its battle's list traded the two's places).
+            party = listOf(85 to 38, 242 to 50, 85 to 102, 240 to 112, 85 to 165, 240 to 175),
+            switchPlate = 160 to 178,
         )
 
         fun forTitle(titleId: Long): Layout = when (titleId) {
@@ -167,5 +180,7 @@ class N3dsBattleTaps(
         private const val SETTLE_MS = 250L
         /** The party screen, and a place's panel, slide in before a touch takes. */
         private const val PARTY_SETTLE_MS = 600L
+        /** How long the party takes to close once SWITCH is pressed (Moon headless: 20 to 40 frames), with room to spare. */
+        private const val SWITCH_MS = 1500L
     }
 }

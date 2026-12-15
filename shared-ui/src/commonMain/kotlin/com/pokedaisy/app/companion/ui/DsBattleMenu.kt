@@ -47,6 +47,7 @@ import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_POS_PLAYER_RIGHT
 import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.isN3ds
@@ -82,9 +83,12 @@ class DsBattleMenuState {
      * the one last picked while the same Pokemon stays out, as the game's own cursor does (it forgets on a send out). */
     var moveFor: Any? = null
     /** Pokemon X / Y's actions: FIGHT over BAG, RUN, POKéMON in a row ([XyBattleCorner]). */
-    internal var xy = false
+    var xy = false
     /** Sun / Moon's (and the Ultra games'): FIGHT over POKéMON, BAG and RUN, the moves a column ([SmBattleCorner]). */
     var sm = false
+    /** A 3DS game's double battle is asking the second of the two: RUN's place is the way back to the first, as on the
+     * game's touch screen. */
+    var second = false
 
     var actionEnabled: (Int) -> Boolean = { true }
     var moveEnabled: (Int) -> Boolean = { true }
@@ -124,7 +128,7 @@ class DsBattleMenuState {
                 MenuKey.A -> if (actionEnabled(c)) pickAction(c)
                 // Y: the ball button, as the game's Y is.
                 MenuKey.Y -> if (actionEnabled(SM_BALL)) { actionCursor = SM_BALL; pickAction(SM_BALL) }
-                MenuKey.B -> {}
+                MenuKey.B -> if (second) back()
                 else -> return false
             }
             return true
@@ -133,13 +137,16 @@ class DsBattleMenuState {
             val row = listOf(1, 3, 2)
             when (k) {
                 MenuKey.UP -> actionCursor = 0
-                MenuKey.DOWN -> if (c == 0) actionCursor = 3
+                // (RUN's place is the way back for the second of two: B's, not the cursor's.)
+                MenuKey.DOWN -> if (c == 0) actionCursor = if (second) 1 else 3
                 MenuKey.LEFT, MenuKey.RIGHT -> if (c != 0) {
-                    val n = row[(row.indexOf(c) + if (k == MenuKey.LEFT) -1 else 1).coerceIn(0, 2)]
+                    val step = if (k == MenuKey.LEFT) -1 else 1
+                    val at = row.indexOf(c) + step
+                    val n = row[(if (second && row.getOrNull(at) == 3) at + step else at).coerceIn(0, 2)]
                     if (actionEnabled(n)) actionCursor = n
                 }
                 MenuKey.A -> if (actionEnabled(c)) pickAction(c)
-                MenuKey.B -> {}
+                MenuKey.B -> if (second) back()
                 else -> return false
             }
             return true
@@ -244,6 +251,7 @@ fun DsBattleMenu(
         snapshot.party.firstOrNull { it.species == b.species && it.level == b.level && it.hp == b.hp }?.shownName ?: b.name
     }.orEmpty()
     val wild = snapshot.enemyParty.isEmpty()
+    val second = snapshot.game.isN3ds && snapshot.isDoubleBattle && snapshot.battleActiveBattler == BATTLE_POS_PLAYER_RIGHT
     // A move (or RUN) picked: the strip goes at once, so it never covers what the game says next (a Discord report: it
     // stayed over the foe's next Pokémon). Back after a moment if the game said no (a move it won't let you use).
     var leaving by remember { mutableStateOf(false) }
@@ -261,7 +269,9 @@ fun DsBattleMenu(
             state.mode = mode
         }
         // RUN and the Alola games' ball button only in a wild battle.
-        state.actionEnabled = { (it != 3 && it != SM_BALL) || wild }
+        state.second = second
+        if (second && state.actionCursor == 3) state.actionCursor = 0
+        state.actionEnabled = { (it != 3 && it != SM_BALL) || (wild && !second) }
         state.moveEnabled = { moves.getOrNull(it)?.let { m -> m.pp > 0 } == true }
         state.pickAction = { if (!busy) { if (it == 3 || it == SM_BALL) leaving = true; battleInput?.selectAction(it) } }
         state.pickMove = { if (!busy) { leaving = true; battleInput?.selectMove(it) } }
@@ -273,7 +283,7 @@ fun DsBattleMenu(
     // party floats over it, and for a moment between two menus (FIGHT's panel sliding in), so the game's own text box
     // never flashes up in the middle.
     val held = remember { mutableIntStateOf(0) }
-    val holding = input == BATTLE_INPUT_BAG_OPEN || input == BATTLE_INPUT_PARTY_OPEN
+    val holding = input == BATTLE_INPUT_BAG_OPEN || input == BATTLE_INPUT_PARTY_OPEN || input == BATTLE_INPUT_TARGET_SELECT
     androidx.compose.runtime.LaunchedEffect(mode, holding) {
         if (mode != 0) held.intValue = mode
         else if (!holding) { if (!leaving) kotlinx.coroutines.delay(HOLD_MS); held.intValue = 0 }

@@ -1657,7 +1657,11 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     games the battlers' stats and stat stages come from their battle records (+0x1DA, the stages 0x10 on: a Moon battle's
     Intimidate and Swords Dance read headless), and FOE TEAM's member that's out follows its record's HP. Omega Ruby / Alpha
     Sapphire's too (2026-12-15): the stats at +0xF6 and the stages at +0x104 (an Omega Ruby battle's Nasty Plot and Howl read
-    headless); X / Y's not yet.
+    headless); X / Y's at the same places (both sides' Growl). Double battles (2026-12-15, headless in X, Omega Ruby and
+    Sun: two trainers against two of the player's, the carts' own trainers made doubles in the test): both battlers a side,
+    the one the game asks and the "which target" screen, which floats in (`Gen6Reader.battlerRecords`, `battleUiRoot`). The
+    POKéMON pick works in every one (Sun / Moon's party screen: Moon headless), and the keep-away spray's steps and AUTO
+    REFILL too (X / Y's count at the bag + 0x160D6). Not seen: hordes, triple battles, a wild Pokémon calling for help.
 73. PC items from the bag (2026-11-28, `GbPcItems.kt`): on Gold, Silver and Crystal (every language) and Red, Blue (every language)
     and Yellow (English and German), the bag's `PC` button switches the list to the PC's item storage, with WITHDRAW / DEPOSIT and a
     quantity, by the games' own functions as their PC does: Gen 2 ReceiveItem (TossItem + 0x13 in every cart) and TossItem on
