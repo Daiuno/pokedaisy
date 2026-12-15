@@ -365,6 +365,17 @@ is one file, so the game list's SETTINGS > LICENSES carries NOTICE and every lic
 (`linux/licenses.cmake`, devkitPro's libraries' texts in `switch/licenses/`): a library added to its link adds its text
 there and its line to NOTICE.
 
+## PS Vita port (`vita/`)
+
+A homebrew `.vpk` (`vita/README.md`) on the 3DS port's portable C (`3ds/core`, `3ds/host`, `linux/*.c`,
+`shared/src/commonMain/cpp/pk_*.c`), mGBA only, drawn with libvita2d (submodule). **It changes nothing under `3ds/`:**
+the six shared files it needs changed are copies in `vita/core/` (`pd_library*.c`) and `vita/host/` (`pd_session.c/.h`),
+built instead of the originals; no shared header is changed, the Vita's additions are in `vita/core/pd_one_screen.h`.
+A change to one of those six originals is synced into its copy by hand (`diff 3ds/core/X vita/core/X`). Its own
+settings rows are frontend rows (`pd_host_info.front*`), kept in `ux0:data/pokedaisy/vita.ini`. Check UI changes in
+`vita/desktop/` (`pd_vita_sim`: the port over fake Sony / vita2d calls, scripted input, PNG shots). CI: the `vita` job,
+VitaSDK pinned there.
+
 ## Testing: quick by default, full runs only with the user's OK
 
 The user runs several agents at once and runs the full suites about once a day, so (the user's rule, 2026-11-01):

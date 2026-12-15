@@ -50,6 +50,12 @@ The app shows every license below in full under Settings > LICENSES.
   West Software's (MIT-style notice in the files); its libretro layer links
   RetroArch's libretro-common (MIT). third_party/patches/gpsp-pokedaisy.patch (the
   cartridge in the host's buffer) and the glue (3ds/emu/pd_gpsp*.c) are ours.
+- PS Vita build only (vita/): libvita2d (third_party/libvita2d), Copyright (c) 2015
+  Sergi Granell (xerpi), MIT License - https://github.com/xerpi/libvita2d (source:
+  the submodule's pinned commit), built into the .vpk with the port's GXM drawing;
+  the .vpk also links VitaSDK's runtime and system-module stubs (https://vitasdk.org:
+  newlib, vita-headers' MIT stubs, libgcc). The .vpk ships every licence's text as
+  licenses.txt (vita/CMakeLists.txt, vita/licenses/).
 - rcheevos (third_party/rcheevos), Copyright (c) 2018 RetroAchievements.org,
   MIT License - https://github.com/RetroAchievements/rcheevos
 - The libretro GBA core over armGBA (libretro/armgba):

@@ -424,6 +424,40 @@ switch:
     expire_in: 14 days
     paths: [build/switch/pokedaisy.nro]
 
+# The PS Vita homebrew (vita/, vita/README.md): pokedaisy.vpk (with licenses.txt inside), built with VitaSDK's own
+# toolchain. VitaSDK is pinned: vdpm's bootstrap script from its v0.1.6 release, checked against its SHA-256, installs
+# the 2026.08 release series (VITASDK_CHANNEL). Moving to a newer one is a change here. Its x86_64 Linux build, so an
+# amd64 image. Kept as the job's artifact; not staged into a release (stage_files.sh) until the Vita ships with one.
+vita:
+  stage: build
+  extends: .ubuntu24
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == "dev"
+      changes: [vita/**/*, 3ds/core/**/*, 3ds/host/**/*, linux/**/*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/libvita2d, .gitlab-ci.yml]
+  needs: []
+  timeout: 30m
+  variables:
+    VITASDK: /usr/local/vitasdk
+    VITASDK_CHANNEL: "2026.08"
+    VDPM_BOOTSTRAP_URL: https://github.com/vitasdk/vdpm/releases/download/v0.1.6/bootstrap-vitasdk.sh
+    VDPM_BOOTSTRAP_SHA256: d578abb9954962500faae652327c65778da93aecc57179ef62ccc202f495cbc7
+  script:
+    - *apt_base
+    - apt-get install -y -qq --no-install-recommends curl bzip2 xz-utils >/dev/null
+    - git config --global --add safe.directory '*'
+    - git submodule update --init --depth 1 third_party/mgba third_party/libvita2d
+    - curl -fsSL -o /tmp/bootstrap-vitasdk.sh "$VDPM_BOOTSTRAP_URL"
+    - echo "$VDPM_BOOTSTRAP_SHA256  /tmp/bootstrap-vitasdk.sh" | sha256sum -c -
+    - bash /tmp/bootstrap-vitasdk.sh # VITASDK and VITASDK_CHANNEL from the variables; it wants a new directory
+    - export PATH="$VITASDK/bin:$PATH"
+    - vdpm status || true # the series and packages installed, in the log
+    - cmake -S vita -B build/vita -DCMAKE_BUILD_TYPE=Release
+    - cmake --build build/vita -j4
+  artifacts:
+    expire_in: 14 days
+    paths: [build/vita/pokedaisy.vpk, build/vita/pokedaisy.elf] # the .elf: the symbols a crash dump is read with
+
 linux-static-core:
   stage: build
   extends: .ubuntu22
