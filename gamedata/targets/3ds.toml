@@ -680,6 +680,11 @@ name = 'MARIOMON_V1_5_1'
 parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes', 'missions']
 values = { partyMenuGrid = true }
 
+[config.mariomon_v1_4_2]
+name = 'MARIOMON_V1_4_2'
+parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes', 'missions']
+values = { partyMenuGrid = true }
+
 [config.mariomon_v1_3]
 name = 'MARIOMON_V1_3'
 parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes', 'missions']
@@ -1249,6 +1254,17 @@ typeChart = 'typeEffectivenessMariomon'
 speciesTypes = 'speciesTypeDataMariomon'
 genderRatios = 'genderRatiosMariomon'
 mapsecs = 'mapSecDataMariomon'
+
+# v1.4.2: v1.5's species (names, gender ratios), v1.3's moves and places, types of its own (ActiveTables' mariomonV14).
+[text.mariomon_v1_4_2]
+species = 'speciesNamesMariomon'
+items = 'itemNamesMariomon'
+moves = 'moveDataMariomonV13'
+typeNames = 'typeNamesMariomon'
+typeChart = 'typeEffectivenessMariomon'
+speciesTypes = 'speciesTypeDataMariomon + speciesTypeDataMariomonV14Diff'
+genderRatios = 'genderRatiosMariomon'
+mapsecs = 'mapSecDataMariomonV13'
 
 [text.mariomon_v1_3]
 species = 'speciesNamesMariomonV13'

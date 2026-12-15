@@ -1311,6 +1311,16 @@ wildHeaders = 0x087AF0E4
 mapGroups = 0x086801D4
 
 # From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
+[record.GUIDE_TABLES_MARIOMON_V1_4_2]
+schema = 'gen3_guide'
+base = 'GUIDE_TABLES_MARIOMON_V1_5_1'
+kotlin = false
+trainers = 0x08409F88
+learnsets = 0x08465DCC
+wildHeaders = 0x087B3B08
+mapGroups = 0x0868438C
+
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
 [record.GUIDE_TABLES_MARIOMON_V1_3]
 schema = 'gen3_guide'
 base = 'GUIDE_TABLES_MARIOMON_V1_5_1'
@@ -2797,6 +2807,22 @@ nationalMagic = 0xDA
 
 # v1.3 / v1.2.x: one species fewer (no TIPTRON: NUM_SPECIES 1401), 153 dex numbers, 151 in the WORLD list.
 #
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
+[record.POKEDEX_MARIOMON_V1_4_2]
+schema = 'gen3_pokedex'
+base = 'POKEDEX_MARIOMON_V1_5_1'
+kotlin = false
+entries = 0x087D1A78
+frontPics = 0x083F9BCC
+palettes = 0x083E6E2C
+speciesInfo = 0x0842BA9C
+speciesToNational = 0x0842911A
+abilityNames = 0x0841F6BA
+regionalOrder = 0x08429C0C
+evoLayout = { kotlin = 'EvoLayout(EvoScheme.EXPANSION, table = 0x0844A7ACL, perMon = 10)' }
+levelUpLearnsets = 0x08465DCC
+nationalCount = 154
+
 # From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
 [record.POKEDEX_MARIOMON_V1_3]
 schema = 'gen3_pokedex'

@@ -215,7 +215,7 @@ static void lazarus(const char* roms, const char* fixtures) {
 
 static void mariomon(const char* roms) {
     static const char* const FILES[] = { "Super Mariomon (v1.5.2 Anniversary).gba", "Super Mariomon (v1.5.1 Anniversary).gba",
-                                         "Super Mariomon (v1.3).gba", "Super Mariomon (v1.2.2).gba", "Super Mariomon (v1.2.1).gba" };
+                                         "Super Mariomon (v1.4.2).gba", "Super Mariomon (v1.3).gba", "Super Mariomon (v1.2.2).gba", "Super Mariomon (v1.2.1).gba" };
     for (size_t k = 0; k < sizeof FILES / sizeof *FILES; k++) {
         struct pd_game g;
         if (!game(&g, roms, FILES[k])) continue;
