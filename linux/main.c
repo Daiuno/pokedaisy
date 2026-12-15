@@ -49,6 +49,9 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <process.h> // _execv: SETTINGS FILE starts the program again
+#endif
 #include "pd_fs.h"
 #ifdef __APPLE__
 #include <mach-o/dyld.h> // _NSGetExecutablePath: macOS has no /proc/self/exe
@@ -2449,6 +2452,7 @@ static SDL_Texture *sideBarsTex[2];
 static int sideBarsTexW[2], sideBarsTexH[2];
 static bool coreSceneSpeeds;    // the core asked (PD_ENV_SET_SCENE_SPEED's probe): GAME SPEED is its row too
 static int ffSpeedNow = 1;
+static bool audioRealtime; // PD_ENV_SET_AUDIO_REALTIME (defined with the audio below)
 static bool hwOn; // the core draws into an OpenGL framebuffer this host reads back (the Dolphin core)
 
 #if PD_HW_RENDER
@@ -2668,6 +2672,44 @@ static void hw_close(void) {
 static void hw_resize(int w, int h) { (void)w; (void)h; }
 static void hw_close(void) { hwOn = false; }
 #endif
+/* The system's language as libretro names it (GET_LANGUAGE): what LANGUAGE's AUTO uses in the cores' menus, before a
+ * game's own language. Windows: the UI language; elsewhere the locale's variables (LC_ALL, LC_MESSAGES, LANG). */
+static unsigned system_language(void) {
+#ifdef _WIN32
+  LANGID id = GetUserDefaultUILanguage();
+  switch (PRIMARYLANGID(id)) {
+  case LANG_FRENCH: return RETRO_LANGUAGE_FRENCH;
+  case LANG_GERMAN: return RETRO_LANGUAGE_GERMAN;
+  case LANG_ITALIAN: return RETRO_LANGUAGE_ITALIAN;
+  case LANG_SPANISH: return RETRO_LANGUAGE_SPANISH;
+  case LANG_PORTUGUESE:
+    return SUBLANGID(id) == SUBLANG_PORTUGUESE_BRAZILIAN ? RETRO_LANGUAGE_PORTUGUESE_BRAZIL : RETRO_LANGUAGE_PORTUGUESE_PORTUGAL;
+  case LANG_JAPANESE: return RETRO_LANGUAGE_JAPANESE;
+  case LANG_KOREAN: return RETRO_LANGUAGE_KOREAN;
+  case LANG_CHINESE: return RETRO_LANGUAGE_CHINESE_SIMPLIFIED;
+  default: return RETRO_LANGUAGE_ENGLISH;
+  }
+#else
+  char code[8] = "";
+  const char *vars[] = {"LC_ALL", "LC_MESSAGES", "LANG"};
+  for (size_t i = 0; i < sizeof vars / sizeof *vars && !code[0]; i++) {
+    const char *v = getenv(vars[i]);
+    if (v && *v && strcmp(v, "C") && strcmp(v, "POSIX"))
+      snprintf(code, sizeof code, "%s", v);
+  }
+  if (!strncmp(code, "fr", 2)) return RETRO_LANGUAGE_FRENCH;
+  if (!strncmp(code, "de", 2)) return RETRO_LANGUAGE_GERMAN;
+  if (!strncmp(code, "it", 2)) return RETRO_LANGUAGE_ITALIAN;
+  if (!strncmp(code, "es", 2)) return RETRO_LANGUAGE_SPANISH;
+  if (!strncmp(code, "pt_BR", 5)) return RETRO_LANGUAGE_PORTUGUESE_BRAZIL;
+  if (!strncmp(code, "pt", 2)) return RETRO_LANGUAGE_PORTUGUESE_PORTUGAL;
+  if (!strncmp(code, "ja", 2)) return RETRO_LANGUAGE_JAPANESE;
+  if (!strncmp(code, "ko", 2)) return RETRO_LANGUAGE_KOREAN;
+  if (!strncmp(code, "zh", 2)) return RETRO_LANGUAGE_CHINESE_SIMPLIFIED;
+  return RETRO_LANGUAGE_ENGLISH;
+#endif
+}
+
 static void core_log(enum retro_log_level level, const char *fmt, ...) {
   if (level < RETRO_LOG_WARN && !getenv("POCKET_CORE_LOG"))
     return;
@@ -2866,6 +2908,11 @@ static bool environment(unsigned cmd, void *data) {
   case RETRO_ENVIRONMENT_GET_FASTFORWARDING:
     *(bool *)data = ffNow;
     return true;
+  case RETRO_ENVIRONMENT_GET_LANGUAGE: // LANGUAGE's AUTO in the cores' menus: the system's
+    if (!data)
+      return false;
+    *(unsigned *)data = system_language();
+    return true;
   case RETRO_ENVIRONMENT_SHUTDOWN: // as the menu's QUIT: the game closes the usual way (its save, its resume state)
     coreShutdown = true;
     return true;
@@ -2882,6 +2929,14 @@ static bool environment(unsigned cmd, void *data) {
   case PD_ENV_SET_SHINY_ODDS_ACTIVE:
     coreShinyOdds = data && *(const bool *)data;
     return true;
+  case PD_ENV_SET_AUDIO_REALTIME:
+    if (data)
+      audioRealtime = *(const bool *)data;
+    return true;
+  case PD_ENV_GET_ROMS_DIR:
+    if (data)
+      *(const char **)data = romsDir;
+    return romsDir[0] != 0;
   case PD_ENV_SET_SIDE_BARS:
     if (data) {
       const struct pd_side_bars *b = data;
@@ -3750,6 +3805,7 @@ static bool capture(const char *path) {
 static double resamplePos;
 static int16_t prevL, prevR;
 static unsigned audioSkip, audioKeepEvery = 1;
+// audioRealtime: PD_ENV_SET_AUDIO_REALTIME, the core sends real-speed sound under FF (STEADY's clip)
 static bool muted;
 static int soundKind, soundLeft, soundTotal;
 static double soundPhase;
@@ -3803,7 +3859,7 @@ static size_t audio_batch(const int16_t *in, size_t frames) {
   double step = srcRate * rateTrim / OUT_RATE;
   const bool room = SDL_GetQueuedAudioSize(audio) < OUT_RATE * 4 / 5; // never more than 200 ms behind
   for (size_t i = 0; i < frames; i++) {
-    if (audioSkip++ % audioKeepEvery)
+    if (!audioRealtime && audioSkip++ % audioKeepEvery)
       continue;
     int16_t l = in[2 * i], r = in[2 * i + 1];
 #ifdef POCKET_TEST_AUDIO
@@ -4697,6 +4753,7 @@ static int cloud_ask(struct pd_menu *q) {
 }
 #endif
 static void run_game(const char *path, int maxFrames, const char *shot, bool fromList) {
+  audioRealtime = false; // a new core says it again
   wideOffRom = path && strstr(path, "hns-legends") != NULL;
   const char *romPath = path;
   char unzipped[PATH_MAX - 8]; // its name and .sav still fit sav below
@@ -4840,6 +4897,17 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     snprintf(sav, sizeof sav, "%s", saveFile);
     snprintf(backups, sizeof backups, "%s/backups", root);
   } else {
+    // SAVE FOLDER on a drive that isn't there: no game rather than a blank one writing a new save elsewhere.
+    char ownFolder[PATH_MAX];
+    struct stat ownSt;
+    if (pd_game_save_folder(savesDir, pd_base_name(path), ownFolder, sizeof ownFolder) &&
+        (stat(ownFolder, &ownSt) || !S_ISDIR(ownSt.st_mode))) {
+      free(rom);
+      dlclose(core.dl);
+      appError = 1;
+      notice("This game's save folder isn't there; game not opened");
+      return;
+    }
     pd_save_path(savesDir, path, sav, sizeof sav);
     snprintf(backups, sizeof backups, "%s/pokedaisy-backups", savesDir);
   }
@@ -6130,8 +6198,8 @@ static int lib_rows_build(void) {
 static int lib_row(int row) { return row >= 0 && row < libRowCount ? libRows[row] : row; }
 static bool libraryController; // its CONTROLLER row was picked: the loop opens that page
 #ifdef _WIN32
-/* The library's IMPORT SAVE: Windows' own open dialog, filtered to save files. */
-static const char *pick_save_file(const char *title) {
+/* The library's IMPORT SAVE / REPLACE COVER: Windows' own open dialog, filtered to save files or to PNG pictures. */
+static const char *pick_file(const char *title, bool picture) {
   static char out[PATH_MAX];
   char file[PATH_MAX] = "";
   OPENFILENAMEA ofn;
@@ -6140,7 +6208,8 @@ static const char *pick_save_file(const char *title) {
   ofn.lpstrFile = file;
   ofn.nMaxFile = (DWORD)sizeof file;
   ofn.lpstrTitle = title;
-  ofn.lpstrFilter = "Save files (*.sav;*.dsv;*.srm)\0*.sav;*.dsv;*.srm\0All files (*.*)\0*.*\0\0";
+  ofn.lpstrFilter = picture ? "PNG pictures (*.png)\0*.png\0\0"
+                            : "Save files (*.sav;*.dsv;*.srm)\0*.sav;*.dsv;*.srm\0All files (*.*)\0*.*\0\0";
   ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
   if (!GetOpenFileNameA(&ofn))
     return NULL;
@@ -6149,18 +6218,27 @@ static const char *pick_save_file(const char *title) {
 }
 #elif defined(PD_SWITCH)
 #define pick_save_file NULL // no file dialog on the console (and no popen in libnx): the game list says so
+#define pick_cover_file NULL
 #else
 /* zenity (GNOME / SteamOS), then kdialog (KDE): whichever the desktop has; a Mac's own open dialog through osascript. */
-static const char *pick_save_file(const char *title) {
+static const char *pick_file(const char *title, bool picture) {
   static char out[PATH_MAX];
-  const char *cmds[] = {
+  const char *saves[] = {
 #ifdef __APPLE__
       "osascript -e 'POSIX path of (choose file with prompt \"%s\" of type {\"sav\", \"dsv\", \"srm\"})' 2>/dev/null",
 #endif
       "zenity --file-selection --title='%s' --file-filter='Save files | *.sav *.dsv *.srm' 2>/dev/null",
       "kdialog --getopenfilename . 'Save files (*.sav *.dsv *.srm)' --title '%s' 2>/dev/null",
   };
-  for (size_t i = 0; i < sizeof cmds / sizeof *cmds; i++) {
+  const char *pictures[] = {
+#ifdef __APPLE__
+      "osascript -e 'POSIX path of (choose file with prompt \"%s\" of type {\"png\"})' 2>/dev/null",
+#endif
+      "zenity --file-selection --title='%s' --file-filter='PNG pictures | *.png' 2>/dev/null",
+      "kdialog --getopenfilename . 'PNG pictures (*.png)' --title '%s' 2>/dev/null",
+  };
+  const char *const *cmds = picture ? pictures : saves;
+  for (size_t i = 0; i < sizeof saves / sizeof *saves; i++) { // both lists hold the same programs
     char cmd[512];
     snprintf(cmd, sizeof cmd, cmds[i], title);
     FILE *p = popen(cmd, "r");
@@ -6179,8 +6257,15 @@ static const char *pick_save_file(const char *title) {
   return NULL;
 }
 #endif
+#ifndef PD_SWITCH
+static const char *pick_save_file(const char *title) { return pick_file(title, false); }
+static const char *pick_cover_file(const char *title) { return pick_file(title, true); }
+#endif
 static bool libraryReload;   // a folder changed: the loop rescans and opens the list again
 static int libraryFolderPick; // the SETTINGS row picked (HR_ROMS_FOLDER / HR_SAVES_FOLDER), 0 = none
+// SAVE FOLDER (a game's menu): the browser's third target, for the game at folderGameRom.
+#define FOLDER_GAME_SAVES (HR_COUNT + 1)
+static char folderGameRom[PATH_MAX];
 static bool folderPage;       // the folder browser over the game list
 static int folderTarget;      // HR_ROMS_FOLDER or HR_SAVES_FOLDER
 static char folderCwd[PATH_MAX];
@@ -6243,12 +6328,15 @@ static void folder_add_drives(int *count) {
   (void)count;
 #endif
 }
+static const char *folder_title(void) {
+  return folderTarget == HR_ROMS_FOLDER ? "ROMS FOLDER" : folderTarget == FOLDER_GAME_SAVES ? "SAVE FOLDER" : "SAVES FOLDER";
+}
 static void folder_page_list(void) {
   int count = 0;
   if (folderDrivesPage) {
     folder_row(&count, "DEFAULT", 5, 0);
     folder_add_drives(&count);
-    pd_menu_init(&folderMenu, folderTarget == HR_ROMS_FOLDER ? "ROMS FOLDER" : "SAVES FOLDER", folderPtrs, count);
+    pd_menu_init(&folderMenu, folder_title(), folderPtrs, count);
     folderMenu.fixed = 1;
     folderMenu.overlay = true;
     return;
@@ -6277,7 +6365,7 @@ static void folder_page_list(void) {
     folder_row(&count, "(cannot open this folder)", 4, 0);
   }
   folder_add_drives(&count);
-  pd_menu_init(&folderMenu, folderTarget == HR_ROMS_FOLDER ? "ROMS FOLDER" : "SAVES FOLDER", folderPtrs, count);
+  pd_menu_init(&folderMenu, folder_title(), folderPtrs, count);
   folderMenu.fixed = 3; // USE THIS FOLDER, DEFAULT and .. stay above the scrolling folders
   folderMenu.overlay = true;
 }
@@ -6285,6 +6373,12 @@ static void folder_page_open(int row) {
   folderTarget = row;
   folderDrivesPage = false;
   const char *current = row == HR_ROMS_FOLDER ? romsDir : savesDir;
+  char own[PATH_MAX];
+  char gameName[256];
+  if (row == FOLDER_GAME_SAVES && !rom_save_name(folderGameRom, savesDir, gameName, sizeof gameName))
+    snprintf(gameName, sizeof gameName, "%s", pd_base_name(folderGameRom));
+  if (row == FOLDER_GAME_SAVES && pd_game_save_folder(savesDir, gameName, own, sizeof own))
+    current = own; // the game's own folder, where it has one
   snprintf(folderCwd, sizeof folderCwd, "%s", current);
   path_normalize(folderCwd);
   DIR *d = opendir(folderCwd);
@@ -6340,7 +6434,41 @@ static void carry_settings(const char *fromSaves, const char *toSaves) {
   closedir(d);
   fprintf(stderr, "Settings: %d file(s) copied from %s to %s\n", copied, from, to);
 }
+/* SAVE FOLDER picked ([folder]) or DEFAULT (NULL) for the game at folderGameRom. Its save is copied into the new place
+ * when that has none (never moved: the save it had stays where it was, as Android's SAVE FOLDER does). */
+static void game_save_folder_set(const char *folder) {
+  folderPage = false;
+  char before[PATH_MAX * 2], after[PATH_MAX * 2], name[256];
+  if (!rom_save_name(folderGameRom, savesDir, name, sizeof name))
+    snprintf(name, sizeof name, "%s", pd_base_name(folderGameRom));
+  pd_save_path_named(savesDir, folderGameRom, name, before, sizeof before);
+  if (!pd_set_game_save_folder(savesDir, name, folder)) {
+    notice("Couldn't keep the save folder");
+    return;
+  }
+  pd_save_path_named(savesDir, folderGameRom, name, after, sizeof after);
+  if (strcmp(before, after) && exists(before) && !exists(after)) {
+    size_t n = 0;
+    unsigned char *data = read_file(before, &n, 64u << 20);
+    bool ok = data && n && write_file(after, data, n, true);
+    free(data);
+    if (!ok)
+      notice("The save couldn't be copied there");
+  }
+  libraryReload = true;
+  notice(folder ? "Save folder set for this game" : "Save folder set to default");
+}
+void host_pick_game_save_folder(const char *romPath);
+void host_pick_game_save_folder(const char *romPath) {
+  snprintf(folderGameRom, sizeof folderGameRom, "%s", romPath ? romPath : "");
+  if (*folderGameRom)
+    libraryFolderPick = FOLDER_GAME_SAVES; // the loop opens the browser over the list
+}
 static void folder_page_choose(void) {
+  if (folderTarget == FOLDER_GAME_SAVES) {
+    game_save_folder_set(folderCwd);
+    return;
+  }
   if (folderTarget == HR_ROMS_FOLDER) {
     snprintf(romsDir, sizeof romsDir, "%s", folderCwd);
     snprintf(hostSet.romDir, sizeof hostSet.romDir, "%s", folderCwd);
@@ -6360,6 +6488,10 @@ static void folder_page_choose(void) {
   notice(folderTarget == HR_ROMS_FOLDER ? "ROM folder changed" : "Save folder changed");
 }
 static void folder_page_default(void) {
+  if (folderTarget == FOLDER_GAME_SAVES) {
+    game_save_folder_set(NULL);
+    return;
+  }
   if (folderTarget == HR_ROMS_FOLDER) {
     hostSet.romDir[0] = 0;
     path_child(romsDir, sizeof romsDir, root, "roms");
@@ -6564,9 +6696,54 @@ static void lib_step(int row, int dir) {
 #ifndef POCKET_BUILD
 #define POCKET_BUILD 0
 #endif
+/* SETTINGS FILE's IMPORT (settings_file.h) wrote the files back: host.ini read again (so a later write keeps them),
+ * then this program starts over, as the app does. The Switch's loader starts the .nro again once the game list closes;
+ * elsewhere it replaces itself (a packaged Windows app can't: the player is told to). */
+static char selfExe[PATH_MAX];
+static char **mainArgv;
+static bool lib_settings_imported(void) {
+  host_load();
+#if defined(PD_SWITCH)
+  return pd_switch_relaunch(NULL);
+#elif defined(PD_UWP)
+  return false;
+#else
+  if (!mainArgv || !mainArgv[0])
+    return false;
+  // The program and its DATA folder only: a game named on the command line isn't started again.
+  static char *args[4];
+  int n = 0;
+  args[n++] = mainArgv[0];
+  for (int i = 1; mainArgv[i]; i++)
+    if (!strcmp(mainArgv[i], "--data") && mainArgv[i + 1]) {
+      args[n++] = mainArgv[i];
+      args[n++] = mainArgv[i + 1];
+      break;
+    }
+  args[n] = NULL;
+  fprintf(stderr, "SETTINGS FILE: imported, starting again\n");
+  fflush(stderr);
+  pd_bug_before_exec();
+#ifdef _WIN32
+  // _execv joins its arguments with spaces as they are: each one quoted, a path with spaces kept whole.
+  static char quoted[3][PATH_MAX + 2];
+  for (int i = 0; i < n; i++) {
+    snprintf(quoted[i], sizeof quoted[i], "\"%s\"", args[i]);
+    args[i] = quoted[i];
+  }
+  _execv(selfExe[0] ? selfExe : mainArgv[0], (const char *const *)args);
+#else
+  if (selfExe[0])
+    execv(selfExe, args);
+  execvp(mainArgv[0], args);
+#endif
+  return false; // still here: the files are in, the next start reads them
+#endif
+}
 // SHARED SAVES only with folders to share, FULLSCREEN only on a desktop (windowedHost): lib_rows_build counts them.
-static struct lib_host libraryHost = {HR_CONTROLLER + 1, lib_label, lib_group, lib_value, lib_step, pick_save_file,
-                                      PD_DESKTOP_VERSION};
+static struct lib_host libraryHost = {HR_CONTROLLER + 1, lib_label, lib_group,         lib_value,
+                                      lib_step,           pick_save_file, PD_DESKTOP_VERSION, pick_cover_file,
+                                      host_pick_game_save_folder, lib_settings_imported};
 
 /* The game list's source: the ROM folder (or LocalState's roms), then POCKET_ROM_DIRS. */
 static int cmp(const void *a, const void *b);
@@ -6840,6 +7017,8 @@ static void exe_dir(const char *argv0) {
     p[n] = 0;
   else
     snprintf(p, sizeof p, "%s", argv0);
+  // SETTINGS FILE's start over: an AppImage's own file (its mount point goes when it closes), else this one.
+  snprintf(selfExe, sizeof selfExe, "%s", getenv("APPIMAGE") && *getenv("APPIMAGE") ? getenv("APPIMAGE") : p);
 #if !defined(_WIN32) && !defined(PD_SWITCH) && !defined(__APPLE__)
   // ADD TO DESKTOP starts this program: an AppImage's own file (its mount point goes when it closes), else this one.
   library_set_exe(getenv("APPIMAGE") && *getenv("APPIMAGE") ? getenv("APPIMAGE") : p);
@@ -6894,6 +7073,7 @@ int main(int argc, char **argv) {
     else
       rom = argv[i];
   }
+  mainArgv = argv;
   exe_dir(argv[0]);
 #ifdef PD_SWITCH
   /* DATA beside the .nro, as the Linux build keeps it beside itself, and stderr (where the host says what it does) into
@@ -7124,11 +7304,12 @@ int main(int argc, char **argv) {
                                 : NULL);
         held = pressed = 0;
       } else if (library_searching() && !library_cheat_form()) {
-        char typed[64];
-        if (pd_switch_keyboard(pd_tr("SEARCH"), library_query(), typed, sizeof typed))
+        char typed[96];
+        const char *renaming = library_renaming(); // RENAME: the name, else SEARCH
+        if (pd_switch_keyboard(pd_tr(renaming ? "RENAME" : "SEARCH"), renaming ? renaming : library_query(), typed, sizeof typed))
           library_search_set(typed);
         else
-          library_search_key(LIB_SEARCH_DONE);
+          library_search_key(renaming ? LIB_SEARCH_CANCEL : LIB_SEARCH_DONE);
         held = pressed = 0;
       }
 #else

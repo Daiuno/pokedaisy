@@ -1831,7 +1831,9 @@ static void read_system_language(void) {
     pd_tr_set_system(lang == CFG_LANGUAGE_FR ? PD_LANG_FR : lang == CFG_LANGUAGE_DE ? PD_LANG_DE :
                      lang == CFG_LANGUAGE_IT ? PD_LANG_IT : lang == CFG_LANGUAGE_ES ? PD_LANG_ES :
                      // A US console's Portuguese is Brazil's (the app's ofLocale: pt-BR), a European one's Portugal's.
-                     lang == CFG_LANGUAGE_PT ? (region == CFG_REGION_USA ? PD_LANG_BR : PD_LANG_PT) : PD_LANG_EN);
+                     lang == CFG_LANGUAGE_PT ? (region == CFG_REGION_USA ? PD_LANG_BR : PD_LANG_PT) :
+                     lang == CFG_LANGUAGE_JP ? PD_LANG_JA : lang == CFG_LANGUAGE_KO ? PD_LANG_KO :
+                     lang == CFG_LANGUAGE_ZH || lang == CFG_LANGUAGE_TW ? PD_LANG_ZH : PD_LANG_EN);
 }
 
 static void writer_log(const char* line) {

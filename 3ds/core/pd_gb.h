@@ -117,6 +117,8 @@ struct pd_gb_icons {
 };
 void pd_gb_icons_use(const struct pd_gb_icons* icons);
 bool pd_gb_icon(const struct pd_game* g, int species, uint32_t* out);
+// Its two poses, one over the other (16 x 32, 512 ARGB).
+bool pd_gb_icon_frames(const struct pd_game* g, int species, uint32_t* out);
 
 // Gen 1's DEX pages from the cart (the app's Gen1DexTables / Gen1Dex): ROM offsets of BaseStats, PokedexEntryPointers
 // (same bank as the entries), MonsterPalettes and the colour palettes; the "Pics" banks; MEW's own base stats (Red / Blue).

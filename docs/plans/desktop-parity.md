@@ -37,7 +37,7 @@ INDOORS, AUTO REFILL, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, LEVEL CAP, TRADE E
 LOW HP BEEP, FIELD POISON, LAST BALL, SHINY ODDS, ALWAYS CATCH, EASY FISHING: qol-parity.md), REWIND, cheats, RetroAchievements (`linux/ra.c`), bug reports, cloud sync (`POCKET_CLOUD`,
 off as on Android), TOOLS (SAVE EDITOR and TRADE SAVES for GBA saves, PATCH A ROM, COLLECTION, PAL PARK, POKé TRANSFER,
 LINK PLAY), SDL controllers with gamecontrollerdb. The DS core has its own companion with SWAP SCREENS, SINGLE SCREEN,
-DS RESOLUTION, COMPANION VIEW, the battle strip (DSperate only), and the QoL rows that are its own (WILD ENCOUNTERS,
+DS RESOLUTION, COMPANION VIEW, the battle strip (both cores), and the QoL rows that are its own (WILD ENCOUNTERS,
 AUTO REFILL, EXP SHARE, INSTANT TEXT, REUSABLE TMS, BOSS RETRY, LOW HP BEEP, SHINY ALERT).
 
 ## Phases
@@ -67,14 +67,25 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
         RetroAchievements on PD_ENV_SET_SHINY_ODDS_ACTIVE.
   - [x] FIELD POISON, FLY STYLE, RUN INDOORS: GBA-only in the app as well (`N/A` on a DS game there), so `N/A` on
         the desktop DS cores is parity. Nothing to port.
-- [ ] **The battle strip on melonDS**: BATTLE BUTTONS is the DSperate core's strip (`battle_strip.cpp`); the melonDS core
-      has the field read's battle state, so the strip can be drawn there too.
-- [ ] **DS menus as pop-ups over the game** (beta 4 report). Android's ONE SCREEN layout floats the touch screen over the
+- [x] **The battle strip on melonDS**: the DSperate core's strip (`battle_strip.cpp`) on the melonDS core too
+      (`pd_ds_overlay.cpp`'s `overlay_strip_*`, drawn by `pd_ds_core.cpp`'s compose over the top screen's lower rows,
+      handed to a host that draws `PD_ENV_SET_TOUCH_PANEL`, else into the canvas; its picks are taps on the game's touch
+      screen). Checked headless on HeartGold with the player's save (a wild battle started by a field script, FIGHT and a
+      move picked from the pad, on ONE SCREEN and on EXPAND). `DS CORE`'s value no longer goes by `hasBattleStrip`
+      (`isMelonds`).
+- [x] **DS menus as pop-ups over the game** (beta 4 report; 2026-12-15 on the melonDS core: `pd_ds_core.cpp`'s
+      `update_held`, the DSperate core's fieldFrame / fieldMenuFlow rules: the free field's picture, EXPAND's canvas
+      too, held from X to the page and back, one-screen pages floating over it, two-screen pages side by side over it,
+      R2 floating the touch screen on ONE SCREEN / PIP. Checked headless: Platinum's X menu, bag and Poketch, HeartGold's
+      Pokedex, with and without EXPAND). Android's ONE SCREEN layout floats the touch screen over the
       dimmed game when the game wants it (`DsTouchWindow`, `PK_NDS_FIELD_TOUCH` / `_TOUCH_ONLY` / `_TOP_ONLY` from
       `pk_nds_field.cpp`), and the strip's battle buttons sit beside the text box (`DsBattleMenu`). The desktop swaps
       the whole screen. The field read already gives the flags: draw the float in the DS core's frame.
-- [ ] **Weather past the 4:3 on DS EXPAND** (rain and snow stop at the DS's edges on melonDS): Android carries the
-      weather sprites into the margins on GBA (`pk_wide.c`); the DS wide renderer needs its own.
+- [x] **Weather past the 4:3 on DS EXPAND** (rain and snow stop at the DS's edges on melonDS; 2026-12-15): the DS wide
+      renderer (`pk_nds_wide.cpp`, shared, so Android's DS EXPAND gets it too) carries the field's weather sprites into the
+      margins as the GBA's does (`setupWeather`: the sprites over the 3D, six or more across three of the screen's four
+      columns, tiled as the screen repeats; never in a battle, `pk_nds_wide_in_battle`). The blizzard's BG sheet was
+      already carried. Checked headless on HeartGold's Route 33 (rain), the margins with and without it.
 - [ ] **DS RESOLUTION on Windows**: the row is `N/A` where the GPU renderer can't start. Find why on Windows (the GL
       context the host gives the core) and say why in the row's grey line when it can't.
 - [ ] **The companion on a second screen** (GitLab #14; linux-ui-parity.md's phase 6 moved here). Android puts the
@@ -134,7 +145,7 @@ asked for:
       supports), and counts only once the player has walked the field (the title isn't a menu, as in the app): Emerald's
       Pokedex sends MENU's speed at a 16:9 panel, its title nothing; the same on armGBA on Linux. The melonDS DS core the same way from its field bits (MENU, BATTLE, TEXT, SURF, BIKE), its rows on SPEED
       OPTIONS; DSperate keeps them N/A.
-- [ ] **UNDO TURN, QUICK HATCH, WILD PIN, BATTLE COACH, MAP ITEMS, MAP OPENS ON**: each a small port of its Kotlin
+- [x] **UNDO TURN, QUICK HATCH, WILD PIN, BATTLE COACH, MAP ITEMS, MAP OPENS ON**: each a small port of its Kotlin
       (`QuickHatch.kt`, `WildPin.kt`, ...) to the C companion.
   - [x] QUICK HATCH (2026-12-13), GBA core: the shared row and the summary's HATCH (`PD_ACTION_QUICK_HATCH`), `quick_hatch`
         (hatchSoon's calls through the config's `partyFns`). English FireRed / LeafGreen / Emerald (`game.retail`) and English
@@ -207,8 +218,18 @@ asked for:
         app finds them (retail in every language, Glazed, Modern Emerald's catch; not the CFRU hacks' catch). ALWAYS CATCH
         played headless on Emerald: the Great Ball that broke free with it off caught the foe with it on. EASY FISHING not
         played (no save at a fishing spot).
-  - [ ] MAP OPENS ON and MAP ITEMS need the AREA map first (`AreaMap.kt`, `area_maps.toml`): the desktop has only the
-        region map. Not small: a port of its own.
+  - [x] MAP OPENS ON and MAP ITEMS (2026-12-15), the GBA cores: the AREA map itself first, `3ds/core/pd_area_map.c`
+        (AreaMap.kt / AreaMarkers.kt in C: the area's floors and their labels, a floor drawn from the ROM, its item balls
+        and hidden items), its tables `pd_area_maps_gen.c` from `gamedata/gen3/area_maps.toml` by `3ds/tools/gen_area_maps.py`
+        (keyed by the ROM's CRC32, `host.romCrc`, offered where `host.areaMapSupported`). The MAP tab's AREA map pane in
+        `pd_ui_map.c` (the place and floor in a bar with ME / REGION MAP / ZOOM, the floor chips, the head, the markers, a
+        click naming one) and the region map's AREA MAP; MAP OPENS ON (pick-list) and MAP ITEMS rows in COMPANION
+        (`mapopens` / `mapitems`). `make -C 3ds test-area-map` checks the app's AreaMapTest cases on FireRed rev 1, Emerald
+        and Unbound; seen headless on Emerald's Route 114 (fitted, ZOOM, a ball named, REGION MAP / AREA MAP). Left: pinch / drag zoom (the button's two sizes only), the 3DS port (its memory). The Game Boy games (2026-12-15): `3ds/core/pd_area_gb.c` ports Gen1AreaMap / Gen2AreaMap (Red, Blue, Yellow in every language, Gold, Silver, Crystal: floors by warps / landmark, the cart's blocks in the game's palettes, Gen 2's live wBGPals1 on the snapshot, `gbBgPals`), behind `pd_area_tables_for`'s Game Boy row; `make -C 3ds test-area-gb` checks the app's Gen1AreaMapTest / Gen2AreaMapTest cases; seen headless on Crystal's Route 29. A Game Boy town or route has five blocks of each map it joins round it, 60% as bright, the rest see-through (AreaMap.stitch; the floor's `originX` / `originY` place the head, the markers and the HUD's minimap), the same sizes as the app's on all five carts. The region map's tile cursor (`pd_focus.inc`) stays off an AREA map (`pd_ui_map_area_shown`): it was drawn on a meaningless spot there. The HUD's minimap the
+        same day: `pd_ui_area_minimap` hands `hud_state.area` the player's floor a quarter size (`pd_area_shrink`) with
+        MAP ITEMS' dots where the MAP tab shows the AREA map (seen on Route 114 with MAP OPENS ON at AREA MAP). A picked
+        place's AREA map too (`pd_area_place_map`, AreaMap.placeMap: every header read once per ROM; the region map's AREA
+        MAP on a pick, REGION MAP / BACK back; seen on Fortree City).
 - [x] **EXPAND MENUS, SIDE BARS**: `pk_wide.c` already does EXPAND MENUS' drawing (`drawMenuRegion`); the host only needs
       the row. SIDE BARS: BLACK / a picture beside the game.
   - [x] EXPAND MENUS (2026-12-13): the shared SETTINGS row (`SETTING_EXPAND_MENUS`, `host.expandMenusSupported`, `expandmenus`
@@ -254,18 +275,102 @@ asked for:
       3DS target's configs (`gamedata/targets/3ds.toml`; pd_config's mission* fields sit before FLY's, which pd_game.c's
       overlay copies over). Unbound (EN / FR / IT / ES), Lazarus, Odyssey, Mariomon 1.2.1 / 1.2.2 / 1.3 / 1.5.1 / 1.5.2, read
       by the GBA core while the tab is open. `make -C 3ds test-missions` checks it against MissionsTest /
-      QuestMenuMissionsTest's saves and answers. Left: Rhythm and Mariomon 1.4.2 (no C config yet); the filter steps on a
-      press (the app's is a pick-list).
+      QuestMenuMissionsTest's saves and answers. Mariomon 1.4.2 too (2026-12-15: its own config at last; the desktop had
+      read that file with 1.5.1's as "unverified", whose RAM isn't its). Rhythm 1.4.0 / 1.6.0 too, the same day: configs of
+      their own (FireRed rev 0's RAM, CFRU's types, their names; no DEX or GUIDE tables, as in the app), checked by
+      `test-missions` on both saves. The filter is a pick-list as the app's (2026-12-15, `PD_OVERLAY_PICK_MISSION_FILTER`).
       ThumbEval is the big part; the tables are gamedata already.
-- [ ] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): a second core instance rendering each
-      song alone, then the clip player. The biggest item here; SPED-UP and OFF exist.
+- [x] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): `libretro/pd_ffmusic.c` in the mGBA
+      core (a private mGBA session of the ROM on a thread: M4aSongs' signatures, `pk_call` m4aSongNumStart after parking,
+      M4aLoopWatch / M4aLoopSplice), `pd_ffmusic_common.c` (the live key, the clip files: `pokedaisy/ffmusic/<crc>/
+      song_<header>.pdfm`, raw s16) in both GBA cores; the armGBA core `dlopen`s the mGBA core beside it for the recorder.
+      FF MUSIC is a STEADY / SPED-UP / OFF pick-list where the host answers `PD_ENV_SET_AUDIO_REALTIME` (the SDL host: every
+      sample kept while the core sends the clip). Songs recorded only once FF has run in the game; silent through FF while
+      a clip is coming, SPED-UP for a song that never gets one. `ffmusic_test ROM DIR ID...` records songs headless,
+      `pd_lr_host` with `PD_FF` / `PD_LR_REALTIME` / `PD_LR_AUDIO` the live side. Left: no background pass over every song,
+      no size budget or compression (the app's FLAC / `FfMusicBudget`), not on the
+      Switch; the armGBA side checked by its build only (armGBA doesn't load games on a Mac).
+      Game Boy songs (2026-12-15): Gen1Music / Gen1MusicRenderer / Gen1LoopWatch in `pd_ffmusic.c` (`pd_ffm_open_gb`,
+      `record_gb`: the same carts by SHA-1, the parked main loop, PlayMusic called, cut where the channels' state comes
+      round), keys `0x0F000000 | bank << 8 | id`. Crystal rev 1's ROUTE 29 recorded headless with the app's 62.3 s loop.
 - [ ] **MAKEOVER** (PLAYER LOOK, RIVAL LOOK, TEXT LOOK, FOLLOWER, DAY AND NIGHT, RIDE ON): the drawing is in `pk_wide.c`
       already (follower, ride, palette tint); the patches are built in Kotlin (`PlayerLook.kt`, `TextLook.kt`, `RideOn.kt`)
       from the player's own ROMs. Port the builders or run them once and keep the blocks; never a downloaded sprite pack.
+  - [x] DAY AND NIGHT (2026-12-15), the mGBA core (the Switch's GBA games, and the Mac's test host): `day_night_tick` in
+        `pd_libretro.c` = DayNight.kt's keys and GameRuntime.stepTint's ease (4 of 256 a frame, outdoors by the snapshot's
+        map type, on the field by the wide scene: FIELD / TEXT / FADE), drawn by `pk_tint_set` (pk_wide.c's
+        `tintPalettes`, the renderer's palette copy). The shared row first in MAKEOVER (`SETTING_DAY_NIGHT`, `daynight`, OFF,
+        a per-game key); not for Unbound / Heart and Soul / Elite Redux. Seen headless on Emerald's Route 114 at night (the
+        map blue, the HUD its own). armGBA too (2026-12-15): its view (`pd_agba_view.c`) now takes pk_wide.c's palette
+        writes into palette RAM for the frame, the game's colours kept and put back after line 159 (one the game wrote
+        meanwhile stays the game's), and shows pk_wide.c a copy of the game's own colours, so EXPAND's margins tint as
+        before; seen headless on Route 114 at night. Left: the DS cores (the app has none for them either).
+  - [x] FOLLOWER (2026-12-15), the mGBA core: `3ds/core/pd_mon_art.c` = MonArt.kt's four readers (Heart and Soul,
+        R.O.W.E., Recharged Yellow, Seaglass), kept in the app's layout under `<pokedaisy>/look/mon/<TAG>/`; `make -C 3ds
+        test-mon-art` keeps the app's counts (381 / 379 / 386 / 386). The core keeps the running game's (a source) and the
+        GBA ROMs beside it on a thread at load (`follow_scan`, once per file in `look/scanned.txt`, until all four are
+        there), the lead's sprite through `pk_follower_set` / `pk_follower_show` (GameFollower.step's field: not surfing,
+        no battle or menu). The row in MAKEOVER, N/A until a source is kept; not in the sources themselves or SoulGold.
+        Seen headless: Emerald beside Seaglass, ABRA following on Route 114. armGBA too (2026-12-15, the view's palette
+        above; Linux, the Steam Deck and Windows): seen behind Red on Route 114 at night. The whole
+        ROMs folder too (2026-12-15): the host answers `PD_ENV_GET_ROMS_DIR` and `follow_scan_dir` goes four folders
+        down after the game's own (FOLLOWER's, PLAYER LOOK's and TEXT LOOK's sources); seen headless with Seaglass two
+        folders away from Emerald (`pd_lr_host`'s `PD_LR_ROMS_DIR`).
+  - [x] PLAYER LOOK and RIVAL LOOK (2026-12-15), the mGBA core: `3ds/core/pd_player_look.c` = PlayerLook.kt + LookArt
+        (every hero kept under `<pokedaisy>/look/<hero>/` in the app's layout from the running ROM and the ROMs beside it
+        in `follow_scan`; the scan, `wear`, the sheets matched across engines, the tail's literal LZ77 pictures, `settle`
+        / `settleBoth`), the fingerprints from the app's by `3ds/tools/gen_player_look.py`. One appearance patch in the core
+        (`ride_tick`): the look, the rival's, RIDE ON's rider over the worn bike sheets (`pd_ride_sheet`), all or none, the
+        loaded palettes swapped (`pk_cheats_repalette`; again after a state load, not a rewind step) and the sprite set up
+        on the field (`pk_look_refresh`). The MAP's head follows (`pd_map_head_worn`). Rows `playerlook` (a pick-list of
+        the kept heroes, OFF first) and `rivallook` (on), per-game keys. `make -C 3ds test-player-look APP=<app/build/
+        player-look>`: 274 patches over the retail carts and the four hacks, 260 the app's byte for byte (palettes as
+        sets). Seen headless: Red in Emerald on Route 114, on the motorcycle, the minimap's head his. Walking as a party
+        Pokémon too (`pd_look_build_mon` = buildMon over FOLLOWER's kept records, `pd_mon_art_record`; `playerlook` =
+        100 + its number, offered while it's in the party): the test's 42 as the app's byte for byte, Kadabra seen
+        walking Route 114. The pick-list goes to two columns when one doesn't fit (`pick_list`, LANGUAGE's 13 too). On
+        armGBA too (2026-12-15): its blocks go straight into armGBA's ROM with the recompiler told (`agba_block` /
+        `agba_unblock_range` in pd_libretro.c), the palettes swapped by `pd_agba_repalette`, the ROMs' scan on its thread
+        there too (joined before the ROM is freed: `retro_unload_game` used to free it first). Seen in an arm64 Linux
+        container: Red on Route 114 in Emerald. Windows too (2026-12-15): the scan on a Win32 thread (`follow_thread_start`),
+        the three look files' `mkdir` and DAY AND NIGHT's `localtime_r` made Windows' (the mGBA core didn't compile for
+        Windows with them); checked by MinGW's compiler only. Left: the picker's walking tiles.
+  - [x] TEXT LOOK (2026-12-15), the mGBA core: `3ds/core/pd_text_look.c` = TextLook.kt + TextArt (each game's box,
+        palette, font and widths kept under `<pokedaisy>/look/text/<style>/` from the running ROM and the ROMs beside it,
+        `follow_scan` reading each file once for both; the box cut into the other game's slots, Emerald's frame code put
+        in its last 2 KB, every copy of the font: `pd_romart_find_every`), its data from the app's Kotlin by
+        `3ds/tools/gen_text_look.py`. Blocks through `pk_cheats_block` (`text_look_tick`); the row (`textlook`, OFF / the
+        other game's name) once the other look is kept, on the carts RIDE ON dresses. `make -C 3ds test-text-look`
+        = PlayerLookTest.textLooks; with `OUT=` its patches were the app's byte for byte (Emerald with FireRed's, FireRed
+        and LeafGreen with Emerald's). Seen headless: Emerald's SELECT message in FireRed's box, on armGBA too (the same blocks, PLAYER LOOK's above).
+  - [x] RIDE ON (2026-12-15), the mGBA core: `3ds/core/pd_ride.c` = RideOn.kt (the rider into the hero's bike sheets,
+        found by PlayerLook's fingerprints, `pd_romart_find_at`; the vehicle's sprite for `pk_ride_set`), the data from the
+        app's generated Kotlin by `3ds/tools/gen_ride.py` (`pd_ride_gen.c`: the two vehicles, the sheets' fingerprints, the
+        carts the app dresses). The core patches the sheets in as blocks (`pk_cheats_block`) for the save's hero and shows
+        the ride on the field (`ride_tick`, GameRide.step). The row in MAKEOVER (`rideon`, a per-game key). `make -C 3ds
+        test-ride`: RideOnTest's checks on English FireRed, LeafGreen, Emerald, Ruby and Sapphire. Seen headless on
+        Emerald's Route 114 (the Mach bike as the motorcycle and the scooter). Left: armGBA. Its view takes the palette
+        writes now (FOLLOWER runs there), but the ride wasn't seen there: `pd_lr_host` couldn't steer the quick menu to
+        BIKE. Turn `host.rideSupported` on for it once it's been ridden.
+  - [x] FOLLOWER on the Game Boy games (2026-12-15): `pk_gb_follow.c` in the mGBA core (so Linux, Windows, the Mac and
+        the Switch), its colours through `gbf_native` under the core's 16-bit renderer; the lead's icon in both poses from
+        the cart (`pd_gb_icon_frames`), drawn into the frame before EXPAND reads it, the path dropped on a state load.
+        Seen headless on Crystal rev 1 (the lead a step behind on Route 29).
 - [ ] **LEVEL UP ALL** (Monomyth only) last.
 
 ### 3. Games the desktop doesn't recognise
 
+- [x] **Hack builds the app reads** (2026-12-15), each a config of its own from gamedata (the app's records ported where
+      they were still Kotlin) and the app's names: Amethyst 1.4.3 (its PC table and own area data; NEXT BOSS read from its
+      ROM by `pd_guide_test`), Elite Redux 2.65.5.2b (gen_gamedata.py reads the app's `base + mapOf(` tables), Unbound's
+      two ZA Megas builds (their moved icon tables, the added forms' icons by palette index, the forms kept out of the
+      Pokédex's list), Team Rocket Edition 2026 v3.0.9 / v3.1 (its region maps not drawn yet), Pisces, Platinum Emerald,
+      Heart and Soul Legends M9.17f, Super Dark Worship, Azoth, Clover and Elysium Parts A / B. Each seen in `pd_preview` on
+      its fixtures (party, bag or battle) and booted in the mGBA core. Journey, Homestead and Crestfall need no config: the
+      expansion reader (`pd_expansion_auto.c`) reads them. Still unknown to `pd_rom_ids_test`: FireRed & LeafGreen+, Crystal
+      Advance Redux (no item descriptions found in it, as in the app), Modern Emerald (its types follow each save's
+      settings), Epsilon Emerald (its packed bag and icon palettes need reading code) and the Game Boy hacks (Brown, Shin
+      Red / Blue, the Gen II Graphics builds, PureGreen, Crystal Legacy 1.2).
 - [x] **WHICH GAME IS THIS? / PLAYS AS, the picker** (2026-12-13), GBA core: an unknown build of a Gen 3 game (a big
       BPRE / BPEE / AXVE hack, a retail-sized one with an unknown hash, a port past 16 MB, Ultra Violet's PUV code) offers
       `BestEffort.candidates`' configs by the same ids (`pd_game.c`'s CANDIDATES, Ghost Grey left out: keep the two in
@@ -297,8 +402,27 @@ asked for:
       LIKELY ones first (the app goes by the ranking, which with no party can put a big hack first). ROM test: 21 of the 47
       get a guess with no party, each their own game; FireRed none. Headless: the changed Emerald guessed at the title,
       confirmed by the save's party; left on the title, the picker after ten minutes.
-- [ ] **BEST EFFORT, the rest**: the moved builds (`EngineSites.kt`) and the self-read expansion hacks
-      (`ExpansionAuto.kt`).
+- [x] **The moved builds** (2026-12-14), GBA core: `pd_engine_sites.c` (`EngineSites.find` and `movedTo`) finds the
+      ROM's RAM globals from its own code, by the app's fingerprints (`pd_engine_sites_gen.h`, written from
+      `EngineSitesGen.kt` by `3ds/tools/gen_engine_sites.py`, in `make gen-check`; ~10 ms for 32 MB). Each candidate whose
+      globals the ROM moved is evaluated through a copy moved onto them (`pd_be_fit.moved`, `pd_be_moved`), with the
+      app's rules: SURE only as its own game (`ownGame`: 0.95 of its names in the ROM, 0.85 of the ROM's its own), ranked
+      after the ones read as they are, never beating one read as it is, no guess unless its own game. Whatever uses a
+      candidate (the match, the guess, a pick, a saved pick) takes its moved copy; the globals aren't stored, the ROM's
+      code is read again at each start. ROM test: the app's EngineSitesTest (Homestead to the byte) and MovedBuildTest
+      (SoulGold v1.2.1 / v1.2 through each other, Mariomon v1.3 through v1.5.1, not SURE), and each of them with only its
+      own config missing (SURE of its own game). Headless: SoulGold v1.2.1 with a byte changed, kept as
+      `auto:SOULGOLD_V1_2`, reads its party through the moved copy.
+- [x] **BEST EFFORT, the rest**: the self-read expansion hacks (2026-12-15, `3ds/core/pd_expansion_auto.c`:
+      ExpansionAuto.kt and MappedExpansionText.kt in C). The GBA cores use it at load when nothing else reads the game (no
+      config, no kept pick: `xauto_setup` after `pick_setup`) and settle it on each sample (`pd_xauto_settle`: the bag /
+      money key, the battle's record size); its names are read from the ROM into a text of its own, the types Wishes'
+      (expansion's numbering). Two config fields came with it: `moneyUnknown` (no money until the key is known) and
+      `heldItemMask` (expansion's 10 bits). `make -C 3ds test-expansion-auto`: Wishes and Generation 3 Evolved read
+      the same party, bag, money and place as their own configs on their fixtures, Homestead / Crestfall / Journey's
+      tables, retail / Lazarus / Imperium / RecordKeepers left alone. Seen headless on Homestead v1.0.1 with its save
+      (PARTY and BAG); 1.17's 12-letter nicknames (`longNicknames`, the growth substruct's spare bits). Left: the 3DS
+      port (the desktop game list tags no game by support, so no PARTIALLY SUPPORTED there).
 - [ ] **Game kits** (`.pdkit`, docs/manual/game-kits.md): the kit's config read by the C side, its signature checked
       the same way. Gives new hacks to the desktop without a release.
 - [ ] **DS ROM hacks and Diamond / Pearl** play without the companion on the desktop (linux.md); Android has Renegade
@@ -311,13 +435,96 @@ asked for:
       did) with CreateProcessW, arguments quoted by the C runtime's rules (tested alone), the key in a file in the
       user's temp folder. Compiles as Windows code (MinGW, `-Wall` clean); not run on Windows yet: check a hack's cover
       arrives with a key in `steamgriddb-key.txt`.
-- [ ] **A game's menu**: RENAME, REPLACE COVER, RESTORE BACKUP, LOAD SAVE, SAVE FOLDER (Android's `GameSaves`,
-      `SaveBackups`; the host keeps backups already, it only lacks the page).
-- [ ] **The save editor for DS saves** (Gen 4 / 5): `3ds/core/pd_ds_save.c` already reads and writes them for PAL PARK and
+- [x] **A game's menu**: RESTORE BACKUP (the save's copies in `pokedaisy-backups`, newest first, put back through
+      IMPORT SAVE's write, which backs up the save it replaces), RENAME (`name` lines in library.txt, typed like SEARCH,
+      the Switch's keyboard), REPLACE COVER (a PNG through the host's file dialog, `covers/<file>.own.png`, first on the
+      next start; this session's copy is the UI thread's own `ownPx`, so it never races the cover worker). LOAD SAVE is
+      IMPORT SAVE. The menu goes to two columns on a short screen (Android's way).
+- [x] **SAVE FOLDER** (2026-12-15; a game's own saves folder, Android's `Prefs.romSaveDir`): the one lookup is in
+      `pd_save_path_named` itself (pd_fs.h: `<saves>/pokedaisy/save-folders.txt`, "<name its saves go by><tab><folder>"),
+      so the game's run, the library's tools, cloud sync, zips and the Windows DS core all follow it. The game menu's
+      row opens the host's folder browser (`FOLDER_GAME_SAVES`): USE THIS FOLDER copies the save over when the folder
+      has none (never moves it), DEFAULT undoes it; a game whose folder is gone doesn't open. Backups stay in the saves
+      folder's `pokedaisy-backups`. `linux-io-test`'s test_save_folder.
+- [x] **The save editor for DS saves** (Gen 4 / 5, 2026-12-15): `3ds/core/pd_ds_save.c` already reads and writes them for PAL PARK and
       POKé TRANSFER; the editor's pages and TRADE between DS saves are the rest (`Gen4Save.kt`, `Gen5SaveEditor`).
-- [ ] **Japanese, Korean, Chinese menus**: `pd_tr.h` has seven languages; the fonts are what's missing (the app's
-      `PixelMplusJP` / `GalmuriKO` / `PixelCJK` cut for the C font tables).
-- [ ] **SETTINGS FILE, per-game settings (SETTINGS FOR), first-time setup**.
+  - [x] POKéMON and TRAINER (2026-12-15): SAVE EDITOR lists the DS games where the host hands their saves over
+        (`pd_library_host.dsSaves`: Linux, Windows, the Switch; not the 3DS, whose DS saves are TWiLight Menu++'s).
+        `pd_library_saves.c` hands a DS side to `pd_library_saves_ds.c` (the box view, the dialogs and the buttons are the
+        GBA editor's): the party and the boxes, a Pokémon moved by the PC's rules (`pd_ds_deposit_at`, `pd_ds_live_swap` /
+        `_withdraw` with the cart's base stats through `pd_ds_cart.h`, `pd_ds_party_swap`), RELEASE, UNDO ALL, the money,
+        written by `pd_ds_build`. Names and icons from the cart (`pd_ds_cart.h`: pd_ds_art behind a handle, as
+        `pd_save_ds.h` and `pd_ds_save.h` share struct names). `make -C 3ds test-ds-tools`' editor_moves; the library
+        preview's `dsed-*` shots (`PD_DS_ROM`, `PD_DSED_SAVE`, `PD_DSED_OUT`). An edited HeartGold save booted in nds_dump,
+        its party read by the game, saved in game on top and read back with every change; an edited Black save booted
+        with its party. BAG the same day: a stack's count by Gen4Save / Gen5SaveEditor's rules (`pd_ds_bag_*`: 999, a
+        Gen 4 TM 99, key items, HMs and Gen 5's TMs stay; 0 takes a stack out and the rest move up). BOX's RENAME / SORT
+        too (`pd_ds_rename_box` through Gen4Text's charmap read backwards, `pd_ds_sort_box` by pd_save_sort_box's rules).
+        TRAINER's POKéDEX the same night: the caught count and REGISTER (`pd_ds_register_owned`: the party and the
+        boxes through `pd_ds_register_caught`, Gen4Save.registerOwned), the seen count on the top screen. BAG's ADD
+        ITEM too (`pd_ds_bag_add`, Gen4Save / Gen5SaveEditor.addItem; the pocket of each item from the cart:
+        `pd_ds_cart_item_pocket`, HeartGold's item data through `pd_ds_items_gen.c`'s records and Platinum's table, both
+        from SaveGen4ItemsGen.kt by `3ds/tools/gen_ds_items.py`, Gen 5's /a/0/2/4). An edited HeartGold save booted.
+        ALL SEEN / ALL CAUGHT too (`pd_ds_mark_all_dex`, Gen4Save / Gen5SaveEditor.markAllDex: the usual gender, the
+        first form; the cart gives the gender ratios and the regional list, `pd_ds_cart_gender_ratio` /
+        `pd_ds_cart_regional`). An edited HeartGold save's own Pokédex read SEEN 493, OBTAINED 493 in nds_dump.
+        A Pokémon's page too (Y): LEVEL (from the level the file had: `level_as_read` over `ed.orig`), FRIENDSHIP, IVs
+        and EVs (`pd_ds_set_*`: the record encoded again, a party Pokémon's level and stats from the cart's base stats and
+        growth, its HP moved by as much as its most, Gen4Save.writePartyMon). An edited HeartGold save booted.
+        NATURE too (`pd_ds_set_nature`: Gen 5's own byte; Gen 4 a new personality keeping the gender by the cart's
+        ratio, the shine, the ability's slot, Wurmple's and Unown's, the record's block order and the party fields'
+        encryption following it).
+        ITEM too (`pd_ds_set_held_item`, Gen4Save.setHeldItem: one out of its pocket, the old one back into its own,
+        the bag put back when a step can't be made; the pockets by the cart's filing).
+        NICKNAME too (`pd_ds_set_nickname`: its own trainer's only, the nicknamed bit by the cart's species name).
+        MOVES too (`pd_ds_cart_learnable`: the cart's level-up moves to its level, its machines by the personal record's
+        bits, and the same for what it evolved from; Smeargle any move; `pd_ds_set_moves` keeps a known move's PP and PP
+        Ups, a new one gets the cart's PP). Checked on HeartGold and Black.
+        GENDER / SHINY / ABILITY too (`pd_ds_reroll`: one personality search, Gen 5's parity kept, the gender bits and
+        the ability byte following it; the abilities and their names from the cart).
+        TRADE between DS saves too (2026-12-15): `pd_ds_trade` (Gen4Trade / Gen5Trade.send / swap: a Bad Egg, the
+        Spiky-eared Pichu, Mail into the PC and the last Pokémon that can fight refused; each received one registered as
+        it came and as it evolved; a party slot's stats worked out unless it came from a party unchanged), the receiving
+        cart's trade evolutions (`pd_ds_cart_trade_evolution`: methods 5 / 6, Gen 5's 7 with its partner; an Everstone
+        stops it), its items and Diamond / Pearl's forms checked (`lib_dsed_trade_check`). The DS editor holds a save per
+        side (`lib_dsed_use`). A traded HeartGold save booted with what it received in its party. TRADE AND BACK too
+        (`lib_dsed_trade_back`: every check first, out to the other PC's first free place and straight back, a party one
+        stepping back to its place). MISSING too (`lib_dsed_missing_list` / `_add`: the other DS saves of
+        its generation read one at a time into the second side, `pd_missing_offer` the GBA rules for the best way).
+- [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
+      columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /
+      PixelCJK by `3ds/tools/gen_font_cjk.py` into one table a language (`pd_font_cjk_gen.c`: only the letters the menus'
+      translations use, about 1,250), the language on screen's table looked in first (kanji and hanzi share
+      codepoints). AUTO: the game's letter (J / K / C), a Chinese system's over an English game (the app's
+      overEnglishGames); the SDL host now answers GET_LANGUAGE from the system's (Windows' UI language, the locale
+      elsewhere), as both DS cores ask it. The 3DS gets them too (its console language). Checked on Emerald in the
+      test host in all three; the companion's tab bar and SETTINGS in Korean.
+- [x] **SETTINGS FILE, per-game settings (SETTINGS FOR), first-time setup**.
+  - [x] Per-game settings (2026-12-15), the GBA / Game Boy cores: `pd_settings_save_game` & co. (pd_settings.c, line by
+        line over settings.ini's own writing, so the two never disagree): `<pdDir>/games/<CRC32>.ini` holds only the keys
+        the game has its own value of (`pd_settings_per_game_key`: PerGameSettings' settings by this file's names) and
+        `thisgame=1` for SETTINGS FOR; loaded over settings.ini at the game's start. SETTINGS FOR (flips in place) and
+        RESET THIS GAME first in GAME; THIS GAME lists only those rows (`GAME_ROWS`), a game's own value marked with a
+        diamond (no subtitles here). `make -C 3ds test-settings-game` (in CI's Linux job).
+  - [x] The DS cores (2026-12-15): `DsCompanionUi` keeps `<pokedaisy-ds>/games/<cart SHA-1>.ini` the same way, its own
+        keys a game can keep (`dsGameKeys`: DS LAYOUT, DS RESOLUTION, DS CPU BOOST, EXP SHARE, SHINY ODDS, AUTO-RUN,
+        FLIGHT AREA, BATTLE BUTTONS) beside pd_settings' through `pd_settings_extra_game_keys`; the whole file split by
+        `pd_settings_store_game`, read back through `pd_settings_merge_game`. SETTINGS FOR / RESET THIS GAME first in GAME,
+        THIS GAME listing only `row_key`'s rows, the diamond on host-owned option rows (`pd_option_row.marked`).
+        `ds-settings` covers it (a change kept for one cart, another cart's every-game value, the reset). SETTINGS FILE
+        and first-time setup below.
+  - [x] SETTINGS FILE (2026-12-15), the game list's SETTINGS > APP: `linux/settings_file.c` bundles host.ini,
+        library.txt / library-titles.txt, both cores' settings.ini, the games' own .ini files and the cheat files into
+        DATA/pokedaisy-settings-<date>.txt (text, each line after a `|`); IMPORT lists those files, keeps the settings it
+        replaces as pokedaisy-settings-backup.txt (BEFORE THE LAST IMPORT), writes only the listed paths (host.ini keeps
+        the device's window and any folder it doesn't have), drops a game's own settings the file hasn't got, then the
+        host starts again (`lib_settings_imported`: execv, `_execv` on Windows, the Switch's relaunch; the log's pipe
+        handed back first, `pd_bug_before_exec`). Not the app's JSON: the keys differ. `linux-settings-file-test`; tried
+        in the host headless (EXPORT, IMPORT, the restart).
+  - [x] First-time setup (2026-12-15): the game list opens a card a step on a new install (no library.txt yet; `setup=1`
+        in it after DONE) and from SETTINGS > RUN SETUP: IMPORT SETTINGS FILE (when DATA holds one), ROMS FOLDER and
+        GAME SAVES (the host's own folder browser, by its row's label), CONTROLLER / KEYBOARD (the host's pages), THEME and
+        DARK MODE. The host tests set POCKET_NO_SETUP (like POCKET_NO_SEASONAL). Tried headless from a fresh DATA.
 - [ ] **ScreenScraper** only once it's on in the Android app.
 
 ### 5. The Switch

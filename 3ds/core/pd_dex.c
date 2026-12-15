@@ -250,8 +250,9 @@ static void build(const struct pd_game* g) {
         for (int s = 1; s < speciesCount; s++) {
             int n = u16(nat + (s - 1) * 2);
             toNational[s] = (uint16_t) n;
-            // The lowest species id wins (the app's inverse).
-            if (n >= 1 && n <= nationalCount && !toSpecies[n]) toSpecies[n] = (uint16_t) s;
+            // The lowest species id wins (the app's inverse), but for forms that only carry their base's number.
+            bool notEntry = s >= cfg->notDexFirst && s <= cfg->notDexLast && cfg->notDexLast > 0;
+            if (n >= 1 && n <= nationalCount && !toSpecies[n] && !notEntry) toSpecies[n] = (uint16_t) s;
         }
     }
     available = true;

@@ -373,7 +373,7 @@ static void find_crop(const uint32_t* px, bool hasBackdrop, uint32_t backdrop, i
 
 static const struct pd_map_art* load_art(const struct pd_game* g);
 
-const struct pd_map_art* pd_map_art(const struct pd_game* g) {
+static const struct pd_map_art* map_art_build(const struct pd_game* g) {
     if (!g->rom || (g->kind != PD_GAME_FIRERED && g->kind != PD_GAME_EMERALD && g->kind != PD_GAME_GB)) return NULL;
     if (cachedRom == pd_rom_id(g)) return cached && cached->ok ? cached : NULL;
     free(cached);
@@ -643,4 +643,32 @@ const char* pd_map_page_name(const struct pd_game* g, int page) {
     if (g->kind == PD_GAME_EMERALD) return "HOENN";
     static const char* const NAMES[] = { "KANTO", "SEVII 1-3", "SEVII 4-5", "SEVII 6-7" };
     return page >= 0 && page < (int) (sizeof(NAMES) / sizeof(NAMES[0])) ? NAMES[page] : "";
+}
+
+// PLAYER LOOK: the head the map shows while the player wears another hero (pd_map_head_worn), over the game's own.
+static uint32_t ownHead[2][16 * 16], wornHead[16 * 16];
+static bool ownHasHead[2], headWorn;
+static unsigned ownHeadFor = ~0u;
+
+void pd_map_head_worn(const uint8_t* gfx, const uint8_t* pal) {
+    headWorn = gfx && pal;
+    if (!headWorn) return;
+    uint32_t p[16];
+    palette(pal, 16, p);
+    sprite16(gfx, p, wornHead);
+}
+
+const struct pd_map_art* pd_map_art(const struct pd_game* g) {
+    const struct pd_map_art* a = map_art_build(g);
+    if (!a || g->kind == PD_GAME_GB) return a;
+    if (ownHeadFor != pd_rom_id(g)) {
+        memcpy(ownHead, cached->head, sizeof ownHead);
+        memcpy(ownHasHead, cached->hasHead, sizeof ownHasHead);
+        ownHeadFor = pd_rom_id(g);
+    }
+    for (int s = 0; s < 2; s++) {
+        memcpy(cached->head[s], headWorn ? wornHead : ownHead[s], sizeof wornHead);
+        cached->hasHead[s] = headWorn || ownHasHead[s];
+    }
+    return a;
 }

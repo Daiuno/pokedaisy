@@ -33,6 +33,13 @@ struct lib_host {
   /* A save to import (.sav / .dsv / .srm), by native file dialog; NULL when cancelled or no dialog is available. */
   const char *(*pickSave)(const char *title);
   const char *version;
+  /* A PNG picture for REPLACE COVER, the same way; NULL when there's no dialog. */
+  const char *(*pickCover)(const char *title);
+  /* SAVE FOLDER: the host's folder browser for the game at romPath (its pick kept by pd_set_game_save_folder). */
+  void (*pickSaveFolder)(const char *romPath);
+  /* SETTINGS FILE's IMPORT wrote the files back: the host reads its own again and starts over (true: the game list
+   * closes for it); false where it can't start itself again, and the player is told to. NULL = the same. */
+  bool (*settingsImported)(void);
 };
 
 /* A cover's place this frame: canvas pixels, the clip it's drawn within, its square of pixels (size x size). */
@@ -56,6 +63,9 @@ void library_pointer(int x, int y, bool click, int wheel);
  * the list stays filtered) / Escape (cleared). CHEATS' ADD / EDIT form takes the keyboard the same way: library_searching
  * says so too, Tab / Up / Down are LIB_SEARCH_FIELD (name <-> code) and Shift+Enter LIB_SEARCH_NEWLINE (a code's next line). */
 bool library_searching(void);
+/* RENAME (a game's menu) takes the keyboard the same way (library_searching is true): its text so far, or NULL when the
+ * field isn't open; Enter keeps the name, Escape cancels; library_search_set gives it a whole name (the Switch). */
+const char *library_renaming(void);
 void library_text(const char *utf8);
 enum { LIB_SEARCH_BACKSPACE, LIB_SEARCH_DONE, LIB_SEARCH_CANCEL, LIB_SEARCH_NEWLINE, LIB_SEARCH_FIELD };
 void library_search_key(int key);

@@ -32,8 +32,8 @@ enum {
     HIT_YES, HIT_NO, HIT_DIGIT_UP = 4200, HIT_DIGIT_DOWN = 4300, HIT_OK, HIT_MESSAGE,
     HIT_SCROLL = 5000, // a list's scroll bar: dragged, not tapped
     // The save editor's tabs, pockets, its buttons, the rows of its lists (+ index) and their ◀ / ▶.
-    HIT_TAB = 5100, HIT_POCKET = 5200, HIT_BUTTON = 5300, HIT_EDIT_ROW = 6000, HIT_EDIT_DEC = 6500, HIT_EDIT_INC = 7000,
-    HIT_CHOICE = 7500,
+    HIT_TAB = 5100, HIT_POCKET = 5200, HIT_BUTTON = 5300, HIT_EDIT_ROW = 6000, HIT_EDIT_DEC = 6700, HIT_EDIT_INC = 7200,
+    HIT_CHOICE = 7700,
 };
 
 // A list's scroll bar (the one on the page now): its track, drawn and dragged. [scroll] is the list's.

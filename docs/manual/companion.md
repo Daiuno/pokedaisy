@@ -129,6 +129,8 @@ The settings a game can have its own value of: the fast-forward and speed ones (
 
 A setting this game has its own value of says `Set for this game only` under its name, whichever way `SETTINGS FOR` is set, and changing it changes this game's value. `RESET THIS GAME` (under `SETTINGS FOR`, once the game has any) puts every one of them back to the settings every game uses.
 
+On a computer and the Switch, `SETTINGS FOR` and `RESET THIS GAME` are in every game's `SETTINGS` too, the DS games' included, in the `GAME` group. A setting this game has its own value of has a small diamond before its name there instead of the line under it.
+
 A game's own settings are only made in that game: the top screen's Settings always shows and changes the ones every game uses. They go into your [settings file](install.md#move-your-settings-to-another-device) with the rest.
 
 ### TWEAKS
@@ -163,6 +165,8 @@ Your save stays exactly as it was. The change only lives in the game's memory wh
 
 You can also walk around as one of your own Pokémon. With a game whose Pokémon follow you (Heart and Soul, R.O.W.E., Recharged Yellow or Emerald Seaglass) played here or in your library, the tiles also show the Pokémon in your party, walking as they follow you in that game. With more than one of those games, each Pokémon comes from one of them only, and its tile says which. Pick one and it takes your place on the map (walking, running, on a bike and surfing), on the trainer card and with its back to you in battle. Only the first 386 can be picked, and a few of the very biggest aren't among them. You keep your current look while the costume is getting ready. If it can't be put on or the Pokémon leaves your party, your own hero returns.
 
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the same games on the Switch, Linux, the Steam Deck and Windows: a pick-list of the heroes you can wear, each with the game it comes from, taken from a copy of that game you've played there or one in your ROMs folder. The MAP and the HUD's map show the hero you wear. Your party's Pokémon are in the list too once a game whose Pokémon follow you has been played there or sits in your ROMs folder.
+
 ### RIVAL LOOK
 
 In Ruby, Sapphire and Emerald your rival is the game's other hero. With `RIVAL LOOK` on (it starts on), they dress up too, as the other hero of the game you picked: wear FireRed's boy and your rival turns up as its girl, on the map and in battle. Turn it `OFF` and your rival keeps their own look while you wear another. It shows `N/A` until you pick a `PLAYER LOOK`, and FireRed and LeafGreen don't have it (their rival isn't one of the heroes).
@@ -173,6 +177,8 @@ In Ruby, Sapphire and Emerald your rival is the game's other hero. With `RIVAL L
 
 Like the heroes, the box and the letters come from your own copy of the other game, so the row shows once you've played it here or it's in your library. Tap it to switch between your game's own look (`OFF`) and the other game's. Your save isn't touched.
 
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the Game Boy Advance games on the Switch, Linux, the Steam Deck and Windows, the other game's look taken from a copy of it you've played there or one in your ROMs folder.
+
 > [!NOTE]
 > The letters only change between games in the same language (an English FireRed's in an English Emerald, say), since each language has letters of its own. The boxes work in every language. Emerald Imperium keeps its own box but takes the letters.
 
@@ -182,6 +188,8 @@ With `FOLLOWER` on, the first Pokémon in your party walks a step behind you on 
 
 Its sprite comes from a game whose Pokémon follow you (Heart and Soul, R.O.W.E., Recharged Yellow or Emerald Seaglass), like the Pokémon you can wear with `PLAYER LOOK`, so the row shows `N/A` until one of those has been played here or is in your library. It's off to start with, and games whose Pokémon already follow you don't have it.
 
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for Red, Blue, Gold, Silver and Crystal everywhere, and for the Game Boy Advance games on the Switch, Linux, the Steam Deck and Windows, their sprite from one of those games played there or sitting in your ROMs folder.
+
 In Red, Blue, Green (Translated), Gold, Silver and Crystal it needs nothing else: your first Pokémon follows you as its little party picture, taken from your own cartridge. It hides its feet in tall grass, steps behind other people when they stand in front of it, and goes away during battles and while you surf.
 
 
@@ -190,6 +198,8 @@ In Red, Blue, Green (Translated), Gold, Silver and Crystal it needs nothing else
 `RIDE ON` swaps your bike for a `MOTORCYCLE` or a `SCOOTER`. Get on your bike as usual and you ride the one you picked instead, seen from the side, from the front and from behind like the game's own bike, and you stop pedalling. A little smoke puffs out of the exhaust behind you, more of it while you ride. `BIKE` is the game's own.
 
 It works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (both of Emerald's bikes), and in the hacks where `PLAYER LOOK` works. It keeps its own colours whoever rides it, and it goes along with `PLAYER LOOK`: another game's hero rides it too. Your game and your save don't change, and your pick is the same in every game.
+
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the same games on the Switch, ridden by the hero you wear with `PLAYER LOOK`. The Game Boy Advance core the computer versions play with can't draw the vehicle yet, so the row isn't there.
 
 ### FLY ON
 
@@ -201,6 +211,8 @@ The vehicles are drawn by PokeDaisy over the game, so your game and your save do
 With `DAY AND NIGHT` on, the map follows your device's clock: a soft pink at dawn, the game's own colours by day, an orange glow at dusk and a deep blue at night. Only the outdoors changes, and only while you walk around: text boxes and menus keep their colours, buildings stay lit, and battles look as they always do. It eases in and out as you go between them.
 
 It works in every GBA game except those that already change with the time of day themselves (Unbound, Heart and Soul, Elite Redux). It's off to start with. Your game and your save don't change: only the picture does.
+
+In the [Linux, Windows and Switch version](linux.md) it's in `MAKEOVER` for the Game Boy Advance games everywhere.
 
 ### TIPS
 

@@ -261,7 +261,11 @@ static bool decode(const struct pd_game* g, int species, bool shiny, uint32_t* o
         tiles = unpacked;
     }
     const uint8_t* raw;
-    if (record) {
+    if (record && cfg->monIconZaForms && ((species >= 254 && species <= 276) || (species >= 1294 && species <= 1313))) {
+        if (!pd_rom_read(g, palIdx + (uint32_t) species, &idx, 1) ||
+            !pd_rom_read(g, cfg->monIconPaletteTable + (uint32_t) idx * 8, w, 4)) return false;
+        raw = pd_rom_at(g, u32le(w), 32);
+    } else if (record) {
         raw = record + 1024;
     } else {
         if (cfg->monIconPalettes) {  // a palette per species; the shiny one's pointer follows

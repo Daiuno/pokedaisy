@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "pd_dex.h"
+#include "pd_engine_sites.h"
 #include "pd_guide.h"
 #include "pd_smol.h"
 #include "pd_tables.h"
@@ -25,6 +26,8 @@
 #define SPECIES_COVERS_MIN 0.7
 #define MAP_IN_ROM_MIN 0.4
 #define IN_ROM_MARGIN 0.15
+#define MOVED_IN_ROM_MIN 0.95 // a config moved onto a rebuild is that game's with this share of its names in the ROM
+#define MOVED_COVERS_MIN 0.85 // ... and this share of the ROM's names its own, table by table
 
 // ---- The Western charset (Gen3Text's table) and RomNames' loose form ----
 
@@ -148,6 +151,8 @@ struct pd_be_text {
     int foundCount[TABLES];
     struct { int at, key; }* byOffset; // every copy, by offset: RomNames.keyAt
     int byOffsetCount;
+    uint32_t sites[PD_ES_COUNT];          // where the ROM's own code says its RAM globals are (pd_engine_sites.h)
+    struct pd_config* moved[PD_BE_MAX];  // each config rebuilt onto them (NULL: it reads the ROM as it is, or can't move)
 };
 
 static uint32_t fnv(const uint8_t* b, int n) {
@@ -638,13 +643,27 @@ struct pd_be_text* pd_be_text_build(const struct pd_game* g, const struct pd_can
             f->more = extra >= 3;
         }
     }
+    // A rebuild of a candidate's game (its code loads the globals elsewhere) is read where they are now.
+    if (pd_engine_sites_find(t->rom, t->size, t->sites)) {
+        struct pd_config m;
+        for (int i = 0; i < t->n; i++)
+            if (pd_engine_sites_move(t->ks[i]->cfg, t->sites, &m) && (t->moved[i] = malloc(sizeof m))) *t->moved[i] = m;
+    }
     return t;
+}
+
+const struct pd_config* pd_be_moved(const struct pd_be_text* t, const struct pd_candidate* k) {
+    for (int i = 0; t && i < t->n; i++)
+        if (t->ks[i] == k) return t->moved[i];
+    return NULL;
 }
 
 void pd_be_text_free(struct pd_be_text* t) {
     if (!t) return;
-    for (int i = 0; i < t->n; i++)
+    for (int i = 0; i < t->n; i++) {
         for (int tb = 0; tb < TABLES; tb++) free(t->fit[i].own[tb].e);
+        free(t->moved[i]);
+    }
     free(t->keys);
     free(t->hash);
     free(t->byOffset);
@@ -737,6 +756,17 @@ static int parts_off(const struct pd_game* tg, const int* species, int ns, const
 
 // ---- The running game through each config ----
 
+// Fit.ownGame: moved onto the ROM, a config is still its game only when the ROM holds (nearly) all of its own names and
+// it knows (nearly) all of the ROM's, table by table: any config of the engine reads a party once moved, and another
+// game's would bring its own map, look and guide along.
+static bool own_game(const struct cfit* f, bool moved) {
+    if (!moved) return true;
+    double covers = -1;
+    for (int tb = 0; tb < TABLES; tb++)
+        if (f->covers[tb] >= 0 && (covers < 0 || f->covers[tb] < covers)) covers = f->covers[tb];
+    return f->inRom >= MOVED_IN_ROM_MIN && (covers < 0 ? 0 : covers) >= MOVED_COVERS_MIN;
+}
+
 static bool names_hold(const struct cfit* f) {
     bool speciesHold = f->loc[0].ok && f->loc[0].agrees >= SPECIES_AGREES_MIN && !f->more;
     double covers = f->covers[0] < 0 ? 0 : f->covers[0];
@@ -798,7 +828,7 @@ static double shown_share(const struct pd_be_fit* f) {
     return f->shownOf > 0 ? (double) f->shown / f->shownOf : -1;
 }
 
-// BestEffort.evaluate's order (without the parts and moved builds the C side doesn't check).
+// BestEffort.evaluate's order.
 static int cmp_fit(const void* a, const void* b) {
     const struct pd_be_fit *x = a, *y = b;
     const struct cfit *fx = &sortText->fit[index_of(sortText, x->k)], *fy = &sortText->fit[index_of(sortText, y->k)];
@@ -806,6 +836,8 @@ static int cmp_fit(const void* a, const void* b) {
 #define DESCD(v1, v2) do { if ((v1) != (v2)) return (v1) > (v2) ? -1 : 1; } while (0)
     DESC(x->sure, y->sure);
     DESC(x->party && x->namesHold, y->party && y->namesHold);
+    // Read as it is before read as a rebuild (any config of the engine reads a party once moved).
+    DESC(!(x->party && x->moved), !(y->party && y->moved));
     // Among those, the address-checked parts holding say "this very build".
     DESCD(x->party && x->namesHold ? -x->off : 0, y->party && y->namesHold ? -y->off : 0);
     DESC(x->party && x->shownHolds, y->party && y->shownHolds);
@@ -818,9 +850,10 @@ static int cmp_fit(const void* a, const void* b) {
     DESCD(x->party ? x->partyCount : -1, y->party ? y->partyCount : -1);
     DESCD(x->inRom + (fx->mapInRom < 0 ? 0 : fx->mapInRom), y->inRom + (fy->mapInRom < 0 ? 0 : fy->mapInRom));
     // A later config is a newer build of the same game (SoulGold v1.2 after v1.1), but of two with the very same names (Unbound
-    // and its translations, whose own names the C tables don't carry) the first is the one those names are.
+    // and its translations, whose own names the C tables don't carry) the first is the one those names are; moved onto a
+    // rebuild, the later build still (the nearer one).
     const struct pd_text *tx = x->k->cfg->text, *ty = y->k->cfg->text;
-    bool sameNames = tx && ty && tx->species == ty->species && tx->moves == ty->moves && tx->items == ty->items;
+    bool sameNames = !x->moved && !y->moved && tx && ty && tx->species == ty->species && tx->moves == ty->moves && tx->items == ty->items;
     int ix = index_of(sortText, x->k), iy = index_of(sortText, y->k);
     return sameNames ? ix - iy : iy - ix;
 #undef DESC
@@ -837,13 +870,17 @@ void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read
         const struct cfit* f = &t->fit[i];
         struct pd_be_fit* r = &out->fits[out->count++];
         r->k = k;
+        r->cfg = t->moved[i] ? t->moved[i] : k->cfg;
+        r->moved = t->moved[i] != NULL;
+        r->ownGame = own_game(f, r->moved);
         r->namesHold = names_hold(f);
         r->mapKnown = f->mapFromRom || f->loc[3].ok;
         r->covers = f->covers[0] < 0 ? 0 : f->covers[0];
         r->inRom = f->inRom;
         struct pd_game tg;
         as_candidate(&tg, g, k);
-        r->party = pd_party_fits(k->cfg, read, ctx);
+        tg.cfg = r->cfg;
+        r->party = pd_party_fits(r->cfg, read, ctx);
         if (!r->party) {
             r->off = parts_off(&tg, NULL, 0, NULL, 0);
             continue;
@@ -861,7 +898,7 @@ void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read
         shown_check(t, f, &tg, &snap, &r->shown, &r->shownOf);
         int slack = r->shownOf / 10 > 1 ? r->shownOf / 10 : 1;
         r->shownHolds = r->shownOf > 0 && r->shownOf - r->shown <= slack;
-        r->sure = r->namesHold && r->shownHolds;
+        r->sure = r->namesHold && r->shownHolds && r->ownGame;
     }
     sortText = t;
     qsort(out->fits, (size_t) out->count, sizeof *out->fits, cmp_fit);
@@ -872,7 +909,9 @@ void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read
         for (int i = 1; i < out->count && !rival; i++) {
             const struct pd_be_fit* o = &out->fits[i];
             // [top] is surely the game rather than [o]: more of its parts hold, or as many and clearly more of its names in the ROM.
-            bool beats = top->off < o->off || (top->off == o->off && top->inRom >= o->inRom + IN_ROM_MARGIN);
+            // One that reads the ROM as it is beats one moved onto it, never the other way.
+            bool beats = top->moved != o->moved ? !top->moved
+                         : top->off < o->off || (top->off == o->off && top->inRom >= o->inRom + IN_ROM_MARGIN);
             rival = o->sure && strcmp(o->k->game, top->k->game) && !beats;
         }
         if (!rival) out->sure = 0;
@@ -882,7 +921,7 @@ void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read
         int first = -1;
         for (int i = 0; i < out->count; i++) {
             const struct pd_be_fit* r = &out->fits[i];
-            if (!r->namesHold || !r->mapKnown) continue;
+            if (!r->namesHold || !r->mapKnown || !r->ownGame) continue;
             if (first < 0) {
                 first = i;
             } else if (strcmp(r->k->game, out->fits[first].k->game)) {

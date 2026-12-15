@@ -292,7 +292,7 @@ bool pd_decode_party_mon_c(const uint8_t* raw, const struct pd_party_layout* l, 
     int species = u16(growth) & speciesMask & (sum == stored && stored != 0 ? 0xFFFF : l->plainSpeciesMask);
     if (species == 0 || species > 4000) return false;
     m->species = (uint16_t) species;
-    m->heldItem = u16(growth + 2) & (sum == stored && stored != 0 ? 0xFFFF : l->plainItemMask);
+    m->heldItem = u16(growth + 2) & (sum == stored && stored != 0 ? (cfg && cfg->heldItemMask ? (unsigned) cfg->heldItemMask : 0xFFFFu) : l->plainItemMask);
     m->hasHeldItem = true;
     if (l->hasStats) {
         int nature = l->monomythKey ? PD_MONOMYTH_NATURE_BASE + monomyth_nature(personality) : (int) (personality % 25);
@@ -340,7 +340,16 @@ bool pd_decode_party_mon_c(const uint8_t* raw, const struct pd_party_layout* l, 
     // The flags byte (isBadEgg, hasSpecies, isEgg): an egg shows as SPECIES_EGG, like the party menu.
     m->egg = l->eggInIvWord ? (ivWord >> 30) & 1 : (raw[l->flags] & l->eggMask) != 0;
     if (m->egg) m->species = PD_SPECIES_EGG;
-    decode_name(raw + l->nicknameOff, l->nicknameLen, m->nickname, sizeof(m->nickname));
+    if (cfg && cfg->longNicknames && sum == stored && stored != 0) {
+        // Expansion 1.17's 12-letter nicknames: the last two letters in the growth substruct's spare bits (Gen3Mon.kt's
+        // nicknameTail: experience's top byte, and the byte above the friendship word's low 22 bits).
+        uint8_t name[12];
+        memcpy(name, raw + l->nicknameOff, 10);
+        name[10] = (uint8_t) (u32(growth + 4) >> 21);
+        name[11] = (uint8_t) (u32(growth + 8) >> 22);
+        decode_name(name, sizeof name, m->nickname, sizeof(m->nickname));
+    } else
+        decode_name(raw + l->nicknameOff, l->nicknameLen, m->nickname, sizeof(m->nickname));
     m->gender = gender_of(cfg, m, personality);
     m->shiny = mon_shiny(raw, l);
     return true;
@@ -582,7 +591,7 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
     // --- money: SaveBlock1.money XOR SaveBlock2.encryptionKey ---
     uint32_t sb1 = 0, sb2 = 0, money = 0, key = 0;
     bool haveKey = save_block(cfg, read, ctx, cfg->saveBlock2Ptr, &sb2) && save_key(cfg, read, ctx, sb2, &key);
-    if (haveKey && save_block(cfg, read, ctx, cfg->saveBlock1Ptr, &sb1) &&
+    if (haveKey && save_block(cfg, read, ctx, cfg->saveBlock1Ptr, &sb1) && !cfg->moneyUnknown &&
         read_u32(read, ctx, sb1 + cfg->moneyOff, &money)) {
         uint32_t v = money ^ key;
         if (v <= (cfg->maxMoney ? cfg->maxMoney : MAX_MONEY)) s->money = (long) v;

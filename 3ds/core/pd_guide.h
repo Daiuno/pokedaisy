@@ -167,11 +167,11 @@ struct pd_area_thing {
 extern const struct pd_area_thing pd_areas_firered[], pd_areas_leafgreen[], pd_areas_emerald[], pd_areas_ruby_sapphire[],
     pd_areas_emerald_legacy[], pd_areas_rocket_edition[], pd_areas_ash_gray[], pd_areas_gs_chronicles[], pd_areas_radical_red[], pd_areas_orange_islands[],
     pd_areas_odyssey[], pd_areas_sword_shield[], pd_areas_unbound[], pd_areas_gaia[], pd_areas_ghost_grey[], pd_areas_celia[],
-    pd_areas_amethyst[], pd_areas_recharged_yellow[], pd_areas_heart_and_soul[], pd_areas_ultra_violet[], pd_areas_lets_go[], pd_areas_amethyst_v141[], pd_areas_recharged_yellow_v180[], pd_areas_recharged_yellow_v190[], pd_areas_recharged_yellow_v194[], pd_areas_monomyth_v1_2[];
+    pd_areas_amethyst[], pd_areas_recharged_yellow[], pd_areas_heart_and_soul[], pd_areas_ultra_violet[], pd_areas_lets_go[], pd_areas_amethyst_v141[], pd_areas_amethyst_v143[], pd_areas_recharged_yellow_v180[], pd_areas_recharged_yellow_v190[], pd_areas_recharged_yellow_v194[], pd_areas_monomyth_v1_2[];
 extern const int pd_areas_firered_count, pd_areas_leafgreen_count, pd_areas_emerald_count, pd_areas_ruby_sapphire_count,
     pd_areas_emerald_legacy_count, pd_areas_rocket_edition_count, pd_areas_ash_gray_count, pd_areas_gs_chronicles_count, pd_areas_radical_red_count, pd_areas_orange_islands_count,
     pd_areas_odyssey_count, pd_areas_sword_shield_count, pd_areas_unbound_count, pd_areas_gaia_count, pd_areas_ghost_grey_count, pd_areas_celia_count,
-    pd_areas_amethyst_count, pd_areas_recharged_yellow_count, pd_areas_heart_and_soul_count, pd_areas_ultra_violet_count, pd_areas_lets_go_count, pd_areas_amethyst_v141_count, pd_areas_recharged_yellow_v180_count, pd_areas_recharged_yellow_v190_count, pd_areas_recharged_yellow_v194_count, pd_areas_monomyth_v1_2_count;
+    pd_areas_amethyst_count, pd_areas_recharged_yellow_count, pd_areas_heart_and_soul_count, pd_areas_ultra_violet_count, pd_areas_lets_go_count, pd_areas_amethyst_v141_count, pd_areas_amethyst_v143_count, pd_areas_recharged_yellow_v180_count, pd_areas_recharged_yellow_v190_count, pd_areas_recharged_yellow_v194_count, pd_areas_monomyth_v1_2_count;
 
 // Quetzal's campaigns: a map group's region (34-35 Johto, 36-39 Kanto / Sevii, else Hoenn) and each region's order.
 int pd_quetzal_region(int mapGroup);

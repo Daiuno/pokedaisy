@@ -2945,7 +2945,8 @@ drop to 0). Rerun the generator after touching retail's rows in pk_wide_games.h;
 headless. `RetailEngineTest` rebuilds every in-place hack's hand-made row and refuses the rebuilds. docs/DEVELOPMENT.md's "Retail engine".
 **Engine sites and self-read expansion hacks (2026-12-02)** (docs/DEVELOPMENT.md's "Engine sites" and "Expansion hacks read by
 themselves"): `EngineSites.kt` finds a ROM's RAM globals from its own code (fingerprints of where the mapped games load each one:
-`EngineSitesGen.kt` from `scripts/gen_engine_sites.py`, `--loo` to measure; **rerun it after mapping a game or build**). BEST EFFORT
+`EngineSitesGen.kt` from `scripts/gen_engine_sites.py`, `--loo` to measure; **rerun it after mapping a game or build**, then
+`3ds/tools/gen_engine_sites.py` for the desktop core's copy). BEST EFFORT
 tries each candidate moved onto them (`NativeConfig.movedTo`, `Match.moved`, best-effort.tsv's 7th column): used unasked only for the
 same game (`MOVED_IN_ROM_MIN` / `MOVED_COVERS_MIN`), and a config that reads the ROM as it is always wins. An expansion hack with no
 kept match is read with no config at all (`ExpansionAuto.kt`, `GameKind.EXPANSION`: tables from the RHHEXP block and the Game Freak

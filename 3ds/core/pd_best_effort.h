@@ -5,8 +5,9 @@
 // A config is SURE when the running game's party reads through it and its names are the ROM's: its species sit at
 // their own ids in the ROM's species table, it knows (nearly) all the ROM's species and has no fewer, its map
 // sections are in the ROM (or read from it), and what it would show now (the party, their moves, the bag, the place)
-// the ROM confirms. Two configs of different games both SURE: the player's call. Not ported yet: the app's
-// moved builds (EngineSites) and its WRONG GAME? after a pick.
+// the ROM confirms. Two configs of different games both SURE: the player's call. A rebuild of a known game (its code
+// loads the RAM globals elsewhere: pd_engine_sites.h) is read through that game's config moved onto them, and is that
+// game's only when nearly all its names are the ROM's both ways. Not ported yet: the app's self-read expansion hacks.
 #ifndef PD_BEST_EFFORT_H
 #define PD_BEST_EFFORT_H
 
@@ -23,6 +24,9 @@ struct pd_be_text;
 
 struct pd_be_fit {
     const struct pd_candidate* k;
+    const struct pd_config* cfg; // what it reads with: k->cfg, or k->cfg moved onto this ROM's globals (moved)
+    bool moved;          // Fit.moved: a rebuild of k's game, read where the ROM's own code says its globals are
+    bool ownGame;        // Fit.ownGame: not moved, or moved and the ROM's names are its own both ways
     bool party;          // the party reads through it (1 to 6 Pokémon that could be real)
     int partyCount;
     int off;             // ROM-side parts that don't hold here (DEX, GUIDE, item text, icons): fewer = this very build
@@ -51,5 +55,7 @@ void pd_be_text_free(struct pd_be_text* t);
 void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read_fn read, void* ctx, struct pd_be_verdict* out);
 // Worth a LIKELY tag (Verdict.likely): its names hold, and its party reads (or nothing's does yet).
 bool pd_be_likely(const struct pd_be_verdict* v, const struct pd_be_fit* f);
+// [k]'s config moved onto this ROM (a rebuild of its game: pd_engine_sites_move), owned by [t]; NULL = read as it is.
+const struct pd_config* pd_be_moved(const struct pd_be_text* t, const struct pd_candidate* k);
 
 #endif

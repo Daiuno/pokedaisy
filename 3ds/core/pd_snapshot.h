@@ -126,6 +126,9 @@ struct pd_snapshot {
     bool posOk;
     int x, y, mapGroup, mapNum;
     int mapW, mapH, mapType;
+    // Gen 2: wBGPals1 (WRAM bank 5), the colours the map is drawn in now (the AREA map's, pd_area_gb_palettes).
+    bool gbBgPalsOk;
+    uint8_t gbBgPals[64];
     int gender; // SaveBlock2.playerGender: 0 boy, 1 girl, -1 unknown
 
     // POKéDEX: by national number - 1, a bit each (the app's

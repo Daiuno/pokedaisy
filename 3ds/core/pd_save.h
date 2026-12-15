@@ -262,6 +262,9 @@ struct pd_missing {
 };
 // The species [s]'s Pokédex lists that it hasn't caught, each with no source yet. Their count.
 int pd_missing_list(const struct pd_save* s, struct pd_missing* out, int max);
+// Offers a way to the entry for [national] (DS saves' MISSING too): kept if it beats the one the entry has (one that can
+// come first, then a plain trade, then the highest level).
+void pd_missing_offer(struct pd_missing* list, int n, int national, int source, int at, int species, int level, int way, const char* why);
 // Looks through [other] (the saves' [source]-th) for each entry of [list].
 void pd_missing_add(struct pd_missing* list, int n, const struct pd_trade_side* target, const struct pd_trade_side* other, int source);
 

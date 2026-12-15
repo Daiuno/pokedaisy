@@ -221,6 +221,7 @@ void pd_ui_init(struct pd_ui* ui, struct pd_settings* settings) {
     ui->mapPage = -1;
     ui->mapSel = -1;
     ui->mapDungeon = -1;
+    ui->areaFloor = ui->areaMarker = ui->areaPickShow = ui->areaHeldGroup = ui->areaPlace = -1;
     ui->achOpen = -1;
     ui->missionOpen = -1;
     pd_ui_guide_reset(ui);
@@ -479,7 +480,14 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     ui->foeIvsSetting = host && (host->showFoeIvs || (host->hasCoreRows && host->fullSettings));
     ui->nuzlockeAvailable = host && host->nuzlockeSupported;
     ui->huntAvailable = host && host->huntSupported;
+    ui->playerLooks = host ? host->playerLooks : 0;
+    ui->lookMonCount = host ? host->lookMonCount : 0;
+    for (int i = 0; i < ui->lookMonCount && i < 6; i++) {
+        ui->lookMons[i] = host->lookMons[i];
+        memcpy(ui->lookMonNames[i], host->lookMonNames[i], sizeof ui->lookMonNames[i]);
+    }
     ui->battleCoachAvailable = host && host->battleCoachSupported;
+    ui->ffSteadyAvailable = host && host->ffSteadySupported;
     // SPOILERS: a save that never answered is asked over the DEX or the GUIDE the first time one opens (pd_spoil_sample
     // asks an early save as it plays); the question waits for a free companion.
     if (host && host->spoilersSupported) {
@@ -646,6 +654,15 @@ static void act(struct pd_ui* ui, int id) {
     if (ui->overlay != PD_OVERLAY_NONE) {
         if (id >= HIT_OPTION && id < HIT_OPTION + 16) {
             int i = id - HIT_OPTION;
+            if (ui->overlay == PD_OVERLAY_PICK_MISSION_FILTER) { // not a setting: the list's own, kept while it runs
+                if (i < 4) {
+                    ui->missionFilter = i;
+                    ui->missionScroll = 0;
+                    ui->missionOpen = -1;
+                }
+                close_overlay(ui, PD_ACTION_NONE);
+                return;
+            }
             if (ui->overlay == PD_OVERLAY_PICK_THEME) {
                 int n = 0;
                 time_t now = time(NULL);
@@ -667,10 +684,28 @@ static void act(struct pd_ui* ui, int id) {
             if (ui->overlay == PD_OVERLAY_PICK_BATTLE_VIEW && i < 3) ui->settings->battleView = i;
             if (ui->overlay == PD_OVERLAY_PICK_GAME_CLOCK && i < 4) ui->settings->gameClock = i;
             if (ui->overlay == PD_OVERLAY_PICK_SIDE_BARS && i < 3) ui->settings->sideBars = i;
+            if (ui->overlay == PD_OVERLAY_PICK_MAP_OPENS && i < 3) {
+                ui->settings->mapOpensOn = i;
+                ui->areaPickShow = -1; // the new pick shows at once
+            }
+            if (ui->overlay == PD_OVERLAY_PICK_FF_MUSIC && i < 3) {
+                ui->settings->ffMusicOff = i == 2;
+                if (i < 2) ui->settings->ffMusicSteady = i == 0;
+            }
             if (ui->overlay == PD_OVERLAY_PICK_SPEED) ui->settings->gameSpeed = i;
             if (ui->overlay == PD_OVERLAY_PICK_SCENE && i < PD_SCENE_SPEED_COUNT) ui->settings->sceneSpeed[ui->scenePick] = i;
             if (ui->overlay == PD_OVERLAY_PICK_VOLUME) ui->settings->gameVolume = (i + 1) * 20;
             if (ui->overlay == PD_OVERLAY_PICK_FLY_ON && i < 4) ui->settings->flightVehicle = i;
+            if (ui->overlay == PD_OVERLAY_PICK_RIDE_ON && i < 3) ui->settings->rideVehicle = i;
+            if (ui->overlay == PD_OVERLAY_PICK_PLAYER_LOOK) {
+                // OFF, then the offered heroes in order, then the party's Pokémon.
+                int look = 0, n = 0;
+                for (int k = 0; k < 8 && i > 0; k++)
+                    if ((ui->playerLooks >> k & 1) && ++n == i) look = k + 1;
+                for (int k = 0; k < ui->lookMonCount && i > 0 && !look; k++)
+                    if (++n == i) look = PD_LOOK_MON + ui->lookMons[k];
+                ui->settings->playerLook = look;
+            }
             if (ui->overlay == PD_OVERLAY_PICK_SHINY_ODDS && i < PD_SHINY_ODDS_CHOICES) ui->settings->shinyOdds = i;
             if (ui->overlay == PD_OVERLAY_PICK_LANGUAGE && i <= PD_LANGS) ui->settings->language = i == 0 ? PD_LANG_AUTO : i - 1;
             close_overlay(ui, PD_ACTION_SETTINGS_CHANGED);
@@ -747,6 +782,10 @@ static void act(struct pd_ui* ui, int id) {
         ui->action = PD_ACTION_NUZLOCKE_TOGGLE;
     } else if (id == HIT_SETTING + SETTING_FLY_ON) {
         ui->overlay = PD_OVERLAY_PICK_FLY_ON;
+    } else if (id == HIT_SETTING + SETTING_PLAYER_LOOK) {
+        ui->overlay = PD_OVERLAY_PICK_PLAYER_LOOK;
+    } else if (id == HIT_SETTING + SETTING_RIDE_ON) {
+        ui->overlay = PD_OVERLAY_PICK_RIDE_ON;
     } else if (id == HIT_SETTING + SETTING_SHINY_ODDS) {
         ui->overlay = PD_OVERLAY_PICK_SHINY_ODDS;
     } else if (id == HIT_SETTING + SETTING_PLAYS_AS) {
@@ -772,8 +811,12 @@ static void act(struct pd_ui* ui, int id) {
         *flag = !*flag;
         ui->action = PD_ACTION_SETTINGS_CHANGED;
     } else if (id == HIT_SETTING + SETTING_FF_MUSIC) {
-        ui->settings->ffMusicOff = !ui->settings->ffMusicOff;
-        ui->action = PD_ACTION_SETTINGS_CHANGED;
+        if (ui->ffSteadyAvailable) { // three choices: a pick-list
+            ui->overlay = PD_OVERLAY_PICK_FF_MUSIC;
+        } else {
+            ui->settings->ffMusicOff = !ui->settings->ffMusicOff;
+            ui->action = PD_ACTION_SETTINGS_CHANGED;
+        }
     } else if (id == HIT_SETTING + SETTING_FONT_TYPE) {
         // Two values: a tap flips it, as the app's pick-list would with two (the host draws the next frame in it).
         ui->settings->fontPixel = !ui->settings->fontPixel;
@@ -786,6 +829,15 @@ static void act(struct pd_ui* ui, int id) {
         ui->overlay = PD_OVERLAY_PICK_BATTLE_VIEW;
     } else if (id == HIT_SETTING + SETTING_GAME_CLOCK) {
         ui->overlay = PD_OVERLAY_PICK_GAME_CLOCK;
+    } else if (id == HIT_SETTING + SETTING_MAP_OPENS_ON) {
+        ui->overlay = PD_OVERLAY_PICK_MAP_OPENS;
+    } else if (id == HIT_SETTING + SETTING_SETTINGS_FOR) {
+        ui->action = PD_ACTION_SETTINGS_SCOPE;
+    } else if (id == HIT_SETTING + SETTING_RESET_GAME) {
+        ui->action = PD_ACTION_SETTINGS_RESET_GAME;
+    } else if (id == HIT_SETTING + SETTING_MAP_ITEMS) {
+        ui->settings->mapItems = !ui->settings->mapItems;
+        ui->action = PD_ACTION_SETTINGS_CHANGED;
     } else if (id == HIT_SETTING + SETTING_SPOILERS) {
         pd_spoil.choice = pd_spoil_hiding() ? PD_SPOIL_SHOW : PD_SPOIL_HIDE;
         pd_spoil.dirty = true;
@@ -808,7 +860,7 @@ static void act(struct pd_ui* ui, int id) {
                id == HIT_SETTING + SETTING_INSTANT_TEXT || id == HIT_SETTING + SETTING_AUTO_REFILL ||
                id == HIT_SETTING + SETTING_LOW_HP_BEEP || id == HIT_SETTING + SETTING_FIELD_POISON ||
                id == HIT_SETTING + SETTING_SHINY_ALERT || id == HIT_SETTING + SETTING_TRADE_EVOS ||
-               id == HIT_SETTING + SETTING_QUICK_HATCH || id == HIT_SETTING + SETTING_UNDO_TURN || id == HIT_SETTING + SETTING_WILD_PIN ||
+               id == HIT_SETTING + SETTING_QUICK_HATCH || id == HIT_SETTING + SETTING_UNDO_TURN || id == HIT_SETTING + SETTING_WILD_PIN || id == HIT_SETTING + SETTING_DAY_NIGHT || id == HIT_SETTING + SETTING_FOLLOWER || id == HIT_SETTING + SETTING_TEXT_LOOK || id == HIT_SETTING + SETTING_RIVAL_LOOK ||
                id == HIT_SETTING + SETTING_REWIND || id == HIT_SETTING + SETTING_NO_HMS ||
                id == HIT_SETTING + SETTING_EXP_SHARE || id == HIT_SETTING + SETTING_LEVEL_CAP ||
                id == HIT_SETTING + SETTING_BOSS_RETRY ||
@@ -829,6 +881,9 @@ static void act(struct pd_ui* ui, int id) {
             : id == HIT_SETTING + SETTING_SHINY_ALERT ? &st->shinyAlert : id == HIT_SETTING + SETTING_TRADE_EVOS ? &st->tradeEvos
             : id == HIT_SETTING + SETTING_QUICK_HATCH ? &st->quickHatch : id == HIT_SETTING + SETTING_UNDO_TURN ? &st->undoTurn
             : id == HIT_SETTING + SETTING_WILD_PIN ? &st->wildPin
+            : id == HIT_SETTING + SETTING_DAY_NIGHT ? &st->dayNight
+            : id == HIT_SETTING + SETTING_FOLLOWER ? &st->follower
+            : id == HIT_SETTING + SETTING_TEXT_LOOK ? &st->textLook : id == HIT_SETTING + SETTING_RIVAL_LOOK ? &st->rivalLook
             : id == HIT_SETTING + SETTING_REWIND ? &st->rewind
             : id == HIT_SETTING + SETTING_NO_HMS ? &st->noHms : id == HIT_SETTING + SETTING_EXP_SHARE ? &st->expShare
             : id == HIT_SETTING + SETTING_LEVEL_CAP ? &st->levelCap
@@ -1288,6 +1343,10 @@ bool pd_ui_back(struct pd_ui* ui) {
     if (ui->tab == PD_TAB_DEX && ui->dexOpen) {
         if (ui->handheldDex) ui->dexReturn = ui->dexOpen;
         ui->dexOpen = 0;
+        return true;
+    }
+    if (ui->tab == PD_TAB_MAP && ui->areaPlace >= 0) { // a picked place's AREA map: back to the region map
+        ui->areaPlace = ui->areaFloor = ui->areaMarker = -1;
         return true;
     }
     if (ui->tab == PD_TAB_MAP && (ui->mapSel >= 0 || ui->mapDungeon >= 0 || ui->mapPage >= 0)) {

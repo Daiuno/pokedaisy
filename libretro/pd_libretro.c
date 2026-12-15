@@ -31,6 +31,16 @@
 #include "pd_qol.h"
 #include "pd_shiny_odds.h"
 #include "pd_best_effort.h"
+#include "pd_engine_sites.h"
+#include "pd_expansion_auto.h"
+#include "pd_area_map.h"
+#include "pd_mon_art.h"
+#include "pd_ride.h"
+#include "pd_text_look.h"
+#include "pd_player_look.h"
+#ifndef PD_ARMGBA
+#include "pk_gb_follow.h"
+#endif
 #include "pk_call.h"
 #ifndef PD_ARMGBA
 #include "pk_cheats.h"
@@ -40,6 +50,7 @@
 #include "pk_wide.h"
 #include "quick_menu.h"
 #include "pd_env.h"
+#include "pd_ffmusic.h"
 #include "wild.h"
 #include "pd_boxes.h"
 #include "pd_missions.h"
@@ -960,7 +971,19 @@ static void open_link(const char *url) {
   if (!realEnv || !realEnv(PD_ENV_OPEN_URL, (void *)url)) notice("Couldn't open the link");
 }
 static char settingsPath[1100];
+// Per-game settings (SETTINGS FOR): this game's own file, <pdDir>/games/<CRC32>.ini ("" = none), its keys for the rows.
+static char gameSettingsPath[1100];
+static char gameSettingsKeys[700];
+static void settings_store(void);
 static char pdDir[1050]; // <save dir>/pokedaisy: settings.ini and FLIGHT AREA's seen maps ("" = none)
+/* The settings written back: through the game's own file while a game has one (SETTINGS FOR), else settings.ini. */
+static void settings_store(void) {
+  if (*gameSettingsPath) {
+    pd_settings_save_game(&settings, settingsPath, gameSettingsPath, host.settingsThisGame);
+    pd_settings_game_keys(gameSettingsPath, gameSettingsKeys, sizeof gameSettingsKeys);
+  } else
+    pd_settings_save(&settings, settingsPath);
+}
 /* SIDE BARS to the host, which draws beside the picture it shows (PD_ENV_SET_SIDE_BARS): the margins past this canvas
  * (a GBA game on ORIGINAL is its own 240x160 frame) are the host's, the ones inside it this core's. */
 static void side_bars_send(void) {
@@ -1655,7 +1678,47 @@ static bool polished_potion(int item) {
 }
 
 
+/* An expansion hack nobody mapped, read from itself (pd_expansion_auto.h, the app's ExpansionAuto): its config, set up at
+ * load when nothing else reads the game (no config, no kept pick), settled from the running game: the bag and money
+ * once the key they're hidden with is known, the battle's record size in a battle. */
+static struct pd_config *xautoCfg;
+static struct pd_xauto xauto;
+static void xauto_setup(void) {
+  pd_xauto_free(xautoCfg);
+  xautoCfg = NULL;
+  if (!PD_BE_IS_GBA() || game.cfg || !game.rom || !pd_xauto_describe(game.rom, game.romSize, &xauto))
+    return;
+  uint32_t sites[PD_ES_COUNT] = {0};
+  pd_engine_sites_find(game.rom, game.romSize, sites);
+  xautoCfg = pd_xauto_config(&xauto, sites, game.rom);
+  if (!xautoCfg) {
+    fprintf(stderr, "pokedaisy: expansion %d.%d.%d, but a RAM global wasn't found in its code\n", xauto.major, xauto.minor,
+            xauto.patch);
+    return;
+  }
+  game.cfg = xautoCfg;
+  game.kind = PD_GAME_EMERALD;
+  game.unsupported = NULL;
+  game.guessed = true; // the ROM-side parts check themselves (icons)
+  game.guide = PD_GUIDE_NONE;
+  game.hackMaps = false;
+  game.entry = NULL;
+  fprintf(stderr, "pokedaisy: expansion %d.%d.%d read by itself (%d species, %d moves, %d items, %d places)\n", xauto.major,
+          xauto.minor, xauto.patch, xauto.speciesCount, xauto.moveCount, xauto.itemCount, xauto.sectionCount);
+}
+
+static bool day_night_game(void);
+static void day_night_reset(void);
+static void follower_setup(uint32_t crc);
+static void ride_setup(void);
+static void ride_stop(void);
+static void ride_tick(void);
+static void text_look_refresh(void);
+static void follower_stop(void);
+
 static void snapshot(void) {
+  if (xautoCfg && game.cfg == xautoCfg)
+    pd_xauto_settle(xautoCfg, &xauto, pd_lr_read_memory, core); // reads only; the key once, the battle's layout in a battle
   pd_snapshot_read(&snap, &game, pd_lr_read_memory, core);
   if (pickGuess && !snap.partyCount) // a guess no party confirms reads the battle byte at another game's address
     snap.inBattle = false;
@@ -2814,7 +2877,7 @@ static void zoom_cycle(void) {
   if (z < 0 || z >= n)
     z = 0;
   settings.zoom = (z + 1) % n;
-  pd_settings_save(&settings, settingsPath);
+  settings_store();
   canvas_update(true);
 }
 
@@ -2847,9 +2910,203 @@ static retro_audio_sample_batch_t realAudio;
 static bool audioQuiet;
 /* Fast-forward as the frontend runs it: the companion's FF row and chip show it (held or toggled). */
 static bool ffShown;
+
+/* FF MUSIC STEADY (pd_ffmusic.h): the song the game plays, recorded alone on a private mGBA session of the ROM as it's
+ * heard, then played at its real speed under fast-forward from where the song is by now (the app's FfMusicPlayer). The
+ * recorder lives in the mGBA core; the armGBA core finds it beside itself at run time. Only where the frontend takes the
+ * sound at its real speed (PD_ENV_SET_AUDIO_REALTIME): elsewhere STEADY isn't offered. */
+struct ffm_api {
+  struct pd_ffm *(*open)(const void *, size_t, int, const char *);
+  void (*close)(struct pd_ffm *);
+  void (*request)(struct pd_ffm *, uint32_t);
+  int (*state)(struct pd_ffm *, uint32_t);
+};
+static struct ffm_api ffmApi;
+static bool ffmApiTried, ffmApiOk;
+static struct pd_ffm *ffm;
+static char ffmDir[1100];
+static int ffmRate = 32768;
+static uint32_t songKey;       // the BGM's song header now (ROM offset), 0 = none
+static uint64_t songPos;       // where the song is, in samples at the core's rate since it started
+static int songState;          // pd_ffm_state for songKey, rechecked every few frames
+static int songCheck;
+static struct pd_ffm_clip songClip; // loaded while it's songKey's
+static uint32_t songClipKey;
+static bool steadyOn;          // the clip is playing now (and the frontend told so)
+static double steadyCarry, steadyRuns = 1;
+static bool realtimeSent;
+static bool ffUsed;            // FF ran in this game: only then are songs recorded (a player who never fast-forwards
+static uint32_t songAsked;     // keeps their disk), each heard one asked for once
+/* A Game Boy game's music (pd_ffm_gb_tables, the app's Gen1Music): its songs recorded by the mGBA core itself. */
+static const struct pd_ffm_gb *gbMusic;
+
+#if defined(PD_ARMGBA) && !defined(__SWITCH__)
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+/* The mGBA core's file beside this one (the release ships both): its recorder. */
+static bool ffm_api_load(void) {
+  char path[2048];
+#ifdef _WIN32
+  HMODULE self = NULL;
+  if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          (LPCSTR)(void *)ffm_api_load, &self) ||
+      !GetModuleFileNameA(self, path, sizeof path))
+    return false;
+#else
+  Dl_info info;
+  if (!dladdr((void *)ffm_api_load, &info) || !info.dli_fname)
+    return false;
+  snprintf(path, sizeof path, "%s", info.dli_fname);
+#endif
+  char *name = strstr(path, "pokedaisy_gba_libretro");
+  if (!name)
+    return false;
+  memcpy(name, "pokedaisy_gbc_libretro", 22);
+#ifdef _WIN32
+  HMODULE lib = LoadLibraryA(path);
+#define FFM_SYM(n) (void *)GetProcAddress(lib, n)
+#else
+  void *lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+#define FFM_SYM(n) dlsym(lib, n)
+#endif
+  if (!lib)
+    return false;
+  *(void **)&ffmApi.open = FFM_SYM("pd_ffm_open");
+  *(void **)&ffmApi.close = FFM_SYM("pd_ffm_close");
+  *(void **)&ffmApi.request = FFM_SYM("pd_ffm_request");
+  *(void **)&ffmApi.state = FFM_SYM("pd_ffm_state");
+#undef FFM_SYM
+  return ffmApi.open && ffmApi.close && ffmApi.request && ffmApi.state;
+}
+#elif !defined(__SWITCH__)
+static bool ffm_api_load(void) {
+  ffmApi = (struct ffm_api){pd_ffm_open, pd_ffm_close, pd_ffm_request, pd_ffm_state};
+  return true;
+}
+#else
+static bool ffm_api_load(void) { return false; } // the Switch: no second session (its cores are linked in whole)
+#endif
+
+static bool steady_supported(void) {
+  if (!ffmApiTried) {
+    ffmApiTried = true;
+    ffmApiOk = ffm_api_load();
+  }
+  return ffmApiOk && realEnv && realEnv(PD_ENV_SET_AUDIO_REALTIME, NULL);
+}
+static void steady_realtime(bool on) {
+  if (on == realtimeSent || !realEnv)
+    return;
+  realtimeSent = on;
+  realEnv(PD_ENV_SET_AUDIO_REALTIME, &on);
+}
+static void steady_stop(void) {
+  if (ffm)
+    ffmApi.close(ffm);
+  ffm = NULL;
+  pd_ffm_clip_free(&songClip);
+  songClipKey = songKey = songAsked = 0;
+  ffUsed = false;
+  songPos = 0;
+  steadyOn = false;
+  steady_realtime(false);
+}
+static int steady_read(void *ctx, uint32_t addr, void *out, int n) {
+  return pd_lr_read_memory(ctx, addr, out, (size_t)n);
+}
+#ifndef PD_ARMGBA
+static int steady_read_gb(void *ctx, uint32_t addr, void *out, int n) { // the Game Boy's bus (audio RAM in WRAM bank 0)
+  struct mCore *c = ctx;
+  for (int i = 0; i < n; i++)
+    ((uint8_t *)out)[i] = (uint8_t)c->busRead8(c, addr + (uint32_t)i);
+  return 1;
+}
+#endif
+/* Each frame: the song the game plays, what its clip says, and whether FF plays it now. [ff] the frontend fast-forwards
+ * at [runs] game frames a refresh. */
+static void steady_tick(bool ff, double runs) {
+  const bool wanted = settings.ffMusicSteady && !settings.ffMusicOff && host.ffSteadySupported && (PD_BE_IS_GBA() || gbMusic);
+  if (!wanted) {
+    if (ffm || steadyOn)
+      steady_stop();
+    return;
+  }
+  // The song is followed from the start (where it is when FF comes), the recorder opened only once FF has run.
+#ifndef PD_ARMGBA
+  uint32_t key = rewinding ? songKey : gbMusic ? pd_ffm_gb_key(gbMusic, steady_read_gb, core) : pd_ffm_live_key(steady_read, core);
+#else
+  uint32_t key = rewinding ? songKey : pd_ffm_live_key(steady_read, core);
+#endif
+  if (key != songKey) {
+    if (getenv("PD_FFM_DEBUG"))
+      fprintf(stderr, "ffm: song %07x at frame %u\n", (unsigned)key, (unsigned)frames);
+    songKey = key;
+    songPos = 0;
+    songCheck = 0;
+  }
+  ffUsed |= ff;
+  if (!ffUsed)
+    return;
+#ifndef PD_ARMGBA
+  if (!ffm && romData && *ffmDir && gbMusic)
+    ffm = pd_ffm_open_gb(romData, romLen, ffmRate, ffmDir, gbMusic);
+#endif
+  if (!ffm && romData && *ffmDir && !gbMusic)
+    ffm = ffmApi.open(romData, romLen, ffmRate, ffmDir);
+  if (!ffm)
+    return;
+  if (songKey && songAsked != songKey) {
+    songAsked = songKey;
+    ffmApi.request(ffm, songKey);
+  }
+  if (songKey && --songCheck <= 0) {
+    songState = ffmApi.state(ffm, songKey);
+    songCheck = 15;
+  }
+  if (songKey && songState == 1 && songClipKey != songKey) {
+    pd_ffm_clip_free(&songClip);
+    songClipKey = pd_ffm_clip_load(ffmDir, songKey, &songClip) ? songKey : 0;
+  }
+  const bool play = ff && songKey && songClipKey == songKey && songClip.rate == ffmRate;
+  if (play != steadyOn)
+    steadyCarry = 0;
+  steadyOn = play;
+  steadyRuns = runs >= 1 ? runs : 1;
+  steady_realtime(play);
+  // Waiting for a clip that's coming: silence through FF, as the app (never the song sped up halfway).
+  audioQuiet = ff && (settings.ffMusicOff || (songKey && songState == 0 && !play));
+}
+/* The clip's next [n] stereo frames from where the song is, into the frontend. */
+static void steady_play(size_t frames) {
+  steadyCarry += (double)frames / steadyRuns;
+  size_t n = (size_t)steadyCarry;
+  steadyCarry -= (double)n;
+  int16_t out[2 * 512];
+  const uint32_t intro = songClip.introFrames, loop = songClip.loopFrames;
+  while (n > 0) { // GAME VOLUME is the frontend's, as for the game's own sound
+    size_t k = n > 512 ? 512 : n;
+    for (size_t i = 0; i < k; i++, songPos++) {
+      uint64_t at = songPos < intro ? songPos : intro + (songPos - intro) % loop;
+      out[2 * i] = songClip.pcm[2 * at];
+      out[2 * i + 1] = songClip.pcm[2 * at + 1];
+    }
+    realAudio(out, k);
+    n -= k;
+  }
+}
+
 static size_t quiet_audio(const int16_t *d, size_t frames) {
   if (!realAudio)
     return frames;
+  if (steadyOn) {
+    steady_play(frames);
+    return frames;
+  }
+  if (songKey)
+    songPos += frames; // the song goes on at the game's own pace
   if (!audioQuiet)
     return realAudio(d, frames);
   static const int16_t zeros[2 * 1024];
@@ -2877,7 +3134,10 @@ RETRO_API void retro_get_system_info(struct retro_system_info *info) {
  * names say it is (pd_best_effort.c: SURE, checked every few seconds until one is), else as the one the player picks; the
  * answer is kept per ROM by SHA-1 in game-picks.ini beside settings.ini ("auto:" before a match's id). One made while the
  * game runs reads its party, bag and map at once; FLY, the bag's USE and the battle buttons follow from the next start,
- * which sets them up with that config, its code checked first. LIKELY: names that hold and a party that reads.
+ * which sets them up with that config, its code checked first. LIKELY: names that hold and a party that reads. A rebuild of
+ * a known game (its code loads the RAM globals elsewhere: pd_engine_sites.h) is read through that game's config moved
+ * onto them (pd_be_moved), worked out from the ROM again at every start (the app keeps them in its row); none of the old
+ * build's code is called through it.
  * WRONG GAME? (the app's doubt): the player's own pick is judged once a party reads, as the app's Poller does; it holds
  * when it's SURE, or nothing is and its party reads with what it shows; else KEEP or PICK AGAIN. A pick that held is
  * kept as "ok:" before its id, and isn't judged again. GUESS (the app's Verdict.guess): with no party yet, a ROM whose
@@ -2980,10 +3240,11 @@ static void pick_setup(void) {
   }
   const struct pd_candidate *k = pd_candidate_by_id(id);
   if (k) {
-    pd_game_use(&game, k);
+    pd_game_use_moved(&game, k, pd_be_moved(pickText, k));
     pickAtStart = game.picked == k;
     pickJudge = pickAtStart && kind == 0;
-    fprintf(stderr, "pokedaisy: read as %s (%s)\n", k->title, kind == 1 ? "best effort" : "picked");
+    fprintf(stderr, "pokedaisy: read as %s (%s%s)\n", k->title, kind == 1 ? "best effort" : "picked",
+            pd_be_moved(pickText, k) ? ", moved" : "");
   }
 }
 
@@ -3011,9 +3272,10 @@ static void pick_hold(void) {
   pick_host();
 }
 
-/* Read the ROM as [k] in place (FLY, USE and the battle buttons wait for the next start). */
+/* Read the ROM as [k] in place (FLY, USE and the battle buttons wait for the next start); a rebuild of [k]'s game (its code
+ * loads the RAM globals elsewhere) through [k]'s config moved onto them, as the evaluation read it. */
 static void pick_use(const struct pd_candidate *k) {
-  pd_game_use(&game, k);
+  pd_game_use_moved(&game, k, pd_be_moved(pickText, k));
   pd_look_apply(&game, &settings);
   memset(&snap, 0, sizeof snap);
 }
@@ -3122,9 +3384,12 @@ static void pick_tick(void) {
     pick_write(game.sha1, id);
     pick_use(k);
     char line[160];
-    snprintf(line, sizeof line, "Read as %s: FLY, USE and the battle buttons at the next start", k->title);
+    if (v.fits[v.sure].moved) // a version it doesn't know: what's tied to the known one stays off (pd_engine_sites_move)
+      snprintf(line, sizeof line, "Read as %s, a new version: party, bag and map", k->title);
+    else
+      snprintf(line, sizeof line, "Read as %s: FLY, USE and the battle buttons at the next start", k->title);
     notice(line);
-    fprintf(stderr, "pokedaisy: best effort: read as %s\n", k->title);
+    fprintf(stderr, "pokedaisy: best effort: read as %s%s\n", k->title, v.fits[v.sure].moved ? " (moved)" : "");
   } else if (v.guess >= 0 && !game.picked && !game.cfg && !pickDeclined && !pickGuessGone) {
     // No party yet, and the ROM's names are one game's: read as it for now (this run only, never written down).
     const struct pd_candidate *k = v.fits[v.guess].k;
@@ -3135,7 +3400,7 @@ static void pick_tick(void) {
       char line[160];
       snprintf(line, sizeof line, "Read as %s for now: checked once you have a party", k->title);
       notice(line);
-      fprintf(stderr, "pokedaisy: best effort: guess %s\n", k->id);
+      fprintf(stderr, "pokedaisy: best effort: guess %s%s\n", k->id, v.fits[v.guess].moved ? " (moved)" : "");
     }
   }
   // The player's pick, once a party reads: SURE of the same game (or nothing SURE and its party reads with what it
@@ -3181,10 +3446,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   /* LANGUAGE's AUTO with no game language the menus have: the frontend's. */
   unsigned lang = RETRO_LANGUAGE_ENGLISH;
   if (realEnv && realEnv(RETRO_ENVIRONMENT_GET_LANGUAGE, &lang))
-    pd_tr_set_system(lang == RETRO_LANGUAGE_FRENCH ? PD_LANG_FR : lang == RETRO_LANGUAGE_GERMAN ? PD_LANG_DE :
-                     lang == RETRO_LANGUAGE_ITALIAN ? PD_LANG_IT : lang == RETRO_LANGUAGE_SPANISH ? PD_LANG_ES :
-                     lang == RETRO_LANGUAGE_PORTUGUESE_BRAZIL ? PD_LANG_BR :
-                     lang == RETRO_LANGUAGE_PORTUGUESE_PORTUGAL ? PD_LANG_PT : PD_LANG_EN);
+    pd_tr_set_system(pd_lang_of_libretro(lang));
   /* No game: armGBA offers "Start Core" (SET_SUPPORT_NO_GAME), but the companion needs one (PD_BE_AFTER_LOAD reads it). */
   if (!g || !mgba_retro_load_game(g))
     return false;
@@ -3255,8 +3517,24 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
     snprintf(settingsPath, sizeof settingsPath, "pokedaisy-settings.ini");
     snprintf(pdStateRoot, sizeof pdStateRoot, ".");
   }
-  pd_settings_load(&settings, settingsPath);
+  // Per-game settings: this game's own values over every game's (its file only where the core keeps a folder).
+  *gameSettingsPath = *gameSettingsKeys = 0;
+  if (*pdDir && romCrc) {
+    char games[1100];
+    snprintf(games, sizeof games, "%s/games", pdDir);
+    pd_mkdir(games);
+    snprintf(gameSettingsPath, sizeof gameSettingsPath, "%s/%08x.ini", games, (unsigned)romCrc);
+  }
+  host.perGameSettings = *gameSettingsPath != 0;
+  host.settingsThisGame = host.perGameSettings && pd_settings_game_this(gameSettingsPath);
+  host.gameKeys = gameSettingsKeys;
+  if (*gameSettingsPath) {
+    pd_settings_load_game(&settings, settingsPath, gameSettingsPath);
+    pd_settings_game_keys(gameSettingsPath, gameSettingsKeys, sizeof gameSettingsKeys);
+  } else
+    pd_settings_load(&settings, settingsPath);
   pick_setup(); // WHICH GAME IS THIS?'s pick, before the config sets anything up
+  xauto_setup(); // ... and with none, an expansion game read from itself
   side_bars_load(*pdDir ? pdDir : "."); // SIDE BARS' MY PICTURES
   sideBarPictures = settings.sideBars == SIDE_BARS_PICTURES;
   side_bars_send();
@@ -3448,10 +3726,31 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // WILD PIN: HERE's PINs where the app has them.
   wild_pin_reset();
   host.wildPinSupported = wild_pin_game();
+  host.dayNightSupported = day_night_game();
+  day_night_reset();
+  follower_setup(crc);
+  ride_setup();
   // EXPAND MENUS: a GBA menu screen's back layer carried out, a Game Boy game's Pokedex, card and bag wider (pk_wide_gb.c).
   host.expandMenusSupported = wideSupported;
   host.sideBarsSupported = true; // the canvas round the game: black, or MY PICTURES (side_bars.c)
   pk_wide_menu_bars(!settings.expandMenus);
+  // AREA maps (pd_area_map.h): a GBA game whose CRC32 has a row in gamedata/gen3/area_maps.toml, a Game Boy cart whose
+  // maps read (pd_area_gb.c: Red, Blue, Yellow, Gold, Silver, Crystal).
+  host.areaMapSupported = game.rom && (PD_BE_IS_GBA() || pd_area_gb_tables(&game));
+  host.romCrc = romCrc;
+  // FF MUSIC STEADY: a GBA game or a Game Boy cart whose music it knows (Gen1Music's), the recorder found, a frontend
+  // that plays real-speed sound under FF. Its clips per ROM.
+  steady_stop();
+#ifndef PD_ARMGBA
+  gbMusic = PD_BE_IS_GBA() ? NULL : pd_ffm_gb_tables(game.sha1);
+#endif
+  host.ffSteadySupported = (PD_BE_IS_GBA() || gbMusic) && *pdDir && steady_supported();
+  if (host.ffSteadySupported) {
+    struct retro_system_av_info av;
+    retro_get_system_av_info(&av);
+    ffmRate = (int)(av.timing.sample_rate + 0.5);
+    snprintf(ffmDir, sizeof ffmDir, "%s/ffmusic/%08x", pdDir, (unsigned)romCrc);
+  }
   // The app's SETTINGS page, groups and all, where the host answers our playback env (the SDL frontends do: they own
   // the audio device, the frame loop and rewind). A launcher that owns them keeps the short list.
   playbackHost = realEnv && realEnv(PD_ENV_SET_PLAYBACK, NULL);
@@ -3675,6 +3974,677 @@ static void wild_pin_set(int species, int method) {
 }
 
 /* Each frame, after the snapshot: the PINs' state for HERE, and the pin's end. */
+/* DAY AND NIGHT (the app's DayNight.kt and GameRuntime.stepTint): the overworld tinted by the clock, outdoors and on
+ * the field, eased in and out 4 of 256 a frame; pk_wide.c's tintPalettes draws it (the renderer's palette copy only:
+ * the game, its states and its save never see it). armGBA's renderer can't be hooked; the games with their own time of
+ * day (Unbound, Heart and Soul, Elite Redux) keep theirs. */
+static int dayTint[3] = {256, 256, 256}, daySent[3] = {256, 256, 256}, dayFrames;
+
+static bool day_night_game(void) {
+  return core && PD_BE_IS_GBA() && game.guide != PD_GUIDE_UNBOUND && game.guide != PD_GUIDE_HEART_AND_SOUL &&
+         game.guide != PD_GUIDE_ELITE_REDUX;
+}
+
+/* DayNight.at: the tint at [hour] (a night, a warm dawn, plain day, an orange dusk), straight between the keys. */
+static void day_night_at(float hour, int out[3]) {
+  static const float H[] = {0, 4.5f, 6, 7.5f, 16.5f, 18, 19.5f, 24};
+  static const int C[][3] = {{135, 150, 225}, {135, 150, 225}, {245, 220, 220}, {256, 256, 256},
+                             {256, 256, 256}, {255, 200, 165}, {135, 150, 225}, {135, 150, 225}};
+  int i = 0;
+  while (i < 6 && H[i + 1] <= hour)
+    i++;
+  float t = H[i + 1] > H[i] ? (hour - H[i]) / (H[i + 1] - H[i]) : 0;
+  for (int c = 0; c < 3; c++)
+    out[c] = (int)(C[i][c] + (C[i + 1][c] - C[i][c]) * t);
+}
+
+static void day_night_reset(void) {
+  for (int c = 0; c < 3; c++)
+    dayTint[c] = daySent[c] = 256;
+  dayFrames = 0;
+}
+
+static void day_night_tick(void) {
+  if (!host.dayNightSupported)
+    return;
+  int want[3] = {256, 256, 256};
+  // DayNight.outdoors: town, city, route, ocean route; unknown counts as outdoors. On the field: not in a battle or a
+  // menu screen (a text box keeps it, as the app's onField does).
+  const int mapType = snap.posOk ? snap.mapType : -1;
+  const bool outdoors = mapType < 0 || mapType == 1 || mapType == 2 || mapType == 3 || mapType == 6;
+  const int scene = wideSupported ? pk_wide_scene() : PK_WIDE_SCENE_FIELD;
+  const bool field = snap.valid && !snap.inBattle && !(fieldFlags & PK_FIELD_BATTLE) &&
+                     (scene == PK_WIDE_SCENE_FIELD || scene == PK_WIDE_SCENE_TEXT || scene == PK_WIDE_SCENE_FADE);
+  if (settings.dayNight && outdoors && field) {
+    time_t now = time(NULL);
+    struct tm lt;
+#ifdef _WIN32
+    if (!localtime_s(&lt, &now))
+#else
+    if (localtime_r(&now, &lt))
+#endif
+      day_night_at((float)lt.tm_hour + lt.tm_min / 60.0f, want);
+  }
+  bool changed = false;
+  for (int c = 0; c < 3; c++) {
+    const int d = want[c] - dayTint[c];
+    dayTint[c] = d > -4 && d < 4 ? want[c] : dayTint[c] + (d > 0 ? 4 : -4);
+    if (dayTint[c] != daySent[c]) {
+      daySent[c] = dayTint[c];
+      changed = true;
+    }
+  }
+  // Sent again now and then while tinted: a state load or a reset leaves the renderer's own colours.
+  if (changed || (++dayFrames % 60 == 0 && (daySent[0] != 256 || daySent[1] != 256 || daySent[2] != 256)))
+    pk_tint_set(core, daySent[0], daySent[1], daySent[2]);
+}
+
+/* FOLLOWER (the app's GameFollower and MonArt): the party's first Pokémon that isn't an Egg walks a tile behind the
+ * player, drawn by pk_wide.c as one more hardware sprite (never in the game's memory or states). Its sprites are the
+ * following Pokémon of Heart and Soul, R.O.W.E., Recharged Yellow or Seaglass, from the player's own ROM: kept under
+ * <pokedaisy>/look/mon the first time one of those runs, or found beside the game in its folder (a thread at load, once
+ * per file: look/scanned.txt). Those games have followers of their own, so none here. */
+#include <dirent.h>
+#define FOLLOW_THREADS 1
+#ifdef _WIN32
+#include <windows.h>
+static HANDLE followThread;
+#else
+#include <pthread.h>
+static pthread_t followThread;
+#endif
+static bool followThreadOn;
+static volatile int followScanDone; // the thread's done: the row and the sprite look again
+static bool followOwn;              // this game is a source (its own followers)
+static int followSent = -1;         // the national number whose sprite pk_wide.c has; 0 none, -1 nothing sent yet
+static bool followShown;
+static int followFrames;
+
+#ifdef FOLLOW_THREADS
+static bool follow_scanned(const char* list, const char* id) {
+  FILE *f = fopen(list, "r");
+  char line[1200];
+  bool seen = false;
+  while (f && !seen && fgets(line, sizeof line, f)) {
+    line[strcspn(line, "\r\n")] = 0;
+    seen = !strcmp(line, id);
+  }
+  if (f)
+    fclose(f);
+  return seen;
+}
+
+static char followRomsDir[1050]; // the host's ROMs folder (PD_ENV_GET_ROMS_DIR), "" = beside the game only
+
+// Every source is kept: nothing left to read.
+static bool follow_all_kept(void) {
+  return pd_mon_art_sources(pdDir) >= 4 && pd_text_look_kept(pdDir, PD_TEXT_FIRERED) && pd_text_look_kept(pdDir, PD_TEXT_EMERALD) &&
+         pd_look_kept(pdDir) == 0xFFu;
+}
+
+// The GBA ROMs in [folder] (and its folders, [depth] more levels), each read once (by name, size and time).
+static void follow_scan_dir(const char *folder, char sep, const char *list, int depth) {
+  char path[2200], id[1300];
+  DIR *d = opendir(folder);
+  struct dirent *e;
+  while (d && (e = readdir(d)) && !follow_all_kept()) {
+    if (e->d_name[0] == '.')
+      continue;
+    snprintf(path, sizeof path, "%s%c%s", folder, sep, e->d_name);
+    struct stat st;
+    if (stat(path, &st) != 0)
+      continue;
+    if (S_ISDIR(st.st_mode)) {
+      if (depth > 0)
+        follow_scan_dir(path, sep, list, depth - 1);
+      continue;
+    }
+    const char *dot = strrchr(e->d_name, '.');
+#ifdef _WIN32
+    if (!dot || _stricmp(dot, ".gba"))
+#else
+    if (!dot || strcasecmp(dot, ".gba"))
+#endif
+      continue;
+    if (!strcmp(path, pdGamePath) || st.st_size < 0x800000 || st.st_size > 0x2000000)
+      continue;
+    // 3: FOLLOWER's sprites, TEXT LOOK's boxes and PLAYER LOOK's heroes (files read for less are read once more).
+    snprintf(id, sizeof id, "3|%s|%lld|%lld", e->d_name, (long long)st.st_size, (long long)st.st_mtime);
+    if (follow_scanned(list, id))
+      continue;
+    FILE *f = fopen(path, "rb");
+    uint8_t *bytes = f ? malloc((size_t)st.st_size) : NULL;
+    if (bytes && fread(bytes, 1, (size_t)st.st_size, f) == (size_t)st.st_size) {
+      pd_mon_art_keep(bytes, (size_t)st.st_size, pdDir);
+      pd_text_look_keep(bytes, (size_t)st.st_size, pdDir);
+      pd_look_keep_rom(bytes, (size_t)st.st_size, pdDir);
+    }
+    free(bytes);
+    if (f)
+      fclose(f);
+    FILE *out = fopen(list, "a");
+    if (out) {
+      fprintf(out, "%s\n", id);
+      fclose(out);
+    }
+  }
+  if (d)
+    closedir(d);
+}
+
+// The GBA ROMs beside the game, then in the host's ROMs folder (four levels down), until all four sources are kept.
+static void *follow_scan(void *arg) {
+  (void)arg;
+  if (followOwn && game.rom)
+    pd_mon_art_keep(game.rom, game.romSize, pdDir);
+  if (game.rom && pd_text_look_host(&game)) // TEXT LOOK's own look of this game, for the other one
+    pd_text_look_keep(game.rom, game.romSize, pdDir);
+  if (game.rom && (pd_look_engine(game.code) != PD_LOOK_NONE || strstr(game.title ? game.title : "", "Heart and Soul")))
+    pd_look_keep_rom(game.rom, game.romSize, pdDir); // PLAYER LOOK: this game's heroes, for the others
+  char folder[1050], list[1100];
+  snprintf(folder, sizeof folder, "%s", pdGamePath);
+  char *slash = strrchr(folder, '/');
+#ifdef _WIN32
+  char *back = strrchr(folder, '\\');
+  if (back && (!slash || back > slash))
+    slash = back;
+#endif
+  const char sep = slash ? *slash : '/';
+  if (slash)
+    *slash = 0;
+  snprintf(list, sizeof list, "%s/look/scanned.txt", pdDir);
+  if (slash)
+    follow_scan_dir(folder, sep, list, 0);
+  if (followRomsDir[0] && (!slash || strcmp(followRomsDir, folder)))
+    follow_scan_dir(followRomsDir, sep, list, 4);
+  followScanDone = 1;
+  return NULL;
+}
+
+#ifdef _WIN32
+static DWORD WINAPI follow_scan_win(LPVOID arg) {
+  follow_scan(arg);
+  return 0;
+}
+#endif
+
+static bool follow_thread_start(void) {
+#ifdef _WIN32
+  followThread = CreateThread(NULL, 0, follow_scan_win, NULL, 0, NULL);
+  return followThread != NULL;
+#else
+  return pthread_create(&followThread, NULL, follow_scan, NULL) == 0;
+#endif
+}
+
+static void follow_thread_join(void) {
+#ifdef _WIN32
+  WaitForSingleObject(followThread, INFINITE);
+  CloseHandle(followThread);
+  followThread = NULL;
+#else
+  pthread_join(followThread, NULL);
+#endif
+}
+#endif
+
+/* The Game Boy games' FOLLOWER (pk_gb_follow.c, the app's gbFollower): Red, Blue, Gold, Silver, Crystal and Green (Translated)
+ * draw the lead's own party icon, both poses, from the cart (pd_gb_icon_frames) into the finished frame, the path followed from
+ * the game's RAM. Nothing to keep: the row is there on every cart it knows. */
+static bool gbFollow;     // this cart is one the follower knows
+static int gbFollowLead;  // the Dex number whose icon it has (0 none)
+#ifndef PD_ARMGBA
+static uint32_t gbFollowPx[160 * 144], gbFollowWas[160 * 144];
+#endif
+
+static void gb_follow_frame(void) {
+#ifndef PD_ARMGBA
+  int lead = 0;
+  if (settings.follower && snap.valid)
+    for (int i = 0; i < snap.partyCount && !lead; i++) {
+      const int species = snap.party[i].species;
+      if (species > 0 && species <= 251 && species != PD_SPECIES_EGG)
+        lead = species;
+      else if (species > 0 && species != PD_SPECIES_EGG)
+        break; // the lead isn't one the icons have (Polished's forms): none
+    }
+  if (lead != gbFollowLead) {
+    static uint32_t icon[512];
+    const bool ok = lead && pd_gb_icon_frames(&game, lead, icon);
+    pk_gb_follow_set(ok ? icon : NULL);
+    pk_gb_follow_show(ok);
+    gbFollowLead = lead;
+  }
+  if (!gbFollowLead || gameW != 160 || gameH != 144)
+    return;
+  for (int y = 0; y < 144; y++)
+    for (int x = 0; x < 160; x++)
+      gbFollowPx[y * 160 + x] = gbFollowWas[y * 160 + x] = to_xbgr(outputBuffer[y * 256 + x]);
+  pk_gb_follow_frame(core, gbFollowPx, 160, 144, 160);
+  for (int i = 0; i < 160 * 144; i++)
+    if (gbFollowPx[i] != gbFollowWas[i])
+      outputBuffer[(i / 160) * 256 + i % 160] = xbgr_to565(gbFollowPx[i]);
+#endif
+}
+
+/* PLAYER LOOK and RIDE ON (the app's PlayerLook / RideOn / GamePlayerLook / GameRide): one patch for the player's
+ * appearance. PLAYER LOOK dresses the hero as another game's (and with RIVAL LOOK the rival as its counterpart), RIDE ON
+ * puts the rider over the bike sheets as worn; both go in as ROM blocks (pk_cheats_block: the file's bytes kept, the
+ * Poller's and RetroAchievements' hashes see the file), all or none. Then the palettes the game already loaded are swapped
+ * (pk_cheats_repalette), again after a state load, and the player's sprite set up again on the field (pk_look_refresh).
+ * The vehicle is pk_wide.c's ride sprite behind the rider while they're on the bike. The carts the app dresses only
+ * (pd_ride_supported); the heroes come from the ROMs played here or beside this one (follow_scan). */
+#ifdef PD_ARMGBA
+/* armGBA's ROM blocks (pk_cheats.c's on mGBA): the bytes go into the ROM armGBA runs (its own copy of the file), the
+ * originals kept, the recompiler told; a block over another one, or over bytes that aren't the ones it was built
+ * from, is refused. The loaded palettes are swapped by pd_agba_repalette (pd_lr_mem_agba.c). */
+#define AGBA_MAX_BLOCKS 160
+static struct { uint32_t addr; int len; uint8_t *orig; } agbaBlocks[AGBA_MAX_BLOCKS];
+static int agbaBlockCount;
+int pd_agba_repalette(const uint8_t *from, int n, const uint8_t *to);
+
+static int agba_block(uint32_t addr, const uint8_t *data, int len, uint32_t crc) {
+  uint8_t *rom = core ? (uint8_t *)PD_BE_ROM() : NULL;
+  const uint32_t off = addr - 0x08000000u;
+  if (!rom || len < 1 || agbaBlockCount >= AGBA_MAX_BLOCKS || addr < 0x08000000u || (size_t)off + (size_t)len > PD_BE_ROM_LEN())
+    return 0;
+  for (int i = 0; i < agbaBlockCount; i++)
+    if (addr < agbaBlocks[i].addr + (uint32_t)agbaBlocks[i].len && agbaBlocks[i].addr < addr + (uint32_t)len)
+      return 0;
+  if (pd_be_crc32(rom + off, (size_t)len) != crc)
+    return 0;
+  uint8_t *orig = malloc((size_t)len);
+  if (!orig)
+    return 0;
+  memcpy(orig, rom + off, (size_t)len);
+  memcpy(rom + off, data, (size_t)len);
+  jitInvalidate(gba, addr, (uint32_t)len);
+  agbaBlocks[agbaBlockCount].addr = addr;
+  agbaBlocks[agbaBlockCount].len = len;
+  agbaBlocks[agbaBlockCount++].orig = orig;
+  return 1;
+}
+
+// The blocks inside [addr, addr + len) taken out (the file's bytes back), the others kept.
+static int agba_unblock_range(uint32_t addr, uint32_t len) {
+  uint8_t *rom = core ? (uint8_t *)PD_BE_ROM() : NULL; // none once the game is gone: the originals are only let go
+  int removed = 0, kept = 0;
+  for (int i = 0; i < agbaBlockCount; i++) {
+    if (agbaBlocks[i].addr >= addr && agbaBlocks[i].addr + (uint32_t)agbaBlocks[i].len <= addr + len) {
+      if (rom) {
+        memcpy(rom + (agbaBlocks[i].addr - 0x08000000u), agbaBlocks[i].orig, (size_t)agbaBlocks[i].len);
+        jitInvalidate(gba, agbaBlocks[i].addr, (uint32_t)agbaBlocks[i].len);
+      }
+      free(agbaBlocks[i].orig);
+      removed++;
+    } else {
+      agbaBlocks[kept++] = agbaBlocks[i];
+    }
+  }
+  agbaBlockCount = kept;
+  return removed;
+}
+#define pk_cheats_block(c, a, d, l, k) ((void)(c), agba_block((a), (d), (l), (k)))
+#define pk_cheats_unblock_range(c, a, l) ((void)(c), agba_unblock_range((a), (l)))
+#define pk_cheats_repalette(c, f, n, t) ((void)(c), pd_agba_repalette((f), (n), (t)))
+#endif
+
+#define RIDE_MAX_BLOCKS 96
+static struct { uint32_t addr; int len; } rideBlocks[RIDE_MAX_BLOCKS];
+static int rideBlockCount, rideSentVehicle = -1, rideSentGender = -2, rideFrames;
+static bool rideShown;
+static bool dressSupported; // PLAYER LOOK / RIDE ON's carts (pd_ride_supported)
+static int lookEngine = PD_LOOK_NONE, lookSent = -1, lookRivalSent = -1, lookRefreshFrames;
+static struct pd_look_scan *lookScan;
+static struct pd_look_pal lookPals[4];
+static int lookPalCount;
+static uint8_t lookPlayerPal[32];
+static bool lookHasPlayerPal, lookWorn, lookSettlePending, lookFirstLoad;
+static unsigned lookKept;
+static int lookPartySpecies[6] = {-1}; // the party the Pokémon looks were found for
+static unsigned long long lookSettleFrame;
+
+static void look_settle(void) {
+  for (int i = 0; i < lookPalCount; i++)
+    pk_cheats_repalette(core, &lookPals[i].from[0][0], lookPals[i].n, lookPals[i].to);
+  lookRefreshFrames = lookHasPlayerPal ? 600 : 0;
+}
+
+static void ride_unblock(void) {
+  for (int i = 0; i < rideBlockCount; i++)
+    if (core)
+      pk_cheats_unblock_range(core, rideBlocks[i].addr, (uint32_t)rideBlocks[i].len);
+  rideBlockCount = 0;
+}
+
+/* TEXT LOOK (the app's TextLook / TextArt): the other game's dialogue box and font in this one, FireRed's in Emerald and
+ * Emerald's in FireRed / LeafGreen, as ROM blocks over the game's own. Each game's look is kept under <pokedaisy>/look/text
+ * from a ROM of it: the running one, or one in the same folder (follow_scan). The carts RIDE ON dresses. */
+#define TEXT_MAX_BLOCKS 24
+static struct { uint32_t addr; int len; } textBlocks[TEXT_MAX_BLOCKS];
+static int textBlockCount, textHost, textSent = -1;
+
+static void text_look_unblock(void) {
+  for (int i = 0; i < textBlockCount; i++)
+    if (core)
+      pk_cheats_unblock_range(core, textBlocks[i].addr, (uint32_t)textBlocks[i].len);
+  textBlockCount = 0;
+}
+
+// The row's value: the other game's look, once it's kept.
+static void text_look_refresh(void) {
+  const int other = textHost == PD_TEXT_FIRERED ? PD_TEXT_EMERALD : PD_TEXT_FIRERED;
+  host.textLookName = textHost && *pdDir && pd_text_look_kept(pdDir, other) ? (other == PD_TEXT_FIRERED ? "FIRERED" : "EMERALD") : NULL;
+}
+
+static void text_look_tick(void) {
+  const int want = textHost && host.textLookName && settings.textLook ? 1 : 0;
+  if (want == textSent)
+    return;
+  text_look_unblock();
+  if (want) {
+    struct pd_ride_block b[TEXT_MAX_BLOCKS];
+    const int other = textHost == PD_TEXT_FIRERED ? PD_TEXT_EMERALD : PD_TEXT_FIRERED;
+    const int n = pd_text_look_build(&game, textHost, other, pdDir, b, TEXT_MAX_BLOCKS);
+    for (int i = 0; i < n; i++) {
+      const uint32_t addr = 0x08000000u + b[i].off;
+      if (textBlockCount < TEXT_MAX_BLOCKS && pk_cheats_block(core, addr, b[i].data, b[i].len, b[i].crc))
+        textBlocks[textBlockCount].addr = addr, textBlocks[textBlockCount++].len = b[i].len;
+      free(b[i].data);
+    }
+  }
+  textSent = want;
+}
+
+static void ride_setup(void) {
+  textHost = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game) ? pd_text_look_host(&game) : 0;
+  textSent = -1;
+  text_look_refresh();
+  rideSentVehicle = -1;
+  rideSentGender = -2;
+  rideShown = false;
+  rideFrames = 0;
+  lookSent = lookRivalSent = -1;
+  lookPalCount = 0;
+  lookHasPlayerPal = lookWorn = lookSettlePending = false;
+  lookFirstLoad = true;
+  lookRefreshFrames = 0;
+  lookPartySpecies[0] = -1; // the party's looks found again
+  host.lookMonCount = 0;
+  dressSupported = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game);
+#ifdef PD_ARMGBA
+  host.rideSupported = false; // its view takes the palette writes now (FOLLOWER's), but the ride hasn't been seen there yet
+#else
+  host.rideSupported = dressSupported;
+#endif
+  lookEngine = dressSupported ? pd_look_engine(game.code) : PD_LOOK_NONE;
+  lookKept = lookEngine != PD_LOOK_NONE && *pdDir ? pd_look_kept(pdDir) : 0;
+  host.playerLooks = 0;
+  host.rivalLookSupported = lookEngine == PD_LOOK_EMERALD || lookEngine == PD_LOOK_RUBY;
+}
+
+static void ride_stop(void) {
+  ride_unblock();
+  text_look_unblock();
+#ifdef PD_ARMGBA
+  agba_unblock_range(0x08000000u, 0x02000000u); // whatever ride_unblock passed by (no core) let go
+#endif
+  textHost = 0;
+  textSent = -1;
+  host.textLookName = NULL;
+  if (rideSentVehicle > 0 || rideShown) {
+    pk_ride_show(core, 0);
+    pk_ride_set(NULL, NULL, 32);
+  }
+  rideSentVehicle = -1;
+  rideSentGender = -2;
+  rideShown = false;
+  host.rideSupported = dressSupported = false;
+  pd_look_scan_free(lookScan);
+  lookScan = NULL;
+  pd_map_head_worn(NULL, NULL);
+  lookEngine = PD_LOOK_NONE;
+  host.playerLooks = 0;
+  host.rivalLookSupported = false;
+}
+
+static void ride_tick(void) {
+  text_look_tick();
+  if (!dressSupported)
+    return;
+  // The hero by the save's gender (the sheets are theirs); nothing until it's read.
+  const int gender = snap.valid && (snap.gender == 0 || snap.gender == 1) ? snap.gender : -1;
+  const int me = gender >= 0 && lookEngine != PD_LOOK_NONE ? pd_look_self(lookEngine, gender == 1) : -1;
+  host.playerLooks = me >= 0 ? lookKept & ~(1u << me) : 0;
+  // PLAYER LOOK's Pokémon: the party's whose following sprite is kept (a FOLLOWER source played here or beside the
+  // game), found again when the party changes.
+  if (me >= 0 && snap.valid) {
+    int species[6];
+    for (int i = 0; i < 6; i++)
+      species[i] = i < snap.partyCount ? snap.party[i].species : 0;
+    if (memcmp(species, lookPartySpecies, sizeof species)) {
+      memcpy(lookPartySpecies, species, sizeof species);
+      host.lookMonCount = 0;
+      static uint8_t rec[PD_MON_ART_SIZE];
+      for (int i = 0; i < 6 && host.followerReady; i++) {
+        if (species[i] <= 0 || species[i] == PD_SPECIES_EGG)
+          continue;
+        int national = pd_dex_national(&game, species[i]);
+        if (!national && species[i] <= 251)
+          national = species[i];
+        bool dup = false;
+        for (int k = 0; k < host.lookMonCount; k++)
+          dup |= host.lookMons[k] == national;
+        if (dup || national < 1 || national > PD_MON_ART_LAST || !pd_mon_art_record(pdDir, national, rec))
+          continue;
+        char buf[32];
+        snprintf(host.lookMonNames[host.lookMonCount], sizeof host.lookMonNames[0], "%s", pd_species_name(&game, species[i], buf, sizeof buf));
+        host.lookMons[host.lookMonCount++] = national;
+      }
+    }
+  }
+  const int want = gender >= 0 && host.rideSupported && settings.rideVehicle > 0 && settings.rideVehicle <= PD_RIDE_VEHICLES ? settings.rideVehicle : 0;
+  int look = me >= 0 && settings.playerLook > 0 && settings.playerLook <= PD_LOOK_CHARS && (host.playerLooks >> (settings.playerLook - 1) & 1)
+                 ? settings.playerLook - 1 : -1;
+  // A Pokémon look while it's in the party (the app's: only then), as PD_LOOK_MON + its number.
+  for (int k = 0; me >= 0 && look < 0 && k < host.lookMonCount; k++)
+    if (settings.playerLook == PD_LOOK_MON + host.lookMons[k])
+      look = settings.playerLook;
+  const int rival = look >= 0 && look < PD_LOOK_CHARS && host.rivalLookSupported && settings.rivalLook ? 1 : 0;
+  if (want != rideSentVehicle || gender != rideSentGender || look != lookSent || rival != lookRivalSent) {
+    ride_unblock();
+    static uint8_t frames[PD_RIDE_SPRITE_BYTES], pal[32];
+    int width = 32;
+    bool sprite = false;
+    struct pd_look_patch patch;
+    // Their own look and the bike needs nothing, unless a look was worn: then its palettes go back.
+    const bool build = me >= 0 && (want || look >= 0 || lookWorn);
+    if (build && !lookScan)
+      lookScan = pd_look_scan_rom(game.rom, game.romSize);
+    bool built = false;
+    if (build && look >= PD_LOOK_MON) {
+      // The Pokémon, the party's others for the palettes a state may hold; no vehicle under a Pokémon (the app's).
+      static uint8_t recs[6][PD_MON_ART_SIZE];
+      const uint8_t *party[6];
+      int np = 0, mine = -1;
+      for (int k = 0; k < host.lookMonCount; k++)
+        if (pd_mon_art_record(pdDir, host.lookMons[k], recs[k])) {
+          if (PD_LOOK_MON + host.lookMons[k] == look)
+            mine = k;
+          else
+            party[np++] = recs[k];
+        }
+      built = mine >= 0 && pd_look_build_mon(lookScan, me, recs[mine], party, np, pdDir, &patch);
+    } else if (build) {
+      built = pd_look_build(lookScan, me, look, rival, want, pdDir, &patch);
+    }
+    if (built) {
+      bool all = true;
+      for (int i = 0; i < patch.n && all; i++) {
+        const uint32_t addr = 0x08000000u + patch.blocks[i].off;
+        all = rideBlockCount < RIDE_MAX_BLOCKS && pk_cheats_block(core, addr, patch.blocks[i].data, patch.blocks[i].len, patch.blocks[i].crc);
+        if (all)
+          rideBlocks[rideBlockCount].addr = addr, rideBlocks[rideBlockCount++].len = patch.blocks[i].len;
+      }
+      if (!all) { // the ROM didn't match: left as it is
+        ride_unblock();
+        fprintf(stderr, "pokedaisy: player look: the ROM didn't match, left as it is\n");
+      }
+      lookPalCount = all ? patch.npals : 0;
+      memcpy(lookPals, patch.pals, sizeof lookPals);
+      lookHasPlayerPal = all && patch.hasPlayerPal;
+      memcpy(lookPlayerPal, patch.playerPal, 32);
+      pd_look_patch_free(&patch);
+      look_settle();
+      if (look >= 0 && all)
+        lookWorn = true;
+      // The companion's MAP and the HUD's minimap show the worn hero's head, as the game's own map does.
+      uint8_t head[128], headPal[32];
+      const bool worn = look >= 0 && look < PD_LOOK_CHARS && all && pd_look_head(pdDir, look, head, headPal);
+      pd_map_head_worn(worn ? head : NULL, worn ? headPal : NULL);
+      sprite = want && look < PD_LOOK_MON && rideBlockCount > 0 && pd_ride_sprite(want, frames, pal, &width);
+    }
+    pk_ride_set(sprite ? frames : NULL, sprite ? pal : NULL, width);
+    rideSentVehicle = want;
+    rideSentGender = gender;
+    lookSent = look;
+    lookRivalSent = rival;
+  }
+  // A state loaded (not a rewind step): its palettes put right, at most twice a second; the first one of the session
+  // too, should it have been made in a look (the resume).
+  if (lookSettlePending && me >= 0 && wall_ms() - lookSettleFrame >= 500) {
+    lookSettlePending = false;
+    lookSettleFrame = wall_ms();
+    if (lookPalCount)
+      look_settle();
+    else if (lookFirstLoad && host.playerLooks)
+      lookWorn = true, lookSent = -2; // builds the game's own palettes back on the next frame
+    lookFirstLoad = false;
+  }
+  // GameRide.step: on the field the player walks (no battle, menu or region map); pk_wide.c checks the bike itself.
+  const int scene = wideSupported ? pk_wide_scene() : PK_WIDE_SCENE_FIELD;
+  const bool field = rideBlockCount > 0 && snap.valid && !snap.inBattle && fieldKnown && !(fieldFlags & PK_FIELD_BATTLE) &&
+                     (scene == PK_WIDE_SCENE_FIELD || scene == PK_WIDE_SCENE_TEXT || scene == PK_WIDE_SCENE_FADE);
+  if (field != rideShown || (field && ++rideFrames % 60 == 0)) {
+    pk_ride_show(core, field);
+    rideShown = field;
+  }
+  // PLAYER LOOK: the player's sprite set up again from its record and its palette slot in the look's colours, once the
+  // field shows it (GamePlayerLook.fieldFrame; tried for ten seconds).
+  const bool onField = snap.valid && !snap.inBattle && fieldKnown && !(fieldFlags & PK_FIELD_BATTLE) && scene == PK_WIDE_SCENE_FIELD;
+  if (lookRefreshFrames > 0 && onField) {
+    if (pk_look_refresh(core, lookPlayerPal))
+      lookRefreshFrames = 0;
+    else
+      lookRefreshFrames--;
+  }
+}
+
+static void follower_setup(uint32_t crc) {
+  host.followerSupported = false;
+  host.followerReady = false;
+  followOwn = false;
+  followSent = -1;
+  followShown = false;
+  followFrames = 0;
+  followScanDone = 0;
+  gbFollowLead = 0;
+#ifndef PD_ARMGBA
+  gbFollow = core && !PD_BE_IS_GBA() && pk_gb_follow_knows(crc);
+  pk_gb_follow_forget();
+  pk_gb_follow_set(NULL);
+  pk_gb_follow_show(0);
+  if (gbFollow) {
+    host.followerSupported = host.followerReady = true;
+    return;
+  }
+#else
+  (void)crc;
+#endif
+#ifdef FOLLOW_THREADS
+  if (!core || !PD_BE_IS_GBA() || !game.rom || !*pdDir)
+    return;
+  followOwn = pd_mon_art_source(game.rom, game.romSize) != NULL || game.guide == PD_GUIDE_SOULGOLD;
+  host.followerSupported = fieldKnown && !followOwn;
+  host.followerReady = pd_mon_art_sources(pdDir) > 0;
+  followOwn = followOwn && game.guide != PD_GUIDE_SOULGOLD; // SoulGold isn't a source of sprites
+  const char *roms = NULL;
+  followRomsDir[0] = 0;
+  if (realEnv && realEnv(PD_ENV_GET_ROMS_DIR, (void *)&roms) && roms && *roms)
+    snprintf(followRomsDir, sizeof followRomsDir, "%s", roms);
+  followThreadOn = follow_thread_start();
+#endif
+}
+
+static void follower_stop(void) {
+#ifndef PD_ARMGBA
+  if (gbFollow) {
+    pk_gb_follow_set(NULL);
+    pk_gb_follow_show(0);
+  }
+#endif
+  gbFollow = false;
+  gbFollowLead = 0;
+#ifdef FOLLOW_THREADS
+  if (followThreadOn)
+    follow_thread_join();
+  followThreadOn = false;
+  if (followSent > 0 || followShown) {
+    pk_follower_show(core, 0);
+    pk_follower_set(NULL, NULL);
+  }
+#endif
+  followSent = -1;
+  followShown = false;
+  host.followerSupported = host.followerReady = false;
+}
+
+static void follower_tick(void) {
+#ifdef FOLLOW_THREADS
+  if (followScanDone == 1) { // the thread kept what it found: the row and the lead's sprite look again
+    followScanDone = 2;
+    host.followerReady = pd_mon_art_sources(pdDir) > 0;
+    text_look_refresh();
+    if (lookEngine != PD_LOOK_NONE)
+      lookKept = pd_look_kept(pdDir);
+    lookPartySpecies[0] = -1; // a FOLLOWER source may have come: the party's Pokémon looked for again
+    followSent = -1;
+  }
+  if (!host.followerSupported)
+    return;
+  int national = 0;
+  if (settings.follower && host.followerReady && snap.valid)
+    for (int i = 0; i < snap.partyCount; i++) {
+      const int species = snap.party[i].species;
+      if (species <= 0 || species == PD_SPECIES_EGG)
+        continue;
+      national = pd_dex_national(&game, species);
+      if (!national && species <= 251)
+        national = species; // the first two generations' ids are their numbers in every Gen 3 game
+      break;
+    }
+  if (national != followSent) {
+    static uint8_t frames[PD_MON_ART_FRAMES], palette[32];
+    if (national > 0 && pd_mon_art_load(pdDir, national, frames, palette))
+      pk_follower_set(frames, palette);
+    else {
+      pk_follower_set(NULL, NULL);
+      national = national > 0 ? -national : 0; // no sprite for it: asked once, not every frame
+    }
+    followSent = national;
+  }
+  // The field the player walks, not surfing, no battle or menu (a text box keeps it, as the app's onField does).
+  const int scene = wideSupported ? pk_wide_scene() : PK_WIDE_SCENE_FIELD;
+  const bool field = followSent > 0 && snap.valid && !snap.inBattle && fieldKnown &&
+                     !(fieldFlags & (PK_FIELD_BATTLE | PK_FIELD_SURF)) &&
+                     (scene == PK_WIDE_SCENE_FIELD || scene == PK_WIDE_SCENE_TEXT || scene == PK_WIDE_SCENE_FADE);
+  if (field != followShown || (field && ++followFrames % 60 == 0)) {
+    pk_follower_show(core, field);
+    followShown = field;
+  }
+#endif
+}
+
 static void wild_pin_tick(void) {
   const bool on = host.wildPinSupported && settings.wildPin;
   ui.wildPinOffered = on;
@@ -3999,7 +4969,13 @@ static bool boss_retry(void) {
 }
 
 RETRO_API bool retro_unserialize(const void *d, size_t n) {
+#ifndef PD_ARMGBA
+  if (gbFollow)
+    pk_gb_follow_lost(); // FOLLOWER: the game jumped, the path starts again with the next step
+#endif
   pd_shiny_roller_forget(&shinyRoller); // SHINY ODDS' gifts watch: the party may be another one now
+  if (!rewinding)
+    lookSettlePending = true; // PLAYER LOOK: the state's palettes may be another look's
   // SHINY HUNT: a shiny on screen holds LOAD STATE a moment (its battle, a few seconds after it showed); not a rewind step
   // or UNDO TURN's own load.
   if (haveGame && !undoOwnLoad && !rewinding && pd_hunt_load_held(wall_ms())) {
@@ -4057,6 +5033,18 @@ RETRO_API void retro_reset(void) {
 }
 
 RETRO_API void retro_unload_game(void) {
+  // Before the core goes: the ROMs' scan reads the game's ROM, and the looks' blocks and sprites go back through the core
+  // (after it, mGBA's core was already freed: a crash on closing a game in a look).
+  follower_stop();
+  ride_stop();
+  *gameSettingsPath = *gameSettingsKeys = 0; // the next game's own settings, or none
+  host.perGameSettings = host.settingsThisGame = false;
+  if (game.picked && game.cfg != game.picked->cfg)
+    game.cfg = NULL; // a config moved onto the ROM (pd_be_moved) goes with pickText
+  if (game.cfg == xautoCfg)
+    game.cfg = NULL;
+  pd_xauto_free(xautoCfg); // an expansion game's own config, read from it
+  xautoCfg = NULL;
   pd_be_text_free(pickText); // BEST EFFORT's names for the ROM going away
   pickText = NULL;
   pickCount = 0;
@@ -4064,6 +5052,8 @@ RETRO_API void retro_unload_game(void) {
   pd_flight_area_end();
   pk_flight_set_area(NULL, 0);
   freeFlight = takeOff = flightFrame = false;
+  steady_stop(); // the recorder's session goes with the game
+  gbMusic = NULL;
   pk_wide_configure(0);
   WIDE_CHECK_REPORT();
   CALL_TEST_REPORT();
@@ -4137,6 +5127,10 @@ RETRO_API void retro_unload_game(void) {
   ballThrowFrames = -1;
   wild_pin_reset();
   host.wildPinSupported = false;
+  host.dayNightSupported = false;
+  day_night_reset();
+  follower_stop();
+  ride_stop();
   spoil_save();
   pd_spoil_reset();
   spoilPath[0] = 0;
@@ -4808,7 +5802,7 @@ RETRO_API void retro_run(void) {
         break;
       case QUICK_WILD:
         settings.wildOff = !settings.wildOff;
-        pd_settings_save(&settings, settingsPath);
+        settings_store();
         notice(settings.wildOff ? "Wild encounters off" : "Wild encounters on");
         break;
       case QUICK_SAVE_STATE:
@@ -5117,9 +6111,21 @@ RETRO_API void retro_run(void) {
     case PD_ACTION_OPEN_HELP:
       open_link("https://pokedaisy.com/docs/");
       break;
+    case PD_ACTION_SETTINGS_SCOPE:
+      // SETTINGS FOR flipped: kept in the game's file; nothing else changes.
+      host.settingsThisGame = !host.settingsThisGame;
+      pd_settings_set_game_this(gameSettingsPath, host.settingsThisGame);
+      ui.settingsScroll = 0;
+      break;
+    case PD_ACTION_SETTINGS_RESET_GAME:
     case PD_ACTION_SETTINGS_CHANGED:
+      if (uiAction == PD_ACTION_SETTINGS_RESET_GAME) {
+        // RESET THIS GAME: the game's own values gone, every game's read back in their place.
+        pd_settings_reset_game(gameSettingsPath);
+        pd_settings_load_game(&settings, settingsPath, gameSettingsPath);
+      }
       app_prefs_push();
-      pd_settings_save(&settings, settingsPath);
+      settings_store();
       pd_look_apply(&game, &settings); // DARK MODE, or every setting after RESET SETTINGS
       wingsDirty = true;
       rom_options_apply();             // REUSABLE TMS / INSTANT TEXT, on or off
@@ -5149,17 +6155,26 @@ RETRO_API void retro_run(void) {
   // Fast-forward uses the same reconstructed view. If the frontend signals audio pressure, repeat a whole
   // gameplay frame rather than drawing a sharp center over soft margins.
   bool ff = false;
+  double got_rate = 0; // the frontend's frames a second (fps x FF's speed), for STEADY's real-speed sound
   if (realEnv) {
     struct retro_throttle_state th = {0, 0.0f};
     bool got = realEnv(RETRO_ENVIRONMENT_GET_THROTTLE_STATE, &th);
-    if (got)
+    if (got) {
       ff = th.mode == RETRO_THROTTLE_FAST_FORWARD;
+      got_rate = th.rate;
+    }
     // Older frontends (including minarch) only expose the fast-forward flag.
     else if (!realEnv(RETRO_ENVIRONMENT_GET_FASTFORWARDING, &ff))
       ff = false;
     rewinding = got && th.mode == RETRO_THROTTLE_REWINDING;
   }
   audioQuiet = ff && settings.ffMusicOff;
+  {
+    struct retro_system_av_info av;
+    retro_get_system_av_info(&av);
+    double runs = ff && got_rate > 0 && av.timing.fps > 0 ? got_rate / av.timing.fps : 1;
+    steady_tick(ff, runs);
+  }
   ffShown = ff;
   if (battleInputOn && companion && pd_binput_busy(&gameInput))
     companion = false; // The native battle / Bag / party resumes with the selected action.
@@ -5184,7 +6199,7 @@ RETRO_API void retro_run(void) {
     if (polishedActions && !rewinding && settings.wildOff &&
         !polished_wild_hold(core, game.sha1, pd_lr_read_memory, core)) {
       settings.wildOff = false;
-      pd_settings_save(&settings, settingsPath);
+      settings_store();
       notice("Wild encounters restored");
     }
     const bool fieldStarted = polishedActions && gameInput.field.result == PD_FIELD_RUNNING;
@@ -5239,6 +6254,8 @@ RETRO_API void retro_run(void) {
                  gb_field_release_wild(core, gbf, romData, romLen))
         gbWildHeld = false;
     }
+    if (gbFollow)
+      gb_follow_frame(); // FOLLOWER on a Game Boy game: into the frame before EXPAND reads it
     if (repeat && expanded)
       pk_wide_skip(core, wideSource); // Keep the RAM history current for the next drawn frame.
     else
@@ -5270,6 +6287,9 @@ RETRO_API void retro_run(void) {
   if (frames % 120 == 0) // LEVEL CAP: worked out every two seconds, as the app's level-cap thread does
     level_cap_tick();
   wild_pin_tick();
+  day_night_tick();
+  follower_tick();
+  ride_tick();
   spoil_tick();
   hunt_tick();
   if (settings.autoRefill && frames % 30 == 0)
@@ -5636,6 +6656,9 @@ RETRO_API void retro_run(void) {
       hudState.pc = pcOk || gbf || polishedActions;
       hudState.wild = hud_wild_uncaught(&game, &snap);
       hud_hunt_state();
+      // MAP OPENS ON's AREA map on the minimap where the MAP tab would show it (HudAreaMap).
+      static struct pd_area_minimap hudArea;
+      hudState.area = pd_ui_area_minimap(&ui, &game, &snap, &host, &hudArea) ? &hudArea : NULL;
       draw_hud();
     } else {
       // Hidden (a menu, a battle): drawn again from scratch when it comes back. Its cached picture's key alone stayed

@@ -80,6 +80,9 @@ enum pd_scaling { PD_SCALE_INTEGER, PD_SCALE_FIT, PD_SCALE_STRETCH, PD_SCALINGS 
 enum pd_auto_zoom_scene { PD_AUTO_ZOOM_1X, PD_AUTO_ZOOM_KEEP, PD_AUTO_ZOOM_ORIGINAL, PD_AUTO_ZOOM_SCENES };
 
 // What the player set; the host loads and saves it (pd_settings.h).
+// PLAYER LOOK's settings value for a Pokémon: this plus its national number.
+#define PD_LOOK_MON 100
+
 struct pd_settings {
     int screenMode; // enum pd_screen_mode
     int ffSpeed;    // PD_FF_MIN..PD_FF_MAX
@@ -100,7 +103,8 @@ struct pd_settings {
     int hudSize;     // enum pd_hud_size (FieldHudSize)
     // plorpOS (its in-game menu writes these too):
     int scaling;     // enum pd_scaling, ASPECT ORIGINAL's picture
-    bool ffMusicOff; // FF MUSIC: false = SPED-UP (the default), true = OFF (silent under fast-forward)
+    bool ffMusicOff; // FF MUSIC: false = SPED-UP or STEADY, true = OFF (silent under fast-forward)
+    bool ffMusicSteady; // FF MUSIC STEADY (the default where the host has it): each song looped at its real speed
     bool ffAudio;    // the game's sound sped up under fast-forward, else silent
     bool rewind;     // REWIND: the last ~20 s kept for the rewind hotkey
     bool runIndoors; // RUN INDOORS: every map lets the player run
@@ -115,6 +119,8 @@ struct pd_settings {
     bool battleGen5;  // BATTLE STYLE: GEN 5 (Black / White's touch screen); off = GEN 4
     bool noBattleInfo;    // BATTLE INFO off: the battle buttons alone, no INFO / SUGGESTIONS or move ratings
     int battleView;      // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS (what the BATTLE tab opens on)
+    int mapOpensOn;      // MAP OPENS ON: 0 AUTO, 1 AREA MAP, 2 REGION MAP (the app's MapOpensOn)
+    bool mapItems;       // MAP ITEMS: the AREA map's item balls and hidden items (OFF: it shows where things are)
     int gameClock;       // GAME CLOCK: the running game's (0 REAL, 1 MORNING, 2 DAY, 3 NIGHT); the host keeps it per game
     bool expandMenus;    // EXPAND MENUS: a menu screen's sides wide too (off: plain black beside it, the app's default)
     int sideBars;        // SIDE BARS beside a game that doesn't fill the screen: 0 DEFAULT, 1 BLACK, 2 MY PICTURES
@@ -123,6 +129,11 @@ struct pd_settings {
     bool flyClassic;      // FLY STYLE: CLASSIC (the game's own FLY); off = SCENIC, flown over the field where the game can
     bool flightAnywhere;  // FLIGHT AREA: ANYWHERE; off = VISITED, the app's WHERE YOU'VE BEEN (only the maps this save has seen)
     int flightVehicle;    // FLY ON: linux/flight.h's enum flight_vehicle (0 the game's bird)
+    int rideVehicle;      // RIDE ON: what the player rides for the bike (RideVehicle: 0 BIKE, 1 MOTORCYCLE, 2 SCOOTER)
+    int playerLook;       // PLAYER LOOK: the hero the player wears (0 their own, else pd_player_look.h's PD_LOOK_* + 1, or
+                          // PD_LOOK_MON + a party Pokémon's national number)
+    bool rivalLook;       // RIVAL LOOK: the rival wears the look's counterpart too (the app's default: on)
+    bool textLook;        // TEXT LOOK: the other game's dialogue box and letters (FireRed's in Emerald, Emerald's in FireRed)
     int gameSpeed;   // GAME SPEED: an index into PD_GAME_SPEEDS
     int gameVolume;  // GAME VOLUME: 20 ... 100
     bool gameMuted;  // MUTE GAME
@@ -158,6 +169,8 @@ struct pd_settings {
     bool tradeEvos;      // TRADE EVOS: the summary's EVOLVE for a Pokémon that evolves by trading
     bool quickHatch;     // QUICK HATCH: the summary's HATCH for an Egg in the party
     bool wildPin;        // WILD PIN: a PIN on GUIDE > HERE's wild rows (on by default)
+    bool dayNight;       // DAY AND NIGHT: the overworld tinted by the clock (MAKEOVER; off by default)
+    bool follower;       // FOLLOWER: the party's lead walking behind the player (MAKEOVER; off by default)
     bool undoTurn;       // UNDO TURN: a state as each battle turn starts, the BATTLE page's UNDO goes back to one
     // The desktop companion's own switches (the DS core's SETTINGS rows): pictures, battle focus, popups, the click and
     // the overlay. Defaults keep every look and sound the desktop builds had.
@@ -259,6 +272,8 @@ enum pd_action {
     PD_ACTION_LAST_BALL,       // LAST BALL: ui.lastBallItem thrown, without the bag
     PD_ACTION_GAME_PICK,       // WHICH GAME IS THIS?: ui.gamePick, an index into pd_host_info.gameOptions (-1 = NONE OF THESE)
     PD_ACTION_GAME_KEEP,       // WRONG GAME?'s KEEP (or BACK): the pick stays, no longer doubted
+    PD_ACTION_SETTINGS_SCOPE,  // SETTINGS FOR: ALL GAMES <-> THIS GAME (the host keeps which)
+    PD_ACTION_SETTINGS_RESET_GAME, // RESET THIS GAME: this game's own values gone, every game's back
 };
 
 // A party slot in USE / GIVE's pick: dimmed, or which of its moves it would help.
@@ -355,12 +370,29 @@ struct pd_host_info {
     bool gameClockSupported; // GAME CLOCK: the host can move the game's clock (settings.gameClock)
     bool expandMenusSupported; // EXPAND MENUS: the host's EXPAND can carry a menu screen's back layer out (pk_wide.c)
     bool sideBarsSupported;    // SIDE BARS: the host fills the room beside the game (DEFAULT / BLACK / MY PICTURES)
+    bool ffSteadySupported;    // FF MUSIC STEADY: the host records the songs and plays them at their speed (a pick-list)
+    bool areaMapSupported;     // AREA maps (pd_area_map.h): the ROM is whole in pd_game, its CRC32 below
+    uint32_t romCrc;           // the running ROM's CRC32 (the AREA map tables' key)
+    // Per-game settings (SETTINGS FOR, pd_settings_save_game): the host keeps a game's own values; THIS GAME picked;
+    // the keys this game has its own value of (" key key ", pd_settings_game_keys), NULL / "" = none.
+    bool perGameSettings, settingsThisGame;
+    const char* gameKeys;
     bool hasSceneSpeeds; // a frontendOwnsPlayback host that paces GAME SPEED and SCENE SPEEDS (PD_ENV_SET_SCENE_SPEED)
     bool bossRetrySupported, healPartySupported, runningShoesSupported;
     bool hideBattleMenuSupported, lastBallSupported, turboASupported, turboBSupported;
     bool tradeEvoSupported;
     bool quickHatchSupported; // QUICK HATCH: the host can make a party Egg hatch on the next step
     bool wildPinSupported;    // WILD PIN: the host can put a pin into the game it runs
+    bool dayNightSupported;   // DAY AND NIGHT: the host tints this game's overworld (a GBA game without its own clock)
+    bool rideSupported;       // RIDE ON: the host can put a vehicle in this game's bike sheets (pd_ride_supported)
+    unsigned playerLooks;     // PLAYER LOOK: the heroes this game's player can wear (kept, not their own), a bit each
+    int lookMons[6];          // PLAYER LOOK's Pokémon: the party's (national numbers) whose following sprite is kept
+    char lookMonNames[6][16]; // ... and their names as the game writes them
+    int lookMonCount;
+    bool rivalLookSupported;  // RIVAL LOOK: the game has a rival who is the other hero (Emerald, Ruby / Sapphire)
+    const char* textLookName; // TEXT LOOK: the other game's look kept for this one ("FIRERED" / "EMERALD"), NULL = none
+    bool followerSupported;   // FOLLOWER: the host can draw a following Pokémon in this game
+    bool followerReady;       // ... and has the sprites for one (kept from a hack with following Pokémon)
     bool undoTurnSupported;   // UNDO TURN: the host keeps battle turns' states and can load one back
     bool spoilersSupported;   // SPOILERS: the host keeps pd_spoil per game and feeds it each sample (pd_spoilers.h)
     bool battleCoachSupported; // BATTLE COACH: a GBA game on the original games' moves, its battlers' stats read
@@ -404,6 +436,8 @@ enum pd_overlay {
     PD_OVERLAY_CONFIRM_BOX, // WITHDRAW / DEPOSIT asked
     PD_OVERLAY_PICK_VOLUME,
     PD_OVERLAY_PICK_FLY_ON, // FLY ON: what FREE FLIGHT flies on
+    PD_OVERLAY_PICK_RIDE_ON, // RIDE ON: BIKE, MOTORCYCLE, SCOOTER
+    PD_OVERLAY_PICK_PLAYER_LOOK, // PLAYER LOOK: OFF, then the heroes host.playerLooks offers
     PD_OVERLAY_CONFIRM_RESTART,
     PD_OVERLAY_FLY,     // MAP's FLY: the towns
     PD_OVERLAY_CONFIRM_RESET, // RESET SETTINGS asked
@@ -415,9 +449,12 @@ enum pd_overlay {
     PD_OVERLAY_PICK_BATTLE_VIEW, // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS
     PD_OVERLAY_PICK_GAME_CLOCK,  // GAME CLOCK: REAL, MORNING, DAY or NIGHT
     PD_OVERLAY_PICK_SIDE_BARS,   // SIDE BARS: DEFAULT, BLACK or MY PICTURES
+    PD_OVERLAY_PICK_FF_MUSIC,    // FF MUSIC: STEADY, SPED-UP or OFF (hosts with ffSteadySupported)
+    PD_OVERLAY_PICK_MAP_OPENS,   // MAP OPENS ON: AUTO, AREA MAP or REGION MAP
     PD_OVERLAY_SPOILER_ASK,      // SPOILERS: play without spoilers? (pd_spoil.asking)
     PD_OVERLAY_CONFIRM_RETRY,    // BOSS RETRY: a trainer battle lost, try it again from its start?
     PD_OVERLAY_PICK_SHINY_ODDS,  // SHINY ODDS: NORMAL, then 1 in 4096 .. 128
+    PD_OVERLAY_PICK_MISSION_FILTER, // MISSIONS' filter: SHOW ALL, ACTIVE ONLY, REWARD WAITING, DONE ONLY (MissionFilter)
     PD_OVERLAY_PICK_GAME,        // WHICH GAME IS THIS? over the companion (SETTINGS > PLAYS AS)
     PD_OVERLAY_WRONG_GAME,       // WRONG GAME?: the player's pick doesn't hold with the party (KEEP / PICK AGAIN)
 };
@@ -518,7 +555,8 @@ struct pd_map_source {
 // heading: a group's title over the rows after it (the app's groupTitle), not a row: no value, no hit, but it keeps its
 // place in the list (a tap's HIT_OPTION + i counts it).
 // A host-owned row: [group], when set, is the heading band drawn above it (the app's GAMEPLAY / SCREEN / COMPANION).
-struct pd_option_row { const char* label; const char* value; const char* group; bool heading; };
+// [marked]: set for this game only (SETTINGS FOR), drawn as the settings page's diamond.
+struct pd_option_row { const char* label; const char* value; const char* group; bool heading; bool marked; };
 struct pd_option_source { const char* title; const struct pd_option_row* rows; int count, infoCount; };
 struct pd_guide_row {
     const char *title, *detail, *hint, *answer;
@@ -716,7 +754,11 @@ struct pd_ui {
     // SHINY HUNT (pd_ui_hunt.c): the tab's page (0 the counter or START A HUNT, 1 OPTIONS, 2 a pick, 3 a confirm), which
     // pick or confirm, its list's scroll, the hunt an EARLIER HUNTS row picked.
     bool huntAvailable;
+    int lookMons[6], lookMonCount; // PLAYER LOOK's Pokémon (pd_host_info's)
+    char lookMonNames[6][16];
+    unsigned playerLooks;  // PLAYER LOOK: the host's offer, for the pick-list (pd_host_info.playerLooks)
     bool battleCoachAvailable; // the host's battleCoachSupported
+    bool ffSteadyAvailable;    // the host's ffSteadySupported: FF MUSIC is a pick-list of three
     int huntView, huntPick, huntScroll;
     int64_t huntPicked;
     int nuzEdit, nuzArea, nuzValue;
@@ -728,6 +770,12 @@ struct pd_ui {
     // MAP: the page shown (-1 = the player's), the tapped place, the cursor's blink.
     int mapPage, mapSel, mapDungeon, mapSelTx, mapSelTy;
     bool mapBlink;
+    // The AREA map (pd_area_map.h): the floor shown (-1 = the player's), ZOOM (the game's own size), the tapped marker
+    // (-1 = none), REGION MAP / AREA MAP's pick for the area whose first floor is areaPick* (areaPickShow -1 = none, 0
+    // region, 1 area), and the floor held on its AREA map by MAP ITEMS (an item still there when the player came in).
+    int areaFloor, areaMarker, areaPickGroup, areaPickNum, areaPickShow, areaHeldGroup, areaHeldNum;
+    int areaPlace; // a place picked on the region map whose AREA map is open (its map section), -1 = none
+    bool areaZoom;
     unsigned blinkMs;
     int placesScroll;
     const char* const* flyNames; // FLY's towns, as the host found them
@@ -789,6 +837,23 @@ enum pd_map_input {
 enum pd_map_input pd_ui_map_control(int* action, int count, int dx, int dy, bool accept, bool back, bool places);
 int pd_ui_list_step(int selected, int count, int step);
 bool pd_ui_settings_control(struct pd_ui*, int dy, bool accept);
+
+// The HUD minimap's AREA map (HudAreaMap): the player's floor a quarter size (a metatile [cell] pixels), where the MAP
+// tab would show the AREA map now, the player at (playerX, playerY) of it, MAP ITEMS' markers (none while it's off) and
+// the floor's label. False = the region map.
+struct pd_area_marker;
+struct pd_area_minimap {
+    const uint32_t* px;
+    int w, h, cell, playerX, playerY;
+    const struct pd_area_marker* markers;
+    int markerCount;
+    const char* floor;
+    int originX, originY; // where the map starts in the picture, in steps (a Game Boy town's joined maps round it)
+};
+// The MAP tab's last draw showed an AREA map (a host's region-map tile cursor stays off it).
+bool pd_ui_map_area_shown(void);
+bool pd_ui_area_minimap(struct pd_ui* ui, const struct pd_game* g, const struct pd_snapshot* s,
+                        const struct pd_host_info* host, struct pd_area_minimap* out);
 // SETTINGS' rail: LEFT from the rows takes the cursor onto the group tabs, UP / DOWN move it, A opens the group
 // (like a tap: the list jumps to its first setting), RIGHT goes back to the rows.
 bool pd_ui_settings_rail_control(struct pd_ui*, int dx, int dy, bool accept);

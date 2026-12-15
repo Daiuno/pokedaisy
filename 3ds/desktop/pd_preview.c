@@ -340,7 +340,7 @@ int main(int argc, char** argv) {
                 screen[(size_t) (L.gameY * L.unit + y) * W + L.gameX * L.unit + x] =
                     ((x / (8 * L.gameScale * L.unit)) + (y / (8 * L.gameScale * L.unit))) & 1 ? 0x606870 : 0x707880;
         struct pd_wings_hits hits;
-        struct pd_wings_info info = { true, true, getenv("PD_PREVIEW_WINGS_ARMED") != NULL, 37 };
+        struct pd_wings_info info = { true, true, getenv("PD_PREVIEW_WINGS_ARMED") != NULL, 37, -1 };
         for (int part = 0; part < 4; part++) {
             const bool bar = part >= 2;
             if (bar && !L.barH) continue;

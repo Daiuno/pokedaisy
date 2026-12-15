@@ -687,6 +687,7 @@ void pk_ndsb_run_frame(void)
         // next of which is shown (drawNext) - called on the shown frames only, fast-forward's groups (4x: three frames
         // in four not drawn) left the slices undrawn before the shown one, and its margins showed the backdrop.
         if (hiTop && S == 1) memcpy(ds->topArgb, hiTop, sizeof(ds->topArgb));
+        pk_nds_wide_in_battle(inBattle);
         pk_nds_wide_frame(nds, ds->topArgb, ds->drawn, overworld, drawNext, battle);
     }
     if (hiTop && S > 1) ds->presented = present(hiTop, S);

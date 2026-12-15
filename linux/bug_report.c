@@ -598,6 +598,13 @@ void pd_bug_init(const char *dir, const char *saves, const char *version, int bu
     fprintf(stderr, "[bug] the last session crashed (%s/crash.txt)\n", prevSession);
 }
 
+void pd_bug_before_exec(void) {
+#ifndef _WIN32
+  if (consoleFd >= 0)
+    dup2(consoleFd, 2);
+#endif
+}
+
 bool pd_bug_available(void) { return started; }
 bool pd_bug_crash_pending(void) { return crashPending; }
 

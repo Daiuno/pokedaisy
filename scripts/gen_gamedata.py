@@ -1154,6 +1154,8 @@ def kotlin_pocket_order(name, lists, where):
 TEXT_KINDS = {"species": "String", "items": "String", "moves": "MoveInfo", "typeNames": "String", "typeChart": "Int",
               "speciesTypes": "SpeciesTypes", "genderRatios": "Ratios", "mapsecs": "MapSecInfo", "mapsecsRom": "Boolean"}
 KT_MAP = re.compile(r"^(?:internal |private )?val (\w+)(?:: Map<Int, (String|MoveInfo|Int|SpeciesTypes|MapSecInfo)>)?(?: = mapOf\(| by lazy \{ mapOf\(| by lazy \{)$")
+# A table the app writes as another one plus its differences (`by lazy { base + mapOf(` ... `) }`).
+KT_MAP_OVER = re.compile(r"^(?:internal |private )?val (\w+)(?:: Map<Int, (String|MoveInfo|Int|SpeciesTypes|MapSecInfo)>)? by lazy \{ (\w+) \+ mapOf\($")
 KT_STR_ENTRY = re.compile(r'^\s*(\d+|0x[0-9A-Fa-f]+) to "((?:[^"\\]|\\.)*)",?\s*$')
 KT_INT_ENTRY = re.compile(r"^\s*(\d+|0x[0-9A-Fa-f]+) to (-?\d+),?\s*$")
 # An optional third type (Too Many Types 2's types[3]) is read and dropped: the 3DS tables keep two.
@@ -1235,12 +1237,12 @@ def kotlin_text_table(name, kind, where):
         with open(path, encoding="utf-8") as fh:
             lines = fh.read().split("\n")
         for n, line in enumerate(lines):
-            m = KT_MAP.match(line)
+            m = KT_MAP.match(line) or KT_MAP_OVER.match(line)
             if not m or m.group(1) != name:
                 continue
             if m.group(2) and m.group(2) != TEXT_KINDS[kind] and not (kind == "mapsecs" and m.group(2) == "String"):
                 fail(where, f"{name} is a Map<Int, {m.group(2)}>, not a {kind} table")
-            table = {}
+            table = dict(kotlin_text_table(m.group(3), kind, where)) if m.re is KT_MAP_OVER else {}
             for entry in lines[n + 1:]:
                 if entry.strip() == "mapOf(":
                     continue

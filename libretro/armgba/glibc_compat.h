@@ -6,4 +6,9 @@
 __asm__(".symver exp,exp@GLIBC_2.17");
 __asm__(".symver pow,pow@GLIBC_2.17");
 __asm__(".symver powf,powf@GLIBC_2.17");
+/* glibc 2.34 moved the dl calls into libc under new versions (FF MUSIC STEADY's look for the mGBA core beside this one):
+ * the base ones, libdl's before. */
+__asm__(".symver dlopen,dlopen@GLIBC_2.17");
+__asm__(".symver dlsym,dlsym@GLIBC_2.17");
+__asm__(".symver dladdr,dladdr@GLIBC_2.17");
 #endif
