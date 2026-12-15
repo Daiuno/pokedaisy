@@ -419,7 +419,7 @@ static void label(struct pd_area* out, struct found* f, int n, int group, int nu
         struct pd_area_floor* fl = &out->floors[out->count++];
         *fl = (struct pd_area_floor) { list[i].group, list[i].num, list[i].width, list[i].height, list[i].floorNum, "", 0, 0 };
         if (list[i].floorNum) {
-            char base[6];
+            char base[16];
             int v = list[i].floorNum;
             if (v == ROOF) snprintf(base, sizeof base, "RF");
             else if (v < 0) snprintf(base, sizeof base, "B%dF", -v);

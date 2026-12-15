@@ -192,7 +192,7 @@ int pd_settings_file_list(const char *dataDir, char names[][96], int max) {
   int n = 0;
   for (struct dirent *e; d && (e = readdir(d)) && n < max;)
     if (is_bundle_name(e->d_name))
-      snprintf(names[n++], 96, "%s", e->d_name);
+      strcpy(names[n++], e->d_name); // is_bundle_name: under 96
   if (d)
     closedir(d);
   qsort(names, (size_t)n, 96, cmp_newest);
