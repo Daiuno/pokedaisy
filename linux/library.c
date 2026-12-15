@@ -6048,7 +6048,7 @@ static void category_art(struct pd_canvas *c, const struct game *g, int x, int y
                                            : "NDS";
   const struct look *k = &LOOKS[v];
   enum { GRID = 18 };
-  int cell = s / GRID > 0 ? s / GRID : 1, left = x + (s - cell * GRID) / 2, top = y + (s - cell * GRID) / 2;
+  int cell = s / GRID > 0 ? s / GRID : 1, top = y + (s - cell * GRID) / 2;
   pd_fill(c, x, y, s, s, k->back);
   for (int gy = 0; gy * cell < s; gy++)
     for (int gx = 0; gx * cell < s; gx++)
@@ -6057,8 +6057,10 @@ static void category_art(struct pd_canvas *c, const struct game *g, int x, int y
   int width = -1;
   for (const char *p = label; *p; p++)
     width += (*p == 'N' ? 4 : 3) + 1;
+  // Centred in pixels: most names are an odd number of cells wide, half a cell off on the grid's even 18.
+  const int left = x + (s - width * cell) / 2;
   for (int pass = 0; pass < 2; pass++) {
-    int gx = (GRID - width) / 2, gy = (GRID - 5) / 2;
+    int gx = 0, gy = (GRID - 5) / 2;
     for (const char *p = label; *p; p++) {
       static const char N[] = "10011101101110011001";
       int w = *p == 'N' ? 4 : 3;
