@@ -192,6 +192,13 @@ fun MonDetailScreen(
     var centerMenu by remember { mutableStateOf(initialCenterMenu) }
     var forgetPick by remember { mutableStateOf(false) }
     var forgetAsk by remember { mutableStateOf<Int?>(null) }
+    // RELEARN picked on the companion (the DS games): the move, then the one it replaces when it knows four, then the question.
+    var relearnPick by remember { mutableStateOf(false) }
+    var relearnMove by remember { mutableStateOf<Int?>(null) }
+    var relearnAsk by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    // NICKNAME typed on the companion (the DS games): the name so far, null = not naming; small = the small letters' keys.
+    var naming by remember { mutableStateOf<String?>(null) }
+    var namingSmall by remember { mutableStateOf(false) }
     val centerMon = party.getOrNull(index)?.takeIf { !it.isEgg && it.personality != 0L }
     // What the Move Tutor would list for it (its level-up moves so far it doesn't know); null = not known here.
     val relearnable by androidx.compose.runtime.produceState<List<Int>?>(null, centerMon?.species, centerMon?.level, centerMon?.moves, learn) {
@@ -227,6 +234,29 @@ fun MonDetailScreen(
                 OptionButton(tr("CANCEL"), m, onClick = { switching = false })
             }
         }
+        return
+    }
+    val namingMon = party.getOrNull(index)
+    val typed = naming
+    if (typed != null && itemUse != null && namingMon != null) {
+        val keys = remember(namingSmall) { nicknameKeys(namingSmall) }
+        DexNameSearch(
+            typed, keys, if (typed.length < NICKNAME_MAX) keys.toSet() else emptySet(), m, small,
+            onQuery = { naming = it.take(NICKNAME_MAX) },
+            onClose = { naming = null },
+            modifier = modifier.fillMaxSize(),
+            title = tk("NICKNAME"),
+            onDone = {
+                // OK on an empty name keeps the one it has, as the game's naming screen does.
+                naming = null
+                val name = typed.ifEmpty { null }
+                if (name != null) itemUse.centerNicknameTo(index, namingMon.personality, name, namingMon.name) { r ->
+                    centerDone(r, tr("{0} is now {1}.", namingMon.shownName, name))
+                }
+            },
+            // The keys themselves, in no language.
+            toggle = (if (namingSmall) "ABC" else "abc") to { namingSmall = !namingSmall },
+        )
         return
     }
     // QUICK HATCH: an Egg's summary gets HATCH; the question, then what it did.
@@ -415,16 +445,19 @@ fun MonDetailScreen(
                 m = m,
                 badge = { option -> when (option) {
                     tk("RELEARN A MOVE") -> itemUse.relearnBadge
-                    tk("NICKNAME"), tk("FORGET A MOVE") -> itemUse.centerBadge
+                    tk("NICKNAME") -> itemUse.nicknameBadge
+                    tk("FORGET A MOVE") -> itemUse.centerBadge
                     else -> null
                 } },
                 onPick = { o ->
                     centerMenu = false
                     when (o) {
                         "HEAL THE PARTY" -> itemUse.centerHeal { r -> centerDone(r, tr("Your POKéMON are fully healed.")) }
-                        "RELEARN A MOVE" -> itemUse.centerRelearn(i, cm.personality) { r -> centerDone(r, null) }
+                        "RELEARN A MOVE" -> if (itemUse.relearnsHere()) relearnPick = true
+                            else itemUse.centerRelearn(i, cm.personality) { r -> centerDone(r, null) }
                         "FORGET A MOVE" -> forgetPick = true
-                        "NICKNAME" -> itemUse.centerNickname(i, cm.personality) { r -> centerDone(r, null) }
+                        "NICKNAME" -> if (itemUse.nicknamesHere()) { naming = ""; namingSmall = false }
+                            else itemUse.centerNickname(i, cm.personality) { r -> centerDone(r, null) }
                     }
                 },
                 onDismiss = { centerMenu = false },
@@ -439,6 +472,53 @@ fun MonDetailScreen(
                 m = m,
                 onPick = { forgetPick = false; forgetAsk = it },
                 onDismiss = { forgetPick = false },
+            )
+        }
+        val relearnList = relearnable.orEmpty()
+        if (relearnPick && relearnList.isNotEmpty()) {
+            OptionSelector(
+                title = tr("Relearn which move?"),
+                options = relearnList,
+                selected = -1,
+                label = { com.pokedaisy.app.companion.data.lookupMove(it).name },
+                m = m,
+                onPick = { move ->
+                    relearnPick = false
+                    // A free move slot takes it; with four, the one it replaces is asked for.
+                    if (moves.size < 4) {
+                        val learnsName = com.pokedaisy.app.companion.data.lookupMove(move).name
+                        itemUse.centerRelearnMove(i, cm.personality, move, -1) { r -> centerDone(r, tr("{0} learned {1}.", cm.name, learnsName)) }
+                    } else relearnMove = move
+                },
+                onDismiss = { relearnPick = false },
+            )
+        }
+        relearnMove?.let { learns ->
+            val replaceable = moves.filter { itemUse.forgettable(it.id) }
+            OptionSelector(
+                title = tr("Forget which move?"),
+                options = replaceable.indices.toList(),
+                selected = -1,
+                label = { replaceable[it].name },
+                m = m,
+                onPick = { relearnMove = null; relearnAsk = learns to cm.moves.indexOf(replaceable[it]) },
+                onDismiss = { relearnMove = null },
+            )
+        }
+        relearnAsk?.let { (learns, k) ->
+            val learnsName = com.pokedaisy.app.companion.data.lookupMove(learns).name
+            val forgets = cm.moves.getOrNull(k)?.name
+            if (forgets == null) relearnAsk = null
+            else OptionConfirm(
+                title = tr("FORGET {0}", forgets),
+                message = tr("{0} will forget {1} for good to learn {2}.", cm.name, forgets, learnsName),
+                confirmLabel = tk("FORGET"),
+                m = m,
+                onConfirm = {
+                    relearnAsk = null
+                    itemUse.centerRelearnMove(i, cm.personality, learns, k) { r -> centerDone(r, tr("{0} learned {1}.", cm.name, learnsName)) }
+                },
+                onDismiss = { relearnAsk = null },
             )
         }
         forgetAsk?.let { k ->
@@ -782,6 +862,14 @@ fun centerMessage(r: com.pokedaisy.app.companion.data.CenterResult, mon: String)
     com.pokedaisy.app.companion.data.CenterResult.PARTY_CHANGED -> tr("The party has changed. Try again.")
     else -> tr("It can't be used here.")
 }
+/** A DS nickname's most characters (a Japanese or Korean Pokémon's five are checked where it's written). */
+private const val NICKNAME_MAX = 10
+
+/** NICKNAME's keys: the letters in one case, the digits and the marks both DS games' text has. */
+private fun nicknameKeys(small: Boolean): List<Char> =
+    (if (small) ('a'..'z') else ('A'..'Z')).toList() + ('0'..'9') + listOf('.', ',', '!', '?', '-', '\'', '♂', '♀')
+        .filter { com.pokedaisy.app.companion.data.Gen4Text.encode(it.toString()) != null }
+
 /** QUICK HATCH's HATCH button: a warm shell orange. */
 private val HatchOrange = Color(0xFFE88A48)
 private val HatchOrangeDark = Color(0xFFC0602A)
