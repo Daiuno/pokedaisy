@@ -276,7 +276,9 @@ asked for:
       overlay copies over). Unbound (EN / FR / IT / ES), Lazarus, Odyssey, Mariomon 1.2.1 / 1.2.2 / 1.3 / 1.5.1 / 1.5.2, read
       by the GBA core while the tab is open. `make -C 3ds test-missions` checks it against MissionsTest /
       QuestMenuMissionsTest's saves and answers. Mariomon 1.4.2 too (2026-12-15: its own config at last; the desktop had
-      read that file with 1.5.1's as "unverified", whose RAM isn't its). Left: Rhythm (no C config yet). The filter is a pick-list as
+      read that file with 1.5.1's as "unverified", whose RAM isn't its). Rhythm 1.4.0 / 1.6.0 too, the same day: configs of
+      their own (FireRed rev 0's RAM, CFRU's types, their names; no DEX or GUIDE tables, as in the app), checked by
+      `test-missions` on both saves. The filter is a pick-list as
       the app's (2026-12-15, `PD_OVERLAY_PICK_MISSION_FILTER`).
       ThumbEval is the big part; the tables are gamedata already.
 - [x] **STEADY FF music** (`FfMusicRenderer`, `FfMusicKey`, `M4aSongs`, `M4aLoop`): `libretro/pd_ffmusic.c` in the mGBA

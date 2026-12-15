@@ -41,4 +41,4 @@ The missions' names and texts are your game's own, read from your ROM while you 
 
 ## On Linux, the Steam Deck, Windows and the Switch
 
-The `MISSIONS` tab is there too, under `MORE`, in Unbound (all four languages), Lazarus, Odyssey and every Super Mariomon version. It works as above. Rhythm doesn't run with the companion there yet.
+The `MISSIONS` tab is there too, under `MORE`, in Unbound (all four languages), Lazarus, Odyssey, Rhythm and every Super Mariomon version. It works as above.

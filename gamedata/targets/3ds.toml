@@ -582,6 +582,17 @@ name = 'ODYSSEY'
 parts = ['ram', 'foes', 'dex', 'guide', 'battle', 'icons', 'engine', 'boxes', 'dexsec', 'missions']
 values = { partyMenu = 0x0203B0A0, partyMenuGrid = true }
 
+# Rhythm: FireRed rev 0's RAM under CFRU, no DEX or GUIDE tables of its own (as in the app): its party, bag, battle and QUESTS.
+[config.rhythm]
+name = 'RHYTHM'
+parts = ['ram', 'foes', 'icons', 'battle', 'missions']
+values = { partyMenu = 0x0203B0A0, partyMenuGrid = true }
+
+[config.rhythm_v1_6_0]
+name = 'RHYTHM_V1_6_0'
+parts = ['ram', 'foes', 'icons', 'battle', 'missions']
+values = { partyMenu = 0x0203B0A0, partyMenuGrid = true }
+
 [config.amethyst]
 name = 'AMETHYST'
 parts = ['ram', 'foes', 'dex', 'guide', 'battle', 'icons', 'engine', 'boxes']
@@ -1070,6 +1081,30 @@ species = 'speciesNamesAmethystV141'
 items = 'itemNamesAmethystV141'
 moves = 'moveDataAmethyst'
 genderRatios = 'genderRatiosAmethystV141'
+mapsecsRom = true
+
+[text.rhythm]
+# CFRU's type ids, as GS Chronicles (ActiveTables' cfruTypes).
+typeNames = 'typeNamesUnbound'
+typeChart = 'typeEffectivenessUnbound'
+speciesTypes = 'speciesTypeDataRhythm'
+species = 'speciesNamesRhythm'
+items = 'itemNamesRhythm'
+moves = 'moveDataRhythm'
+genderRatios = 'genderRatiosRhythm'
+mapsecs = 'mapSecDataRhythm'
+mapsecsRom = true
+
+# v1.6.0: v1.4.0's tables but its species names, types and gender ratios (ActiveTables' rhythmV160).
+[text.rhythm_v1_6_0]
+typeNames = 'typeNamesUnbound'
+typeChart = 'typeEffectivenessUnbound'
+speciesTypes = 'speciesTypeDataRhythmV160'
+species = 'speciesNamesRhythmV160'
+items = 'itemNamesRhythm'
+moves = 'moveDataRhythm'
+genderRatios = 'genderRatiosRhythmV160'
+mapsecs = 'mapSecDataRhythm'
 mapsecsRom = true
 
 [text.gs_chronicles]
