@@ -82,7 +82,7 @@ class NdsBattleTapsTest {
         assertEquals(listOf(30 to 172, 222 to 172, 128 to 178, 191 to 104, 230 to 175), presses())
         assertEquals(NdsBattleTaps.GEN5, NdsBattleTaps.layoutFor("IRAO"))
         assertEquals(NdsBattleTaps.GEN5, NdsBattleTaps.layoutFor("IREO"))
-        assertEquals(NdsBattleTaps.HEARTGOLD, NdsBattleTaps.layoutFor("CPUE"))
+        assertEquals(NdsBattleTaps.PLATINUM, NdsBattleTaps.layoutFor("CPUE"))
         assertEquals(NdsBattleTaps.HEARTGOLD, NdsBattleTaps.layoutFor("IPKE"))
     }
 
@@ -128,6 +128,38 @@ class NdsBattleTapsTest {
         taps.onState(BATTLE_INPUT_BAG_OPEN)
         taps.back(); run(100)
         assertEquals(listOf(236 to 172), presses())
+    }
+
+    // LAST BALL on Platinum (headless, 2026-12-15): BAG, the bag's fade, then its pocket, the ball's panel and USE, each screen
+    // given time to slide in; or LAST USED ITEM and USE.
+    @Test
+    fun lastBallOpensTheBagAndUsesTheBall() {
+        taps.layout = NdsBattleTaps.layoutFor("CPUE")
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.Slot(1))
+        run(20)
+        assertEquals(listOf(40 to 170), presses())
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        run(50)
+        // Still fading in: nothing yet.
+        assertEquals(listOf(40 to 170), presses())
+        run(300)
+        assertEquals(listOf(40 to 170, 192 to 43, 192 to 31, 104 to 172), presses())
+        assertFalse(taps.busy)
+        frames.clear()
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.LastUsed)
+        run(10)
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        run(300)
+        assertEquals(listOf(40 to 170, 104 to 172, 104 to 172), presses())
+        // HeartGold's bag isn't tried: no throw there.
+        frames.clear()
+        taps.layout = NdsBattleTaps.HEARTGOLD
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.LastUsed)
+        run(100)
+        assertEquals(emptyList<Pair<Int, Int>>(), presses())
     }
 
     @Test

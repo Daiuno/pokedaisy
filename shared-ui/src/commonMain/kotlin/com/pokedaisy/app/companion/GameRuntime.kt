@@ -394,7 +394,7 @@ class GameRuntime(
         huntGame = if (!blocked && FlaggedFeatures.shinyHunt) ShinyHunts.start(prefs, romKey) else null
         spoilerGame?.let(Spoilers::close)
         spoilerGame = if (!blocked && FlaggedFeatures.spoilerFree) Spoilers.start(prefs, romKey) else null
-        if (gba && !blocked) battle.ball?.start(romPath, romKey)
+        if ((gba || battle.ball?.thrower != null) && !blocked) battle.ball?.start(romPath, romKey)
         activeAreaMapCrc = if (gba && !blocked) areaMapCrc else 0L
         AreaMaps.romChanged()
         val learned = prefs.ffMenuCallbacks(romKey)
@@ -422,7 +422,11 @@ class GameRuntime(
         }
         if (snapshot.connected) shiny?.observe(telemetry.knownShinyTarget())
         options.observe(snapshot)
-        if (!gba) return
+        if (!gba) {
+            // A DS game's LAST BALL is pressed on its battle bag (GameLastBall.thrower).
+            battle.ball?.takeIf { it.thrower != null }?.observe(snapshot, null)
+            return
+        }
         battle.ball?.observe(snapshot, activeNativeConfig)
         desiredTint = DayNight.desired(prefs.dayNight, dayNightSupported, snapshot.mapType)
         telemetry.knownGMain()?.let { (addr, offset) -> FfMenuWatch.useKnownGMain(addr, offset) }

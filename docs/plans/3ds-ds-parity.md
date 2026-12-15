@@ -100,6 +100,8 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
 22. DS POKéMON switch on Platinum, Black and White (single battles): BEST's pick goes in; BACK out of Platinum's bag and party.
 23. Tips in a 3DS game: after half an hour on the field a card shows (ZOOM with EXPAND on, the QUICK MENU, the HUD); the
     triggers card in the first 3DS game on one screen, worded for 3DS; none while the touch screen floats in or in a battle.
+24. DS LAST BALL on Platinum: the ball button in a wild battle opens the bag, picks the ball and throws it; after a throw the
+    next one goes by LAST USED ITEM.
 
 
 Next, in order: the device checks above; the 3DS battle's records still open (doubles everywhere, X's stat stages, a
@@ -206,7 +208,7 @@ against GBA:
 |---|-----|------|-------|
 | D13 | Language carts: bag USE / GIVE / TAKE, HM-free, trade evos, LEVEL CAP, SHINY ODDS only on the US carts | M each | `port_nds_fns.py` + a headless run per cart |
 | D14 | ~~POKéMON switch on Platinum and Black / White~~ done 2026-12-15 (HeartGold's panels and arrow on Platinum, Black 2's on Black: each played headless, the reads over the dumps in `PlatinumSwitchDumpTest` / `BlackSwitchDumpTest`) | L | |
-| D15 | LAST BALL | L | Bag tap sequence through `NdsBattleTaps` |
+| D15 | LAST BALL: ~~Platinum~~ done 2026-12-15 (`NdsBattleTaps.PLATINUM.bag`, the bag's cursor through FieldSystem +0x98: LAST USED ITEM or the ball's panel on the page the pocket opens on). Left: HeartGold / SoulSilver (the same cursor struct; its FieldSystem offset and battle bag to check), Black / White, and other pages (the first arrow tap is lost) | L | Bag tap sequence through `NdsBattleTaps` |
 | D16 | INSTANT TEXT on Gen 5 | L | |
 | D17 | BIKE / ROD on Gen 5 and the hacks | L | Registered-item shortcut. Black (2026-12-15, headless): Y's list is in the save image at +0x21500 (16 bytes, 0x19 = empty), a byte an item: 0 with the Bicycle registered by the bag's check box, 4 with the Super Rod (not the item id, nor its key items slot or its item data's bytes: the table that maps them isn't found). Y did nothing headless, even with the game's own registration, so try Y on a device first |
 | D18 | POKéMON CENTER (heal, relearn, forget, nickname), QUICK HATCH | L | `pk_nds_call` jobs per cart |

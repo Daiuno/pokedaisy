@@ -1314,6 +1314,27 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ?.takeIf { it.offBattleInput != 0 && !com.pokedaisy.app.companion.data.originHeartGold }
     }
 
+    /**
+     * LAST BALL on a DS game: the battle bag's own buttons tapped ([NdsBattleTaps.throwBall]) where its layout has them and the
+     * bag's cursor is read (Platinum, not Renegade's or the other hacks' battles: [dsSwitchBattle]), the battle waiting at its
+     * commands, and only for a ball the taps can reach ([com.pokedaisy.app.companion.data.dsBallThrow]).
+     */
+    private val dsBallThrower = object : com.pokedaisy.app.companion.GameLastBall.Thrower {
+        private fun plan(item: com.pokedaisy.app.companion.data.ItemView): com.pokedaisy.app.companion.data.DsBallThrow? {
+            if (!::engine.isInitialized || engine.dsBagTapsMapped.not()) return null
+            val b = dsSwitchBattle() ?: return null
+            val r = com.pokedaisy.app.companion.data.InProcessReader
+            val cursor = runCatching { com.pokedaisy.app.companion.data.gen4BallCursor(r, b) }.getOrNull() ?: return null
+            val balls = com.pokedaisy.app.companion.data.BattleBall.balls(telemetry.snapshot.value.items)
+            return com.pokedaisy.app.companion.data.dsBallThrow(balls, item.itemId, cursor)
+        }
+        override fun ready(item: com.pokedaisy.app.companion.data.ItemView) = plan(item) != null
+        override fun throwIt(item: com.pokedaisy.app.companion.data.ItemView) {
+            val how = plan(item) ?: return
+            engine.battleDsThrowBall(how)
+        }
+    }
+
     /** Black 2 / White 2's (and the hacks on them: the Redux builds, Boundless Black 2) and Black / White's: their party
      * screens played headless on Black 2, Boundless and Black (2026-12-15: a wild battle with six, a SHIFT; NdsBattleTaps.GEN5).
      * Not Blaze Black / Volt White, whose battle isn't tried. */
@@ -2855,8 +2876,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             }
             if (BuildConfig.DEBUG) audioTapDir = getExternalFilesDir("debug")
             this.gba = gba
-            if (gba) playback.bindLastBall(
+            if (gba || nds) playback.bindLastBall(
                 { fieldItemSupport()?.fns?.removeBagItem ?: 0L }, ::closeCompanionWindow)
+            // A DS game's LAST BALL taps its own battle bag (Platinum: dsBallThrower).
+            playback.lastBall?.thrower = if (nds) dsBallThrower else null
             playback.bindFollower(followerCore, this@PokeDaisyActivity.filesDir.toOkioPath())
             this.nds = nds
             ndsGameCode = ndsCode
