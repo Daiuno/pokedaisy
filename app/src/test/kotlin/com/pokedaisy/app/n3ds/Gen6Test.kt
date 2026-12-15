@@ -234,6 +234,8 @@ class Gen6Test {
         assertEquals(listOf(35, 55, 40, 50, 50, 90), pikachu.stats)
         assertEquals(listOf("Static"), pikachu.abilities)
         assertEquals("Lightning Rod", pikachu.hiddenAbility)
+        assertEquals(listOf("FIELD", "FAIRY"), pikachu.eggGroups)
+        assertEquals(127 to 190, pikachu.genderRatio to pikachu.catchRate)
         assertEquals(listOf("Pichu" to "Pikachu", "Pikachu" to "Raichu"), pikachu.evolutions.map { it.from to it.to })
         assertEquals("Level up, high friendship", pikachu.evolutions[0].how)
         assertEquals("Use Thunder Stone", pikachu.evolutions[1].how)

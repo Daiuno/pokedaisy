@@ -2448,7 +2448,7 @@ class DexForms(val species: List<Int>, private val alike: Map<Int, Int> = emptyM
 }
 
 /** EGG_GROUP_[id]'s name ([EGG_GROUP_NAMES]): the same ids in Gen 3 and 4. */
-internal fun eggGroupName(id: Int): String? = EGG_GROUP_NAMES.getOrNull(id)
+fun eggGroupName(id: Int): String? = EGG_GROUP_NAMES.getOrNull(id)
 
 // include/constants/pokemon.h EGG_GROUP_*, as the games' own summary screens name them.
 private val EGG_GROUP_NAMES = listOf(

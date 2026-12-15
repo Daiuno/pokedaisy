@@ -331,6 +331,9 @@ object N3dsCompanionData {
             abilities = listOfNotNull(ability(record.abilities[0]), ability(record.abilities[1]).takeIf { record.abilities[1] != record.abilities[0] }),
             hiddenAbility = ability(record.abilities[2]).takeIf { record.abilities[2] != record.abilities[0] },
             evolutions = steps,
+            eggGroups = record.eggGroups.filter { it > 0 }.distinct().mapNotNull { com.pokedaisy.app.companion.data.eggGroupName(it) },
+            genderRatio = if (record.eggGroups.isEmpty()) -1 else record.genderRatio,
+            catchRate = if (record.eggGroups.isEmpty()) -1 else record.catchRate,
             height = record.heightCm.takeIf { it > 0 }?.let { cm ->
                 if (metric) "${cm / 100}.${cm % 100 / 10} m" else com.pokedaisy.app.companion.data.formatDexHeight((cm + 5) / 10)
             },

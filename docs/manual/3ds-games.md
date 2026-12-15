@@ -184,7 +184,7 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
   `TYPE` keeps one type, `NAME` a first letter, and `SORT` orders the ones you have seen by a base stat, highest first. The
   list beside it has every Pokémon by its National number with its icon, a ball on the ones you caught. As in the games,
   one you never saw is only a number. Tap one you have seen for its page: its icon large, its category, types, height and
-  weight on the left, and on the right `INFO` (the Pokédex text, base stats and abilities), `EVOLVE`, `AREA` (where it lives
+  weight on the left, and on the right `INFO` (the Pokédex text, base stats, abilities, egg groups, gender ratio and catch rate), `EVOLVE`, `AREA` (where it lives
   in the wild) and `MOVES` (by level, then the TMs and HMs it can use), all read from your cart. The arrows step through the
   list as you filtered it.
 - `MAP`: the game's own map with a pin where you are. Tap a town or a route to see its name, or pick

@@ -79,6 +79,9 @@ data class XyDexDetail(
     val machines: List<XyDexMachine> = emptyList(),
     /** The Pokédex's HT and WT as the game prints them (null = not read). */
     val height: String? = null, val weight: String? = null,
+    /** Its egg groups (the shared names, "WATER 1"), gender ratio (0-254 female, 255 none; -1 = not read) and catch rate
+     * (-1 = not read), from its personal record. */
+    val eggGroups: List<String> = emptyList(), val genderRatio: Int = -1, val catchRate: Int = -1,
 )
 
 /** The running 3DS game's Pokédex now (the 3DS session sets it; empty = not read, no DEX tab). */
@@ -399,6 +402,9 @@ private fun XyDexEntry(row: XyDexRow, ui: XyDexUiState, shown: List<XyDexRow>, o
                             SectionTitle(tk("PROFILE"), m, small)
                             if (d.abilities.isNotEmpty()) InfoLine(tr("ABILITY"), d.abilities.joinToString(" / "), small, maxLines = 2)
                             d.hiddenAbility?.let { InfoLine(tr("HIDDEN|ability"), it, small) }
+                            if (d.eggGroups.isNotEmpty()) InfoLine(tr("EGG GROUP"), d.eggGroups.joinToString(" / ") { dexCase(it) }, small)
+                            if (d.genderRatio >= 0) InfoLine(tr("GENDER"), genderLabel(d.genderRatio), small)
+                            if (d.catchRate >= 0) InfoLine(tr("CATCH RATE"), "${d.catchRate}", small)
                         }
                     }
                 }
