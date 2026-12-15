@@ -7,6 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#if defined(_WIN32) && !defined(mkdir)
+#include <direct.h>
+#define mkdir(path, mode) _mkdir(path) // Windows' takes no mode (the Windows cores; pd_win_compat.h's for armGBA)
+#endif
 
 enum {
     FR_NORMAL, FR_SURF_RUN, FR_BIKE, FR_ITEM, FR_FISH, FR_VS_SEEKER_BIKE,

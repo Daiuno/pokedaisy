@@ -4018,7 +4018,11 @@ static void day_night_tick(void) {
   if (settings.dayNight && outdoors && field) {
     time_t now = time(NULL);
     struct tm lt;
+#ifdef _WIN32
+    if (!localtime_s(&lt, &now))
+#else
     if (localtime_r(&now, &lt))
+#endif
       day_night_at((float)lt.tm_hour + lt.tm_min / 60.0f, want);
   }
   bool changed = false;
@@ -4040,13 +4044,16 @@ static void day_night_tick(void) {
  * following Pokémon of Heart and Soul, R.O.W.E., Recharged Yellow or Seaglass, from the player's own ROM: kept under
  * <pokedaisy>/look/mon the first time one of those runs, or found beside the game in its folder (a thread at load, once
  * per file: look/scanned.txt). Those games have followers of their own, so none here. */
-#if !defined(_WIN32)
 #include <dirent.h>
-#include <pthread.h>
 #define FOLLOW_THREADS 1
+#ifdef _WIN32
+#include <windows.h>
+static HANDLE followThread;
+#else
+#include <pthread.h>
 static pthread_t followThread;
-static bool followThreadOn;
 #endif
+static bool followThreadOn;
 static volatile int followScanDone; // the thread's done: the row and the sprite look again
 static bool followOwn;              // this game is a source (its own followers)
 static int followSent = -1;         // the national number whose sprite pk_wide.c has; 0 none, -1 nothing sent yet
@@ -4079,6 +4086,12 @@ static void *follow_scan(void *arg) {
   char folder[1050], list[1100], path[2200], id[1300];
   snprintf(folder, sizeof folder, "%s", pdGamePath);
   char *slash = strrchr(folder, '/');
+#ifdef _WIN32
+  char *back = strrchr(folder, '\\');
+  if (back && (!slash || back > slash))
+    slash = back;
+#endif
+  const char sep = slash ? *slash : '/';
   if (slash)
     *slash = 0;
   else
@@ -4090,9 +4103,13 @@ static void *follow_scan(void *arg) {
          (pd_mon_art_sources(pdDir) < 4 || !pd_text_look_kept(pdDir, PD_TEXT_FIRERED) || !pd_text_look_kept(pdDir, PD_TEXT_EMERALD) ||
           pd_look_kept(pdDir) != 0xFFu)) {
     const char *dot = strrchr(e->d_name, '.');
+#ifdef _WIN32
+    if (!dot || _stricmp(dot, ".gba"))
+#else
     if (!dot || strcasecmp(dot, ".gba"))
+#endif
       continue;
-    snprintf(path, sizeof path, "%s/%s", folder, e->d_name);
+    snprintf(path, sizeof path, "%s%c%s", folder, sep, e->d_name);
     if (!strcmp(path, pdGamePath))
       continue;
     struct stat st;
@@ -4122,6 +4139,32 @@ static void *follow_scan(void *arg) {
     closedir(d);
   followScanDone = 1;
   return NULL;
+}
+
+#ifdef _WIN32
+static DWORD WINAPI follow_scan_win(LPVOID arg) {
+  follow_scan(arg);
+  return 0;
+}
+#endif
+
+static bool follow_thread_start(void) {
+#ifdef _WIN32
+  followThread = CreateThread(NULL, 0, follow_scan_win, NULL, 0, NULL);
+  return followThread != NULL;
+#else
+  return pthread_create(&followThread, NULL, follow_scan, NULL) == 0;
+#endif
+}
+
+static void follow_thread_join(void) {
+#ifdef _WIN32
+  WaitForSingleObject(followThread, INFINITE);
+  CloseHandle(followThread);
+  followThread = NULL;
+#else
+  pthread_join(followThread, NULL);
+#endif
 }
 #endif
 
@@ -4505,7 +4548,7 @@ static void follower_setup(uint32_t crc) {
   host.followerSupported = fieldKnown && !followOwn;
   host.followerReady = pd_mon_art_sources(pdDir) > 0;
   followOwn = followOwn && game.guide != PD_GUIDE_SOULGOLD; // SoulGold isn't a source of sprites
-  followThreadOn = pthread_create(&followThread, NULL, follow_scan, NULL) == 0;
+  followThreadOn = follow_thread_start();
 #endif
 }
 
@@ -4520,7 +4563,7 @@ static void follower_stop(void) {
   gbFollowLead = 0;
 #ifdef FOLLOW_THREADS
   if (followThreadOn)
-    pthread_join(followThread, NULL);
+    follow_thread_join();
   followThreadOn = false;
   if (followSent > 0 || followShown) {
     pk_follower_show(core, 0);

@@ -310,7 +310,7 @@ asked for:
         there), the lead's sprite through `pk_follower_set` / `pk_follower_show` (GameFollower.step's field: not surfing,
         no battle or menu). The row in MAKEOVER, N/A until a source is kept; not in the sources themselves or SoulGold.
         Seen headless: Emerald beside Seaglass, ABRA following on Route 114. armGBA too (2026-12-15, the view's palette
-        above; Linux and the Steam Deck, Windows has no scan thread): seen behind Red on Route 114 at night. Left: the
+        above; Linux, the Steam Deck and Windows): seen behind Red on Route 114 at night. Left: the
         library's other folders (only the game's own is looked in).
   - [x] PLAYER LOOK and RIVAL LOOK (2026-12-15), the mGBA core: `3ds/core/pd_player_look.c` = PlayerLook.kt + LookArt
         (every hero kept under `<pokedaisy>/look/<hero>/` in the app's layout from the running ROM and the ROMs beside it
@@ -328,7 +328,9 @@ asked for:
         armGBA too (2026-12-15): its blocks go straight into armGBA's ROM with the recompiler told (`agba_block` /
         `agba_unblock_range` in pd_libretro.c), the palettes swapped by `pd_agba_repalette`, the ROMs' scan on its thread
         there too (joined before the ROM is freed: `retro_unload_game` used to free it first). Seen in an arm64 Linux
-        container: Red on Route 114 in Emerald. Not Windows (no scan thread there). Left: the picker's walking tiles.
+        container: Red on Route 114 in Emerald. Windows too (2026-12-15): the scan on a Win32 thread (`follow_thread_start`),
+        the three look files' `mkdir` and DAY AND NIGHT's `localtime_r` made Windows' (the mGBA core didn't compile for
+        Windows with them); checked by MinGW's compiler only. Left: the picker's walking tiles.
   - [x] TEXT LOOK (2026-12-15), the mGBA core: `3ds/core/pd_text_look.c` = TextLook.kt + TextArt (each game's box,
         palette, font and widths kept under `<pokedaisy>/look/text/<style>/` from the running ROM and the ROMs beside it,
         `follow_scan` reading each file once for both; the box cut into the other game's slots, Emerald's frame code put
