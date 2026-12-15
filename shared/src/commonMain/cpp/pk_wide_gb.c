@@ -1461,6 +1461,15 @@ static bool gbFaded(const uint32_t* frame) {
     return hi <= GB_FADE_LEVEL || lo >= 255 - GB_FADE_LEVEL;
 }
 
+// The whole frame one colour: a step of a palette fade (FLY's, a warp's), white or the time of day's lightest colour.
+static bool gbFlat(const uint32_t* frame) {
+    uint32_t c = frame[2 * GBW + 3] & 0x00FFFFFFu;
+    for (int y = 2; y < GBH; y += 6)
+        for (int x = 3; x < GBW; x += 6)
+            if ((frame[y * GBW + x] & 0x00FFFFFFu) != c) return false;
+    return true;
+}
+
 // --- the frame -----------------------------------------------------------------------------------------
 
 static int gbSinceField = 1000;   // frames since the field (or a whole black / white frame) last showed
@@ -3860,6 +3869,10 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     const struct GbSnap* now = &gbSnaps[cur];
     bool battle = now->ok && now->battle;
     bool faded = !valid && gbFaded(frame);
+    // FLY fades the whole screen to one colour and back (white, or the night's lavender): the bars take that colour at
+    // once, and the field comes back whole, as the game shows it. Dissolving left a box of the frame between pale bars.
+    bool flat = gbGen == 2 && !valid && gbFlat(frame);
+    static bool wasFlat;
     // A door: between the fade and the new map, VRAM is rewritten a third a frame (the BG transfer) and matches nothing
     // for a few frames - still the field's business (ZOOM holds), not a menu screen to pull in for.
     bool fade = faded || (!valid && best >= 0 && !battle && gbSinceField <= GB_DOOR_FRAMES);
@@ -3931,13 +3944,15 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         // 16 frames of the screen's 4:3 between bars still fading out. Gen 1 fades its palettes in over a few frames,
         // which the strips' own fade follows.
         if (gbFromBattle) { gbMixSnap = gbGen == 2; gbFromBattle = false; }
+        if (wasFlat) gbMixSnap = true;
         gbMix = gbMixSnap || gbMix + GB_MIX_STEP > 256 ? 256 : gbMix + GB_MIX_STEP;
         gbMixSnap = false;
     } else {
-        gbMix = gbMix - GB_MIX_STEP < 0 ? 0 : gbMix - GB_MIX_STEP;   // the last scene, frozen, dissolves into the glow
+        gbMix = flat ? 0 : gbMix - GB_MIX_STEP < 0 ? 0 : gbMix - GB_MIX_STEP;   // the last scene, frozen, dissolves into the glow
         gbPrevStartRows = 0;
         gbMixSnap = false; // pk_wide_jump's cut is the frame after it, as pk_wide.c's mixSnap
     }
+    wasFlat = flat;
     if (valid) gbTrBlackout = false;
     if (!gbRawView.w || gbTrBlackout) gbMix = 0;
     if (!PK_WIDE_GB_GLOW) {
