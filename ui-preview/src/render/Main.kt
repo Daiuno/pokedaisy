@@ -1167,6 +1167,55 @@ fun dexShots(game: GameKind, live: ((SnapshotView) -> SnapshotView)?, w: Int, h:
     }
 }
 
+/**
+ * The Game Boy games' DEX sections from -Prom (the cart's own evolution table, the guide world's wild Pokemon): EEVEE's
+ * family and a few more, a Pokemon's AREA. Every entry seen and caught; empty without a ROM.
+ */
+fun gbDexShots(game: GameKind, w: Int, h: Int, d: Float): List<Shot> {
+    val path = System.getProperty("rom").orEmpty()
+    if (path.isBlank()) return emptyList()
+    val tables = when (game) {
+        GameKind.YELLOW -> com.pokedaisy.app.companion.data.POKEDEX_YELLOW
+        GameKind.RED -> com.pokedaisy.app.companion.data.POKEDEX_RED
+        GameKind.BLUE -> com.pokedaisy.app.companion.data.POKEDEX_BLUE
+        GameKind.CRYSTAL, GameKind.GOLD, GameKind.SILVER -> com.pokedaisy.app.companion.data.activeGen2.pokedex ?: return emptyList()
+        else -> return emptyList()
+    }
+    val gen2 = tables.gen2 != null
+    val all = (1..tables.nationalCount).toSet()
+    val dex = com.pokedaisy.app.companion.data.PokedexState(tables, all, all, true)
+    val g = game.name.lowercase()
+    val entries = listOf("evolve" to 133, "area" to if (gen2) 163 else 16) +
+        if (gen2) listOf("evolve-tyrogue" to 236, "evolve-slowpoke" to 79) else listOf("evolve-kadabra" to 64)
+    // The GUIDE's EVOLUTIONS, from the same links (the snapshot given the dex, as a game's sample has it).
+    val guide = Shot("$g-gb-guide-evolutions", w, h, d, companion("GUIDE", barTabs = listOf("GUIDE", "PARTY")) {
+        val bytes = File(path).readBytes()
+        com.pokedaisy.app.companion.data.Gen1Dex.rom = bytes
+        PokedexSource.reader = RomFile(bytes)
+        snapshot().copy(pokedex = dex)
+    }) {
+        onAllNodesWithText("EVOLUTIONS").let { if (it.fetchSemanticsNodes().isNotEmpty()) it[0].performClick() }
+        waitForIdle()
+    }
+    return listOf(guide) + entries.map { (name, entry) ->
+        val section = if (name.startsWith("area")) com.pokedaisy.app.companion.ui.DexSection.AREA else com.pokedaisy.app.companion.ui.DexSection.EVOLVE
+        Shot("$g-gb-dex-$name", w, h, d, {
+            val bytes = File(path).readBytes()
+            com.pokedaisy.app.companion.data.Gen1Dex.rom = bytes
+            PokedexSource.reader = RomFile(bytes)
+            val content: @Composable () -> Unit = {
+                com.pokedaisy.app.companion.ui.theme.AppTheme {
+                    val ui = androidx.compose.runtime.remember {
+                        com.pokedaisy.app.companion.ui.DexUiState(androidx.compose.foundation.lazy.LazyListState()).apply { open = entry; this.section = section }
+                    }
+                    com.pokedaisy.app.companion.ui.CompanionScreenSize { com.pokedaisy.app.companion.ui.PokedexEntryScreen(dex, ui, entry, guide = null) }
+                }
+            }
+            content
+        }) { waitUntil(5_000) { onAllNodesWithText("LOADING...").fetchSemanticsNodes().isEmpty() } }
+    }
+}
+
 /** Canned SteamGridDB answers for the cover picker; thumbnails are local mon icons. */
 class FakeCoverSource(private val known: Boolean, private val boxArt: Boolean = false, override val steamGridDb: Boolean = true) : com.pokedaisy.app.CoverSource {
     private val icon = { n: Int -> monIcon(n).orEmpty() }
@@ -3386,6 +3435,7 @@ fun main(args: Array<String>) {
         },
         *dexShots(game, live, bw, bh, bd).toTypedArray(),
         *dexFormShots(game, bw, bh, bd).toTypedArray(),
+        *gbDexShots(game, bw, bh, bd).toTypedArray(),
         Shot("$g-guide", bw, bh, bd, companion("GUIDE") { live?.invoke(snapshot()) ?: snapshot() }),
         // HERE in a town (guideTown), with the save's flags.
         Shot("$g-guide-town", bw, bh, bd, companion("GUIDE") {
