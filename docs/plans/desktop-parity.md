@@ -470,8 +470,9 @@ asked for:
         it came and as it evolved; a party slot's stats worked out unless it came from a party unchanged), the receiving
         cart's trade evolutions (`pd_ds_cart_trade_evolution`: methods 5 / 6, Gen 5's 7 with its partner; an Everstone
         stops it), its items and Diamond / Pearl's forms checked (`lib_dsed_trade_check`). The DS editor holds a save per
-        side (`lib_dsed_use`). A traded HeartGold save booted with what it received in its party. Not done: TRADE AND
-        BACK and MISSING for DS saves.
+        side (`lib_dsed_use`). A traded HeartGold save booted with what it received in its party. TRADE AND BACK too
+        (`lib_dsed_trade_back`: every check first, out to the other PC's first free place and straight back, a party one
+        stepping back to its place). Not done: MISSING for DS saves.
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /
       PixelCJK by `3ds/tools/gen_font_cjk.py` into one table a language (`pd_font_cjk_gen.c`: only the letters the menus'

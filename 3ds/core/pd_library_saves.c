@@ -1294,9 +1294,33 @@ static void do_trade_ds(struct pd_library* l, bool evolve) {
     a->mark = b->mark = PD_AT_NONE;
 }
 
+static const char* short_title(const struct pd_library_game* g);
+
+// DS TRADE AND BACK: one Pokémon picked alone (its side, else -1) that the other save would evolve.
+static int ds_trip_home(struct pd_library_saves* s, int* into) {
+    struct side *a = &s->sides[0], *b = &s->sides[1];
+    *into = 0;
+    if ((a->mark == PD_AT_NONE) == (b->mark == PD_AT_NONE)) return -1;
+    int home = a->mark != PD_AT_NONE ? 0 : 1;
+    return lib_dsed_trade_back_check(home, s->sides[home].mark, into) ? -1 : home;
+}
+
 static void start_trade_ds(struct pd_library* l) {
     struct pd_library_saves* s = S(l);
     struct side *a = &s->sides[0], *b = &s->sides[1];
+    int into = 0, home = ds_trip_home(s, &into);
+    if (home >= 0) {
+        struct slot_view v;
+        slot_at(&s->sides[home], s->sides[home].mark, &v);
+        char line1[120], line2[120];
+        snprintf(line1, sizeof line1, pd_tr("%.20s goes to %.24s,"), v.name, short_title(&l->games[s->sides[1 - home].game]));
+        lib_dsed_use(1 - home);
+        snprintf(line2, sizeof line2, pd_tr("becomes %s and comes back."), lib_dsed_species_text(into));
+        confirm(s, C_TRADE_BACK, 0, "TRADE AND BACK", line1, line2);
+        s->yes = "TRADE BACK";
+        s->no = "CANCEL";
+        return;
+    }
     if (a->mark == PD_AT_NONE || b->mark == PD_AT_NONE) {
         message(s, "PICK BOTH", "Pick a Pokémon on one side and", "a Pokémon or an empty place on the other.");
         return;
@@ -1394,6 +1418,23 @@ static void do_trade_back(struct pd_library* l) {
     snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.20s went to %.30s and came back as %s."), m.nickname, short_title(&l->games[partner->game]),
              species_text(s, into, name, sizeof name));
     home->mark = PD_AT_NONE;
+}
+
+static void do_trade_back_ds(struct pd_library* l) {
+    struct pd_library_saves* s = S(l);
+    int into = 0, home = ds_trip_home(s, &into);
+    if (home < 0) return;
+    struct slot_view v;
+    slot_at(&s->sides[home], s->sides[home].mark, &v);
+    const char* no = lib_dsed_trade_back(home, s->sides[home].mark, &into);
+    if (no) {
+        message(s, "THE GAMES WON'T", no, NULL);
+        return;
+    }
+    lib_dsed_use(1 - home);
+    snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.20s went to %.30s and came back as %s."), v.name,
+             short_title(&l->games[s->sides[1 - home].game]), lib_dsed_species_text(into));
+    s->sides[home].mark = PD_AT_NONE;
 }
 
 static void start_trade(struct pd_library* l) {
@@ -1567,7 +1608,8 @@ static void answer(struct pd_library* l, bool yes) {
         return;
     }
     if (d == C_TRADE_BACK) {
-        if (yes) do_trade_back(l);
+        if (yes && s->sides[0].ds) do_trade_back_ds(l);
+        else if (yes) do_trade_back(l);
         return;
     }
     if (!yes) return;
@@ -2799,6 +2841,12 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
         int f = pd_list_box(c, TOP_M, sy, TOP_W - 2 * TOP_M, TOP_BODY_END - sy);
         const char* status = s->tradeNote[0] ? s->tradeNote : trades_changed(s) ? "Not saved yet." : "Pick a Pokémon on either side, then TRADE.";
         char why[160];
+        int tripInto = 0, tripHome = ds_trip_home(s, &tripInto);
+        if (tripHome >= 0) {
+            lib_dsed_use(1 - tripHome);
+            snprintf(why, sizeof why, pd_tr("Picked alone: Y trades it there and back as %s."), lib_dsed_species_text(tripInto));
+            status = why;
+        }
         if (s->sides[0].mark != PD_AT_NONE && s->sides[1].mark != PD_AT_NONE) {
             int intoA = 0, intoB = 0;
             const char* no = lib_dsed_trade_check(s->sides[0].mark, s->sides[1].mark, &intoA, &intoB);

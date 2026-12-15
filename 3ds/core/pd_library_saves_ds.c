@@ -839,3 +839,53 @@ void lib_dsed_draw_trade_side(struct pd_canvas* c, int side, int at, int x, int 
     bool has = ed.open && at != PD_AT_NONE && mon_at(at, &m);
     mon_window(c, has ? &m : NULL, PD_AT_IS_PARTY(at), x, y, w, h, heading);
 }
+
+// TRADE AND BACK (TradeBack.run): the Pokémon at [home]'s [at] goes to the other save's first free PC place, evolves
+// there, and comes straight back to its place (a party one steps back to where it was). Every check is made first, so
+// either both legs happen or neither. [into] what it became.
+const char* lib_dsed_trade_back_check(int home, int at, int* into) {
+    *into = 0;
+    if (!lib_dsed_can_link()) return "These games can't link";
+    struct ds_side *h = &eds[home ? 1 : 0], *p = &eds[home ? 0 : 1];
+    struct pd_ds_mon m;
+    if (!side_mon(h, at, &m)) return "There's no POKéMON there";
+    if (m.badEgg || !m.checksumOk) return "A Bad Egg can't be traded";
+    const char* why = game_blocker(p, &m);
+    if (why) return why;
+    struct pd_ds_arrival ar;
+    *into = arrival(p, &m, 0, true, &ar);
+    if (!*into) return "It wouldn't evolve in the other game";
+    if (PD_AT_IS_PARTY(at) && !ar.hasData) return "Its stats can't be worked out here";
+    for (int b = 0; b < p->save.l.boxes; b++)
+        for (int sl = 0; sl < 30; sl++)
+            if (pd_ds_slot_empty(&p->save, b, sl)) return NULL;
+    return "The other game's PC is full";
+}
+
+const char* lib_dsed_trade_back(int home, int at, int* into) {
+    const char* why = lib_dsed_trade_back_check(home, at, into);
+    if (why) return why;
+    struct ds_side *h = &eds[home ? 1 : 0], *p = &eds[home ? 0 : 1];
+    int pb = -1, ps = -1;
+    for (int b = 0; b < p->save.l.boxes && pb < 0; b++)
+        for (int sl = 0; sl < 30 && pb < 0; sl++)
+            if (pd_ds_slot_empty(&p->save, b, sl)) pb = b, ps = sl;
+    struct pd_ds_mon m;
+    side_mon(h, at, &m);
+    struct pd_ds_arrival there, back;
+    arrival(p, &m, 0, true, &there);
+    int hb, hs;
+    page_place(at, &hb, &hs);
+    why = pd_ds_trade(&h->save, hb, hs, &p->save, pb, ps, NULL, &there);
+    if (why) return why;
+    // Back home as it is now, to its box place, or the party's end and then its old place.
+    struct pd_ds_mon evolved;
+    pd_ds_box_mon(&p->save, pb, ps, &evolved);
+    arrival(h, &evolved, 0, false, &back);
+    int end = pd_ds_party_count(&h->save);
+    why = pd_ds_trade(&p->save, pb, ps, &h->save, hb, hb < 0 ? end : hs, NULL, &back);
+    if (why) return why;
+    if (hb < 0)
+        for (int i = end; i > hs; i--) pd_ds_party_swap(&h->save, i, i - 1);
+    return NULL;
+}

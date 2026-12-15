@@ -30,6 +30,9 @@ void lib_dsed_close_all(void);
 bool lib_dsed_can_link(void);
 const char* lib_dsed_trade_check(int atA, int atB, int* intoA, int* intoB);
 const char* lib_dsed_trade(int atA, int atB, bool evolve);
+// TRADE AND BACK between DS saves: whether side [home]'s Pokémon at [at] can make the trip (and what it becomes), and the trip.
+const char* lib_dsed_trade_back_check(int home, int at, int* into);
+const char* lib_dsed_trade_back(int home, int at, int* into);
 // A species' name by the side in use's cart.
 const char* lib_dsed_species_text(int species);
 // TRADE SAVES' top screen: side [side]'s pick at [at] in a window.

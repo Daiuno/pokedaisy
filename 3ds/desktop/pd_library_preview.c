@@ -399,6 +399,16 @@ static void dsed_trade_shots(void) {
     keys(PD_LIB_A);
     shot("dsed-trade-saved");
     keys(PD_LIB_A);
+    // TRADE AND BACK: BOX 1's fifth Pokémon picked alone (a save where it evolves by trading: the first save's).
+    keys(PD_LIB_X); // the first side
+    keys(PD_LIB_R); // BOX 1
+    for (int i = 0; i < 4; i++) keys(PD_LIB_RIGHT);
+    keys(PD_LIB_A);
+    shot("dsed-trade-back-pick");
+    keys(PD_LIB_Y);
+    shot("dsed-trade-back-ask");
+    keys(PD_LIB_A);
+    shot("dsed-trade-back-done");
 }
 
 static void dsed_shots(void) {
