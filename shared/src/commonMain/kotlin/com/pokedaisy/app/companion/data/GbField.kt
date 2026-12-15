@@ -80,6 +80,14 @@ sealed class GbField {
     /** QUICK HATCH here ([hatchSoon]): Gen 2's egg step counter is mapped. */
     open val quickHatch: Boolean get() = false
 
+    /** The bag's GIVE / TAKE here (Gen 2's held items), their code checked in the cart ([Gen2ItemCalls.giveMatches]). */
+    open fun givesItems(rom: (Long, Int) -> ByteArray?): Boolean = false
+    open fun givable(itemId: Int): Boolean = false
+    open fun giveTargets(g: GameCalls, itemId: Int): PartyTargets = PartyTargets(ItemUseResult.FAILED)
+    open fun giveItem(g: GameCalls, itemId: Int, target: PartyTarget): ItemUseOutcome = ItemUseOutcome(ItemUseResult.FAILED)
+    open fun heldItems(g: GameCalls): PartyTargets = PartyTargets(ItemUseResult.FAILED)
+    open fun takeItem(g: GameCalls, target: PartyTarget): ItemUseOutcome = ItemUseOutcome(ItemUseResult.FAILED)
+
     /** [hatchSoon]'s step counter is the one this cart's own step code counts (searched in the cart, once per game). */
     open fun hatchMatches(rom: (Long, Int) -> ByteArray?): Boolean = false
 
@@ -517,6 +525,24 @@ sealed class GbField {
             }
             if (calls.inGame(itemId)) return calls.openInGame(g, cfg, itemId)
             return if (target == null) calls.useRepel(g, cfg, itemId) else calls.useOn(g, cfg, itemId, target, moveIndex)
+        }
+
+        override fun givesItems(rom: (Long, Int) -> ByteArray?) = itemCalls?.let { it.codeMatches(rom) && it.giveMatches(rom) } == true
+        override fun givable(itemId: Int) = itemCalls?.givable(itemId) == true
+
+        /** GIVE / TAKE's party pick and moves ([itemCalls]) where the bag's PC could open: NOT_NOW otherwise. */
+        override fun giveTargets(g: GameCalls, itemId: Int): PartyTargets {
+            val calls = itemCalls ?: return PartyTargets(ItemUseResult.FAILED)
+            return if (!free(g)) PartyTargets(ItemUseResult.NOT_NOW) else calls.giveTargets(g, cfg, itemId)
+        }
+        override fun giveItem(g: GameCalls, itemId: Int, target: PartyTarget): ItemUseOutcome {
+            val calls = itemCalls ?: return ItemUseOutcome(ItemUseResult.FAILED)
+            return if (!free(g)) ItemUseOutcome(ItemUseResult.NOT_NOW) else calls.give(g, cfg, itemId, target)
+        }
+        override fun heldItems(g: GameCalls): PartyTargets = itemCalls?.heldItems(g, cfg) ?: PartyTargets(ItemUseResult.FAILED)
+        override fun takeItem(g: GameCalls, target: PartyTarget): ItemUseOutcome {
+            val calls = itemCalls ?: return ItemUseOutcome(ItemUseResult.FAILED)
+            return if (!free(g)) ItemUseOutcome(ItemUseResult.NOT_NOW) else calls.take(g, cfg, target)
         }
 
         override fun taken(g: GameCalls): Boolean {

@@ -775,6 +775,38 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     @Volatile private var gbPcItemsCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
     @Volatile private var gbHatchCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
+    @Volatile private var gbGiveCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
+
+    /** The bag's GIVE / TAKE on Gold / Silver / Crystal ([com.pokedaisy.app.companion.data.GbField.givesItems]), their code
+     * checked in the cart once per game. */
+    private fun gbGiveField(): com.pokedaisy.app.companion.data.GbField? {
+        val field = gbField() ?: return null
+        gbGiveCache?.let { (f, ok) -> if (f === field) return field.takeIf { ok } }
+        if (!::engine.isInitialized || !engine.running) return null
+        val ok = runCatching { field.givesItems { off, len -> MgbaCore.pkRomRead(off, len) } }.getOrElse { return null }
+        Log.i("pokedaisy", "Game Boy GIVE / TAKE (${field.javaClass.simpleName}): ${if (ok) "code found" else "code not found"}")
+        gbGiveCache = field to ok
+        return field.takeIf { ok }
+    }
+
+    /** A Game Boy GIVE of [itemId]: an item of the ITEMS or BALLS pocket the game lets a Pokémon hold. */
+    private fun gbGive(itemId: Int) = romIsGameBoy && gbGiveField()?.givable(itemId) == true &&
+        telemetry.snapshot.value.items.any { it.itemId == itemId && it.quantity > 0 &&
+            (it.pocket == com.pokedaisy.app.companion.data.POCKET_ITEMS || it.pocket == com.pokedaisy.app.companion.data.POCKET_POKE_BALLS) }
+
+    /** A Game Boy job on the emu thread through [gbGiveField] (NOT_NOW in a battle, as the party menu's GIVE / TAKE). */
+    private fun <T> gbGiveJob(failed: T, notNow: T, done: (T) -> Unit, job: (com.pokedaisy.app.companion.data.GbField, com.pokedaisy.app.companion.data.GameCalls) -> T) {
+        val field = gbGiveField()
+        if (field == null || !::engine.isInitialized || !engine.running) return done(failed)
+        val inBattle = telemetry.snapshot.value.inBattle
+        if (inBattle) return done(com.pokedaisy.app.companion.fieldActionBattleResult(notNow))
+        engine.requestFieldItemJob(false) { calls, busy ->
+            val out = if (busy) notNow else runCatching { job(field, calls) }
+                .getOrElse { Log.e("pokedaisy", "Game Boy GIVE / TAKE failed", it); failed }
+            Log.i("pokedaisy", "Game Boy GIVE / TAKE: $out")
+            runOnUiThread { done(out) }
+        }
+    }
 
     /** QUICK HATCH on a Game Boy Color game ([com.pokedaisy.app.companion.data.GbField.hatchSoon]), its step code found in the
      * cart once per game. */
@@ -915,8 +947,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         /** The Game Boy game's bag USE ([gbItemField]) takes [itemId]. */
         private fun gbUse(itemId: Int) = romIsGameBoy && gbItemField()?.bagUse?.usable(itemId) == true
         override fun canUse(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsUse(itemId) || sharedItemUse.canUse(itemId)
-        override fun canGive(itemId: Int) = dsGive(itemId) || sharedItemUse.canGive(itemId)
-        override fun marked(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsUse(itemId) || dsGive(itemId) || sharedItemUse.marked(itemId)
+        override fun canGive(itemId: Int) = gbGive(itemId) || dsGive(itemId) || sharedItemUse.canGive(itemId)
+        override fun marked(itemId: Int) = gbUse(itemId) || gbGive(itemId) || dsRepel(itemId) || dsUse(itemId) || dsGive(itemId) || sharedItemUse.marked(itemId)
         override fun picksMon(itemId: Int) =
             if (romIsGameBoy) gbItemField()?.bagUse?.picksMon(itemId) == true else dsUse(itemId) || sharedItemUse.picksMon(itemId)
         override fun picksMove(itemId: Int) =
@@ -956,7 +988,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
         override fun targets(itemId: Int, give: Boolean, done: (com.pokedaisy.app.companion.data.PartyTargets) -> Unit) {
             if (romIsGameBoy) {
-                if (give) return done(com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED))
+                if (give) return gbGiveJob(com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
+                    com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW), done) { f, calls ->
+                    f.giveTargets(calls, itemId)
+                }
                 return gbItemJob(com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW), done) { f, calls ->
                     f.itemTargets(calls, itemId)
                 }
@@ -979,9 +1014,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
 
         override fun give(itemId: Int, target: com.pokedaisy.app.companion.data.PartyTarget, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) =
-            if (dsGive(itemId)) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.GIVE, itemId, target, 0, done) else sharedItemUse.give(itemId, target, done)
+            if (romIsGameBoy) gbGiveJob(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
+                com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW), done) { f, calls ->
+                f.giveItem(calls, itemId, target)
+            }
+            else if (dsGive(itemId)) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.GIVE, itemId, target, 0, done) else sharedItemUse.give(itemId, target, done)
 
-        override fun canTake() = dsBag() || sharedItemUse.canTake()
+        override fun canTake() = if (romIsGameBoy) gbGiveField() != null else dsBag() || sharedItemUse.canTake()
 
         // QUICK HATCH on Gold / Silver / Crystal: two bytes on the free field, the hatch the game's own on the next step.
         override fun canHatch() = if (romIsGameBoy) Prefs(this@PokeDaisyActivity).quickHatch && gbHatchField() != null else quickHatchUse.canHatch()
@@ -1005,10 +1044,18 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
 
         override fun heldItems(done: (com.pokedaisy.app.companion.data.PartyTargets) -> Unit) =
-            if (dsBag()) dsFieldActions.heldItems(done) else sharedItemUse.heldItems(done)
+            if (romIsGameBoy) gbGiveJob(com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
+                com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW), done) { f, calls ->
+                f.heldItems(calls)
+            }
+            else if (dsBag()) dsFieldActions.heldItems(done) else sharedItemUse.heldItems(done)
 
         override fun take(target: com.pokedaisy.app.companion.data.PartyTarget, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) =
-            if (dsBag()) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.TAKE, 0, target, 0, done) else sharedItemUse.take(target, done)
+            if (romIsGameBoy) gbGiveJob(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
+                com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW), done) { f, calls ->
+                f.takeItem(calls, target)
+            }
+            else if (dsBag()) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.TAKE, 0, target, 0, done) else sharedItemUse.take(target, done)
 
         // The summary's moves: SetMonData on the party record, so the game re-encrypts it and its checksum follows.
         override fun canReorderMoves() = !romIsNds && !romIsGameBoy && ::engine.isInitialized && engine.running &&
@@ -2857,6 +2904,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         gbItemCache = null
         gbPcItemsCache = null
         gbHatchCache = null
+        gbGiveCache = null
         gbBoxesBackedUp = false
         gbFollowerLead = null
         Prefs(this).let { p ->
