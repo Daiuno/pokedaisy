@@ -292,7 +292,7 @@ class GameOptions internal constructor(
             val gb = if (gameBoy) runCatching { GbGamePatches.find(path) }.getOrNull() else null
             // A GBA game: each finder the way its game kit's [features] says, if it has one (KitFeatureFinds).
             val finds = if (gameBoy) null else KitFeatureFinds(path, runCatching(kit).getOrNull())
-            val result = if (finds == null) Discovery(sites = gb?.tms.orEmpty(), text = gb?.text, hm = runCatching { HmFreeGb.find(path) }.getOrNull() ?: gb?.hm, exp = gb?.exp, cap = gb?.cap, gbBeep = gb?.beep, gbPoison = gb?.poison, gbRun = gb?.run) else Discovery(
+            val result = if (finds == null) Discovery(sites = gb?.tms.orEmpty(), text = gb?.text, hm = runCatching { HmFreeGb.find(path) }.getOrNull() ?: gb?.hm, exp = gb?.exp, cap = gb?.cap, gbBeep = gb?.beep, gbPoison = gb?.poison, gbRun = gb?.run, catchAll = gb?.catchAll) else Discovery(
                 finds.wild(), finds.tms(), finds.text(), finds.hm(), finds.exp(), finds.cap(), finds.center(), quiet = finds.quiet(), tmsBuiltIn = finds.tmsBuiltIn(),
                 evo = runCatching { EvolutionUnlock.find(path) }.getOrNull(), catchAll = finds.catchAll(),
                 fish = runCatching { EasyFishing.find(path) }.getOrNull())

@@ -215,4 +215,30 @@ class GbGamePatchesTest {
         // Japanese Green keeps no padding at that bank's end: no LEVEL CAP.
         rom("Pocket Monsters - Green Version (Japan) (En) (v1.0) (LandaR).gb")?.let { assertNull(GbGamePatches.find(it)!!.cap) }
     }
+
+    /** A cart by any of its names, in gbc/ or gb/ beside the GBA folder. */
+    private fun anyRom(vararg names: String) = names.firstNotNullOfOrNull { n ->
+        listOf("gbc", "gb").firstNotNullOfOrNull { d -> File(File(RETAIL_ROM_DIR).parentFile, "$d/$n").takeIf { it.isFile }?.readBytes() }
+    }
+    private val red = arrayOf("Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb")
+    private val blue = arrayOf("Pokemon - Blue Version (USA, Europe) (SGB Enhanced).gb")
+    private val yellow = arrayOf("Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (GBC,SGB Enhanced).gb",
+        "Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb")
+    private val gold = arrayOf("Pokemon - Gold Version (USA, Europe) (SGB Enhanced).gbc", "Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc")
+    private val silver = arrayOf("Pokemon - Silver Version (USA, Europe) (SGB Enhanced).gbc", "Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc")
+    private val crystal = arrayOf("Pokemon - Crystal Version (USA, Europe) (Rev A).gbc", "Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc")
+
+    @Test
+    fun `ALWAYS CATCH - the Master Ball's jp z made a jp`() {
+        var seen = 0
+        for ((names, at) in listOf(red to 0xD704, blue to 0xD704, yellow to 0xD44D, gold to 0xE96C, silver to 0xE96A, crystal to 0xE8E8)) {
+            val r = anyRom(*names) ?: continue
+            seen++
+            val w = GbGamePatches.find(r)!!.catchAll!!.writes.single()
+            assertEquals(names[0], tag + at, w.addr)
+            assertEquals(0xCA.toByte(), w.expect[0])
+            assertArrayEquals(byteArrayOf(0xC3.toByte()), w.value)
+        }
+        assumeTrue(seen > 0)
+    }
 }

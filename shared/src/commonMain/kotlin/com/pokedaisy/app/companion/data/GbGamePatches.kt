@@ -32,6 +32,10 @@ package com.pokedaisy.app.companion.data
  *   .next_mon`, the HP check) jumps to a trampoline 130 bytes before the battle bank's end that also skips a Pokémon at the
  *   cap, and the `ld d, MAX_LEVEL` before CalcExperience / CalcExpAtLevel (Gen 2's AnimateExpBar's too) takes the cap: one
  *   under it stops at the cap's EXP. Not in Japanese Green (no padding there).
+ * - ALWAYS CATCH ([Found.catchAll], 2026-12-14): the ball routine's Master Ball test (Gen 1's ItemUseBall, Gen 2's
+ *   PokeBallEffect: `cp MASTER_BALL; jp z`) made a `jp`, so every ball takes the sure catch's way. What the game refuses
+ *   comes first and stays: a trainer's Pokemon, a full box, Gen 1's ghosts. Played headless on Red, Yellow, Gold and
+ *   Crystal (a Lv 70 legend at full HP, one plain ball: missed / broke free without, caught with).
  * - NO HMS NEEDED ([Found.hm], the other languages' carts: the English ones take [HmFreeGb]'s generated patch first): a
  *   field move with the badge alone. Gen 1's DisplayFieldMoveMonMenu calls GetMonFieldMoves through a trampoline that,
  *   after the Pokémon's own field moves, lists each HM whose badge is in (CUT Cascade, FLY Thunder, SURF Soul, STRENGTH
@@ -51,7 +55,9 @@ object GbGamePatches {
 
     class Found(val tms: List<ReusableTms.Site>, val text: InstantText.Patch?, val beep: InstantText.Patch?, val poison: InstantText.Patch? = null,
                 val exp: ExpShare.Found? = null, val run: InstantText.Patch? = null, val cap: LevelCap.Found? = null,
-                val hm: HmFree.Patch? = null)
+                val hm: HmFree.Patch? = null,
+                /** ALWAYS CATCH: the ball routine's Master Ball test made to pass for every ball ([catchPatch]). */
+                val catchAll: InstantText.Patch? = null)
 
     private const val ANY = -1
     private val TEXT = sig("fa????cb??c0fa????cb??c8")
@@ -176,7 +182,7 @@ object GbGamePatches {
         // NO HMS NEEDED only on the carts it was tried in: the hacks on this code (PureRed / PureBlue, Yellow Legacy, Crystal
         // Legacy, the Gen II Graphics builds) match its pieces too, but nobody has played them with it.
         val hm = if (sha1(rom).hex() in HM_CARTS) hmGen1(rom, ::one) ?: hmGen2(rom, ::one) else null
-        return Found(tms, text, beep, poisonPatch, exp, runPatch(rom, ::one), levelCap(rom), hm)
+        return Found(tms, text, beep, poisonPatch, exp, runPatch(rom, ::one), levelCap(rom), hm, catchPatch(rom, ::one))
     }
 
     /** The carts [Found.hm] is built for: the German, French, Italian and Spanish Red, Blue, Yellow, Gold, Silver and Crystal
@@ -416,6 +422,26 @@ object GbGamePatches {
      * in a run of the cart's padding (one byte, 00 or FF, to the bank's end) longer than itself: its write expects that
      * padding, so a cart that uses the space is refused there.
      */
+    // ALWAYS CATCH. Gen 1's ItemUseBall.loop (pokered / pokeyellow): `call Random; ld b, a; ld hl, wCurItem; ld a, [hl];
+    // cp MASTER_BALL; jp z, .captured; cp POKE_BALL; jr z`. The ghost (Pokemon Tower's, the Marowak) and the old man's
+    // tutorial are decided before the loop, trainers' Pokemon and a full box before that.
+    private val CATCH1 = sig("cd????4721????7efe01ca????fe0428")
+    private const val CATCH1_JP = 10
+    // Gen 2's PokeBallEffect (pokegold / pokecrystal), after its trainer / full box checks: `ld a, [wBattleType];
+    // cp BATTLETYPE_TUTORIAL; jp z, .catch_without_fail; ld a, [wCurItem]; cp MASTER_BALL; jp z, .catch_without_fail;
+    // ld a, [wCurItem]; ld c, a; ld hl, BallMultiplierFunctionTable`.
+    private val CATCH2 = sig("fa????fe??ca????fa????fe01ca????fa????4f21")
+    private const val CATCH2_JP = 13
+    /** ALWAYS CATCH: the Master Ball's `jp z` made a `jp`, so every ball takes the sure catch's way (its own shakes, text,
+     * Pokedex entry and nickname); null where the cart doesn't hold exactly one of the shapes. */
+    private fun catchPatch(rom: ByteArray, one: (IntArray) -> Int?): InstantText.Patch? {
+        val at = one(CATCH1)?.let { it + CATCH1_JP } ?: one(CATCH2)?.let { a ->
+            // Both jumps go to .catch_without_fail.
+            if (rom[a + 6] != rom[a + CATCH2_JP + 1] || rom[a + 7] != rom[a + CATCH2_JP + 2]) null else a + CATCH2_JP
+        } ?: return null
+        return InstantText.Patch(listOf(InstantText.Write(TAG + at, rom.copyOfRange(at, at + 3), byteArrayOf(0xC3.toByte()))))
+    }
+
     private fun runPatch(rom: ByteArray, one: (IntArray) -> Int?): InstantText.Patch? {
         fun u8(i: Int) = rom[i].toInt() and 0xFF
         fun place(bank: Int, size: Int): Int? {
