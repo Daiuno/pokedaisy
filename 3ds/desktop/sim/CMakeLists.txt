@@ -15,6 +15,7 @@ foreach(on BUILD_STATIC DISABLE_FRONTENDS DISABLE_DEPS M_CORE_GBA M_CORE_GB SKIP
 endforeach()
 set(SKIP_LIBRARY OFF CACHE BOOL "" FORCE)
 add_subdirectory("${REPO}/third_party/mgba" mgba EXCLUDE_FROM_ALL)
+include("${REPO}/3ds/emu/pd_gb_core.cmake")
 # armGBA's interpreter here (a desktop's recompiler would need its own executable memory: a Mac's wants MAP_JIT), with
 # its renderer's SIMD half for the CPU it's built for.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
@@ -34,7 +35,7 @@ add_executable(pd_sim pd_sim.c ${HOST_SOURCES} ${CORE_SOURCES} "${REPO}/3ds/desk
     "${REPO}/shared/src/commonMain/cpp/pk_host.c" "${REPO}/shared/src/commonMain/cpp/pk_call.c" "${REPO}/shared/src/commonMain/cpp/pk_cheats.c" "${REPO}/shared/src/commonMain/cpp/pk_gb_field.c"
     "${REPO}/shared/src/commonMain/cpp/pk_wide.c" "${REPO}/shared/src/commonMain/cpp/pk_wide_gb.c"
     "${REPO}/linux/fly.c" "${REPO}/linux/flash.c" "${REPO}/linux/flight.c" "${REPO}/shared/src/commonMain/cpp/pk_flight.c" "${REPO}/linux/tm_teach.c" "${REPO}/linux/field_items.c" "${REPO}/linux/gb_field.c" "${REPO}/linux/wild.c" "${REPO}/linux/hud.c"
-    "${REPO}/linux/quick_menu.c" ${PD_ARMGBA_GLUE} ${PD_GPSP_GLUE})
+    "${REPO}/linux/quick_menu.c" ${PD_ARMGBA_GLUE} ${PD_GPSP_GLUE} ${PD_GB_GLUE})
 target_include_directories(pd_sim PRIVATE "${REPO}/third_party/mgba/include" "${REPO}/third_party/mgba/src"
     "${CMAKE_CURRENT_BINARY_DIR}/mgba/include" "${REPO}/3ds/core" "${REPO}/linux" "${REPO}/shared/src/commonMain/cpp")
 target_compile_definitions(pd_sim PRIVATE M_CORE_GBA M_CORE_GB BUILD_STATIC PK_WIDE_CACHE)

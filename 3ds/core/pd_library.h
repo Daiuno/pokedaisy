@@ -163,4 +163,7 @@ size_t pd_library_cache_write(const struct pd_library* l, char* out, size_t len)
 // The title for a file name: the app's GameTitles.tidy, or the game's own by its file name.
 void pd_library_title(const char* file, char* out, int len, bool* hack, bool* supported);
 
+// The library's page (the app's daisies over soft colours), 400 x 240 or 320 x 240: SIDE BARS' FLOWERS.
+void pd_page_backdrop(struct pd_canvas* c);
+
 #endif

@@ -684,7 +684,7 @@ static void act(struct pd_ui* ui, int id) {
             if (ui->overlay == PD_OVERLAY_PICK_VIEW) pd_view_set(ui->settings, i, ui->viewExpand);
             if (ui->overlay == PD_OVERLAY_PICK_BATTLE_VIEW && i < 3) ui->settings->battleView = i;
             if (ui->overlay == PD_OVERLAY_PICK_GAME_CLOCK && i < 4) ui->settings->gameClock = i;
-            if (ui->overlay == PD_OVERLAY_PICK_SIDE_BARS && i < 3) ui->settings->sideBars = i;
+            if (ui->overlay == PD_OVERLAY_PICK_SIDE_BARS && i < (ui->barStyles ? PD_BARS_OFFERED : 3)) ui->settings->sideBars = ui->barStyles ? PD_BARS_ORDER[i] : i;
             if (ui->overlay == PD_OVERLAY_PICK_MAP_OPENS && i < 3) {
                 ui->settings->mapOpensOn = i;
                 ui->areaPickShow = -1; // the new pick shows at once

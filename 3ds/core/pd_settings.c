@@ -215,7 +215,7 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
         }
         else if (!strcmp(key, "foeivs")) s->showFoeIvs = atoi(value) != 0;
         else if (!strcmp(key, "expandmenus")) s->expandMenus = atoi(value) != 0;
-        else if (!strcmp(key, "sidebars")) s->sideBars = atoi(value) >= 0 && atoi(value) < 3 ? atoi(value) : 0;
+        else if (!strcmp(key, "sidebars")) s->sideBars = atoi(value) >= 0 && atoi(value) < PD_BARS_STYLES ? atoi(value) : 0;
         else if (!strcmp(key, "pokemonpictures")) s->pokemonPictures = atoi(value) != 0;
         else if (!strcmp(key, "battlefocus")) s->battleFocus = atoi(value) != 0;
         else if (!strcmp(key, "itempopups")) s->itemPopups = atoi(value) != 0;

@@ -20,6 +20,7 @@
 
 #include <mgba/internal/gb/gb.h>
 #include <mgba/internal/gb/memory.h>
+#include <mgba/internal/gb/renderers/software.h>
 
 #include "../../shared/src/commonMain/cpp/pk_call.h"
 #include "../../shared/src/commonMain/cpp/pk_cheats.h"
@@ -713,6 +714,12 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     s->host.hasExpand = true;
     s->host.expandGame = s->wideKnown;
     s->host.hasHud = true;
+    s->host.sideBarStyles = true;
+    unsigned gameW = 240, gameH = 160;
+    core->desiredVideoDimensions(core, &gameW, &gameH);
+    pd_top_wings_start(&s->wings, (int) gameW, (int) gameH);
+    s->ui.hudWingsOffered = s->wings.fits;
+    s->ui.barStyles = true;
     pd_font_size_set(1);
     s->host.hasPerf = true;
     s->host.fullSettings = true;
@@ -783,10 +790,19 @@ static bool in_battle(const struct pd_session* s) {
     return s->shown.inBattle || (s->wideKnown && pk_wide_scene() == PK_WIDE_SCENE_BATTLE_START);
 }
 
+bool pd_session_wings(const struct pd_session* s) {
+    return s->wings.fits && s->settings->hud && s->settings->hudLayout == PD_HUD_WINGS && s->game.cfg;
+}
+
+// VIEW's EXPAND in force: WINGS has the room beside the game while it's on.
+static int aspect_now(const struct pd_session* s) {
+    return pd_session_wings(s) ? PD_ASPECT_ORIGINAL : s->settings->aspect;
+}
+
 // EXPAND and ZOOM OUT give way to the whole screen, stretched, on the game's own menu screens (the title, CONTINUE, the
 // party, the bag ...): there's no map past them to show, and drawing their margins every frame cost the frame.
 static bool menu_screen(const struct pd_session* s) {
-    if (!s->wideKnown || s->settings->aspect == PD_ASPECT_ORIGINAL || s->flightState != PK_FLIGHT_IDLE || in_battle(s)) return false;
+    if (!s->wideKnown || aspect_now(s) == PD_ASPECT_ORIGINAL || s->flightState != PK_FLIGHT_IDLE || in_battle(s)) return false;
     int scene = pk_wide_scene();
     // OFF is a battle too: only with the battle flag read this very frame (the snapshot's comes later) saying it isn't. A
     // fade from a menu screen (the intro's, the title's to CONTINUE) stays one.
@@ -795,10 +811,11 @@ static bool menu_screen(const struct pd_session* s) {
 }
 
 int pd_session_screen(const struct pd_session* s) {
+    if (pd_session_wings(s)) return PD_SCREEN_PIXEL;
     // A Game Boy game keeps its shape on them (the screen's height, white bars beside: stretched, its letters went uneven).
     if (menu_screen(s)) return pd_session_game_boy(s) ? PD_SCREEN_SHARP : PD_SCREEN_STRETCH;
     int mode = s->settings->screenMode;
-    if (mode == PD_SCREEN_PIXEL && s->wideKnown && s->settings->aspect != PD_ASPECT_ORIGINAL) mode = PD_SCREEN_SHARP_125;
+    if (mode == PD_SCREEN_PIXEL && s->wideKnown && aspect_now(s) != PD_ASPECT_ORIGINAL) mode = PD_SCREEN_SHARP_125;
     if (mode != PD_SCREEN_STRETCH && in_battle(s)) mode = PD_SCREEN_SHARP;
     return mode;
 }
@@ -875,10 +892,10 @@ void pd_session_wide_finish(void) {
 static void wide_tick(struct pd_session* s, bool skip) {
     s->wideReady = false;
     if (!s->wideKnown) return;
-    pk_wide_lines(s->settings->aspect != PD_ASPECT_ORIGINAL);
+    pk_wide_lines(aspect_now(s) != PD_ASPECT_ORIGINAL);
     // Nothing past the picture, so only the scene is wanted (FLY's "on the field"): a look every few frames. Every frame
     // took 7 ms of a New 3DS's 16.7, and with the game's own 9 that's one refresh too many.
-    bool original = s->settings->aspect == PD_ASPECT_ORIGINAL;
+    bool original = aspect_now(s) == PD_ASPECT_ORIGINAL;
     if (original && s->frame % ORIGINAL_SCENE_EVERY) return;
     bool menu = !original && menu_screen(s);
     s->menuLatched = menu;
@@ -904,8 +921,8 @@ static void wide_tick(struct pd_session* s, bool skip) {
     }
     // A flight's controls are held (the map's sign as it crosses): no pull-in for that. The scenic FLY is shown zoomed out.
     bool flying = s->flightState != PK_FLIGHT_IDLE;
-    int aspect = s->settings->aspect == PD_ASPECT_ZOOM_OUT && (in_battle(s) || (s->settings->autoZoom && !flying &&
-        pk_wide_scene() != PK_WIDE_SCENE_FIELD)) ? PD_ASPECT_EXPAND : s->settings->aspect;
+    int aspect = aspect_now(s) == PD_ASPECT_ZOOM_OUT && (in_battle(s) || (s->settings->autoZoom && !flying &&
+        pk_wide_scene() != PK_WIDE_SCENE_FIELD)) ? PD_ASPECT_EXPAND : aspect_now(s);
     if (s->scenic && flying && aspect == PD_ASPECT_EXPAND) aspect = PD_ASPECT_ZOOM_OUT;
     wide_window(s, aspect, &s->wideW, &s->wideH);
     struct PkWideView v = { (fw - s->wideW) / 2, (fh - s->wideH) / 2, s->wideW, s->wideH };
@@ -973,7 +990,7 @@ void pd_session_run_frame(struct pd_session* s, uint32_t playerKeys, bool last) 
         s->nextVideo = NULL;
     }
     bool exclusive = false;
-    if (s->flightState != PK_FLIGHT_IDLE && (!s->wideKnown || s->settings->aspect == PD_ASPECT_ORIGINAL))
+    if (s->flightState != PK_FLIGHT_IDLE && (!s->wideKnown || aspect_now(s) == PD_ASPECT_ORIGINAL))
         playerKeys = flight_one_way(s, playerKeys);
     else
         s->flightKeysWas = playerKeys;
@@ -989,12 +1006,18 @@ void pd_session_run_frame(struct pd_session* s, uint32_t playerKeys, bool last) 
         s->gameKeyFrames--;
     }
     s->core->setKeys(s->core, keys);
-    // Fast-forward's frames that aren't shown: armGBA and gpSP needn't draw them.
+    // Fast-forward's frames that aren't shown, and those an Old 3DS catches up with, needn't be drawn.
     if (pd_armgba_is(s->core)) pd_armgba_skip_video(!last);
     else if (pd_gpsp_is(s->core)) {
         // The plan's undrawn frames, and the drawn one whose picture is collected later.
         pd_gpsp_skip_video(!last || s->drawPlan == PD_DRAW_SKIP || s->drawPlan == PD_DRAW_SKIP_LAST);
         if (last && s->drawPlan == PD_DRAW_LATE) pd_gpsp_draw_late();
+    } else if (s->core->platform(s->core) == mPLATFORM_GB) {
+        // mGBA counts one down at each frame's end and draws while none is left: this frame alone goes undrawn. Never
+        // while a Super Game Boy game hands over data: it goes as a picture, read from the lines as they're drawn.
+        struct GB* gb = s->core->board;
+        bool sgb = (gb->model & GB_MODEL_SGB) && ((struct GBVideoSoftwareRenderer*) gb->video.renderer)->sgbCommandHeader;
+        gb->video.frameskipCounter = last || sgb ? 0 : 1;
     }
     uint64_t start = s->files.clock ? s->files.clock() : 0;
     s->core->runFrame(s->core);
@@ -1840,8 +1863,9 @@ static void overlay_update(struct pd_session* s) {
         flySettings.hudHidden = ~(1 << PD_HUD_MAP);
         hudSettings = &flySettings;
     }
-    bool hud = !s->quickOpen && s->settings->hud && s->game.cfg && (s->hudFieldFrames >= HUD_AFTER_FRAMES || flying);
-    if (hud) {
+    bool wings = pd_session_wings(s);
+    bool hud = !wings && !s->quickOpen && s->settings->hud && s->game.cfg && (s->hudFieldFrames >= HUD_AFTER_FRAMES || flying);
+    if (hud || wings) {
         int steps = repel_steps(s->core, s->game.cfg);
         if (steps <= 0) s->hud.repelFull = 0;
         else if (!s->hud.repelFull || steps > s->hud.repelFull) s->hud.repelFull = hud_repel_full(steps);
@@ -1851,7 +1875,7 @@ static void overlay_update(struct pd_session* s) {
     unsigned gw = 240, gh = 160;
     s->core->desiredVideoDimensions(s->core, &gw, &gh);
     int mode = pd_session_screen(s);
-    bool wide = s->wideKnown && s->settings->aspect != PD_ASPECT_ORIGINAL, pixel = mode == PD_SCREEN_PIXEL;
+    bool wide = s->wideKnown && aspect_now(s) != PD_ASPECT_ORIGINAL, pixel = mode == PD_SCREEN_PIXEL;
     bool mid = mode == PD_SCREEN_SHARP_125;
     int picture = mode == PD_SCREEN_STRETCH || wide ? PD_TOP_W : pixel ? (int) gw : mid ? (int) gw * 5 / 4 : (int) gw * PD_TOP_H / (int) gh;
     int pictureH = wide ? PD_TOP_H : pixel ? (int) gh : mid ? (int) gh * 5 / 4 : PD_TOP_H;
@@ -1862,6 +1886,18 @@ static void overlay_update(struct pd_session* s) {
     static const uint8_t BOB[58] = { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2,
                                      1, 1, 1, 1, 1, 0 };
     int bob = BOB[s->frame % 58];
+    // The HUD, the wings and the QUICK MENU are drawn in the app's own font in every game, as the app's are (outside the
+    // companion, a Game Boy game's letters on the see-through glass came out heavy).
+    const struct pd_glyph* gameFont;
+    int gameFontCount;
+    pd_font_get(&gameFont, &gameFontCount);
+    if (wings) {
+        struct pd_wings_info info = { .repelSteps = s->hud.repel, .huntCount = s->hud.hunting ? s->hud.huntCount : -1 };
+        pd_font_set(NULL, 0);
+        pd_font_size_set(1);
+        pd_top_wings_tick(&s->wings, &s->game, &s->shown, &info);
+        pd_font_set(gameFont, gameFontCount);
+    }
     if (s->ui.keyFocus && s->stripeIn < STRIPE_SLIDE) s->stripeIn++;
     uint32_t key = 0x811C9DC5u;
     if (s->quickOpen) {
@@ -1872,6 +1908,7 @@ static void overlay_update(struct pd_session* s) {
         key ^= hud_key(&s->game, &s->shown, &s->hud, hudSettings) ^ (flying ? 0x5A5Au : 0);
     }
     key = key * 31 + (uint32_t) picture;
+    if (wings) key = key * 31 + s->wings.serial + 1;
     if (s->ui.keyFocus) key = key * 31 + 0x9E37u + (uint32_t) (bob * 16 + s->stripeIn);
     for (const char* p = s->noticeFrames > 0 ? s->notice : ""; *p; p++) key = key * 33 + (uint8_t) *p;
     if (key == s->overlayKey) return;
@@ -1879,18 +1916,15 @@ static void overlay_update(struct pd_session* s) {
     s->overlayDirty = true;
     s->overlayDim = s->quickOpen;
     overlay_clear();
-    s->overlayShown = false;
-    // The HUD and the QUICK MENU are drawn in the app's own font in every game, as the app's are (outside the companion, a
-    // Game Boy game's letters on the see-through glass came out heavy).
-    const struct pd_glyph* gameFont;
-    int gameFontCount;
-    pd_font_get(&gameFont, &gameFontCount);
+    s->overlayShown = wings;
+    if (wings && !s->quickOpen) pd_top_wings_put(&s->wings, overlayPx, QUICK_CLEAR, false);
     pd_font_set(NULL, 0);
     pd_font_size_set(1);
     if (s->quickOpen) {
         if (s->flyList) quick_list_draw(&c, "FLY", s->flyNames, s->flyTargets.count, s->flySel, s->settings->hudLook);
         else if (s->repelList) quick_list_draw(&c, "REPEL", s->repelNames, s->repelKindCount, s->repelSel, s->settings->hudLook);
         else quick_draw(&c, &s->game, s->quick, s->quickCount, s->quickSel, s->settings->hudLook);
+        if (wings) pd_top_wings_put(&s->wings, overlayPx, QUICK_CLEAR, true);
         s->overlayShown = true;
     } else if (hud) {
         s->hud.compact = s->hud.noButtons = true;
@@ -2001,6 +2035,7 @@ bool pd_session_action(struct pd_session* s, enum pd_action action) {
         s->lastAspect = s->settings->aspect;
         options_sync(s);
         pd_look_apply(&s->game, s->settings);
+        pd_top_wings_stale(&s->wings);
         cheats_update(s);
         s->redraw = true;
         s->overlayDirty = true;

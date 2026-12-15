@@ -45,7 +45,7 @@
 #include "../emu/pd_armgba.h"
 #include "../emu/pd_gpsp.h"
 #include "host.h"
-#include "../../shared/src/commonMain/cpp/pk_gb_audio.h"
+#include "../emu/pd_gb_sound.h"
 #include "../../shared/src/commonMain/cpp/pk_host.h"
 #include "devlink.h"
 #include "twl.h"
@@ -280,15 +280,15 @@ static void post_audio(struct mAVStream* s, blip_t* left, blip_t* right) {
     audio_send(b);
 }
 
-// A Game Boy game's sound comes from pk_gb_audio (never its core's own audio channels).
-static struct pk_gb_audio gbAudio;
+// A Game Boy game's sound comes from pd_gb_sound (never its core's own audio channels).
+static struct pd_gb_sound gbAudio;
 static bool gbAudioOn;
 
 static void gb_audio_pump(void) {
     if (!gbAudioOn) return;
     int16_t buf[FEED_SLICE * 2];
     for (;;) {
-        int n = pk_gb_audio_read(&gbAudio, buf, FEED_SLICE);
+        int n = pd_gb_sound_read(&gbAudio, buf, FEED_SLICE);
         if (n <= 0) return;
         audio_feed(buf, (size_t) n);
         if (n < FEED_SLICE) return;
@@ -494,11 +494,30 @@ static uint32_t gba_keys(u32 held) {
     return k;
 }
 
+// SIDE BARS as set now: its colour, or what's drawn over it. The flowers are the top screen's other picture, worked out
+// again after anything else was shown there.
+static int barsShown = -1;
+static void bars_sync(const struct pd_session* s) {
+    const struct pd_settings* st = s->settings;
+    const int now = st->sideBars | st->theme << 4 | (st->darkMode ? 1 << 20 : 0);
+    if (now == barsShown) return;
+    barsShown = now;
+    gpu_set_bars(pd_bars_color(st, pd_session_game_boy(s)));
+    if (st->sideBars == PD_BARS_PATTERN) {
+        struct pd_canvas top;
+        pd_canvas_init(&top, TOP_W, TOP_H, topPx);
+        pd_page_backdrop(&top);
+        gpu_set_top(topPx);
+    }
+    gpu_set_bars_fill(st->sideBars == PD_BARS_PATTERN ? GPU_BARS_PICTURE : st->sideBars == PD_BARS_BLUR ? GPU_BARS_BLUR : GPU_BARS_COLOR);
+}
+
 static void show_message(const char* line1, const char* line2) {
     struct pd_canvas top;
     pd_canvas_init(&top, TOP_W, TOP_H, topPx);
     pd_splash_draw(&top, line1, line2, "Press B.");
     gpu_set_top(topPx);
+    barsShown = -1;
     while (aptMainLoop()) {
         hidScanInput();
         if ((hidKeysDown() | devlink_keys()) & (KEY_B | KEY_A) || devlink_restart_wanted()) break;
@@ -833,7 +852,6 @@ static bool run_game(const char* file) {
                  pd_armgba_recompiling() ? "armGBA's recompiler" : "armGBA's INTERPRETER", (unsigned long) host_heap_free() >> 10,
                  (unsigned long) linearSpaceFree() >> 10);
         gpu_double_game(true);
-        gpu_set_bars(0);
     } else if (gpsp) {
         // gpSP: its ARM11 recompiler, its renderer on the New 3DS's third core (an Old 3DS's draws with the game, below),
         // drawing a few lines behind the game (the same picture, no frame later: EXPAND is fine), the cartridge in the arena.
@@ -874,7 +892,6 @@ static bool run_game(const char* file) {
         host_log("game: running on %s; heap %lu KiB free", pd_gpsp_recompiling() ? "gpSP's recompiler" : "gpSP's INTERPRETER",
                  (unsigned long) host_heap_free() >> 10);
         gpu_double_game(true);
-        gpu_set_bars(0);
     } else {
         // On mGBA, read into the ROM arena (mCorePreloadVF: the linear memory can't map a game).
         core = mCoreFindVF(rom);
@@ -904,14 +921,13 @@ static bool run_game(const char* file) {
         if (save) core->loadSave(core, save);
         bool gb = core->platform(core) == mPLATFORM_GB;
         gpu_double_game(!gb);
-        gpu_set_bars(gb ? 0xFFFFFF : 0);
         // A game frame a refresh: its 59.73 frames' sound in the 59.83 the screen shows (both Game Boys' frames are the
         // GBA's length in time).
         double ratio = GBAAudioCalculateRatio(1, 268111856.f / 4481136.f, 1);
         dspBase = DSP_RATE;
         if (hasSound) ndspChnSetRate(0, dspBase);
         if (gb) {
-            gbAudioOn = pk_gb_audio_attach(&gbAudio, core, DSP_RATE * ratio);
+            gbAudioOn = pd_gb_sound_attach(&gbAudio, core, DSP_RATE * ratio);
         } else {
             stream.postAudioBuffer = post_audio;
             core->setAVStream(core, &stream);
@@ -999,8 +1015,8 @@ static bool run_game(const char* file) {
 
     // An Old 3DS that can't run a frame in a refresh: what it's behind by builds up over the loops, and each whole refresh
     // of it is a frame run undrawn next loop (two at most), as gpSP 3D's frame skip keeps the game and its sound at full
-    // speed there. A New 3DS keeps every frame drawn. A long pause (HOME, a load) owes nothing.
-    int catchUpMax = (armgba || gpsp) && !host_is_new_3ds() ? 2 : 0;
+    // speed there, a Game Boy game's too. A New 3DS keeps every frame drawn. A long pause (HOME, a load) owes nothing.
+    int catchUpMax = (armgba || gpsp || core->platform(core) == mPLATFORM_GB) && !host_is_new_3ds() ? 2 : 0;
 #ifdef PD_DEV
     // The dev build's switch: sdmc:/pokedaisy-dev/catchup holding 0, 1 or 2, the most frames a loop may run undrawn.
     {
@@ -1308,6 +1324,7 @@ static bool run_game(const char* file) {
         gpu_set_native_pixels(nativePx, nativeStride);
         const struct pd_wide_hole* hole = &session.wideHole;
         gpu_set_wide_hole(hole->x, hole->y, hole->w, hole->h, hole->gameX, hole->gameY);
+        bars_sync(&session);
         if (session.overlayDirty) gpu_set_overlay(pd_session_overlay(&session));
         gpu_show_overlay(session.overlayShown, session.overlayDim);
         // What the frame leaves before the refresh compiles the game's warm list ahead of it, a block at a time, up to
@@ -1429,7 +1446,10 @@ static bool run_game(const char* file) {
     pk_finish_save(core, PK_FINISH_SAVE_FRAMES, NULL);
     audioMuted = false;
     if (hasSound) ndspChnWaveBufClear(0);
-    if (gbAudioOn) pk_gb_audio_detach(&gbAudio, core);
+    barsShown = -1;
+    pd_top_wings_end(&session.wings);
+    gpu_set_bars_fill(GPU_BARS_COLOR);
+    if (gbAudioOn) pd_gb_sound_detach(&gbAudio);
     gbAudioOn = false;
     gpu_wide_join();
     write_card(file, &session.game, &session.snap);

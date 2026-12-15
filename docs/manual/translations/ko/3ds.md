@@ -88,6 +88,12 @@ PokeDaisy는 닌텐도 3DS에서도 홈브루 앱으로 실행돼요. 위 화면
 
 ![3DS 라이브러리의 SETTINGS 페이지: VIEW, SORT, THEME, DARK MODE, SCREEN, ASPECT와 소리 설정](shots/3ds-settings.png "라이브러리의 SETTINGS: 모든 게임에 쓰이는 모양과 화면 설정")
 
+## 게임 옆
+
+`VIEW`의 크기에 따라 게임 옆에 자리가 남아요. `SETTINGS` > `SIDE BARS`에서 그 자리에 무엇을 보여 줄지 골라요. `DEFAULT`(게임보이 게임과 GBA 게임의 기본 색), `BLACK`, `WHITE`, `GRAY`, `THEME`(테마의 색), `FLOWERS`(라이브러리의 배경), `GAME, BLURRED`(게임 화면 그림)이 있어요.
+
+그 자리를 쓰려면 `HUD` > `LAYOUT`을 `WINGS`로 바꾸세요. 내 포켓몬, 지도, 그 지역의 야생 포켓몬, 배틀 중에는 상성이 게임 둘레에 나와요. [Wings](hud.md#wings)를 보세요.
+
 ## 플레이할 수 있는 게임
 
 게임보이, 게임보이 컬러, 게임보이 어드밴스 게임이라면 다 실행돼요. 컴패니언은 Android의 PokeDaisy가 아는 게임을 읽어요: FireRed, LeafGreen, Ruby, Sapphire, Emerald, Red, Blue, Yellow, Gold, Silver, Crystal, 그리고 많은 ROM 핵([지원 게임](supported-games.md)에 목록이 있어요). DS 게임은 PokeDaisy 안에서 실행되지는 않지만, 몇 가지는 라이브러리에 보이고 다른 앱을 통해 시작돼요. 아래의 DS 게임 부분을 보세요.

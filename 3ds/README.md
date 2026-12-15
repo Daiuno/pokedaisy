@@ -240,7 +240,8 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
   In a view without EXPAND (SHARP 1.5x, STRETCH) the D-pad flies one way at a time, the newer of two held
   (`flight_one_way`): a diagonal there was the game camera's staircase, which only EXPAND's glide smooths.
 - **EXPAND / ZOOM OUT** on the games the app has it for, Game Boy too, and the **HUD** (party, minimap, balls,
-  Repel steps; during a FREE FLIGHT the minimap alone), kept to the game's picture without EXPAND, in the app's battle HP box look: every window with its
+  Repel steps; during a FREE FLIGHT the minimap alone; LAYOUT's `WINGS` is `host/pd_top_wings.c`: the game at 1x with the team,
+  the area and the battle round it, each wing drawn again only when it changed), kept to the game's picture without EXPAND, in the app's battle HP box look: every window with its
   shadow down and right, the party as sprite and HP bar (status tags in a row of their own), the QUICK MENU's tiles
   two-tone glass with the party screen's orange on the picked one.
 - **BOXES**: the PC's boxes live, in FireRed's and Emerald's colours and wallpapers; encrypted, plain and CFRU
@@ -348,7 +349,23 @@ FireRed's GEN 5 battle on gpSP, reading the keys every other frame there, never 
 CodeBreaker RAM write, a set behind a master code and a GameShark ROM patch apply, and the ROM patch comes out again.
 Not run on a console yet.
 
-**mGBA** (Game Boy games, and the comparison above): half of a frame on a New 3DS is the game's own sound mixer, the m4a
+**Game Boy games** run on mGBA's core with three of its parts replaced, the submodule untouched (`emu/pd_gb_core.cmake` makes
+patched copies in the build folder and fails the configure when a text it swaps has moved). Stock, an Old 3DS played Crystal at
+36 to 45 FPS with about 14 sound gaps a second (2026-12-15, `pdlink stat`), a new refresh's work taking 14 to 26 ms.
+`emu/pd_sm83.c` is the CPU: whole instructions at a time while nothing is due, everything near an event (and HALT, EI, DMA)
+left to mGBA's own tick. `emu/pd_gb_sound.*` is the sound: a channel is worked out only where its output changes, and the
+high-pass filter runs at the DSP's rate; the app takes the samples itself (`pd_gb_sound_read`), so **both** entries of
+`gb/audio.c` in mGBA's source list have to be the copy (`gba/CMakeLists.txt` lists it a second time): with one left stock the
+linker took that one and every Game Boy game was silent. `emu/pd_gb_draw.inc` draws the background a tile at a time. An Old
+3DS also skips pictures to keep the game's speed, as it does for the GBA cores (`catchUpMax`). `make test-gb-core` runs them
+beside stock mGBA on every Game Boy ROM in `GB_ROM_DIR`: registers, clock, memory, channels and picture equal every frame, the
+sound compared in dB. It isn't a check that the 3DS app plays sound: listen on the console after touching the build.
+
+**The screens' job** ends in `C3D_FrameEnd(0)`, which cleans the cache over the whole 8 MB of linear memory. Leaving that out
+(`GX_CMDLIST_FLUSH`) hung an Old 3DS's GPU on the first frame, and cleaning citro3d's and citro2d's own blocks alone saved nothing
+(4.5 ms against 4.7), so it stays.
+
+**mGBA on GBA games** (the comparison above): half of a frame on a New 3DS is the game's own sound mixer, the m4a
 engine's `SoundMainRAM`. `host/pd_mixer.c` runs it natively:
 a BKPT over its first instruction in IWRAM hands it to C, on every ROM that carries the stock routine (106 of the 136 GBA ROMs the app
 knows, found by its CRC, and only once the copy in IWRAM is that code). Every sim run does both on the same state and compares every

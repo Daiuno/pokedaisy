@@ -26,6 +26,14 @@ static const char* const BATTLE_VIEW_NAMES[3] = { "BUTTONS", "INFO", "SUGGESTION
 // GAME CLOCK (GameClock.Time in the app): the time of day a game starts at.
 static const char* const GAME_CLOCK_NAMES[4] = { "REAL", "MORNING", "DAY", "NIGHT" };
 static const char* const SIDE_BARS_NAMES[3] = { "DEFAULT", "BLACK", "MY PICTURES" };
+const int PD_BARS_ORDER[PD_BARS_OFFERED] = { PD_BARS_DEFAULT, PD_BARS_BLACK, PD_BARS_WHITE, PD_BARS_GRAY, PD_BARS_THEME,
+                                             PD_BARS_PATTERN, PD_BARS_BLUR };
+const char* const PD_BARS_NAMES[PD_BARS_OFFERED] = { "DEFAULT", "BLACK", "WHITE", "GRAY", "THEME", "FLOWERS", "GAME, BLURRED" };
+static int bars_row(int style) {
+    for (int i = 0; i < PD_BARS_OFFERED; i++)
+        if (PD_BARS_ORDER[i] == style) return i;
+    return 0;
+}
 // FF MUSIC where the host has STEADY (the app's FfMusicMode, in its order: OFF last).
 static const char* const FF_MUSIC_NAMES[3] = { "STEADY", "SPED-UP", "OFF" };
 static const char* const MAP_OPENS_NAMES[3] = { "AUTO", "AREA MAP", "REGION MAP" };
@@ -259,7 +267,8 @@ static void expand_menus_row(struct pd_ui* ui, struct pd_canvas* c, int x, int* 
 // SIDE BARS, under the screen's rows (the app's GAME SCREEN group): what's beside a game that doesn't fill the screen.
 static void side_bars_row(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int w,
                           const struct pd_settings* st, const struct pd_host_info* host) {
-    if (host && host->sideBarsSupported)
+    if (host && host->sideBarStyles) setting(ui, c, x, y, w, SETTING_SIDE_BARS, "SIDE BARS", PD_BARS_NAMES[bars_row(st->sideBars)]);
+    else if (host && host->sideBarsSupported)
         setting(ui, c, x, y, w, SETTING_SIDE_BARS, "SIDE BARS", SIDE_BARS_NAMES[st->sideBars >= 0 && st->sideBars < 3 ? st->sideBars : 0]);
 }
 
@@ -874,8 +883,11 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         if (full && host && !host->hideScreenMode) {
             // One VIEW row for SCREEN and ASPECT (the user's call): how big the picture is and whether EXPAND fills past it.
             const bool expand = host->hasExpand && host->expandGame;
-            const bool expanded = st->aspect != PD_ASPECT_ORIGINAL;
-            setting(ui, c, ix, &y, iw, SETTING_VIEW, "VIEW", pd_view_name(pd_view_of(st, expand)));
+            const bool expanded = st->aspect != PD_ASPECT_ORIGINAL && !(st->hud && st->hudLayout == PD_HUD_WINGS && ui->hudWingsOffered);
+            // HUD > LAYOUT's WINGS has the game at its own size: VIEW waits, and says what for.
+            const bool wings = st->hud && st->hudLayout == PD_HUD_WINGS && ui->hudWingsOffered;
+            if (wings) muted_row(c, ix, &y, iw, "VIEW", "WINGS");
+            else setting(ui, c, ix, &y, iw, SETTING_VIEW, "VIEW", pd_view_name(pd_view_of(st, expand)));
             if (expand && expanded && !host->hasZoomScenes && (st->aspect == PD_ASPECT_ZOOM_OUT || (host->zoomCount > 1 && host->zoomLabels)))
                 setting(ui, c, ix, &y, iw, SETTING_AUTO_ZOOM, "AUTO ZOOM IN", st->autoZoom ? "ON" : "OFF");
             if (expand && expanded) {
@@ -1296,6 +1308,10 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
         break;
     }
     case PD_OVERLAY_PICK_SIDE_BARS:
+        if (ui->barStyles) {
+            pick_list(ui, c, "SIDE BARS", PD_BARS_NAMES, PD_BARS_OFFERED, bars_row(ui->settings->sideBars));
+            break;
+        }
         pick_list(ui, c, "SIDE BARS", SIDE_BARS_NAMES, 3,
                   ui->settings->sideBars >= 0 && ui->settings->sideBars < 3 ? ui->settings->sideBars : 0);
         break;

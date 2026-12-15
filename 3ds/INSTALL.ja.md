@@ -92,6 +92,12 @@ PokeDaisyはニンテンドー3DSでも自作アプリ（homebrew）として動
 
 ![3DSのライブラリのSETTINGSページ：VIEW、SORT、THEME、DARK MODE、SCREEN、ASPECTと音の設定](../docs/manual/shots/3ds-settings.png "ライブラリのSETTINGS：すべてのゲームに共通の見た目と画面の設定")
 
+## ゲームの横
+
+`VIEW` の大きさによっては、ゲームの横があきます。`SETTINGS` > `SIDE BARS` で、そこに出すものを選べます。`DEFAULT`（ゲームボーイのゲームはしろ、GBAのゲームはくろ）、`BLACK`、`WHITE`、`GRAY`、`THEME`（テーマの色）、`FLOWERS`（ライブラリのページの絵）、`GAME, BLURRED`（ゲームの画面をぼかしたもの）です。
+
+その場所を使うには、`HUD` > `LAYOUT` を `WINGS` にします。手持ち、地図、その場所の野生のポケモン、バトル中は相性が、ゲームのまわりに出ます。くわしくは [Wings](https://pokedaisy.com/docs/hud/#wings) を見てください。
+
 ## 遊べるゲーム
 
 ゲームボーイ、ゲームボーイカラー、ゲームボーイアドバンスのゲームならどれでも動きます。コンパニオンが読めるのは、Android版のPokeDaisyが知っているゲームです：FireRed、LeafGreen、Ruby、Sapphire、Emerald、Red、Blue、Yellow、Gold、Silver、Crystal、そしてたくさんのROMハック（一覧は [対応ゲーム](https://pokedaisy.com/docs/supported-games/) にあります）。DSのゲームはPokeDaisyの中では動きませんが、いくつかはライブラリに表示され、別のアプリを通して起動します。あとの「DSのゲーム」を見てください。

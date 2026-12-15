@@ -83,6 +83,10 @@ enum pd_auto_zoom_scene { PD_AUTO_ZOOM_1X, PD_AUTO_ZOOM_KEEP, PD_AUTO_ZOOM_ORIGI
 // PLAYER LOOK's settings value for a Pokémon: this plus its national number.
 #define PD_LOOK_MON 100
 
+// SIDE BARS: the app's three, then the 3DS's own (pd_host_info.sideBarStyles).
+enum pd_bars_style { PD_BARS_DEFAULT, PD_BARS_BLACK, PD_BARS_PICTURES, PD_BARS_WHITE, PD_BARS_GRAY, PD_BARS_THEME, PD_BARS_PATTERN,
+                    PD_BARS_BLUR, PD_BARS_STYLES };
+
 struct pd_settings {
     int screenMode; // enum pd_screen_mode
     int ffSpeed;    // PD_FF_MIN..PD_FF_MAX
@@ -123,7 +127,7 @@ struct pd_settings {
     bool mapItems;       // MAP ITEMS: the AREA map's item balls and hidden items (OFF: it shows where things are)
     int gameClock;       // GAME CLOCK: the running game's (0 REAL, 1 MORNING, 2 DAY, 3 NIGHT); the host keeps it per game
     bool expandMenus;    // EXPAND MENUS: a menu screen's sides wide too (off: plain black beside it, the app's default)
-    int sideBars;        // SIDE BARS beside a game that doesn't fill the screen: 0 DEFAULT, 1 BLACK, 2 MY PICTURES
+    int sideBars;        // SIDE BARS beside a game that doesn't fill the screen: enum pd_bars_style
     bool showFoeIvs;     // FOE IVS: the foe's IVs in FOE DETAILS
     bool expandOff;       // the one-time switch from 1.6.0's EXPAND to SHARP 1.5x done (1.6.1; ctr/main.c): a later pick stays
     bool flyClassic;      // FLY STYLE: CLASSIC (the game's own FLY); off = SCENIC, flown over the field where the game can
@@ -227,6 +231,10 @@ enum pd_hud_look { PD_HUD_GLASS, PD_HUD_WHITE_GLASS, PD_HUD_WINDOW, PD_HUD_LOOKS
 enum pd_hud_size { PD_HUD_SMALL, PD_HUD_NORMAL, PD_HUD_LARGE, PD_HUD_SIZES };
 const char* pd_hud_part_name(int part);
 const char* pd_hud_layout_name(int layout);
+// SIDE BARS' pick-list where the host has sideBarStyles: its rows in order, and their names.
+#define PD_BARS_OFFERED 7
+extern const int PD_BARS_ORDER[PD_BARS_OFFERED];
+extern const char* const PD_BARS_NAMES[PD_BARS_OFFERED];
 // LAYOUT's next value on a press: CORNERS, CORNERS 2, RAILS, WINGS (only where [wings] is offered), DOCK, round again.
 int pd_hud_layout_next(int layout, bool wings);
 const char* pd_hud_look_name(int look);
@@ -373,6 +381,7 @@ struct pd_host_info {
     bool gameClockSupported; // GAME CLOCK: the host can move the game's clock (settings.gameClock)
     bool expandMenusSupported; // EXPAND MENUS: the host's EXPAND can carry a menu screen's back layer out (pk_wide.c)
     bool sideBarsSupported;    // SIDE BARS: the host fills the room beside the game (DEFAULT / BLACK / MY PICTURES)
+    bool sideBarStyles;        // ... the 3DS's own list for it: colours, the theme's, the app's page, the game blurred
     bool ffSteadySupported;    // FF MUSIC STEADY: the host records the songs and plays them at their speed (a pick-list)
     bool areaMapSupported;     // AREA maps (pd_area_map.h): the ROM is whole in pd_game, its CRC32 below
     uint32_t romCrc;           // the running ROM's CRC32 (the AREA map tables' key)
@@ -657,6 +666,7 @@ struct pd_ui {
     bool handheldDex, handheldParty;
     bool shoulderTabs; // handheld tab cycle includes More, without D-pad tab focus
     bool hudLayoutFixed; // the host draws one HUD layout: the HUD page's LAYOUT row is N/A (the DS core)
+    bool barStyles;       // SIDE BARS offers the 3DS's list (pd_host_info.sideBarStyles)
     bool hudWingsOffered; // the host draws LAYOUT's WINGS (the desktop GBA / Game Boy core): the cycle offers it
     const struct pd_party_source* partySource;
     int summaryPage;

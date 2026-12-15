@@ -645,6 +645,8 @@ void devlink_start(void) {
         host_core1_take(30); // the most anyone asked for stays (the draw thread's 80 on an Old 3DS)
         thread = threadCreate(link_thread, NULL, THREAD_STACK, priority + 1, 1, false);
     }
+    // A CIA whose exheader allows core 0 alone (an Old 3DS's AffinityMask 1): the link shares the game's core.
+    if (!thread) thread = threadCreate(link_thread, NULL, THREAD_STACK, priority + 1, 0, false);
 }
 
 void devlink_stop(void) {

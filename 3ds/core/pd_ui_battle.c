@@ -1001,6 +1001,25 @@ static void wing_card(struct pd_canvas* c, const struct battle_data* d, int x, i
                       const char* side, bool caught) {
     char buf[40];
     const bool foeSide = strcmp(side, "YOU") != 0;
+    if (c->w < PD_WINGS_NARROW) { // the level and the bar beside the icon, the name a line of its own, the types
+        icon(c, d, m->species, m->shiny, x, y, false);
+        const int tx = x + PD_ICON + 4, right = x + w;
+        snprintf(buf, sizeof(buf), "%d", m->level);
+        const int lx = tx + pd_text(c, tx, y + 3, pd_tr("Lv"), PD_LABEL, PD_LABEL_SHADOW);
+        pd_text(c, lx, y + 3, buf, PD_VALUE, PD_VALUE_SHADOW);
+        ui_wing_bar(c, tx, y + 3 + LINE, right - tx, m->hp, m->maxHp);
+        if (*pd_status_label(m->status)) ui_status_badge(c, tx, y + LINE + 10, m->status);
+        else if (caught) ui_ball(c, right - 9, y + LINE + 12, true);
+        int ty = y + PD_ICON + 3;
+        pd_text_fit(c, x, ty, w, species_name(d, m->species, buf, sizeof(buf)), m->shiny ? SHINY_FRAME : PD_LABEL, PD_LABEL_SHADOW);
+        ty += LINE + 2;
+        pd_clip(c, x, ty, w, UI_TAG_H + 1);
+        int at = x;
+        if (m->type1 != PD_TYPE_NONE) at += ui_type_badge(c, at, ty, m->type1);
+        if (m->type2 != PD_TYPE_NONE && m->type2 != m->type1) ui_type_badge(c, at, ty, m->type2);
+        pd_unclip(c);
+        return;
+    }
     side = pd_tr(side);
     icon(c, d, m->species, m->shiny, x, y, false);
     const int tx = x + PD_ICON + 6, right = x + w;
@@ -1032,10 +1051,11 @@ static void wing_card(struct pd_canvas* c, const struct battle_data* d, int x, i
     snprintf(hp, sizeof(hp), "%d/%d", m->hp, m->maxHp);
     const int hpX = right - pd_text_width(hp);
     pd_text(c, hpX, ty, hp, PD_LABEL, PD_LABEL_SHADOW);
-    pd_clip(c, x, ty, hpX - 4 - x, LINE);
+    const int tagY = ty + (pd_font_text_small() ? 2 : 3);
+    pd_clip(c, x, tagY, hpX - 4 - x, UI_TAG_H + 1);
     int tx2 = x;
-    if (m->type1 != PD_TYPE_NONE) tx2 += ui_type_badge(c, tx2, ty + 3, m->type1) + 2;
-    if (m->type2 != PD_TYPE_NONE && m->type2 != m->type1) ui_type_badge(c, tx2, ty + 3, m->type2);
+    if (m->type1 != PD_TYPE_NONE) tx2 += ui_type_badge(c, tx2, tagY, m->type1) + 2;
+    if (m->type2 != PD_TYPE_NONE && m->type2 != m->type1) ui_type_badge(c, tx2, tagY, m->type2);
     pd_unclip(c);
 }
 
@@ -1062,11 +1082,13 @@ static void wing_move(struct pd_canvas* c, const struct battle_data* d, int x, i
         return;
     }
     pd_text_fit(c, tx, ty, right - tx, move_name(d, move, buf, sizeof(buf)), ink, inkShadow);
-    const int ly = ty + LINE;
-    int bx = tx + ui_type_badge(c, tx, ly + 3, type) + 3;
+    const int ly = ty + LINE + (pd_font_text_small() ? 1 : 0);
+    // A narrow wing has the type in the stripe alone.
+    const int tagY = pd_font_text_small() ? ly + 1 : ly + 3;
+    int bx = c->w < PD_WINGS_NARROW ? tx : tx + ui_type_badge(c, tx, tagY, type) + 3;
     // The verdict as short as it goes (its multiplier), then the PP in what's left: "PP 13", else "13", else none.
     const int vw = move_verdict(c, d, 0, 0, 0, move, pp, foe, false);
-    if (vw) move_verdict(c, d, bx, ly + 3, 0, move, pp, foe, true);
+    if (vw) move_verdict(c, d, bx, tagY, 0, move, pp, foe, true);
     const int after = bx + (vw ? vw + 4 : 0);
     char full[24];
     snprintf(full, sizeof(full), "PP %d", pp);
@@ -1104,14 +1126,15 @@ void pd_wings_battle(struct pd_canvas* c, const struct pd_game* g, const struct 
         pd_fill(c, x, y, w, 1, PD_DIVIDER);
         y += 5;
         const struct mon_view you = from_battler(yb);
+        const bool tight = c->h < PD_WINGS_SHORT; // the 3DS: yours is in the party wing, the room goes to the moves
         if (wide) side_card(c, &d, x, y + 2, w, &you, "YOU", NULL, false);
-        else wing_card(c, &d, x, y, w, &you, "YOU", false);
-        y += (wide ? CARD_H : WING_CARD_H) + 6;
+        else if (!tight) wing_card(c, &d, x, y, w, &you, "YOU", false);
+        if (wide || !tight) y += (wide ? CARD_H : WING_CARD_H) + 6;
         // The moves, as tall as the room under them leaves (two lines each where it can), SWITCH TO's room kept.
         struct pick picks[PD_PARTY_SIZE];
         const int n = rank(&d, s, &foe, picks);
         const struct pd_mon* better = n && !is_out(picks[0].mon, s) ? picks[0].mon : NULL;
-        const int switchH = better ? LINE + 26 : 0;
+        const int switchH = better && !tight ? LINE + 26 : 0;
         int rowH = (bottom - switchH - y) / PD_NUM_MOVES;
         if (rowH > 34) rowH = 34;
         if (rowH >= LINE + 2) {
@@ -1119,7 +1142,7 @@ void pd_wings_battle(struct pd_canvas* c, const struct pd_game* g, const struct 
                 wing_move(c, &d, x, y, w, rowH - 2, yb->moves[i], yb->pp[i], &foe);
             y += 4;
         }
-        if (better && y + switchH <= bottom) {
+        if (better && y + LINE + 26 <= bottom) {
             pd_fill(c, x, y, w, 1, PD_DIVIDER);
             y += 4;
             pd_text_fit(c, x, y, w, pd_tr("SWITCH TO"), PD_VALUE, PD_VALUE_SHADOW);
