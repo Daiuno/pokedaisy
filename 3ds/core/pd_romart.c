@@ -134,11 +134,14 @@ void pd_romart_find_at(const struct pd_game* g, const struct pd_blob_sig* const*
     find_blobs(g->rom, g->romSize, sigs, n, out, at);
 }
 
+volatile bool pd_romart_stop;
+
 int pd_romart_find_every(const uint8_t* rom, size_t size, const struct pd_blob_sig* sig, long* at, int cap) {
     int n = 0;
     uint8_t* buf = malloc(sig->size);
     if (!buf) return 0;
     for (size_t i = sig->headOff; i + 16 <= size && n < cap; i++) {
+        if (!(i & 0xFFFF) && pd_romart_stop) break;
         const uint64_t a = u64le(rom + i);
         if (prefilter(a) != sig->pre || head_hash(rom + i) != sig->head) continue;
         if (decode(rom, size, i - sig->headOff, sig, buf)) at[n++] = (long) (i - sig->headOff);
@@ -149,18 +152,22 @@ int pd_romart_find_every(const uint8_t* rom, size_t size, const struct pd_blob_s
 
 void pd_romart_find_all(const uint8_t* rom, size_t size, const struct pd_blob_sig* const* sigs, int n, long** at, int* count,
                         int cap) {
-    static uint64_t bits[1024];
-    memset(bits, 0, sizeof(bits));
+    for (int k = 0; k < n; k++) count[k] = 0;
+    uint64_t* bits = calloc(1024, sizeof *bits); // its own: a scan on another thread may be running
+    if (!bits) return;
     uint32_t biggest = 0;
     for (int k = 0; k < n; k++) {
-        count[k] = 0;
         if (!sigs[k]->size) continue;
         bits[sigs[k]->pre >> 6] |= 1ull << (sigs[k]->pre & 63);
         if (sigs[k]->size > biggest) biggest = sigs[k]->size;
     }
     uint8_t* buf = biggest ? malloc(biggest) : NULL;
-    if (!buf) return;
+    if (!buf) {
+        free(bits);
+        return;
+    }
     for (size_t i = 0; i + 16 <= size; i++) {
+        if (!(i & 0xFFFF) && pd_romart_stop) break;
         const uint16_t p = prefilter(u64le(rom + i));
         if (!(bits[p >> 6] >> (p & 63) & 1)) continue;
         const uint64_t h = head_hash(rom + i);
@@ -170,6 +177,7 @@ void pd_romart_find_all(const uint8_t* rom, size_t size, const struct pd_blob_si
             if (decode(rom, size, i - sig->headOff, sig, buf)) at[k][count[k]++] = (long) (i - sig->headOff);
         }
     }
+    free(bits);
     free(buf);
 }
 
