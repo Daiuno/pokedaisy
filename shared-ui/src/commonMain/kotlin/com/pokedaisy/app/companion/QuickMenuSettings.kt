@@ -1,6 +1,8 @@
 package com.pokedaisy.app.companion
 
 import com.pokedaisy.app.companion.data.isDsGame
+import com.pokedaisy.app.companion.data.isGen1
+import com.pokedaisy.app.companion.data.isGen2
 
 import com.pokedaisy.app.companion.i18n.tk
 
@@ -53,10 +55,15 @@ enum class QuickMenuStyle(val label: String) {
 val REPEL_KINDS: List<Pair<Int, Int>>
     get() = when {
         com.pokedaisy.app.companion.data.activeGame.isDsGame -> com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS
+        // The Game Boy games' own ids (Gen1ItemUse.kt / Gen2ItemUse.kt), used through their bag USE.
+        com.pokedaisy.app.companion.data.activeGame.isGen1 -> GEN1_REPEL_KINDS
+        com.pokedaisy.app.companion.data.activeGame.isGen2 -> GEN2_REPEL_KINDS
         // SoulGold renumbered its items (expansion): its own 114..116 (GitHub #242).
         com.pokedaisy.app.companion.data.activeGame == com.pokedaisy.app.companion.data.GameKind.SOULGOLD -> SOULGOLD_REPEL_KINDS
         else -> GBA_REPEL_KINDS
     }
 
 private val GBA_REPEL_KINDS = listOf(86 to 100, 83 to 200, 84 to 250)
+private val GEN1_REPEL_KINDS = com.pokedaisy.app.companion.data.Gen1ItemCalls.REPELS.toList()
+private val GEN2_REPEL_KINDS = com.pokedaisy.app.companion.data.Gen2ItemCalls.REPELS.toList()
 private val SOULGOLD_REPEL_KINDS = listOf(114 to 100, 115 to 200, 116 to 250)

@@ -113,6 +113,12 @@ sealed class GbField {
         return if (!pcFree(g)) CenterResult.NOT_NOW else center.forget(g, slot, key, moveIndex, move, hmFree)
     }
 
+    /** AUTO REFILL's Repel ([GbBagUse.topUpRepel]) where the bag's PC could open: NOT_NOW otherwise. */
+    fun refillRepel(g: GameCalls, itemId: Int): ItemUseOutcome {
+        val use = bagUse ?: return ItemUseOutcome(ItemUseResult.FAILED)
+        return if (!pcFree(g)) ItemUseOutcome(ItemUseResult.NOT_NOW) else use.topUpRepel(g, itemId)
+    }
+
     /** A PC move on [pcBox] where the bag's PC could open: NOT_NOW otherwise. */
     fun pcMove(g: GameCalls, move: (GbBoxMoves) -> BoxSwapResult): BoxSwapResult {
         val box = pcBox ?: return BoxSwapResult.FAILED
@@ -1056,6 +1062,15 @@ interface GbBagUse {
     fun targets(g: GameCalls, itemId: Int): PartyTargets
     fun use(g: GameCalls, itemId: Int, target: PartyTarget?, moveIndex: Int): ItemUseOutcome
 
+    /** The Repels the bag takes (item id to steps), weakest first: the QUICK MENU's REPEL and AUTO REFILL. */
+    val repels: Map<Int, Int> get() = emptyMap()
+
+    /** The byte that holds a working Repel's steps (wRepelRemainingSteps, wRepelEffect): the HUD's REPEL, AUTO REFILL. */
+    val repelStepsAddr: Long? get() = null
+
+    /** AUTO REFILL: one more [itemId] out of the bag, its steps added to the 1..[RepelRefill.REFILL_AT] left (255 at most). */
+    fun topUpRepel(g: GameCalls, itemId: Int): ItemUseOutcome = ItemUseOutcome(ItemUseResult.FAILED)
+
     /** The POKéMON CENTER's HEAL and FORGET on the party's records (GbCenter.kt). */
     val center: GbCenter? get() = null
 }
@@ -1070,5 +1085,12 @@ class Gen2BagUse(private val calls: Gen2ItemCalls, private val cfg: Gen2Config) 
     override fun targets(g: GameCalls, itemId: Int) = calls.targets(g, cfg, itemId)
     override fun use(g: GameCalls, itemId: Int, target: PartyTarget?, moveIndex: Int) =
         if (target == null) calls.useRepel(g, cfg, itemId) else calls.useOn(g, cfg, itemId, target, moveIndex)
+    override val repels get() = Gen2ItemCalls.REPELS
+    override val repelStepsAddr: Long get() = calls.repelEffect
+    override fun topUpRepel(g: GameCalls, itemId: Int) = calls.topUpRepel(g, cfg, itemId)
     override val center: GbCenter by lazy { calls.center(cfg) }
 }
+
+/** A working Repel's steps on a Game Boy cart whose bag USE is mapped ([GbBagUse.repelStepsAddr]); null = not known here. */
+fun gbRepelSteps(r: MemoryReader, game: GameKind?): Int? =
+    GbField.forGame(game)?.bagUse?.repelStepsAddr?.let { r.readCoreMemory(it, 1)[0].toInt() and 0xFF }

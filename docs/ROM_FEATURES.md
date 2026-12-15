@@ -1955,11 +1955,17 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     EXPAND, bike / surf and WILD ENCOUNTERS run retail's code, untried. EXP SHARE, NO HMS NEEDED, TRADE EVOS and the bag's
     USE stay off: they need the hack's code proven against retail's (`DsRetailCode`), which has no rev 0 Platinum cart yet,
     as for the Following builds. Battle buttons weren't tried. The save editor reads only rev 1 Platinum, so not this.
-108. The Game Boy POKéMON CENTER (2026-12-14, `GbCenter.kt`, `GbBagUse.center`, `GbField.centerHeal` / `centerForget`), on every
-    cart notes 62 / 64 / 65 give bag USE, on the free field only (`pcFree`). HEAL THE PARTY writes each record as the nurse's
-    HealParty / HealPartyMon would: HP to the max HP, status 0, each move's PP to its max (the cart's base PP + min(base / 5, 7)
-    per PP Up, the PP Up bits kept), an EGG skipped; every record is worked out before any is written, then read back. FORGET A
-    MOVE follows Gold / Silver / Crystal's Move Deleter (no EGG, not the only move; the moves after it move up with their PP);
-    Red / Blue / Yellow have no deleter, so their LearnMove rule (IsMoveHM: an HM's move never goes) is kept, and in both the
-    GBA's last-SURF rule, both off with NO HMS NEEDED. No RELEARN or NICKNAME: Gen 2's Name Rater and both generations' naming
-    screen run in scripts of their own. The QUICK MENU's HEAL runs the same HEAL. `GbCenterTest`.
+108. The Game Boy POKéMON CENTER, the QUICK MENU's items and AUTO REFILL (2026-12-14, `GbCenter.kt`, `GbBagUse.center` /
+    `repels` / `repelStepsAddr` / `topUpRepel`, `GbField.centerHeal` / `centerForget` / `refillRepel`), on every cart notes 62 / 64 / 65
+    give bag USE, on the free field only (`pcFree`). HEAL THE PARTY writes each record as the nurse's HealParty / HealPartyMon would:
+    HP to the max HP, status 0, each move's PP to its max (the cart's base PP + min(base / 5, 7) per PP Up, the PP Up bits kept), an
+    EGG skipped; every record is worked out before any is written, then read back. FORGET A MOVE follows Gold / Silver / Crystal's
+    Move Deleter (no EGG, not the only move; the moves after it move up with their PP); Red / Blue / Yellow have no deleter, so their
+    LearnMove rule (IsMoveHM: an HM's move never goes) is kept, and in both the GBA's last-SURF rule, both off with NO HMS NEEDED. No
+    RELEARN or NICKNAME: Gen 2's Name Rater and both generations' naming screen run in scripts of their own. The QUICK MENU's REPEL,
+    BIKE and ROD go through the bag USE (`REPEL_KINDS`, `KeyItems.BIKES` / `RODS` by generation; the activity's `gbKeyItemsWork`),
+    HEAL through the CENTER; BIKE stays BIKE while riding (no riding read on the Game Boy). AUTO REFILL tops up wRepelRemainingSteps
+    (Gen 1) / wRepelEffect (Gen 2) at 1..20 steps left: one spray out through the game's own RemoveItemFromInventory / TossItem, then its
+    steps added (capped at 255); the Poller reads those steps into the snapshot (`gbRepelSteps`), so the HUD's steps and the quick
+    menu's "still working" show there too. Checked headless (`GbCenterLiveTest`, opt-in `POKEDAISY_GB_LIVE=1`) on English Red, Blue,
+    Yellow, Gold, Silver and Crystal (rev 1) with collected saves; the other languages share the code and are not run.

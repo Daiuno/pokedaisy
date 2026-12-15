@@ -331,6 +331,19 @@ class Gen2ItemCalls(
         return quantity(g, cfg, itemId) == before - 1
     }
 
+    /** AUTO REFILL: one more Repel tossed by the game's TossItem, its steps added to the 1..[RepelRefill.REFILL_AT] left
+     * (UseRepel itself refuses while one works). */
+    fun topUpRepel(g: GameCalls, cfg: Gen2Config, itemId: Int): ItemUseOutcome {
+        val steps = REPELS[itemId] ?: return ItemUseOutcome(ItemUseResult.FAILED)
+        if ((g.read(repelEffect, 1)[0].toInt() and 0xFF) !in 1..RepelRefill.REFILL_AT) return ItemUseOutcome(ItemUseResult.NOT_NOW)
+        val before = quantity(g, cfg, itemId)
+        if (before == 0) return ItemUseOutcome(ItemUseResult.NONE_LEFT)
+        if (!toss(g, cfg, itemId, before)) return ItemUseOutcome(ItemUseResult.FAILED)
+        val left = g.read(repelEffect, 1)[0].toInt() and 0xFF
+        g.write(repelEffect, byteArrayOf(minOf(0xFF, left + steps).toByte()))
+        return ItemUseOutcome(ItemUseResult.USED, steps)
+    }
+
     /** The POKéMON CENTER's HEAL and FORGET on [cfg]'s party (GbCenter.kt). */
     fun center(cfg: Gen2Config) = GbCenter.gen2(cfg.partyCount, cfg.partyMons, ::maxPp)
 
