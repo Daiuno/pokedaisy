@@ -40,9 +40,9 @@ object LevelCap {
     class Found(val sites: List<Site>, val ds: Boolean = false, val writer: ((Int) -> List<InstantText.Write>)? = null)
 
     /** The DS games whose battle EXP checks are known (Platinum rev 1, HeartGold / SoulSilver, Black / White / Black 2 /
-     * White 2, US / Europe), on melonDS; null = N/A (DSperate / BananaDS, a hack keeping retail's header, another cart). */
-    fun dsFind(code: String, rev: Int, dsperate: Boolean, hack: Boolean): Found? = when {
-        dsperate || hack -> null
+     * White 2, US / Europe), on every DS core; null = N/A (a hack keeping retail's header, another cart). */
+    fun dsFind(code: String, rev: Int, hack: Boolean): Found? = when {
+        hack -> null
         code == "CPUE" && rev == 1 || rev == 0 && code in setOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO") -> Found(emptyList(), ds = true)
         else -> null
     }

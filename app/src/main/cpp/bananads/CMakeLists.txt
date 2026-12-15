@@ -116,6 +116,7 @@ add_library(pkbananads SHARED
     pk_nds_bnd.cpp
     bnd_platform.cpp
     "${PD_NDS}/pk_nds_field.cpp"
+    "${PD_NDS}/pk_nds_call.cpp"
     "${PD_NDS}/pk_nds_field_gpu.cpp"
     "${PD_NDS}/pk_nds_wide.cpp")
 # (its own objects default-visible: exports.map keeps pk_ndsb_* and hides the rest; the static libraries stay hidden)

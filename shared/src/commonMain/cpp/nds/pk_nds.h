@@ -87,16 +87,22 @@ void pk_nds_action_cancel(void);
 // WILD ENCOUNTERS OFF: no random encounters (the field read holds the map's grass / surf rates at 0). Emu thread.
 void pk_nds_set_wild_off(bool off);
 /** Code of ours into the game (INSTANT TEXT, DsInstantText.kt): main RAM or the spare ITCM (0x01FFC000..), and the JIT
- * told, so a block it compiled from there is compiled again. False on DSperate (no calls into the game there). Emu thread. */
+ * told, so a block it compiled from there is compiled again: every DS core's recompiler. Emu thread. */
 bool pk_nds_code_write(uint32_t addr, const uint8_t* src, int len);
 /** DS LAYOUT floats the X menu: it comes back after a menu screen left by touch (the game closes it then). */
 void pk_nds_set_keep_start_menu(bool on);
-/** EXP SHARE (Gen 4, melonDS): 0 off, 1 SPLIT, 2 FULL EXP; [mask] the party slots that aren't eggs. Emu thread. */
+/** EXP SHARE (Gen 4 / Gen 5, every DS core): 0 off, 1 SPLIT, 2 FULL EXP; [mask] the party slots that aren't eggs. Emu thread. */
 void pk_nds_set_exp_share(int mode, uint32_t mask);
-/** LEVEL CAP (Platinum, HG / SS, Black / White / Black 2 / White 2 US; melonDS): 1..99, 0 = none. Emu thread. */
+/** LEVEL CAP (Platinum, HG / SS, Black / White / Black 2 / White 2 US; every DS core): 1..99, 0 = none. Emu thread. */
 void pk_nds_set_level_cap(int level);
+/** ALWAYS CATCH (Black / White / Black 2 / White 2 US / Europe; every DS core): every ball thrown at a wild Pokémon catches it. Emu thread. */
+void pk_nds_set_always_catch(bool on);
+/** LOW HP BEEP off (Black / White / Black 2 / White 2 US / Europe; every DS core): no low-HP sound in battles while [on]. Emu thread. */
+void pk_nds_set_low_hp_quiet(bool on);
+/** EASY FISHING (Black / White / Black 2 / White 2 US / Europe; every DS core): every cast gets a bite where something lives. Emu thread. */
+void pk_nds_set_easy_fishing(bool on);
 
-/** NO HMS NEEDED (Platinum / HG / SS, Black / White / Black 2 / White 2; melonDS): the party move checks' hooks in or out, after every frame. */
+/** NO HMS NEEDED (Platinum / HG / SS, Black / White / Black 2 / White 2; every DS core): the party move checks' hooks in or out, after every frame. */
 void pk_nds_set_hm_free(bool on);
 /** NO HMS NEEDED's Gen 5 gate: the HMs the bag holds (bit i = HM0i+1; Gen 4 ignores it). Any thread. */
 void pk_nds_set_hm_owned(uint32_t mask);
@@ -119,6 +125,10 @@ void pk_nds_set_wild_rates(const int32_t* triples, int n);
 // A hack's own code in the ITCM our jobs borrow (Boundless Black 2's), [len] bytes from [addr] as its cart has them: put back
 // after every job and over a loaded state's (pk_nds_call_keep_itcm). [len] 0 = none. Emu thread.
 void pk_nds_keep_itcm(uint32_t addr, const uint8_t* bytes, uint32_t len);
+// WILD PIN (Gen 5, every DS core): zone [zone]'s slots [first] .. + [count] held as [species] at [min]..[max] (pk_nds_field_set_wild_pin;
+// [zone] -1 takes it out); its state (pk_nds_field_wild_pin_state). Emu thread.
+void pk_nds_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max);
+int pk_nds_wild_pin_state(void);
 // OTHER VERSION: [map, offset, own species, other species] x n (pk_nds_field_set_other_version; 0 = off). Emu thread.
 void pk_nds_set_other_version(const int32_t* quads, int n);
 // A game kit's DS cart, its port row (pk_nds_field_set_kit: base 0 clears it), for every core's field read. Before the

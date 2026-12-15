@@ -151,6 +151,10 @@ data class Gen5Battle(
      * member 0 (and 1 in a double) the ones out. */
     val offParties: Int = 0xCC,
     val partyStride: Int = 0x1C,
+    /** The main module's second copy of the battle parties, the same lists over BTL_POKEPARAMs of their own: the battle
+     * keeps both and changes both (HP, PP) as a turn plays, so a write meant to last goes into each (CHEATS' BUILT IN,
+     * [BuiltInCheats.Session.stepGen5]; headless on all four US / Europe carts, 2026-12-13). */
+    val offParties2: Int = 0x1B4,
     /** The main module's client 0 (the player's) and its adapter's command byte (3 while the player chooses, 5 a fainted
      * Pokémon's party, 7 a prompt, 8 the turn playing). */
     val offClient: Int = 0x10,
@@ -419,7 +423,7 @@ private fun List<Mon>.withBattle(own: Map<Int, BattleMon>): List<Mon> = mapIndex
 
 /** BTL_POKEPARAM's id: its place in the party it came from, plus 6 for each step to its side (the player's 0-5, the foe's
  * 12-17 in the captures). The battle's own array reorders on a switch; this doesn't. */
-private const val GEN5_POKE_ID = 0x19
+internal const val GEN5_POKE_ID = 0x19
 
 /**
  * POKéMON on a Gen 5 battle's touch screen: where its party screen shows the Pokémon with [personality] (0 top left, 1 top

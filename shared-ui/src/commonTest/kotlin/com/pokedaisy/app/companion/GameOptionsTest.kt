@@ -256,10 +256,9 @@ class GameOptionsTest {
         val options = GameOptions(core, { true }, dispatcher,
             capLookup = { LevelCap.Cap(24, "boss") }, bossesLookup = { true })
         try {
-            assertEquals(null, LevelCap.dsFind("CPUE", 1, dsperate = true, hack = false))
-            assertEquals(null, LevelCap.dsFind("CPUE", 1, dsperate = false, hack = true))
-            assertEquals(null, LevelCap.dsFind("CPUE", 0, dsperate = false, hack = false))
-            val ds = LevelCap.dsFind("IPKE", 0, dsperate = false, hack = false)!!
+            assertEquals(null, LevelCap.dsFind("CPUE", 1, hack = true))
+            assertEquals(null, LevelCap.dsFind("CPUE", 0, hack = false))
+            val ds = LevelCap.dsFind("IPKE", 0, hack = false)!!
             options.setLevelCapFound(ds)
             assertSame(ds, options.discovery.cap)
             options.setLevelCapEnabled(true)
@@ -275,6 +274,63 @@ class GameOptionsTest {
             options.setLevelCap(LevelCap.Found(listOf(LevelCap.Site(0x08005000, ByteArray(4), true))), 24)
             assertEquals(0, options.dsLevelCap)
         } finally { options.close() }
+    }
+
+    @Test fun aGen5CartsAlwaysCatchIsTheNativeSidesAndLeavesTheRomAlone() {
+        assertFalse(AlwaysCatch.dsFind("IREO", 0, hack = true))
+        assertFalse(AlwaysCatch.dsFind("IPKE", 0, hack = false))   // Gen 4: not yet
+        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(AlwaysCatch.dsFind(code, 0, hack = false))
+        val core = Core()
+        val options = GameOptions(core, { true })
+        try {
+            assertFalse(options.alwaysCatchSupported)
+            options.setDsCatchFound(true)
+            assertTrue(options.alwaysCatchSupported)
+            assertFalse(options.dsAlwaysCatch)
+            options.setAlwaysCatch(true)
+            assertTrue(options.dsAlwaysCatch); assertTrue(options.alwaysCatchActive)
+            // Nothing written into the ROM: the battle's code is patched natively.
+            options.tick(); assertTrue(core.active.isEmpty())
+            options.setAlwaysCatch(false); assertFalse(options.dsAlwaysCatch)
+        } finally { options.close() }
+    }
+
+    @Test fun aGen5CartsLowHpBeepOffIsTheNativeSidesAndLeavesTheRomAlone() {
+        assertFalse(QuietPatches.dsBeepFind("IREO", 0, hack = true))
+        assertFalse(QuietPatches.dsBeepFind("CPUE", 0, hack = false))   // Gen 4: not yet
+        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(QuietPatches.dsBeepFind(code, 0, hack = false))
+        val core = Core()
+        val options = GameOptions(core, { true })
+        try {
+            assertFalse(options.lowHpBeepSupported)
+            options.setDsQuietFound(true)
+            assertTrue(options.lowHpBeepSupported)
+            options.setQuietOptions(beep = true, poison = true); assertFalse(options.dsLowHpQuiet)
+            options.setQuietOptions(beep = false, poison = true); assertTrue(options.dsLowHpQuiet)
+            assertFalse(options.fieldPoisonSupported)   // Gen 5 has no field poison damage
+            // Nothing written into the ROM: the battle's code is patched natively.
+            options.tick(); assertTrue(core.active.isEmpty())
+            options.setQuietOptions(beep = true, poison = true); assertFalse(options.dsLowHpQuiet)
+        } finally { options.close() }
+    }
+
+    @Test fun aGen5CartsEasyFishingIsTheNativeSidesAndLeavesTheRomAlone() {
+        assertFalse(EasyFishing.dsFind("IREO", 0, hack = true))
+        assertFalse(EasyFishing.dsFind("CPUE", 0, hack = false))   // Gen 4: not yet
+        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(EasyFishing.dsFind(code, 0, hack = false))
+        val core = Core()
+        val options = GameOptions(core, { true })
+        try {
+            assertFalse(options.easyFishingSupported)
+            options.setDsFishFound(true)
+            assertTrue(options.easyFishingSupported)
+            options.setEasyFishing(false); assertFalse(options.dsEasyFishing)
+            options.setEasyFishing(true); assertTrue(options.dsEasyFishing)
+            // Nothing written into the ROM: the field's code is patched natively.
+            options.tick(); assertTrue(core.active.isEmpty())
+            options.setEasyFishing(false); assertFalse(options.dsEasyFishing)
+        } finally { options.close() }
+        assertFalse(options.dsEasyFishing)
     }
 
     @Test fun retiredOptionsCannotClearTheCurrentGamesHmPolicy() {

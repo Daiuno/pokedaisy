@@ -1081,9 +1081,111 @@ static int gen5BattleTouch(const PkNdsFieldGame* g, const PkNdsGen5Touch* t, uin
 static uint32_t heldTable, heldZone5, heldRates[2];
 static int holding5;
 
+// WILD PIN on Gen 5 (WildPin.kt's DS pin): the zone's encounter table in RAM (the event data's, rates first: 8 bytes, then
+// 56 slots of {u16 species | form << 11, u8 min, u8 max}: 12 grass, 12 dark grass, 12 rustling grass, 5 surf, 5 rippling
+// surf, 5 fishing, 5 rippling fishing), one way's slots ([first], [count]) rewritten on the free field as the pinned
+// species at its own slots' level range (its form from its own slot), so the next encounter that way is it. Only over the
+// cart's own slots (their species and levels, [orig], as the app read them from the cart), or over a pin already there (a
+// state taken with one in): anything else is refused. Out again as a battle starts: a wild one ends the pin (its
+// encounter is made by then), a trainer's keeps it for the field. A zone change loads the zone's own table.
+namespace {
+enum { PIN_NONE = 0, PIN_WAITING = 1, PIN_IN = 2, PIN_ENDED = 3, PIN_REFUSED = 4 };
+constexpr int PIN_MAX = 12, PIN_TABLE_SLOTS = 56;
+struct WildPinReq { int zone = -1, first = 0, count = 0; uint32_t orig[PIN_MAX] = {}; uint16_t species = 0; uint8_t min = 0, max = 0; };
+WildPinReq pinReq;
+int pinState = PIN_NONE, pinApplied = 0;
+uint32_t pinTable = 0, pinSaved[PIN_MAX] = {}, pinWord = 0;
+
+uint32_t pinSlotWord(uint32_t species, uint32_t min, uint32_t max) { return (species & 0xFFFF) | (min & 0xFF) << 16 | (max & 0xFF) << 24; }
+// The slot's species and levels, its form left out (the app's tables have none).
+uint32_t pinMasked(uint32_t w) { return w & 0xFFFF07FFu; }
+
+bool pinIsPinned(uint32_t (*read32)(uint32_t), uint32_t slots)
+{
+    for (int i = 0; i < pinReq.count; i++)
+        if (pinMasked(read32(slots + 4 * i)) != pinSlotWord(pinReq.species, pinReq.min, pinReq.max)) return false;
+    return true;
+}
+
+void pinRestore(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t))
+{
+    if (pinApplied && inMainRam(pinTable)) {
+        const uint32_t slots = pinTable + 8 + 4 * pinReq.first;
+        // Only what we wrote goes back (the game may have loaded another table there since).
+        for (int i = 0; i < pinReq.count; i++)
+            if (read32(slots + 4 * i) == pinWord) write32(slots + 4 * i, pinSaved[i]);
+    }
+    pinApplied = 0;
+}
+
+// The free field: in on the pinned zone, out (or forgotten) elsewhere.
+void pinField(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), uint32_t table, uint32_t zone)
+{
+    if (pinReq.zone < 0) { pinRestore(read32, write32); return; }
+    if (zone != (uint32_t) pinReq.zone) { pinApplied = 0; return; }   // another zone's table: nothing of ours in it
+    const uint32_t slots = table + 8 + 4 * pinReq.first;
+    if (pinApplied && table == pinTable && pinIsPinned(read32, slots)) { pinState = PIN_IN; return; }
+    pinApplied = 0;
+    bool own = true;
+    for (int i = 0; i < pinReq.count && own; i++) own = pinMasked(read32(slots + 4 * i)) == pinReq.orig[i];
+    const bool stale = !own && pinIsPinned(read32, slots);
+    if (!own && !stale) {
+        pinState = PIN_REFUSED;
+        return;
+    }
+    uint32_t form = 0;
+    for (int i = 0; i < pinReq.count; i++) {
+        const uint32_t w = read32(slots + 4 * i);
+        pinSaved[i] = own ? w : pinReq.orig[i];
+        if (own && (w & 0x7FF) == pinReq.species && !form) form = w & 0xF800;
+    }
+    pinWord = pinSlotWord(pinReq.species | form, pinReq.min, pinReq.max);
+    for (int i = 0; i < pinReq.count; i++) write32(slots + 4 * i, pinWord);
+    pinTable = table;
+    pinApplied = 1;
+    pinState = PIN_IN;
+}
+
+// A battle's first frames: [competitor] 0 a wild Pokémon, else a trainer's (-1 unreadable yet: wait).
+void pinBattle(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), int competitor)
+{
+    if (!pinApplied || competitor < 0) return;
+    pinRestore(read32, write32);
+    if (competitor == 0) {
+        pinReq.zone = -1;
+        pinState = PIN_ENDED;
+    }
+}
+}
+
+void pk_nds_field_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max)
+{
+    if (zone < 0 || first < 0 || count < 1 || count > PIN_MAX || first + count > PIN_TABLE_SLOTS || !orig
+        || species <= 0 || species > 0x7FF || min < 1 || max < min || max > 100) {
+        pinReq.zone = -1;   // out on the next field frame
+        if (pinState != PIN_ENDED) pinState = PIN_NONE;
+        return;
+    }
+    if (pinApplied && (zone != pinReq.zone || first != pinReq.first || species != pinReq.species)) pinApplied = 0;
+    pinReq.zone = zone;
+    pinReq.first = first;
+    pinReq.count = count;
+    for (int i = 0; i < count; i++) pinReq.orig[i] = pinMasked(orig[i]);
+    pinReq.species = (uint16_t) species;
+    pinReq.min = (uint8_t) min;
+    pinReq.max = (uint8_t) max;
+    pinState = PIN_WAITING;
+}
+
+int pk_nds_field_wild_pin_state(void)
+{
+    return pinState;
+}
+
 void pk_nds_field_reset_wild(void)
 {
     holding = holding5 = checked = 0;
+    pinApplied = 0;   // a new RAM image: the pin goes in again (or is found there) on the field
     checkedData = checkedMap = 0;
     heldData = heldMap = heldTable = heldZone5 = 0;
     gen5SwitchAsked = gen5ForgetAsked = 0;
@@ -1113,6 +1215,11 @@ static int gen5FieldState(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t),
     uint32_t event = read32(gs + g->offEvent);
     if (overlay == g->battleOverlay) {
         gen5SinceBattle = 0;
+        // WILD PIN: BATTLE_SETUP_PARAM (the proc's param) competitor, 0 a wild Pokémon (ShinyOdds.DsRoller's read).
+        if (pinApplied && write32) {
+            const uint32_t param = read32(proc + 0x10);
+            pinBattle(read32, write32, inMainRam(param) ? (int) read32(param) : -1);
+        }
         return bits | PK_NDS_FIELD_BATTLE | PK_NDS_FIELD_LOCKED | (touch ? gen5BattleTouch(g, touch, read32, proc) : 0);
     }
     gen5SwitchAsked = gen5ForgetAsked = 0;
@@ -1159,6 +1266,7 @@ static void gen5Wild(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t), void
     if (!inMainRam(ev)) return;
     uint32_t table = ev + g->offEncounterRates;
     uint32_t zone = read32(gd + g->offZone) & 0xFFFF;
+    pinField(read32, write32, table, zone);
     uint32_t w0 = read32(table), w1 = read32(table + 4);
     if (holding5 && (table != heldTable || zone != heldZone5)) holding5 = 0;   // a new zone loaded its own table
     if (wildOff) {
@@ -1411,6 +1519,118 @@ int pk_nds_level_cap_tick(const PkNdsFieldGame* g, int cap, int written, uint32_
         if (arm9Ok(written)) for (int k = 0; k < e->n; k++) if (e->sites[k].arm9) write16(e->sites[k].addr, e->sites[k].orig);
     }
     return 0;
+}
+
+// ALWAYS CATCH on the DS (Gen 5; no decomp: Black 2's overlay 167 read by hand, the others found by its code). The battle
+// server's catch routine (the foe, the ball, out: the shakes and whether it's caught) opens with the Master Ball's own rule:
+// `cmp r0, #1; bne <the formula>; movs r0, #3; strb r0, [shakes]; ... return 1`. With that bne a nop every ball gets three
+// shakes and the catch. Its caller turns trainer battles away before it. The routine is in the battle's overlay (Black /
+// White 93, Black 2 / White 2 167), loaded only in a battle, so the patch goes in whenever the code there is the game's
+// (the overlay loaded again) and comes out when turned off; the bytes around it say it's that routine, not another
+// overlay at the same address. Played headless on Black 2: a Lv 4 PURRLOIN at full HP broke out of a POKé BALL, and with
+// the patch the same throw caught it.
+namespace {
+struct CatchGame { int callSet; uint32_t bne; };
+const CatchGame CATCH_GAMES[] = {
+    {3, 0x021CBB4C},   // Black (overlay 93)
+    {4, 0x021CBB6C},   // White
+    {5, 0x021AF6C8},   // Black 2 (overlay 167)
+    {6, 0x021AF708},   // White 2
+};
+constexpr uint16_t CATCH_PUSH = 0xB5F8, CATCH_CMP = 0x2801, CATCH_BNE = 0xD104, CATCH_MOVS = 0x2003;
+}
+
+bool pk_nds_always_catch_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read32)(uint32_t), void (*write16)(uint32_t, uint16_t))
+{
+    if (!g) return false;
+    const CatchGame* e = nullptr;
+    for (const CatchGame& x : CATCH_GAMES) if (x.callSet == g->callSet) e = &x;
+    if (!e) return false;
+    auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
+    if (r16(e->bne - 0x18) != CATCH_PUSH || r16(e->bne - 2) != CATCH_CMP || r16(e->bne + 2) != CATCH_MOVS) return false;
+    const uint16_t now = r16(e->bne);
+    if (on && now == CATCH_BNE) write16(e->bne, THUMB_NOP);
+    else if (!on && now == THUMB_NOP) write16(e->bne, CATCH_BNE);
+    return on && (now == CATCH_BNE || now == THUMB_NOP);
+}
+
+// LOW HP BEEP off on the DS (Gen 5, no decomp: Black 2's battle sound manager read by hand, found in the others by its
+// code). Every frame the battle walks its eight battlers and asks the HP gauge's colour (hp, max): one at 2 (red) asks for
+// the low-HP sound, none for the battle's song back (`bl <gauge>; cmp r0, #2; bne; movs r7, #1`). With the compare made
+// `cmp r0, #0xFF`, a colour the gauge never gives, no battler counts as low: the sound never starts and one already going
+// is switched back. Found by the sound handle that starts only with the lead's HP in the red (Black 2, nds_dump's watch);
+// played headless on each cart: 5 / 356 HP into a wild battle, the low-HP handle started without the patch, not with it.
+namespace {
+struct QuietGame { int callSet; uint32_t cmp; };
+const QuietGame QUIET_GAMES[] = {
+    {3, 0x02208AB6},   // Black
+    {4, 0x02208AD6},   // White
+    {5, 0x021F1966},   // Black 2
+    {6, 0x021F19A6},   // White 2
+};
+constexpr uint16_t QUIET_CMP = 0x2802, QUIET_OURS = 0x28FF, QUIET_LDR = 0x6800, QUIET_BNE = 0xD100, QUIET_MOVS = 0x2701,
+                   QUIET_CMP4 = 0x2804;
+}
+
+bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*read32)(uint32_t), void (*write16)(uint32_t, uint16_t))
+{
+    if (!g) return false;
+    const QuietGame* e = nullptr;
+    for (const QuietGame& x : QUIET_GAMES) if (x.callSet == g->callSet) e = &x;
+    if (!e) return false;
+    auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
+    if (r16(e->cmp - 0x14) != QUIET_CMP4 || r16(e->cmp - 0x08) != QUIET_LDR || r16(e->cmp + 2) != QUIET_BNE
+        || r16(e->cmp + 4) != QUIET_MOVS) return false;
+    const uint16_t now = r16(e->cmp);
+    if (quiet && now == QUIET_CMP) write16(e->cmp, QUIET_OURS);
+    else if (!quiet && now == QUIET_OURS) write16(e->cmp, QUIET_CMP);
+    return quiet && (now == QUIET_CMP || now == QUIET_OURS);
+}
+
+// EASY FISHING on the DS (Gen 5, no decomp: Black 2's field code read by hand, found in the others by its code). As the
+// rod is cast the field asks whether something bites: no fishing rate here (the zone's rate byte, 5 / 6 for a rippling
+// spot) = nothing; a rippling spot always bites; else the rate (doubled by the lead's ability, `bl <rate>`) against a
+// random 0..99 (`cmp r0, r4; bls <bite>`, then the "not even a nibble" return 0). With that `bls` made a `b`, every cast
+// where something lives gets its bite; the wait, the window for A and "reeled it in too quickly" stay the game's. Found
+// by the reads of the zone's fishing rate byte as the rod went out (Black 2, nds_dump's watch); played headless on each
+// cart's save with 20 random seeds: 10 of 20 casts bit without the patch, 20 of 20 with, and A on the bite started the
+// battle.
+namespace {
+struct FishGame { int callSet; uint32_t bls; };
+const FishGame FISH_GAMES[] = {
+    {3, 0x021AA1E6},   // Black
+    {4, 0x021AA206},   // White
+    {5, 0x021A1A5C},   // Black 2
+    {6, 0x021A1A9C},   // White 2
+};
+constexpr uint16_t FISH_BLS = 0xD902, FISH_OURS = 0xE002, FISH_CMP = 0x42A0, FISH_ADD_SP = 0xB016, FISH_MOVS0 = 0x2000,
+                   FISH_POP = 0xBDF8, FISH_ADD_R6 = 0xAE0C;
+}
+
+bool pk_nds_easy_fishing_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read32)(uint32_t), void (*write16)(uint32_t, uint16_t))
+{
+    if (!g) return false;
+    const FishGame* e = nullptr;
+    for (const FishGame& x : FISH_GAMES) if (x.callSet == g->callSet) e = &x;
+    if (!e) return false;
+    auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
+    if (r16(e->bls - 2) != FISH_CMP || r16(e->bls + 2) != FISH_ADD_SP || r16(e->bls + 4) != FISH_MOVS0
+        || r16(e->bls + 6) != FISH_POP || r16(e->bls + 8) != FISH_ADD_R6) return false;
+    const uint16_t now = r16(e->bls);
+    if (on && now == FISH_BLS) write16(e->bls, FISH_OURS);
+    else if (!on && now == FISH_OURS) write16(e->bls, FISH_BLS);
+    return on && (now == FISH_BLS || now == FISH_OURS);
+}
+
+void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*read32)(uint32_t),
+                         void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t))
+{
+    if (!g || !h) return;
+    h->expPatched = pk_nds_exp_share_tick(g, h->expShare, h->expMask, h->expPatched, read32, write32, write16);
+    h->levelCapIn = pk_nds_level_cap_tick(g, h->levelCap, h->levelCapIn, read32, write16);
+    pk_nds_always_catch_tick(g, h->alwaysCatch, read32, write16);
+    pk_nds_low_hp_quiet_tick(g, h->lowHpQuiet, read32, write16);
+    pk_nds_easy_fishing_tick(g, h->easyFishing, read32, write16);
 }
 
 /** The battle's app is past its battle and on to evolution: its state (OverlayManager +0x14) is 13 or 14 - Platinum's

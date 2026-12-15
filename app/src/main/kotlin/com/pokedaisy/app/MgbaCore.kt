@@ -280,17 +280,23 @@ object MgbaCore {
     /** DS LAYOUT floats the X menu (one screen): it comes back after a menu screen left by touch, as after B (the game
      * closes it then: HeartGold / SoulSilver's menuInputState). Emu thread. */
     external fun pkNdsKeepStartMenu(on: Boolean)
-    /** EXP SHARE on the DS (Gen 4, melonDS: pk_nds.cpp's expShareTick): [mode] 0 off / 1 SPLIT / 2 FULL EXP, [mask] the
+    /** EXP SHARE on the DS (pk_nds_field.cpp's pk_nds_exp_share_tick, every DS core): [mode] 0 off / 1 SPLIT / 2 FULL EXP, [mask] the
      * party slots that aren't eggs. Emu thread. */
     external fun pkNdsExpShare(mode: Int, mask: Int)
     /** LEVEL CAP on the DS (pk_nds_field.cpp's pk_nds_level_cap_tick): 1..99, 0 = none. Emu thread. */
     external fun pkNdsLevelCap(level: Int)
+    /** ALWAYS CATCH on the DS (pk_nds_field.cpp's pk_nds_always_catch_tick: Black / White / Black 2 / White 2). Emu thread. */
+    external fun pkNdsAlwaysCatch(on: Boolean)
+    /** LOW HP BEEP off on the DS (pk_nds_field.cpp's pk_nds_low_hp_quiet_tick: Black / White / Black 2 / White 2). Emu thread. */
+    external fun pkNdsLowHpQuiet(on: Boolean)
+    /** EASY FISHING on the DS (pk_nds_field.cpp's pk_nds_easy_fishing_tick: Black / White / Black 2 / White 2). Emu thread. */
+    external fun pkNdsEasyFishing(on: Boolean)
 
     /** Code of ours into a DS game ([com.pokedaisy.app.companion.data.DsInstantText]): main RAM or the spare ITCM, the JIT
-     * told. False on DSperate. Emu thread. */
+     * told (every DS core). Emu thread. */
     external fun pkNdsCodeWrite(addr: Long, bytes: ByteArray): Boolean
 
-    /** NO HMS NEEDED on Platinum / HeartGold / SoulSilver (melonDS): the party move checks' hooks in or out. Emu thread. */
+    /** NO HMS NEEDED on Platinum / HeartGold / SoulSilver (every DS core): the party move checks' hooks in or out. Emu thread. */
     external fun pkNdsHmFree(on: Boolean)
     /** NO HMS NEEDED in Gen 5: the HMs the bag holds ([com.pokedaisy.app.companion.data.DsHmFree.ownedMask]). */
     external fun pkNdsHmOwned(mask: Int)
@@ -368,6 +374,13 @@ object MgbaCore {
     /** OTHER VERSION (HeartGold / SoulSilver): [map, offset, own species, other species] quads (Gen4World.otherVersionSlots),
      *  empty = off. Emu thread, once the DS core is up. */
     external fun pkNdsOtherVersion(quads: IntArray)
+
+    /** WILD PIN on a Gen 5 DS game (every core): [zone, first slot, species, min, max, the cart's slot words...] (each
+     *  species | min << 16 | max << 24), or an empty array to take it out. Emu thread. */
+    external fun pkNdsWildPin(pin: IntArray)
+
+    /** The DS pin's state: 0 none, 1 waiting for its zone, 2 in, 3 ended by its wild battle, 4 refused. Emu thread. */
+    external fun pkNdsWildPinState(): Int
 
     /** A game kit's DS cart (docs/plans/game-kits.md): its port row for the native side's field read and calls, before
      *  the game starts ([base] 0 clears it; com.pokedaisy.app.companion.data.NdsPortBase.native / nativeWords). False =

@@ -1257,6 +1257,23 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsWildRates(JNIEnv* env, jobject thiz, jintAr
     (*env)->ReleaseIntArrayElements(env, triples, t, JNI_ABORT);
 }
 
+// WILD PIN on a Gen 5 DS game: [zone, first, species, min, max, orig slot words...] (empty: out). Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsWildPin(JNIEnv* env, jobject thiz, jintArray pin) {
+    if (!pk_nds_active() || !pin) return;
+    jsize len = (*env)->GetArrayLength(env, pin);
+    if (len < 6) { pk_nds_set_wild_pin(-1, 0, 0, NULL, 0, 0, 0); return; }
+    jint* p = (*env)->GetIntArrayElements(env, pin, NULL);
+    pk_nds_set_wild_pin(p[0], p[1], len - 5, (const uint32_t*) (p + 5), p[2], p[3], p[4]);
+    (*env)->ReleaseIntArrayElements(env, pin, p, JNI_ABORT);
+}
+
+// WILD PIN's state on a DS game (pk_nds_wild_pin_state; 0 with none). Emu thread.
+JNIEXPORT jint JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsWildPinState(JNIEnv* env, jobject thiz) {
+    return pk_nds_active() ? pk_nds_wild_pin_state() : 0;
+}
+
 // OTHER VERSION: [map, offset, own, other] quads (empty: off). Emu thread.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsOtherVersion(JNIEnv* env, jobject thiz, jintArray quads) {
@@ -1361,6 +1378,24 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsLevelCap(JNIEnv* env, jobject thiz, jint le
     if (pk_nds_active()) pk_nds_set_level_cap((int) level);
 }
 
+// ALWAYS CATCH on the DS (pk_nds_field.cpp's pk_nds_always_catch_tick). Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsAlwaysCatch(JNIEnv* env, jobject thiz, jboolean on) {
+    if (pk_nds_active()) pk_nds_set_always_catch(on != JNI_FALSE);
+}
+
+// LOW HP BEEP off on the DS (pk_nds_field.cpp's pk_nds_low_hp_quiet_tick). Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsLowHpQuiet(JNIEnv* env, jobject thiz, jboolean on) {
+    if (pk_nds_active()) pk_nds_set_low_hp_quiet(on != JNI_FALSE);
+}
+
+// EASY FISHING on the DS (pk_nds_field.cpp's pk_nds_easy_fishing_tick). Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsEasyFishing(JNIEnv* env, jobject thiz, jboolean on) {
+    if (pk_nds_active()) pk_nds_set_easy_fishing(on != JNI_FALSE);
+}
+
 // INSTANT TEXT on the DS: our code into the game (pk_nds_code_write). Emu thread.
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsCodeWrite(JNIEnv* env, jobject thiz, jlong addr, jbyteArray bytes) {
@@ -1378,7 +1413,7 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsKeepStartMenu(JNIEnv* env, jobject thiz, jb
     if (pk_nds_active()) pk_nds_set_keep_start_menu(on == JNI_TRUE);
 }
 
-// NO HMS NEEDED on Platinum / HeartGold / SoulSilver (melonDS): the party move checks' hooks, from the next frame. Emu thread.
+// NO HMS NEEDED on Platinum / HeartGold / SoulSilver (every DS core): the party move checks' hooks, from the next frame. Emu thread.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsHmFree(JNIEnv* env, jobject thiz, jboolean on) {
     if (pk_nds_active()) pk_nds_set_hm_free(on == JNI_TRUE);

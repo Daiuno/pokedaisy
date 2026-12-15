@@ -6,12 +6,14 @@
 //
 // What it does as melonDS does (pk_nds.cpp): the screens as RGBA, the audio at the engine's rate, the save written once
 // the game's writes have been quiet for SAVE_QUIET_FRAMES, states behind our header carrying the save's CRC32
-// (pk_nds_state_matches_save), the field read (pk_nds_field.cpp), cheats, DS CPU BOOST. What it doesn't have, as on
+// (pk_nds_state_matches_save), the field read (pk_nds_field.cpp), cheats, DS CPU BOOST, the code helpers (pk_nds_helpers_tick,
+// NO HMS NEEDED's hooks, pk_ndsb_code_write: the JIT told of every write). What it doesn't have, as on
 // DSperate: DS RESOLUTION, PC / FLY calls and STEADY music (they hook the app's patched melonDS 1.1); those calls do
 // nothing here and the settings grey them out. EXPAND it has (pk_nds_wide.cpp, built against its melonDS). States are BananaDS's melonDS's own and never cross cores.
 
 #include "pk_nds_cores.h"
 #include "pk_nds_field.h"
+#include "pk_nds_call_memory.h"
 #include "pk_nds_wide.h"
 #include "pk_nds_language.h"
 
@@ -104,7 +106,12 @@ struct Ds {
     int showHz = 0;                          // frames read back a second at most (0: all asked for)
     int64_t lastShown = 0;
     bool promisedNext = true;                // the last frame's drawNext (EXPAND's slices drawn for this one)
+    PkNdsHelpers helpers {};                 // the code-patch helpers (pk_nds_helpers_tick), as on melonDS
+    bool hmFree = false;                     // NO HMS NEEDED (pk_nds_call_hm_free: its hooks in or out)
 };
+
+// The HMs the bag holds (pk_ndsb_set_hm_owned, from pk_nds_set_hm_owned), for Gen 5's NO HMS NEEDED; all until told.
+std::atomic<uint32_t> hmOwned {0xFFFFFFFFu};
 
 // The game screen's window (pk_nds_set_window), any thread; taken on the emu thread before a frame goes out.
 struct Win {
@@ -465,6 +472,48 @@ void mainWrite32(u32 addr, u32 v)
     for (int i = 0; i < 4; i++) m[(addr + i) & mask] = (u8) (v >> (8 * i));
 }
 
+// Code in main RAM or the ITCM written from outside the game (the helpers' patches, INSTANT TEXT's routine, NO HMS NEEDED's
+// hooks), and the JIT told, as pk_nds.cpp does on the app's melonDS: its compiled copy of those words goes.
+void codeWriteMain(u32 addr, const u8* src, u32 len)
+{
+    NDS* n = ds->nds;
+    for (u32 i = 0; i < len; i++) n->MainRAM[(addr + i) & n->MainRAMMask] = src[i];
+#ifdef JIT_ENABLED
+    for (u32 a = addr & ~3u; a < addr + len; a += 4) n->JIT.CheckAndInvalidate<0, ARMJIT_Memory::memregion_MainRAM>(a);
+#endif
+}
+
+void codeWrite16(u32 addr, u16 v)
+{
+    const u8 b[2] = {(u8) v, (u8) (v >> 8)};
+    codeWriteMain(addr, b, 2);
+}
+
+// pk_nds_call.cpp's view of this console (pk_nds_call_melonds.cpp's, the main RAM writes as code too).
+PkNdsCallMemory callMemory()
+{
+    return {
+        nullptr,
+        [](void*, u32 addr) { return mainRead32(addr); },
+        [](void*, u32 addr, u32 v) {
+            const u8 b[4] = {(u8) v, (u8) (v >> 8), (u8) (v >> 16), (u8) (v >> 24)};
+            if ((addr & 0xFF000000u) == 0x02000000u) codeWriteMain(addr, b, 4);
+        },
+        [](void*, u32 addr, void* dst, u32 len) {
+            u8* out = static_cast<u8*>(dst);
+            for (u32 i = 0; i < len; i++) out[i] = ds->nds->ARM9.ITCM[(addr + i) & (ITCMPhysicalSize - 1)];
+        },
+        [](void*, u32 addr, const void* src, u32 len) {
+            const u8* in = static_cast<const u8*>(src);
+            for (u32 i = 0; i < len; i++) ds->nds->ARM9.ITCM[(addr + i) & (ITCMPhysicalSize - 1)] = in[i];
+#ifdef JIT_ENABLED
+            for (u32 a = addr & ~3u; a < addr + len; a += 4)
+                ds->nds->JIT.CheckAndInvalidate<0, ARMJIT_Memory::memregion_ITCM>(a);
+#endif
+        },
+    };
+}
+
 bool oneColour(const u32* px)
 {
     const u32 first = px[0] & 0xFFFFFF;
@@ -675,6 +724,12 @@ void pk_ndsb_run_frame(void)
     }
     ds->audioFrames = nds->SPU.ReadOutput(ds->audio.data(), (int) ds->audio.size() / 2);
     ds->fieldBits = pk_ndsb_field_bits();
+    // The code-patch helpers after every frame, as melonDS's runFrame (pk_nds_helpers_tick), then NO HMS NEEDED's hooks.
+    if (ds->field) {
+        pk_nds_helpers_tick(ds->field, &ds->helpers, mainRead32, mainWrite32, codeWrite16);
+        uint32_t changed[8];
+        pk_nds_call_hm_free(callMemory(), ds->field, ds->hmFree, hmOwned.load(), changed);
+    }
     if (ds->wide) {
         // As pk_nds.cpp: the overworld only (the field map on screen with nothing over it, a text box keeps it), or a
         // battle that's all 3D like it (Black's).
@@ -855,15 +910,34 @@ int pk_ndsb_field_bits(void)
 }
 
 // The game's own functions (PC / FLY) hook the app's melonDS: none here.
-// INSTANT TEXT / REUSABLE TMS's code writes (pk_nds.cpp's, with its JIT invalidation): not here, as on DSperate. The
-// app offers them on melonDS only (PokeDaisyActivity.dsperate), so this just answers no.
-bool pk_ndsb_code_write(uint32_t, const uint8_t*, int) { return false; }
+// INSTANT TEXT / REUSABLE TMS's code (pk_ndsm_code_write's rules): main RAM, or our part of the ITCM.
+bool pk_ndsb_code_write(uint32_t addr, const uint8_t* src, int len)
+{
+    if (!ds || !src || len <= 0) return false;
+    if ((addr & 0xFF000000u) == 0x02000000u) {
+        codeWriteMain(addr, src, (u32) len);
+        return true;
+    }
+    if (addr >= PK_NDS_HOOK_ADDR && addr + (u32) len <= 0x02000000u) {
+        pk_nds_call_itcm_write(callMemory(), addr, src, (u32) len);
+        return true;
+    }
+    return false;
+}
 // The DS bag's USE runs the game's own functions (pk_nds_call.cpp): melonDS only (PokeDaisyActivity.dsCalls), as on
 // DSperate. Every pk_nds_cores.h call must be here, or pk_nds_bnd_load.cpp's dlsym fails and BananaDS doesn't load.
 void pk_ndsb_item5_effect(const uint32_t[6]) {}
-// NO HMS NEEDED's hooks go into melonDS's ITCM (pk_nds.cpp): melonDS only (PokeDaisyActivity.dsHmKnown), as on DSperate.
-// Every pk_nds_cores.h call must be here, or pk_nds_bnd_load.cpp's dlsym fails and BananaDS doesn't load.
-void pk_ndsb_set_hm_free(bool) {}
+// WILD PIN: the shared field read holds it (pk_nds_field_set_wild_pin*), as on melonDS.
+void pk_ndsb_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max)
+{
+    pk_nds_field_set_wild_pin(zone, first, count, orig, species, min, max);
+}
+int pk_ndsb_wild_pin_state(void) { return pk_nds_field_wild_pin_state(); }
+void pk_ndsb_set_hm_free(bool on)
+{
+    if (ds) ds->hmFree = on;
+}
+void pk_ndsb_set_hm_owned(uint32_t mask) { hmOwned.store(mask); }
 int pk_ndsb_action(int, const uint32_t[4]) { return 0; }
 int pk_ndsb_action_status(int) { return -1; }
 bool pk_ndsb_action_results(int, uint32_t*) { return false; }
@@ -887,10 +961,29 @@ void pk_ndsb_set_keep_start_menu(bool on)
     if (ds) ds->keepStartMenu = on;
 }
 
-// EXP SHARE: melonDS only (ExpShare.dsFind), as on DSperate. Missing, libpkbananads.so lacked a call pk_nds_bnd_load.cpp
-// looks up and wouldn't load: no game started on BananaDS (Discord, SoulSilver on 1.6.2-beta.1).
-void pk_ndsb_set_exp_share(int, uint32_t) {}
-void pk_ndsb_set_level_cap(int) {}
+// The code-patch helpers (pk_nds_helpers_tick, after every frame in pk_ndsb_run_frame): what each is set to. Every
+// pk_nds_cores.h call must be here, or pk_nds_bnd_load.cpp's dlsym fails and BananaDS doesn't load (Discord, SoulSilver on
+// 1.6.2-beta.1: no game started on BananaDS while one was missing).
+void pk_ndsb_set_exp_share(int mode, uint32_t mask)
+{
+    if (ds) { ds->helpers.expShare = mode; ds->helpers.expMask = mask; }
+}
+void pk_ndsb_set_level_cap(int level)
+{
+    if (ds) ds->helpers.levelCap = level;
+}
+void pk_ndsb_set_always_catch(bool on)
+{
+    if (ds) ds->helpers.alwaysCatch = on;
+}
+void pk_ndsb_set_low_hp_quiet(bool on)
+{
+    if (ds) ds->helpers.lowHpQuiet = on;
+}
+void pk_ndsb_set_easy_fishing(bool on)
+{
+    if (ds) ds->helpers.easyFishing = on;
+}
 void pk_ndsb_set_smooth(bool) {}   // DS 60 FPS: its melonDS has none of our hooks
 void pk_ndsb_set_battle_zoom(int) {}   // BATTLE ZOOM: the same
 

@@ -598,6 +598,7 @@ extern "C" {
 // BananaDS's own hooks (pk_nds_cores.h declares them with C linkage): that third DS core isn't built for Windows.
 void pk_ndsb_set_window(struct ANativeWindow*) {}
 void pk_ndsb_set_wild_rates(const int32_t*, int) {}
+void pk_ndsb_set_hm_owned(uint32_t) {}
 }
 
 bool pk_nds_gl_frame(NDS* nds, int x, int y, int w, int h, uint32_t* top, uint32_t* bottom)
