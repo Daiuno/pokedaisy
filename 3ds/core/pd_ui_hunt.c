@@ -278,7 +278,7 @@ static void draw_rows(struct pd_ui* ui, struct pd_canvas* c, const struct pd_gam
             } else {
                 if (ui->pressedId == HIT_HUNT_ROW + i) pd_fill(c, ix, ry, iw, rh, PD_ROW_SELECTED);
                 int tx = ix + 6;
-                if (r->marked) pd_triangle(c, tx, ry + (line - 10) / 2, 5, PD_RIGHT, PD_VALUE);
+                if (r->marked) pd_cursor(c, tx, ry, line, PD_LABEL, PD_LABEL_SHADOW);
                 if (ui->huntView == VIEW_PICK) tx += 10;
                 if (r->species) {
                     icon(c, g, r->species, true, tx - 4, ry + (line - 16) / 2 - 8, 1);

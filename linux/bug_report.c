@@ -246,6 +246,7 @@ bool pd_zip_close(struct pd_zip *z) {
 #define PD_PLATFORM "windows"
 #else
 #include <execinfo.h>
+#include <poll.h>
 #include <spawn.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
@@ -484,6 +485,7 @@ static void crash_handler(int sig, siginfo_t *info, void *ctx) {
     }
     close(fd);
   }
+  poll(NULL, 0, 150); // the log's thread still has the last lines to write
   // Then the signal does what it did before: a fault returns into its default action, an abort is raised again. Set it
   // here and not only by SA_RESETHAND: a core's own handler (the 3DS core's recompiler, for its fast memory) may be the
   // one installed and pass an unhandled fault on to this one, and it would then fault again forever.
@@ -545,6 +547,7 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep) {
       w_module(f, frames[i]);
     CloseHandle(f);
   }
+  Sleep(150); // the log's thread still has the last lines to write
   return EXCEPTION_CONTINUE_SEARCH;
 }
 

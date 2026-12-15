@@ -119,7 +119,9 @@ run `scripts/gitlab_setup.sh runners` again, which adds the third.
    holds `keystore.properties` (`storeFile` an absolute path to `~/.android/pokedaisey-release.jks`; the passwords in
    it or in the Keychain, as `app/build.gradle.kts` says), `google-services.json` (crash reports) and
    `build-secrets.properties` (`screenscraper.devId` / `screenscraper.devPassword`, `coop.relayUrl`, `firebase.apiKey`,
-   `firebase.bucket`, `google.webClientId`: added to the release build's `local.properties`). PUBLISH uses the Mac's
+   `firebase.bucket`, `google.webClientId`: added to the release build's `local.properties`). The Linux and Windows jobs run
+   in containers that can't read it, so ScreenScraper's row is missing there unless they're built by hand with
+   `SCREENSCRAPER_DEV_ID` / `SCREENSCRAPER_DEV_PASSWORD` passed in (`docker run -e`). PUBLISH uses the Mac's
    `wrangler` and `firebase` logins and `~/.config/pokedaisy/cloudflare.env`. The release key's certificate is pinned
    in `scripts/ci/android_release.sh`: a release signed with any other key fails instead of stranding players.
 

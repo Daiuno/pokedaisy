@@ -128,15 +128,10 @@ folder.
 
 1. Open `SETTINGS` on the game list.
 2. Choose `ROMS FOLDER` or `SAVES FOLDER` under `FOLDERS`.
-3. Pick a drive such as `DRIVE E:`, then open the folders you want. Choose `USE THIS FOLDER` when you are in the right
-   one.
+3. Windows' own folder window opens: pick the folder, on any drive, and choose **Select Folder**.
 
-A (Z on a keyboard) opens the selected folder. B (X on a keyboard) goes up one folder. The `..` row is in every
-folder, including the top of a drive; there it opens the list of drives. B on the drive list closes the browser. You
-can also click a folder, and the mouse wheel scrolls the folder list.
-
-The `DEFAULT` row above `..` puts this setting back to PokeDaisy's own `roms` or `saves` folder.
-The `USE THIS FOLDER`, `DEFAULT` and `..` rows stay at the top while the folder list scrolls.
+Once you've picked a folder, the row asks first: `CHOOSE A FOLDER` picks another, and `DEFAULT` goes back to PokeDaisy's
+own `roms` or `saves` folder.
 
 The game list reads the ROM folder again as soon as you choose it. Save states go in a `states` folder beside the save
 folder, so they stay on the same drive. The two folders are separate: you can keep games on the drive and saves in
@@ -154,8 +149,8 @@ folder that already has its own keeps it.
 
 You can show the companion in a browser on a phone or tablet, and tap it there. The page is a second screen: it shows the companion while `WEB COMPANION` is on, whether or not the companion is open on the PC, and taps work it without touching the game. The other device only needs to be on the same network as the PC. On a phone or tablet you can add the page to its home screen and open it from there.
 
-1. Open the `START+SELECT` menu and turn on `WEB COMPANION`. On the game list you can also turn it on in `SETTINGS`, at `WEB COMPANION` in the `APP` group.
-2. PokeDaisy shows an address such as `http://192.168.1.20:8422/k7mq3xpd/`. While it is on, the `SETTINGS` row shows the same address. Type all of it: the letters at the end are a code that's new each time you turn `WEB COMPANION` on.
+1. Open the `START+SELECT` menu and turn on `WEB COMPANION`. On the game list you can also turn it on in `SETTINGS`, at `WEB COMPANION` in the `ONLINE` group.
+2. PokeDaisy shows an address such as `http://192.168.1.20:8422/k7mq3xpd/`. While it is on, `SETTINGS` has two more rows: `OPEN IN A BROWSER` opens the page on this PC, and `COPY ITS ADDRESS` shows the address and copies it. Type all of it: the letters at the end are a code that's new each time you turn `WEB COMPANION` on.
 3. On the other device, open that address in any browser.
 4. That is all: the page is live as soon as the game starts. It shows the companion in the middle, with the game's controls around it. You do not have to open the companion on the PC; the page works it either way. The PC keeps the game, and a tap on the page works the companion without pressing a game button. Tap the tabs along the bottom to switch pages, and drag a list up or down to scroll it.
 

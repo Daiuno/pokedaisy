@@ -141,10 +141,10 @@ PokeDaisy has no ads and no tracking. Your games and saves never leave your devi
 - **Update check.** It asks PokeDaisy's website for the newest release when you open the library (and when you tap `VERSION`), and downloads it only if you say so.
 - **The manual.** `HELP` loads this manual from the PokeDaisy website and keeps a copy for reading offline.
 - **Cover art**, only if you add your own key under Settings > `COVER ART`: from SteamGridDB and RetroAchievements. To find a game's art, RetroAchievements is asked by the ROM's fingerprint (its MD5, or for a DS game the fingerprint RetroAchievements uses for DS carts), never the file.
-- **ScreenScraper**, only if you sign in: each game's name, size and fingerprints (CRC, MD5, SHA-1), to find its media, sent with your screenscraper.fr username and password.
+- **ScreenScraper**, only if you sign in: each game's name, size and fingerprints (CRC, MD5, SHA-1; on a computer the SHA-1 alone), to find its media, sent with your screenscraper.fr username and password.
 - **RetroAchievements**, only if you sign in. Opening a game's `INFO` in the library also asks RetroAchievements whether there's an achievement set for that ROM, by its fingerprint.
 - **Crash reports**, only if you turn `CRASH REPORTS` on (it's off until you do; the app asks once, after a few days). A report holds the device model, Android version and where the app crashed.
-- **Bug reports**, only when you tap `SEND` in `SEND A BUG REPORT` (on Steam Deck, Linux and Windows, when you say yes to it): the report described in [Bug reports](#bug-reports), kept 90 days.
+- **Bug reports**, only when you tap `SEND` in `SEND A BUG REPORT` (on Steam Deck, Linux, Windows and Mac, when you say yes to it, or after a crash with `CRASH REPORTS` on `ALWAYS`): the report described in [Bug reports](#bug-reports), kept 90 days.
 - **Sharing a best effort match**, only if you tap `SHARE` when asked. The window lists every value sent: the ROM's SHA-1, size, game code and revision, the game it was read as and how well, and the app version. No file name, account or device details.
 
 The play time the library uses to ask for support once ([Supporting PokeDaisy](library.md#supporting-pokedaisy)) never leaves your device either.
@@ -180,9 +180,9 @@ If the picture stops following the game (the game keeps running behind a frozen 
 
 ### On Steam Deck, Linux and Windows
 
-The desktop version keeps a log of your last few sessions too, in the `logs` folder inside its data folder. If PokeDaisy closes unexpectedly, it notes where it stopped, and the next time it starts the game list asks `POKéDAISY CLOSED UNEXPECTEDLY` with `SEND A BUG REPORT` and `NOT NOW`. You can also send one any time from the game list's `SETTINGS` > `SEND A BUG REPORT`.
+The desktop version keeps a log of your last few sessions too, in the `logs` folder inside its data folder. If PokeDaisy closes unexpectedly, it notes where it stopped, and the next time it starts the game list asks `POKéDAISY CLOSED UNEXPECTEDLY` with `SEND A BUG REPORT`, `ALWAYS SEND THEM` and `NOT NOW`. `SETTINGS` > `CRASH REPORTS` holds the answer for every crash: `ASK`, `ALWAYS` or `OFF`. You can also send one any time from the game list's `SETTINGS` > `SEND A BUG REPORT`.
 
-The report holds your device's name, the system and its version, the screens and controllers, the program's settings and the log of your last sessions, with your user folder's name hidden. It never holds your saves, your games or your SteamGridDB key, and it goes out only when you say yes. Its code is copied for you, ready to paste in Discord or the feedback form, and it stays on the `SEND A BUG REPORT` row until you close PokeDaisy. If it can't be sent (no network, or no `curl` on a Linux system), the report is left as `report.zip` in the `logs` folder and the game list says so: attach that file to your message instead.
+The report holds your device's name, the system and its version, the screens and controllers, the program's settings and the log of your last sessions, with your user folder's name hidden. It never holds your saves, your games, your SteamGridDB key or your ScreenScraper account, and it goes out only when you say yes or have `CRASH REPORTS` on `ALWAYS`. Its code is copied for you, ready to paste in Discord or the feedback form, and it stays on the `SEND A BUG REPORT` row until you close PokeDaisy. If it can't be sent (no network, or no `curl` on a Linux system), the report is left as `report.zip` in the `logs` folder and the game list says so: attach that file to your message instead.
 
 Sending uses your system's `curl`. Where there is none (some handhelds), PokeDaisy says so and leaves the report as `report.zip` in the same `logs` folder, for you to attach yourself.
 

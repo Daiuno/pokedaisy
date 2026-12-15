@@ -217,6 +217,7 @@ static void make_page(uint32_t* px, int w, int h, bool night) {
 }
 
 void lib_page_backdrop(struct pd_canvas* c) {
+    if (lib_embedded) return; // the host's page is behind it
     bool top = c->w == 400;
     uint32_t* page = top ? pageTop : pageBottom;
     int* key = top ? &pageTopKey : &pageBottomKey;
@@ -265,10 +266,10 @@ int lib_title(struct pd_canvas* c, const char* title, const char* right, bool lo
 }
 
 void lib_button(struct pd_canvas* c, int x, int y, int w, int h, const char* label, bool on, int hit) {
-    pd_layered_two_tone(c, x, y, w, h, 3, pd_cur->chip, pd_cur->chipCount, on ? pd_cur->tabSelectedFill : pd_cur->tabIdleFill, 0);
+    pd_chip_face(c, x, y, w, h, on);
     int tw = pd_text_width(pd_tr(label));
-    pd_text_fit(c, x + (w - tw > 8 ? (w - tw) / 2 : 4), pd_text_y(y, h), w - 8, pd_tr(label), on ? PD_VALUE : PD_LABEL,
-                on ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
+    pd_text_fit(c, x + (w - tw > 8 ? (w - tw) / 2 : 4), pd_text_y(y, h), w - 8, pd_tr(label), pd_chip_text(on),
+                pd_chip_shadow(on));
     if (hit) lib_hit(x, y, w, h, hit);
 }
 
@@ -387,7 +388,7 @@ const char* lib_console_tag(const struct pd_library_game* g) {
 static int tag(struct pd_canvas* c, int x, int y, const char* text, uint32_t color) {
     text = pd_tr(text);
     int w = pd_text_width(text) + 6;
-    pd_round_rect(c, x, y, w, 13, 2, color);
+    pd_soft_rect(c, x, y, w, 13, 4, color);
     pd_text(c, x + 3, y - 2, text, 0xFFFFFF, PD_NO_SHADOW);
     return w;
 }
@@ -623,7 +624,7 @@ void lib_settings_draw(struct pd_library* l, struct pd_canvas* c) {
         pd_text_fit(c, vx, pd_text_y(ry, rowH), lx + lw - vx - (choices ? 8 : 0), pd_tr(value ? value : ""), info ? PD_MUTED : PD_VALUE,
                     info ? PD_MUTED_SHADOW : PD_VALUE_SHADOW);
         // A pick-list's row: a chevron at its end (the app's opensPage arrow).
-        if (choices) pd_triangle(c, lx + lw - 5, pd_text_y(ry, rowH) + 6, 4, PD_RIGHT, PD_VALUE);
+        if (choices) pd_triangle(c, lx + lw - 5, pd_text_y(ry, rowH) + 5, 4, PD_RIGHT, PD_VALUE);
         // A line under it, unless a group title follows.
         if (r + 1 < rows) {
             const char* nv;

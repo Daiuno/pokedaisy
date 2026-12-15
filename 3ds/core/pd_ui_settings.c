@@ -187,7 +187,7 @@ static bool row_own(int row) {
 void ui_list_row_back(struct pd_canvas* c, int x, int y, int w, int index, bool cursor) {
     if (cursor) pd_fill(c, x - 4, y, w + 8, ROW_H, PD_ROW_SELECTED);
     else if (index & 1) pd_fill(c, x - 4, y, w + 8, ROW_H, pd_style ? pd_style->stripe : pd_mix(PD_LIST_FILL, PD_LABEL, 20));
-    if (cursor) pd_triangle(c, x - 1, y + ROW_H / 2 - 4, 4, PD_RIGHT, PD_VALUE);
+    if (cursor) pd_cursor(c, x - 2, y, ROW_H, PD_LABEL, PD_LABEL_SHADOW);
 }
 
 static void settings_outline(struct pd_canvas* c, int x, int y, int w, int h) {
@@ -1104,7 +1104,7 @@ static void pick_list(struct pd_ui* ui, struct pd_canvas* c, const char* title, 
         if (on) pd_fill(c, ix - 4, ry, iw + 8, ROW_H, PD_ROW_SELECTED);
         pd_text(c, ix + 10, pd_text_y(ry, ROW_H), pd_tr(options[i]), on ? PD_VALUE : PD_LABEL,
                 on ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
-        if (i == current) pd_triangle(c, ix, ry + 4, 5, PD_RIGHT, PD_VALUE);
+        if (i == current) pd_cursor(c, ix, ry, ROW_H, PD_LABEL, PD_LABEL_SHADOW);
         ui_add_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + i);
         if (i % rows < rows - 1 && i < n - 1) ui_row_divider(c, ix - 2, ry + ROW_H - 1, iw + 4);
     }

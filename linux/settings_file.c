@@ -152,13 +152,13 @@ int pd_settings_file_export(const char *dataDir, const char *savesDir, time_t no
     static char names[MAX_ENTRIES][96];
     int n = 0;
     for (struct dirent *e; d && (e = readdir(d)) && n < MAX_ENTRIES;)
-      if (plain_name(e->d_name, FOLDERS[i].ext))
-        snprintf(names[n++], sizeof names[0], "%s", e->d_name);
+      if (plain_name(e->d_name, FOLDERS[i].ext) && strlen(e->d_name) < sizeof names[0])
+        strcpy(names[n++], e->d_name);
     if (d)
       closedir(d);
     qsort(names, (size_t)n, sizeof names[0], cmp_names);
     for (int k = 0; k < n; k++) {
-      snprintf(where, sizeof where, "%s/%s", FOLDERS[i].dir, names[k]);
+      snprintf(where, sizeof where, "%s/%.95s", FOLDERS[i].dir, names[k]);
       real_path(dataDir, savesDir, where, real, sizeof real);
       count += put_file(f, where, real);
     }
@@ -327,8 +327,8 @@ int pd_settings_file_import(const char *dataDir, const char *savesDir, const cha
     real_path(dataDir, savesDir, FOLDERS[k].dir, dir, sizeof dir);
     DIR *d = opendir(dir);
     for (struct dirent *e; d && (e = readdir(d)) && gameCount[k] < MAX_ENTRIES;)
-      if (plain_name(e->d_name, FOLDERS[k].ext))
-        snprintf(gameFiles[k][gameCount[k]++], 96, "%s", e->d_name);
+      if (plain_name(e->d_name, FOLDERS[k].ext) && strlen(e->d_name) < sizeof gameFiles[0][0])
+        strcpy(gameFiles[k][gameCount[k]++], e->d_name);
     if (d)
       closedir(d);
   }

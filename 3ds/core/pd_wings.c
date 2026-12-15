@@ -119,10 +119,10 @@ static void card(struct pd_canvas* c, int x, int y, int w, int h, uint32_t accen
 
 // An empty party place's Poke Ball, drawn as an outline (12 x 12).
 static void empty_ball(struct pd_canvas* c, int x, int y, uint32_t ink, uint32_t back) {
-    pd_round_rect(c, x, y, 12, 12, 6, ink);
-    pd_round_rect(c, x + 1, y + 1, 10, 10, 5, back);
+    pd_soft_rect(c, x, y, 12, 12, 6, ink);
+    pd_soft_rect(c, x + 1, y + 1, 10, 10, 5, back);
     pd_fill(c, x + 1, y + 5, 10, 2, ink);
-    pd_round_rect(c, x + 4, y + 4, 4, 4, 2, ink);
+    pd_soft_rect(c, x + 4, y + 4, 4, 4, 2, ink);
     pd_fill(c, x + 5, y + 5, 2, 2, back);
 }
 

@@ -16,11 +16,41 @@
 #include "pd_save_ds.h"
 #include "pd_ui.h"
 
-#define TOP_W 400
 #define TOP_H 240
 #define HINT_H 22
 
+int lib_w = 320, lib_h = 240, lib_rail_w = 44, lib_top_w = 400, lib_top_h = 240;
+bool lib_embedded;
+const char* lib_hint = "";
+
+void lib_embed(int w, int h, int topW, int topH) {
+    lib_embedded = true;
+    lib_rail_w = 0;
+    lib_w = w, lib_h = h;
+    lib_top_w = topW, lib_top_h = topH;
+}
+
+void lib_top_split(struct lib_area* a, struct lib_area* b) {
+    const int w = TOP_W - 2 * TOP_M, h = TOP_BODY_END - TOP_M;
+    *a = (struct lib_area) { TOP_M, TOP_M, 236, h };
+    *b = (struct lib_area) { TOP_M + 242, TOP_M, w - 242, h };
+    if (!lib_embedded) return;
+    if (h >= 350) { // a Pokémon with its moves, then its stats
+        *a = (struct lib_area) { TOP_M, TOP_M, w, 150 };
+        *b = (struct lib_area) { TOP_M, TOP_M + 156, w, h - 156 };
+    } else if (w < 242 + 130) {
+        a->w = w;
+        b->w = 0;
+    }
+}
+
 void lib_hint_bar(struct pd_canvas* c, const char* text) {
+    if (lib_embedded) {
+        static char kept[160]; // callers pass a local one
+        snprintf(kept, sizeof kept, "%s", text);
+        lib_hint = kept;
+        return;
+    }
     uint32_t fill = pd_dark ? 0x1A1D24 : 0x404850, shadow = pd_dark ? 0x000000 : 0x606870;
     int y = c->h - HINT_H;
     pd_fill(c, 0, y, c->w, HINT_H, fill);
@@ -183,8 +213,8 @@ static void draw_icon(struct pd_canvas* c, const uint32_t* px, int x, int y) {
 
 // A badge pip: a gold one for each badge held, an empty socket for the rest (the trainer card's case, in miniature).
 static void badge(struct pd_canvas* c, int x, int y, bool has) {
-    pd_round_rect(c, x, y, 12, 12, 6, pd_dark ? 0x101218 : 0x585860);
-    pd_round_rect(c, x + 1, y + 1, 10, 10, 5, has ? 0xF8C830 : (pd_dark ? 0x3A3E48 : 0xC8C8D0));
+    pd_soft_rect(c, x, y, 12, 12, 6, pd_dark ? 0x101218 : 0x585860);
+    pd_soft_rect(c, x + 1, y + 1, 10, 10, 5, has ? 0xF8C830 : (pd_dark ? 0x3A3E48 : 0xC8C8D0));
     if (has) pd_fill(c, x + 3, y + 3, 3, 2, 0xFFF0A0);
 }
 
@@ -268,7 +298,7 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
     for (int i = 0; i < 6; i++) {
         int cx = px + pf + 2 + (i % 3) * cellW, cy = y + pf + 20 + (i / 3) * cellH;
         if (i >= info.partyCount) {
-            pd_round_rect(c, cx + (cellW - 16) / 2, cy + 12, 16, 16, 8, pd_dark ? 0x2A2E36 : 0xE0E0E8);
+            pd_soft_rect(c, cx + (cellW - 16) / 2, cy + 12, 16, 16, 8, pd_dark ? 0x2A2E36 : 0xE0E0E8);
             continue;
         }
         if (info.party[i].icon) draw_icon(c, info.party[i].icon, cx + (cellW - 32) / 2, cy);
