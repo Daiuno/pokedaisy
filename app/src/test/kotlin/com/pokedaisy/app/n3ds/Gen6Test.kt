@@ -248,6 +248,34 @@ class Gen6Test {
         val next = com.pokedaisy.app.companion.ui.xyUpcomingMoves(detail(1).moves, 7, listOf("Tackle", "Growl"))
         assertEquals(listOf(7 to "Leech Seed", 9 to "Vine Whip", 13 to "Poison Powder", 13 to "Sleep Powder"), next.map { it.level to it.name })
         assertTrue(com.pokedaisy.app.companion.ui.xyUpcomingMoves(detail(1).moves, 100, emptyList()).isEmpty())
+        // Its verdicts (the move advice over the cart's moves and Gen 6's types): a free slot learns, a full set swaps a
+        // weaker hit for a stronger one of the same type, and a status move it can't rate gets none.
+        val game = com.pokedaisy.app.companion.data.activeGame
+        val facts = com.pokedaisy.app.companion.data.ownMoveFacts
+        try {
+            com.pokedaisy.app.companion.data.activeGame = com.pokedaisy.app.companion.data.GameKind.POKEMON_X
+            com.pokedaisy.app.companion.data.OwnTypeChart.names = Gen6Types.names
+            com.pokedaisy.app.companion.data.OwnTypeChart.chart = Gen6Types.pairs
+            com.pokedaisy.app.companion.data.ownMoveFacts = N3dsCompanionData.moveFacts(Gen6Moves.load(cart)!!, text)
+            val vineWhip = com.pokedaisy.app.companion.data.lookupMove(22)
+            assertEquals("Vine Whip" to 45, vineWhip.name to vineWhip.power)
+            assertEquals("GRASS", com.pokedaisy.app.companion.data.typeName(vineWhip.type))
+            val types = listOf("GRASS", "POISON").map { com.pokedaisy.app.companion.data.typeIdOf(it) }
+            val bulbasaur = com.pokedaisy.app.companion.data.AdviceMon(types, attack = 12, spAttack = 14, level = 13, moves = listOf(33, 45))
+            val adv = com.pokedaisy.app.companion.data.MoveAdvisor
+            assertEquals(com.pokedaisy.app.companion.data.Verdict.LEARN, adv.advise(bulbasaur, 22).verdict)
+            val full = bulbasaur.copy(moves = listOf(33, 45, 73, 22))
+            val razorLeaf = adv.advise(full, 75)
+            assertEquals(com.pokedaisy.app.companion.data.Verdict.REPLACE, razorLeaf.verdict)
+            assertEquals(22, razorLeaf.forget)
+            // Sleep Powder: a status move, no verdict on a full set.
+            assertEquals(com.pokedaisy.app.companion.data.Verdict.UNSURE, adv.advise(full, 79).verdict)
+        } finally {
+            com.pokedaisy.app.companion.data.activeGame = game
+            com.pokedaisy.app.companion.data.ownMoveFacts = facts
+            com.pokedaisy.app.companion.data.OwnTypeChart.names = emptyMap()
+            com.pokedaisy.app.companion.data.OwnTypeChart.chart = emptyMap()
+        }
         // The list: every species with the save's marks.
         val trainer = Gen6Reader.Trainer("A", 1, false, 0, 0, 0, 0, 1, 2, BooleanArray(722).also { it[25] = true }, BooleanArray(722).also { it[25] = true; it[1] = true })
         val rows = N3dsCompanionData.dexRows(trainer, text, Gen6Personal.load(cart), N3dsLayout.XY)

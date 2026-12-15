@@ -34,6 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.pokedaisy.app.companion.data.DexSort
+import com.pokedaisy.app.companion.data.LearnOption
+import com.pokedaisy.app.companion.data.MonView
+import com.pokedaisy.app.companion.data.MoveAdvisor
+import com.pokedaisy.app.companion.data.isOras
+import com.pokedaisy.app.companion.data.isSm
 import com.pokedaisy.app.companion.data.typeLabel
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
@@ -600,36 +605,39 @@ fun XyGuideTab(
 }
 
 /**
- * The summary's LEARN page on a 3DS game: the next few level-up moves the Pokémon doesn't know yet (its own level's
- * too), from the cart's level-up list ([XyDexNow.load]), then the bag's TMs and HMs it can use. The lists alone: no verdicts.
+ * The summary's LEARN page on a 3DS game ([CanLearnSection]): the next few level-up moves the Pokémon doesn't know yet (its
+ * own level's too), from the cart's level-up list ([XyDexNow.load]), then the bag's TMs and HMs it can use, each with the
+ * move advice's verdict ([xyLearnOptions]). Null while the species' entry loads.
  */
 @Composable
-internal fun XyLearnSection(species: Int, level: Int, known: List<String>, m: GbaTextMetrics, small: GbaTextMetrics, modifier: Modifier = Modifier) {
-    val u = m.u
-    val detail by produceState(XyDexNow.cached(species), species) {
-        if (value == null) value = withContext(Dispatchers.Default) { XyDexNow.load(species) }
+internal fun rememberXyLearnOptions(mon: MonView): List<LearnOption>? {
+    val bag = XyDexNow.bagItems
+    // A species seen before: at once (the advice over a few moves is quick); else its entry is read off the UI thread.
+    val options by produceState(XyDexNow.cached(mon.species)?.let { xyLearnOptions(it, mon, bag) }, mon, bag) {
+        if (value == null) value = withContext(Dispatchers.Default) { XyDexNow.load(mon.species)?.let { xyLearnOptions(it, mon, bag) } }
     }
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(u * 3)) {
-        val d = detail
-        if (d == null) { GbaText(tr("LOADING"), optionLook.muted, optionLook.mutedShadow, small); return@Column }
-        val next = xyUpcomingMoves(d.moves, level, known)
-        val machines = xyBagMachines(d, XyDexNow.bagItems, known)
-        if (next.isEmpty() && machines.isEmpty()) { GbaText(tr("NOTHING TO LEARN FOR NOW"), optionLook.muted, optionLook.mutedShadow, small, maxLines = 2); return@Column }
-        if (next.isNotEmpty()) GbaText(tr("NEXT LEVELS"), optionLook.value, optionLook.valueShadow, small)
-        next.forEach { mv ->
-            if (Spoilers.moveAhead(species, mv.level, mv.move, level)) {
-                HiddenMove(mv.level, Spoilers.moveKey(species, mv.level, mv.move), m, small, look = true)
-            } else Row(Modifier.fillMaxWidth().height(m.rowHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
-                GbaText(tr("LV {0}", mv.level), optionLook.value, optionLook.valueShadow, small, Modifier.width(u * 32))
-                GbaText(mv.name, optionLook.label, optionLook.labelShadow, m, Modifier.weight(1f))
-                TypeBadge(mv.type)
-            }
-        }
-        if (machines.isNotEmpty()) {
-            GbaText(tr("TMs IN THE BAG"), optionLook.value, optionLook.valueShadow, small)
-            machines.forEach { MachineRow(it, m, small, look = true) }
-        }
-    }
+    return options
+}
+
+/** [mon]'s LEARN rows from its species' entry [d] and the bag's items [bag]: the moves still to come and the machines it can
+ * use, the game's HMs never forgotten ([n3dsHms]). */
+fun xyLearnOptions(d: XyDexDetail, mon: MonView, bag: Set<Int>): List<LearnOption> {
+    val known = mon.moves.map { it.name }
+    val am = com.pokedaisy.app.companion.data.MoveLearning.adviceMon(mon)
+    val hms = n3dsHms()
+    val next = xyUpcomingMoves(d.moves, mon.level, known).filter { it.move > 0 }
+        .map { LearnOption(it.move, it.level, "", MoveAdvisor.advise(am, it.move, hms)) }
+    val machines = xyBagMachines(d, bag, known).filter { it.move > 0 }
+        .map { LearnOption(it.move, 0, it.label, MoveAdvisor.advise(am, it.move, hms)) }
+    return next + machines
+}
+
+/** The running 3DS game's HMs, which it won't let a Pokémon forget: X / Y's five, Omega Ruby / Alpha Sapphire's six (DIVE too);
+ * Sun / Moon have none. */
+internal fun n3dsHms(): Set<Int> = when {
+    com.pokedaisy.app.companion.data.activeGame.isSm -> emptySet()
+    com.pokedaisy.app.companion.data.activeGame.isOras -> setOf(15, 19, 57, 70, 127, 291)
+    else -> setOf(15, 19, 57, 70, 127)
 }
 
 /** The level-up moves still to come at [level] (its own too) that aren't among [known], each once, four at most. */

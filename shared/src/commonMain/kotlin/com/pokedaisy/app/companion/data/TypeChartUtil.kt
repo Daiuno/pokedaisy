@@ -442,6 +442,8 @@ data class MoveInfoLookup(val name: String, val type: Int, val power: Int = 0)
 
 fun lookupMove(id: Int): MoveInfoLookup {
     if (id == 0) return MoveInfoLookup("-", TYPE_NONE)
+    // A 3DS game: the cart's own moves, set by its session.
+    if (activeGame.isN3ds) ownMoveFacts?.info?.invoke(id)?.let { return MoveInfoLookup(it.name, it.type, it.power) }
     val info = activeMoveData[id] ?: return MoveInfoLookup("Move#$id", TYPE_NONE)
     return MoveInfoLookup(GameNamesZh.move(info.name) ?: gameCase(info.name), info.type, info.power)
 }

@@ -247,6 +247,12 @@ object N3dsCompanionData {
             }
         },
         stats = { id -> moves.getOrNull(id)?.takeIf { id > 0 }?.let { com.pokedaisy.app.companion.data.MoveStats("", it.accuracy, it.pp, 0, it.priority) } },
+        info = { id ->
+            moves.getOrNull(id)?.takeIf { id > 0 }?.let { mv ->
+                val name = text?.moves?.getOrNull(id)?.takeIf { it.isNotEmpty() } ?: return@let null
+                com.pokedaisy.app.companion.data.MoveInfo(name, mv.type, mv.power)
+            }
+        },
     )
 
     /** GUIDE > NEXT BOSS: the trainers [ahead] ([Gen6Trainers.Game.ahead]) with their teams in the game's words. */

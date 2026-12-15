@@ -175,7 +175,9 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
 
 - `PARTY`: your team with each Pokémon's summary, its types, moves and what it's weak to, with names, icons and text
   read from your cart. The summary's `STATS` page shows its nature, stats, IVs and EVs, and `LEARN` lists the next
-  moves it learns by level and the TMs and HMs in your bag that it can use. Tap a move for its page:
+  moves it learns by level and the TMs and HMs in your bag that it can use, each with its type, power, accuracy and PP and,
+  with `BATTLE HINTS` on, whether to learn it (`LEARN`, `FORGET` a move, or `SKIP`), as in the other games. Moves that only
+  change stats or status get no verdict there once the four places are taken. Tap a move for its page:
   physical, special or status, its power, accuracy and PP, and what it does in the game's own words.
 - `DEX`: laid out like the other games' `DEX`. The left column has your seen and owned counts, then `ALL`, `CAUGHT`,
   `SEEN ONLY`, `NOT SEEN` and `PARTY + PC` (what's in your party and PC right now), each with how many it lists. Under them,

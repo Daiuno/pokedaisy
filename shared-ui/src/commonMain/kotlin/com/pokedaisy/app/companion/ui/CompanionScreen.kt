@@ -890,6 +890,7 @@ private fun CompanionScreenBody(
                                     }
                                 } } else null,
                                 learn = learnContext,
+                                hintsOn = hintsOn,
                                 itemUse = itemUse,
                                 dexTables = dex?.tables,
                                 // The PC's DEPOSIT, where its moves work and the boxes are read: pick a box.
