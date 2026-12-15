@@ -810,6 +810,11 @@ name = 'ELITE_REDUX_V2_65_4_1B'
 parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes']
 values = { partyMenuGrid = true }
 
+[config.elite_redux_v2_65_5_2b]
+name = 'ELITE_REDUX_V2_65_5_2B'
+parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes']
+values = { partyMenuGrid = true }
+
 [config.elite_redux_v2_65_3b]
 name = 'ELITE_REDUX_V2_65_3B'
 parts = ['ram', 'foes', 'icons', 'dex', 'guide', 'battle', 'engine', 'boxes']
@@ -1523,6 +1528,17 @@ moves = 'moveDataEliteRedux'
 typeNames = 'typeNamesEliteRedux'
 typeChart = 'typeEffectivenessEliteRedux'
 speciesTypes = 'speciesTypeDataEliteRedux'
+genderRatios = 'genderRatiosEliteRedux'
+mapsecs = 'mapSecDataEliteRedux'
+
+# 2.65.5.2b: 4.1b's with its added moves, items and renamed species (the app's eliteRedux265_5).
+[text.elite_redux_v2_65_5_2b]
+species = 'speciesNamesEliteRedux265_5'
+items = 'itemNamesEliteRedux265_5'
+moves = 'moveDataEliteRedux265_5'
+typeNames = 'typeNamesEliteRedux'
+typeChart = 'typeEffectivenessEliteRedux'
+speciesTypes = 'speciesTypeDataEliteRedux265_5'
 genderRatios = 'genderRatiosEliteRedux'
 mapsecs = 'mapSecDataEliteRedux'
 

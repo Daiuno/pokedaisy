@@ -675,6 +675,8 @@ static const struct known_rom KNOWN_ROMS[] = {
      "Pokémon Elite Redux", PD_GUIDE_ELITE_REDUX},
     {"5b38a681b6924ef3e0bb9f6cfbf22426c4c4e523", &PD_CONFIG_ELITE_REDUX_V2_65_3B, PD_GAME_EMERALD,
      "Pokémon Elite Redux", PD_GUIDE_ELITE_REDUX},
+    {"2528d43021b28e71a11736cfbf2ae683100ffbc9", &PD_CONFIG_ELITE_REDUX_V2_65_5_2B, PD_GAME_EMERALD,
+     "Pokémon Elite Redux", PD_GUIDE_ELITE_REDUX},
     // Guessed: builds the app doesn't list, matched to the neighbour whose addresses they most plausibly share.
     {"411e9023cefae108e6cc28be493e3fd91e9aba6e", &PD_CONFIG_AMETHYST_V1_4_1, PD_GAME_FIRERED,
      "Pokémon Amethyst 1.4.3 (unverified)", PD_GUIDE_AMETHYST_V141},
@@ -926,6 +928,7 @@ static const struct pd_candidate CANDIDATES[] = {
     {"QUETZAL_ES", "QUETZAL", "BPE", "Pokémon Quetzal (ES)", &PD_CONFIG_QUETZAL_V9_0_ES, PD_GUIDE_NONE},
     {"ELITE_REDUX_V2_65_4_1B", "ELITE_REDUX", "BPE", "Pokémon Elite Redux 2.65.4.1b", &PD_CONFIG_ELITE_REDUX_V2_65_4_1B, PD_GUIDE_NONE},
     {"ELITE_REDUX_V2_65_3B", "ELITE_REDUX", "BPE", "Pokémon Elite Redux 2.65.3b", &PD_CONFIG_ELITE_REDUX_V2_65_3B, PD_GUIDE_NONE},
+    {"ELITE_REDUX_V2_65_5_2B", "ELITE_REDUX", "BPE", "Pokémon Elite Redux 2.65.5.2b", &PD_CONFIG_ELITE_REDUX_V2_65_5_2B, PD_GUIDE_NONE},
     {"TEAM_ROCKET", "TEAM_ROCKET", "BPE", "Pokémon Team Rocket Edition: Dragonsden", &PD_CONFIG_TEAM_ROCKET, PD_GUIDE_NONE},
     {"WISHES", "WISHES", "BPE", "Pokémon Wishes of Tomorrow", &PD_CONFIG_WISHES, PD_GUIDE_NONE},
     {"DREAMSTONE", "DREAMSTONE", "BPE", "Pokémon Dreamstone Mysteries", &PD_CONFIG_DREAMSTONE, PD_GUIDE_NONE},
