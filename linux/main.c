@@ -2675,7 +2675,6 @@ static void hw_close(void) { hwOn = false; }
 /* The system's language as libretro names it (GET_LANGUAGE): what LANGUAGE's AUTO uses in the cores' menus, before a
  * game's own language. Windows: the UI language; elsewhere the locale's variables (LC_ALL, LC_MESSAGES, LANG). */
 static unsigned system_language(void) {
-  char code[8] = "";
 #ifdef _WIN32
   LANGID id = GetUserDefaultUILanguage();
   switch (PRIMARYLANGID(id)) {
@@ -2691,6 +2690,7 @@ static unsigned system_language(void) {
   default: return RETRO_LANGUAGE_ENGLISH;
   }
 #else
+  char code[8] = "";
   const char *vars[] = {"LC_ALL", "LC_MESSAGES", "LANG"};
   for (size_t i = 0; i < sizeof vars / sizeof *vars && !code[0]; i++) {
     const char *v = getenv(vars[i]);

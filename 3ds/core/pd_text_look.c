@@ -261,7 +261,7 @@ static bool emerald_dialogue(const uint8_t* rom, size_t size, size_t tail, struc
     const uint32_t bases[2][2] = { { 0x08000000u + (uint32_t) consts, 0x08000000u + (uint32_t) consts + 2 }, { ewram[0], ewram[1] } };
     for (int k = 0; k < 2; k++) {
         memcpy(code, pd_text_look_dialogue, (size_t) len);
-        put32(code + pd_text_look_code_fn, 0x08000000u + (uint32_t) fill | 1);
+        put32(code + pd_text_look_code_fn, (0x08000000u + (uint32_t) fill) | 1);
         put32(code + pd_text_look_code_fn + 4, bases[k][0]);
         put32(code + pd_text_look_code_fn + 8, bases[k][1]);
         add(ws, (uint32_t) (at + (size_t) k * (size_t) len), code, len);

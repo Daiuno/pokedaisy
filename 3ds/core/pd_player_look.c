@@ -922,7 +922,7 @@ static uint32_t mon_records(struct dress_ctx* d, int me, const uint32_t frameAt[
     };
     struct table tables[256];
     int nt = 0;
-#define INSIDE(o, ow)                                                                                                            ((size_t) (o) + 8 <= s->size &&                                                                                               ((long) le32(rom + (o)) - 0x08000000L >= lo[(ow)[0]] && (long) le32(rom + (o)) - 0x08000000L < hi[(ow)[0]] ||                 ((ow)[1] >= 0 && (long) le32(rom + (o)) - 0x08000000L >= lo[(ow)[1]] && (long) le32(rom + (o)) - 0x08000000L < hi[(ow)[1]])))
+#define INSIDE(o, ow)                                                                                                            ((size_t) (o) + 8 <= s->size &&                                                                                               (((long) le32(rom + (o)) - 0x08000000L >= lo[(ow)[0]] && (long) le32(rom + (o)) - 0x08000000L < hi[(ow)[0]]) ||                 ((ow)[1] >= 0 && (long) le32(rom + (o)) - 0x08000000L >= lo[(ow)[1]] && (long) le32(rom + (o)) - 0x08000000L < hi[(ow)[1]])))
     for (int p = 0; p < PD_LOOK_PARTS; p++) {
         if (lo[p] < 0) continue;
         const int own[2] = { p, running >= 0 && (p == EM_WALKING || p == FR_NORMAL) ? running : -1 };
