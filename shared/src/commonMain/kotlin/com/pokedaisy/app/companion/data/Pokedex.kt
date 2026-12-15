@@ -845,6 +845,32 @@ val POKEDEX_EMERALD_ROGUE = PokedexTables(
 )
 
 /**
+ * Emerald Rogue v2.2.1-Vanilla: retail Emerald's dex tables, moved (each found by retail's bytes: the entries' category /
+ * height / weight for 50 entries, the front pics' {size, tag}, the footprints by BULBASAUR's bitmap, the evolution table
+ * whole). Its POKéDEX default is NATIONAL GEN3 (POKEDEX_VARIANT_DEFAULT in its constants/rogue.h), one list of 386, so
+ * no regional dex. The flags are EX's rule - a 2-bit state per species id in SaveBlock1's pokedexBitFlags1 (+0x30B4) /
+ * 2 (+0x30E8), 52 bytes each (NUM_SPECIES 412): the `emerald_rogue_vanilla` save's two caught Pokemon set bit 25 and
+ * bit 277 of the second. No sTMHMLearnsets (Rogue teaches TMs its own way), so MOVES is level-up only.
+ */
+val POKEDEX_EMERALD_ROGUE_VANILLA = PokedexTables(
+    entries = 0x08963158L,
+    frontPics = 0x085FE440L,
+    palettes = 0x085F66B8L,
+    speciesInfo = 0x0896E4C0L,
+    speciesToNational = 0x0896C9E4L,
+    abilityNames = 0x085C234CL,
+    footprints = 0x0896623CL,
+    entryStride = 0x20,
+    regionName = null,
+    flags = DexFlags(
+        DexFlagBlock.SAVE_BLOCK_1, seen = 0x30B4, caught = 0x30E8, bytes = 52, firstBit = 0,
+        bySpecies = true, seenOrCaught = true,
+    ),
+    nationalMagicOff = -1,
+    evolutions = 0x089711D0L,
+)
+
+/**
  * Emerald Imperium v1.3.1 (expansion 1.10): the page from gSpeciesInfo (0x104-byte entries, the
  * default field offsets; palette +0x60, footprint +0x80), 1025 national + its 214-entry Hoenn
  * order, flags in SaveBlock1. Checked field by field on CHARMANDER / PIKACHU and against its own

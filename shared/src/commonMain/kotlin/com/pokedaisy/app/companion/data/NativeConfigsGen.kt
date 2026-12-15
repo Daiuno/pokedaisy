@@ -3590,6 +3590,69 @@ val NATIVE_EMERALD_ROGUE = NATIVE_EMERALD.copy(
     pokedex = POKEDEX_EMERALD_ROGUE,
 )
 
+// Emerald Rogue v2.2.1-Vanilla ("Vanilla v2.2.1a" on its title screen): the same game built without
+// pokeemerald-expansion (Pokabbie/pokeemerald-rogue, `vanilla` branch; it doesn't build byte for byte here,
+// so its source gives the layouts and the ROM plus headless dumps the addresses). Retail Emerald's species
+// and move ids (Rogue's own moves 355-375 after them), vanilla's 0x58-byte BattlePokemon, its own items
+// (ITEM_ROGUE_BALL at 13: every retail item from 13 on is one higher). No save existed: a new game played
+// headless (`emerald_rogue_vanilla` fixture README).
+// - ROM: its Game Freak header (0x08000100) names gMonIconTable 0x08976368, gMonIconPaletteIndices
+// 0x08976A48, gMonIconPaletteTable 0x08976C00, gSpeciesNames, gMoveNames, gBaseStats, gItems 0x0893D7AC
+// (0x30-byte struct Item, description at +0x18, 0..376); gRogueItems 0x08941E5C right after it
+// (0x30-byte, description +0x10, icon pair +0x28, ids 377..577); gItemIconTable 0x08944410.
+// - gRogueAssistantHeader (0x08994190) names gSaveBlock1Ptr / 2Ptr 0x030035FC / 0x03003600; SaveBlock1
+// as EX's (party +0x238, money +0x4A8: 12345 given by the game's addmoney read back, bag +0x578),
+// SaveBlock2's key +0x4C and pokemonHubName +0xEE4 too.
+// - gPlayerParty 0x02039CA8 (88 code references to its count 0x02039CA5), gEnemyParty 0x02039F18,
+// gObjectEvents 0x02023D44 (currentCoords = SaveBlock1 pos + 7), gMapHeader 0x020297B0, gMain 0x030014B4
+// (inBattle bit at +0x439 set in the battle dump, vblankCounter1 +0x20 = the frames between dumps).
+// - gBagPockets 0x02029820: 8 vanilla pockets {ptr, count} over the one sorted bag (Items, Held,
+// Medicine, Balls, TM/HM, Berries, Pokeblock, Key; the Poke Balls and Rogue Balls in Balls).
+// - Battle (a scripted wild battle, Pikachu vs Poochyena): gBattleTypeFlags 0x0201E6D0, gBattlersCount
+// 0x0201F750, gBattlerPartyIndexes 0x0201F754, gBattlerPositions 0x0201F75C, gBattleMons 0x0201F76C
+// (species 25 / 286 at 0x58 apart), gBattleStruct pointer 0x0201FB8C (monToSwitchIntoId +0x5C, offsetof
+// from its battle.h). Touch battle input stays off, as on EX.
+val NATIVE_EMERALD_ROGUE_VANILLA = NATIVE_EMERALD.copy(
+    itemDescs = ItemDescTable(0x0893D7ACL, 0x30, 0x18, count = 377, next = ItemDescTable(0x08941E5CL, 0x30, 0x10, first = 377, count = 201)),
+    playerParty = 0x02039CA8L,
+    playerPartyCount = 0x02039CA5L,
+    monStride = 104,
+    hubNameOff = ROGUE_HUB_NAME_OFF,
+    battleTypeFlags = 0x0201E6D0L,
+    battlersCount = 0x0201F750L,
+    battlerPartyIndexes = 0x0201F754L,
+    battlerPositions = 0x0201F75CL,
+    battleMons = 0x0201F76CL,
+    battleStructPtr = 0x0201FB8CL,
+    monToSwitchIntoOff = 0x5C,
+    enemyParty = 0x02039F18L,
+    gMain = 0x030014B4L,
+    saveBlock1Ptr = 0x030035FCL,
+    saveBlock2Ptr = 0x03003600L,
+    encryptionKeyOff = 0x4CL,
+    moneyOff = 0x4A8L,
+    objectEvents = 0x02023D44L,
+    mapHeader = 0x020297B0L,
+    bagPockets = 0x02029820L,
+    bagPocketCount = 8,
+    bagPocketOrder = ROGUE_VANILLA_BAG_POCKET_ORDER,
+    monIconTable = 0x08976368L,
+    monIconPaletteIndices = 0x08976A48L,
+    monIconPaletteTable = 0x08976C00L,
+    itemIconTable = 0x08944410L,
+    extraItemIconTable = 0x08941E84L, // gRogueItems[0].iconImage (= 0x08941E5C + 0x28)
+    extraItemFirst = 377,
+    extraItemCount = 201,
+    extraItemStride = 0x30,
+    battlerControllerFuncs = 0,
+    handleInputChooseAction = 0,
+    handleInputChooseMove = 0,
+    completeWhenChoseItem = 0,
+    waitForMonSelection = 0,
+    handleInputChooseTarget = 0,
+    pokedex = POKEDEX_EMERALD_ROGUE_VANILLA,
+)
+
 // ---- gamedata/gen3/hacks/epsilon_emerald.toml ----
 
 // Pokémon Epsilon Emerald v1.0.0 (pokemerrp's demake of the 3DS Hoenn remakes; BPEE, 32 MB, sha1 8decf057…, header title
@@ -7283,6 +7346,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "emerald_kaizo" -> NATIVE_EMERALD_KAIZO
     "emerald_legacy" -> NATIVE_EMERALD_LEGACY
     "emerald_rogue" -> NATIVE_EMERALD_ROGUE
+    "emerald_rogue_vanilla" -> NATIVE_EMERALD_ROGUE_VANILLA
     "epsilon_emerald" -> NATIVE_EPSILON_EMERALD
     "epsilon_emerald_v1_0_3" -> NATIVE_EPSILON_EMERALD_V1_0_3
     "epsilon_emerald_v1_0_4" -> NATIVE_EPSILON_EMERALD_V1_0_4
@@ -7439,6 +7503,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "emerald_kaizo",
     "emerald_legacy",
     "emerald_rogue",
+    "emerald_rogue_vanilla",
     "epsilon_emerald",
     "epsilon_emerald_v1_0_3",
     "epsilon_emerald_v1_0_4",

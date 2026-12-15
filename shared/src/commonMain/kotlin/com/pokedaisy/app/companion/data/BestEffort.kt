@@ -190,6 +190,7 @@ object BestEffort {
             Candidate("SOULGOLD_V1_2_1", GameKind.SOULGOLD, NATIVE_SOULGOLD_V1_2_1, EMERALD, "Pokémon SoulGold v1.2.1"),
             Candidate("ROWE", GameKind.ROWE, NATIVE_ROWE, EMERALD, "Pokémon R.O.W.E."),
             Candidate("EMERALD_ROGUE", GameKind.EMERALD_ROGUE, NATIVE_EMERALD_ROGUE, EMERALD, "Emerald Rogue"),
+            Candidate("EMERALD_ROGUE_VANILLA", GameKind.EMERALD_ROGUE, NATIVE_EMERALD_ROGUE_VANILLA, EMERALD, "Emerald Rogue (Vanilla)"),
             Candidate("EMERALD_SEAGLASS", GameKind.EMERALD_SEAGLASS, NATIVE_EMERALD_SEAGLASS, EMERALD, "Emerald Seaglass"),
             Candidate("TMT2", GameKind.TMT2, NATIVE_TMT2, EMERALD, "Too Many Types 2"),
             Candidate("GLAZED", GameKind.GLAZED, NATIVE_GLAZED, EMERALD, "Pokémon Glazed"),
@@ -539,15 +540,15 @@ object BestEffort {
     private object Globals {
         class Saved(
             val game: GameKind, val lang: Char, val code: String, val sg12: Boolean, val am141: Boolean, val mm13: Boolean, val mm14: Boolean, val frHack: HackText?,
-            val q084: Boolean, val emHack: HackText?, val er3: Boolean, val er5: Boolean, val tr3: Boolean,
+            val q084: Boolean, val emHack: HackText?, val er3: Boolean, val er5: Boolean, val tr3: Boolean, val rv: Boolean,
         )
 
         fun save() = Saved(activeGame, romLanguage, romGameCode, soulGoldV12, amethystV141, mariomonV13, mariomonV14, fireRedHack, quetzalV084, emeraldHack,
-            eliteRedux265_3, eliteRedux265_5, teamRocketV3)
+            eliteRedux265_3, eliteRedux265_5, teamRocketV3, rogueVanilla)
         fun restore(s: Saved) {
             activeGame = s.game; romLanguage = s.lang; romGameCode = s.code; soulGoldV12 = s.sg12; amethystV141 = s.am141
             mariomonV13 = s.mm13; mariomonV14 = s.mm14; fireRedHack = s.frHack; quetzalV084 = s.q084; emeraldHack = s.emHack; eliteRedux265_3 = s.er3
-            eliteRedux265_5 = s.er5; teamRocketV3 = s.tr3
+            eliteRedux265_5 = s.er5; teamRocketV3 = s.tr3; rogueVanilla = s.rv
         }
         fun set(c: Candidate) {
             activeGame = c.kind
@@ -564,6 +565,7 @@ object BestEffort {
             eliteRedux265_3 = c.cfg === NATIVE_ELITE_REDUX_V2_65_3B
             eliteRedux265_5 = c.cfg === NATIVE_ELITE_REDUX_V2_65_5_2B
             teamRocketV3 = c.cfg === NATIVE_TEAM_ROCKET_V3 || c.cfg === NATIVE_TEAM_ROCKET_V3_1
+            rogueVanilla = c.cfg === NATIVE_EMERALD_ROGUE_VANILLA
         }
     }
 }

@@ -38,6 +38,7 @@ class HmFreeTest {
         "Pokemon SoulGold (v1.1.4).gba" to false,
         "Pokemon Recharged Emerald (v2.2.8).gba" to false,
         "Pokemon Emerald Rogue (v2.2.1-EX).gba" to false,
+        "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba" to false,
         // Celia keeps the command, not Surf's check as agbcc built it (locateNewer finds its own).
         "Pokemon Celia's Stupid Romhack (v1.1.4).gba" to false,
     )
@@ -149,6 +150,7 @@ class HmFreeTest {
             "Pokemon Elite Redux (2.65.4.1b).gba" to null,
             "Pokemon Elite Redux (2.65.5.2b).gba" to null,
             "Pokemon Emerald Rogue (v2.2.1-EX).gba" to null,
+            "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba" to null,
         )
         fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
         for ((name, want) in cases) {

@@ -486,7 +486,7 @@ private inline val cfruTypes get() = radicalRed || amethyst || gaia || swordShie
 // Hacks confirmed to store species as the plain National Dex number (see
 // SpeciesNamesNationalDex.kt) rather than vanilla's internal Gen3 index.
 private inline val nationalDexSpecies get() =
-    activeGame == GameKind.EMERALD_ROGUE || activeGame == GameKind.EMERALD_SEAGLASS
+    (activeGame == GameKind.EMERALD_ROGUE && !rogueVanilla) || activeGame == GameKind.EMERALD_SEAGLASS
 // Hacks confirmed to renumber items vs vanilla with no id->name table of
 // their own yet - fall back to itemName()'s "Item#N" default rather than
 // showing a wrong vanilla name that happens to share the numeric id
@@ -521,6 +521,10 @@ var eliteRedux265_3 = false
  * [activeGame] by the Poller. */
 var eliteRedux265_5 = false
 
+/** Emerald Rogue's Vanilla build is running (retail Emerald's species and move ids, its own items: the *RogueVanilla.kt
+ * tables, retail's chart). Set with [activeGame] by the Poller. */
+var rogueVanilla = false
+
 /** Monomyth v1.2 is running (v1.0's tables but one move's power: [moveDataMonomythV1_2]). Set with [activeGame] by the Poller. */
 var monomythV1_2 = false
 
@@ -548,7 +552,7 @@ private val activeSpeciesNamesBase: Map<Int, String> get() = localText?.species 
     // Odyssey rewrote ~120 of FireRed's species slots in place (OdysseyGen.kt, gen_firered_hack_tables.py odyssey).
     odyssey -> fireRedHackOdyssey.speciesMerged
     // Rogue's ids are National Dex numbers only up to 905 (forms, then Gen 9 from 1289): its own names.
-    rogue -> speciesNamesRogue
+    rogue -> if (rogueVanilla) speciesNamesRogueVanilla else speciesNamesRogue
     nationalDexSpecies -> speciesNamesNationalDex
     amethyst -> if (amethystV141) speciesNamesAmethystV141 else speciesNamesAmethyst
     celia -> speciesNamesCelia
@@ -614,7 +618,7 @@ private val activeMoveDataBase: Map<Int, MoveInfo> get() = localText?.moveData ?
     lazarus -> moveDataLazarus
     seaglass -> moveDataSeaglass
     soulGold -> soulGoldGermanMoves.takeIf { activeNativeConfig === NATIVE_SOULGOLD_V1_2_DE_ALPHA1 } ?: moveDataSoulGold
-    rogue -> moveDataRogue
+    rogue -> if (rogueVanilla) moveDataRogueVanilla else moveDataRogue
     radicalRed -> moveDataRadicalRed
     glazed -> moveDataGlazed
     imperium -> moveDataImperium
@@ -671,7 +675,7 @@ private val activeItemNamesBase: Map<Int, String> get() = localText?.items ?: wh
     hns -> if (runningHasep != null) itemNamesHasep else itemNamesHns
     lazarus -> itemNamesLazarus
     soulGold -> if (soulGoldV12) itemNamesSoulGoldV12 else itemNamesSoulGold
-    rogue -> itemNamesRogue
+    rogue -> if (rogueVanilla) itemNamesRogueVanilla else itemNamesRogue
     radicalRed -> itemNamesRadicalRed
     glazed -> itemNamesGlazed
     imperium -> itemNamesImperium
@@ -725,7 +729,7 @@ private val activeSpeciesTypeDataBase: Map<Int, SpeciesTypes> get() = when {
     seaglass -> speciesTypeDataSeaglass
     soulGold -> speciesTypeDataSoulGold
     celia -> speciesTypeDataCelia
-    rogue -> speciesTypeDataRogue
+    rogue -> if (rogueVanilla) speciesTypeDataRogueVanilla else speciesTypeDataRogue
     radicalRed -> speciesTypeDataRadicalRed
     glazed -> speciesTypeDataGlazed
     imperium -> speciesTypeDataImperium
@@ -792,7 +796,8 @@ val activeTypeEffectiveness: Map<Int, Int> get() = when {
     lazarus -> typeEffectivenessLazarus
     soulGold -> typeEffectivenessSoulGold
     celia -> typeEffectivenessCelia
-    rogue -> typeEffectivenessRogue
+    // The Vanilla build keeps retail Emerald's chart and types (gen_rogue_tables.py checks its chart's bytes).
+    rogue -> if (rogueVanilla) typeEffectiveness else typeEffectivenessRogue
     glazed -> typeEffectivenessGlazed
     imperium -> typeEffectivenessImperium
     quetzal -> typeEffectivenessQuetzal
@@ -836,7 +841,7 @@ val activeTypeNames: Map<Int, String> get() = when {
     lazarus -> typeNamesLazarus
     soulGold -> typeNamesSoulGold
     celia -> typeNamesCelia
-    rogue -> typeNamesRogue
+    rogue -> if (rogueVanilla) typeNames else typeNamesRogue
     glazed -> typeNamesGlazed
     imperium -> typeNamesImperium
     quetzal -> typeNamesQuetzal
@@ -879,7 +884,7 @@ private val activeMapSecDataBase: Map<Int, MapSecInfo> get() = localText?.mapSec
     hns -> mapSecDataHns
     lazarus -> mapSecDataLazarus
     soulGold -> mapSecDataSoulGold
-    rogue -> mapSecDataRogue
+    rogue -> if (rogueVanilla) mapSecDataRogueVanilla else mapSecDataRogue
     glazed -> mapSecDataGlazed
     imperium -> mapSecDataImperium
     quetzal -> quetzalMapSecs(quetzalNames.places)

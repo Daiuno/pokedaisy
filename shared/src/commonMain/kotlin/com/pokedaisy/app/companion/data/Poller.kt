@@ -571,6 +571,7 @@ class TelemetrySampler {
             eliteRedux265_3 = base === NATIVE_ELITE_REDUX_V2_65_3B
             eliteRedux265_5 = base === NATIVE_ELITE_REDUX_V2_65_5_2B
             monomythV1_2 = base === NATIVE_MONOMYTH_V1_2
+            rogueVanilla = base === NATIVE_EMERALD_ROGUE_VANILLA
             teamRocketV3 = base === NATIVE_TEAM_ROCKET_V3 || base === NATIVE_TEAM_ROCKET_V3_1
             originHeartGold = dsOrigin
             renegadePlatinum = dsRenegade
@@ -943,6 +944,7 @@ class TelemetrySampler {
                 LAZARUS_V2_0_SHA1 -> { kind = GameKind.LAZARUS; nativeCfg = NATIVE_LAZARUS }
                 ROWE_V2_1_9_1_SHA1 -> { kind = GameKind.ROWE; nativeCfg = NATIVE_ROWE }
                 EMERALD_ROGUE_V2_2_1_EX_SHA1 -> { kind = GameKind.EMERALD_ROGUE; nativeCfg = NATIVE_EMERALD_ROGUE }
+                EMERALD_ROGUE_V2_2_1_Vanilla_SHA1 -> { kind = GameKind.EMERALD_ROGUE; nativeCfg = NATIVE_EMERALD_ROGUE_VANILLA }
                 TMT2_V1_5_2_SHA1 -> { kind = GameKind.TMT2; nativeCfg = NATIVE_TMT2 }
                 SOULGOLD_V1_1_4_SHA1 -> { kind = GameKind.SOULGOLD; nativeCfg = NATIVE_SOULGOLD }
                 SOULGOLD_V1_2_SHA1 -> { kind = GameKind.SOULGOLD; nativeCfg = NATIVE_SOULGOLD_V1_2 }
@@ -1498,6 +1500,8 @@ class TelemetrySampler {
         // Emerald Rogue v2.2.1-EX - confirmed live on-device 2026-09-22; equals
         // a plain `shasum` on the file (7600af1fe08444c850c3c1227fd7dfd81336ae8e).
         const val EMERALD_ROGUE_V2_2_1_EX_SHA1 = "7600af1fe08444c850c3c1227fd7dfd81336ae8e"
+        // Emerald Rogue v2.2.1-Vanilla ("v2.2.1a" in game): the non-expansion build, retail Emerald's ids (NATIVE_EMERALD_ROGUE_VANILLA).
+        const val EMERALD_ROGUE_V2_2_1_Vanilla_SHA1 = "95a91a0863ed43dd17d6f4a99f70d592725dd6cc"
         // Pokemon Amethyst v1.3.0 - a BPRE (FireRed-based) hack, unlike the
         // other two above - confirmed live on-device 2026-09-22; equals a
         // plain `shasum` on the file (00e70c0384a5f1698588034201fd5b849d3542e2).
@@ -2004,7 +2008,7 @@ class TelemetrySampler {
         val SUPPORTED_HACK_SHA1S = setOf(
             UNBOUND_V2_1_1_1_SHA1, GAIA_V3_2_SHA1, RADICAL_RED_V4_1_SHA1, ODYSSEY_V4_1_1_SHA1,
             AMETHYST_V1_3_0_SHA1, AMETHYST_V1_4_1_SHA1, AMETHYST_V1_4_3_SHA1, CELIA_V1_1_4_SHA1, HEART_AND_SOUL_V2_0_6_SHA1, LAZARUS_V2_0_SHA1,
-            ROWE_V2_1_9_1_SHA1, EMERALD_ROGUE_V2_2_1_EX_SHA1, TMT2_V1_5_2_SHA1, EMERALD_SEAGLASS_V3_0_SHA1, EMERALD_KAIZO_V2_0_SHA1, EMERALD_LEGACY_V1_1_4_SHA1,
+            ROWE_V2_1_9_1_SHA1, EMERALD_ROGUE_V2_2_1_EX_SHA1, EMERALD_ROGUE_V2_2_1_Vanilla_SHA1, TMT2_V1_5_2_SHA1, EMERALD_SEAGLASS_V3_0_SHA1, EMERALD_KAIZO_V2_0_SHA1, EMERALD_LEGACY_V1_1_4_SHA1,
             EMERALD_MWISBEST_V1_0_SHA1,
             SOULGOLD_V1_1_4_SHA1, SOULGOLD_V1_2_SHA1, SOULGOLD_V1_2B_SHA1, SOULGOLD_V1_2C_SHA1, GLAZED_V9_2_0_SHA1, IMPERIUM_V1_3_1_SHA1,
             SOULGOLD_V1_2_1_SHA1, SOULGOLD_V1_2_1B_SHA1, SOULGOLD_V1_2_DE_ALPHA1_SHA1,

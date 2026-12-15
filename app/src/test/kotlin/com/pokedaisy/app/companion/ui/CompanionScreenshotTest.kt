@@ -1504,6 +1504,13 @@ open class CompanionScreenshotTest {
     @Test fun heartAndSoulMap() = retail("heart_and_soul", NATIVE_HEART_AND_SOUL, "Pokemon Heart and Soul (v2.0.6).gba", GameKind.HEART_AND_SOUL, "MAP", art = true)
     @Test fun emeraldRogueDex() = hackDex("emerald_rogue", NATIVE_EMERALD_ROGUE, "Pokemon Emerald Rogue (v2.2.1-EX).gba", GameKind.EMERALD_ROGUE)
     @Test fun emeraldRogueDexEntry() = hackDex("emerald_rogue", NATIVE_EMERALD_ROGUE, "Pokemon Emerald Rogue (v2.2.1-EX).gba", GameKind.EMERALD_ROGUE, 744)
+    // Its Vanilla build: retail Emerald's ids, its own items (the emerald_rogue_vanilla fixtures, a new game played headless).
+    @Test fun emeraldRogueVanillaParty() = retail("emerald_rogue_vanilla", RGV, RGV_ROM, GameKind.EMERALD_ROGUE, "PARTY", art = true)
+    @Test fun emeraldRogueVanillaItems() = retail("emerald_rogue_vanilla", RGV, RGV_ROM, GameKind.EMERALD_ROGUE, "ITEMS", art = true)
+    @Test fun emeraldRogueVanillaMap() = retail("emerald_rogue_vanilla", RGV, RGV_ROM, GameKind.EMERALD_ROGUE, "MAP", art = true)
+    @Test fun emeraldRogueVanillaBattle() = retail("emerald_rogue_vanilla_battle", RGV, RGV_ROM, GameKind.EMERALD_ROGUE, "BATTLE", art = true)
+    @Test fun emeraldRogueVanillaDex() = hackDex("emerald_rogue_vanilla", RGV, RGV_ROM, GameKind.EMERALD_ROGUE)
+    @Test fun emeraldRogueVanillaDexEntry() = hackDex("emerald_rogue_vanilla", RGV, RGV_ROM, GameKind.EMERALD_ROGUE, 25)
     @Test fun imperiumGuideBoss() = retailGuide("imperium", NATIVE_IMPERIUM, IMPERIUM_ROM, "NEXT BOSS", kind = GameKind.IMPERIUM)
     @Test fun quetzalGuideBoss() = retailGuide("quetzal", NATIVE_QUETZAL, QUETZAL_ROM, "NEXT BOSS", kind = GameKind.QUETZAL)
     @Test fun quetzalGuideHere() = retailGuide("quetzal", NATIVE_QUETZAL, QUETZAL_ROM, "HERE", kind = GameKind.QUETZAL)
@@ -2175,6 +2182,7 @@ open class CompanionScreenshotTest {
         com.pokedaisy.app.companion.data.emeraldHack = com.pokedaisy.app.companion.data.emeraldHackFor(cfg)
         com.pokedaisy.app.companion.data.mariomonV13 = cfg === NATIVE_MARIOMON_V1_3
         com.pokedaisy.app.companion.data.quetzalV084 = cfg.quetzalV084
+        com.pokedaisy.app.companion.data.rogueVanilla = cfg === com.pokedaisy.app.companion.data.NATIVE_EMERALD_ROGUE_VANILLA
         romLanguage = cfg.language
         romGameCode = cfg.gameCode
         com.pokedaisy.app.companion.data.quetzalNames =
@@ -2341,6 +2349,7 @@ open class CompanionScreenshotTest {
         com.pokedaisy.app.companion.data.emeraldHack = com.pokedaisy.app.companion.data.emeraldHackFor(cfg)
         com.pokedaisy.app.companion.data.mariomonV13 = cfg === NATIVE_MARIOMON_V1_3
         com.pokedaisy.app.companion.data.quetzalV084 = cfg.quetzalV084
+        com.pokedaisy.app.companion.data.rogueVanilla = cfg === com.pokedaisy.app.companion.data.NATIVE_EMERALD_ROGUE_VANILLA
         romLanguage = cfg.language
         romGameCode = cfg.gameCode
         val t = cfg.pokedex!!
@@ -2792,6 +2801,8 @@ private const val LETS_GO_ROM = "Pokemon Let's Go Pikachu.gba"
 private const val ER_ROM = "Pokemon Elite Redux (2.65.4.1b).gba"
 private const val TR_ROM = "Pokemon Team Rocket Dragonsden Version.gba"
 private const val DSM_ROM = "Pokemon Dreamstone Mysteries.gba"
+private const val RGV_ROM = "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba"
+private val RGV get() = com.pokedaisy.app.companion.data.NATIVE_EMERALD_ROGUE_VANILLA
 private val NATIVE_DSM get() = com.pokedaisy.app.companion.data.NATIVE_DREAMSTONE
 private const val MMY_ROM = "Pokemon Monomyth (v1.0).gba"
 private val NATIVE_MMY get() = com.pokedaisy.app.companion.data.NATIVE_MONOMYTH

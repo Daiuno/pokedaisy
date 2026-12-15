@@ -54,6 +54,8 @@ object SteamGridDbGames {
         "81bd0f4bfa1c04ab2c6faab1bddd10e8a390ea77" to Game(5355865, "Pokémon R.O.W.E."),
         // Pokémon Emerald Rogue v2.2.1-EX — SHA1 per Poller.kt's EMERALD_ROGUE_V2_2_1_EX_SHA1.
         "7600af1fe08444c850c3c1227fd7dfd81336ae8e" to Game(5361485, "Pokémon Emerald Rogue"),
+        // Its Vanilla build - SHA1 per Poller.kt's EMERALD_ROGUE_V2_2_1_Vanilla_SHA1.
+        "95a91a0863ed43dd17d6f4a99f70d592725dd6cc" to Game(5361485, "Pokémon Emerald Rogue"),
         // Pokémon Emerald Seaglass v3.0 — SHA1 per Poller.kt's EMERALD_SEAGLASS_V3_0_SHA1
         // (16 MB like retail, so the hash has to win over the game-code fallback below).
         "b9f4d332d30fc88c379f9e037f9eae3b2755ead4" to Game(5462842, "Pokémon Emerald Seaglass"),

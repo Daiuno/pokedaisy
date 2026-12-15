@@ -277,6 +277,13 @@ val ROGUE_BAG_POCKET_ORDER = listOf(
     POCKET_TM_HM, POCKET_BERRIES, POCKET_ITEMS, POCKET_KEY_ITEMS,
 )
 
+// The game's notes: [config.emerald_rogue_vanilla] in gamedata/gen3/hacks/emerald_rogue.toml (vanilla's 8 pockets:
+// Items, Held, Medicine, Balls, TM/HM, Berries, Pokeblock, Key).
+val ROGUE_VANILLA_BAG_POCKET_ORDER = listOf(
+    POCKET_ITEMS, POCKET_ITEMS, POCKET_ITEMS, POCKET_POKE_BALLS,
+    POCKET_TM_HM, POCKET_BERRIES, POCKET_ITEMS, POCKET_KEY_ITEMS,
+)
+
 /** SaveBlock2.pokemonHubName: Rogue prints it for its hub (mapsec 0), which has no name of its own. */
 const val ROGUE_HUB_NAME_OFF = 0xEE4L
 
