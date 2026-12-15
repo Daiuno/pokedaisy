@@ -1055,6 +1055,19 @@ parts = ['ram', 'icons', 'engine']
 name = 'HNS_LEGENDS_M8_1B'
 parts = ['ram', 'icons', 'engine']
 
+[config.hns_legends_m9_17f]
+name = 'HNS_LEGENDS_M9_17F'
+parts = ['ram', 'icons', 'engine']
+
+# Pisces v1.5.4 and Platinum Emerald v0.52.1 (expansion Emerald hacks with the app's own tables): PARTY, BAG and icons.
+[config.pisces]
+name = 'PISCES'
+parts = ['ram', 'icons', 'engine']
+
+[config.platinum_emerald]
+name = 'PLATINUM_EMERALD'
+parts = ['ram', 'icons', 'engine']
+
 [config.ceruleum]
 name = 'CERULEUM'
 parts = ['ram', 'foes', 'icons', 'battle', 'engine']
@@ -2008,6 +2021,36 @@ typeChart = 'typeEffectivenessHnsLegends'
 speciesTypes = 'speciesTypeDataHnsLegends'
 genderRatios = 'genderRatiosHnsLegends'
 mapsecs = 'mapSecDataHnsLegends'
+
+[text.hns_legends_m9_17f]
+species = 'speciesNamesHnsLegends'
+items = 'itemNamesHnsLegends'
+moves = 'moveDataHnsLegends'
+typeNames = 'typeNamesHnsLegends'
+typeChart = 'typeEffectivenessHnsLegends'
+speciesTypes = 'speciesTypeDataHnsLegends'
+genderRatios = 'genderRatiosHnsLegends'
+mapsecs = 'mapSecDataHnsLegends'
+
+[text.pisces]
+species = 'speciesNamesPisces'
+items = 'itemNamesPisces'
+moves = 'moveDataPisces'
+typeNames = 'typeNamesPisces'
+typeChart = 'typeEffectivenessPisces'
+speciesTypes = 'speciesTypeDataPisces'
+genderRatios = 'genderRatiosPisces'
+mapsecs = 'mapSecDataPisces'
+
+[text.platinum_emerald]
+species = 'speciesNamesPlatinumEmerald'
+items = 'itemNamesPlatinumEmerald'
+moves = 'moveDataPlatinumEmerald'
+typeNames = 'typeNamesPlatinumEmerald'
+typeChart = 'typeEffectivenessPlatinumEmerald'
+speciesTypes = 'speciesTypeDataPlatinumEmerald'
+genderRatios = 'genderRatiosPlatinumEmerald'
+mapsecs = 'mapSecDataPlatinumEmerald'
 
 [text.hns_legends_m8_1b]
 species = 'speciesNamesHnsLegends'
