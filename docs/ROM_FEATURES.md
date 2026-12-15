@@ -29,6 +29,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Crystal (GBC) | DE (Kristall) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶² ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
 | Crystal (GBC) | FR / IT / ES (Version Cristal, Versione Cristallo, Edición Cristal) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶² ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
 | Crystal Legacy (GBC) | 1.3.1 | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ¹³ | — | n/a | n/a | ✅ ¹³ | ✅ ¹³ | ✅ ⁴⁸ | n/a | — | — | — | — ³⁶ | — |
+| Ambrosia (GBC) | 3.2.1 | ✅ ¹¹⁴ | ✅ | ✅ ¹ | ✅ ⁸ | — ¹¹⁴ | ✅ ¹¹⁴ | — | n/a | n/a | ✅ ¹¹⁴ | ✅ ¹¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Crystal Clear (GBC) | 2.5.11, 2.6.0 (4 builds) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | n/a | n/a | ✅ ⁴⁸ | n/a | — | — | — | — ³⁶ | — |
 | Prism (GBC) | 0.95 build 254 | n/a | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | n/a | n/a | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Polished Crystal (GBC) | 3.2.0 - 3.2.3 (16 builds) | ◐ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | n/a | n/a | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
@@ -2085,3 +2086,19 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     steps added (capped at 255); the Poller reads those steps into the snapshot (`gbRepelSteps`), so the HUD's steps and the quick
     menu's "still working" show there too. Checked headless (`GbCenterLiveTest`, opt-in `POKEDAISY_GB_LIVE=1`) on English Red, Blue,
     Yellow, Gold, Silver and Crystal (rev 1) with collected saves; the other languages share the code and are not run.
+114. Ambrosia v3.2.1 (2026-12-15, `GEN2_AMBROSIA`, `GbField.Ambrosia`, `GB_AMBROSIA_CRC` in `pk_wide_gb.c`): AndrewC101's pokecrystal fork.
+    Its v3.2.1 tag doesn't build the release byte for byte, but bank 0, the WRAM and every table and routine used here are the
+    release's at the tag's .sym addresses (checked byte for byte; only FollowerSpritePointers, 79:43E5, and TrainerGroups sit
+    elsewhere). EXPAND is Crystal's rebuild with its addresses and one change: its LoadMetatiles has pokecrystal's 128-block wrap
+    fixed (`gbBlocks256`), so every block id is used whole; exact on 1,500+ walking frames headless (the player's room, New Bark
+    Town, the way to Route 29). Its 18 map objects are read as Crystal's 16 (the last two aren't drawn far off). FLY, PC and WILD
+    ENCOUNTERS are Crystal's scripts at its addresses (`codeMatches`); PC and FLY run headless (Bill's PC menu, FLY to Viridian
+    City). The battle POKéMON switch: its party menu is a 2 x 3 grid with no CANCEL row and no cursor tile (`Gen2Config.partyGrid`:
+    DOWN / UP step two slots, RIGHT / LEFT one; told by its own first tiles) and its SWITCH / STATS / MOVES / CANCEL menu starts on
+    row 10 (`switchMenuTop`, `switchMenuRows`); run through the app's controller against the running game (`AmbrosiaLiveControlsTest`,
+    slots 3, 4 and 6). QUICK HATCH passes `hatchMatches`. Its TMs never run out (its TeachTMHM never calls ConsumeTM). From the game options:
+    INSTANT TEXT, LOW HP BEEP, FIELD POISON, EXP SHARE (OFF / SPLIT / FULL EXP) and EASY FISHING are found in the cart; AUTO-RUN
+    isn't (it has its own running shoes), nor LEVEL CAP (no NEXT BOSS), NO HMS NEEDED or ALWAYS CATCH. Not mapped: the bag's USE,
+    GIVE / TAKE, the CENTER and AUTO REFILL (its items are renumbered: TM01 is item 0xC1, so Crystal's item lists don't fit),
+    BOXES (not mapped yet), TRADE EVOS (it has no trade evolutions), GUIDE and the DEX's AREA (no guide world: its trainer
+    tables sit elsewhere in the release than in the tag's build, so `gen_crystal_guide.py` would need a run of its own).
