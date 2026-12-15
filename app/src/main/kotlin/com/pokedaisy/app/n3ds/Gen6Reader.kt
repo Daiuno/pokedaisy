@@ -731,6 +731,21 @@ object Gen6Reader {
         return FoeSide(active, team, at)
     }
 
+    /**
+     * The player's party as the battle holds it ([foeSide]'s table, the side before the foe's): its Pokémon objects in the
+     * party's own order, which the battle never changes (the party screen's order is [N3dsPartyOrder]'s). Null until it
+     * lists [player]'s. Omega Ruby headless, 2026-12-15: after a switch the list still had the one sent out second.
+     */
+    fun playerList(c: Config, player: BattleMon, memory: Memory): List<Int>? {
+        if (!inHeap(player.battle) || !inHeap(player.source)) return null
+        val party = word(memory.read(player.battle - c.battleBack, 4), 0)
+        if (!inHeap(party)) return null
+        val list = memory.read(party, PARTY_COUNT_AT + 4) ?: return null
+        val count = word(list, PARTY_COUNT_AT)
+        if (count !in 1..6) return null
+        return (0 until count).map { word(list, it * 4) }.takeIf { player.source in it }
+    }
+
     /** A wild Pokémon is made with the player's own trainer ID (public and secret); a trainer's has its own. */
     fun isWild(foe: Mon, trainerId: Int, secretId: Int): Boolean = foe.ot == (trainerId.toLong() or (secretId.toLong() shl 16))
 

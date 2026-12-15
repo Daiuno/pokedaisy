@@ -103,7 +103,8 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
 24. DS LAST BALL on Platinum, HeartGold and Black: the ball button in a wild battle opens the bag, picks the ball and throws it;
     after a throw the next one goes by LAST USED ITEM.
 25. 3DS games: STATES' UNDO SAVE puts the slot's last state back, UNDO LOAD returns to before the last load; SCENE SPEEDS'
-    BATTLE / MENU with FF off; the LEARN page's verdicts; the ZOOM tip's wording. DS hacks: LEARN's verdicts on Renegade.
+    BATTLE / MENU with FF off; the LEARN page's verdicts; the ZOOM tip's wording; the BATTLE tab's POKEMON pick in X / ORAS
+    after two or three switches (a party of four or more: the screen's order). DS hacks: LEARN's verdicts on Renegade.
 
 
 Next, in order: the device checks above; the 3DS battle's records still open (doubles everywhere, X's stat stages, a
@@ -171,7 +172,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 33 | AUTO REFILL | L | After 12 and 32 |
 | 34 | WILD ENCOUNTERS off | L | Zero the zone's rates in RAM, the DS way. Tried 2026-12-15 on Omega Ruby's Route 110 (zone 33): its encounter section (the cart's 0x0E header and 61 slots) is in RAM three times, the decompressed zone bundle at 0x08D04834 and 0x08D0928C and a table of many zones' sections from 0x16B3F9F0; zeroing those three headers left battles as often as before, so the game takes its rate elsewhere (likely as the zone loads). Next: where the encounter check reads it |
 | 35 | LEVEL CAP | L | Battle code patch per cart |
-| 36 | POKéMON switch from the companion | L | Taps on the party screen, closed loop on the battle UI read |
+| 36 | POKéMON switch from the companion | done (X / Y / ORAS) | 2026-12-15: POKéMON, the party screen's place, SWITCH (`N3dsBattleTaps.switchTo`); the screen's order followed from the one out (`N3dsPartyOrder`: the battle's own list keeps the party's order, a switch trades two places on the screen), checked headless on Omega Ruby both ways. Left: Sun / Moon's party screen, the faint replacement screen, doubles |
 | 37 | TRADE EVOS, QUICK HATCH, PC anywhere, FLY | L | Need game calls; nothing calls a 3DS game yet. Last |
 | 38 | Save editor, trades, COLLECTION, MISSING for Gen 6 / 7 saves | L | A PK6 / PK7 save model behind `SaveModel.kt` |
 | - | REUSABLE TMS, EXP SHARE, MAKEOVER | n/a | Gen 6+ has the first two itself |

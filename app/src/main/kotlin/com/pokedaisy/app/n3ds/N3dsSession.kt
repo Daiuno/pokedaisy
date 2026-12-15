@@ -719,6 +719,26 @@ class N3dsSession(
         { battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE }, ::touchScreen, N3dsBattleTaps.forTitle(titleId),
         log = { com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, it) })
 
+    /** The battle's party screen's order ([N3dsPartyOrder]), followed by [readBattle]. */
+    private val partyOrder = N3dsPartyOrder()
+
+    /** The companion's POKéMON pick works: X / ORAS (their party screen mapped), a battle whose party is read, from the
+     * command or move menu. Not while the game shows a screen of its own on the touch screen: X / ORAS read their faint
+     * questions and the forget-a-move screen as the party ([Gen6Reader.Config.screensAt]), and the BATTLE tab's picker
+     * would stand in for them; the game's own screen floats in there instead. */
+    val canSwitch: Boolean get() = battleTaps.canSwitch && partyOrder.order.size > 1 &&
+        battle?.input.let { it == com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT || it == com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT }
+
+    /** The companion's POKéMON pick: [personality] (a party Pokémon's encryption constant, as the companion keys it)
+     * sent out through the game's own party screen. */
+    fun switchTo(personality: Long) {
+        val config = Gen6Reader.configFor(titleId) ?: return
+        battleTaps.switchTo {
+            partyOrder.order.indexOfFirst { obj -> Gen6Reader.paramMon(config, obj, gameMemory)?.encryptionConstant == personality }
+                .takeIf { it >= 0 }
+        }
+    }
+
     /** The scene thread's battle read: its controller, then (with a command panel) the two battlers' records; Sun /
      * Moon's from their menu bytes and their battler pointers ([Gen6Reader.Config.battleMenu]). */
     private fun readBattle(config: Gen6Reader.Config, battleModules: String?) {
@@ -771,6 +791,11 @@ class N3dsSession(
         } else if (key != foeKey && foe.source != 0) {
             Gen6Reader.foeSide(config, foe, gameMemory)?.let { foeSide = it; foeKey = key; sideChanged = true }
         }
+        // The party screen's order: the battle's list read again whenever the one out changes.
+        val player = now?.player
+        if (player == null || config.battleUi == 0) { if (partyOrder.order.isNotEmpty()) partyOrder.reset() }
+        else if (player.source != 0 && player.source != partyOrder.out)
+            Gen6Reader.playerList(config, player, gameMemory)?.let { partyOrder.update(it, player.source) }
         if (now == battle && !sideChanged) return
         // The cart's move and species tables, read here on the scene thread, never by the UI's first battle snapshot.
         if (now != null) { moveData; personalData }

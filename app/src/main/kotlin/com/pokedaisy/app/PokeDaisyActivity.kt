@@ -542,11 +542,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             n3ds?.let { it.battleTaps.back(); return }
             if (::engine.isInitialized) engine.battleBack()
         }
-        override val canSwitch get() = ::engine.isInitialized && (engine.battleSwitchAddrs != null || dsSwitchWorks())
+        override val canSwitch get() = n3ds?.canSwitch ?: (::engine.isInitialized && (engine.battleSwitchAddrs != null || dsSwitchWorks()))
         override val lastBall get() = if (::engine.isInitialized) engine.playback.lastBall?.current else null
         override fun throwBall() { if (::engine.isInitialized) engine.playback.lastBall?.throwBall() }
         override fun switchTo(personality: Long) {
             closeCompanionWindow()
+            n3ds?.let { it.switchTo(personality); return }
             if (!::engine.isInitialized) return
             if (romIsNds) {
                 val r = com.pokedaisy.app.companion.data.InProcessReader
