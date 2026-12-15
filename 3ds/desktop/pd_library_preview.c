@@ -49,11 +49,16 @@ static const char* const REAL[][2] = {
 // PD_DS_ROM / PD_DS_SAVE / PD_DS_OUT: a DS cart and its save, read in place, and where the DS page's PNGs go (they hold the
 // cart's art and the save, so keep it outside the repo). dsMode: 0 as is, 1 no save, 2 a save that won't read, 3 no cart art.
 #define DS_FILE "Pokemon - HeartGold Version (USA).nds"
+#define DS_FILE2 "Pokemon - SoulSilver Version (USA).nds" // TRADE SAVES' second DS save: PD_DS_ROM2 / PD_DSED_SAVE2
 static int dsMode;
 
 static void rom_path(const char* file, char* out, size_t len) {
     if (!strcmp(file, DS_FILE) && getenv("PD_DS_ROM")) {
         snprintf(out, len, "%s", getenv("PD_DS_ROM"));
+        return;
+    }
+    if (!strcmp(file, DS_FILE2) && getenv("PD_DS_ROM2")) {
+        snprintf(out, len, "%s", getenv("PD_DS_ROM2"));
         return;
     }
     const char* real = file;
@@ -79,8 +84,8 @@ static bool dsedMode; // the desktop's SAVE EDITOR on a DS save: read_save hands
 
 static long read_save(void* ctx, const char* file, uint8_t* buf, long max) {
     (void) ctx;
-    if (dsedMode && !strcmp(file, DS_FILE)) {
-        FILE* f = fopen(getenv("PD_DSED_SAVE"), "rb");
+    if (dsedMode && (!strcmp(file, DS_FILE) || !strcmp(file, DS_FILE2))) {
+        FILE* f = fopen(getenv(!strcmp(file, DS_FILE) ? "PD_DSED_SAVE" : "PD_DSED_SAVE2"), "rb");
         if (!f) return -1;
         long n = (long) fread(buf, 1, (size_t) max, f);
         fclose(f);
@@ -355,6 +360,47 @@ static void ds_shots(const struct pd_library_host* host) {
 // SAVE EDITOR on a DS save, the desktop's way (dsSaves): PD_DS_ROM the cart, PD_DSED_SAVE its save, PD_DSED_OUT the
 // shots and the written save. The party, a box, a Pokémon moved into the party and one into the box, one released,
 // the money changed, SAVE.
+// TRADE SAVES between two DS saves (PD_DS_ROM2 / PD_DSED_SAVE2 the second): the leads traded, then saved.
+static void dsed_trade_shots(void) {
+    const char* out = getenv("PD_DSED_OUT");
+    if (!getenv("PD_DS_ROM") || !getenv("PD_DSED_SAVE") || !getenv("PD_DS_ROM2") || !getenv("PD_DSED_SAVE2") || !out) {
+        printf("DS trade: skipped (PD_DS_ROM2 / PD_DSED_SAVE2 not set)\n");
+        return;
+    }
+    outDir = out;
+    dsMode = 0;
+    dsedMode = true;
+    static const struct pd_library_host host = {
+        NULL, read_rom, read_save, write_saves, load_rom, read_card, settings_changed, cache_changed, "desktop", NULL, edit_text, NULL, true,
+    };
+    pd_settings_defaults(&lib_settings);
+    pd_library_init(&lib, &lib_settings, &host);
+    lib.batteryPct = 82;
+    lib.games[lib.count++].file = DS_FILE;
+    lib.games[lib.count++].file = DS_FILE2;
+    pd_library_refresh(&lib);
+    for (int i = 0; i < 8; i++) pd_library_tick(&lib);
+    tap_at(20, 3 + 2 * 45 + 20); // TRADE SAVES on the rail
+    shot("dsed-trade-pick");
+    keys(PD_LIB_A);
+    shot("dsed-trade-pick-second");
+    keys(PD_LIB_A);
+    lib_dsed_use(0);
+    for (int i = 0, n = lib_dsed_current_box(); i <= n; i++) keys(PD_LIB_L); // side A's party
+    keys(PD_LIB_A);                                                          // its lead
+    keys(PD_LIB_X);                                                          // the other side
+    lib_dsed_use(1);
+    for (int i = 0, n = lib_dsed_current_box(); i <= n; i++) keys(PD_LIB_L);
+    keys(PD_LIB_A);
+    shot("dsed-trade");
+    keys(PD_LIB_Y);
+    shot("dsed-trade-done");
+    keys(PD_LIB_SELECT);
+    keys(PD_LIB_A);
+    shot("dsed-trade-saved");
+    keys(PD_LIB_A);
+}
+
 static void dsed_shots(void) {
     const char* out = getenv("PD_DSED_OUT");
     if (!getenv("PD_DS_ROM") || !getenv("PD_DSED_SAVE") || !out) {
@@ -700,5 +746,6 @@ int main(int argc, char** argv) {
     printf("%d saves written to %s\n", writes, outDir);
     ds_shots(&host);
     dsed_shots();
+    dsed_trade_shots();
     return 0;
 }

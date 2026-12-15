@@ -1911,3 +1911,171 @@ const char* pd_ds_set_moves(struct pd_ds_save* s, int box, int slot, const int* 
     }
     return page_write(s, box, slot, logical, data);
 }
+
+// A name into a record's nickname field (block C's first 11 characters): the game's text codes, 0xFFFF after it.
+static const char* put_name(const struct pd_ds_save* s, uint8_t* c, const char* utf8, int most) {
+    unsigned points[16];
+    int n = utf8_points(utf8, points, 12);
+    if (n < 1 || n > most) return "That name doesn't fit";
+    uint8_t codes[22];
+    memset(codes, 0, sizeof codes);
+    for (int i = 0; i < n; i++) {
+        unsigned code = gen4_code(points[i]);
+        if (!code) return "The games can't write that name.";
+        put16(codes, i * 2, s->l.gen5 ? (points[i] == 0x2642 ? 0x246D : points[i] == 0x2640 ? 0x246E : points[i]) : code);
+    }
+    put16(codes, n * 2, 0xFFFF);
+    memcpy(c, codes, 22);
+    return NULL;
+}
+
+// Where a traded Pokémon is and what it is (an empty place: [m].empty).
+struct trade_end {
+    struct pd_ds_save* s;
+    int box, slot, count;
+    struct pd_ds_mon m;
+    uint8_t raw[DS_PARTY_MAX];
+};
+
+static const char* trade_read(struct pd_ds_save* s, int box, int slot, struct trade_end* e) {
+    memset(e, 0, sizeof *e);
+    e->s = s, e->box = box, e->slot = slot, e->count = pd_ds_party_count(s);
+    if (box < 0) {
+        if (slot < 0 || slot > e->count || slot >= 6) return "no such party slot";
+        if (slot == e->count) {
+            e->m.empty = true;
+            return NULL;
+        }
+        memcpy(e->raw, s->general + s->l.partyMons + slot * party_size(s), (size_t) party_size(s));
+        pd_ds_party_mon(s, slot, &e->m);
+    } else {
+        if (box >= s->l.boxes || slot < 0 || slot >= 30) return "no such box slot";
+        memcpy(e->raw, pc_data(s) + box_off(s, box, slot), DS_RECORD);
+        pd_ds_box_mon(s, box, slot, &e->m);
+    }
+    return NULL;
+}
+
+// Gen4Trade / Gen5Trade.blocker + partyBlocker + mailBlocker for [from] going to [to]'s place.
+static const char* trade_blocker(const struct trade_end* from, const struct trade_end* to) {
+    const struct pd_ds_mon* m = &from->m;
+    if (m->empty) return NULL;
+    if (m->badEgg || !m->checksumOk) return "A Bad Egg can't be traded";
+    if (m->species == 172 && m->form == 1) return "This Pichu can't be traded";
+    if (to->box >= 0 && mail_item(m->heldItem)) return "A Pokémon holding mail can't go in the PC";
+    if (from->box < 0) {
+        int others = 0;
+        for (int i = 0; i < from->count; i++) {
+            struct pd_ds_mon p;
+            if (i != from->slot && pd_ds_party_mon(from->s, i, &p) && !p.empty && !p.egg && !p.badEgg) others++;
+        }
+        if (!others) return "That's your last POKéMON that can fight.";
+    }
+    return NULL;
+}
+
+// The record as it lands (Gen4Trade.arrive): evolved by [ar] (its item spent, its ability for its slot, its gender against
+// the new ratio, renamed when it was never nicknamed). [evolved] says it changed. The Pokédex marks come once it's in.
+static const char* trade_arrive(struct pd_ds_save* d, const struct trade_end* from, const struct pd_ds_arrival* ar,
+                                uint8_t out[DS_RECORD], bool* evolved) {
+    *evolved = false;
+    memcpy(out, from->raw, DS_RECORD);
+    const struct pd_ds_mon* m = &from->m;
+    if (!ar || !ar->into || m->egg) return NULL;
+    uint8_t logical[128];
+    memcpy(logical, m->logical, 128);
+    put16(logical, 0, (unsigned) ar->into);
+    if (ar->itemUsed) put16(logical, 2, 0);
+    if (ar->ability > 0) logical[0x0D] = (uint8_t) ar->ability;
+    if (ar->genderRatio >= 0 && ar->genderRatio <= 255) {
+        uint8_t* g = logical + 32 + 0x18;
+        int ng = gender4(m->pid, ar->genderRatio);
+        *g = (uint8_t) ((*g & ~0x06) | (ng << 1));
+    }
+    if (!(u32(logical + 32 + 0x10) >> 31) && ar->name && ar->name[0]) {
+        const char* why = put_name(d, logical + 64, ar->name, 10);
+        if (why) return why;
+    }
+    encode_record(m->pid, u16(from->raw + 4), logical, out);
+    *evolved = true;
+    return NULL;
+}
+
+// [record] into [to]'s place: a box slot, or a party slot (its stats worked out unless it came from a party unchanged).
+static const char* trade_put(const struct trade_end* to, const struct trade_end* from, const uint8_t record[DS_RECORD], bool evolved,
+                             const struct pd_ds_arrival* ar) {
+    struct pd_ds_save* s = to->s;
+    if (to->box >= 0) {
+        memcpy(pc_data(s) + box_off(s, to->box, to->slot), record, DS_RECORD);
+        mark_box(s, to->box);
+        s->dirty = true;
+        return NULL;
+    }
+    const int size = party_size(s), ext = size - DS_RECORD;
+    uint8_t tail[DS_PARTY_MAX - DS_RECORD];
+    if (from->box < 0 && !evolved) memcpy(tail, from->raw + DS_RECORD, (size_t) ext);
+    else {
+        struct pd_ds_mon m;
+        pd_ds_read_record(record, false, NULL, &m);
+        const char* why = party_fields(&m, ar && ar->hasData ? &ar->data : NULL, tail, ext);
+        if (why) return "Its stats can't be worked out here";
+    }
+    uint8_t* dest = s->general + s->l.partyMons + to->slot * size;
+    memcpy(dest, record, DS_RECORD);
+    memcpy(dest + DS_RECORD, tail, (size_t) ext);
+    if (to->slot == to->count) put32(s->general + s->l.party, 4, (uint32_t) (to->count + 1));
+    s->dirty = true;
+    return NULL;
+}
+
+// [e]'s Pokémon taken away, nothing coming back: a box slot emptied, a party slot closed up.
+static void trade_remove(const struct trade_end* e) {
+    struct pd_ds_save* s = e->s;
+    if (e->box >= 0) {
+        pd_ds_take_out(s, e->box, e->slot);
+        return;
+    }
+    const int size = party_size(s);
+    uint8_t* party = s->general + s->l.partyMons;
+    int count = pd_ds_party_count(s);
+    if (e->slot < count - 1) memmove(party + e->slot * size, party + (e->slot + 1) * size, (size_t) (count - 1 - e->slot) * size);
+    memset(party + (count - 1) * size, 0, (size_t) size);
+    put32(s->general + s->l.party, 4, (uint32_t) (count - 1));
+    s->dirty = true;
+}
+
+const char* pd_ds_trade(struct pd_ds_save* a, int boxA, int slotA, struct pd_ds_save* b, int boxB, int slotB,
+                        const struct pd_ds_arrival* toA, const struct pd_ds_arrival* toB) {
+    if (!a || !b || a->l.gen5 != b->l.gen5) return "These games can't link";
+    static struct trade_end ea, eb;
+    const char* why = trade_read(a, boxA, slotA, &ea);
+    if (!why) why = trade_read(b, boxB, slotB, &eb);
+    if (why) return why;
+    if (ea.m.empty && eb.m.empty) return "Both places are empty.";
+    if (!ea.m.empty && boxB < 0 && eb.m.empty && eb.count >= 6) return "The party is full";
+    if (!eb.m.empty && boxA < 0 && ea.m.empty && ea.count >= 6) return "The party is full";
+    why = trade_blocker(&ea, &eb);
+    if (!why) why = trade_blocker(&eb, &ea);
+    if (why) return why;
+    // Both landings worked out on copies first, so a refusal changes nothing.
+    uint8_t intoB[DS_RECORD], intoA[DS_RECORD];
+    bool evoB = false, evoA = false;
+    if (!ea.m.empty && (why = trade_arrive(b, &ea, toB, intoB, &evoB)) != NULL) return why;
+    if (!eb.m.empty && (why = trade_arrive(a, &eb, toA, intoA, &evoA)) != NULL) return why;
+    if (!ea.m.empty && boxB < 0 && (evoB || boxA >= 0) && !(toB && toB->hasData)) return "Its stats can't be worked out here";
+    if (!eb.m.empty && boxA < 0 && (evoA || boxB >= 0) && !(toA && toA->hasData)) return "Its stats can't be worked out here";
+    if (!ea.m.empty && (why = trade_put(&eb, &ea, intoB, evoB, toB)) != NULL) return why;
+    if (!eb.m.empty && (why = trade_put(&ea, &eb, intoA, evoA, toA)) != NULL) return why;
+    if (eb.m.empty) trade_remove(&ea);
+    if (ea.m.empty) trade_remove(&eb);
+    // Pokedex_SetMonCaughtFlag for what each save received: as it came, then as it evolved.
+    if (!ea.m.empty && !ea.m.egg) {
+        pd_ds_register_caught(b, ea.raw);
+        if (evoB) pd_ds_register_caught(b, intoB);
+    }
+    if (!eb.m.empty && !eb.m.egg) {
+        pd_ds_register_caught(a, eb.raw);
+        if (evoA) pd_ds_register_caught(a, intoA);
+    }
+    return NULL;
+}

@@ -130,6 +130,25 @@ const char* pd_ds_set_nature(struct pd_ds_save* s, int box, int slot, int nature
 // pd_ds_cart_learnable); a kept move keeps its PP and PP Ups, a new one gets [pp] of it (the move's base PP).
 const char* pd_ds_set_moves(struct pd_ds_save* s, int box, int slot, const int* moves, int count, const uint16_t* learnable,
                             int learnableCount, const int* pp, const struct pd_ds_species_data* data);
+// What a Pokémon becomes as it lands in the other save, worked out by the caller from the receiving cart (Gen4Trade /
+// Gen5Trade.arrive): a trade evolution's species (0 none), whether it spends the held item, the new species' ability for
+// its slot, its gender ratio and its name in that game (it renames one never nicknamed), and the base stats / growth of
+// what lands (for a party slot's stats).
+struct pd_ds_arrival {
+    int into;
+    bool itemUsed;
+    int ability, genderRatio;
+    const char* name;
+    struct pd_ds_species_data data;
+    bool hasData;
+};
+// TRADE between two saves of one generation (Gen4Trade / Gen5Trade.send / swap): [boxA] / [boxB] < 0 = a party slot (one
+// past the last = the party's end). One side may be an empty place (a Pokémon sent, nothing back). Each received Pokémon
+// is registered in its new Pokédex, evolved by [toA] / [toB] (NULL: none) and registered again. Refused, with nothing
+// changed: a Bad Egg, the Spiky-eared Pichu, Mail into the PC, the last Pokémon that can fight, a full party or a taken
+// place. The caller checks the games can link and the receiving game has the held item.
+const char* pd_ds_trade(struct pd_ds_save* a, int boxA, int slotA, struct pd_ds_save* b, int boxB, int slotB,
+                        const struct pd_ds_arrival* toA, const struct pd_ds_arrival* toB);
 // Caught by this save's trainer: its OT's ID (both halves) and name are the save's.
 bool pd_ds_is_own(const struct pd_ds_save* s, const struct pd_ds_mon* m);
 // A new nickname (Gen4Save.setNickname): only for a Pokémon this trainer caught, 1 to 10 characters (5 for a Japanese or

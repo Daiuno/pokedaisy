@@ -546,7 +546,71 @@ static void editor_moves(void) {
           "the second ability");
 }
 
+// A party Pokémon's current / most HP (its party fields, encrypted with its personality).
+static int party_hp(const struct pd_ds_save* s, int slot, bool most) {
+    const uint8_t* p = s->general + s->l.partyMons + slot * 236;
+    uint8_t tail[100];
+    memcpy(tail, p + 136, 100);
+    crypt(tail, 100, u32(p));
+    return u16(tail + (most ? 8 : 6));
+}
+
+// TRADE between two HeartGold saves: a swap of party leads, a send from a box into the other party's end, a trade
+// evolution (its item spent, renamed, registered), and what's refused.
+static void trades(void) {
+    static uint8_t ia[0x80000], ib[0x80000];
+    struct pd_ds_save a, b;
+    hgss(&a, ia, PD_DS_HGSS);
+    hgss(&b, ib, PD_DS_HGSS);
+    uint8_t p1[136], p2[136], p3[136], q1[136];
+    struct pd_box_mon g1 = gba_mon(25, 0x12345678, 0, "PIKACHU"), g2 = gba_mon(25, 0x2468ACE0, 0, "SPARKY"),
+                      g3 = gba_mon(64, 0x11111111, 0, "KADABRA"), g4 = gba_mon(25, 0x13579BDF, 0, "ZAP");
+    CHECK(!pd_ds_palpark_record_for(&a, &g1, 3, p1) && !pd_ds_palpark_record_for(&a, &g2, 3, p2) && !pd_ds_palpark_record_for(&a, &g3, 3, p3) &&
+              !pd_ds_palpark_record_for(&b, &g4, 3, q1),
+          "records");
+    put_party(&a, 0, p1, 30);
+    put_party(&a, 1, p2, 30);
+    put32(a.general + a.l.party + 4, 2);
+    put_party(&b, 0, q1, 25);
+    put32(b.general + b.l.party + 4, 1);
+    CHECK(pd_ds_trade(&a, -1, 0, &b, -1, 0, NULL, NULL) != NULL, "B's last Pokémon stays");
+    CHECK(!pd_ds_put_record(&a, 0, 0, p3), "a KADABRA in A's box");
+    struct pd_ds_arrival evo = { 65, false, 0, 63, "ALAKAZAM", { { 55, 50, 45, 120, 135, 95 }, 3 }, true };
+    CHECK(pd_ds_trade(&a, 0, 0, &b, -1, 1, NULL, &evo) == NULL, "a box Pokémon to the other party's end");
+    struct pd_ds_mon m;
+    CHECK(pd_ds_party_count(&b) == 2 && pd_ds_party_mon(&b, 1, &m) && m.checksumOk && m.species == 65 && !strcmp(m.nickname, "ALAKAZAM") &&
+              party_hp(&b, 1, false) > 0 && party_hp(&b, 1, false) == party_hp(&b, 1, true),
+          "it evolved, renamed, at full HP");
+    CHECK(pd_ds_slot_empty(&a, 0, 0), "its box slot emptied");
+    bool seen, caught;
+    pd_ds_dex_has(&b, 64, &seen, &caught);
+    CHECK(seen && caught, "registered as it came");
+    pd_ds_dex_has(&b, 65, &seen, &caught);
+    CHECK(seen && caught, "and as it evolved");
+    // A swap of party leads: their party fields go with them.
+    struct pd_ds_mon a0, b0;
+    pd_ds_party_mon(&a, 0, &a0);
+    pd_ds_party_mon(&b, 0, &b0);
+    CHECK(pd_ds_trade(&a, -1, 0, &b, -1, 0, NULL, NULL) == NULL, "a swap");
+    CHECK(pd_ds_party_mon(&a, 0, &m) && m.pid == b0.pid && party_hp(&a, 0, false) == 25 && pd_ds_party_mon(&b, 0, &m) && m.pid == a0.pid &&
+              party_hp(&b, 0, false) == 30,
+          "swapped with their HP");
+    // Refused, nothing changed: mail into the PC, both places empty.
+    CHECK(pd_ds_trade(&a, 0, 1, &b, 0, 1, NULL, NULL) != NULL, "nothing to trade");
+    uint8_t before[0x80000];
+    memcpy(before, ib, sizeof before);
+    struct pd_ds_mon mail;
+    pd_ds_party_mon(&b, 1, &mail);
+    put16(mail.logical + 2, 137);
+    uint8_t mailRec[136];
+    encode4(mail.pid, mail.logical, mailRec);
+    memcpy(b.general + b.l.partyMons + 236, mailRec, 136);
+    memcpy(before, ib, sizeof before);
+    CHECK(pd_ds_trade(&a, 0, 2, &b, -1, 1, NULL, NULL) != NULL && !memcmp(before, ib, sizeof before), "mail stays out of the PC");
+}
+
 int main(void) {
+    trades();
     pal_park();
     live_moves();
     editor_moves();

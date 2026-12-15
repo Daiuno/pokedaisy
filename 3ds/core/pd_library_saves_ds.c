@@ -21,7 +21,8 @@
 
 static void stats_window(struct pd_canvas* c, const struct pd_ds_mon* m, int x, int y, int w, int h);
 
-static struct {
+// One open DS save a side (TRADE SAVES has two; the editor uses the first). `ed` is the one lib_dsed_use picked.
+struct ds_side {
     bool open;
     struct pd_ds_save save;
     uint8_t* orig; // the file as read or last written
@@ -30,7 +31,13 @@ static struct {
     struct { const struct pd_library_host* host; char file[512]; } rom;
     struct { int key; bool ok; uint32_t px[32 * 32]; } icons[ICONS];
     int iconNext;
-} ed;
+};
+static struct ds_side eds[2];
+static int edSide;
+#define ed (eds[edSide])
+
+void lib_dsed_use(int side) { edSide = side == 1 ? 1 : 0; }
+int lib_dsed_using(void) { return edSide; }
 
 static bool is_ds_code(const char* code) {
     static const char* const KNOWN[] = { "IPK", "IPG", "CPU", "ADA", "APA", "IRB", "IRA", "IRE", "IRD" };
@@ -48,6 +55,13 @@ void lib_dsed_close(void) {
     pd_ds_cart_close(ed.cart);
     free(ed.orig);
     memset(&ed, 0, sizeof ed);
+}
+
+void lib_dsed_close_all(void) {
+    for (int i = 1; i >= 0; i--) {
+        edSide = i;
+        lib_dsed_close();
+    }
 }
 
 static const char* reopen(void) {
@@ -81,14 +95,14 @@ const char* lib_dsed_load(struct pd_library* l, int game) {
 }
 
 static size_t cart_read(void* ctx, uint32_t off, void* buf, size_t len) {
-    (void) ctx;
-    long n = ed.rom.host->read_rom(ed.rom.host->ctx, ed.rom.file, (long) off, buf, (long) len);
+    const struct ds_side* side = ctx;
+    long n = side->rom.host->read_rom(side->rom.host->ctx, side->rom.file, (long) off, buf, (long) len);
     return n < 0 ? 0 : (size_t) n;
 }
 
 void lib_dsed_cart(struct pd_library* l, int game) {
     if (!ed.open || ed.cart || !ed.rom.host || !ed.rom.host->read_rom) return;
-    ed.cart = pd_ds_cart_open(cart_read, NULL, l->games[game].code);
+    ed.cart = pd_ds_cart_open(cart_read, &ed, l->games[game].code);
 }
 
 // --- what the views show ---
@@ -730,4 +744,98 @@ void lib_dsed_draw_top(struct pd_canvas* c, int at, bool trainer, const char* hi
         stats_window(c, has ? &m : NULL, TOP_M + 242, TOP_M, TOP_W - 2 * TOP_M - 242, TOP_BODY_END - TOP_M);
     }
     lib_hint_bar(c, hint);
+}
+
+// --- TRADE SAVES between two DS saves (Gen4Trade / Gen5Trade) ---
+
+bool lib_dsed_can_link(void) {
+    return eds[0].open && eds[1].open && eds[0].save.l.gen5 == eds[1].save.l.gen5;
+}
+
+static bool side_mon(struct ds_side* d, int at, struct pd_ds_mon* m) {
+    int box, slot;
+    page_place(at, &box, &slot);
+    bool ok = box < 0 ? pd_ds_party_mon(&d->save, slot, m) : pd_ds_box_mon(&d->save, box, slot, m);
+    return ok && !m->empty;
+}
+
+// What [m] from the other side becomes in [to] (Gen4Trade.arrive's values), [partner] the species coming back (Gen 5's
+// trade-for-a-species evolutions). [evolve] false: it lands as it is.
+static int arrival(struct ds_side* to, const struct pd_ds_mon* m, int partner, bool evolve, struct pd_ds_arrival* out) {
+    memset(out, 0, sizeof *out);
+    out->genderRatio = -1;
+    bool used = false;
+    int into = evolve && !m->egg && to->cart ? pd_ds_cart_trade_evolution(to->cart, m->species, m->heldItem, partner, &used) : 0;
+    int lands = into ? into : m->species;
+    if (into) {
+        static char name[32];
+        out->into = into;
+        out->itemUsed = used;
+        out->genderRatio = pd_ds_cart_gender_ratio(to->cart, into);
+        snprintf(name, sizeof name, "%s", pd_ds_cart_species(to->cart, into));
+        out->name = name;
+        // The evolved one keeps its ability's slot (Gen4GameData / Gen5GameData.evolvedAbility); a hidden one stays hidden.
+        int now[2] = { 0, 0 }, was[2] = { 0, 0 };
+        pd_ds_cart_abilities(to->cart, into, now);
+        pd_ds_cart_abilities(to->cart, m->species, was);
+        bool hidden = to->save.l.gen5 && (m->logical[32 + 0x18] & 1);
+        if (hidden) out->ability = pd_ds_cart_hidden_ability(to->cart, into);
+        else if (now[1]) out->ability = now[to->save.l.gen5 ? (m->pid >> 16) & 1 : m->pid & 1];
+        else out->ability = now[0];
+    }
+    if (to->cart && pd_ds_cart_base(to->cart, lands, out->data.base, &out->data.growth)) out->hasData = true;
+    return into;
+}
+
+// Why [m] can't go to [to] by what that game has (Gen4Trade / Gen5Trade.blocker), NULL when it can.
+static const char* game_blocker(struct ds_side* to, const struct pd_ds_mon* m) {
+    if (m->heldItem && to->cart && pd_ds_cart_item_pocket(to->cart, m->heldItem) < 0) return "The other game doesn't have the item it holds";
+    bool dp = to->save.l.kind == PD_DS_DP;
+    if (dp && m->form != 0 && (m->species == 479 || m->species == 492)) return "The other game doesn't have this form";
+    return NULL;
+}
+
+const char* lib_dsed_trade_check(int atA, int atB, int* intoA, int* intoB) {
+    *intoA = *intoB = 0;
+    if (!lib_dsed_can_link()) return "These games can't link";
+    struct pd_ds_mon ma, mb;
+    bool hasA = side_mon(&eds[0], atA, &ma), hasB = side_mon(&eds[1], atB, &mb);
+    if (!hasA && !hasB) return "Both places are empty.";
+    const char* why = hasA ? game_blocker(&eds[1], &ma) : NULL;
+    if (!why && hasB) why = game_blocker(&eds[0], &mb);
+    if (why) return why;
+    struct pd_ds_arrival ar;
+    if (hasA) *intoB = arrival(&eds[1], &ma, hasB ? mb.species : 0, true, &ar);
+    if (hasB) *intoA = arrival(&eds[0], &mb, hasA ? ma.species : 0, true, &ar);
+    return NULL;
+}
+
+const char* lib_dsed_trade(int atA, int atB, bool evolve) {
+    int intoA, intoB;
+    const char* why = lib_dsed_trade_check(atA, atB, &intoA, &intoB);
+    if (why) return why;
+    struct pd_ds_mon ma, mb;
+    bool hasA = side_mon(&eds[0], atA, &ma), hasB = side_mon(&eds[1], atB, &mb);
+    struct pd_ds_arrival toA, toB;
+    if (hasA) arrival(&eds[1], &ma, hasB ? mb.species : 0, evolve, &toB);
+    if (hasB) arrival(&eds[0], &mb, hasA ? ma.species : 0, evolve, &toA);
+    int boxA, slotA, boxB, slotB;
+    page_place(atA, &boxA, &slotA);
+    page_place(atB, &boxB, &slotB);
+    // An empty party place past the last: the party's end.
+    if (boxA < 0 && slotA > pd_ds_party_count(&eds[0].save)) slotA = pd_ds_party_count(&eds[0].save);
+    if (boxB < 0 && slotB > pd_ds_party_count(&eds[1].save)) slotB = pd_ds_party_count(&eds[1].save);
+    return pd_ds_trade(&eds[0].save, boxA, slotA, &eds[1].save, boxB, slotB, hasB ? &toA : NULL, hasA ? &toB : NULL);
+}
+
+const char* lib_dsed_species_text(int species) {
+    static char buf[32];
+    return species_name(species, buf, sizeof buf);
+}
+
+void lib_dsed_draw_trade_side(struct pd_canvas* c, int side, int at, int x, int y, int w, int h, const char* heading) {
+    lib_dsed_use(side);
+    struct pd_ds_mon m;
+    bool has = ed.open && at != PD_AT_NONE && mon_at(at, &m);
+    mon_window(c, has ? &m : NULL, PD_AT_IS_PARTY(at), x, y, w, h, heading);
 }

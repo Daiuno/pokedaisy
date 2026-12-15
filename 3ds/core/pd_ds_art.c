@@ -405,6 +405,35 @@ int pd_ds_cart_learnable(struct pd_ds_cart* c, int species, int level, uint16_t*
     return n;
 }
 
+int pd_ds_cart_trade_evolution(struct pd_ds_cart* c, int species, int heldItem, int partner, bool* itemUsed) {
+    *itemUsed = false;
+    if (!c || heldItem == 229 || !moves_open(c)) return 0; // an Everstone stops it
+    uint32_t off, len;
+    uint8_t e[42];
+    if (!pd_narc_member(&c->evolutions, (uint32_t) species, &off, &len)) return 0;
+    uint32_t want = len < sizeof e ? len : sizeof e;
+    if (c->art.nds.read(c->art.nds.ctx, off, e, want) != want) return 0;
+    for (uint32_t i = 0; i + 6 <= want; i += 6) {
+        int method = e[i] | e[i + 1] << 8, param = e[i + 2] | e[i + 3] << 8, target = e[i + 4] | e[i + 5] << 8;
+        if (method == 5) return target;
+        if (method == 6 && param == heldItem) {
+            *itemUsed = true;
+            return target;
+        }
+        if (c->art.gen5 && method == 7 && partner > 0 && param == partner) return target; // traded for that species
+    }
+    return 0;
+}
+
+int pd_ds_cart_hidden_ability(struct pd_ds_cart* c, int species) {
+    uint32_t off, len;
+    uint8_t b;
+    if (!c || !c->art.gen5 || !c->art.personalOk || !pd_narc_member(&c->art.personal, (uint32_t) species, &off, &len) || len < 0x1B ||
+        c->art.nds.read(c->art.nds.ctx, off + 0x1A, &b, 1) != 1)
+        return 0;
+    return b;
+}
+
 int pd_ds_cart_item_pocket(struct pd_ds_cart* c, int item) {
     if (!c || item <= 0) return -1;
     struct pd_ds_art* a = &c->art;

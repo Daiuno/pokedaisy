@@ -101,6 +101,9 @@ static struct pd_library_saves* S(struct pd_library* l) {
     return l->saves;
 }
 
+// A DS game's generation by its code (Black / White and their sequels: IRB, IRA, IRE, IRD).
+static bool ds_gen5(const char* code) { return code[0] == 'I' && code[1] == 'R'; }
+
 static bool editable(const struct pd_library_game* g) {
     // A 32 MB game under a retail code is a CFRU / expansion hack, whose save is its own layout (0 = not measured yet).
     // A 16 MB one can be too, under the same header: Recharged Yellow's SaveBlock1, FireRed & LeafGreen+'s bag, Emerald
@@ -121,8 +124,11 @@ static void fill_pick(struct pd_library* l) {
         bool seen = false;
         for (int k = 0; k < s->pick.count; k++) seen |= s->pick.items[k] == game;
         const struct pd_library_game* g = &l->games[game];
-        if (seen || !(editable(g) || (s->page == PD_PAGE_EDITOR && lib_dsed_editable(l, g)))) continue;
+        if (seen || !(editable(g) || lib_dsed_editable(l, g))) continue;
         if (s->stage == PICK_B && game == s->sides[0].game) continue;
+        // The second save links with the first: GBA with GBA, a DS game with one of its generation.
+        if (s->stage == PICK_B && (g->console == PD_CONSOLE_DS) != s->sides[0].ds) continue;
+        if (s->stage == PICK_B && s->sides[0].ds && ds_gen5(g->code) != ds_gen5(l->games[s->sides[0].game].code)) continue;
         s->pick.items[s->pick.count++] = game;
     }
     s->pick.selected = 0;
@@ -131,7 +137,7 @@ static void fill_pick(struct pd_library* l) {
 }
 
 void lib_saves_reset(void) {
-    lib_dsed_close();
+    lib_dsed_close_all();
     state.page = -1;
     state.stage = PICK_A;
     state.dialog = NONE;
@@ -240,6 +246,7 @@ static bool open_side(struct pd_library* l, int i, int game) {
     side->mark = PD_AT_NONE;
     side->ds = g->console == PD_CONSOLE_DS;
     if (side->ds) {
+        lib_dsed_use(i);
         const char* why = lib_dsed_load(l, game);
         if (why) {
             message(s, "CAN'T OPEN IT", why, NULL);
@@ -309,8 +316,12 @@ static void picked(struct pd_library* l, int game) {
 void lib_saves_tick(struct pd_library* l) {
     struct pd_library_saves* s = l->saves;
     if (!s || s->stage != LOADING || ++s->loadingFrames < 2) return;
-    if (s->sides[0].ds) lib_dsed_cart(l, s->sides[0].game);
-    else load_names(l, s->sides[0].game);
+    if (s->sides[0].ds) {
+        for (int i = s->page == PD_PAGE_TRADE ? 1 : 0; i >= 0; i--) {
+            lib_dsed_use(i);
+            lib_dsed_cart(l, s->sides[i].game);
+        }
+    } else load_names(l, s->sides[0].game);
     s->stage = OPEN;
     l->dirty = true;
 }
@@ -324,7 +335,13 @@ static struct side* active_side(struct pd_library_saves* s) {
 // What a place of the view holds, from either kind of save (a DS one's through pd_library_saves_ds.c).
 struct slot_view { bool egg; int level; char name[24]; struct pd_mon m; };
 
+// The DS editor's calls act on this side's save.
+static void ds_use(const struct side* side) {
+    if (side->ds) lib_dsed_use((int) (side - state.sides));
+}
+
 static bool slot_at(struct side* side, int at, struct slot_view* v) {
+    ds_use(side);
     if (side->ds) {
         struct lib_ds_view d;
         if (!lib_dsed_mon(at, &d)) return false;
@@ -340,9 +357,15 @@ static bool slot_at(struct side* side, int at, struct slot_view* v) {
     return true;
 }
 
-static int side_party_count(struct side* side) { return side->ds ? lib_dsed_party_count() : pd_save_party_count(&side->save); }
+static int side_party_count(struct side* side) {
+    ds_use(side);
+    return side->ds ? lib_dsed_party_count() : pd_save_party_count(&side->save);
+}
 
-static bool side_changed(struct side* side) { return side->ds ? lib_dsed_changed() : pd_save_changed(&side->save); }
+static bool side_changed(struct side* side) {
+    ds_use(side);
+    return side->ds ? lib_dsed_changed() : pd_save_changed(&side->save);
+}
 
 static int view_cols(const struct side* side) { return side->box == PARTY_VIEW ? 2 : 6; }
 static int view_rows(const struct side* side) { return side->box == PARTY_VIEW ? 3 : 5; }
@@ -358,6 +381,7 @@ static int cursor_at(struct pd_library_saves* s) {
 
 static void step_box(struct pd_library_saves* s, int step) {
     struct side* side = active_side(s);
+    ds_use(side);
     // PARTY, BOX 1 .. BOX 14, round again.
     int n = (side->ds ? lib_dsed_boxes() : PD_SAVE_BOXES) + 1, i = side->box + 1;
     side->box = (i + step + n) % n - 1;
@@ -390,31 +414,45 @@ static void move_cursor(struct pd_library_saves* s, int dx, int dy) {
 // --- writing ---
 
 // A DS save (SAVE EDITOR only): built by pd_ds_save.c, written by the host the same way.
-static bool write_ds(struct pd_library* l) {
+// DS saves (the editor's one, TRADE SAVES' two): built by pd_ds_save.c, written by the host together, all or none.
+static bool write_ds(struct pd_library* l, int n) {
     struct pd_library_saves* s = S(l);
     const struct pd_library_host* h = l->host;
-    uint8_t* bytes = NULL;
-    size_t len = 0;
-    const char* why = lib_dsed_build(&bytes, &len);
-    if (why) {
-        message(s, "NOT WRITTEN", why, "The save is as it was.");
-        return false;
+    uint8_t* bytes[2] = { NULL, NULL };
+    size_t len[2] = { 0, 0 };
+    const char* files[2];
+    const uint8_t* all[2];
+    long lens[2];
+    for (int i = 0; i < n; i++) {
+        lib_dsed_use(i);
+        const char* why = lib_dsed_build(&bytes[i], &len[i]);
+        if (why) {
+            message(s, "NOT WRITTEN", why, n > 1 ? "Both saves are as they were." : "The save is as it was.");
+            free(bytes[0]);
+            lib_dsed_use(0);
+            return false;
+        }
+        files[i] = l->games[s->sides[i].game].file;
+        all[i] = bytes[i];
+        lens[i] = (long) len[i];
     }
-    const char* files[1] = { l->games[s->sides[0].game].file };
-    const uint8_t* all[1] = { bytes };
-    long lens[1] = { (long) len };
     char reason[96] = "";
-    bool ok = h && h->write_saves && h->write_saves(h->ctx, 1, files, all, lens, reason, sizeof reason);
-    if (ok) lib_dsed_written(bytes, len);
-    else message(s, "NOT WRITTEN", reason[0] ? reason : "The SD card didn't take it.", "The save is as it was.");
-    free(bytes);
+    bool ok = h && h->write_saves && h->write_saves(h->ctx, n, files, all, lens, reason, sizeof reason);
+    for (int i = 0; i < n; i++) {
+        lib_dsed_use(i);
+        if (ok) lib_dsed_written(bytes[i], len[i]);
+        free(bytes[i]);
+    }
+    lib_dsed_use(0);
+    if (!ok)
+        message(s, "NOT WRITTEN", reason[0] ? reason : "The SD card didn't take it.", n > 1 ? "Both saves are as they were." : "The save is as it was.");
     return ok;
 }
 
 static bool write_sides(struct pd_library* l, int n) {
     struct pd_library_saves* s = S(l);
     const struct pd_library_host* h = l->host;
-    if (s->sides[0].ds) return write_ds(l);
+    if (s->sides[0].ds) return write_ds(l, n);
     const char* files[2];
     const uint8_t* bytes[2];
     long lens[2];
@@ -1226,7 +1264,66 @@ static void trainer_move(struct pd_library_saves* s, int dy) {
 // evolution scene), they pile up until SAVE writes the two together, and UNDO ALL drops them.
 
 static bool trades_changed(const struct pd_library_saves* s) {
+    if (s->sides[0].ds) return side_changed(&state.sides[0]) || side_changed(&state.sides[1]);
     return pd_save_changed(&s->sides[0].save) || pd_save_changed(&s->sides[1].save);
+}
+
+// TRADE SAVES between two DS saves (Gen4Trade / Gen5Trade through pd_library_saves_ds.c): a trade evolution asks first.
+static void do_trade_ds(struct pd_library* l, bool evolve) {
+    struct pd_library_saves* s = S(l);
+    struct side *a = &s->sides[0], *b = &s->sides[1];
+    struct slot_view va, vb;
+    bool fromA = slot_at(a, a->mark, &va), fromB = slot_at(b, b->mark, &vb);
+    int intoA = 0, intoB = 0;
+    lib_dsed_trade_check(a->mark, b->mark, &intoA, &intoB);
+    const char* no = lib_dsed_trade(a->mark, b->mark, evolve);
+    if (no) {
+        message(s, "THE GAMES WON'T", no, NULL);
+        return;
+    }
+    const struct pd_library_game* g = &l->games[(fromA ? b : a)->game];
+    const char* game = !strncmp(g->title, "Pokémon ", strlen("Pokémon ")) ? g->title + strlen("Pokémon ") : g->title;
+    if (fromA && fromB) snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.24s and %.24s traded."), va.name, vb.name);
+    else snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.24s went to %.40s."), fromA ? va.name : vb.name, game);
+    int evolves = evolve ? (intoB ? intoB : intoA) : 0;
+    if (evolves) {
+        lib_dsed_use(intoB ? 1 : 0);
+        size_t n = strlen(s->tradeNote);
+        snprintf(s->tradeNote + n, sizeof s->tradeNote - n, pd_tr(" It evolved into %s."), lib_dsed_species_text(evolves));
+    }
+    a->mark = b->mark = PD_AT_NONE;
+}
+
+static void start_trade_ds(struct pd_library* l) {
+    struct pd_library_saves* s = S(l);
+    struct side *a = &s->sides[0], *b = &s->sides[1];
+    if (a->mark == PD_AT_NONE || b->mark == PD_AT_NONE) {
+        message(s, "PICK BOTH", "Pick a Pokémon on one side and", "a Pokémon or an empty place on the other.");
+        return;
+    }
+    int intoA = 0, intoB = 0;
+    const char* no = lib_dsed_trade_check(a->mark, b->mark, &intoA, &intoB);
+    if (no) {
+        message(s, "THE GAMES WON'T", no, NULL);
+        return;
+    }
+    if (!intoA && !intoB) {
+        do_trade_ds(l, true);
+        return;
+    }
+    struct slot_view va, vb;
+    slot_at(a, a->mark, &va);
+    slot_at(b, b->mark, &vb);
+    char line1[120], line2[120];
+    lib_dsed_use(intoB ? 1 : 0);
+    snprintf(line1, sizeof line1, pd_tr("%.20s evolves into %s."), intoB ? va.name : vb.name, lib_dsed_species_text(intoB ? intoB : intoA));
+    if (intoA && intoB) {
+        lib_dsed_use(0);
+        snprintf(line2, sizeof line2, pd_tr("%.20s evolves into %s."), vb.name, lib_dsed_species_text(intoA));
+    } else snprintf(line2, sizeof line2, "Or trade it as it is?");
+    confirm(s, C_EVOLVE, 0, "EVOLVING", line1, line2);
+    s->yes = "EVOLVE";
+    s->no = "DON'T";
 }
 
 // What the picks would do: from side [from] (its Pokémon) to the other; false if nothing would move.
@@ -1301,6 +1398,10 @@ static void do_trade_back(struct pd_library* l) {
 
 static void start_trade(struct pd_library* l) {
     struct pd_library_saves* s = S(l);
+    if (s->sides[0].ds) {
+        start_trade_ds(l);
+        return;
+    }
     struct side *a = &s->sides[0], *b = &s->sides[1];
     int into = 0;
     struct side* home = trip_home(s, &into);
@@ -1365,6 +1466,15 @@ static void ask_write_trades(struct pd_library_saves* s) {
 }
 
 static void undo_trades(struct pd_library_saves* s) {
+    if (s->sides[0].ds) {
+        for (int i = 0; i < 2; i++) {
+            lib_dsed_use(i);
+            lib_dsed_revert();
+        }
+        s->sides[0].mark = s->sides[1].mark = PD_AT_NONE;
+        s->tradeNote[0] = 0;
+        return;
+    }
     pd_save_revert(&s->sides[0].save);
     pd_save_revert(&s->sides[1].save);
     s->sides[0].mark = s->sides[1].mark = PD_AT_NONE;
@@ -1452,7 +1562,8 @@ static void answer(struct pd_library* l, bool yes) {
     s->dialog = NONE;
     struct pd_save* sv = &s->sides[0].save;
     if (d == C_EVOLVE) {
-        do_trade(l, yes);
+        if (s->sides[0].ds) do_trade_ds(l, yes);
+        else do_trade(l, yes);
         return;
     }
     if (d == C_TRADE_BACK) {
@@ -1473,7 +1584,7 @@ static void answer(struct pd_library* l, bool yes) {
         lib_dsed_revert(); // UNDO ALL
     } else if (d == C_LEAVE) {
         if (!s->sides[0].ds) pd_save_revert(sv);
-        lib_dsed_close();
+        lib_dsed_close_all();
         s->sides[0].ds = false;
         pd_save_revert(&s->sides[1].save);
         s->tradeNote[0] = 0;
@@ -1742,6 +1853,7 @@ static void draw_mon(struct pd_library_saves* s, struct pd_canvas* c, const stru
 }
 
 static void slot_draw(struct pd_library_saves* s, struct pd_canvas* c, struct side* side, int at, const struct slot_view* v, int x, int y, bool faded) {
+    ds_use(side);
     if (side->ds) lib_dsed_draw_mon(c, at, x, y, faded);
     else draw_mon(s, c, &v->m, x, y, faded);
 }
@@ -1757,6 +1869,7 @@ static void arrow_head(struct pd_canvas* c, int x, int y, int w, const char* hea
 }
 
 static void box_view(struct pd_library* l, struct pd_canvas* c, struct side* side, int y, int h) {
+    ds_use(side);
     struct pd_library_saves* s = S(l);
     int x = PAGE_X, w = PAGE_W;
     // The party's or the box's name between its arrows (L / R).
@@ -2676,6 +2789,30 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
         return;
     }
     // TRADE: each side's pick, the arrow between them, and whether the games would do it.
+    if (s->sides[0].ds) {
+        for (int i = 0; i < 2; i++)
+            lib_dsed_draw_trade_side(c, i, s->sides[i].mark, i ? TOP_W / 2 + 4 : TOP_M, TOP_M, TOP_W / 2 - TOP_M - 4, 160,
+                                     l->games[s->sides[i].game].title);
+        pd_triangle(c, TOP_W / 2 - 2, 72, 3, PD_RIGHT, PD_ON_BACKDROP);
+        pd_triangle(c, TOP_W / 2 - 1, 82, 3, PD_LEFT, PD_ON_BACKDROP);
+        int sy = TOP_M + 160 + 6;
+        int f = pd_list_box(c, TOP_M, sy, TOP_W - 2 * TOP_M, TOP_BODY_END - sy);
+        const char* status = s->tradeNote[0] ? s->tradeNote : trades_changed(s) ? "Not saved yet." : "Pick a Pokémon on either side, then TRADE.";
+        char why[160];
+        if (s->sides[0].mark != PD_AT_NONE && s->sides[1].mark != PD_AT_NONE) {
+            int intoA = 0, intoB = 0;
+            const char* no = lib_dsed_trade_check(s->sides[0].mark, s->sides[1].mark, &intoA, &intoB);
+            if (no) status = no;
+            else if (intoA || intoB) {
+                lib_dsed_use(intoB ? 1 : 0);
+                snprintf(why, sizeof why, pd_tr("Ready. It evolves into %s on arrival."), lib_dsed_species_text(intoB ? intoB : intoA));
+                status = why;
+            } else status = "Ready to trade.";
+        }
+        pd_text_wrap(c, TOP_M + f + 8, sy + f + 2, TOP_W - 2 * TOP_M - 2 * f - 16, 16, 2, pd_tr(status), PD_LABEL, PD_LABEL_SHADOW);
+        lib_hint_bar(c, pd_tr("A: PICK   L R: BOXES   X: OTHER SIDE   Y: TRADE   SELECT: SAVE"));
+        return;
+    }
     struct pd_mon ms[2];
     bool has[2];
     for (int i = 0; i < 2; i++) {

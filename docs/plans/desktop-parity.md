@@ -465,7 +465,13 @@ asked for:
         Ups, a new one gets the cart's PP). Checked on HeartGold and Black.
         GENDER / SHINY / ABILITY too (`pd_ds_reroll`: one personality search, Gen 5's parity kept, the gender bits and
         the ability byte following it; the abilities and their names from the cart).
-  - [ ] TRADE between DS saves (Gen4Trade / Gen5Trade's rules, the cart's evolutions).
+        TRADE between DS saves too (2026-12-15): `pd_ds_trade` (Gen4Trade / Gen5Trade.send / swap: a Bad Egg, the
+        Spiky-eared Pichu, Mail into the PC and the last Pokémon that can fight refused; each received one registered as
+        it came and as it evolved; a party slot's stats worked out unless it came from a party unchanged), the receiving
+        cart's trade evolutions (`pd_ds_cart_trade_evolution`: methods 5 / 6, Gen 5's 7 with its partner; an Everstone
+        stops it), its items and Diamond / Pearl's forms checked (`lib_dsed_trade_check`). The DS editor holds a save per
+        side (`lib_dsed_use`). A traded HeartGold save booted with what it received in its party. Not done: TRADE AND
+        BACK and MISSING for DS saves.
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /
       PixelCJK by `3ds/tools/gen_font_cjk.py` into one table a language (`pd_font_cjk_gen.c`: only the letters the menus'

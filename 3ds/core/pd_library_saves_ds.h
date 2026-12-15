@@ -21,6 +21,19 @@ const char* lib_dsed_load(struct pd_library* l, int game);
 // The game's cart for names and icons (after LOADING has shown: it reads a few KB of the cart).
 void lib_dsed_cart(struct pd_library* l, int game);
 void lib_dsed_close(void);
+// TRADE SAVES opens two: which side the calls here act on (0 the editor's), and both closed.
+void lib_dsed_use(int side);
+int lib_dsed_using(void);
+void lib_dsed_close_all(void);
+// TRADE SAVES' DS trades, between side 0's place [atA] and side 1's [atB] (one may be empty): whether they can (the two
+// saves one generation, the games having what's held), what each would evolve into (0 none), and the trade itself.
+bool lib_dsed_can_link(void);
+const char* lib_dsed_trade_check(int atA, int atB, int* intoA, int* intoB);
+const char* lib_dsed_trade(int atA, int atB, bool evolve);
+// A species' name by the side in use's cart.
+const char* lib_dsed_species_text(int species);
+// TRADE SAVES' top screen: side [side]'s pick at [at] in a window.
+void lib_dsed_draw_trade_side(struct pd_canvas* c, int side, int at, int x, int y, int w, int h, const char* heading);
 
 int lib_dsed_boxes(void);
 int lib_dsed_current_box(void);

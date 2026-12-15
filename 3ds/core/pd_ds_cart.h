@@ -31,6 +31,11 @@ int pd_ds_cart_item_pocket(struct pd_ds_cart* c, int item);
 bool pd_ds_cart_abilities(struct pd_ds_cart* c, int species, int out[2]);
 // An ability's name in the cart's text ("" unknown).
 const char* pd_ds_cart_ability(struct pd_ds_cart* c, int ability);
+// GetMonEvolution with EVOCTX_TRADE: what [species] holding [heldItem] becomes when traded (for [partner] in Gen 5), 0
+// none; [itemUsed] when the item goes with it. An Everstone stops it.
+int pd_ds_cart_trade_evolution(struct pd_ds_cart* c, int species, int heldItem, int partner, bool* itemUsed);
+// Gen 5's hidden ability of [species] (its personal record's third), 0 none.
+int pd_ds_cart_hidden_ability(struct pd_ds_cart* c, int species);
 // A move's PP (its move record's), 0 when it can't be read.
 int pd_ds_cart_move_pp(struct pd_ds_cart* c, int move);
 // What [species] (or what it evolved from) could know at [level]: its level-up moves to then and its machines (into [out],
