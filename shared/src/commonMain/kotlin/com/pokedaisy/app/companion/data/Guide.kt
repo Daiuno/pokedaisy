@@ -112,6 +112,9 @@ interface GuideWorld {
     /** Map [num]'s wild Pokémon in each of its sets (times of day, seasons): the set's time as the AREA page's bit
      * (0 MORNING, 1 DAY, 2 EVENING, 3 NIGHT; -1 = not a time of day) and its Pokémon. */
     fun encounterSets(num: Int): List<Pair<Int, MapEncounters>> = emptyList()
+    /** The place map [num] (a [wildMaps] number) counts under on the AREA page where [areaSection] doesn't know the game's
+     * maps (the Crystal engine's landmarks); null = [areaSection]'s. */
+    fun areaOf(num: Int): Int? = null
 }
 
 /** Something the save can show the player already has. */

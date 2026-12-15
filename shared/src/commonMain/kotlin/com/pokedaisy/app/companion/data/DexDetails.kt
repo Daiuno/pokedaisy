@@ -152,7 +152,7 @@ data class LevelMove(val level: Int, val move: Int)
 data class TeachMove(val label: String, val move: Int)
 
 /** How a wild Pokémon is met. */
-enum class WildMethod { GRASS, SURF, ROCK_SMASH, OLD_ROD, GOOD_ROD, SUPER_ROD, SAND }
+enum class WildMethod { GRASS, SURF, ROCK_SMASH, OLD_ROD, GOOD_ROD, SUPER_ROD, SAND, HEADBUTT }
 
 /**
  * Where a species can be caught: a region map section, a method, its levels and
@@ -163,7 +163,7 @@ enum class WildMethod { GRASS, SURF, ROCK_SMASH, OLD_ROD, GOOD_ROD, SUPER_ROD, S
 data class CatchSpot(val mapsec: Int, val method: WildMethod, val minLevel: Int, val maxLevel: Int, val percent: Int, val times: Int)
 
 /** What the game's tables give the DEX page, per section (without reading the ROM). */
-fun hasEvolutions(t: PokedexTables): Boolean = t.gen4 != null || !t.cartDex && when (val l = t.evoLayout) {
+fun hasEvolutions(t: PokedexTables): Boolean = t.gen4 != null || GbLearnsets.available(t) || !t.cartDex && when (val l = t.evoLayout) {
     null -> t.evolutions != 0L
     else -> l.table != 0L || (t.expansion?.evolutionsOff ?: -1) >= 0
 }
@@ -198,7 +198,7 @@ object DexDetails {
 
     /** [PokedexSource.romChanged]: every cache here starts over on the next read. */
     fun romChanged() {
-        synchronized(lock) { evoFor = null; movesFor = null; spotsFor = null }
+        synchronized(lock) { evoFor = null; movesFor = null; spotsFor = null; worldSpotsFor = null }
         MapSections.romChanged()
     }
 
@@ -223,14 +223,15 @@ object DexDetails {
         if (evoFor == t) return evoTable
         synchronized(lock) {
             if (evoFor == t) return evoTable
-            val table = runCatching { t.gen4?.let { Gen4Dex.evolutions(it) } ?: readEvolutions(t) }
+            val table = runCatching { t.gen4?.let { Gen4Dex.evolutions(it) } ?: if (t.gameBoy) GbLearnsets.evolutions(t) else readEvolutions(t) }
                 .onFailure { Logs.w("evolutions failed", it) }
                 .getOrNull()
                 ?.takeIf { it.size >= 10 && it.values.flatten().all { l -> l.to in 1 until t.speciesCount } }
             parents = table?.values?.flatten()?.groupBy { it.to }
             evoTable = table
             // A DS cart's pages may still be on their way (the first run reads them in the background): asked again.
-            if (table != null || t.gen4 == null) evoFor = t
+            // A Game Boy cart's bytes ([Gen1Dex.rom]) may not be in yet either.
+            if (table != null || t.gen4 == null && !(t.gameBoy && Gen1Dex.rom == null)) evoFor = t
             return table
         }
     }
@@ -690,12 +691,14 @@ object DexDetails {
         val acc = HashMap<Int, LinkedHashMap<Pair<Int, WildMethod>, Acc>>()
         val timesAt = HashMap<Pair<Int, WildMethod>, Int>()
         for (num in world.wildMaps()) {
-            val place = areaSection(game, num, -1).takeIf { it >= 0 } ?: continue
+            val place = (world.areaOf(num) ?: areaSection(game, num, -1)).takeIf { it >= 0 } ?: continue
             for ((time, e) in world.encounterSets(num)) {
                 val bit = if (time >= 0) 1 shl time else 0
                 listOf(
                     WildMethod.GRASS to e.grass, WildMethod.SURF to e.water, WildMethod.ROCK_SMASH to e.rockSmash,
                     WildMethod.OLD_ROD to e.oldRod, WildMethod.GOOD_ROD to e.goodRod, WildMethod.SUPER_ROD to e.superRod,
+                    // The Game Boy games' trees: the common and the rarer ones as one line.
+                    WildMethod.HEADBUTT to e.headbutt + e.headbuttRare,
                 ).forEach { (method, slots) ->
                     if (slots.isEmpty()) return@forEach
                     val where = place to method
