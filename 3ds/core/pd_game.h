@@ -74,6 +74,7 @@ enum pd_guide_id {
     PD_GUIDE_GB_POLISHED,
     PD_GUIDE_GB_YELLOW_LEGACY,
     PD_GUIDE_GB_CRYSTAL_LEGACY,
+    PD_GUIDE_AMETHYST_V143,
 };
 
 // struct Pokemon's party fields (the app's PartyMonLayout): the party-only fields after the
@@ -144,7 +145,7 @@ struct pd_pc_storage {
     int plainIvs;
 };
 extern const struct pd_pc_storage pd_pc_vanilla, pd_pc_static, pd_pc_plain, pd_pc_soulgold, pd_pc_soulgold_v121, pd_pc_unbound, pd_pc_radical_red,
-    pd_pc_amethyst, pd_pc_amethyst_v141, pd_pc_sword_shield, pd_pc_gs_chronicles;
+    pd_pc_amethyst, pd_pc_amethyst_v141, pd_pc_amethyst_v143, pd_pc_sword_shield, pd_pc_gs_chronicles;
 
 // struct BattlePokemon's field offsets (the app's BattleMonLayout); a config without one is retail's.
 struct pd_battle_layout {

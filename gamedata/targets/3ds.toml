@@ -47,6 +47,7 @@ UNBOUND_PC_STORAGE = '&pd_pc_unbound'
 RADICAL_RED_PC_STORAGE = '&pd_pc_radical_red'
 AMETHYST_PC_STORAGE = '&pd_pc_amethyst'
 AMETHYST_V141_PC_STORAGE = '&pd_pc_amethyst_v141'
+AMETHYST_V143_PC_STORAGE = '&pd_pc_amethyst_v143'
 SWORD_SHIELD_PC_STORAGE = '&pd_pc_sword_shield'
 GS_CHRONICLES_PC_STORAGE = '&pd_pc_gs_chronicles'
 
@@ -603,6 +604,11 @@ name = 'AMETHYST_V1_4_1'
 parts = ['ram', 'foes', 'dex', 'guide', 'battle', 'icons', 'engine', 'boxes']
 values = { partyMenu = 0x0203B0A0, partyMenuGrid = true }
 
+[config.amethyst_v1_4_3]
+name = 'AMETHYST_V1_4_3'
+parts = ['ram', 'foes', 'dex', 'guide', 'battle', 'icons', 'engine', 'boxes']
+values = { partyMenu = 0x0203B0A0, partyMenuGrid = true }
+
 [config.gs_chronicles]
 name = 'GS_CHRONICLES'
 parts = ['ram', 'foes', 'dex', 'guide', 'battle', 'icons', 'engine', 'boxes']
@@ -1075,6 +1081,16 @@ mapsecsRom = true
 
 [text.amethyst_v1_4_1]
 # CFRU's type ids (Fairy = 23): the app's Unbound chart (ActiveTables' cfruTypes), without which a Fairy foe had no matchups.
+typeNames = 'typeNamesUnbound'
+typeChart = 'typeEffectivenessUnbound'
+species = 'speciesNamesAmethystV141'
+items = 'itemNamesAmethystV141'
+moves = 'moveDataAmethyst'
+genderRatios = 'genderRatiosAmethystV141'
+mapsecsRom = true
+
+# v1.4.3: v1.4.1's names (the app's amethystV141 stays set for it).
+[text.amethyst_v1_4_3]
 typeNames = 'typeNamesUnbound'
 typeChart = 'typeEffectivenessUnbound'
 species = 'speciesNamesAmethystV141'

@@ -856,6 +856,16 @@ guide = 'GuideId.AMETHYST_V141'
 mapGroups = 0x083526A8
 altTrainers = [0x08A1861C, 0x08A02384, 0x08A0FD08]
 
+# Amethyst v1.4.3: v1.4.1's but its trainer tables moved and its own area data (AMETHYST_V143).
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
+[record.GUIDE_TABLES_AMETHYST_V1_4_3]
+schema = 'gen3_guide'
+base = 'GUIDE_TABLES_AMETHYST_V1_4_1'
+kotlin = false
+trainers = 0x08A27824
+guide = 'GuideId.AMETHYST_V143'
+altTrainers = [0x08A1A42C, 0x08A04194, 0x08A11B18]
+
 #
 # Pokémon Ultra Violet: retail FireRed rev 0's gTrainers (FireRed's gyms and League, one
 # trainer added at 530) and gLevelUpLearnsets, its own gWildMonHeaders (0x087339C0, all 14
@@ -2148,6 +2158,13 @@ evoLayout = { kotlin = 'EvoLayout(EvoScheme.CFRU, table = 0x09BD4F3CL, perMon = 
 # Amethyst v1.4.1: the same dex (entries byte for byte), its tables moved; 26 more species.
 #
 # From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
+# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
+[record.POKEDEX_AMETHYST_V1_4_3]
+schema = 'gen3_pokedex'
+base = 'POKEDEX_AMETHYST_V1_4_1'
+kotlin = false
+abilityNames = 0x0894F410
+
 [record.POKEDEX_AMETHYST_V1_4_1]
 schema = 'gen3_pokedex'
 base = 'POKEDEX_AMETHYST'

@@ -190749,6 +190749,18 @@ const struct pd_text pd_text_amethyst_v1_4_1 = {
     .mapsecsRom = true,
 };
 
+const struct pd_text pd_text_amethyst_v1_4_3 = {
+    .species = pd_speciesNamesAmethystV141, .speciesCount = 1294,
+    .items = pd_itemNamesAmethystV141, .itemsCount = 723,
+    .moves = pd_moveDataAmethyst, .movesCount = 829,
+    .typeNames = pd_typeNamesUnbound, .typeNamesCount = 24,
+    .typeChart = pd_typeEffectivenessUnbound, .typeChartCount = 120,
+    .speciesTypes = 0, .speciesTypesCount = 0,
+    .genderRatios = pd_genderRatiosAmethystV141, .genderRatiosCount = 1294,
+    .mapsecs = 0, .mapsecsCount = 0,
+    .mapsecsRom = true,
+};
+
 const struct pd_text pd_text_rhythm = {
     .species = pd_speciesNamesRhythm, .speciesCount = 1519,
     .items = pd_itemNamesRhythm, .itemsCount = 805,
