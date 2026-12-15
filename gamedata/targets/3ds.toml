@@ -584,6 +584,15 @@ parts = ['ram', 'foes', 'dex', 'guide', 'battle', 'icons', 'engine', 'boxes', 'd
 values = { partyMenu = 0x0203B0A0, partyMenuGrid = true }
 
 # Rhythm: FireRed rev 0's RAM under CFRU, no DEX or GUIDE tables of its own (as in the app): its party, bag, battle and QUESTS.
+# Super Dark Worship v2.0.3 and Azoth Beta 33 (English): FireRed rev 0's engine with their own tables (CFRU's types).
+[config.super_dark_worship]
+name = 'SUPER_DARK_WORSHIP'
+parts = ['ram', 'foes', 'icons', 'battle']
+
+[config.azoth]
+name = 'AZOTH'
+parts = ['ram', 'foes', 'icons', 'battle']
+
 [config.rhythm]
 name = 'RHYTHM'
 parts = ['ram', 'foes', 'icons', 'battle', 'missions']
@@ -1136,6 +1145,30 @@ species = 'speciesNamesAmethystV141'
 items = 'itemNamesAmethystV141'
 moves = 'moveDataAmethyst'
 genderRatios = 'genderRatiosAmethystV141'
+mapsecsRom = true
+
+[text.super_dark_worship]
+# CFRU's type ids (ActiveTables' cfruTypes).
+typeNames = 'typeNamesUnbound'
+typeChart = 'typeEffectivenessUnbound'
+speciesTypes = 'speciesTypeDataSuperDarkWorship'
+species = 'speciesNamesSuperDarkWorship'
+items = 'itemNamesSuperDarkWorship'
+moves = 'moveDataSuperDarkWorship'
+genderRatios = 'genderRatiosSuperDarkWorship'
+mapsecs = 'mapSecDataSuperDarkWorship'
+mapsecsRom = true
+
+[text.azoth]
+# CFRU's type ids (ActiveTables' cfruTypes).
+typeNames = 'typeNamesUnbound'
+typeChart = 'typeEffectivenessUnbound'
+speciesTypes = 'speciesTypeDataAzoth'
+species = 'speciesNamesAzoth'
+items = 'itemNamesAzoth'
+moves = 'moveDataAzoth'
+genderRatios = 'genderRatiosAzoth'
+mapsecs = 'mapSecDataAzoth'
 mapsecsRom = true
 
 [text.rhythm]
