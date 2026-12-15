@@ -530,7 +530,16 @@ asked for:
         in it after DONE) and from SETTINGS > RUN SETUP: IMPORT SETTINGS FILE (when DATA holds one), ROMS FOLDER and
         GAME SAVES (the host's own folder browser, by its row's label), CONTROLLER / KEYBOARD (the host's pages), THEME and
         DARK MODE. The host tests set POCKET_NO_SETUP (like POCKET_NO_SEASONAL). Tried headless from a fresh DATA.
-- [ ] **ScreenScraper** only once it's on in the Android app.
+- [x] **ScreenScraper** (2026-12-15, `linux/screenscraper.c`, the app's `ScreenScraperClient.kt` in C): the sign-in in SETTINGS,
+      box art first for covers, facts and the story in INFO. One request at a time from the library's worker; the request's
+      address (it carries both logins) only ever goes through curl's 0600 config file. The developer login comes from the
+      environment or `local.properties` into `<build>/ss/ss_login.h`; without one the row isn't there. Not the app's
+      screenshots, logos and videos. `linux-screenscraper-test`, `linux/test_screenscraper.py` (a stand-in API).
+- [x] **The game list on a computer** (2026-12-15, the user's list): the system's folder / file window (`linux/pick.c`), the
+      tools as pages inside the window, SETTINGS' groups as tabs, the wheel scrolls without moving the cursor, one
+      interface size from the screen (INTERFACE SIZE), WEB COMPANION's two rows, CRASH REPORTS (ASK / ALWAYS / OFF), the
+      drawn cursor in the text's colour, round buttons and pills with soft pixel corners (`pd_soft_rect`; the app's
+      `drawSoftPixelRect`).
 - [x] **The DS games' last gaps** (2026-12-15), both DS cores unless said:
   - [x] Damage ranges, BEST and the coach's plan in INFO, double battles too, and the strip in doubles
         (`linux/dsperate/battle_moves.cpp`: the cart's move data, `BattleNumbers.kt`'s rules through `pd_battle_numbers.c`);

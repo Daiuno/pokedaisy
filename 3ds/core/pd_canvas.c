@@ -79,6 +79,35 @@ void pd_round_rect(struct pd_canvas* c, int x, int y, int w, int h, int r, uint3
     }
 }
 
+// How much of the pixel (i, j) from a corner's outer edges a circle of radius [r] covers: 0 none, 1 half, 2 all (4 x 4 samples).
+static int corner_cover(int r, int i, int j) {
+    int in = 0;
+    for (int a = 1; a < 8; a += 2)
+        for (int b = 1; b < 8; b += 2) {
+            const int dx = 8 * (r - i) - a, dy = 8 * (r - j) - b;
+            in += dx * dx + dy * dy <= 64 * r * r;
+        }
+    return in >= 12 ? 2 : in >= 5 ? 1 : 0;
+}
+
+void pd_soft_rect(struct pd_canvas* c, int x, int y, int w, int h, int r, uint32_t color) {
+    if (w <= 0 || h <= 0) return;
+    if (r * 2 > w) r = w / 2;
+    if (r * 2 > h) r = h / 2;
+    for (int j = 0; j < h; j++) {
+        const int row = j < h - 1 - j ? j : h - 1 - j;
+        int in = 0;
+        for (int cover; row < r && in < r && (cover = corner_cover(r, in, row)) < 2; in++)
+            if (cover) {
+                const int at[2] = { x + in, x + w - 1 - in };
+                for (int k = 0; k < 2; k++)
+                    if (at[k] >= c->cx0 && at[k] < c->cx1 && y + j >= c->cy0 && y + j < c->cy1)
+                        plot(c, at[k], y + j, pd_mix(c->px[(y + j) * c->w + at[k]], color, 128));
+            }
+        pd_fill(c, x + in, y + j, w - 2 * in, 1, color);
+    }
+}
+
 // pd_round_rect(outer) less pd_round_rect(the same box [d] in, radius ri): a frame's layer, painted once. The result is what
 // drawing the whole outer shape and then the inner one over it gave, without filling the middle twice (a window's
 // three layers and fill used to paint it four times: on a 3DS that was most of a redraw).
@@ -606,6 +635,13 @@ void pd_triangle(struct pd_canvas* c, int x, int y, int size, enum pd_dir dir, u
         case PD_UP: pd_fill(c, x + off, y + size - 1 - i, len, 1, color); break;
         }
     }
+}
+
+void pd_cursor(struct pd_canvas* c, int x, int y, int h, uint32_t color, uint32_t shadow) {
+    // The capitals are rows 4 - 12 of a line at pd_text_y: 9 tall, as a 5 px triangle is.
+    const int top = y + (h - 18) / 2 + 4;
+    if (shadow != PD_NO_SHADOW) pd_triangle(c, x + 1, top + 1, 5, PD_RIGHT, shadow);
+    pd_triangle(c, x, top, 5, PD_RIGHT, color);
 }
 
 void pd_bitmap(struct pd_canvas* c, int x, int y, const uint16_t* rows, int h, uint32_t color) {

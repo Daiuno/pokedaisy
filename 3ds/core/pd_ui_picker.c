@@ -54,7 +54,7 @@ void ui_game_picker(struct pd_ui* ui, struct pd_canvas* c, const struct pd_host_
         int tagW = host->gameLikely && host->gameLikely[i] ? ui_game_tag(NULL, 0, 0, pd_tr("LIKELY"), 0, 0, 0) + 6 : 0;
         pd_text_fit(c, ix + 14, pd_text_y(ry, PICK_ROW), iw - 24 - tagW, host->gameOptions[i], on ? PD_VALUE : PD_LABEL,
                     on ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
-        if (on) pd_triangle(c, ix + 4, ry + 4, 5, PD_RIGHT, PD_VALUE);
+        if (on) pd_cursor(c, ix + 4, ry, PICK_ROW, PD_LABEL, PD_LABEL_SHADOW);
         if (tagW) ui_game_tag(c, ix + iw - 6 - (tagW - 6), ry + (PICK_ROW - 12) / 2, pd_tr("LIKELY"), 0x38A848, 0xFFFFFF, 0);
         if (i < n - 1) ui_row_divider(c, ix + 2, ry + PICK_ROW - 1, iw - 4);
         int top = ry < iy ? iy : ry, bottom = ry + PICK_ROW > iy + ih ? iy + ih : ry + PICK_ROW;

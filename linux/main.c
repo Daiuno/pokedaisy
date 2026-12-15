@@ -105,6 +105,7 @@ static bool open_url(const char *url) {
 
 #include "bug_report.h"
 #include "library.h"
+#include "pick.h"
 #include "rom_zip.h"
 #include "texture_pack.h"
 #include "zlib.h" // crc32: the GBA core names a ROM's cheat file by it
@@ -328,7 +329,7 @@ static struct pd_menu kbMenu;
 static void kb_menu_build(void) {
   for (int i = 0; i < KB_COUNT; i++) {
     const char *name = kbKeys[i] ? SDL_GetKeyName((SDL_Keycode)kbKeys[i]) : "OFF";
-    snprintf(kbRows[i], sizeof kbRows[i], "%s  %s", kbLabels[i], kbCapture == i ? "..." : name);
+    snprintf(kbRows[i], sizeof kbRows[i], "%s\t%s", kbLabels[i], kbCapture == i ? "..." : name);
     kbPtrs[i] = kbRows[i];
   }
 }
@@ -436,7 +437,7 @@ static int ctl_key_for_input(int input) {
 }
 static void ctl_menu_build(void) {
   for (int i = 0; i < CTL_COUNT; i++) {
-    snprintf(ctlRows[i], sizeof ctlRows[i], "%s  %s", ctlLabels[i], ctlCapture == i ? "..." : ctl_input_name(ctlButtons[i]));
+    snprintf(ctlRows[i], sizeof ctlRows[i], "%s\t%s", ctlLabels[i], ctlCapture == i ? "..." : ctl_input_name(ctlButtons[i]));
     ctlPtrs[i] = ctlRows[i];
   }
 }
@@ -583,7 +584,9 @@ static int frontPress = -1;
 static bool frontOpenSettings;
 static bool libraryClick;              // a left press this frame
 static bool libraryMenuClick;          // a right press this frame: the game under it opens its menu
-static int libraryWheel;               // wheel notches this frame (+ up)
+static int libraryWheel;               // the wheel this frame, in the game list's own pixels (+ up)
+static float libraryWheelRest;         // what's left of it under a pixel
+#define WHEEL_NOTCH 48                 // a wheel notch, in those pixels
 static bool menuMouseDown, menuMouseUp; // the host menu's left click edges this frame
 static int menuWheel;                   // wheel notches this frame (+ up), the host menu's
 
@@ -908,7 +911,24 @@ static void events(void) {
     if (e.type == SDL_MOUSEWHEEL) {
       int steps = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
       wheelSteps += steps;
-      libraryWheel += steps;
+      // The game list scrolls by pixels: a trackpad's small steps as they come, not rounded up to a notch each.
+      float fine = (float)e.wheel.y;
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+      SDL_version ran;
+      SDL_GetVersion(&ran);
+      if (SDL_VERSIONNUM(ran.major, ran.minor, ran.patch) >= SDL_VERSIONNUM(2, 0, 18))
+        fine = e.wheel.preciseY;
+#endif
+      if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED)
+        fine = -fine;
+#ifdef __APPLE__
+      fine *= 12; // the system's own units: about ten points of a trackpad each, a wheel's notches already accelerated
+#else
+      fine *= WHEEL_NOTCH;
+#endif
+      libraryWheelRest += fine;
+      libraryWheel += (int)libraryWheelRest;
+      libraryWheelRest -= (float)(int)libraryWheelRest;
       menuWheel += steps;
     }
     if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -975,7 +995,7 @@ static void script_mouse(void) {
         menuMouseDown = menuMouseUp = true; // a click is a press and a release
       }
       wheelSteps += mscript[i].wheel;
-      libraryWheel += mscript[i].wheel;
+      libraryWheel += mscript[i].wheel * WHEEL_NOTCH;
       menuWheel += mscript[i].wheel;
     }
 }
@@ -1076,6 +1096,7 @@ static struct {
   bool tips;   // TIPS: a short tip a few seconds into a game
   int tipNext; // the tip TIPS shows next
   int gameSpeed; // GAME SPEED: an index into PD_GAME_SPEEDS (the DS companion's row)
+  int uiSize; // INTERFACE SIZE: the game list a step smaller (-1) or larger (1) than the display's own
 #ifdef PD_SWITCH
   bool switchBoost; // host.ini switch_boost: the processor and memory at their boost speeds while a DS game runs
 #endif
@@ -1222,6 +1243,8 @@ static void host_load(void) {
       hostSet.resume = v != 0;
     if (sscanf(line, "discord=%d", &v) == 1)
       hostSet.discord = v != 0;
+    if (sscanf(line, "ui_size=%d", &v) == 1)
+      hostSet.uiSize = v < 0 ? -1 : v > 0;
     if (sscanf(line, "tips=%d", &v) == 1)
       hostSet.tips = v != 0;
     if (sscanf(line, "tip_next=%d", &v) == 1 && v >= 0)
@@ -1317,6 +1340,7 @@ static void host_save(void) {
   fprintf(f, "maximized=%d\n", hostSet.maximized);
   fprintf(f, "ds_core=%s\n", hostSet.dsMelon ? "melon" : "dsperate");
   fprintf(f, "discord=%d\n", hostSet.discord ? 1 : 0);
+  fprintf(f, "ui_size=%d\n", hostSet.uiSize);
   fprintf(f, "resume=%d\ntips=%d\ntip_next=%d\ngame_speed=%d\n", hostSet.resume ? 1 : 0, hostSet.tips ? 1 : 0, hostSet.tipNext, hostSet.gameSpeed);
 #ifdef PD_SWITCH
   fprintf(f, "switch_boost=%d\n", hostSet.switchBoost);
@@ -4899,6 +4923,7 @@ static void lib_busy(const char *text) {
 #ifdef POCKET_CLOUD
 /* CLOUD SYNC's waits and questions before a game starts, drawn over the game list (cloud_host.h). */
 static bool key_page_pointer(int *px, int *py);
+static int key_page_row(struct pd_menu *page, int px, int py);
 static bool cloudOverList; // the game came from the list: there is one to draw over
 static bool cloud_step(const char *busy) {
   events();
@@ -4926,8 +4951,7 @@ static int cloud_ask(struct pd_menu *q) {
       return -1;
     int px = 0, py = 0;
     if (libraryClick && key_page_pointer(&px, &py)) {
-      pd_menu_touch(q, px, py, true);
-      const int row = pd_menu_touch(q, px, py, false);
+      const int row = key_page_row(q, px, py);
       libraryClick = false;
       if (row >= 0)
         return row;
@@ -5459,16 +5483,16 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     snprintf(rows[M_UNDO_LOAD], 40, "UNDO LOAD");
     // A label and its value, each in the player's language (pd_menu translates whole rows only).
     if (hostSet.ffSpeed)
-      snprintf(rows[M_FFSPEED], 40, "%s  %dx", pd_tr("FF SPEED"), hostSet.ffSpeed);
+      snprintf(rows[M_FFSPEED], 40, "%s\t%dx", pd_tr("FF SPEED"), hostSet.ffSpeed);
     else
-      snprintf(rows[M_FFSPEED], 40, "%s  %s", pd_tr("FF SPEED"), pd_tr("MAX"));
-    snprintf(rows[M_REWIND], 40, "%s  %s", pd_tr("REWIND"), pd_tr(hostSet.rewind ? "ON" : "OFF"));
-    snprintf(rows[M_VOLUME], 40, "%s  %d%%", pd_tr("GAME VOLUME"), hostSet.volume);
-    snprintf(rows[M_MUTE], 40, "%s  %s", pd_tr("MUTE GAME"), pd_tr(hostSet.muted ? "ON" : "OFF"));
-    snprintf(rows[M_LCD], 40, "%s  %s", pd_tr("LCD FILTER"), pd_tr(hostSet.lcd ? "ON" : "OFF"));
-    snprintf(rows[M_FULLSCREEN], 40, "%s  %s", pd_tr("FULLSCREEN"), pd_tr(hostSet.fullscreen ? "ON" : "OFF"));
-    snprintf(rows[M_SWAP], 40, "%s  %s", pd_tr("A/B BUTTONS"), pd_tr(hostSet.swapAB ? "SWAPPED" : "NORMAL"));
-    snprintf(rows[M_DSCORE], 40, "%s  %s", pd_tr("DS CORE"), hostSet.dsMelon ? "MELONDS" : "DSPERATE");
+      snprintf(rows[M_FFSPEED], 40, "%s\t%s", pd_tr("FF SPEED"), pd_tr("MAX"));
+    snprintf(rows[M_REWIND], 40, "%s\t%s", pd_tr("REWIND"), pd_tr(hostSet.rewind ? "ON" : "OFF"));
+    snprintf(rows[M_VOLUME], 40, "%s\t%d%%", pd_tr("GAME VOLUME"), hostSet.volume);
+    snprintf(rows[M_MUTE], 40, "%s\t%s", pd_tr("MUTE GAME"), pd_tr(hostSet.muted ? "ON" : "OFF"));
+    snprintf(rows[M_LCD], 40, "%s\t%s", pd_tr("LCD FILTER"), pd_tr(hostSet.lcd ? "ON" : "OFF"));
+    snprintf(rows[M_FULLSCREEN], 40, "%s\t%s", pd_tr("FULLSCREEN"), pd_tr(hostSet.fullscreen ? "ON" : "OFF"));
+    snprintf(rows[M_SWAP], 40, "%s\t%s", pd_tr("A/B BUTTONS"), pd_tr(hostSet.swapAB ? "SWAPPED" : "NORMAL"));
+    snprintf(rows[M_DSCORE], 40, "%s\t%s", pd_tr("DS CORE"), hostSet.dsMelon ? "MELONDS" : "DSPERATE");
     snprintf(rows[M_HOTKEYS], 40, "HOTKEYS");
     snprintf(rows[M_KEYBOARD], 40, "KEYBOARD");
     snprintf(rows[M_CONTROLLER], 40, "CONTROLLER");
@@ -5494,15 +5518,15 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     for (int i = 0; i < menuCount; i++)
       rowPtrs[i] = rows[menuMap[i]];
     for (int i = 0; i < HK_ACTIONS; i++) {
-      snprintf(hkRows[i], 40, "%s  %s", pd_tr(hkNames[i]), capturing == i ? "..." : hotkey_label(hotkeys[i]));
+      snprintf(hkRows[i], 40, "%s\t%s", pd_tr(hkNames[i]), capturing == i ? "..." : hotkey_label(hotkeys[i]));
       hkPtrs[i] = hkRows[i];
     }
-    snprintf(hkRows[HK_ACTIONS], 40, "%s  %s", pd_tr("MODIFIER"),
+    snprintf(hkRows[HK_ACTIONS], 40, "%s\t%s", pd_tr("MODIFIER"),
              capturing == HK_ACTIONS ? "..." : hotkey_label(hostSet.modifier));
     hkPtrs[HK_ACTIONS] = hkRows[HK_ACTIONS];
     for (int i = 0; i < KB_COUNT; i++) {
       const char *name = kbKeys[i] ? SDL_GetKeyName((SDL_Keycode)kbKeys[i]) : "OFF";
-      snprintf(kbRows[i], 48, "%s  %s", kbLabels[i], kbCapture == i ? "..." : name);
+      snprintf(kbRows[i], 48, "%s\t%s", kbLabels[i], kbCapture == i ? "..." : name);
       kbPtrs[i] = kbRows[i];
     }
     kb_menu_build();
@@ -6411,21 +6435,16 @@ static bool libraryCloud; // the CLOUD SYNC row was picked: the same
 /* The host's own SETTINGS rows: the ones every host has, SHARED SAVES only with folders to share with (sharedFound),
  * FULLSCREEN on a desktop (windowedHost), then the two folder rows. libRows maps the library's row number to the row it
  * is. */
-enum { HR_LCD, HR_FF, HR_REWIND, HR_SHARED, HR_AB, HR_VOLUME, HR_MUTE, HR_WEB, HR_KEYBOARD, HR_CONTROLLER, HR_FULLSCREEN, HR_ROMS_FOLDER, HR_SAVES_FOLDER, HR_CLOUD, HR_DISCORD, HR_COUNT };
+enum { HR_LCD, HR_FF, HR_REWIND, HR_SHARED, HR_AB, HR_VOLUME, HR_MUTE, HR_KEYBOARD, HR_CONTROLLER, HR_FULLSCREEN, HR_UI_SIZE, HR_ROMS_FOLDER, HR_SAVES_FOLDER, HR_CLOUD, HR_DISCORD, HR_WEB, HR_WEB_OPEN, HR_WEB_COPY, HR_COUNT };
 static bool sharedFound;
 static int libRows[HR_COUNT], libRowCount;
 static int lib_rows_build(void) {
   libRowCount = 0;
   for (int r = HR_LCD; r <= HR_CONTROLLER; r++)
-#ifdef PD_SWITCH
-    if (r == HR_WEB) // the Switch build stays offline
-      continue;
-    else
-#endif
     if (r != HR_SHARED || sharedFound)
       libRows[libRowCount++] = r;
   if (windowedHost)
-    libRows[libRowCount++] = HR_FULLSCREEN;
+    libRows[libRowCount++] = HR_FULLSCREEN, libRows[libRowCount++] = HR_UI_SIZE;
   libRows[libRowCount++] = HR_ROMS_FOLDER;
   libRows[libRowCount++] = HR_SAVES_FOLDER;
 #ifdef POCKET_CLOUD
@@ -6436,86 +6455,35 @@ static int lib_rows_build(void) {
   if (discord_available())
     libRows[libRowCount++] = HR_DISCORD;
 #endif
+#ifndef PD_SWITCH // the Switch build stays offline
+  libRows[libRowCount++] = HR_WEB;
+  if (hostSet.web) { // on: the page itself, and its address for a phone
+    libRows[libRowCount++] = HR_WEB_OPEN;
+    libRows[libRowCount++] = HR_WEB_COPY;
+  }
+#endif
   return libRowCount;
 }
 static int lib_row(int row) { return row >= 0 && row < libRowCount ? libRows[row] : row; }
 static bool libraryController; // its CONTROLLER row was picked: the loop opens that page
-#ifdef _WIN32
-/* The library's IMPORT SAVE / REPLACE COVER: Windows' own open dialog, filtered to save files or to PNG pictures. */
-enum { PICK_SAVE, PICK_PICTURE, PICK_ZIP };
-static const char *pick_file(const char *title, int kind) {
-  static char out[PATH_MAX];
-  char file[PATH_MAX] = "";
-  OPENFILENAMEA ofn;
-  memset(&ofn, 0, sizeof ofn);
-  ofn.lStructSize = sizeof ofn;
-  ofn.lpstrFile = file;
-  ofn.nMaxFile = (DWORD)sizeof file;
-  ofn.lpstrTitle = title;
-  ofn.lpstrFilter = kind == PICK_PICTURE ? "PNG pictures (*.png)\0*.png\0\0"
-                    : kind == PICK_ZIP   ? "Zip files (*.zip)\0*.zip\0\0"
-                                         : "Save files (*.sav;*.dsv;*.srm)\0*.sav;*.dsv;*.srm\0All files (*.*)\0*.*\0\0";
-  ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-  if (!GetOpenFileNameA(&ofn))
-    return NULL;
-  snprintf(out, sizeof out, "%s", file);
-  return out;
+/* A file or a folder in the computer's own window (pick.h), the list drawn on behind it where this thread waits. */
+static void pick_idle(void) {
+  SDL_PumpEvents();
+  SDL_FlushEvents(SDL_KEYDOWN, SDL_MOUSEWHEEL); // what's typed or clicked meanwhile isn't the list's
+  library_present(NULL);
 }
-#elif defined(PD_SWITCH)
-#define pick_save_file NULL // no file dialog on the console (and no popen in libnx): the game list says so
-#define pick_cover_file NULL
-#define pick_pack_file NULL
-#else
-/* zenity (GNOME / SteamOS), then kdialog (KDE): whichever the desktop has; a Mac's own open dialog through osascript. */
-enum { PICK_SAVE, PICK_PICTURE, PICK_ZIP };
-static const char *pick_file(const char *title, int kind) {
-  static char out[PATH_MAX];
-  const char *saves[] = {
-#ifdef __APPLE__
-      "osascript -e 'POSIX path of (choose file with prompt \"%s\" of type {\"sav\", \"dsv\", \"srm\"})' 2>/dev/null",
-#endif
-      "zenity --file-selection --title='%s' --file-filter='Save files | *.sav *.dsv *.srm' 2>/dev/null",
-      "kdialog --getopenfilename . 'Save files (*.sav *.dsv *.srm)' --title '%s' 2>/dev/null",
-  };
-  const char *pictures[] = {
-#ifdef __APPLE__
-      "osascript -e 'POSIX path of (choose file with prompt \"%s\" of type {\"png\"})' 2>/dev/null",
-#endif
-      "zenity --file-selection --title='%s' --file-filter='PNG pictures | *.png' 2>/dev/null",
-      "kdialog --getopenfilename . 'PNG pictures (*.png)' --title '%s' 2>/dev/null",
-  };
-  const char *zips[] = {
-#ifdef __APPLE__
-      "osascript -e 'POSIX path of (choose file with prompt \"%s\" of type {\"zip\"})' 2>/dev/null",
-#endif
-      "zenity --file-selection --title='%s' --file-filter='Zip files | *.zip' 2>/dev/null",
-      "kdialog --getopenfilename . 'Zip files (*.zip)' --title '%s' 2>/dev/null",
-  };
-  const char *const *cmds = kind == PICK_ZIP ? zips : kind == PICK_PICTURE ? pictures : saves;
-  for (size_t i = 0; i < sizeof saves / sizeof *saves; i++) { // the lists hold the same programs
-    char cmd[512];
-    snprintf(cmd, sizeof cmd, cmds[i], title);
-    FILE *p = popen(cmd, "r");
-    if (!p)
-      continue;
-    *out = 0;
-    if (fgets(out, sizeof out, p)) {
-      size_t n = strlen(out);
-      while (n && (out[n - 1] == '\n' || out[n - 1] == '\r'))
-        out[--n] = 0;
-    }
-    bool ok = pclose(p) == 0 && out[0] && access(out, R_OK) == 0;
-    if (ok)
-      return out;
-  }
-  return NULL;
+static const char *pick_any(const char *title, int kind, const char *start) {
+  const char *got = pd_pick(title, kind, start, pick_idle);
+  SDL_PumpEvents();
+  SDL_FlushEvents(SDL_KEYDOWN, SDL_MOUSEWHEEL);
+  held = pressed = 0;
+  libraryClick = pointerHeld = false;
+  libraryWheel = 0;
+  return got;
 }
-#endif
-#ifndef PD_SWITCH
-static const char *pick_save_file(const char *title) { return pick_file(title, PICK_SAVE); }
-static const char *pick_cover_file(const char *title) { return pick_file(title, PICK_PICTURE); }
-static const char *pick_pack_file(const char *title) { return pick_file(title, PICK_ZIP); }
-#endif
+static const char *pick_save_file(const char *title) { return pick_any(title, LIB_PICK_SAVE, NULL); }
+static const char *pick_cover_file(const char *title) { return pick_any(title, LIB_PICK_PICTURE, NULL); }
+static const char *pick_pack_file(const char *title) { return pick_any(title, LIB_PICK_ZIP, NULL); }
 static bool libraryReload;   // a folder changed: the loop rescans and opens the list again
 static int libraryFolderPick; // the SETTINGS row picked (HR_ROMS_FOLDER / HR_SAVES_FOLDER), 0 = none
 // SAVE FOLDER (a game's menu): the browser's third target, for the game at folderGameRom.
@@ -6531,7 +6499,7 @@ static bool folderDrivesPage; // the list of drives, opened by .. at a drive's t
 #define FOLDER_NAME 264
 static char folderRows[FOLDER_ROWS][FOLDER_NAME];
 static const char *folderPtrs[FOLDER_ROWS];
-static unsigned char folderKinds[FOLDER_ROWS]; // 0 USE, 1 up, 2 folder, 3 drive, 4 unreadable, 5 default
+static unsigned char folderKinds[FOLDER_ROWS]; // 0 USE, 1 up, 2 folder, 3 drive, 4 unreadable, 5 default, 6 the computer's own window
 static char folderDrives[FOLDER_ROWS];
 static struct pd_menu folderMenu;
 
@@ -6624,6 +6592,19 @@ static void folder_page_list(void) {
   folderMenu.fixed = 3; // USE THIS FOLDER, DEFAULT and .. stay above the scrolling folders
   folderMenu.overlay = true;
 }
+static void folder_page_choose(void);
+/* The folder asked for in the computer's own window, then used as USE THIS FOLDER is. */
+static void folder_window(void) {
+  folderPage = false;
+  const char *got = pick_any(pd_tr(folderTarget == HR_ROMS_FOLDER ? "Pick the folder your games are in"
+                                   : folderTarget == FOLDER_GAME_SAVES ? "Pick the folder for this game's save" : "Pick the folder your saves go in"),
+                             LIB_PICK_FOLDER, folderCwd);
+  if (!got)
+    return;
+  snprintf(folderCwd, sizeof folderCwd, "%s", got);
+  path_normalize(folderCwd);
+  folder_page_choose();
+}
 static void folder_page_open(int row) {
   folderTarget = row;
   folderDrivesPage = false;
@@ -6643,10 +6624,30 @@ static void folder_page_open(int row) {
     snprintf(folderCwd, sizeof folderCwd, "%s", root);
     path_normalize(folderCwd);
   }
+  if (pd_pick_available()) {
+    // The computer's own window. A folder of the player's already: first whether another one, or the default again.
+    const bool custom = row == FOLDER_GAME_SAVES ? current == own : row == HR_ROMS_FOLDER ? hostSet.romDir[0] != 0 : hostSet.saveDir[0] != 0;
+    if (!custom) {
+      folder_window();
+      return;
+    }
+    int count = 0;
+    folder_row(&count, "CHOOSE A FOLDER", 6, 0);
+    folder_row(&count, "DEFAULT", 5, 0);
+    folder_row(&count, "CANCEL", 7, 0);
+    pd_menu_init(&folderMenu, folder_title(), folderPtrs, count);
+    folderMenu.overlay = true;
+    folderPage = true;
+    return;
+  }
   folderPage = true;
   folder_page_list();
 }
 static void folder_page_up(void) {
+  if (pd_pick_available()) {
+    folderPage = false;
+    return;
+  }
   if (folderDrivesPage) {
     folderPage = false;
     return;
@@ -6777,6 +6778,10 @@ static void folder_page_enter(void) {
     return;
   if (folderKinds[row] == 0)
     folder_page_choose();
+  else if (folderKinds[row] == 6)
+    folder_window();
+  else if (folderKinds[row] == 7)
+    folderPage = false;
   else if (folderKinds[row] == 5)
     folder_page_default();
   else if (folderKinds[row] == 1)
@@ -6793,20 +6798,6 @@ static void folder_page_enter(void) {
     snprintf(folderCwd, sizeof folderCwd, "%c:/", folderDrives[row]);
     folderDrivesPage = false;
     folder_page_list();
-  }
-}
-static void folder_page_wheel(int notches) {
-  if (!folderMenu.count || !notches)
-    return;
-  int dir = notches > 0 ? -1 : 1;
-  int steps = notches > 0 ? notches : -notches;
-  if (steps > folderMenu.count)
-    steps = folderMenu.count;
-  for (int i = 0; i < steps; i++) {
-    int next = folderMenu.selected + dir;
-    if (next < 0 || next >= folderMenu.count)
-      break; // no wrap: the wheel stops at the ends of the folder list
-    folderMenu.selected = next;
   }
 }
 static void folder_page_keys(void) {
@@ -6827,6 +6818,8 @@ static const char *lib_label(int row) {
                                        [HR_REWIND] = "REWIND",        [HR_SHARED] = "SHARED SAVES",
                                        [HR_AB] = "A/B BUTTONS",       [HR_VOLUME] = "GAME VOLUME",
                                        [HR_MUTE] = "MUTE GAME",       [HR_WEB] = "WEB COMPANION",
+                                       [HR_WEB_OPEN] = "OPEN IN A BROWSER", [HR_WEB_COPY] = "COPY ITS ADDRESS",
+                                       [HR_UI_SIZE] = "INTERFACE SIZE",
                                        [HR_KEYBOARD] = "KEYBOARD",    [HR_CONTROLLER] = "CONTROLLER",
                                        [HR_FULLSCREEN] = "FULLSCREEN",
                                        [HR_ROMS_FOLDER] = "ROMS FOLDER", [HR_SAVES_FOLDER] = "SAVES FOLDER",
@@ -6835,13 +6828,13 @@ static const char *lib_label(int row) {
 }
 static const char *lib_group(int row) {
   row = lib_row(row);
-  if (row == HR_ROMS_FOLDER || row == HR_SAVES_FOLDER)
+  if (row == HR_ROMS_FOLDER || row == HR_SAVES_FOLDER || row == HR_SHARED)
     return "FOLDERS";
   if (row == HR_VOLUME || row == HR_MUTE)
     return "SOUND";
-  if (row == HR_WEB || row == HR_CLOUD || row == HR_DISCORD)
-    return "APP";
-  return row == HR_LCD || row == HR_FULLSCREEN ? "SCREEN" : row < HR_SHARED ? "FF / SPEED" : row == HR_SHARED ? "SAVES" : "CONTROLS";
+  if (row == HR_WEB || row == HR_WEB_OPEN || row == HR_WEB_COPY || row == HR_CLOUD || row == HR_DISCORD)
+    return "ONLINE";
+  return row == HR_LCD || row == HR_FULLSCREEN || row == HR_UI_SIZE ? "SCREEN" : row < HR_SHARED ? "FF / SPEED" : "CONTROLS";
 }
 static void lib_value(int row, char *out, int len) {
   row = lib_row(row);
@@ -6852,7 +6845,13 @@ static void lib_value(int row, char *out, int len) {
   else if (row == HR_MUTE)
     snprintf(out, (size_t)len, "%s", hostSet.muted ? "ON" : "OFF");
   else if (row == HR_WEB)
-    snprintf(out, (size_t)len, "%s", hostSet.web ? web_address() : "OFF");
+    snprintf(out, (size_t)len, "%s", hostSet.web ? "ON" : "OFF");
+  else if (row == HR_WEB_OPEN)
+    snprintf(out, (size_t)len, "OPEN");
+  else if (row == HR_WEB_COPY)
+    snprintf(out, (size_t)len, "%s", web_address());
+  else if (row == HR_UI_SIZE)
+    snprintf(out, (size_t)len, "%s", hostSet.uiSize < 0 ? "SMALL" : hostSet.uiSize ? "LARGE" : "NORMAL");
   else if (row == HR_DISCORD)
     snprintf(out, (size_t)len, "%s", hostSet.discord ? "ON" : "OFF");
   else if (row == HR_FF && hostSet.ffSpeed)
@@ -6887,6 +6886,7 @@ static void lib_value(int row, char *out, int len) {
   else
     snprintf(out, (size_t)len, "EDIT");
 }
+static struct lib_host libraryHost;
 static void lib_step(int row, int dir) {
   row = lib_row(row);
   if (row == HR_LCD)
@@ -6906,16 +6906,22 @@ static void lib_step(int row, int dir) {
   else if (row == HR_WEB) {
     hostSet.web = !hostSet.web;
     if (hostSet.web) {
-      if (web_start())
-        notice(web_url());
-      else {
+      if (!web_start()) {
         hostSet.web = false;
-        notice("Web companion: the port is busy");
+        library_say("The web companion couldn't start: its port is busy");
       }
-    } else {
+    } else
       web_stop();
-      notice("Web companion off");
-    }
+    libraryHost.settings = lib_rows_build(); // its two rows come and go with it
+  } else if (row == HR_WEB_OPEN) {
+    if (!open_url(web_url()))
+      library_say("No browser to open it in: copy the address instead");
+    return;
+  } else if (row == HR_WEB_COPY) {
+    library_say(SDL_SetClipboardText(web_url()) ? "Couldn't copy the address" : "The address is copied");
+    return;
+  } else if (row == HR_UI_SIZE) {
+    hostSet.uiSize = (hostSet.uiSize + 1 + dir + 3) % 3 - 1;
   } else if (row == HR_FF) {
     // MAX, 2x ... 8x, round.
     int v = hostSet.ffSpeed >= 8 ? 7 : hostSet.ffSpeed ? hostSet.ffSpeed - 1 : 0; // 0 MAX, 1..7 = 2x..8x
@@ -7002,9 +7008,12 @@ static bool lib_settings_imported(void) {
 #endif
 }
 // SHARED SAVES only with folders to share, FULLSCREEN only on a desktop (windowedHost): lib_rows_build counts them.
-static struct lib_host libraryHost = {HR_CONTROLLER + 1, lib_label, lib_group,         lib_value,
-                                      lib_step,           pick_save_file, PD_DESKTOP_VERSION, pick_cover_file,
-                                      host_pick_game_save_folder, lib_settings_imported, pick_pack_file, lib_busy};
+static void lib_rescan(void) { libraryReload = true; }
+static struct lib_host libraryHost = {.settings = HR_CONTROLLER + 1, .label = lib_label, .group = lib_group, .value = lib_value, .step = lib_step,
+                                      .pickSave = pick_save_file, .version = PD_DESKTOP_VERSION, .pickCover = pick_cover_file,
+                                      .pickSaveFolder = host_pick_game_save_folder, .settingsImported = lib_settings_imported,
+                                      .pickPack = pick_pack_file, .pickAny = pick_any, .hasPickers = pd_pick_available,
+                                      .rescan = lib_rescan, .busy = lib_busy};
 
 /* The game list's source: the ROM folder (or LocalState's roms), then POCKET_ROM_DIRS. */
 static int cmp(const void *a, const void *b);
@@ -7080,15 +7089,39 @@ static SDL_Texture *libraryTopTexture, *coverTextures[1024];
 static unsigned coverSerials[1024];
 static int libraryTopW, libraryTopH;
 /* The same viewport library_present draws: window pixels, the scale, the canvas and its top-left corner. */
+/* How many screen pixels a pixel of the list is. In a window it's the display that decides, not the window: the text keeps
+ * its size while the window is resized, and only a window too small for the page (560 x 400) steps it down. INTERFACE SIZE
+ * is a step either side. A handheld, the Switch and the Deck's Game Mode fill the screen, so there the screen's size does. */
+static int library_scale(int width, int height) {
+  int fit = width / 560 < height / 400 ? width / 560 : height / 400;
+  if (fit < 1)
+    fit = 1;
+  const char *forced = getenv("POCKET_UI_SCALE"); // a headless test's
+  int want = forced ? atoi(forced) : 0;
+  if (want <= 0) {
+    if (!windowedHost)
+      return fit;
+    static int display; // the display's height in real pixels, read again as the window moves to another
+    static unsigned readAt;
+    if (!display || SDL_GetTicks() - readAt > 500) {
+      SDL_DisplayMode mode;
+      int ww = 0, wh = 0, index = SDL_GetWindowDisplayIndex(window);
+      SDL_GetWindowSize(window, &ww, &wh);
+      readAt = SDL_GetTicks();
+      if (index >= 0 && !SDL_GetDesktopDisplayMode(index, &mode) && mode.h > 0)
+        display = wh > 0 ? (int)((long)mode.h * height / wh) : mode.h;
+      else if (!display)
+        display = height;
+    }
+    want = display <= 900 ? display / 400 : (display + 327) / 654;
+    want += hostSet.uiSize;
+  }
+  return want < 1 ? 1 : want > fit ? fit : want;
+}
 static void library_viewport(int *ow, int *oh, int *scale, int *w, int *h, int *x0, int *y0) {
   int width = W, height = H;
   SDL_GetRendererOutputSize(renderer, &width, &height);
-  int s = width / 560 < height / 400 ? width / 560 : height / 400;
-  if (s < 1)
-    s = 1;
-  // The save tools draw the 3DS's two screens side by side or stacked, so they need the window at its own resolution.
-  if (library_tools_open())
-    s = 1;
+  int s = library_scale(width, height);
   // The whole window at that step, rounded up, so the page's background reaches every edge: no black bars.
   int cw = (width + s - 1) / s, ch = (height + s - 1) / s;
   if (!px_reserve(&overlayPx, &overlayBufW, &overlayBufH, cw, ch) ||
@@ -7110,25 +7143,42 @@ static void library_viewport(int *ow, int *oh, int *scale, int *w, int *h, int *
   *x0 = (width - cw * s) / 2;
   *y0 = (height - ch * s) / 2;
 }
-/* The KEYBOARD page over the game list: its place in the list's canvas (a 320 x 240 page, scaled up whole) and a window
- * click mapped into that page, for the page's rows. */
-static int keyPageScale = 1, keyPageX, keyPageY;
-static void key_page_place(int w, int h) {
-  keyPageScale = w / 320 < h / 240 ? w / 320 : h / 240;
-  keyPageScale = keyPageScale < 1 ? 1 : keyPageScale;
-  keyPageX = (w - 320 * keyPageScale) / 2;
-  keyPageY = (h - 240 * keyPageScale) / 2;
+/* A page over the game list (KEYBOARD, CONTROLLER, CLOUD SYNC, the folder browser, the sign-in): a window in the middle of
+ * the list's own canvas, its text the list's own size, as tall as its rows when they fit. */
+static int keyPageW = 320, keyPageH = 240, keyPageX, keyPageY;
+static void key_page_place(const struct pd_menu *page, int w, int h) {
+  keyPageW = w - 8 < 400 ? w - 8 : 400;
+  keyPageH = 4 + 24 + 4 + 2 * 7 + 4 + (page ? page->count : 10) * 18 + 4; // pd_menu's title, frame and rows
+  if (keyPageH > h - 16)
+    keyPageH = h - 16;
+  keyPageX = (w - keyPageW) / 2;
+  keyPageY = (h - keyPageH) / 2;
 }
 static bool key_page_pointer(int *px, int *py) {
   int ow, oh, s, w, h, x0, y0;
   library_viewport(&ow, &oh, &s, &w, &h, &x0, &y0);
-  key_page_place(w, h);
   int cx = (mouseWindowX - x0) / s, cy = (mouseWindowY - y0) / s;
-  if (cx < keyPageX || cy < keyPageY || cx >= keyPageX + 320 * keyPageScale || cy >= keyPageY + 240 * keyPageScale)
+  if (cx < keyPageX || cy < keyPageY || cx >= keyPageX + keyPageW || cy >= keyPageY + keyPageH)
     return false;
-  *px = (cx - keyPageX) / keyPageScale;
-  *py = (cy - keyPageY) / keyPageScale;
+  *px = cx - keyPageX;
+  *py = cy - keyPageY;
   return true;
+}
+/* The row a click on the page landed on (then picked), -1 = none. */
+static int key_page_row(struct pd_menu *page, int px, int py) {
+  pd_menu_touch_canvas(page, px, py, true, keyPageW, keyPageH);
+  return pd_menu_touch_canvas(page, px, py, false, keyPageW, keyPageH);
+}
+/* The wheel over a page: its cursor a row at a time, stopping at both ends. */
+static void key_page_wheel(struct pd_menu *page) {
+  static int rest;
+  rest += libraryWheel;
+  int steps = rest / 18;
+  rest -= steps * 18;
+  if (!steps || !page->count)
+    return;
+  int to = page->selected - steps;
+  page->selected = to < 0 ? 0 : to >= page->count ? page->count - 1 : to;
 }
 static void library_textures_free(void) {
   for (int i = 0; i < 1024; i++)
@@ -7147,21 +7197,21 @@ static void library_present(struct pd_menu *page) {
   pd_canvas_init(&overlay, w, h, overlayPx);
   library_draw(&overlay);
   if (page) {
-    // The KEYBOARD page over the list, the list dimmed behind it as the game list's own windows dim it. The page is
-    // drawn at the host menu's own density (320x240) and scaled up whole, so its text is as large as in a game.
+    // The list dimmed behind it, as the game list's own windows dim it.
     pd_unclip(&overlay); // the list's own drawing may have left a clip: the dim covers the whole picture
     pd_dim(&overlay, 150);
-    static uint32_t pagePx[320 * 240];
+    static uint32_t pagePx[400 * 1200];
     struct pd_canvas pc;
-    pd_canvas_init(&pc, 320, 240, pagePx);
-    pd_fill(&pc, 0, 0, 320, 240, KEY_COLOR);
+    key_page_place(page, overlay.w, overlay.h);
+    if (keyPageH > 1200)
+      keyPageH = 1200;
+    pd_canvas_init(&pc, keyPageW, keyPageH, pagePx);
+    pd_fill(&pc, 0, 0, pc.w, pc.h, KEY_COLOR);
     pd_menu_draw(page, &pc);
-    key_page_place(overlay.w, overlay.h);
-    const int sc = keyPageScale, ox = keyPageX, oy = keyPageY;
-    for (int y = 0; y < 240 * sc; y++)
-      for (int x = 0; x < 320 * sc; x++) {
-        uint32_t p = pagePx[(y / sc) * 320 + x / sc] & 0xFFFFFFu;
-        const int dx = ox + x, dy = oy + y; // a window smaller than the page cuts it, never writes past the canvas
+    for (int y = 0; y < pc.h; y++)
+      for (int x = 0; x < pc.w; x++) {
+        uint32_t p = pagePx[y * pc.w + x] & 0xFFFFFFu;
+        const int dx = keyPageX + x, dy = keyPageY + y; // a window smaller than the page cuts it, never writes past the canvas
         if (p != (KEY_COLOR & 0xFFFFFFu) && dx >= 0 && dy >= 0 && dx < overlay.w && dy < overlay.h)
           overlay.px[dy * overlay.w + dx] = 0xFF000000u | p;
       }
@@ -7457,6 +7507,7 @@ int main(int argc, char **argv) {
   windowedHost = !gamescope && driver &&
                  (!strcmp(driver, "windows") || !strcmp(driver, "x11") || !strcmp(driver, "wayland") ||
                   !strcmp(driver, "cocoa"));
+  pd_pick_init(windowedHost);
   bool fullscreen = hostSet.fullscreen || getenv("POCKET_FULLSCREEN") != NULL || gamescope;
 #ifdef PD_SWITCH
   fullscreen = true; // the console's whole screen, at whatever mode it has (handheld or docked)
@@ -7553,7 +7604,8 @@ int main(int argc, char **argv) {
     int ticks = 0;
     bool keyPage = false; // the KEYBOARD page over the game list
     bool ctlPage = false; // the CONTROLLER page over it
-    const char *typeAt = getenv("POCKET_TEXT"); // "TICK:text": typed into an open SEARCH field at that tick, for tests
+    int hoverX = mouseWindowX, hoverY = mouseWindowY; // where the mouse was last seen: a row under it lights as it moves
+    const char *typeAt = getenv("POCKET_TEXT"); // "TICK:text" a line: typed into the open field at that tick, for tests
     while (running && !library_quit()) {
 #ifdef PD_SWITCH
       // SEARCH and CHEATS' form on the console's own keyboard (SDL's text input has brought the console down). SEARCH:
@@ -7590,8 +7642,11 @@ int main(int argc, char **argv) {
         unsigned at = 0;
         const char *colon = strchr(typeAt, ':');
         if (colon && sscanf(typeAt, "%u", &at) == 1 && tick >= at) {
-          library_text(colon + 1);
-          typeAt = NULL;
+          const char *end = strchr(colon, '\n'); // another "TICK:text" on the next line
+          char typed[128];
+          snprintf(typed, sizeof typed, "%.*s", end ? (int)(end - colon - 1) : (int)strlen(colon + 1), colon + 1);
+          library_text(typed);
+          typeAt = end ? end + 1 : NULL;
         }
       }
       libraryUp = true;
@@ -7600,7 +7655,10 @@ int main(int argc, char **argv) {
       if (libraryReload) {
         libraryReload = false;
         folderPage = false;
+        const bool inSettings = library_settings_open(); // picked there: back there
         library_reopen();
+        if (inSettings)
+          library_show_settings();
       }
       static const int LIB_KEYS[][2] = {{A, LIB_A},       {B, LIB_B},         {X, LIB_X},           {Y, LIB_Y},
                                         {L, LIB_L},       {R, LIB_R},         {UP, LIB_UP},         {DOWN, LIB_DOWN},
@@ -7702,8 +7760,7 @@ int main(int argc, char **argv) {
           ctlMenu.title = "PRESS A BUTTON";
           notice("Press a button. MENU: cancel");
         } else if (onPage) {
-          pd_menu_touch(&ctlMenu, px, py, true);
-          const int row = pd_menu_touch(&ctlMenu, px, py, false);
+          const int row = key_page_row(&ctlMenu, px, py);
           if (row >= 0) {
             ctlMenu.selected = row;
             ctlCapture = row;
@@ -7717,6 +7774,8 @@ int main(int argc, char **argv) {
           ctlPage = false; // a click beside the page closes it
         }
         ctl_menu_build();
+        if (ctlCapture < 0)
+          key_page_wheel(&ctlMenu);
         libraryClick = libraryMenuClick = false;
         libraryWheel = 0;
       } else if (keyPage) {
@@ -7762,8 +7821,7 @@ int main(int argc, char **argv) {
           kbMenu.title = "PRESS A KEY";
         } else if (onPage) {
           // A click on a row picks it and waits for the key, as A does on the cursor.
-          pd_menu_touch(&kbMenu, px, py, true);
-          const int row = pd_menu_touch(&kbMenu, px, py, false);
+          const int row = key_page_row(&kbMenu, px, py);
           if (row >= 0) {
             kbMenu.selected = row;
             kbCapture = row;
@@ -7774,6 +7832,8 @@ int main(int argc, char **argv) {
           keyPage = false; // a click beside the page closes it
         }
         kb_menu_build();
+        if (kbCapture < 0)
+          key_page_wheel(&kbMenu);
         libraryClick = false;
         libraryWheel = 0;
       } else if (cloudPage) {
@@ -7785,15 +7845,13 @@ int main(int argc, char **argv) {
           pd_menu_move(cp, -1);
         if (down(DOWN))
           pd_menu_move(cp, 1);
-        if (libraryWheel)
-          pd_menu_move(cp, libraryWheel > 0 ? -1 : 1);
+        key_page_wheel(cp);
         if (down(A))
           cloud_host_pick(cp->selected);
         else if (down(B) || down(MENU))
           cloud_host_back();
         else if (onPage) {
-          pd_menu_touch(cp, px, py, true);
-          const int row = pd_menu_touch(cp, px, py, false);
+          const int row = key_page_row(cp, px, py);
           if (row >= 0) {
             cp->selected = row;
             cloud_host_pick(row);
@@ -7805,12 +7863,11 @@ int main(int argc, char **argv) {
         libraryWheel = 0;
       } else if (folderPage) {
         folder_page_keys();
-        folder_page_wheel(libraryWheel);
+        key_page_wheel(&folderMenu);
         int px = 0, py = 0;
         bool onPage = libraryClick && key_page_pointer(&px, &py);
         if (onPage) {
-          pd_menu_touch(&folderMenu, px, py, true);
-          const int row = pd_menu_touch(&folderMenu, px, py, false);
+          const int row = key_page_row(&folderMenu, px, py);
           if (row >= 0) {
             folderMenu.selected = row;
             folder_page_enter();
@@ -7823,10 +7880,10 @@ int main(int argc, char **argv) {
       } else if (library_ra_prompt()) {
         int px = 0, py = 0;
         if (libraryClick && key_page_pointer(&px, &py))
-          library_ra_pointer(px, py, true);
+          library_ra_pointer(px, py, keyPageW, keyPageH, true);
         libraryClick = libraryMenuClick = false;
         libraryWheel = 0;
-      } else if (libraryClick || libraryWheel || libraryMenuClick) {
+      } else if (libraryClick || libraryWheel || libraryMenuClick || mouseWindowX != hoverX || mouseWindowY != hoverY) {
         int ow, oh, s, w, h, x0, y0;
         library_viewport(&ow, &oh, &s, &w, &h, &x0, &y0);
         int mx = (mouseWindowX - x0) / s, my = (mouseWindowY - y0) / s;
@@ -7834,10 +7891,14 @@ int main(int argc, char **argv) {
           if (libraryMenuClick)
             library_menu_at(mx, my); // a right click: the game's menu, as the app's long press
           else
-            library_pointer(mx, my, libraryClick, libraryWheel);
+            if (libraryClick || libraryWheel)
+              library_pointer(mx, my, libraryClick, libraryWheel);
+            else
+              library_hover(mx, my);
         }
         libraryClick = libraryMenuClick = false;
         libraryWheel = 0;
+        hoverX = mouseWindowX, hoverY = mouseWindowY;
       }
       const char *game = library_picked();
       if (game) {

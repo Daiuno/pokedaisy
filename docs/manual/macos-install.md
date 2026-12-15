@@ -40,8 +40,8 @@ type `~/Library/Application Support/PokeDaisy` and press Return. Copy your games
 makes it the first time it starts), then open the game list again.
 
 To keep your games somewhere else, such as your Documents folder or an external drive, open `SETTINGS` on the game list
-and pick `ROMS FOLDER` under `FOLDERS`: open the folders down to yours and choose `USE THIS FOLDER`. Drives you plug in
-are in the `Volumes` folder at the top of the disk. `SAVES FOLDER` does the same for the saves.
+and pick `ROMS FOLDER` under `FOLDERS`: the Mac's own folder window opens, with your drives in its sidebar. `SAVES FOLDER`
+does the same for the saves. Picking either again offers `DEFAULT`, which goes back to PokeDaisy's own folder.
 
 The game list opens when PokeDaisy starts: pick a game with the arrow keys or a controller's D-pad and press A (Z on a
 keyboard), or click it. The controls, the menu and the companion work as on Linux: see

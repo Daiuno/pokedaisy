@@ -3,7 +3,7 @@ title: Linux, Steam Deck and handhelds (beta)
 summary: Download, install and play the PokeDaisy Linux beta on a Steam Deck, a Linux desktop, TrimUI and PortMaster handhelds, or as libretro cores in your own frontend.
 section: start
 order: 90
-keywords: [linux, steam deck, steamos, game mode, desktop mode, desktop, handheld, trimui, brick, smart pro, crossmix, nextui, nxredux, portmaster, rocknix, knulli, muos, gkd, retroarch, libretro, core, cores, aarch64, arm, x86_64, beta, install, download, zip, hotkeys, host menu, sdl, fullscreen, f11, window]
+keywords: [linux, steam deck, steamos, game mode, desktop mode, desktop, handheld, trimui, brick, smart pro, crossmix, nextui, nxredux, portmaster, rocknix, knulli, muos, gkd, retroarch, libretro, core, cores, aarch64, arm, x86_64, beta, install, download, zip, hotkeys, host menu, sdl, fullscreen, f11, window, folder window, interface size, text size, too big, too small, screenscraper, box art, crash reports]
 ---
 
 PokeDaisy for Linux plays your Game Boy, Game Boy Color and Game Boy Advance games with the same companion, HUD,
@@ -362,7 +362,7 @@ and `HACKS`.
 
 The first time PokeDaisy starts, a short setup opens over the game list, one card at a time: `IMPORT SETTINGS FILE`
 when the data folder holds a [settings file](#the-game-list) from another device, the `ROMS FOLDER` your games are in
-and the folder for `GAME SAVES` (each `PICK A FOLDER` opens the same folder browser as `SETTINGS`), your `CONTROLLER`
+and the folder for `GAME SAVES` (each `PICK A FOLDER` opens your system's folder window, as in `SETTINGS`), your `CONTROLLER`
 and `KEYBOARD` buttons, then a `THEME` and `DARK MODE`. `NEXT` skips a card, `B` goes back one, and `DONE` opens the
 list. Run it again from `SETTINGS` > `RUN SETUP`.
 
@@ -370,13 +370,14 @@ list. Run it again from `SETTINGS` > `RUN SETUP`.
 | --- | --- |
 | D-pad | Moves through the games. Up from the top row reaches the views and the header's buttons, left reaches the rail. |
 | A | Plays the game. |
-| B | The game's menu: `PLAY`, `FAVORITE` or `UNFAVORITE`, `CHEATS`, `IMPORT SAVE`, `RESTORE BACKUP`, `SAVE FOLDER`, `TEXTURE PACK` (3DS games only: see [Texture packs](3ds-games.md#texture-packs)), `RENAME`, `REPLACE COVER`, `INFO` (the file, its folder and size, the console, its SHA-1 and where its save is) and `HIDE`, which takes it off the list until `SETTINGS` > `HIDDEN GAMES` puts every hidden game back. On a Linux desktop it also has `ADD TO DESKTOP`, which puts the game in your desktop's app menu, with its cover as the icon: picking it there starts PokeDaisy straight into the game. Steam's "Add a Non-Steam Game" lists it too, so on a Steam Deck you can add it to Steam from desktop mode. |
+| B | The game's menu: `PLAY`, `FAVORITE` or `UNFAVORITE`, `CHEATS`, `IMPORT SAVE`, `RESTORE BACKUP`, `SAVE FOLDER`, `TEXTURE PACK` (3DS games only: see [Texture packs](3ds-games.md#texture-packs)), `RENAME`, `REPLACE COVER`, `INFO` (the file, its folder and size, the console, its SHA-1 and where its save is, and the game's facts and story once you've signed in to [ScreenScraper](#covers-and-facts-from-screenscraper)) and `HIDE`, which takes it off the list until `SETTINGS` > `HIDDEN GAMES` puts every hidden game back. On a Linux desktop it also has `ADD TO DESKTOP`, which puts the game in your desktop's app menu, with its cover as the icon: picking it there starts PokeDaisy straight into the game. Steam's "Add a Non-Steam Game" lists it too, so on a Steam Deck you can add it to Steam from desktop mode. |
 | Y | `SETTINGS`. |
 | X | Switches between covers and a list. |
 | L, R | The previous or next view. |
 | START, or START and SELECT together, or Menu / Guide | Closes PokeDaisy (it asks first). |
 
-With a mouse, a click plays a game, a right click opens its menu, and the wheel scrolls the list.
+With a mouse, a click plays a game, a right click opens its menu, and the wheel scrolls the list and leaves the picked
+game where it was.
 
 The header's magnifier (or A on it) opens `SEARCH`: type and the list keeps only the games whose name has those
 letters. Enter or a click elsewhere leaves the field with the list still filtered, Escape clears it. On a Steam Deck in
@@ -389,7 +390,7 @@ button beside it switches between covers and a list.
 
 `IMPORT SAVE` puts another emulator's save into the game: pick a `.sav`, `.dsv` or `.srm` file. If the game already has a save, it asks first and keeps the old one in `saves/pokedaisy-backups`; the imported file becomes the game's own save, ready the next time you play it.
 
-`SAVE FOLDER` gives the game its own saves folder, such as another emulator's: pick it in the folder list and choose `USE THIS FOLDER`, or `DEFAULT` to go back to the saves folder. The game's save is copied there if that folder has none yet; the old one stays where it was. If the folder isn't there when you start the game (a drive that's unplugged), PokeDaisy says so and doesn't open the game, rather than starting it without its save. Backups stay in `saves/pokedaisy-backups`.
+`SAVE FOLDER` gives the game its own saves folder, such as another emulator's: `CHOOSE A FOLDER` picks it, `DEFAULT` goes back to the saves folder. The game's save is copied there if that folder has none yet; the old one stays where it was. If the folder isn't there when you start the game (a drive that's unplugged), PokeDaisy says so and doesn't open the game, rather than starting it without its save. Backups stay in `saves/pokedaisy-backups`.
 
 `RESTORE BACKUP` lists the copies of the game's save that PokeDaisy keeps in `saves/pokedaisy-backups` (one is made each time the game starts, the newest 10 kept), newest first by date and time. Pick one and it becomes the game's save again; the save it replaces is kept as a backup too, so you can go back.
 
@@ -402,10 +403,14 @@ The game's menu opens `CHEATS`, the app's own file for the game: `saves/pokedais
 A limited-time theme is announced once each season: when its dates come round, the library opens a small `... IS HERE` card with `WEAR IT` and `NOT NOW`, and the choice is remembered in the library's own settings. If you say yes, it remembers the year-round theme you had on, and puts it back once the season's window closes.
 `SETTINGS` holds `DARK MODE`, `THEME` and `ASPECT` (shared with the companion in your games) and the program's own
 `FULLSCREEN`, `LCD FILTER`, `FF SPEED`, `REWIND`, `SHARED SAVES`, `A/B BUTTONS`, `KEYBOARD`, `ROMS FOLDER`, `SAVES FOLDER` and
-`WEB COMPANION`. `FULLSCREEN` fills the screen; pressing `F11` does the same at any time, in the game list or in a
-game, and pressing it again goes back to the window at the size it had.
-`ROMS FOLDER` and `SAVES FOLDER` open a folder browser: `USE THIS FOLDER` keeps the folder you are in, `DEFAULT`
-returns to the data folder's `roms` or `saves`, and `..` goes up a folder. In `CONTROLS`, `BUTTON COLORS` paints the button
+`WEB COMPANION`. Where the window has room, the groups are tabs beside the list: click one, or press L and R, to go to
+it. `FULLSCREEN` fills the screen; pressing `F11` does the same at any time, in the game list or in a
+game, and pressing it again goes back to the window at the size it had. On a computer, `INTERFACE SIZE` makes the text
+and menus `SMALL`, `NORMAL` or `LARGE`. They keep that size however big the window is.
+`ROMS FOLDER` and `SAVES FOLDER` open your system's own folder window (on Linux through `zenity` or `kdialog`, which most
+desktops have). Once you've picked a folder, the row asks first: `CHOOSE A FOLDER` picks another, `DEFAULT` returns to the
+data folder's `roms` or `saves`. On a handheld, and where there's no such window, PokeDaisy's own folder browser opens:
+`USE THIS FOLDER` keeps the folder you are in and `..` goes up a folder. In `CONTROLS`, `BUTTON COLORS` paints the button
 legend: `RED A` (red A, green B, blue X, yellow Y) or `GREEN A` (green A, red B, blue X, yellow Y). At the bottom,
 `VERSION` says which version you have and `LICENSES` shows the open source licences of PokeDaisy and everything it's
 built from (L and R jump from one licence to the next; on Linux and Windows they're also in the `licenses`
@@ -435,8 +440,9 @@ games or saves folder the other device doesn't have is left as it was. Your Retr
 and cover key never go in it, nor your games, saves or save states. It isn't the app's settings file: the Android app
 and this program each read their own.
 
-`SEND A BUG REPORT` sends us the log of your last sessions, and after a crash
-the game list asks about it by itself: see [Bug reports](troubleshooting.md#on-steam-deck-linux-and-windows).
+`SEND A BUG REPORT` sends us the log of your last sessions. `CRASH REPORTS` says what happens after a crash: on `ASK`
+(how it starts) the game list asks once when you open PokeDaisy again, and `ALWAYS SEND THEM` there turns it to `ALWAYS`,
+which sends the report by itself. `OFF` never asks or sends. What's in a report: see [Bug reports](troubleshooting.md#on-steam-deck-linux-and-windows).
 
 **Covers.** A game shows the box art your firmware's scraper saved for it (EmulationStation's `images` folder beside the
 games), and your favorites and last played games from that list come along too. A game without one gets its console's
@@ -445,6 +451,22 @@ own SteamGridDB API key (from its Preferences, API) in a file named `steamgriddb
 (`ports/pokedaisy` on PortMaster). Each game is looked up once, and its cover is kept in the `covers` folder there;
 when SteamGridDB can't be reached (no Wi-Fi), it tries again the next time you start PokeDaisy. On Windows this uses
 the `curl` that comes with Windows 10 and 11. Delete a file in `covers` to have that game looked up again.
+
+### Covers and facts from ScreenScraper
+
+ScreenScraper.fr is a free site with box art and facts for almost every game. Make an account there, then pick
+`SETTINGS` > `SCREENSCRAPER`, type your username and press Enter, then your password. PokeDaisy looks up your games one
+at a time, as a free account allows, and the row counts them (`12 / 80`). Each game gets its box art as its cover, and its
+release date, makers, genre, players and story in `INFO`.
+
+A cover you picked with `REPLACE COVER`, or one your firmware's scraper saved, stays. Signed in, PokeDaisy asks
+ScreenScraper first and SteamGridDB only for the games it doesn't know. A game it doesn't know is asked about again after
+a week. If the day's requests run out, the rest come the next time you start PokeDaisy.
+
+Pick the row again for `FETCH AGAIN`, which looks every game up once more, or `SIGN OUT`. Covers and facts you already have
+stay. Your username and password are kept in `screenscraper.txt` in the data folder, which only your user account can
+read, and never go into a settings file or a bug report. The row is only in official builds, and the program
+needs `curl`, as the other covers do.
 
 **Filling the screen.** Games start on `EXPAND`, the picture rebuilt out to the screen's edges. `ASPECT` in `SETTINGS`
 (or the companion's) switches back to `ORIGINAL`.
@@ -496,9 +518,10 @@ install `curl` if your distribution does not have it. `POCKET_RA_LOG=1` writes t
 
 ## Use the companion in a browser
 
-You can show the companion in a browser on a phone or tablet, and tap it there. Turn on `WEB COMPANION` in `SETTINGS`
-(or in the game menu) and open the address it shows, such as `http://192.168.1.20:8422/k7mq3xpd/`, on a device on the
-same network. Type all of it: the letters at the end are a code that's new each time you turn `WEB COMPANION` on, and
+You can show the companion in a browser on a phone or tablet, and tap it there. Turn on `WEB COMPANION` in `SETTINGS` >
+`ONLINE` (or in the game menu). Two rows appear under it: `OPEN IN A BROWSER` opens the page on this computer, and
+`COPY ITS ADDRESS` shows the address, such as `http://192.168.1.20:8422/k7mq3xpd/`, and copies it when you pick it. Open
+that address on a device on the same network. Type all of it: the letters at the end are a code that's new each time you turn `WEB COMPANION` on, and
 the page doesn't open without it. The page shows the companion in the middle while a game runs, whether or not it is
 open on the PC, with the game's controls around it. Taps work the companion without touching the game, and dragging a
 list up or down scrolls it. `L` and `R` sit at the top corners, `FF`, `MENU` and `ZOOM` above the companion, a D-pad on

@@ -57,6 +57,7 @@ struct side {
     struct pd_trade_side trade;
 };
 
+static void step_box(struct pd_library_saves* s, int step);
 struct pd_library_saves {
     int page, stage, loadingFrames;
     struct lib_list pick;
@@ -125,6 +126,7 @@ static void fill_pick(struct pd_library* l) {
         for (int k = 0; k < s->pick.count; k++) seen |= s->pick.items[k] == game;
         const struct pd_library_game* g = &l->games[game];
         if (seen || !(editable(g) || lib_dsed_editable(l, g))) continue;
+        if (l->host && l->host->has_save && !l->host->has_save(l->host->ctx, g->file)) continue;
         if (s->stage == PICK_B && game == s->sides[0].game) continue;
         // The second save links with the first: GBA with GBA, a DS game with one of its generation.
         if (s->stage == PICK_B && (g->console == PD_CONSOLE_DS) != s->sides[0].ds) continue;
@@ -176,6 +178,26 @@ int* lib_saves_scroll(struct pd_library* l) {
     if (s->tab == TAB_BAG) return &s->bagScroll;
     if (s->tab == TAB_TRAINER) return &s->trainerScroll;
     return NULL;
+}
+
+bool lib_saves_dialog(const struct pd_library* l) { return l->saves && l->saves->dialog != NONE; }
+
+void lib_saves_wheel(struct pd_library* l, int pixels) {
+    struct pd_library_saves* s = S(l);
+    struct lib_list* list = s->dialog == NONE ? lib_saves_list(l) : NULL;
+    int* scroll = list ? &list->scroll : s->dialog == NONE && s->stage == OPEN && s->tab == TAB_TRAINER && s->missingOpen ? &s->missingScroll
+                                                                                                                          : lib_saves_scroll(l);
+    if (scroll) {
+        *scroll += pixels; // the drawing keeps it in the list
+        if (*scroll < 0) *scroll = 0;
+        return;
+    }
+    static int rest; // over the boxes: the next / last one
+    rest += pixels;
+    if (s->stage == OPEN && s->dialog == NONE && (rest >= 48 || rest <= -48)) {
+        step_box(s, rest > 0 ? 1 : -1);
+        rest = 0;
+    }
 }
 
 bool lib_saves_busy(const struct pd_library* l) {
@@ -839,7 +861,9 @@ static void pick_box_menu(struct pd_library_saves* s) {
     open_pick(s, P_BOX_MENU, 0, name, -1);
 }
 
+static bool typedBox; // the last name asked for was a box's
 static void type_name(struct pd_library* l, bool box) {
+    typedBox = box;
     struct pd_library_saves* s = S(l);
     const struct pd_library_host* h = l->host;
     struct pd_save* sv = &s->sides[0].save;
@@ -864,6 +888,8 @@ static void type_name(struct pd_library* l, bool box) {
     else if (s->sides[0].ds) done_or_why(s, lib_dsed_set_nickname(s->monAt, out));
     else done_or_why(s, box ? pd_save_rename_box(sv, s->sides[0].box, out) : pd_save_set_nickname(sv, s->monAt, out));
 }
+
+void lib_saves_typed(struct pd_library* l) { type_name(l, typedBox); }
 
 static void pick_done(struct pd_library* l, bool ok) {
     struct pd_library_saves* s = S(l);
@@ -1692,7 +1718,7 @@ static void pick_keys(struct pd_library* l, unsigned down) {
         else at = at < 0 ? 0 : at >= n ? n - 1 : at;
         s->pickSelected = at;
         // Keep it in view (the window's list shows about nine rows).
-        int view = 9 * ROW_H;
+        int view = lib_embedded ? ((LIB_H - 37 - BUTTON_H - 2 * LIB_M - 2 - 18) / ROW_H) * ROW_H : 9 * ROW_H;
         if (at * ROW_H < s->pickScroll) s->pickScroll = at * ROW_H;
         if ((at + 1) * ROW_H > s->pickScroll + view) s->pickScroll = (at + 1) * ROW_H - view;
     }
@@ -2077,10 +2103,10 @@ static void editor_tabs(struct pd_library* l, struct pd_canvas* c) {
     for (int k = 0; k < n; k++) {
         int i = tabs[k], x = PAGE_X + k * (w + gap), tw = pd_text_width(pd_tr(NAMES[i]));
         bool on = s->tab == i;
-        pd_layered_two_tone(c, x, y, w, TITLE_H, 3, pd_cur->chip, pd_cur->chipCount, on ? pd_cur->tabSelectedFill : pd_cur->tabIdleFill, 0);
-        pd_text_fit(c, x + (w - tw > 8 ? (w - tw) / 2 : 4), pd_text_y(y, TITLE_H), w - 8, pd_tr(NAMES[i]), on ? PD_VALUE : PD_LABEL,
-                    on ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
-        if (on) pd_fill(c, x + 6, y + TITLE_H - 5, w - 12, 2, PD_VALUE);
+        pd_chip_face(c, x, y, w, TITLE_H, on);
+        pd_text_fit(c, x + (w - tw > 8 ? (w - tw) / 2 : 4), pd_text_y(y, TITLE_H), w - 8, pd_tr(NAMES[i]), pd_chip_text(on),
+                    pd_chip_shadow(on));
+        if (on && !pd_style) pd_fill(c, x + 6, y + TITLE_H - 5, w - 12, 2, PD_VALUE);
         lib_hit(x, y, w, TITLE_H, HIT_TAB + i);
     }
 }
@@ -2523,8 +2549,9 @@ void lib_saves_draw(struct pd_library* l, struct pd_canvas* c) {
         const char* which = s->page == PD_PAGE_EDITOR ? "PICK A GAME" : s->stage == PICK_A ? "FIRST GAME" : "SECOND GAME";
         lib_title(c, tool_title(s), which, false);
         int top = TITLE_Y + TITLE_H + LIB_M;
-        lib_list_draw(l, c, &s->pick, top, LIB_H - top - LIB_M, lib_grid(l), "No game here has a save these tools open.",
-                      "FireRed, LeafGreen, Ruby, Sapphire, Emerald");
+        lib_list_draw(l, c, &s->pick, top, LIB_H - top - LIB_M, lib_grid(l),
+                      s->stage == PICK_B ? "None of your other saves trades with this one." : "No game here has a save these tools open.",
+                      s->stage == PICK_B ? "GBA saves trade with GBA ones, a DS save with one of its generation." : "FireRed, LeafGreen, Ruby, Sapphire, Emerald");
     } else if (s->stage == LOADING) {
         lib_title(c, tool_title(s), NULL, false);
         int f = pd_list_box(c, PAGE_X, 60, PAGE_W, 60);
@@ -2551,13 +2578,13 @@ void lib_saves_draw(struct pd_library* l, struct pd_canvas* c) {
             const struct pd_library_game* g = &l->games[s->sides[i].game];
             int x = PAGE_X + i * (w + gap);
             bool on = s->active == i, marked = s->sides[i].mark != PD_AT_NONE;
-            pd_layered_two_tone(c, x, y, w, TITLE_H, 3, pd_cur->chip, pd_cur->chipCount, on ? pd_cur->tabSelectedFill : pd_cur->tabIdleFill, 0);
+            pd_chip_face(c, x, y, w, TITLE_H, on);
             // The games' own names without the series' (two of them share the row with the battery).
             const char* name = !strncmp(g->title, "Pokémon ", strlen("Pokémon ")) ? g->title + strlen("Pokémon ") : g->title;
-            pd_text_fit(c, x + 6, pd_text_y(y, TITLE_H), w - 12 - (marked ? 10 : 0), name, on ? PD_VALUE : PD_LABEL,
-                        on ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
-            if (marked) pd_round_rect(c, x + w - 12, y + (TITLE_H - 6) / 2, 6, 6, 3, PD_VALUE);
-            if (on) pd_fill(c, x + 6, y + TITLE_H - 5, w - 12, 2, PD_VALUE);
+            pd_text_fit(c, x + 6, pd_text_y(y, TITLE_H), w - 12 - (marked ? 10 : 0), name, pd_chip_text(on),
+                        pd_chip_shadow(on));
+            if (marked) pd_soft_rect(c, x + w - 12, y + (TITLE_H - 6) / 2, 6, 6, 3, pd_chip_text(on));
+            if (on && !pd_style) pd_fill(c, x + 6, y + TITLE_H - 5, w - 12, 2, PD_VALUE);
             lib_hit(x, y, w, TITLE_H, i ? HIT_SIDE_B : HIT_SIDE_A);
         }
         int top = TITLE_Y + TITLE_H + LIB_M;
@@ -2573,7 +2600,6 @@ void lib_saves_draw(struct pd_library* l, struct pd_canvas* c) {
 
 // --- drawing: the top screen ---
 
-#define TOP_W 400
 
 static void mon_window(struct pd_library_saves* s, struct pd_canvas* c, const struct pd_mon* m, int x, int y, int w, int h, const char* heading,
                        const char* empty) {
@@ -2670,6 +2696,18 @@ static void tool_help(struct pd_library* l, struct pd_library_saves* s, struct p
     };
     const char* const* lines = s->page == PD_PAGE_EDITOR ? EDIT : TRADE;
     bool ds = s->page == PD_PAGE_EDITOR && l->host && l->host->dsSaves;
+    if (lib_embedded) { // a pane of any width: the lines run on and wrap
+        char all[640] = "";
+        int x = TOP_M + lf + 8, y = TOP_BODY_Y + lf + 6, w = TOP_W - 2 * TOP_M - 2 * lf - 16;
+        for (int i = 0; i < 4; i++) {
+            size_t n = strlen(all);
+            snprintf(all + n, sizeof all - n, "%s%s", n ? " " : "", pd_tr(lines[i]));
+        }
+        y += 20 * pd_text_wrap(c, x, y, w, 20, 12, all, PD_LABEL, PD_LABEL_SHADOW) + 12;
+        y += 20 * pd_text_wrap(c, x, y, w, 20, 4, pd_tr(lines[5]), PD_MUTED, PD_MUTED_SHADOW);
+        if (ds) pd_text_wrap(c, x, y, w, 20, 4, pd_tr("DS games: the party, the boxes, the bag and the money."), PD_MUTED, PD_MUTED_SHADOW);
+        return;
+    }
     for (int i = 0; i < 6; i++) pd_text_fit(c, TOP_M + lf + 8, TOP_BODY_Y + lf + 6 + i * 20, TOP_W - 2 * TOP_M - 2 * lf - 16, lines[i], i == 5 ? PD_MUTED : PD_LABEL,
                                             i == 5 ? PD_MUTED_SHADOW : PD_LABEL_SHADOW);
     // The DS games (the desktop): their party, boxes and money.
@@ -2678,13 +2716,14 @@ static void tool_help(struct pd_library* l, struct pd_library_saves* s, struct p
 }
 
 // The save at a glance (right of the top screen).
-static void glance(struct pd_library_saves* s, struct pd_canvas* c, int x) {
+static void glance(struct pd_library_saves* s, struct pd_canvas* c, struct lib_area at) {
     struct side* side = &s->sides[0];
-    int w = TOP_W - TOP_M - x;
-    int f = pd_list_box(c, x, TOP_M, w, TOP_BODY_END - TOP_M);
+    if (at.w <= 0) return;
+    int x = at.x, w = at.w;
+    int f = pd_list_box(c, x, at.y, w, at.h);
     char text[40], name[16];
     pd_save_trainer_name(&side->save, name, sizeof name);
-    int ty = TOP_M + f + 4;
+    int ty = at.y + f + 4;
     pd_text(c, x + f + 6, ty, pd_tr("PLAYER"), PD_LABEL, PD_LABEL_SHADOW);
     pd_text_fit(c, x + f + 6, ty + 16, w - 2 * f - 12, name, PD_VALUE, PD_VALUE_SHADOW);
     pd_text(c, x + f + 6, ty + 38, pd_tr("MONEY"), PD_LABEL, PD_LABEL_SHADOW);
@@ -2701,8 +2740,10 @@ static void bag_top(struct pd_library_saves* s, struct pd_canvas* c) {
     struct pd_save* sv = &s->sides[0].save;
     enum pd_save_pocket p = (enum pd_save_pocket) s->pocket;
     struct pd_stack st[64];
-    int n = pd_save_pocket(sv, p, st, 64), x = TOP_M, w = 236, h = TOP_BODY_END - TOP_M;
-    int f = pd_title_box(c, x, TOP_M, w, h, PD_TITLE_FILL);
+    struct lib_area a, b;
+    lib_top_split(&a, &b);
+    int n = pd_save_pocket(sv, p, st, 64), x = a.x, w = a.w;
+    int f = pd_title_box(c, x, a.y, w, a.h, PD_TITLE_FILL);
     int lx = x + f + 6, ty = TOP_M + f + 4, cw = w - 2 * f - 12;
     pd_text(c, lx, ty, pd_tr(POCKET_NAMES[p]), PD_MUTED, PD_MUTED_SHADOW);
     char text[64], name[32];
@@ -2798,8 +2839,28 @@ static void trainer_top(struct pd_library_saves* s, struct pd_canvas* c) {
     if (pd_save_changed(sv)) pd_text(c, lx, ty + 30 + 6 * 22 + 4, pd_tr("Not saved yet"), PD_MUTED, PD_MUTED_SHADOW);
 }
 
+// TRADE's two sides: beside each other, or one over the other in a narrow pane; the arrows between them, and where the status
+// window under them starts.
+static bool trade_stacked(void) { return lib_embedded && TOP_W < 396; }
+static struct lib_area trade_area(int i) {
+    if (!trade_stacked()) return (struct lib_area) { i ? TOP_W / 2 + 4 : TOP_M, TOP_M, TOP_W / 2 - TOP_M - 4, 160 };
+    int h = (TOP_BODY_END - TOP_M - 2 * 6 - 66) / 2; // three lines under them
+    if (h > 160) h = 160;
+    return (struct lib_area) { TOP_M, TOP_M + i * (h + 6), TOP_W - 2 * TOP_M, h };
+}
+static int trade_arrows(struct pd_canvas* c) {
+    struct lib_area b = trade_area(1);
+    if (!trade_stacked()) {
+        pd_triangle(c, TOP_W / 2 - 2, 72, 3, PD_RIGHT, PD_ON_BACKDROP);
+        pd_triangle(c, TOP_W / 2 - 1, 82, 3, PD_LEFT, PD_ON_BACKDROP);
+    }
+    return b.y + b.h + 6;
+}
+
 void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
     struct pd_library_saves* s = S(l);
+    struct lib_area a, b;
+    lib_top_split(&a, &b);
     lib_page_backdrop(c);
     if (s->stage == PICK_A || s->stage == PICK_B || s->stage == LOADING) {
         tool_help(l, s, c);
@@ -2829,14 +2890,14 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
         if (s->monPage) {
             struct pd_mon m;
             bool has = pd_save_mon_at(&side->save, s->monAt, &m);
-            mon_window(s, c, has ? &m : NULL, TOP_M, TOP_M, 236, TOP_BODY_END - TOP_M, NULL, "");
-            stats_window(s, c, s->monAt, TOP_M + 242, TOP_M, TOP_W - 2 * TOP_M - 242, TOP_BODY_END - TOP_M);
+            mon_window(s, c, has ? &m : NULL, a.x, a.y, a.w, a.h, NULL, "");
+            if (b.w > 0) stats_window(s, c, s->monAt, b.x, b.y, b.w, b.h);
             lib_hint_bar(c, pd_tr("LEFT RIGHT: CHANGE   A: PICK   L R: NEXT   X: SAVE   B: BACK"));
             return;
         }
         if (s->tab == TAB_BAG) {
             bag_top(s, c);
-            glance(s, c, TOP_M + 242);
+            glance(s, c, b);
             lib_hint_bar(c, pd_tr("A: HOW MANY   Y: ADD   L R: POCKETS   X: SAVE   SELECT: TABS"));
             return;
         }
@@ -2853,20 +2914,19 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
         struct pd_mon m;
         int at = s->held != PD_AT_NONE ? s->held : cursor_at(s);
         bool has = at != PD_AT_NONE && pd_save_mon_at(&side->save, at, &m);
-        mon_window(s, c, has ? &m : NULL, TOP_M, TOP_M, 236, TOP_BODY_END - TOP_M, s->held != PD_AT_NONE ? "MOVING" : NULL, "An empty place.");
-        glance(s, c, TOP_M + 242);
+        mon_window(s, c, has ? &m : NULL, a.x, a.y, a.w, a.h, s->held != PD_AT_NONE ? "MOVING" : NULL, "An empty place.");
+        glance(s, c, b);
         lib_hint_bar(c, s->held != PD_AT_NONE ? pd_tr("A: PUT IT HERE   L R: PARTY / BOXES   B: PUT IT BACK")
                                               : pd_tr("A: MOVE   Y: EDIT   L R: PARTY / BOXES   X: SAVE   SELECT: TABS"));
         return;
     }
     // TRADE: each side's pick, the arrow between them, and whether the games would do it.
     if (s->sides[0].ds) {
-        for (int i = 0; i < 2; i++)
-            lib_dsed_draw_trade_side(c, i, s->sides[i].mark, i ? TOP_W / 2 + 4 : TOP_M, TOP_M, TOP_W / 2 - TOP_M - 4, 160,
-                                     l->games[s->sides[i].game].title);
-        pd_triangle(c, TOP_W / 2 - 2, 72, 3, PD_RIGHT, PD_ON_BACKDROP);
-        pd_triangle(c, TOP_W / 2 - 1, 82, 3, PD_LEFT, PD_ON_BACKDROP);
-        int sy = TOP_M + 160 + 6;
+        for (int i = 0; i < 2; i++) {
+            struct lib_area t = trade_area(i);
+            lib_dsed_draw_trade_side(c, i, s->sides[i].mark, t.x, t.y, t.w, t.h, l->games[s->sides[i].game].title);
+        }
+        int sy = trade_arrows(c);
         int f = pd_list_box(c, TOP_M, sy, TOP_W - 2 * TOP_M, TOP_BODY_END - sy);
         const char* status = s->tradeNote[0] ? s->tradeNote : trades_changed(s) ? "Not saved yet." : "Pick a Pokémon on either side, then TRADE.";
         char why[160];
@@ -2897,12 +2957,10 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
         has[i] = side->mark != PD_AT_NONE && pd_save_mon_at(&side->save, side->mark, &ms[i]);
         char heading[72];
         snprintf(heading, sizeof heading, "%s", l->games[side->game].title);
-        mon_window(s, c, has[i] ? &ms[i] : NULL, i ? TOP_W / 2 + 4 : TOP_M, TOP_M, TOP_W / 2 - TOP_M - 4, 160, heading,
-                   side->mark != PD_AT_NONE ? "An empty place: send here." : "Pick one below.");
+        struct lib_area t = trade_area(i);
+        mon_window(s, c, has[i] ? &ms[i] : NULL, t.x, t.y, t.w, t.h, heading, side->mark != PD_AT_NONE ? "An empty place: send here." : "Pick one below.");
     }
-    pd_triangle(c, TOP_W / 2 - 2, 72, 3, PD_RIGHT, PD_ON_BACKDROP);
-    pd_triangle(c, TOP_W / 2 - 1, 82, 3, PD_LEFT, PD_ON_BACKDROP);
-    int sy = TOP_M + 160 + 6;
+    int sy = trade_arrows(c);
     int f = pd_list_box(c, TOP_M, sy, TOP_W - 2 * TOP_M, TOP_BODY_END - sy);
     const char* status = s->tradeNote[0] ? s->tradeNote : trades_changed(s) ? "Not saved yet." : "Pick a Pokémon on either side, then TRADE.";
     char why[160] = "";
@@ -2912,12 +2970,12 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
         snprintf(why, sizeof why, pd_tr("Picked alone: Y trades it there and back as %s."), species_text(s, tripInto, name, sizeof name));
         status = why;
     }
-    struct side *a = &s->sides[0], *b = &s->sides[1];
-    if (a->mark != PD_AT_NONE && b->mark != PD_AT_NONE && (has[0] || has[1])) {
-        const char* no = has[0] ? pd_trade_blocker(&a->trade, a->mark, &b->trade, why, sizeof why) : NULL;
-        if (!no && has[1]) no = pd_trade_blocker(&b->trade, b->mark, &a->trade, why, sizeof why);
-        int evolves = has[0] ? pd_trade_evolution(&a->trade, a->mark, &b->trade) : 0;
-        if (!evolves && has[1]) evolves = pd_trade_evolution(&b->trade, b->mark, &a->trade);
+    struct side *sa = &s->sides[0], *sb = &s->sides[1];
+    if (sa->mark != PD_AT_NONE && sb->mark != PD_AT_NONE && (has[0] || has[1])) {
+        const char* no = has[0] ? pd_trade_blocker(&sa->trade, sa->mark, &sb->trade, why, sizeof why) : NULL;
+        if (!no && has[1]) no = pd_trade_blocker(&sb->trade, sb->mark, &sa->trade, why, sizeof why);
+        int evolves = has[0] ? pd_trade_evolution(&sa->trade, sa->mark, &sb->trade) : 0;
+        if (!evolves && has[1]) evolves = pd_trade_evolution(&sb->trade, sb->mark, &sa->trade);
         if (no) status = no;
         else if (evolves) {
             char name[24];

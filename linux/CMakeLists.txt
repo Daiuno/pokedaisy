@@ -75,7 +75,9 @@ string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_BUILD_LINE REGEX "versionCode = [0-9]+")
 string(REGEX MATCH "[0-9]+" POCKET_BUILD "${POCKET_BUILD_LINE}")
 add_executable(pokedaisy-linux main.c library.c licenses.c test_runs.c bug_report.c cover_png.c side_bars.c rom_zip.c texture_pack.c shared_save.c status_bar.c web.c ra.c settings_file.c
-  discord.c)
+  discord.c pick.c screenscraper.c)
+include(screenscraper.cmake)
+pd_screenscraper(pokedaisy-linux)
 # DISCORD STATUS (discord.h): the application id in Discord's developer portal; without one the setting isn't shown.
 set(POCKET_DISCORD_APP_ID "" CACHE STRING "PokeDaisy's Discord application id (discord.h's default when empty)")
 target_compile_definitions(pokedaisy-linux PRIVATE POCKET_DISCORD)
@@ -110,6 +112,7 @@ endif()
 # A small JSON reader: the PC games' companion snapshot and CLOUD SYNC's answers.
 add_library(pd_json STATIC pc_json.c)
 target_compile_options(pd_json PRIVATE -Wall -Wextra)
+target_link_libraries(pokedaisy-linux PRIVATE pd_json) # screenscraper.c
 # CLOUD SYNC (cloud.c, cloud_host.c): the app's cloud saves on this host. Off by default, like the app's
 # FeatureFlags.cloudSync; a build with it on and without the project's keys has no CLOUD SYNC row (the keys are build
 # secrets, never committed: pass them on the command line, as the release scripts do).
@@ -182,8 +185,11 @@ if(POCKET_PC_GAMES)
   target_sources(pokedaisy-linux PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/pc_preloads.h)
   target_include_directories(pokedaisy-linux PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 endif()
+if(APPLE)
+  target_link_libraries(pokedaisy-linux PRIVATE objc) # pick.c: the open panel
+endif()
 if(WIN32)
-  target_link_libraries(pokedaisy-linux PRIVATE comdlg32)
+  target_link_libraries(pokedaisy-linux PRIVATE comdlg32 ole32 uuid shell32)
 endif()
 include(CTest)
 option(POCKET_DSPERATE "Optional DSperate Linux backend" OFF)
@@ -230,6 +236,10 @@ if(BUILD_TESTING)
   target_compile_definitions(linux-shared-save-test PRIVATE _GNU_SOURCE)
   add_test(NAME shared-save COMMAND linux-shared-save-test)
   # SEND A BUG REPORT's pure parts (its zip, redaction, meta, code): bug_report.c without SDL.
+  add_executable(linux-screenscraper-test test_screenscraper.c screenscraper.c)
+  target_compile_options(linux-screenscraper-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+  target_link_libraries(linux-screenscraper-test PRIVATE pd_json)
+  add_test(NAME screenscraper COMMAND linux-screenscraper-test)
   add_executable(linux-bug-report-test test_bug_report.c bug_report.c)
   target_compile_options(linux-bug-report-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
   target_compile_definitions(linux-bug-report-test PRIVATE PD_BUG_PURE)
@@ -239,6 +249,9 @@ if(BUILD_TESTING)
     # The host itself: a crash's note, then a report sent to a stand-in for the endpoint (skipped without curl).
     add_test(NAME bug-report-host COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_bug_report.py $<TARGET_FILE:pokedaisy-linux>)
     set_tests_properties(bug-report-host PROPERTIES SKIP_RETURN_CODE 77)
+    # SCREENSCRAPER's sign-in and fetching, over a stand-in for its API (skipped without curl or the developer login).
+    add_test(NAME screenscraper-host COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_screenscraper.py $<TARGET_FILE:pokedaisy-linux>)
+    set_tests_properties(screenscraper-host PROPERTIES SKIP_RETURN_CODE 77)
   endif()
   # A cross build runs the tool through its emulator: from Python it's not started the way CTest starts a test's binary.
   add_test(NAME texture-pack COMMAND linux-texture-pack-test)

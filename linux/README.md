@@ -249,6 +249,17 @@ client from a shell. The private cloud repo's end-to-end test runs it against th
 (`PD_CLOUD_CLI=<path> npm run test:e2e`: sign-in by code, upload, download, conflicts both ways, the lease); the `POCKET_CLOUD_*`
 environment variables (API key, project, bucket, and each service's base URL) point it there.
 
+## ScreenScraper
+
+`screenscraper.c` is the app's `ScreenScraperClient.kt` in C: the requests' addresses and what the answers mean, with no
+network or files of its own; `library.c`'s worker thread makes them one at a time through `curl`, the address (it
+carries both logins) in a config file only the user can read. The player's account is `DATA/screenscraper.txt` (0600),
+facts and boxes `DATA/media/`. Every request needs the app's own developer login, a build secret: `screenscraper.cmake`
+takes it from `SCREENSCRAPER_DEV_ID` / `SCREENSCRAPER_DEV_PASSWORD`, else `local.properties`, else the release Mac's
+`build-secrets.properties`; without one there is no SCREENSCRAPER row. A build in a container has to be given the two
+variables. `linux-screenscraper-test` checks the reading, `test_screenscraper.py` the host against a stand-in API
+(`POCKET_SS_URL`).
+
 ## Tests and CI artifacts
 
 CTest runs the save-mapping and error-injection tests, the package and PortMaster launcher checks and, with

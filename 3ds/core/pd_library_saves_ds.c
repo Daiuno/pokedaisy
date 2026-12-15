@@ -17,7 +17,6 @@
 
 #define READ_MAX (0x80000 + 0x1000) // a save and an emulator's footer after it (kept as it is)
 #define ICONS 40
-#define TOP_W 400
 
 static void stats_window(struct pd_canvas* c, const struct pd_ds_mon* m, int x, int y, int w, int h);
 
@@ -515,8 +514,11 @@ const char* lib_dsed_item_name(int item, char* buf, size_t len) {
 void lib_dsed_draw_bag_top(struct pd_canvas* c, int p, int row, const char* hint) {
     if (!ed.open) return;
     static int items[PD_DS_BAG_MAX_SLOTS], counts[PD_DS_BAG_MAX_SLOTS];
-    int n = lib_dsed_stacks(p, items, counts, PD_DS_BAG_MAX_SLOTS), x = TOP_M, w = 236, h = TOP_BODY_END - TOP_M;
-    int f = pd_title_box(c, x, TOP_M, w, h, PD_TITLE_FILL);
+    int n = lib_dsed_stacks(p, items, counts, PD_DS_BAG_MAX_SLOTS);
+    struct lib_area a, b;
+    lib_top_split(&a, &b);
+    int x = a.x, w = a.w;
+    int f = pd_title_box(c, x, a.y, w, a.h, PD_TITLE_FILL);
     int lx = x + f + 6, ty = TOP_M + f + 4, cw = w - 2 * f - 12;
     pd_text(c, lx, ty, pd_tr(lib_dsed_pocket_name(p)), PD_MUTED, PD_MUTED_SHADOW);
     char text[64], name[40];
@@ -537,7 +539,7 @@ void lib_dsed_draw_bag_top(struct pd_canvas* c, int p, int row, const char* hint
                                                                    : pd_tr("A TM is one of each in this game."),
                          PD_MUTED, PD_MUTED_SHADOW);
     }
-    stats_window(c, NULL, TOP_M + 242, TOP_M, TOP_W - 2 * TOP_M - 242, TOP_BODY_END - TOP_M);
+    if (b.w > 0) stats_window(c, NULL, b.x, b.y, b.w, b.h);
     lib_hint_bar(c, hint);
 }
 
@@ -740,8 +742,10 @@ void lib_dsed_draw_top(struct pd_canvas* c, int at, bool trainer, const char* hi
     } else {
         struct pd_ds_mon m;
         bool has = mon_at(at, &m);
-        mon_window(c, has ? &m : NULL, PD_AT_IS_PARTY(at), TOP_M, TOP_M, 236, TOP_BODY_END - TOP_M, NULL);
-        stats_window(c, has ? &m : NULL, TOP_M + 242, TOP_M, TOP_W - 2 * TOP_M - 242, TOP_BODY_END - TOP_M);
+        struct lib_area a, b;
+        lib_top_split(&a, &b);
+        mon_window(c, has ? &m : NULL, PD_AT_IS_PARTY(at), a.x, a.y, a.w, a.h, NULL);
+        if (b.w > 0) stats_window(c, has ? &m : NULL, b.x, b.y, b.w, b.h);
     }
     lib_hint_bar(c, hint);
 }

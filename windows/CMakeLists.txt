@@ -95,7 +95,9 @@ configure_file(pokedaisy_version.h.in ${CMAKE_CURRENT_BINARY_DIR}/pokedaisy_vers
 # The resource script embeds the manifest (per-monitor DPI awareness): rebuild it when the manifest changes.
 set_source_files_properties(pokedaisy.rc PROPERTIES OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/pokedaisy.manifest;${CMAKE_CURRENT_BINARY_DIR}/pokedaisy_version.h")
-add_executable(PokeDaisy ../linux/main.c ../linux/library.c ../linux/licenses.c ../linux/test_runs.c ../linux/status_bar.c ../linux/web.c ../linux/bug_report.c ../linux/cover_png.c ../linux/side_bars.c ../linux/rom_zip.c ../linux/texture_pack.c ../linux/shared_save.c ../linux/settings_file.c ../linux/ra.c ../linux/discord.c ../3ds/desktop/pd_png.c ${PD_CORE} pokedaisy.rc)
+add_executable(PokeDaisy ../linux/main.c ../linux/library.c ../linux/licenses.c ../linux/test_runs.c ../linux/status_bar.c ../linux/web.c ../linux/bug_report.c ../linux/cover_png.c ../linux/side_bars.c ../linux/rom_zip.c ../linux/texture_pack.c ../linux/shared_save.c ../linux/settings_file.c ../linux/ra.c ../linux/discord.c ../linux/pick.c ../linux/screenscraper.c ../linux/pc_json.c ../3ds/desktop/pd_png.c ${PD_CORE} pokedaisy.rc)
+include(../linux/screenscraper.cmake)
+pd_screenscraper(PokeDaisy)
 # DISCORD STATUS (linux/discord.h), as linux/CMakeLists.txt.
 set(POCKET_DISCORD_APP_ID "" CACHE STRING "PokeDaisy's Discord application id (discord.h's default when empty)")
 target_compile_definitions(PokeDaisy PRIVATE POCKET_DISCORD)
@@ -142,7 +144,7 @@ set(POCKET_CLOUD_API_KEY "" CACHE STRING "The project's Firebase Web API key (a 
 set(POCKET_CLOUD_PROJECT "" CACHE STRING "The Firebase project id")
 set(POCKET_CLOUD_BUCKET "" CACHE STRING "The Firebase Storage bucket")
 if(POCKET_CLOUD)
-  target_sources(PokeDaisy PRIVATE ../linux/cloud.c ../linux/cloud_http.c ../linux/cloud_plan.c ../linux/cloud_host.c ../linux/pc_json.c)
+  target_sources(PokeDaisy PRIVATE ../linux/cloud.c ../linux/cloud_http.c ../linux/cloud_plan.c ../linux/cloud_host.c)
   target_compile_definitions(PokeDaisy PRIVATE POCKET_CLOUD)
   foreach(k POCKET_CLOUD_API_KEY POCKET_CLOUD_PROJECT POCKET_CLOUD_BUCKET)
     if(${k})

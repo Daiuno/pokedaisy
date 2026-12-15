@@ -23,6 +23,8 @@ enum {
   LIB_DOWN = 1 << 7, LIB_LEFT = 1 << 8, LIB_RIGHT = 1 << 9, LIB_START = 1 << 10, LIB_SELECT = 1 << 11, LIB_MENU = 1 << 12,
 };
 
+enum { LIB_PICK_SAVE, LIB_PICK_PICTURE, LIB_PICK_ZIP, LIB_PICK_BPS, LIB_PICK_ROM, LIB_PICK_FOLDER };
+
 /* What the host adds to SETTINGS: its own rows (FF SPEED, REWIND, ...), each a label, its value now and a step. */
 struct lib_host {
   int settings; // how many rows
@@ -42,6 +44,12 @@ struct lib_host {
   bool (*settingsImported)(void);
   /* A texture pack's .zip for a 3DS game, by native file dialog; NULL member = no dialog here (TEXTURE PACK isn't offered). */
   const char *(*pickPack)(const char *title);
+  /* A file or a folder picked in the computer's own window (LIB_PICK_*; [start] = the folder to open at, or NULL), NULL =
+   * cancelled; hasPickers says whether this computer has such a window at all. Both may be NULL (a console). */
+  const char *(*pickAny)(const char *title, int kind, const char *start);
+  bool (*hasPickers)(void);
+  /* A file was made in the games' folder: the list is read again. */
+  void (*rescan)(void);
   /* Something long is running: [text] (in the player's language) shown along the list's bottom, drawn at once. */
   void (*busy)(const char *text);
 };
@@ -60,8 +68,11 @@ struct lib_cover {
  * for its covers, favorites and last played. */
 void library_open(char *const *paths, int count, const char *dataDir, const char *savesDir, const struct lib_host *host);
 void library_keys(unsigned down);
-/* A pointer press or wheel notch on the canvas library_draw gets: (x, y) canvas pixels, click = a left press, wheel > 0 = up. */
+/* A pointer press or the wheel on the canvas library_draw gets: (x, y) canvas pixels, click = a left press, wheel = how far
+ * it turned in canvas pixels, > 0 = up. */
 void library_pointer(int x, int y, bool click, int wheel);
+/* The mouse moved to (x, y): a window's, SETTINGS' or a tool's row under it takes the cursor. */
+void library_hover(int x, int y);
 /* SEARCH (the header's magnifier, SELECT, or / on a keyboard: library_search_shortcut): while its field is open the host
  * turns text input on (Steam's on-screen keyboard in Game Mode), gives it what's typed, and its Backspace / Enter (done,
  * the list stays filtered) / Escape (cleared). CHEATS' ADD / EDIT form takes the keyboard the same way: library_searching
@@ -87,19 +98,23 @@ void library_cheat_typed(const char *utf8);
 void library_menu_at(int x, int y);
 /* This program's own path, for ADD TO DESKTOP's shortcuts (a Linux desktop only). */
 void library_set_exe(const char *path);
+/* A line in the list's own notice. */
+void library_say(const char *text);
+/* SETTINGS is the page shown; show it (a list opened again after a folder was picked there). */
+bool library_settings_open(void);
+void library_show_settings(void);
 void library_tick(void);
 void library_draw(struct pd_canvas *c);
 int library_covers(struct lib_cover *out, int max);
 void library_draw_top(struct pd_canvas *c, uint32_t clear);
 /* A menu or a question is up: the host darkens the covers too before library_draw_top. */
 bool library_dimmed(void);
-/* The 3DS save tools are on screen: the host reserves the whole window for their two screens. */
-bool library_tools_open(void);
 
 /* The RETROACHIEVEMENTS page opened from SETTINGS, and its text prompt. NULL / false when it is closed. */
 struct pd_menu *library_ra_page(void);
 bool library_ra_prompt(void);
-void library_ra_pointer(int x, int y, bool click);
+/* A click at (x, y) of the prompt's page, drawn w x h. */
+void library_ra_pointer(int x, int y, int w, int h, bool click);
 void library_ra_key(int key);
 void library_ra_text(const char *utf8);
 void library_ra_paste(void);

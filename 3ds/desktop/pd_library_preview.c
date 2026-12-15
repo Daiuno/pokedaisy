@@ -24,6 +24,9 @@
 #include "../core/pd_ui.h"
 #include "pd_png.h"
 
+// The library is drawn at its own size (a console's top screen).
+#undef TOP_W
+#undef TOP_H
 #define TOP_W 400
 #define TOP_H 240
 
@@ -371,7 +374,7 @@ static void dsed_trade_shots(void) {
     dsMode = 0;
     dsedMode = true;
     static const struct pd_library_host host = {
-        NULL, read_rom, read_save, write_saves, load_rom, read_card, settings_changed, cache_changed, "desktop", NULL, edit_text, NULL, true,
+        NULL, read_rom, read_save, write_saves, load_rom, read_card, settings_changed, cache_changed, "desktop", NULL, edit_text, NULL, true, NULL,
     };
     pd_settings_defaults(&lib_settings);
     pd_library_init(&lib, &lib_settings, &host);
@@ -434,7 +437,7 @@ static void dsed_shots(void) {
     dsMode = 0;
     dsedMode = true;
     static const struct pd_library_host host = {
-        NULL, read_rom, read_save, write_saves, load_rom, read_card, settings_changed, cache_changed, "desktop", NULL, edit_text, NULL, true,
+        NULL, read_rom, read_save, write_saves, load_rom, read_card, settings_changed, cache_changed, "desktop", NULL, edit_text, NULL, true, NULL,
     };
     pd_settings_defaults(&lib_settings);
     pd_library_init(&lib, &lib_settings, &host);
@@ -576,7 +579,7 @@ int main(int argc, char** argv) {
     static struct pd_settings settings;
     pd_settings_defaults(&settings);
     static const struct pd_library_host host = {
-        NULL, read_rom, read_save, write_saves, load_rom, read_card, settings_changed, cache_changed, "1.6.0 (3DS)", NULL, edit_text, read_ds_save, false,
+        NULL, read_rom, read_save, write_saves, load_rom, read_card, settings_changed, cache_changed, "1.6.0 (3DS)", NULL, edit_text, read_ds_save, false, NULL,
     };
     pd_library_init(&lib, &settings, &host);
     lib.batteryPct = 82;   // the 3DS host reads the console's
