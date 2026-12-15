@@ -345,7 +345,7 @@ macos:
     - if: $CI_COMMIT_BRANCH == "dev"
       changes: [macos/**/*, linux/**/*, libretro/**/*, third_party/azahar, windows/ds-core/**/*, 3ds/core/**/*, 3ds/desktop/pd_png.*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/armgba, third_party/melonds, third_party/zlib, third_party/rcheevos, third_party/patches/**/*, .gitlab-ci.yml]
   needs: []
-  timeout: 60m
+  timeout: 150m # Azahar (the 3DS core) twice, one per CPU
   script:
     - git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/melonds third_party/rcheevos
     - git submodule update --init --recursive third_party/azahar # the 3DS core (libretro/n3ds)
