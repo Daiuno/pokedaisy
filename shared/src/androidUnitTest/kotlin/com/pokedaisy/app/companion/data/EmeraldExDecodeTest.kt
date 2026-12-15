@@ -74,4 +74,16 @@ class EmeraldExDecodeTest {
         assertEquals("Poochyena" to 5, speciesName(foe.species) to foe.level)
         assertEquals(0 to BATTLE_INPUT_ACTION_SELECT, readNativeBattleInputFast(ram, NATIVE_EMERALD_EX))
     }
+
+    /** PC anywhere and FLY: every function's first 32 bytes as found in the release (both opened headless: the PC's menu
+     * from the field, a heal-location flight landing outside Petalburg's Pokemon Center with the controls free). */
+    @Test
+    fun `PC and FLY find their code`() {
+        val b = java.io.File(RETAIL_ROM_DIR + "Pokemon Emerald Ex (1.0.5).gba").takeIf { it.isFile }?.readBytes() ?: return
+        val read = { addr: Long, len: Int -> b.copyOfRange((addr - 0x08000000).toInt(), (addr - 0x08000000).toInt() + len) }
+        val fns = fieldItemsForGame(GameKind.EMERALD_EX, "BPEE", 0)!!
+        assertTrue(fieldItemCodeMatches(fns, read))
+        assertTrue(pcCodeMatches(fns.pc!!, read))
+        assertTrue(flyCodeMatches(fns.fly!!, read))
+    }
 }

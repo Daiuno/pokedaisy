@@ -69,6 +69,7 @@ class ExpShareTest {
             Triple("Pokemon Emerald Imperium (v1.3.1).gba", "02000780", "imperium_battle"),
             Triple("Pokemon SoulGold (v1.2.1).gba", "02001EA0", "soulgold_v121_battle"),
             Triple("Pokemon Emerald Seaglass (v3.0).gba", "02000774", null),
+            Triple("Pokemon Emerald Ex (1.0.5).gba", "02000768", "emerald_ex_battle"),
             Triple("Pokemon Heart and Soul (v2.0.6).gba", "020003FC", null),
             Triple("Pokemon Dreamstone Mysteries.gba", "02000490", "dreamstone_battle"),
             Triple("Pokemon Too Many Types 2 (v1.5.2).gba", "02000478", "tmt2_battle"),

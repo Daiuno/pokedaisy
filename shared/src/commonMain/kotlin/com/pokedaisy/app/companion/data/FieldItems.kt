@@ -691,6 +691,38 @@ val FIELD_ITEMS_SEAGLASS = FieldItemFns(
 )
 
 /**
+ * Emerald Ex v1.0.5 (pokeemerald-expansion 1.8.2, no source of its own): its RAM is a plain build of that tag's byte for
+ * byte, so every RAM address is that build's; each function found in the release by its first instructions, its CRC then
+ * taken from the release. MON_DATA as 1.8 (moves at 18, IS_EGG 50). Its towns are Emerald's with FOOTHILL TOWN put in at
+ * map section 15, so every later section is one higher: CB_ExitFlyMap's Ever Grande is 16, the Battle Frontier 59 and
+ * Southern Island 74 (heal location 21). gSpecials[63] = the PC.
+ */
+val FIELD_ITEMS_EMERALD_EX = FieldItemFns(
+    varGet = 0x0810A820L, varSet = 0x0810A8B4L, checkBagHasItem = 0, removeBagItem = 0,
+    fieldControlsLocked = 0x081DAE58L, repelVar = 0x4021, items = 0,
+    codeCrcs = listOf(0xAEDB0050L, 0xC6FC58DDL, 0xD6A2AAEFL),
+    party = PartyItemFns(
+        getMonData = 0x0819687CL, setMonData = 0x08196FCCL, itemNoEffect = null, itemEffect = 0, addBagItem = 0,
+        party = 0x0201A0F4L, partyCount = 0x0201A0F1L, scratch = 0x0203FFF0L, itemCount = 0, unholdablePockets = emptySet(),
+        codeCrcs = listOf(0x4FE79E1AL, 0xF10B7B71L),
+    ),
+    bagActions = false,
+    pc = PcFns(0x081DAEF4L, 63, 0x082565A4L, 0x081A8431L, listOf(0x16121208L, 0x4125403EL)),
+    fly = FlyFns(
+        flagGet = 0x0810AA78L, badgeFlag = 0x86c, setUpFieldMoveFly = 0x0817E5A4L, getMapsecType = 0x081CD594L,
+        fadeScreen = 0x08133134L, lockControls = 0x081DAE40L, unlockControls = 0x081DAE4CL, setFlyWarpDestination = 0,
+        partyMenuSlotId = 0x0201A069L, destinations = 0x08B7E888L, firstMapsec = 0, count = 51,
+        codeCrcs = listOf(0xF7861D9EL, 0xC41924EFL, 0xACB65338L, 0x9D56C50CL, 0xEFB54377L, 0x504E22C9L, 0x82514037L, 0xE973FDEEL, 0x564E49A0L),
+        flyTypes = setOf(2, 4), extraMapsecs = listOf(59, 74), monMoveField = 18, monEggField = 50,
+        healWarp = HealWarp(
+            toHealLocation = 0x08172B70L, toMapWarp = 0x08172AF8L, returnToField = 0x081212ECL,
+            saveBlock2Ptr = 0x030051BCL, special = mapOf(16 to 11, 59 to 22, 74 to 21),
+            genderMapsec = 0, maleHeal = 12, femaleHeal = 13,
+        ),
+    ),
+)
+
+/**
  * Too Many Types 2 v1.5.2 (pokeemerald-expansion 1.12.3 by its RHHEXP block, no source; its code differs from a plain build of
  * that tag): each function matched against 1.12.3's build by its instruction sequence, then checked - by its calls on known
  * tiles (the grid reads), its pool words (CreateSprite's gSprites, BeginNormalPaletteFade's gPaletteFade), or its place
@@ -1148,6 +1180,7 @@ private fun fieldItemsByKind(kind: GameKind?, gameCode: String, revision: Int): 
     GameKind.LAZARUS -> FIELD_ITEMS_LAZARUS.takeIf { gameCode == "BPEE" }
     GameKind.DREAMSTONE -> FIELD_ITEMS_DREAMSTONE.takeIf { gameCode == "BPEE" }
     GameKind.EMERALD_SEAGLASS -> FIELD_ITEMS_SEAGLASS.takeIf { gameCode == "BPEE" }
+    GameKind.EMERALD_EX -> FIELD_ITEMS_EMERALD_EX.takeIf { gameCode == "BPEE" }
     GameKind.TMT2 -> FIELD_ITEMS_TMT2.takeIf { gameCode == "BPEE" }
     GameKind.ROWE -> FIELD_ITEMS_ROWE.takeIf { gameCode == "BPEE" }
     // The builds with the Mega Evolutions (Spanish v1.25's, English's ZA Megas patch) moved gItems (their Mega Stones):

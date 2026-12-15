@@ -100,6 +100,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Celia's Stupid Romhack | 1.1.4 | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ | ✅ | ✅ | — | ✅ ¹⁵ | — | — | — | — | ✅ | — |
 | Dreamstone Mysteries | the one release | ✅ ⁹⁶ | ✅ | ✅ | ✅ | — | ✅ ²² | — | ✅ ²² | ✅ ²² | ✅ ²² | ✅ ²² | — | — | ✅ ²² | — | — | ✅ | — |
 | Elite Redux | 2.65.3b, 2.65.4.1b, 2.65.5.2b | ✅ | ✅ ¹⁰ | ✅ ¹⁰ | ✅ | — | — | — | ✅ ¹⁰ | ✅ ¹⁰ | ✅ ¹⁰ | — ¹⁰ | n/a ¹⁵ | — | ✅ ¹⁹ (not 2.65.5.2b) | — | — | ✅ | — |
+| Emerald Ex | 1.0.5 | ✅ ¹¹⁶ | ✅ | ✅ ¹¹⁶ | ✅ ¹¹⁶ | — ¹¹⁶ | ✅ ¹¹⁶ | — | ✅ | ✅ | ✅ ¹¹⁶ | ✅ ¹¹⁶ | ✅ ¹⁵ | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Emerald Imperium | 1.3.1 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Emerald Kaizo | 2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ⁴ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Emerald Legacy | 1.1.4 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ ³³ | ✅ ³³ | ✅ | — |
@@ -1265,7 +1266,7 @@ against the app's recorded cards (`make -C 3ds test-card`), the GUIDE's boss tea
 | Odyssey, Sword and Shield Ultimate Plus, Gaia, Recharged Emerald ²⁸ | ✅ | — | ✅ |
 | Kaizo | ✅ | ✅ ³¹ | ✅ ²⁹ |
 | Amethyst, Heart and Soul, Seaglass, Too Many Types 2, Super Mariomon, Dreamstone Mysteries, Ultra Violet | ✅ | — | ✅ ²⁹ |
-| Wishes of Tomorrow, Team Rocket Edition, Elite Redux | ✅ | — | ◐ ³⁰ |
+| Wishes of Tomorrow, Team Rocket Edition, Elite Redux, Emerald Ex | ✅ | — | ◐ ³⁰ |
 | FireRed & LeafGreen+ | ✅ ⁷⁸ | — | ◐ ⁷⁸ |
 | R.O.W.E., Emerald Rogue (EX) | ✅ | — | — |
 | Celia's Stupid Romhack | ◐ ²⁵ | — | ✅ |
@@ -2085,3 +2086,22 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     steps added (capped at 255); the Poller reads those steps into the snapshot (`gbRepelSteps`), so the HUD's steps and the quick
     menu's "still working" show there too. Checked headless (`GbCenterLiveTest`, opt-in `POKEDAISY_GB_LIVE=1`) on English Red, Blue,
     Yellow, Gold, Silver and Crystal (rev 1) with collected saves; the other languages share the code and are not run.
+
+116. Emerald Ex v1.0.5 (2026-12-15): a closed hack on pokeemerald-expansion 1.8.2 whose RAM is a plain build of that tag byte
+    for byte (every global the companion reads at the reference build's address, checked in dumps of a new game played
+    headless: retail Emerald's save is erased by it), its code and ROM tables moved. EXPAND: the EM family, every address
+    the reference build's (`find_wide_addrs.py`), the far-off people's tables from the ROM (`find_wide_objects.py`: two of two
+    live objects agree); `verify_wide.py` exact on its save (the walk 440 of 440, a scripted wild battle 1115 of 1115).
+    One-press picks and the POKéMON switch: the five handlers read live, the written cursors opened the bag and the party
+    (Emerald's list, DOWN 0 -> 1) and used the move written. WILD ENCOUNTERS: sWildEncountersDisabled at the reference
+    build's 0x0201DCBC, which `WildEncounters.find` finds too; paced headless on Route 101's grass, 200 steps with the switch
+    set and no battle, a battle without it. PC anywhere and FLY (`FIELD_ITEMS_EMERALD_EX`): each function found in the
+    release by its first instructions; MON_DATA as 1.8 (moves at 18, IS_EGG 50); FOOTHILL TOWN sits at map section 15, so
+    Ever Grande is 16, the Battle Frontier 59 and Southern Island 74 in CB_ExitFlyMap's specials. The PC's menu opened from
+    the field headless; FLY's steps called by hand (lock, fade, the slot, the heal location, the return) landed outside
+    Petalburg's Pokemon Center with the controls free, and its gates answered as the game's own (no flying from indoors,
+    an unvisited town refused). No FREE FLIGHT or scenic FLY (their tables aren't mapped), no bag USE / GIVE / TAKE.
+    REUSABLE TMS, NO HMS NEEDED, EXP SHARE (the game divides) and LOW HP BEEP are found by their code (`ReusableTmsTest`,
+    `HmFreeTest`, `ExpShareTest`), not replayed. N/A: INSTANT TEXT (the expansion before 1.14), FIELD POISON, ALWAYS CATCH,
+    LEVEL CAP (no NEXT BOSS: its sixteen gym leaders' order isn't known). SHINY ODDS takes the expansion's default odds, not
+    checked against this build.

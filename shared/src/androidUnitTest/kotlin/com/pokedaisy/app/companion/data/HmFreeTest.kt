@@ -128,6 +128,7 @@ class HmFreeTest {
             "Pokemon Dreamstone Mysteries.gba" to "081E9848 e9d1>c046 08130378 06d1>06e0",
             "Pokemon Emerald Imperium (v1.3.1).gba" to "081FF9F6 e4d1>c046 0813B210 06d1>06e0",
             "Pokemon Emerald Seaglass (v3.0).gba" to "081EE898 e4d1>c046 0812EA84 06d1>06e0",
+            "Pokemon Emerald Ex (1.0.5).gba" to "081DA2BA e4d1>c046 08129908 06d1>06e0",
             "Pokemon Lazarus (v2.0).gba" to "0820A2DA edd1>c046 08137634 06d1>06e0",
             "Pokemon SoulGold (v1.2.1).gba" to "08239BD6 e6d1>c046 0815B468 06d1>06e0",
             "Pokemon Ceruleum (v1.1.1).gba" to "081E112A ebd1>c046 0812D170 06d1>06e0",

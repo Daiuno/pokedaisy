@@ -458,6 +458,17 @@ HACKS = [
              PAN_OFF=-4, OBJ_GFX_INFO=0x085D7D88, OBJ_PALETTES=0x085D20C0, OBJ_FACING=0x085CEC54, ELEVATION_PRIO=0x085CF06C,
              SPRITE_PAL_TAGS=0x03001728, OBJ_GFX_VAR_FROM=0x114, SB1_OFFSETS=0xE8C | 0x15B8 << 16,
              TRANSITION_PTR=0x02000928)),
+    # Emerald Ex v1.0.5: expansion 1.8.2, whose RAM is a plain build of that tag's to the byte (find_wide_addrs.py on its own
+    # new game agreed with the build's symbols for every one, sSpritePaletteTags and the controls lock from the build too);
+    # its ObjectEvent is still Emerald's (spriteId +4, u8 graphics ids: find_wide_objects.py --vanilla, 2 of 2 live objects)
+    # and its SaveBlock1 Emerald's where WIDE reads it, so the EM family, with the 1.8.2 graphics ids past 248 from vars.
+    dict(name="Emerald Ex v1.0.5", sha1="aa5e1310d0f0cb192549f61b5b5b43afbd99971f", family="EM", save="emerald_ex",
+         boot_file="emerald_ex.txt", script=0x081DAEF4, script_ram=0x0203F000, a=dict(
+             VMAP=0x03002464, MAP_HEADER=0x0200B044, MAP_GROUPS=0x08DC71E4, SAVE_BLOCK1_PTR=0x030051B8,
+             CAMERA_OFFSET=0x030023F4, OBJECT_EVENTS=0x02005644, SPRITES=0x02039CC8, COORD_OFFSET=0x0203B1D4,
+             COORD_OFFSET_Y=0x0203B1D6, SPRITE_ORDER=0x0203AE0C, GMAIN=0x030014B4, CONTROLS_LOCKED=0x0300563C,
+             OBJ_GFX_INFO=0x0859276C, OBJ_PALETTES=0x085971DC, OBJ_FACING=0x08592718, ELEVATION_PRIO=0x0859A17C,
+             SPRITE_PAL_TAGS=0x0300663C, OBJ_GFX_VAR_FROM=0xF9)),
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,
