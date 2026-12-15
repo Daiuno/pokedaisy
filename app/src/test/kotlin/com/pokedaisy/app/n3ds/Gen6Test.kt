@@ -609,6 +609,20 @@ class Gen6Test {
         assertEquals(listOf(Gen6Reader.BattleMove(33, 35, 35), Gen6Reader.BattleMove(45, 40, 40), Gen6Reader.BattleMove(22, 25, 25)), mon.moves)
     }
 
+    /** The party during a battle takes the battle's HP, PP, level and FNT; not a facility's lower level, nor another species. */
+    @Test fun partyFollowsTheBattle() {
+        fun mon(species: Int, level: Int, hp: Int) = com.pokedaisy.app.companion.data.MonView(species, "M$species", level, hp, 30, "PAR", emptyList(), null,
+            moves = listOf(com.pokedaisy.app.companion.data.MoveView("Tackle", "NORMAL", 35, 50, id = 33)))
+        fun own(species: Int, level: Int, hp: Int) = Gen6Reader.BattleMon(species, level, hp, 31, listOf(Gen6Reader.BattleMove(33, 12, 35)))
+        val party = listOf(mon(650, 6, 24), mon(10, 5, 20), mon(16, 60, 30), mon(19, 4, 9))
+        val now = N3dsCompanionData.withBattle(party, mapOf(0 to own(650, 7, 11), 1 to own(10, 5, 0), 2 to own(16, 50, 1), 3 to own(20, 4, 1)))
+        assertEquals(listOf(11, 0, 30, 9), now.map { it.hp })
+        assertEquals(listOf(7, 5, 60, 4), now.map { it.level })
+        assertEquals(listOf("PAR", "FNT", "PAR", "PAR"), now.map { it.status })
+        assertEquals(listOf(12, 12, 35, 35), now.map { it.moves[0].pp })
+        assertEquals(party, N3dsCompanionData.withBattle(party, emptyMap()))
+    }
+
     /** The battle controller found by its shape at a menu ([Gen6Reader.battleUiAtMenu] / [Gen6Reader.battleUiCandidates]):
      * the bytes n3ds_dump read at Y Legacy's 0x08515B00 in a New 3DS mode battle (2026-12-02), put in a window of other
      * heap words; the bytes X's address holds there (other data) and an unopened controller don't count. */
@@ -621,6 +635,22 @@ class Gen6Test {
         assertFalse(Gen6Reader.battleUiAtMenu(ByteArray(0x18)))
         assertFalse(Gen6Reader.battleUiAtMenu(bytes("04 05 06 07 51 00 0f 00 12 13 14 1f 52 00 0f 00 08 09 0a 0b 53 00 0f 00")))
         assertFalse(Gen6Reader.battleUiAtMenu(bytes("7c c1 56 08 d8 c2 56 08 00 00 00 00 7c c1 56 08 00 00 00 00 00 00 00 03")))
+        // The menu again after POKéMON or BAG was opened: what was opened stays at +0x10 (a game resumed there, RP6, 2026-12-15).
+        assertTrue(Gen6Reader.battleUiAtMenu(command.copyOf().also { it[0x10] = 2 }))
+        assertTrue(Gen6Reader.battleUiAtMenu(command.copyOf().also { it[0x10] = 1 }))
+        assertFalse(Gen6Reader.battleUiAtMenu(command.copyOf().also { it[0x10] = 9 }))
+        // A state loaded with the party or the bag up (the bag only with its own screen there); nothing up, or garbage, isn't one.
+        val c = Gen6Reader.configFor(N3dsCart.POKEMON_Y_USA)!!
+        fun screen(vararg words: Pair<Int, Int>) = ByteArray(Gen6Reader.battleUiBytes(c)).also { a ->
+            for ((at, v) in words) ByteBuffer.wrap(a).order(ByteOrder.LITTLE_ENDIAN).putInt(at, v)
+        }
+        assertTrue(Gen6Reader.battleUiAtScreen(screen(0x10 to 2), c))
+        assertTrue(Gen6Reader.battleUiAtScreen(screen(0x10 to 0x202), c))
+        assertTrue(Gen6Reader.battleUiAtScreen(screen(0x10 to 1, 0x170 to 0x0856BF34), c))
+        assertFalse(Gen6Reader.battleUiAtScreen(screen(0x10 to 1), c))
+        assertFalse(Gen6Reader.battleUiAtScreen(screen(), c))
+        assertFalse(Gen6Reader.battleUiAtScreen(screen(0x4 to 7, 0x10 to 2), c))
+        assertFalse(Gen6Reader.battleUiAtScreen(null, c))
         val from = 0x08515B00 - Gen6Reader.BATTLE_UI_SEARCH
         val window = ByteArray(2 * Gen6Reader.BATTLE_UI_SEARCH)
         // Heap pointers and small numbers everywhere else, as a heap has.

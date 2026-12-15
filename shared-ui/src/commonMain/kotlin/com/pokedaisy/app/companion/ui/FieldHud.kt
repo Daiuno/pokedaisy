@@ -903,7 +903,7 @@ internal class HudParts(
     val open: (FieldHudPanel, Int) -> Unit,
 ) {
     val party = if (style.shows(FieldHudPart.PARTY)) snapshot.party.take(6) else emptyList()
-    val balls = if (style.shows(FieldHudPart.BALLS)) snapshot.items.filter { (it.pocket == POCKET_POKE_BALLS || com.pokedaisy.app.companion.data.Gen1Art.isBall(it.itemId) || com.pokedaisy.app.companion.data.isN3dsBall(it.itemId)) && it.quantity > 0 } else emptyList()
+    val balls = if (style.shows(FieldHudPart.BALLS)) snapshot.items.filter { (it.pocket == POCKET_POKE_BALLS || com.pokedaisy.app.companion.data.Gen1Art.isBall(it.itemId) || com.pokedaisy.app.companion.data.isN3dsBall(it.itemId) || com.pokedaisy.app.companion.data.isGen5Ball(it.itemId)) && it.quantity > 0 } else emptyList()
     val bag = style.shows(FieldHudPart.BAG) && snapshot.items.isNotEmpty()
     val wildButton = style.shows(FieldHudPart.WILD) && wild != null
     val map = style.shows(FieldHudPart.MAP)

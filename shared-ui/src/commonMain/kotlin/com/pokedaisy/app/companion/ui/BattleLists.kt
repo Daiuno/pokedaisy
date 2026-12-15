@@ -260,7 +260,7 @@ internal fun BattlePartyList(
             Box(
                 Modifier.focusStart(i == cursor).fillMaxWidth().height(rowH)
                     .holdRow(canPreview && canSendIn(mon, active), i, held)
-                    .slotClickable(sound = callback, enabled = pick) { if (onPick != null) onPick(i) else battleInput?.switchTo(mon.personality) },
+                    .slotClickable(sound = callback, enabled = pick) { if (onPick != null) onPick(i) else battleInput?.switchTo(mon.personality, i) },
             ) {
                 if (gen5) Gen5PartyRow(mon, selected = i == cursor, u, edge, tag)
                 else PartyListRow(palette, mon, selected = i == cursor, u, edge, tag)

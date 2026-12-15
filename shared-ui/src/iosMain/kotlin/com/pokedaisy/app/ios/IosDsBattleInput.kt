@@ -64,12 +64,14 @@ internal fun createIosDsBattleInput(
         taps.back()
     }
 
-    override fun switchTo(personality: Long) {
+    override fun switchTo(personality: Long) = switchTo(personality, -1)
+
+    override fun switchTo(personality: Long, slot: Int) {
         closeCompanionWindow()
         val game = snapshot().game
         val place = runCatching {
-            iosDsSwitchBattle(game)?.let { gen4SwitchSlot(reader, it, personality) }
-                ?: iosDsSwitchBattle5(game)?.let { gen5SwitchSlot(reader, it, personality) }
+            iosDsSwitchBattle(game)?.let { gen4SwitchSlot(reader, it, personality, slot) }
+                ?: iosDsSwitchBattle5(game)?.let { gen5SwitchSlot(reader, it, personality, slot) }
         }.getOrNull() ?: return
         taps.switchTo(place)
     }

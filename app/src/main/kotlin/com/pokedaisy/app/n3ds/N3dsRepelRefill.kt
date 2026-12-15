@@ -17,14 +17,15 @@ object N3dsRepelRefill {
     /**
      * [raw] is the counter's u16 and then the Items pocket's [capacity] entries ([gen7]: Sun / Moon's u32s, else a u16 id
      * and a u16 count each). [add] is the spray's steps in the counter's units. Null when nothing is working, the bag has
-     * none of [item], or the count would overflow.
+     * none of [item], or more than [atMost] is left (another one went on since it was asked for). The count stops at [max]
+     * ([Gen6Reader.SaveBlocks.repelMax]), and only its own bytes are written.
      */
-    fun plan(raw: ByteArray, capacity: Int, gen7: Boolean, item: Int, add: Int): Plan? {
+    fun plan(raw: ByteArray, capacity: Int, gen7: Boolean, item: Int, add: Int, atMost: Int = 0xFFFF, max: Int = 0xFFFF): Plan? {
         if (raw.size < 2 + capacity * 4) return null
         val b = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
-        val now = b.getShort(0).toInt() and 0xFFFF
-        val next = now + add
-        if (now == 0 || add <= 0 || next > 0xFFFF) return null
+        val now = b.getShort(0).toInt() and max
+        val next = minOf(now + add, max)
+        if (now == 0 || now > atMost || add <= 0 || next <= now) return null
         fun idOf(v: Int) = if (gen7) v and 0x3FF else v and 0xFFFF
         fun countOf(v: Int) = if (gen7) (v ushr 10) and 0x3FF else (v ushr 16) and 0xFFFF
         var used = 0
@@ -47,7 +48,7 @@ object N3dsRepelRefill {
         }
         val bytes = ByteBuffer.allocate(entries.size * 4).order(ByteOrder.LITTLE_ENDIAN)
         entries.forEach { bytes.putInt(it) }
-        val count = byteArrayOf((next and 0xFF).toByte(), (next ushr 8).toByte())
+        val count = ByteArray(if (max > 0xFF) 2 else 1) { (next ushr (8 * it)).toByte() }
         return Plan(count, at * 4, bytes.array())
     }
 }

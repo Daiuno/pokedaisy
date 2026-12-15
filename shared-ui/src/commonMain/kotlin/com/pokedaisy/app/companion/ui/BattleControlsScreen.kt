@@ -70,7 +70,10 @@ import com.pokedaisy.app.companion.data.MonView
 import com.pokedaisy.app.companion.data.MoveView
 import com.pokedaisy.app.companion.ui.theme.AppColors
 import com.pokedaisy.app.companion.ui.theme.pixelFontFamily
+import com.pokedaisy.app.companion.data.activeGame
+import com.pokedaisy.app.companion.data.isDsGame
 import com.pokedaisy.app.companion.data.isGen2
+import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.data.isGen1
 import com.pokedaisy.app.companion.data.DamageRange
 import com.pokedaisy.app.companion.data.TurnOutcome
@@ -695,7 +698,7 @@ internal fun PartyPicker(
         Box(Modifier.fillMaxWidth().weight(1f)) {
         PartyGrid(
             party, selected = cursor, sound = false,
-            onSlotClick = { mon -> if (enabled && canSendIn(mon, active)) battleInput?.switchTo(mon.personality) },
+            onSlotClick = { mon -> if (enabled && canSendIn(mon, active)) battleInput?.sendIn(mon, party) },
             modifier = Modifier.fillMaxSize(),
             slotModifier = { i -> Modifier.holdRow(canPreview && party.getOrNull(i)?.let { canSendIn(it, active) } == true, i, held) },
         ) { mon ->
@@ -719,9 +722,13 @@ internal fun PartyPicker(
     }
 }
 
-/** Whether [mon] can be sent in: not fainted, not an egg, not already out (and a real mon to find). */
+/** Whether [mon] can be sent in: not fainted, not an egg, not already out (and a real mon to find: a personality of 0 is an
+ * unread one, but on a DS / 3DS game, whose party a Pokémon is found in by its place too, [sendIn]). */
 internal fun canSendIn(mon: MonView, active: List<MonView>): Boolean =
-    !mon.isEgg && mon.hp > 0 && !isOut(mon, active) && mon.personality != 0L
+    !mon.isEgg && mon.hp > 0 && !isOut(mon, active) && (mon.personality != 0L || activeGame.isDsGame || activeGame.isN3ds)
+
+/** Sends [mon], one of [party] (the same object: two can be equal), in through the game's party screen. */
+internal fun BattleInput.sendIn(mon: MonView, party: List<MonView>) = switchTo(mon.personality, party.indexOfFirst { it === mon })
 
 @Composable
 private fun BackOnlyButton(battleInput: BattleInput?, busy: Boolean) {

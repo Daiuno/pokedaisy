@@ -288,8 +288,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private var n3dsRepelKind: Int? = null
     @Volatile private var n3dsRefilling = false
 
-    private fun n3dsAutoRefill(snap: com.pokedaisy.app.companion.data.SnapshotView, session: com.pokedaisy.app.n3ds.N3dsSession) {
-        val steps = snap.repelSteps ?: return
+    private fun n3dsAutoRefill(
+        snap: com.pokedaisy.app.companion.data.SnapshotView, session: com.pokedaisy.app.n3ds.N3dsSession,
+        /** The steps left now: the snapshot's, or the session's own quicker read ([N3dsSession]'s onRepelLow). */
+        steps: Int? = snap.repelSteps,
+    ) {
+        if (steps == null) return
         val kinds = com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS
         if (steps == 0) n3dsRepelKind = null
         else if (n3dsRepelPrevious == 0) n3dsRepelKind = com.pokedaisy.app.companion.data.RepelRefill.kindOf(kinds, steps)
@@ -298,6 +302,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (!Prefs(this).repelRefill) return
         val next = com.pokedaisy.app.companion.data.RepelRefill.pick(kinds, { id -> snap.items.any { it.itemId == id && it.quantity > 0 } }, n3dsRepelKind)
             ?: return
+        // The cart's own name for it (the shared item names are the older games' ids).
+        val name = snap.items.first { it.itemId == next.first }.name
         n3dsRefilling = true
         Thread({
             val ok = runCatching { session.refillRepel(next.first, next.second) }.getOrDefault(false)
@@ -305,7 +311,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 n3dsRefilling = false
                 if (ok && n3ds === session) {
                     n3dsRepelKind = next.first
-                    showHud(com.pokedaisy.app.companion.i18n.tr("Another {0} went on", com.pokedaisy.app.companion.data.itemName(next.first)))
+                    showHud(com.pokedaisy.app.companion.i18n.tr("Another {0} went on", name))
                 }
             }
         }, "pokedaisy-n3ds-refill").start()
@@ -574,15 +580,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val canSwitch get() = n3ds?.canSwitch ?: (::engine.isInitialized && (engine.battleSwitchAddrs != null || dsSwitchWorks()))
         override val lastBall get() = if (::engine.isInitialized) engine.playback.lastBall?.current else null
         override fun throwBall() { if (::engine.isInitialized) engine.playback.lastBall?.throwBall() }
-        override fun switchTo(personality: Long) {
+        override fun switchTo(personality: Long) = switchTo(personality, -1)
+        override fun switchTo(personality: Long, slot: Int) {
             closeCompanionWindow()
-            n3ds?.let { it.switchTo(personality); return }
+            n3ds?.let { it.switchTo(personality, slot); return }
             if (!::engine.isInitialized) return
             if (romIsNds) {
                 val r = com.pokedaisy.app.companion.data.InProcessReader
                 val place = runCatching {
-                    dsSwitchBattle()?.let { com.pokedaisy.app.companion.data.gen4SwitchSlot(r, it, personality) }
-                        ?: dsSwitchBattle5()?.let { com.pokedaisy.app.companion.data.gen5SwitchSlot(r, it, personality) }
+                    dsSwitchBattle()?.let { com.pokedaisy.app.companion.data.gen4SwitchSlot(r, it, personality, slot) }
+                        ?: dsSwitchBattle5()?.let { com.pokedaisy.app.companion.data.gen5SwitchSlot(r, it, personality, slot) }
                 }.getOrNull() ?: return
                 engine.battleDsSwitchTo(place)
             } else engine.battleSwitchTo(personality)
@@ -4869,6 +4876,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             onFieldShot = { n3dsFieldShot.value = it.asImageBitmap() },
             wantsFieldShots = { n3dsStageOn },
             onFieldHeld = { n3dsFieldHeld.value = it },
+            onRepelLow = { steps -> n3ds?.let { n3dsAutoRefill(telemetry.snapshot.value, it, steps) } },
             core = com.pokedaisy.app.n3ds.N3dsNative.chosen(this),
         )
         session.setResolution(Prefs(this).n3dsResolution)
