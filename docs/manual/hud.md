@@ -97,3 +97,7 @@ The bar above the game shows the place, the next leader with the level to reach,
 catches here, your badges and your money, or in a battle your best move and a hint for catching. Click a Pokémon on
 the left for its summary, the left side for `PARTY`, and the right side for `MAP` (`BATTLE` in a battle). `EXPAND`
 waits while `WINGS` shows. The wings take clicks and taps; a controller's cursor doesn't reach them yet.
+
+`HEAL` works there in the GBA games that have `HEAL THE PARTY`, once that's on and `HEAL` is on in `HUD`'s list. It asks by waiting for a
+second press: press `HEAL`, then press it again within three seconds. `WILD` opens the companion's `GUIDE` on `HERE`
+there, and `NOT CAUGHT` is a row over its wild Pokémon.

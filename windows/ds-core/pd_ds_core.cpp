@@ -33,6 +33,8 @@ extern "C" {
 // side rather than floating the touch screen over the page behind it (the overlay's, as the app and the manual say).
 bool overlay_two_screen_app();
 
+#include "pd_ds_steady.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -54,6 +56,8 @@ retro_input_state_t input_cb;
 constexpr int SAMPLE_RATE = 48000;
 constexpr size_t STATE_MAX = 32u << 20;   // melonDS's states are ~8 MB: room to read one back
 size_t stateSize = 0;                     // the size the first state of this game came out at
+
+SteadyMusic steadyMusic;                  // FF MUSIC STEADY
 
 // The geometry of this frame (compose_layout): the picture's canvas, and, for a wide picture, the top screen's corner in it.
 struct Layout {
@@ -1230,6 +1234,7 @@ bool overlay_state_load()
     if (!read_file(path, bytes)) return false;
     if (overlay_hunt_load_held()) return false; // a shiny is out: SHINY HUNT keeps it
     overlay_reset();
+    steadyMusic.reset();
     held_reset();
     const bool ok = pk_ndsm_load_state_mem_keeping_save(bytes.data(), bytes.size());   // the battery save stays (retro_unserialize)
     if (ok) overlay_hunt_loaded();
@@ -1443,8 +1448,12 @@ RETRO_API void retro_run(void)
     pk_nds_gl_release(); // the frontend's calls below may draw
     int16_t audio[2048 * 2];
     const int frames = pk_ndsm_read_audio(audio, 2048);
-    if (frames > 0 && audio_cb) {
-        // FF AUDIO off: keep the host's audio clock fed with silence while it fast-forwards, so the game's sped-up
+    static int16_t song[2048 * 2];
+    int songFrames = 0;
+    if (steadyMusic.tick(webFf && overlay_ff_steady(), SAMPLE_RATE, song, 2048, songFrames)) {
+        if (songFrames > 0 && audio_cb) audio_cb(song, songFrames);
+    } else if (frames > 0 && audio_cb) {
+        // FF MUSIC off: keep the host's audio clock fed with silence while it fast-forwards, so the game's sped-up
         // sound never reaches it.
         if (webFf && !overlay_ff_audio()) std::memset(audio, 0, (size_t) frames * 2 * sizeof(int16_t));
         audio_cb(audio, frames);
@@ -1487,6 +1496,7 @@ RETRO_API bool retro_unserialize(const void* data, size_t size)
     GlRelease glRelease;
     if (overlay_hunt_load_held()) return false; // a shiny is out: SHINY HUNT keeps it
     overlay_reset();
+    steadyMusic.reset();
     held_reset();
     const bool ok = pk_ndsm_load_state_mem_keeping_save(static_cast<const uint8_t*>(data), size);
     if (ok) overlay_hunt_loaded();
@@ -1559,6 +1569,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game)
     pd_hud probe {};
     probe.active = PD_ENV_PROBE;
     hudHost = env_cb && env_cb(PD_ENV_SET_HUD, &probe) && probe.active == 1;
+    overlay_ff_steady_host(steadyMusic.connect(env_cb));
     overlay_hud_host(hudHost);
     pd_companion ask {};
     ask.active = PD_ENV_PROBE;
@@ -1577,6 +1588,7 @@ RETRO_API void retro_unload_game(void)
     overlay_set_achievements(NULL);
     overlay_hunt_close();
     overlay_reset();
+    steadyMusic.reset();
     held_reset();
     if (hudHost && env_cb) { // the HUD's picture goes with the overlay's buffers
         pd_hud off {};

@@ -104,6 +104,7 @@ struct pd_snapshot {
     uint32_t frame;  // gMain's vblank counter
     int partyCount;
     struct pd_mon party[PD_PARTY_SIZE];
+    bool asksRight; // a double: the game is asking for your right Pokemon's command (battlers[2])
     bool inBattle, isDouble, isTrainer;
     enum pd_battle_state battleState;
     struct pd_battle_mon battlers[4]; // by battler position; species 0 = none

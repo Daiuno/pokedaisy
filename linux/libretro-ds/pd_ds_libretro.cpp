@@ -26,6 +26,7 @@
 #include "companion_ui.h"
 #include "../pd_version.h"
 #include "battle_strip.h"
+#include "battle_moves.h"
 #include "layout.h"
 #include "party_view.h"
 #include "bag_view.h"
@@ -221,6 +222,7 @@ void achievements_sync(){achievements.available=0;if(environment)environment(PD_
 DsScenePolicy scene;
 DsBattleStrip battleStrip;
 DsBattleTap battleTap;
+DsNdsBattle battleControl; // the BATTLE tab's picks (battle_taps.h), over the strip's
 DsBattleView drawnBattle,battleBalls;
 std::string battleName;
 std::array<uint32_t,256*192> battlePanelArt;
@@ -504,6 +506,16 @@ void hunt_run(unsigned frame){
 }
 void update_battle(unsigned pressed,int field) {
   battleHeld&=buttons;
+  // A pick from the companion's BATTLE tab: its window goes, and the game's own buttons are pressed under it, the player's
+  // keys staying out until it's played.
+  if(battleControl.busy()){
+    companion=false;
+    battleHeld|=buttons&battleKeys;
+    battleTap=battleControl.tick();
+    injectBattleTap=true;
+    return;
+  }
+  battleControl.tick();
   if(!wants_strip() || (buttons&(1u<<RETRO_DEVICE_ID_JOYPAD_SELECT))) {
     battleStrip={};battleTap={};injectBattleTap=false;return;
   }
@@ -692,6 +704,7 @@ void refresh(bool keepGuide=false) {
 }
 void refresh_battle_companion(){
   ds_read_battle_companion(game,read32,nds->bus.main_ram.get(),nds->bus.main_ram_size(),snapshot,shell.battle);
+  ds_battle_party(snapshot,shell.battle);
   shell.update_battle();
 }
 void choose_layout() {
@@ -737,13 +750,6 @@ void choose_layout() {
   if(stripWasUp && !battleActive && bossArmed){
     if(bossLost && !bossState.empty()){bossRestoreState=std::move(bossState);bossRestore=true;}
     bossArmed=bossLost=false;bossState.clear();
-  }
-  // LAST BALL: a trainer or wild battle that starts with one ball left gets a warning.
-  if(battleActive && !stripWasUp && shell.settings.lastBall){
-    if(!snapshot.valid)refresh(true);
-    int balls=0;
-    for(const auto& item:snapshot.bag)if(item.pocket==6)balls+=item.count;
-    if(balls==1){notice="Last ball: make it count";noticeFrames=120;}
   }
   // FF MODE > SMART: tell the host when the game waits for the player, so FF runs at 1x there.
   if(environment){
@@ -1866,6 +1872,7 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
     pd_ds::soulSilver=!std::strcmp(hex,pd_ds_data::soulSilverSha1);
     pd_ds::battleStyle=ds_battle_style(hex);
     ds_battle_set_base_pp({});
+    ds_use_moves(DsGame::Unsupported,{},{});
     if(pd_ds::battleStyle)
       pd_ds::game=pk_nds_field_game(reinterpret_cast<const char*>(rom.data()+12),rom[30]);
     if(pd_ds::companionGame!=DsGame::Unsupported)pd_ds::map=ds_map_art(rom,pd_ds::companionGame);
@@ -1874,7 +1881,9 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
       pd_ds::icons=ds_party_icons(rom,pd_ds::companionGame);
       ds_hunt_hooks(pd_ds::companionGame,&pd_ds::icons);
       pd_ds::hudItemIcons=ds_hud_item_icons(rom,pd_ds::companionGame);
+      ds_item_icon_hook(&pd_ds::hudItemIcons);
       ds_battle_set_base_pp(ds_move_base_pp(rom,pd_ds::companionGame));
+      ds_use_moves(pd_ds::companionGame,ds_move_records(rom,pd_ds::companionGame),ds_ability_names(rom,pd_ds::companionGame));
     }
   }
   // Only a host that says it draws it (PD_ENV_PROBE): a frontend answering every private command true showed nothing.
@@ -1892,7 +1901,6 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
   // ACHIEVEMENT POPUPS / PROGRESS POPUPS: the host's RetroAchievements switches, when it has a client to ask.
   pd_ds::shell.hasRaPopups = pd_ds::shell_ra_popups(pd_ds::shell.raPopups,false);
   const auto old_layout=opt("pokedaisy_ds_layout");
-  pd_ds::shell.hasOneTap = false; // ONE-TAP MOVES needs the app's battle touch controls; the desktop strip has none
   pd_ds::shell.boxMoveFn=[](int action,int party,int box,int slot,std::string& why){
     if(const char* refused=pd_ds::box_move_refused(action,party,box,slot)){why=refused;return false;}
     return ds_box_move(nds->bus.main_ram.get(),nds->bus.main_ram_size(),pd_ds::companionGame,action,party,box,slot,why,&pd_ds::shell.dexArt);
@@ -1918,6 +1926,11 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
   pd_ds::shell.soundFn=pd_ds::shell_sound;
   pd_ds::shell.hasSound=pd_ds::shell_sound(-1);
   pd_ds::shell.set_game(pd_ds::companionGame,pd_ds::soulSilver);
+  // The BATTLE tab's FIGHT / BAG / POKéMON / RUN, LAST BALL and ONE-TAP MOVES, on a game whose battle is read.
+  pd_ds::battleControl.reset(pd_ds::game,pd_ds::read32);
+  pd_ds::shell.battleControl=pd_ds::game && !pd_ds::game->battleManagerPtr && pd_ds::companionGame!=DsGame::Unsupported?&pd_ds::battleControl:nullptr;
+  pd_ds::shell.lastBall=0;pd_ds::shell.lastBallLoaded=false;pd_ds::shell.ballsWere.clear();
+  pd_ds::shell.hasOneTap=pd_ds::shell.battleControl!=nullptr;
   pd_ds::reset_patches();
   pd_ds::set_wild_rates();
   pd_ds::shell.dexArt=std::move(dexArt);

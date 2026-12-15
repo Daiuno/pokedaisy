@@ -128,7 +128,11 @@ bool overlay_set_fast_forward(bool on);
 // few times a second while the game shows. [msg] is filled and true returned; the DS core sends it to the host.
 bool overlay_status(struct pd_status_bar* msg);
 // FF AUDIO: the game's sound under fast-forward. False silences the audio batch while the host fast-forwards.
+// FF MUSIC: whether the game's own sound is heard sped up under fast-forward, and STEADY (the song at its real speed
+// from a copy of the game's sound side, pk_nds_music.h; offered where the host plays real-speed sound under FF).
 bool overlay_ff_audio();
+bool overlay_ff_steady();
+void overlay_ff_steady_host(bool host);
 // The companion / screen buttons the settings name, in libretro ids: the game never sees them, and the screen one toggles
 // the bottom screen alone (screen_id is -1 for NONE).
 unsigned overlay_companion_button();

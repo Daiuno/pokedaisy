@@ -280,6 +280,7 @@ static size_t wingsFrameCap;
 static uint32_t *wingPic;
 static size_t wingPicCap;
 static struct pd_wings_hits wingsHitLeft, wingsHitRight;
+static int healArmed; // frames the HUD's HEAL waits for its second press (YES)
 static int wingsCloseArmed; // frames CLOSE GAME's second press is waited for
 static unsigned gameW, gameH;
 
@@ -2077,6 +2078,8 @@ static void send_status_bar(void) {
   memset(&st, 0, sizeof st);
   st.title = game.title;
   st.place = snap.mapsec >= 0 ? pd_mapsec_name(&game, snap.mapsec) : NULL;
+  if (st.place && !strcmp(st.place, "SPECIAL")) // Gen 2's landmark 0: no place (the title, a link room)
+    st.place = NULL;
   st.money = snap.money >= 0 ? (int)snap.money : -1;
   st.enabled = settings.statusBar;
   st.active = haveGame && !companion && !quickOpen;
@@ -5071,6 +5074,11 @@ RETRO_API void retro_unload_game(void) {
     realEnv(PD_ENV_SET_HUD, &off);
     hudHost = false;
   }
+  if (realEnv) {
+    struct pd_status_bar off;
+    memset(&off, 0, sizeof off);
+    realEnv(PD_ENV_SET_STATUS_BAR, &off);
+  }
   mgba_retro_unload_game();
   free(cvs);
   free(webPixels);
@@ -5101,7 +5109,7 @@ RETRO_API void retro_unload_game(void) {
   wingsFrameCap = wingPicCap = 0;
   wingsOn = wingsFits = false;
   wingsPw = -1;
-  wingsCloseArmed = 0;
+  wingsCloseArmed = healArmed = 0;
   hudPixels = NULL;
   nuzSupported = nuzOn = false;
   nuzPath[0] = 0;
@@ -5174,6 +5182,16 @@ static void hud_press(int id) {
       return;
     }
     ui.tab = PD_TAB_HUNT;
+  } else if (id == HUD_HEAL) {
+    if (healArmed > 0) {
+      healArmed = 0;
+      job = JOB_HEAL; // the nurse's script, between two frames, as the quick menu's
+      jobFrames = 0;
+    } else {
+      healArmed = 180; // three seconds for the press that says yes
+      notice("Press HEAL again to heal");
+    }
+    return;
   } else if (id == HUD_PC) {
     if (polishedActions) {
       shortcutBlocked |= held;
@@ -5545,6 +5563,8 @@ RETRO_API void retro_run(void) {
     if (id >= 0 && id == wings_hit_at(touchX, touchY))
       wings_press(id);
   }
+  if (healArmed > 0)
+    healArmed--;
   if (wingsCloseArmed > 0 && --wingsCloseArmed == 0)
     wingsDirty = true; // CLOSE GAME's question goes
   if (!touchDown && !companion)
@@ -6654,6 +6674,8 @@ RETRO_API void retro_run(void) {
       hudState.repel = steps > 0 ? steps : 0;
       hudState.repelItem = polishedActions ? pd_pc_repels[0].id : 0;
       hudState.pc = pcOk || gbf || polishedActions;
+      hudState.heal = healOk && settings.healParty;
+      hudState.healArmed = healArmed > 0;
       hudState.wild = hud_wild_uncaught(&game, &snap);
       hud_hunt_state();
       // MAP OPENS ON's AREA map on the minimap where the MAP tab would show it (HudAreaMap).
@@ -6699,6 +6721,7 @@ RETRO_API void retro_run(void) {
     }
     realEnv(PD_ENV_SET_HUD, &hud);
   }
+  send_status_bar();
   // The web page's second screen while the companion itself has the PC's picture: the frame about to go out is the same
   // companion, at the same size, so the page shows it live instead of the last picture drawn for it.
   if (webOn && companion && realEnv) {

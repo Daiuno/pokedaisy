@@ -21,6 +21,11 @@ void DsScenePolicy::tick(int bits,bool topBlank,bool bottom,bool floatBattle){
   const bool dualScreenApp=ds_dual_screen_app(bits);
   dualScreenLitFrames=dualScreenApp&&!both?std::min(12,dualScreenLitFrames+1):0;
   if(!fades){fadeOpened=false;fadeClosed=false;}
+  // The bag or the party opens over a panel that had floated in (the command panel, for the frames between BATTLE BUTTONS'
+  // pick and the screen it opens; a prompt): that one is done. Kept, the black it fades through read as the new screen
+  // closing, and it never came up.
+  if(fades&&!fadesBefore){touch=false;touchFrames=0;}
+  fadesBefore=fades;
   if(fades&&fadeOpened&&bottom){
     touch=false;touchFrames=0;fadeClosed=true;
   }

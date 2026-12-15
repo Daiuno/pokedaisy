@@ -183,7 +183,18 @@ static void test_handheld_navigation(void) {
         assert(!(settings.hudHidden >> PD_HUD_HUNT & 1));
         host.huntSupported = true;
         pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+        assert(pd_ui_tab_menu_count(&ui) == 4 + PD_HUD_HUNT + 1);
+        // HEAL's after it, where the game has the POKéMON CENTER's heal: off until it's turned on, and kept off by a
+        // settings file from before it (its own key).
+        host.healPartySupported = true;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
         assert(pd_ui_tab_menu_count(&ui) == 4 + PD_HUD_PARTS);
+        ui_toggle_act(&ui, 4 + PD_HUD_HUNT + 1);
+        assert(!(settings.hudHidden >> PD_HUD_HEAL & 1) && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        ui_toggle_act(&ui, 4 + PD_HUD_HUNT + 1);
+        assert(settings.hudHidden >> PD_HUD_HEAL & 1 && pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
+        host.healPartySupported = false;
+        pd_ui_draw(&ui, &canvas, &game, &snap, &host);
         if (getenv("PD_SHOT_DIR")) shot(&canvas, "hud-parts.ppm");
         ui_toggle_act(&ui, 4 + PD_HUD_HUNT);
         assert(settings.hudHidden >> PD_HUD_HUNT & 1);

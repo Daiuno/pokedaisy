@@ -531,6 +531,25 @@ asked for:
         GAME SAVES (the host's own folder browser, by its row's label), CONTROLLER / KEYBOARD (the host's pages), THEME and
         DARK MODE. The host tests set POCKET_NO_SETUP (like POCKET_NO_SEASONAL). Tried headless from a fresh DATA.
 - [ ] **ScreenScraper** only once it's on in the Android app.
+- [x] **The DS games' last gaps** (2026-12-15), both DS cores unless said:
+  - [x] Damage ranges, BEST and the coach's plan in INFO, double battles too, and the strip in doubles
+        (`linux/dsperate/battle_moves.cpp`: the cart's move data, `BattleNumbers.kt`'s rules through `pd_battle_numbers.c`);
+        LEARN's swap advice.
+  - [x] The BATTLE tab's picks: moves, BAG, RUN, POKeMON, the last ball (`linux/libretro-ds/battle_taps.cpp`, after
+        `NdsBattleTaps.kt`). Seen on HeartGold (melonDS); Black, Platinum and DSperate by `battle_strip`'s tests only.
+  - [x] STEADY music (`windows/ds-core/pd_ds_steady.h`, melonDS only: a second console from the game's state, its ARM9
+        stopped). Heard through one HeartGold battle.
+- [x] **HUD > HEAL** (the GBA core: two presses, HEAL THE PARTY's script), **GUIDE HINTS**, **HERE's NOT CAUGHT**
+      (2026-12-15): `pd_settings` keys `hudheal`, `noguidehints`, `wilduncaught`.
+- [x] **DISCORD STATUS** (2026-12-15, Windows, Mac and Linux; no Android twin): `linux/discord.c` talks to Discord's program over
+      its local socket / pipe; off by default, the game's library name only, "PokeDaisy" alone for one it doesn't know or a
+      blocked one. Hidden until a build has an application ID (`-DPOCKET_DISCORD_APP_ID=`); its manual page waits in
+      `docs/manual-drafts/discord-status.md`. `linux/test_discord.py` runs the host against a stand-in. Windows' pipe and
+      Discord itself: not tried.
+- [x] The status bar is back over GBA / Game Boy games (its call was lost in a merge), and a picture without EXPAND is no longer
+      cut at the bottom under it. Retail 3DS games lost their HACK tag.
+- [ ] **RANDOMIZE**: the TOOLS card isn't here yet. `RomRandomizer.kt`, `GbRandomizer.kt`, `DsRandomizer.kt` and the wizard are
+      about 4,800 lines to port to C: a piece of work of its own.
 
 ### 5. The Switch
 

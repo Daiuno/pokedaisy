@@ -182,9 +182,9 @@ int main(int argc,char** argv){
   press(ui,RETRO_DEVICE_ID_JOYPAD_A);press(ui,RETRO_DEVICE_ID_JOYPAD_UP);press(ui,RETRO_DEVICE_ID_JOYPAD_B);assert(ui.layout==3);
   // The app's group order puts GAME / FF / SOUND / GAMEPLAY before SCREENS, so HUD no longer follows DS LAYOUT.
   ui.setting=DsCompanionUi::Hud;assert(ui.setting==DsCompanionUi::Hud);
-  // HUD opens the shared HUD page (the GB / GBA cores' own): its first row switches the HUD, B comes back.
+  // HUD opens the shared HUD page (the GB / GBA cores' own): its first row switches the HUD, B comes back. No HEAL part: a DS game has none.
   press(ui,RETRO_DEVICE_ID_JOYPAD_A);
-  assert(ui.frame.overlay==PD_OVERLAY_HUD && pd_ui_tab_menu_count(&ui.frame)==4+PD_HUD_PARTS && ui.settings.hud);
+  assert(ui.frame.overlay==PD_OVERLAY_HUD && pd_ui_tab_menu_count(&ui.frame)==4+PD_HUD_PARTS-1 && ui.settings.hud);
   press(ui,RETRO_DEVICE_ID_JOYPAD_A);assert(!ui.settings.hud);
   press(ui,RETRO_DEVICE_ID_JOYPAD_A);assert(ui.settings.hud);
   draw();ppm((std::string(argv[2])+"/hud-page.ppm").c_str(),px);

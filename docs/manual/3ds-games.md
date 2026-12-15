@@ -247,13 +247,18 @@ draws it finer. It starts on `2x`.
 `BAG` and `BOXES`, the `BATTLE` tab, `HUNT`, `NUZLOCKE` and `BOSS RETRY`, `SHINY ALERT` and `AUTO REFILL`. On a Pokémon's
 `LEARN` page, `MOVE ADVICE` lists its next moves and the TMs and HMs in your bag that would do it good, each with what to
 do about it. In a battle the `FIGHT`, `BAG`, `POKéMON` and `RUN` buttons sit in the corner of the game, and the bag and
-the party float in as the game's own screens.
+the party float in as the game's own screens. In a wild battle a ball button sits left of `FIGHT` (Y on a controller, or
+Left from `FIGHT`): it opens the game's own list of balls, ready to pick one. The companion's `BATTLE` tab picks for you
+too: your move, `BAG`, `RUN`, and which Pokémon to send out.
 
 **Save states.** `UNDO SAVE` and `UNDO LOAD` are in the menu (Escape, or START and SELECT together) once you have
 saved over a state or loaded one, until you close the game. `RESUME GAMES` works as in the app. `REWIND` is off for 3DS games.
 
-**Not there yet on a computer:** texture packs, `AZAHAR RF`, the ball button in wild battles, and sending out a Pokémon
-from the `BATTLE` tab. X Legacy and Y Legacy play, but build them in the Android app first.
+**Texture packs.** `TEXTURE PACK` is in a 3DS game's menu in the game list (B, or a right click). See
+[Texture packs](#texture-packs).
+
+**Only in the Android app:** `AZAHAR RF`, a second core made for the graphics chips in phones and handhelds, which no
+computer has. X Legacy and Y Legacy play on a computer, but build them in the Android app first.
 
 ## X Legacy and Y Legacy
 
@@ -267,7 +272,8 @@ it is. A save from X or Y loads in it if you copy it over.
 
 ## Texture packs
 
-A texture pack swaps a game's pictures for new ones. Long-press a 3DS game in the library and pick `TEXTURE PACK`,
+A texture pack swaps a game's pictures for new ones. Open a 3DS game's menu in
+the library (a long press; on a computer, B or a right click) and pick `TEXTURE PACK`,
 then `ADD A PACK` and the pack's `.zip`, the kind made for Citra or Azahar. The game uses it from its next start.
 `REPLACE` puts another pack in its place and `REMOVE` takes it out.
 

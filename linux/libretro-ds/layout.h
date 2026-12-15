@@ -4,7 +4,7 @@
 #include "pk_nds_field.h"
 struct DsScenePolicy {
   bool touch=false,menu=false,app=false,wide=false,dark=false,bottomBlank=false,hud=false;
-  bool darkBefore=false,fadeSeen=false,fadeOpened=false,fadeClosed=false;
+  bool darkBefore=false,fadeSeen=false,fadeOpened=false,fadeClosed=false,fadesBefore=false;
   int touchFrames=0,menuFrames=0,appFrames=0,wideFrames=0,fadeFrames=0,fieldFrames=0;
   int dualScreenLitFrames=0;
   void reset(){*this=DsScenePolicy{};}

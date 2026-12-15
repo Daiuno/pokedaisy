@@ -89,7 +89,7 @@ Sped-up game music turns into chipmunk noise. `FF MUSIC` picks what you hear whi
 - **`SPED-UP`** plays the game's own sound at the game's speed.
 - **`OFF`** is silence while fast-forwarding.
 
-`STEADY` is in the Android, iPhone and iPad apps, and in the [Linux and Windows version](linux.md) for the Game Boy, Game Boy Color and GBA games. On the 3DS and the Nintendo Switch, `FF MUSIC` offers `SPED-UP` (the default there) and `OFF` only.
+`STEADY` is in the Android, iPhone and iPad apps, and in the [Linux and Windows version](linux.md) for the Game Boy, Game Boy Color and GBA games, and for DS games where the DS core is melonDS (on a Mac too). On the 3DS and the Nintendo Switch, `FF MUSIC` offers `SPED-UP` (the default there) and `OFF` only.
 
 On iPhone and iPad, `SPED-UP` is the default. Choose `STEADY` to keep supported Game Boy, Game Boy Color, GBA and DS songs at their original tempo. Once ready, the music keeps playing through `SMART` menus. `OFF` restores game sound whenever `SMART` returns to normal speed.
 

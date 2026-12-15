@@ -295,6 +295,10 @@ static void ability_name(const struct pd_game* g, int id, char* out, size_t outL
 void pd_dex_ability_name(const struct pd_game* g, int id, char* out, size_t outLen) {
     if (outLen) out[0] = 0;
     if (g && g->cfg) ability_name(g, id, out, outLen);
+    else if (pd_own_types && pd_own_types->abilityName) {
+        const char* own = pd_own_types->abilityName(id);
+        if (own) snprintf(out, outLen, "%s", own);
+    }
 }
 
 static void ability_name(const struct pd_game* g, int id, char* out, size_t outLen) {

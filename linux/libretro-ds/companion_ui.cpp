@@ -58,7 +58,7 @@ constexpr Companion::Row defaultOrder[]={
   Companion::Theme,Companion::DarkMode,Companion::FontType,Companion::Fps,Companion::CompanionLook,
   Companion::HudButton,Companion::TabBar,Companion::MoreTabs,
   Companion::BattleStrip,Companion::PokemonPictures,Companion::BattleInfo,Companion::BattleHints,Companion::BattleView,
-  Companion::OneTap,Companion::BattleStyle,Companion::LastBall,Companion::FoeIvs,Companion::BattleFocus,
+  Companion::OneTap,Companion::BattleStyle,Companion::LastBall,Companion::FoeIvs,Companion::GuideHints,Companion::BattleFocus,
   Companion::ChallengeIcons,Companion::AchievementPopups,Companion::ProgressPopups,Companion::ItemPopups,
   Companion::ClickSound,Companion::Tweaks,
   Companion::CompanionButton,Companion::ScreenButton,Companion::PenSpeed,Companion::QuickStyle,
@@ -75,6 +75,7 @@ static const Companion::Row DISPLAY_PAGE[]={Companion::StatusBar,Companion::Shad
 static const Companion::Row TWEAKS_PAGE[]={Companion::TabAnimations,Companion::JumpBattle};
 // A 3DS game's SETTINGS (set_game): its pages' rows and its own ZOOM.
 static bool for3ds=false;
+static bool ffSteady=false; // hasFfSteady, for label_of (the row reads FF MUSIC there)
 const char* label_of(int row);
 static const Companion::Row SPEED_PAGE_3DS[]={Companion::FfSpeed,Companion::GameSpeed,Companion::SceneBattle,Companion::SceneMenu,
   Companion::FfMode};
@@ -151,6 +152,7 @@ const int hudButtonIds[]={RETRO_DEVICE_ID_JOYPAD_X,RETRO_DEVICE_ID_JOYPAD_Y,RETR
 const char* const speedNames[]={"SLOW","NORMAL","FAST"};
 const char* const filterNames[]={"NONE","LCD","LCD PAPER","SCANLINES","CRT"};
 const char* const gridNames[]={"SOFT","MEDIUM","STRONG"};
+const char* const ffMusicNames[]={"STEADY","SPED-UP","OFF"};
 const char* const resolutionNames[]={"ORIGINAL","2x","3x","4x","5x","6x","7x","8x"};
 const char* const battleZoomNames[]={"OFF","1.25x","1.5x"};
 const char* const companionViewNames[]={"WINDOW","SIDE PANEL"};
@@ -182,7 +184,7 @@ const char* const labels[DsCompanionUi::Rows]={
   "LIGHT COMPANION","DS RESOLUTION","DS TOUCH SCREEN","DS CORE",
   "LOOK AROUND","COMPANION VIEW","SWAP SCREENS","SINGLE SCREEN","HIDE BATTLE MENU","BATTLE BUTTONS",
   "FONT TYPE","FPS / CPU","COMPANION LOOK",
-  "LAST BALL","FOE IVS","BATTLE FOCUS","CHALLENGE ICONS","ACHIEVEMENT POPUPS","PROGRESS POPUPS","ITEM POPUPS",
+  "LAST BALL","FOE IVS","GUIDE HINTS","BATTLE FOCUS","CHALLENGE ICONS","ACHIEVEMENT POPUPS","PROGRESS POPUPS","ITEM POPUPS",
   "TWEAKS",
   "TAB ANIMATIONS","JUMP TO BATTLE","GAME BUTTONS","HOTKEYS","TOUCH CONTROLS",
   "TIPS","HELP","VERSION","POKéMON PICTURES","RESUME GAMES","DISCORD","SEND A BUG REPORT","GAME CLOCK","SEASON",
@@ -252,6 +254,7 @@ const char* const* choices(int row){
   if(row==DsCompanionUi::Shaders)return filterNames;
   if(row==DsCompanionUi::ShaderGrid)return gridNames;
   if(row==DsCompanionUi::DsResolution)return resolutionNames;
+  if(row==DsCompanionUi::FfAudio)return ffMusicNames;
   if(row==DsCompanionUi::CompanionView)return companionViewNames;
   if(row==DsCompanionUi::HudSize)return hudSizeNames;
   if(row==DsCompanionUi::Overlay)return overlayNames;
@@ -260,11 +263,14 @@ const char* const* choices(int row){
   return row==DsCompanionUi::Layout?layoutNames:row==DsCompanionUi::PenSpeed?speedNames:
     row==DsCompanionUi::Reset?resetNames:row==DsCompanionUi::HudButton?hudButtonNames:buttonNames;
 }
-const char* label_of(int row){return for3ds && row==DsCompanionUi::DsResolution?"3DS RESOLUTION":labels[row];}
+const char* label_of(int row){
+  return for3ds && row==DsCompanionUi::DsResolution?"3DS RESOLUTION":ffSteady && row==DsCompanionUi::FfAudio?"FF MUSIC":labels[row];
+}
 int count(int row){return row==DsCompanionUi::FfSpeed?7:row==DsCompanionUi::Volume?11:row==DsCompanionUi::GameSpeed?PD_GAME_SPEED_COUNT:
   row>=DsCompanionUi::SceneBattle && row<=DsCompanionUi::SceneSurf?PD_SCENE_SPEED_COUNT:
  row==DsCompanionUi::Overlay||row==DsCompanionUi::BattleZoom?3:row==DsCompanionUi::FontType?2:
  row==DsCompanionUi::Shaders?5:row==DsCompanionUi::ShaderGrid?3:row==DsCompanionUi::DsResolution?8:row==DsCompanionUi::CompanionView?2:
+ row==DsCompanionUi::FfAudio?3:
  row==DsCompanionUi::ExpShare?3:row==DsCompanionUi::ShinyOdds?5:row==DsCompanionUi::GameClock?4:row==DsCompanionUi::Season?5:row==DsCompanionUi::Zoom?(for3ds?3:4):row==DsCompanionUi::HudSize?PD_HUD_SIZES:row==DsCompanionUi::Layout?DS_LAYOUTS:row==DsCompanionUi::CompanionButton?4:row==DsCompanionUi::Language?1+PD_LANGS:
  row==DsCompanionUi::ScreenButton||row==DsCompanionUi::HudButton?5:row==DsCompanionUi::PenSpeed?3:2;}
 }
@@ -356,7 +362,7 @@ void DsCompanionUi::defaults(){
 void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool legacyHud){
   const bool expandHost=hasExpand,zoomHost=expandZoom,cpuHost=hasCpuBoost,refillHost=hasAutoRefill,expHost=hasExpShare;
   const bool stripHost=hasBattleStrip,autoBattlesHost=hasAutoBattles,melondsHost=isMelonds;
-  const bool statusHost=hasStatusBar,perfHost=hasPerf,ffAudioHost=hasFfAudio;
+  const bool statusHost=hasStatusBar,perfHost=hasPerf,ffAudioHost=hasFfAudio,steadyHost=hasFfSteady;
   const bool penHost=hasPenSpeed,oneTapHost=hasOneTap;
   const bool shadersHost=hasShaders,lookHost=hasLookAround,viewHost=hasCompanionView,resHost=hasDsResolution;
   const bool flightHost=hasFlightArea,shinyHost=hasShinyAlert,raPopupsHost=hasRaPopups;
@@ -374,7 +380,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   const std::string gameIdHost=gameId,folderHost=folder;
   *this=DsCompanionUi{};gameId=gameIdHost;folder=folderHost;hasExpand=expandHost;expandZoom=zoomHost;hasCpuBoost=cpuHost;hasAutoRefill=refillHost;
   hasExpShare=expHost;hasBattleStrip=stripHost;hasAutoBattles=autoBattlesHost;isMelonds=melondsHost;
-  hasStatusBar=statusHost;hasPerf=perfHost;hasFfAudio=ffAudioHost;hasPenSpeed=penHost;hasOneTap=oneTapHost;
+  hasStatusBar=statusHost;hasPerf=perfHost;hasFfAudio=ffAudioHost;hasFfSteady=steadyHost;hasPenSpeed=penHost;hasOneTap=oneTapHost;
   hasShaders=shadersHost;hasLookAround=lookHost;hasCompanionView=viewHost;hasDsResolution=resHost;
   hasFlightArea=flightHost;hasShinyAlert=shinyHost;hasRaPopups=raPopupsHost;
   hasHmFree=hmHost;hasLevelCap=capHost;hasTradeEvo=evoHost;hasCheats=cheatHost;hasShinyOdds=oddsHost;hasGameClock=clockHost;hasSceneSpeeds=sceneHost;hasSmooth=smoothHost;hasBattleZoom=battleZoomHost;
@@ -620,6 +626,23 @@ const uint32_t* hook_icon(int species,bool){
   return px;
 }
 }
+static const std::vector<std::vector<uint32_t>>* itemIcons=nullptr;
+static const uint32_t* item_icon(int item){
+  static int cached=-1;
+  static const void* from=nullptr;
+  static uint32_t px[PD_ITEM_ICON*PD_ITEM_ICON];
+  if(!itemIcons || item<1 || size_t(item)>=itemIcons->size() || (*itemIcons)[size_t(item)].size()<1024)return nullptr;
+  if(item!=cached || from!=itemIcons){
+    const auto& art=(*itemIcons)[size_t(item)];
+    for(int y=0;y<PD_ITEM_ICON;++y)for(int x=0;x<PD_ITEM_ICON;++x)
+      px[y*PD_ITEM_ICON+x]=art[size_t(y*32/PD_ITEM_ICON*32+x*32/PD_ITEM_ICON)];
+    cached=item;from=itemIcons;
+  }
+  return px;
+}
+void ds_item_icon_hook(const std::vector<std::vector<uint32_t>>* icons){
+  itemIcons=icons;pd_item_icon_hook=icons?item_icon:nullptr;
+}
 void ds_hunt_hooks(DsGame game,const std::vector<std::vector<uint32_t>>* icons){
   hookGame=game;hookIcons=icons;
   const bool on=game!=DsGame::Unsupported;
@@ -739,7 +762,7 @@ void DsCompanionUi::set_game(DsGame value,bool soulSilverVersion){
   }
   game=value;
   soulSilver=soulSilverVersion;
-  for3ds=game==DsGame::N3ds;
+  for3ds=game==DsGame::N3ds;ffSteady=hasFfSteady;
   switch(game){
     case DsGame::Platinum:presentation.title="Pokémon Platinum";break;
     case DsGame::Johto:presentation.title=soulSilver?"Pokémon SoulSilver":"Pokémon HeartGold";break;
@@ -778,7 +801,7 @@ int DsCompanionUi::value(int row)const{
   if(row==Volume)return std::clamp(playback.volume/10,0,10);
   if(row==Mute)return playback.muted?1:0;
   if(row==Rewind)return playback.rewind?1:0;
-  if(row==FfAudio)return settings.ffAudio?1:0;
+  if(row==FfAudio)return hasFfSteady?(settings.ffMusicOff?2:settings.ffMusicSteady?0:1):settings.ffAudio?1:0;
   if(row==StatusBar)return settings.statusBar?1:0;
   if(row==Fps)return settings.showPerf?1:0;
   if(row==GameSpeed)return std::clamp(settings.gameSpeed,0,PD_GAME_SPEED_COUNT-1);
@@ -799,6 +822,7 @@ int DsCompanionUi::value(int row)const{
   if(row==HideBattleMenu)return settings.hideBattleMenu?1:0;
   if(row==LastBall)return settings.lastBall?1:0;
   if(row==FoeIvs)return settings.showFoeIvs?1:0;
+  if(row==GuideHints)return settings.noGuideHints?0:1;
   if(row==BossRetry)return settings.bossRetry?1:0;
   if(row==LowHpBeep)return settings.lowHpBeep?1:0;
   if(row==NoHms)return settings.noHms?1:0;
@@ -883,6 +907,7 @@ std::string DsCompanionUi::value_text(int row)const{
     case DsTouchScreen:return settings.touchStretch?"STRETCH":"ORIGINAL";
     case LastBall:return settings.lastBall?"ON":"OFF";
     case FoeIvs:return settings.showFoeIvs?"ON":"OFF";
+    case GuideHints:return settings.noGuideHints?"OFF":"ON";
     case BossRetry:return settings.bossRetry?"ON":"OFF";
     case LowHpBeep:return settings.lowHpBeep?"ON":"OFF";
     case NoHms:return hasHmFree?(settings.noHms?"ON":"OFF"):"N/A";
@@ -905,7 +930,7 @@ std::string DsCompanionUi::value_text(int row)const{
     case Rewind:return playback.rewind?"ON":"OFF";
     case Volume:snprintf(buf,sizeof buf,"%d%%",std::clamp(playback.volume,0,100));return buf;
     case Mute:return playback.muted?"ON":"OFF";
-    case FfAudio:return hasFfAudio?(settings.ffAudio?"ON":"OFF"):"N/A";
+    case FfAudio:return hasFfSteady?ffMusicNames[value(FfAudio)]:hasFfAudio?(settings.ffAudio?"ON":"OFF"):"N/A";
     case StatusBar:return hasStatusBar?(settings.statusBar?"ON":"OFF"):"N/A";
     case Shaders:return hasShaders?filterNames[std::clamp(shaderFilter,0,4)]:"N/A";
     case ShaderGrid:return hasShaders?gridNames[std::clamp(shaderGrid,0,2)]:"N/A";
@@ -992,6 +1017,7 @@ void DsCompanionUi::apply(int row,int v){
   else if(row==Volume){playback.volume=std::clamp(v,0,10)*10;push_playback();}
   else if(row==Mute){playback.muted=v!=0;push_playback();}
   else if(row==Rewind){playback.rewind=v!=0;push_playback();}
+  else if(row==FfAudio && hasFfSteady){settings.ffMusicOff=v==2;if(v!=2)settings.ffMusicSteady=v==0;}
   else if(row==FfAudio)settings.ffAudio=v!=0;
   else if(row==StatusBar)settings.statusBar=v!=0;
   else if(row==Shaders){if(!hasShaders)return;shaderFilter=std::clamp(v,0,4);}
@@ -1105,6 +1131,7 @@ void DsCompanionUi::apply(int row,int v){
   else if(row==HideBattleMenu){if(!hasBattleStrip)return;settings.hideBattleMenu=v!=0;}
   else if(row==LastBall)settings.lastBall=v!=0;
   else if(row==FoeIvs)settings.showFoeIvs=v!=0;
+  else if(row==GuideHints)settings.noGuideHints=v==0;
   else if(row==BossRetry)settings.bossRetry=v!=0;
   else if(row==LowHpBeep)settings.lowHpBeep=v!=0;
   else if(row==NoHms){if(!hasHmFree)return;settings.noHms=v!=0;}
@@ -1397,7 +1424,51 @@ void DsCompanionUi::draw_body(pd_ui* u,pd_canvas* c){
     mapView=ds_map_view(c,*snapshot,*art,mapX,mapY,mapAction,&hits);
   }
 }
+// The bag's Poke Balls, in its order.
+static bool ds_ball_item(const DsItem& item){
+  return item.count>0 && ((item.id>=1 && item.id<=16) || (item.id>=492 && item.id<=500) || item.id==576 || item.id==851);
+}
+std::vector<int> DsCompanionUi::balls()const{
+  std::vector<int> out;
+  if(snapshot)for(const auto& item:snapshot->bag)if(ds_ball_item(item))out.push_back(item.id);
+  return out;
+}
+std::string DsCompanionUi::ball_file()const{
+  if(path.empty() || gameId.empty())return {};
+  const auto slash=path.find_last_of("/\\");
+  return (slash==std::string::npos?std::string("."):path.substr(0,slash))+"/lastball-"+gameId;
+}
+// LAST BALL (GameLastBall): the ball whose count dropped in a battle is the last one thrown; the button shows it, or the
+// bag's first, in a wild battle with one foe and room for a catch, where the game's own buttons reach it.
+void DsCompanionUi::ball_update(){
+  frame.lastBallItem=frame.lastBallCount=0;
+  if(!battleControl || !snapshot || !snapshot->valid)return;
+  if(!lastBallLoaded){
+    lastBallLoaded=true;
+    if(FILE* f=ball_file().empty()?nullptr:std::fopen(ball_file().c_str(),"r")){
+      if(std::fscanf(f,"%d",&lastBall)!=1)lastBall=0;
+      std::fclose(f);
+    }
+  }
+  std::vector<std::pair<int,int>> now;
+  for(const auto& item:snapshot->bag)if(ds_ball_item(item))now.push_back({item.id,item.count});
+  if(battle.valid && battle.inBattle)for(const auto& had:ballsWere){
+    const auto it=std::find_if(now.begin(),now.end(),[&](const auto& b){return b.first==had.first;});
+    if((it==now.end()?0:it->second)>=had.second || had.first==lastBall)continue;
+    lastBall=had.first;
+    if(FILE* f=ball_file().empty()?nullptr:std::fopen(ball_file().c_str(),"w")){std::fprintf(f,"%d\n",lastBall);std::fclose(f);}
+  }
+  ballsWere=now;
+  if(!settings.lastBall || !battle.valid || !battle.inBattle || battle.isTrainer || battle.isDouble || now.empty())return;
+  if(snapshot->party.size()>=6 && std::none_of(snapshot->boxes.begin(),snapshot->boxes.end(),[](const auto& box){
+       return std::any_of(std::begin(box.has),std::end(box.has),[](bool has){return !has;});}))return;
+  auto it=std::find_if(now.begin(),now.end(),[&](const auto& b){return b.first==lastBall;});
+  if(it==now.end())it=now.begin();
+  if(!battleControl->ball_ready(balls(),it->first))return;
+  frame.lastBallItem=it->first;frame.lastBallCount=it->second;
+}
 void DsCompanionUi::update_battle(){
+  battle.battleState=battleControl && battle.inBattle?battleControl->state():PD_BATTLE_NONE;
   const bool was=frame.battleWasOn;
   pd_ui_update(&frame,&battle);
   if(was!=frame.battleWasOn){
@@ -1492,6 +1563,10 @@ void DsCompanionUi::draw(pd_canvas* c,const DsCompanion& s,bool match,const DsMa
     },
   };
   frame.battleSource=&battleSource;
+  // The shared battle controls (pd_ui_battle_controls.c) over this game's own buttons.
+  battle.battleState=battleControl && battle.inBattle?battleControl->state():PD_BATTLE_NONE;
+  inputDriver_setup();
+  ball_update();
   frame.keyFocus=frame.tab==PD_TAB_BATTLE;
   // The shared frame's tabs, never the ones this backend doesn't draw: MORE used to offer STATES / BOXES / NUZLOCKE on a
   // DS game because ui->content made every tab look available. ACHIEVEMENTS is the shared page (pd_ui.c), the rest here.
@@ -1559,6 +1634,38 @@ static int party_grid_step(int selected,int n,int dx,int dy){
   }
   return best;
 }
+// What the touch controls ask of the running game.
+void DsCompanionUi::inputDriver_setup(){
+  frame.battleInput=nullptr;frame.partySource=nullptr;
+  if(!battleControl)return;
+  binputDriver={this,
+    [](void* ctx){return static_cast<DsCompanionUi*>(ctx)->battleControl->can_switch();},
+    [](void* ctx){return static_cast<DsCompanionUi*>(ctx)->battleControl->busy();},
+    [](void* ctx,pd_battle_action a){
+      // The shared controls' order is the GBA menu's: FIGHT, BAG, POKéMON, RUN, as the DS layouts'.
+      static_cast<DsCompanionUi*>(ctx)->battleControl->action(int(a));},
+    [](void* ctx,int i){static_cast<DsCompanionUi*>(ctx)->battleControl->move(i);},
+    [](void* ctx,uint32_t personality){
+      auto* ui=static_cast<DsCompanionUi*>(ctx);
+      for(int i=0;i<ui->battle.partyCount;++i)
+        if(ui->battle.party[i].personality==personality){ui->battleControl->switch_to(personality,i);return;}},
+    [](void* ctx){static_cast<DsCompanionUi*>(ctx)->battleControl->back();}};
+  binput=pd_binput{};binput.driver=&binputDriver;
+  frame.battleInput=&binput;
+  if(frame.tab!=PD_TAB_BATTLE)return;
+  // POKéMON's party pane in the game's own slots and icons, as the PARTY tab's.
+  battleParty={};battleParty.ctx=this;battleParty.palette=&ds_party_palette(game);
+  battleParty.egg=[](void*,const pd_mon* m){return m->egg;};
+  battleParty.species=[](void* ctx,int id){return ds_species(id,static_cast<DsCompanionUi*>(ctx)->game);};
+  battleParty.icon=[](void* ctx,pd_canvas* c,const pd_mon* m,int x,int y,int scale,bool faded){
+    auto* ui=static_cast<DsCompanionUi*>(ctx);
+    return ds_draw_party_icon(c,*ui->icons,m->egg?ds_egg_icon(ui->game):m->species,x,y,scale,faded);};
+  frame.partySource=&battleParty;
+}
+// A tap or A on the BATTLE tab asked for something the host does.
+void DsCompanionUi::battle_action(pd_action action){
+  if(action==PD_ACTION_LAST_BALL && battleControl && frame.lastBallItem>0)battleControl->throw_ball(balls(),frame.lastBallItem);
+}
 bool DsCompanionUi::control(unsigned pressed){
   auto hit=[&](unsigned id){return bool(pressed&(1u<<id));};
   if((hit(RETRO_DEVICE_ID_JOYPAD_A) || hit(RETRO_DEVICE_ID_JOYPAD_B)) && settings.audioEffects &&
@@ -1622,7 +1729,7 @@ bool DsCompanionUi::control(unsigned pressed){
     if(hit(RETRO_DEVICE_ID_JOYPAD_B))return !pd_ui_back(&frame);
     if(dx)pd_ui_focus_move(&frame,dx<0?2:3);
     else if(dy)pd_ui_focus_move(&frame,dy<0?0:1);
-    if(hit(RETRO_DEVICE_ID_JOYPAD_A))pd_ui_focus_press(&frame);
+    if(hit(RETRO_DEVICE_ID_JOYPAD_A)){pd_ui_focus_press(&frame);battle_action(pd_ui_take_action(&frame));}
     return false;
   }
   if(frame.tab==PD_TAB_PARTY){
@@ -1837,12 +1944,12 @@ void DsCompanionUi::activate_setting(){
   }else if(setting==Battles || setting==QuickStyle || setting==Nuzlocke || setting==BattleInfo ||
            setting==Wild || setting==AutoRefill || setting==CpuBoost || setting==DsSmooth || setting==BattleHints ||
            setting==BattleView || setting==OneTap || setting==BattleStyle || setting==Mute || setting==Rewind ||
-           setting==Ff || setting==FfAudio || setting==StatusBar || setting==Fps || setting==GbaColors ||
+           setting==Ff || (setting==FfAudio && !hasFfSteady) || setting==StatusBar || setting==Fps || setting==GbaColors ||
            setting==AchievementPopups || setting==ProgressPopups || setting==UnlitScreen || setting==CompanionShaders || setting==LookAround || setting==FlightArea ||
            setting==ShinyAlert || setting==FfMode || setting==AudioEffects || setting==ClickSound ||
            setting==PokemonPictures || setting==BattleFocus || setting==ItemPopups || setting==LightCompanion ||
            setting==SwapScreens || setting==SingleScreen || setting==DsTouchScreen || setting==BattleButtons ||
-           setting==HideBattleMenu || setting==LastBall || setting==FoeIvs || setting==BossRetry ||
+           setting==HideBattleMenu || setting==LastBall || setting==FoeIvs || setting==GuideHints || setting==BossRetry ||
            setting==LowHpBeep || setting==TabAnimations || setting==JumpBattle || setting==NoHms || setting==LevelCap || setting==TradeEvos || setting==Cheats ||
            (setting>=BattleStrip && setting<HudButton))apply(setting,!value(setting));
   else if(setting==ResumeGames || setting==Tips)apply(setting,!value(setting));
@@ -1991,6 +2098,7 @@ bool DsCompanionUi::touch(int x,int y,bool down){
   }
   auto action=pd_ui_take_action(&frame);
   if(tapTab==PD_TAB_SETTINGS){const auto oa=pd_ui_take_action(&options);if(oa!=PD_ACTION_NONE)action=oa;}
+  battle_action(action);
   if(action==PD_ACTION_SETTINGS_CHANGED)save();
   else if(action==PD_ACTION_TRADE_EVOLVE){if(can_evolve())evolveRequest=selected;}
   else if(action==PD_ACTION_NUZLOCKE_TOGGLE)nuz_action(true);

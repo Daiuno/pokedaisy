@@ -40,6 +40,10 @@ struct lib_host {
   /* SETTINGS FILE's IMPORT wrote the files back: the host reads its own again and starts over (true: the game list
    * closes for it); false where it can't start itself again, and the player is told to. NULL = the same. */
   bool (*settingsImported)(void);
+  /* A texture pack's .zip for a 3DS game, by native file dialog; NULL member = no dialog here (TEXTURE PACK isn't offered). */
+  const char *(*pickPack)(const char *title);
+  /* Something long is running: [text] (in the player's language) shown along the list's bottom, drawn at once. */
+  void (*busy)(const char *text);
 };
 
 /* A cover's place this frame: canvas pixels, the clip it's drawn within, its square of pixels (size x size). */
@@ -112,6 +116,9 @@ bool library_quit(void);
 void library_pause(bool paused);
 /* Back from a game: it's the last played, the cursor on it, its save looked for again. */
 void library_played(const char *path);
+/* The name DISCORD STATUS may show for a game: the list's own when it knows the game (or the player named it), NULL for a
+ * file it only has a file name for. */
+const char *library_status_name(const char *path);
 /* SHARED SAVES changed: every game's save is looked for again. */
 void library_saves(void);
 void library_close(void);

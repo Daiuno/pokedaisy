@@ -16,6 +16,9 @@
 #include "pd_settings.h"
 #include "pd_tr.h"
 #include "status_bar.h"
+#ifdef POCKET_DISCORD
+#include "discord.h"
+#endif
 #include "test_runs.h"
 #ifdef POCKET_PC_GAMES
 #include "hw_gl.h"
@@ -103,6 +106,7 @@ static bool open_url(const char *url) {
 #include "bug_report.h"
 #include "library.h"
 #include "rom_zip.h"
+#include "texture_pack.h"
 #include "zlib.h" // crc32: the GBA core names a ROM's cheat file by it
 #include "shared_save.h"
 
@@ -1063,6 +1067,7 @@ static struct {
   int winW, winH, winX, winY;
   bool winPlaced, maximized;
   bool web;        // WEB COMPANION: the core's picture in a browser on the local network
+  bool discord;    // DISCORD STATUS: the game being played on the player's Discord profile (discord.h)
   int volume;      // GAME VOLUME: 20..100, the core's samples scaled on their way to the device
   bool muted;      // MUTE GAME
   bool dsMelon;    // DS CORE: the second DS core (melonDS with real EXPAND) rather than the package's default one
@@ -1215,6 +1220,8 @@ static void host_load(void) {
       hostSet.muted = v != 0;
     if (sscanf(line, "resume=%d", &v) == 1)
       hostSet.resume = v != 0;
+    if (sscanf(line, "discord=%d", &v) == 1)
+      hostSet.discord = v != 0;
     if (sscanf(line, "tips=%d", &v) == 1)
       hostSet.tips = v != 0;
     if (sscanf(line, "tip_next=%d", &v) == 1 && v >= 0)
@@ -1309,6 +1316,7 @@ static void host_save(void) {
     fprintf(f, "window_pos=%d,%d\n", hostSet.winX, hostSet.winY);
   fprintf(f, "maximized=%d\n", hostSet.maximized);
   fprintf(f, "ds_core=%s\n", hostSet.dsMelon ? "melon" : "dsperate");
+  fprintf(f, "discord=%d\n", hostSet.discord ? 1 : 0);
   fprintf(f, "resume=%d\ntips=%d\ntip_next=%d\ngame_speed=%d\n", hostSet.resume ? 1 : 0, hostSet.tips ? 1 : 0, hostSet.tipNext, hostSet.gameSpeed);
 #ifdef PD_SWITCH
   fprintf(f, "switch_boost=%d\n", hostSet.switchBoost);
@@ -1959,27 +1967,6 @@ static bool n3ds_saves_backup(const char *saves, const char *backups) {
     return false;
   return n3ds_saves_backup_in(sd, into, 0);
 }
-/* The game's title id (its NCCH's program id, 0x118): from a CXI's start, or the cart's first partition. 0: not read. */
-static uint64_t n3ds_title_id(const char *path) {
-  FILE *f = fopen(path, "rb");
-  if (!f)
-    return 0;
-  unsigned char h[0x200];
-  long ncch = -1;
-  if (fread(h, 1, sizeof h, f) == sizeof h) {
-    if (!memcmp(h + 0x100, "NCCH", 4))
-      ncch = 0;
-    else if (!memcmp(h + 0x100, "NCSD", 4))
-      ncch = (long)((unsigned)h[0x120] | (unsigned)h[0x121] << 8 | (unsigned)h[0x122] << 16 | (unsigned)h[0x123] << 24) * 0x200;
-  }
-  unsigned char id[8];
-  bool ok = ncch >= 0 && !fseek(f, ncch + 0x118, SEEK_SET) && fread(id, 1, 8, f) == 8;
-  fclose(f);
-  uint64_t v = 0;
-  for (int i = 7; ok && i >= 0; i--)
-    v = v << 8 | id[i];
-  return ok ? v : 0;
-}
 /* A save put in by hand needs its format file beside its folder (data/00000001.metadata): without one the game is told
  * its save isn't formatted and formats it again at boot, deleting it (docs/3DS_GAMES_PLAN.md; the app's N3dsSaves).
  * The Pokemon games' own format (each one's new save, headless) is written for them; any other game with a save and no
@@ -2263,6 +2250,7 @@ static bool optionsChanged;
 static bool coreIsDolphin; // the GameCube / Wii core, loaded for an .iso / .ciso / .rvz
 static bool coreIsN3ds;    // the 3DS core (Azahar's, with our companion): its saves in its folder
 static char coreSaid[160]; // the 3DS core's last message (SET_MESSAGE): why a game didn't load, shown in its place
+static bool n3dsTextures;  // ... and the game has a texture pack in Azahar's folder (texture_pack.h)
 static bool n3dsVulkan;    // ... drawing with Vulkan (hw_vk.c): this build has it and the machine has a Vulkan library
 static bool coreIsDs;      // a DS core: GAME SPEED is its companion's setting, not the other cores'
 static bool gcGameIsXD;    // the USA XD disc, which has its own 16:9 code; the hack stretches its map transitions
@@ -2375,6 +2363,8 @@ static const char *option_value(const char *key, const char *value) {
     // (docs/plans/macos-port.md's phase 2); Auto would ask for one and fail to start.
     if (!strcmp(key, "citra_graphics_api"))
       return n3dsVulkan ? "Vulkan" : "Software";
+    if (!strcmp(key, "citra_custom_textures"))
+      return n3dsTextures ? "enabled" : "disabled";
     // The layout, the resolution and the touch screen are our wrapper's own (libretro/n3ds/pk_n3ds_core.cpp).
   }
   if (coreIsDolphin && key) {
@@ -2777,7 +2767,7 @@ static bool environment(unsigned cmd, void *data) {
       v->value = gc_efb_scale();
     if (coreIsDolphin && !strcmp(v->key, "dolphin_cheats_enabled"))
       v->value = gcGameIsXD && gcActiveAspect ? "enabled" : "disabled";
-    if (coreIsN3ds && !strcmp(v->key, "citra_graphics_api"))
+    if (coreIsN3ds && (!strcmp(v->key, "citra_graphics_api") || !strcmp(v->key, "citra_custom_textures")))
       v->value = option_value(v->key, NULL);
     for (int i = 0; i < optionN && !v->value; i++)
       if (!strcmp(options[i].key, v->key))
@@ -3290,15 +3280,16 @@ static SDL_Rect frame_place(int ow, int oh) {
   return r;
 }
 
-/* The frame below the status bar's strip, covering the rest of the screen: no bars at the sides. The frame keeps its
- * aspect and may run a few pixels past the bottom edge, as a 16:9 canvas fills a 16:10 window. */
+/* The frame below the status bar's strip, at its own aspect. */
 static SDL_Rect frame_place_below(int ow, int oh, int top) {
   SDL_Rect r = {0, top, ow, oh - top};
   if (frameW <= 0 || frameH <= 0)
     return r;
   double picW = frame_pic_width();
   double fitW = ow / picW, fitH = (oh - top) / (double)frameH;
-  double s = fitW > fitH ? fitW : fitH;
+  // A picture the window's own shape (EXPAND) fills the width and goes under the bottom edge by the bar's height at most;
+  // any other (a 3:2 game in a 16:9 window) is shown whole, between black or the side bars.
+  double s = fitW > fitH && frameH * fitW <= oh + 1.0 ? fitW : fitW < fitH ? fitW : fitH;
   r.w = (int)(picW * s + 0.5);
   r.h = (int)(frameH * s + 0.5);
   r.x = (ow - r.w) / 2;
@@ -4899,6 +4890,12 @@ static void unpacking_notice(void) {
   library_present(NULL);
   libraryBusy = NULL;
 }
+static void lib_busy(const char *text) {
+  SDL_PumpEvents();
+  libraryBusy = text;
+  library_present(NULL);
+  libraryBusy = NULL;
+}
 #ifdef POCKET_CLOUD
 /* CLOUD SYNC's waits and questions before a game starts, drawn over the game list (cloud_host.h). */
 static bool key_page_pointer(int *px, int *py);
@@ -5038,6 +5035,15 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   }
   coreIsDolphin = !strcmp(coreName, "dolphin_libretro" PD_CORE_EXT);
   coreIsN3ds = !strcmp(coreName, N3DS_CORE);
+  n3dsTextures = false;
+  if (coreIsN3ds) {
+    char azahar[PATH_MAX + 8];
+    snprintf(azahar, sizeof azahar, "%s/Azahar", savesDir);
+    const int textures = texture_pack_installed(azahar, n3ds_title_id(path), NULL);
+    n3dsTextures = textures > 0;
+    if (n3dsTextures)
+      fprintf(stderr, "3DS: texture pack, %d textures\n", textures);
+  }
   coreSaid[0] = 0;
   n3dsVulkan = false;
 #ifdef POCKET_VULKAN
@@ -5083,6 +5089,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #endif
   memset(&gameStatus, 0, sizeof gameStatus);
   gameStatus.money = -1;
+#ifdef POCKET_DISCORD
+  const int64_t openedAt = (int64_t)time(NULL);
+#endif
   snprintf(statusFallbackTitle, sizeof statusFallbackTitle, "%s", name);
   char *statusDot = strrchr(statusFallbackTitle, '.');
   if (statusDot)
@@ -6283,6 +6292,16 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     }
     if (++frames % 120 == 0)
       sram_write(sav, &sramCopy, true);
+#ifdef POCKET_DISCORD
+    if (hostSet.discord) { // the list's name for the game, else the companion's (one it knows), with the place it reads
+      const char *known = library_status_name(path);
+      if (!known && gameStatus.title[0] && strcmp(gameStatus.title, "Unknown game"))
+        known = gameStatus.title;
+      if (known || frames > 600) // a moment for the companion to say which game it is
+        discord_playing(known, gameStatus.place, openedAt);
+      discord_tick(SDL_GetTicks());
+    }
+#endif
     if (resumePending && frames == 1 && state_file(resumeState, false))
       notice("Resumed where you left off");
     if (hostSet.tips && !maxFrames && frames == 180)
@@ -6392,7 +6411,7 @@ static bool libraryCloud; // the CLOUD SYNC row was picked: the same
 /* The host's own SETTINGS rows: the ones every host has, SHARED SAVES only with folders to share with (sharedFound),
  * FULLSCREEN on a desktop (windowedHost), then the two folder rows. libRows maps the library's row number to the row it
  * is. */
-enum { HR_LCD, HR_FF, HR_REWIND, HR_SHARED, HR_AB, HR_VOLUME, HR_MUTE, HR_WEB, HR_KEYBOARD, HR_CONTROLLER, HR_FULLSCREEN, HR_ROMS_FOLDER, HR_SAVES_FOLDER, HR_CLOUD, HR_COUNT };
+enum { HR_LCD, HR_FF, HR_REWIND, HR_SHARED, HR_AB, HR_VOLUME, HR_MUTE, HR_WEB, HR_KEYBOARD, HR_CONTROLLER, HR_FULLSCREEN, HR_ROMS_FOLDER, HR_SAVES_FOLDER, HR_CLOUD, HR_DISCORD, HR_COUNT };
 static bool sharedFound;
 static int libRows[HR_COUNT], libRowCount;
 static int lib_rows_build(void) {
@@ -6413,13 +6432,18 @@ static int lib_rows_build(void) {
   if (cloud_host_available())
     libRows[libRowCount++] = HR_CLOUD;
 #endif
+#ifdef POCKET_DISCORD
+  if (discord_available())
+    libRows[libRowCount++] = HR_DISCORD;
+#endif
   return libRowCount;
 }
 static int lib_row(int row) { return row >= 0 && row < libRowCount ? libRows[row] : row; }
 static bool libraryController; // its CONTROLLER row was picked: the loop opens that page
 #ifdef _WIN32
 /* The library's IMPORT SAVE / REPLACE COVER: Windows' own open dialog, filtered to save files or to PNG pictures. */
-static const char *pick_file(const char *title, bool picture) {
+enum { PICK_SAVE, PICK_PICTURE, PICK_ZIP };
+static const char *pick_file(const char *title, int kind) {
   static char out[PATH_MAX];
   char file[PATH_MAX] = "";
   OPENFILENAMEA ofn;
@@ -6428,8 +6452,9 @@ static const char *pick_file(const char *title, bool picture) {
   ofn.lpstrFile = file;
   ofn.nMaxFile = (DWORD)sizeof file;
   ofn.lpstrTitle = title;
-  ofn.lpstrFilter = picture ? "PNG pictures (*.png)\0*.png\0\0"
-                            : "Save files (*.sav;*.dsv;*.srm)\0*.sav;*.dsv;*.srm\0All files (*.*)\0*.*\0\0";
+  ofn.lpstrFilter = kind == PICK_PICTURE ? "PNG pictures (*.png)\0*.png\0\0"
+                    : kind == PICK_ZIP   ? "Zip files (*.zip)\0*.zip\0\0"
+                                         : "Save files (*.sav;*.dsv;*.srm)\0*.sav;*.dsv;*.srm\0All files (*.*)\0*.*\0\0";
   ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
   if (!GetOpenFileNameA(&ofn))
     return NULL;
@@ -6439,9 +6464,11 @@ static const char *pick_file(const char *title, bool picture) {
 #elif defined(PD_SWITCH)
 #define pick_save_file NULL // no file dialog on the console (and no popen in libnx): the game list says so
 #define pick_cover_file NULL
+#define pick_pack_file NULL
 #else
 /* zenity (GNOME / SteamOS), then kdialog (KDE): whichever the desktop has; a Mac's own open dialog through osascript. */
-static const char *pick_file(const char *title, bool picture) {
+enum { PICK_SAVE, PICK_PICTURE, PICK_ZIP };
+static const char *pick_file(const char *title, int kind) {
   static char out[PATH_MAX];
   const char *saves[] = {
 #ifdef __APPLE__
@@ -6457,8 +6484,15 @@ static const char *pick_file(const char *title, bool picture) {
       "zenity --file-selection --title='%s' --file-filter='PNG pictures | *.png' 2>/dev/null",
       "kdialog --getopenfilename . 'PNG pictures (*.png)' --title '%s' 2>/dev/null",
   };
-  const char *const *cmds = picture ? pictures : saves;
-  for (size_t i = 0; i < sizeof saves / sizeof *saves; i++) { // both lists hold the same programs
+  const char *zips[] = {
+#ifdef __APPLE__
+      "osascript -e 'POSIX path of (choose file with prompt \"%s\" of type {\"zip\"})' 2>/dev/null",
+#endif
+      "zenity --file-selection --title='%s' --file-filter='Zip files | *.zip' 2>/dev/null",
+      "kdialog --getopenfilename . 'Zip files (*.zip)' --title '%s' 2>/dev/null",
+  };
+  const char *const *cmds = kind == PICK_ZIP ? zips : kind == PICK_PICTURE ? pictures : saves;
+  for (size_t i = 0; i < sizeof saves / sizeof *saves; i++) { // the lists hold the same programs
     char cmd[512];
     snprintf(cmd, sizeof cmd, cmds[i], title);
     FILE *p = popen(cmd, "r");
@@ -6478,8 +6512,9 @@ static const char *pick_file(const char *title, bool picture) {
 }
 #endif
 #ifndef PD_SWITCH
-static const char *pick_save_file(const char *title) { return pick_file(title, false); }
-static const char *pick_cover_file(const char *title) { return pick_file(title, true); }
+static const char *pick_save_file(const char *title) { return pick_file(title, PICK_SAVE); }
+static const char *pick_cover_file(const char *title) { return pick_file(title, PICK_PICTURE); }
+static const char *pick_pack_file(const char *title) { return pick_file(title, PICK_ZIP); }
 #endif
 static bool libraryReload;   // a folder changed: the loop rescans and opens the list again
 static int libraryFolderPick; // the SETTINGS row picked (HR_ROMS_FOLDER / HR_SAVES_FOLDER), 0 = none
@@ -6795,7 +6830,7 @@ static const char *lib_label(int row) {
                                        [HR_KEYBOARD] = "KEYBOARD",    [HR_CONTROLLER] = "CONTROLLER",
                                        [HR_FULLSCREEN] = "FULLSCREEN",
                                        [HR_ROMS_FOLDER] = "ROMS FOLDER", [HR_SAVES_FOLDER] = "SAVES FOLDER",
-                                       [HR_CLOUD] = "CLOUD SYNC"};
+                                       [HR_CLOUD] = "CLOUD SYNC",     [HR_DISCORD] = "DISCORD STATUS"};
   return LABELS[lib_row(row)];
 }
 static const char *lib_group(int row) {
@@ -6804,7 +6839,7 @@ static const char *lib_group(int row) {
     return "FOLDERS";
   if (row == HR_VOLUME || row == HR_MUTE)
     return "SOUND";
-  if (row == HR_WEB || row == HR_CLOUD)
+  if (row == HR_WEB || row == HR_CLOUD || row == HR_DISCORD)
     return "APP";
   return row == HR_LCD || row == HR_FULLSCREEN ? "SCREEN" : row < HR_SHARED ? "FF / SPEED" : row == HR_SHARED ? "SAVES" : "CONTROLS";
 }
@@ -6818,6 +6853,8 @@ static void lib_value(int row, char *out, int len) {
     snprintf(out, (size_t)len, "%s", hostSet.muted ? "ON" : "OFF");
   else if (row == HR_WEB)
     snprintf(out, (size_t)len, "%s", hostSet.web ? web_address() : "OFF");
+  else if (row == HR_DISCORD)
+    snprintf(out, (size_t)len, "%s", hostSet.discord ? "ON" : "OFF");
   else if (row == HR_FF && hostSet.ffSpeed)
     snprintf(out, (size_t)len, "%dx", hostSet.ffSpeed);
   else if (row == HR_FF)
@@ -6862,6 +6899,10 @@ static void lib_step(int row, int dir) {
   }
   else if (row == HR_MUTE)
     hostSet.muted = !hostSet.muted;
+#ifdef POCKET_DISCORD
+  else if (row == HR_DISCORD)
+    discord_enable(hostSet.discord = !hostSet.discord);
+#endif
   else if (row == HR_WEB) {
     hostSet.web = !hostSet.web;
     if (hostSet.web) {
@@ -6963,7 +7004,7 @@ static bool lib_settings_imported(void) {
 // SHARED SAVES only with folders to share, FULLSCREEN only on a desktop (windowedHost): lib_rows_build counts them.
 static struct lib_host libraryHost = {HR_CONTROLLER + 1, lib_label, lib_group,         lib_value,
                                       lib_step,           pick_save_file, PD_DESKTOP_VERSION, pick_cover_file,
-                                      host_pick_game_save_folder, lib_settings_imported};
+                                      host_pick_game_save_folder, lib_settings_imported, pick_pack_file, lib_busy};
 
 /* The game list's source: the ROM folder (or LocalState's roms), then POCKET_ROM_DIRS. */
 static int cmp(const void *a, const void *b);
@@ -7399,6 +7440,9 @@ int main(int argc, char **argv) {
   // The web companion follows host.ini; POCKET_WEB=1 tries it without saving the setting (a headless test).
   if (getenv("POCKET_WEB") && !strcmp(getenv("POCKET_WEB"), "1"))
     hostSet.web = true;
+#ifdef POCKET_DISCORD
+  discord_enable(hostSet.discord);
+#endif
   if (hostSet.web && !web_start()) {
     hostSet.web = false;
     fprintf(stderr, "Web companion: could not listen (is another program using the port?)\n");
@@ -7586,6 +7630,10 @@ int main(int argc, char **argv) {
       pd_ra_pump(); // the login answer while the library is up
 #endif
       library_tick();
+#ifdef POCKET_DISCORD
+      discord_playing(NULL, NULL, 0); // no game open: no status
+      discord_tick(SDL_GetTicks());
+#endif
       if (libraryFolderPick) {
         folder_page_open(libraryFolderPick);
         libraryFolderPick = 0;
@@ -7855,6 +7903,9 @@ int main(int argc, char **argv) {
 #endif
   if (windowedHost)
     host_save(); // the window's size, place and maximized state, as the player left them
+#ifdef POCKET_DISCORD
+  discord_close();
+#endif
   web_stop();
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);

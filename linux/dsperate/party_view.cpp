@@ -1,5 +1,6 @@
 // GPL-3.0. DS data adapter for the established portable companion renderer.
 #include "party_view.h"
+#include "battle_moves.h"
 #include "companion_style.h"
 #include "external.h"
 #include "map_art.h"
@@ -114,7 +115,7 @@ void party_summary(pd_canvas* c,const DsCompanion& s,const std::vector<std::vect
   for (int i = 0; i < 4; i++) if (int move = mon.moves[i])
 {
     shared.moves[i] = {ds_move(move, s.game), ds_move_type(move, s.game), ds_move_power(move, s.game), mon.pp[i]};
-    if (s.game == DsGame::N3ds) { // its cart's own numbers (pd_own_types)
+    if (s.game == DsGame::N3ds || ds_move_record(move)) { // its cart's own numbers (pd_own_types)
       shared.moves[i].accuracy = pd_move_accuracy(nullptr, move);
       shared.moves[i].priority = pd_move_priority(nullptr, move);
       shared.moves[i].category = pd_move_category(nullptr, move);
@@ -131,26 +132,26 @@ void party_summary(pd_canvas* c,const DsCompanion& s,const std::vector<std::vect
     return pd_summary_learn_row{move.level, ds_move(move.move, context.game)};
   }, int(moves.size()), learnRow};
   shared.learn = &learn;
-  if (const auto* x3 = ds_external_for(s.game); x3 && page == PD_SUMMARY_LEARN && !mon.egg) {
+  if (const auto* x3 = ds_external_for(s.game); (x3 || art) && page == PD_SUMMARY_LEARN && !mon.egg) {
     // The next moves still to come, with the app's verdict on each (xyUpcomingMoves: four at most, each once).
     std::vector<int> told;
     const auto add = [&](int level, const std::string& machine, int move, bool worthIt) {
       if (shared.adviceCount == 4 || std::find(told.begin(), told.end(), move) != told.end()) return;
       int forget = 0;
-      const int verdict = x3->advice(mon, move, &forget);
+      const int verdict = x3 ? x3->advice(mon, move, &forget) : ds_advice(mon, move, &forget);
       if (!verdict || (worthIt && verdict == 3)) return;
       told.push_back(move);
       auto& out = shared.advice[shared.adviceCount++];
       out.level = level;
       std::snprintf(out.machine, sizeof out.machine, "%s", machine.c_str());
-      out.move = x3->move(move);
+      out.move = ds_move(move, s.game);
       out.color = verdict == 3 ? 0x7C848C : 0x3C9848;
-      if (verdict == 2) PD_TRF1(out.verdict, "FORGET {0}", x3->move(forget));
+      if (verdict == 2) PD_TRF1(out.verdict, "FORGET {0}", ds_move(forget, s.game));
       else std::snprintf(out.verdict, sizeof out.verdict, "%s", pd_tr(verdict == 1 ? "FREE SLOT" : "SKIP"));
     };
     for (const auto& m : moves) if (m.level >= mon.level) add(m.level, "", m.move, false);
     // The room left goes to the bag's machines that would do it good.
-    for (const auto& m : x3->bag_machines(s, mon)) add(0, m.first, m.second, true);
+    for (const auto& m : x3 ? x3->bag_machines(s, mon) : ds_bag_machines(s, *art, mon)) add(0, m.first, m.second, true);
   }
   if(ui && ui->boxMoves){shared.extra=pd_tr("DEPOSIT");shared.extraHit=HIT_SUMMARY_PC;}
   // TRADE EVOS: EVOLVE (START) in DEPOSIT's place while this Pokemon evolves by trading now.

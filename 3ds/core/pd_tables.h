@@ -73,7 +73,8 @@ extern const unsigned char pd_hidden_power_types[16];
 
 #define PD_TYPE_NONE 255
 // A backend whose games have types of their own (a 3DS game's eighteen, Fairy among them, under Gen 6's numbers): asked
-// before the shared tables for a game with no text of its own. NULL (the default) = the shared ones.
+// before the shared tables for a game with no text of its own. NULL (the default) = the shared ones; [names] and [pct] NULL
+// too = the shared types with the game's own moves (a DS game's).
 struct pd_own_types {
     const char* const* names;
     int count;
@@ -85,6 +86,7 @@ struct pd_own_types {
     bool (*moveKind)(int id, int* type, int* power);
     bool (*speciesTypes)(int id, int* type1, int* type2);
     const char* (*itemName)(int id);
+    const char* (*abilityName)(int id);
 };
 extern const struct pd_own_types* pd_own_types;
 // An egg, whatever its game numbers it (retail 412, Emerald Legacy 415: pd_config.eggSpecies): past every game's

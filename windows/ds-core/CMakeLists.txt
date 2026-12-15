@@ -114,6 +114,7 @@ add_library(pd_ds_presentation STATIC
     ${ROOT}/linux/libretro-ds/companion_ui.cpp
     ${ROOT}/linux/libretro-ds/layout.cpp
     ${ROOT}/linux/libretro-ds/battle_strip.cpp
+    ${ROOT}/linux/libretro-ds/battle_taps.cpp
     ${ROOT}/linux/libretro-ds/battle_style.cpp
     ${ROOT}/linux/libretro-ds/shiny_odds.cpp
     ${PD_APP_CORE}
@@ -129,6 +130,7 @@ add_library(pd_ds_presentation STATIC
     ${ROOT}/linux/dsperate/guide_view.cpp
     ${ROOT}/linux/dsperate/map_view.cpp
     ${ROOT}/linux/dsperate/map_art.cpp
+    ${ROOT}/linux/dsperate/battle_moves.cpp
     ${APP}/pk_nds_field.cpp)
 add_dependencies(pd_ds_presentation ds-app-data)
 # SIDE BARS' pictures (side_bars.c): zlib's puff, as the host's covers, without its warnings.

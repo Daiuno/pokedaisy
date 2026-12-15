@@ -16,29 +16,6 @@
 #define GOLD 0xE8B830
 #define BULB_LIT 0xF8C800
 
-// "40-47%" / "KO" / "KO?", then "2HKO" / "2HKO?" / "SELF-KO"... (DamageRange.label / hitsLabel, damageWords).
-static void damage_words(char* out, size_t n, const struct pd_bn_range* d) {
-    char label[24], hits[24] = "";
-    if (d->knocksOut) snprintf(label, sizeof label, "%s", pd_tr("KO"));
-    else if (d->mayKnockOut) snprintf(label, sizeof label, "%s", pd_tr("KO?"));
-    else if (d->minPct == d->maxPct) snprintf(label, sizeof label, "%d%%", d->minPct);
-    else snprintf(label, sizeof label, "%d-%d%%", d->minPct, d->maxPct);
-    const struct pd_bn_effect* e = &d->fx;
-    int turns = pd_bn_turns(d->hitsMin, e);
-    if (e->selfFaint) snprintf(hits, sizeof hits, "%s", pd_tr("SELF-KO"));
-    else if (e->ohko) snprintf(hits, sizeof hits, "%s", pd_tr("OHKO"));
-    else if (d->cantKo) snprintf(hits, sizeof hits, "%s", pd_tr("CAN'T KO"));
-    else if (e->condition == PD_BN_COND_FIRST_TURN) snprintf(hits, sizeof hits, "%s", pd_tr("1ST TURN"));
-    else if (e->condition == PD_BN_COND_NOT_HIT_FIRST) snprintf(hits, sizeof hits, "%s", pd_tr("IF NOT HIT"));
-    else if (e->delayed) snprintf(hits, sizeof hits, "%s", pd_tr("LANDS LATER"));
-    else if (e->any && d->maxPct > 0 && turns > d->hitsMin && d->hitsMin <= 4)
-        snprintf(hits, sizeof hits, pd_tr(d->hitsMin == d->hitsMax ? "%d TURNS" : "%d TURNS?"), turns);
-    else if (d->hitsMin > 1 && d->hitsMin <= 4)
-        snprintf(hits, sizeof hits, pd_tr(d->hitsMin == d->hitsMax ? "%dHKO" : "%dHKO?"), d->hitsMin);
-    if (hits[0]) snprintf(out, n, "%s %s", label, hits);
-    else snprintf(out, n, "%s", label);
-}
-
 // The coach's line in words (coachWords): which move, how many hits, who wins the race; a losing race names the switch-in.
 static void coach_words(char* out, size_t n, const struct pd_game* g, const struct pd_bn_plan* plan, const char* switchName) {
     char move[32];
@@ -90,7 +67,7 @@ void ui_coach_numbers(const struct pd_ui* ui, const struct pd_game* g, const str
     out->foe = fb;
     out->order = hiding ? PD_BN_ORDER_UNKNOWN : pd_bn_turn_order(&you, &foe);
     struct pd_bn_range back;
-    if (pd_bn_hardest_hit(g, &seen, &you, &back) >= 0 && back.maxPct > 0) damage_words(out->threat, sizeof out->threat, &back);
+    if (pd_bn_hardest_hit(g, &seen, &you, &back) >= 0 && back.maxPct > 0) pd_bn_words(out->threat, sizeof out->threat, &back, true);
     // The party's best is a switch only when it beats staying in on the same race (staying takes no free hit).
     struct pd_bn_rank stay = pd_bn_switch_rank(g, &you, &seen, true), best = { 0 };
     const int outBits = ui_out_slots(s);

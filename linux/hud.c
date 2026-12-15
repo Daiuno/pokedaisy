@@ -994,11 +994,20 @@ static const char *const MAP_ICON[] = {
 static const char *button_label(int id) {
   switch (id) {
   case HUD_PC: return "PC";
+  case HUD_HEAL: return "HEAL";
   case HUD_BAG: return "BAG";
   case HUD_WILD: return "WILD";
   case HUD_MAP_BUTTON: return "MAP";
   default: return "COMPANION";
   }
+}
+
+// The quick menu's HEAL tile, at a pixel a canvas pixel.
+static void heal_icon(struct pd_canvas *c, int x, int y) {
+  for (int row = 0; quick_icon_heal[row]; row++)
+    for (int col = 0; quick_icon_heal[row][col]; col++)
+      if (quick_icon_heal[row][col] != '.')
+        pd_fill(c, x + col, y + row, 1, 1, quick_heal_color(quick_icon_heal[row][col]));
 }
 
 static int button_w(int id) {
@@ -1034,6 +1043,8 @@ static void button(struct hud *u, int id, int x, int y, int w, bool framed) {
       art(u->c, BAG_ICON, ax, ay, "KBLY", (const uint32_t[]){0x3A2414, 0xC0783A, 0xE8A868, 0xF8D030}, 0);
     else if (id == HUD_WILD)
       art(u->c, quick_icon_grass, ax, ay, "KGL", (const uint32_t[]){0x183818, 0x389838, 0x78D058}, 0);
+    else if (id == HUD_HEAL)
+      heal_icon(u->c, ax + 2, ay + 2);
     else if (id == HUD_MAP_BUTTON)
       art(u->c, MAP_ICON, ax, ay, "KGBYRW", (const uint32_t[]){0x202838, 0x58B048, 0x4890E0, 0xF0D060, 0xE83028, 0xFFFFFF}, 0);
     else // the companion's open arrow, 8 x 13
@@ -1057,12 +1068,15 @@ static void button(struct hud *u, int id, int x, int y, int w, bool framed) {
     art(u->c, BAG_ICON, ax, ay, "KBLY", (const uint32_t[]){0x3A2414, 0xC0783A, 0xE8A868, 0xF8D030}, 0);
   else if (id == HUD_WILD)
     art(u->c, quick_icon_grass, ax, ay, "KGL", (const uint32_t[]){0x183818, 0x389838, 0x78D058}, 0);
+  else if (id == HUD_HEAL)
+    heal_icon(u->c, ax + 2, ay + 2);
   else if (id == HUD_MAP_BUTTON)
     art(u->c, MAP_ICON, ax, ay, "KGBYRW", (const uint32_t[]){0x202838, 0x58B048, 0x4890E0, 0xF0D060, 0xE83028, 0xFFFFFF}, 0);
   else // the companion's open arrow, 8 x 13
     art(u->c, quick_icon_companion, ax + 4, ay + 1, "", NULL, u->L->text);
   const char *label = button_label(id);
-  text(u, x + (w - pd_text_width(label)) / 2, ay + 16 + 1 - 2, label, u->L->text);
+  const bool armed = id == HUD_HEAL && u->h->healArmed; // waiting for the press that says yes
+  text(u, x + (w - pd_text_width(label)) / 2, ay + 16 + 1 - 2, label, armed ? 0xE83028 : u->L->text);
   if (id == HUD_WILD && u->h->wild > 0) {
     char t[12];
     snprintf(t, sizeof t, "%d", u->h->wild);
@@ -1288,11 +1302,13 @@ bool hud_draw(struct pd_canvas *c, const struct pd_game *g, const struct pd_snap
   bool bag = false;
   for (int p = 0; s->bagOk && p < PD_POCKET_COUNT; p++)
     bag |= s->bag[p].count > 0;
-  // HudButtons' order: PC, BAG, WILD, then COMPANION (one screen: the side panel's button).
+  // HudButtons' order: PC, HEAL, BAG, WILD, then COMPANION (one screen: the side panel's button).
   if (h->noButtons)
     ;
   else if (h->pc && shows(&u, PD_HUD_PC))
     u.button[u.buttons++] = HUD_PC;
+  if (!h->noButtons && h->heal && shows(&u, PD_HUD_HEAL))
+    u.button[u.buttons++] = HUD_HEAL;
   if (!h->noButtons) {
     if (bag && shows(&u, PD_HUD_BAG))
       u.button[u.buttons++] = HUD_BAG;
@@ -1405,6 +1421,8 @@ uint32_t hud_key(const struct pd_game *g, const struct pd_snapshot *s, const str
   MIX(h->huntTarget);
   MIX(h->huntChance);
   MIX(h->pc);
+  MIX(h->heal);
+  MIX(h->healArmed);
   MIX(h->wild);
   MIX(h->focus);
   MIX(h->compact);

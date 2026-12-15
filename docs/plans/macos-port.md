@@ -85,8 +85,17 @@ Sun as new games, all six layouts in Omega Ruby, 640 x 480 and 1280 x 800. On x8
 software Vulkan): Omega Ruby's field, HUD, PARTY, summary and MAP. On Windows the cores and the host are only built (MinGW). Not seen: a trainer's battle, a double one,
 evolving or catching, a real window with a real controller.
 
-Left: the ball button, the BATTLE tab's POKEMON pick (Android's second-screen battle controls), texture packs, STEADY music,
-feature tips, EXPAND on Azahar's OpenGL (the desktop draws with Vulkan).
+Added the same day, on every desktop:
+- The ball button (the strip's fifth, wild battles only: the game's own ball panel) and the BATTLE tab's picks, ONE-TAP MOVES
+  and sending a Pokemon out (`N3dsBattle` in `pk_n3ds_overlay.cpp`: `N3dsBattleTaps`' places and steps). Seen in Ultra Sun (the
+  panel) and Omega Ruby (a move, one-tap, a switch).
+- Texture packs: `linux/texture_pack.c` unpacks a pack into `<saves>/Azahar/load/textures/<title id>` (`TexturePacks.kt`'s rules:
+  pictures only, a size cap, pack.json's three booleans), the game list's TEXTURE PACK row, `citra_custom_textures` on for a
+  game that has some. Seen with a made-up pack over Omega Ruby; no real pack tried.
+- A foe's stat stages are -6 to +6 now (the reader gave 0 to 12).
+
+Left: STEADY music, feature tips, building X / Y Legacy from its patches, EXPAND on Azahar's OpenGL (the desktop draws with
+Vulkan). AZAHAR RF stays Android's: it's written for Adreno chips.
 
 ## Not in scope
 

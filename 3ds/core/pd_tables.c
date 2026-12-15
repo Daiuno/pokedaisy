@@ -89,14 +89,14 @@ const char* pd_type_name(const struct pd_game* g, int type) {
     if (t && t->typeNames) {
         return type >= 0 && type < t->typeNamesCount && t->typeNames[type] ? t->typeNames[type] : "";
     }
-    if (!t && pd_own_types) return type >= 0 && type < pd_own_types->count ? pd_own_types->names[type] : "";
+    if (!t && pd_own_types && pd_own_types->names) return type >= 0 && type < pd_own_types->count ? pd_own_types->names[type] : "";
     if (type >= 0 && type < pd_type_names_count && pd_type_names[type]) return pd_type_names[type];
     return "";
 }
 
 int pd_type_count(const struct pd_game* g) {
     const struct pd_text* t = hack_text(g);
-    if (!t && pd_own_types) return pd_own_types->count;
+    if (!t && pd_own_types && pd_own_types->names) return pd_own_types->count;
     return t && t->typeNames ? t->typeNamesCount : pd_type_names_count;
 }
 
@@ -183,7 +183,7 @@ static int single_pct(const struct pd_game* g, int atk, int def) {
     int pct;
     if (pd_randomized_pct(g, atk, def, &pct)) return pct;
     const struct pd_text* t = hack_text(g);
-    if (!t && pd_own_types) return pd_own_types->pct(atk, def);
+    if (!t && pd_own_types && pd_own_types->pct) return pd_own_types->pct(atk, def);
     const struct pd_type_pair* chart = t && t->typeChart ? t->typeChart : pd_type_chart;
     int n = t && t->typeChart ? t->typeChartCount : pd_type_chart_count;
     for (int i = 0; i < n; i++) {
