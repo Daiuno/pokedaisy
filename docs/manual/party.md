@@ -81,10 +81,10 @@ An Egg needs thousands of steps to hatch. To skip the walk, turn on `QUICK HATCH
 
 It works on the field, with no menu, text or battle open. **Save in the game** to keep it.
 
-Carrying more than one Egg? The game goes down your party in order on that step: each Egg above the one you picked gets a little closer to hatching (a bit more if a Pokémon in your party has an ability that warms Eggs), and the Eggs below it don't change. If an Egg above it is already ready to hatch, that one would hatch instead, so `HATCH` says so: hatch that one first, then this one.
+Carrying more than one Egg? The game goes down your party in order on that step: each Egg above the one you picked gets a little closer to hatching (a bit more if a Pokémon in your party has an ability that warms Eggs, in the Game Boy Advance games), and the Eggs below it don't change. If an Egg above it is already ready to hatch, that one would hatch instead, so `HATCH` says so: hatch that one first, then this one.
 
 > [!NOTE]
-> `QUICK HATCH` works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (not the Japanese FireRed, LeafGreen, Ruby and Sapphire), and in Royal Sapphire and Heart and Soul. In other games it shows `N/A`. On the Linux, Steam Deck, Windows and Switch versions it works in the same five games and in Heart and Soul (not yet in Royal Sapphire), its row in the companion's `GAMEPLAY` group.
+> `QUICK HATCH` works in FireRed, LeafGreen, Ruby, Sapphire and Emerald (not the Japanese FireRed, LeafGreen, Ruby and Sapphire), in Gold, Silver and Crystal (English, and the German, French, Italian and Spanish carts where the app finds the game's egg step code in them), and in Royal Sapphire and Heart and Soul. In other games it shows `N/A`. On the Linux, Steam Deck, Windows and Switch versions it works in the same five games and in Heart and Soul (not yet in Royal Sapphire), its row in the companion's `GAMEPLAY` group.
 
 ## CENTER: heal, relearn, forget, rename
 
