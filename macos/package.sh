@@ -193,7 +193,7 @@ if [ "$n3ds" = 1 ]; then
   # Azahar's externals keep their own licenses: every one's text, by the folder it came from.
   mkdir -p "$l/azahar-externals"
   for d in "$azahar"/externals/*/; do
-    for f in "$d"LICENSE* "$d"COPYING* "$d"LICENCE* "$d"license*; do
+    for f in "$d"LICENSE* "$d"COPYING* "$d"LICENCE* "$d"license.*; do
       [ -f "$f" ] && cp "$f" "$l/azahar-externals/$(basename "$d")-$(basename "$f")"
     done
   done

@@ -55,9 +55,15 @@ Omega Ruby, Alpha Sapphire and Moon into their games from the player's saves (co
 the host writes it, as the app's `N3dsSaves` does, and backs the saves up first) and boots Y, Sun and Ultra Moon to their
 first screen. Left: step 4 (the companion), and the Linux / Windows builds of the core (step 5 below).
 
-5. Linux and Windows: the same core and `hw_vk.c` with the system's Vulkan loader. The Linux x86_64 zip and the Windows
-   zip carry `pokedaisy_3ds_libretro` once it builds in their images (the Linux job gets Azahar's submodule; MinGW is an
-   Azahar target of its own).
+5. Linux and Windows: the same core and `hw_vk.c` with the system's Vulkan loader (`libvulkan.so.1`, `vulkan-1.dll`).
+   The Windows job builds the DLL in its Fedora image (Azahar's MXE archiver name linked to Fedora's, LTO off for MinGW;
+   built and packed 2026-12-15, imports only Windows' own DLLs, not yet run on a PC). The Linux x86_64 job builds it on
+   Ubuntu 22.04 with GCC 12 (CMake from pip; `__FLT16_MANT_DIG__` hidden from GCC before 13) so the core keeps SteamOS's
+   glibc and libstdc++ (it needs glibc 2.34 at most), only `retro_*` exported (`libretro/n3ds/link.T`), stripped 47 MB to
+   31. X played from the player's save on that build under emulation, on Ubuntu 22.04's own Mesa (llvmpipe), and on
+   arm64 Debian 12's GCC 12 build under Debian 13's Mesa; Debian 12's older lavapipe (Mesa 22.3) crashed in its own
+   worker thread. DS on Linux: the melonDS core played Platinum and Black from copies of the player's saves. The aarch64
+   handheld packages leave it out (their GCC 8.3 can't build it, and their chips can't run 3DS games).
 
 ## Not in scope
 

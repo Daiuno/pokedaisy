@@ -65,3 +65,7 @@ endif()
 set_target_properties(citra_libretro PROPERTIES OUTPUT_NAME "pokedaisy_3ds_libretro"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 add_custom_target(pokedaisy_3ds_libretro ALL DEPENDS citra_libretro)
+# Only the libretro entry points (libretro/test/check_exports.sh): on ELF by a version script, as the DS core does.
+if(NOT APPLE AND NOT WIN32)
+    target_link_options(citra_libretro PRIVATE -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/link.T)
+endif()

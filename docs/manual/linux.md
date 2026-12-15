@@ -429,6 +429,20 @@ resolution is used the next time the game starts.
 A GameCube game saves on Dolphin's memory card, inside the `saves` folder, under `User/GC`. Save states work as they do
 for the other games. To use a memory card from another Dolphin setup, copy its card file there under the same name.
 
+## 3DS games
+
+The x86_64 program plays 3DS games (the handhelds' aarch64 builds don't: their chips are too slow for them): X and Y, Omega Ruby and Alpha Sapphire, Sun and Moon, Ultra Sun and Ultra
+Moon, and hacks built on them. Their core, `pokedaisy_3ds_libretro.so`, comes in the download next to the others. Put a
+decrypted `.3ds` file in the `roms` folder; it shows under `3DS` in the list. PokeDaisy comes with no console keys, so an
+encrypted dump won't start. The games are drawn with Vulkan: your graphics driver needs it (Mesa's drivers and the
+Steam Deck have it). Without Vulkan the core draws on the processor instead, which is too slow to play.
+
+The companion doesn't read 3DS games yet, and `EXPAND` and the `HUD` stay off. Both screens show, one large and one small
+beside it: the top screen starts large and `L3` swaps them (`3` on a keyboard). The mouse or a touch screen is the
+stylus on the touch screen. A 3DS game saves the way the console does, in the `saves` folder under `Azahar/sdmc`, and
+its saves are copied to `pokedaisy-backups/3DS` before it opens. To bring a save from another emulator, start the game
+once and save, close it, then put your `main` file over the new one in the game's `data/00000001` folder there.
+
 ## RetroAchievements
 
 The x86_64 and aarch64 programs have RetroAchievements, as the app and the Windows build do. The game list's `RETRO`
@@ -493,8 +507,8 @@ as long as the firmware's controller layout is Nintendo (its default). If that f
 `A/B BUTTONS` to `SWAPPED` in `SETTINGS`. If you set `A/B BUTTONS` to `SWAPPED` on ROCKNIX with an earlier version to
 get A on the button marked A, set it back to `NORMAL`. Controllers can be plugged in or pulled out while you play.
 
-On a keyboard: arrows move, Z is A, X is B, Enter is START, Backspace is SELECT, Q and E are L and R, Tab is X and F
-is Y. Hold Space to fast forward and R to rewind, F2 saves a state, F4 loads it, and Escape opens the menu. Every one
+On a keyboard: arrows move, Z is A, X is B, Enter is START, Backspace is SELECT, Q and E are L and R, 1 and 2 are L2 and
+R2, 3 is L3, Tab is X and F is Y. Hold Space to fast forward and R to rewind, F2 saves a state, F4 loads it, and Escape opens the menu. Every one
 of those keys can be changed in the menu's `KEYBOARD` page, or in the game list's `SETTINGS` > `KEYBOARD` before you start a game. For a handheld with only buttons, `CONTROLLER` gives each action a controller button instead; it sits under `KEYBOARD` in both places. A mouse or a touch screen reaches the companion and the HUD:
 clicking a tab, the gear, a row or a button presses it, as `ENTER` on it would, and the wheel scrolls the list under the pointer in `BAG`, `DEX`, `GUIDE`, `SETTINGS` and the companion's other lists. You can also click a list's scroll bar and drag it, in the main window with the companion open and on the web companion.
 
