@@ -50,6 +50,18 @@ class BattlePartyIdentityTest {
         } finally { com.pokedaisy.app.companion.data.activeGame = game }
     }
 
+    /** An edited Moon save with one encryption constant on three of its six (RP6, 2026-12-15): all three read as out. */
+    @Test fun aSharedIdentityOnA3dsGameDoesNotMarkTheOthersOut() {
+        val game = com.pokedaisy.app.companion.data.activeGame
+        try {
+            com.pokedaisy.app.companion.data.activeGame = com.pokedaisy.app.companion.data.GameKind.POKEMON_SUN
+            val twin = first.copy(species = 724)
+            assertTrue(isOut(first, listOf(first)))
+            assertFalse(isOut(twin, listOf(first)))
+            assertTrue(canSendIn(twin, listOf(first)))
+        } finally { com.pokedaisy.app.companion.data.activeGame = game }
+    }
+
     @Test fun doublesExcludeBothActiveIdentitiesButNotALookalikeBenchMember() {
         val third = first.copy(personality = 13)
         assertFalse(canSendIn(first, listOf(first, second)))

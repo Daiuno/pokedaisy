@@ -287,8 +287,9 @@ private fun CompanionScreenBody(
         // far this battle, and the slot tapped (null = follow the battle).
         val seenFoes = remember { androidx.compose.runtime.mutableStateListOf<Int>() }
         var selectedFoe by remember { mutableStateOf<Int?>(null) }
-        LaunchedEffect(snapshot.enemyActive, snapshot.enemyNext) {
-            listOf(snapshot.enemyActive, snapshot.enemyNext).filter { it >= 0 && it !in seenFoes }.forEach { seenFoes.add(it) }
+        // (A double battle's second foe is out too: X on the RP6 drew it as a closed ball, 2026-12-15.)
+        LaunchedEffect(snapshot.enemyActive, snapshot.enemyNext, snapshot.enemyBattlers) {
+            (listOf(snapshot.enemyActive, snapshot.enemyNext) + snapshot.enemyBattlers).filter { it >= 0 && it !in seenFoes }.forEach { seenFoes.add(it) }
             // The trainer picked its next Pokémon: show that one.
             if (snapshot.enemyNext >= 0) selectedFoe = null
         }

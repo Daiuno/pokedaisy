@@ -1136,7 +1136,8 @@ internal fun FoeTeamStrip(
         val cell = minOf(NavButtonSize, (maxWidth - 4.dp * (team.size - 1)) / team.size)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             team.forEachIndexed { i, mon ->
-                FoeSlot(mon, i in seen || i == shown, i == shown, small, cell, { onSelect(i) })
+                // (One that fainted was out, even if nobody had the companion open then.)
+                FoeSlot(mon, i in seen || i == shown || (mon.hp == 0 && mon.maxHp > 0), i == shown, small, cell, { onSelect(i) })
             }
         }
     }

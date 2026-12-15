@@ -113,6 +113,12 @@ open class N3dsBattleOneScreenScreenshotTest {
     @Test fun alphaSapphireMoves() = shot("oras", 2, oras)
     // A double battle's second one: the way back where RUN is.
     @Test fun sunSecondCommand() = shot("sun-double", 1, sun, second = true)
+    // Two foes: a mark each, left to right as they stand; one where it's the same for both.
+    private fun two(moves: List<MoveView>) = moves.mapIndexed { i, m ->
+        if (m.vs.isEmpty()) m else m.copy(vs = if (i % 2 == 0) vs("2x", 200) + vs("½x", 50) else m.vs + m.vs)
+    }
+    @Test fun sunDoubleMoves() = shot("sun-double", 2, two(sun))
+    @Test fun alphaSapphireDoubleMoves() = shot("oras-double", 2, two(moon))
     @Test fun alphaSapphireSecondCommand() = shot("oras-double", 1, oras, second = true)
 }
 

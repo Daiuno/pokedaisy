@@ -1661,7 +1661,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     Sun: two trainers against two of the player's, the carts' own trainers made doubles in the test): both battlers a side,
     the one the game asks and the "which target" screen, which floats in (`Gen6Reader.battlerRecords`, `battleUiRoot`). The
     POKéMON pick works in every one (Sun / Moon's party screen: Moon headless), and the keep-away spray's steps and AUTO
-    REFILL too (X / Y's count at the bag + 0x160D6). Not seen: hordes, triple battles, a wild Pokémon calling for help.
+    REFILL too (X / Y's count at the bag + 0x160D6). X's double, its REFILL, Sun's pick and a wild Pokémon calling another
+    (two against one) played on the RP6. Not seen: hordes, triple battles.
 73. PC items from the bag (2026-11-28, `GbPcItems.kt`): on Gold, Silver and Crystal (every language) and Red, Blue (every language)
     and Yellow (English and German), the bag's `PC` button switches the list to the PC's item storage, with WITHDRAW / DEPOSIT and a
     quantity, by the games' own functions as their PC does: Gen 2 ReceiveItem (TossItem + 0x13 in every cart) and TossItem on

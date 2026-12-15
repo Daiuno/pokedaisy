@@ -65,8 +65,8 @@ object Gen6Reader {
         val battleSubmenuPath: IntArray? = null,
         /** Sun / Moon, from [battleMenu]: the word pointing at the battler the game is asking (X / ORAS: [panelPlayer]'s). */
         val battleAskingPath: IntArray? = null,
-        /** Sun / Moon, from [battleMenu]: a byte for each place in the battle that holds a Pokémon, four of the player's
-         * side, then four of the foe's ([battlerRecords]' `places`). */
+        /** Sun / Moon, from [battleMenu]: the battle scene's four places, 12 bytes each from its battler's record (0 = nobody
+         * stands there): the player's first and second, the foe's second and first ([battlerRecords]' `places`). */
         val battlePlacesPath: IntArray? = null,
         val battlerPlayer: Int = 0,
         val battlerFoe: Int = 0,
@@ -391,7 +391,7 @@ object Gen6Reader {
         battleSubmenu = 0x30000380,
         battleSubmenuPath = intArrayOf(0x1B8, 0x170),
         battleAskingPath = intArrayOf(0x1D0, 0x10),
-        battlePlacesPath = intArrayOf(0x3B8),
+        battlePlacesPath = intArrayOf(0x1B8, 0x140, 0x1C4, 0x310),
         battlerPlayer = 0x30000404,
         battlerFoe = 0x30000420,
         battleMovesAt = 0x1FC,
@@ -476,8 +476,8 @@ object Gen6Reader {
         battleSubmenu = 0x30000380,
         battleSubmenuPath = intArrayOf(0x1B8, 0x170),
         battleAskingPath = intArrayOf(0x1D0, 0x10),
-        // (Sun / Moon's three groups of bytes, 12 earlier: Ultra Sun's Tapu Koko battle, headless, 2026-12-15.)
-        battlePlacesPath = intArrayOf(0x3AC),
+        // (Sun / Moon's, 8 further into the last object: Ultra Sun's Tapu Koko battle, headless, 2026-12-15.)
+        battlePlacesPath = intArrayOf(0x1B8, 0x140, 0x1C4, 0x318),
         battlerPlayer = 0x30000404,
         battlerFoe = 0x30000420,
         battleMovesAt = 0x1FC,
@@ -622,7 +622,8 @@ object Gen6Reader {
      * [ui] (from [at]) is the battle's controller at a menu, as nothing else in the heap reads: the command and move
      * panels two heap pointers apart, +8 zero (a double battle: the target panel), +0xC the one up (or none), +0x10 what was last opened from the menu (0 to
      * 2: the bag's 1 or the party's 2 stays once the menu is back; a game resumed there read as no battle menu until FIGHT
-     * was opened, RP6, 2026-12-15), +0x12 to +0x16 zero (+0x11 is 2 after a battle's first move) and +0x17 1, 2 or (the target panel up) 3. Until a
+     * was opened, RP6, 2026-12-15), +0x12 to +0x16 zero (+0x11 is 2 after a battle's first move; +0x14 is 1 in a double
+     * battle once the second one's menu was left for the first's: X resumed there, RP6, 2026-12-15) and +0x17 1, 2 or (the target panel up) 3. Until a
      * battle has shown this at [Config.battleUi], the address isn't trusted ([findBattleUi]).
      */
     fun battleUiAtMenu(ui: ByteArray?, at: Int = 0): Boolean {
@@ -636,7 +637,7 @@ object Gen6Reader {
         return inHeap(command) && inHeap(moves) && command != moves &&
             (target == 0 || (inHeap(target) && target != command && target != moves)) &&
             (up == 0 || up == command || up == moves || up == target) && ui[at + 0x10].toInt() in 0..2 && b.getShort(at + 0x12).toInt() == 0 &&
-            ui[at + 0x14].toInt() == 0 && ui[at + 0x15].toInt() == 0 && ui[at + 0x16].toInt() == 0 &&
+            ui[at + 0x14].toInt() in 0..(if (target != 0) 1 else 0) && ui[at + 0x15].toInt() == 0 && ui[at + 0x16].toInt() == 0 &&
             (menu == 1 || menu == 2 || (menu == 3 && target != 0 && up == target))
     }
 
@@ -647,7 +648,7 @@ object Gen6Reader {
      */
     fun battleUiAtScreen(ui: ByteArray?, c: Config): Boolean {
         if (ui == null || ui.size < battleUiBytes(c)) return false
-        val empty = (0 until 0x10).all { ui[it].toInt() == 0 } && (0x12..0x17).all { ui[it].toInt() == 0 } && ui[0x11].toInt() in 0..2
+        val empty = (0 until 0x10).all { ui[it].toInt() == 0 } && (0x12..0x17).all { ui[it].toInt() in 0..(if (it == 0x14) 1 else 0) } && ui[0x11].toInt() in 0..2
         return empty && battleInput(ui, c.bagUiAt, c.screensAt).let {
             it == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN || it == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
         }
@@ -717,6 +718,9 @@ object Gen6Reader {
         val foe: BattleMon? get() = foes.firstOrNull()
     }
 
+    /** What [Config.battlePlacesPath] leads to, in bytes. */
+    const val BATTLE_PLACES_BYTES = 48
+
     /** The words [battlerRecords] wants: where they are (X / ORAS from the command panel's start, Sun / Moon an address) and
      * how many. */
     fun battlerWords(c: Config): Pair<Int, Int> = if (c.battleUi != 0) c.panelPlayer to 7 else c.battlerPlayer to 14
@@ -730,19 +734,17 @@ object Gen6Reader {
      * player's second, the foe's second and so on; a side with fewer repeats its first (a single battle's panel: the same
      * two, three times) and a place past the last holds other things, which the caller's read of the record turns down.
      * Sun / Moon: each side's whole battle party (six and a count, the player's then the foe's) with the ones out first, a
-     * switch trading two places; how many are out is [places] ([Config.battlePlacesPath]), one a side where that isn't
-     * the bytes it should be. Headless, 2026-12-15: X's, Omega Ruby's and Sun's trainers in a double battle, Moon's six
-     * against a wild one.
+     * switch trading two places; the ones out are [places]' ([Config.battlePlacesPath]), the first of a side where nobody
+     * of it stands there. Headless, 2026-12-15: X's, Omega Ruby's and Sun's trainers in a double battle, Moon's six
+     * against a wild one. (Sun's bytes at +0x3B8 of the battle count a side's places, empty ones too: a wild one that
+     * called another gave the player a second one out, RP6, 2026-12-15.)
      */
     fun battlerRecords(c: Config, words: IntArray, places: ByteArray? = null): Battlers {
         fun side(at: List<Int>) = at.mapNotNull { words.getOrNull(it)?.takeIf(::inHeap) }.distinct()
         if (c.battleUi != 0) return Battlers(side(listOf(1, 3, 5)), side(listOf(2, 4, 6)), words.getOrNull(0)?.takeIf(::inHeap) ?: 0)
-        val known = places != null && places.size >= 8 && places.all { it in 0..1 } && places[0].toInt() == 1 && places[4].toInt() == 1
-        fun out(from: Int, flags: Int): List<Int> {
-            val n = if (known) (0..3).count { places!![flags + it].toInt() == 1 } else 1
-            return side((from until from + n.coerceAtMost((words.getOrNull(from + 6) ?: 0).coerceIn(1, 6))).toList())
-        }
-        return Battlers(out(0, 0), out(7, 4), 0)
+        fun out(first: Int, vararg at: Int) =
+            at.map { word(places, 12 * it) }.filter(::inHeap).distinct().ifEmpty { side(listOf(first)) }
+        return Battlers(out(0, 0, 1), out(7, 3, 2), 0)
     }
 
     /** A battler's record: +0xC species, +0xE max HP, +0x10 HP, +0x18 level, from +0x116 four 14-byte moves (id, PP,

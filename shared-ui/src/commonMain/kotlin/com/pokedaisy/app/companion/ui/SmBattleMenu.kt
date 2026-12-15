@@ -487,9 +487,9 @@ private fun SmMoveCard(move: MoveView?, on: Boolean, enabled: Boolean, p: Float,
             }
         }
         // The multiplier on the foe (BATTLE HINTS) in a dark tab hanging under the card's right end.
-        move?.vs?.firstOrNull()?.let { v ->
-            Box(
-                Modifier.align(Alignment.BottomEnd).offset(x = dp(-5f - bleed), y = dp(3.6f))
+        if (move != null) androidx.compose.foundation.layout.Row(Modifier.align(Alignment.BottomEnd).offset(x = dp(-5f - bleed), y = dp(3.6f))) {
+            for (v in foeMarks(move.vs)) Box(
+                Modifier
                     .drawBehind {
                         val r = CornerRadius(size.height * 0.5f)
                         drawRoundRect(SM_EDGE, cornerRadius = r)

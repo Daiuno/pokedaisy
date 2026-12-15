@@ -157,8 +157,9 @@ object N3dsCompanionData {
             statStages = mon.stages,
             moves = mon.moves.map { m ->
                 val data = moves?.getOrNull(m.id)
-                // A status move (category 2, no power) has no multiplier, as on the other games' cards.
-                val vs = if (data == null || data.category == 2 || data.power == 0) emptyList() else targets.map { (name, types) ->
+                // A status move (category 0, no power) has no multiplier, as on the other games' cards. (2 is special: it
+                // was left out here until 2026-12-15, so no special move had its mark: X on the RP6, Ember.)
+                val vs = if (data == null || data.category == 0 || data.power == 0) emptyList() else targets.map { (name, types) ->
                     val pct = Gen6Types.multiplierPct(data.type, types[0], types[1])
                     com.pokedaisy.app.companion.data.MoveVsFoe(name, com.pokedaisy.app.companion.data.formatMultiplier(pct), pct)
                 }

@@ -540,7 +540,9 @@ class N3dsSession(
         if (!marker.isFile) return
         marker.delete()
         val stamp = System.currentTimeMillis()
-        for ((base, len) in listOf(0x005A6000 to 0x260000, 0x08000000 to 0xF00000)) {
+        // (Sun / Moon's objects sit in the New 3DS's linear heap.)
+        val linear = if ((Gen6Reader.configFor(titleId)?.battleMenu ?: 0) ushr 24 == 0x30) listOf(0x30000000 to 0xF00000) else emptyList()
+        for ((base, len) in listOf(0x005A6000 to 0x260000, 0x08000000 to 0xF00000) + linear) {
             val ranges = IntArray(len / 0x100000 * 2 + 2).also { r ->
                 var i = 0
                 var a = 0
@@ -993,7 +995,7 @@ class N3dsSession(
         val bytes = N3dsNative.readMemory(intArrayOf(base + at, 4 * count)) ?: return last
         if (bytes.size < 4 * count) return last
         val b = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        val places = config.battlePlacesPath?.let { Gen6Reader.chained(config.battleMenu, it, ::readInt) }?.let { N3dsNative.readMemory(intArrayOf(it, 8)) }
+        val places = config.battlePlacesPath?.let { Gen6Reader.chained(config.battleMenu, it, ::readInt) }?.let { N3dsNative.readMemory(intArrayOf(it, Gen6Reader.BATTLE_PLACES_BYTES)) }
         val records = Gen6Reader.battlerRecords(config, IntArray(count) { b.getInt(4 * it) }, places)
         val all = records.own + records.foes
         if (all.isEmpty()) return last

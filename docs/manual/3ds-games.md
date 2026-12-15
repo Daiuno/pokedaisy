@@ -213,7 +213,8 @@ your moves come up as the game's cards in a column that runs off the right edge 
 controller the D-pad moves between them as they're laid out, and A picks. With `BATTLE HINTS` on, each move shows how
 well it works on the foe. The bag and the party float in as the game's own screens. In a double battle the buttons are for
 the Pokémon the game is asking about, the screen where you pick who to hit floats in too, and while the second one is being
-asked the arrow in RUN's place (or B) goes back to the first. In X and Y, so do the game's
+asked the arrow in RUN's place (or B) goes back to the first. When a move works differently on the two foes, its card has a
+mark for each, in the order they stand. In X and Y, so do the game's
 questions on the touch screen: what to do after one of yours faints and the party you pick the next one from, whether to switch
 after a trainer's Pokémon faints, and picking a move to forget for a new one. With two screens, the battle's
 touch screen is right there on your bottom screen.
