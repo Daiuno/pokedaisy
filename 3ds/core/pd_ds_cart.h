@@ -27,6 +27,10 @@ bool pd_ds_cart_base(struct pd_ds_cart* c, int species, uint8_t base[6], int* gr
 // 6 battle items, 7 key items; Gen 5 0 items, 1 medicine, 2 TMs / HMs, 3 berries, 4 key items. -1 for an unused id or
 // one that can't be read.
 int pd_ds_cart_item_pocket(struct pd_ds_cart* c, int item);
+// The species' two abilities by the personal record (the second 0 when it has one); false when unread.
+bool pd_ds_cart_abilities(struct pd_ds_cart* c, int species, int out[2]);
+// An ability's name in the cart's text ("" unknown).
+const char* pd_ds_cart_ability(struct pd_ds_cart* c, int ability);
 // A move's PP (its move record's), 0 when it can't be read.
 int pd_ds_cart_move_pp(struct pd_ds_cart* c, int move);
 // What [species] (or what it evolved from) could know at [level]: its level-up moves to then and its machines (into [out],

@@ -388,6 +388,13 @@ static void dsed_shots(void) {
     keys(PD_LIB_DOWN);
     keys(PD_LIB_A);
     shot("dsed-page-natured");
+    keys(PD_LIB_DOWN); // GENDER
+    keys(PD_LIB_DOWN); // SHINY
+    keys(PD_LIB_A);
+    shot("dsed-page-shiny");
+    keys(PD_LIB_DOWN); // ABILITY
+    keys(PD_LIB_A);
+    shot("dsed-page-ability");
     keys(PD_LIB_DOWN);
     keys(PD_LIB_DOWN); // NICKNAME
     keys(PD_LIB_A); // typed DAISY

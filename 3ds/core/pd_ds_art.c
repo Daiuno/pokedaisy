@@ -204,6 +204,8 @@ struct pd_ds_cart {
     int zukanState;
     struct pd_narc learnsets, evolutions, moves; // MOVES' rules: opened on the first ask
     int movesState;
+    struct pd_msg abilities; // the ability names' bank, read on the first ask
+    bool abilitiesLoaded;
 };
 
 struct pd_ds_cart* pd_ds_cart_open(pd_nds_read_fn read, void* ctx, const char* code4) {
@@ -221,6 +223,7 @@ struct pd_ds_cart* pd_ds_cart_open(pd_nds_read_fn read, void* ctx, const char* c
 void pd_ds_cart_close(struct pd_ds_cart* c) {
     if (!c) return;
     pd_ds_art_close(&c->art);
+    pd_msg_free(&c->abilities);
     free(c);
 }
 
@@ -292,6 +295,36 @@ static bool moves_open(struct pd_ds_cart* c) {
                             : -1;
     }
     return c->movesState > 0;
+}
+
+bool pd_ds_cart_abilities(struct pd_ds_cart* c, int species, int out[2]) {
+    out[0] = out[1] = 0;
+    if (!c || !c->art.personalOk || species < 1 || species > (c->art.gen5 ? 649 : 493)) return false;
+    uint32_t off, len;
+    uint8_t b[2];
+    const uint32_t at = c->art.gen5 ? 0x18 : 0x16;
+    if (!pd_narc_member(&c->art.personal, (uint32_t) species, &off, &len) || len < at + 2 || c->art.nds.read(c->art.nds.ctx, off + at, b, 2) != 2)
+        return false;
+    out[0] = b[0];
+    out[1] = b[1] == b[0] ? 0 : b[1];
+    return out[0] != 0;
+}
+
+const char* pd_ds_cart_ability(struct pd_ds_cart* c, int ability) {
+    if (!c || ability <= 0) return "";
+    if (!c->abilitiesLoaded) {
+        c->abilitiesLoaded = true;
+        // NdsArt.readSaveTables / readGen5SaveTables' banks.
+        struct pd_ds_art* a = &c->art;
+        const char lang = (char) a->nds.header[0x0F];
+        bool bw2 = a->game == PD_DS_BLACK2 || a->game == PD_DS_WHITE2;
+        int bank = a->gen5 ? (bw2 ? 374 : 182)
+                   : a->game == PD_DS_PLATINUM ? 610
+                   : a->game == PD_DS_DIAMOND || a->game == PD_DS_PEARL ? 552
+                   : lang == 'K' ? 715 : lang == 'J' ? 711 : 720;
+        (a->gen5 ? pd_msg_load5 : pd_msg_load)(&c->abilities, &a->msg, (uint32_t) bank);
+    }
+    return pd_msg_line(&c->abilities, (uint32_t) ability);
 }
 
 int pd_ds_cart_move_pp(struct pd_ds_cart* c, int move) {

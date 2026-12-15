@@ -883,7 +883,7 @@ static void pick_done(struct pd_library* l, bool ok) {
 
 static bool row_shown(const struct pd_library_saves* s, int r) {
     // A DS save's page: LEVEL, FRIENDSHIP, IVs and EVs for now (the rest is the phone app's).
-    if (s->sides[0].ds) return r != R_GENDER && r != R_SHINY && r != R_ABILITY && r != R_RELEASE;
+    if (s->sides[0].ds) return r != R_RELEASE;
     return r != R_RELEASE || !PD_AT_IS_PARTY(s->monAt);
 }
 
@@ -930,6 +930,12 @@ static void page_step_ds(struct pd_library_saves* s, int dir) {
         if (p.level + dir >= p.levelMin && p.level + dir <= 100) done_or_why(s, lib_dsed_set_level(at, p.level + dir));
     } else if (r == R_NATURE) {
         done_or_why(s, lib_dsed_set_nature(at, (p.nature + 25 + dir) % 25));
+    } else if (r == R_GENDER) {
+        if (p.bothGenders) done_or_why(s, lib_dsed_flip(at, true, false, false));
+    } else if (r == R_SHINY) {
+        done_or_why(s, lib_dsed_flip(at, false, true, false));
+    } else if (r == R_ABILITY) {
+        if (p.otherAbility) done_or_why(s, lib_dsed_flip(at, false, false, true));
     } else if (r == R_FRIENDSHIP) {
         if (p.friendship + dir >= 0 && p.friendship + dir <= 255) done_or_why(s, lib_dsed_set_friendship(at, p.friendship + dir));
     } else if (r >= R_IV && r < R_IV + 6) {
@@ -1000,6 +1006,7 @@ static void page_act_ds(struct pd_library* l) {
     for (int i = 0; i < 6; i++) total += p.evs[i];
     if (r == R_LEVEL) edit_number(s, N_LEVEL, 0, p.level, p.levelMin, 100);
     else if (r == R_NATURE) pick_nature(s);
+    else if (r == R_GENDER || r == R_SHINY || r == R_ABILITY) page_step_ds(s, 1);
     else if (r == R_FRIENDSHIP) edit_number(s, N_FRIENDSHIP, 0, p.friendship, 0, 255);
     else if (r == R_ITEM) pick_item(s);
     else if (r == R_NICKNAME) {
@@ -1991,6 +1998,17 @@ static void mon_page_ds(struct pd_library* l, struct pd_canvas* c) {
             d->label = "NATURE";
             snprintf(d->value, sizeof d->value, "%s", pd_nature_names[p.nature % 25]);
             d->steps = true;
+        } else if (r == R_GENDER) {
+            d->label = "GENDER";
+            snprintf(d->value, sizeof d->value, "%s", p.gender == 0 ? "MALE" : p.gender == 1 ? "FEMALE" : "NONE");
+            d->muted = !p.bothGenders;
+        } else if (r == R_SHINY) {
+            d->label = "SHINY";
+            snprintf(d->value, sizeof d->value, "%s", p.shiny ? "YES" : "NO");
+        } else if (r == R_ABILITY) {
+            d->label = "ABILITY";
+            snprintf(d->value, sizeof d->value, "%s", lib_dsed_ability_name(p.ability));
+            d->muted = !p.otherAbility;
         } else if (r == R_FRIENDSHIP) {
             d->label = "FRIENDSHIP";
             snprintf(d->value, sizeof d->value, "%d", p.friendship);

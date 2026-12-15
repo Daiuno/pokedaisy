@@ -10,6 +10,7 @@
 #include "pd_ds_save.h"
 #include "pd_icon.h"
 #include "pd_library_internal.h"
+#include "pd_save.h"
 #include "pd_tables.h"
 #include "pd_tr.h"
 #include "pd_ui.h"
@@ -258,6 +259,15 @@ bool lib_dsed_page(int at, struct lib_ds_page* out) {
     out->heldItem = m.heldItem;
     out->own = pd_ds_is_own(&ed.save, &m);
     for (int i = 0; i < 4; i++) out->moves[i] = m.moves[i];
+    int ratio = ed.cart ? pd_ds_cart_gender_ratio(ed.cart, m.species) : -1, abilities[2] = { 0, 0 };
+    out->gender = ratio == 255 ? 2 : ratio < 0 ? (m.gender & 2 ? 2 : m.gender & 1) : ratio == 254 ? 1 : ratio == 0 ? 0 : (int) (m.pid & 0xFF) < ratio;
+    out->bothGenders = ratio > 0 && ratio < 254;
+    out->shiny = pd_save_is_shiny(m.pid, m.otId);
+    out->ability = m.ability;
+    out->otherAbility = 0;
+    bool hidden = ed.save.l.gen5 && (m.logical[32 + 0x18] & 1);
+    if (ed.cart && pd_ds_cart_abilities(ed.cart, m.species, abilities) && abilities[1] && !hidden)
+        out->otherAbility = m.ability == abilities[0] ? abilities[1] : m.ability == abilities[1] ? abilities[0] : 0;
     memcpy(out->ivs, m.ivs, sizeof out->ivs);
     memcpy(out->evs, m.evs, sizeof out->evs);
     snprintf(out->nickname, sizeof out->nickname, "%s", m.nickname);
@@ -330,6 +340,28 @@ const char* lib_dsed_set_moves(int at, const int* moves, int count) {
     for (int i = 0; i < count && i < 4; i++) pp[i] = pd_ds_cart_move_pp(ed.cart, moves[i]);
     int n = lib_dsed_learnable(at, learn, 1024);
     return pd_ds_set_moves(&ed.save, box, slot, moves, count, learn, n, pp, page_data(at, &d));
+}
+
+const char* lib_dsed_ability_name(int ability) {
+    const char* n = ed.cart ? pd_ds_cart_ability(ed.cart, ability) : NULL;
+    return n && n[0] ? n : "?";
+}
+
+const char* lib_dsed_flip(int at, bool gender, bool shiny, bool ability) {
+    struct pd_ds_species_data d;
+    struct pd_ds_mon m;
+    struct lib_ds_page p;
+    int box, slot, abilities[2] = { 0, 0 };
+    page_place(at, &box, &slot);
+    if (!ed.cart || !mon_at(at, &m) || !lib_dsed_page(at, &p)) return "There's no POKéMON there";
+    pd_ds_cart_abilities(ed.cart, m.species, abilities);
+    int num = -1;
+    if (ability) {
+        if (!p.otherAbility) return "No Pokémon like that can exist";
+        num = p.otherAbility == abilities[0] ? 0 : 1;
+    }
+    return pd_ds_reroll(&ed.save, box, slot, -1, shiny ? !p.shiny : -1, gender ? (p.gender == 1 ? 0 : 1) : -1, num,
+                        pd_ds_cart_gender_ratio(ed.cart, m.species), abilities, page_data(at, &d));
 }
 
 const char* lib_dsed_set_nickname(int at, const char* utf8) {

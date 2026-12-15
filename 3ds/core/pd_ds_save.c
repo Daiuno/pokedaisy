@@ -1095,40 +1095,63 @@ static int gender4(uint32_t p, int ratio) {
     return (int) (p & 0xFF) < ratio ? 1 : 0;
 }
 
-const char* pd_ds_set_nature(struct pd_ds_save* s, int box, int slot, int nature, int genderRatio, const struct pd_ds_species_data* data) {
+static uint32_t unown_of(uint32_t p) { return ((p & 3) | (p >> 6 & 0xC) | (p >> 12 & 0x30) | (p >> 18 & 0xC0)) % 28; }
+
+const char* pd_ds_reroll(struct pd_ds_save* s, int box, int slot, int nature, int shiny, int gender, int abilityNum, int genderRatio,
+                         const int abilities[2], const struct pd_ds_species_data* data) {
     struct pd_ds_mon m;
     const char* why = page_mon(s, box, slot, &m);
     if (why) return why;
-    if (nature < 0 || nature > 24) return "A nature is one of 25";
+    if (nature > 24) return "A nature is one of 25";
+    const bool gen5 = s->l.gen5;
     uint8_t logical[128];
     memcpy(logical, m.logical, 128);
-    if (s->l.gen5) { // its own byte (it can differ from the personality's)
-        logical[32 + 0x19] = (uint8_t) nature;
-        return page_write(s, box, slot, logical, data);
+    const bool hidden = gen5 && (logical[32 + 0x18] & 1);
+    const bool two = abilities && abilities[1] && abilities[1] != abilities[0] && !hidden &&
+                     (m.ability == abilities[0] || m.ability == abilities[1]);
+    if (abilityNum > 1 || (abilityNum == 1 && !two && !(abilities && abilities[1] == m.ability))) return "No Pokémon like that can exist";
+    if (gen5) {
+        if (nature >= 0) logical[32 + 0x19] = (uint8_t) nature; // its own byte (it can differ from the personality's)
+        if (shiny < 0 && gender < 0 && abilityNum < 0) return page_write(s, box, slot, logical, data);
     }
-    // Gen 4 has only the personality's: another one with the nature asked for, keeping what it decides (Gen4Save.reroll:
-    // the gender, shininess and the ability's slot; Wurmple's evolution and Unown's letter too).
+    // Another personality with what was asked for, keeping the rest (Gen3Personality.find / Gen5Save.findPersonality):
+    // the nature (Gen 4), shininess, gender by the cart's ratio, the ability's slot, Wurmple's evolution, Unown's letter,
+    // and in Gen 5 the parity its shine check keeps.
     if (genderRatio < 0 || genderRatio > 255) return "Its gender can't be worked out here";
     const uint32_t p0 = m.pid, ot = m.otId, ids = ((ot >> 16) ^ (ot & 0xFFFF)) & 0xFFFF;
-    const bool shiny = pd_save_is_shiny(p0, ot);
-    const int gender = gender4(p0, genderRatio);
+    const int wantNature = gen5 ? -1 : nature >= 0 ? nature : (int) (p0 % 25);
+    const bool wantShiny = shiny >= 0 ? shiny != 0 : pd_save_is_shiny(p0, ot);
+    const int wantGender = gender >= 0 ? gender : gender4(p0, genderRatio);
+    if (wantGender != gender4(p0, genderRatio) && (genderRatio == 0 || genderRatio >= 254)) return "No Pokémon like that can exist";
+    const int bitAt = gen5 ? 16 : 0;
+    const uint32_t wantBit = abilityNum >= 0 ? (uint32_t) abilityNum : (p0 >> bitAt) & 1;
+#define PARITY(p) ((((p) >> 31) ^ (p) ^ ot ^ (ot >> 16)) & 1)
     natureRng ^= p0 ^ (uint32_t) (box * 31 + slot);
     if (!natureRng) natureRng = 1;
     for (long tries = 0; tries < 4000000; tries++) {
         uint32_t low = nature_rng() & 0xFFFF;
-        uint32_t high = shiny ? (ids ^ low ^ (nature_rng() & 7)) & 0xFFFF : nature_rng() & 0xFFFF;
+        uint32_t high = wantShiny ? (ids ^ low ^ (nature_rng() & 7)) & 0xFFFF : nature_rng() & 0xFFFF;
         uint32_t p = high << 16 | low;
-        if ((int) (p % 25) != nature || pd_save_is_shiny(p, ot) != shiny || gender4(p, genderRatio) != gender) continue;
-        if ((p & 1) != (p0 & 1)) continue;
-        if (m.species == 265 && ((p >> 16) % 10 < 5) != ((p0 >> 16) % 10 < 5)) continue; // Wurmple
-        if (m.species == 201) {                                                         // Unown
-            uint32_t a = (p & 3) | (p >> 6 & 0xC) | (p >> 12 & 0x30) | (p >> 18 & 0xC0);
-            uint32_t b = (p0 & 3) | (p0 >> 6 & 0xC) | (p0 >> 12 & 0x30) | (p0 >> 18 & 0xC0);
-            if (a % 28 != b % 28) continue;
-        }
+        if (wantNature >= 0 && (int) (p % 25) != wantNature) continue;
+        if (pd_save_is_shiny(p, ot) != wantShiny || gender4(p, genderRatio) != wantGender) continue;
+        if ((two || !abilities) && ((p >> bitAt) & 1) != wantBit) continue; // unknown abilities: the slot kept
+        if (gen5 && PARITY(p) != PARITY(p0)) continue;
+        if (m.species >= 265 && m.species <= 269 && ((p >> 16) % 10 < 5) != ((p0 >> 16) % 10 < 5)) continue; // Wurmple's line
+        if (m.species == 201 && unown_of(p) != unown_of(p0)) continue;                                      // Unown
+        // The record's gender bits (block B +0x18: 1 female, 2 genderless) and the ability the slot names.
+        uint8_t* g = logical + 32 + 0x18;
+        int ng = genderRatio == 255 ? 2 : gender4(p, genderRatio);
+        *g = (uint8_t) ((*g & ~0x06) | (ng << 1));
+        if (two) logical[0x0D] = (uint8_t) abilities[(p >> bitAt) & 1];
         return page_write_as(s, box, slot, logical, p, data);
     }
+#undef PARITY
     return "No Pokémon like that can exist";
+}
+
+const char* pd_ds_set_nature(struct pd_ds_save* s, int box, int slot, int nature, int genderRatio, const struct pd_ds_species_data* data) {
+    if (nature < 0 || nature > 24) return "A nature is one of 25";
+    return pd_ds_reroll(s, box, slot, nature, -1, -1, -1, genderRatio, NULL, data);
 }
 
 const char* pd_ds_set_level(struct pd_ds_save* s, int box, int slot, int level, const struct pd_ds_species_data* data) {

@@ -41,7 +41,13 @@ const char* lib_dsed_move(int from, int to);
 const char* lib_dsed_release(int at);
 // A Pokémon's page on a DS save: LEVEL (from the level the file had, up to 100), FRIENDSHIP, IVs and EVs, by Gen4Save's
 // rules. lib_dsed_page_editable says why one can't be (an egg, nothing there), else NULL.
-struct lib_ds_page { int level, levelMin, friendship, nature, heldItem, ivs[6], evs[6], moves[4]; bool own; char nickname[24]; };
+struct lib_ds_page {
+    int level, levelMin, friendship, nature, heldItem, ivs[6], evs[6], moves[4];
+    int gender;                    // 0 male, 1 female, 2 none
+    bool own, shiny, bothGenders;  // caught by this trainer; shiny; a species that can be either
+    int ability, otherAbility;     // its ability, and the one its other slot would give (0 none: one ability, or hidden)
+    char nickname[24];
+};
 const char* lib_dsed_page_editable(int at);
 bool lib_dsed_page(int at, struct lib_ds_page* out);
 const char* lib_dsed_set_level(int at, int level);
@@ -54,6 +60,9 @@ int lib_dsed_holdable(uint16_t* items, int max);
 const char* lib_dsed_set_item(int at, int item);
 bool lib_dsed_is_mail(int item);
 const char* lib_dsed_set_nickname(int at, const char* utf8);
+// GENDER / SHINY / ABILITY flipped (a new personality keeping the rest), an ability's name.
+const char* lib_dsed_flip(int at, bool gender, bool shiny, bool ability);
+const char* lib_dsed_ability_name(int ability);
 // MOVES: what it could learn by the cart (its level-up moves to now and its machines, what it evolved from too), a move's
 // name, and its moves set (the cart's PP for a new one).
 int lib_dsed_learnable(int at, uint16_t* out, int max);

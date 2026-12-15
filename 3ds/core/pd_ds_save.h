@@ -116,6 +116,10 @@ const char* pd_ds_set_level(struct pd_ds_save* s, int box, int slot, int level, 
 const char* pd_ds_set_friendship(struct pd_ds_save* s, int box, int slot, int value, const struct pd_ds_species_data* data);
 const char* pd_ds_set_ivs(struct pd_ds_save* s, int box, int slot, const int ivs[6], const struct pd_ds_species_data* data);
 const char* pd_ds_set_evs(struct pd_ds_save* s, int box, int slot, const int evs[6], const struct pd_ds_species_data* data);
+// GENDER / SHINY / ABILITY (and Gen 4's nature): a new personality with what's asked (-1 keeps it; [gender] 0 male, 1 female;
+// [abilityNum] the slot of [abilities], the species' two from the cart), keeping the rest (Gen4Save / Gen5Save.reroll).
+const char* pd_ds_reroll(struct pd_ds_save* s, int box, int slot, int nature, int shiny, int gender, int abilityNum, int genderRatio,
+                         const int abilities[2], const struct pd_ds_species_data* data);
 // Its nature: Gen 5's own byte; in Gen 4 a new personality with that nature, the same gender (by [genderRatio], the
 // cart's), shininess and ability slot (Gen4Save.reroll). The record's block order follows the new personality.
 const char* pd_ds_set_nature(struct pd_ds_save* s, int box, int slot, int nature, int genderRatio, const struct pd_ds_species_data* data);

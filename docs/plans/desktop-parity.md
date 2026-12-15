@@ -463,8 +463,9 @@ asked for:
         MOVES too (`pd_ds_cart_learnable`: the cart's level-up moves to its level, its machines by the personal record's
         bits, and the same for what it evolved from; Smeargle any move; `pd_ds_set_moves` keeps a known move's PP and PP
         Ups, a new one gets the cart's PP). Checked on HeartGold and Black.
-  - [ ] The rest: the page's ability (Gen4Save's legal values: the cart's learnsets)
-        and TRADE between DS saves.
+        GENDER / SHINY / ABILITY too (`pd_ds_reroll`: one personality search, Gen 5's parity kept, the gender bits and
+        the ability byte following it; the abilities and their names from the cart).
+  - [ ] TRADE between DS saves (Gen4Trade / Gen5Trade's rules, the cart's evolutions).
 - [x] **Japanese, Korean, Chinese menus** (2026-12-15): `PD_LANG_JA` / `KO` / `ZH` after PT, gen_tr.py's optional
       columns (an entry without one shows the English), their letters drawn from the app's PixelMplusJP / GalmuriKO /
       PixelCJK by `3ds/tools/gen_font_cjk.py` into one table a language (`pd_font_cjk_gen.c`: only the letters the menus'

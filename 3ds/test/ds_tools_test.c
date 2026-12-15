@@ -528,6 +528,22 @@ static void editor_moves(void) {
     CHECK(pd_ds_set_moves(&s, -1, 0, badMoves, 1, learn, 2, badPp, &sd) != NULL, "one it can't learn");
     const int twice[2] = { 89, 89 };
     CHECK(pd_ds_set_moves(&s, -1, 0, twice, 2, learn, 2, newPp, &sd) != NULL, "none twice");
+    // GENDER / SHINY / ABILITY: a new personality keeping the nature and the rest.
+    pd_ds_party_mon(&s, 0, &pm);
+    int nat0 = pm.nature;
+    const int abil[2] = { 65, 0 }; // one ability
+    CHECK(pd_ds_reroll(&s, -1, 0, -1, 1, -1, -1, 127, abil, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && pm.checksumOk &&
+              pd_save_is_shiny(pm.pid, pm.otId) && pm.nature == nat0 && pm.level == 50,
+          "made shiny");
+    int g0 = (pm.pid & 0xFF) < 127;
+    CHECK(pd_ds_reroll(&s, -1, 0, -1, -1, !g0, -1, 127, abil, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) &&
+              ((pm.pid & 0xFF) < 127) == !g0 && pm.gender == !g0 && pd_save_is_shiny(pm.pid, pm.otId) && pm.nature == nat0,
+          "the other gender, still shiny");
+    CHECK(pd_ds_reroll(&s, -1, 0, -1, -1, 1, -1, 0, abil, &sd) != NULL, "a male-only species stays male");
+    const int two[2] = { pm.ability, pm.ability + 1 };
+    CHECK(pd_ds_reroll(&s, -1, 0, -1, -1, -1, 1, 127, two, &sd) == NULL && pd_ds_party_mon(&s, 0, &pm) && (pm.pid & 1) == 1 &&
+              pm.ability == two[1] && pm.nature == nat0,
+          "the second ability");
 }
 
 int main(void) {
