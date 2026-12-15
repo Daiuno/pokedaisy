@@ -108,6 +108,7 @@ class InstantTextTest {
             "Pokemon Homestead (v1.0.1).gba" to 0x082070F6L,
             "Pokemon Team Rocket Edition 2026 (v3.1) (Spanish).gba" to 0x081B1FD2L,
             "Pokemon Generation 3 Evolved (v1.0.26).gba" to 0x0821D662L,
+            "Pokemon Generation 3 Evolved (v1.1.6).gba" to 0x08229CD6L,   // played headless: a wild battle's line at once
             // Before 1.14, or a hack whose text speed code is its own.
             "Pokemon Emerald Imperium (v1.3.1).gba" to null,
             "Pokemon Too Many Types 2 (v1.5.2).gba" to null,

@@ -545,6 +545,27 @@ GAMES = {
                     items={1: "Poké Ball", 28: "Potion", 114: "Repel"},
                     moves={1: (1, 40), 33: (1, 40), 57: (12, 90), 89: (5, 100)}),
     ),
+    # v1.1.6: the same game rebuilt (its title screen says 01.1.6; a GAME MODE / RANDOMIZATION screen in the new game's intro),
+    # still expansion 1.16.3. Its ROM tables moved (the GF header's gSpeciesInfo 0x088213D0, gItemsInfo 0x087C6FAC, gMovesInfo
+    # 0x087FD9E4; the chart and gRegionMapEntries by their contents: the [21][21] run from 0x0847C9A0, Pallet Town's entry
+    # 0x59 at 0x08D4EA9C).
+    "gen3_evolved_v1_1_6": dict(
+        suffix="Gen3Evolved",
+        diff_of="gen3_evolved",
+        diff_name="Gen3EvolvedV1_1_6",
+        label="Pokemon Generation 3 Evolved v1.1.6",
+        sha1="118206eed741488cc99833be235dd5fdc51a9b3d",
+        species_name1=0x088213D0 + 0x108 + 0x2C, species_stride=0x108, species_max=1576,
+        species_types_off=-0x26, species_gender_off=-0x1A, species_growth_off=-0x17,
+        items_base=0x087C6FAC + 0x14, items_stride=0x30, items_desc_off=-8,
+        moves_base=0x087FD9E4, moves_stride=0x48, move_bits_off=0x0A,
+        chart=0x0847C9A0, chart_n=21,
+        mapsec_base=0x08D4E7D4, mapsec_name_off=4, mapsec_count=0xDA, mapsec_keep_case=True,
+        checks=dict(species={1: "Bulbasaur", 4: "Charmander", 25: "Pikachu", 94: "Gengar", 448: "Lucario"},
+                    types={1: (13, 4), 448: (2, 9)}, gender={1: 31, 25: 127}, growth={1: 3, 25: 0},
+                    items={1: "Poké Ball", 28: "Potion", 114: "Repel", 520: "Oran Berry", 582: "TM01"},
+                    moves={1: (1, 40), 33: (1, 40), 57: (12, 90), 89: (5, 100)}),
+    ),
     # Team Rocket Edition 2026, Spanish v3.1 (its START menu says V.3.1): v3.0.9's RAM word for word (gPlayerParty's 552
     # literal-pool words and the rest), its ROM tables moved: gSpeciesInfo and the icon palettes +0x4BD8 (its GF header's
     # 0x080001BC / 0x08000140), gMovesInfo and gItemsInfo +0x4BD0 (the header's 0x080001CC / 0x080001C8),
@@ -650,6 +671,55 @@ ONLY = None
 # A game's `same_as`: another build whose generated files this one's must equal (header lines aside); nothing is written.
 SAME_AS = None
 PENDING = {}
+# A game's `diff_of`: another build (sharing its `suffix`) whose generated files this one's are compared with, entry by
+# entry: what changed or was added goes into one overlay file (`<Name>Gen.kt`, `diff_name`) of `base + mapOf(...)` vals,
+# a table that's equal gets none; an entry the other build has and this one dropped stops the run.
+DIFF_OF = None
+
+
+def write_diffs(g):
+    """The overlay of `diff_of` (see DIFF_OF): per generated val, the entries (`    key to value,` lines) that differ."""
+    import re
+    vals = []
+    for path, body in sorted(PENDING.items()):
+        with open(path) as f:
+            old = f.read()
+        def entries(text):
+            out = {}   # val name -> {key: line}
+            cur = None
+            for line in text.split("\n"):
+                m = re.match(r"(?:internal )?val (\w+): Map<Int, (\w+)> = mapOf\($", line)
+                if m:
+                    cur = (m.group(1), m.group(2)); out[cur] = {}
+                    continue
+                if line == ")":
+                    cur = None
+                elif cur is not None:
+                    k = re.match(r"    (\d+) to ", line)
+                    assert k, f"{os.path.basename(path)}: unexpected line {line!r}"
+                    out[cur][int(k.group(1))] = line
+            return out
+        def rest(text):  # everything but the maps' entries: must be equal
+            return re.sub(r"\n    \d+ to [^\n]*", "", text.split(" - do not hand-edit.", 1)[1].split("\n", 1)[1])
+        assert rest(old) == rest(body), f"{os.path.basename(path)} differs from {DIFF_OF}'s outside its maps"
+        a, b = entries(old), entries(body)
+        assert a.keys() == b.keys(), os.path.basename(path)
+        for (val, typ), rows in a.items():
+            new = b[(val, typ)]
+            gone = sorted(set(rows) - set(new))
+            assert not gone, f"{val}: {DIFF_OF} has entries this build dropped: {gone[:10]}"
+            changed = [new[k] for k in sorted(new) if rows.get(k) != new[k]]
+            if changed:
+                vals.append((val, typ, changed))
+            print(f"{val}: {len(changed)} entries differ from {DIFF_OF}'s")
+    sfx = g["diff_name"]
+    path = os.path.join(OUT_DIR, f"{sfx}Gen.kt")
+    with open(path, "w") as f:
+        f.write(header(g, f"What this build's tables have that {DIFF_OF}'s don't (changed or added entries),\n"
+                       f"// over that build's vals; every other table equals {DIFF_OF}'s.\n") + "".join(
+            f"\ninternal val {val}{sfx[len(g['suffix']):] if sfx.startswith(g['suffix']) else sfx}: Map<Int, {typ}> by lazy {{ {val} + mapOf(\n" + "\n".join(rows) + "\n) }\n"
+            for val, typ, rows in vals))
+    print("wrote", os.path.relpath(path))
 
 
 def check_same():
@@ -665,7 +735,7 @@ def write(name, body):
     if ONLY is not None and not any(name.startswith(t) for t in ONLY):
         return
     path = os.path.join(OUT_DIR, name)
-    if SAME_AS is not None:
+    if SAME_AS is not None or DIFF_OF is not None:
         PENDING[path] = body   # the last write of a file counts (check_same, at the end)
         return
     with open(path, "w") as f:
@@ -730,9 +800,10 @@ def main():
     rom = Rom(data)
     if g.get("spanish"):
         CHARS.update(SPANISH_CHARS)
-    global ONLY, SAME_AS
+    global ONLY, SAME_AS, DIFF_OF
     ONLY = g.get("only")
     SAME_AS = g.get("same_as")
+    DIFF_OF = g.get("diff_of")
     sfx = g["suffix"]
     low = sfx[0].lower() + sfx[1:]
 
@@ -908,3 +979,5 @@ if __name__ == "__main__":
     main()
     if SAME_AS is not None:
         check_same()
+    if DIFF_OF is not None:
+        write_diffs(GAMES[sys.argv[1]])

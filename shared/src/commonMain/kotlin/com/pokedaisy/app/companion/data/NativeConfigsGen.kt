@@ -3985,6 +3985,57 @@ val NATIVE_GEN3_EVOLVED_V1_0_26 = NATIVE_GEN3_EVOLVED.copy(
     waitForMonSelection = 0x080621C1L,
 )
 
+// Generation 3 Evolved v1.1.6 (sha1 118206ee…): the same game rebuilt, still expansion 1.16.3 (its RHHEXP block), with a GAME
+// MODE / RANDOMIZATION screen in the new game's intro. Its RAM moved: no v1.0.x save was on hand, so it was mapped on a new
+// game played headless in it (`gen3_evolved_v1_1_6`: GAME MODE Normal, RANDOMIZATION off; the party / bag given through its
+// own createmon / additem / setflag, run by its ScriptContext_SetupScript 0x08216D69, saved in game in the bedroom). Every RAM
+// global below is the one `EngineSites` finds in its code (every site agreeing), each read in the captures:
+// - gPlayerParty 0x02034AB4 (+0x1450 from v1.0.22's), its count 0x02034AA4, the foe's 600 bytes on; gSaveBlock1Ptr /
+//   2Ptr 0x03005324 / 0x03005320 (SaveBlock2's gender +0x0D, key +0xB0 and the money SB1+0x490 as before: 3000); gMain
+//   0x03006820; gMapHeader 0x02001BC4 (mapsec 0x59), gObjectEvents 0x02001660, gBagPockets 0x02006CB0 (the same seven).
+// - Battle (`gen3_evolved_v1_1_6_battle`, a scripted wild PIDGEY): gBattleMons 0x02000500 (the same 0x8C layout),
+//   gBattleTypeFlags 0x020000D0, gBattlersCount 0x02000178, gBattlerPositions 0x0200017C, gBattlerPartyIndexes 0x02000164,
+//   gBattleStruct 0x020000D4 (monToSwitchIntoId at +0x15B), the cursors 0x02000360 / 0x02000364 (a written action cell + A opened the bag and the party,
+//   a written move cell + A spent that move's PP), gBattlerControllerFuncs 0x03002558: action / move / bag / party read live
+//   (0x08068035 / 0x08066D51 / 0x08064BCD / 0x08064C11). gPartyMenu 0x020349C0 (FireRed's list; the switch sent slot 1 in).
+// - ROM tables from its GF header: gSpeciesInfo 0x088213D0, gItemsInfo 0x087C6FAC, gMovesInfo 0x087FD9E4, the icon
+//   palettes 0x08D3754C. Names: gen_expansion_tables.py gen3_evolved_v1_1_6 (v1.0.22's tables but 2 items and 8 moves,
+//   Gen3EvolvedV1_1_6Gen.kt).
+val NATIVE_GEN3_EVOLVED_V1_1_6 = NATIVE_GEN3_EVOLVED.copy(
+    movesInfoBase = 0x087FD9E4L,
+    movesInfoStride = 0x48,
+    itemDescs = ItemDescTable(0x087C6FC0L, 0x30, -8),
+    playerParty = 0x02034AB4L,
+    playerPartyCount = 0x02034AA4L,
+    enemyParty = 0x02034D0CL,
+    gMain = 0x03006820L,
+    saveBlock1Ptr = 0x03005324L,
+    saveBlock2Ptr = 0x03005320L,
+    objectEvents = 0x02001660L,
+    mapHeader = 0x02001BC4L,
+    bagPockets = 0x02006CB0L,
+    battleTypeFlags = 0x020000D0L,
+    battlersCount = 0x02000178L,
+    battlerPartyIndexes = 0x02000164L,
+    battlerPositions = 0x0200017CL,
+    battleMons = 0x02000500L,
+    battleStructPtr = 0x020000D4L,
+    // monToSwitchIntoId moved with the struct: +0x15B went from PARTY_SIZE to 1 as the switch to slot 1 was picked.
+    monToSwitchIntoOff = 0x15B,
+    actionCursor = 0x02000360L,
+    moveCursor = 0x02000364L,
+    battlerControllerFuncs = 0x03002558L,
+    handleInputChooseAction = 0x08068035L,
+    handleInputChooseMove = 0x08066D51L,
+    completeWhenChoseItem = 0x08064BCDL,
+    waitForMonSelection = 0x08064C11L,
+    partyMenu = 0x020349C0L,
+    monIconTable = 0x08821438L, // gSpeciesInfo[0].iconSprite
+    monIconPaletteIndices = 0x0882145AL, // gSpeciesInfo[0].iconPalIndex
+    monIconPaletteTable = 0x08D3754CL,
+    itemIconTable = 0x087C6FD0L, // gItemsInfo[0].iconPic
+)
+
 // Generation 3 Evolved v1.0.0 (CRC32 33D4DB7B) uses a separate RAM layout.
 // Live field, movement and menu captures verified the party, gMain counters,
 // save block pointers, map section and seven bag pockets. Its ROM tables use
@@ -7292,6 +7343,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "gen3_evolved" -> NATIVE_GEN3_EVOLVED
     "gen3_evolved_v1_0_17" -> NATIVE_GEN3_EVOLVED_V1_0_17
     "gen3_evolved_v1_0_26" -> NATIVE_GEN3_EVOLVED_V1_0_26
+    "gen3_evolved_v1_1_6" -> NATIVE_GEN3_EVOLVED_V1_1_6
     "gen3_evolved_v1_0_0" -> NATIVE_GEN3_EVOLVED_V1_0_0
     "glazed" -> NATIVE_GLAZED
     "gs_chronicles" -> NATIVE_GS_CHRONICLES
@@ -7448,6 +7500,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "gen3_evolved",
     "gen3_evolved_v1_0_17",
     "gen3_evolved_v1_0_26",
+    "gen3_evolved_v1_1_6",
     "gen3_evolved_v1_0_0",
     "glazed",
     "gs_chronicles",

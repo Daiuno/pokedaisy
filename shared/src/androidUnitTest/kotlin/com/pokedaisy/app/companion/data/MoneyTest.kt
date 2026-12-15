@@ -87,6 +87,7 @@ class MoneyTest {
         assertEquals(3000L, money("gen3_evolved", NATIVE_GEN3_EVOLVED))
         assertEquals(3000L, money("gen3_evolved_v1_0_17", NATIVE_GEN3_EVOLVED_V1_0_17))
         assertEquals(3000L, money("gen3_evolved_v1_0_26", NATIVE_GEN3_EVOLVED_V1_0_26))
+        assertEquals(3000L, money("gen3_evolved_v1_1_6", NATIVE_GEN3_EVOLVED_V1_1_6))
         assertEquals(5000L, money("journey", NATIVE_JOURNEY))
         assertEquals(5000L, money("journey_v1_0_4", NATIVE_JOURNEY_V1_0_4))
         // Dreamstone Mysteries' new game (its save screen and START menu): SaveBlock1 +0x490 XOR SaveBlock2 +0xAC.

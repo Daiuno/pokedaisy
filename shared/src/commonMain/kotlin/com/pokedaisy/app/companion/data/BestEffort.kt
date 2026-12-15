@@ -174,6 +174,7 @@ object BestEffort {
             Candidate("GEN3_EVOLVED", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED, FIRERED, "Pokémon Generation 3 Evolved v1.0.22"),
             Candidate("GEN3_EVOLVED_V1_0_17", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_17, FIRERED, "Pokémon Generation 3 Evolved v1.0.17"),
             Candidate("GEN3_EVOLVED_V1_0_26", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_26, FIRERED, "Pokémon Generation 3 Evolved v1.0.26"),
+            Candidate("GEN3_EVOLVED_V1_1_6", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_1_6, FIRERED, "Pokémon Generation 3 Evolved v1.1.6"),
             Candidate("GEN3_EVOLVED_V1_0_0", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_0, FIRERED, "Pokémon Generation 3 Evolved v1.0.0"),
             Candidate("EMERALD", GameKind.EMERALD, NATIVE_EMERALD_RETAIL, EMERALD, "Pokémon Emerald"),
             Candidate("EMERALD_ES", GameKind.EMERALD, NATIVE_EMERALD_ES, EMERALD, "Pokémon Esmeralda"),
