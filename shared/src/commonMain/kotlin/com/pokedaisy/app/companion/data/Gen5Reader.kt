@@ -48,6 +48,10 @@ data class Gen5Config(
     val numFlags: Int = 0xB60,
     /** The steps a Repel has left (a byte the field counts down a step at a time), or null when not mapped. */
     val repelStepsOff: Int? = null,
+    /** The key items registered to Y, in the misc block: a list of bytes, each an index into the game's list of items that
+     * can be registered ([GEN5_REGISTER_INDEX]), [registerNone] after the last; null when not mapped. */
+    val registerOff: Int? = null,
+    val registerNone: Int = 0x19,
     /** Each zone's place name (the zone header's place-name line) - the English one; [placeName] reads the cart's own. */
     val zonePlaces: Map<Int, String>,
     val zonePlaceIds: Map<Int, Int> = emptyMap(),
@@ -620,6 +624,7 @@ val GEN5_BLACK = Gen5Config(
     gameSystemPtr = 0x02146248,
     // the encounter block's Repel counter: 250 after a Max Repel, one less a step
     repelStepsOff = 0x21B31,
+    registerOff = 0x21500,
     zonePlaces = mapPlacesBlack,
     zonePlaceIds = mapPlaceIdsBlack,
     battle = Gen5Battle(gameSystemPtr = 0x02146248, offView = 0x54, offBagCursor = 0x238),
@@ -675,6 +680,8 @@ val GEN5_BLACK2 = GEN5_BLACK.copy(
     numVars = 0x1AF,
     numFlags = 0xBF8,
     repelStepsOff = 0x2192D,
+    registerOff = 0x1C05C,
+    registerNone = 0xFF,
     zonePlaces = mapPlacesBlack2,
     zonePlaceIds = mapPlaceIdsBlack2,
     // The battle's touch screen: Black's chain, btlv_scd and btlv_input further into their structs (headless).
@@ -752,6 +759,19 @@ private fun gen5ConfigForRetail(kind: GameKind?, code: String): Gen5Config? = wh
     GameKind.BLACK2 -> DsPorts.byCode(code)?.let(DsPorts::gen5Config) ?: GEN5_BLACK2
     GameKind.WHITE2 -> DsPorts.byCode(code)?.let(DsPorts::gen5Config) ?: GEN5_WHITE2
     else -> null
+}
+
+/** The QUICK MENU's BIKE / ROD: a key item's place in the game's list of what Y can use (the BICYCLE first, the SUPER ROD
+ * fifth, in Black and Black 2 alike (White / White 2 are their code): found by ticking each in the bag headless and reading [Gen5Config.registerOff]). */
+val GEN5_REGISTER_INDEX = mapOf(450 to 0, 447 to 4)
+
+/** Where Y's list of key items is in main RAM ([Gen5Config.registerOff]), or null before a save image is loaded / where it
+ * isn't mapped. Checked headless on Black and Black 2 (2026-12-14): the list cleared, Y did nothing; two items, Y's menu of
+ * both; the BICYCLE alone, the player rode; the SUPER ROD alone, the game's "no fishing here" line. */
+fun gen5RegisterAddr(cfg: Gen5Config, read: (addr: Long, len: Int) -> ByteArray): Long? {
+    val off = cfg.registerOff ?: return null
+    val img = gen5Image(read, cfg)
+    return if (img < 0) null else img + off
 }
 
 /**

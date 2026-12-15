@@ -146,6 +146,7 @@ interface ItemUse {
     fun center(): CenterSupport? = null
     val centerBadge: String? get() = null
     val relearnBadge: String? get() = null
+    val nicknameBadge: String? get() = centerBadge
     val partyBadge: String? get() = null
     val evolveBadge: String? get() = null
 
@@ -158,6 +159,23 @@ interface ItemUse {
 
     /** FORGET: move [moveIndex] ([move]) of party slot [slot] ([personality]), as the Move Deleter does. */
     fun centerForget(slot: Int, personality: Long, moveIndex: Int, move: Int, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.CenterResult.FAILED)
+
+    /** RELEARN picks its move on the companion ([centerRelearnMove]) instead of opening the game's screen (the DS games). */
+    fun relearnsHere(): Boolean = false
+
+    /** Whether the summary's RELEARN may write over move [moveId] (not an HM's, where the game keeps those). */
+    fun forgettable(moveId: Int): Boolean = true
+
+    /** RELEARN on the companion: [move] back into party slot [slot] ([personality]), over move [forgetIndex] when it knows four. */
+    fun centerRelearnMove(slot: Int, personality: Long, move: Int, forgetIndex: Int, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.CenterResult.FAILED)
+
+    /** NICKNAME is typed on the companion ([centerNicknameTo]) instead of the game's naming screen (the DS games). */
+    fun nicknamesHere(): Boolean = false
+
+    /** NICKNAME on the companion: party slot [slot] ([personality]) named [name] ([speciesName] = its species' own name). */
+    fun centerNicknameTo(slot: Int, personality: Long, name: String, speciesName: String, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
         done(com.pokedaisy.app.companion.data.CenterResult.FAILED)
 
     /** RELEARN: the Move Tutor's screen for party slot [slot] ([personality]). */

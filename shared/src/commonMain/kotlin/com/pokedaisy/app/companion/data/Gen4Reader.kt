@@ -588,18 +588,18 @@ private fun u32(b: ByteArray, o: Int) = u32le(b, o)
 private val EMPTY_BATTLE_MON = BattleMon(0, 0, 0, 0, 0, 0, 0, IntArray(4), IntArray(4))
 
 internal const val GEN4_MON_SIZE = 0xEC
-private const val GEN4_BOX_SIZE = 0x88
+internal const val GEN4_BOX_SIZE = 0x88
 private const val MAIN_RAM = 0x02000000L
 private const val MAIN_RAM_END = 0x02400000L
 
 /** The shuffled order of the four 32-byte blocks (A growth, B moves, C contest, D misc) for (personality >> 13) % 24. */
-private val GEN4_BLOCK_ORDERS = arrayOf(
+internal val GEN4_BLOCK_ORDERS = arrayOf(
     "ABCD", "ABDC", "ACBD", "ACDB", "ADBC", "ADCB", "BACD", "BADC", "BCAD", "BCDA", "BDAC", "BDCA",
     "CABD", "CADB", "CBAD", "CBDA", "CDAB", "CDBA", "DABC", "DACB", "DBAC", "DBCA", "DCAB", "DCBA",
 )
 
 /** XORs [len] bytes from [off] with the games' LCG stream from [seed] (one u16 per step), into a new array. */
-private fun gen4Crypt(raw: ByteArray, off: Int, len: Int, seed: Long): ByteArray {
+internal fun gen4Crypt(raw: ByteArray, off: Int, len: Int, seed: Long): ByteArray {
     val out = ByteArray(len)
     var s = seed and 0xFFFFFFFFL
     var i = 0

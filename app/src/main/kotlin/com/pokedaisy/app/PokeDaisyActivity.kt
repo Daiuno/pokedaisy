@@ -847,6 +847,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         actionStatus = MgbaCore::pkNdsActionStatus,
         actionResults = MgbaCore::pkNdsActionResults,
         setItemEffect = MgbaCore::pkNdsItemEffect,
+        running = { romIsNds && romBlocked == null && ::engine.isInitialized && engine.running },
+        hmFree = { Prefs(this).hmFree && dsHmKnown() },
     )
 
     private val sharedItemUse = com.pokedaisy.app.companion.FieldItemUse(
@@ -899,16 +901,20 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         private fun dsBag() = dsFieldActions.canBag() && dsCalls()
         private fun dsUse(itemId: Int) = dsCalls() && dsFieldActions.canUseBag(itemId)
         private fun dsGive(itemId: Int) = dsCalls() && dsFieldActions.canGiveBag(itemId)
+        /** A DS TM / HM ([com.pokedaisy.app.companion.data.DsTm]): RAM writes, every DS core. */
+        private fun dsTm(itemId: Int) = romIsNds && dsFieldActions.canTeach(itemId)
         /** The Game Boy game's bag USE ([gbItemField]) takes [itemId]. */
         private fun gbUse(itemId: Int) = romIsGameBoy && gbItemField()?.bagUse?.usable(itemId) == true
-        override fun canUse(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsUse(itemId) || sharedItemUse.canUse(itemId)
+        override fun canUse(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsTm(itemId) || dsUse(itemId) || sharedItemUse.canUse(itemId)
         override fun canGive(itemId: Int) = dsGive(itemId) || sharedItemUse.canGive(itemId)
-        override fun marked(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsUse(itemId) || dsGive(itemId) || sharedItemUse.marked(itemId)
+        override fun useBadge(itemId: Int) =
+            if (dsTm(itemId)) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_TMS) else sharedItemUse.useBadge(itemId)
+        override fun marked(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsTm(itemId) || dsUse(itemId) || dsGive(itemId) || sharedItemUse.marked(itemId)
         override fun picksMon(itemId: Int) =
-            if (romIsGameBoy) gbItemField()?.bagUse?.picksMon(itemId) == true else dsUse(itemId) || sharedItemUse.picksMon(itemId)
+            if (romIsGameBoy) gbItemField()?.bagUse?.picksMon(itemId) == true else dsTm(itemId) || dsUse(itemId) || sharedItemUse.picksMon(itemId)
         override fun picksMove(itemId: Int) =
             if (romIsGameBoy) gbItemField()?.bagUse?.picksMove(itemId) == true
-            else (dsCalls() && dsFieldActions.picksMove(itemId)) || sharedItemUse.picksMove(itemId)
+            else dsTm(itemId) || (dsCalls() && dsFieldActions.picksMove(itemId)) || sharedItemUse.picksMove(itemId)
 
         private val failed = com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
 
@@ -948,6 +954,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     f.itemTargets(calls, itemId)
                 }
             }
+            if (!give && dsTm(itemId)) return dsFieldActions.teachTargets(itemId, done)
             if (if (give) dsGive(itemId) else dsUse(itemId)) dsFieldActions.bagTargets(itemId, give, done) else sharedItemUse.targets(itemId, give, done)
         }
 
@@ -962,11 +969,33 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     f.useItem(calls, itemId, target, moveIndex)
                 }
             }
+            if (dsTm(itemId)) return dsFieldActions.teach(itemId, target, moveIndex, done)
             if (dsUse(itemId)) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.USE, itemId, target, moveIndex, done) else sharedItemUse.useOn(itemId, target, moveIndex, done)
         }
 
         override fun give(itemId: Int, target: com.pokedaisy.app.companion.data.PartyTarget, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) =
             if (dsGive(itemId)) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.GIVE, itemId, target, 0, done) else sharedItemUse.give(itemId, target, done)
+
+        // The POKéMON CENTER on the DS games (DsCenter): HEAL and FORGET as RAM writes, on every DS core.
+        private fun dsCenter() = romIsNds && dsFieldActions.canCenter()
+        override fun center() = if (dsCenter())
+            com.pokedaisy.app.companion.CenterSupport(heal = true, nickname = true, forget = true, relearn = true)
+            else sharedItemUse.center()
+        override val centerBadge get() = if (romIsNds) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_CENTER) else null
+        override val relearnBadge get() = if (romIsNds) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_RELEARN) else sharedItemUse.relearnBadge
+        override fun relearnsHere() = dsCenter()
+        override fun nicknamesHere() = dsCenter()
+        override val nicknameBadge get() = if (romIsNds) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_NICKNAME) else sharedItemUse.centerBadge
+        override fun centerNicknameTo(slot: Int, personality: Long, name: String, speciesName: String, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
+            if (dsCenter()) dsFieldActions.centerNickname(slot, personality, name, speciesName, done) else done(com.pokedaisy.app.companion.data.CenterResult.FAILED)
+        override fun forgettable(moveId: Int) = !dsCenter() || dsFieldActions.forgettable(moveId)
+        override fun centerRelearnMove(slot: Int, personality: Long, move: Int, forgetIndex: Int, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
+            if (dsCenter()) dsFieldActions.centerRelearn(slot, personality, move, forgetIndex, done) else done(com.pokedaisy.app.companion.data.CenterResult.FAILED)
+        override fun centerHeal(done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
+            if (dsCenter()) dsFieldActions.centerHeal(done) else sharedItemUse.centerHeal(done)
+        override fun centerForget(slot: Int, personality: Long, moveIndex: Int, move: Int, done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) =
+            if (dsCenter()) dsFieldActions.centerForget(slot, personality, moveIndex, move, done)
+            else sharedItemUse.centerForget(slot, personality, moveIndex, move, done)
 
         override fun canTake() = dsBag() || sharedItemUse.canTake()
 
@@ -977,18 +1006,26 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (dsBag()) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.TAKE, 0, target, 0, done) else sharedItemUse.take(target, done)
 
         // The summary's moves: SetMonData on the party record, so the game re-encrypts it and its checksum follows.
-        override fun canReorderMoves() = !romIsNds && !romIsGameBoy && ::engine.isInitialized && engine.running &&
+        // A DS game's: the records in RAM (DsPartyOrder), on every DS core.
+        override fun canReorderMoves() = if (romIsNds) dsFieldActions.canReorder() && !telemetry.snapshot.value.inBattle
+            else !romIsGameBoy && ::engine.isInitialized && engine.running &&
             !telemetry.snapshot.value.inBattle && fieldItemSupport()?.fns?.let { it.party != null && it.bagActions } == true
         override fun reorderMoves(
             slot: Int, personality: Long, from: Int, to: Int,
             done: (com.pokedaisy.app.companion.data.MoveOrderResult) -> Unit,
-        ) = sharedItemUse.onGame(com.pokedaisy.app.companion.data.MoveOrderResult.FAILED, done) { s, calls, busy ->
+        ) = if (romIsNds) dsFieldActions.reorderMoves(slot, personality, from, to, done)
+            else sharedItemUse.onGame(com.pokedaisy.app.companion.data.MoveOrderResult.FAILED, done) { s, calls, busy ->
             com.pokedaisy.app.companion.data.reorderMoves(s.fns, slot, personality, from, to, busy, calls)
         }
         /** Crystal / Gold / Silver's party order: the party menu's own SWITCH ([gbPartySwapField]); every other game's [partyActions]'. */
-        override fun canReorderParty() = if (romIsGameBoy) gbPartySwapField() != null else partyActions.canReorderParty()
+        override fun canReorderParty() = when {
+            romIsNds -> dsFieldActions.canReorder()
+            romIsGameBoy -> gbPartySwapField() != null
+            else -> partyActions.canReorderParty()
+        }
 
         override fun reorderParty(a: Int, b: Int, done: (com.pokedaisy.app.companion.data.PartySwapResult) -> Unit) {
+            if (romIsNds) return dsFieldActions.reorderParty(a, b, done)
             if (!romIsGameBoy) return partyActions.reorderParty(a, b, done)
             val field = gbPartySwapField()
             val r = rom
@@ -1387,14 +1424,21 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     private fun dsKeyItemsWork(): Boolean = romBlocked == null &&
         !com.pokedaisy.app.companion.data.originHeartGold && !com.pokedaisy.app.companion.data.renegadePlatinum &&
-        !com.pokedaisy.app.companion.data.diamondPearl &&
-        com.pokedaisy.app.companion.data.gen4ConfigFor(telemetry.snapshot.value.game) != null
+        !com.pokedaisy.app.companion.data.diamondPearl && (
+            com.pokedaisy.app.companion.data.gen4ConfigFor(telemetry.snapshot.value.game) != null ||
+                gen5KeyItemsConfig() != null)
+
+    /** Black / White and their sequels (every language): Y's list is mapped there; not the hacks on Black 2 (untried). */
+    private fun gen5KeyItemsConfig(): com.pokedaisy.app.companion.data.Gen5Config? =
+        if (com.pokedaisy.app.companion.data.black2Redux || com.pokedaisy.app.companion.data.boundlessBlack2) null
+        else com.pokedaisy.app.companion.data.gen5ConfigFor(telemetry.snapshot.value.game)?.takeIf { it.registerOff != null }
 
     /** A DS game's BIKE / ROD: the item written into the Bag's register (HG / SS: the first slot, the second cleared so Y uses it
      * at once), Y held 2 frames, the player's own registration put back after. The field free by its own read, as the Repel's. */
     private fun useDsKeyItem(itemId: Int) {
-        val cfg = com.pokedaisy.app.companion.data.gen4ConfigFor(telemetry.snapshot.value.game) ?: return
         if (!::engine.isInitialized || !engine.running) return
+        gen5KeyItemsConfig()?.let { useGen5KeyItem(it, itemId); return }
+        val cfg = com.pokedaisy.app.companion.data.gen4ConfigFor(telemetry.snapshot.value.game) ?: return
         fun le32(v: Long) = ByteArray(4) { (v shr (8 * it)).toByte() }
         fun u32(b: ByteArray) = (0 until 4).fold(0L) { a, i -> a or ((b[i].toLong() and 0xFF) shl (8 * i)) }
         engine.requestFieldItemJob(false) { calls, _ ->
@@ -1408,6 +1452,29 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 input.setPress(CoreKey.Y)
                 engine.requestFieldItemJob(false, delayFrames = 2) { _, _ -> input.setPress(0) }
                 engine.requestFieldItemJob(false, delayFrames = 30) { c, _ -> if (u32(c.read(addr, 4)) == itemId.toLong()) c.write(addr, le32(old)) }
+                true
+            }.getOrDefault(false)
+            if (!ok) runOnUiThread { showHud(com.pokedaisy.app.companion.ui.itemUseMessage(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW))) }
+        }
+    }
+
+    /** Black / White's BIKE / ROD: Y's list made the one item ([GEN5_REGISTER_INDEX]'s place, then the list's end, so Y uses it at
+     * once rather than open its menu), Y held 2 frames, the list's first two bytes put back after. */
+    private fun useGen5KeyItem(cfg: com.pokedaisy.app.companion.data.Gen5Config, itemId: Int) {
+        val index = com.pokedaisy.app.companion.data.GEN5_REGISTER_INDEX[itemId] ?: return
+        val mine = byteArrayOf(index.toByte(), cfg.registerNone.toByte())
+        engine.requestFieldItemJob(false) { calls, _ ->
+            val ok = runCatching {
+                val f = engine.fieldState
+                if (f and MgbaCore.FIELD_SCREEN == 0 || f and (MgbaCore.FIELD_LOCKED or MgbaCore.FIELD_MENU or MgbaCore.FIELD_BATTLE) != 0) return@runCatching false
+                val addr = com.pokedaisy.app.companion.data.gen5RegisterAddr(cfg, calls::read) ?: return@runCatching false
+                val old = calls.read(addr, 2)
+                // Places in the list (or its end): anything else isn't the list after all.
+                if (old.size < 2 || old.any { (it.toInt() and 0xFF) >= 0x40 && (it.toInt() and 0xFF) != cfg.registerNone } ||
+                    !calls.write(addr, mine)) return@runCatching false
+                input.setPress(CoreKey.Y)
+                engine.requestFieldItemJob(false, delayFrames = 2) { _, _ -> input.setPress(0) }
+                engine.requestFieldItemJob(false, delayFrames = 30) { c, _ -> if (c.read(addr, 2).contentEquals(mine)) c.write(addr, old) }
                 true
             }.getOrDefault(false)
             if (!ok) runOnUiThread { showHud(com.pokedaisy.app.companion.ui.itemUseMessage(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW))) }
