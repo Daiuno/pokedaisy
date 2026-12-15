@@ -4090,7 +4090,7 @@ static void follow_scan_dir(const char *folder, char sep, const char *list, int 
   char path[2200], id[1300];
   DIR *d = opendir(folder);
   struct dirent *e;
-  while (d && (e = readdir(d)) && !follow_all_kept()) {
+  while (d && !pd_romart_stop && (e = readdir(d)) && !follow_all_kept()) {
     if (e->d_name[0] == '.')
       continue;
     snprintf(path, sizeof path, "%s%c%s", folder, sep, e->d_name);
@@ -4117,7 +4117,11 @@ static void follow_scan_dir(const char *folder, char sep, const char *list, int 
       continue;
     FILE *f = fopen(path, "rb");
     uint8_t *bytes = f ? malloc((size_t)st.st_size) : NULL;
-    if (bytes && fread(bytes, 1, (size_t)st.st_size, f) == (size_t)st.st_size) {
+    size_t got = 0, n = 0;
+    while (bytes && !pd_romart_stop && got < (size_t)st.st_size &&
+           (n = fread(bytes + got, 1, (size_t)st.st_size - got < 1u << 20 ? (size_t)st.st_size - got : 1u << 20, f)) > 0)
+      got += n;
+    if (bytes && got == (size_t)st.st_size) {
       pd_mon_art_keep(bytes, (size_t)st.st_size, pdDir);
       pd_text_look_keep(bytes, (size_t)st.st_size, pdDir);
       pd_look_keep_rom(bytes, (size_t)st.st_size, pdDir);
@@ -4125,6 +4129,8 @@ static void follow_scan_dir(const char *folder, char sep, const char *list, int 
     free(bytes);
     if (f)
       fclose(f);
+    if (pd_romart_stop)
+      break; // the game is closing: this file is read again next time
     FILE *out = fopen(list, "a");
     if (out) {
       fprintf(out, "%s\n", id);
@@ -4589,8 +4595,11 @@ static void follower_stop(void) {
   gbFollow = false;
   gbFollowLead = 0;
 #ifdef FOLLOW_THREADS
+  // A folder of hundreds of ROMs takes the scan half a minute or more: it stops here, the rest is read in the next game.
+  pd_romart_stop = true;
   if (followThreadOn)
     follow_thread_join();
+  pd_romart_stop = false;
   followThreadOn = false;
   if (followSent > 0 || followShown) {
     pk_follower_show(core, 0);

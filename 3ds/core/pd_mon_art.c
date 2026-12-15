@@ -346,7 +346,7 @@ int pd_mon_art_keep(const uint8_t* rom, size_t size, const char* dir) {
     struct raw* m = malloc(sizeof *m);
     uint8_t* out = malloc(PD_MON_ART_SIZE);
     int kept = 0;
-    for (int n = 1; m && out && n <= PD_MON_ART_LAST; n++) {
+    for (int n = 1; m && out && n <= PD_MON_ART_LAST && !pd_romart_stop; n++) {
         snprintf(file, sizeof file, "%s/%d.bin", base, n);
         struct stat st;
         if (stat(file, &st) == 0) continue;
