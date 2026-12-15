@@ -280,7 +280,36 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** Whether this game can take a REPEL from the companion: what AUTO REFILL needs (the quick menu's REPEL rule). */
     private fun repelRefillSupported(): Boolean =
-        dsRepelKnown() || fieldItemSupport()?.let { s -> s.fns.repelItems.any { s.canUse(it) } } == true
+        n3ds?.repelKnown ?: (dsRepelKnown() || fieldItemSupport()?.let { s -> s.fns.repelItems.any { s.canUse(it) } } == true)
+
+    /** AUTO REFILL on a 3DS game ([N3dsSession.refillRepel]): the steps the snapshot reads, the kind working kept as the
+     * other games' ([com.pokedaisy.app.companion.GameAutoRefill]) does. The UI thread. */
+    private var n3dsRepelPrevious = 0
+    private var n3dsRepelKind: Int? = null
+    @Volatile private var n3dsRefilling = false
+
+    private fun n3dsAutoRefill(snap: com.pokedaisy.app.companion.data.SnapshotView, session: com.pokedaisy.app.n3ds.N3dsSession) {
+        val steps = snap.repelSteps ?: return
+        val kinds = com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS
+        if (steps == 0) n3dsRepelKind = null
+        else if (n3dsRepelPrevious == 0) n3dsRepelKind = com.pokedaisy.app.companion.data.RepelRefill.kindOf(kinds, steps)
+        n3dsRepelPrevious = steps
+        if (n3dsRefilling || snap.inBattle || steps !in 1..com.pokedaisy.app.companion.data.RepelRefill.REFILL_AT) return
+        if (!Prefs(this).repelRefill) return
+        val next = com.pokedaisy.app.companion.data.RepelRefill.pick(kinds, { id -> snap.items.any { it.itemId == id && it.quantity > 0 } }, n3dsRepelKind)
+            ?: return
+        n3dsRefilling = true
+        Thread({
+            val ok = runCatching { session.refillRepel(next.first, next.second) }.getOrDefault(false)
+            runOnUiThread {
+                n3dsRefilling = false
+                if (ok && n3ds === session) {
+                    n3dsRepelKind = next.first
+                    showHud(com.pokedaisy.app.companion.i18n.tr("Another {0} went on", com.pokedaisy.app.companion.data.itemName(next.first)))
+                }
+            }
+        }, "pokedaisy-n3ds-refill").start()
+    }
 
     private fun updateRepelRefill(snap: com.pokedaisy.app.companion.data.SnapshotView) {
         if (!snap.connected || !::engine.isInitialized) return
@@ -4901,6 +4930,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             },
             onNuzlockeNotices = { showHud(it.joinToString("\n"), com.pokedaisy.app.companion.Nuzlocke.NOTICE_MILLIS) })
         if (reads) playback.battleRetry.observe(snapshot, !CoopGuards.battleActive()) { n3dsCaptureRetry(session) }
+        // AUTO REFILL: another keep-away spray on before the one working runs out.
+        n3dsAutoRefill(snapshot, session)
     }
 
     /** A shiny on a 3DS game: FF off, the buttons let go, the fanfare and [message]. */

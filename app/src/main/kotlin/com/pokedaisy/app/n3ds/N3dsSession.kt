@@ -719,6 +719,29 @@ class N3dsSession(
         { battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE }, ::touchScreen, N3dsBattleTaps.forTitle(titleId),
         log = { com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, it) })
 
+    /** AUTO REFILL can run: the game's keep-away count is mapped ([Gen6Reader.SaveBlocks.repel]). */
+    val repelKnown: Boolean get() = (Gen6Reader.configFor(titleId)?.save?.repel ?: -1) >= 0
+
+    /**
+     * AUTO REFILL: another [item] ([steps] steps) on top of the spray working, one taken from the bag ([N3dsRepelRefill]).
+     * Only on the free field (the game's FIELD scene, nothing holding the player); the bag is written before the count, so a
+     * write that fails never gives a spray for nothing. Off the UI thread; false = nothing written.
+     */
+    fun refillRepel(item: Int, steps: Int): Boolean {
+        val c = Gen6Reader.configFor(titleId) ?: return false
+        val blocks = c.save?.takeIf { it.repel >= 0 } ?: return false
+        if (!coreReady || scene != Gen6Reader.Scene.FIELD || fieldHeld || battle != null) return false
+        val pocket = c.pockets.firstOrNull { it.companionPocket == com.pokedaisy.app.companion.data.POCKET_ITEMS } ?: return false
+        val pocketAt = c.bag + pocket.offset
+        val counter = N3dsNative.readMemory(intArrayOf(c.bag + blocks.repel, 2)) ?: return false
+        val entries = N3dsNative.readMemory(intArrayOf(pocketAt, pocket.capacity * 4)) ?: return false
+        val plan = N3dsRepelRefill.plan(counter + entries, pocket.capacity, c.bagGen7, item, steps * blocks.repelPerStep) ?: return false
+        if (!N3dsNative.writeMemory(pocketAt + plan.pocketFrom, plan.pocketBytes)) return false
+        val ok = N3dsNative.writeMemory(c.bag + blocks.repel, plan.count)
+        com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, "3ds auto refill: item $item, +$steps steps, ${if (ok) "written" else "count not written"}")
+        return ok
+    }
+
     /** The battle's party screen's order ([N3dsPartyOrder]), followed by [readBattle]. */
     private val partyOrder = N3dsPartyOrder()
 

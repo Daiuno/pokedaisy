@@ -199,7 +199,7 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
 
 On the field the [HUD](hud.md) shows your party (tap a Pokémon for its summary), a small piece of the game's own map
 (tap it for the whole map), your Poké Balls, `WILD` with the wild Pokémon of the place you're in, and `TOUCH` and
-`COMPANION`. In Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon it also shows the steps left on a keep-away spray while one is working. It
+`COMPANION`. In Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon it also shows the steps left on a keep-away spray while one is working, and [`AUTO REFILL`](bag.md#auto-refill) puts another on from your bag before it runs out. It
 steps out of the way while the game is talking or playing a scene.
 
 **Battles on one screen**: the battle's buttons sit in the top screen's corner, in the game's own look: round buttons in
