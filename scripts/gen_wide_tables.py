@@ -365,6 +365,14 @@ HACKS = [
            0x02036BBA, 0x02036B68),
           ("1.0.26", "26d9feea3e8dde937a6f43ebb24758e515be8a61", "gen3_evolved_v1_0_26", 0x0820B554, 0x090C5E10, 0x02037154,
            0x02036C0E, 0x02036BBC)]],
+    # 1.1.6: rebuilt, every RAM global moved (the same finders on its own new-game save; the controls lock the byte the
+    # START menu sets, just before the script contexts).
+    dict(name="Generation 3 Evolved v1.1.6", sha1="118206eed741488cc99833be235dd5fdc51a9b3d", family="EX80",
+         save="gen3_evolved_v1_1_6", boot_file="gen3_evolved.txt", script=0x08216D68, script_ram=0x0203F000, a=dict(
+             VMAP=0x03002660, MAP_HEADER=0x02001BC4, MAP_GROUPS=0x0908014C, SAVE_BLOCK1_PTR=0x03005324,
+             CAMERA_OFFSET=0x03001308, OBJECT_EVENTS=0x02001660, SPRITES=0x020385B4, COORD_OFFSET=0x0203806E,
+             COORD_OFFSET_Y=0x02038070, SPRITE_ORDER=0x0203801C, GMAIN=0x03006820, CONTROLS_LOCKED=0x03001744,
+             PAN_OFF=12, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=2)),
     # Modern Emerald v3.6: resetes12's pokeemerald built with gcc, expansion's object events (spriteId +0x23, u16 template
     # graphics ids); its RAM is its tag's build's (gMapHeader, gSaveBlock1Ptr, gSprites, gObjectEvents from the .map, the
     # statics by find_wide_addrs.py), gMapGroups through the current map's header, the objects by find_wide_objects.py

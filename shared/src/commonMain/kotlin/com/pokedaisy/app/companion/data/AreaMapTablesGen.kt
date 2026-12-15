@@ -172,6 +172,8 @@ val AREA_MAP_TABLES: Map<Long, AreaMapTables> by lazy {
         0x98e1df5aL to AreaMapTables(0x090C57A8L, 0x0L, listOf(62, 5, 4, 5, 6, 7, 8, 6, 6, 13, 7, 17, 9, 22, 10, 12, 23, 2, 2, 2, 3, 1, 1, 1, 123, 98, 85, 2, 1, 13, 1, 1, 3, 1, 0, 128, 70, 62, 4, 5, 7, 9, 5, 7, 19, 9, 7, 1, 9, 4, 1, 2, 1, 1, 1, 1, 2, 3, 2, 3, 2, 1, 1, 4, 4, 4, 7, 7, 4, 4, 1, 1, 1, 2, 1, 11), 512, 512, 6, -1, 16, 0x3FF, alt = AreaMapTables.Numbers(640, 640, 7)),
         // Pokemon Generation 3 Evolved (v1.0.26).gba
         0x122351e1L to AreaMapTables(0x090C5E10L, 0x0L, listOf(62, 5, 4, 5, 6, 7, 8, 6, 6, 13, 7, 17, 9, 22, 10, 12, 23, 2, 2, 2, 3, 1, 1, 1, 123, 98, 85, 2, 1, 13, 1, 1, 3, 1, 0, 128, 70, 62, 4, 5, 7, 9, 5, 7, 19, 9, 7, 1, 9, 4, 1, 2, 1, 1, 1, 1, 2, 3, 2, 3, 2, 1, 1, 4, 4, 4, 7, 7, 4, 4, 1, 1, 1, 2, 1, 11), 512, 512, 6, -1, 16, 0x3FF, alt = AreaMapTables.Numbers(640, 640, 7)),
+        // Pokemon Generation 3 Evolved (v1.1.6).gba
+        0xdac1c464L to AreaMapTables(0x0908014CL, 0x0L, listOf(62, 5, 4, 5, 6, 7, 8, 6, 6, 13, 7, 17, 9, 22, 10, 12, 23, 2, 2, 2, 3, 1, 1, 1, 123, 98, 85, 2, 1, 13, 1, 1, 3, 1, 0, 128, 70, 62, 4, 5, 7, 9, 5, 7, 19, 9, 7, 1, 9, 4, 1, 2, 1, 1, 1, 1, 2, 3, 2, 3, 2, 1, 1, 4, 4, 4, 7, 7, 4, 4, 1, 1, 1, 2, 1, 11), 512, 512, 6, -1, 16, 0x3FF, alt = AreaMapTables.Numbers(640, 640, 7)),
         // Pokemon Glazed (v9.2.0).gba
         0xe4ceffe2L to AreaMapTables(0x08486578L, 0x0L, listOf(57, 5, 5, 6, 9, 8, 9, 9, 8, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 110, 61, 89, 2, 1, 13, 1, 1, 3, 8), 512, 512, 6, -1, 16, 0x3FF, hiddenFlagBase = 500, hiddenIdWide = true),
         // Pokemon Heart and Soul (v2.0.6).gba
