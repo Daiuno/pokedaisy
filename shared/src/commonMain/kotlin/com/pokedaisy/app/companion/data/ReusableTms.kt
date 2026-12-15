@@ -44,8 +44,8 @@ object ReusableTms {
 
     /** Games whose own TMs never run out, so the row says so instead of offering it: Radical Red, Unbound and SoulGold
      * checked headless (a TM taught on their saves stayed in the bag: SoulGold v1.1.4 and v1.2's third build), Prism and
-     * Polished Crystal (a bit per TM). */
-    val BUILT_IN = setOf(GameKind.RADICAL_RED, GameKind.UNBOUND, GameKind.SOULGOLD, GameKind.PRISM, GameKind.POLISHED_CRYSTAL, GameKind.BLACK, GameKind.WHITE, GameKind.BLACK2, GameKind.WHITE2)
+     * Polished Crystal (a bit per TM), Ambrosia (its TeachTMHM never calls ConsumeTM). */
+    val BUILT_IN = setOf(GameKind.RADICAL_RED, GameKind.UNBOUND, GameKind.SOULGOLD, GameKind.PRISM, GameKind.POLISHED_CRYSTAL, GameKind.AMBROSIA, GameKind.BLACK, GameKind.WHITE, GameKind.BLACK2, GameKind.WHITE2)
 
     /** The running game keeps its own TMs: a [BUILT_IN] kind, or Origin HeartGold, which runs as HEARTGOLD (a TM taught
      * headless stayed in its bag). */

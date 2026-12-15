@@ -31,7 +31,7 @@ import kotlinx.atomicfu.locks.synchronized
 // ROM-extracted tables (*Hns.kt / *Lazarus.kt, scripts/gen_expansion_tables.py).
 enum class GameKind { FIRERED, EMERALD, UNBOUND, GAIA, RADICAL_RED, ODYSSEY, HEART_AND_SOUL, LAZARUS, ROWE, EMERALD_ROGUE, AMETHYST, EMERALD_SEAGLASS, CELIA, TMT2, SOULGOLD, YELLOW, GLAZED, IMPERIUM, QUETZAL, ORANGE_ISLANDS, RECHARGED_YELLOW, MARIOMON, SWORD_SHIELD, GS_CHRONICLES, CRYSTAL, CRYSTAL_CLEAR, PRISM,
     GOLD, SILVER, RED, BLUE, ELITE_REDUX, POLISHED_CRYSTAL, PLATINUM, HEARTGOLD, SOULSILVER, TEAM_ROCKET, BLACK, WHITE, BLACK2, WHITE2,
-    WISHES, PURE_RED, PURE_BLUE, PURE_GREEN, DREAMSTONE, MONOMYTH, YELLOW_LEGACY, CRYSTAL_LEGACY, BROWN, GREEN_JP, RHYTHM, OOPS_ALL_EEVEES, SUPER_DARK_WORSHIP, CERULEUM, RECORDKEEPERS, GEN3_EVOLVED, HNS_LEGENDS, PISCES, AZOTH, PLATINUM_EMERALD,
+    WISHES, PURE_RED, PURE_BLUE, PURE_GREEN, DREAMSTONE, MONOMYTH, YELLOW_LEGACY, CRYSTAL_LEGACY, AMBROSIA, BROWN, GREEN_JP, RHYTHM, OOPS_ALL_EEVEES, SUPER_DARK_WORSHIP, CERULEUM, RECORDKEEPERS, GEN3_EVOLVED, HNS_LEGENDS, PISCES, AZOTH, PLATINUM_EMERALD,
     /** A 3DS game (docs/3DS_GAMES_PLAN.md): its companion reads Azahar's memory, PARTY and BAG so far. Y is X's code
      * with its own version's Pokemon ([isXy]: everything else the same). Omega Ruby / Alpha Sapphire run X's engine
      * at their own addresses ([isOras]); Sun / Moon are Gen 7's ([isSm]), Ultra Sun / Ultra Moon their engine at its
@@ -196,6 +196,9 @@ private inline val goldSilver get() = activeGame.isGoldSilver
 // Pokémon Prism (a Crystal-engine hack, its own Naljo / Rijon): every table its own, keyed by its own species ids
 // (not Dex numbers), read from the ROM by gen_gen2_tables.py prism. Checked before [crystal], which it also is.
 private inline val prism get() = activeGame == GameKind.PRISM
+// Ambrosia v3.2.1: its own 253 species ids, names, types, moves, items, chart and places (gen_gen2_tables.py ambrosia).
+// Checked before [crystal], which it also is.
+private inline val ambrosia get() = activeGame == GameKind.AMBROSIA
 // Polished Crystal: every table its own (gen_polished_crystal_tables.py), keyed by its species-and-form ids; the faithful
 // builds lay their own types, moves and item names over it ([Gen2Config.polishedFaithful]). Checked before [crystal].
 private inline val polished get() = activeGame == GameKind.POLISHED_CRYSTAL
@@ -541,6 +544,7 @@ private val activeSpeciesNamesBase: Map<Int, String> get() = localText?.species 
     yellow -> speciesNamesYellow
     polished -> speciesNamesPolishedCrystal
     prism -> speciesNamesPrism
+    ambrosia -> speciesNamesAmbrosia
     crystal -> speciesNamesCrystal
     unbound -> if (unboundEnZa) speciesNamesUnboundWithZa else speciesNamesUnbound
     gaia -> speciesNamesGaia
@@ -604,6 +608,7 @@ private val activeMoveDataBase: Map<Int, MoveInfo> get() = localText?.moveData ?
     yellow -> moveDataYellow
     polished -> if (faithful) moveDataPolishedCrystalFaithful else moveDataPolishedCrystal
     prism -> moveDataPrism
+    ambrosia -> moveDataAmbrosia
     crystalLegacy -> moveDataCrystalLegacy
     crystal -> moveDataCrystal
     unbound -> moveDataUnbound
@@ -658,6 +663,7 @@ private val activeItemNamesBase: Map<Int, String> get() = localText?.items ?: wh
     yellow -> itemNamesYellow
     polished -> if (faithful) itemNamesPolishedCrystalFaithful else itemNamesPolishedCrystal
     prism -> itemNamesPrism
+    ambrosia -> itemNamesAmbrosia
     crystalClear -> itemNamesCrystalClear
     goldSilver -> itemNamesGoldSilver
     crystalLegacy -> itemNamesCrystalLegacy
@@ -716,6 +722,7 @@ private val activeSpeciesTypeDataBase: Map<Int, SpeciesTypes> get() = when {
     yellow -> speciesTypeDataYellow
     polished -> if (faithful) speciesTypeDataPolishedCrystalFaithful else speciesTypeDataPolishedCrystal
     prism -> speciesTypeDataPrism
+    ambrosia -> speciesTypeDataAmbrosia
     crystal -> speciesTypeDataCrystal
     unbound -> if (unboundEsZa) speciesTypeDataUnboundEsZa else if (unboundEnZa) speciesTypeDataUnboundZa else speciesTypeDataUnbound
     tmt2 -> speciesTypeDataTmt2
@@ -783,6 +790,7 @@ val activeTypeEffectiveness: Map<Int, Int> get() = when {
     yellow -> typeEffectivenessYellow
     polished -> typeEffectivenessPolishedCrystal
     prism -> typeEffectivenessPrism
+    ambrosia -> typeEffectivenessAmbrosia
     crystal -> typeEffectivenessCrystal
     unbound || cfruTypes -> typeEffectivenessUnbound
     // Seaglass uses the standard expansion type ids (TORCHIC is 11 = Fire), as Heart and Soul does.
@@ -827,6 +835,7 @@ val activeTypeNames: Map<Int, String> get() = when {
     yellow -> typeNamesYellow
     polished -> typeNamesPolishedCrystal
     prism -> typeNamesPrism
+    ambrosia -> typeNamesAmbrosia
     crystal -> typeNamesCrystal
     unbound || cfruTypes -> typeNamesUnbound
     odyssey -> fireRedHackOdyssey.typeNamesMerged   // 9 is AETHER there (GitHub #206), not FireRed's ???
@@ -865,6 +874,7 @@ private val activeMapSecDataBase: Map<Int, MapSecInfo> get() = localText?.mapSec
     yellow -> mapSecDataYellow
     polished -> mapSecDataPolishedCrystal
     prism -> mapSecDataPrism
+    ambrosia -> mapSecDataAmbrosia
     crystalClear -> mapSecDataCrystalClear
     goldSilver -> mapSecDataGoldSilver
     crystal -> mapSecDataCrystal
@@ -1014,6 +1024,7 @@ val activeRegionMapImages: Array<String> get() = when {
     yellow && gen1Gen2Graphics -> arrayOf(Gen1Art.YELLOW_GEN2_GRAPHICS_TOWN_MAP_NAME)
     yellow -> arrayOf("yellow")   // its town map, rebuilt from the ROM (Gen1Art)
     polished -> Gen2Art.POLISHED_TOWN_MAPS   // Johto, Kanto and the Orange Islands, from the ROM
+    ambrosia -> Gen2Art.AMBROSIA_TOWN_MAPS
     prism -> Gen2Art.PRISM_TOWN_MAPS   // Naljo, Rijon, Johto, Kanto, Sevii, Tunod
     crystalClear -> Gen2Art.CRYSTAL_CLEAR_TOWN_MAPS
     goldSilver -> Gen2Art.GOLD_SILVER_TOWN_MAPS
@@ -1088,6 +1099,7 @@ val activeMonSpriteDir: String get() = when {
     heartfelt -> NdsArt.HEARTFELT_ICONS
     heartGold -> NdsArt.HEARTGOLD_ICONS
     prism -> Gen2Art.PRISM_ICONS
+    ambrosia -> Gen2Art.AMBROSIA_ICONS
     crystalClear -> Gen2Art.CRYSTAL_CLEAR_ICONS
     goldSilver -> Gen2Art.GOLD_SILVER_ICONS
     crystalLegacy -> Gen2Art.CRYSTAL_LEGACY_ICONS
@@ -1188,6 +1200,7 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.PURE_GREEN -> "Pokémon PureGreen"
     GameKind.YELLOW_LEGACY -> "Pokémon Yellow Legacy"
     GameKind.CRYSTAL_LEGACY -> "Pokémon Crystal Legacy"
+    GameKind.AMBROSIA -> "Pokémon Ambrosia"
     GameKind.POKEMON_X -> "Pokémon X"
     GameKind.POKEMON_Y -> "Pokémon Y"
     GameKind.POKEMON_OMEGA_RUBY -> "Pokémon Omega Ruby"

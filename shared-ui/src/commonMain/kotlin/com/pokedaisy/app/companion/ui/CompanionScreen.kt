@@ -1415,7 +1415,7 @@ internal fun companionTabLabel(id: String): String = when (id) {
         GameKind.UNBOUND -> "CUBE"
         GameKind.ROWE -> "INVENTORY"
         GameKind.MARIOMON -> "POCKETS"
-        GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY ->
+        GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY, GameKind.AMBROSIA ->
             if (romLanguage == 'D') "BEUTEL" else "PACK"   // German Crystal's START menu
         GameKind.YELLOW, GameKind.RED, GameKind.BLUE, GameKind.PURE_RED, GameKind.PURE_BLUE, GameKind.PURE_GREEN, GameKind.YELLOW_LEGACY,
         GameKind.BROWN, GameKind.GREEN_JP -> tr("ITEM")   // Gen 1's START menu (the European carts' own word)

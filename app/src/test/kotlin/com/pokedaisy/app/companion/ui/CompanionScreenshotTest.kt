@@ -1772,6 +1772,13 @@ open class CompanionScreenshotTest {
         DarkMode.override = true
         try { crystal("crystal_boxes", "BOXES") } finally { DarkMode.override = null }
     }
+    // Ambrosia v3.2.1: a new game played headless (its own 253 species, the followers' sprites as party icons).
+    @Test fun ambrosiaParty() = crystal("ambrosia", "PARTY", ambrosia = true)
+    @Test fun ambrosiaItems() = crystal("ambrosia", "ITEMS", ambrosia = true)
+    @Test fun ambrosiaMap() = crystal("ambrosia", "MAP", ambrosia = true)
+    @Test fun ambrosiaDexEntry() = crystal("ambrosia", "DEX", dexEntry = 10, ambrosia = true)
+    @Test fun ambrosiaBattle() = crystal("ambrosia_battle", "BATTLE", ambrosia = true)
+    @Test fun ambrosiaBattleMoves() = crystal("ambrosia_battle", "BATTLE", controls = true, ambrosia = true)
     @Test fun crystalLegacyParty() = crystal("crystal_legacy", "PARTY", legacy = true)
     @Test fun crystalLegacyItems() = crystal("crystal_legacy", "ITEMS", legacy = true)
     @Test fun crystalLegacyMap() = crystal("crystal_legacy", "MAP", legacy = true)
@@ -2041,10 +2048,10 @@ open class CompanionScreenshotTest {
     private fun crystal(fixture: String, tab: String, controls: Boolean = false, dexEntry: Int? = null, statusBar: Boolean = false,
                         clear: Boolean = false, prism: Boolean = false, gold: Boolean = false, silver: Boolean = false,
                         polished: Boolean = false, describe: Boolean = false, guidePage: String? = null,
-                        guideOpen: Pair<String, Int>? = null, legacy: Boolean = false, pokemonPictures: Boolean = false, settingsRow: String? = null, shinySlot: Int? = null, shinyFoe: Boolean = false, summaryOf: Int? = null) {
-        val game = if (legacy) GameKind.CRYSTAL_LEGACY else if (polished) GameKind.POLISHED_CRYSTAL else if (prism) GameKind.PRISM else if (clear) GameKind.CRYSTAL_CLEAR else if (gold) GameKind.GOLD
+                        guideOpen: Pair<String, Int>? = null, legacy: Boolean = false, pokemonPictures: Boolean = false, settingsRow: String? = null, shinySlot: Int? = null, shinyFoe: Boolean = false, summaryOf: Int? = null, ambrosia: Boolean = false) {
+        val game = if (ambrosia) GameKind.AMBROSIA else if (legacy) GameKind.CRYSTAL_LEGACY else if (polished) GameKind.POLISHED_CRYSTAL else if (prism) GameKind.PRISM else if (clear) GameKind.CRYSTAL_CLEAR else if (gold) GameKind.GOLD
             else if (silver) GameKind.SILVER else GameKind.CRYSTAL
-        var cfg = if (legacy) com.pokedaisy.app.companion.data.GEN2_CRYSTAL_LEGACY else if (polished) com.pokedaisy.app.companion.data.GEN2_POLISHED_CRYSTAL
+        var cfg = if (ambrosia) com.pokedaisy.app.companion.data.GEN2_AMBROSIA else if (legacy) com.pokedaisy.app.companion.data.GEN2_CRYSTAL_LEGACY else if (polished) com.pokedaisy.app.companion.data.GEN2_POLISHED_CRYSTAL
             else if (prism) com.pokedaisy.app.companion.data.GEN2_PRISM
             else if (clear) com.pokedaisy.app.companion.data.GEN2_CRYSTAL_CLEAR_V2_6_0
             else if (gold) com.pokedaisy.app.companion.data.GEN2_GOLD else if (silver) com.pokedaisy.app.companion.data.GEN2_SILVER
@@ -2054,7 +2061,8 @@ open class CompanionScreenshotTest {
         romLanguage = 'E'
         romGameCode = ""
         val rom = java.io.File(java.io.File(RETAIL_ROM_DIR).parentFile,
-            if (legacy) "gbc/Pokemon Crystal Legacy (v1.3.1).gbc"
+            if (ambrosia) "gbc/Pokemon Ambrosia (v3.2.1).gbc"
+            else if (legacy) "gbc/Pokemon Crystal Legacy (v1.3.1).gbc"
             else if (polished) "gbc/Pokemon Polished Crystal (v3.2.3).gbc"
             else if (prism) "gbc/Pokemon Prism (v0.95 build 254 Hotfix 5).gbc"
             else if (gold) "gbc/Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc"

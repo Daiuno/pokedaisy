@@ -128,9 +128,9 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
         // Crystal's growth rates for its 251 are Gen 3's, byte for byte, and its curves the same formulas (CrystalDecodeTest);
         // Crystal Clear, Gold and Silver kept Crystal's base data (gen_gen2_tables.py checks it).
         !activeGame.isGen2) return null
-    // Prism's species are its own ids, with its own growth rates (BaseData): the four Gen 3 shares by id (0 medium
-    // fast, 3 medium slow, 4 fast, 5 slow); its others (1, 2, 6, 7) have no curve here.
-    if (activeGame == GameKind.PRISM) {
+    // Prism's and Ambrosia's species are their own ids, with their own growth rates (BaseData): the four Gen 3 shares by id
+    // (0 medium fast, 3 medium slow, 4 fast, 5 slow); the others (1, 2, 6, 7) have no curve here.
+    if (activeGame == GameKind.PRISM || activeGame == GameKind.AMBROSIA) {
         val rate = activeGen2.growthRates?.getOrNull(species)?.takeIf { it in setOf(0, 3, 4, 5) } ?: return null
         val table = gen3ExperienceTables.getOrNull(rate) ?: return null
         val start = table[level].toLong()
