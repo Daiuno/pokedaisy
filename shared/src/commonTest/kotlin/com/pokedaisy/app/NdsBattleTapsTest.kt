@@ -153,7 +153,7 @@ class NdsBattleTapsTest {
         taps.onState(BATTLE_INPUT_BAG_OPEN)
         run(300)
         assertEquals(listOf(40 to 170, 104 to 172, 104 to 172), presses())
-        // HeartGold's bag has the same places; Black / White's isn't mapped.
+        // HeartGold's bag has the same places, and so has Black / White's (its BAG button elsewhere).
         frames.clear()
         taps.layout = NdsBattleTaps.layoutFor("IPKE")
         taps.onState(BATTLE_INPUT_ACTION_SELECT)
@@ -165,9 +165,11 @@ class NdsBattleTapsTest {
         frames.clear()
         taps.layout = NdsBattleTaps.layoutFor("IRBO")
         taps.onState(BATTLE_INPUT_ACTION_SELECT)
-        taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.LastUsed)
-        run(100)
-        assertEquals(emptyList<Pair<Int, Int>>(), presses())
+        taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.Slot(0))
+        run(10)
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        run(400)
+        assertEquals(listOf(30 to 172, 192 to 43, 64 to 31, 104 to 172), presses())
     }
 
     @Test

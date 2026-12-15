@@ -259,6 +259,8 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
             partySlots = GEN4.partySlots,
             shift = GEN4.shift,
             partySettle = 75,
+            // The bag's menu and Poke Balls pocket: Gen 4's places (Black, headless).
+            bag = GEN4_BAG,
         )
 
         /** The panels of the DS game with this header code: Black, White and their sequels' start IR, and Boundless

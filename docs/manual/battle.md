@@ -88,7 +88,7 @@ In a wild battle, a small white button with a ball on it sits at the corner of y
 
 It only shows when the game would let you throw: a wild battle with one Pokémon facing you, and room for a catch (a free spot in your party, or in a box). Turn it off with `LAST BALL` in SETTINGS (the `BATTLE` page, in the `COMPANION` group). It's there with the `GEN 4` look of `BATTLE STYLE`, in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in the hacks on their code where the bag tab's `USE` works.
 
-In Platinum, HeartGold and SoulSilver the button taps through the game's own bag for you: the Poké Balls pocket (or the bag's last used item) and the ball's `USE`, so you see the bag open and close. There it shows when the ball is the last item you used from the bag in a battle, or sits on the page the pocket opens on (in HeartGold and SoulSilver: when all your balls fit on one page); otherwise there's no button until you've thrown one of that ball from the bag yourself.
+In Platinum, HeartGold, SoulSilver, Black and White the button taps through the game's own bag for you: the Poké Balls pocket (or the bag's last used item) and the ball's `USE`, so you see the bag open and close. There it shows when the ball is the last item you used from the bag in a battle, or sits on the page the pocket opens on (in HeartGold and SoulSilver: when all your balls fit on one page); otherwise there's no button until you've thrown one of that ball from the bag yourself.
 
 ### BATTLE STYLE
 

@@ -1322,9 +1322,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private val dsBallThrower = object : com.pokedaisy.app.companion.GameLastBall.Thrower {
         private fun plan(item: com.pokedaisy.app.companion.data.ItemView): com.pokedaisy.app.companion.data.DsBallThrow? {
             if (!::engine.isInitialized || engine.dsBagTapsMapped.not()) return null
-            val b = dsSwitchBattle() ?: return null
             val r = com.pokedaisy.app.companion.data.InProcessReader
-            val cursor = runCatching { com.pokedaisy.app.companion.data.gen4BallCursor(r, b) }.getOrNull() ?: return null
+            val cursor = runCatching {
+                dsSwitchBattle()?.let { com.pokedaisy.app.companion.data.gen4BallCursor(r, it) }
+                    ?: dsSwitchBattle5()?.let { com.pokedaisy.app.companion.data.gen5BallCursor(r, it) }
+            }.getOrNull() ?: return null
             val balls = com.pokedaisy.app.companion.data.BattleBall.balls(telemetry.snapshot.value.items)
             return com.pokedaisy.app.companion.data.dsBallThrow(balls, item.itemId, cursor)
         }

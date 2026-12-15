@@ -30,6 +30,21 @@ class DsBallThrowTest {
         assertNull(gen4BallCursor(r, GEN4_HEARTGOLD_US.battle!!))
     }
 
+    /** Black's: the headless run's cursor after a Premier Ball (12) from page 2 of the pocket (GameSystem 0x0224F74C,
+     * cursor 0x0225675C): page byte, slot byte, then the item and its pocket. */
+    @Test fun readsBlacksCursor() {
+        val bw = GEN5_BLACK.battle!!
+        assertNull(gen5BallCursor(r, bw))
+        val gs = 0x0224F74CL; val cursor = 0x0225675CL
+        put32(bw.gameSystemPtr, gs); put32(gs + bw.offBagCursor, cursor)
+        put32(cursor + 0x1C, 1); put32(cursor + 0x24, 0); put32(cursor + 0x28, 0x2000C)
+        assertEquals(Gen4BallCursor(page = 1, lastUsedItem = 12, lastUsedPocket = 2), gen5BallCursor(r, bw))
+        assertEquals(DsBallThrow.LastUsed, dsBallThrow(balls + ItemView(12, "", 3, null, POCKET_POKE_BALLS), 12, gen5BallCursor(r, bw)!!))
+        // White is Black's code: the same place. Black 2 / White 2: not mapped.
+        assertEquals(0x238, GEN5_WHITE.battle!!.offBagCursor)
+        assertNull(gen5BallCursor(r, GEN5_BLACK2.battle!!))
+    }
+
     @Test fun lastUsedThenThePageItOpensOn() {
         val after = Gen4BallCursor(page = 1, lastUsedItem = 10, lastUsedPocket = 2)
         assertEquals(DsBallThrow.LastUsed, dsBallThrow(balls, 10, after))
