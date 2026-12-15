@@ -217,7 +217,20 @@ class EmulatorEngine(
 
     /** WILD PIN ([com.pokedaisy.app.companion.data.WildPin]): its block goes into the ROM with PLAYER LOOK's ([playerLook]:
      * one call replaces every block), on the next frame boundary; it comes out on the frame a wild battle starts. */
-    fun setWildPin(pin: com.pokedaisy.app.companion.data.WildPin.Pin?) = playerLook.selectPin(pin)
+    fun setWildPin(pin: com.pokedaisy.app.companion.data.WildPin.Pin?) {
+        // A Game Boy game's ([com.pokedaisy.app.companion.data.GbWildPin]): Gen 1's slots kept in WRAM by [gbPinRunner],
+        // Gen 2's a game-option patch; never a GBA block.
+        // The patch first: [gbPinFrame] reads a pin whose patch isn't wanted yet as one the cart refused.
+        val gb = pin?.gb
+        gameOptions.setWildPin(gb?.rom)
+        gbPinRunner.select(gb)
+        gbPin = pin.takeIf { gb != null }
+        playerLook.selectPin(pin.takeIf { gb == null })
+        syncWildPinAchievements()
+    }
+    /** The Game Boy pin that's in ([setWildPin]), and its frames (emu thread). */
+    @Volatile private var gbPin: com.pokedaisy.app.companion.data.WildPin.Pin? = null
+    private val gbPinRunner = com.pokedaisy.app.companion.data.GbWildPin.Runner()
     /** Whether a battle was up last frame (a pin ends on the frame one starts). */
     private var pinWasBattling = false
     /** The pin's block is in the ROM (emu thread, from [playerLook]'s result). */
@@ -228,7 +241,7 @@ class EmulatorEngine(
 
     /** RetroAchievements idle while a pin is in or its battle is on. */
     private fun syncWildPinAchievements() {
-        runCatching { RetroAchievements.setWildPinActive(pinInstalled || pinBattleHold) }
+        runCatching { RetroAchievements.setWildPinActive(pinInstalled || pinBattleHold || gbPin != null || gbPinRunner.hold) }
     }
     /** Fired (emu thread) when the pin goes out by itself: its wild battle started, or its bytes didn't match the ROM. */
     var onWildPinEnded: ((com.pokedaisy.app.companion.data.WildPin.Pin) -> Unit)? = null
@@ -1219,6 +1232,8 @@ class EmulatorEngine(
         gameOptions.tick()
         // A pin never outlives the core it was put into (a restart, another ROM, a resume): the player pins again.
         playerLook.pin?.let(::endPin)
+        gbPin?.let { p -> gbPin = null; gameOptions.setWildPin(null); runCatching { onWildPinEnded?.invoke(p) } }
+        gbPinRunner.select(null); gbPinRunner.reset()
         pinWasBattling = false
         pinBattleHold = false
         if (gba) playerLook.service(force = true)
@@ -1284,8 +1299,11 @@ class EmulatorEngine(
             runCatching { RetroAchievements.onCoreStopped() }
             // A pin and its pause end with the core: the next game (a GB / DS one never services the pin) starts unpaused.
             playerLook.pin?.let(::endPin)
+            gbPin?.let { p -> gbPin = null; gameOptions.setWildPin(null); runCatching { onWildPinEnded?.invoke(p) } }
+            gbPinRunner.select(null); gbPinRunner.reset()
             pinInstalled = false
             pinBattleHold = false
+            syncWildPinAchievements()
             runCatching { onSaveSettled?.invoke(true) }
             runCatching { hint?.close() }
         }
@@ -1713,6 +1731,23 @@ class EmulatorEngine(
             if (gameSession.onField) fieldSeen = true
         }
 
+        /** WILD PIN on a Game Boy game: out on the frame its wild battle starts, or at once where the cart's bytes refused its
+         * ROM patch; achievements idle until that battle ends. */
+        private fun gbPinFrame() {
+            val holding = gbPinRunner.hold
+            val ended = gbPinRunner.frame(gameCalls)
+            val pin = gbPin
+            val refused = pin?.gb?.rom != null && !gameOptions.dirty && !gameOptions.wildPinApplied
+            if (pin != null && (ended != null && ended === pin.gb || refused)) {
+                Log.i("pokedaisy", if (refused) "wild pin: the cart refused its slots" else "wild pin: its battle started, the map's slots go back")
+                gbPin = null
+                gameOptions.setWildPin(null)
+                gbPinRunner.select(null)
+                runCatching { onWildPinEnded?.invoke(pin) }.onFailure { Log.e("pokedaisy", "wild pin end hook failed", it) }
+                syncWildPinAchievements()
+            } else if (holding != gbPinRunner.hold) syncWildPinAchievements()
+        }
+
         /** The field read and everything driven from it (scene, look, ride, follower, tint). */
         fun fieldStep() {
             // SCENE SPEEDS / AUTO-RUN / RUN INDOORS / WILD ENCOUNTERS: the field as WIDE's tables read it (or a
@@ -1725,6 +1760,7 @@ class EmulatorEngine(
                 playback.resetFieldMoves()
             }
             if (!rewinding) playback.gameBoyFields?.keepEncounters(gameCalls, wildEncounters == 0, gbOnField)
+            if (!gba && !nds && !rewinding) gbPinFrame()
             // A DS game holds its own switch in its field read (pk_nds_field.cpp: the map's rates at 0).
             val wildKeep = if (wildFlag != 0L || nds) wildEncounters else 100
             if (nds) {

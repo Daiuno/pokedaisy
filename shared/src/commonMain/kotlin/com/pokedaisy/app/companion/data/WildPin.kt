@@ -73,10 +73,13 @@ object WildPin {
     class Pin internal constructor(
         val species: Int, val group: Int, val num: Int, val set: Int,
         val slotSets: List<Slots>, val minLevel: Int, val maxLevel: Int,
+        /** A Game Boy game's pin ([GbWildPin]): no GBA blocks then ([slotSets] empty). */
+        val gb: GbWildPin.Plan? = null,
+        private val gbMethod: Method? = null,
     ) {
         /** The primary slot array (first of [slotSets]; the only one on single-set games). */
         val slots: Slots get() = slotSets.first()
-        val method: Method get() = slots.method
+        val method: Method get() = gbMethod ?: slots.method
 
         /** The blocks that put it in: each active table's slots rewritten, guarded by its file bytes' CRC32. */
         val blocks: List<RomBlock> = slotSets.map { s ->
@@ -121,6 +124,10 @@ object WildPin {
         }
         return out
     }
+
+    /** A Game Boy game's pin of [species] (its Dex number) by [method] on map [group].[num], put in by [plan]. */
+    fun gbPin(species: Int, group: Int, num: Int, method: Method, plan: GbWildPin.Plan): Pin =
+        Pin(species, group, num, 0, emptyList(), 0, 0, plan, method)
 
     /** [species] pinned on map [group].[num] from its [slots] (one method's), or null when they don't hold it. */
     fun pin(species: Int, group: Int, num: Int, set: Int, slots: Slots): Pin? =

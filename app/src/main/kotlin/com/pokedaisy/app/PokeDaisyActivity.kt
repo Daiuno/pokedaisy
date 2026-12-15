@@ -38,6 +38,7 @@ import com.pokedaisy.app.companion.data.isHgss
 import com.pokedaisy.app.companion.data.wildSetOf
 import com.pokedaisy.app.companion.data.isGen2
 import com.pokedaisy.app.companion.data.isDsGame
+import com.pokedaisy.app.companion.data.isGameBoyGame
 import com.pokedaisy.app.companion.data.isPmd
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -198,6 +199,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * the NUZLOCKE tracker on (the PIN is greyed then). */
     private fun pinWild(method: com.pokedaisy.app.companion.data.WildPin.Method, species: Int) {
         val snap = telemetry.snapshot.value
+        if (snap.game.isGameBoyGame) return pinGameBoy(snap, method, species)
         val t = snap.guideTables ?: return
         if (!com.pokedaisy.app.companion.data.WildPin.offered(t) || !::engine.isInitialized) return
         if (com.pokedaisy.app.companion.data.WildPin.blocked(com.pokedaisy.app.companion.Nuzlocke.on, snap.inBattle, coop = currentCoopPair != null) != null) return
@@ -218,6 +220,31 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             // The player moved on while the slots were read: no pin for a map they've left.
             val now = telemetry.snapshot.value
             if (!pin.onMap(now.mapGroup, now.mapNum) || now.inBattle) return@launch
+            com.pokedaisy.app.companion.WildPins.setPinned(pin)
+            engine.setWildPin(pin)
+        }
+    }
+
+    /** WILD PIN on a Game Boy game ([com.pokedaisy.app.companion.data.GbWildPin]): the map's slots read from the cart off the
+     * UI thread, the pin handed to the engine. */
+    private fun pinGameBoy(snap: com.pokedaisy.app.companion.data.SnapshotView, method: com.pokedaisy.app.companion.data.WildPin.Method, species: Int) {
+        val game = snap.game ?: return
+        val file = romData ?: return
+        if (!::engine.isInitialized || !com.pokedaisy.app.companion.data.GbWildPin.offered(game)) return
+        if (com.pokedaisy.app.companion.data.WildPin.blocked(com.pokedaisy.app.companion.Nuzlocke.on, snap.inBattle, coop = currentCoopPair != null) != null) return
+        val group = snap.mapGroup
+        val num = snap.mapNum
+        lookGender.launch {
+            val plan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { com.pokedaisy.app.companion.data.GbWildPin.plan(game, file.readBytes(), group, num, method, species) }.getOrNull()
+            }
+            if (plan == null) {
+                Log.w("pokedaisy", "wild pin: species $species isn't in $group.$num's $method slots")
+                return@launch
+            }
+            val now = telemetry.snapshot.value
+            if (now.mapGroup != group || now.mapNum != num || now.inBattle) return@launch
+            val pin = com.pokedaisy.app.companion.data.WildPin.gbPin(species, group, num, method, plan)
             com.pokedaisy.app.companion.WildPins.setPinned(pin)
             engine.setWildPin(pin)
         }

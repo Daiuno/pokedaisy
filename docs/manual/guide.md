@@ -65,6 +65,8 @@ A pin never changes your game file or your save. While you play, it changes whic
 
 It works in the English FireRed (Rev 1), LeafGreen, Emerald, Ruby and Sapphire (Rev 1 and 2), randomized FireRed, LeafGreen and Emerald too, and in Royal Sapphire and Monomyth 1.0 and 1.1.
 
+On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal, on the `GRASS / CAVE` and `SURFING` rows (the rods, headbutt and rock smash have no `PIN` there). The pinned Pokémon comes at one of the levels it has that way on this map, as in the game's own list. In Gold, Silver and Crystal it holds whatever the time of day, but if a swarm is on that map, the swarm wins. This is in the Android app only for now.
+
 On the Linux, Steam Deck, Windows and Switch versions `PIN` works the same in the English FireRed (Rev 1), LeafGreen, Emerald, Ruby and Sapphire (Rev 1 and 2), and the randomized FireRed and Emerald, with `WILD PIN` in the companion's `GAMEPLAY` group. There it sits on GUIDE > HERE's rows only (there's no HUD `WILD` list yet). With a controller, A on a row whose name shows pins it, and A again takes the pin off; on a `???` row the first A shows its name.
 
 ## NEXT BOSS: the next gym leader

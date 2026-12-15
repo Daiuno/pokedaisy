@@ -49,7 +49,9 @@ class GameOptions internal constructor(
                                val run: InstantText.Patch? = null,
                                /** WILD ENCOUNTERS OFF in a game with a gate function instead of a switch ([WildEncounters.Gate]). */
                                val wildOff: InstantText.Patch? = null, val evo: HmFree.Patch? = null,
-                               val catchAll: InstantText.Patch? = null, val fish: InstantText.Patch? = null)
+                               val catchAll: InstantText.Patch? = null, val fish: InstantText.Patch? = null,
+                               /** WILD PIN's slots on a Game Boy game that reads them from ROM ([setWildPin]). */
+                               val pin: InstantText.Patch? = null)
     private data class Inputs(val autoRun: Boolean = false, val indoors: Boolean = false, val wild: Int = 100)
     private val desired = atomic(Patches())
     private val inputs = atomic(Inputs())
@@ -65,6 +67,7 @@ class GameOptions internal constructor(
     private var revision by mutableIntStateOf(0)
     private var applied: Patches? = null
     private var appliedAny = false
+    private var appliedPin = false
     private var scan: Job? = null
     private var capJob: Job? = null
     private val capBusy = atomic(false)
@@ -171,6 +174,13 @@ class GameOptions internal constructor(
         val patch = found.value.fish
         desired.update { it.copy(fish = patch.takeIf { on }) }
     }
+    /** WILD PIN on a Game Boy game whose slots are in ROM ([GbWildPin.Plan.rom]): in until it's set back to null. */
+    fun setWildPin(patch: InstantText.Patch?) {
+        desired.update { it.copy(pin = patch) }
+    }
+    /** WILD PIN's ROM patch is in now (the last [tick] took it). */
+    val wildPinApplied: Boolean get() = appliedPin
+
     /** RUNNING SHOES: the cart's patch ([Discovery.gbRun]) in while [on]. */
     fun setRunningShoes(found: InstantText.Patch?, on: Boolean) {
         desired.update { it.copy(run = found.takeIf { on }) }
@@ -310,7 +320,7 @@ class GameOptions internal constructor(
     }
 
     /** A new core has no patches, even if its desired settings equal the previous run. */
-    fun coreStarted() { applied = null; appliedAny = false }
+    fun coreStarted() { applied = null; appliedAny = false; appliedPin = false }
 
     /** A Game Boy game's battle seen (or over): [tick] holds EXP SHARE's change meanwhile. */
     internal fun gbBattleSeen(battling: Boolean) { gbBattling.value = battling }
@@ -319,7 +329,7 @@ class GameOptions internal constructor(
         if (closed.value) return null
         if (!allowed()) {
             if (!appliedAny) return null
-            core.unpatch(); applied = null; appliedAny = false
+            core.unpatch(); applied = null; appliedAny = false; appliedPin = false
             return GameOptionPatches.Result(false, false)
         }
         val state = wanted()
@@ -329,12 +339,13 @@ class GameOptions internal constructor(
         val before = applied
         if (gbBattling.value && before != null && !sameWrites(state.full, before.full)) return null
         val result = GameOptionPatches.apply(core, state.sites.takeIf { state.tms }.orEmpty(), state.text.takeIf { state.instant },
-            state.hm, state.full, state.cap?.takeUnless { it.ds }, state.level, state.beep, state.poison, state.run, state.wildOff, state.evo, state.catchAll, state.fish)
+            state.hm, state.full, state.cap?.takeUnless { it.ds }, state.level, state.beep, state.poison, state.run, state.wildOff, state.evo, state.catchAll, state.fish, state.pin)
         // A gate whose code isn't the config's: WILD ENCOUNTERS goes N/A rather than being retried every frame.
         val gateRefused = state.wildOff != null && !result.wild
         if (gateRefused) { wildGateRefused.value = true; revision++ }
         applied = if (gateRefused) state.copy(wildOff = null) else state
-        appliedAny = result.tms || result.text || result.hm || result.full || result.cap || result.beep || result.poison || result.run || result.wild || result.evo || result.catchAll || result.fish
+        appliedPin = result.pin
+        appliedAny = result.pin || result.tms || result.text || result.hm || result.full || result.cap || result.beep || result.poison || result.run || result.wild || result.evo || result.catchAll || result.fish
         Logs.i("game-option patches: text=${result.text}, reusableTms=${result.tms}" +
             if (state.wildOff != null) ", wild gate=${result.wild}" else "")
         return result
