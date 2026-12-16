@@ -169,7 +169,7 @@ bool customOn=false;
 DsRect layTop,layBot,compRect,menuRect;
 int layW=0,layH=0,compSrcW=0,compSrcH=0,touchQuick=-1;
 int reqW=0,reqH=0,fitReqW=0,fitReqH=0,fitW=0,fitH=0;
-DsRect reqTop,reqBot,fitTop,fitBot;
+DsRect reqTop,reqBot,fitReqTop,fitReqBot,fitTop,fitBot;
 bool ptrWas=false;
 std::vector<uint32_t> layFrame;
 // The texture maximum told to the frontend before a layout arrives. A larger layout raises geomMax and is not scaled to this.
@@ -286,7 +286,7 @@ void clear() {
   flyJob={};flyPicker=heldQuickConfirm=false;flyDestinations.clear();
   supported=companion=companionView=quickOpen=select_used=select_pulse=false;quickSelected=0; game=nullptr; snapshot={};map={};icons.clear();hudItemIcons.clear();repelFull=0;
   viewOpt.clear();layoutOpt.clear();viewOptsReady=false;customOn=false;layTop=layBot=compRect=menuRect={};layW=layH=compSrcW=compSrcH=0;ptrWas=false;touchQuick=-1;layFrame.clear();
-  reqW=reqH=fitReqW=fitReqH=fitW=fitH=0;reqTop=reqBot=fitTop=fitBot={};
+  reqW=reqH=fitReqW=fitReqH=fitW=fitH=0;reqTop=reqBot=fitReqTop=fitReqBot=fitTop=fitBot={};
   companionHold=0;
   battleStyle=nullptr;
   companionGame=DsGame::Unsupported;
@@ -977,7 +977,10 @@ bool grow_layout_frame(size_t n){
   }
 }
 void realize_layout(){
-  if(reqW==fitReqW&&reqH==fitReqH&&fitW>0){
+  // The buffer size alone is not the layout. tvOS keeps that size and only moves the two screens,
+  // and restoring the previous rects made that change wait until the next launch.
+  auto same=[&](const DsRect& a,const DsRect& b){return a.x==b.x&&a.y==b.y&&a.w==b.w&&a.h==b.h;};
+  if(reqW==fitReqW&&reqH==fitReqH&&fitW>0&&same(reqTop,fitReqTop)&&same(reqBot,fitReqBot)){
     layTop=fitTop;layBot=fitBot;layW=fitW;layH=fitH;
     return;
   }
@@ -991,6 +994,7 @@ void realize_layout(){
     layTop={v[0],v[1],v[2],v[3]};layBot={v[4],v[5],v[6],v[7]};layW=v[8];layH=v[9];
     if(grow_layout_frame(n)){
       fitReqW=reqW;fitReqH=reqH;fitW=layW;fitH=layH;fitTop=layTop;fitBot=layBot;
+      fitReqTop=reqTop;fitReqBot=reqBot;
       return;
     }
     s*=0.5;
