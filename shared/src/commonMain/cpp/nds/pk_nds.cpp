@@ -102,7 +102,7 @@ struct Ds {
     int fieldBits = 0;                       // the field read after the last frame
     bool wildOff = false;                    // WILD ENCOUNTERS OFF (pk_nds_field.cpp holds the map's rates at 0)
     bool keepStartMenu = false;              // DS LAYOUT floats the X menu: it comes back after a screen left by touch
-    PkNdsHelpers helpers {};                 // EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP, EASY FISHING (pk_nds_helpers_tick)
+    PkNdsHelpers helpers {};                 // EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP, EASY FISHING, FIELD POISON (pk_nds_helpers_tick)
     bool hmFree = false;                     // NO HMS NEEDED (pk_nds_call_hm_free_frame: its hooks in or out)
     bool smooth = false;                     // DS 60 FPS on (pk_nds_set_smooth)
     int battleZoom = 100;                    // BATTLE ZOOM, percent (pk_nds_set_battle_zoom)
@@ -981,6 +981,11 @@ void pk_ndsm_set_easy_fishing(bool on)
     if (ds) ds->helpers.easyFishing = on;
 }
 
+void pk_ndsm_set_field_poison_quiet(bool on)
+{
+    if (ds) ds->helpers.fieldPoisonQuiet = on;
+}
+
 void pk_ndsm_set_clock_offset(int64_t seconds)
 {
     clockOffset = seconds;
@@ -1042,6 +1047,11 @@ void pk_nds_set_wild_rates(const int32_t* triples, int n)
 void pk_ndsm_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max)
 {
     pk_nds_field_set_wild_pin(zone, first, count, orig, species, min, max);
+}
+
+void pk_ndsm_set_wild_pin_writes(int map, const uint32_t* triples, int n)
+{
+    pk_nds_field_set_wild_pin_writes(map, triples, n);
 }
 
 int pk_ndsm_wild_pin_state(void)

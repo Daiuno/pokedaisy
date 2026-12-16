@@ -59,8 +59,10 @@ static inline bool pk_nds_abi_translated(void)
     X(void, set_always_catch, (bool on), (on)) \
     X(void, set_low_hp_quiet, (bool on), (on)) \
     X(void, set_easy_fishing, (bool on), (on)) \
+    X(void, set_field_poison_quiet, (bool on), (on)) \
     X(void, set_hm_free, (bool on), (on)) \
     X(void, set_wild_pin, (int zone, int first, int count, const uint32_t* orig, int species, int min, int max), (zone, first, count, orig, species, min, max)) \
+    X(void, set_wild_pin_writes, (int map, const uint32_t* triples, int n), (map, triples, n)) \
     X(int, wild_pin_state, (void), ()) \
     X(void, set_cpu_boost, (bool on), (on)) \
     X(void, set_smooth, (bool on), (on)) \

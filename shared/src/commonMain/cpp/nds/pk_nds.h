@@ -95,12 +95,14 @@ void pk_nds_set_keep_start_menu(bool on);
 void pk_nds_set_exp_share(int mode, uint32_t mask);
 /** LEVEL CAP (Platinum, HG / SS, Black / White / Black 2 / White 2 US; every DS core): 1..99, 0 = none. Emu thread. */
 void pk_nds_set_level_cap(int level);
-/** ALWAYS CATCH (Black / White / Black 2 / White 2 US / Europe; every DS core): every ball thrown at a wild Pokémon catches it. Emu thread. */
+/** ALWAYS CATCH (Platinum US rev 1, HeartGold / SoulSilver US, Black / White / Black 2 / White 2 US / Europe; every DS core): every ball thrown at a wild Pokémon catches it. Emu thread. */
 void pk_nds_set_always_catch(bool on);
-/** LOW HP BEEP off (Black / White / Black 2 / White 2 US / Europe; every DS core): no low-HP sound in battles while [on]. Emu thread. */
+/** LOW HP BEEP off (Platinum US rev 1, HeartGold / SoulSilver US, Black / White / Black 2 / White 2 US / Europe; every DS core): no low-HP sound in battles while [on]. Emu thread. */
 void pk_nds_set_low_hp_quiet(bool on);
 /** EASY FISHING (Black / White / Black 2 / White 2 US / Europe; every DS core): every cast gets a bite where something lives. Emu thread. */
 void pk_nds_set_easy_fishing(bool on);
+/** FIELD POISON off (Platinum US rev 1, HeartGold / SoulSilver US; every DS core): no poison damage while walking while [on]. Emu thread. */
+void pk_nds_set_field_poison_quiet(bool on);
 
 /** NO HMS NEEDED (Platinum / HG / SS, Black / White / Black 2 / White 2; every DS core): the party move checks' hooks in or out, after every frame. */
 void pk_nds_set_hm_free(bool on);
@@ -129,6 +131,9 @@ void pk_nds_keep_itcm(uint32_t addr, const uint8_t* bytes, uint32_t len);
 // [zone] -1 takes it out); its state (pk_nds_field_wild_pin_state). Emu thread.
 void pk_nds_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max);
 int pk_nds_wild_pin_state(void);
+// WILD PIN (Gen 4, every DS core): map [map]'s loaded table rewritten by [n] (offset | width << 16 | check << 24, orig, value)
+// triples (pk_nds_field_set_wild_pin_writes). Emu thread.
+void pk_nds_set_wild_pin_writes(int map, const uint32_t* triples, int n);
 // OTHER VERSION: [map, offset, own species, other species] x n (pk_nds_field_set_other_version; 0 = off). Emu thread.
 void pk_nds_set_other_version(const int32_t* quads, int n);
 // A game kit's DS cart, its port row (pk_nds_field_set_kit: base 0 clears it), for every core's field read. Before the

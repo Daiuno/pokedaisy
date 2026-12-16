@@ -703,6 +703,7 @@ void pk_ndsd_set_wild_pin(int zone, int first, int count, const uint32_t* orig, 
 {
     pk_nds_field_set_wild_pin(zone, first, count, orig, species, min, max);
 }
+void pk_ndsd_set_wild_pin_writes(int map, const uint32_t* triples, int n) { pk_nds_field_set_wild_pin_writes(map, triples, n); }
 int pk_ndsd_wild_pin_state(void) { return pk_nds_field_wild_pin_state(); }
 void pk_ndsd_set_hm_free(bool on)
 {
@@ -738,6 +739,10 @@ void pk_ndsd_set_low_hp_quiet(bool on)
 void pk_ndsd_set_easy_fishing(bool on)
 {
     if (d) d->helpers.easyFishing = on;
+}
+void pk_ndsd_set_field_poison_quiet(bool on)
+{
+    if (d) d->helpers.fieldPoisonQuiet = on;
 }
 
 int pk_ndsd_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats)

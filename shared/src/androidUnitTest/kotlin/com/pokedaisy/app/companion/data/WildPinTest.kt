@@ -323,13 +323,44 @@ class WildPinTest {
     }
 
     @Test
-    fun theDsCartsAreTheRetailGen5OnesOnEveryCore() {
-        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) {
-            assertTrue(code, WildPin.dsOffered(code, 0, hack = false))
-            assertFalse(code, WildPin.dsOffered(code, 0, hack = true))
+    fun theDsCartsAreTheRetailGen4AndGen5OnesOnEveryCore() {
+        for ((code, rev) in listOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0, "CPUE" to 1, "IPKE" to 0, "IPGE" to 0)) {
+            assertTrue(code, WildPin.dsOffered(code, rev, hack = false))
+            assertFalse(code, WildPin.dsOffered(code, rev, hack = true))
         }
         assertFalse(WildPin.dsOffered("IMWE", 0, hack = false))
-        assertFalse(WildPin.dsOffered("CPUE", 1, hack = false))
+        assertFalse(WildPin.dsOffered("CPUE", 0, hack = false))   // Platinum rev 0: not tried
+        assertTrue(WildPin.dsGen4("IPKE"))
+        assertFalse(WildPin.dsGen4("IRBO"))
+    }
+
+    @Test
+    fun aGen4PinIsTheMapsLoadedTableValueByValue() {
+        // Platinum's Ravaged Path (map header 254): its grass levels and species as WildEncounters holds them in RAM
+        // (MapHeaderData + 0x920; checked headless), PSYDUCK 54 in slots 1, 3 and 6 at Lv 4 / 5 / 6.
+        val pin = must(PLATINUM_WORLD.pinWrites(254, null, WildPin.Method.LAND, 54)?.let { WildPin.gen4Pin(54, WildPin.Method.LAND, it) })
+        assertEquals(4 to 6, pin.minLevel to pin.maxLevel)
+        assertTrue(pin.onMap(0, 254))
+        val n = pin.toNative()
+        assertArrayEquals(intArrayOf(254, -1, 54, 4, 6), n.copyOfRange(0, 5))
+        val writes = n.copyOfRange(5, n.size).toList().chunked(3)
+        // Slot 0: level byte at 4 (Lv 4, now the pin's lowest), species word at 8 (ZUBAT 41), both checked.
+        assertEquals(listOf(4 or (1 shl 16) or (1 shl 24), 4, 4), writes[0])
+        assertEquals(listOf(8 or (4 shl 16) or (1 shl 24), 41, 54), writes[1])
+        // Every write lands in the table and the unchecked swarm / radar / dual-slot words come last.
+        assertTrue(writes.all { (it[0] and 0xFFFF) + (it[0] shr 16 and 0xFF) <= 0x1A8 })
+        assertEquals(12 * 2 + 4 + 16, writes.size)
+        // HeartGold's Union Cave (99): ONIX 95 at Lv 6, its three times of day's species and the radio / swarm words.
+        val hg = must(HEARTGOLD_WORLD.pinWrites(99, null, WildPin.Method.LAND, 95))
+        assertEquals(6 to 6, hg.minLevel to hg.maxLevel)
+        assertEquals(12 * 4 + 5, hg.triples.size / 3)
+        // Surfing: each slot's min, max and species. Not on the map that way: none. Rock smash isn't Platinum's.
+        val surf = must(HEARTGOLD_WORLD.pinWrites(99, null, WildPin.Method.WATER, 194))
+        assertEquals(10 to 20, surf.minLevel to surf.maxLevel)
+        assertEquals(5 * 3 + 1, surf.triples.size / 3)
+        assertNull(HEARTGOLD_WORLD.pinWrites(99, null, WildPin.Method.LAND, 1))
+        assertNull(PLATINUM_WORLD.pinWrites(254, null, WildPin.Method.ROCK_SMASH, 74))
+        assertNull(gen4World("IRBO"))
     }
 
     private fun <T> must(v: T?): T = requireNotNull(v)

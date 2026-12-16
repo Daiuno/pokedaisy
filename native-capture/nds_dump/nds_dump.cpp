@@ -133,6 +133,8 @@ static int lowHpQuiet = 0;       // lowhpquiet 1: LOW HP BEEP off as the app run
 static bool lowHpQuietIn = false;   // the patch is in now
 static int easyFishing = 0;      // easyfishing 1: EASY FISHING as the app runs it (pk_nds_easy_fishing_tick), every frame
 static bool easyFishingIn = false;   // the patch is in now
+static int fieldPoisonQuiet = 0;   // fieldpoisonquiet 1: FIELD POISON off as the app runs it (pk_nds_field_poison_quiet_tick), every frame
+static bool fieldPoisonQuietIn = false;   // the patch is in now
 static int wildPinState = 0;      // wildpin: the pin's state as last printed (pk_nds_field_wild_pin_state)
 
 static void onSave(PkNdsHost*, const uint8_t* data, uint32_t len, uint32_t, uint32_t)
@@ -336,6 +338,9 @@ static void runFrames(int n, u32 keys)
                 const bool fishIn = pk_nds_easy_fishing_tick(g, easyFishing != 0, read32, write16);
                 if (fishIn != easyFishingIn) printf("easyfishing: %s (frame %llu)\n", fishIn ? "in" : "out", (unsigned long long) frameCount);
                 easyFishingIn = fishIn;
+                const bool poisonIn = pk_nds_field_poison_quiet_tick(g, fieldPoisonQuiet != 0, read32, write16);
+                if (poisonIn != fieldPoisonQuietIn) printf("fieldpoisonquiet: %s (frame %llu)\n", poisonIn ? "in" : "out", (unsigned long long) frameCount);
+                fieldPoisonQuietIn = poisonIn;
                 const int pinNow = pk_nds_field_wild_pin_state();
                 if (pinNow != wildPinState) printf("wildpin: state %d (frame %llu)\n", pinNow, (unsigned long long) frameCount);
                 wildPinState = pinNow;
@@ -886,6 +891,10 @@ int main(int argc, char** argv)
             // alwayscatch 1 / 0: ALWAYS CATCH from now on, as the app runs it; a line each time the patch goes in or out
             alwaysCatch = (int) num(a);
             printf("alwayscatch: %s\n", alwaysCatch ? "on" : "off");
+        } else if (!strcmp(cmd, "fieldpoisonquiet")) {
+            // fieldpoisonquiet 1 / 0: FIELD POISON off from now on, as the app runs it; a line each time the patch goes in or out
+            fieldPoisonQuiet = (int) num(a);
+            printf("fieldpoisonquiet: %s\n", fieldPoisonQuiet ? "on" : "off");
         } else if (!strcmp(cmd, "lowhpquiet")) {
             // lowhpquiet 1 / 0: LOW HP BEEP off from now on, as the app runs it; a line each time the patch goes in or out
             lowHpQuiet = (int) num(a);
@@ -895,13 +904,15 @@ int main(int argc, char** argv)
             easyFishing = (int) num(a);
             printf("easyfishing: %s\n", easyFishing ? "on" : "off");
         } else if (!strcmp(cmd, "wildpin")) {
-            // wildpin FILE: WILD PIN (Gen 5) as the app hands it over - [zone first species min max] then the cart's slot
+            // wildpin FILE: WILD PIN (Gen 5, or Gen 4 with first -1) as the app hands it over - [zone first species min max] then the cart's slot
             // words (species | min << 16 | max << 24), whitespace apart; wildpin off takes it out. A line per state change.
             std::vector<int64_t> t;
             if (strcmp(a, "off")) if (FILE* f = fopen(a, "r")) { long long v; while (fscanf(f, "%lli", &v) == 1) t.push_back(v); fclose(f); }
             std::vector<uint32_t> orig;
             for (size_t i = 5; i < t.size(); i++) orig.push_back((uint32_t) t[i]);
             if (t.size() < 6) pk_nds_field_set_wild_pin(-1, 0, 0, nullptr, 0, 0, 0);
+            // Gen 4: first -1, then (offset | width << 16 | check << 24, orig, value) triples (WildPin.Pin.toNative's).
+            else if ((int32_t) t[1] == -1) pk_nds_field_set_wild_pin_writes((int) t[0], orig.data(), (int) orig.size() / 3);
             else pk_nds_field_set_wild_pin((int) t[0], (int) t[1], (int) orig.size(), orig.data(), (int) t[2], (int) t[3], (int) t[4]);
             printf("wildpin: %s\n", t.size() < 6 ? "off" : "set");
             fflush(stdout);

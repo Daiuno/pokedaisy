@@ -285,12 +285,14 @@ object MgbaCore {
     external fun pkNdsExpShare(mode: Int, mask: Int)
     /** LEVEL CAP on the DS (pk_nds_field.cpp's pk_nds_level_cap_tick): 1..99, 0 = none. Emu thread. */
     external fun pkNdsLevelCap(level: Int)
-    /** ALWAYS CATCH on the DS (pk_nds_field.cpp's pk_nds_always_catch_tick: Black / White / Black 2 / White 2). Emu thread. */
+    /** ALWAYS CATCH on the DS (pk_nds_field.cpp's pk_nds_always_catch_tick: Platinum, HeartGold / SoulSilver, Black / White / Black 2 / White 2). Emu thread. */
     external fun pkNdsAlwaysCatch(on: Boolean)
-    /** LOW HP BEEP off on the DS (pk_nds_field.cpp's pk_nds_low_hp_quiet_tick: Black / White / Black 2 / White 2). Emu thread. */
+    /** LOW HP BEEP off on the DS (pk_nds_field.cpp's pk_nds_low_hp_quiet_tick: Platinum, HeartGold / SoulSilver, Black / White / Black 2 / White 2). Emu thread. */
     external fun pkNdsLowHpQuiet(on: Boolean)
-    /** EASY FISHING on the DS (pk_nds_field.cpp's pk_nds_easy_fishing_tick: Black / White / Black 2 / White 2). Emu thread. */
+    /** EASY FISHING on the DS (pk_nds_field.cpp's pk_nds_easy_fishing_tick: Platinum, HeartGold / SoulSilver, Black / White / Black 2 / White 2). Emu thread. */
     external fun pkNdsEasyFishing(on: Boolean)
+    /** FIELD POISON off on the DS (pk_nds_field.cpp's pk_nds_field_poison_quiet_tick: Platinum, HeartGold / SoulSilver). Emu thread. */
+    external fun pkNdsFieldPoisonQuiet(on: Boolean)
 
     /** Code of ours into a DS game ([com.pokedaisy.app.companion.data.DsInstantText]): main RAM or the spare ITCM, the JIT
      * told (every DS core). Emu thread. */
@@ -375,8 +377,9 @@ object MgbaCore {
      *  empty = off. Emu thread, once the DS core is up. */
     external fun pkNdsOtherVersion(quads: IntArray)
 
-    /** WILD PIN on a Gen 5 DS game (every core): [zone, first slot, species, min, max, the cart's slot words...] (each
-     *  species | min << 16 | max << 24), or an empty array to take it out. Emu thread. */
+    /** WILD PIN on a DS game (every core): Gen 5 [zone, first slot, species, min, max, the cart's slot words...] (each
+     *  species | min << 16 | max << 24); Gen 4 [map, -1, species, min, max, (offset | width << 16 | check << 24, orig,
+     *  value) triples...]; or an empty array to take it out. Emu thread. */
     external fun pkNdsWildPin(pin: IntArray)
 
     /** The DS pin's state: 0 none, 1 waiting for its zone, 2 in, 3 ended by its wild battle, 4 refused. Emu thread. */

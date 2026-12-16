@@ -251,12 +251,25 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
     }
 
-    /** WILD PIN on a Gen 5 DS game: the zone's slots that way from the cart's tables ([com.pokedaisy.app.companion.data.Gen5World.pinSlots]),
-     * handed to the engine, whose core writes the pin over them in RAM while the field is free. */
+    /** WILD PIN on a DS game: the zone's slots that way from the cart's tables ([com.pokedaisy.app.companion.data.Gen5World.pinSlots];
+     * Gen 4: the map's loaded table, [com.pokedaisy.app.companion.data.Gen4World.pinWrites]), handed to the engine, whose core
+     * writes the pin over them in RAM while the field is free. */
     private fun pinWildDs(method: com.pokedaisy.app.companion.data.WildPin.Method, species: Int) {
         val snap = telemetry.snapshot.value
         if (!com.pokedaisy.app.companion.WildPins.dsOffered || !::engine.isInitialized) return
         if (com.pokedaisy.app.companion.data.WildPin.blocked(com.pokedaisy.app.companion.Nuzlocke.on, snap.inBattle, coop = currentCoopPair != null) != null) return
+        com.pokedaisy.app.companion.data.gen4World(romCode)?.let { world4 ->
+            val map = snap.mapNum
+            val writes = world4.pinWrites(map, snap.progress, method, species)
+            val pin = writes?.let { com.pokedaisy.app.companion.data.WildPin.gen4Pin(species, method, it) }
+            if (pin == null) {
+                Log.w("pokedaisy", "wild pin: species $species isn't in map $map's $method slots")
+                return
+            }
+            com.pokedaisy.app.companion.WildPins.setPinned(pin)
+            engine.setWildPin(pin)
+            return
+        }
         val world = com.pokedaisy.app.companion.data.gen5World(romCode) ?: return
         val (way, first) = com.pokedaisy.app.companion.data.WildPin.gen5Way(method) ?: return
         val zone = snap.mapNum
@@ -1029,7 +1042,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
         private val failed = com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
 
-        // QUICK HATCH: a Gen 5 DS game's, Gold / Silver / Crystal's, or the GBA games'.
+        // QUICK HATCH: a Gen 4 / 5 DS game's (hatchGen4Soon / hatchGen5Soon), Gold / Silver / Crystal's, or the GBA games'.
         override fun canHatch() = when {
             romIsNds -> dsQuickHatch && Prefs(this@PokeDaisyActivity).quickHatch
             romIsGameBoy -> Prefs(this@PokeDaisyActivity).quickHatch && gbHatchField() != null
@@ -1054,9 +1067,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 val free = !busy && bits and com.pokedaisy.app.companion.data.GameField.SCREEN != 0 &&
                     bits and (com.pokedaisy.app.companion.data.GameField.LOCKED or com.pokedaisy.app.companion.data.GameField.MENU or
                         com.pokedaisy.app.companion.data.GameField.BATTLE) == 0
+                val gen4 = dsGen4Hatch
                 val res = runCatching {
-                    game?.let { com.pokedaisy.app.companion.data.gen5ConfigFor(it) }
-                        ?.let { com.pokedaisy.app.companion.data.hatchGen5Soon(it, calls, slot, personality, free) } ?: fail
+                    if (gen4 != null) {
+                        game?.let { com.pokedaisy.app.companion.data.gen4ConfigFor(it) }
+                            ?.let { com.pokedaisy.app.companion.data.hatchGen4Soon(it, gen4, calls, slot, personality, free) } ?: fail
+                    } else {
+                        game?.let { com.pokedaisy.app.companion.data.gen5ConfigFor(it) }
+                            ?.let { com.pokedaisy.app.companion.data.hatchGen5Soon(it, calls, slot, personality, free) } ?: fail
+                    }
                 }.getOrElse { Log.e("pokedaisy", "quick hatch (DS) failed", it); fail }
                 Log.i("pokedaisy", "quick hatch (DS): $res")
                 runOnUiThread {
@@ -2022,14 +2041,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** QUICK HATCH on this DS game: a retail Gen 5 cart ([com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS]), set
      * with the core's other helpers (syncDsExpShare). */
     @Volatile private var dsQuickHatch = false
-    /** CHEATS' BUILT IN on this DS game: a retail Gen 5 cart ([com.pokedaisy.app.companion.data.BuiltInCheats.GEN5_CARTS]),
+    /** CHEATS' BUILT IN on this DS game: a retail Gen 4 / Gen 5 cart ([com.pokedaisy.app.companion.data.BuiltInCheats.GEN4_CARTS],
+     * [com.pokedaisy.app.companion.data.BuiltInCheats.GEN5_CARTS]),
      * set with the core's other helpers (syncDsExpShare); plain memory writes between frames, so on every DS core. */
     @Volatile private var dsBuiltInCheats = false
+    /** A Gen 4 cart's day care for QUICK HATCH ([com.pokedaisy.app.companion.data.GEN4_QUICK_HATCH_CARTS]), else null. */
+    @Volatile private var dsGen4Hatch: com.pokedaisy.app.companion.data.Gen4Hatch? = null
 
     /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so): TRADE
      * EVOS alone, which runs the game's own routines through pk_nds_call's job caller (melonDS's). The code patches
-     * (EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP, EASY FISHING, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on
-     * every DS core: each one's glue tells its recompiler of the write. */
+     * (EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP, FIELD POISON, EASY FISHING, NO HMS NEEDED, INSTANT TEXT, REUSABLE
+     * TMS) run on every DS core: each one's glue tells its recompiler of the write. */
     private fun dsMelonDsOnly(): Set<com.pokedaisy.app.companion.SharedSetting> {
         if (!romIsNds || romBlocked != null || !dsperate) return emptySet()
         return if (dsCart.tradeEvo) setOf(com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS) else emptySet()
@@ -3060,7 +3082,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             com.pokedaisy.app.companion.FavoriteItems.load(prefs.favoriteItemsFor(crc)) { prefs.setFavoriteItemsFor(crc, it) }
             com.pokedaisy.app.companion.WildPins.load(prefs.wildPin) { prefs.wildPin = it }
             com.pokedaisy.app.companion.WildPins.setPinned(null)
-            com.pokedaisy.app.companion.WildPins.dsOffered = false   // a Gen 5 cart's set once its core is known (syncDsExpShare)
+            com.pokedaisy.app.companion.WildPins.dsOffered = false   // a Gen 4 / 5 cart's set once its core is known (syncDsExpShare)
             com.pokedaisy.app.companion.WildPins.host = com.pokedaisy.app.companion.WildPins.Host(::pinWild, ::unpinWild) { currentCoopPair != null }
         }
         // RetroAchievements unlocks play the game's level-up fanfare, rendered the same way.
@@ -3074,7 +3096,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // A DS cart (melonDS, nds/pk_nds.cpp): none of the GBA scans either, and no Game Boy ones.
         val nds = RomIdentity.isNds(r)
         romIsNds = nds
-        dsQuickHatch = false   // this game's own, once its core is known (syncDsExpShare)
+        dsQuickHatch = false; dsGen4Hatch = null   // this game's own, once its core is known (syncDsExpShare)
         dsBuiltInCheats = false
         dsGen5Text = false
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
@@ -3671,7 +3693,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         cheats.apply()
     }
 
-    /** CHEATS' BUILT IN rows this game can run: a GBA game's by its config, a DS game's only on the Gen 5 carts
+    /** CHEATS' BUILT IN rows this game can run: a GBA game's by its config, a DS game's only on the Gen 4 / Gen 5 carts
      * ([dsBuiltInCheats]), none on a Game Boy game. */
     private fun builtInCheatKinds(): List<com.pokedaisy.app.companion.data.BuiltInCheats.Kind> = when {
         romKey.isEmpty() || romIsGameBoy -> emptyList()
@@ -3689,7 +3711,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (enabled && coopOn) {
             if (!coopCheatNoticed) { coopCheatNoticed = true; showHud(com.pokedaisy.app.companion.i18n.tr("Not while co-op is on.")) }
         } else coopCheatNoticed = false
-        // BUILT IN: the ones on for this ROM, with CHEATS on and no co-op (BuiltInCheats: GBA games, the Gen 5 DS carts).
+        // BUILT IN: the ones on for this ROM, with CHEATS on and no co-op (BuiltInCheats: GBA games, the Gen 4 / Gen 5 DS carts).
         engine.builtInCheats = if (!enabled || coopOn) emptySet() else {
             val names = Prefs(this).builtInCheatsFor(romKey)
             builtInCheatKinds().filter { it.name in names }.toSet()
@@ -7551,25 +7573,29 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val cap = com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, hack)
         options.setLevelCapFound(cap)
         Log.i("pokedaisy", "level cap: ${if (cap != null) "found (DS)" else "not found"}")
-        // ALWAYS CATCH: the Gen 5 carts' battle catch routine, patched natively (AlwaysCatch.dsFind); hacks on a retail
+        // ALWAYS CATCH: the Gen 4 and Gen 5 carts' battle catch routine, patched natively (AlwaysCatch.dsFind); hacks on a retail
         // header only once their code is proven the retail cart's.
         val hackHeader = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(it.toOkioPath(), romCode) } ?: true
         val catchAll = com.pokedaisy.app.companion.data.AlwaysCatch.dsFind(romCode, romRev, hackHeader)
         options.setDsCatchFound(catchAll)
-        // LOW HP BEEP OFF: the Gen 5 carts' battle sound manager, patched natively (QuietPatches.dsBeepFind).
+        // LOW HP BEEP OFF: the Gen 4 / 5 carts' battle red-gauge check, patched natively (QuietPatches.dsBeepFind).
         val quiet = com.pokedaisy.app.companion.data.QuietPatches.dsBeepFind(romCode, romRev, hackHeader)
         options.setDsQuietFound(quiet)
-        // EASY FISHING: the Gen 5 carts' bite roll in the field's code, patched natively (EasyFishing.dsFind).
+        // EASY FISHING: the Gen 4 / 5 carts' bite roll in the field's code, patched natively (EasyFishing.dsFind).
         val fish = com.pokedaisy.app.companion.data.EasyFishing.dsFind(romCode, romRev, hackHeader)
         options.setDsFishFound(fish)
+        // FIELD POISON OFF: the Gen 4 carts' field poison step, patched natively (QuietPatches.dsPoisonFind).
+        val noPoison = com.pokedaisy.app.companion.data.QuietPatches.dsPoisonFind(romCode, romRev, hackHeader)
+        options.setDsPoisonFound(noPoison)
         // INSTANT TEXT: the Gen 5 carts' text printer, found in the ARM9 by its code (DsInstantText.findGen5).
         dsGen5Text = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.DsInstantText.GEN5_CARTS
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
-        dsQuickHatch = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS
+        dsGen4Hatch = if (hackHeader) null else com.pokedaisy.app.companion.data.GEN4_QUICK_HATCH_CARTS[romCode to romRev]
+        dsQuickHatch = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS || dsGen4Hatch != null
         // CHEATS' BUILT IN: the Gen 5 carts' battle and money in RAM (BuiltInCheats.stepGen5); the engine's set again.
         val builtIn = com.pokedaisy.app.companion.data.BuiltInCheats.supportedDs(romCode, romRev, hackHeader).isNotEmpty()
         if (builtIn != dsBuiltInCheats) { dsBuiltInCheats = builtIn; syncCheats() }
-        // WILD PIN: the Gen 5 carts' zone slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).
+        // WILD PIN: the Gen 4 / Gen 5 carts' encounter slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).
         com.pokedaisy.app.companion.WildPins.dsOffered = com.pokedaisy.app.companion.data.WildPin.dsOffered(romCode, romRev, hack = hackHeader)
         applyGameOptions(options)
     }

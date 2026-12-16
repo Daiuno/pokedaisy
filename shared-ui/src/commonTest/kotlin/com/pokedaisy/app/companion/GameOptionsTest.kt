@@ -276,10 +276,12 @@ class GameOptionsTest {
         } finally { options.close() }
     }
 
-    @Test fun aGen5CartsAlwaysCatchIsTheNativeSidesAndLeavesTheRomAlone() {
+    @Test fun aDsCartsAlwaysCatchIsTheNativeSidesAndLeavesTheRomAlone() {
         assertFalse(AlwaysCatch.dsFind("IREO", 0, hack = true))
-        assertFalse(AlwaysCatch.dsFind("IPKE", 0, hack = false))   // Gen 4: not yet
-        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(AlwaysCatch.dsFind(code, 0, hack = false))
+        assertFalse(AlwaysCatch.dsFind("CPUE", 0, hack = false))   // Platinum rev 0: not checked
+        assertFalse(AlwaysCatch.dsFind("IPKD", 0, hack = false))   // other languages: not yet
+        assertTrue(AlwaysCatch.dsFind("CPUE", 1, hack = false))
+        for (code in listOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO")) assertTrue(AlwaysCatch.dsFind(code, 0, hack = false))
         val core = Core()
         val options = GameOptions(core, { true })
         try {
@@ -297,8 +299,9 @@ class GameOptionsTest {
 
     @Test fun aGen5CartsLowHpBeepOffIsTheNativeSidesAndLeavesTheRomAlone() {
         assertFalse(QuietPatches.dsBeepFind("IREO", 0, hack = true))
-        assertFalse(QuietPatches.dsBeepFind("CPUE", 0, hack = false))   // Gen 4: not yet
-        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(QuietPatches.dsBeepFind(code, 0, hack = false))
+        assertFalse(QuietPatches.dsBeepFind("CPUE", 0, hack = false))   // Platinum rev 0: not tried
+        assertTrue(QuietPatches.dsBeepFind("CPUE", 1, hack = false))
+        for (code in listOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO")) assertTrue(QuietPatches.dsBeepFind(code, 0, hack = false))
         val core = Core()
         val options = GameOptions(core, { true })
         try {
@@ -314,10 +317,13 @@ class GameOptionsTest {
         } finally { options.close() }
     }
 
-    @Test fun aGen5CartsEasyFishingIsTheNativeSidesAndLeavesTheRomAlone() {
+    @Test fun aDsCartsEasyFishingIsTheNativeSidesAndLeavesTheRomAlone() {
         assertFalse(EasyFishing.dsFind("IREO", 0, hack = true))
-        assertFalse(EasyFishing.dsFind("CPUE", 0, hack = false))   // Gen 4: not yet
-        for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(EasyFishing.dsFind(code, 0, hack = false))
+        assertFalse(EasyFishing.dsFind("CPUE", 0, hack = false))   // Platinum rev 0: not checked
+        assertFalse(EasyFishing.dsFind("IPKD", 0, hack = false))   // other languages: not yet
+        assertFalse(EasyFishing.dsFind("IPKE", 0, hack = true))
+        assertTrue(EasyFishing.dsFind("CPUE", 1, hack = false))
+        for (code in listOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO")) assertTrue(EasyFishing.dsFind(code, 0, hack = false))
         val core = Core()
         val options = GameOptions(core, { true })
         try {
@@ -331,6 +337,26 @@ class GameOptionsTest {
             options.setEasyFishing(false); assertFalse(options.dsEasyFishing)
         } finally { options.close() }
         assertFalse(options.dsEasyFishing)
+    }
+
+    @Test fun aGen4CartsFieldPoisonOffIsTheNativeSidesAndLeavesTheRomAlone() {
+        assertFalse(QuietPatches.dsPoisonFind("IPKE", 0, hack = true))
+        assertFalse(QuietPatches.dsPoisonFind("IREO", 0, hack = false))   // Gen 5: no field poison damage
+        assertFalse(QuietPatches.dsPoisonFind("CPUE", 0, hack = false))
+        for ((code, rev) in listOf("CPUE" to 1, "IPKE" to 0, "IPGE" to 0)) assertTrue(QuietPatches.dsPoisonFind(code, rev, hack = false))
+        val core = Core()
+        val options = GameOptions(core, { true })
+        try {
+            assertFalse(options.fieldPoisonSupported)
+            options.setDsPoisonFound(true)
+            assertTrue(options.fieldPoisonSupported)
+            options.setQuietOptions(beep = true, poison = true); assertFalse(options.dsFieldPoisonQuiet)
+            options.setQuietOptions(beep = true, poison = false); assertTrue(options.dsFieldPoisonQuiet)
+            assertFalse(options.dsLowHpQuiet)   // the beep's own switch
+            // Nothing written into the ROM: the field's code is patched natively.
+            options.tick(); assertTrue(core.active.isEmpty())
+            options.setQuietOptions(beep = true, poison = true); assertFalse(options.dsFieldPoisonQuiet)
+        } finally { options.close() }
     }
 
     @Test fun retiredOptionsCannotClearTheCurrentGamesHmPolicy() {

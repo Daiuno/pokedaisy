@@ -1257,14 +1257,16 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsWildRates(JNIEnv* env, jobject thiz, jintAr
     (*env)->ReleaseIntArrayElements(env, triples, t, JNI_ABORT);
 }
 
-// WILD PIN on a Gen 5 DS game: [zone, first, species, min, max, orig slot words...] (empty: out). Emu thread.
+// WILD PIN on a DS game: Gen 5 [zone, first, species, min, max, orig slot words...]; Gen 4 [map, -1, species, min, max,
+// (offset | width << 16 | check << 24, orig, value) triples...] (empty: out). Emu thread.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsWildPin(JNIEnv* env, jobject thiz, jintArray pin) {
     if (!pk_nds_active() || !pin) return;
     jsize len = (*env)->GetArrayLength(env, pin);
     if (len < 6) { pk_nds_set_wild_pin(-1, 0, 0, NULL, 0, 0, 0); return; }
     jint* p = (*env)->GetIntArrayElements(env, pin, NULL);
-    pk_nds_set_wild_pin(p[0], p[1], len - 5, (const uint32_t*) (p + 5), p[2], p[3], p[4]);
+    if (p[1] == -1) pk_nds_set_wild_pin_writes(p[0], (const uint32_t*) (p + 5), (len - 5) / 3);
+    else pk_nds_set_wild_pin(p[0], p[1], len - 5, (const uint32_t*) (p + 5), p[2], p[3], p[4]);
     (*env)->ReleaseIntArrayElements(env, pin, p, JNI_ABORT);
 }
 
@@ -1394,6 +1396,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsLowHpQuiet(JNIEnv* env, jobject thiz, jbool
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsEasyFishing(JNIEnv* env, jobject thiz, jboolean on) {
     if (pk_nds_active()) pk_nds_set_easy_fishing(on != JNI_FALSE);
+}
+
+// FIELD POISON off on the DS (pk_nds.cpp's fieldPoisonQuietTick). Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsFieldPoisonQuiet(JNIEnv* env, jobject thiz, jboolean on) {
+    if (pk_nds_active()) pk_nds_set_field_poison_quiet(on != JNI_FALSE);
 }
 
 // INSTANT TEXT on the DS: our code into the game (pk_nds_code_write). Emu thread.

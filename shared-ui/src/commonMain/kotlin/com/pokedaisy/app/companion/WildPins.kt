@@ -25,7 +25,7 @@ object WildPins {
 
     @Volatile var host: Host? = null
 
-    /** A Gen 5 DS game WILD PIN works in ([WildPin.dsOffered]), set by the activity once the game's core is known: its pins
+    /** A Gen 4 / Gen 5 DS game WILD PIN works in ([WildPin.dsOffered]), set by the activity once the game's core is known: its pins
      * come from the zone's slots in RAM, not the GUIDE tables' ROM. */
     @Volatile var dsOffered: Boolean = false
 

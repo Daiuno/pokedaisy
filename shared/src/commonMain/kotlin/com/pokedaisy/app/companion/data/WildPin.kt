@@ -78,6 +78,8 @@ object WildPin {
         val method: Method = slotSets.first().method,
         /** A Gen 5 DS game's pin ([dsPin]): no ROM blocks, the zone's encounter table in RAM instead. */
         val ds: DsSlots? = null,
+        /** A Gen 4 DS game's pin ([gen4Pin]): the map's loaded table in RAM, value by value. */
+        val dsWrites: Gen4Writes? = null,
     ) {
         /** The primary slot array (first of [slotSets]; the only one on single-set games; none on a DS or Game Boy pin). */
         val slots: Slots get() = slotSets.first()
@@ -93,8 +95,10 @@ object WildPin {
         fun onMap(group: Int, num: Int): Boolean = group == this.group && num == this.num
 
         /** A DS pin as `pk_nds_set_wild_pin` takes it ([com.pokedaisy.app.MgbaCore.pkNdsWildPin]): zone, first slot,
-         * species, levels, then the cart's slot words; empty for a GBA pin. */
+         * species, levels, then the cart's slot words (Gen 5), or map, -1, species, levels, then the writes' triples
+         * (Gen 4, `pk_nds_set_wild_pin_writes`); empty for a GBA pin. */
         fun toNative(): IntArray {
+            dsWrites?.let { w -> return intArrayOf(w.map, -1, species, minLevel, maxLevel) + w.triples }
             val d = ds ?: return IntArray(0)
             return intArrayOf(d.zone, d.first, species, minLevel, maxLevel) + d.words
         }
@@ -135,10 +139,34 @@ object WildPin {
         )
     }
 
-    /** The DS carts WILD PIN works in (code + revision): the English Black, White, Black 2 and White 2 (US / Europe), each
-     * played headless (the pinned species met in the zone's next wild battle, the cart's slots back after). On every DS
-     * core: it writes the game's data, not its code, through the field read they all run. Not on a DS hack's header ([hack]). */
-    val DS_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
+    /** A Gen 4 map's pin as [Gen4World.pinWrites] works it out: map header [map], the pinned species' levels
+     * [minLevel]..[maxLevel], and [triples] (offset | width << 16 | check << 24, the cart's value, the pin's) over the map's
+     * loaded encounter table. */
+    class Gen4Writes(val map: Int, val minLevel: Int, val maxLevel: Int, triples: IntArray) {
+        private val raw = triples.copyOf()
+        val triples: IntArray get() = raw.copyOf()
+    }
+
+    /** [species] pinned on Gen 4 map [writes]'s map for [method] ([Gen4World.pinWrites]), or null when the writes don't
+     * hold a whole table's worth. The native side writes them over the loaded table in RAM while the field is free. */
+    fun gen4Pin(species: Int, method: Method, writes: Gen4Writes): Pin? {
+        val t = writes.triples
+        if (species !in 1..0x3FF || t.isEmpty() || t.size % 3 != 0 || t.size / 3 > GEN4_MAX_WRITES) return null
+        if (writes.minLevel !in 1..100 || writes.maxLevel !in writes.minLevel..100) return null
+        return Pin(species, 0, writes.map, 0, emptyList(), writes.minLevel, writes.maxLevel, method = method, dsWrites = writes)
+    }
+
+    /** At most this many writes in a Gen 4 pin (pk_nds_field.cpp's PIN_WRITES). */
+    const val GEN4_MAX_WRITES = 96
+
+    /** The DS carts WILD PIN works in (code + revision): the English Black, White, Black 2 and White 2 (US / Europe),
+     * Platinum (USA, rev 1), HeartGold and SoulSilver (USA), each played headless (the pinned species met in the map's
+     * next wild battle, the cart's slots back after). On every DS core: it writes the game's data, not its code, through
+     * the field read they all run. Not on a DS hack's header ([hack]). */
+    val DS_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0, "CPUE" to 1, "IPKE" to 0, "IPGE" to 0)
+
+    /** The Gen 4 ones of [DS_CARTS] ([gen4Pin]; the rest are Gen 5's [dsPin]). */
+    fun dsGen4(code: String): Boolean = code == "CPUE" || code == "IPKE" || code == "IPGE"
 
     fun dsOffered(code: String, rev: Int, hack: Boolean): Boolean = !hack && (code to rev) in DS_CARTS
 

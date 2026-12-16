@@ -22,9 +22,10 @@ object EasyFishing {
     private val cache = HashMap<String, InstantText.Patch?>()
     private val lock = SynchronizedObject()
 
-    /** The DS carts EASY FISHING was played on (code to revision): Black, White, Black 2 and White 2 (USA / Europe), whose
-     * field code's bite roll pk_nds_field.cpp's pk_nds_easy_fishing_tick patches while it's loaded. */
-    val DS_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
+    /** The DS carts EASY FISHING was played on (code to revision): Platinum (USA, rev 1), HeartGold and SoulSilver (USA),
+     * Black, White, Black 2 and White 2 (USA / Europe), whose field code's bite roll pk_nds_field.cpp's
+     * pk_nds_easy_fishing_tick patches while it's loaded. */
+    val DS_CARTS = setOf("CPUE" to 1, "IPKE" to 0, "IPGE" to 0, "IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
 
     /**
      * Whether a DS game has EASY FISHING: one of [DS_CARTS] (on every DS core), and not a hack that keeps a retail header ([hack]: its field code isn't proven the retail cart's).

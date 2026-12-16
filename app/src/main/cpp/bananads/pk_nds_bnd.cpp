@@ -933,6 +933,7 @@ void pk_ndsb_set_wild_pin(int zone, int first, int count, const uint32_t* orig, 
 {
     pk_nds_field_set_wild_pin(zone, first, count, orig, species, min, max);
 }
+void pk_ndsb_set_wild_pin_writes(int map, const uint32_t* triples, int n) { pk_nds_field_set_wild_pin_writes(map, triples, n); }
 int pk_ndsb_wild_pin_state(void) { return pk_nds_field_wild_pin_state(); }
 void pk_ndsb_set_hm_free(bool on)
 {
@@ -984,6 +985,10 @@ void pk_ndsb_set_low_hp_quiet(bool on)
 void pk_ndsb_set_easy_fishing(bool on)
 {
     if (ds) ds->helpers.easyFishing = on;
+}
+void pk_ndsb_set_field_poison_quiet(bool on)
+{
+    if (ds) ds->helpers.fieldPoisonQuiet = on;
 }
 void pk_ndsb_set_smooth(bool) {}   // DS 60 FPS: its melonDS has none of our hooks
 void pk_ndsb_set_battle_zoom(int) {}   // BATTLE ZOOM: the same
