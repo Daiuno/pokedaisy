@@ -234,11 +234,11 @@ against GBA:
 | D15 | LAST BALL: ~~Platinum, HeartGold / SoulSilver, Black / White~~ done 2026-12-15 (`NdsBattleTaps` layouts' `bag`, the bag's cursor through FieldSystem +0x98 / +0x94, Black / White's GameSystem +0x238: LAST USED ITEM or the ball's panel on the page the pocket opens on; HeartGold only a one-page pocket, its opening page unchecked). Left: Black 2 / White 2 (its cursor block is the GameSystem's +0x23C, 8 bytes longer than Black's: the fields need a throw headless to place; Humilau's water gave none), and other pages (the first arrow tap is lost) | L | Bag tap sequence through `NdsBattleTaps` |
 | D16 | INSTANT TEXT on Gen 5 | L | |
 | D17 | BIKE / ROD on Gen 5 and the hacks | L | Registered-item shortcut. Black (2026-12-15, headless): Y's list is in the save image at +0x21500 (16 bytes, 0x19 = empty), a byte an item: 0 with the Bicycle registered by the bag's check box, 4 with the Super Rod (not the item id, nor its key items slot or its item data's bytes: the table that maps them isn't found). Y did nothing headless, even with the game's own registration, so try Y on a device first |
-| D18 | POKéMON CENTER (heal, relearn, forget, nickname), QUICK HATCH | L | `pk_nds_call` jobs per cart |
+| D18 | ~~POKéMON CENTER (heal, relearn, forget, nickname), QUICK HATCH~~ done 2026-12-15 (QUICK HATCH on Platinum, HeartGold / SoulSilver USA the last of it, beside Gen 5's) | L | `pk_nds_call` jobs per cart |
 | D19 | TMs from the bag, FLASH, Rare Candy / stones | L | |
 | D20 | FREE FLIGHT / scenic FLY | L | `docs/plans/ds-free-flight.md` |
-| D21 | WILD PIN | L | Encounter slots are in RAM (WILD ENCOUNTERS already edits rates) |
-| D22 | LOW HP BEEP, FIELD POISON, RUN INDOORS | L | Low value; last |
+| D21 | ~~WILD PIN~~ done 2026-12-15 (Platinum, HeartGold / SoulSilver USA beside Gen 5's, with Gen 5's heal after a state load) | L | Encounter slots are in RAM (WILD ENCOUNTERS already edits rates) |
+| D22 | ~~LOW HP BEEP, FIELD POISON~~ done 2026-12-15 (Platinum, HeartGold / SoulSilver USA beside Gen 5's beep; Gen 5 has no field poison). Left: RUN INDOORS | L | Low value; last |
 | D23 | DSperate / BananaDS: everything gated `!dsperate` | L | RAM-only features could run there (bag edits, repels do) |
 | D24 | REWIND, LINK PLAY, MAKEOVER, HIDE BATTLE MENU | n/a for now | DS has its own floating battle menu |
 
