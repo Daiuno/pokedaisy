@@ -1044,6 +1044,20 @@ altTiles = 640
 altMetatiles = 640
 altPalettes = 7
 
+[rom.dac1c464]
+name = "Pokemon Generation 3 Evolved (v1.1.6).gba"
+mapGroups = 0x0908014C
+mapGroupSizes = [62, 5, 4, 5, 6, 7, 8, 6, 6, 13, 7, 17, 9, 22, 10, 12, 23, 2, 2, 2, 3, 1, 1, 1, 123, 98, 85, 2, 1, 13, 1, 1, 3, 1, 0, 128, 70, 62, 4, 5, 7, 9, 5, 7, 19, 9, 7, 1, 9, 4, 1, 2, 1, 1, 1, 1, 2, 3, 2, 3, 2, 1, 1, 4, 4, 4, 7, 7, 4, 4, 1, 1, 1, 2, 1, 11]
+primaryTiles = 512
+primaryMetatiles = 512
+primaryPalettes = 6
+floorNumOff = -1
+metatileSize = 16
+metatileMask = 0x3FF
+altTiles = 640
+altMetatiles = 640
+altPalettes = 7
+
 [rom.e4ceffe2]
 name = "Pokemon Glazed (v9.2.0).gba"
 mapGroups = 0x08486578

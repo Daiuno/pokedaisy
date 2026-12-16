@@ -113,6 +113,7 @@ class ReusableTmsTest {
             "Pokemon Emerald Imperium (v1.3.1).gba" to null,
             "Pokemon Too Many Types 2 (v1.5.2).gba" to null,
             "Pokemon Generation 3 Evolved (v1.0.26).gba" to null,
+            "Pokemon Generation 3 Evolved (v1.1.6).gba" to null,
             "Pokemon Ceruleum (v1.1.1).gba" to null,
             "Pokemon Crestfall (v2.1.0).gba" to null,
             "Pokemon SoulGold (v1.2.1).gba" to null,

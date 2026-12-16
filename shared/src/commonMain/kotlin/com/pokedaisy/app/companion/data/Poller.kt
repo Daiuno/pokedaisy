@@ -571,6 +571,7 @@ class TelemetrySampler {
             eliteRedux265_3 = base === NATIVE_ELITE_REDUX_V2_65_3B
             eliteRedux265_5 = base === NATIVE_ELITE_REDUX_V2_65_5_2B
             monomythV1_2 = base === NATIVE_MONOMYTH_V1_2
+            gen3EvolvedV1_1_6 = base === NATIVE_GEN3_EVOLVED_V1_1_6
             teamRocketV3 = base === NATIVE_TEAM_ROCKET_V3 || base === NATIVE_TEAM_ROCKET_V3_1
             originHeartGold = dsOrigin
             renegadePlatinum = dsRenegade
@@ -900,6 +901,7 @@ class TelemetrySampler {
                 GEN3_EVOLVED_V1_0_22_SHA1 -> { kind = GameKind.GEN3_EVOLVED; nativeCfg = NATIVE_GEN3_EVOLVED; ramVerified = true }
                 GEN3_EVOLVED_V1_0_17_SHA1 -> { kind = GameKind.GEN3_EVOLVED; nativeCfg = NATIVE_GEN3_EVOLVED_V1_0_17; ramVerified = true }
                 GEN3_EVOLVED_V1_0_26_SHA1 -> { kind = GameKind.GEN3_EVOLVED; nativeCfg = NATIVE_GEN3_EVOLVED_V1_0_26; ramVerified = true }
+                GEN3_EVOLVED_V1_1_6_SHA1 -> { kind = GameKind.GEN3_EVOLVED; nativeCfg = NATIVE_GEN3_EVOLVED_V1_1_6; ramVerified = true }
                 JOURNEY_V1_0_3_SHA1 -> { kind = GameKind.JOURNEY; nativeCfg = NATIVE_JOURNEY; ramVerified = true }
                 JOURNEY_V1_0_4_SHA1 -> { kind = GameKind.JOURNEY; nativeCfg = NATIVE_JOURNEY_V1_0_4; ramVerified = true }
                 else -> {
@@ -1720,6 +1722,8 @@ class TelemetrySampler {
         const val GEN3_EVOLVED_V1_0_22_SHA1 = "558de0902cc92f67d10f0524724a46a37afbe003"
         const val GEN3_EVOLVED_V1_0_17_SHA1 = "35dd71e1831e39ca6ac5ec1f76a49eaab9812095"
         const val GEN3_EVOLVED_V1_0_26_SHA1 = "26d9feea3e8dde937a6f43ebb24758e515be8a61"
+        // v1.1.6: rebuilt, its RAM and ROM tables moved, v1.0.22's tables but a few items and moves (NATIVE_GEN3_EVOLVED_V1_1_6, gen3EvolvedV1_1_6).
+        const val GEN3_EVOLVED_V1_1_6_SHA1 = "118206eed741488cc99833be235dd5fdc51a9b3d"
 
         // Pokémon Journey v1.0.3 (Strey; the author's patch over FireRed 1.0): pokeemerald-expansion 1.17.2's FireRed build, 32 MB.
         const val JOURNEY_V1_0_3_SHA1 = "ad473f849b952efe224a8b968e523b49a8afad65"
@@ -2017,7 +2021,7 @@ class TelemetrySampler {
             LETS_GO_PIKACHU_UNVERSIONED_SHA1, LETS_GO_PIKACHU_TRANSLATION_ONLY_UNVERSIONED_SHA1, CLOVER_V1_3_3_SHA1,
             ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1, CRYSTAL_ADVANCE_REDUX_22_11_25_UNVERSIONED_SHA1, RHYTHM_V1_4_0_SHA1, RHYTHM_V1_6_0_SHA1, OOPS_ALL_EEVEES_V1_3_2_SHA1, SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1,
             FRLG_PLUS_V1_5_1_SHA1, AZOTH_BETA_33_EN_SHA1,
-            GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, JOURNEY_V1_0_3_SHA1, JOURNEY_V1_0_4_SHA1, HOMESTEAD_V1_0_1_SHA1,
+            GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, GEN3_EVOLVED_V1_1_6_SHA1, JOURNEY_V1_0_3_SHA1, JOURNEY_V1_0_4_SHA1, HOMESTEAD_V1_0_1_SHA1,
             LETS_GO_EEVEE_UNVERSIONED_SHA1, LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1,
             ELITE_REDUX_V2_65_3B_SHA1, ELITE_REDUX_V2_65_4_1B_SHA1, ELITE_REDUX_V2_65_5_2B_SHA1, TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1,
             TEAM_ROCKET_2026_V3_0_9_ES_SHA1, TEAM_ROCKET_2026_V3_1_ES_SHA1,

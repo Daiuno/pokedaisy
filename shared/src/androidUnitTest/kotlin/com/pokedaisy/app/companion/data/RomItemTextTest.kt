@@ -127,6 +127,7 @@ class RomItemTextTest {
         Case("Pokemon Generation 3 Evolved (v1.0.22).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED, mapOf(28 to "20 points")),
         Case("Pokemon Generation 3 Evolved (v1.0.17).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_17, mapOf(28 to "20 points")),
         Case("Pokemon Generation 3 Evolved (v1.0.26).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_26, mapOf(28 to "20 points")),
+        Case("Pokemon Generation 3 Evolved (v1.1.6).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_1_6, mapOf(28 to "20 points")),
         Case("Pokemon Journey (v1.0.3).gba", GameKind.JOURNEY, NATIVE_JOURNEY, mapOf(1 to "catching wild")),
         Case("Pokemon Journey (v1.0.4).gba", GameKind.JOURNEY, NATIVE_JOURNEY_V1_0_4, mapOf(1 to "catching wild")),
         // Monomyth's REPEL and ANTIDOTE, as its bag screen prints them (its own item ids, 32-byte gItems).

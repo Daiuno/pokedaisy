@@ -524,6 +524,10 @@ var eliteRedux265_5 = false
 /** Monomyth v1.2 is running (v1.0's tables but one move's power: [moveDataMonomythV1_2]). Set with [activeGame] by the Poller. */
 var monomythV1_2 = false
 
+/** Generation 3 Evolved v1.1.6 is running (v1.0.22's tables but two items and eight moves: [moveDataGen3EvolvedV1_1_6]). Set
+ * with [activeGame] by the Poller. */
+var gen3EvolvedV1_1_6 = false
+
 /** Team Rocket Edition 2026 is running (an expansion 1.14.4 rebuild: every table its own, expansion's type ids). Set with
  * [activeGame] by the Poller. */
 var teamRocketV3 = false
@@ -637,7 +641,7 @@ private val activeMoveDataBase: Map<Int, MoveInfo> get() = localText?.moveData ?
     wishes -> moveDataWishes
     ceruleum -> moveDataCeruleum
     recordKeepers -> moveDataRecordKeepers
-    gen3Evolved -> moveDataGen3Evolved
+    gen3Evolved -> if (gen3EvolvedV1_1_6) moveDataGen3EvolvedV1_1_6 else moveDataGen3Evolved
     platinumEmerald -> moveDataPlatinumEmerald
     hnsLegends -> moveDataHnsLegends
     dreamstone -> moveDataDreamstone
@@ -692,7 +696,7 @@ private val activeItemNamesBase: Map<Int, String> get() = localText?.items ?: wh
     wishes -> itemNamesWishes
     ceruleum -> itemNamesCeruleum
     recordKeepers -> itemNamesRecordKeepers
-    gen3Evolved -> itemNamesGen3Evolved
+    gen3Evolved -> if (gen3EvolvedV1_1_6) itemNamesGen3EvolvedV1_1_6 else itemNamesGen3Evolved
     platinumEmerald -> itemNamesPlatinumEmerald
     hnsLegends -> itemNamesHnsLegends
     dreamstone -> itemNamesDreamstone

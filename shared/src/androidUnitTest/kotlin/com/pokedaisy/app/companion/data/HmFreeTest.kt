@@ -144,6 +144,7 @@ class HmFreeTest {
             // Rules of their own: Generation 3 Evolved asks for the HM in the bag before the party (a second "nobody"
             // answer in the command). The others' two tests aren't found in these shapes. The row stays N/A in all of them.
             "Pokemon Generation 3 Evolved (v1.0.26).gba" to null,
+            "Pokemon Generation 3 Evolved (v1.1.6).gba" to null,
             "Pokemon Crestfall (v2.1.0).gba" to null,
             "Pokemon Recharged Emerald (v2.2.8).gba" to null,
             "Pokemon Elite Redux (2.65.4.1b).gba" to null,

@@ -87,6 +87,9 @@ class WildEncountersTest {
         "Pokemon Generation 3 Evolved (v1.0.17).gba" to 0x0203954CL,
         "Pokemon Generation 3 Evolved (v1.0.22).gba" to 0x020395B4L,
         "Pokemon Generation 3 Evolved (v1.0.26).gba" to 0x020395A0L,
+        // 1.1.6 guards its switch (0x0203AA06, beside a copy of its last value) and StandardWildEncounter's code: either
+        // changed, it stops on a screen of its own (headless). So none is found there.
+        "Pokemon Generation 3 Evolved (v1.1.6).gba" to 0L,
         "Pokemon Pisces (v1.5.4).gba" to 0x0203A080L,
         "Pokemon Rhythm (v1.4.0).gba" to 0x020386DCL,
         "Pokemon Oops All Eevees (v1.3.2).gba" to 0x020386DCL,

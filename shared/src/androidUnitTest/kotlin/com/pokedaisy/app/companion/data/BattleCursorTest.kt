@@ -58,6 +58,7 @@ class BattleCursorTest {
             "gen3_evolved_battle" to NATIVE_GEN3_EVOLVED,
             "gen3_evolved_v1_0_17_battle" to NATIVE_GEN3_EVOLVED_V1_0_17,
             "gen3_evolved_v1_0_26_battle" to NATIVE_GEN3_EVOLVED_V1_0_26,
+            "gen3_evolved_v1_1_6_battle" to NATIVE_GEN3_EVOLVED_V1_1_6,
             "journey_battle" to NATIVE_JOURNEY,
             "journey_v1_0_4_battle" to NATIVE_JOURNEY_V1_0_4,
             "dreamstone_battle" to NATIVE_DREAMSTONE, "dreamstone_trainer" to NATIVE_DREAMSTONE,
