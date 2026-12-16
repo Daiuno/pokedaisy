@@ -874,6 +874,39 @@ val POKEDEX_IMPERIUM = PokedexTables(
 )
 
 /**
+ * Pokémon Emerald Ex v1.0.5 (expansion 1.8.2): the page from gSpeciesInfo (0xA0-byte entries; 1.8.2's offsets, compiled
+ * against its headers: natDexNum +0x3A, category +0x1F, text +0x48, front pic +0x54, palette +0x64, footprint +0x7C,
+ * level-up / teachable / evolutions +0x8C / +0x90 / +0x94, 8-byte {method, param, target, pad} evolution rows), gAbilitiesInfo
+ * 0x08665FB4 (0x1C-byte records). Its regional dex is its own: 479 national numbers at 0x086681C8 (where 1.8.2 keeps
+ * sHoennToNationalOrder, the starters first, MEW last), then National (1025); flags in SaveBlock1 +0x3598 / +0x3619.
+ */
+val POKEDEX_EMERALD_EX = PokedexTables(
+    entries = 0,
+    frontPics = 0,
+    palettes = 0,
+    speciesInfo = 0x08B2A488L,
+    speciesToNational = 0,
+    abilityNames = 0x08665FB4L,
+    footprints = 0,
+    abilityNameLength = 17,
+    abilityNameStride = 0x1C,
+    categorySuffix = "Pokémon",
+    speciesCount = 1524,
+    nationalCount = 1025,
+    regionalCount = 479,
+    regionName = "HOENN",
+    regionalOrder = 0x086681C8L,
+    expansion = SpeciesInfoDex(
+        stride = 0xA0, natDexOff = 0x3A, descriptionOff = 0x48, frontPicOff = 0x54, paletteOff = 0x64, footprintOff = 0x7C,
+        levelUpOff = 0x8C, teachableOff = 0x90, evolutionsOff = 0x94,
+    ),
+    evoLayout = EvoLayout(EvoScheme.EXPANSION),
+    flags = DexFlags(DexFlagBlock.SAVE_BLOCK_1, 0x3598, 0x3619, 129),
+    nationalMagicOff = 2,
+    nationalMagic = 0xDA,
+)
+
+/**
  * Pokémon Wishes of Tomorrow v1.2.6 (expansion 1.15.3): the page from gSpeciesInfo (0x104-byte entries with Imperium's
  * field offsets: natDexNum +0x3C, category +0x1F, text +0x4C, smol front pic +0x58, a plain palette +0x60, footprint
  * +0x80; level-up / teachable / evolutions +0x94 / +0x98 / +0xA0, 12-byte evolution records with a condition list),

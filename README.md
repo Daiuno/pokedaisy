@@ -351,6 +351,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Homestead                      | 1.0.1                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Dreamstone Mysteries           | the one release            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
+| Emerald Ex                     | 1.0.5                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Monomyth                       | 1.0, 1.1, 1.2              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Emerald Rogue                  | 2.2.1-EX                   |  ✅   | ✅  |   ✅   | ✅  |   ✅    |   —   |
 | SoulGold                       | 1.1.4, 1.2 (3), 1.2.1 (2)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |

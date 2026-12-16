@@ -657,6 +657,8 @@ private fun buildGameBackground(game: GameKind): GameBackground? {
         GameKind.HEART_AND_SOUL, GameKind.HNS_LEGENDS -> "partybg/hns.png" to false
         // Elite Redux kept Emerald's party backdrop (and its ROM has the art).
         GameKind.ELITE_REDUX -> "partybg/emerald.png" to false
+        // So did Emerald Ex.
+        GameKind.EMERALD_EX -> "partybg/emerald.png" to false
         GameKind.UNBOUND, GameKind.RADICAL_RED, GameKind.ODYSSEY, GameKind.AMETHYST, GameKind.GS_CHRONICLES, GameKind.RHYTHM, GameKind.OOPS_ALL_EEVEES, GameKind.SUPER_DARK_WORSHIP, GameKind.AZOTH -> "partybg/cfru_tile.png" to true
         else -> "partybg/firered.png" to false
     }

@@ -72,6 +72,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.FRLG_PLUS -> emptyList()
     GuideId.ELYSIUM -> emptyList()
     GuideId.DREAMSTONE -> emptyList()
+    GuideId.EMERALD_EX -> emptyList()
     // Monomyth v1.2's from its ROM (scripts/gen_guide_areas_monomyth.py). v1.0 and v1.1: none (only v1.2's ROM was read).
     GuideId.MONOMYTH -> emptyList()
     GuideId.MONOMYTH_V1_2 -> GUIDE_AREAS_MONOMYTH_V1_2_RAW

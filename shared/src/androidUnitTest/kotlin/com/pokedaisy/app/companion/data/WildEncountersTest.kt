@@ -76,6 +76,8 @@ class WildEncountersTest {
         // Dreamstone Mysteries (expansion 1.11.2): checked headless - set, 160 steps in ROUTE 1's grass met nothing; left
         // alone, a PIDOVE came. Rolled by the field read since EXPAND's row (ROM_FEATURES' note 22).
         "Pokemon Dreamstone Mysteries.gba" to 0x02037F88L,
+        // Emerald Ex (expansion 1.8.2): sWildEncountersDisabled where a plain 1.8.2 build keeps it (its RAM is that build's).
+        "Pokemon Emerald Ex (1.0.5).gba" to 0x0201DCBCL,
         // The 2026-12-03 EXPAND batch: each paced headless in its own grass once its field read rolled the switch (OFF none
         // in 60 paces, NORMAL a battle within a few; ROM_FEATURES' note 97). The CFRU hacks read FireRed's.
         "Pokemon Ceruleum (v1.1.1).gba" to 0x0203D388L,

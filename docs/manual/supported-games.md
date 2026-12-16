@@ -134,6 +134,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Heart and Soul Legends | M9.16, M9.17f (party, bag, map and EXPAND; battles not yet) |
 | Pokémon Heart and Soul Legends | M8.1b (party, bag and place names) |
 | Pokémon Dreamstone Mysteries | its one release (the game shows no version) |
+| Pokémon Emerald Ex | 1.0.5 |
 | Pokémon Monomyth | 1.0, 1.1 and 1.2 |
 | Emerald Rogue | 2.2.1-EX |
 | Pokémon SoulGold | 1.1.4, three builds of 1.2, and two of 1.2.1 |

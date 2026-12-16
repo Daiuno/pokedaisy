@@ -650,6 +650,19 @@ class HackPokedexTest {
         assertEquals(listOf("Blaze"), charmander.abilities)
     }
 
+    /** Emerald Ex (expansion 1.8.2): its own regional list (479, the Hoenn starters first), 1.8.2's gSpeciesInfo offsets. */
+    @Test
+    fun `Emerald Ex entries and its regional order`() = roms("Pokemon Emerald Ex (1.0.5).gba", GameKind.EMERALD_EX, POKEDEX_EMERALD_EX) { t ->
+        val order = PokedexSource.regionalOrder(t)!!
+        assertEquals(479, order.size)
+        assertEquals(252, order.first())
+        assertEquals(151, order.last())
+        val pikachu = PokedexSource.entry(t, 25)!!
+        assertEquals("Mouse" to (4 to 60), pikachu.category to (pikachu.heightDm to pikachu.weightHg))
+        assertEquals("Static", pikachu.abilities.first())
+        assertEquals(listOf(256), DexDetails.evolutions(t)!!.getValue(255).map { it.to })   // TORCHIC -> COMBUSKEN
+    }
+
     /** Wishes of Tomorrow (expansion 1.15.3): expansion's Hoenn list (u32 national numbers), every National entry readable. */
     @Test
     fun `Wishes of Tomorrow entries and the Hoenn order`() = roms("Pokemon Wishes of Tomorrow (v1.2.6).gba", GameKind.WISHES, POKEDEX_WISHES) { t ->

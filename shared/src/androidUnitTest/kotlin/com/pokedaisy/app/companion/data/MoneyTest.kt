@@ -64,6 +64,7 @@ class MoneyTest {
         assertEquals(3000L, money("pisces", NATIVE_PISCES))
         assertEquals(3000L, money("azoth", NATIVE_AZOTH))
         assertEquals(3000L, money("platinum_emerald", NATIVE_PLATINUM_EMERALD))
+        assertEquals(15345L, money("emerald_ex", NATIVE_EMERALD_EX))
         assertEquals(246468L, money("ash_gray", NATIVE_ASH_GRAY))
         assertEquals(246468L, money("ash_gray_fork", NATIVE_ASH_GRAY))
         // Elite Redux's save in both builds: plain (it zeroes the encryption key), its trainer card shows BP instead.

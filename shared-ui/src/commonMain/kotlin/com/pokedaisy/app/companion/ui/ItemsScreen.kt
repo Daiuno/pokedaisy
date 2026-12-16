@@ -937,6 +937,7 @@ private fun lightBagFor(game: GameKind, hgssPocket: Int = 0): BagPalette = when 
     GameKind.WISHES -> EmeraldBag
     GameKind.CERULEUM -> EmeraldBag
     GameKind.RECORDKEEPERS -> EmeraldBag
+    GameKind.EMERALD_EX -> EmeraldBag
     GameKind.FIRERED -> if (com.pokedaisy.app.companion.data.runningGhostGrey) GhostGreyBag else FireRedBag
     else -> FireRedBag
 }

@@ -106,6 +106,7 @@ class ReusableTmsTest {
         val cases = listOf(
             "Pokemon Wishes of Tomorrow (v1.2.6).gba" to (0x10 to 0x11),
             "Pokemon Homestead (v1.0.1).gba" to (0x10 to 0x11),
+            "Pokemon Emerald Ex (1.0.5).gba" to (0x00 to 0x01),
             "Pokemon Heart and Soul (v2.0.6).gba" to (0x18 to 0x19),
             "Pokemon Heart and Soul Legends (M9.16).gba" to (0x18 to 0x19),
             "Pokemon Emerald Seaglass (v3.0).gba" to (0x00 to 0x01),
