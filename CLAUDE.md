@@ -987,6 +987,11 @@ builds (`$DECOMPS/pokeyellowlegacy` rgbds 0.6.1, `pokecrystallegacy` rgbds 0.5.2
 is generated (`shares`; moves, chart, TMs, items). Retail saves don't read right in either: `scripts/convert_save_legacy.py`, and a converted Yellow save must be walked in,
 not just looked at (a stale collision pointer turns the player without moving him). Yellow Legacy's status moves are the old BIRD slot, printed NORMAL (`typeless`); SLAM really
 is DRAGON. Crystal Legacy scales Chuck / Jasmine / Pryce by badges (`clScaledBoss`) and Red's done flag is EVENT_DEFEATED_RED. docs/DEVELOPMENT.md.
+**Ambrosia v3.2.1 (2026-12-15)**: `GameKind.AMBROSIA` (`isCrystalFamily`), AndrewC101's pokecrystal fork, an IPS over either Crystal. Its tag doesn't build
+the release, but bank 0, WRAM and every table read sit at the tag's .sym addresses but FollowerSpritePointers (79:43E5) and TrainerGroups: check a
+new address in the release's bytes. Its own 253 species (dex number = id, EGG 0xFE: `Gen2Config.egg`), its followers' sprites as party icons,
+256 metatiles in EXPAND (`gbBlocks256`: its LoadMetatiles fixed the 128 wrap), TMs reusable, a 2 x 3 battle party grid with no
+CANCEL or cursor tile (`Gen2Config.partyGrid`, `GbPartySwitch.grid`) and a four-item SWITCH menu. No GUIDE, BOXES or bag USE (renumbered items). docs/DEVELOPMENT.md.
 **Gold / Silver (2026-10-15)**: `GameKind.GOLD` / `.SILVER` (`isGoldSilver`, both in `isGen2` with the Crystal family),
 `GEN2_GOLD` / `GEN2_SILVER` - pret/pokegold's RAM (wBattleMon / wCurOTMon / wCurBattleMon in bank 0), Crystal's structs, menus and
 look (the party menu and PACK are Crystal's colours, sampled headless), one table set (`gen_gen2_tables.py gold_silver`). Dex pages

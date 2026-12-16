@@ -660,7 +660,7 @@ class TelemetrySampler {
                 GameKind.BROWN, GameKind.GREEN_JP ->
                     readGen1Telemetry(reader, gen1Cfg ?: GEN1_YELLOW).withGbRepel(reader, kind)
                 GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.POLISHED_CRYSTAL,
-                GameKind.CRYSTAL_LEGACY ->
+                GameKind.CRYSTAL_LEGACY, GameKind.AMBROSIA ->
                     readGen2Telemetry(reader, gen2Cfg ?: GEN2_CRYSTAL).withGbRepel(reader, kind)
                 GameKind.PLATINUM, GameKind.HEARTGOLD, GameKind.SOULSILVER -> readGen4Telemetry(reader, gen4Cfg ?: GEN4_PLATINUM_US)
                 GameKind.BLACK, GameKind.WHITE, GameKind.BLACK2, GameKind.WHITE2 -> readGen5Telemetry(reader, gen5Cfg ?: GEN5_BLACK)
@@ -1274,6 +1274,7 @@ class TelemetrySampler {
             GAME_BOY_SUPPORT && hash == BROWN_V6_1_2_SHA1 -> { kind = GameKind.BROWN; gen1Cfg = GEN1_BROWN }
             GAME_BOY_SUPPORT && hash == BROWN_V6_0_1_SHA1 -> { kind = GameKind.BROWN; gen1Cfg = GEN1_BROWN_V601 }
             GAME_BOY_SUPPORT && hash == CRYSTAL_LEGACY_V1_3_1_SHA1 -> { kind = GameKind.CRYSTAL_LEGACY; gen2Cfg = GEN2_CRYSTAL_LEGACY }
+            GAME_BOY_SUPPORT && hash == AMBROSIA_V3_2_1_SHA1 -> { kind = GameKind.AMBROSIA; gen2Cfg = GEN2_AMBROSIA }
             GAME_BOY_SUPPORT && gen1ConfigFor(hash) != null -> { kind = GameKind.YELLOW; gen1Cfg = gen1ConfigFor(hash) }
             hash in CRYSTAL_SHA1S && GAME_BOY_SUPPORT -> { kind = GameKind.CRYSTAL; gen2Cfg = GEN2_CRYSTAL }
             GAME_BOY_SUPPORT && hash == CRYSTAL_DE_SHA1 -> { kind = GameKind.CRYSTAL; gen2Cfg = GEN2_CRYSTAL_DE }
@@ -1857,6 +1858,8 @@ class TelemetrySampler {
         // for each retail revision, make the same ROM) = `make` at their tags (rgbds 0.6.1 / 0.5.2).
         const val YELLOW_LEGACY_V1_0_10_SHA1 = "2ac87de42afc70ef6016805acb3b206644417f97"
         const val CRYSTAL_LEGACY_V1_3_1_SHA1 = "74a6727e4406c35bc2d4f81347a5c5fdb8970663"
+        // Ambrosia v3.2.1 (AndrewC101/PokemonAmbrosia): the release IPS over either retail Crystal revision makes the same ROM.
+        const val AMBROSIA_V3_2_1_SHA1 = "44a9b6063f2a18197d4aea662da3eab0612f3981"
         const val PURE_BLUE_V2_7_6_SHA1 = "d419fe244fa17196f7df46ddab47c840e7573652"
         const val PURE_GREEN_V2_7_6_SHA1 = "fe4c63a67c8b28770916cc7b1788f9eeb04ccf02"
 
@@ -1964,7 +1967,7 @@ class TelemetrySampler {
         val SUPPORTED_GB_SHA1S = setOf(YELLOW_SHA1, YELLOW_GEN2_GRAPHICS_V1_1_SHA1, YELLOW_DE_SHA1, YELLOW_FR_SHA1, YELLOW_IT_SHA1, YELLOW_ES_SHA1, RED_SHA1, RED_GEN2_GRAPHICS_V2_0_SHA1, SHIN_RED_V1_25_0_SHA1, SHIN_BLUE_V1_25_0_SHA1, BLUE_SHA1,
             RED_DE_SHA1, BLUE_DE_SHA1, RED_FR_SHA1, BLUE_FR_SHA1, RED_IT_SHA1, BLUE_IT_SHA1, RED_ES_SHA1, BLUE_ES_SHA1) +
             CRYSTAL_SHA1S + CRYSTAL_DE_SHA1 + CRYSTAL_CLEAR_SHA1S + PRISM_V0_95_254_SHA1 + GOLD_SHA1 + SILVER_SHA1 + GOLD_DE_SHA1 + SILVER_DE_SHA1 + GEN2_EUROPE_SHA1S + POLISHED_CRYSTAL_SHA1S +
-            PURE_RED_V2_7_6_SHA1 + PURE_BLUE_V2_7_6_SHA1 + PURE_GREEN_V2_7_6_SHA1 + YELLOW_LEGACY_V1_0_10_SHA1 + CRYSTAL_LEGACY_V1_3_1_SHA1 +
+            PURE_RED_V2_7_6_SHA1 + PURE_BLUE_V2_7_6_SHA1 + PURE_GREEN_V2_7_6_SHA1 + YELLOW_LEGACY_V1_0_10_SHA1 + CRYSTAL_LEGACY_V1_3_1_SHA1 + AMBROSIA_V3_2_1_SHA1 +
             BROWN_V6_1_2_SHA1 + BROWN_V6_0_1_SHA1 + GREEN_LANDAR_V1_0_SHA1
 
         /**

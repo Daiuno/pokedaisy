@@ -527,6 +527,14 @@ class BattleInputController(
     }
 
     /** DOWN or UP, the shorter way from [slot] to [want] round a wrapping list of [count] mons (then CANCEL, with [cancel]). */
+    /** A two-column party grid (Ambrosia's): across first, then down or up a row at a time. */
+    private fun gridKey(slot: Int, want: Int): Int = when {
+        want % 2 > slot % 2 -> CoreKey.RIGHT
+        want % 2 < slot % 2 -> CoreKey.LEFT
+        want > slot -> CoreKey.DOWN
+        else -> CoreKey.UP
+    }
+
     private fun listKey(slot: Int, want: Int, count: Int, cancel: Boolean): Int {
         val ring = (0 until count) + (if (cancel) listOf(PARTY_MENU_CANCEL) else emptyList())
         val i = ring.indexOf(slot)
@@ -582,7 +590,7 @@ class BattleInputController(
                 } else if (switchPresses > MAX_CURSOR_PRESSES) {
                     endSwitchLocked("cursor didn't reach slot $want")
                 } else {
-                    pressGbLocked(listKey(slot, want, party.size, gb.hasCancel))
+                    pressGbLocked(if (gb.grid) gridKey(slot, want) else listKey(slot, want, party.size, gb.hasCancel))
                     waitFramesLocked(CURSOR_FRAMES)
                 }
             }

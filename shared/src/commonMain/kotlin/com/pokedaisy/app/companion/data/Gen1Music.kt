@@ -182,6 +182,9 @@ val GEN2_MUSIC_CRYSTAL_IT = crystalMusic(TelemetrySampler.CRYSTAL_IT_SHA1, playM
 val GEN2_MUSIC_CRYSTAL_ES = crystalMusic(TelemetrySampler.CRYSTAL_ES_SHA1, playMusic = 0x3B65, spin = 0x2890)
 /** Crystal Legacy v1.3.1: Crystal's sound engine, songs and channels; bank 0 moved PlayMusic and SaveScreen's park. */
 val GEN2_MUSIC_CRYSTAL_LEGACY = crystalMusic(TelemetrySampler.CRYSTAL_LEGACY_V1_3_1_SHA1, playMusic = 0x3B62, spin = 0x287B)
+/** Ambrosia v3.2.1: Crystal's sound engine and channels with 110 songs; bank 0 moved PlayMusic (its .sym) and SaveScreen's park
+ * (the `18 FE` after the same `ld a, [..]; and a; jr z`). */
+val GEN2_MUSIC_AMBROSIA = crystalMusic(TelemetrySampler.AMBROSIA_V3_2_1_SHA1, playMusic = 0x3C35, spin = 0x2954, lastSong = 0x6E)
 
 /**
  * Crystal Clear (v2.5.11, v2.6.0, each with its Color Filter build: the same bank 0): Crystal's engine and channels, its bank 0
@@ -258,7 +261,7 @@ object Gen1Music {
     private val GAMES = listOf(GEN1_MUSIC_YELLOW, GEN1_MUSIC_YELLOW_GEN2_GRAPHICS, GEN1_MUSIC_YELLOW_DE, GEN1_MUSIC_YELLOW_FR, GEN1_MUSIC_YELLOW_IT, GEN1_MUSIC_YELLOW_ES,
         GEN1_MUSIC_RED, GEN1_MUSIC_RED_GEN2_GRAPHICS, GEN1_MUSIC_BLUE, GEN1_MUSIC_RED_DE, GEN1_MUSIC_BLUE_DE, GEN1_MUSIC_RED_FR, GEN1_MUSIC_BLUE_FR,
         GEN1_MUSIC_RED_IT, GEN1_MUSIC_BLUE_IT, GEN1_MUSIC_RED_ES, GEN1_MUSIC_BLUE_ES, GEN1_MUSIC_GREEN_LANDAR, GEN1_MUSIC_PURE_RED, GEN1_MUSIC_PURE_BLUE, GEN1_MUSIC_PURE_GREEN, GEN1_MUSIC_YELLOW_LEGACY, GEN2_MUSIC_CRYSTAL, GEN2_MUSIC_CRYSTAL_REV1,
-        GEN2_MUSIC_CRYSTAL_AU, GEN2_MUSIC_CRYSTAL_DE, GEN2_MUSIC_CRYSTAL_FR, GEN2_MUSIC_CRYSTAL_IT, GEN2_MUSIC_CRYSTAL_ES, GEN2_MUSIC_CRYSTAL_LEGACY) +
+        GEN2_MUSIC_CRYSTAL_AU, GEN2_MUSIC_CRYSTAL_DE, GEN2_MUSIC_CRYSTAL_FR, GEN2_MUSIC_CRYSTAL_IT, GEN2_MUSIC_CRYSTAL_ES, GEN2_MUSIC_CRYSTAL_LEGACY, GEN2_MUSIC_AMBROSIA) +
         GEN2_MUSIC_CRYSTAL_CLEAR + GEN2_MUSIC_GOLD_SILVER + GEN2_MUSIC_GOLD_SILVER_DE + GEN2_MUSIC_GOLD_SILVER_EU + GEN2_MUSIC_POLISHED_CRYSTAL
 
     fun forSha1(sha1: String): Gen1MusicTables? = GAMES.firstOrNull { it.sha1 == sha1 }

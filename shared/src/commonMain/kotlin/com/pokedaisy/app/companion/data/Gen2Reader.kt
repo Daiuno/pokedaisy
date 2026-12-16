@@ -54,6 +54,8 @@ data class Gen2Config(
     val pokedex: PokedexTables? = null,
     /** The highest species id (Crystal's 251 Dex numbers; Prism's own 254 ids - 253 is EGG there too). */
     val speciesCount: Int = 251,
+    /** EGG's id in wPartySpecies (Crystal's and its hacks' 0xFD; Ambrosia's 0xFE, past its 253 species). */
+    val egg: Int = 0xFD,
     /** The pockets' sizes: wNumItems' and wNumBalls' {item, quantity} pairs, wNumKeyItems' ids. */
     val itemsMax: Int = 20,
     val ballsMax: Int = 12,
@@ -86,6 +88,14 @@ data class Gen2Config(
     /** The left column of BattleMenu and of BattleMonMenu (SWITCH / STATS / CANCEL). */
     val battleMenuLeft: Int = 0x09,
     val switchMenuLeft: Int = 0x0C,
+    /** BattleMonMenu's top row and its items (Crystal: SWITCH / STATS / CANCEL from row 12; Ambrosia: + MOVES, from row 10). */
+    val switchMenuTop: Int = 0x0C,
+    val switchMenuRows: Int = 3,
+    /**
+     * The party menu is a 2 x 3 grid with no CANCEL row and no cursor tile (Ambrosia): wMenuCursorY still counts the slots,
+     * DOWN / UP move it two, RIGHT / LEFT one; told by its first tiles (0x00, 0x01 top left, its frame 0x6F at row 4).
+     */
+    val partyGrid: Boolean = false,
     /** wEnemyStats: the foe's five stats before any stat stage (wEnemyMon's carry them: a LEER cuts its Defense to 66%
      * there); a bus address in C000-CFFF. Crystal and its hacks' C6C1, Gold / Silver's CB9F (each `*_battle` fixture).
      * -1 = the battle struct's own: Polished Crystal keeps stages out of it (its LEER left the Defense as it was). */
@@ -295,6 +305,50 @@ val GEN2_PRISM = GEN2_CRYSTAL.copy(
 )
 
 /**
+ * Ambrosia v3.2.1 (AndrewC101/PokemonAmbrosia, a pret/pokecrystal fork on rgbds 1.0.0). Its tag's build isn't the release
+ * byte for byte (the battle engine, trainer parties and followers moved), but bank 0 and WRAM are: every address here is
+ * the tag's pokecrystal.sym, checked on headless dumps of a new game (the `ambrosia*` fixtures). Crystal's structs; most of
+ * WRAM bank 1 sits 11 bytes later, as in Crystal Legacy, and the bag is its own: ITEMS 40, KEY ITEMS 30, the PC's 40. Its 253
+ * species are ids of its own (EGG 0xFE), named, typed and grown by its own tables ([growthRates]: Gen 2's numbering).
+ */
+val GEN2_AMBROSIA = GEN2_CRYSTAL.copy(
+    partyCount = wramx(1, 0xDCE2),
+    partyMons = wramx(1, 0xDCEA),
+    numItems = wramx(1, 0xD884),
+    numKeyItems = wramx(1, 0xD8D6),
+    numBalls = wramx(1, 0xD8F6),
+    numPcItems = wramx(1, 0xD910),
+    tmsHms = wramx(1, 0xD84B),
+    money = wramx(1, 0xD840),
+    mapGroup = wramx(1, 0xDCC0),
+    backupMapGroup = wramx(1, 0xDCB8),
+    battleMode = wramx(1, 0xD238),
+    enemyMon = wramx(1, 0xD211),
+    otPartyCount = wramx(1, 0xD28B),
+    otPartyMons = wramx(1, 0xD293),
+    playerGender = wramx(1, 0xD47D),
+    gameTime = wramx(1, 0xD4CF),
+    dexCaught = wramx(1, 0xDEA4),
+    dexSeen = wramx(1, 0xDEC4),
+    moveMenuType = wramx(1, 0xD240),
+    partyMenuAction = wramx(1, 0xD14C),
+    curBattleMon = wramx(1, 0xD0DF),
+    landmarks = mapLandmarksAmbrosia,
+    genderRatios = gen2GenderRatiosAmbrosia,
+    tmItems = gen2TmItemsAmbrosia,
+    pokedex = POKEDEX_AMBROSIA,
+    speciesCount = 253,
+    egg = 0xFE,
+    itemsMax = 40,
+    keyItemsMax = 30,
+    pcItemsMax = 40,
+    growthRates = gen2GrowthRatesAmbrosia,
+    switchMenuTop = 0x0A,
+    switchMenuRows = 4,
+    partyGrid = true,
+)
+
+/**
  * Polished Crystal 3.2.0-3.2.3, the normal and the faithful builds (Rangi42's open-source Crystal hack): every RAM address
  * here is the same in all eight (their release .sym files agree), taken from them. Crystal's engine with its own data:
  * a 48-byte party_struct with three DV bytes, a personality and a form byte (gender bit 7, egg bit 6, the species'
@@ -432,7 +486,6 @@ var activeGen2: Gen2Config = GEN2_CRYSTAL
 
 const val GEN2_PARTY_MON_SIZE = 48
 const val GEN2_BATTLE_MON_SIZE = 32
-private const val GEN2_EGG = 0xFD
 internal const val GEN2_TMS_HMS = 57
 /** wPartyMonNicknames' 11-byte names, right after wPartyMonOT (6 x 11): see [readGen2Telemetry]. */
 private const val GEN2_NAME_LEN = 11
@@ -468,7 +521,7 @@ fun decodeGen2PartyMon(raw: ByteArray, off: Int, cfg: Gen2Config, egg: Boolean =
     val exp = ((u8(raw, off + 8).toLong() shl 16) or (u8(raw, off + 9).toLong() shl 8) or u8(raw, off + 10).toLong())
     return Mon(
         // An egg: Gen 2 keeps its species in the struct (EGG is only in wPartySpecies) - shown as the egg (Gen2Art's 253).
-        species = if (egg) GEN2_EGG else species,
+        species = if (egg) cfg.egg else species,
         level = level,
         hp = be16(raw, off + 34),
         maxHp = be16(raw, off + 36),
@@ -690,7 +743,7 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
     val nicknames = r.readCoreMemory(cfg.partyMons + GEN2_NICKNAMES_AFTER_MONS, PARTY_SIZE * GEN2_NAME_LEN)
     val party = (0 until count).mapIndexedNotNull { i, _ ->
         val mon = if (cfg.polished) decodePolishedPartyMon(partyRaw, i * GEN2_PARTY_MON_SIZE, cfg)
-        else decodeGen2PartyMon(partyRaw, i * GEN2_PARTY_MON_SIZE, cfg, egg = u8(countRaw, 1 + i) == GEN2_EGG)
+        else decodeGen2PartyMon(partyRaw, i * GEN2_PARTY_MON_SIZE, cfg, egg = u8(countRaw, 1 + i) == cfg.egg)
         mon?.copy(nickname = gen2Nickname(nicknames, i * GEN2_NAME_LEN, cfg.polished))
     }
 
@@ -781,7 +834,7 @@ val GameKind?.isGameBoyGame: Boolean get() = isGen1 || isGen2
 
 /** Crystal or a hack of it (Crystal Clear, Prism, Polished Crystal). */
 val GameKind?.isCrystalFamily: Boolean get() = this == GameKind.CRYSTAL || this == GameKind.CRYSTAL_CLEAR || this == GameKind.PRISM ||
-    this == GameKind.POLISHED_CRYSTAL || this == GameKind.CRYSTAL_LEGACY
+    this == GameKind.POLISHED_CRYSTAL || this == GameKind.CRYSTAL_LEGACY || this == GameKind.AMBROSIA
 
 /** Gold, Silver: retail Gen 2 before Crystal, one RAM layout and one look ([GEN2_GOLD]). */
 val GameKind?.isGoldSilver: Boolean get() = this == GameKind.GOLD || this == GameKind.SILVER

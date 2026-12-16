@@ -202,6 +202,7 @@ sealed class GbField {
             game == GameKind.CRYSTAL && activeGen2 === GEN2_CRYSTAL -> Crystal
             game == GameKind.CRYSTAL && activeGen2 === GEN2_CRYSTAL_DE -> CrystalDe
             game == GameKind.CRYSTAL_LEGACY -> CrystalLegacy
+            game == GameKind.AMBROSIA -> Ambrosia
             game == GameKind.GOLD && activeGen2 === GEN2_GOLD -> Gold
             game == GameKind.SILVER && activeGen2 === GEN2_SILVER -> Silver
             game == GameKind.GOLD && activeGen2 === GEN2_GOLD_DE -> GoldDe
@@ -506,7 +507,7 @@ sealed class GbField {
         private val PARTY_COUNT = cfg.partyCount          // then wPartySpecies
         private val FLY_SCRIPT_BANK = 0x03
         private val PARTY_MON_SIZE = 0x30
-        private val EGG = 0xFD
+        private val EGG = cfg.egg
         /** party_struct's MON_HAPPINESS: an Egg's cycles left. */
         private val HAPPINESS = 0x1B
         /** The wStepCount DoEggStep runs on. */
@@ -886,6 +887,28 @@ sealed class GbField {
             0x24 * 0x4000L + (0x5D18 - 0x4000) to "010e030f",                         // Flypoints: NEW BARK, CHERRYGROVE
         ),
         CUR_PARTY_MON = null,
+    )
+
+    /** Ambrosia v3.2.1 (its tag's pokecrystal.sym; each script and table here is the release's byte for byte): Crystal's
+     * scripts and rules at its own addresses, Kanto's landmarks from 0x35. */
+    object Ambrosia : CrystalEngine(
+        cfg = GEN2_AMBROSIA,
+        QUEUE = wramx(1, 0xD467), PC_SCRIPT = 0x41DF, FLY_SCRIPT = 0x4CB0, SCRIPT_RUNNING = wramx(1, 0xD443),
+        MAP_EVENT_STATUS = wramx(1, 0xD43E), VISITED_SPAWNS = wramx(1, 0xDCB0), JOHTO_BADGES = wramx(1, 0xD849),
+        ENVIRONMENT = wramx(1, 0xD1A5), PARTY_MON1_MOVES = wramx(1, 0xDCEC), COOLDOWN = wramx(1, 0xD45D),
+        FLYPOINTS = 0x24 * 0x4000L + (0x5D64 - 0x4000),
+        signatures = listOf(
+            0x25 * 0x4000L + (0x654B - 0x4000) to "fa67d4a7c82169d42a66",           // RunMemScript
+            0x2F * 0x4000L + (0x41DF - 0x4000) to "470f1c00499185",                  // opentext, special, closetext, end
+            0x03 * 0x4000L + (0x4CB0 - 0x4000) to "7c0f35000e103d47",                // the Fly script's first commands
+            0x25 * 0x4000L + (0x50DD - 0x4000) to "215dd47ea7c835c837c9",           // CheckWildEncounterCooldown
+            0x24 * 0x4000L + (0x5D64 - 0x4000) to "010e030f",                         // Flypoints: NEW BARK, CHERRYGROVE
+        ),
+        KANTO_LANDMARK = 0x35,
+        STATUS_FLAGS2 = wramx(1, 0xD83F),
+        LINK_MODE = 0xC2DCL,
+        CUR_PARTY_MON = wramx(1, 0xD114),
+        STEP_COUNT = wramx(1, 0xDC7E),
     )
 }
 
