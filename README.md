@@ -352,7 +352,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Homestead                      | 1.0.1                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Dreamstone Mysteries           | the one release            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Monomyth                       | 1.0, 1.1, 1.2              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
-| Emerald Rogue                  | 2.2.1-EX                   |  ✅   | ✅  |   ✅   | ✅  |   ✅    |   —   |
+| Emerald Rogue                  | 2.2.1-EX, 2.2.1-Vanilla    |  ✅   | ✅  |   ✅   | ✅  |   ✅    |   —   |
 | SoulGold                       | 1.1.4, 1.2 (3), 1.2.1 (2)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | SoulGold                       | v1.2 German Alpha 1        |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | R.O.W.E.                       | 2.1.9.1 Experimental       |  ✅   | ✅  |   ◐    | ✅  |    ◐    |   —   |

@@ -59,6 +59,7 @@
     {"sha1": "a7c4e34fafb53f2d5283eb6d43dad285c0dd40a8", "title": "Pokémon Emerald Kaizo", "version": "v2.0"},
     {"sha1": "cbd71af65ee3dcd53280a6a12014bfb11e8f626a", "title": "Pokémon Emerald Legacy", "version": "v1.1.4"},
     {"sha1": "7600af1fe08444c850c3c1227fd7dfd81336ae8e", "title": "Pokémon Emerald Rogue", "version": "v2.2.1-EX"},
+    {"sha1": "95a91a0863ed43dd17d6f4a99f70d592725dd6cc", "title": "Pokémon Emerald Rogue (Vanilla)", "version": "v2.2.1-Vanilla"},
     {"sha1": "b9f4d332d30fc88c379f9e037f9eae3b2755ead4", "title": "Pokémon Emerald Seaglass", "version": "v3.0"},
     {"sha1": "bfe52fb1b279792bc02aa5ebb7e162cb91435f4f", "title": "Pokémon Emerald, MWisBest's RTC + RNG fix", "version": "v1.0"},
     {"sha1": "8decf0571ba3f17d31c76168346e240a14e248ce", "title": "Pokémon Epsilon Emerald", "version": "v1.0.0"},
@@ -493,7 +494,7 @@
       {"game": "Homestead", "version": "1.0.1", "cells": ["yes", "yes", "part", "part", "no", "no"]},
       {"game": "Dreamstone Mysteries", "version": "the one release", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
       {"game": "Monomyth", "version": "1.0, 1.1, 1.2", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
-      {"game": "Emerald Rogue", "version": "2.2.1-EX", "cells": ["yes", "yes", "yes", "yes", "yes", "no"]},
+      {"game": "Emerald Rogue", "version": "2.2.1-EX, 2.2.1-Vanilla", "cells": ["yes", "yes", "yes", "yes", "yes", "no"]},
       {"game": "SoulGold", "version": "1.1.4, 1.2 (3), 1.2.1 (2)", "cells": ["yes", "yes", "part", "yes", "yes", "part"]},
       {"game": "SoulGold", "version": "v1.2 German Alpha 1", "cells": ["yes", "yes", "part", "part", "no", "no"]},
       {"game": "R.O.W.E.", "version": "2.1.9.1 Experimental", "cells": ["yes", "yes", "part", "yes", "part", "no"]}

@@ -33,6 +33,17 @@ class HackPokedexTest {
         assertEquals(setOf(744), dex.caught)
     }
 
+    /** Emerald Rogue's Vanilla build: EX's rule over 52-byte arrays - PIKACHU and TREECKO caught by the game's givemon. */
+    @Test
+    fun `Emerald Rogue Vanilla - species-indexed 2-bit state`() {
+        val rom = RomFileReader.load("$ROM_DIR/Pokemon Emerald Rogue (v2.2.1-Vanilla).gba")
+        assumeTrue(rom != null)
+        PokedexSource.reader = rom!!
+        val dex = state("emerald_rogue_vanilla", NATIVE_EMERALD_ROGUE_VANILLA)
+        assertEquals(setOf(25, 252), dex.caught) // dex numbers: TREECKO is species 277
+        assertTrue(dex.seen.containsAll(dex.caught))
+    }
+
     /** Quetzal: 3-bit seen levels (6 species), caught per region (CHARMANDER, Kanto) - its dex said SEEN 6 / OWN 1. */
     @Test
     fun `Quetzal - seen levels and caught per region`() {
@@ -413,6 +424,12 @@ class HackPokedexTest {
         assertEquals(179, PokedexSource.regionalOrder(t)!!.first()) // MAREEP is MODERN's No. 001
         assertEquals("Seed", PokedexSource.entry(t, 1)!!.category)
         assertEquals(1305, PokedexSource.speciesFor(t, 921)) // PAWMI
+    }
+
+    @Test
+    fun `Emerald Rogue Vanilla entries`() = roms("Pokemon Emerald Rogue (v2.2.1-Vanilla).gba", GameKind.EMERALD_ROGUE, POKEDEX_EMERALD_ROGUE_VANILLA) { t ->
+        assertEquals("SEED", PokedexSource.entry(t, 1)!!.category)
+        assertEquals(277, PokedexSource.speciesFor(t, 252)) // TREECKO: retail Emerald's internal ids
     }
 
     @Test

@@ -152,6 +152,7 @@ class DexDetailsTest {
             Triple(NATIVE_EMERALD_SEAGLASS, GameKind.EMERALD_SEAGLASS, "Pokemon Emerald Seaglass (v3.0).gba"),
             Triple(NATIVE_LAZARUS, GameKind.LAZARUS, "Pokemon Lazarus (v2.0).gba"),
             Triple(NATIVE_EMERALD_ROGUE, GameKind.EMERALD_ROGUE, "Pokemon Emerald Rogue (v2.2.1-EX).gba"),
+            Triple(NATIVE_EMERALD_ROGUE_VANILLA, GameKind.EMERALD_ROGUE, "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba"),
             Triple(NATIVE_TMT2, GameKind.TMT2, "Pokemon Too Many Types 2 (v1.5.2).gba"),
             Triple(NATIVE_RADICAL_RED_V4_1, GameKind.RADICAL_RED, "Pokemon Radical Red (v4.1).gba"),
             Triple(NATIVE_AMETHYST, GameKind.AMETHYST, "Pokemon Amethyst (v1.3.0).gba"),

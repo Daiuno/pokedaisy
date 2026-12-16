@@ -183,6 +183,7 @@ object GameTitleCatalog {
         "7dcdc7e280bc4631487e13dd37e6e0cea04adea6" to "Pokémon Lazarus",
         "81bd0f4bfa1c04ab2c6faab1bddd10e8a390ea77" to "Pokémon R.O.W.E.",
         "7600af1fe08444c850c3c1227fd7dfd81336ae8e" to "Pokémon Emerald Rogue",
+        "95a91a0863ed43dd17d6f4a99f70d592725dd6cc" to "Pokémon Emerald Rogue (Vanilla)",
         "3fa8e61ec1727cc51540c54677623f736a446e1b" to "Pokémon Too Many Types 2",
         "b9f4d332d30fc88c379f9e037f9eae3b2755ead4" to "Pokémon Emerald Seaglass",
         "ea5d369cc8a31cbf1cfacb7c9470ea670f08957b" to "Pokémon SoulGold",

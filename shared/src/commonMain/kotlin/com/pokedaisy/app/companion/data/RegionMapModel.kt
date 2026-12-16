@@ -194,7 +194,7 @@ fun activeRegionMap(): RegionMapModel? {
         GameKind.FIRERED, GameKind.RECHARGED_YELLOW -> regionLayoutsFireRed
         GameKind.EMERALD -> if (runningLightPlatinum) regionLayoutsLightPlatinum else regionLayoutsEmerald
         GameKind.EMERALD_SEAGLASS, GameKind.TMT2, GameKind.ELITE_REDUX -> regionLayoutsEmerald
-        GameKind.EMERALD_ROGUE -> regionLayoutsRogue
+        GameKind.EMERALD_ROGUE -> if (rogueVanilla) regionLayoutsRogueVanilla else regionLayoutsRogue
         GameKind.LAZARUS -> regionLayoutsLazarus
         GameKind.SOULGOLD -> regionLayoutsSoulGold
         GameKind.GLAZED -> regionLayoutsGlazed

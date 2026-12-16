@@ -66,6 +66,9 @@ class RomItemTextTest {
         // Rogue's own items (827+) are in a second table.
         Case("Pokemon Emerald Rogue (v2.2.1-EX).gba", GameKind.EMERALD_ROGUE, NATIVE_EMERALD_ROGUE,
             mapOf(39 to "by 20 points", 827 to "species of Pokémon evolve")),
+        // Its Vanilla build: Potion is 14 (ROGUE BALL took 13), its own items from 377.
+        Case("Pokemon Emerald Rogue (v2.2.1-Vanilla).gba", GameKind.EMERALD_ROGUE, NATIVE_EMERALD_ROGUE_VANILLA,
+            mapOf(14 to "by 20 points", 377 to "species of Pokémon evolve")),
         Case("Pokemon Emerald Seaglass (v3.0).gba", GameKind.EMERALD_SEAGLASS, NATIVE_EMERALD_SEAGLASS, mapOf(28 to "by 20 points")),
         Case("Pokemon Glazed (v9.2.0).gba", GameKind.GLAZED, NATIVE_GLAZED, mapOf(168 to "donut")),
         Case("Pokemon Emerald Imperium (v1.3.1).gba", GameKind.IMPERIUM, NATIVE_IMPERIUM, mapOf(28 to "by 20 points")),

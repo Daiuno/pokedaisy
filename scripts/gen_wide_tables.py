@@ -311,6 +311,19 @@ HACKS = [
              # sit isn't known: 0xFFFF = none); no palette tag list found, so ROM palettes untinted.
              OBJ_GFX_INFO=0x08ACD2C8, OBJ_PALETTES=0x08AFE298, OBJ_FACING=0x08ACA598, ELEVATION_PRIO=0x08B018C0,
              OBJ_GFX_VAR_FROM=0xFFFF, OBJ_GFX_COUNT=0x269, TEMPLATE_KIND_AT=1, SB1_OFFSETS=0xED0)),
+    # Rogue's Vanilla build: the RAM by find_wide_addrs.py (gSprites 0x0201C000 by hand: its scan finds none, three
+    # in-use entries whose OAM isn't shown; sSpriteOrder 0x1144 past it as on EX), the objects by find_wide_objects.py
+    # but gObjectEventGraphicsInfoPointers (0x08899DE0, 600 entries: vanilla's 239, VAR_OBJ_GFX_ID_* at 240-255, then
+    # Rogue's own from 256 - the player's outfit), gMapGroups from its save's map header. ObjectEvent and its templates
+    # are EX's shape (spriteId +0x23, graphicsId a u16 at +2 of a template); SaveBlock1's templates 0xED0, its vars
+    # 0x15FC (the templates' 0x600 + 300 flag bytes, FLAGS_COUNT 0x960 in its constants/flags.h).
+    dict(name="Emerald Rogue v2.2.1-Vanilla", sha1="95a91a0863ed43dd17d6f4a99f70d592725dd6cc", family="EX",
+         save="emerald_rogue_vanilla", boot_file="emerald_rogue_vanilla.txt", script=0x081CA208, a=dict(
+             VMAP=0x030023F8, MAP_HEADER=0x020297B0, MAP_GROUPS=0x08B59614, SAVE_BLOCK1_PTR=0x030035FC,
+             CAMERA_OFFSET=0x03002388, OBJECT_EVENTS=0x02023D44, SPRITES=0x0201C000, COORD_OFFSET=0x0201D50C,
+             COORD_OFFSET_Y=0x0201D50E, SPRITE_ORDER=0x0201D144, GMAIN=0x030014B4, CONTROLS_LOCKED=0x03003B9C,
+             OBJ_GFX_INFO=0x08899DE0, OBJ_PALETTES=0x088B08B4, OBJ_FACING=0x08894E84, ELEVATION_PRIO=0x088B357C,
+             OBJ_GFX_COUNT=600, TEMPLATE_KIND_AT=1, SB1_OFFSETS=0xED0 | 0x15FC << 16)),
     # Heart and Soul: SaveBlock1's pos 4 bytes in; FireRed's 640 primary metatiles on its own layouts (MapLayout +0x18 =
     # 2), Emerald's 512 on the Emerald ones it kept (0); the RHH splash boot (default.txt's A presses talk to the follower).
     dict(name="Heart and Soul v2.0.6", sha1="79ee6df0869c1773c8c6a5f764afc1f8d833d8bb", family="EX",

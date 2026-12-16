@@ -906,6 +906,19 @@ metatileMask = 0x3FF
 hiddenFlagBase = 500
 hiddenIdWide = true
 
+[rom.a0e71923]
+name = "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba"
+mapGroups = 0x08B59614
+mapGroupSizes = [9, 11, 14, 11, 5, 9, 39, 37, 28]
+primaryTiles = 512
+primaryMetatiles = 512
+primaryPalettes = 6
+floorNumOff = -1
+metatileSize = 16
+metatileMask = 0x3FF
+hiddenFlagBase = 500
+hiddenIdWide = true
+
 [rom.14465a33]
 name = "Pokemon Emerald Seaglass (v3.0).gba"
 mapGroups = 0x08B45148
